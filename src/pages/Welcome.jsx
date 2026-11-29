@@ -102,7 +102,8 @@ export default function Welcome({ onSignIn, page = '' }) {
           <a href="#wl-start" onClick={go('wl-start')}>How it works</a>
           <a href="#wl-price" onClick={go('wl-price')}>Pricing</a>
           <a href="#wl-faq" onClick={go('wl-faq')}>Questions</a>
-          <a href="#/learn/guide">Help guide</a>
+          <a href="#/learn/downloads">Downloads</a>
+          <a href="#/learn/articles">Blog</a>
         </nav>
         <div className="wl-top-actions">
           <button type="button" className="btn ghost sm" onClick={onSignIn}><LogIn size={16} />Sign in</button>
@@ -173,6 +174,7 @@ export default function Welcome({ onSignIn, page = '' }) {
               <div><b>Pay any way</b>Cash, MoMo, Airtel Money, card, insurance or credit on one receipt.</div>
               <div><b>Safe by default</b>Expired batches are blocked unless the pharmacist says why.</div>
             </div>
+            <p className="wl-tour-more"><a className="btn ghost" href="#/learn/videos">Watch the how-to videos <ArrowRight size={16} aria-hidden="true" /></a></p>
           </div>
         </section>
 
@@ -197,6 +199,7 @@ export default function Welcome({ onSignIn, page = '' }) {
             <div>
               {head('wl-d-title', 'Devices', 'Runs on what you already have.', 'One account and the same data everywhere. Barcode scanners and receipt printers plug straight in, and the phone camera scans too.')}
               <div className="wl-apps"><AppDownloads /></div>
+              <p className="wl-more-link"><a href="#/learn/downloads">What each device needs, and how to install <ArrowRight size={14} aria-hidden="true" /></a></p>
             </div>
             <div className="wl-shot small" aria-hidden="true">
               <div className="wl-frame light"><i /><img src={dashShot} alt="" width="1440" height="900" loading="lazy" /></div>

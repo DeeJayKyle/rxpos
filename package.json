@@ -70,6 +70,7 @@
     "files": [
       "dist/**/*",
       "!dist/updates/**",
+      "!dist/videos/**",
       "electron/**/*",
       "server/**/*",
       "build/icon.png",

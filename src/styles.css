@@ -3161,6 +3161,8 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .front-page .wl-captions div { border-top: 2px solid rgba(255, 255, 255, .16); padding-top: 16px; font-size: 15px; color: var(--wl-on-dark-muted); line-height: 1.5; }
 .front-page .wl-captions div:first-child { border-color: var(--wl-accent-2); }
 .front-page .wl-captions b { display: block; margin-bottom: 4px; }
+.front-page .wl-tour-more { text-align: center; margin: 40px 0 0; }
+.front-page .wl-tour-more .btn.ghost { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .24); color: #fff; }
 /* quotes (shown once real pharmacies agree to be quoted) */
 .front-page .wl-quotes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
 .front-page .wl-quote { margin: 0; background: var(--wl-surface); border: 1px solid var(--wl-border); border-radius: var(--wl-radius); padding: 30px; display: grid; gap: 22px; }
@@ -3178,6 +3180,7 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .front-page .wl-apps .app-downloads { max-width: none; margin: 0; background: var(--wl-surface); border: 1px solid var(--wl-border); border-radius: var(--wl-radius); box-shadow: none; color: var(--wl-text); }
 .front-page .wl-apps .app-downloads :is(h2, strong) { color: var(--wl-text); }
 .front-page .wl-apps .app-downloads h2 { font-size: 20px; margin: 0 0 12px; }
+.front-page .wl-more-link a { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; text-decoration: none; }
 .front-page .wl-shot.small { margin: 0 26px 0 0; }
 .front-page .wl-shot.small .wl-phone { top: auto; bottom: -34px; width: 160px; }
 /* price */
@@ -3261,7 +3264,7 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .sale-slip { display: grid; gap: 6px; padding: 12px; border: 1px dashed var(--border); border-radius: 10px; }
 .sale-slip .slip-code { font-size: 28px; font-weight: 800; letter-spacing: .08em; text-align: center; font-variant-numeric: tabular-nums; }
 /* The website's other pages (src/pages/Learn.jsx, #/learn/…) */
-.front-page .learn { padding-top: 40px; max-width: 900px; }
+.front-page .learn { padding: 56px 0 0; max-width: 1000px; }
 .front-page .learn h1 { font-size: clamp(28px, 4.4vw, 42px); }
 .front-page .learn .learn-block { margin: 22px 0; }
 .front-page .learn .learn-block h2 { font-size: 20px; margin: 0 0 8px; }
@@ -3271,4 +3274,66 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .front-page .learn-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 18px; }
 .front-page .learn-toc a { padding: 6px 12px; border: 1px solid var(--wl-border); border-radius: 99px; text-decoration: none; color: var(--wl-text); font-size: 14px; background: var(--wl-surface); }
 .front-page .learn-card { text-decoration: none; color: inherit; }
+.front-page .learn .wl-kicker { margin-bottom: 10px; }
+.front-page .learn .wl-lead { color: var(--wl-muted); font-size: 18px; line-height: 1.6; margin: 0 0 32px; }
+/* blog (#/learn/articles) */
+.front-page .blog-feature { display: block; text-decoration: none; color: #fff; border-radius: var(--wl-radius); padding: 40px; margin-bottom: 18px;
+  background: radial-gradient(600px 300px at 100% 0%, rgba(20, 163, 148, .4), transparent 60%), var(--wl-ink); }
+.front-page .blog-feature :is(h2, .wl-tag) { color: #fff; }
+.front-page .blog-feature h2 { font-size: clamp(24px, 3vw, 32px); margin: 10px 0 12px; max-width: 640px; }
+.front-page .blog-feature p { color: var(--wl-on-dark-muted); max-width: 600px; line-height: 1.6; margin: 0 0 20px; }
+.front-page .blog-feature .blog-read { color: var(--wl-on-dark-accent); }
+.front-page .blog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.front-page .blog-card { display: flex; flex-direction: column; gap: 4px; transition: transform .15s, box-shadow .15s; }
+.front-page .blog-card:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -18px rgba(11, 29, 34, .35); }
+.front-page .blog-card h3 { margin: 8px 0 6px; }
+.front-page .blog-read { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; font-size: 14px; color: var(--wl-accent); margin-top: auto; padding-top: 14px; }
+.front-page .blog-post { max-width: 760px; }
+.front-page .blog-post > h1 { margin-bottom: 16px; }
+.front-page .blog-post .learn-block h2 { font-size: 21px; }
+.front-page .blog-post .learn-block p { font-size: 17px; line-height: 1.7; }
+.front-page .blog-back a { text-decoration: none; font-weight: 600; font-size: 14.5px; }
+.front-page .blog-in-rxpos { background: var(--wl-mint); border-radius: 16px; padding: 20px 22px; }
+.front-page .blog-cta { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin: 40px 0; padding: 28px; border-radius: var(--wl-radius); background: var(--wl-ink); }
+.front-page .blog-cta h2 { color: #fff; font-size: 22px; margin: 0 0 4px; }
+.front-page .blog-cta p { color: var(--wl-on-dark-muted); margin: 0; }
+.front-page .blog-more-title { font-size: 22px; margin: 0 0 16px; }
+.front-page .blog-post .blog-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+/* how-to videos (#/learn/videos) */
+.front-page .vid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.front-page .vid-card { background: var(--wl-surface); border: 1px solid var(--wl-border); border-radius: var(--wl-radius); overflow: hidden; }
+.front-page .vid-card video, .front-page .vid-yt img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--wl-ink); }
+.front-page .vid-yt { position: relative; display: block; color: #fff; }
+.front-page .vid-yt svg { position: absolute; inset: 0; margin: auto; filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .5)); }
+.front-page .vid-body { padding: 20px 22px 24px; }
+.front-page .vid-body h2 { font-size: 19px; margin: 6px 0 6px; }
+.front-page .vid-body p { color: var(--wl-muted); margin: 0; line-height: 1.55; }
+/* downloads (#/learn/downloads) */
+.front-page .dl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.front-page .dl-card { position: relative; background: var(--wl-surface); border: 1px solid var(--wl-border); border-radius: var(--wl-radius); padding: 30px; }
+.front-page .dl-card.mine { border-color: var(--wl-accent); box-shadow: 0 0 0 3px rgba(13, 127, 116, .12); }
+.front-page .dl-mine { position: absolute; top: 20px; right: 20px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--wl-mint); color: var(--wl-accent); }
+.front-page .dl-card h2 { font-size: 24px; margin: 16px 0 6px; }
+.front-page .dl-needs { color: var(--wl-muted); margin: 0 0 20px; }
+.front-page .dl-card h3 { font-size: 15px; margin: 24px 0 8px; }
+.front-page .dl-card ol { margin: 0; padding-left: 20px; color: var(--wl-muted); line-height: 1.6; display: grid; gap: 4px; }
+.front-page .dl-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.front-page .dl-compare > div { border-radius: var(--wl-radius); padding: 26px; background: var(--wl-surface); border: 1px solid var(--wl-border); }
+.front-page .dl-compare > div:last-child { background: var(--wl-ink); border-color: var(--wl-ink); }
+.front-page .dl-compare > div:last-child :is(h3, li) { color: #fff; }
+.front-page .dl-compare h3 { display: flex; gap: 8px; align-items: center; font-size: 17px; margin: 0 0 12px; }
+.front-page .dl-compare ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 9px; }
+.front-page .dl-compare li { display: flex; gap: 8px; align-items: flex-start; color: var(--wl-muted); }
+.front-page .dl-compare li svg { flex: none; margin-top: 3px; color: var(--wl-accent-2); }
+.front-page .dl-hw-title { font-size: 22px; margin: 40px 0 14px; }
+.front-page .dl-hw { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.front-page .dl-hw > div { display: grid; gap: 4px; padding: 22px; border-radius: 18px; background: var(--wl-surface); border: 1px solid var(--wl-border); }
+.front-page .dl-hw svg { color: var(--wl-accent); margin-bottom: 6px; }
+.front-page .dl-hw span { color: var(--wl-muted); font-size: 14.5px; }
+.front-page .dl-foot { margin-top: 28px; color: var(--wl-muted); }
+.front-page .dl-apple { display: flex; gap: 8px; align-items: center; margin-bottom: 18px; }
+@media (max-width: 760px) {
+  .front-page .dl-grid, .front-page .dl-compare, .front-page .dl-hw { grid-template-columns: 1fr; }
+  .front-page .blog-feature { padding: 26px 22px; }
+}
 .front-page a { color: var(--wl-accent); }
