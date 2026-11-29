@@ -1,10 +1,9 @@
 // 1.18.0 Control Centre (the owner's choice, iPhone-style): the device's quick switches in one panel from the top bar:
-// dark mode, the gradient, the 1.18.0 behaviours, the compact menu, sync, the App Library, lock the till and auto-lock.
+// dark mode, the gradient, the 1.18.0 behaviours, the compact menu, sync, the App Library. 1.31: no lock (the owner's choice).
 // Everything here is per device (it changes nothing for the pharmacy) and is also in the theme menu or This device.
 import { useEffect, useRef, useState } from 'react';
-import { Moon, Sun, Rows3, MessageSquareDot, LayoutGrid, Columns2, PanelLeftClose, RefreshCw, LockKeyhole, Blend, X, SlidersHorizontal } from 'lucide-react';
-import { BEHAVIOURS, LOCK_AFTER, savedBehaviour, saveBehaviour, onBehaviour, idleLockMinutes } from '../behaviour.js';
-import { useStore } from '../store.jsx';
+import { Moon, Sun, Rows3, MessageSquareDot, LayoutGrid, Columns2, PanelLeftClose, RefreshCw, Blend, X, SlidersHorizontal } from 'lucide-react';
+import { BEHAVIOURS, savedBehaviour, saveBehaviour, onBehaviour } from '../behaviour.js';
 import { GRADIENT_BACKGROUNDS, savedGradient, saveGradient, applyGradient } from '../gradients.js';
 import { useFocusTrap } from '../focustrap.js';
 
@@ -18,24 +17,22 @@ export function useBehaviour() {
 }
 
 /** The top-bar button and its panel */
-export function ControlCentre({ dark, onDark, rail, onRail, onSync, onLock, onLibrary }) {
+export function ControlCentre({ dark, onDark, rail, onRail, onSync, onLibrary }) {
   const [open, setOpen] = useState(false);
   const b = useBehaviour();
   if (!b.cc) return null; // 1.22.0: off until switched on in This device → Extras
   return (
     <>
       <button type="button" className="icon-btn cc-btn" aria-label="Control Centre" title="Control Centre" aria-expanded={open} onClick={() => setOpen(true)}><SlidersHorizontal size={18} /></button>
-      {open && <ControlPanel onClose={() => setOpen(false)} {...{ dark, onDark, rail, onRail, onSync, onLock, onLibrary }} />}
+      {open && <ControlPanel onClose={() => setOpen(false)} {...{ dark, onDark, rail, onRail, onSync, onLibrary }} />}
     </>
   );
 }
 
-function ControlPanel({ onClose, dark, onDark, rail, onRail, onSync, onLock, onLibrary }) {
+function ControlPanel({ onClose, dark, onDark, rail, onRail, onSync, onLibrary }) {
   const ref = useRef(null);
   useFocusTrap(ref, onClose);
   const b = useBehaviour();
-  const { db } = useStore();
-  const lockNow = idleLockMinutes(db?.settings, b), lockOff = lockNow === 0; // the pharmacy's Till lock (Settings)
   const [g, setG] = useState(savedGradient);
   const nextGrad = () => {
     const ids = GRADIENT_BACKGROUNDS.map(([id]) => id);
@@ -63,15 +60,6 @@ function ControlPanel({ onClose, dark, onDark, rail, onRail, onSync, onLock, onL
           <button type="button" className={'cc-tile' + (rail ? ' on' : '')} aria-pressed={rail} title="The menu as icons only" onClick={onRail}><PanelLeftClose size={20} /><small>Compact menu</small></button>
           <button type="button" className="cc-tile" onClick={then(onSync)}><RefreshCw size={20} /><small>Sync now</small></button>
           {b.library && <button type="button" className="cc-tile" onClick={then(onLibrary)}><LayoutGrid size={20} /><small>App Library</small></button>}
-          <button type="button" className="cc-tile cc-lock" onClick={then(onLock)}><LockKeyhole size={20} /><small>Lock the till</small></button>
-        </div>
-        <div className="cc-row">
-          <span className="small">Lock by itself after</span>
-          {lockOff
-            ? <span className="small muted">Off for this pharmacy (Settings → Alerts &amp; storage → Till lock)</span>
-            : <div className="seg" role="radiogroup" aria-label="Lock by itself after">
-              {LOCK_AFTER.map(([m, l]) => <button key={m} type="button" role="radio" aria-checked={lockNow === m} className={lockNow === m ? 'on' : ''} onClick={() => saveBehaviour({ lock: m })}>{l}</button>)}
-            </div>}
         </div>
       </div>
     </div>

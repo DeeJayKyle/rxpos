@@ -1,5 +1,5 @@
 // 1.18.0 behaviours (the owner's choice): Control Centre, sheets & gestures, the Dynamic Island, the home screen, the
-// App Library, tiling and the till lock screen, each switched on this device and kept after a reload.
+// App Library, tiling (1.31: no lock screen), each switched on this device and kept after a reload.
 //   node v87-behaviours.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -49,7 +49,8 @@ check('…and the Control Centre button shows', !!(await p.$('.cc-btn')));
 check('everything is off on a new device', !(await attr(p, 'sheets')) && !(await attr(p, 'island')) && !(await attr(p, 'home')) && !(await attr(p, 'tiling')));
 await openCC(p);
 const tiles = await p.evaluate(() => [...document.querySelectorAll('.cc-tile')].map((x) => x.textContent.trim()));
-check('Control Centre has dark mode, gradient, the four behaviours, sync, App Library and lock', ['Dark mode', 'Gradient', 'Sheets & gestures', 'Dynamic Island', 'Home screen', 'Tiling', 'Sync now', 'App Library', 'Lock the till'].every((w) => tiles.some((x) => x.includes(w))), tiles.join(' | '));
+check('Control Centre has dark mode, gradient, the four behaviours, sync and App Library', ['Dark mode', 'Gradient', 'Sheets & gestures', 'Dynamic Island', 'Home screen', 'Tiling', 'Sync now', 'App Library'].every((w) => tiles.some((x) => x.includes(w))), tiles.join(' | '));
+check('1.31: no Lock the till and no auto-lock in Control Centre', !tiles.some((x) => /Lock/.test(x)) && !(await p.evaluate(() => /Lock by itself/.test(document.querySelector('.cc-panel')?.textContent || ''))));
 await p.screenshot({ path: `${out}/control-centre.png` });
 await click(p, '.cc-tile.cc-big'); await wait(400);
 check('Dark mode in Control Centre goes to the theme\'s dark twin', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'mint-teal-dark');
@@ -128,35 +129,11 @@ await p.screenshot({ path: `${out}/tiling.png` });
 await click(p, '.tile-pane button[aria-label="Close the tile"]'); await wait(300);
 check('closing the tile switches tiling off', !(await p.$('.tile-pane')) && !(await attr(p, 'tiling')));
 
-// ---- Lock screen ----
-await openCC(p); await clickText(p, '.cc-tile', /Lock the till/); await p.waitForSelector('.lock-screen', { timeout: 5000 });
-check('Lock the till shows the lock screen with the time and who locked it', await p.evaluate(() => /\d{1,2}:\d{2}/.test(document.querySelector('.lock-time')?.textContent || '') && /locked by Ivy/.test(document.querySelector('.lock-who')?.textContent || '')));
-check('the lock screen shows no messages or stock counts before it is opened', await p.evaluate(() => !document.querySelector('.lock-notes') && !/low on stock|expiring|unread/i.test(document.querySelector('.lock-screen')?.textContent || '')));
-await p.screenshot({ path: `${out}/lock-screen.png` });
-await p.keyboard.press('Escape'); await wait(200);
-check('Escape does not open it', !!(await p.$('.lock-screen')));
-await p.keyboard.press('F2'); await wait(400);
-check('page keys do nothing while locked (F2 stays on the dashboard)', (await p.evaluate(() => location.hash)) === '#/' && !!(await p.$('.lock-screen')));
-await p.reload({ waitUntil: 'networkidle2' }); await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1500);
-check('a reload keeps the till locked', !!(await p.$('.lock-screen')));
-await setVal(p, '#lock-secret', 'wrong-password-1'); await click(p, '.lock-form button[type=submit]'); await wait(2500);
-check('a wrong password does not open it, and says so', !!(await p.$('.lock-screen')) && /wrong|password/i.test(await p.evaluate(() => document.querySelector('.lock-err')?.textContent || '')), await p.evaluate(() => document.querySelector('.lock-err')?.textContent || ''));
-await setVal(p, '#lock-secret', 'ivy-pass-12345'); await click(p, '.lock-form button[type=submit]'); await wait(2500);
-check('the right password opens the till where it was', !(await p.$('.lock-screen')) && !!(await p.$('.home-screen')));
-// Ctrl+Shift+L locks it again
+// ---- 1.31 (the owner's choice): no lock screen ----
 await p.keyboard.down('Control'); await p.keyboard.down('Shift'); await p.keyboard.press('L'); await p.keyboard.up('Shift'); await p.keyboard.up('Control'); await wait(300);
-check('Ctrl+Shift+L locks the till', !!(await p.$('.lock-screen')));
-await clickText(p, '.lock-foot button', /Sign out/); await wait(1500);
-check('"Not Ivy? Sign out" signs out (no lock on the next person)', !(await p.$('.lock-screen')) && !(await p.$('.sidebar')));
-
-// ---- auto-lock ----
-await setVal(p, 'input[autocomplete=username]', 'ivy@test.rx'); await setVal(p, 'input[type=password]', 'ivy-pass-12345');
-await p.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim()))?.click());
-await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1200);
-check('after signing in again the till is open', !(await p.$('.lock-screen')));
-await openCC(p); await clickText(p, '.cc-row button', /^2 min$/); await wait(150);
-check('auto-lock can be set (2 min)', await p.evaluate(() => JSON.parse(localStorage.getItem('rxpos-behaviour')).lock === 2));
-await p.keyboard.press('Escape'); await wait(200);
+check('Ctrl+Shift+L no longer locks the till', !(await p.$('.lock-screen')) && !!(await p.$('.home-screen')));
+await p.reload({ waitUntil: 'networkidle2' }); await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1500);
+check('a reload opens straight in (no lock screen)', !(await p.$('.lock-screen')) && !!(await p.$('.sidebar')));
 
 // ---- on a phone ----
 await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.waitForSelector('.topbar .cc-btn', { timeout: 20000 }); await wait(1500); // a phone view reloads the page
@@ -166,9 +143,6 @@ await p.screenshot({ path: `${out}/phone-home.png` });
 await openCC(p); await wait(300);
 check('phone: Control Centre fits the screen', await p.evaluate(() => { const r = document.querySelector('.cc-panel').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }));
 await p.screenshot({ path: `${out}/phone-control-centre.png` });
-await clickText(p, '.cc-tile', /Lock the till/); await p.waitForSelector('.lock-screen', { timeout: 5000 }); await wait(300);
-check('phone: the lock screen hides the page (opaque)', await p.evaluate(() => { const bg = getComputedStyle(document.querySelector('.lock-screen')).backgroundImage; return /gradient/.test(bg); }));
-await p.screenshot({ path: `${out}/phone-lock.png` });
 
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);
