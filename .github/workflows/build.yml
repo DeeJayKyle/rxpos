@@ -219,6 +219,7 @@ jobs:
       - name: Create Android project
         run: |
           rm -rf dist/updates   # the update archive is for devices already installed, not inside the APK
+          rm -rf dist/videos    # the website's how-to clips (public/videos): the website serves them, not the app
           npx cap add android
           npx cap sync android
           # The self-update plugin asks for WorkManager 2.10, which needs Android API 35 to compile; 2.9 has every

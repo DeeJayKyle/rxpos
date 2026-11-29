@@ -31,6 +31,8 @@ await p.goto(base + '/', { waitUntil: 'networkidle2' }); await wait(800);
 const front = await p.evaluate(() => document.querySelector('.front-page')?.innerText || '');
 check('the home address shows the front page, not the sign-in form', !!front && !(await p.$('input[type=password]')), front.slice(0, 120));
 check('…what RxPOS does for a pharmacy: 8 features, the steps, the apps and questions', await p.evaluate(() => document.querySelectorAll('.wl-card').length === 8 && document.querySelectorAll('.wl-steps li').length === 3 && document.querySelectorAll('.wl-faq details').length >= 6 && !!document.querySelector('.front-page .app-downloads')));
+check('…the starting price, the phone number and WhatsApp, and "Book a free demo" (29 Nov 2026 redesign)', await p.evaluate(() => { const t = document.querySelector('.front-page').innerText; return /UGX 500,000/.test(t) && /\+256 777 224809/.test(t) && !!document.querySelector('.front-page a[href^="https://wa.me/256777224809"]') && /Book a free demo/.test(t); }));
+check('…the real screens are shown (the first one has loaded)', await p.evaluate(() => { const imgs = [...document.querySelectorAll('.front-page img')]; return imgs.length >= 3 && imgs[0].complete && imgs[0].naturalWidth > 0; }));
 check('…search engines and link previews get a description and title (no inline script: the CSP forbids it)', await p.evaluate(() => /pharmacy/i.test(document.querySelector('meta[name=description]')?.content || '') && /RxPOS/.test(document.querySelector('meta[property="og:title"]')?.content || '') && !!document.querySelector('link[rel=canonical]')));
 await p.type('.wl-form input[autocomplete=name]', 'Grace Test');
 await p.type('.wl-form input[autocomplete=organization]', 'Sample Hill Pharmacy');
@@ -51,6 +53,18 @@ await p.close();
 p = await page(390, 844);
 await p.goto(base + '/', { waitUntil: 'networkidle2' }); await wait(800);
 check('the front page fits a phone (no sideways scroll)', await p.evaluate(() => !!document.querySelector('.front-page') && document.documentElement.scrollWidth <= innerWidth + 1));
+await p.close();
+// an app colour theme left in this browser (dark, here) never makes the front page's text dark on dark
+p = await page(1280, 860);
+await p.evaluateOnNewDocument(() => { try { localStorage.setItem('pharmapos-theme', 'terminal'); } catch { /* ignore */ } });
+await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+await p.goto(base + '/', { waitUntil: 'networkidle2' }); await wait(800);
+check('…a dark app theme or dark mode leaves the front page readable', await p.evaluate(() => {
+  const lum = (c) => { const [r, g, b] = c.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const bgOf = (el) => { for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.backgroundImage !== 'none' && /wl-dark|wl-hero|wl-band|after|dark/.test(e.className)) return 'rgb(11, 29, 34)'; if (s.backgroundColor !== 'rgba(0, 0, 0, 0)') return s.backgroundColor; } return 'rgb(255, 255, 255)'; };
+  return [...document.querySelectorAll('.front-page :is(h1, h2, h3, .wl-proof strong)')].every((h) => contrast(getComputedStyle(h).color, bgOf(h)) >= 4.5);
+}));
 await p.close();
 p = await page(1280, 860, false);
 await p.goto(base + '/', { waitUntil: 'networkidle2' }); await wait(800);
