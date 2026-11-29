@@ -128,6 +128,9 @@ export function moneyView(s) {
     // Nov 2026: a split sale's tenders, and what a return gives back (only on those, so every other view is as it was)
     ...(Array.isArray(s?.payments) && s.payments.length ? [s.payments.map((p) => [String(p?.method ?? ''), num(p?.amount), String(p?.bankId ?? '')])] : []),
     ...(s?.returnOf ? [['return', String(s.returnOf)]] : []),
+    // VAT per item (src/tax.js): each line's VAT category and the rate (only on sales made with it, so older ones keep
+    // the view they had)
+    ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i) => String(i?.taxCategory ?? ''))]] : []),
   ]);
 }
 // 2026-11 audit: the money view alone let anyone who sells move a sale to another day or shift, renumber it or put

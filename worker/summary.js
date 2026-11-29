@@ -3,6 +3,7 @@
 // best sellers, and stock that needs attention. The same text is shown in the app (Weekly Summary → Today) with a
 // WhatsApp share button. Sent through Brevo (BREVO_API_KEY), like password emails.
 
+import { sumBreakdowns } from '../src/tax.js';
 import { totalByMethod } from '../src/tenders.js';
 import { catalogCost } from './dailystock.js';
 
@@ -35,6 +36,8 @@ export function summarise({ sales: all, refunds = all.filter((s) => s.status ===
   const total = gross - refundValue;
   const cost = sum(sales, costOf) - sum(refunds, costOf) + sum(rets, costOf);
   const tax = sum(sales, (s) => s.tax) - sum(refunds, (s) => s.tax) + sum(rets, (s) => s.tax);
+  // VAT by category (src/tax.js), after the refunds and returns made in the period
+  const vat = sumBreakdowns([...sales.map((s) => [s, 1]), ...refunds.map((s) => [s, -1]), ...rets.map((s) => [s, 1])]).filter((r) => r.net || r.tax);
   // takings by payment (a split sale under each of its parts, src/tenders.js) and by branch, after the refunds
   const lists = [[sales, 1], [refunds, -1], [rets, 1]];
   const byPay = {}, byBranch = {};
@@ -50,7 +53,7 @@ export function summarise({ sales: all, refunds = all.filter((s) => s.status ===
   }
   const exp = sum(expenses, (e) => e.amount);
   return {
-    count: sales.length, gross, total, cost, profit: total - tax - cost, tax, expenses: exp, net: total - tax - cost - exp,
+    count: sales.length, gross, total, cost, profit: total - tax - cost, tax, vat, expenses: exp, net: total - tax - cost - exp,
     discounts: sum(sales, (s) => s.discount) + sum(rets, (s) => s.discount), refunds: refunds.length + rets.length, refundValue, credit,
     byPay: Object.entries(byPay).filter(([, v]) => v).sort((a, b) => b[1] - a[1]),
     byBranch: Object.entries(byBranch).map(([id, v]) => [branches.find((b) => b.id === id)?.name || (id === 'main' ? 'Main branch' : id), v]).sort((a, b) => b[1] - a[1]),
