@@ -2,11 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.21.0',
+  version: '1.29.0',
   items: [
-    { text: 'Scan invoices and prescriptions: sharper reading of handwriting, scans and photos; every line still checked by you', to: '/add-stock' },
-    { text: 'Invoice PDFs: names, numbers and batch codes copied exactly from the PDF', to: '/add-stock' },
-    { text: 'One RxPOS app: this one, on the web, Windows and Android', to: '/' },
+    { text: 'Get help: WhatsApp support and answers to common questions', to: '/help' },
+    { text: 'Balance sheet and cash flow statement in Reports → Money', to: '/reports' },
+    { text: 'The evening summary can come by SMS: add phones in Settings → Alerts', to: '/settings' },
   ],
 };
 

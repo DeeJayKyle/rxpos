@@ -50,8 +50,8 @@ export async function restore(env, body, json) {
   if (rows.length > 1000) return json({ error: 'Send at most 1000 rows at a time.' }, 413);
   let stmts;
   if (body.part === 'tenants') {
-    stmts = rows.map((t) => db.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)')
-      .bind(t.id, t.name, t.key_hash ?? null, t.features ?? '{}', t.status ?? 'active', t.secrets ?? '{}', t.notes ?? null, t.created_at ?? new Date().toISOString(), t.slug ?? null, t.branding ?? null));
+    stmts = rows.map((t) => db.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
+      .bind(t.id, t.name, t.key_hash ?? null, t.features ?? '{}', t.status ?? 'active', t.secrets ?? '{}', t.notes ?? null, t.created_at ?? new Date().toISOString(), t.slug ?? null, t.branding ?? null, t.plan ?? null));
   } else if (body.part === 'ownerConfig') {
     stmts = rows.map((r) => db.prepare('INSERT OR REPLACE INTO owner_config (k, v) VALUES (?1, ?2)').bind(r.k, r.v));
   } else if (body.part === 'records') {
