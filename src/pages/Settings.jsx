@@ -386,13 +386,19 @@ export default function Settings() {
 function DailySummary({ s, setS, onSave }) {
   const { syncCfg, can } = useStore();
   const [preview, setPreview] = useState(null);
+  const [smsPreview, setSmsPreview] = useState('');
   const [busy, setBusy] = useState('');
   const run = async (send) => {
     setBusy(send ? 'send' : 'preview');
     try {
       const r = await daySummary(syncCfg, send);
       setPreview(r.text);
-      if (send) toast(r.sent ? `Summary emailed to ${r.sent} address${r.sent > 1 ? 'es' : ''}` : r.error || 'Add an email address first, then save', r.sent ? 'success' : 'warn');
+      setSmsPreview(r.smsText || '');
+      if (send) {
+        const done = [r.sent && `emailed to ${r.sent} address${r.sent > 1 ? 'es' : ''}`, r.smsSent && `sent by SMS to ${r.smsSent} phone${r.smsSent > 1 ? 's' : ''}`].filter(Boolean);
+        const why = [r.error, r.smsError].filter(Boolean).join('; ');
+        toast(done.length ? `Summary ${done.join(' and ')}${why ? ` (${why})` : ''}` : why || 'Add an email address or a phone number first, then save', done.length ? 'success' : 'warn');
+      }
     } catch (e) { toast(e.message, 'error'); }
     finally { setBusy(''); }
   };
@@ -400,18 +406,20 @@ function DailySummary({ s, setS, onSave }) {
   return (
     <form className="card" onSubmit={onSave}>
       <h3><MessageSquareText size={18} />Daily summary for the owner</h3>
-      <p className="muted small">Every evening at 9 pm: the day's sales and how they were paid, profit, expenses, refunds, each branch, best sellers, and stock expiring or running low.</p>
+      <p className="muted small">Every evening at 9 pm: the day's sales and how they were paid, profit, expenses, refunds, each branch, best sellers, and stock expiring or running low. By email in full, and by SMS in short if you add phones. WhatsApp: preview it and tap Share on WhatsApp.</p>
       <div className="form-grid">
         <label className="field full"><span>Email it to (up to 5 addresses, separated by commas)</span><input type="text" inputMode="email" value={s.summaryEmails || ''} onChange={(e) => setS({ ...s, summaryEmails: e.target.value })} placeholder="owner@example.com" /></label>
+        <label className="field full"><span>And send it by SMS to (up to 3 phones, separated by commas; uses this pharmacy&apos;s SMS account)</span><input type="text" inputMode="tel" value={s.summaryPhones || ''} onChange={(e) => setS({ ...s, summaryPhones: e.target.value })} placeholder="0772 123 456" /></label>
         <label className="field check full"><input type="checkbox" checked={!!s.morningLowStock} onChange={(e) => setS({ ...s, morningLowStock: e.target.checked })} /><span>Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)</span></label>
       </div>
       <div className="row gap">
         <button className="btn primary">Save</button>
         <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(false)}>{busy === 'preview' ? 'Loading…' : "Preview today's summary"}</button>
-        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Email it now'}</button>
+        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Send it now'}</button>
         {preview && <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(preview)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
       </div>
       {preview && <pre className="summary-preview">{preview}</pre>}
+      {smsPreview && <p className="muted small">The SMS reads: <q>{smsPreview}</q> ({smsPreview.length} characters)</p>}
     </form>
   );
 }

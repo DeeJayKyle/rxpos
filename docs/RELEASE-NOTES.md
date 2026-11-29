@@ -1,5 +1,17 @@
 # RxPOS release notes
 
+## RxPOS 1.29.0 · November 2026 (website redesign, Get help, the evening SMS, balance sheet and cash flow, plans and renewals)
+
+- **Get help** (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with
+  AnyDesk, and search the common questions.
+- **The 9 pm summary by SMS** too: add up to 3 phones in Settings → Alerts (two SMS at most, through your SMS account).
+- **Balance sheet and cash flow statement** in Reports → Money, worked out from your own records, with PDF.
+- **PDF of the Cash Book.**
+- **Website redesign**: a new home page with real screens, the starting price (from UGX 500,000 a year) and WhatsApp
+  +256 777 224809; a downloads page; how-to videos; and the blog with three new guides.
+- **Plans and renewals** (owner console): each pharmacy's plan and paid-until date, reminders by email and SMS before
+  and after it, a notice for administrators. Nothing is ever locked or stopped.
+
 ## RxPOS 1.28.0 · November 2026 (theme families back, 33 themes)
 
 - **Themes grouped by colour again** in the theme menu (the palette in the top bar): Blues, Greens & Teals, Purples,

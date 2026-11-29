@@ -13,6 +13,7 @@ const BASE = 'http://localhost:8790';
 const OWNER = 'local-owner-key-0123456789abcdef';
 const SUITES = [
   ['secret helper (unit)', 'unit-secret.mjs', []],
+  ['plans, statements, the evening SMS and Get help (unit)', 'unit-plans-statements.mjs', []],
   ['daily stock figures (unit)', 'unit-daily-stock.mjs', []],
   ['refunds counted on the refund day in cloud reports (unit)', 'unit-refund-day.mjs', []],
   ['role-based landing and bottom bar (unit)', 'unit-landing.mjs', []],
@@ -171,6 +172,7 @@ const SUITES = [
   ['web sign-in: browser or app, download links', 'v81-app-downloads.mjs', ['.output/v81']],
   ['front page, oversold batches, missed sales, sync status', 'v93-shop-window.mjs', []],
   ['sales slips, branch requests, commission, your data, website pages', 'v94-shop-window-2.mjs', []],
+  ['plans and renewals, Get help, the evening SMS, balance sheet and cash flow', 'v95-plans-help.mjs', []],
   ['kits: build, sell, swap, label, refund', 'v82-kits.mjs', ['.output/v82']],
   ['tables and lists (UI batch 3, C)', 'v83-tables.mjs', ['.output/v83']],
   ['forms and dialogs (UI batch 3, D)', 'v84-forms.mjs', ['.output/v84']],

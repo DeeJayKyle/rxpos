@@ -7,7 +7,11 @@ import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt,
 import { PageTip } from '../ui.jsx';
 import { formatQty } from '../money.js';
 import { DataTable } from '../datatable.jsx';
-import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH } from '../store.jsx';
+import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH, customerBalance, supplierBalance } from '../store.jsx';
+import { ledger, accountBalances, loanBalance } from '../finance.js';
+import { insurerBalance } from '../insurance.js';
+import { windowSums } from '../balances.js';
+import { balanceSheet, cashFlow } from '../statements.js';
 import { Stat, Tabs, BarChart, PdfButton } from '../ui.jsx';
 import { useOlderHistory, olderNote } from '../history.js';
 import { reportSummary } from '../reportSummary.js';
@@ -41,8 +45,8 @@ function Donut({ parts, fmt }) {
   );
 }
 
-const REPORT_GROUPS = [['sales', 'Sales', ['sales', 'lines', 'products', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income']], ['stock', 'Stock', ['stock', 'losses']]];
-const VIEW_NAMES = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', losses: 'Stock losses' };
+const REPORT_GROUPS = [['sales', 'Sales', ['sales', 'lines', 'products', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income', 'balance', 'cashflow']], ['stock', 'Stock', ['stock', 'losses']]];
+const VIEW_NAMES = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
 
 export default function Reports() {
   const { db: localDb, syncCfg, products, fmt, batchesOf, can } = useStore();
@@ -50,7 +54,7 @@ export default function Reports() {
   const full = can('reports'); // otherwise 'reports.lines' only (e.g. cashiers): just the Sales lines tab, no profit
   const [tab, setTab] = useState(full ? location.state?.tab || 'sales' : 'lines');
   const pageRef = useRef(null);
-  const TAB_NAMES = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement', losses: 'Stock losses' };
+  const TAB_NAMES = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
   const [from, setFrom] = useState(location.state?.from || today().slice(0, 8) + '01');
   const [to, setTo] = useState(location.state?.to || today());
   // stage 4 of the faster sync: dates before this device's window come from the cloud (src/history.js)
@@ -106,18 +110,18 @@ export default function Reports() {
   // what the figures cover, said in words on the page and on the PDF (the report itself is unchanged)
   const multi = db.branches.length > 1;
   const branchWords = !multi ? '' : branch === 'all' ? 'All branches' : db.branches.find((b) => b.id === branch)?.name || 'Main branch';
-  const scopeWords = [branchWords, tab === 'stock' ? `As at ${showDate(new Date())} (this device's branch stock)` : `${from} to ${to}`].filter(Boolean).join(' · ');
+  const scopeWords = [branchWords, ['stock', 'balance'].includes(tab) ? `As at ${showDate(new Date())} (this device's branch stock)` : `${from} to ${to}`].filter(Boolean).join(' · ');
   // expenses are kept for the whole pharmacy (no branch): a branch's report counts them under the main branch only
   const expenseNote = multi && branch !== 'all' && ['expenses', 'income'].includes(tab)
     ? (branch === MAIN_BRANCH ? 'Expenses are recorded for the whole pharmacy, not per branch; all of them are counted under the main branch.' : 'Expenses are recorded for the whole pharmacy, not per branch, so none are counted for this branch. Choose All branches or the main branch to see them.')
     : '';
-  const DEFS = { sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.', losses: 'Counts, adjustments, inventory edits and expired write-offs, at cost; shrinkage is the net loss as a share of the cost of sales.' };
+  const DEFS = { sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', balance: 'What the pharmacy owns and owes today, for the whole pharmacy; stock is this device\'s branch, at cost.', cashflow: 'Money that came in and went out of the cash drawer and banks, for the whole pharmacy; moves between your own accounts are left out.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.', losses: 'Counts, adjustments, inventory edits and expired write-offs, at cost; shrinkage is the net loss as a share of the cost of sales.' };
 
 
   return (
     <div className="page" ref={pageRef}>
       {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
-      <div className="page-head"><h1>Reports</h1><div className="row gap wrap">{tab !== 'stock' && Range}{tab !== 'lines' && <PdfButton target={pageRef} title={TAB_NAMES[tab]} subtitle={scopeWords} />}</div></div>
+      <div className="page-head"><h1>Reports</h1><div className="row gap wrap">{!['stock', 'balance'].includes(tab) && Range}{tab !== 'lines' && <PdfButton target={pageRef} title={TAB_NAMES[tab]} subtitle={scopeWords} />}</div></div>
       {full && <PageTip id="reports" title="Reading your figures">Pick the dates at the top right. Profit &amp; margins shows what each medicine earns and lists prices below your target margin; every table exports to PDF or CSV.</PageTip>}
       {/* nine reports in three groups (the owner's choice, 2026-11-15): Sales, Money and Stock, each with its views */}
       {/* 1.16.0 (the owner's clean-up): the groups and their reports on one row; no shortcut cards (the menu has them) */}
@@ -260,6 +264,8 @@ export default function Reports() {
         );
       })()}
 
+      {tab === 'balance' && <BalanceSheet />}
+      {tab === 'cashflow' && <CashFlow from={from} to={to} />}
       {tab === 'losses' && <LossReport db={db} from={from} to={to} branch={branch} fmt={fmt} />}
       {tab === 'profit' && <ProfitReport sales={sales} />}
       {tab === 'income' && (
@@ -279,6 +285,69 @@ export default function Reports() {
           </tbody></table>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Balance sheet as at today (src/statements.js): cash and banks, stock at cost, who owes us, whom we owe */
+function BalanceSheet() {
+  const { db, products, batchesOf, fmt } = useStore();
+  const bs = useMemo(() => {
+    const sums = windowSums(db);
+    const named = (list, amount) => list.map((x) => ({ name: x.name || x.lender || 'Unnamed', amount: amount(x) }));
+    return balanceSheet({
+      banks: db.banks, balances: accountBalances(db), stock: stockValue(products.filter((p) => p.stock > 0), batchesOf),
+      debtors: named(db.customers, (c) => customerBalance(db, c.id)), insurers: named(db.insurers || [], (i) => insurerBalance(db.sales, db.payments, i.id, sums)),
+      creditors: named(db.suppliers, (x) => supplierBalance(db, x.id)), loans: named(db.loans, (l) => loanBalance(db, l).balance),
+    });
+  }, [db, products, batchesOf]);
+  const group = (g) => [
+    <tr key={g.key} className="sub"><td>{g.label}</td><td className="num">{fmt(g.total)}</td></tr>,
+    ...g.rows.slice(0, 12).map((r, i) => <tr key={g.key + i}><td className="indent">{r.name}</td><td className="num muted">{fmt(r.amount)}</td></tr>),
+    ...(g.rows.length > 12 ? [<tr key={g.key + '-more'}><td className="indent muted">…and {g.rows.length - 12} more</td><td /></tr>] : []),
+  ];
+  return (
+    <div className="card statement">
+      <h3>Balance sheet · as at {showDate(new Date())}</h3>
+      <table><tbody>
+        <tr><td><strong>What the pharmacy owns</strong></td><td /></tr>
+        {bs.assets.flatMap(group)}
+        <tr className="grand"><td>Total assets</td><td className="num">{fmt(bs.totalAssets)}</td></tr>
+        <tr><td><strong>What the pharmacy owes</strong></td><td /></tr>
+        {bs.liabilities.flatMap(group)}
+        <tr className="grand"><td>Total liabilities</td><td className="num">{fmt(bs.totalLiabilities)}</td></tr>
+        <tr className="grand"><td>Owner&apos;s equity (assets less liabilities)</td><td className="num">{fmt(bs.equity)}</td></tr>
+        {bs.expiredStock > 0 && <tr><td className="muted">Expired stock still on the shelves, not counted above</td><td className="num muted">{fmt(bs.expiredStock)}</td></tr>}
+      </tbody></table>
+      <p className="muted small">Worked out from your records: banks and the cash drawer (Finance), stock at cost, debtors, insurers, creditors and loans. Tax collected that is still to be paid to URA is not shown.</p>
+    </div>
+  );
+}
+
+/** Cash flow statement for the chosen dates (src/statements.js) */
+function CashFlow({ from, to }) {
+  const { db, fmt } = useStore();
+  const cf = useMemo(() => {
+    const now = Object.values(accountBalances(db)).reduce((a, v) => a + (Number(v) || 0), 0);
+    return cashFlow(ledger(db), { from, to, closingNow: now });
+  }, [db, from, to]);
+  const lines = (rows) => rows.map((r) => <tr key={r.label}><td className="indent">{r.label}</td><td className="num">{r.amount < 0 ? `(${fmt(-r.amount)})` : fmt(r.amount)}</td></tr>);
+  const money = (v) => (v < 0 ? `(${fmt(-v)})` : fmt(v));
+  return (
+    <div className="card statement">
+      <h3>Cash flow statement · {from} to {to}</h3>
+      <table><tbody>
+        <tr><td>Cash and bank at the start</td><td className="num">{money(cf.opening)}</td></tr>
+        <tr><td><strong>Running the pharmacy</strong></td><td /></tr>
+        {lines(cf.operating)}
+        <tr className="sub"><td>Net cash from running the pharmacy</td><td className="num">{money(cf.operatingTotal)}</td></tr>
+        <tr><td><strong>Borrowing and repaying</strong></td><td /></tr>
+        {lines(cf.financing)}
+        <tr className="sub"><td>Net cash from loans</td><td className="num">{money(cf.financingTotal)}</td></tr>
+        <tr className="sub"><td>Change in cash and bank</td><td className="num">{money(cf.net)}</td></tr>
+        <tr className="grand"><td>Cash and bank at the end</td><td className="num">{money(cf.closing)}</td></tr>
+      </tbody></table>
+      <p className="muted small">Figures in brackets went out. Deposits, withdrawals and transfers between your own accounts are left out, because the money stays in the pharmacy.</p>
     </div>
   );
 }

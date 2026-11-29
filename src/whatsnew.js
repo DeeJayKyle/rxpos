@@ -2,9 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.28.0',
+  version: '1.29.0',
   items: [
-    { text: 'Themes are grouped by colour again, with 16 favourites back: open the palette at the top', to: '/' },
+    { text: 'Get help: WhatsApp support and answers to common questions', to: '/help' },
+    { text: 'Balance sheet and cash flow statement in Reports → Money', to: '/reports' },
+    { text: 'The evening summary can come by SMS: add phones in Settings → Alerts', to: '/settings' },
   ],
 };
 
