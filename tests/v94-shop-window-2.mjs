@@ -103,7 +103,7 @@ check('Settings: every list downloadable as a spreadsheet', await ada.evaluate((
 const w = await (await b.createBrowserContext()).newPage();
 w.on('pageerror', (e) => errors.push(e.message));
 await w.evaluateOnNewDocument(() => sessionStorage.setItem('rxpos-test-welcome', '1'));
-for (const [h, re] of [['features', /Everything RxPOS does/], ['guide', /Help guide for the counter/], ['articles', /Articles for pharmacy owners/], ['articles/nda-inspection-checklist', /NDA inspection/], ['moving', /Moving to RxPOS/]]) {
+for (const [h, re] of [['features', /Everything RxPOS does/], ['guide', /Help guide for the counter/], ['articles', /The RxPOS blog for pharmacy owners/], ['articles/mobile-money-at-the-counter', /Mobile money at the counter/], ['videos', /See RxPOS at work[\s\S]*Make a sale in seconds/], ['downloads', /Download RxPOS[\s\S]*Windows 10 or 11[\s\S]*Android 6.0/], ['articles/nda-inspection-checklist', /NDA inspection/], ['moving', /Moving to RxPOS/]]) {
   await w.goto(base + '/#/learn/' + h, { waitUntil: 'networkidle2' }); await wait(500);
   check(`website page #/learn/${h}`, re.test(await w.evaluate(() => document.querySelector('.front-page main')?.innerText || '')) && !(await w.$('input[type=password]')));
 }
