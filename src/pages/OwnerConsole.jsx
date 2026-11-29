@@ -12,6 +12,7 @@ import { isWeb } from '../platform.js';
 import { THEMES, currentThemeId } from '../themes.js';
 import { PHARMACY_FIELDS, pharmacyDefaults } from '../pharmacy-settings.js';
 import { PasswordInput } from '../password.jsx';
+import { DateInput } from '../fields.jsx';
 import AiSystemDoctor from '../components/AiSystemDoctor.jsx';
 import { showDate, showDateTime, dateLocale } from '../showdate.js';
 
@@ -607,7 +608,7 @@ function PlanCard({ t, busy, onSave }) {
         <label className="field"><span>Price</span><input type="number" min={0} value={p.price || ''} onChange={(e) => setP({ ...p, price: Number(e.target.value) || 0 })} /></label>
         <label className="field"><span>Currency</span><input value={p.currency} maxLength={3} onChange={(e) => setP({ ...p, currency: e.target.value.toUpperCase() })} /></label>
         <label className="field"><span>Paid for</span><select value={p.period} onChange={set('period')}>{PLAN_PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-        <label className="field"><span>Paid until</span><input type="date" value={p.paidUntil} onChange={set('paidUntil')} /></label>
+        <label className="field"><span>Paid until</span><DateInput value={p.paidUntil} onChange={(v) => setP({ ...p, paidUntil: v })} /></label>
         <label className="field"><span>Reminders to (phone)</span><input type="tel" value={p.contactPhone} onChange={set('contactPhone')} placeholder="0772 123 456" /></label>
         <label className="field"><span>Reminders to (email)</span><input type="email" value={p.contactEmail} onChange={set('contactEmail')} /></label>
         <label className="field check"><input type="checkbox" checked={p.reminders !== false} onChange={set('reminders')} /><span>Send reminders</span></label>
