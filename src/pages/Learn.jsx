@@ -3,11 +3,11 @@
 // articles, and moving to RxPOS from books, Excel or another system. RxPOS's own words, checked against the README.
 // Nothing here reads or sends pharmacy data.
 // 29 Nov 2026 (the owner's picks from the poscream/ugapos review): a downloads page (#/learn/downloads) and the
-// articles as a blog with guides (#/learn/articles), each with a topic and reading time.
+// articles as a blog with guides (#/learn/articles), each with a topic and reading time. The side bar and menus that
+// lead here are in Welcome.jsx (NAV); "features" is shown at the foot of Welcome's Features page.
 import { ArrowRight, Check, Monitor, Smartphone, Globe, Download, Info, ScanBarcode, Printer, Camera, PlayCircle } from 'lucide-react';
 import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.js';
 
-export const LEARN_PAGES = [['features', 'All features'], ['downloads', 'Downloads'], ['guide', 'Help guide'], ['videos', 'How-to videos'], ['articles', 'Blog and guides'], ['moving', 'Moving to RxPOS']];
 
 const FEATURE_GROUPS = [
   ['At the counter', ['Retail (F2) and wholesale (F3) tills with barcode and phone-camera scanning, and full keyboard control', 'MTN MoMo and Airtel Money requests the customer approves on their phone; cash, card, bank, insurance with co-pay, credit and split payments', 'Sales on hold (Alt+H), and a printed slip with a code that any counter of the branch can open and charge', 'Sell by the tablet, strip or box, with stock kept in single units', 'Directions labels, clinical safety checks, allergies on the customer, in-stock alternatives with the same active ingredient', '58 or 80 mm receipts with a barcode, A4 invoices, proformas (F10), refunds back into the same batches', '"Customer asked: note it" when a medicine is out of stock or not stocked']],
@@ -96,7 +96,7 @@ const MOVING = [
   ['Your data stays yours', 'Every list can be downloaded as a spreadsheet at any time (Settings → Backup), and a full backup in one file.'],
 ];
 
-const demoLink = (label) => <a className="btn primary" href="#wl-contact" onClick={(e) => { e.preventDefault(); location.hash = ''; setTimeout(() => document.getElementById('wl-contact')?.scrollIntoView(), 50); }}>{label} <ArrowRight size={16} aria-hidden="true" /></a>;
+const demoLink = (label) => <a className="btn primary" href="#/learn/demo">{label} <ArrowRight size={16} aria-hidden="true" /></a>;
 function PostCard({ a }) {
   return <a className="wl-card learn-card blog-card" href={`#/learn/articles/${a[0]}`}><span className="wl-tag">{a[4]} · {readMins(a)} min read</span><h3>{a[1]}</h3><p>{a[2]}</p><span className="blog-read">Read <ArrowRight size={14} aria-hidden="true" /></span></a>;
 }
@@ -207,7 +207,8 @@ export default function Learn({ page }) {
   );
   return (
     <section className="wl-section learn" aria-labelledby="ln-title">
-      <h1 id="ln-title">Everything RxPOS does</h1>
+      <p className="wl-kicker">The full list</p>
+      <h2 id="ln-title">Everything RxPOS does</h2>
       <p className="wl-lead">Grouped by the job it helps with. All of it is in the apps today.</p>
       <div className="wl-grid">{FEATURE_GROUPS.map(([g, items]) => <article key={g} className="wl-card"><h3>{g}</h3><ul>{items.map((x) => <li key={x}>{x}</li>)}</ul></article>)}</div>
     </section>

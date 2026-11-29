@@ -30,10 +30,25 @@ let p = await page();
 await p.goto(base + '/', { waitUntil: 'networkidle2' }); await wait(800);
 const front = await p.evaluate(() => document.querySelector('.front-page')?.innerText || '');
 check('the home address shows the front page, not the sign-in form', !!front && !(await p.$('input[type=password]')), front.slice(0, 120));
-check('…what RxPOS does for a pharmacy: 8 features, the steps, the apps and questions', await p.evaluate(() => document.querySelectorAll('.wl-card').length === 8 && document.querySelectorAll('.wl-steps li').length === 3 && document.querySelectorAll('.wl-faq details').length >= 6 && !!document.querySelector('.front-page .app-downloads')));
-check('…the starting price, the phone number and WhatsApp, and "Book a free demo" (29 Nov 2026 redesign)', await p.evaluate(() => { const t = document.querySelector('.front-page').innerText; return /UGX 500,000\s*\/ year/.test(t) && !/month/.test(document.querySelector(".wl-price").innerText) && /\+256 777 224809/.test(t) && !!document.querySelector('.front-page a[href^="https://wa.me/256777224809"]') && /Book a free demo/.test(t); }));
-check('…the real screens are shown (the first one has loaded)', await p.evaluate(() => { const imgs = [...document.querySelectorAll('.front-page img')]; return imgs.length >= 3 && imgs[0].complete && imgs[0].naturalWidth > 0; }));
+check('…only a top bar (29 Nov 2026, the owner\'s pick): no side bar, and the Product and Learn menus, Pricing and search reach every page', await p.evaluate(() => { const menus = document.querySelectorAll('.wl-menu-btn'); return getComputedStyle(document.querySelector('.wl-side')).visibility === 'hidden' && menus.length === 2 && !!document.querySelector('.wl-menu-link[href="#/learn/pricing"]') && !!document.querySelector('.wl-top .wl-search input'); }));
+check('…the home is a short dashboard: figures, tiles to the pages, the latest guides, questions', await p.evaluate(() => document.querySelectorAll('.wl-proof li').length === 4 && document.querySelectorAll('.wl-tile').length === 4 && document.querySelectorAll('.wl-list li').length === 3 && document.querySelectorAll('.wl-faq details').length >= 3));
+check('…the starting price, the phone number and WhatsApp, and "Book a free demo"', await p.evaluate(() => { const t = document.querySelector('.front-page').innerText; return /UGX 500,000\s*\/ year/.test(t) && !/month/.test(document.querySelector('.wl-price-mini').innerText) && /\+256 777 224809/.test(t) && !!document.querySelector('.front-page a[href^="https://wa.me/256777224809"]') && /Book a free demo/.test(t) && document.querySelector('.wl-top-demo')?.getAttribute('href') === '#/learn/demo'; }));
+check('…a real screen is shown (and has loaded)', await p.evaluate(() => { const img = document.querySelector('.front-page img'); return !!img && img.complete && img.naturalWidth > 0; }));
 check('…search engines and link previews get a description and title (no inline script: the CSP forbids it)', await p.evaluate(() => /pharmacy/i.test(document.querySelector('meta[name=description]')?.content || '') && /RxPOS/.test(document.querySelector('meta[property="og:title"]')?.content || '') && !!document.querySelector('link[rel=canonical]')));
+await p.evaluate(() => document.querySelector('.wl-menu-btn').click()); await wait(300);
+check('the Product menu drops down with its pages', await p.evaluate(() => { const t = document.querySelector('.wl-drop')?.innerText || ''; return /Features/.test(t) && /How it works/.test(t) && /Devices and downloads/.test(t) && /Book a free demo/.test(t); }));
+await p.evaluate(() => document.querySelectorAll('.wl-menu-btn')[1].click()); await wait(300);
+check('…and the Learn menu (one open at a time) with the videos, blog, help guide, questions and moving', await p.evaluate(() => { const d = document.querySelectorAll('.wl-drop'); const t = d[0]?.innerText || ''; return d.length === 1 && ['How-to videos', 'Blog and guides', 'Help guide', 'Questions', 'Moving to RxPOS'].every((x) => t.includes(x)); }));
+await p.evaluate(() => document.querySelectorAll('.wl-menu-btn')[0].click()); await wait(300);
+await p.evaluate(() => [...document.querySelectorAll('.wl-drop a')].find((a) => /Features/.test(a.textContent)).click()); await wait(600);
+check('…and opens the Features page: 8 features, the real screens and the full list', await p.evaluate(() => location.hash === '#/learn/features' && !document.querySelector('.wl-drop') && document.querySelectorAll('#wl-features .wl-card').length === 8 && /Everything RxPOS does/.test(document.querySelector('.wl-body').innerText) && document.querySelector('.wl-menu.on .wl-menu-btn')?.textContent === 'Product'));
+await p.type('.wl-search input', 'mobile money'); await wait(300);
+check('search finds the mobile money guide', await p.evaluate(() => [...document.querySelectorAll('.wl-search-hits a')].some((a) => a.getAttribute('href') === '#/learn/articles/mobile-money-at-the-counter')));
+for (const [h, fn, n] of [['how-it-works', () => document.querySelectorAll('.wl-steps li').length === 3, 'How it works: the 3 steps'], ['pricing', () => /UGX 500,000\s*\/ year/.test(document.querySelector('.wl-price').innerText) && !/month/.test(document.querySelector('.wl-price').innerText), 'Pricing: from UGX 500,000 a year'], ['faq', () => document.querySelectorAll('.wl-faq details').length >= 8, 'Questions: every question']]) {
+  await p.evaluate((x) => { location.hash = '#/learn/' + x; }, h); await wait(600);
+  check(n, await p.evaluate(fn));
+}
+await p.evaluate(() => { location.hash = '#/learn/demo'; }); await wait(600);
 await p.type('.wl-form input[autocomplete=name]', 'Grace Test');
 await p.type('.wl-form input[autocomplete=organization]', 'Sample Hill Pharmacy');
 await p.type('.wl-form input[type=tel]', '0772 000 111');
@@ -53,6 +68,8 @@ await p.close();
 p = await page(390, 844);
 await p.goto(base + '/', { waitUntil: 'networkidle2' }); await wait(800);
 check('the front page fits a phone (no sideways scroll)', await p.evaluate(() => !!document.querySelector('.front-page') && document.documentElement.scrollWidth <= innerWidth + 1));
+await p.evaluate(() => document.querySelector('.wl-burger').click()); await wait(400);
+check('…the side bar slides in from the menu button, and a page link closes it', await p.evaluate(() => document.querySelector('.wl-side').getBoundingClientRect().left >= 0) && await p.evaluate(() => { document.querySelector('.wl-side-nav a[href="#/learn/pricing"]').click(); return true; }) && await until(p, () => location.hash === '#/learn/pricing' && document.querySelector('.wl-side').getBoundingClientRect().right <= 0, 3000));
 await p.close();
 // an app colour theme left in this browser (dark, here) never makes the front page's text dark on dark
 p = await page(1280, 860);
