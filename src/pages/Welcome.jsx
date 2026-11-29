@@ -18,7 +18,7 @@ import phoneShot from '../assets/site/phone-inventory.webp';
 
 /** How to reach RxPOS (the owner's number, 29 Nov 2026), for calls and WhatsApp */
 export const CONTACT = { phone: '+256 777 224809', tel: '+256777224809', whatsapp: 'https://wa.me/256777224809?text=' + encodeURIComponent('Hello RxPOS, I would like a demo for my pharmacy.') };
-/** The starting price shown on the front page (the owner's figure, 29 Nov 2026) */
+/** The starting price shown on the front page, per year (the owner's figure, 29 Nov 2026) */
 export const PRICE_FROM = 'UGX 500,000';
 
 /** The front page shows on the live site's home address only (tests and other hosts keep opening on sign-in, unless
@@ -62,7 +62,7 @@ export const FAQ = [
   ['Can we move from Excel or another system?', 'Yes. Import your medicine list from Excel or CSV with column matching, or start from the built-in catalog, and bring your customers and suppliers across.'],
   ['What do we need?', 'A Windows PC or an Android phone or tablet. A barcode scanner and a receipt printer help but are not required; scanning with the phone camera works too.'],
   ['Who can see our data?', 'Your staff, with what their role allows. You can export your sales, stock and reports to Excel or CSV at any time.'],
-  ['What does it cost?', `From ${PRICE_FROM} a month, depending on how many branches and counters you have. Setting up, loading your medicines and showing your team how are included. Book a free demo and we will give you an exact price.`],
+  ['What does it cost?', `From ${PRICE_FROM} a year, depending on how many branches and counters you have. Setting up, loading your medicines and showing your team how are included. Book a free demo and we will give you an exact price.`],
   ['How do we get help?', `Call or WhatsApp us on ${CONTACT.phone}, or use the form on this page. Each device can also send a private error report to us, without personal data.`],
 ];
 
@@ -218,7 +218,7 @@ export default function Welcome({ onSignIn, page = '' }) {
               </div>
               <div className="wl-price-card">
                 <p className="wl-tag">Starting from</p>
-                <p className="wl-amount">{PRICE_FROM}<small> / month</small></p>
+                <p className="wl-amount">{PRICE_FROM}<small> / year</small></p>
                 <ul>{PRICE_INCLUDES.map((t) => <li key={t}><Check size={16} aria-hidden="true" />{t}</li>)}</ul>
                 {demo('Get my exact price', 'btn primary block')}
               </div>
