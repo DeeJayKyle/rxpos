@@ -4,14 +4,15 @@ import { MessageCircle,
   LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical,
   Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins,
   ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Sun, Moon, Menu, LogOut, ChevronDown,
-  BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
+  BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
   Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, SlidersHorizontal,
 } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.js';
 import { endRenewal } from './session.js';
 import { useTabOrder } from './tablekit.jsx';
 import { LayoutSync } from './layoutsync.jsx';
-import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts } from './store.jsx';
+import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts, localDate } from './store.jsx';
+import { planState, planLine } from './plan.js';
 import { askText, ask, toast } from './feedback.jsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.js';
 import Auth from './pages/Auth.jsx';
@@ -106,6 +107,7 @@ const P = {
   Returns: page(() => import('./pages/Returns.jsx')),
   Controlled: page(() => import('./pages/Controlled.jsx')),
   Device: page(() => import('./pages/Device.jsx')),
+  Help: page(() => import('./pages/Help.jsx')),
 };
 
 // [path, label, Icon, shortcut, badge, element, permission, feature]
@@ -177,6 +179,7 @@ const NAV = [
     ['/settings', 'Settings', SettingsIcon, null, null, <P.Settings />, 'settings.manage'],
     ['/users', 'Users & Roles', UserCog, null, null, <P.Users />, 'users.manage'],
     ['/device', 'This Device & Updates', MonitorSmartphone, null, 'update', <P.Device />],
+    ['/help', 'Get help', LifeBuoy, null, null, <P.Help />],
   ] },
 ];
 
@@ -325,6 +328,27 @@ function ThemePicker({ theme, setTheme, mode, setMode }) {
 
 /** F4 (UI batch 3): a slim banner under the top bar while offline ("Offline · 3 changes waiting to send"), which turns
  *  green ("All sent") for 3 s once the internet is back and everything has gone */
+/** The RxPOS plan's renewal, for those who manage the pharmacy (src/plan.js): from 30 days before the paid-until date.
+ *  It only reminds; nothing is locked. "Later" hides it until tomorrow on this device. */
+function PlanNotice() {
+  const { db, can } = useStore();
+  const plan = db.license?.[0]?.plan;
+  const day = localDate();
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('rxpos.planNotice') === day; } catch { return false; } });
+  if (!plan || hidden || !can('settings.manage')) return null;
+  const { state } = planState(plan, day);
+  if (!['due', 'grace', 'overdue'].includes(state)) return null;
+  const later = () => { try { localStorage.setItem('rxpos.planNotice', day); } catch {} setHidden(true); };
+  return (
+    <div className={'plan-notice ' + state} role="status">
+      <CalendarClock size={18} aria-hidden="true" />
+      <span className="grow">{planLine(plan, day)}</span>
+      <NavLink className="btn sm ghost" to="/help">Contact support</NavLink>
+      <button type="button" className="btn sm ghost" onClick={later}>Later</button>
+    </div>
+  );
+}
+
 function OfflineBanner() {
   const online = useOnline();
   const { pending = 0, syncStatus } = useSyncState() || {};
@@ -850,6 +874,7 @@ function Shell() {
           const content = (
             <main className="content" ref={contentRef} data-page={here} onContextMenu={openPageMenu}>
               <HubTabs groups={groups} here={here} />
+              {!here.startsWith('/pos') && <PlanNotice />}
               <LayoutSync />
               <Suspense fallback={<PageSkeleton />}>
                 <Routes>
