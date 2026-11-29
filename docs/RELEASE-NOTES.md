@@ -1,7 +1,19 @@
 # RxPOS release notes
 
-## Next release
+## RxPOS 1.31.0 · November 2026 (VAT per item, EFRIS receipts, Mobile Money never lost, calls, loyalty, no lock screen)
 
+- **VAT per item**: each medicine is standard, zero-rated or exempt (a pharmacy default for unclassified ones, standard
+  so no total changes until you classify). Receipts, Reports and the emailed summary show VAT by category.
+- **Mobile Money never lost**: every MTN / Airtel request is kept in the cloud with the basket, and settled by the
+  till, the network's callback or a 5-minute check. A payment that came in with no sale shows on every till, and a
+  person records the sale from the saved basket or marks it handled.
+- **Calls**: a call rings closed Android apps by push; a failed call says why and offers WhatsApp or a phone call.
+- **Loyalty points and vouchers**: registered clients earn points on what they pay and spend them at the till; vouchers
+  with a code, value and expiry, used once. The owner sets the rates or turns it off.
+- **No lock screen** (the owner's choice): the till no longer locks itself, Ctrl+Shift+L and Control Centre's Lock
+  the till are gone, and "Remember me" opens straight in. The quick PIN still signs in.
+- **Idle sign-out** (Settings → Alerts & storage → Idle sign-out, Off until set, 15 minutes to 4 hours): a shared till
+  signs itself out when nobody uses it, never during a sale or while a dialog is open.
 - **URA EFRIS fiscal receipts** (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the
   receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made
   offline is fiscalised when its till is back online. A refund becomes a credit note application; its number appears
