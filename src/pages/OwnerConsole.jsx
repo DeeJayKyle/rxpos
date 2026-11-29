@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, Plus, RefreshCw, KeyRound, PauseCircle, PlayCircle, Eraser, Copy, Smartphone, LogOut, Building2, ArrowLeft, Users,
-  Trash2, Download, Upload, Globe, Pencil, Search, ShieldAlert, MessageCircle, ExternalLink, Wand2, Eye, UserCog, Mail, LockKeyhole } from 'lucide-react';
+  Trash2, Download, Upload, Globe, Pencil, Search, ShieldAlert, MessageCircle, ExternalLink, Wand2, Eye, UserCog, Mail, LockKeyhole, CalendarClock, LifeBuoy } from 'lucide-react';
+import { PLAN_PERIODS, cleanPlan, planState, planLine } from '../plan.js';
 import { FEATURES, DEFAULT_FEATURES, DEFAULT_ROLES } from '../access.js';
 import { ownerApi, cleanUrl, cloudUrl, whatsappLink, ownerAuthConfig, ownerLogin, ownerGoogleLogin } from '../cloud.js';
 import { Modal, Empty, Stat, Tabs } from '../ui.jsx';
@@ -32,6 +33,7 @@ export default function OwnerConsole() {
   const [creating, setCreating] = useState(null);
   const [created, setCreated] = useState(null);
   const [account, setAccount] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
 
   const api = (path, body) => ownerApi(url, ownerKey, path, body);
   const signOut = () => { try { sessionStorage.removeItem(KEY); } catch {} setOwnerKey(''); setTenants(null); setOpen(null); };
@@ -82,8 +84,9 @@ export default function OwnerConsole() {
   const active = tenants?.filter((t) => t.status === 'active').length || 0;
   return (
     <div className="owner">
-      <OwnerBar busy={busy} onRefresh={() => load()} onLock={signOut}><button className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><a className="btn ghost" href="/sign-in" title="The new RxPOS app (rxposug.com)"><ExternalLink size={16} />New RxPOS app</a></OwnerBar>
+      <OwnerBar busy={busy} onRefresh={() => load()} onLock={signOut}><button className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button><a className="btn ghost" href="/sign-in" title="The new RxPOS app (rxposug.com)"><ExternalLink size={16} />New RxPOS app</a></OwnerBar>
       {account && <OwnerAccount api={api} onClose={() => setAccount(false)} />}
+      {supportOpen && <SupportDetails api={api} onClose={() => setSupportOpen(false)} />}
       <div className="page">
         <div className="page-head">
           <div><h1>Client pharmacies</h1><div className="sub">Each pharmacy has its own web address, data, staff, branches, features and payment keys.</div></div>
@@ -94,6 +97,7 @@ export default function OwnerConsole() {
           <Stat label="Active" value={active} tone="violet" />
           <Stat label="Suspended" value={(tenants?.length || 0) - active} tone="red" />
           <Stat label="Staff accounts" value={tenants?.reduce((a, t) => a + t.stats.users, 0) ?? '…'} icon={Users} />
+          <Stat label="Renewals due" value={tenants?.filter((t) => ['due', 'grace', 'overdue'].includes(planState(t.plan, today()).state)).length ?? '…'} sub="within 30 days or overdue" icon={CalendarClock} tone="amber" />
         </div>
         <div className="branch-grid">
           {tenants?.map((t) => (
@@ -105,6 +109,7 @@ export default function OwnerConsole() {
               <div className="kv"><span>Sales recorded</span><strong>{t.stats.sales.toLocaleString()}</strong></div>
               {t.stats.anomalies > 0 && <div className="kv" title="Sales the cloud found something wrong with (not yet marked checked in the pharmacy)"><span>Sales to check</span><strong className="warn-text"><b>{t.stats.anomalies.toLocaleString()}</b></strong></div>}
               <div className="kv"><span>Last activity</span><strong>{t.stats.lastActivity ? new Date(t.stats.lastActivity).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</strong></div>
+              {t.plan?.paidUntil && (() => { const st = planState(t.plan, today()); return <div className="kv"><span>{t.plan.name || 'Plan'} · paid until</span><strong className={['grace', 'overdue'].includes(st.state) ? 'warn-text' : ''}>{t.plan.paidUntil}{st.daysLeft < 0 ? ` (${-st.daysLeft} days over)` : st.state === 'due' ? ` (${st.daysLeft} days)` : ''}</strong></div>; })()}
               {t.notes && <p className="muted small">{t.notes}</p>}
               <button className="btn sm primary">Manage <ArrowLeft size={14} className="flip-180" /></button>
             </div>
@@ -265,6 +270,8 @@ function TenantAdmin({ id, api, url, onBack }) {
             </form>
           </>
         )}
+
+        {tab === 'overview' && <PlanCard t={t} busy={busy} onSave={(plan) => doing(() => api('/tenants/' + t.id, { plan }), 'Plan saved. The pharmacy sees its renewal date at the next sync.')} />}
 
         {tab === 'brand' && <BrandingTab t={t} onSave={(branding, msg) => doing(() => api('/tenants/' + t.id, { branding }), msg)} busy={busy} />}
 
@@ -579,6 +586,62 @@ function OwnerSignIn({ url, onSignedIn }) {
 }
 
 /** Owner account: own password, and Google / GitHub accounts that can sign in (recovery) */
+/** A pharmacy's plan and paid-until date (src/plan.js). Reminders go out by email and SMS from 30 days before; nothing is
+ *  ever locked when a plan runs out. */
+function PlanCard({ t, busy, onSave }) {
+  const [p, setP] = useState(() => cleanPlan(t.plan || {}));
+  const set = (k) => (e) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const line = planLine(cleanPlan(p), today());
+  const extend = () => {
+    const base = p.paidUntil && p.paidUntil > today() ? p.paidUntil : today();
+    const d = new Date(base + 'T00:00:00Z');
+    if (p.period === 'month') d.setUTCMonth(d.getUTCMonth() + 1); else if (p.period === 'quarter') d.setUTCMonth(d.getUTCMonth() + 3); else d.setUTCFullYear(d.getUTCFullYear() + 1);
+    setP({ ...p, paidUntil: d.toISOString().slice(0, 10) });
+  };
+  return (
+    <form className="card" onSubmit={(e) => { e.preventDefault(); onSave(cleanPlan(p)); }}>
+      <h3><CalendarClock size={17} />Plan and renewal</h3>
+      <p className="muted small">Reminders go to the contact below 30, 14, 7, 3 and 1 days before, on the day, then weekly for 90 days, and you get a list of them each evening. The pharmacy&apos;s administrators also see a notice in the app. Nothing is ever locked or stopped when a plan runs out.</p>
+      <div className="form-grid">
+        <label className="field"><span>Plan name</span><input value={p.name} onChange={set('name')} placeholder="Pharmacy, Premium…" /></label>
+        <label className="field"><span>Price</span><input type="number" min={0} value={p.price || ''} onChange={(e) => setP({ ...p, price: Number(e.target.value) || 0 })} /></label>
+        <label className="field"><span>Currency</span><input value={p.currency} maxLength={3} onChange={(e) => setP({ ...p, currency: e.target.value.toUpperCase() })} /></label>
+        <label className="field"><span>Paid for</span><select value={p.period} onChange={set('period')}>{PLAN_PERIODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label className="field"><span>Paid until</span><input type="date" value={p.paidUntil} onChange={set('paidUntil')} /></label>
+        <label className="field"><span>Reminders to (phone)</span><input type="tel" value={p.contactPhone} onChange={set('contactPhone')} placeholder="0772 123 456" /></label>
+        <label className="field"><span>Reminders to (email)</span><input type="email" value={p.contactEmail} onChange={set('contactEmail')} /></label>
+        <label className="field check"><input type="checkbox" checked={p.reminders !== false} onChange={set('reminders')} /><span>Send reminders</span></label>
+      </div>
+      {line && <p className="small">{line}</p>}
+      <div className="form-actions"><button type="button" className="btn ghost" onClick={extend}>Paid: add {PLAN_PERIODS.find(([k]) => k === p.period)?.[1]}</button><button className="btn primary" disabled={busy}>Save plan</button></div>
+    </form>
+  );
+}
+
+/** The support phone, email and hours every pharmacy sees in Get help and in renewal reminders (worker/plans.js) */
+function SupportDetails({ api, onClose }) {
+  const [s, setS] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api('/support').then((j) => setS(j.support)).catch((e) => toast(e.message, 'error')); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async (e) => { e.preventDefault(); setBusy(true); try { const j = await api('/support', s); setS(j.support); toast('Support details saved. Every pharmacy sees them in Get help.'); onClose(); } catch (err) { toast(err.message, 'error'); } finally { setBusy(false); } };
+  return (
+    <Modal title="Support details" onClose={onClose}>
+      {!s ? <div className="skeleton" /> : (
+        <form onSubmit={save}>
+          <p className="muted small">Shown to every pharmacy in Get help (WhatsApp, call, email) and in renewal reminders. Anyone can read them, so add only what you would print on a card.</p>
+          <div className="form-grid">
+            <label className="field"><span>Phone and WhatsApp</span><input type="tel" value={s.phone} onChange={(e) => setS({ ...s, phone: e.target.value })} placeholder="+256 7XX XXX XXX" /></label>
+            <label className="field"><span>Email</span><input type="email" value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })} /></label>
+            <label className="field full"><span>Opening hours</span><input value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} placeholder="Mon to Sat, 8 am to 8 pm" /></label>
+            <label className="field check full"><input type="checkbox" checked={s.remote !== false} onChange={(e) => setS({ ...s, remote: e.target.checked })} /><span>Show how to let support see the screen (AnyDesk)</span></label>
+          </div>
+          <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
 function OwnerAccount({ api, onClose }) {
   const [a, setA] = useState(null);
   const [pw, setPw] = useState({ current: '', password: '', confirm: '' });

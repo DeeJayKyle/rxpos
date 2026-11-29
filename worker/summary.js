@@ -110,13 +110,32 @@ export async function attention(db, tenant, day) {
   };
 }
 
+/** The SMS version (29 Nov 2026, from the UgaPOS review): the few figures an owner reads on a phone, in at most two SMS
+ *  parts (306 characters), so it costs little to send every evening */
+export function summarySms(name, day, f, money) {
+  const parts = [`${name} ${day}`, `Sales ${money(f.total)} (${f.count})`, `Profit ${money(f.profit)}`, `Expenses ${money(f.expenses)}`, `Net ${money(f.net)}`];
+  if (f.refunds > 0) parts.push(`Refunds ${f.refunds}`);
+  if (f.credit > 0) parts.push(`On credit ${money(f.credit)}`);
+  if (f.lowStock?.length) parts.push(`Low stock ${f.lowStock.length}`);
+  if (f.expiring?.length) parts.push(`Expiring ${f.expiring.length}`);
+  if (f.handLoss?.value > 0) parts.push(`Stock taken off ${money(f.handLoss.value)}`);
+  let text = parts.join('. ') + '. RxPOS';
+  while (text.length > 306 && parts.length > 2) { parts.pop(); text = parts.join('. ') + '. RxPOS'; }
+  return text.slice(0, 306);
+}
+
+/** Phone numbers for the evening SMS (Settings → Alerts): at most 3, written any way (0772…, +256 772…) */
+export const summaryPhones = (settings) => String(settings.summaryPhones || '').split(/[,;]+/).map((x) => x.replace(/[^\d+]/g, ''))
+  .map((x) => (x.startsWith('+') ? x.slice(1) : x.startsWith('0') ? '256' + x.slice(1) : x)).filter((x) => /^\d{10,15}$/.test(x)).slice(0, 3);
+
 const fmtMoney = (settings) => (n) => `${settings.currency || 'UGX'} ${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
 
-/** Build (and unless dry, email) today's summary for every pharmacy that asked for it */
-export async function dailySummaries(env, { now = new Date(), dry = false, tenantId = null } = {}) {
+/** Build (and unless dry, email and SMS) today's summary for every pharmacy that asked for it.
+ *  sms(tenantRow, phones, text) → { sent, error } sends through that pharmacy's own SMS keys (worker/index.js). */
+export async function dailySummaries(env, { now = new Date(), dry = false, tenantId = null, sms = null } = {}) {
   const db = env.DB;
   const { day, startIso, endIso } = eatDay(now);
-  const tenants = (await db.prepare("SELECT id, name, status FROM tenants WHERE status IS NULL OR status = 'active'").all()).results.filter((t) => !tenantId || t.id === tenantId);
+  const tenants = (await db.prepare("SELECT id, name, status, secrets FROM tenants WHERE status IS NULL OR status = 'active'").all()).results.filter((t) => !tenantId || t.id === tenantId);
   const out = [];
   for (const t of tenants) {
     // 2026-11-17 audit: one pharmacy's bad record no longer stops every later pharmacy's email
@@ -124,7 +143,8 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
     const rec = async (table, id) => { const r = await db.prepare('SELECT rec FROM records WHERE tenant = ?1 AND t = ?2 AND id = ?3 AND deleted = 0').bind(t.id, table, id).first(); return r ? JSON.parse(r.rec || 'null') : null; };
     const settings = (await rec('settings', 'settings')) || {};
     const to = String(settings.summaryEmails || '').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
-    if (!to.length && !tenantId) continue;
+    const phones = summaryPhones(settings);
+    if (!to.length && !phones.length && !tenantId) continue;
     const rows = async (sql, ...args) => (await db.prepare(sql).bind(t.id, ...args).all()).results.map((r) => JSON.parse(r.rec || 'null')).filter(Boolean);
     const sales = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", startIso, endIso);
     const refunds = await rows(REFUNDS_SQL, startIso, endIso);
@@ -146,7 +166,13 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
         if (r.ok) sent++; else error = 'Brevo ' + r.status;
       }
     }
-    out.push({ tenant: t.id, day, to, sent, error, figures: f, text });
+    const smsText = summarySms(settings.name || t.name, day, f, fmtMoney(settings));
+    let smsSent = 0, smsError = '';
+    if (!dry && phones.length) {
+      if (!sms) smsError = 'SMS is not set up';
+      else { const r = await sms(t, phones, smsText).catch((e) => ({ sent: 0, error: e.message })); smsSent = r.sent || 0; smsError = r.error || ''; }
+    }
+    out.push({ tenant: t.id, day, to, sent, error, phones, smsSent, smsError, smsText, figures: f, text });
       } catch (e) { console.warn('scheduled job skipped a pharmacy', t.id, e.message); out.push({ tenant: t.id, error: e.message }); }
   }
   return out;

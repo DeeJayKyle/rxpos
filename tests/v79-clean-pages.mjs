@@ -52,7 +52,7 @@ for (const [w, h, tag] of [[1440, 900, ''], [390, 844, '-phone']]) {
   }
   await shot('reports' + tag);
   await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].find((x) => x.textContent === 'Money').click()); await wait(500);
-  if (!tag) check('…Money: purchases, expenses, profit, income statement', JSON.stringify(await views()) === JSON.stringify(['Purchase Report', 'Expenses Report', 'Profit & margins', 'Income Statement']), JSON.stringify(await views()));
+  if (!tag) check('…Money: purchases, expenses, profit, income statement, balance sheet, cash flow', JSON.stringify(await views()) === JSON.stringify(['Purchase Report', 'Expenses Report', 'Profit & margins', 'Income Statement', 'Balance sheet', 'Cash flow']), JSON.stringify(await views()));
   await shot('reports-money' + tag);
   await go('#/inventory');
   if (!tag) {

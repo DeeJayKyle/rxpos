@@ -1,7 +1,7 @@
 import { DateRange } from '../forms.jsx';
 import { useState, useMemo } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.js';
-import { CrudPage, Modal, RecordForm } from '../ui.jsx';
+import { CrudPage, Modal, RecordForm, PdfButton } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
 import { useStore, today, dayOf, uid, put, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.jsx';
 import { CASH, ledger, accountBalances, loanBalance } from '../finance.js';
@@ -224,6 +224,7 @@ export function CashBook() {
         <div className="row gap">
           <select aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>{db.banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <DateRange from={from} to={to} allowAll={false} onChange={(r) => { setFrom(r.from); setTo(r.to); }} />
+          <PdfButton title={`Cash book · ${bank?.name || 'Cash at hand'}`} subtitle={`${from} to ${to} · opening ${fmt(opening)}`} data={() => [{ head: ['Date', 'Description', 'Type', 'Money in', 'Money out', 'Balance'], numeric: [3, 4, 5], body: rows.map((e) => [showDate(e.date), e.desc, e.kind, e.in ? fmt(e.in) : '', e.out ? fmt(e.out) : '', fmt(e.bal)]), foot: ['Totals', '', '', fmt(rows.reduce((a, e) => a + e.in, 0)), fmt(rows.reduce((a, e) => a + e.out, 0)), fmt(rows.length ? rows[rows.length - 1].bal : opening)] }]} />
           <button className="btn ghost" onClick={() => downloadFile('cash-book.csv', toCSV(rows.map(({ date, desc, kind, in: i, out, bal: b }) => ({ date, description: desc, type: kind, in: i, out, balance: b }))), 'text/csv')}>Export CSV</button>
         </div>
       </div>

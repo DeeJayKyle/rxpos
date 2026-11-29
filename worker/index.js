@@ -23,6 +23,8 @@ import { scrubText, scrubPage } from './crashscrub.js';
 import { uptimeCheck } from './uptime.js';
 import { watchdog } from './watchdog.js';
 import { dailySummaries, morningLowStock } from './summary.js';
+import { planReminders, planOf, readSupport, saveSupport } from './plans.js';
+import { cleanPlan } from '../src/plan.js';
 import { scheduledReports } from './reports.js';
 import { dailyStockFor, toCsv } from './dailystock.js';
 import { clean as cleanInvoice, finish as finishInvoice } from './invoiceread.js';
@@ -167,10 +169,11 @@ function ensureSchema(db) {
     if (!have.has('records_users')) ddl.push("CREATE INDEX records_users ON records(tenant) WHERE t = 'users'");
     if (have.has('records_type')) ddl.push('DROP INDEX records_type'); // not worth its write cost
     if (!have.has('tenants')) ddl.push(`CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE, features TEXT NOT NULL DEFAULT '{}',
-      status TEXT NOT NULL DEFAULT 'active', secrets TEXT NOT NULL DEFAULT '{}', notes TEXT, created_at TEXT NOT NULL, slug TEXT, branding TEXT)`);
+      status TEXT NOT NULL DEFAULT 'active', secrets TEXT NOT NULL DEFAULT '{}', notes TEXT, created_at TEXT NOT NULL, slug TEXT, branding TEXT, plan TEXT)`);
     else {
       if (!/\bslug\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN slug TEXT');
       if (!/\bbranding\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN branding TEXT'); // logo and allowed themes, set by the owner
+      if (!/\bplan\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN plan TEXT'); // the plan and paid-until date, set by the owner (worker/plans.js)
     }
     if (!have.has('tenants_slug')) ddl.push('CREATE UNIQUE INDEX tenants_slug ON tenants(slug)');
     if (!have.has('client_errors')) ddl.push('CREATE TABLE client_errors (tenant TEXT NOT NULL, k TEXT NOT NULL, message TEXT, stack TEXT, page TEXT, build INTEGER, platform TEXT, kind TEXT, count INTEGER NOT NULL DEFAULT 1, devices INTEGER NOT NULL DEFAULT 1, first_at TEXT, last_at TEXT, PRIMARY KEY (tenant, k))'); // crash reports from devices (src/crash.js)
@@ -493,7 +496,7 @@ async function serverWrite(env, tenant, t, id, rec, deleted = false) {
     .bind(tenant, t + '|' + id, t, id, deleted ? null : JSON.stringify({ ...rec, id, updatedAt: at }), deleted ? 1 : 0, at).run();
 }
 const brandingOf = (t) => { try { return JSON.parse(t.branding || '{}'); } catch { return {}; } };
-const writeLicense = (env, t) => serverWrite(env, t.id, 'license', 'license', { tenant: t.id, name: t.name, status: t.status, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t) });
+const writeLicense = (env, t) => serverWrite(env, t.id, 'license', 'license', { tenant: t.id, name: t.name, status: t.status, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t), plan: planOf(t) });
 
 // ---------- login & password recovery ----------
 const MAX_FAILS = 5;
@@ -1383,6 +1386,24 @@ async function sendSms(env, { to, message }) {
   return json({ sent: recipients.filter((x) => /success/i.test(x.status)).length, recipients: recipients.map((x) => ({ number: x.number, status: x.status, cost: x.cost })) });
 }
 
+/** The evening summary's SMS (worker/summary.js): through each pharmacy's own Africa's Talking keys, counted in its hourly cap */
+const summarySmsSender = (env) => async (t, phones, message) => {
+  const penv = providerEnv(env, t);
+  if (!penv.AT_USERNAME || !penv.AT_API_KEY) return { sent: 0, error: 'SMS is not set up for this pharmacy yet' };
+  const units = phones.length * Math.max(1, Math.ceil(message.length / 153));
+  if (!(await takeHourly(env, '__sms__:' + t.id, SMS_PER_TENANT, units))) return { sent: 0, error: 'Too many messages this hour' };
+  const r = await (await sendSms(penv, { to: phones, message })).json().catch(() => ({}));
+  return { sent: r.sent || 0, error: r.error || '' };
+};
+
+/** Renewal reminders go out with the RxPOS owner's own SMS keys (the main secrets), never a pharmacy's */
+const ownerSmsSender = (env) => async (phone, message) => {
+  if (!env.AT_USERNAME || !env.AT_API_KEY) return { sent: 0, error: 'SMS is not set up' };
+  const to = String(phone).replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^0/, '256');
+  const r = await (await sendSms(env, { to, message })).json().catch(() => ({}));
+  return { sent: r.sent || 0, error: r.error || '' };
+};
+
 // ---------- owner console (vendor) ----------
 // Only the RxPOS owner (OWNER_KEY) creates pharmacies, their administrators and branches, sets their features and
 // web address, and can open, edit, export, import, reset or delete any pharmacy's data.
@@ -1444,6 +1465,11 @@ async function owner(env, req, url, body) {
     return json({ ok: true });
   }
   if (parts[0] === 'account') return ownerAccount(env, req, url, body || {}, { json });
+  // the support details shown in every pharmacy's Get help sheet and in renewal reminders (worker/plans.js)
+  if (parts[0] === 'support' && req.method === 'GET') return json({ support: await readSupport(db) });
+  if (parts[0] === 'support' && req.method === 'POST') return json({ support: await saveSupport(db, body || {}) });
+  // tonight's renewal reminders, without sending (preview)
+  if (parts[0] === 'renewals' && req.method === 'GET') return json({ reminders: await planReminders(env, { dry: true }) });
   if (parts[0] === 'uptime-test' && req.method === 'POST') return json(await uptimeCheck(env, { test: true, sync }));
   // stock review (27 Nov 2026): the weekly stock audit (.github/workflows/stock-audit.yml) emails its summary to the
   // owner through the same sender as every other alert. It reads nothing and writes no pharmacy data.
@@ -1456,7 +1482,7 @@ async function owner(env, req, url, body) {
   const view = async (t) => {
     const s = await db.prepare("SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches, SUM(t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0) anomalies FROM records WHERE tenant = ?1").bind(t.id).first();
     const secrets = JSON.parse(t.secrets || '{}');
-    return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
+    return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', plan: planOf(t), created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
       stats: { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, anomalies: s.anomalies || 0, lastActivity: s.last || null },
       payments: { mtn: t.id === MAIN ? mtn.enabled(env) : mtn.enabled(secrets), airtel: t.id === MAIN ? airtel.enabled(env) : airtel.enabled(secrets), sms: t.id === MAIN ? !!env.AT_API_KEY : !!secrets.AT_API_KEY } };
   };
@@ -1542,6 +1568,7 @@ async function owner(env, req, url, body) {
     const status = ['active', 'suspended'].includes(body.status) ? body.status : t.status;
     const features = body.features ? JSON.stringify({ ...JSON.parse(t.features || '{}'), ...body.features }) : t.features;
     const notes = body.notes != null ? String(body.notes).slice(0, 500) : t.notes;
+    const plan = body.plan !== undefined ? (body.plan ? JSON.stringify(cleanPlan(body.plan)) : null) : t.plan ?? null;
     let branding = brandingOf(t);
     if (body.branding) {
       const b = body.branding;
@@ -1557,7 +1584,7 @@ async function owner(env, req, url, body) {
       if (b.defaultTheme !== undefined) branding.defaultTheme = String(b.defaultTheme || '') || undefined;
       branding = JSON.parse(JSON.stringify(branding));
     }
-    await db.prepare('UPDATE tenants SET name = ?2, status = ?3, features = ?4, notes = ?5, slug = ?6, branding = ?7 WHERE id = ?1').bind(t.id, name, status, features, notes, slug, JSON.stringify(branding)).run();
+    await db.prepare('UPDATE tenants SET name = ?2, status = ?3, features = ?4, notes = ?5, slug = ?6, branding = ?7, plan = ?8 WHERE id = ?1').bind(t.id, name, status, features, notes, slug, JSON.stringify(branding), plan).run();
     const u = await tenantById(env, t.id);
     await writeLicense(env, u);
     if (pharmacySettings || name !== t.name) {
@@ -1717,8 +1744,8 @@ async function moveToTurso(env, req, body) {
   if (req.method === 'GET') return json({ d1: await count(src), turso: await count(dst), using: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
   if (body.step === 'tenants') {
     const { results } = await src.prepare('SELECT * FROM tenants').all();
-    await dst.batch(results.map((t) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
-      .bind(t.id, t.name, t.key_hash, t.features, t.status, t.secrets, t.notes, t.created_at, t.slug)));
+    await dst.batch(results.map((t) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
+      .bind(t.id, t.name, t.key_hash, t.features, t.status, t.secrets, t.notes, t.created_at, t.slug, t.branding ?? null, t.plan ?? null)));
     return json({ copied: results.length, done: true });
   }
   const after = Number(body.after) || 0;
@@ -2080,7 +2107,9 @@ export default {
       ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
       ctx.waitUntil(pruneSnapshots(withDatabase(env), epochOf).then((n) => console.log('ready-made downloads pruned', n)).catch((e) => console.log('snapshot prune failed', e.message)));
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
-      ctx.waitUntil(dailySummaries(withDatabase(env)).then((r) => console.log('daily summaries', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('daily summaries failed', e.message)));
+      ctx.waitUntil(dailySummaries(withDatabase(env), { sms: summarySmsSender(env) }).then((r) => console.log('daily summaries', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('daily summaries failed', e.message)));
+      // renewal reminders for pharmacies whose plan is due or overdue, by email and SMS, and the owner's list (worker/plans.js)
+      ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
       // and the scheduled Excel reports that are due today (worker/reports.js)
       ctx.waitUntil(scheduledReports(withDatabase(env)).then((r) => console.log('scheduled reports', r.map((x) => `${x.tenant}/${x.schedule}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('scheduled reports failed', e.message)));
       return;
@@ -2186,6 +2215,8 @@ export default {
       if (path === '/api/password/forgot' && req.method === 'POST') return await forgotPassword(env, body, clientIp(req));
       if (path === '/api/password/reset' && req.method === 'POST') return await resetPassword(env, body);
       if (path === '/api/contact' && req.method === 'POST') return await contactRequest(env, body, clientIp(req));
+      // public: the RxPOS provider's support phone, email and hours for the app's Get help sheet (no pharmacy data)
+      if (path === '/api/support' && req.method === 'GET') return json({ support: await readSupport(env.DB) });
       if (path === '/api/google-client') { const c = await getConfig(env.DB); return json({ clientId: c.google_client_id || null }); }
       if (path === '/api/password/google' && req.method === 'POST') return await resetWithGoogle(env, body);
       if (path.startsWith('/api/owner/')) return await owner(env, req, url, body);
@@ -2278,8 +2309,8 @@ export default {
       // Today's owner summary for this pharmacy: preview (GET) or email it now to the addresses in Settings (POST)
       if (path === '/api/summary') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'reports'))) return json({ error: 'Only staff who can see reports' }, 403);
-        const [r] = await dailySummaries(env, { tenantId: who.tenant, dry: req.method !== 'POST' });
-        return json(r ? { day: r.day, text: r.text, to: r.to, sent: r.sent, error: r.error } : { error: 'No pharmacy' }, r ? 200 : 404);
+        const [r] = await dailySummaries(env, { tenantId: who.tenant, dry: req.method !== 'POST', sms: summarySmsSender(env) });
+        return json(r ? { day: r.day, text: r.text, to: r.to, sent: r.sent, error: r.error, phones: r.phones, smsSent: r.smsSent, smsError: r.smsError, smsText: r.smsText } : { error: 'No pharmacy' }, r ? 200 : 404);
       }
       // A report schedule: preview what it would send (GET ?id=) or email it now (POST {id}), for its period up to today
       if (path === '/api/reports/send') {
