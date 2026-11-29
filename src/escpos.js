@@ -4,6 +4,7 @@
 import { kitContents } from './kits.js';
 import { rewardLines, pointsLine } from './loyalty.js';
 import { isSplit } from './tenders.js';
+import { fiscalText } from './efris.js';
 
 const ESC = 0x1b, GS = 0x1d, LF = 0x0a;
 
@@ -68,6 +69,14 @@ export class Esc {
     const data = [0x7b, 0x42, ...[...v].map((c) => c.charCodeAt(0))]; // {B then the text
     return this.raw([GS, 0x68, 50, GS, 0x77, 2, GS, 0x48, 0, GS, 0x6b, 73, data.length, ...data, LF]);
   }
+  /** A QR code (model 2), as URA EFRIS receipts carry; printers without QR support print nothing for it */
+  qr(value, size = 5) {
+    const d = [...ascii(value)].map((c) => c.charCodeAt(0));
+    if (!d.length) return this;
+    const n = d.length + 3;
+    return this.raw([GS, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 0, GS, 0x28, 0x6b, 3, 0, 0x31, 0x43, size, GS, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x31,
+      GS, 0x28, 0x6b, n & 255, n >> 8, 0x31, 0x50, 0x30, ...d, GS, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30, LF]);
+  }
   cut() { return this.feed(3).raw([GS, 0x56, 66, 0]); } // feed to the cutter, then a partial cut
   kick(pin) { return this.raw(drawerKick(pin)); }
   bytes() { return Uint8Array.from(this.parts); }
@@ -81,7 +90,7 @@ const unpaid = (s) => s.total - (s.paid ?? s.total) - billed(s);
  * opts: settings (the pharmacy's), branchName, address, fmt (money), when (the date and time, already formatted),
  * paper (58 / 80), kick (open the drawer: false, or the pin 2 / 5), cut (default true)
  */
-export function receiptBytes(sale, { settings: s = {}, branchName = '', address = '', fmt = String, when = '', paper = 80, kick = false, cut = true } = {}) {
+export function receiptBytes(sale, { settings: s = {}, branchName = '', address = '', fmt = String, when = '', paper = 80, kick = false, cut = true, fiscal = null } = {}) {
   const W = columnsFor(paper);
   const e = new Esc();
   const rule = '-'.repeat(W);
@@ -139,6 +148,13 @@ export function receiptBytes(sale, { settings: s = {}, branchName = '', address 
   e.align('center');
   if (sale.status === 'refunded') e.bold(true).line('REFUNDED').bold(false);
   if (sale.returnOf) e.bold(true).line('CREDIT NOTE for ' + (sale.returnOfNumber || '')).bold(false);
+  // URA EFRIS (src/efris.js): the fiscal document number, verification code and QR, or that they are still to come
+  if (fiscal || (s.efrisOn && !isProforma && !sale.training && !sale.returnOf)) {
+    e.line('-'.repeat(W));
+    if (fiscal?.status === 'issued') e.bold(true).line('URA EFRIS e-receipt' + (fiscal.env === 'test' ? ' (TEST)' : '')).bold(false);
+    for (const l of fiscal ? fiscalText(fiscal) : ['Fiscal receipt pending (URA EFRIS)']) for (const w of wrap(l, W)) e.line(w);
+    if (fiscal?.status === 'issued' && fiscal.qr) e.qr(fiscal.qr, paper <= 58 ? 4 : 5);
+  }
   e.feed(1);
   if (sale.number) e.barcode(sale.number);
   const footer = isProforma ? 'Prices valid for 7 days.' : s.receiptFooter || '';

@@ -7,6 +7,8 @@ import { decide, moneyView } from '../worker/policy.js';
 import { saleFindings } from '../worker/anomalies.js';
 import { DEFAULT_ROLES } from '../src/access.js';
 import { planReturn } from '../src/returns.js';
+import { saleTax } from '../src/tax.js';
+import { saleLines as efrisLines } from '../src/efris.js';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 
@@ -83,6 +85,13 @@ check('rewardOf adds both', rewardOf(sale) === 8000);
 // ---- a return of part of a sale with rewards ----
 const half = planReturn({ ...sale, paid: 2000 }, [], [{ line: 0, qty: 5 }]);
 check('returning half gives back half of what was paid (rewards are not paid back in cash)', half.ok && half.total === 1000 && half.back === 1000, JSON.stringify(half && { t: half.total, b: half.back }));
+
+// ---- VAT and EFRIS with rewards: they come off before VAT, like the discount ----
+const vt = saleTax([{ price: 1000, qty: 10, taxCategory: 'standard' }], { discount: 8000, standardRate: 18 });
+check('VAT on what is left after the rewards (2,000 at 18% = 360)', vt.tax === 360, vt.tax);
+const ef = efrisLines({ ...sale, tax: 360, total: 2360, items: [{ ...sale.items[0], taxCategory: 'standard', tax: 360 }] }, { standardRate: 18 });
+const efNet = ef.lines ? ef.lines.reduce((a, l) => a + l.net, 0) : (Array.isArray(ef) ? ef.reduce((a, l) => a + l.net, 0) : NaN);
+check('the EFRIS invoice lines are net of the rewards', Math.abs(efNet - 2000) < 1, JSON.stringify(ef).slice(0, 200));
 
 // ---- receipts ----
 check('receipt lines for points and the voucher', JSON.stringify(rewardLines(sale)) === JSON.stringify([['Loyalty points (300)', 3000], ['Voucher V-7KQ2MX', 5000]]));

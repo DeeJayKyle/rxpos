@@ -24,6 +24,7 @@ import { PopupHost } from './notify.jsx';
 import { CallManager } from './calls.jsx';
 import { WeeklyPopup } from './pages/Weekly.jsx';
 import { AutoReorder } from './reorder.js';
+import { EfrisQueue } from './efrisqueue.jsx';
 import { isWeb, isNative } from './platform.js';
 import { keepsData } from './webpolicy.js';
 import RefreshHost from './refresh.jsx';
@@ -44,8 +45,8 @@ import { Modal, PageSkeleton } from './ui.jsx';
 import { MegaMenu, TopNav } from './components/NavMenus.jsx';
 import { ControlCentre, useBehaviour } from './components/ControlCentre.jsx';
 import { AppLibrary } from './components/AppLibrary.jsx';
-import { LockScreen, lockedFor, setLocked, useAutoLock } from './components/LockScreen.jsx';
-import { saveBehaviour, idleLockMinutes } from './behaviour.js';
+import { saveBehaviour } from './behaviour.js';
+import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.js';
 import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit } from './mobilenav.jsx';
 import AiOmnibar from './components/AiOmnibar.jsx';
 import { warmSearchKeys } from './search.js';
@@ -581,18 +582,11 @@ function Shell() {
   const [navStyle, setNavStyle] = useState(() => deviceSettings().navStyle || 'sidebar');
   useEffect(() => onDevice((d) => { setNav({ pins: d.navPins || [], recent: d.navRecent || [] }); setNavStyle(d.navStyle || 'sidebar'); }), []);
   const [mega, setMega] = useState(false); // every page as a bento sheet (phones: More; top navbar: All)
-  // 1.18.0 (the owner's choice): Control Centre, the App Library, the till lock screen and tiling (src/behaviour.js)
+  // 1.18.0 (the owner's choice): Control Centre, the App Library and tiling (src/behaviour.js); 1.31 (the owner's
+  // choice): no lock screen any more
   const behaviour = useBehaviour();
   const [library, setLibrary] = useState(false);
   useEffect(() => setLibrary(false), [location.pathname]);
-  const [locked, setLockedState] = useState(() => lockedFor() === user.id);
-  const lockTill = () => { setLocked(user.id); setLockedState(true); setLibrary(false); setMega(false); };
-  useAutoLock(locked ? 0 : idleLockMinutes(db.settings, behaviour), lockTill); // Off: Settings → Alerts & storage → Till lock
-  useEffect(() => {
-    const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'L' || e.key === 'l')) { e.preventDefault(); lockTill(); } };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const darkNow = themeById(theme)?.base === 'dark';
   const setDark = (on) => {
     const list = allowedThemes(db.license?.[0]?.branding), base = on ? 'dark' : 'light';
@@ -759,6 +753,13 @@ function Shell() {
   const signOutRef = useRef(signOut);
   signOutRef.current = signOut;
   useEffect(() => { const after = () => signOutRef.current(true); window.addEventListener('rxpos:signout', after); return () => window.removeEventListener('rxpos:signout', after); }, []);
+  // 1.31 (the owner's choice): a shared till signs itself out after the pharmacy's idle time (src/idlesignout.js; Off
+  // unless set in Settings → Alerts & storage). A full sign-out, no lock screen: the shift stays open, held sales stay
+  // saved, and the web version stays signed in rather than lose changes the cloud has not got yet
+  useIdleSignOut(idleSignOutMinutes(dbNow.settings), async () => {
+    const out = await setUser(null, { confirmLoss: () => Promise.resolve(false) });
+    if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); } catch { /* blocked */ } toast(`${user.name} was signed out: nobody used the till for a while.`, 'info'); }
+  });
   // the owner's rule (2026-11-20): on signing in, someone who works shifts and has none open here is asked whether to
   // start one (with the cash already in the drawer); asked once per sign-in
   useEffect(() => {
@@ -850,7 +851,7 @@ function Shell() {
           {db.branches.length > 1 && <NavLink to="/branches" className="pill branch-pill" title="Branch this device works as"><Building2 size={14} />{branch?.name}</NavLink>}
           <ClockPill />
           <NotificationBell />
-          <ControlCentre dark={darkNow} onDark={setDark} rail={rail} onRail={toggleRail} onSync={() => syncNow()} onLock={lockTill} onLibrary={() => setLibrary(true)} />
+          <ControlCentre dark={darkNow} onDark={setDark} rail={rail} onRail={toggleRail} onSync={() => syncNow()} onLibrary={() => setLibrary(true)} />
           <ThemePicker theme={theme} setTheme={setTheme} mode={themeMode} setMode={setThemeMode} />
           {/* the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026) */}
           <div className="account-menu" ref={accountMenuRef}>
@@ -921,13 +922,13 @@ function Shell() {
       <CallManager />
       <WeeklyPopup />
       <AutoReorder />
+      <EfrisQueue />
       <FirstDownload />
       <HistoryLoading />
       <UpdateHost />
       <WebOffline />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
       {library && <AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} />}
-      {locked && <LockScreen user={user} pharmacy={db.settings.name} syncCfg={syncCfg} counts={counts} onUnlock={() => setLockedState(false)} onSignOut={() => { setLocked(''); setLockedState(false); signOut(); }} />}
     </div>
   );
 }

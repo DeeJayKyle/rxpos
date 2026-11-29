@@ -7,6 +7,12 @@ import { downloadFile, localDate } from './store.jsx';
 import { kitContents } from './kits.js';
 import { pharmacyLogo } from './logo.jsx';
 import { showDateTime } from './showdate.js';
+import { receiptVatRows, lineMark } from './tax.js';
+import qrcode from 'qrcode-generator';
+import { fiscalText } from './efris.js';
+
+/** A URA EFRIS QR code as a GIF data URL for jsPDF */
+const qrGif = (text) => { const q = qrcode(0, 'M'); q.addData(String(text)); q.make(); return q.createDataURL(4, 4); };
 
 const load = async () => {
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
@@ -53,7 +59,7 @@ export async function receiptPdf(sale, { db, fmt }) {
     ['Subtotal', money(fmt, sale.subtotal ?? sale.total)],
     ...(sale.discount > 0 ? [['Discount', '-' + money(fmt, sale.discount)]] : []),
     ...rewardLines(sale).map(([l, v]) => [l, '-' + money(fmt, v)]),
-    ...(sale.tax > 0 ? [['Tax', money(fmt, sale.tax)]] : []),
+    ...receiptVatRows(sale, (n) => money(fmt, n)),
     ['TOTAL', money(fmt, sale.total), true],
     ...(!isProforma && sale.returnOf ? [[`Return of ${sale.returnOfNumber || ''}`, ''], [`Paid back (${payLabel(sale) || 'Cash'})`, money(fmt, -(sale.paid ?? sale.total))]] : []),
     // a split sale (src/tenders.js): each part, and the change from the cash
@@ -79,7 +85,7 @@ export async function receiptPdf(sale, { db, fmt }) {
     const rule = () => { y += 1.5; doc.setLineDashPattern([0.6, 0.6], 0); doc.line(M, y, W - M, y); doc.setLineDashPattern([], 0); y += 2.5; };
     rule();
     for (const i of sale.items || []) {
-      const amt = money(fmt, i.qty * i.price);
+      const amt = money(fmt, i.qty * i.price) + (lineMark(sale, i) ? ' ' + lineMark(sale, i) : '');
       const nameLines = doc.splitTextToSize(i.name || '', inner - doc.getTextWidth(amt) - 2);
       nameLines.forEach((t, n) => { doc.text(t, M, y + 2.5); if (!n) doc.text(amt, W - M, y + 2.5, { align: 'right' }); y += lh; });
       const meta = [i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${money(fmt, i.pack.price)}` : `${i.qty} × ${money(fmt, i.price)}`, i.alloc?.length === 1 && i.alloc[0].batch ? 'B/N ' + i.alloc[0].batch : '', i.alloc?.[0]?.expiry ? 'Exp ' + i.alloc[0].expiry : ''].filter(Boolean).join(' · ');
@@ -101,6 +107,9 @@ export async function receiptPdf(sale, { db, fmt }) {
       if (big) { doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); }
     }
     if (sale.status === 'refunded') { y += 1; doc.setFont('helvetica', 'bold'); doc.text('REFUNDED', W / 2, y + 2.5, { align: 'center' }); doc.setFont('helvetica', 'normal'); y += lh; }
+    const fiscal = (db.fiscal || []).find((f) => f.id === sale.id);
+    if (fiscal && !isProforma) { rule(); for (const l of fiscal.status === 'issued' ? ['URA EFRIS e-receipt', ...fiscalText(fiscal)] : fiscalText(fiscal)) for (const t of doc.splitTextToSize(l, inner)) { doc.text(t, W / 2, y + 2.5, { align: 'center' }); y += lh; } }
+    if (fiscal?.qr) { const n = Math.min(inner * 0.5, 30); try { doc.addImage(qrGif(fiscal.qr), 'GIF', W / 2 - n / 2, y + 1, n, n); y += n + 2; } catch { /* no image: the codes above are enough */ } }
     if (footer) { y += 2; for (const t of doc.splitTextToSize(footer, inner)) { doc.text(t, W / 2, y + 2.5, { align: 'center' }); y += lh; } }
     return y + M;
   };

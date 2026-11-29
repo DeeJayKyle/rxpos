@@ -40,6 +40,7 @@ export const TABLE_RULES = {
   anomalies: { write: ['audit'], delete: ['audit'] }, // step 3 sale findings: marking one checked
   cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.js)
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.js)
+  fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.js), never by a device
 };
 
 /** Stock movement type → who may record it. Any other type needs stock.adjust. */
@@ -72,7 +73,7 @@ export const KNOWN_TABLES = new Set([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'vouchers',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the
@@ -132,6 +133,9 @@ export function moneyView(s) {
     ...(s?.returnOf ? [['return', String(s.returnOf)]] : []),
     // 2026-11-29: loyalty points and a voucher taken off the sale (src/loyalty.js), and the points it earned
     ...(s?.rewards || s?.pointsEarned ? [['rewards', num(s?.rewards?.points), num(s?.rewards?.pointsValue), String(s?.rewards?.voucherId ?? ''), num(s?.rewards?.voucherValue), num(s?.pointsEarned)]] : []),
+    // VAT per item (src/tax.js): each line's VAT category and the rate (only on sales made with it, so older ones keep
+    // the view they had)
+    ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i) => String(i?.taxCategory ?? ''))]] : []),
   ]);
 }
 // 2026-11 audit: the money view alone let anyone who sells move a sale to another day or shift, renumber it or put

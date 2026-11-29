@@ -1,22 +1,23 @@
 import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.js';
 import { useEffect, useState, useRef } from 'react';
-import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LockKeyhole, MapPin, Search, Thermometer, RefreshCw } from 'lucide-react';
+import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.jsx';
 import { ask, toast } from '../feedback.jsx';
 import { Help, HELP, smallPicture } from '../forms.jsx';
+import { categoryOf, categoryOptions } from '../tax.js';
 import { pharmacyLogo } from '../logo.jsx';
 import { uploadAttachment } from '../attach.jsx';
-import { cloudConfig, daySummary, dailyStockLink } from '../cloud.js';
+import { cloudConfig, daySummary, dailyStockLink, efrisStatus, efrisTest } from '../cloud.js';
 import { searchPlaces, DEFAULT_PLACE, storageLimits } from '../weather.js';
 import { isWeb, platformName } from '../platform.js';
 import { pharmacyDefaults, validatePharmacyDefaults } from '../pharmacy-settings.js';
 import { Updates } from './Device.jsx';
 import ReportEmails from './ReportEmails.jsx';
 import { showDateTime } from '../showdate.js';
-import { IDLE_LOCK_CHOICES } from '../behaviour.js';
+import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.js';
 
 export default function Settings() {
   const { syncStatus } = useSyncState();
@@ -48,7 +49,7 @@ export default function Settings() {
     const next = { ...s, taxRate: num('taxRate'), decimals: num('decimals'), retailMarkup: num('retailMarkup', 50), wholesaleMarkup: num('wholesaleMarkup', 25), priceRound: num('priceRound'), minMargin: num('minMargin', 20),
       expiryWarnDays: num('expiryWarnDays', 90), paperWidth: num('paperWidth', 80), leadDays: num('leadDays', 7), coverDays: num('coverDays', 30), deadDays: num('deadDays', 90),
       idleMinutes: num('idleMinutes', 0), quietFrom: num('quietFrom', 21), quietTo: num('quietTo', 7),
-      ...(s.idleLock != null && s.idleLock !== '' ? { idleLock: Number(s.idleLock) } : {}) };
+      ...(s.idleSignOut != null && s.idleSignOut !== '' ? { idleSignOut: Number(s.idleSignOut) } : {}) };
     try {
       await saveSettings(tab === 'general' ? { ...db.settings, ...validatePharmacyDefaults(next) } : next);
       if (tab !== 'general') await update((d) => audit(d, user, 'Settings changed', tab, branchId));
@@ -145,7 +146,11 @@ export default function Settings() {
             {field('tin', 'TIN')}
             {field('currency', 'Currency (e.g. UGX, KES, $)')}
             {field('decimals', 'Decimal places', 'number')}
-            {field('taxRate', 'Tax / VAT rate (%)', 'number')}
+            {field('taxRate', 'VAT standard rate (%)', 'number')}
+            <label className="field"><span>VAT category of medicines not yet classified<Help text={HELP.defaultTax} /></span>
+              <select value={categoryOf(null, s)} onChange={(e) => setS({ ...s, defaultTaxCategory: e.target.value })}>
+                {categoryOptions(s.taxRate).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select></label>
             {field('retailMarkup', 'Default retail markup (%)', 'number')}
             {field('wholesaleMarkup', 'Default wholesale markup (%)', 'number')}
             {field('minMargin', 'Target margin (%): lower margins are flagged', 'number')}
@@ -247,16 +252,16 @@ export default function Settings() {
       )}
 
       {tab === 'alerts' && (
-        <form className="card" onSubmit={submitSettings} data-setting="till-lock">
-          <h3><LockKeyhole size={18} />Till lock</h3>
+        <form className="card" onSubmit={submitSettings} data-setting="idle-signout">
+          <h3><LogOut size={18} />Idle sign-out</h3>
           <div className="form-grid">
-            <label className="field"><span>Lock the till by itself when nobody uses it</span>
-              <select value={String(s.idleLock ?? 5)} onChange={(e) => setS({ ...s, idleLock: Number(e.target.value) })}>
-                {IDLE_LOCK_CHOICES.map(([m, l]) => <option key={m} value={m}>{l}</option>)}
+            <label className="field"><span>Sign the person out when nobody uses the till</span>
+              <select value={String(idleSignOutMinutes(s))} onChange={(e) => setS({ ...s, idleSignOut: Number(e.target.value) })}>
+                {IDLE_SIGNOUT_CHOICES.map(([m, l]) => <option key={m} value={m}>{l}</option>)}
               </select>
             </label>
           </div>
-          <p className="muted small">For every device of the pharmacy. The person opens it again with their quick PIN or password; the sale behind it waits. Off: the till never locks by itself (Ctrl+Shift+L still locks it). A device can pick its own time in Control Centre unless this is Off.</p>
+          <p className="muted small">For every device of the pharmacy, so a shared till does not stay signed in as the last person. It never signs out during a sale or while a window is open; it waits until that is done. The next person signs in with their own password or quick PIN. Shifts stay open and held sales stay saved. Off: nobody is signed out by themselves.</p>
           <div className="form-actions"><button className="btn primary">Save</button></div>
         </form>
       )}
@@ -364,6 +369,7 @@ export default function Settings() {
         </>
       )}
 
+      {tab === 'receipts' && can('settings.manage') && <EfrisSettings />}
       {tab === 'backup' && <Updates />}
       {tab === 'backup' && (
         <div className="card">
@@ -450,6 +456,47 @@ function DailyStockSheet({ syncCfg }) {
           </div>
         </>
       ) : <button type="button" className="btn primary" disabled={busy} onClick={renew}><Sheet size={16} />Create the link</button>}
+    </div>
+  );
+}
+
+/**
+ * Settings → Receipts: URA EFRIS fiscal receipts (src/efris.js, worker/efris.js). The TIN, device number and key are
+ * kept in the cloud only (Owner console); here the pharmacy switches it on and tests the connection.
+ */
+function EfrisSettings() {
+  const { db, saveSettings, update, user, branchId, syncCfg } = useStore();
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (syncCfg?.url) efrisStatus(syncCfg).then(setSt).catch((e) => setSt({ error: e.message })); }, [syncCfg?.url, syncCfg?.tenant]); // eslint-disable-line react-hooks/exhaustive-deps
+  const on = !!db.settings.efrisOn;
+  const toggle = async () => {
+    if (!on && !(await ask({ title: 'Issue URA EFRIS fiscal receipts?', message: `From now on every sale is sent to URA${st?.env === 'production' ? '' : ' (TEST environment)'} and gets a fiscal document number, verification code and QR code on its receipt. Refunds become credit notes, which URA approves.`, confirmText: 'Switch on' }))) return;
+    setBusy(true);
+    try {
+      await saveSettings({ ...db.settings, efrisOn: !on, ...(!on ? { efrisFrom: new Date().toISOString() } : {}) });
+      await update((d) => audit(d, user, 'Settings changed', `URA EFRIS ${on ? 'switched off' : 'switched on'}`, branchId));
+      toast(on ? 'URA EFRIS is off: new receipts are not fiscalised.' : 'URA EFRIS is on.');
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  const test = async () => {
+    setBusy(true);
+    try { const r = await efrisTest(syncCfg); toast(`EFRIS answered (${r.env}): the TIN, device number and key work. URA time ${r.serverTime}.`, 'success'); }
+    catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3><ReceiptText size={18} />URA EFRIS fiscal receipts</h3>
+      <p className="muted small">VAT-registered pharmacies must issue EFRIS e-receipts. With this on, the cloud sends each sale to URA and the receipt carries its fiscal document number (FDN), verification code and QR code. A sale made offline is fiscalised once the till is back online (reprint it from Sales). A refund becomes a credit note application to URA.</p>
+      {!syncCfg?.url ? <p className="notice small">Connect this device to the RxPOS cloud first (Online sync).</p>
+        : st?.error ? <p className="notice warn small">{st.error}</p>
+        : st && !st.ready ? <p className="notice small">Not set up yet: your RxPOS provider adds the pharmacy&apos;s TIN, EFRIS device number and private key in the Owner console (Payments &amp; keys).</p>
+        : st ? <p className="small">Keys are set ({st.env === 'production' ? 'live URA EFRIS' : st.env === 'custom' ? 'offline enabler / custom address' : 'URA TEST environment'}).</p> : <p className="muted small">Checking…</p>}
+      <div className="row gap">
+        <button type="button" className={'btn ' + (on ? 'ghost' : 'primary')} disabled={busy || (!on && !st?.ready)} onClick={toggle}>{on ? 'Switch off' : 'Switch on'}</button>
+        <button type="button" className="btn ghost" disabled={busy || !st?.ready} onClick={test}>Test the connection</button>
+      </div>
+      {on && <p className="small">On since {showDateTime(db.settings.efrisFrom)}.</p>}
     </div>
   );
 }

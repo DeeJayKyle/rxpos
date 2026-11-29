@@ -4,7 +4,8 @@
 //   /api/password/forgot   send a 6-digit reset code by email (Brevo, works with Gmail addresses) or SMS
 //   /api/password/reset    set a new password with that code
 //   /api/config            which integrations are switched on for this pharmacy
-//   /api/pay/*             MTN MoMo + Airtel Money "request to pay" with THIS pharmacy's own merchant keys
+//   /api/pay/*             MTN MoMo + Airtel Money "request to pay" with THIS pharmacy's own merchant keys; every request
+//                          is kept in the cloud and settled by callback or reconciliation too (worker/payments.js)
 //   /api/sms               SMS via Africa's Talking
 //   /api/owner/*           owner console (vendor, web only): create pharmacies with their admin, web address, branches,
 //                          features and keys; open, edit, export, import, reset or delete any pharmacy's data
@@ -33,6 +34,7 @@ import { aiRoutes, idleRoutes, firstJson, runAi } from './ai-routes.js';
 import { CLAUDE_MODEL, claudeOn, claudeRead, textLayer, withTextLayer } from './claude-reader.js';
 import { twoStepDdl, twoStepOf, totpCheck, markUsed, twoStepRoutes, looksLikeRecovery, useRecoveryCode } from './twostep.js';
 import { tokenSecret, purposeLabel } from './secret.js';
+import { serviceAccount, pushRing, saveToken, dropToken } from './callpush.js';
 import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-settings.js';
 import { DEFAULT_ROLES } from '../src/access.js';
 import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView } from './policy.js';
@@ -49,9 +51,11 @@ import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.js';
 import { dmHidden, prefsRefused } from './policy.js';
 import { balancesAt, validWindow, pruneWindows } from './window.js';
 import { keeps as keepsInWindow, WINDOWED } from '../src/historywindow.js';
+import { efrisRoutes, efrisReady, EFRIS_FIELDS } from './efris.js';
 import { OWNER_LAW, writesData, ownerApproved } from './ownerlaw.js';
 import { sendAlert, alertRecipient } from './email.js';
 import { safeRename } from '../src/medname.js';
+import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments } from './payments.js';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
 const DEFAULT_ROLE_PERMS = Object.fromEntries(DEFAULT_ROLES.map((r) => [r.id, new Set(r.permissions)]));
@@ -194,6 +198,9 @@ function ensureSchema(db) {
     if (!have.has('login_throttle')) ddl.push('CREATE TABLE login_throttle (k TEXT PRIMARY KEY, n INTEGER NOT NULL, last_at INTEGER NOT NULL)');
     if (!have.has('rtc')) ddl.push('CREATE TABLE rtc (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant TEXT NOT NULL, to_uid TEXT NOT NULL, from_uid TEXT NOT NULL, from_name TEXT, type TEXT NOT NULL, call_id TEXT NOT NULL, data TEXT, at INTEGER NOT NULL)');
     if (!have.has('rtc_to')) ddl.push('CREATE INDEX rtc_to ON rtc(tenant, to_uid, id)'); // instant look-up of calls waiting for a person
+    // the Android phones each person is signed in on, so a call rings them even with the app closed (worker/callpush.js)
+    if (!have.has('push_tokens')) ddl.push('CREATE TABLE push_tokens (token TEXT PRIMARY KEY, tenant TEXT NOT NULL, uid TEXT NOT NULL, platform TEXT, at INTEGER NOT NULL)');
+    if (!have.has('push_tokens_to')) ddl.push('CREATE INDEX push_tokens_to ON push_tokens(tenant, uid)');
     if (!have.has('file_chunks')) ddl.push('CREATE TABLE file_chunks (tenant TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (tenant, id, n))');
     if (!have.has('files')) ddl.push('CREATE TABLE files (tenant TEXT NOT NULL, id TEXT NOT NULL, name TEXT, type TEXT, size INTEGER, chunks INTEGER, by_uid TEXT, at INTEGER, sha256 TEXT, PRIMARY KEY (tenant, id))');
     // 2026-11 audit: each file's SHA-256 (added: older files have none), and uploads still arriving, with their sender
@@ -202,6 +209,8 @@ function ensureSchema(db) {
     if (!have.has('owner_config')) ddl.push('CREATE TABLE owner_config (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     // 2026-11 audit: who synced from which device, so a shared till keeps what each of its users needs (deviceView)
     if (!have.has('device_views')) ddl.push('CREATE TABLE device_views (tenant TEXT NOT NULL, device TEXT NOT NULL, uid TEXT NOT NULL, view TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tenant, device, uid))');
+    // 2026-11-26: Mobile Money requests kept in the cloud, so a payment is never lost with the till (worker/payments.js)
+    if (!have.has('pay_requests')) ddl.push(...PAY_DDL);
     // 2026-11-26: each renewable sign-in (sid) and the hash of its current and previous renewal key (never the key)
     // stock review (27 Nov 2026): the app version each device last synced with, for the owner console
     if (!have.has('device_builds')) ddl.push('CREATE TABLE device_builds (tenant TEXT NOT NULL, device TEXT NOT NULL, build INTEGER, version TEXT, platform TEXT, who TEXT, last_at TEXT NOT NULL, PRIMARY KEY (tenant, device))');
@@ -1306,12 +1315,14 @@ const mtn = {
       return { value: j.access_token, ttl: j.expires_in || 3000 };
     });
   },
-  async request(env, { phone, amount, reference, note }) {
+  newRef: () => crypto.randomUUID(),
+  currency: (env) => mtn.cfg(env).currency,
+  // ref: our X-Reference-Id, chosen (and kept in pay_requests) before MTN is asked; callback: where MTN reports back
+  async request(env, { ref, phone, amount, reference, note, callback }) {
     const c = mtn.cfg(env);
-    const ref = crypto.randomUUID();
     const r = await fetch(c.base + '/collection/v1_0/requesttopay', {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + (await mtn.token(env)), 'X-Reference-Id': ref, 'X-Target-Environment': c.target, 'Ocp-Apim-Subscription-Key': env.MTN_SUBSCRIPTION_KEY, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + (await mtn.token(env)), 'X-Reference-Id': ref, 'X-Target-Environment': c.target, 'Ocp-Apim-Subscription-Key': env.MTN_SUBSCRIPTION_KEY, 'Content-Type': 'application/json', ...(callback ? { 'X-Callback-Url': callback } : {}) },
       body: JSON.stringify({ amount: String(Math.round(amount)), currency: c.currency, externalId: reference, payer: { partyIdType: 'MSISDN', partyId: phone }, payerMessage: note.slice(0, 160), payeeNote: note.slice(0, 160) }),
     });
     if (r.status !== 202) throw new Error(`MTN refused the request (${r.status}) ${await r.text()}`.slice(0, 300));
@@ -1355,9 +1366,11 @@ const airtel = {
     });
   },
   headers: async (env, c) => ({ Authorization: 'Bearer ' + (await airtel.token(env)), 'Content-Type': 'application/json', Accept: '*/*', 'X-Country': c.country, 'X-Currency': c.currency }),
-  async request(env, { phone, amount, reference }) {
+  // the transaction id Airtel echoes in its callback: the till's reference + time + randomness (unique across pharmacies)
+  newRef: (reference) => String(reference || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16) + Date.now().toString(36).slice(-4).toUpperCase() + crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase(),
+  currency: (env) => airtel.cfg(env).currency,
+  async request(env, { ref: id, phone, amount, reference }) {
     const c = airtel.cfg(env);
-    const id = reference.replace(/[^A-Za-z0-9]/g, '').slice(0, 20) + Date.now().toString(36).slice(-4).toUpperCase();
     const r = await airtelFetch(env, c.base + '/merchant/v1/payments/', {
       method: 'POST', headers: await airtel.headers(env, c),
       body: JSON.stringify({ reference: reference.slice(0, 64), subscriber: { country: c.country, currency: c.currency, msisdn: phone.replace(/^256/, '') }, transaction: { amount: Math.round(amount), country: c.country, currency: c.currency, id } }),
@@ -1375,6 +1388,13 @@ const airtel = {
   },
 };
 const PROVIDERS = { mtn, airtel };
+// what worker/payments.js needs from here: the networks, each pharmacy's keys, and signing for MTN's callback address
+const payDeps = (env) => ({
+  PROVIDERS,
+  penvFor: async (tenant) => { const t = await tenantById(env, tenant); return t ? providerEnv(env, t) : null; },
+  sign: async (s) => b64url(await crypto.subtle.sign('HMAC', await hmacKey(env, 'paycb'), te.encode(s))).slice(0, 32),
+  verify: async (s, sig) => safeEqual(b64url(await crypto.subtle.sign('HMAC', await hmacKey(env, 'paycb'), te.encode(s))).slice(0, 32), sig),
+});
 
 // ---------- SMS (Africa's Talking) ----------
 async function sendSms(env, { to, message }) {
@@ -1414,7 +1434,7 @@ const ownerSmsSender = (env) => async (phone, message) => {
 // ---------- owner console (vendor) ----------
 // Only the RxPOS owner (OWNER_KEY) creates pharmacies, their administrators and branches, sets their features and
 // web address, and can open, edit, export, import, reset or delete any pharmacy's data.
-const SECRET_FIELDS = ['MTN_SUBSCRIPTION_KEY', 'MTN_API_USER', 'MTN_API_KEY', 'MTN_ENV', 'MTN_TARGET', 'AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_ENV', 'AT_USERNAME', 'AT_API_KEY', 'AT_SENDER_ID'];
+const SECRET_FIELDS = ['MTN_SUBSCRIPTION_KEY', 'MTN_API_USER', 'MTN_API_KEY', 'MTN_ENV', 'MTN_TARGET', 'AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_ENV', 'AT_USERNAME', 'AT_API_KEY', 'AT_SENDER_ID', ...EFRIS_FIELDS];
 const KEEP_ON_RESET = "('products','formulations','expenseCategories','license','roles','branches','users','settings')";
 const TABLE_RE = /^[A-Za-z]{2,30}$/;
 const publicUser = ({ hash, salt, algo, iter, ...u }) => u;
@@ -1491,7 +1511,7 @@ async function owner(env, req, url, body) {
     const secrets = JSON.parse(t.secrets || '{}');
     return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', plan: planOf(t), created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
       stats: { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, anomalies: s.anomalies || 0, lastActivity: s.last || null },
-      payments: { mtn: t.id === MAIN ? mtn.enabled(env) : mtn.enabled(secrets), airtel: t.id === MAIN ? airtel.enabled(env) : airtel.enabled(secrets), sms: t.id === MAIN ? !!env.AT_API_KEY : !!secrets.AT_API_KEY } };
+      payments: { mtn: t.id === MAIN ? mtn.enabled(env) : mtn.enabled(secrets), airtel: t.id === MAIN ? airtel.enabled(env) : airtel.enabled(secrets), sms: t.id === MAIN ? !!env.AT_API_KEY : !!secrets.AT_API_KEY, efris: efrisReady(t.id === MAIN ? env : secrets), efrisEnv: (t.id === MAIN ? env : secrets).EFRIS_ENV || 'test' } };
   };
 
   // ----- list & create -----
@@ -1613,7 +1633,7 @@ async function owner(env, req, url, body) {
     // its chat attachments go too (personal data must not outlive the pharmacy)
     await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM files WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1').bind(t.id)]).catch(() => {});
     // 2026-11 audit: everything else kept per pharmacy goes too (two-step secrets, devices, crash reports, calls…)
-    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'device_views', 'sign_ins', 'device_builds'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e) => console.warn('pharmacy clean-up incomplete', e.message));
+    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e) => console.warn('pharmacy clean-up incomplete', e.message));
     // 2026-11-17 audit: its ready-made downloads and brought-forward figures in R2 too. They were keyed by the pharmacy's
     // address, so a new pharmacy given the same address was served the deleted one's balances.
     if (env.APPS) {
@@ -1898,8 +1918,17 @@ async function cloudflareTurn(env) {
 }
 
 // ---------- in-app voice calls between staff (WebRTC; the cloud only passes the call set-up messages) ----------
-async function rtc(env, req, url, body, who) {
+/** What in-app calls can count on from this cloud: a relay for mobile data, push to ring closed apps (also on /api/health) */
+const callSetup = (env) => ({ relay: !!((env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN) || env.TURN_URLS), push: !!serviceAccount(env) });
+
+async function rtc(env, req, url, body, who, ctx) {
   const db = env.DB;
+  if (url.pathname.endsWith('/push')) { // this phone's Firebase token, so calls ring it with the app closed
+    if (!who.uid) return json({ error: 'Sign in with your own account to receive calls.' }, 403);
+    if (req.method !== 'POST') return json({ error: 'Not found' }, 404);
+    if (body?.off) { await dropToken(db, who, body?.token); return json({ ok: true }); } // signing out of this phone
+    return (await saveToken(db, who, body?.token, body?.platform)) ? json({ ok: true }) : json({ error: 'Bad push token' }, 400);
+  }
   if (url.pathname.endsWith('/config')) {
     const ice = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
     // A relay (TURN) is what makes calls work between phones on mobile data and strict office networks.
@@ -1907,7 +1936,7 @@ async function rtc(env, req, url, body, who) {
     const relay = await cloudflareTurn(env).catch(() => null);
     if (relay) ice.push(...relay);
     if (env.TURN_URLS) ice.push({ urls: env.TURN_URLS.split(','), username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL });
-    return json({ iceServers: ice, relay: !!(relay || env.TURN_URLS) });
+    return json({ iceServers: ice, relay: !!(relay || env.TURN_URLS), push: callSetup(env).push });
   }
   if (!who.uid) return json({ error: 'Sign in with your own account to make calls.' }, 403);
   if (req.method === 'POST') {
@@ -1916,6 +1945,12 @@ async function rtc(env, req, url, body, who) {
     const data = body.data ? JSON.stringify(body.data).slice(0, 60000) : null;
     await db.prepare('INSERT INTO rtc (tenant, to_uid, from_uid, from_name, type, call_id, data, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
       .bind(who.tenant, String(body.to), who.uid, who.name || '', type, String(body.callId).slice(0, 60), data, Date.now()).run();
+    if (type === 'ring') { // wake the callee's phones too: an app that is closed or asleep has no live line
+      const pushed = pushRing(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60), fromName: who.name }).catch((e) => { console.log('call push failed', e.message); return 0; });
+      if (ctx?.waitUntil) ctx.waitUntil(pushed);
+      const phones = await db.prepare('SELECT COUNT(*) n FROM push_tokens WHERE tenant = ?1 AND uid = ?2').bind(who.tenant, String(body.to)).first('n').catch(() => 0);
+      return json({ ok: true, push: callSetup(env).push && phones > 0 });
+    }
     return json({ ok: true });
   }
   // GET: messages for me since an id (kept 2 minutes)
@@ -2127,6 +2162,8 @@ export default {
       if (at.getUTCHours() === 4 && at.getUTCMinutes() < 5) ctx.waitUntil(morningLowStock(withDatabase(env)).then((r) => console.log('morning lists', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('morning lists failed', e.message)));
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
       ctx.waitUntil(watchdog(withDatabase(env)).then((r) => console.log('watchdog', JSON.stringify(r))).catch((e) => console.log('watchdog failed', e.message)));
+      // Mobile Money requests still pending: ask the networks (worker/payments.js), so no payment waits on a till
+      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return reconcilePayments(e.DB, payDeps(e)); })().then((r) => console.log('payments reconciled', JSON.stringify(r))).catch((e) => console.log('payment reconciliation failed', e.message)));
       return;
     }
     if (env.BREVO_API_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_API_KEY, Accept: 'application/json' } }).then((r) => console.log('brevo keep-alive', r.status)).catch((e) => console.log('brevo keep-alive failed', e.message)));
@@ -2158,7 +2195,7 @@ export default {
         // 2026-11 audit: which secret signs the passes. "sync-key" means TOKEN_SECRET is not set and the main pharmacy's
         // sync key signs them: whoever holds that key could make a pass for anyone. It tells only which, never the value.
         const tokenSecretSource = !signing ? 'none' : (env.TOKEN_SECRET || '').length >= 32 ? 'dedicated' : 'sync-key';
-        return json({ ok: signing, app: 'rxpos-cloud', configured: (env.SYNC_KEY || '').length >= 12, signing, tokenSecret: tokenSecretSource, multiPharmacy: true, version: 5, database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
+        return json({ ok: signing, app: 'rxpos-cloud', configured: (env.SYNC_KEY || '').length >= 12, signing, tokenSecret: tokenSecretSource, multiPharmacy: true, version: 5, calls: callSetup(env), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
       }
       // Public: latest WHO Disease Outbreak News (cached 3 h); outbreaks in or near Uganda are flagged
       if (path === '/api/health-alerts') return await healthAlerts();
@@ -2214,6 +2251,12 @@ export default {
         const u = new URL('https://hub/live');
         u.search = new URLSearchParams({ uid: who.uid, name: who.name || '', device: url.searchParams.get('device') || '' }).toString();
         return env.HUB.get(env.HUB.idFromName(who.tenant)).fetch(new Request(u, req));
+      }
+      // the networks' callbacks (MTN sends PUT or POST, Airtel POST): they only make the cloud ask the network itself
+      const pcb = path.match(/^\/api\/pay\/callback\/(mtn|airtel)$/);
+      if (pcb && (req.method === 'POST' || req.method === 'PUT')) {
+        const r = await handleCallback(env.DB, pcb[1], url, await req.json().catch(() => null), payDeps(env));
+        return json(r.body, r.status);
       }
       const body = req.method === 'POST' ? await req.json().catch(() => null) : null;
       if (req.method === 'POST' && !body) return json({ error: 'Bad request' }, 400);
@@ -2326,7 +2369,7 @@ export default {
         const [r] = await scheduledReports(env, { tenantId: who.tenant, scheduleId: id, dry: req.method !== 'POST' });
         return r ? json({ period: r.period, to: r.to, sent: r.sent, error: r.error, file: r.file, sheets: r.sheets }) : json({ error: 'No such report schedule' }, 404);
       }
-      if (path === '/api/rtc' || path === '/api/rtc/config') return await rtc(env, req, url, body, who);
+      if (path === '/api/rtc' || path === '/api/rtc/config' || path === '/api/rtc/push') return await rtc(env, req, url, body, who, ctx);
       if (path === '/api/files' && req.method === 'POST') return await uploadChunk(env, body, who);
       if (path.startsWith('/api/ai/') && req.method === 'POST') return await ai(env, path, body, who);
       if (path === '/api/daily-stock-link') {
@@ -2365,7 +2408,20 @@ export default {
         if (amount > MAX_PAY_UGX) return json({ error: 'That amount is above the single-payment limit.' }, 400); // 1.9 cap
         // 1.9 per-pharmacy hourly cap, taken in one statement (2026-11-17 audit)
         if (!(await takeHourly(env, '__pay__:' + who.tenant, PAY_PER_TENANT))) return json({ error: 'Too many payment requests right now. Please try again shortly.' }, 429);
-        const ref = await p.request(penv, { phone: String(body.phone).replace(/\D/g, ''), amount, reference: String(body.reference || 'RxPOS'), note: String(body.note || 'RxPOS payment') });
+        // 2026-11-26: the request is kept in the cloud BEFORE the network is asked, with the till's basket, so the
+        // payment is found again if the till closes after the customer approves (worker/payments.js)
+        const phone = String(body.phone).replace(/\D/g, ''), reference = String(body.reference || 'RxPOS');
+        const ref = p.newRef(reference);
+        await recordRequest(env.DB, { tenant: who.tenant, provider: body.provider, ref, phone, amount, currency: p.currency(penv), reference, basket: body.basket, device: body.deviceId, cashier: who.name || body.cashier });
+        const callback = body.provider === 'mtn' && env.PAY_CALLBACK_BASE ? await callbackUrl(env.PAY_CALLBACK_BASE, who.tenant, ref, payDeps(env).sign) : '';
+        try {
+          await p.request(penv, { ref, phone, amount, reference, note: String(body.note || 'RxPOS payment'), callback });
+        } catch (e) {
+          // refused before the phone was asked: nothing can arrive, the request is closed as failed
+          const row = await getRow(env.DB, who.tenant, body.provider, ref);
+          if (row) await applyStatus(env.DB, row, { status: 'FAILED', reason: String(e.message || 'Refused').slice(0, 200) });
+          throw httpError(502, e.message || 'The network refused the request.');
+        }
         return json({ ref, provider: body.provider });
       }
       if (path === '/api/pay/status') {
@@ -2373,7 +2429,27 @@ export default {
         const p = PROVIDERS[url.searchParams.get('provider')];
         const ref = url.searchParams.get('ref');
         if (!p || !ref) return json({ error: 'provider and ref required' }, 400);
-        return json(await p.status(penv, ref));
+        const row = await getRow(env.DB, who.tenant, url.searchParams.get('provider'), ref);
+        if (!row) return json(await p.status(penv, ref)); // a request made before 2026-11-26 (not kept in the cloud)
+        // settled already (by a callback or the reconciliation): no need to ask the network again
+        const cur = row.status === 'PENDING' ? await applyStatus(env.DB, row, await p.status(penv, ref)) : row;
+        return json({ status: cur.status === 'EXPIRED' ? 'FAILED' : cur.status, reason: cur.reason || '', txid: cur.txid || '', saleId: cur.sale_id || null, saleNumber: cur.sale_number || null });
+      }
+      // 2026-11-26: payments received and not yet recorded as a sale, for every till of this pharmacy
+      if (path === '/api/pay/open' && req.method === 'GET') {
+        if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403);
+        return json(await openPayments(env.DB, who.tenant, payDeps(env)));
+      }
+      // link a payment to the sale that records it, or mark it handled with a note; one payment, one sale
+      if (path === '/api/pay/link' && req.method === 'POST') {
+        if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403);
+        if (!PROVIDERS[body.provider] || !body.ref) return json({ error: 'provider and ref required' }, 400);
+        const r = await settlePayment(env.DB, who.tenant, { provider: body.provider, ref: String(body.ref), saleId: body.saleId, saleNumber: body.saleNumber, note: body.note, by: who.name || 'sync key' });
+        return json(r.body, r.status);
+      }
+      // URA EFRIS fiscal receipts and credit notes (worker/efris.js)
+      if (path.startsWith('/api/efris/') && (req.method === 'POST' || path === '/api/efris/status')) {
+        return await efrisRoutes(env, path, body || {}, who, penv, { json, write: serverWriteMany, can: (perm) => (who.viaKey ? true : roleCan(env, who.tenant, who.role, perm)) });
       }
       if (path === '/api/sms' && req.method === 'POST') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'reminders'))) return json({ error: 'You are not allowed to send messages.' }, 403); // 1.9

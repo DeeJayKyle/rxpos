@@ -1,4 +1,4 @@
-import { rewardLines, pointsLine } from '../loyalty.js';
+import { rewardLines, pointsLine, rewardOf } from '../loyalty.js';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.js';
 import { useLocation } from 'react-router-dom';
@@ -17,6 +17,7 @@ import { unitScaleAt, unitChangedSince } from '../packs.js';
 import RefundSheet, { REFUND_APPROVE_ABOVE } from '../components/RefundSheet.jsx';
 import { useManagerApproval } from '../components/ManagerApproval.jsx';
 import { cartSubtotal, lineTotal, taxOf, round } from '../money.js';
+import { receiptVatRows, lineMark, showsVat, saleTax, categoryOf } from '../tax.js';
 import { isSplit, payLabel, paidWith } from '../tenders.js';
 import { returnsOf, planReturn, returnRecord, fullyReturned } from '../returns.js';
 // step 22: what the client still owes on a sale (an insurer's share is billed to the insurer); shown on the receipt
@@ -27,6 +28,9 @@ import DraftsList, { useDraftCount } from './Drafts.jsx';
 import { useListControls, useContextMenu } from '../listcontrols.jsx';
 import { Copy } from 'lucide-react';
 import { pharmacyLogo } from '../logo.jsx';
+import { Qr } from '../qr.jsx';
+import { efrisOn, fiscalText } from '../efris.js';
+import { kickEfris } from '../efrisqueue.jsx';
 import { showDateTime, dateLocale } from '../showdate.js';
 import { printReceipt, isDirect } from '../printer.js';
 
@@ -59,7 +63,7 @@ export function Receipt({ sale }) {
           {sale.items.map((i) => (
             <tr key={i.id}>
               <td>{i.name}<br /><small>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${i.qty} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0].batch ? ` · B/N ${i.alloc[0].batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}</small>{i.kit && <><br /><small className="receipt-kit">KIT · {kitContents(i)}</small></>}{i.directions && <><br /><small className="receipt-dir">{[i.directions.dose, i.directions.freq, i.directions.days && `for ${i.directions.days} days`].filter(Boolean).join(' ')}{i.directions.notes?.length ? ` · ${i.directions.notes.join(', ')}` : ''}</small></>}</td>
-              <td className="num">{fmt(i.qty * i.price)}</td>
+              <td className="num">{fmt(i.qty * i.price)}{lineMark(sale, i) && <small className="vat-mark"> {lineMark(sale, i)}</small>}</td>
             </tr>
           ))}
         </tbody>
@@ -68,7 +72,7 @@ export function Receipt({ sale }) {
       <div className="row between"><span>Subtotal</span><span>{fmt(sale.subtotal)}</span></div>
       {sale.discount > 0 && <div className="row between"><span>Discount</span><span>-{fmt(sale.discount)}</span></div>}
       {rewardLines(sale).map(([l, v]) => <div key={l} className="row between"><span>{l}</span><span>-{fmt(v)}</span></div>)}
-      {sale.tax > 0 && <div className="row between"><span>Tax</span><span>{fmt(sale.tax)}</span></div>}
+      {receiptVatRows(sale, fmt).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
       <div className="row between grand"><span>TOTAL</span><span>{fmt(sale.total)}</span></div>
       {!isProforma && pointsLine(sale) && <div className="row between receipt-points"><span>{pointsLine(sale)}</span></div>}
       {!isProforma && sale.returnOf && (isSplit(sale) ? sale.payments : [{ method: sale.payment, amount: sale.paid ?? sale.total }]).filter((p) => p.amount && p.type !== 'credit').map((p, k) => <div key={k} className="row between"><span>Paid back ({p.method})</span><span>{fmt(-p.amount)}</span></div>)}
@@ -85,8 +89,30 @@ export function Receipt({ sale }) {
       {sale.momo && <div className="small muted">{sale.momo.confirmed ? 'Payment confirmed by the mobile network' : sale.momo.manual ? 'Payment recorded by staff (transaction ID from the customer; not confirmed by the network)' : ''}</div>}
       {sale.status === 'refunded' && <div className="center receipt-tag">REFUNDED</div>}
       {sale.status === 'refunded' && (sale.refundedAt || sale.refundReason) && <div className="center small muted no-print">{[sale.refundedAt && `On ${new Date(sale.refundedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`, sale.refundedBy && `by ${sale.refundedBy}`, sale.refundReason].filter(Boolean).join(' · ')}</div>}
+      {!isProforma && !sale.training && <FiscalBlock sale={sale} />}
       <div className="receipt-barcode"><Barcode value={sale.number} height={34} module={1.6} /></div>
       <p className="center">{isProforma ? 'Prices valid for 7 days.' : s.receiptFooter}</p>
+    </div>
+  );
+}
+
+/** The sale's URA EFRIS fiscal receipt (src/efris.js): FDN, verification code and QR, or that it is still to come */
+export const fiscalOf = (db, sale) => (db.fiscal || []).find((f) => f.id === sale?.id) || null;
+export function FiscalBlock({ sale }) {
+  const { db } = useStore();
+  const f = fiscalOf(db, sale);
+  if (!f && (!efrisOn(db.settings) || sale?.returnOf)) return null;
+  if (f?.kind === 'credit') return <div className="receipt-fiscal center small"><div className="receipt-rule" /><div className="receipt-tag">URA EFRIS credit note{f.env === 'test' ? ' (TEST)' : ''}</div>{fiscalText(f).map((l) => <div key={l}>{l}</div>)}</div>;
+  if (f?.status !== 'issued') {
+    return <div className="receipt-fiscal center small">{f?.status === 'failed' ? <><b>Not fiscalised:</b> {f.error}<span className="no-print"> (tried again later)</span></> : 'URA EFRIS fiscal receipt pending: reprint this receipt once the till is online.'}</div>;
+  }
+  return (
+    <div className="receipt-fiscal center">
+      <div className="receipt-rule" />
+      <div className="receipt-tag">URA EFRIS e-receipt{f.env === 'test' ? ' (TEST)' : ''}</div>
+      {fiscalText(f).map((l) => <div key={l} className="small">{l}</div>)}
+      {f.creditNote && !f.creditNote.fdn && <div className="small">Credit note: {f.creditNote.status === 'pending' ? 'waiting for URA approval' : f.creditNote.status}{f.creditNote.error ? ' · ' + f.creditNote.error : ''}</div>}
+      {f.qr && <div className="receipt-qr"><Qr text={f.qr} label="URA EFRIS verification QR code" /></div>}
     </div>
   );
 }
@@ -101,7 +127,7 @@ export function useReceiptPrinter() {
     const multi = db.branches.length > 1;
     const sl = sale.proforma || String(sale.number).startsWith('PF') ? { ...sale, proforma: true } : sale;
     return printReceipt(sl, {
-      settings: s, fmt, when: showDateTime(sale.date), cash,
+      settings: s, fmt, when: showDateTime(sale.date), cash, fiscal: fiscalOf(db, sale),
       branchName: multi && branch ? branch.name : '',
       address: (multi && branch?.address ? branch.address : s.address) || '',
     }, { dialog, onFallback: (e) => toast(`Receipt printer: ${e.message}. The print dialog opened instead.`, 'warn') });
@@ -136,16 +162,16 @@ export function SaleInvoice({ sale }) {
       </div>
       <div className="invoice-to"><small>Bill to</small><b>{sale.customerName || 'Walk-in customer'}</b>{cust?.phone && <span>Tel: {cust.phone}</span>}{cust?.address && <span>{cust.address}</span>}</div>
       <table className="invoice-lines">
-        <thead><tr><th>#</th><th>Description</th><th>Batch / expiry</th><th className="num">Qty</th><th className="num">Unit price</th><th className="num">Amount</th></tr></thead>
+        <thead><tr><th>#</th><th>Description</th><th>Batch / expiry</th><th className="num">Qty</th><th className="num">Unit price</th>{showsVat(sale) && <th>VAT</th>}<th className="num">Amount</th></tr></thead>
         <tbody>{sale.items.map((i, n) => (
-          <tr key={n}><td>{n + 1}</td><td>{i.name}{i.kit && <><br /><small>{kitContents(i)}</small></>}</td><td>{(i.kit ? i.kit.components.flatMap((c) => c.alloc || []) : i.alloc || []).map((a) => [a.batch, a.expiry].filter(Boolean).join(' · ')).filter(Boolean).join(', ') || '—'}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.price)}</td><td className="num">{fmt(i.qty * i.price)}</td></tr>
+          <tr key={n}><td>{n + 1}</td><td>{i.name}{i.kit && <><br /><small>{kitContents(i)}</small></>}</td><td>{(i.kit ? i.kit.components.flatMap((c) => c.alloc || []) : i.alloc || []).map((a) => [a.batch, a.expiry].filter(Boolean).join(' · ')).filter(Boolean).join(', ') || '—'}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.price)}</td>{showsVat(sale) && <td>{lineMark(sale, i)}</td>}<td className="num">{fmt(i.qty * i.price)}</td></tr>
         ))}</tbody>
       </table>
       <div className="invoice-totals">
         <div><span>Subtotal</span><span>{fmt(sale.subtotal)}</span></div>
         {sale.discount > 0 && <div><span>Discount</span><span>-{fmt(sale.discount)}</span></div>}
         {rewardLines(sale).map(([l, v]) => <div key={l}><span>{l}</span><span>-{fmt(v)}</span></div>)}
-        {sale.tax > 0 && <div><span>Tax</span><span>{fmt(sale.tax)}</span></div>}
+        {receiptVatRows(sale, fmt).map(([k, v]) => <div key={k}><span>{k}</span><span>{v}</span></div>)}
         <div className="grand"><span>Total</span><span>{fmt(sale.total)}</span></div>
         <div><span>Paid ({payLabel(sale)}{sale.momo?.txid ? ` · ref ${sale.momo.txid}` : ''})</span><span>{fmt(sale.paid ?? sale.total)}</span></div>
         {sale.insurance && <div><span>Billed to {sale.insurance.insurer} ({sale.insurance.scheme} · member {sale.insurance.memberNo})</span><span>{fmt(billed(sale))}</span></div>}
@@ -267,6 +293,7 @@ export default function Sales() {
     if (err) return toast(err, 'warn');
     setRefunding(null); setView(ret);
     toast(`${ret.number}: returned and put back into stock`);
+    if (efrisOn(localDb.settings) && localDb.fiscal?.some((f) => f.id === sale.id && f.status === 'issued')) kickEfris(); // its credit note to URA
   };
   const doRefund = async (sale, why, approvedBy = null, picks = null) => {
     if (picks) return doReturn(sale, why, approvedBy, picks);
@@ -293,6 +320,7 @@ export default function Sales() {
     if (already) return toast(`${sale.number} was already refunded; nothing was changed`, 'warn');
     if (partly) return toast(`Part of ${sale.number} was returned in the meantime; nothing was changed. Open it again to return what is left.`, 'warn');
     toast(`${sale.number} refunded and items returned to stock`);
+    if (efrisOn(localDb.settings) && localDb.fiscal?.some((f) => f.id === sale.id && f.status === 'issued')) kickEfris(); // the credit note to URA (src/efrisqueue.jsx)
   };
 
   const branchName = (id) => db.branches.find((b) => b.id === (id || MAIN_BRANCH))?.name || '—';
@@ -412,7 +440,9 @@ export default function Sales() {
 function SaleEditor({ sale, onClose }) {
   const { db, products, fmt, update, user, batchesOf } = useStore();
   const methods = db.settings.paymentMethods?.length ? db.settings.paymentMethods : DEFAULT_PAYMENT_METHODS;
-  const rate = sale.tax > 0 && sale.subtotal - (sale.discount || 0) > 0 ? sale.tax / (sale.subtotal - (sale.discount || 0)) : 0;
+  // loyalty points and a voucher the sale took (src/loyalty.js) stay off it when it is corrected
+  const reward = rewardOf(sale);
+  const rate = sale.tax > 0 && sale.subtotal - (sale.discount || 0) - reward > 0 ? sale.tax / (sale.subtotal - (sale.discount || 0) - reward) : 0;
   const [f, setF] = useState(() => ({ customerId: sale.customerId || 'walk-in', payment: sale.payment, discount: sale.discount || 0, paid: sale.paid ?? sale.total, reason: '', items: sale.items.map((i) => ({ ...i })) }));
   const [q, setQ] = useState('');
   const br = sale.branchId || MAIN_BRANCH;
@@ -420,8 +450,13 @@ function SaleEditor({ sale, onClose }) {
   const money = Number(db.settings.decimals ?? 0);
   const subtotal = cartSubtotal(f.items, money);
   const disc = Math.max(0, Math.min(round(Number(f.discount) || 0, money), subtotal));
-  const tax = taxOf(subtotal - disc, rate * 100, { decimals: money });
-  const total = round(subtotal - disc + tax, money);
+  // a sale made with per-item VAT (src/tax.js) is re-taxed line by line at the rate it was sold at; an older sale
+  // keeps its one rate, worked out from what it charged
+  const perItem = Array.isArray(sale.taxBreakdown);
+  const vat = perItem ? saleTax(f.items.map((i) => ({ ...i, taxCategory: i.taxCategory || categoryOf(products.find((p) => p.id === i.id), db.settings) })), { discount: disc + Math.min(reward, subtotal - disc), standardRate: sale.taxRate, decimals: money }) : null;
+  const rw = Math.min(reward, subtotal - disc);
+  const tax = vat ? vat.tax : taxOf(subtotal - disc - rw, rate * 100, { decimals: money });
+  const total = round(subtotal - disc - rw + tax, money);
   const ptype = methods.find((m) => m.name === f.payment)?.type || (f.payment === 'Credit' ? 'credit' : 'cash');
   const setItem = (k, patch) => setF((x) => ({ ...x, items: x.items.map((i, n) => (n === k ? { ...i, ...patch } : i)) }));
   const matches = q.trim() ? products.filter((p) => p.stock > 0 && `${p.name} ${p.generic} ${p.barcode}`.toLowerCase().includes(q.toLowerCase()) && !f.items.some((i) => i.id === p.id)).slice(0, 8) : [];
@@ -479,7 +514,8 @@ function SaleEditor({ sale, onClose }) {
         for (const a of stockParts(o)) move(d, { productId: a.productId, qty: a.qty, type: 'Sale edit', ref: sale.number, user: user.name, batchId: a.batchId, branchId: br });
       }
       const paid = ptype === 'credit' ? Math.min(Number(f.paid) || 0, total) : total;
-      put(d, 'sales', { ...sale, items, subtotal, discount: disc, tax, total, payment: f.payment, paid, tendered: ptype === 'cash' ? Math.max(sale.tendered || 0, total) : paid,
+      if (vat) { const byId = new Map(f.items.map((i, k) => [i.id, vat.lines[k]])); for (const i of items) Object.assign(i, { taxCategory: byId.get(i.id)?.taxCategory, tax: byId.get(i.id)?.tax || 0 }); }
+      put(d, 'sales', { ...sale, items, subtotal, discount: disc, tax, ...(vat ? { taxBreakdown: vat.breakdown } : {}), total, payment: f.payment, paid, tendered: ptype === 'cash' ? Math.max(sale.tendered || 0, total) : paid,
         customerId: f.customerId, customerName: customer?.name || 'Walk-in Customer', editedBy: user.name, editedAt: now(),
         edits: [...(sale.edits || []), { at: now(), by: user.name, role: user.role, reason: f.reason.trim(), recordOnly, before: saleSnapshot(sale), after: saleSnapshot({ items, total, payment: f.payment, discount: disc, customerName: customer?.name || 'Walk-in Customer', paid }) }] });
       audit(d, user, 'Sale edited', `${sale.number}: ${fmt(sale.total)} → ${fmt(total)} (${f.reason.trim()})`, br);
@@ -566,7 +602,7 @@ export function EditHistory({ sale, bare }) {
 }
 
 /** A plain-text receipt for sending to the customer on WhatsApp or SMS */
-export function receiptText(sale, s, fmt) {
+export function receiptText(sale, s, fmt, fiscal = null) {
   const L = [];
   L.push(`*${s.name || 'Pharmacy'}*`);
   if (s.address) L.push(s.address);
@@ -574,17 +610,18 @@ export function receiptText(sale, s, fmt) {
   L.push(`Receipt ${sale.number} · ${showDateTime(sale.date)}`);
   if (sale.customerName && sale.customerName !== 'Walk-in Customer') L.push('Customer: ' + sale.customerName);
   L.push('--------------------------------');
-  for (const i of sale.items) { L.push(`${i.qty} × ${i.name} — ${fmt(i.qty * i.price)}`); if (i.kit) L.push('  ' + kitContents(i)); }
+  for (const i of sale.items) { L.push(`${i.qty} × ${i.name} — ${fmt(i.qty * i.price)}${lineMark(sale, i) ? ' ' + lineMark(sale, i) : ''}`); if (i.kit) L.push('  ' + kitContents(i)); }
   L.push('--------------------------------');
   if (sale.discount > 0 || sale.rewards) L.push(`Subtotal: ${fmt(sale.subtotal)}`);
   if (sale.discount > 0) L.push(`Discount: -${fmt(sale.discount)}`);
   for (const [l, v] of rewardLines(sale)) L.push(`${l}: -${fmt(v)}`);
-  if (sale.tax > 0) L.push(`Tax: ${fmt(sale.tax)}`);
+  for (const [k, v] of receiptVatRows(sale, fmt)) L.push(`${k}: ${v}`);
   L.push(`*TOTAL: ${fmt(sale.total)}*`);
   L.push(sale.returnOf ? `Return of ${sale.returnOfNumber} · paid back (${payLabel(sale)}): ${fmt(-(sale.paid ?? sale.total))}` : `Paid (${payLabel(sale)}): ${fmt(sale.paid ?? sale.total)}`);
   if (sale.insurance) L.push(`${sale.insurance.insurer} (${sale.insurance.scheme}, member ${sale.insurance.memberNo}): ${fmt(billed(sale))}`);
   if (unpaid(sale) > 0.005) L.push(`Balance: ${fmt(unpaid(sale))}`);
   if (pointsLine(sale)) L.push(pointsLine(sale));
+  if (fiscal) { L.push(''); L.push('URA EFRIS e-receipt'); for (const l of fiscalText(fiscal)) L.push(l); }
   L.push('');
   L.push(s.receiptFooter || 'Thank you. Get well soon!');
   return L.join('\n');
