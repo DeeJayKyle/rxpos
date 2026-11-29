@@ -925,7 +925,7 @@ function Shell() {
       <WebOffline />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
       {library && <AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} />}
-      {locked && <LockScreen user={user} pharmacy={db.settings.name} syncCfg={syncCfg} counts={counts} onUnlock={() => setLockedState(false)} onSignOut={() => { setLocked(''); setLockedState(false); signOut(); }} />}
+      {locked && <LockScreen user={user} pharmacy={db.settings.name} syncCfg={syncCfg} onUnlock={() => setLockedState(false)} onSignOut={() => { setLocked(''); setLockedState(false); signOut(); }} />}
     </div>
   );
 }

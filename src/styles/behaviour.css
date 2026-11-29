@@ -73,8 +73,6 @@ html[data-island="on"] .toast.info svg:first-child { color: #7dd3fc; }
 .lock-date { font-size: 18px; font-weight: 600; opacity: .9; }
 .lock-time { font-size: clamp(64px, 16vw, 104px); font-weight: 700; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
 .lock-who { opacity: .85; font-size: 14px; margin-bottom: 8px; }
-.lock-notes { list-style: none; margin: 4px 0 8px; padding: 0; width: 100%; display: grid; gap: 6px; }
-.lock-notes li { display: flex; align-items: center; gap: 10px; text-align: left; background: rgba(255, 255, 255, .14); border-radius: 14px; padding: 10px 12px; font-size: 14px; backdrop-filter: blur(10px); }
 .lock-form { width: 100%; display: grid; gap: 10px; margin-top: 4px; }
 .lock-form input { width: 100%; text-align: center; font-size: 20px; letter-spacing: 4px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .12); color: #fff; }
 .lock-form input::placeholder { color: rgba(255, 255, 255, .7); letter-spacing: 1px; }

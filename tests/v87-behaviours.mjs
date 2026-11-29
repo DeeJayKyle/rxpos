@@ -131,7 +131,7 @@ check('closing the tile switches tiling off', !(await p.$('.tile-pane')) && !(aw
 // ---- Lock screen ----
 await openCC(p); await clickText(p, '.cc-tile', /Lock the till/); await p.waitForSelector('.lock-screen', { timeout: 5000 });
 check('Lock the till shows the lock screen with the time and who locked it', await p.evaluate(() => /\d{1,2}:\d{2}/.test(document.querySelector('.lock-time')?.textContent || '') && /locked by Ivy/.test(document.querySelector('.lock-who')?.textContent || '')));
-check('the lock screen lists what is waiting (low stock)', /low on stock/.test(await p.evaluate(() => document.querySelector('.lock-notes')?.textContent || '')));
+check('the lock screen shows no messages or stock counts before it is opened', await p.evaluate(() => !document.querySelector('.lock-notes') && !/low on stock|expiring|unread/i.test(document.querySelector('.lock-screen')?.textContent || '')));
 await p.screenshot({ path: `${out}/lock-screen.png` });
 await p.keyboard.press('Escape'); await wait(200);
 check('Escape does not open it', !!(await p.$('.lock-screen')));

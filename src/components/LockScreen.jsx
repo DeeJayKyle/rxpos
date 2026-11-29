@@ -1,10 +1,10 @@
 // 1.18.0 Till lock screen (the owner's choice, iPhone-style): the till locks from Control Centre, with Ctrl+L, or by
 // itself after the idle minutes chosen (Control Centre → Lock by itself after). The work behind it stays as it is (a
-// sale in progress waits). It shows the time, the date and what is waiting (messages, expiring stock), and opens with
+// sale in progress waits). It shows the time and the date (1.31: no messages or stock counts before anyone opens it), and opens with
 // the person's quick PIN on this device, else their password (checked on this device, or by the cloud on the web).
 // Someone else can sign out here instead. A reload keeps it locked (the flag is kept with the sign-in).
 import { useEffect, useRef, useState } from 'react';
-import { LockKeyhole, LogOut, Delete, MessagesSquare, CalendarClock, PackageX } from 'lucide-react';
+import { LockKeyhole, LogOut, Delete } from 'lucide-react';
 import { hasPin, verifyPin, hasOffline, verifyOffline } from '../offline.js';
 import { cloudLogin, cloudLogout } from '../cloud.js';
 import { useFocusTrap } from '../focustrap.js';
@@ -40,7 +40,7 @@ function useNow() {
   return now;
 }
 
-export function LockScreen({ user, pharmacy, syncCfg, counts, onUnlock, onSignOut }) {
+export function LockScreen({ user, pharmacy, syncCfg, onUnlock, onSignOut }) {
   const ref = useRef(null);
   useFocusTrap(ref); // no Escape: it stays until opened
   const now = useNow();
@@ -79,11 +79,6 @@ export function LockScreen({ user, pharmacy, syncCfg, counts, onUnlock, onSignOu
     try { await check(value); setLocked(''); onUnlock(); } catch (x) { setErr(x.message); setValue(''); input.current?.focus(); } finally { setBusy(false); }
   };
   const digit = (d) => setValue((v) => (v.length < 8 ? v + d : v));
-  const waiting = [
-    counts.chat > 0 && [MessagesSquare, `${counts.chat} unread message${counts.chat === 1 ? '' : 's'}`],
-    counts.expiry > 0 && [CalendarClock, `${counts.expiry} batch${counts.expiry === 1 ? '' : 'es'} expiring or expired`],
-    counts.low > 0 && [PackageX, `${counts.low} medicine${counts.low === 1 ? '' : 's'} low on stock`],
-  ].filter(Boolean);
 
   return (
     <div className="modal-bg lock-screen" onKeyDown={(e) => e.stopPropagation()} onKeyUp={(e) => e.stopPropagation()}>
@@ -92,11 +87,6 @@ export function LockScreen({ user, pharmacy, syncCfg, counts, onUnlock, onSignOu
         <div className="lock-date">{now.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <div className="lock-time" id="lock-time" aria-label={`Locked. ${now.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}`}>{now.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}</div>
         <div className="lock-who">{pharmacy} · locked by {user.name}</div>
-        {waiting.length > 0 && (
-          <ul className="lock-notes" aria-label="Waiting">
-            {waiting.map(([I, t]) => <li key={t}><I size={16} aria-hidden="true" />{t}</li>)}
-          </ul>
-        )}
         <form className="lock-form" onSubmit={submit}>
           <label className="sr-only" htmlFor="lock-secret">{usePin ? 'Your quick PIN' : 'Your password'}</label>
           <input id="lock-secret" ref={input} type="password" inputMode={usePin ? 'numeric' : undefined} autoComplete="current-password" placeholder={usePin ? 'PIN' : 'Password'}
