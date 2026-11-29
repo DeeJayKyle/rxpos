@@ -21,8 +21,8 @@ import { isKit, kitView } from './kits.js';
 
 const SESSION_KEY = 'pharmapos-session';
 // "Remember me": the sign-in survives closing the app on this device for 7 days (otherwise it ends with the session).
-// 2026-11-26 (sign-in audit): it was 30 days, and the app reopened unlocked as that person; now it reopens on the lock
-// screen (their quick PIN or password), and the cloud sign-in behind it renews itself (src/session.js)
+// 2026-11-26 (sign-in audit): it was 30 days; the cloud sign-in behind it renews itself (src/session.js). 1.31 (the
+// owner's choice): there is no lock screen any more, so it reopens straight in as that person
 const REMEMBER_KEY = 'rxpos-remember';
 const REMEMBER_DAYS = 7;
 
@@ -478,7 +478,7 @@ export function StoreProvider({ children }) {
       const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
       if (s) return s;
       const r = JSON.parse(localStorage.getItem(REMEMBER_KEY));
-      if (r?.user && r.until > Date.now()) { localStorage.setItem('rxpos-locked', r.user.id); return r.user; } // LockScreen.jsx lockedFor
+      if (r?.user && r.until > Date.now()) return r.user; // 1.31: no lock screen (the owner's choice), straight in
       localStorage.removeItem(REMEMBER_KEY);
     } catch { /* storage blocked */ }
     return null;
@@ -654,7 +654,7 @@ export function StoreProvider({ children }) {
       if (left && !(await (confirmLoss || (() => Promise.resolve(window.confirm(`${left} change(s) have not reached the cloud yet. This browser keeps nothing, so signing out now loses them. Sign out anyway?`))))(left))) return false;
     }
     try {
-      localStorage.removeItem('rxpos-locked'); // a sign-in (or sign-out) just proved who is at the till: not locked
+      localStorage.removeItem('rxpos-locked'); // the old lock screen's flag (gone in 1.31), cleared
       if (u) {
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(u));
         if (remember) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ user: u, until: Date.now() + REMEMBER_DAYS * 864e5 }));

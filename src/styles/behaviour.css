@@ -1,9 +1,9 @@
-/* 1.18.0 behaviours (src/behaviour.js): sheets, Dynamic Island, Control Centre, App Library, the lock screen, the home
+/* 1.18.0 behaviours (src/behaviour.js): sheets, Dynamic Island, Control Centre, App Library, the home
    screen and tiling. Colours are the theme's tokens, so every theme (and its dark twin) keeps its contrast. */
 
 /* ---------- Sheets & gestures ---------- */
 .sheet-grab { display: none; }
-html[data-sheets="on"] .modal-bg:not(.lock-screen) { align-items: end; place-items: end center; padding: 0; background: rgba(2, 6, 23, calc(.5 * var(--sheet-fade, 1))); }
+html[data-sheets="on"] .modal-bg { align-items: end; place-items: end center; padding: 0; background: rgba(2, 6, 23, calc(.5 * var(--sheet-fade, 1))); }
 html[data-sheets="on"] .modal { max-width: min(720px, 100vw); border-radius: 22px 22px 0 0; border-bottom: 0; max-height: 92vh; padding-top: 8px; animation: sheet-up .32s cubic-bezier(.2, .9, .3, 1.05); touch-action: pan-y; }
 html[data-sheets="on"] .modal.size-lg { max-width: min(1040px, 100vw); }
 html[data-sheets="on"] .modal .sheet-grab { display: block; width: 44px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 10px; cursor: grab; }
@@ -65,28 +65,6 @@ html[data-island="on"] .toast.info svg:first-child { color: #7dd3fc; }
 .lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .lib-list a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; text-decoration: none; color: var(--text); }
 .lib-list a:hover, .lib-list a:focus-visible { background: var(--row-hover, var(--surface-2)); }
-
-/* ---------- Till lock screen ---------- */
-:root .modal-bg.lock-screen { z-index: 200; display: grid; place-items: center; background: linear-gradient(160deg, var(--sidebar), var(--primary-dark, #0f172a)); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); padding: 20px; }
-.lock-card { width: min(380px, 100%); text-align: center; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 6px; outline: none; }
-.lock-icon { opacity: .85; }
-.lock-date { font-size: 18px; font-weight: 600; opacity: .9; }
-.lock-time { font-size: clamp(64px, 16vw, 104px); font-weight: 700; line-height: 1; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
-.lock-who { opacity: .85; font-size: 14px; margin-bottom: 8px; }
-.lock-notes { list-style: none; margin: 4px 0 8px; padding: 0; width: 100%; display: grid; gap: 6px; }
-.lock-notes li { display: flex; align-items: center; gap: 10px; text-align: left; background: rgba(255, 255, 255, .14); border-radius: 14px; padding: 10px 12px; font-size: 14px; backdrop-filter: blur(10px); }
-.lock-form { width: 100%; display: grid; gap: 10px; margin-top: 4px; }
-.lock-form input { width: 100%; text-align: center; font-size: 20px; letter-spacing: 4px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .12); color: #fff; }
-.lock-form input::placeholder { color: rgba(255, 255, 255, .7); letter-spacing: 1px; }
-.lock-err { margin: 0; background: rgba(0, 0, 0, .35); border-radius: 10px; padding: 8px; font-size: 14px; }
-.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; justify-items: center; margin: 6px auto 0; }
-.pin-pad button { width: 70px; height: 70px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .18); color: #fff; font-size: 26px; font-weight: 500; cursor: pointer; display: grid; place-items: center; }
-.pin-pad button:active { background: rgba(255, 255, 255, .38); }
-.pin-pad .pin-ok { font-size: 16px; font-weight: 700; background: #fff; color: #0f172a; }
-.pin-pad .pin-ok:disabled { opacity: .45; }
-.lock-foot { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 12px; }
-.lock-tip { flex-basis: 100%; margin: 0; text-align: center; font-size: .85rem; color: #fff; opacity: .8; }
-.lock-foot .link-btn { color: #fff; display: inline-flex; align-items: center; gap: 6px; opacity: .9; }
 
 /* ---------- Home screen ---------- */
 .home-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }

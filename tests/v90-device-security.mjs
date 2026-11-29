@@ -84,15 +84,14 @@ await p.goto('about:blank'); await p.goto(base + '/' + slug + '#/customers', { w
 check('after a restart the app reads the sealed records', await until(p, () => /Plainly Visible Patient/.test(document.querySelector('.page')?.innerText || ''), 20000));
 check('…and keeps syncing with the renewed sign-in', await until(p, () => !document.querySelector('.pill.clock.err, .pill.clock.bad') && !/expired/i.test(document.querySelector('.pill.clock')?.title || ''), 15000));
 
-// "Remember me": the app reopens on the lock screen, not open as the last person
+// "Remember me": 1.31 (the owner's choice) has no lock screen, so the app reopens straight in
 const remembered = await ctx.newPage();
 await asDesktopApp(remembered, base);
 await remembered.goto(base + '/favicon.svg');
 await remembered.evaluate((user) => { localStorage.setItem('rxpos-remember', JSON.stringify({ user, until: Date.now() + 864e5 })); localStorage.removeItem('rxpos-locked'); }, { id: login.user.id, name: 'Sid Sample', email: 'sid@sealed.rx', role: 'admin' });
 await p.close();
 await remembered.goto(base + '/' + slug, { waitUntil: 'networkidle2' });
-check('a remembered sign-in reopens the app on the lock screen', await until(remembered, () => !!document.querySelector('.lock-screen'), 15000));
-check('…with the idle lock on by default (5 minutes)', await remembered.evaluate(() => !localStorage.getItem('rxpos-behaviour') || JSON.parse(localStorage.getItem('rxpos-behaviour')).lock !== 0));
+check('a remembered sign-in reopens the app straight in (no lock screen)', await until(remembered, () => !!document.querySelector('.sidebar') && !document.querySelector('.lock-screen'), 15000));
 
 check('no page errors', !errors.length, errors.join(' | '));
 await b.close();
