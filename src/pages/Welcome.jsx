@@ -1,7 +1,7 @@
 // The public website of rxposug.com (27 Nov 2026, the owner's pick from the SmarterPOS review; redesigned 29 Nov 2026
-// after the poscream/ugapos review, then laid out like the app itself the same day, the owner's pick "B"): a dark side
-// bar groups the pages (Product, Buy, Learn), a top bar has search, drop-down menus, Sign in and "Book a free demo",
-// and the home address is a short dashboard (a welcome card, figures, tiles, the latest guides, the price, questions).
+// after the poscream/ugapos review, then given a dashboard home the same day, the owner's pick "B", with "only a top
+// bar"): the top bar has the logo, Product and Learn drop-down menus, Pricing, search, Sign in and "Book a free demo"
+// (on a phone, a ☰ menu slides in with every page), and the home address is a short dashboard (a welcome card, figures, tiles, the latest guides, the price, questions).
 // Every longer section has its own page at #/learn/<page>: features, how it works, pricing, questions and the
 // "Book a free demo" form that emails the owner (worker/index.js contactRequest), plus the pages in Learn.jsx.
 // The site has its own fixed colours (styles.css .front-page), so an app colour theme left in this browser never
@@ -35,7 +35,7 @@ export function showsWelcome(loc = typeof location === 'undefined' ? null : loca
   return home && (loc.hash === '' || loc.hash === '#' || loc.hash === '#/' || loc.hash.startsWith('#/learn'));
 }
 
-/** The site's pages, as the side bar groups them: [page, label, icon, one line for menus and tiles] */
+/** The site's pages, as the phone menu and the footer group them: [page, label, icon, one line for menus and tiles] */
 export const NAV = [
   ['Overview', [['', 'Home', LayoutDashboard, 'RxPOS at a glance']]],
   ['Product', [
@@ -56,8 +56,8 @@ export const NAV = [
   ]],
 ];
 const PAGES = NAV.flatMap(([, items]) => items);
-/** The top bar's drop-down menus */
-const MENUS = [['Product', ['features', 'how-it-works', 'downloads', 'pricing']], ['Learn', ['videos', 'articles', 'guide', 'faq', 'moving']]];
+/** The top bar's drop-down menus; Pricing sits beside them as a plain link */
+const MENUS = [['Product', ['features', 'how-it-works', 'downloads', 'demo']], ['Learn', ['videos', 'articles', 'guide', 'faq', 'moving']]];
 const href = (k) => (k ? '#/learn/' + k : '#/');
 const pageOf = (k) => PAGES.find((x) => x[0] === k);
 
@@ -155,7 +155,7 @@ export default function Welcome({ onSignIn, page = '' }) {
 
   return (
     <div className={'front-page wl-shell' + (drawer ? ' drawer-open' : '')}>
-      <aside className="wl-side" id="wl-side" aria-label="Website">
+      <aside className="wl-side" id="wl-side" aria-label="Website menu">
         <div className="wl-side-head">{brand}<button type="button" className="wl-icon-btn wl-side-close" onClick={() => setDrawer(false)} aria-label="Close the menu"><X size={20} /></button></div>
         <nav className="wl-side-nav" aria-label="Website pages">
           {NAV.map(([group, items]) => (
@@ -175,12 +175,12 @@ export default function Welcome({ onSignIn, page = '' }) {
 
       <div className="wl-col">
         <header className="wl-top" ref={topRef}>
+          <div className="wl-top-in">
           <button type="button" className="wl-icon-btn wl-burger" onClick={() => setDrawer(true)} aria-label="Open the menu" aria-controls="wl-side" aria-expanded={drawer}><Menu size={20} /></button>
           <span className="wl-top-brand">{brand}</span>
-          <SiteSearch />
           <nav className="wl-menus" aria-label="Menus">
             {MENUS.map(([name, keys]) => (
-              <div key={name} className={'wl-menu' + (menu === name ? ' open' : '')}>
+              <div key={name} className={'wl-menu' + (menu === name ? ' open' : '') + (keys.includes(kind) ? ' on' : '')}>
                 <button type="button" className="wl-menu-btn" aria-expanded={menu === name} aria-haspopup="true" onClick={() => setMenu(menu === name ? null : name)}>{name}<ChevronDown size={15} aria-hidden="true" /></button>
                 {menu === name && (
                   <div className="wl-drop" role="menu">
@@ -189,10 +189,13 @@ export default function Welcome({ onSignIn, page = '' }) {
                 )}
               </div>
             ))}
+            <a className={'wl-menu-link' + (kind === 'pricing' ? ' on' : '')} href={href('pricing')} aria-current={kind === 'pricing' ? 'page' : undefined}>Pricing</a>
           </nav>
+          <SiteSearch />
           <div className="wl-top-actions">
             <button type="button" className="btn ghost sm" onClick={onSignIn}><LogIn size={16} />Sign in</button>
             {demoBtn('Book a free demo', 'btn primary sm wl-top-demo')}
+          </div>
           </div>
         </header>
 
