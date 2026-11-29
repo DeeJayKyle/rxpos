@@ -46,6 +46,7 @@ import { MegaMenu, TopNav } from './components/NavMenus.jsx';
 import { ControlCentre, useBehaviour } from './components/ControlCentre.jsx';
 import { AppLibrary } from './components/AppLibrary.jsx';
 import { saveBehaviour } from './behaviour.js';
+import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.js';
 import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit } from './mobilenav.jsx';
 import AiOmnibar from './components/AiOmnibar.jsx';
 import { warmSearchKeys } from './search.js';
@@ -750,6 +751,13 @@ function Shell() {
   const signOutRef = useRef(signOut);
   signOutRef.current = signOut;
   useEffect(() => { const after = () => signOutRef.current(true); window.addEventListener('rxpos:signout', after); return () => window.removeEventListener('rxpos:signout', after); }, []);
+  // 1.31 (the owner's choice): a shared till signs itself out after the pharmacy's idle time (src/idlesignout.js; Off
+  // unless set in Settings → Alerts & storage). A full sign-out, no lock screen: the shift stays open, held sales stay
+  // saved, and the web version stays signed in rather than lose changes the cloud has not got yet
+  useIdleSignOut(idleSignOutMinutes(dbNow.settings), async () => {
+    const out = await setUser(null, { confirmLoss: () => Promise.resolve(false) });
+    if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); } catch { /* blocked */ } toast(`${user.name} was signed out: nobody used the till for a while.`, 'info'); }
+  });
   // the owner's rule (2026-11-20): on signing in, someone who works shifts and has none open here is asked whether to
   // start one (with the cash already in the drawer); asked once per sign-in
   useEffect(() => {

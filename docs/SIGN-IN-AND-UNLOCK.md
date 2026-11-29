@@ -89,6 +89,12 @@ phone numbers, prescriptions, sales) was kept on Windows and Android devices as 
 - **No idle lock (1.31, the owner's choice, 29 Nov 2026).** The till lock screen, its auto-lock, Ctrl+Shift+L and
   Settings → Till lock are gone; the quick PIN still signs in. "Remember me" lasts 7 days (was 30) and reopens the app
   straight in as that person.
+- **Idle sign-out (1.31, the owner's choice).** So a shared till does not stay signed in as the last person, an
+  administrator can have every device sign itself out after 15 minutes to 4 hours without a touch (Settings → Alerts &
+  storage → Idle sign-out; **Off** until set). It is a full sign-out, not a lock screen. It never signs out during a
+  sale with items in it or while a dialog is open (it waits until that is done), also checks when a sleeping PC or
+  phone wakes, leaves an open shift open and held sales saved, and on the web stays signed in rather than lose changes
+  the cloud has not got yet (src/idlesignout.js).
 - **The pharmacy sealed on the device.** Every stored record bucket, the daily copies, backups, the 1.0–1.5 tables and
   the sync link (pass and renewal key) are encrypted with AES-GCM-256 (src/vault.js). Each device has its own random
   key: in the Windows app it is protected by Windows itself (DPAPI through Electron's safeStorage), so a copied data

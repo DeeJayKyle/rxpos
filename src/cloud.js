@@ -99,6 +99,10 @@ export const efrisRefund = (cfg, id) => call(cfg, '/api/efris/refund', { method:
 export const efrisCredit = (cfg, id) => call(cfg, '/api/efris/credit', { method: 'POST', body: { id }, timeout: 45000 });
 export const efrisStatus = (cfg) => call(cfg, '/api/efris/status', { timeout: 10000 });
 export const efrisTest = (cfg) => call(cfg, '/api/efris/test', { method: 'POST', body: {}, timeout: 45000 });
+// 2026-11-26 (worker/payments.js): payments received and not recorded as a sale, on any till of this pharmacy; and
+// linking a payment to its sale ({ saleId, saleNumber }) or marking it handled ({ note }). One payment, one sale (409).
+export const payOpen = (cfg) => call(cfg, '/api/pay/open', { timeout: 20000 });
+export const payLink = (cfg, body) => call(cfg, '/api/pay/link', { method: 'POST', body, timeout: 20000 });
 export const sendSms = (cfg, to, message) => call(cfg, '/api/sms', { method: 'POST', body: { to, message } });
 
 /** Guess the mobile network from a Ugandan number: MTN 076/077/078/079/039, Airtel 070/074/075/020 */
