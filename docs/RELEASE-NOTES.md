@@ -1,7 +1,137 @@
 # RxPOS release notes
 
-## Next release · November 2026 (a tidier app)
+## Next release
 
+- **URA EFRIS fiscal receipts** (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the
+  receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made
+  offline is fiscalised when its till is back online. A refund becomes a credit note application; its number appears
+  on the receipt once URA approves it. Keys are added in the Owner console; Settings → Receipts & stock tests and switches it on.
+
+## RxPOS 1.29.0 · November 2026 (website redesign, Get help, the evening SMS, balance sheet and cash flow, plans and renewals)
+
+- **Get help** (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with
+  AnyDesk, and search the common questions.
+- **The 9 pm summary by SMS** too: add up to 3 phones in Settings → Alerts (two SMS at most, through your SMS account).
+- **Balance sheet and cash flow statement** in Reports → Money, worked out from your own records, with PDF.
+- **PDF of the Cash Book.**
+- **Website redesign**: a new home page with real screens, the starting price (from UGX 500,000 a year) and WhatsApp
+  +256 777 224809; a downloads page; how-to videos; and the blog with three new guides.
+- **Plans and renewals** (owner console): each pharmacy's plan and paid-until date, reminders by email and SMS before
+  and after it, a notice for administrators. Nothing is ever locked or stopped.
+
+## RxPOS 1.28.0 · November 2026 (theme families back, 33 themes)
+
+- **Themes grouped by colour again** in the theme menu (the palette in the top bar): Blues, Greens & Teals, Purples,
+  Warm, Neutral & Lime, Dark and Multi-colour, as in 1.17.
+- **16 themes back**: Electric Blue, Sky Blue, Ocean Cyan, Steel Blue, Midnight Navy & Sky, Emerald Mint, Sage, Mist
+  Gray Teal & Lilac, Pharmacy Purple, Alabaster Indigo & Coral, Pharmacy Amber, Ubuntu Yaru, Lime on Charcoal,
+  Charcoal on Lime, Terminal and Neon Indigo. Anyone who had one of them chosen gets it back.
+
+## RxPOS 1.27.0 · November 2026 (sale slips, branch requests, missed sales, oversold alert, commission, your data, website)
+
+- **Sale slips.** Hold a sale and print its slip with a code (S-XXXXXX); at any till, type the code to open it and
+  charge it. The held sale is removed once it is paid.
+- **A pharmacist's order is a request.** It goes to a manager, who approves it into an ordinary draft order. The
+  dashboard tells managers what is waiting.
+- **"Customer asked, we had none."** Note it from the till; Reorder counts it as demand and lists what customers ask
+  for that you don't stock.
+- **Sold below zero.** When two devices sell the last packs of a batch offline, the dashboard lists the batch, who
+  sold it, and links to Stock Count.
+- **Sync status always in sight**: a quiet "Synced 14:05" in the top bar.
+- **Commission and staff sales** in Reports; set the percentage in Settings → Receipts.
+- **Your data, as spreadsheets** in Settings → Data & backup, and an optional **7 am low-stock email**.
+- **rxposug.com** has a front page with a contact form, a features page, a help guide, articles and a page on moving
+  to RxPOS. Each pharmacy's own address still opens its sign-in.
+
+## RxPOS 1.26.0 · November 2026 (hover tips on every control; no empty row buttons)
+
+- **Every control explains itself.** Rest the mouse on a button, tab, link, list or field and a tip says what it does:
+  Edit opens the record to change it, Columns chooses the columns shown, Low stock shows the medicines at or below
+  their reorder level, a table heading says how to sort, move and resize it, and each menu group names the pages it
+  holds. Controls that already had a tip keep theirs. Nothing changes on touch screens.
+- **No more empty buttons in table rows.** On a computer, a row's action buttons shrink to their icons; a button with
+  only words (View on Purchase History, Edit on Users and others) showed as an empty pill. Those now keep their words.
+
+## RxPOS 1.25.0 · November 2026 (stock controls: losses flagged, reasons, manager approval, shrinkage; cost changes logged)
+
+- **Stock taken off by hand is watched.** An adjustment, inventory edit or expired write-off needs a reason from a list
+  (damaged, expired, lost or stolen, count correction, entry mistake, sample, found, other). Above the limit (UGX 50,000
+  a line by default), someone who isn't a manager needs a manager's PIN or password, and the approver is kept on the
+  change. The owner sees each loss over the limit, and each day whose losses pass UGX 200,000, under **Sales and stock
+  to check**. Set the limits in **Settings → Stock controls**.
+- **Stock Count asks for a recount** of its big lines before the count is posted, and a count that takes off more than
+  the limit needs a manager's approval.
+- **Stock controls on the dashboard**: shrinkage this month (aim for 2% of the cost of sales or less), by reason and by
+  person, deliveries against the cost of sales for the last 8 weeks, and reminders when no delivery has been recorded
+  for a week, when the weekly order is due and when expired stock is still on the shelf. **Sell these first** lists the
+  batches that expire soonest, with their shelf.
+- **New report: Reports → Stock → Stock losses**, every change made by hand with its reason, who made it and who
+  approved it.
+- **Expired stock is caught on the way in**: Add Stock warns about an expiry date already passed, and an import asks
+  before adding expired stock. **Write off all expired** does the monthly clean-up in one step.
+- **Every cost price change is in the audit log**: Add Stock, Quick Edit and the inventory editor record the cost
+  before and after, and the weekly stock audit says when and why each cost changed.
+- **For the owner**: a weekly stock-audit email every Monday, the Owner Console shows which app version each device
+  runs, and the daily summary lists the day's stock losses.
+
+## RxPOS 1.24.0 · November 2026 (every table works like Add Stock; layouts follow you; stock kept right)
+
+- **Every table works the way Add Stock's lines do.** Drag a heading to move its column (or use its ← → arrows), drag
+  its right edge to make it wider or narrower (double-click the edge: as wide as its content), click it to sort, and
+  choose the columns shown from the **Columns** button. Each table keeps its layout, and **Standard columns** puts it
+  back. Sales, Purchases, Inventory, Quick Edit, Stock Card, Expiring, Reports, Reorder, Returns, Kits, Transfers,
+  Quotations, Insurers, Finance, the Controlled register, Shifts, Payroll, Users, Reminders, Storage and Stock Count
+  all work the same, with CSV (and PDF where there was one) of the rows as shown.
+- **No more hidden rows.** Lists show the first 100 rows and more as you scroll, always saying "Showing 100 of 2,340".
+  **Quick Edit shows every medicine** (filter: In stock or All medicines), and Stock Card lists every medicine.
+- **Tabs move and hide**: drag a tab, or right-click it for Move left, Move right, Hide, Show hidden tabs and Standard
+  order (Ctrl + Shift + ← → moves the tab in focus).
+- **Your layout follows you**: the columns, sorting and tabs you set are kept with your sign-in and show on every
+  device you use. Only you receive your layout.
+- **Stock stays right** (stock audit): a count no longer takes off a sale twice, Scan & count adds a box per scan,
+  counts typed in boxes are caught, a transfer is received once, a delivery edit can't be applied twice, part-returned
+  sales can't also be refunded in full, and expired write-offs stop at what the batch holds.
+- **Administrators can turn the till's idle lock off** (Settings), for a till that should stay open.
+
+## RxPOS 1.23.0 · November 2026 (split payments, part returns, receipt printer and cash drawer, safer sign-ins, 17 themes)
+
+- **Receipts print straight to the thermal receipt printer** (ESC/POS, USB, network or Bluetooth) and the **cash
+  drawer opens** on a cash sale. Set it up at **This device → Receipt printer**, then press **Test print** to check the
+  printer and the drawer before the first sale. A device with no printer set up prints as before.
+- **Signing the Windows app is coming.** The release build is ready to sign it with SSL.com eSigner, so Windows will
+  show RxPOS as the publisher, once the certificate is bought and its secrets are added. 1.23.0's installer is not
+  signed yet.
+- **Sign-ins renew themselves every 15 minutes** instead of lasting 30 days; a sign-out, a new password or "Sign out
+  everywhere" ends them in the cloud at once (docs/SIGN-IN-AND-UNLOCK.md).
+- **The till locks after 5 idle minutes** and opens with the quick PIN; "Remember me" is 7 days and reopens locked.
+- **Patients' data is encrypted on Windows and Android devices** (each device its own key; Windows keeps it with
+  DPAPI). Existing data is encrypted in place at the first start, nothing lost, offline sync unchanged.
+- **17 themes in four groups**: the theme menu lists themes by how alike they look: **Light** (Light, Pharmacy Blue,
+  Pharmacy Green, Royal Purple, Sandstone & Terracotta), **Dark** (Dark, Midnight Blue, Pharmacy Night, Twilight
+  Violet, Graphite Amber), **High contrast** (High contrast, Monochrome & Scarlet, Graphite & Lime) and **Colourful**
+  (Brand colour, Cool & Crisp, Royal Iris & Butter, Vibrant Neon). Look-alikes stay retired and open as the closest
+  theme in their group. The owner still chooses which themes each pharmacy may use.
+- **Split pay** at the till: one sale paid part in cash, part by card, Mobile Money or bank, part on credit. Each part
+  is booked to its own account; only cash gives change. Receipts, Sales History, Shifts, Close the day, Finance and
+  the report emails show each part. (Mobile Money in a split sale is recorded by hand; the phone request is for a
+  sale paid wholly by Mobile Money.)
+- **Return part of a sale** (Sales History → Refund or return): choose how many of each line come back, in whole
+  packs and kits. A credit note (CN-…) records it; stock goes back to the batch it came from; the insurer's share,
+  then any debt on the sale, comes off first and the rest is paid back the way the sale was paid. The sale itself is
+  not changed, so a closed day stays closed. Returning the rest later brings the sale to exactly zero. The cloud
+  checks each return against its sale. A whole sale is still refunded as before.
+- **Cash in the drawer** counts everything: cash sales (and cash parts), refunds and returns, debts paid in cash,
+  expenses and payments made from Cash at hand, and new **Pay cash in / Pay cash out** at Shifts. A sale made and
+  refunded in the same shift is no longer taken off twice. Close the day shows the day's cash in and out.
+
+## RxPOS 1.22.0 · November 2026 (selling units; a tidier app)
+
+- **Selling units**: each medicine can be sold by the tablet, pair, half strip, strip or box (Medicine List → Selling
+  units), each with its own retail and wholesale price and the unit the till starts on. A medicine marked "not sold
+  loose" never sells single tablets at the till.
+- **Change unit of issue** (needs Adjust stock and Medicines): e.g. 1 box = 100 tablets multiplies every batch in
+  every branch, divides prices and costs, keeps the old unit as a pack at its old price and records the change.
+  Reports, refunds and the daily stock report count earlier sales in the new unit. Audited.
 - **Six menu headings**: Sell, Stock, People, Money, Reports and Settings. Pages that overlapped share one menu entry
   and open with tabs at the top: **Medicines** (Inventory, Medicine List, Quick Edit, Stock Card, Formulations),
   **Messages** (Chat, Messages & SMS, Reminders), **Expenses** (with Expense Categories), **Banks** (with Deposits &
@@ -15,10 +145,9 @@
 - **Four themes**: Light, Dark, High contrast and Brand colour (the pharmacy's colour, set in Settings → Receipts &
   stock). A retired theme opens as Light or Dark. Colour level, gradient and surface style moved to This device → Look.
 - **One style** for buttons, spacing and tables (styles/system.css).
-- **URA EFRIS fiscal receipts** (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the
-  receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made
-  offline is fiscalised when its till is back online. A refund becomes a credit note application; its number appears
-  on the receipt once URA approves it. Keys are added in the Owner console; Settings → Receipts & stock tests and switches it on.
+- **Updates arrive whole**: a file missing from the website is now a plain "not found" that Cloudflare never keeps,
+  and each deploy clears Cloudflare's old copies, so a Windows till is never handed a wrong update file (1.21.0's
+  deploy check caught one Cloudflare location keeping 9 of its files wrong).
 
 ## RxPOS 1.21.0 · November 2026 (one app: React; sharper reading of invoices and prescriptions)
 

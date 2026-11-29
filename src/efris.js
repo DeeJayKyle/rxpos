@@ -15,6 +15,8 @@
 // plus its VAT. A sale from before has neither: its VAT (sale.tax) is shared over the lines as standard-rated, or the
 // lines are exempt when it had none.
 
+import { tendersOf } from './tenders.js';
+
 export const EFRIS_TAX = {
   standard: { code: '01', name: 'Standard' },
   zero: { code: '02', name: 'Zero rated' },
@@ -128,11 +130,20 @@ export function invoiceFromSale(sale, ctx) {
   const taxDetails = [...byCat.values()].map((g) => ({ taxCategoryCode: g.taxCategoryCode, netAmount: two(g.net), taxRate: g.taxRate, taxAmount: two(g.tax), grossAmount: two(g.gross), taxRateName: g.taxRateName }));
   const gross = lines.reduce((a, l) => a + l.gross, 0), tax = lines.reduce((a, l) => a + l.tax, 0);
   // what was paid at the till, what an insurer owes and what is left on credit
+  // one row per way it was paid (a split sale has several, src/tenders.js); what an insurer owes or is left on credit
+  // is "credit"
   const insurer = num(sale.insurance?.share);
-  const paid = Math.min(num(sale.paid ?? sale.total), gross - insurer);
+  const taken = new Map();
+  let paid = 0;
+  for (const t of tendersOf(sale)) {
+    const a = Math.min(num(t.amount), gross - insurer - paid);
+    if (a <= 0) continue;
+    const mode = t.type === 'momo' ? '105' : t.type === 'cash' ? '102' : paymentMode(t.method);
+    taken.set(mode, (taken.get(mode) || 0) + a); paid += a;
+  }
   const onCredit = Math.max(0, Math.round((gross - insurer - paid) * 100) / 100);
   const payWay = [
-    ...(paid > 0 ? [{ paymentMode: paymentMode(sale.payment), paymentAmount: two(paid) }] : []),
+    ...[...taken].map(([paymentMode, a]) => ({ paymentMode, paymentAmount: two(a) })),
     ...(insurer + onCredit > 0 ? [{ paymentMode: '101', paymentAmount: two(insurer + onCredit) }] : []),
   ].map((p, i) => ({ ...p, orderNumber: String.fromCharCode(97 + i) }));
   const c = ctx.customer || {};
@@ -204,6 +215,51 @@ export function creditNoteFromInvoice(fiscal, { reason, by, at, number }) {
   };
 }
 
+/**
+ * T110 for a return of PART of a sale (src/returns.js): the lines given back, as a share of each fiscal line. The share
+ * is worked out on everything returned so far (this return and the earlier ones), so returning the rest later credits
+ * exactly what is left of the receipt.
+ */
+export function creditNoteFromReturn(fiscal, ret, earlier = [], { by, at } = {}) {
+  const kept = fiscal?.sent;
+  if (!fiscal?.fdn || !kept?.goodsDetails?.length) throw new Error('This sale has no fiscal receipt to credit');
+  const back = (list) => { const m = new Map(); for (const r of list) for (const i of r.items || []) if (Number.isInteger(i.line)) m.set(i.line, (m.get(i.line) || 0) + Math.abs(num(i.qty))); return m; };
+  const before = back(earlier), now = back([...earlier, ret]);
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const goods = [];
+  for (const [line, q] of now) {
+    const g = kept.goodsDetails.find((x) => Number(x.orderNumber) === line);
+    if (!g) throw new Error('A returned line is not on the fiscal receipt');
+    const sold = num(g.qty), was = before.get(line) || 0;
+    if (q - was <= 0) continue;
+    const part = (n) => r2(num(n) * Math.min(1, q / sold)) - r2(num(n) * Math.min(1, was / sold));
+    goods.push({ ...g, qty: String(-(Math.min(q, sold) - was)), total: (-part(g.total)).toFixed(2), tax: (-part(g.tax)).toFixed(2) });
+  }
+  if (!goods.length) throw new Error('Nothing on this return to credit');
+  const byCat = new Map();
+  for (const g of goods) {
+    const t = kept.taxDetails.find((x) => x.taxRate === g.taxRate) || kept.taxDetails[0];
+    const k = t.taxCategoryCode;
+    const row = byCat.get(k) || { ...t, gross: 0, tax: 0 };
+    row.gross += num(g.total); row.tax += num(g.tax);
+    byCat.set(k, row);
+  }
+  const gross = goods.reduce((a, g) => a + num(g.total), 0), tax = goods.reduce((a, g) => a + num(g.tax), 0);
+  const why = String(ret.refundReason || '').trim();
+  const code = creditReason(why);
+  return {
+    oriInvoiceId: fiscal.invoiceId, oriInvoiceNo: fiscal.fdn, reasonCode: code,
+    reason: (why || 'Goods returned').slice(0, 1024),
+    applicationTime: eatTime(at || ret.date || new Date()), invoiceApplyCategoryCode: '101', currency: kept.currency || 'UGX',
+    contactName: String(by || ret.cashier || '').slice(0, 200), contactMobileNum: '', contactEmail: '', source: '103', remarks: '',
+    sellersReferenceNo: ('CN-' + (ret.number || '')).slice(0, 50),
+    goodsDetails: goods,
+    taxDetails: [...byCat.values()].map(({ gross: gr, tax: tx, ...t }) => ({ ...t, netAmount: r2(gr - tx).toFixed(2), taxAmount: r2(tx).toFixed(2), grossAmount: r2(gr).toFixed(2) })),
+    summary: { ...kept.summary, netAmount: r2(gross - tax).toFixed(2), taxAmount: r2(tax).toFixed(2), grossAmount: r2(gross).toFixed(2), itemCount: String(goods.length) },
+    buyerDetails: kept.buyerDetails,
+  };
+}
+
 /** T111 approval status: 101 approved, 102 submitted (waiting), 103 rejected, 104 voided */
 export function creditStatus(content, referenceNo) {
   const rows = content?.records || content?.page?.records || [];
@@ -229,7 +285,7 @@ export function unfiscalised(db, { now = Date.now(), days = 30 } = {}) {
   const from = Math.max(Date.parse(s.efrisFrom || 0) || 0, now - days * 864e5);
   const have = new Map((db.fiscal || []).map((f) => [f.id, f]));
   return (db.sales || []).filter((x) => {
-    if (!x || x.training || x.proforma || !x.number || Date.parse(x.date) < from) return false;
+    if (!x || x.training || x.proforma || x.returnOf || !x.number || Date.parse(x.date) < from) return false; // a return is a credit note
     const f = have.get(x.id);
     return !f || (f.status === 'failed' && now - (Date.parse(f.lastTry) || 0) > 6 * 3600e3); // a refusal is tried again after 6 hours
   });
@@ -240,12 +296,21 @@ export function creditsToDo(db, { now = Date.now() } = {}) {
   if (!efrisOn(db?.settings)) return { apply: [], check: [] };
   const sales = new Map((db.sales || []).map((x) => [x.id, x]));
   const apply = [], check = [];
+  const have = new Map((db.fiscal || []).map((f) => [f.id, f]));
+  const due = (cn) => cn.status === 'pending' && now - (Date.parse(cn.checked || cn.at) || 0) > 15 * 60e3;
+  // returns of part of a fiscalised sale (src/returns.js): each its own credit note, kept under the return's id
+  for (const r of db.sales || []) {
+    if (!r?.returnOf || have.get(r.returnOf)?.status !== 'issued') continue;
+    const f = have.get(r.id), cn = f?.creditNote;
+    if (!cn || (cn.status === 'failed' && now - (Date.parse(cn.lastTry) || 0) > 6 * 3600e3)) apply.push(r);
+    else if (due(cn)) check.push(r);
+  }
   for (const f of db.fiscal || []) {
     const sale = sales.get(f.id);
     if (f.status !== 'issued' || !sale || sale.status !== 'refunded') continue;
     const cn = f.creditNote;
     if (!cn || (cn.status === 'failed' && now - (Date.parse(cn.lastTry) || 0) > 6 * 3600e3)) apply.push(sale);
-    else if (cn.status === 'pending' && now - (Date.parse(cn.checked || cn.at) || 0) > 15 * 60e3) check.push(sale);
+    else if (due(cn)) check.push(sale);
   }
   return { apply, check };
 }
@@ -279,6 +344,10 @@ export async function runEfrisQueue({ db, syncCfg, can, api }) {
 /** The lines EFRIS adds to a printed or sent receipt */
 export function fiscalText(f) {
   if (!f) return [];
+  if (f.kind === 'credit') {
+    const cn = f.creditNote || {};
+    return [`Credit note for FDN ${f.oriFdn}`, cn.fdn ? `Credit note FDN: ${cn.fdn}` : cn.status === 'pending' ? 'Waiting for URA approval' : cn.status === 'failed' ? 'Not sent to URA: ' + (cn.error || '') : `URA: ${cn.status || ''}`];
+  }
   if (f.status !== 'issued') return ['Fiscal receipt pending (URA EFRIS)'];
   const out = [`FDN: ${f.fdn}`, `Verification code: ${f.code}`];
   if (f.deviceNo) out.push(`Device no: ${f.deviceNo}`);

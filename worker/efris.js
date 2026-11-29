@@ -19,7 +19,7 @@
 // content is that JSON, AES-ECB encrypted (PKCS#7), base64, and signed SHA1withRSA with our private key.
 // Everything here uses WebCrypto only, so it runs in Cloudflare Workers and in Node (the hub) alike.
 
-import { invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditStatus, eatTime } from '../src/efris.js';
+import { invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditNoteFromReturn, creditStatus, eatTime } from '../src/efris.js';
 
 export const EFRIS_FIELDS = ['EFRIS_TIN', 'EFRIS_DEVICE_NO', 'EFRIS_PRIVATE_KEY', 'EFRIS_ENV', 'EFRIS_URL', 'EFRIS_LEGAL_NAME', 'EFRIS_BRN', 'EFRIS_UNIT', 'EFRIS_CATEGORY'];
 export const EFRIS_URLS = {
@@ -249,6 +249,7 @@ export async function efrisRoutes(env, path, body, who, penv, { json, can, write
     if (have?.status === 'issued') return json({ fiscal: have });
     if (!settings.efrisOn) return json({ error: 'URA EFRIS is switched off in Settings.' }, 400);
     if (sale.training || !sale.number) return json({ error: 'Not a real sale.' }, 400);
+    if (sale.returnOf) return json({ error: 'A return is a credit note (/api/efris/refund).' }, 400);
     const ids = [...new Set((sale.items || []).map((i) => String(i.id)))];
     const products = new Map((await recs(env, tenant, 'products', ids)).map((p) => [String(p.id), p]));
     const customer = sale.customerId ? await rec(env, tenant, 'customers', sale.customerId) : null;
@@ -277,24 +278,34 @@ export async function efrisRoutes(env, path, body, who, penv, { json, can, write
 
   if (path === '/api/efris/refund' || path === '/api/efris/credit') {
     if (!(await can('sales.refund'))) return json({ error: 'You are not allowed to refund.' }, 403);
-    if (have?.status !== 'issued') return json({ error: 'This sale has no fiscal receipt to credit.' }, 400);
-    if (sale.status !== 'refunded') return json({ error: 'This sale is not refunded.' }, 400);
-    const cn = have.creditNote;
     const now = new Date().toISOString();
+    // a return of part of a sale (src/returns.js) is its own credit note on the sale's receipt, kept under its own id;
+    // a whole refund is the credit note of the sale's own fiscal record
+    const part = !!sale.returnOf;
+    const orig = part ? await rec(env, tenant, 'fiscal', String(sale.returnOf)) : have;
+    if (orig?.status !== 'issued') return json({ error: 'This sale has no fiscal receipt to credit.' }, 400);
+    if (!part && sale.status !== 'refunded') return json({ error: 'This sale is not refunded.' }, 400);
+    const base = part ? { kind: 'credit', saleId: id, saleNumber: sale.number, oriSaleId: String(sale.returnOf), oriFdn: orig.fdn, env: orig.env } : have;
+    const cn = part ? have?.creditNote : have.creditNote;
     if (path === '/api/efris/refund') {
       if (cn && cn.status !== 'failed') return json({ fiscal: have });
       try {
-        const app = creditNoteFromInvoice(have, { reason: sale.refundReason, by: sale.refundedBy, at: sale.refundedAt, number: sale.number });
-        const content = await efrisCall(penv, 'T110', app, { fetcher, operator: sale.refundedBy, what: 'credit note' });
-        return json({ fiscal: await save({ ...have, creditNote: { status: 'pending', referenceNo: String(content?.referenceNo || ''), at: now, reasonCode: app.reasonCode } }) });
+        let app;
+        if (part) {
+          const { results } = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.returnOf') = ?2").bind(tenant, String(sale.returnOf)).all();
+          const earlier = results.map(parse).filter((r) => r && r.id !== id && String(r.date || '') <= String(sale.date || ''));
+          app = creditNoteFromReturn(orig, sale, earlier, { by: sale.cashier, at: sale.date });
+        } else app = creditNoteFromInvoice(have, { reason: sale.refundReason, by: sale.refundedBy, at: sale.refundedAt, number: sale.number });
+        const content = await efrisCall(penv, 'T110', app, { fetcher, operator: part ? sale.cashier : sale.refundedBy, what: 'credit note' });
+        return json({ fiscal: await save({ ...base, creditNote: { status: 'pending', referenceNo: String(content?.referenceNo || ''), at: now, reasonCode: app.reasonCode, amount: app.summary.grossAmount } }) });
       } catch (e) {
         if (e.kind === 'network') return json({ error: e.message, retry: true }, 503);
-        return json({ fiscal: await save({ ...have, creditNote: { status: 'failed', error: e.message, lastTry: now } }) });
+        return json({ fiscal: await save({ ...base, creditNote: { status: 'failed', error: e.message, lastTry: now } }) });
       }
     }
     if (cn?.status !== 'pending' || !cn.referenceNo) return json({ fiscal: have });
     try {
-      const content = await efrisCall(penv, 'T111', { referenceNo: cn.referenceNo, oriInvoiceNo: have.fdn, invoiceApplyCategoryCode: '101', queryType: '1', pageNo: '1', pageSize: '10' }, { fetcher, what: 'credit note check' });
+      const content = await efrisCall(penv, 'T111', { referenceNo: cn.referenceNo, oriInvoiceNo: orig.fdn, invoiceApplyCategoryCode: '101', queryType: '1', pageNo: '1', pageSize: '10' }, { fetcher, what: 'credit note check' });
       const st = creditStatus(content, cn.referenceNo);
       return json({ fiscal: await save({ ...have, creditNote: { ...cn, ...st, checked: now } }) });
     } catch (e) {

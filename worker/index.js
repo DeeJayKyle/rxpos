@@ -22,7 +22,9 @@ import { backup, restore } from './backup.js';
 import { scrubText, scrubPage } from './crashscrub.js';
 import { uptimeCheck } from './uptime.js';
 import { watchdog } from './watchdog.js';
-import { dailySummaries } from './summary.js';
+import { dailySummaries, morningLowStock } from './summary.js';
+import { planReminders, planOf, readSupport, saveSupport } from './plans.js';
+import { cleanPlan } from '../src/plan.js';
 import { scheduledReports } from './reports.js';
 import { dailyStockFor, toCsv } from './dailystock.js';
 import { clean as cleanInvoice, finish as finishInvoice } from './invoiceread.js';
@@ -34,19 +36,21 @@ import { tokenSecret, purposeLabel } from './secret.js';
 import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-settings.js';
 import { DEFAULT_ROLES } from '../src/access.js';
 import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView } from './policy.js';
-import { saleFindings, fingerprint, stockFindings } from './anomalies.js';
+import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.js';
+import { CORRECTION_TYPES } from '../src/stockcontrol.js';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.js';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.js';
 import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.js';
 import { LOCKED_TABLES, DOCUMENT_MOVES, closedSet, inClosedDay, recordDay } from '../src/dayclose.js';
 import { isRefundOnly } from './policy.js';
-import { localDay } from './dailystock.js';
+import { localDay, catalogCost } from './dailystock.js';
 import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.js';
-import { dmHidden } from './policy.js';
+import { dmHidden, prefsRefused } from './policy.js';
 import { balancesAt, validWindow, pruneWindows } from './window.js';
 import { keeps as keepsInWindow, WINDOWED } from '../src/historywindow.js';
 import { efrisRoutes, efrisReady, EFRIS_FIELDS } from './efris.js';
 import { OWNER_LAW, writesData, ownerApproved } from './ownerlaw.js';
+import { sendAlert, alertRecipient } from './email.js';
 import { safeRename } from '../src/medname.js';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
@@ -66,7 +70,13 @@ const HISTORY_SQL = `t IN (${HISTORY_TABLES.map((x) => `'${x}'`).join(', ')}) OR
   AND COALESCE(json_extract(rec, '$.date'), '') < ?6)`;
 const MAX_PAGE = 10000; // what an app may ask for with `limit` (stage 1: fewer round trips; about 250 KB compressed)
 const MAX_PUSH = 500;
-const TOKEN_DAYS = 30;
+const TOKEN_DAYS = 30; // the old long pass, still given to apps from before sign-in renewal (they ask without `session: 2`)
+// 2026-11-26 (sign-in audit): an app that renews its sign-in gets a short pass and a renewal key. The pass works for
+// ACCESS_MINUTES; the renewal key (one use: each renewal hands out the next one) for REFRESH_IDLE_DAYS without use and
+// REFRESH_MAX_DAYS at most after the password, and it ends at once on sign-out, a new password or "sign out everywhere".
+const ACCESS_MINUTES = 15;
+const REFRESH_IDLE_DAYS = 14;
+const REFRESH_MAX_DAYS = 30;
 const MAIN = 'main';
 // Tables only some roles may change; the server enforces it whatever a device sends
 const GUARDED = { users: 'users.manage', roles: 'users.manage', settings: 'settings.manage',
@@ -160,10 +170,11 @@ function ensureSchema(db) {
     if (!have.has('records_users')) ddl.push("CREATE INDEX records_users ON records(tenant) WHERE t = 'users'");
     if (have.has('records_type')) ddl.push('DROP INDEX records_type'); // not worth its write cost
     if (!have.has('tenants')) ddl.push(`CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE, features TEXT NOT NULL DEFAULT '{}',
-      status TEXT NOT NULL DEFAULT 'active', secrets TEXT NOT NULL DEFAULT '{}', notes TEXT, created_at TEXT NOT NULL, slug TEXT, branding TEXT)`);
+      status TEXT NOT NULL DEFAULT 'active', secrets TEXT NOT NULL DEFAULT '{}', notes TEXT, created_at TEXT NOT NULL, slug TEXT, branding TEXT, plan TEXT)`);
     else {
       if (!/\bslug\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN slug TEXT');
       if (!/\bbranding\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN branding TEXT'); // logo and allowed themes, set by the owner
+      if (!/\bplan\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN plan TEXT'); // the plan and paid-until date, set by the owner (worker/plans.js)
     }
     if (!have.has('tenants_slug')) ddl.push('CREATE UNIQUE INDEX tenants_slug ON tenants(slug)');
     if (!have.has('client_errors')) ddl.push('CREATE TABLE client_errors (tenant TEXT NOT NULL, k TEXT NOT NULL, message TEXT, stack TEXT, page TEXT, build INTEGER, platform TEXT, kind TEXT, count INTEGER NOT NULL DEFAULT 1, devices INTEGER NOT NULL DEFAULT 1, first_at TEXT, last_at TEXT, PRIMARY KEY (tenant, k))'); // crash reports from devices (src/crash.js)
@@ -191,6 +202,10 @@ function ensureSchema(db) {
     if (!have.has('owner_config')) ddl.push('CREATE TABLE owner_config (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
     // 2026-11 audit: who synced from which device, so a shared till keeps what each of its users needs (deviceView)
     if (!have.has('device_views')) ddl.push('CREATE TABLE device_views (tenant TEXT NOT NULL, device TEXT NOT NULL, uid TEXT NOT NULL, view TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (tenant, device, uid))');
+    // 2026-11-26: each renewable sign-in (sid) and the hash of its current and previous renewal key (never the key)
+    // stock review (27 Nov 2026): the app version each device last synced with, for the owner console
+    if (!have.has('device_builds')) ddl.push('CREATE TABLE device_builds (tenant TEXT NOT NULL, device TEXT NOT NULL, build INTEGER, version TEXT, platform TEXT, who TEXT, last_at TEXT NOT NULL, PRIMARY KEY (tenant, device))');
+    if (!have.has('sign_ins')) ddl.push('CREATE TABLE sign_ins (sid TEXT PRIMARY KEY, tenant TEXT NOT NULL, uid TEXT NOT NULL, created INTEGER NOT NULL, last INTEGER NOT NULL, cur TEXT NOT NULL, prev TEXT, revoked INTEGER NOT NULL DEFAULT 0)');
     if (!have.has('reset_codes')) ddl.push('CREATE TABLE reset_codes (k TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, window_start INTEGER NOT NULL DEFAULT 0)');
     // dropping an old index is optional: never let it block the API (e.g. when the daily write limit is reached)
     for (const sql of ddl) await db.prepare(sql).run().catch((e) => { if (!sql.startsWith('DROP')) throw e; });
@@ -303,7 +318,7 @@ async function authenticate(req, env) {
   let pass = null;
   if (got.startsWith('u.')) {
     const p = await readToken(env, got).catch(() => null);
-    if (p) { who = { tenant: p.tn || MAIN, role: p.role, name: p.name, uid: p.sub, sig: sigOf(got) }; pass = p; }
+    if (p) { who = { tenant: p.tn || MAIN, role: p.role, name: p.name, uid: p.sub, sig: sigOf(got), sid: p.sid || '', from: p.from }; pass = p; }
   } else {
     const t = await env.DB.prepare('SELECT id FROM tenants WHERE key_hash = ?1').bind(await sha256(got)).first();
     if (t) who = { tenant: t.id, role: 'admin', name: 'sync key', viaKey: true };
@@ -380,12 +395,83 @@ const sigOf = (token) => String(token || '').split('.')[2]?.slice(0, 22) || '';
 const issuedAt = (p) => Number(p?.iat) || (Number(p?.exp) || 0) - TOKEN_DAYS * 864e5;
 export function sessionOk(rec, p, sig) {
   if (!p) return true; // the pharmacy key: not a person's pass
-  if (rec.sessionsFrom && issuedAt(p) < Number(rec.sessionsFrom) && !(rec.sessionKeep && rec.sessionKeep === sig)) return false;
-  if (Array.isArray(rec.revoked) && rec.revoked.some((x) => x && x.s === sig)) return false;
+  // a renewable sign-in (sid) counts from when the password was typed, whatever pass of it this is
+  const kept = !!rec.sessionKeep && (rec.sessionKeep === sig || (!!p.sid && rec.sessionKeep === 'sid:' + p.sid));
+  if (rec.sessionsFrom && (p.sid && p.from ? Number(p.from) : issuedAt(p)) < Number(rec.sessionsFrom) && !kept) return false;
+  if (Array.isArray(rec.revoked) && rec.revoked.some((x) => x && (x.s === sig || (!!p.sid && x.sid === p.sid)))) return false;
   return true;
+}
+/** What stays when a person ends their other sign-ins: this sign-in (renewable) or this pass (an old long one) */
+const keepOf = (who) => (who.sid ? 'sid:' + who.sid : who.sig || '');
+
+// ---------- renewable sign-ins (2026-11-26) ----------
+const newRefresh = (sid) => 'r.' + sid + '.' + b64url(crypto.getRandomValues(new Uint8Array(32)));
+const sidOfRefresh = (r) => { const m = /^r\.([A-Za-z0-9_-]{8,64})\.[A-Za-z0-9_-]{20,}$/.exec(String(r || '')); return m ? m[1] : ''; };
+/** A short pass for a renewable sign-in. `from`: when the password was typed (a new password or sign-out everywhere ends it) */
+const shortPass = (env, u, tenant, sid, from) => signToken(env, { sub: u.id, tn: tenant, name: u.name, role: u.role, sid, from, iat: Date.now(), exp: Date.now() + ACCESS_MINUTES * 60000 });
+/** Start a renewable sign-in after the password (and two-step code) was right → { token, refresh, sid, exp } */
+async function startSignIn(env, u, tenant, from = Date.now()) {
+  const sid = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const refresh = newRefresh(sid), now = Date.now();
+  await env.DB.prepare('INSERT INTO sign_ins (sid, tenant, uid, created, last, cur) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(sid, tenant, u.id, from, now, await sha256(refresh)).run();
+  return { token: await shortPass(env, u, tenant, sid, from), refresh, sid, exp: now + ACCESS_MINUTES * 60000 };
+}
+/** POST /api/token/refresh { refresh } → a new short pass and the next renewal key; the one sent is used up.
+ *  { refresh, end: true } ends that sign-in instead.
+ *  An app from before renewal sends its old long pass instead (Authorization, no refresh): it is swapped once for a
+ *  renewable sign-in and the old pass ends. */
+async function renewSignIn(env, req, body) {
+  const now = Date.now();
+  const refresh = String(body.refresh || '');
+  if (!refresh) {
+    const got = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+    const who = got.startsWith('u.') ? await authenticate(req, env) : null;
+    if (!who?.uid || who.sid) return json({ error: 'Sign in again.' }, 401);
+    const u = await existingRec(env.DB, who.tenant, 'users', who.uid);
+    if (!u) return json({ error: 'Sign in again.' }, 401);
+    const p = await readToken(env, got).catch(() => null);
+    const out = await startSignIn(env, u, who.tenant, issuedAt(p));
+    const live = (Array.isArray(u.revoked) ? u.revoked : []).filter((x) => x && x.exp > now).slice(-199);
+    await serverWrite(env, who.tenant, 'users', who.uid, { ...u, revoked: [...live, { s: who.sig, exp: Number(p?.exp) || now + TOKEN_DAYS * 864e5 }] });
+    return json(out);
+  }
+  const sid = sidOfRefresh(refresh);
+  const row = sid && (await env.DB.prepare('SELECT * FROM sign_ins WHERE sid = ?1').bind(sid).first());
+  if (!row || row.revoked) return json({ error: 'This sign-in has ended. Sign in again.' }, 401);
+  const h = await sha256(refresh);
+  if (!safeEqual(h, row.cur)) {
+    // an older key of this sign-in: another window of the same app renewed a moment ago (it holds the new key), or
+    // the key was copied and used elsewhere. A minute's grace for the first; after that the whole sign-in ends.
+    if (row.prev && safeEqual(h, row.prev) && now - Number(row.last) < 60000) return json({ error: 'Already renewed on this device.', renewed: true }, 409);
+    if (row.prev && safeEqual(h, row.prev)) await env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE sid = ?1').bind(sid).run();
+    return json({ error: 'This sign-in has ended. Sign in again.' }, 401);
+  }
+  if (body.end) { // the device signs this sign-in out (another person signed in on it with their password)
+    await env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE sid = ?1').bind(sid).run();
+    return json({ ok: true });
+  }
+  if (now - Number(row.last) > REFRESH_IDLE_DAYS * 864e5 || now - Number(row.created) > REFRESH_MAX_DAYS * 864e5) {
+    await env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE sid = ?1').bind(sid).run();
+    return json({ error: 'This sign-in has expired. Sign in again with your password.' }, 401);
+  }
+  const t = await tenantById(env, row.tenant);
+  if (!t || t.status !== 'active') return json({ error: 'This pharmacy account is suspended. Please contact your RxPOS provider.' }, 403);
+  const u = await existingRec(env.DB, row.tenant, 'users', row.uid);
+  if (!u || u.disabled || !sessionOk(u, { sid, from: row.created, iat: row.created }, '')) {
+    await env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE sid = ?1').bind(sid).run();
+    return json({ error: 'This sign-in has ended. Sign in again.' }, 401);
+  }
+  const next = newRefresh(sid);
+  // compare-and-set on the current key: two renewals with the same key can't both win
+  const r = await env.DB.prepare('UPDATE sign_ins SET prev = cur, cur = ?2, last = ?3 WHERE sid = ?1 AND cur = ?4 AND revoked = 0').bind(sid, await sha256(next), now, row.cur).run();
+  if (!(r.meta?.changes > 0)) return json({ error: 'Already renewed on this device.', renewed: true }, 409);
+  return json({ token: await shortPass(env, u, row.tenant, sid, Number(row.created)), refresh: next, sid, exp: now + ACCESS_MINUTES * 60000 });
 }
 /** The user's fields that end every pass issued until now, except `keep` (a pass's sigOf) */
 const endSessions = (keep = '') => ({ sessionsFrom: Date.now(), sessionKeep: keep || undefined, revoked: [] });
+/** End renewable sign-ins in the sign_ins table too (their renewal keys stop at once), all of a person's but `keepSid` */
+const endSignIns = (env, tenant, uid, keepSid = '') => env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE tenant = ?1 AND uid = ?2 AND sid != ?3').bind(tenant, uid, keepSid).run()
+  .catch((e) => console.warn('sign-ins not ended', e.message));
 /** 2026-11-17 audit: end these people's open live connections (calls, change pushes); never fails the caller */
 const closeLive = (env, tenant, uids) => (env.HUB && uids.length ? env.HUB.get(env.HUB.idFromName(tenant)).fetch('https://hub/close', { method: 'POST', body: JSON.stringify({ uids }), signal: AbortSignal.timeout(5000) })
   .catch((e) => console.warn('closing live connections failed', e.message)) : null);
@@ -411,7 +497,7 @@ async function serverWrite(env, tenant, t, id, rec, deleted = false) {
     .bind(tenant, t + '|' + id, t, id, deleted ? null : JSON.stringify({ ...rec, id, updatedAt: at }), deleted ? 1 : 0, at).run();
 }
 const brandingOf = (t) => { try { return JSON.parse(t.branding || '{}'); } catch { return {}; } };
-const writeLicense = (env, t) => serverWrite(env, t.id, 'license', 'license', { tenant: t.id, name: t.name, status: t.status, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t) });
+const writeLicense = (env, t) => serverWrite(env, t.id, 'license', 'license', { tenant: t.id, name: t.name, status: t.status, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t), plan: planOf(t) });
 
 // ---------- login & password recovery ----------
 const MAX_FAILS = 5;
@@ -436,6 +522,7 @@ export async function pruneSignInTables(db) {
   await db.batch([
     db.prepare('DELETE FROM login_fail WHERE until = 0 OR until < ?1').bind(now),
     db.prepare('DELETE FROM login_throttle WHERE last_at < ?1').bind(now - 24 * 3600e3),
+    db.prepare('DELETE FROM sign_ins WHERE revoked = 1 OR last < ?1 OR created < ?2').bind(now - REFRESH_IDLE_DAYS * 864e5, now - REFRESH_MAX_DAYS * 864e5),
   ]);
 }
 
@@ -568,8 +655,10 @@ async function pharmacyLogin(env, body, ownerToken, ip = 'noip') {
     const next = await upgradeHash(u, String(body.password || ''), env);
     if (next) await serverWrite(env, match.tenant, 'users', u.id, { ...u, ...next });
   } catch (e) { console.warn('password re-hash skipped:', e.message); }
-  const token = await signToken(env, { sub: u.id, tn: match.tenant, name: u.name, role: u.role, iat: Date.now(), exp: Date.now() + TOKEN_DAYS * 864e5 });
-  return json({ token, tenant: match.tenant, slug: t.slug || match.tenant, pharmacy: t.name, app: webAppOf(t), user: { id: u.id, name: u.name, email: u.email, role: u.role } });
+  // an app that renews its sign-in (session: 2) gets a short pass and a renewal key; an older app the long pass
+  const pass = Number(body.session) >= 2 ? await startSignIn(env, u, match.tenant)
+    : { token: await signToken(env, { sub: u.id, tn: match.tenant, name: u.name, role: u.role, iat: Date.now(), exp: Date.now() + TOKEN_DAYS * 864e5 }) };
+  return json({ ...pass, tenant: match.tenant, slug: t.slug || match.tenant, pharmacy: t.name, app: webAppOf(t), user: { id: u.id, name: u.name, email: u.email, role: u.role } });
 }
 
 /** The caller's IP (Cloudflare sets CF-Connecting-IP); a fixed fallback keeps local/dev working. */
@@ -602,6 +691,33 @@ async function takeHourly(env, k, cap, units = 1) {
       window_start = CASE WHEN ?2 - window_start >= 3600000 THEN ?2 ELSE window_start END
     WHERE ?2 - window_start >= 3600000 OR sent + ?3 <= ?4 RETURNING sent`).bind(k, now, units, cap).first();
   return !!r && units <= cap;
+}
+
+// The website's "Talk to us" form (27 Nov 2026, src/pages/Welcome.jsx): a pharmacy asking about RxPOS. It is emailed to
+// the owner (worker/email.js alertRecipient) and stored nowhere else; it touches no pharmacy's data. At most 5 a hour
+// from one address and 30 a hour in all, so the form can't be used to flood the owner's inbox.
+export const CONTACT_PER_IP = 5, CONTACT_ALL = 30;
+export function contactText(b) {
+  /* eslint-disable no-control-regex -- control characters are what these take out */
+  const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n);
+  const f = { name: clip(b?.name, 80), pharmacy: clip(b?.pharmacy, 120), phone: clip(b?.phone, 30), email: clip(b?.email, 120), town: clip(b?.town, 60), branches: clip(b?.branches, 10), message: String(b?.message ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, ' ').trim().slice(0, 1500) };
+  /* eslint-enable no-control-regex */
+  if (b?.website) return { error: 'spam' }; // a hidden field people never see: only robots fill it
+  if (f.name.length < 2 || f.pharmacy.length < 2) return { error: 'Please give your name and your pharmacy\'s name.' };
+  if (!/^\+?[\d\s-]{9,16}$/.test(f.phone)) return { error: 'Please give a phone number we can call or WhatsApp.' };
+  if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return { error: 'That email address doesn\'t look right (or leave it empty).' };
+  const text = [`${f.name} from ${f.pharmacy}${f.town ? ` (${f.town})` : ''} would like to hear about RxPOS.\n`, `Phone / WhatsApp: ${f.phone}`, f.email && `Email: ${f.email}`,
+    f.branches && `Branches: ${f.branches}`, f.message && `\nMessage:\n${f.message}`].filter(Boolean).join('\n');
+  return { subject: `RxPOS enquiry: ${f.pharmacy}`, text };
+}
+async function contactRequest(env, body, ip = 'noip') {
+  const c = contactText(body);
+  if (c.error === 'spam') return json({ sent: true });
+  if (c.error) return json({ error: c.error }, 400);
+  if (!(await takeHourly(env, '__contact_ip__:' + ip, CONTACT_PER_IP)) || !(await takeHourly(env, '__contact_all__', CONTACT_ALL))) return json({ error: 'Too many messages right now. Please try again in an hour, or call us.' }, 429);
+  const to = await alertRecipient(env);
+  if (!(await sendAlert({ ...env, BREVO_SENDER_NAME: 'RxPOS website' }, to, c.subject, c.text))) return json({ error: 'Your message could not be sent just now. Please try again later.' }, 503);
+  return json({ sent: true });
 }
 
 async function forgotPassword(env, body, ip = 'noip') {
@@ -700,6 +816,14 @@ async function sync(env, body, who, ctx) {
   if (!deviceId) return json({ error: 'Missing deviceId' }, 400);
   if (!Array.isArray(changes)) return json({ error: 'changes must be a list' }, 400);
   if (changes.length > MAX_PUSH) return json({ error: `Send at most ${MAX_PUSH} changes per request` }, 413);
+  // stock review (27 Nov 2026): which version this device runs (older builds send nothing), shown in the owner console
+  const client = body.client && typeof body.client === 'object' ? body.client : null;
+  if (client) {
+    const clip = (v, n) => String(v ?? '').slice(0, n);
+    await db.prepare('INSERT INTO device_builds (tenant, device, build, version, platform, who, last_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(tenant, device) DO UPDATE SET build = ?3, version = ?4, platform = ?5, who = ?6, last_at = ?7 WHERE device_builds.build IS NOT ?3 OR device_builds.who IS NOT ?6 OR device_builds.last_at < ?8')
+      .bind(tenant, clip(deviceId, 80), Math.floor(Number(client.build)) || 0, clip(client.version, 20), clip(client.platform, 30), clip(who.name, 80), new Date().toISOString(), new Date(Date.now() - 3600e3).toISOString()) // at most once an hour per device
+      .run().catch((e) => console.warn('device version not kept', e.message));
+  }
 
   // Last writer wins per record; every accepted write gets the next sequence number.
   const upsert = db.prepare(
@@ -783,6 +907,7 @@ async function sync(env, body, who, ctx) {
   const moves = new Map(); // receipt number → [movement]
   const liveEnd = []; // 2026-11-17 audit: people whose open live connections end (disabled, removed, new password)
   const saleByNumber = new Map(); // receipt number → sale pushed in this request
+  const lossMoves = []; // stock review (27 Nov 2026): hand changes that took stock off, checked after the loop
   const pfCheck = new Map(); // proforma key → a new quotation pushed by someone without the Proformas permission
   const upsertMerged = db.prepare(
     `INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
@@ -792,6 +917,7 @@ async function sync(env, body, who, ctx) {
     if (typeof ch.op === 'string' && seen.has(ch.op)) { dupes++; continue; } // already applied: a repeat
     if (SERVER_ONLY.has(ch.t) && !who.viaKey) { refuse(ch); continue; }
     if (!who.viaKey) {
+      if (prefsRefused(ch, who.uid)) { refuse(ch); continue; }
       const key = ch.t + '|' + ch.id;
       const verdict = await decide(ch, current.get(key) || null, who.role, can);
       if (!verdict.ok) { refuse(ch); continue; }
@@ -821,7 +947,7 @@ async function sync(env, body, who, ctx) {
         // a new password from a device (the person's own change, or an administrator's reset): every other pass of
         // theirs ends; the device of a person changing their own password stays signed in
         const fresh = !old || old.hash !== rec.hash;
-        if (fresh && old) { Object.assign(rec, endSessions(String(who.uid) === id ? who.sig : '')); liveEnd.push(id); }
+        if (fresh && old) { Object.assign(rec, endSessions(String(who.uid) === id ? keepOf(who) : '')); liveEnd.push(id); }
         else if (old) for (const f of ['sessionsFrom', 'sessionKeep', 'revoked']) if (old[f] !== undefined) rec[f] = old[f];
       }
     }
@@ -887,6 +1013,7 @@ async function sync(env, body, who, ctx) {
     if (!who.viaKey && !ch.deleted && rec) {
       if (ch.t === 'sales' && rec.number) saleByNumber.set(String(rec.number), rec);
       if (ch.t === 'movements' && (rec.type === 'Sale' || rec.type === 'Refund') && rec.ref) { const r = String(rec.ref); if (!moves.has(r)) moves.set(r, []); moves.get(r).push(rec); }
+      if (ch.t === 'movements' && CORRECTION_TYPES.has(rec.type) && Number(rec.qty) < 0) lossMoves.push({ ...rec, id });
       if (ch.t === 'proformas' && !prior && !(await can('proformas'))) pfCheck.set(k, rec);
     }
     if (typeof ch.op === 'string' && ch.op.length <= 64) { stmts.push(remember.bind(tenant, ch.op, nowIso)); ledger.add(stmts.length - 1); seen.add(ch.op); }
@@ -931,6 +1058,18 @@ async function sync(env, body, who, ctx) {
       const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'proformas' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(missing)).all();
       for (const r of results || []) { try { pfs.set(r.id, JSON.parse(r.rec)); } catch { /* unreadable */ } }
     }
+    // Nov 2026 (src/returns.js): each return of part of a sale, with that sale and its other returns (cloud + this push)
+    const retOf = [...new Set([...toCheck.values()].filter((x) => x.returnOf).map((x) => String(x.returnOf)))];
+    const returned = new Map(retOf.map((id) => [id, { sale: current.get('sales|' + id) ?? null, others: [] }]));
+    if (retOf.length) {
+      const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND (id IN (SELECT value FROM json_each(?2)) OR json_extract(rec, '$.returnOf') IN (SELECT value FROM json_each(?2)))").bind(tenant, JSON.stringify(retOf)).all();
+      for (const r of results || []) {
+        let x; try { x = JSON.parse(r.rec); } catch { continue; }
+        if (returned.has(String(r.id)) && !x.returnOf) { if (!returned.get(String(r.id)).sale) returned.get(String(r.id)).sale = x; }
+        else if (x.returnOf && returned.has(String(x.returnOf)) && !toCheck.has('sales|' + r.id)) returned.get(String(x.returnOf)).others.push({ ...x, id: r.id });
+      }
+      for (const x of toCheck.values()) if (x.returnOf && returned.has(String(x.returnOf))) returned.get(String(x.returnOf)).others.push(x);
+    }
     for (const sale of toCheck.values()) {
       // step 8: a sale left partly unpaid, to a client with a credit limit: what they owed before it, from the cloud's
       // own records (the Debtors figure: unpaid credit sales not refunded, less their payments; an insurer's share is
@@ -948,7 +1087,7 @@ async function sync(env, body, who, ctx) {
         }
       }
       const proforma = sale.proformaId ? pfs.get(String(sale.proformaId)) ?? null : undefined;
-      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma });
+      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined });
       const fp = fingerprint(moneyView(sale));
       found.forEach((f, n) => finding({ id: `${sale.id}~${f.kind}${n}~${fp}`, saleId: sale.id, saleNumber: sale.number || '', saleDate: sale.date || '', branchId: sale.branchId || '', cashier: sale.cashier || '',
         pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso }));
@@ -978,6 +1117,41 @@ async function sync(env, body, who, ctx) {
       const fp = fingerprint(list.map((m) => m.id).sort().join(','));
       stockFindings(ref, list, sale).forEach((f, n) => finding({ id: `stock:${ref}~${n}~${fp}`, saleId: sale?.id || ref, saleNumber: ref, saleDate: sale?.date || list[0]?.date || '', branchId: list[0]?.branchId || '', table: 'movements',
         cashier: sale?.cashier || list[0]?.user || '', pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso }));
+    }
+  }
+  // stock review (27 Nov 2026): stock taken off by hand over the pharmacy's limits (worker/anomalies.js). The finding's
+  // id follows the movement (or the day and how many limits its total has passed), so a re-sent push adds nothing.
+  if (lossMoves.length) {
+    const fetchRecs = async (table, ids) => {
+      const m = new Map();
+      if (!ids.length) return m;
+      const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = ?2 AND deleted = 0 AND id IN (SELECT value FROM json_each(?3))").bind(tenant, table, JSON.stringify(ids)).all();
+      for (const r of results || []) { try { m.set(r.id, JSON.parse(r.rec)); } catch { /* unreadable */ } }
+      return m;
+    };
+    const prods = await fetchRecs('products', [...new Set(lossMoves.map((m) => String(m.productId)))]);
+    const lots = await fetchRecs('batches', [...new Set(lossMoves.map((m) => m.batchId).filter(Boolean).map(String))]);
+    const settingsRec = await existingRec(db, tenant, 'settings', 'settings').catch(() => null);
+    const costOf = (m) => Number(lots.get(String(m.batchId))?.cost) || Number(prods.get(String(m.productId))?.cost) || catalogCost(String(m.productId));
+    const names = new Map([...prods].map(([id, p]) => [id, p?.name || id]));
+    for (const id of lossMoves.map((m) => String(m.productId))) if (!names.has(id) && /^cat-(\d+)$/.test(id)) names.set(id, CATALOG.rows[Number(id.slice(4)) - 1]?.[0] || id);
+    const pushedIds = JSON.stringify(lossMoves.map((m) => String(m.id)));
+    const dayBefore = async (branchId, day) => {
+      // the day in Uganda (UTC+3), as an ISO range; movements of this push are left out (they are counted by the caller)
+      const start = new Date(Date.parse(day + 'T00:00:00Z') - 3 * 3600e3).toISOString(), end = new Date(Date.parse(day + 'T00:00:00Z') + 21 * 3600e3).toISOString();
+      const { results } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3 AND json_extract(rec, '$.qty') < 0 AND json_extract(rec, '$.type') IN ('Adjustment', 'Inventory edit', 'Stock count', 'Expired write-off') AND id NOT IN (SELECT value FROM json_each(?4))").bind(tenant, start, end, pushedIds).all();
+      const before = [];
+      for (const r of results || []) { try { const x = JSON.parse(r.rec); if ((x.branchId || 'main') === branchId) before.push(x); } catch { /* unreadable */ } }
+      const more = await fetchRecs('batches', [...new Set(before.map((x) => x.batchId).filter((b) => b && !lots.has(String(b))).map(String))]);
+      const morep = await fetchRecs('products', [...new Set(before.map((x) => String(x.productId)).filter((p) => !prods.has(p)))]);
+      const cost = (x) => Number((lots.get(String(x.batchId)) || more.get(String(x.batchId)))?.cost) || Number((prods.get(String(x.productId)) || morep.get(String(x.productId)))?.cost) || catalogCost(String(x.productId));
+      return before.reduce((a, x) => a - Number(x.qty) * cost(x), 0);
+    };
+    const found = await stockLossFindings(lossMoves, { costOf, settings: settingsRec || {}, dayBefore, dayOf: localDay, names });
+    for (const f of found) {
+      const m = f.move;
+      finding({ id: m ? `loss:${m.id}` : `lossday:${f.branchId}:${f.day}~${f.step}`, saleId: m ? m.id : `${f.branchId}:${f.day}`, saleNumber: m ? m.ref || m.type : 'Stock losses', saleDate: m ? m.date || '' : f.day,
+        branchId: f.branchId, table: 'movements', cashier: m ? m.user || '' : '', pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso });
     }
   }
   // step 18: the closed-day findings, next to the records, for whoever may read the audit log (as the sale checks)
@@ -1213,6 +1387,24 @@ async function sendSms(env, { to, message }) {
   return json({ sent: recipients.filter((x) => /success/i.test(x.status)).length, recipients: recipients.map((x) => ({ number: x.number, status: x.status, cost: x.cost })) });
 }
 
+/** The evening summary's SMS (worker/summary.js): through each pharmacy's own Africa's Talking keys, counted in its hourly cap */
+const summarySmsSender = (env) => async (t, phones, message) => {
+  const penv = providerEnv(env, t);
+  if (!penv.AT_USERNAME || !penv.AT_API_KEY) return { sent: 0, error: 'SMS is not set up for this pharmacy yet' };
+  const units = phones.length * Math.max(1, Math.ceil(message.length / 153));
+  if (!(await takeHourly(env, '__sms__:' + t.id, SMS_PER_TENANT, units))) return { sent: 0, error: 'Too many messages this hour' };
+  const r = await (await sendSms(penv, { to: phones, message })).json().catch(() => ({}));
+  return { sent: r.sent || 0, error: r.error || '' };
+};
+
+/** Renewal reminders go out with the RxPOS owner's own SMS keys (the main secrets), never a pharmacy's */
+const ownerSmsSender = (env) => async (phone, message) => {
+  if (!env.AT_USERNAME || !env.AT_API_KEY) return { sent: 0, error: 'SMS is not set up' };
+  const to = String(phone).replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^0/, '256');
+  const r = await (await sendSms(env, { to, message })).json().catch(() => ({}));
+  return { sent: r.sent || 0, error: r.error || '' };
+};
+
 // ---------- owner console (vendor) ----------
 // Only the RxPOS owner (OWNER_KEY) creates pharmacies, their administrators and branches, sets their features and
 // web address, and can open, edit, export, import, reset or delete any pharmacy's data.
@@ -1274,11 +1466,24 @@ async function owner(env, req, url, body) {
     return json({ ok: true });
   }
   if (parts[0] === 'account') return ownerAccount(env, req, url, body || {}, { json });
+  // the support details shown in every pharmacy's Get help sheet and in renewal reminders (worker/plans.js)
+  if (parts[0] === 'support' && req.method === 'GET') return json({ support: await readSupport(db) });
+  if (parts[0] === 'support' && req.method === 'POST') return json({ support: await saveSupport(db, body || {}) });
+  // tonight's renewal reminders, without sending (preview)
+  if (parts[0] === 'renewals' && req.method === 'GET') return json({ reminders: await planReminders(env, { dry: true }) });
   if (parts[0] === 'uptime-test' && req.method === 'POST') return json(await uptimeCheck(env, { test: true, sync }));
+  // stock review (27 Nov 2026): the weekly stock audit (.github/workflows/stock-audit.yml) emails its summary to the
+  // owner through the same sender as every other alert. It reads nothing and writes no pharmacy data.
+  if (parts[0] === 'stock-audit-mail' && req.method === 'POST') {
+    const text = String(body?.text || '').slice(0, 100000), subject = String(body?.subject || 'RxPOS weekly stock audit').slice(0, 150);
+    if (!text.trim()) return json({ error: 'Nothing to send' }, 400);
+    const to = await alertRecipient(env);
+    return json({ mailed: !!to && (await sendAlert(env, to, subject, text)), to: to ? to.replace(/^(.{2}).*@/, '$1***@') : '' });
+  }
   const view = async (t) => {
     const s = await db.prepare("SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches, SUM(t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0) anomalies FROM records WHERE tenant = ?1").bind(t.id).first();
     const secrets = JSON.parse(t.secrets || '{}');
-    return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
+    return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', plan: planOf(t), created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
       stats: { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, anomalies: s.anomalies || 0, lastActivity: s.last || null },
       payments: { mtn: t.id === MAIN ? mtn.enabled(env) : mtn.enabled(secrets), airtel: t.id === MAIN ? airtel.enabled(env) : airtel.enabled(secrets), sms: t.id === MAIN ? !!env.AT_API_KEY : !!secrets.AT_API_KEY, efris: efrisReady(t.id === MAIN ? env : secrets), efrisEnv: (t.id === MAIN ? env : secrets).EFRIS_ENV || 'test' } };
   };
@@ -1320,6 +1525,11 @@ async function owner(env, req, url, body) {
   if (parts[0] !== 'tenants' || !t) return json({ error: 'No such pharmacy.' }, 404);
   const sub = parts[2];
 
+  // ----- stock review (27 Nov 2026): the app version each device last synced with -----
+  if (sub === 'devices' && req.method === 'GET') {
+    const { results } = await db.prepare('SELECT device, build, version, platform, who, last_at FROM device_builds WHERE tenant = ?1 ORDER BY last_at DESC LIMIT 200').bind(t.id).all();
+    return json({ devices: results || [] });
+  }
   // ----- crash reports from this pharmacy's devices -----
   if (sub === 'errors' && req.method === 'GET') {
     const { results } = await db.prepare('SELECT k, message, stack, page, build, platform, kind, count, devices, first_at, last_at FROM client_errors WHERE tenant = ?1 ORDER BY last_at DESC LIMIT 200').bind(t.id).all();
@@ -1359,6 +1569,7 @@ async function owner(env, req, url, body) {
     const status = ['active', 'suspended'].includes(body.status) ? body.status : t.status;
     const features = body.features ? JSON.stringify({ ...JSON.parse(t.features || '{}'), ...body.features }) : t.features;
     const notes = body.notes != null ? String(body.notes).slice(0, 500) : t.notes;
+    const plan = body.plan !== undefined ? (body.plan ? JSON.stringify(cleanPlan(body.plan)) : null) : t.plan ?? null;
     let branding = brandingOf(t);
     if (body.branding) {
       const b = body.branding;
@@ -1374,7 +1585,7 @@ async function owner(env, req, url, body) {
       if (b.defaultTheme !== undefined) branding.defaultTheme = String(b.defaultTheme || '') || undefined;
       branding = JSON.parse(JSON.stringify(branding));
     }
-    await db.prepare('UPDATE tenants SET name = ?2, status = ?3, features = ?4, notes = ?5, slug = ?6, branding = ?7 WHERE id = ?1').bind(t.id, name, status, features, notes, slug, JSON.stringify(branding)).run();
+    await db.prepare('UPDATE tenants SET name = ?2, status = ?3, features = ?4, notes = ?5, slug = ?6, branding = ?7, plan = ?8 WHERE id = ?1').bind(t.id, name, status, features, notes, slug, JSON.stringify(branding), plan).run();
     const u = await tenantById(env, t.id);
     await writeLicense(env, u);
     if (pharmacySettings || name !== t.name) {
@@ -1396,7 +1607,7 @@ async function owner(env, req, url, body) {
     // its chat attachments go too (personal data must not outlive the pharmacy)
     await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM files WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1').bind(t.id)]).catch(() => {});
     // 2026-11 audit: everything else kept per pharmacy goes too (two-step secrets, devices, crash reports, calls…)
-    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'device_views'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e) => console.warn('pharmacy clean-up incomplete', e.message));
+    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'device_views', 'sign_ins', 'device_builds'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e) => console.warn('pharmacy clean-up incomplete', e.message));
     // 2026-11-17 audit: its ready-made downloads and brought-forward figures in R2 too. They were keyed by the pharmacy's
     // address, so a new pharmacy given the same address was served the deleted one's balances.
     if (env.APPS) {
@@ -1534,8 +1745,8 @@ async function moveToTurso(env, req, body) {
   if (req.method === 'GET') return json({ d1: await count(src), turso: await count(dst), using: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
   if (body.step === 'tenants') {
     const { results } = await src.prepare('SELECT * FROM tenants').all();
-    await dst.batch(results.map((t) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
-      .bind(t.id, t.name, t.key_hash, t.features, t.status, t.secrets, t.notes, t.created_at, t.slug)));
+    await dst.batch(results.map((t) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
+      .bind(t.id, t.name, t.key_hash, t.features, t.status, t.secrets, t.notes, t.created_at, t.slug, t.branding ?? null, t.plan ?? null)));
     return json({ copied: results.length, done: true });
   }
   const after = Number(body.after) || 0;
@@ -1897,12 +2108,17 @@ export default {
       ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
       ctx.waitUntil(pruneSnapshots(withDatabase(env), epochOf).then((n) => console.log('ready-made downloads pruned', n)).catch((e) => console.log('snapshot prune failed', e.message)));
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
-      ctx.waitUntil(dailySummaries(withDatabase(env)).then((r) => console.log('daily summaries', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('daily summaries failed', e.message)));
+      ctx.waitUntil(dailySummaries(withDatabase(env), { sms: summarySmsSender(env) }).then((r) => console.log('daily summaries', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('daily summaries failed', e.message)));
+      // renewal reminders for pharmacies whose plan is due or overdue, by email and SMS, and the owner's list (worker/plans.js)
+      ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
       // and the scheduled Excel reports that are due today (worker/reports.js)
       ctx.waitUntil(scheduledReports(withDatabase(env)).then((r) => console.log('scheduled reports', r.map((x) => `${x.tenant}/${x.schedule}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('scheduled reports failed', e.message)));
       return;
     }
     if (event.cron !== '0 6 * * 1') {
+      // 04:00 UTC = 7 am in Uganda: the morning list of what to order, for pharmacies that switched it on (one 5-minute run)
+      const at = new Date(event.scheduledTime || Date.now());
+      if (at.getUTCHours() === 4 && at.getUTCMinutes() < 5) ctx.waitUntil(morningLowStock(withDatabase(env)).then((r) => console.log('morning lists', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('morning lists failed', e.message)));
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
       ctx.waitUntil(watchdog(withDatabase(env)).then((r) => console.log('watchdog', JSON.stringify(r))).catch((e) => console.log('watchdog failed', e.message)));
       return;
@@ -1985,7 +2201,7 @@ export default {
           // 2026-11-17 audit: the person must still exist, be enabled and not signed out since (authenticate's checks)
           const u = p && await env.DB.prepare('SELECT rec FROM records WHERE tenant = ?1 AND k = ?2 AND deleted = 0').bind(p.tn, 'users|' + p.sub).first();
           const rec = u ? JSON.parse(u.rec || '{}') : null;
-          if (p && rec && !rec.disabled && (await tenantById(env, p.tn))?.status === 'active' && sessionOk(rec, { iat: p.iat || 0 }, p.s)) who = { tenant: p.tn, uid: p.sub, name: p.name };
+          if (p && rec && !rec.disabled && (await tenantById(env, p.tn))?.status === 'active' && sessionOk(rec, { iat: p.iat || 0, sid: p.sid || '', from: p.from }, p.s)) who = { tenant: p.tn, uid: p.sub, name: p.name };
         }
         else { const fake = new Request(req.url, { headers: { Authorization: 'Bearer ' + (url.searchParams.get('token') || '') } }); who = await authenticate(fake, env); }
         if (!who?.uid) return json({ error: 'Not signed in' }, 401);
@@ -1996,8 +2212,12 @@ export default {
       const body = req.method === 'POST' ? await req.json().catch(() => null) : null;
       if (req.method === 'POST' && !body) return json({ error: 'Bad request' }, 400);
       if (path === '/api/login' && req.method === 'POST') return await login(env, body, clientIp(req));
+      if (path === '/api/token/refresh' && req.method === 'POST') return await renewSignIn(env, req, body);
       if (path === '/api/password/forgot' && req.method === 'POST') return await forgotPassword(env, body, clientIp(req));
       if (path === '/api/password/reset' && req.method === 'POST') return await resetPassword(env, body);
+      if (path === '/api/contact' && req.method === 'POST') return await contactRequest(env, body, clientIp(req));
+      // public: the RxPOS provider's support phone, email and hours for the app's Get help sheet (no pharmacy data)
+      if (path === '/api/support' && req.method === 'GET') return json({ support: await readSupport(env.DB) });
       if (path === '/api/google-client') { const c = await getConfig(env.DB); return json({ clientId: c.google_client_id || null }); }
       if (path === '/api/password/google' && req.method === 'POST') return await resetWithGoogle(env, body);
       if (path.startsWith('/api/owner/')) return await owner(env, req, url, body);
@@ -2029,7 +2249,7 @@ export default {
       // A short-lived ticket to open the live WebSocket without putting the sign-in token in the URL (1.2)
       if (path === '/api/live-ticket' && req.method === 'POST') {
         if (!who.uid) return json({ error: 'Not available for this connection' }, 400);
-        return json({ ticket: await signTicket(env, { sub: who.uid, tn: who.tenant, name: who.name || '', s: who.sig, iat: Date.now(), exp: Date.now() + LIVE_TICKET_MS }) });
+        return json({ ticket: await signTicket(env, { sub: who.uid, tn: who.tenant, name: who.name || '', s: who.sig, ...(who.sid ? { sid: who.sid, from: who.from } : {}), iat: Date.now(), exp: Date.now() + LIVE_TICKET_MS }) });
       }
       // 2026-11 audit: sign-ins that can be ended. /api/logout ends this pass (the web version signing out);
       // /api/sessions/others ends every other pass of this person ("Sign out everywhere else");
@@ -2046,8 +2266,12 @@ export default {
         let next;
         if (path === '/api/logout') {
           const live = (Array.isArray(u.revoked) ? u.revoked : []).filter((x) => x && x.exp > Date.now()).slice(-199);
-          next = { ...u, revoked: [...live, { s: who.sig, exp: Date.now() + TOKEN_DAYS * 864e5 }] };
-        } else next = { ...u, ...endSessions(path === '/api/sessions/others' ? who.sig : '') };
+          next = { ...u, revoked: [...live, { s: who.sig, ...(who.sid ? { sid: who.sid } : {}), exp: Date.now() + (who.sid ? ACCESS_MINUTES * 60000 : TOKEN_DAYS * 864e5) }] };
+          if (who.sid) await env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE sid = ?1').bind(who.sid).run();
+        } else {
+          next = { ...u, ...endSessions(path === '/api/sessions/others' ? keepOf(who) : '') };
+          await endSignIns(env, who.tenant, target, path === '/api/sessions/others' ? who.sid : '');
+        }
         const what = path === '/api/logout' ? 'Signed out (this sign-in ended)' : path === '/api/sessions/others' ? 'Signed out everywhere else' : `Signed out on every device by ${who.name || 'an administrator'}`;
         await serverWriteMany(env, who.tenant, [{ t: 'users', id: target, rec: next },
           { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: who.name || '', action: what, details: u.name || '', branchId: 'main' } }]);
@@ -2086,8 +2310,8 @@ export default {
       // Today's owner summary for this pharmacy: preview (GET) or email it now to the addresses in Settings (POST)
       if (path === '/api/summary') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'reports'))) return json({ error: 'Only staff who can see reports' }, 403);
-        const [r] = await dailySummaries(env, { tenantId: who.tenant, dry: req.method !== 'POST' });
-        return json(r ? { day: r.day, text: r.text, to: r.to, sent: r.sent, error: r.error } : { error: 'No pharmacy' }, r ? 200 : 404);
+        const [r] = await dailySummaries(env, { tenantId: who.tenant, dry: req.method !== 'POST', sms: summarySmsSender(env) });
+        return json(r ? { day: r.day, text: r.text, to: r.to, sent: r.sent, error: r.error, phones: r.phones, smsSent: r.smsSent, smsError: r.smsError, smsText: r.smsText } : { error: 'No pharmacy' }, r ? 200 : 404);
       }
       // A report schedule: preview what it would send (GET ?id=) or email it now (POST {id}), for its period up to today
       if (path === '/api/reports/send') {

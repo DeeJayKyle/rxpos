@@ -20,7 +20,11 @@ A refund becomes a credit note application to URA. It is off until a pharmacy sw
 - **Refunds:** a refunded, fiscalised sale gets a credit note application (T110) for the whole receipt, all amounts
   negative, with a reason code from the refund reason (expired or damaged → 101, a wrong amount → 103, otherwise 102
   cancelled purchase). URA approves credit notes; the queue asks (T111) every 15 minutes until it is approved and then
-  prints the credit note FDN on the receipt.
+  prints the credit note FDN on the receipt. A return of part of a sale (Sales → Return) is its own credit note for
+  the lines given back, worked out on everything returned so far, so returning the rest credits exactly what is left.
+- **Split payments:** each way a sale was paid is its own payment row (cash 102, mobile money 105, card 106, bank 107);
+  what is on credit or billed to an insurer is "credit" (101).
+- **Thermal printer:** a slip printed straight to the receipt printer carries the same lines and the QR code.
 - **VAT:** each line is reported with its own tax category (standard `01`, zero-rated `02`, exempt `03`) and VAT, from
   the per-item VAT on the sale (`src/tax.js`). A sale from before per-item VAT reports its VAT as standard-rated, or
   exempt when it had none. Prices in EFRIS include VAT; the lines always add up to exactly what the customer paid.
@@ -71,5 +75,4 @@ SDKs that work with it. These are the points to check against the sandbox and UR
 - the T111 fields that carry a credit note's approval and its FDN (`approveStatus`, `invoiceNo`);
 - whether URA's Offline Mode Enabler expects the same encrypted and signed messages (it is reached the same way).
 
-Not built yet: goods registration (T130) and stock reporting (T131) from RxPOS, credit notes for part of a sale
-(RxPOS refunds whole sales), cancelling a credit note application, debit notes.
+Not built yet: goods registration (T130) and stock reporting (T131) from RxPOS, cancelling a credit note application, debit notes.

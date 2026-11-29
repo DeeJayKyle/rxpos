@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
 import { d1FromLibsql } from '../worker/libsql-d1.js';
-import { saleLines, invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditStatus, paymentMode, creditReason, eatTime, unfiscalised, creditsToDo, fiscalText, runEfrisQueue } from '../src/efris.js';
+import { saleLines, invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditStatus, paymentMode, creditReason, eatTime, unfiscalised, creditsToDo, fiscalText, runEfrisQueue, creditNoteFromReturn } from '../src/efris.js';
 import { aesEncrypt, aesDecrypt, signContent, rsaDecrypt, pemToPkcs8, unb64, efrisRoutes, efrisUrl, EFRIS_URLS } from '../worker/efris.js';
 import { decide } from '../worker/policy.js';
+import { receiptBytes } from '../src/escpos.js';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed++; console.log('PASS ', name); };
@@ -150,7 +151,7 @@ function fakeUra() {
     }
     if (code === 'T106') return reply({ records: [...seen.byRef].filter(([r]) => r === content.referenceNo).map(([r, inv]) => ({ referenceNo: r, invoiceNo: inv.basicInformation.invoiceNo })) });
     if (code === 'T108') return reply([...seen.byRef.values()].find((i) => i.basicInformation.invoiceNo === content.invoiceNo));
-    if (code === 'T110') { assert.equal(content.summary.grossAmount, '-5310.00'); seen.apps.set('REF77', '102'); return reply({ referenceNo: 'REF77' }); }
+    if (code === 'T110') { if (content.sellersReferenceNo === 'CN-R-1-00012') assert.equal(content.summary.grossAmount, '-5310.00'); const ref = 'REF' + (77 + seen.apps.size); seen.apps.set(ref, '102'); seen.last = content; return reply({ referenceNo: ref }); }
     if (code === 'T111') return reply({ records: [{ referenceNo: content.referenceNo, approveStatus: seen.apps.get(content.referenceNo), invoiceNo: '320077' }] });
     return reply(null, '01', 'Interface coding error');
   };
@@ -237,5 +238,54 @@ await ok('the queue: sales since EFRIS was switched on, failed ones again after 
   // the cloud or URA cannot be reached: the pass stops at once
   const stop = []; await runEfrisQueue({ db: { ...base, sales: base.sales.map((s) => ({ ...s, date: new Date().toISOString() })) }, syncCfg: { url: 'x' }, can: () => true, api: { ...api, efrisSale: async (_c, id) => { stop.push(id); throw new Error('No internet connection right now.'); } } });
   assert.equal(stop.length, 1);
+});
+
+// ----- split payments and returns of part of a sale (src/tenders.js, src/returns.js) ------------------------------------
+await ok('a split sale: one payment row per way it was paid, credit last', () => {
+  const inv = invoiceFromSale({ ...old, payment: 'Split', paid: 4310, payments: [{ method: 'Cash', type: 'cash', amount: 2000 }, { method: 'MTN MoMo', type: 'momo', amount: 2310 }, { method: 'Credit', type: 'credit', amount: 1000 }] }, ctx);
+  assert.deepEqual(inv.payWay.map((p) => [p.paymentMode, p.paymentAmount]), [['102', '2000.00'], ['105', '2310.00'], ['101', '1000.00']]);
+});
+const kept = keptOfInvoice(invoiceFromSale(old, ctx));
+const fis = { fdn: '320011', invoiceId: '9', sent: kept };
+const ret1 = { id: 'r1', number: 'R-1-00020', returnOf: 's1', date: '2026-11-26T10:00:00Z', items: [{ line: 0, qty: -5 }], refundReason: 'Expired' };
+const ret2 = { id: 'r2', number: 'R-1-00021', returnOf: 's1', date: '2026-11-26T11:00:00Z', items: [{ line: 0, qty: -15 }, { line: 1, qty: -1 }] };
+await ok('returns of part of a sale: each a credit note for its share; all of them credit exactly the receipt', () => {
+  const a = creditNoteFromReturn(fis, ret1, []);
+  assert.equal(a.goodsDetails.length, 1); assert.equal(a.goodsDetails[0].qty, '-5'); assert.equal(a.goodsDetails[0].orderNumber, '0');
+  assert.equal(a.reasonCode, '101'); assert.equal(a.sellersReferenceNo, 'CN-R-1-00020'); assert.equal(a.oriInvoiceNo, '320011');
+  const b = creditNoteFromReturn(fis, ret2, [ret1]);
+  assert.equal(Math.round((-Number(a.summary.grossAmount) - Number(b.summary.grossAmount)) * 100) / 100, Number(kept.summary.grossAmount));
+  assert.equal(Math.round((Number(a.summary.taxAmount) + Number(b.summary.taxAmount)) * 100) / 100, -Number(kept.summary.taxAmount));
+  for (const cn of [a, b]) assert.equal(cn.taxDetails.reduce((x, t) => x + Number(t.grossAmount), 0).toFixed(2), cn.summary.grossAmount);
+  assert.throws(() => creditNoteFromReturn(fis, { items: [{ line: 7, qty: -1 }] }, []), /not on the fiscal receipt/);
+});
+await ok('a return is never fiscalised as a sale; it waits for its credit note once the sale has its receipt', () => {
+  const now = Date.parse('2026-11-26T12:00:00Z');
+  const d = { settings: { efrisOn: true, efrisFrom: '2026-11-26T08:00:00Z' }, sales: [{ id: 's1', number: 'R1', date: '2026-11-26T09:00:00Z' }, { ...ret1 }], fiscal: [{ id: 's1', status: 'issued', fdn: '1' }] };
+  assert.deepEqual(unfiscalised(d, { now }).map((x) => x.id), []);
+  assert.deepEqual(creditsToDo(d, { now }).apply.map((x) => x.id), ['r1']);
+  assert.deepEqual(creditsToDo({ ...d, fiscal: [] }, { now }).apply, []);
+});
+await ok('the cloud: a part return is a credit note under its own id, then approved', async () => {
+  const { ura, seen } = fakeUra();
+  await put('sales', 's5', { ...old, id: 's5', number: 'R-1-00200' });
+  await route('/api/efris/sale', { id: 's5' }, { fetcher: ura });
+  await put('sales', 'r5', { ...ret1, id: 'r5', returnOf: 's5', number: 'R-1-00201' });
+  assert.equal((await route('/api/efris/sale', { id: 'r5' }, { fetcher: ura })).status, 400);
+  const a = await route('/api/efris/refund', { id: 'r5' }, { fetcher: ura });
+  assert.equal(a.body.fiscal.kind, 'credit'); assert.equal(a.body.fiscal.creditNote.status, 'pending'); assert.equal(a.body.fiscal.oriFdn, '320011');
+  assert.equal(seen.last.goodsDetails[0].qty, '-5');
+  seen.apps.set(a.body.fiscal.creditNote.referenceNo, '101');
+  const b = await route('/api/efris/credit', { id: 'r5' }, { fetcher: ura });
+  assert.equal(b.body.fiscal.creditNote.fdn, '320077');
+  assert.deepEqual(fiscalText(b.body.fiscal), ['Credit note for FDN 320011', 'Credit note FDN: 320077']);
+});
+await ok('the thermal printer slip carries the FDN, verification code and a QR; nothing changes with EFRIS off', () => {
+  const text = (b) => Buffer.from(b).toString('latin1');
+  const off = text(receiptBytes(old, { settings: { name: 'P' } }));
+  assert.ok(!/EFRIS/.test(off));
+  const on = text(receiptBytes(old, { settings: { name: 'P', efrisOn: true }, fiscal: { status: 'issued', fdn: '320011', code: '123', qr: 'QRDATA', env: 'test' } }));
+  assert.match(on, /URA EFRIS e-receipt \(TEST\)/); assert.match(on, /FDN: 320011/); assert.match(on, /Verification code: 123/); assert.ok(on.includes('\x1d(k\x09\x001P0QRDATA'), 'QR command');
+  assert.match(text(receiptBytes(old, { settings: { name: 'P', efrisOn: true } })), /Fiscal receipt pending/);
 });
 console.log(`\n${passed} passed, 0 failed`);

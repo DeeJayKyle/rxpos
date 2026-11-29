@@ -10,6 +10,7 @@ import { confirmReview } from './review.mjs';
 import fs from 'node:fs';
 import { CHROME } from './chrome.mjs';
 import { asDesktopApp, APP_ARGS } from './appmode.mjs';
+import { deviceRecords } from './devicedata.mjs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -74,10 +75,7 @@ const select = (p, label, value) => p.evaluate((l, v) => {
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })); return true;
 }, label, value);
 const setDate = (p, sel, v) => p.evaluate((s, val) => { const i = document.querySelector(s); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, val); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
-const stock = (p, id) => p.evaluate((pid) => new Promise((res) => {
-  const q = indexedDB.open('pharmapos');
-  q.onsuccess = () => { const g = q.result.transaction('records').objectStore('records').getAll(); g.onsuccess = () => { let n = 0; for (const x of g.result) if (x.t === 'movements') for (const m of x.rs) if (m.productId === pid) n += m.qty; q.result.close(); res(n); }; };
-}), id);
+const stock = async (p, id) => { let n = 0; for (const x of await deviceRecords(p)) if (x.t === 'movements') for (const m of x.rs) if (m.productId === id) n += m.qty; return n; }; // sealed buckets
 
 const A = await device('robin@test.rx', 'robin-pass-1234');
 
@@ -125,7 +123,7 @@ check('Sales lines: one row per line with the totals of every line (amount 60,20
 check('…columns as asked: date & time, customer, dispenser, receipt, trade and generic name, qty, amount, profit', await A.evaluate(() => { const h = [...document.querySelectorAll('.lines-table thead th')].map((x) => x.textContent.replace(/[▲▼↕]/g, '').trim().toLowerCase()); return ['Date & time', 'Customer', 'Dispenser', 'Receipt', 'Trade name', 'Generic name', 'Qty', 'Amount', 'Profit'].every((c) => h.includes(c.toLowerCase())); }));
 check('…the generic name comes from the medicine', /Samplamol/.test(await text(A, '.lines-table')));
 check('…a line sold below cost is flagged as a loss', /Sold below cost\s*1/i.test(await text(A, '.stats')) && await A.evaluate(() => [...document.querySelectorAll('.lines-table tr')].some((r) => /RLOSS01/.test(r.innerText) && r.querySelector('.loss'))));
-check('…50 lines per page with page buttons', await A.evaluate(() => document.querySelectorAll('.lines-table tbody tr').length === 51 && !!document.querySelector('.pager')));
+check('…every line in one list: 100 at a time as it scrolls, no page buttons (the shared table, 2026-11-26)', await A.evaluate(() => { const n = Number((document.querySelector('.stats')?.innerText.match(/([\d,]+) lines/) || [])[1]?.replace(/,/g, '')); const shown = document.querySelectorAll('.lines-table tbody tr').length; return n > 50 && shown === Math.min(n, 100) && !document.querySelector('.pager') && (n <= 100 || /Showing 100 of/.test(document.querySelector('.load-more')?.innerText || '')); }));
 await select(A, 'Dispenser', 'Ann Sample'); await wait(400);
 check('…filter by dispenser (Ann Sample: 20 lines, 20,000)', /20,000/.test(await text(A, '.lines-table tr.total-row')) && /20 lines/.test(await text(A, '.stats')), await text(A, '.lines-table tr.total-row'));
 await wait(2500); await A.screenshot({ path: `${out}/sales-lines.png`, fullPage: true });
