@@ -5,6 +5,7 @@ import { Gift, Ticket, Copy, Ban, Plus } from 'lucide-react';
 import { useStore, put, audit, uid, now, today, customerPoints } from '../store.jsx';
 import { loyaltyOf, voucherCode, voucherState, LOYALTY_DEFAULTS } from '../loyalty.js';
 import { MoneyInput } from '../forms.jsx';
+import { DateInput } from '../fields.jsx';
 import { toast, ask } from '../feedback.jsx';
 import { Empty, FilterChips } from '../ui.jsx';
 import { showDate } from '../showdate.js';
@@ -95,7 +96,7 @@ export default function Loyalty() {
           <h3><Ticket size={18} />Issue vouchers</h3>
           <div className="form-grid">
             <label className="field"><span>Worth</span><MoneyInput aria-label="Voucher worth" value={form.value} onChange={(v) => setForm({ ...form, value: v })} /></label>
-            <label className="field"><span>Valid until</span><input type="date" min={day} value={form.expiry} onChange={(e) => setForm({ ...form, expiry: e.target.value })} /></label>
+            <label className="field"><span>Valid until</span><DateInput aria-label="Valid until" min={day} value={form.expiry} onChange={(v) => setForm({ ...form, expiry: v })} /></label>
             <label className="field"><span>For one client only (optional)</span>
               <select value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
                 <option value="">Anyone with the code</option>
