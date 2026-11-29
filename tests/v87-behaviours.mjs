@@ -134,6 +134,14 @@ await p.keyboard.down('Control'); await p.keyboard.down('Shift'); await p.keyboa
 check('Ctrl+Shift+L no longer locks the till', !(await p.$('.lock-screen')) && !!(await p.$('.home-screen')));
 await p.reload({ waitUntil: 'networkidle2' }); await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1500);
 check('a reload opens straight in (no lock screen)', !(await p.$('.lock-screen')) && !!(await p.$('.sidebar')));
+// 1.31: the idle sign-out instead (Settings → Alerts & storage), Off until an administrator picks a time
+await p.evaluate(() => { location.hash = '#/settings'; }); await wait(1500);
+await clickText(p, 'button, a', /Alerts & storage/); await wait(800);
+check('Settings → Alerts & storage has Idle sign-out, Off by default', await p.evaluate(() => document.querySelector('[data-setting=idle-signout] select')?.value === '0'));
+await p.select('[data-setting=idle-signout] select', '15'); await click(p, '[data-setting=idle-signout] button.primary'); await wait(1200);
+check('…and it saves a time for the pharmacy, still signed in', !!(await p.$('.sidebar')) && await p.evaluate(() => document.querySelector('[data-setting=idle-signout] select')?.value === '15'));
+await p.select('[data-setting=idle-signout] select', '0'); await click(p, '[data-setting=idle-signout] button.primary'); await wait(800);
+await p.evaluate(() => { location.hash = '#/'; }); await wait(1200);
 
 // ---- on a phone ----
 await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.waitForSelector('.topbar .cc-btn', { timeout: 20000 }); await wait(1500); // a phone view reloads the page

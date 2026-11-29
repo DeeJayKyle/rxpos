@@ -56,6 +56,7 @@ const SUITES = [
   ['Mobile Money kept in the cloud: callbacks, reconciliation, one payment one sale (unit)', 'unit-pay-callbacks.mjs', []],
   ['renewable sign-ins in the cloud: short pass, one-use key, revoked (unit)', 'unit-sessions.mjs', []],
   ['renewable sign-ins in the app: renewed once, kept offline (unit)', 'unit-session-client.mjs', []],
+  ['idle sign-out: off unless set, never over a sale or dialog (unit)', 'unit-idle-signout.mjs', []],
   ['sale checks (unit)', 'unit-anomalies.mjs', []],
   ['password hashing (unit)', 'unit-passwords.mjs', []],
   ['sign-in slowdown (unit)', 'unit-throttle.mjs', []],

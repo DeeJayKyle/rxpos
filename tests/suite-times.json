@@ -42,6 +42,7 @@
  "unit-session-client.mjs":0,
  "v90-device-security.mjs":40,
  "unit-audit-2026-11-17.mjs":2,
+ "unit-idle-signout.mjs":0,
  "unit-anomalies.mjs":0,
  "unit-passwords.mjs":0,
  "unit-throttle.mjs":0,
