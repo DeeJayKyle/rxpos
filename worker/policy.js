@@ -36,6 +36,8 @@ export const TABLE_RULES = {
   bankTx: { write: ['finance'], delete: ['finance'] },
   loans: { write: ['finance'], delete: ['finance'] },
   anomalies: { write: ['audit'], delete: ['audit'] }, // step 3 sale findings: marking one checked
+  cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.js)
+  missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.js)
 };
 
 /** Stock movement type → who may record it. Any other type needs stock.adjust. */
@@ -68,7 +70,7 @@ export const KNOWN_TABLES = new Set([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the
@@ -123,6 +125,9 @@ export function moneyView(s) {
     (Array.isArray(s?.items) ? s.items : []).map((i) => [String(i?.id ?? ''), num(i?.qty), num(i?.price)]),
     // step 22: who is billed what (only on insured sales, so the view of every other sale is as it was)
     ...(s?.insurance ? [[String(s.insurance.insurerId ?? ''), num(s.insurance.share)]] : []),
+    // Nov 2026: a split sale's tenders, and what a return gives back (only on those, so every other view is as it was)
+    ...(Array.isArray(s?.payments) && s.payments.length ? [s.payments.map((p) => [String(p?.method ?? ''), num(p?.amount), String(p?.bankId ?? '')])] : []),
+    ...(s?.returnOf ? [['return', String(s.returnOf)]] : []),
     // VAT per item (src/tax.js): each line's VAT category and the rate (only on sales made with it, so older ones keep
     // the view they had)
     ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i) => String(i?.taxCategory ?? ''))]] : []),
@@ -161,6 +166,8 @@ export async function decide(ch, old, role, can) {
   const { t, rec, deleted } = ch;
   if (t === 'sales') {
     if (deleted) return role === 'admin' ? { ok: true } : { ok: false, need: 'admin' }; // owner's choice: admins only
+    // Nov 2026: a return of part of a sale (src/returns.js) is a refund: it needs "Refund sales" (or "Edit sales")
+    if (!old && rec?.returnOf) return (await anyOf(can, ['sales.refund', 'sales.edit'])) ? { ok: true } : { ok: false, need: 'sales.refund' };
     if (!old) return (await anyOf(can, SELL)) ? { ok: true } : { ok: false, need: SELL.join('|') };
     if (await can('sales.edit')) return { ok: true };
     if (isRefundOnly(old, rec) && (await can('sales.refund'))) return { ok: true };
@@ -213,8 +220,14 @@ export async function decide(ch, old, role, can) {
 // of a chat table in a direct conversation now reaches its two participants only (the pharmacy key sees everything).
 const DM_TABLES = new Set(['messages', 'chatReads', 'chatPins', 'chatMarks']);
 export function dmHidden(t, recText, uid) {
-  if (!uid || !DM_TABLES.has(t)) return false;
+  if (!uid) return false;
+  // 2026-11-26: a person's own table layouts (prefs "u:<uid>", src/layoutsync.jsx) reach that person only
+  if (t === 'prefs') { try { return String(JSON.parse(recText || 'null')?.userId || '') !== String(uid); } catch { return true; } }
+  if (!DM_TABLES.has(t)) return false;
   let conv;
   try { conv = String(JSON.parse(recText || 'null')?.conv || ''); } catch { return true; }
   return conv.startsWith('dm:') && !conv.slice(3).split(':').includes(String(uid));
 }
+
+/** 2026-11-26: a staff device writes only its own person's layout record (prefs "u:<uid>", for that uid) */
+export const prefsRefused = (ch, uid) => ch.t === 'prefs' && (String(ch.id) !== 'u:' + uid || (!ch.deleted && String(ch.rec?.userId || '') !== String(uid)));

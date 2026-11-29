@@ -4,14 +4,19 @@ import { MessageCircle,
   LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical,
   Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins,
   ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Sun, Moon, Menu, LogOut, ChevronDown,
-  BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
+  BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
   Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, SlidersHorizontal,
 } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.js';
-import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts } from './store.jsx';
+import { endRenewal } from './session.js';
+import { useTabOrder } from './tablekit.jsx';
+import { LayoutSync } from './layoutsync.jsx';
+import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts, localDate } from './store.jsx';
+import { planState, planLine } from './plan.js';
 import { askText, ask, toast } from './feedback.jsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.js';
 import Auth from './pages/Auth.jsx';
+import Welcome, { showsWelcome } from './pages/Welcome.jsx';
 import { BrandLogo, pharmacyLogo, setFileBase } from './logo.jsx';
 import { unreadCount } from './pages/Chat.jsx';
 import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatcher, WeatherLogger } from './engage.jsx';
@@ -23,7 +28,7 @@ import { isWeb, isNative } from './platform.js';
 import { keepsData } from './webpolicy.js';
 import RefreshHost from './refresh.jsx';
 import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.js';
-import { applyTheme, saveTheme, allowedThemes, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.js';
+import { applyTheme, saveTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.js';
 import { applyStyle, savedStyle, saveStyle } from './surface.js';
 import { TwoStepModal } from './twostep.jsx';
 import { startShift, openShiftOf, shiftQuestions } from './shiftstart.js';
@@ -40,7 +45,7 @@ import { MegaMenu, TopNav } from './components/NavMenus.jsx';
 import { ControlCentre, useBehaviour } from './components/ControlCentre.jsx';
 import { AppLibrary } from './components/AppLibrary.jsx';
 import { LockScreen, lockedFor, setLocked, useAutoLock } from './components/LockScreen.jsx';
-import { saveBehaviour } from './behaviour.js';
+import { saveBehaviour, idleLockMinutes } from './behaviour.js';
 import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit } from './mobilenav.jsx';
 import AiOmnibar from './components/AiOmnibar.jsx';
 import { warmSearchKeys } from './search.js';
@@ -102,6 +107,7 @@ const P = {
   Returns: page(() => import('./pages/Returns.jsx')),
   Controlled: page(() => import('./pages/Controlled.jsx')),
   Device: page(() => import('./pages/Device.jsx')),
+  Help: page(() => import('./pages/Help.jsx')),
 };
 
 // [path, label, Icon, shortcut, badge, element, permission, feature]
@@ -173,6 +179,7 @@ const NAV = [
     ['/settings', 'Settings', SettingsIcon, null, null, <P.Settings />, 'settings.manage'],
     ['/users', 'Users & Roles', UserCog, null, null, <P.Users />, 'users.manage'],
     ['/device', 'This Device & Updates', MonitorSmartphone, null, 'update', <P.Device />],
+    ['/help', 'Get help', LifeBuoy, null, null, <P.Help />],
   ] },
 ];
 
@@ -215,13 +222,15 @@ export function menuOf(groups, can) {
 /** The tabs at the top of a page that shares its menu entry with others (HUBS) */
 function HubTabs({ groups, here }) {
   const hub = hubOf(here);
-  if (!hub) return null;
   const all = groups.flatMap((g) => g.items);
-  const tabs = hub[2].map((to) => all.find(([t]) => t === to)).filter(Boolean);
-  if (tabs.length < 2) return null;
+  const tabs = hub ? hub[2].map((to) => all.find(([t]) => t === to)).filter(Boolean) : [];
+  const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]) => to), here);
+  if (!hub || tabs.length < 2) return null;
+  const byTo = Object.fromEntries(tabs.map((t) => [t[0], t]));
   return (
     <nav className="hub-tabs" aria-label={`${hub[0]} pages`}>
-      {tabs.map(([to, label, Icon]) => <NavLink key={to} to={to} end className="hub-tab"><Icon size={15} aria-hidden="true" />{label}</NavLink>)}
+      {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
+      {order.menu}
     </nav>
   );
 }
@@ -297,8 +306,10 @@ function ThemePicker({ theme, setTheme, mode, setMode }) {
                 onClick={() => (id === 'system' ? setMode('system') : pickBase(id))}><Icon size={14} />{label}</button>
             ))}
           </div>
-          <div className="theme-group" role="group" aria-label="Themes">
-            {shownList.map((t) => (
+          {THEME_GROUPS.map((g) => [g, shownList.filter((t) => t.group === g)]).filter(([, ts]) => ts.length).map(([g, ts]) => (
+          <div key={g} className="theme-group" role="group" aria-label={g}>
+            <div className="bell-sub">{g}</div>
+            {ts.map((t) => (
               <button key={t.id} className={'theme-item' + (isOn(t) ? ' on' : '')} onClick={() => { setMode(''); setTheme(pick(t)); setOpen(false); }}
                 onMouseEnter={() => applyTheme(pick(t))} onFocus={() => applyTheme(pick(t))}>
                 <span className="swatch" style={{ background: `linear-gradient(135deg, ${t.c.sidebar} 0 30%, ${t.c.surface} 30% 55%, ${t.c.primary} 55% 78%, ${t.c.primary2} 78%)`, borderColor: t.c.borderStrong }} />
@@ -307,6 +318,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }) {
               </button>
             ))}
           </div>
+          ))}
           <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Colour, gradient and style<small className="muted"> · This device → Look</small></span></NavLink>
         </div>
       )}
@@ -316,6 +328,27 @@ function ThemePicker({ theme, setTheme, mode, setMode }) {
 
 /** F4 (UI batch 3): a slim banner under the top bar while offline ("Offline · 3 changes waiting to send"), which turns
  *  green ("All sent") for 3 s once the internet is back and everything has gone */
+/** The RxPOS plan's renewal, for those who manage the pharmacy (src/plan.js): from 30 days before the paid-until date.
+ *  It only reminds; nothing is locked. "Later" hides it until tomorrow on this device. */
+function PlanNotice() {
+  const { db, can } = useStore();
+  const plan = db.license?.[0]?.plan;
+  const day = localDate();
+  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('rxpos.planNotice') === day; } catch { return false; } });
+  if (!plan || hidden || !can('settings.manage')) return null;
+  const { state } = planState(plan, day);
+  if (!['due', 'grace', 'overdue'].includes(state)) return null;
+  const later = () => { try { localStorage.setItem('rxpos.planNotice', day); } catch {} setHidden(true); };
+  return (
+    <div className={'plan-notice ' + state} role="status">
+      <CalendarClock size={18} aria-hidden="true" />
+      <span className="grow">{planLine(plan, day)}</span>
+      <NavLink className="btn sm ghost" to="/help">Contact support</NavLink>
+      <button type="button" className="btn sm ghost" onClick={later}>Later</button>
+    </div>
+  );
+}
+
 function OfflineBanner() {
   const online = useOnline();
   const { pending = 0, syncStatus } = useSyncState() || {};
@@ -387,17 +420,22 @@ function ClockPill() {
     : s === 'error' ? `${syncStatus.error}${pending ? ` · ${pending} change(s) waiting, kept on this device` : ''}${syncStatus.retryAt ? ` · trying again at ${new Date(syncStatus.retryAt).toLocaleTimeString()}` : ''}`
     : !online || s === 'offline' ? (keepsData() ? `Offline: your work is saved on this device${pending ? ` (${pending} change(s) waiting)` : ''} and goes up when the internet is back` : 'Offline: the web version needs the internet')
     : syncStatus.lastSync ? (pending ? `${pending} change(s) on their way · ` : '') + 'Up to date ' + new Date(syncStatus.lastSync).toLocaleTimeString() : 'Connecting…');
+  // 27 Nov 2026 (the owner's pick from the SmarterPOS review, replacing 17 Nov's "hidden while all is well"): the status
+  // stays in sight, quietly: "Synced 14:05" with a green dot while all is well, never a clock with seconds; a routine
+  // pull every few seconds doesn't flash "Syncing…" unless changes from this device are on their way
+  const quiet = tone === 'ok' || (tone === 'syncing' && !pending);
+  const lastAt = syncStatus.lastSync ? new Date(syncStatus.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const label = s === 'off' && !pending ? 'On this device' : storageIssue ? 'Needs attention' : syncStatus.expired ? 'Sign in again' : attention ? 'Needs attention'
-    : !online || s === 'offline' ? ['Offline', waiting].filter(Boolean).join(' · ') : s === 'syncing' ? 'Syncing…' : waiting || 'Synced';
+    : !online || s === 'offline' ? ['Offline', waiting].filter(Boolean).join(' · ') : quiet ? (lastAt ? `Synced ${lastAt}` : 'Connecting…') : s === 'syncing' ? 'Syncing…' : waiting || 'Synced';
   const clockTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), clockDate = now.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
   const click = () => (syncStatus.expired ? setUser(null) : storageIssue || syncStatus.rejected > 0 ? navigate('/device') : syncNow());
   return (
     // step 24: the spoken name starts with the words on the pill (axe label-content-name-mismatch), then the detail
     // shown only when something needs the person (offline, refused changes, sign in again, storage): the owner asked for
     // no sync button while all is well (17 Nov 2026); F5 still syncs, and the account menu has Sync now
-    <button className={'pill clock ' + tone} hidden={tone === 'ok' || tone === 'syncing'} title={tip} aria-label={`${label} ${clockTime} ${clockDate}. ${tip}`} onClick={click}>
-      <i /><span className="clock-state" aria-live="polite">{label}</span>{' '}<span className="clock-time">{clockTime}</span>{' '}
-      <span className="clock-date">{clockDate}</span>
+    <button className={'pill clock ' + (quiet ? 'ok quiet' : tone)} title={tip} aria-label={quiet ? `${label}. ${tip}` : `${label} ${clockTime} ${clockDate}. ${tip}`} onClick={click}>
+      <i /><span className="clock-state" aria-live="polite">{label}</span>
+      {!quiet && <>{' '}<span className="clock-time">{clockTime}</span>{' '}<span className="clock-date">{clockDate}</span></>}
     </button>
   );
 }
@@ -452,10 +490,12 @@ function Shell() {
       const r = await cloudLogin(cfg.url, me.email || me.username || '', pw, cfg.tenant);
       if (r.twoFactor) throw new Error('You use two-step sign-in: sign out, then sign in with your password and code to do this.');
       if (!r.token || r.user?.id !== u.id) throw new Error('That password signed in a different account. Nothing was done.');
-      const next = { ...(sc || cfg), key: r.token, keyUser: r.user.id };
-      await save(next);
+      const prev = sc || cfg;
+      if (prev.refresh && prev.sid !== r.sid) endRenewal(prev); // the other person's sign-in ends on this device
+      const mine = { key: r.token, refresh: r.refresh || '', sid: r.sid || '', swapTried: false, keyUser: r.user.id };
+      await save({ ...prev, ...mine });
       toast('Signed in to the cloud as you on this device');
-      return { ...cfg, key: r.token, keyUser: r.user.id };
+      return { ...cfg, ...mine };
     });
     return () => setPersonGuard(null);
   }, []);
@@ -545,7 +585,7 @@ function Shell() {
   useEffect(() => setLibrary(false), [location.pathname]);
   const [locked, setLockedState] = useState(() => lockedFor() === user.id);
   const lockTill = () => { setLocked(user.id); setLockedState(true); setLibrary(false); setMega(false); };
-  useAutoLock(locked ? 0 : behaviour.lock, lockTill);
+  useAutoLock(locked ? 0 : idleLockMinutes(db.settings, behaviour), lockTill); // Off: Settings → Alerts & storage → Till lock
   useEffect(() => {
     const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'L' || e.key === 'l')) { e.preventDefault(); lockTill(); } };
     window.addEventListener('keydown', k);
@@ -834,6 +874,8 @@ function Shell() {
           const content = (
             <main className="content" ref={contentRef} data-page={here} onContextMenu={openPageMenu}>
               <HubTabs groups={groups} here={here} />
+              {!here.startsWith('/pos') && <PlanNotice />}
+              <LayoutSync />
               <Suspense fallback={<PageSkeleton />}>
                 <Routes>
                   {groups.flatMap((g) => g.items).map(([to, , , , , el]) => <Route key={to} path={to} element={el} />)}
@@ -985,6 +1027,8 @@ function Gate() {
   // tests/v85-look.mjs: the error page on purpose (only with this tab's test flag set)
   if (location.pathname === '/__crash' && sessionStorage.getItem('rxpos-test-crash') === '1') throw new Error('A test crash');
   if (location.pathname === '/owner' && isWeb) return <Suspense fallback={<PageSkeleton />}><OwnerConsole /></Suspense>;
+  // the public front page of rxposug.com for someone not signed in (src/pages/Welcome.jsx); Sign in opens the sign-in
+  if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} />;
   return user ? <Shell /> : <Auth />;
 }
 

@@ -13,6 +13,7 @@ const BASE = 'http://localhost:8790';
 const OWNER = 'local-owner-key-0123456789abcdef';
 const SUITES = [
   ['secret helper (unit)', 'unit-secret.mjs', []],
+  ['plans, statements, the evening SMS and Get help (unit)', 'unit-plans-statements.mjs', []],
   ['daily stock figures (unit)', 'unit-daily-stock.mjs', []],
   ['refunds counted on the refund day in cloud reports (unit)', 'unit-refund-day.mjs', []],
   ['role-based landing and bottom bar (unit)', 'unit-landing.mjs', []],
@@ -28,10 +29,16 @@ const SUITES = [
   ['AI copilot and vision routes, mocked Workers AI (unit)', 'unit-ai-routes.mjs', []],
   ['date formats (unit)', 'unit-dateformat.mjs', []],
   ['packs (unit)', 'unit-packs.mjs', []],
+  ['hover tips on every control (unit)', 'unit-hovertips.mjs', []],
+  ['cost check: why each cost price changed (unit)', 'unit-cost-check.mjs', []],
+  ['stock audit: counts, packs, receiving, returns (unit)', 'unit-stock-audit.mjs', []],
+  ['stock controls: reasons, approval, loss alerts, shrinkage, reminders (unit)', 'unit-stock-control.mjs', []],
   ['purchase order plan (unit)', 'unit-poplan.mjs', []],
   ['app downloads on the web sign-in (unit)', 'unit-appdownloads.mjs', []],
+  ['oversold batches, missed sales, website contact form (unit)', 'unit-shop-window.mjs', []],
   ['GS1 pack codes (unit)', 'unit-gs1.mjs', []],
   ['insurance co-pay and balances (unit)', 'unit-insurance.mjs', []],
+  ['split payments, returns of part of a sale, drawer cash (unit)', 'unit-split-returns.mjs', []],
   ['expiry dates in any format (unit)', 'unit-expiry.mjs', []],
   ['payroll: PAYE, NSSF, a month\'s pay (unit)', 'unit-payroll.mjs', []],
   ['safe file urls (unit)', 'unit-safeurl.mjs', []],
@@ -46,6 +53,9 @@ const SUITES = [
   ['server write policy (unit)', 'unit-policy.mjs', []],
   ['2026-11 audit fixes, against the real cloud code (unit)', 'unit-audit-2026-11.mjs', []],
   ['2026-11-17 audit fixes, against the real cloud code (unit)', 'unit-audit-2026-11-17.mjs', []],
+  ['renewable sign-ins in the cloud: short pass, one-use key, revoked (unit)', 'unit-sessions.mjs', []],
+  ['renewable sign-ins in the app: renewed once, kept offline (unit)', 'unit-session-client.mjs', []],
+  ['the idle lock: off for the pharmacy, or each device\'s time (unit)', 'unit-idle-lock.mjs', []],
   ['sale checks (unit)', 'unit-anomalies.mjs', []],
   ['password hashing (unit)', 'unit-passwords.mjs', []],
   ['sign-in slowdown (unit)', 'unit-throttle.mjs', []],
@@ -76,6 +86,7 @@ const SUITES = [
   ['theme choice (unit)', 'unit-theme.mjs', []],
   ['what\'s new, the same in both apps (unit)', 'unit-whatsnew.mjs', []],
   ['report summary sentences (unit)', 'unit-report-summary.mjs', []],
+  ['receipts straight to the thermal printer, cash drawer kick (unit)', 'unit-escpos.mjs', []],
   ['theme contrast', 'contrast-test.mjs', []],
   ['owner sign-in', 'owner-auth-test.mjs', []],
   ['cloud rules', 'v14-api.mjs', []],
@@ -146,7 +157,7 @@ const SUITES = [
   ['restore epoch', 'v31-restore.mjs', []],
   ['restore drill', 'v33-restore-drill.mjs', []],
   ['receipt from settings', 'v47-receipt.mjs', ['.output/v47']],
-  ['VAT per item: till, receipt, cloud record and reports', 'v90-vat.mjs', ['.output/v90']],
+  ['VAT per item: till, receipt, cloud record and reports', 'v96-vat.mjs', ['.output/v96']],
   ['sign-in finds the pharmacy at scale', 'v48-login-scale.mjs', []],
   ['dashboard sales card opens sales lines', 'v49-dashboard-sales-link.mjs', ['.output/v49']],
   ['scheduled email reports', 'v54-scheduled-reports.mjs', []],
@@ -161,15 +172,22 @@ const SUITES = [
   ['clean pages: report groups, filter chips, side views', 'v79-clean-pages.mjs', ['.output/v79']],
   ['purchase orders: review, quantities, mark as sent', 'v80-po-flow.mjs', ['.output/v80']],
   ['web sign-in: browser or app, download links', 'v81-app-downloads.mjs', ['.output/v81']],
+  ['front page, oversold batches, missed sales, sync status', 'v93-shop-window.mjs', []],
+  ['sales slips, branch requests, commission, your data, website pages', 'v94-shop-window-2.mjs', []],
+  ['plans and renewals, Get help, the evening SMS, balance sheet and cash flow', 'v95-plans-help.mjs', []],
   ['kits: build, sell, swap, label, refund', 'v82-kits.mjs', ['.output/v82']],
   ['tables and lists (UI batch 3, C)', 'v83-tables.mjs', ['.output/v83']],
   ['forms and dialogs (UI batch 3, D)', 'v84-forms.mjs', ['.output/v84']],
   ['look and readability (UI batch 3, E)', 'v85-look.mjs', ['.output/v85-look']],
   ['pages (UI batch 3, F)', 'v85-pages.mjs', ['.output/v85']],
   ['buying stock (UI batch 3, G)', 'v86-buying.mjs', ['.output/v86']],
+  ['on-device data sealed, sign-in renewed, remembered sign-in locked', 'v90-device-security.mjs', []],
   ['1.18.0 behaviours: Control Centre, sheets, Dynamic Island, home screen, App Library, tiling, lock screen', 'v87-behaviours.mjs', ['.output/v87']],
   ['the owner\'s rules: shift questions, past sales into shifts, the till in stock A–Z, tidy names', 'v88-owner-rules.mjs', ['.output/v88']],
   ['dashboard cards resized and moved, options on every page, the theme panel folds', 'v89-layout.mjs', ['.output/v89']],
+  ['split payments at the till, returning part of a sale, cash paid out of the drawer', 'v90-split-returns.mjs', []],
+  ['shared table and tabs: every row, sort, move, resize, hide, layout on every device', 'v91-shared-table.mjs', ['.output/v91']],
+  ['stock controls: reason, manager approval, loss flagged, shrinkage, losses report, device versions', 'v92-stock-controls.mjs', []],
   // every page on a PC and a phone, for design review: only on request (`npm test -- shots-all`)
   ...(process.argv[2] === 'shots-all' ? [['every page, PC and phone screenshots', 'shots-all.mjs', ['.output/all']]] : []),
   // every theme on the dashboard and Sales History, for the owner's review: only on request (`npm test -- shots-themes`)
@@ -187,7 +205,7 @@ const only = process.argv[2];
 // the cloud's own database file) run there.
 const HUB = process.env.RXPOS_TEST_HUB === '1';
 const HUB_SUITES = new Set(['unit-policy.mjs', 'v14-api.mjs', 'v23-perms.mjs', 'v26-ratelimit.mjs', 'v27-secrets.mjs', 'v29-immutable.mjs', 'v38-sync-protocol.mjs',
-  'v55-write-policy.mjs', 'v55-staff-ui.mjs', 'v56-sale-checks.mjs', 'v57-passwords.mjs', 'v58-throttle.mjs', 'v59-doc-numbers.mjs', 'v60-credit-limit.mjs',
+  'v55-write-policy.mjs', 'v55-staff-ui.mjs', 'v56-sale-checks.mjs', 'v92-stock-controls.mjs', 'v57-passwords.mjs', 'v58-throttle.mjs', 'v59-doc-numbers.mjs', 'v60-credit-limit.mjs',
   'v61-field-merge.mjs', 'v61-field-merge-app.mjs', 'v37-reliability.mjs', 'hub-move.mjs', 'v63-day-close.mjs', 'v64-discount-blind.mjs', 'v65-gs1.mjs', 'v66-insurance.mjs', 'v71-sync-phases.mjs', 'v72-snapshot.mjs', 'v73-window.mjs']);
 // RXPOS_CI=1 (full-tests.yml): checks that need a service a CI machine can't reach are reported as skipped, not
 // failed, so the deploy gate isn't blocked by the outside world. Listed by exact check name: anything else that fails

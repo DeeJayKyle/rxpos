@@ -4,6 +4,7 @@ import { TAX_CATEGORIES, categoryOf, rateOf, saleTax, shareDiscount, breakdownOf
 import { summarise } from '../worker/summary.js';
 import { saleFindings } from '../worker/anomalies.js';
 import { moneyView } from '../worker/policy.js';
+import { planReturn, returnRecord } from '../src/returns.js';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 const J = JSON.stringify;
@@ -68,6 +69,24 @@ check('VAT charged on an exempt row is flagged', (await saleFindings(vatOnExempt
 const moved = { ...good, items: good.items.map((i, k) => (k === 1 ? { ...i, taxCategory: 'exempt' } : i)) };
 check('changing a line\'s VAT category changes the sale\'s money view', moneyView(good) !== moneyView(moved));
 check('an older sale\'s money view is unchanged by the new fields', moneyView(old) === moneyView({ ...old }) && !moneyView(old).includes('standard'));
+
+// returns (part or all of a sale): each returned line gives back its own VAT, by category
+{
+  const v0 = saleTax(cart, { standardRate: 18 });
+  const sold = { id: 's1', number: 'R-1', subtotal: 45000, discount: 0, tax: v0.tax, total: 46800, paid: 46800, payment: 'Cash', taxRate: 18, taxBreakdown: v0.breakdown,
+    items: cart.map((i, k) => ({ id: 'p' + k, name: 'm' + k, ...i, tax: v0.lines[k].tax, alloc: [] })) };
+  let plan = planReturn(sold, [], [{ line: 0, qty: 1 }]);
+  check('returning an exempt tablet gives back no VAT', plan.ok && plan.tax === 0 && plan.total === 10000 && JSON.stringify(plan.taxBreakdown) === JSON.stringify([{ category: 'exempt', efris: '03', rate: 0, net: 10000, tax: 0 }]), JSON.stringify(plan));
+  plan = planReturn(sold, [], [{ line: 1, qty: 1 }]);
+  check('returning one lotion gives back its own VAT (900)', plan.ok && plan.tax === 900 && plan.total === 5900 && plan.items[0].tax === -900, JSON.stringify(plan));
+  const rec = returnRecord(sold, plan);
+  check('the credit note keeps a negative VAT breakdown', rec.tax === -900 && rec.taxRate === 18 && rec.taxBreakdown[0].category === 'standard' && rec.taxBreakdown[0].net === -5000 && rec.taxBreakdown[0].tax === -900, JSON.stringify(rec.taxBreakdown));
+  const all = planReturn(sold, [{ ...rec, items: rec.items }], [{ line: 0, qty: 3 }, { line: 1, qty: 1 }, { line: 2, qty: 1 }]);
+  check('returning the rest gives back exactly the VAT left', all.ok && all.full && all.tax === 900 && all.total === 46800 - 5900, JSON.stringify(all));
+  const sumNet = sumBreakdowns([[sold], [rec], [returnRecord(sold, all)]]);
+  check('sale and its returns net to no VAT and no sales by category', sumNet.every((r) => Math.abs(r.net) < 1e-9 && Math.abs(r.tax) < 1e-9), JSON.stringify(sumNet));
+  check('an older sale (no breakdown) is returned as before', planReturn({ ...sold, taxBreakdown: undefined, taxRate: undefined }, [], [{ line: 0, qty: 1 }]).tax === 400);
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { ClipboardCheck, Plus, Minus, ArrowLeft, Check, EyeOff, Eye, ScanLine, Trash2, PackagePlus, Download, CheckCircle2, AlertTriangle, Play, Ban } from 'lucide-react';
+import { DataTable } from '../datatable.jsx';
 import { useStore, uid, now, today, put, del, move, addBatch, audit, downloadFile, toCSV, daysUntil } from '../store.jsx';
 import { Modal, Tabs, Empty, PdfButton } from '../ui.jsx';
 import { ask, toast } from '../feedback.jsx';
@@ -8,6 +9,10 @@ import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded } from '.
 import { ChevronDown } from 'lucide-react';
 import { showDate, showDateTime, dateLocale } from '../showdate.js';
 import { DateInput } from '../fields.jsx';
+import { countDiff, lotKey, CORRECTIONS, packSlip, packText, scanStep } from '../stockcount.js';
+import { mainPack } from '../packs.js';
+import { useManagerApproval, useApprovalBox } from '../components/ManagerApproval.jsx';
+import { lossLimit, needsApproval } from '../stockcontrol.js';
 
 /*
  * Stock take: count what is physically on the shelves and make RxPOS match it.
@@ -16,6 +21,10 @@ import { DateInput } from '../fields.jsx';
  * counted, so several people can count different shelves at the same time on different devices without overwriting
  * each other. Each counted batch keeps the system quantity at the moment it was counted; posting books the difference
  * (counted − system then) as a "Stock count" movement. Sales made while the count is going on are therefore not lost.
+ * Stock audit (26 Nov 2026, src/stockcount.js): each counted batch also keeps WHEN it was counted (`at`), and the
+ * difference is worked out from the ledger as it is when shown and posted: counted + what really moved on that batch
+ * since − its stock now. A sale made on another till before the count but synced after it is no longer taken off
+ * twice, and a batch corrected by another count (or an inventory edit) in the meantime is not corrected twice.
  */
 
 const LEGACY = 'lb-'; // stock recorded before batches existed (see store.batchesOf)
@@ -25,19 +34,44 @@ const numOr = (v, d = 0) => (v === '' || v == null || !Number.isFinite(Number(v)
 /** System batches of a medicine at this branch that hold (or once held) stock, earliest expiry first */
 const systemBatches = (batchesOf, pid) => batchesOf(pid).filter((b) => b.qty !== 0);
 
-/** Differences of one counted medicine: [{ ...line, diff, value }] */
-function linesWithDiff(item, p) {
+/** Differences of one counted medicine: [{ ...line, diff, value }]; live (useLive) gives a timed line's stock now */
+function linesWithDiff(item, p, live) {
   return (item?.lines || []).map((l) => {
-    const diff = numOr(l.qty) - numOr(l.sys);
+    const diff = l.at && live ? countDiff(l, live(item.productId, l)) : numOr(l.qty) - numOr(l.sys);
     return { ...l, diff, value: diff * (numOr(l.cost) || p?.cost || 0) };
   });
 }
 
-function summarise(count, items, productById) {
+/**
+ * For counted lines with a time: { current, after } of their batch at this branch (src/stockcount.js countDiff). The
+ * real stock changes after the earliest counted time are grouped by batch once, so a full stock take stays quick.
+ */
+function useLive(items, open = true) {
+  const { db, stockIndex, branchId } = useStore();
+  return useMemo(() => {
+    if (!open) return null; // a posted count shows what was counted against the system then (its own posting is in stock now)
+    let first = null;
+    for (const it of items || []) for (const l of it.lines || []) if (l.at && (!first || l.at < first)) first = l.at;
+    const later = new Map();
+    if (first) for (const m of db.movements) {
+      if (String(m.date || '') <= first || CORRECTIONS.has(m.type)) continue;
+      const k = lotKey(m.branchId, m.productId, m.batchId);
+      (later.get(k) || later.set(k, []).get(k)).push(m);
+    }
+    return (productId, l) => {
+      if (!l.batchId) return { current: 0, after: 0 }; // a batch found on the shelf that RxPOS didn't have
+      const k = lotKey(branchId, productId, String(l.batchId).startsWith(LEGACY) ? null : l.batchId);
+      const after = (later.get(k) || []).reduce((a, m) => a + (String(m.date) > l.at ? Number(m.qty) || 0 : 0), 0);
+      return { current: stockIndex.batch.get(k) || 0, after };
+    };
+  }, [items, open, db.movements, stockIndex, branchId]);
+}
+
+function summarise(count, items, productById, live) {
   let counted = 0, matched = 0, short = 0, over = 0, shortValue = 0, overValue = 0;
   for (const it of items) {
     counted++;
-    const ls = linesWithDiff(it, productById.get(it.productId));
+    const ls = linesWithDiff(it, productById.get(it.productId), live);
     const d = ls.reduce((a, l) => a + l.diff, 0);
     const v = ls.reduce((a, l) => a + l.value, 0);
     if (ls.every((l) => l.diff === 0)) matched++;
@@ -91,26 +125,17 @@ function CountList({ onOpen }) {
         })}
       </div>
       <h3>History</h3>
-      <div className="card table-wrap">
-        <table>
-          <thead><tr><th>Count</th><th>Status</th><th>Posted</th><th className="num">Counted</th><th className="num">Matched</th><th className="num">Short</th><th className="num">Extra</th><th className="num">Net value</th><th /></tr></thead>
-          <tbody>
-            {done.map((c) => (
-              <tr key={c.id}>
-                <td><strong>{c.name}</strong><br /><small className="muted">{c.scopeLabel}</small></td>
-                <td>{c.status === 'posted' ? <span className="badge ok">Posted</span> : <span className="badge warn">Cancelled</span>}</td>
-                <td>{c.postedAt ? <>{showDate(c.postedAt)}<br /><small className="muted">{c.postedBy}</small></> : '—'}</td>
-                <td className="num">{c.summary?.counted ?? '—'}</td><td className="num">{c.summary?.matched ?? '—'}</td>
-                <td className="num">{c.summary ? <span className={c.summary.short ? 'text-danger' : ''}>{c.summary.short}</span> : '—'}</td>
-                <td className="num">{c.summary?.over ?? '—'}</td>
-                <td className="num">{c.summary ? <span className={c.summary.net < 0 ? 'text-danger' : c.summary.net > 0 ? 'text-ok' : ''}>{fmt(c.summary.net)}</span> : '—'}</td>
-                <td className="actions"><button className="btn sm ghost" onClick={() => onOpen(c.id)}>View</button></td>
-              </tr>
-            ))}
-            {!done.length && <Empty colSpan={9}>No finished counts yet. A stock count you post shows here with what was found over or short.</Empty>}
-          </tbody>
-        </table>
-      </div>
+      <DataTable id="stock-counts" rows={done} sort={['posted', -1]} csv="stock-counts" empty="No finished counts yet. A stock count you post shows here with what was found over or short." columns={[
+        { id: 'name', label: 'Count', key: 'name', render: (c) => <><strong>{c.name}</strong><br /><small className="muted">{c.scopeLabel}</small></> },
+        { id: 'status', label: 'Status', key: 'status', render: (c) => (c.status === 'posted' ? <span className="badge ok">Posted</span> : <span className="badge warn">Cancelled</span>) },
+        { id: 'posted', label: 'Posted', sortBy: (c) => c.postedAt || '', render: (c) => (c.postedAt ? <>{showDate(c.postedAt)}<br /><small className="muted">{c.postedBy}</small></> : '—') },
+        { id: 'counted', label: 'Counted', num: true, sortBy: (c) => c.summary?.counted ?? null, render: (c) => c.summary?.counted ?? '—' },
+        { id: 'matched', label: 'Matched', num: true, sortBy: (c) => c.summary?.matched ?? null, render: (c) => c.summary?.matched ?? '—' },
+        { id: 'short', label: 'Short', num: true, sortBy: (c) => c.summary?.short ?? null, render: (c) => (c.summary ? <span className={c.summary.short ? 'text-danger' : ''}>{c.summary.short}</span> : '—') },
+        { id: 'over', label: 'Extra', num: true, sortBy: (c) => c.summary?.over ?? null, render: (c) => c.summary?.over ?? '—' },
+        { id: 'net', label: 'Net value', num: true, sortBy: (c) => c.summary?.net ?? null, render: (c) => (c.summary ? <span className={c.summary.net < 0 ? 'text-danger' : c.summary.net > 0 ? 'text-ok' : ''}>{fmt(c.summary.net)}</span> : '—') },
+        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (c) => <button className="btn sm ghost" onClick={() => onOpen(c.id)}>View</button> },
+      ]} />
       {starting && <NewCount onClose={() => setStarting(false)} onStarted={(id) => { setStarting(false); onOpen(id); }} />}
     </div>
   );
@@ -197,15 +222,16 @@ function CountSheet({ count, onBack }) {
   const blind = count.blind && !reveal && !readOnly;
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const items = useMemo(() => db.countItems.filter((i) => i.countId === count.id), [db.countItems, count.id]);
+  const live = useLive(items, count.status === 'open');
   const itemBy = useMemo(() => new Map(items.map((i) => [i.productId, i])), [items]);
   const ids = useMemo(() => { const s = new Set(count.productIds || []); const extra = items.map((i) => i.productId).filter((id) => !s.has(id)); return [...(count.productIds || []), ...extra]; }, [count.productIds, items]);
   const all = useMemo(() => ids.map((id) => productById.get(id)).filter(Boolean), [ids, productById]);
   const shelves = useMemo(() => [...new Set(all.map((p) => (p.shelf || '').trim()).filter(Boolean))].sort(), [all]);
-  const hasDiff = (p) => linesWithDiff(itemBy.get(p.id), p).some((l) => l.diff !== 0);
+  const hasDiff = (p) => linesWithDiff(itemBy.get(p.id), p, live).some((l) => l.diff !== 0);
   const ql = q.trim().toLowerCase();
   const rows = all.filter((p) => (!shelf || (p.shelf || '').trim() === shelf) && (!ql || `${p.name} ${p.generic || ''} ${p.barcode || ''}`.toLowerCase().includes(ql)) &&
     (tab === 'all' || (tab === 'todo' ? !itemBy.has(p.id) : tab === 'done' ? itemBy.has(p.id) : itemBy.has(p.id) && hasDiff(p))));
-  const sum = useMemo(() => summarise(count, items, productById), [count, items, productById]);
+  const sum = useMemo(() => summarise(count, items, productById, live), [count, items, productById, live]);
   // step 26 (from the Flutter app): the sheet sorted and grouped by class, therapeutic area, form or shelf, per device
   const [order, setOrder] = useMedicineOrder();
   const [folded, toggleFold] = useFolded();
@@ -234,8 +260,11 @@ function CountSheet({ count, onBack }) {
     setTab('all'); setQ(code.barcode && code.barcode.toLowerCase() === ql ? code.name : q);
     setTimeout(() => { const el = document.querySelector(`[data-count-row="${code.id}"] [data-count-input]`); el?.focus(); el?.select?.(); el?.scrollIntoView({ block: 'center' }); }, 60);
   };
-  /** One more pack of this medicine, on its earliest-expiry batch (scan-to-count) */
+  /** One more pack of this medicine, on its earliest-expiry batch (scan-to-count). Stock is in single units (tablets),
+   *  so a scan adds the units of the medicine's largest pack (the box the barcode is on): it added ONE tablet per box
+   *  scanned before the stock audit of 26 Nov 2026, and posting such a count set 300 tablets to 3. */
   const tallyOne = (p) => {
+    const step = scanStep(p), k = step > 1 ? mainPack(p) : null;
     const bs = systemBatches(batchesOf, p.id);
     if (!bs.length) return `${p.name}: no batch recorded here. Add the batch you find on its card`;
     const it = itemBy.get(p.id);
@@ -243,11 +272,13 @@ function CountSheet({ count, onBack }) {
       const saved = it?.lines.find((l) => l.batchId === b.id);
       if (i > 0) return saved || { key: b.id, batchId: b.id, batch: b.batch, expiry: b.expiry || '', cost: b.cost || p.cost || 0, sys: b.qty, qty: b.qty, skipped: true };
       const counted = saved && !saved.skipped ? numOr(saved.qty) : 0;
-      return { key: b.id, batchId: b.id, batch: b.batch, expiry: b.expiry || '', cost: b.cost || p.cost || 0, sys: saved && !saved.skipped ? saved.sys : b.qty, qty: counted + 1 };
+      const kept = saved && !saved.skipped;
+      return { key: b.id, batchId: b.id, batch: b.batch, expiry: b.expiry || '', cost: b.cost || p.cost || 0, sys: kept ? saved.sys : b.qty, at: (kept && saved.at) || now(), qty: counted + step };
     });
     for (const l of it?.lines || []) if (!lines.some((x) => x.batchId && x.batchId === l.batchId)) lines.push(l);
     saveItem(p, lines);
-    return `${p.name}: ${lines[0].qty} counted (batch ${lines[0].batch})`;
+    const unit = String(p.unit || 'unit').toLowerCase();
+    return `${p.name}: ${lines[0].qty} counted (batch ${lines[0].batch}), +${k ? `1 ${k.name} of ${step} ${unit}s` : `1 ${unit}`}`;
   };
   const onCameraCode = (code) => {
     const p = products.find((x) => x.barcode && x.barcode === code);
@@ -272,7 +303,7 @@ function CountSheet({ count, onBack }) {
   const exportCsv = () => downloadFile(`${count.name.replace(/[^\w-]+/g, '-')}.csv`, toCSV(all.flatMap((p) => {
     const it = itemBy.get(p.id);
     if (!it) return [{ medicine: p.name, shelf: p.shelf || '', batch: '', expiry: '', ...(blindNow ? {} : { system: p.stock }), counted: '', ...(blindNow ? {} : { difference: '', value: '' }), countedBy: '' }];
-    return linesWithDiff(it, p).map((l) => ({ medicine: p.name, shelf: p.shelf || '', batch: l.batch, expiry: l.expiry, ...(blindNow ? {} : { system: l.sys }), counted: l.qty, ...(blindNow ? {} : { difference: l.diff, value: l.value }), countedBy: it.by }));
+    return linesWithDiff(it, p, live).map((l) => ({ medicine: p.name, shelf: p.shelf || '', batch: l.batch, expiry: l.expiry, ...(blindNow ? {} : { system: l.sys }), counted: l.qty, ...(blindNow ? {} : { difference: l.diff, value: l.value }), countedBy: it.by }));
   })), 'text/csv');
   const sheetData = () => [{ heading: `${count.name} – count sheet`, head: ['Medicine', 'Shelf', 'Batch', 'Expiry', ...(count.blind ? [] : ['System']), 'Counted'],
     body: all.flatMap((p) => { const bs = systemBatches(batchesOf, p.id); return (bs.length ? bs : [{ batch: '', expiry: '', qty: 0 }]).map((b, n) => [n ? '' : p.name, n ? '' : p.shelf || '', b.batch || '', b.expiry || '', ...(count.blind ? [] : [String(b.qty)]), '']); }) }];
@@ -329,7 +360,7 @@ function CountSheet({ count, onBack }) {
       <div className="count-list" ref={sheetRef}>
         {groupedRows(rows.slice(0, limit), order, folded).map((r) => (r.heading !== undefined
           ? <button key={'g:' + r.heading} type="button" className="count-group link-btn" aria-expanded={!r.folded} onClick={() => toggleFold(r.heading)}><ChevronDown size={14} style={{ transform: r.folded ? 'rotate(-90deg)' : '' }} /><strong>{r.heading}</strong> <span className="muted">({r.count})</span></button>
-          : <CountRow key={r.p.id} p={r.p} item={itemBy.get(r.p.id)} blind={blind} readOnly={readOnly} onSave={saveItem} focusNext={focusNext} />))}
+          : <CountRow key={r.p.id} p={r.p} item={itemBy.get(r.p.id)} blind={blind} readOnly={readOnly} onSave={saveItem} focusNext={focusNext} live={live} />))}
         {rows.length > limit && <button className="btn ghost block" onClick={() => setLimit((l) => l + 150)}>Show more ({rows.length - limit} left)</button>}
         {!rows.length && <div className="card"><Empty>{tab === 'todo' && all.length ? 'Everything here is counted 🎉 Review & post when ready.' : ql ? 'Nothing matches. Scan or type another name.' : 'Nothing here'}</Empty></div>}
       </div>
@@ -340,7 +371,7 @@ function CountSheet({ count, onBack }) {
 }
 
 /** One medicine on the count: a single box when it has one batch, a box per batch otherwise; extra batches can be added */
-function CountRow({ p, item, blind, readOnly, onSave, focusNext }) {
+function CountRow({ p, item, blind, readOnly, onSave, focusNext, live }) {
   const { batchesOf, db } = useStore();
   const sys = systemBatches(batchesOf, p.id);
   const warn = db.settings.expiryWarnDays || 90;
@@ -367,8 +398,11 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext }) {
       const skipped = l.typed === '';
       const qty = skipped ? l.sysNow : Math.max(0, Math.round(numOr(l.typed)));
       // a batch counted now records the system quantity now; one already counted with the same figure keeps what it had then
-      const sysAt = before && !before.skipped && !skipped && Number(before.qty) === qty ? before.sys : l.sysNow;
-      return { key: l.key, batchId: l.batchId || null, batch: l.batch, expiry: l.expiry, cost: l.cost, sys: sysAt, qty, ...(skipped ? { skipped: true } : {}), ...(l.found ? { found: true } : {}) };
+      const keep = before && !before.skipped && !skipped && Number(before.qty) === qty;
+      const sysAt = keep ? before.sys : l.sysNow;
+      // when it was counted (src/stockcount.js countDiff); a figure kept from an older count without a time keeps none
+      const at = keep ? before.at : skipped ? undefined : now();
+      return { key: l.key, batchId: l.batchId || null, batch: l.batch, expiry: l.expiry, cost: l.cost, sys: sysAt, qty, ...(at ? { at } : {}), ...(skipped ? { skipped: true } : {}), ...(l.found ? { found: true } : {}) };
     });
     onSave(p, [...out, ...extra]);
   };
@@ -378,14 +412,15 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext }) {
   const addFound = (e) => {
     e.preventDefault();
     if (!adding.expiry) return toast('Enter the expiry date on the pack', 'warn');
-    commit({}, [{ key: 'found-' + uid(), batchId: null, batch: adding.batch.trim(), expiry: adding.expiry, cost: p.cost || 0, sys: 0, qty: Math.max(0, Math.round(numOr(adding.qty))), found: true }]);
+    commit({}, [{ key: 'found-' + uid(), batchId: null, batch: adding.batch.trim(), expiry: adding.expiry, cost: p.cost || 0, sys: 0, at: now(), qty: Math.max(0, Math.round(numOr(adding.qty))), found: true }]);
     setAdding(null);
   };
 
   const counted = !!item;
-  const diffs = linesWithDiff(item, p);
+  const diffs = linesWithDiff(item, p, live);
   const diff = diffs.reduce((a, l) => a + l.diff, 0);
   const totalSys = lines.reduce((a, l) => a + l.sysNow, 0);
+  const unitName = String(p.unit || 'unit').toLowerCase();
   return (
     <div className={'card count-row' + (counted ? (diffs.some((l) => l.diff) && !blind ? ' off' : ' ok') : '')} data-count-row={p.id}>
       <div className="count-head">
@@ -409,10 +444,17 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext }) {
             {readOnly ? <strong className="num">{l.qty === '' ? '—' : l.qty}</strong> : (
               <div className="stepper">
                 <button type="button" aria-label="One less" onClick={() => step(l, -1)}><Minus size={16} /></button>
-                <input data-count-input type="number" inputMode="numeric" min="0" placeholder="Count" value={valOf(l)} onChange={(e) => setDraft((d) => ({ ...d, [l.key]: e.target.value }))} onBlur={() => (l.key in draft) && commit()} onKeyDown={onKey} aria-label={`Counted quantity of ${p.name} batch ${l.batch}`} />
+                <input data-count-input type="number" inputMode="numeric" min="0" placeholder={`Count (${unitName}s)`} value={valOf(l)} onChange={(e) => setDraft((d) => ({ ...d, [l.key]: e.target.value }))} onBlur={() => (l.key in draft) && commit()} onKeyDown={onKey} aria-label={`Counted quantity of ${p.name} batch ${l.batch}`} />
                 <button type="button" aria-label="One more" onClick={() => step(l, 1)}><Plus size={16} /></button>
               </div>
             )}
+            {!readOnly && (() => {
+              // stock is counted in single units: say what the figure is in packs, and catch a figure typed in packs
+              const v = valOf(l), slip = !blind && v !== '' && packSlip(p, v, l.sysNow), txt = v !== '' && packText(p, v);
+              if (slip) return <span className="small text-warn count-slip"><AlertTriangle size={12} /> Counted by the {slip.pack.name.toLowerCase()}? {v} × {slip.pack.size} = {slip.units} {unitName}s (stock is counted in {unitName}s).{' '}
+                <button type="button" className="link-btn small" onClick={() => { setDraft((d) => ({ ...d, [l.key]: String(slip.units) })); commit({ [l.key]: String(slip.units) }); }}>Use {slip.units}</button></span>;
+              return txt ? <small className="muted count-packs">= {txt}</small> : null;
+            })()}
           </div>
         ))}
         {!lines.length && !adding && <div className="small muted">No batch recorded here. If it is on the shelf, add the batch you find.</div>}
@@ -440,12 +482,15 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext }) {
 
 /** The differences, and posting them: stock becomes what was counted */
 function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
-  const { products, batchesOf, update, user, branchId, fmt, can } = useStore();
+  const { db, products, batchesOf, update, user, branchId, fmt, can, syncNow } = useStore();
+  // the latest sales and deliveries from the other tills first, so the differences are worked out on all of them
+  useEffect(() => { if (navigator.onLine) Promise.resolve(syncNow?.()).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [zero, setZero] = useState(false);
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const diffRows = items.flatMap((it) => linesWithDiff(it, byId.get(it.productId)).filter((l) => l.diff !== 0).map((l) => ({ ...l, p: byId.get(it.productId), by: it.by })))
+  const live = useLive(items);
+  const diffRows = items.flatMap((it) => linesWithDiff(it, byId.get(it.productId), live).filter((l) => l.diff !== 0).map((l) => ({ ...l, p: byId.get(it.productId), by: it.by })))
     .filter((r) => r.p).sort((a, b) => a.value - b.value);
   const counted = new Set(items.map((i) => i.productId));
   const uncounted = all.filter((p) => !counted.has(p.id));
@@ -453,8 +498,20 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
   const zeroRows = zero ? zeroable : [];
   const zeroValue = zeroRows.reduce((a, r) => a + r.value, 0);
   const allowed = can('stock.adjust');
+  // stock review (27 Nov 2026): lines over the pharmacy's limit are recounted before posting, and a count that takes
+  // off more than the limit needs a manager's approval when someone else posts it (src/stockcontrol.js)
+  const limit = lossLimit(db.settings);
+  const big = limit > 0 ? diffRows.filter((r) => Math.abs(r.value) > limit) : [];
+  const [recounted, setRecounted] = useState(false);
+  const countLoss = -diffRows.filter((r) => r.value < 0).reduce((a, r) => a + r.value, 0) - zeroValue;
+  const approvalWith = useManagerApproval();
+  const approval = approvalWith(limit);
+  const ap = useApprovalBox(approval, needsApproval(countLoss, db.settings, user));
 
   const post = async () => {
+    if (big.length && !recounted) return toast(`Recount the ${big.length} line${big.length === 1 ? '' : 's'} over ${fmt(limit)} first, then tick that you did`, 'warn');
+    const approvedBy = ap.needed ? await ap.check() : null;
+    if (ap.needed && !approvedBy) return;
     if (!(await ask({ title: 'Post this stock count?', message: `${diffRows.length} batch quantities${zeroRows.length ? ` and ${zeroRows.length} uncounted batches (set to 0)` : ''} will be corrected so RxPOS matches what was counted. Net change ${fmt(sum.net + zeroValue)} at cost.`, confirmText: 'Post count' }))) return;
     setBusy(true);
     // the count as it is now: posted once only (a second press, or another device that posted or cancelled it)
@@ -466,12 +523,12 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
       for (const r of diffRows) {
         let batchId = r.batchId && !String(r.batchId).startsWith(LEGACY) ? r.batchId : null;
         if (!r.batchId && r.found) batchId = addBatch(d, { productId: r.p.id, batch: r.batch, expiry: r.expiry, cost: r.cost || r.p.cost }).id;
-        move(d, { productId: r.p.id, qty: r.diff, type: 'Stock count', ref: ref2, note: count.name, user: user.name, batchId, branchId });
+        move(d, { productId: r.p.id, qty: r.diff, type: 'Stock count', ref: ref2, note: count.name, ...(approvedBy ? { approvedBy } : {}), user: user.name, batchId, branchId });
       }
-      for (const z of zeroRows) move(d, { productId: z.p.id, qty: -z.b.qty, type: 'Stock count', ref: ref2, note: `${count.name} (not found)`, user: user.name, batchId: z.b.legacy ? null : z.b.id, branchId });
+      for (const z of zeroRows) move(d, { productId: z.p.id, qty: -z.b.qty, type: 'Stock count', ref: ref2, note: `${count.name} (not found)`, ...(approvedBy ? { approvedBy } : {}), user: user.name, batchId: z.b.legacy ? null : z.b.id, branchId });
       const summary = { ...sum, zeroed: zeroRows.length, net: sum.net + zeroValue, shortValue: sum.shortValue - zeroValue };
-      put(d, 'stockCounts', { ...cur, status: 'posted', postedBy: user.name, postedAt: now(), postedOn: today(), summary });
-      audit(d, user, 'Stock count posted', `${count.name}: ${sum.counted} counted, ${sum.matched} matched, ${sum.short} short (${fmt(summary.shortValue)}), ${sum.over} extra (${fmt(sum.overValue)})${zeroRows.length ? `, ${zeroRows.length} uncounted batches set to 0` : ''}`, branchId);
+      put(d, 'stockCounts', { ...cur, status: 'posted', postedBy: user.name, postedAt: now(), postedOn: today(), summary, ...(approvedBy ? { approvedBy } : {}), ...(big.length ? { recounted: big.length } : {}) });
+      audit(d, user, 'Stock count posted', `${count.name}: ${sum.counted} counted, ${sum.matched} matched, ${sum.short} short (${fmt(summary.shortValue)}), ${sum.over} extra (${fmt(sum.overValue)})${zeroRows.length ? `, ${zeroRows.length} uncounted batches set to 0` : ''}${big.length ? `, ${big.length} big lines recounted` : ''}${approvedBy ? ` · approved by ${approvedBy}` : ''}`, branchId);
     }); } catch (e) { setBusy(false); return toast('The count was NOT posted; stock is unchanged. ' + e.message, 'error'); }
     setBusy(false);
     if (already) { toast('This count was already posted or cancelled; nothing was changed', 'warn'); return onPosted(); }
@@ -493,7 +550,7 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
             <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th className="num">System</th><th className="num">Counted</th><th className="num">Difference</th><th className="num">Value</th><th>By</th></tr></thead>
             <tbody>
               {diffRows.map((r, n) => (
-                <tr key={n}><td>{r.p.name}</td><td>{r.batch || '—'}{r.found && <span className="badge">found</span>}</td><td>{r.expiry || '—'}</td><td className="num">{r.sys}</td><td className="num">{r.qty}</td>
+                <tr key={n} className={limit > 0 && Math.abs(r.value) > limit ? 'row-warn' : undefined}><td>{r.p.name}{limit > 0 && Math.abs(r.value) > limit && <> <span className="badge warn">Recount</span></>}</td><td>{r.batch || '—'}{r.found && <span className="badge">found</span>}</td><td>{r.expiry || '—'}</td><td className="num">{r.sys}</td><td className="num">{r.qty}</td>
                   <td className={'num ' + (r.diff < 0 ? 'text-danger' : 'text-ok')}>{r.diff > 0 ? '+' : ''}{r.diff}</td><td className={'num ' + (r.value < 0 ? 'text-danger' : '')}>{fmt(r.value)}</td><td>{r.by}</td></tr>
               ))}
               {!diffRows.length && <Empty colSpan={8}>Everything counted matches the system 🎉</Empty>}
@@ -507,11 +564,18 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
           <label className="field check"><input type="checkbox" checked={zero} onChange={(e) => setZero(e.target.checked)} /><span>…unless you tick this: not found on the shelf, set them to 0 ({fmt(-zeroable.reduce((x, r) => x + r.value, 0))} at cost)</span></label>
         </div>
       )}
+      {big.length > 0 && allowed && (
+        <div className="notice warn-notice">
+          <AlertTriangle size={15} /> {big.length} line{big.length === 1 ? ' is' : 's are'} over {fmt(limit)} each (marked Recount, biggest losses first). A slip of the hand or a box counted as a tablet looks like this.
+          <label className="field check"><input type="checkbox" checked={recounted} onChange={(e) => setRecounted(e.target.checked)} /><span>I had {big.length === 1 ? 'it' : 'them'} counted again and the figures are right</span></label>
+        </div>
+      )}
+      {allowed && ap.needed && ap.fields(`A manager must approve a count that takes off more than ${fmt(limit)} (this one: ${fmt(countLoss)})`)}
       <div className="form-actions">
         <PdfButton target={ref} title={`${count.name} – differences`} subtitle={`${sum.counted} counted · ${sum.short} short (${fmt(sum.shortValue)}) · ${sum.over} extra (${fmt(sum.overValue)})`} />
         <span className="grow" />
         <button type="button" className="btn ghost" onClick={onClose}>Keep counting</button>
-        {allowed ? <button type="button" className="btn primary" disabled={busy} onClick={post}><CheckCircle2 size={16} />Post count</button>
+        {allowed ? <button type="button" className="btn primary" disabled={busy || ap.blocked} onClick={post}><CheckCircle2 size={16} />Post count</button>
           : <span className="small text-warn">A manager or pharmacist with “Stock counts, adjustments” permission posts the count.</span>}
       </div>
     </Modal>

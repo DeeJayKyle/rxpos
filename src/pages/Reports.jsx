@@ -1,17 +1,24 @@
 import { DateRange } from '../forms.jsx';
+import { totalByMethod } from '../tenders.js';
 import { useState, useRef, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import SalesLines from './SalesLines.jsx';
 import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt, Percent, Undo2 } from 'lucide-react';
-import { Empty, PageTip } from '../ui.jsx';
+import { PageTip } from '../ui.jsx';
 import { formatQty } from '../money.js';
-import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH } from '../store.jsx';
+import { DataTable } from '../datatable.jsx';
+import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH, customerBalance, supplierBalance } from '../store.jsx';
+import { ledger, accountBalances, loanBalance } from '../finance.js';
+import { insurerBalance } from '../insurance.js';
+import { windowSums } from '../balances.js';
+import { balanceSheet, cashFlow } from '../statements.js';
 import { Stat, Tabs, BarChart, PdfButton } from '../ui.jsx';
 import { useOlderHistory, olderNote } from '../history.js';
 import { reportSummary } from '../reportSummary.js';
 import { showDate } from '../showdate.js';
 import { unitScaleAt } from '../packs.js';
 import { sumBreakdowns, breakdownLabel } from '../tax.js';
+import { shrinkage, costLookup, reasonLabel, CORRECTION_TYPES, SHRINK_TARGET } from '../stockcontrol.js';
 
 const sumBy = (arr, key, val) => {
   const m = {};
@@ -39,8 +46,8 @@ function Donut({ parts, fmt }) {
   );
 }
 
-const REPORT_GROUPS = [['sales', 'Sales', ['sales', 'lines', 'products', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income']], ['stock', 'Stock', ['stock']]];
-const VIEW_NAMES = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement' };
+const REPORT_GROUPS = [['sales', 'Sales', ['sales', 'lines', 'products', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income', 'balance', 'cashflow']], ['stock', 'Stock', ['stock', 'losses']]];
+const VIEW_NAMES = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
 
 export default function Reports() {
   const { db: localDb, syncCfg, products, fmt, batchesOf, can } = useStore();
@@ -48,7 +55,7 @@ export default function Reports() {
   const full = can('reports'); // otherwise 'reports.lines' only (e.g. cashiers): just the Sales lines tab, no profit
   const [tab, setTab] = useState(full ? location.state?.tab || 'sales' : 'lines');
   const pageRef = useRef(null);
-  const TAB_NAMES = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement' };
+  const TAB_NAMES = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
   const [from, setFrom] = useState(location.state?.from || today().slice(0, 8) + '01');
   const [to, setTo] = useState(location.state?.to || today());
   // stage 4 of the faster sync: dates before this device's window come from the cloud (src/history.js)
@@ -60,6 +67,10 @@ export default function Reports() {
 
   const sales = db.sales.filter((s) => s.status !== 'refunded' && inRange(s));
   const refunds = db.sales.filter((s) => s.status === 'refunded' && inRange(s));
+  // Nov 2026: returns of part of a sale (src/returns.js) are in `sales` with negative figures, so every sum is net of them
+  const receipts = sales.filter((s) => !s.returnOf).length;
+  const rets = sales.filter((s) => s.returnOf);
+  const payParts = sales.flatMap((s) => totalByMethod(s).map(([m, v]) => ({ m, v }))); // a split sale under each method
   const purchases = db.purchases.filter(inRange);
   const expenses = db.expenses.filter(inRange);
   const revenue = sales.reduce((a, s) => a + s.total - s.tax, 0);
@@ -111,18 +122,18 @@ export default function Reports() {
   // what the figures cover, said in words on the page and on the PDF (the report itself is unchanged)
   const multi = db.branches.length > 1;
   const branchWords = !multi ? '' : branch === 'all' ? 'All branches' : db.branches.find((b) => b.id === branch)?.name || 'Main branch';
-  const scopeWords = [branchWords, tab === 'stock' ? `As at ${showDate(new Date())} (this device's branch stock)` : `${from} to ${to}`].filter(Boolean).join(' · ');
+  const scopeWords = [branchWords, ['stock', 'balance'].includes(tab) ? `As at ${showDate(new Date())} (this device's branch stock)` : `${from} to ${to}`].filter(Boolean).join(' · ');
   // expenses are kept for the whole pharmacy (no branch): a branch's report counts them under the main branch only
   const expenseNote = multi && branch !== 'all' && ['expenses', 'income'].includes(tab)
     ? (branch === MAIN_BRANCH ? 'Expenses are recorded for the whole pharmacy, not per branch; all of them are counted under the main branch.' : 'Expenses are recorded for the whole pharmacy, not per branch, so none are counted for this branch. Choose All branches or the main branch to see them.')
     : '';
-  const DEFS = { sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.' };
+  const DEFS = { sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', balance: 'What the pharmacy owns and owes today, for the whole pharmacy; stock is this device\'s branch, at cost.', cashflow: 'Money that came in and went out of the cash drawer and banks, for the whole pharmacy; moves between your own accounts are left out.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.', losses: 'Counts, adjustments, inventory edits and expired write-offs, at cost; shrinkage is the net loss as a share of the cost of sales.' };
 
 
   return (
     <div className="page" ref={pageRef}>
       {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
-      <div className="page-head"><h1>Reports</h1><div className="row gap wrap">{tab !== 'stock' && Range}{tab !== 'lines' && <PdfButton target={pageRef} title={TAB_NAMES[tab]} subtitle={scopeWords} />}</div></div>
+      <div className="page-head"><h1>Reports</h1><div className="row gap wrap">{!['stock', 'balance'].includes(tab) && Range}{tab !== 'lines' && <PdfButton target={pageRef} title={TAB_NAMES[tab]} subtitle={scopeWords} />}</div></div>
       {full && <PageTip id="reports" title="Reading your figures">Pick the dates at the top right. Profit &amp; margins shows what each medicine earns and lists prices below your target margin; every table exports to PDF or CSV.</PageTip>}
       {/* nine reports in three groups (the owner's choice, 2026-11-15): Sales, Money and Stock, each with its views */}
       {/* 1.16.0 (the owner's clean-up): the groups and their reports on one row; no shortcut cards (the menu has them) */}
@@ -149,7 +160,7 @@ export default function Reports() {
         const inStock = tab === 'stock' ? products.filter((p) => p.stock > 0) : [];
         const sv = tab === 'stock' ? stockValue(inStock, batchesOf) : { value: 0, expired: 0 };
         const line = reportSummary(tab, {
-          sales: salesTotal, prevSales: prevSales.reduce((a, x) => a + x.total, 0), receipts: sales.length, topProduct: productRows[0]?.product,
+          sales: salesTotal, prevSales: prevSales.reduce((a, x) => a + x.total, 0), receipts, topProduct: productRows[0]?.product,
           topProductShare: productRows[0] && revenue ? Math.round((productRows[0].revenue / revenue) * 100) : null,
           lines: sales.reduce((a, x) => a + x.items.length, 0),
           purchases: purchases.reduce((a, x) => a + (x.total || 0), 0), topSupplier: top(sumBy(purchases, (x) => x.supplierName, (x) => x.total)),
@@ -167,25 +178,32 @@ export default function Reports() {
       {tab === 'sales' && (
         <>
           <div className="stats kpis">
-            <Stat label="Sales" value={fmt(revenue + tax)} sub={`${sales.length} receipts`} tone="teal" icon={Banknote} />
-            <Stat label="Average sale" value={fmt(sales.length ? (revenue + tax) / sales.length : 0)} tone="blue" icon={Receipt} />
+            <Stat label="Sales" value={fmt(revenue + tax)} sub={`${receipts} receipts`} tone="teal" icon={Banknote} />
+            <Stat label="Average sale" value={fmt(receipts ? (revenue + tax) / receipts : 0)} tone="blue" icon={Receipt} />
             <Stat label="Discounts given" value={fmt(sales.reduce((a, s) => a + (s.discount || 0), 0))} tone="violet" icon={Percent} />
-            <Stat label="Refunds" value={fmt(refunds.reduce((a, s) => a + s.total, 0))} sub={`${refunds.length} receipts`} tone="red" icon={Undo2} />
+            <Stat label="Refunds" value={fmt(refunds.reduce((a, s) => a + s.total, 0) - rets.reduce((a, s) => a + s.total, 0))} sub={`${refunds.length + rets.length} receipts`} tone="red" icon={Undo2} />
           </div>
           <div className="card"><h3>Daily sales</h3><BarChart key={from + to + branch} fmt={fmt} data={days} series={[{ name: 'Sales' }]} /></div>
           <div className="grid2">
             <div className="card"><h3>By payment method</h3>
-              <Donut parts={sumBy(sales, (s) => s.payment, (s) => s.total)} fmt={fmt} />
+              <Donut parts={sumBy(payParts, (x) => x.m, (x) => x.v)} fmt={fmt} />
               <table className="share-table"><tbody>
-              {(() => { const all = sales.reduce((a, s) => a + s.total, 0); return sumBy(sales, (s) => s.payment, (s) => s.total).map(([k, v], i) => (
+              {(() => { const all = sales.reduce((a, s) => a + s.total, 0); return sumBy(payParts, (x) => x.m, (x) => x.v).map(([k, v], i) => (
                 <tr key={k}><td>{k}</td>
                   <td className="share"><span className="share-bar" aria-hidden="true"><i className={'c' + (i % 5)} style={{ width: `${all ? (v / all) * 100 : 0}%` }} /></span><span className="share-pct">{all ? Math.round((v / all) * 100) : 0}%</span></td>
                   <td className="num">{fmt(v)}</td></tr>
               )); })()}
             </tbody></table></div>
-            <div className="card"><h3>By cashier</h3><table><tbody>
-              {sumBy(sales, (s) => s.cashier, (s) => s.total).map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{fmt(v)}</td></tr>)}
-            </tbody></table>
+            <div className="card"><h3>By staff</h3>{(() => {
+              // 27 Nov 2026 (from the SmarterPOS review): sales, number of sales and, when set in Settings, commission per person
+              const pct = Number(db.settings.commissionPct) || 0;
+              const count = new Map(); for (const x of sales) count.set(x.cashier, (count.get(x.cashier) || 0) + 1);
+              const rows = sumBy(sales, (x) => x.cashier, (x) => x.total);
+              return (<><table className="by-staff"><thead><tr><th>Staff</th><th className="num">Sales</th><th className="num">Amount</th>{pct > 0 && <th className="num">Commission {pct}%</th>}</tr></thead><tbody>
+                {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{count.get(k) || 0}</td><td className="num">{fmt(v)}</td>{pct > 0 && <td className="num">{fmt(Math.round(v * pct) / 100)}</td>}</tr>)}
+              </tbody></table>
+              <button type="button" className="btn sm ghost mt-2" onClick={() => downloadFile('sales-by-staff.csv', toCSV(rows.map(([k, v]) => ({ staff: k, sales: count.get(k) || 0, amount: v, ...(pct > 0 ? { commission: Math.round(v * pct) / 100 } : {}) }))), 'text/csv')}>Export CSV</button></>);
+            })()}
             <h3 className="mt-4">Retail vs wholesale</h3><table><tbody>
               {sumBy(sales, (s) => s.type || 'retail', (s) => s.total).map(([k, v]) => <tr key={k}><td className="cap">{k}</td><td className="num">{fmt(v)}</td></tr>)}
             </tbody></table></div>
@@ -259,6 +277,9 @@ export default function Reports() {
         );
       })()}
 
+      {tab === 'balance' && <BalanceSheet />}
+      {tab === 'cashflow' && <CashFlow from={from} to={to} />}
+      {tab === 'losses' && <LossReport db={db} from={from} to={to} branch={branch} fmt={fmt} />}
       {tab === 'profit' && <ProfitReport sales={sales} />}
       {tab === 'income' && (
         <div className="card statement">
@@ -278,6 +299,69 @@ export default function Reports() {
           <h3 style={{ marginTop: 16 }}>VAT by category</h3>{vatTable}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Balance sheet as at today (src/statements.js): cash and banks, stock at cost, who owes us, whom we owe */
+function BalanceSheet() {
+  const { db, products, batchesOf, fmt } = useStore();
+  const bs = useMemo(() => {
+    const sums = windowSums(db);
+    const named = (list, amount) => list.map((x) => ({ name: x.name || x.lender || 'Unnamed', amount: amount(x) }));
+    return balanceSheet({
+      banks: db.banks, balances: accountBalances(db), stock: stockValue(products.filter((p) => p.stock > 0), batchesOf),
+      debtors: named(db.customers, (c) => customerBalance(db, c.id)), insurers: named(db.insurers || [], (i) => insurerBalance(db.sales, db.payments, i.id, sums)),
+      creditors: named(db.suppliers, (x) => supplierBalance(db, x.id)), loans: named(db.loans, (l) => loanBalance(db, l).balance),
+    });
+  }, [db, products, batchesOf]);
+  const group = (g) => [
+    <tr key={g.key} className="sub"><td>{g.label}</td><td className="num">{fmt(g.total)}</td></tr>,
+    ...g.rows.slice(0, 12).map((r, i) => <tr key={g.key + i}><td className="indent">{r.name}</td><td className="num muted">{fmt(r.amount)}</td></tr>),
+    ...(g.rows.length > 12 ? [<tr key={g.key + '-more'}><td className="indent muted">…and {g.rows.length - 12} more</td><td /></tr>] : []),
+  ];
+  return (
+    <div className="card statement">
+      <h3>Balance sheet · as at {showDate(new Date())}</h3>
+      <table><tbody>
+        <tr><td><strong>What the pharmacy owns</strong></td><td /></tr>
+        {bs.assets.flatMap(group)}
+        <tr className="grand"><td>Total assets</td><td className="num">{fmt(bs.totalAssets)}</td></tr>
+        <tr><td><strong>What the pharmacy owes</strong></td><td /></tr>
+        {bs.liabilities.flatMap(group)}
+        <tr className="grand"><td>Total liabilities</td><td className="num">{fmt(bs.totalLiabilities)}</td></tr>
+        <tr className="grand"><td>Owner&apos;s equity (assets less liabilities)</td><td className="num">{fmt(bs.equity)}</td></tr>
+        {bs.expiredStock > 0 && <tr><td className="muted">Expired stock still on the shelves, not counted above</td><td className="num muted">{fmt(bs.expiredStock)}</td></tr>}
+      </tbody></table>
+      <p className="muted small">Worked out from your records: banks and the cash drawer (Finance), stock at cost, debtors, insurers, creditors and loans. Tax collected that is still to be paid to URA is not shown.</p>
+    </div>
+  );
+}
+
+/** Cash flow statement for the chosen dates (src/statements.js) */
+function CashFlow({ from, to }) {
+  const { db, fmt } = useStore();
+  const cf = useMemo(() => {
+    const now = Object.values(accountBalances(db)).reduce((a, v) => a + (Number(v) || 0), 0);
+    return cashFlow(ledger(db), { from, to, closingNow: now });
+  }, [db, from, to]);
+  const lines = (rows) => rows.map((r) => <tr key={r.label}><td className="indent">{r.label}</td><td className="num">{r.amount < 0 ? `(${fmt(-r.amount)})` : fmt(r.amount)}</td></tr>);
+  const money = (v) => (v < 0 ? `(${fmt(-v)})` : fmt(v));
+  return (
+    <div className="card statement">
+      <h3>Cash flow statement · {from} to {to}</h3>
+      <table><tbody>
+        <tr><td>Cash and bank at the start</td><td className="num">{money(cf.opening)}</td></tr>
+        <tr><td><strong>Running the pharmacy</strong></td><td /></tr>
+        {lines(cf.operating)}
+        <tr className="sub"><td>Net cash from running the pharmacy</td><td className="num">{money(cf.operatingTotal)}</td></tr>
+        <tr><td><strong>Borrowing and repaying</strong></td><td /></tr>
+        {lines(cf.financing)}
+        <tr className="sub"><td>Net cash from loans</td><td className="num">{money(cf.financingTotal)}</td></tr>
+        <tr className="sub"><td>Change in cash and bank</td><td className="num">{money(cf.net)}</td></tr>
+        <tr className="grand"><td>Cash and bank at the end</td><td className="num">{money(cf.closing)}</td></tr>
+      </tbody></table>
+      <p className="muted small">Figures in brackets went out. Deposits, withdrawals and transfers between your own accounts are left out, because the money stays in the pharmacy.</p>
     </div>
   );
 }
@@ -317,14 +401,14 @@ function ProfitReport({ sales }) {
       {check.length > 0 && (
         <div className="card table-wrap">
           <h3><AlertTriangle size={17} /> Price check: {check.length} medicine{check.length === 1 ? '' : 's'} below the {target}% margin</h3>
-          <table>
-            <thead><tr><th>Medicine</th><th className="num">Cost</th><th className="num">Retail</th><th className="num">Margin</th><th className="num">Price for {target}%</th><th className="num">In stock</th></tr></thead>
-            <tbody>{check.slice(0, 100).map(({ p, margin }) => (
-              <tr key={p.id}><td><strong>{p.name}</strong></td><td className="num">{fmt(p.cost)}</td><td className="num">{fmt(p.price)}</td>
-                <td className={'num ' + low(margin)}><strong>{margin < 0 ? 'below cost' : Math.round(margin) + '%'}</strong></td>
-                <td className="num">{fmt(Math.ceil(p.cost / (1 - target / 100)))}</td><td className="num">{p.stock}</td></tr>
-            ))}</tbody>
-          </table>
+          <DataTable id="report-price-check" wrapClass="dt-inner" rows={check} rowKey={(r) => r.p.id} sort={['margin', 1]} csv="price-check" columns={[
+            { id: 'name', label: 'Medicine', sortBy: (r) => r.p.name, render: (r) => <strong>{r.p.name}</strong> },
+            { id: 'cost', label: 'Cost', num: true, sortBy: (r) => r.p.cost, render: (r) => fmt(r.p.cost) },
+            { id: 'price', label: 'Retail', num: true, sortBy: (r) => r.p.price, render: (r) => fmt(r.p.price) },
+            { id: 'margin', label: 'Margin', num: true, sortBy: (r) => r.margin, tdClass: (r) => low(r.margin), render: (r) => <strong>{r.margin < 0 ? 'below cost' : Math.round(r.margin) + '%'}</strong> },
+            { id: 'target', label: `Price for ${target}%`, num: true, sortBy: (r) => Math.ceil(r.p.cost / (1 - target / 100)), render: (r) => fmt(Math.ceil(r.p.cost / (1 - target / 100))) },
+            { id: 'stock', label: 'In stock', num: true, sortBy: (r) => r.p.stock, render: (r) => r.p.stock },
+          ]} />
           <p className="muted small">Change prices in Quick Edit. The margin here is profit as a share of the selling price.</p>
         </div>
       )}
@@ -332,13 +416,15 @@ function ProfitReport({ sales }) {
         <div className="row between gap"><h3>Profit by {by === 'product' ? 'medicine' : 'category'}</h3>
           <div className="row gap"><Tabs tabs={[['product', 'Medicine'], ['category', 'Category']]} value={by} onChange={setBy} />
             <button className="btn sm ghost" onClick={() => downloadFile(`profit-by-${by}.csv`, toCSV(rows.map((r) => ({ [by]: r.name, qty: r.qty, revenue: Math.round(r.revenue), cost: Math.round(r.cost), profit: Math.round(r.profit), marginPct: r.margin.toFixed(1) }))), 'text/csv')}>Export CSV</button></div></div>
-        <table>
-          <thead><tr><th>{by === 'product' ? 'Medicine' : 'Category'}</th><th className="num">Qty</th><th className="num">Sales</th><th className="num">Cost</th><th className="num">Profit</th><th className="num">Margin</th></tr></thead>
-          <tbody>
-            {rows.slice(0, 300).map((r) => <tr key={r.key}><td>{r.name}</td><td className="num">{formatQty(r.qty)}</td><td className="num">{fmt(r.revenue)}</td><td className="num">{fmt(r.cost)}</td><td className={'num ' + (r.profit < 0 ? 'text-danger' : '')}>{fmt(r.profit)}</td><td className={'num ' + low(r.margin)}>{Math.round(r.margin)}%</td></tr>)}
-            {!rows.length && <Empty colSpan={6}>No sales in this period. Choose other dates, or sell at the POS and they show here.</Empty>}
-          </tbody>
-        </table>
+        <DataTable id={'report-profit-' + by} wrapClass="dt-inner" rows={rows} rowKey={(r) => r.key} sort={['profit', -1]} csv={false}
+          empty="No sales in this period. Choose other dates, or sell at the POS and they show here." columns={[
+            { id: 'name', label: by === 'product' ? 'Medicine' : 'Category', key: 'name' },
+            { id: 'qty', label: 'Qty', num: true, sortBy: (r) => r.qty, render: (r) => formatQty(r.qty) },
+            { id: 'revenue', label: 'Sales', num: true, sortBy: (r) => r.revenue, render: (r) => fmt(r.revenue) },
+            { id: 'cost', label: 'Cost', num: true, sortBy: (r) => r.cost, render: (r) => fmt(r.cost) },
+            { id: 'profit', label: 'Profit', num: true, sortBy: (r) => r.profit, tdClass: (r) => (r.profit < 0 ? 'text-danger' : ''), render: (r) => fmt(r.profit) },
+            { id: 'margin', label: 'Margin', num: true, sortBy: (r) => r.margin, tdClass: (r) => low(r.margin), render: (r) => Math.round(r.margin) + '%' },
+          ]} />
       </div>
     </>
   );
@@ -410,22 +496,16 @@ function ConsumptionReport({ sales, from, to }) {
           <h3>Consumption by medicine (A/B/C by value)</h3>
           <button className="btn sm ghost" onClick={() => downloadFile(`consumption-abc-${from}-to-${to}.csv`, toCSV(exportRows), 'text/csv')}>Export CSV</button>
         </div>
-        <table>
-          <thead><tr><th>Class</th><th>Medicine</th><th className="num">Used</th><th className="num">Per day</th><th className="num">Value (cost)</th><th className="num">Share</th><th className="num">In stock</th><th className="num">Days left</th></tr></thead>
-          <tbody>
-            {rows.slice(0, 500).map((r) => (
-              <tr key={r.id || r.name}>
-                <td><span className={'abc ' + r.cls.toLowerCase()}>{r.cls}</span></td>
-                <td><strong>{r.name}</strong>{r.form ? <><br /><small className="muted">{r.form}</small></> : null}</td>
-                <td className="num">{formatQty(r.qty)}</td><td className="num">{r.perDay.toFixed(1)}</td>
-                <td className="num">{fmt(r.value)}</td><td className="num muted">{(r.value / (totalValue || 1) * 100).toFixed(1)}%</td>
-                <td className="num">{r.stock ?? '—'}</td>
-                <td className="num">{r.daysLeft == null ? '—' : <span className={r.daysLeft < 14 ? 'text-warn' : ''}>{Math.round(r.daysLeft)}</span>}</td>
-              </tr>
-            ))}
-            {!rows.length && <Empty colSpan={8}>Nothing was sold in this period</Empty>}
-          </tbody>
-        </table>
+        <DataTable id="report-consumption" wrapClass="dt-inner" rows={rows} rowKey={(r) => r.id || r.name} sort={['value', -1]} csv={false} empty="Nothing was sold in this period" columns={[
+          { id: 'cls', label: 'Class', key: 'cls', render: (r) => <span className={'abc ' + r.cls.toLowerCase()}>{r.cls}</span> },
+          { id: 'name', label: 'Medicine', key: 'name', render: (r) => <><strong>{r.name}</strong>{r.form ? <><br /><small className="muted">{r.form}</small></> : null}</> },
+          { id: 'qty', label: 'Used', num: true, sortBy: (r) => r.qty, render: (r) => formatQty(r.qty) },
+          { id: 'perDay', label: 'Per day', num: true, sortBy: (r) => r.perDay, render: (r) => r.perDay.toFixed(1) },
+          { id: 'value', label: 'Value (cost)', num: true, sortBy: (r) => r.value, render: (r) => fmt(r.value) },
+          { id: 'share', label: 'Share', num: true, sortBy: (r) => r.value, className: 'muted', render: (r) => (r.value / (totalValue || 1) * 100).toFixed(1) + '%' },
+          { id: 'stock', label: 'In stock', num: true, sortBy: (r) => r.stock, render: (r) => r.stock ?? '—' },
+          { id: 'daysLeft', label: 'Days left', num: true, sortBy: (r) => r.daysLeft, render: (r) => (r.daysLeft == null ? '—' : <span className={r.daysLeft < 14 ? 'text-warn' : ''}>{Math.round(r.daysLeft)}</span>) },
+        ]} />
         <p className="muted small">Class <b>A</b> is the top 80% of consumption value — few items, most of the money, so watch them closely. <b>B</b> is the next 15%, <b>C</b> the last 5%. Value is units used × cost.</p>
       </div>
 
@@ -434,13 +514,51 @@ function ConsumptionReport({ sales, from, to }) {
           <div className="row between pad gap"><h3><PackageX size={17} /> In stock but not sold this period ({idle.length})</h3>
             <button className="btn sm ghost" onClick={() => setShowIdle((v) => !v)}>{showIdle ? 'Hide' : 'Show'}</button></div>
           {showIdle && (
-            <table>
-              <thead><tr><th>Medicine</th><th className="num">In stock</th><th className="num">Tied up (cost)</th></tr></thead>
-              <tbody>{idle.slice(0, 300).map((r) => <tr key={r.id}><td>{r.name}{r.form ? <> · <small className="muted">{r.form}</small></> : null}</td><td className="num">{r.stock}</td><td className="num">{fmt(r.value)}</td></tr>)}</tbody>
-            </table>
+            <DataTable id="report-idle" wrapClass="dt-inner" rows={idle} sort={['value', -1]} csv="not-sold" columns={[
+              { id: 'name', label: 'Medicine', key: 'name', render: (r) => <>{r.name}{r.form ? <> · <small className="muted">{r.form}</small></> : null}</> },
+              { id: 'stock', label: 'In stock', num: true, key: 'stock' },
+              { id: 'value', label: 'Tied up (cost)', num: true, sortBy: (r) => r.value, render: (r) => fmt(r.value) },
+            ]} />
           )}
         </div>
       )}
+    </>
+  );
+}
+
+/** Stock review (27 Nov 2026): stock changed by hand in the period, with shrinkage by reason and person, and every line */
+function LossReport({ db, from, to, branch, fmt }) {
+  const costOf = useMemo(() => costLookup(db.products, db.batches), [db.products, db.batches]);
+  const toEnd = localDate(new Date(Date.parse(to) + 864e5));
+  const range = { from: new Date(from + 'T00:00:00').toISOString(), to: new Date(toEnd + 'T00:00:00').toISOString() };
+  const br = branch === 'all' ? null : branch;
+  const sh = useMemo(() => shrinkage(db.movements, { ...range, costOf, branchId: br }), [db.movements, range.from, range.to, costOf, br]); // eslint-disable-line react-hooks/exhaustive-deps
+  const names = useMemo(() => new Map(db.products.map((p) => [p.id, p.name])), [db.products]);
+  const rows = useMemo(() => db.movements.filter((m) => CORRECTION_TYPES.has(m.type) && m.date >= range.from && m.date < range.to && (!br || (m.branchId || MAIN_BRANCH) === br))
+    .map((m) => ({ ...m, medicine: names.get(m.productId) || m.productId, value: Number(m.qty) * costOf(m), why: m.type === 'Expired write-off' ? 'Expired' : m.type === 'Stock count' ? 'Count correction' : m.reason ? reasonLabel(m.reason) : 'No reason given' })), [db.movements, range.from, range.to, br, names, costOf]);  
+  const list = (o) => Object.entries(o).sort((a, b) => a[1] - b[1]);
+  return (
+    <>
+      <div className="stats">
+        <Stat label="Taken off by hand" value={fmt(sh.lost)} sub="counts, adjustments, edits, write-offs" tone="red" />
+        <Stat label="Found" value={fmt(sh.found)} sub="counted more than the system had" />
+        <Stat label="Cost of sales" value={fmt(sh.sold)} sub="stock sold, at cost" />
+        <Stat label="Shrinkage" value={sh.pct == null ? '—' : sh.pct + '%'} sub={`net loss ÷ cost of sales · aim for ${SHRINK_TARGET}% or less`} tone={sh.pct != null && sh.pct > SHRINK_TARGET ? 'red' : undefined} />
+      </div>
+      <div className="grid-2">
+        <div className="card"><h3>By reason</h3><table><tbody>{list(sh.byReason).map(([k, v]) => <tr key={k}><td>{reasonLabel(k === 'none' ? '' : k)}</td><td className="num">{fmt(v)}</td></tr>)}{!Object.keys(sh.byReason).length && <tr><td className="muted">No stock changed by hand in this period.</td></tr>}</tbody></table></div>
+        <div className="card"><h3>By person</h3><table><tbody>{list(sh.byPerson).map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{fmt(v)}</td></tr>)}</tbody></table></div>
+      </div>
+      <DataTable id="report-losses" rows={rows} sort={['value', 1]} csv="stock-losses" empty="No stock changed by hand in this period" columns={[
+        { id: 'date', label: 'Date', sortBy: (m) => m.date, csv: (m) => m.date, render: (m) => showDate(m.date) },
+        { id: 'type', label: 'Type', key: 'type' },
+        { id: 'medicine', label: 'Medicine', key: 'medicine' },
+        { id: 'qty', label: 'Qty', num: true, sortBy: (m) => Number(m.qty), render: (m) => formatQty(m.qty) },
+        { id: 'value', label: 'Value', num: true, sortBy: (m) => m.value, csv: (m) => Math.round(m.value), render: (m) => <span className={m.value < 0 ? 'text-danger' : ''}>{fmt(m.value)}</span> },
+        { id: 'why', label: 'Why', sortBy: (m) => m.why, csv: (m) => [m.why, m.note].filter(Boolean).join(': '), render: (m) => <>{m.why}{m.note && m.note !== m.why ? <><br /><small className="muted">{m.note}</small></> : null}</> },
+        { id: 'user', label: 'By', key: 'user' },
+        { id: 'approvedBy', label: 'Approved by', sortBy: (m) => m.approvedBy || '', render: (m) => m.approvedBy || '' },
+      ]} />
     </>
   );
 }

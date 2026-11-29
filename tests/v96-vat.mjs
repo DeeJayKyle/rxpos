@@ -1,11 +1,11 @@
 // VAT per item end to end (2026-11 audit): a VAT-registered pharmacy (18%) sells an exempt medicine and a
 // standard-rated sundry together. VAT is charged on the sundry only, the sale keeps each line's category and the
 // breakdown, the receipt shows VAT by category, Reports shows "VAT by category", and the cloud raises no sale check.
-// Fictional data only.   node v90-vat.mjs <base> <ownerKey> <outDir>
+// Fictional data only.   node v96-vat.mjs <base> <ownerKey> <outDir>
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
-const [base, ownerKey, out = '.output/v90'] = process.argv.slice(2);
+const [base, ownerKey, out = '.output/v96'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;

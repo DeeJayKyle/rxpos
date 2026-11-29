@@ -10,6 +10,8 @@ import { lineTotal } from '../src/money.js';
 import { packPrice } from '../src/packs.js';
 import { overLimit } from '../src/credit.js';
 import { isKit, kitExpectedPrice, unitsUsed } from '../src/kits.js';
+import { returnFindings } from '../src/returns.js';
+import { CORRECTION_TYPES, lossLimit, lossDayLimit } from '../src/stockcontrol.js';
 
 const num = (v) => Number(v) || 0;
 const money = (n) => Math.round(num(n)).toLocaleString('en-US');
@@ -34,6 +36,9 @@ function expectedUnitPrice(p, item, wholesale, products) {
 export async function saleFindings(sale, products, can, ctx = {}) {
   const out = [];
   if (!sale || sale.status === 'refunded') return out; // a refund changes no money (step 2 makes sure of that)
+  // Nov 2026: a return of part of a sale (src/returns.js) is checked against that sale and its other returns.
+  // ctx.returned: { sale (null when the cloud has none), others: its other returns }; undefined when not looked up
+  if (sale.returnOf) return ctx.returned ? returnFindings(sale, ctx.returned.sale, ctx.returned.others) : out;
   const items = Array.isArray(sale.items) ? sale.items : [];
   // one currency unit of slack per line, and one for the tax and total: per-line rounding and pack-split prices
   // (a box of 3 at 2,000 → 666.67 each) may differ by that much between the two apps; anything more is not rounding
@@ -59,6 +64,14 @@ export async function saleFindings(sale, products, can, ctx = {}) {
   }
   if (paid > total + 1)
     out.push({ kind: 'paid', detail: `Paid ${money(paid)} is more than the total ${money(total)}`, amount: paid - total });
+  // Nov 2026: a split sale: its parts (credit included) come to what the client pays, and `paid` is the parts taken now
+  if (Array.isArray(sale.payments) && sale.payments.length) {
+    const parts = sale.payments.reduce((a, p) => a + num(p?.amount), 0);
+    const now = sale.payments.filter((p) => p?.type !== 'credit').reduce((a, p) => a + num(p?.amount), 0);
+    const due = total - Math.max(0, num(sale.insurance?.share));
+    if (sale.payments.some((p) => num(p?.amount) < 0) || Math.abs(parts - due) > 1 || Math.abs(now - paid) > 1)
+      out.push({ kind: 'paid', detail: `The payment parts (${sale.payments.map((p) => `${p?.method} ${money(p?.amount)}`).join(', ')}) don't match what was due (${money(due)}) and paid (${money(paid)})`, amount: Math.abs(parts - due) });
+  }
   // step 22: an insured sale: the insurer's share and what the patient paid can't come to more than the sale
   if (sale.insurance) {
     const share = num(sale.insurance.share);
@@ -135,7 +148,7 @@ export function stockFindings(ref, moves, sale) {
   // a kit line's stock is its components' (src/kits.js unitsUsed)
   const sold = units((Array.isArray(sale.items) ? sale.items : []).flatMap(unitsUsed).map(([id, qty]) => ({ id, qty })));
   const refund = moves.filter((x) => x.type === 'Refund');
-  if (refund.length && sale.status !== 'refunded') out.push({ kind: 'stock', detail: `Stock was returned for ${ref}, but that sale is not refunded`, amount: 0 });
+  if (refund.length && sale.status !== 'refunded' && !sale.returnOf) out.push({ kind: 'stock', detail: `Stock was returned for ${ref}, but that sale is not refunded`, amount: 0 });
   for (const [type, list] of [['Sale', moves.filter((x) => x.type === 'Sale')], ['Refund', refund]]) {
     for (const [pid, q] of units(list)) {
       const max = sold.get(pid) || 0;
@@ -150,4 +163,43 @@ export function fingerprint(s) {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36);
+}
+
+/**
+ * Stock review (27 Nov 2026): stock lost by hand. moves: the counts, adjustments, inventory edits and write-offs of
+ * one push · costOf(m): the cost of one unit it moved · settings: the pharmacy's (stockLossLimit, stockLossDayLimit) ·
+ * dayBefore(branch, day): what that branch's hand changes had already lost that day, before this push · dayOf(iso):
+ * the pharmacy's calendar day. → [{ kind, detail, amount, move?, branchId, day, step? }]. Nothing is refused: the change
+ * is the pharmacy's record of its shelf; the owner sees what is worth a look.
+ */
+export async function stockLossFindings(moves, { costOf, settings, dayBefore, dayOf, names = new Map() }) {
+  const line = lossLimit(settings), dayLimit = lossDayLimit(settings);
+  const out = [];
+  const perDay = new Map();
+  for (const m0 of moves) {
+    const m = Number.isFinite(Date.parse(m0.date)) ? m0 : { ...m0, date: new Date().toISOString() }; // an undated change counts today
+    if (!CORRECTION_TYPES.has(m.type) || !(num(m.qty) < 0)) continue;
+    const value = -num(m.qty) * costOf(m);
+    if (!(value > 0)) continue;
+    const k = (m.branchId || 'main') + '|' + dayOf(m.date);
+    perDay.set(k, (perDay.get(k) || 0) + value);
+    if (line > 0 && value > line) {
+      const what = names.get(String(m.productId)) || String(m.productId);
+      const why = m.type === 'Stock count' ? `stock count ${m.ref || m.note || ''}`.trim() : m.type === 'Expired write-off' ? 'expired write-off' : `${m.type.toLowerCase()}${m.note ? ': ' + m.note : ''}`;
+      out.push({ kind: 'stock-loss', move: m, branchId: m.branchId || 'main', day: dayOf(m.date), amount: Math.round(value),
+        detail: `${what}: ${Math.round(-num(m.qty) * 100) / 100} taken off by ${why} (${money(value)} at cost, over the limit of ${money(line)})${m.approvedBy ? `; approved by ${m.approvedBy}` : m.type === 'Stock count' || m.type === 'Expired write-off' ? '' : '; no manager approved it'}` });
+    }
+  }
+  if (dayLimit > 0) {
+    for (const [k, value] of perDay) {
+      const [branchId, day] = k.split('|');
+      const before = num(await dayBefore(branchId, day));
+      const total = before + value;
+      // flagged again each time the day's total passes another multiple of the limit
+      const step = Math.floor(total / dayLimit);
+      if (step >= 1 && step > Math.floor(before / dayLimit)) out.push({ kind: 'stock-loss-day', branchId, day, step, amount: Math.round(total),
+        detail: `Hand changes (counts, adjustments, edits, write-offs) took ${money(total)} of stock off on ${day}, over the day limit of ${money(dayLimit)}` });
+    }
+  }
+  return out;
 }

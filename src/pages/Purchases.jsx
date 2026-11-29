@@ -4,17 +4,18 @@ import { showDate } from '../showdate.js';
 import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.js';
 import { parseGs1, findByGtin } from '../gs1.js';
 import { useLocation } from 'react-router-dom';
-import { Pencil, Trash2, ScanText, Camera, FileUp, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Sparkles, GripVertical, ChevronLeft, ChevronRight, PauseCircle, Tags, Save } from 'lucide-react';
+import { Pencil, Trash2, ScanText, Camera, FileUp, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Sparkles, PauseCircle, Tags, Save } from 'lucide-react';
 import { DateInput, MedicinePicker, useDateFormat } from '../fields.jsx';
 import { DATE_FORMATS } from '../dateformat.js';
 import { mainPack, packsOf, receiveInPacks } from '../packs.js';
+import { packText, repack } from '../stockcount.js';
 import { deviceSettings, setDevice } from '../device.js';
 import { isWeb } from '../platform.js';
 import { useStore, useSyncState, uid, today, now, put, del, move, addBatch, audit, downloadFile, toCSV, markupPrice, daysUntil, supplierPrices, MAIN_BRANCH } from '../store.jsx';
 import { CASH } from '../finance.js';
 import { round } from '../money.js';
-import { Modal, PdfButton, Empty, PageTip, useSort, SortTh, SubViews, WhoChanged, ExportMenu } from '../ui.jsx';
-import { useLoadMore, useColumns, useWide } from '../tablekit.jsx';
+import { Modal, PdfButton, Empty, PageTip, useSort, SubViews, WhoChanged, ExportMenu } from '../ui.jsx';
+import { useLoadMore, useColumns, ColTh, useWide } from '../tablekit.jsx';
 import { DateRange } from '../forms.jsx';
 import { useListControls } from '../listcontrols.jsx';
 import { ask, toast } from '../feedback.jsx';
@@ -71,8 +72,19 @@ function editLine(l, patch) {
 // Add Stock's columns: their order can be changed (drag a heading, or its arrows) and is kept on this device
 const COL_LABEL = { medicine: 'Medicine', qty: 'Qty', cost: 'Unit cost (worked out)', total: 'Line total', price: 'New retail price', batch: 'Batch', expiry: 'Expiry' };
 const COLS = Object.keys(COL_LABEL);
-const colOrder = (saved) => { const ok = (saved || []).filter((c) => COLS.includes(c)); return [...ok, ...COLS.filter((c) => !ok.includes(c))]; };
+const COL_DEFS = COLS.map((id) => ({ id, label: COL_LABEL[id] }));
+/** Add Stock's column layout (the shared table, 2026-11-26): moved and resized like every list; the order this
+ *  device kept before (stockCols) is carried over once */
+function useStockCols() {
+  const d = deviceSettings();
+  if (!d.columns?.addstock && Array.isArray(d.stockCols) && d.stockCols.length) {
+    const ok = d.stockCols.filter((c) => COLS.includes(c));
+    setDevice({ columns: { ...(d.columns || {}), addstock: { order: [...ok, ...COLS.filter((c) => !ok.includes(c))] } } });
+  }
+  return useColumns('addstock', COL_DEFS);
+}
 const NEW_SUPPLIER = '__new_supplier__';
+const EDIT_LABEL = { medicine: 'Medicine', batch: 'Batch', expiry: 'Expiry', qty: 'Qty', cost: 'Unit cost', total: 'Line total' };
 
 /** "DD/MM/YYYY ▾": how dates are typed on this device (This device → Dates) */
 function DateFormatChoice({ fmt }) {
@@ -93,8 +105,8 @@ export function AddStock() {
   const location = useLocation();
   const s = db.settings;
   const dateFmt = useDateFormat();
-  const [cols, setCols] = useState(() => colOrder(deviceSettings().stockCols));
-  const [dragCol, setDragCol] = useState(null);
+  const colsK = useStockCols();
+  const cols = colsK.shown;
   const [newSupplier, setNewSupplier] = useState(null); // the "New supplier" form, when open
   const [renaming, setRenaming] = useState(null); // { product, name } while renaming a medicine
   const draftKey = 'rxpos-addstock-draft:' + (syncCfg.tenant || 'device') + ':' + branchId;
@@ -248,12 +260,6 @@ export function AddStock() {
   const nameRefs = useRef({});
 
   const priceFor = priceAt(form.markup);
-  const moveCol = (c, to) => setCols((list) => {
-    const next = list.filter((x) => x !== c); next.splice(Math.max(0, Math.min(next.length, to)), 0, c);
-    setDevice({ stockCols: next });
-    return next;
-  });
-  const resetCols = () => { setCols(COLS); setDevice({ stockCols: COLS }); };
   // Enter in a line goes on to the next line, and on the last one adds a new line: it never receives the delivery
   const tableRef = useRef(null);
   const [focusLine, setFocusLine] = useState(null);
@@ -486,6 +492,7 @@ export function AddStock() {
         put(d, 'products', { id, name: nameOf(l), generic: '', form: l.form || 'Others', unit: unitForForm(l.form), price: Number(l.price), wholesale: markupPrice(cost, s.wholesaleMarkup, s.priceRound) || Number(l.price), cost, reorder: 0, barcode, ...(pack.length ? { packs: pack } : {}) });
         audit(d, user, 'Medicine added', `${nameOf(l)} (on receiving ${purchase.number})`, branchId);
       }
+      const costChanges = [];
       lines.forEach((l, n) => {
         const p = d.products.find((x) => x.id === idOf(l));
         if (!p) return;
@@ -501,8 +508,12 @@ export function AddStock() {
           put(d, 'products', { ...p, cost: cost || p.cost, price, ...(newPack ? { packs: [...(p.packs || []), { name: packName, size }] } : {}) });
           if (newPack) audit(d, user, 'Pack added', `${p.name}: ${packName} of ${size} (on receiving)`, branchId);
           if (price !== p.price && l.productId !== NEW) audit(d, user, 'Price changed', `${p.name}: ${fmt(p.price)} → ${fmt(price)} (on receiving)`, branchId);
+          // the medicine's cost becomes this delivery's cost of one stock unit: said in the audit log, so a cost that
+          // changed is never a mystery (the owner's report, 27 Nov 2026)
+          if (cost && cost !== p.cost && l.productId !== NEW) costChanges.push(`${p.name}: ${fmt(p.cost || 0)} → ${fmt(cost)} a ${String(p.unit || 'unit').toLowerCase()}`);
         }
       });
+      if (costChanges.length) audit(d, user, 'Cost changed', `${costChanges.join('; ')} (on receiving ${purchase.number})`.slice(0, 1000), branchId);
       if (form.poId) {
         const po = d.purchaseOrders.find((x) => x.id === form.poId);
         if (po) put(d, 'purchaseOrders', { ...po, status: 'Received', receivedAt: today(), purchaseId: purchase.id });
@@ -664,12 +675,8 @@ export function AddStock() {
         </div>
         <div className="table-wrap">
           <table className="lines stock-lines" ref={tableRef} onKeyDown={onLinesKey}>
-            <thead><tr><th className="line-no">#</th>{cols.map((c, i) => (
-              <th key={c} className={`col-move col-${c}` + (dragCol === c ? ' dragging' : '')} style={{ '--col': COL_HUES[c] }} draggable onDragStart={(e) => { setDragCol(c); e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => setDragCol(null)}
-                onDragOver={(e) => { if (dragCol && dragCol !== c) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (dragCol) moveCol(dragCol, i); setDragCol(null); }} title="Drag to move this column">
-                <span className="col-head"><GripVertical size={12} className="col-grip" aria-hidden="true" />{COL_LABEL[c]}
-                  <span className="col-arrows"><button type="button" className="icon-btn xs" disabled={i === 0} aria-label={`Move ${COL_LABEL[c]} left`} onClick={() => moveCol(c, i - 1)}><ChevronLeft size={12} /></button><button type="button" className="icon-btn xs" disabled={i === cols.length - 1} aria-label={`Move ${COL_LABEL[c]} right`} onClick={() => moveCol(c, i + 1)}><ChevronRight size={12} /></button></span></span>
-              </th>))}<th /></tr></thead>
+            <thead><tr><th className="line-no">#</th>{cols.map((c) => (
+              <ColTh key={c} cols={colsK} id={c} className={`col-${c}`} style={{ '--col': COL_HUES[c] }}>{COL_LABEL[c]}</ColTh>))}<th /></tr></thead>
             <tbody>
               {form.lines.map((l, lineIndex) => {
                 const p = l.productId && l.productId !== NEW ? products.find((x) => x.id === l.productId) : null;
@@ -784,7 +791,7 @@ export function AddStock() {
         <div className="row gap">
           <button type="button" className="btn sm ghost" onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, blankLine()] }))}>+ Add line</button>
           <button type="button" className="btn sm ghost" onClick={() => addNew('')}><Sparkles size={14} />New medicine</button>
-          <small className="muted grow line-help">Quantity and line total from the invoice; the unit cost is worked out. Enter: next line.{cols.join() !== COLS.join() ? <> · <button type="button" className="link-btn small" onClick={resetCols}>reset column order</button></> : null}</small>
+          <small className="muted grow line-help">Quantity and line total from the invoice; the unit cost is worked out. Enter: next line.{colsK.changed ? <> · <button type="button" className="link-btn small" onClick={colsK.reset}>reset column order</button></> : null}</small>
         </div>
         <div className="invoice-foot">
           <div className="invoice-notes">
@@ -836,7 +843,7 @@ export default function Purchases() {
   const suppliers = [...new Set(db.purchases.map((p) => p.supplierName).filter(Boolean))].sort();
   const rows = db.purchases.filter((p) => (!q || [p.supplierName, p.invoice, p.number, p.notes, p.receivedBy].join(' ').toLowerCase().includes(q.toLowerCase()))
     && (!pf.from || p.date >= pf.from) && (!pf.to || p.date <= pf.to) && (!pf.supplier || p.supplierName === pf.supplier));
-  const sorted = useSort(rows, { date: (p) => p.date + (p.number || ''), number: (p) => p.number || '', supplier: (p) => p.supplierName || '', invoice: (p) => p.invoice || '', total: (p) => p.total, by: (p) => p.receivedBy || '' }, 'date');
+  const sorted = useSort(rows, { date: (p) => p.date + (p.number || ''), number: (p) => p.number || '', supplier: (p) => p.supplierName || '', invoice: (p) => p.invoice || '', total: (p) => p.total, by: (p) => p.receivedBy || '', pay: (p) => payType(p), items: (p) => p.items.length, notes: (p) => p.notes || '', unpaid: (p) => Math.max(0, (p.total || 0) - (p.paid ?? p.total)) }, 'date', -1, 'purchases');
   // UI batch 3: 100 rows then more (C7), columns (C2), arrow keys / Enter (C6)
   const page = useLoadMore(sorted.rows, { resetKey: [q, pf.from, pf.to, pf.supplier, sorted.by, sorted.dir].join('|') });
   const histRef = useRef(null);
@@ -865,8 +872,8 @@ export default function Purchases() {
       </div>}
       {tab === 'history' && <div className="card table-wrap" ref={histRef}>
         <table>
-          <thead><tr>{colsK.shown.map((id) => ({ date: <SortTh key={id} s={sorted} k="date">Date</SortTh>, number: <SortTh key={id} s={sorted} k="number">GRN</SortTh>, supplier: <SortTh key={id} s={sorted} k="supplier">Supplier</SortTh>, pay: <th key={id}>Payment type</th>,
-            invoice: <SortTh key={id} s={sorted} k="invoice">Invoice</SortTh>, items: <th key={id}>Items</th>, by: <SortTh key={id} s={sorted} k="by">Received by</SortTh>, notes: <th key={id}>Notes</th>, total: <SortTh key={id} s={sorted} k="total" className="num">Total</SortTh>, unpaid: <th key={id} className="num">Unpaid</th> }[id]))}<th /></tr></thead>
+          <thead><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
+            invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id]))}<th /></tr></thead>
           <tbody>
             {page.rows.map((p, i) => { const c = {
               date: <td key="date">{p.date}</td>, number: <td key="number">{p.number}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
@@ -908,12 +915,16 @@ export default function Purchases() {
  *  new total is typed (then the total stays and the cost follows the quantity). Every change moves stock with a "Purchase edit" movement on the right
  *  batch, so stock and history stay true; stock that was already sold can't be taken back. */
 function PurchaseEditor({ purchase, onClose }) {
+  // the same column order (and widths) as Add Stock on this device (the shared table, 2026-11-26)
+  const stockCols = useStockCols();
+  const editCols = stockCols.shown.filter((k) => k in EDIT_LABEL);
   const { db, products, fmt, update, user, batchesOf } = useStore();
   const br = purchase.branchId || MAIN_BRANCH;
   const dateFmt = useDateFormat();
   const [f, setF] = useState(() => ({ supplierId: purchase.supplierId || '', invoice: purchase.invoice || '', notes: purchase.notes || '', date: purchase.date, paid: purchase.paid ?? purchase.total, reason: '',
     items: purchase.items.map((i, n) => ({ ...i, key: uid(), hue: n % 8, orig: n, total: numOrBlank((Number(i.qty) || 0) * (Number(i.cost) || 0)), by: 'unit' })) }));
   const live = f.items.filter((i) => !i.removed);
+  const unitOf = (i) => String(products.find((x) => x.id === i.productId)?.unit || 'unit').toLowerCase();
   /** the line's cost: total ÷ quantity once a total was typed (unrounded, so quantity × cost = the invoice total) */
   const costOf = (i) => (i.by === 'total' && i.total !== '' && Number(i.qty) > 0 ? Number(i.total) / Number(i.qty) : Number(i.cost) || 0);
   const totalOf = (i) => (i.by === 'total' && i.total !== '' ? Number(i.total) || 0 : (Number(i.qty) || 0) * (Number(i.cost) || 0));
@@ -941,7 +952,7 @@ function PurchaseEditor({ purchase, onClose }) {
     const out = !i || i.removed || !(Number(i.qty) > 0) || i.productId !== o.productId;
     return { o, i, out };
   });
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault();
     const badDate = e.currentTarget.querySelector('.date-input.bad input[type=text]');
     if (badDate) { badDate.focus(); return toast(`${badDate.getAttribute('aria-label') || 'A date'}: ${badDate.title}. Fix the box marked in red.`, 'error'); }
@@ -962,7 +973,12 @@ function PurchaseEditor({ purchase, onClose }) {
       if (need > 0 && need > have) return toast(`${o.name}: only ${have} of batch ${o.batch} left (some was already sold), so it can't be ${out ? 'removed' : 'reduced by more than ' + have}.`, 'error');
     }
     const supplier = db.suppliers.find((x) => x.id === f.supplierId);
-    update((d) => {
+    // stock audit (26 Nov 2026): the stock moves below are worked out from the delivery as it was opened. Saved twice (a
+    // second press) or edited on another device since, they were applied twice; now nothing is saved and it is reopened.
+    let stale = false;
+    try { await update((d) => {
+      const cur = d.purchases.find((x) => x.id === purchase.id);
+      if (!cur || (cur.updatedAt || '') !== (purchase.updatedAt || '')) { stale = true; return; }
       const items = [];
       const mv = (productId, qty, batchId, note) => move(d, { productId, qty, type: 'Purchase edit', ref: purchase.number, ...(note ? { note } : {}), user: user.name, batchId, branchId: br });
       for (const { o, i, out } of plan()) {
@@ -980,7 +996,7 @@ function PurchaseEditor({ purchase, onClose }) {
         }
         if (batchId && cost !== o.cost) { const b = d.batches.find((x) => x.id === batchId); if (b) put(d, 'batches', { ...b, cost }); }
         const { key, orig, removed, hue: _h, total: _t, by: _b, ...rest } = i;
-        items.push({ ...rest, qty, cost, batchId });
+        items.push(repack({ ...rest, qty, cost, batchId }, qty)); // "received as 5 Boxes" follows the new quantity
       }
       // lines added on this edit (or a line whose medicine was corrected): new stock into their batch
       for (const i of added) {
@@ -1000,7 +1016,8 @@ function PurchaseEditor({ purchase, onClose }) {
       if (addedN) changes.push(`${addedN} added`);
       if (swapped) changes.push(`${swapped} medicine${swapped > 1 ? 's' : ''} corrected`);
       audit(d, user, 'Purchase edited', `${purchase.number}: ${fmt(purchase.total)} → ${fmt(newTotal)}${changes.length ? ', ' + changes.join(', ') : ''} (${f.reason.trim()})`, br);
-    });
+    }); } catch (err) { return toast(`${purchase.number} was NOT changed: ${err.message}`, 'error'); }
+    if (stale) { onClose(); return toast(`${purchase.number} was changed since it was opened; nothing was saved. Open it again to edit it.`, 'warn'); }
     toast(`${purchase.number} updated; stock adjusted`);
     onClose();
   };
@@ -1016,20 +1033,24 @@ function PurchaseEditor({ purchase, onClose }) {
         </div>
         <div className="table-wrap invoice-sheet flat">
         <table className="lines stock-lines edit-lines">
-          <thead><tr><th className="line-no">#</th>{[['medicine', 'Medicine'], ['batch', 'Batch'], ['expiry', 'Expiry'], ['qty', 'Qty'], ['cost', 'Unit cost'], ['total', 'Line total']].map(([k, t]) => <th key={k} className={`col-${k}${k === 'cost' ? ' num' : ''}`} style={{ '--col': COL_HUES[k] }}>{t}</th>)}<th /></tr></thead>
+          <thead><tr><th className="line-no">#</th>{editCols.map((k) => <ColTh key={k} cols={stockCols} id={k} className={`col-${k}${k === 'cost' ? ' num' : ''}`} style={{ '--col': COL_HUES[k] }}>{EDIT_LABEL[k]}</ColTh>)}<th /></tr></thead>
           <tbody>
             {f.items.map((i, n) => (
               <tr key={i.key} className={'hued' + (i.removed ? ' line-removed' : i.orig == null ? ' new-line' : '')} style={lineStyle(i, n)}>
                 <td className="line-no" aria-hidden="true"><span className="line-badge">{n + 1}</span></td>
-                <td data-label="Medicine" className="line-med col-medicine">{i.removed ? <s>{i.name}</s> : <MedicinePicker products={products} value={i.productId} onPick={(id) => pickMedicine(i, id)} placeholder="Search medicine…" />}
+                {editCols.map((k) => ({
+                  medicine: <td key="medicine" data-label="Medicine" className="line-med col-medicine">{i.removed ? <s>{i.name}</s> : <MedicinePicker products={products} value={i.productId} onPick={(id) => pickMedicine(i, id)} placeholder="Search medicine…" />}
                   {!i.removed && i.orig != null && i.productId !== purchase.items[i.orig].productId && <small className="text-warn">was {purchase.items[i.orig].name}: its stock is taken back, this one is added</small>}
-                  {!i.removed && i.orig == null && <small className="muted">added on this edit</small>}</td>
-                <td data-label="Batch" className="col-batch"><input value={i.batch || ''} disabled={i.removed} onChange={(e) => setItem(i.key, { batch: e.target.value })} aria-label="Batch" /></td>
-                <td data-label="Expiry" className="col-expiry"><DateInput value={i.expiry || ''} monthYear disabled={i.removed} onChange={(v) => setItem(i.key, { expiry: v })} aria-label="Expiry" /></td>
-                <td data-label="Qty" className="col-qty"><input type="number" min="0" value={i.qty} disabled={i.removed} onChange={(e) => setItem(i.key, { qty: e.target.value })} aria-label="Quantity" /></td>
-                <td data-label="Unit cost" className="num col-cost">{/* worked out from the line total (total ÷ quantity): not typed, as in Add Stock */}
-                  {i.removed ? <span className="muted">removed</span> : <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{costOf(i) > 0 ? fmt(costOf(i)) : '—'}</output>}</td>
-                <td data-label="Line total" className="col-total"><input type="number" min="0" step="any" inputMode="decimal" placeholder="Total amount" className={i.by === 'total' ? 'typed' : ''} value={i.total} disabled={i.removed} onChange={(e) => setItem(i.key, { total: e.target.value })} aria-label="Line total" /></td>
+                  {!i.removed && i.orig == null && <small className="muted">added on this edit</small>}</td>,
+                  batch: <td key="batch" data-label="Batch" className="col-batch"><input value={i.batch || ''} disabled={i.removed} onChange={(e) => setItem(i.key, { batch: e.target.value })} aria-label="Batch" /></td>,
+                  expiry: <td key="expiry" data-label="Expiry" className="col-expiry"><DateInput value={i.expiry || ''} monthYear disabled={i.removed} onChange={(v) => setItem(i.key, { expiry: v })} aria-label="Expiry" /></td>,
+                  qty: <td key="qty" data-label="Qty" className="col-qty"><input type="number" min="0" value={i.qty} disabled={i.removed} onChange={(e) => setItem(i.key, { qty: e.target.value })} aria-label="Quantity" />
+                  {/* stock audit: the quantity is in single units (tablets), not the boxes on the invoice */}
+                  {!i.removed && <small className="muted qty-unit">{unitOf(i)}s{packText(products.find((x) => x.id === i.productId), i.qty) ? ` = ${packText(products.find((x) => x.id === i.productId), i.qty)}` : ''}</small>}</td>,
+                  cost: <td key="cost" data-label="Unit cost" className="num col-cost">{/* worked out from the line total (total ÷ quantity): not typed, as in Add Stock */}
+                  {i.removed ? <span className="muted">removed</span> : <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{costOf(i) > 0 ? fmt(costOf(i)) : '—'}</output>}</td>,
+                  total: <td key="total" data-label="Line total" className="col-total"><input type="number" min="0" step="any" inputMode="decimal" placeholder="Total amount" className={i.by === 'total' ? 'typed' : ''} value={i.total} disabled={i.removed} onChange={(e) => setItem(i.key, { total: e.target.value })} aria-label="Line total" /></td>,
+                }[k]))}
                 <td className="line-x">{i.removed
                   ? <button type="button" className="btn sm ghost nowrap" onClick={() => setItem(i.key, { removed: false })}><RotateCcw size={13} />Undo</button>
                   : <button type="button" className="icon-btn" title="Remove this line" aria-label="Remove line" onClick={() => (i.orig == null ? setF((x) => ({ ...x, items: x.items.filter((y) => y.key !== i.key) })) : setItem(i.key, { removed: true }))}><Trash2 size={15} /></button>}</td>

@@ -4,6 +4,8 @@
 // WhatsApp share button. Sent through Brevo (BREVO_API_KEY), like password emails.
 
 import { sumBreakdowns } from '../src/tax.js';
+import { totalByMethod } from '../src/tenders.js';
+import { catalogCost } from './dailystock.js';
 
 const EAT = 3 * 3600e3; // Uganda is UTC+3 all year
 const pad = (n) => String(n).padStart(2, '0');
@@ -25,28 +27,34 @@ export const REFUNDS_SQL = "SELECT rec FROM records WHERE tenant = ?1 AND t = 's
  * or not; [refunds] are the refunds MADE in the period, whenever their sale was (Nov 2026: a refund counts on the day
  * it happens, as in Finance and Shifts, not on its sale's day). Without [refunds], the refunded ones among [sales].
  */
-export function summarise({ sales, refunds = sales.filter((s) => s.status === 'refunded'), expenses, branches = [], lowStock = [], expiring = [] }) {
+export function summarise({ sales: all, refunds = all.filter((s) => s.status === 'refunded'), expenses, branches = [], lowStock = [], expiring = [] }) {
   const sum = (a, f) => a.reduce((x, y) => x + (Number(f(y)) || 0), 0);
   const costOf = (s) => sum(s.items || [], (i) => (i.cost || 0) * i.qty);
-  const gross = sum(sales, (s) => s.total), refundValue = sum(refunds, (s) => s.total);
+  // Nov 2026: a return of part of a sale (src/returns.js) is a refund made on its own day; its figures are negative
+  const sales = all.filter((s) => !s.returnOf), rets = all.filter((s) => s.returnOf);
+  const gross = sum(sales, (s) => s.total), refundValue = sum(refunds, (s) => s.total) - sum(rets, (s) => s.total);
   const total = gross - refundValue;
-  const cost = sum(sales, costOf) - sum(refunds, costOf);
-  const tax = sum(sales, (s) => s.tax) - sum(refunds, (s) => s.tax);
-  // VAT by category (src/tax.js), after the refunds made in the period
-  const vat = sumBreakdowns([...sales.map((s) => [s, 1]), ...refunds.map((s) => [s, -1])]).filter((r) => r.net || r.tax);
-  // takings by payment and by branch, after the refunds paid back from them
-  const net = (key) => { const m = {}; for (const [list, sign] of [[sales, 1], [refunds, -1]]) for (const s of list) { const k = key(s); m[k] = (m[k] || 0) + sign * (Number(s.total) || 0); } return m; };
-  const byPay = net((s) => s.payment || 'Cash'), byBranch = net((s) => s.branchId || 'main');
+  const cost = sum(sales, costOf) - sum(refunds, costOf) + sum(rets, costOf);
+  const tax = sum(sales, (s) => s.tax) - sum(refunds, (s) => s.tax) + sum(rets, (s) => s.tax);
+  // VAT by category (src/tax.js), after the refunds and returns made in the period
+  const vat = sumBreakdowns([...sales.map((s) => [s, 1]), ...refunds.map((s) => [s, -1]), ...rets.map((s) => [s, 1])]).filter((r) => r.net || r.tax);
+  // takings by payment (a split sale under each of its parts, src/tenders.js) and by branch, after the refunds
+  const lists = [[sales, 1], [refunds, -1], [rets, 1]];
+  const byPay = {}, byBranch = {};
+  for (const [list, sign] of lists) for (const s of list) {
+    for (const [k, v] of totalByMethod(s)) byPay[k] = (byPay[k] || 0) + sign * (Number(v) || 0);
+    const b = s.branchId || 'main'; byBranch[b] = (byBranch[b] || 0) + sign * (Number(s.total) || 0);
+  }
   // still owed: the period's sales on credit that were not refunded
-  const credit = sum(sales.filter((s) => s.status !== 'refunded'), (s) => s.total - (s.paid ?? s.total));
+  const credit = sum([...sales.filter((s) => s.status !== 'refunded'), ...rets], (s) => s.total - (s.paid ?? s.total));
   const items = {};
-  for (const [list, sign] of [[sales, 1], [refunds, -1]]) for (const s of list) for (const i of s.items || []) {
+  for (const [list, sign] of lists) for (const s of list) for (const i of s.items || []) {
     const r = (items[i.name] ||= { name: i.name, qty: 0, value: 0 }); r.qty += sign * i.qty; r.value += sign * i.qty * i.price;
   }
   const exp = sum(expenses, (e) => e.amount);
   return {
     count: sales.length, gross, total, cost, profit: total - tax - cost, tax, vat, expenses: exp, net: total - tax - cost - exp,
-    discounts: sum(sales, (s) => s.discount), refunds: refunds.length, refundValue, credit,
+    discounts: sum(sales, (s) => s.discount) + sum(rets, (s) => s.discount), refunds: refunds.length + rets.length, refundValue, credit,
     byPay: Object.entries(byPay).filter(([, v]) => v).sort((a, b) => b[1] - a[1]),
     byBranch: Object.entries(byBranch).map(([id, v]) => [branches.find((b) => b.id === id)?.name || (id === 'main' ? 'Main branch' : id), v]).sort((a, b) => b[1] - a[1]),
     top: Object.values(items).filter((t) => t.qty > 0).sort((a, b) => b.value - a.value).slice(0, 5), lowStock, expiring,
@@ -66,8 +74,26 @@ export function summaryText(name, day, f, money) {
   if (f.top.length) L.push('', 'Best sellers:', ...f.top.map((t) => `  ${t.name}: ${t.qty} (${money(t.value)})`));
   if (f.expiring.length) L.push('', `Expiring within 30 days: ${f.expiring.length} batch${f.expiring.length === 1 ? '' : 'es'}`, ...f.expiring.slice(0, 5).map((e) => `  ${e}`));
   if (f.lowStock.length) L.push('', `Low stock: ${f.lowStock.length}`, ...f.lowStock.slice(0, 5).map((e) => `  ${e}`));
+  // stock review (27 Nov 2026): what hand changes took off today, with the biggest ones and who made them
+  if (f.handLoss?.value > 0) L.push('', `Stock taken off by counts, adjustments, edits and write-offs: ${money(f.handLoss.value)}`, ...f.handLoss.top.map((x) => `  ${x.medicine}: ${x.qty} (${money(x.value)}) · ${x.type}${x.by ? ' by ' + x.by : ''}`));
   L.push('', '— RxPOS');
   return L.join('\n');
+}
+
+/** Stock review (27 Nov 2026): what the day's hand changes (counts, adjustments, inventory edits, write-offs) took
+ *  off, at cost: { value, top: the five biggest [{ medicine, qty, value, type, by }] } */
+export async function handLosses(db, tenant, startIso, endIso) {
+  const all = (sql, ...a) => db.prepare(sql).bind(tenant, ...a).all().then((r) => (r.results || []).map((x) => { try { return JSON.parse(x.rec); } catch { return null; } }).filter(Boolean));
+  const moves = await all("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3 AND json_extract(rec, '$.qty') < 0 AND json_extract(rec, '$.type') IN ('Adjustment', 'Inventory edit', 'Stock count', 'Expired write-off')", startIso, endIso);
+  if (!moves.length) return { value: 0, top: [] };
+  const ids = (list) => JSON.stringify([...new Set(list.filter(Boolean).map(String))]);
+  const prods = new Map((await all("SELECT rec FROM records WHERE tenant = ?1 AND t = 'products' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))", ids(moves.map((m) => m.productId)))).map((p) => [String(p.id), p]));
+  const lots = new Map((await all("SELECT rec FROM records WHERE tenant = ?1 AND t = 'batches' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))", ids(moves.map((m) => m.batchId)))).map((b) => [String(b.id), b]));
+  const rows = moves.map((m) => {
+    const cost = Number(lots.get(String(m.batchId))?.cost) || Number(prods.get(String(m.productId))?.cost) || catalogCost(String(m.productId));
+    return { medicine: prods.get(String(m.productId))?.name || String(m.productId), qty: Math.round(-Number(m.qty) * 100) / 100, value: -Number(m.qty) * cost, type: m.type, by: m.user || '' };
+  });
+  return { value: Math.round(rows.reduce((a, r) => a + r.value, 0)), top: rows.sort((a, b) => b.value - a.value).slice(0, 5).map((r) => ({ ...r, value: Math.round(r.value) })) };
 }
 
 /** Stock that needs attention on [day]: batches with stock expiring within 30 days, medicines at or below their reorder level */
@@ -87,13 +113,32 @@ export async function attention(db, tenant, day) {
   };
 }
 
+/** The SMS version (29 Nov 2026, from the UgaPOS review): the few figures an owner reads on a phone, in at most two SMS
+ *  parts (306 characters), so it costs little to send every evening */
+export function summarySms(name, day, f, money) {
+  const parts = [`${name} ${day}`, `Sales ${money(f.total)} (${f.count})`, `Profit ${money(f.profit)}`, `Expenses ${money(f.expenses)}`, `Net ${money(f.net)}`];
+  if (f.refunds > 0) parts.push(`Refunds ${f.refunds}`);
+  if (f.credit > 0) parts.push(`On credit ${money(f.credit)}`);
+  if (f.lowStock?.length) parts.push(`Low stock ${f.lowStock.length}`);
+  if (f.expiring?.length) parts.push(`Expiring ${f.expiring.length}`);
+  if (f.handLoss?.value > 0) parts.push(`Stock taken off ${money(f.handLoss.value)}`);
+  let text = parts.join('. ') + '. RxPOS';
+  while (text.length > 306 && parts.length > 2) { parts.pop(); text = parts.join('. ') + '. RxPOS'; }
+  return text.slice(0, 306);
+}
+
+/** Phone numbers for the evening SMS (Settings → Alerts): at most 3, written any way (0772…, +256 772…) */
+export const summaryPhones = (settings) => String(settings.summaryPhones || '').split(/[,;]+/).map((x) => x.replace(/[^\d+]/g, ''))
+  .map((x) => (x.startsWith('+') ? x.slice(1) : x.startsWith('0') ? '256' + x.slice(1) : x)).filter((x) => /^\d{10,15}$/.test(x)).slice(0, 3);
+
 const fmtMoney = (settings) => (n) => `${settings.currency || 'UGX'} ${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
 
-/** Build (and unless dry, email) today's summary for every pharmacy that asked for it */
-export async function dailySummaries(env, { now = new Date(), dry = false, tenantId = null } = {}) {
+/** Build (and unless dry, email and SMS) today's summary for every pharmacy that asked for it.
+ *  sms(tenantRow, phones, text) → { sent, error } sends through that pharmacy's own SMS keys (worker/index.js). */
+export async function dailySummaries(env, { now = new Date(), dry = false, tenantId = null, sms = null } = {}) {
   const db = env.DB;
   const { day, startIso, endIso } = eatDay(now);
-  const tenants = (await db.prepare("SELECT id, name, status FROM tenants WHERE status IS NULL OR status = 'active'").all()).results.filter((t) => !tenantId || t.id === tenantId);
+  const tenants = (await db.prepare("SELECT id, name, status, secrets FROM tenants WHERE status IS NULL OR status = 'active'").all()).results.filter((t) => !tenantId || t.id === tenantId);
   const out = [];
   for (const t of tenants) {
     // 2026-11-17 audit: one pharmacy's bad record no longer stops every later pharmacy's email
@@ -101,7 +146,8 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
     const rec = async (table, id) => { const r = await db.prepare('SELECT rec FROM records WHERE tenant = ?1 AND t = ?2 AND id = ?3 AND deleted = 0').bind(t.id, table, id).first(); return r ? JSON.parse(r.rec || 'null') : null; };
     const settings = (await rec('settings', 'settings')) || {};
     const to = String(settings.summaryEmails || '').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
-    if (!to.length && !tenantId) continue;
+    const phones = summaryPhones(settings);
+    if (!to.length && !phones.length && !tenantId) continue;
     const rows = async (sql, ...args) => (await db.prepare(sql).bind(t.id, ...args).all()).results.map((r) => JSON.parse(r.rec || 'null')).filter(Boolean);
     const sales = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", startIso, endIso);
     const refunds = await rows(REFUNDS_SQL, startIso, endIso);
@@ -110,7 +156,7 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
     const att = await attention(db, t.id, day);
     const expiring = att.expiring.map((b) => `${b.medicine} batch ${b.batch}: ${b.left} left, expires ${b.expiry}`);
     const lowStock = att.low.map((p) => `${p.medicine}: ${p.left} left (reorder at ${p.reorder})`);
-    const f = summarise({ sales, refunds, expenses, branches, lowStock, expiring });
+    const f = { ...summarise({ sales, refunds, expenses, branches, lowStock, expiring }), handLoss: await handLosses(db, t.id, startIso, endIso) };
     const text = summaryText(settings.name || t.name, day, f, fmtMoney(settings));
     let sent = 0, error = '';
     if (!dry && to.length) {
@@ -123,8 +169,59 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
         if (r.ok) sent++; else error = 'Brevo ' + r.status;
       }
     }
-    out.push({ tenant: t.id, day, to, sent, error, figures: f, text });
+    const smsText = summarySms(settings.name || t.name, day, f, fmtMoney(settings));
+    let smsSent = 0, smsError = '';
+    if (!dry && phones.length) {
+      if (!sms) smsError = 'SMS is not set up';
+      else { const r = await sms(t, phones, smsText).catch((e) => ({ sent: 0, error: e.message })); smsSent = r.sent || 0; smsError = r.error || ''; }
+    }
+    out.push({ tenant: t.id, day, to, sent, error, phones, smsSent, smsError, smsText, figures: f, text });
       } catch (e) { console.warn('scheduled job skipped a pharmacy', t.id, e.message); out.push({ tenant: t.id, error: e.message }); }
+  }
+  return out;
+}
+
+/** The morning list (27 Nov 2026, from the SmarterPOS review): at 7 am in Uganda, for each pharmacy that switched it on
+ *  (settings.morningLowStock), what is at or below its reorder level and what expires within 30 days, to the same
+ *  addresses as the evening summary. Nothing is sent when nothing needs ordering. Never throws for one pharmacy. */
+export function morningText(name, day, att) {
+  const low = att.low.slice().sort((a, b) => a.left - b.left);
+  return [`${name}: to order this morning (${day})`, '',
+    low.length ? `At or below the reorder level (${low.length}):` : 'Nothing is at or below its reorder level.',
+    ...low.slice(0, 60).map((p) => `• ${p.medicine}: ${p.left <= 0 ? 'OUT OF STOCK' : `${p.left} left`} (reorder at ${p.reorder})`),
+    low.length > 60 ? `…and ${low.length - 60} more (Reorder page in RxPOS)` : '',
+    att.expiring.length ? `\nExpiring within 30 days (${att.expiring.length}): sell first or return` : '',
+    ...att.expiring.slice(0, 20).map((b) => `• ${b.medicine} batch ${b.batch}: ${b.left} left, expires ${b.expiry}`),
+    '', 'Draft the orders in RxPOS → Reorder. Nothing is ordered until you send it.'].filter((x) => x !== '').join('\n');
+}
+export async function morningLowStock(env, { now = new Date(), dry = false } = {}) {
+  const db = env.DB;
+  const { day } = eatDay(now);
+  const tenants = (await db.prepare("SELECT id, name FROM tenants WHERE status IS NULL OR status = 'active'").all()).results;
+  const out = [];
+  for (const t of tenants) {
+    try {
+      const r = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'settings' AND id = 'settings' AND deleted = 0").bind(t.id).first();
+      const settings = r ? JSON.parse(r.rec || '{}') : {};
+      if (!settings.morningLowStock) continue;
+      const to = String(settings.summaryEmails || '').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
+      if (!to.length) continue;
+      const att = await attention(db, t.id, day);
+      if (!att.low.length && !att.expiring.length) { out.push({ tenant: t.id, sent: 0, skipped: 'nothing to order' }); continue; }
+      const text = morningText(settings.name || t.name, day, att);
+      let sent = 0, error = '';
+      if (!dry) {
+        if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) error = 'email not set up';
+        else for (const email of to) {
+          const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+            method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ sender: { email: env.BREVO_SENDER_EMAIL, name: env.BREVO_SENDER_NAME || 'RxPOS' }, to: [{ email }], subject: `${settings.name || t.name}: ${att.low.length} to order this morning`, textContent: text }),
+          }).catch((e) => ({ ok: false, status: e.message }));
+          if (res.ok) sent++; else error = 'Brevo ' + res.status;
+        }
+      }
+      out.push({ tenant: t.id, sent, error, text });
+    } catch (e) { out.push({ tenant: t.id, error: e.message }); }
   }
   return out;
 }
