@@ -14,6 +14,7 @@
 // its refund entry after.
 import { clientOwes, insurerShare } from './insurance.js';
 import { tendersOf } from './tenders.js';
+import { pointsEntries } from './loyalty.js';
 
 export const CASH = 'cash-drawer'; // finance.js CASH
 const n = (x) => Number(x) || 0;
@@ -38,6 +39,7 @@ export function entriesOf(t, r) {
       if (r.customerId != null && r.customerId !== '') { const owes = clientOwes(r); if (owes) out.push({ kind: 'customer', key: r.customerId, date: r.date || '', amount: owes }); }
       const share = r.insurance?.insurerId ? insurerShare(r) : 0;
       if (share) out.push({ kind: 'insurer', key: r.insurance.insurerId, date: r.date || '', amount: share });
+      out.push(...pointsEntries(r)); // a client's loyalty points (src/loyalty.js)
       if (!r.imported) {
         // each tender into its own account (a split sale, src/tenders.js); a return (negative) takes money back out
         const paid = r.paid ?? r.total;
@@ -82,7 +84,7 @@ export function entriesOf(t, r) {
 
 /** Totals by kind and key: { stock: Map, customer: Map, … }; `keep(entry)` chooses which entries count */
 export function sumEntries(db, keep = () => true) {
-  const sums = { stock: new Map(), customer: new Map(), supplier: new Map(), insurer: new Map(), account: new Map(), loan: new Map() };
+  const sums = { stock: new Map(), customer: new Map(), supplier: new Map(), insurer: new Map(), account: new Map(), loan: new Map(), points: new Map() };
   for (const t of ENTRY_TABLES) {
     for (const r of db[t] || []) {
       for (const e of entriesOf(t, r)) {
@@ -112,7 +114,7 @@ export function windowSums(db) {
   const kept = windowCache.get(db);
   if (kept && kept.win === win) return kept.sums;
   const sums = sumEntries(db, (e) => String(e.date) >= win.W);
-  for (const kind of ['customer', 'supplier', 'insurer', 'account', 'loan']) {
+  for (const kind of ['customer', 'supplier', 'insurer', 'account', 'loan', 'points']) {
     for (const [k, v] of Object.entries(win[kind] || {})) sums[kind].set(k, (sums[kind].get(k) || 0) + Number(v || 0));
   }
   windowCache.set(db, { win, sums });

@@ -20,6 +20,7 @@ export const PERMISSIONS = [
     ['customers', 'Customers (view & add)'],
     ['suppliers', 'Suppliers'],
     ['reminders', 'Send reminders (WhatsApp / SMS)'],
+    ['vouchers', 'Loyalty vouchers (issue & cancel)'],
     ['chat', 'Team chat & client messages'],
   ]],
   ['Medicines & stock', [

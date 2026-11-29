@@ -3,7 +3,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LockKeyhole, MapPin, Search, Thermometer, RefreshCw } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog } from 'lucide-react';
+import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.jsx';
 import { ask, toast } from '../feedback.jsx';
 import { Help, HELP, smallPicture } from '../forms.jsx';
@@ -105,6 +105,7 @@ export default function Settings() {
             </SettingsGroup>
           ))}
           <SettingsGroup label="More">
+            <SettingsRow tab={false} icon={Gift} label="Loyalty & vouchers" desc="Points clients earn and spend, vouchers" onClick={() => navigate('/loyalty')} />
             <SettingsRow tab={false} icon={MonitorSmartphone} label="This device" desc="Screen, sounds, keyboard, updates" onClick={() => navigate('/device')} />
             {can('users.manage') && <SettingsRow tab={false} icon={UserCog} label="Users & roles" desc="Staff accounts and permissions" onClick={() => navigate('/users')} />}
           </SettingsGroup>
@@ -456,7 +457,7 @@ function DailyStockSheet({ syncCfg }) {
 /** Your data (27 Nov 2026, from the SmarterPOS review): every main list as a spreadsheet (CSV opens in Excel), any time.
  *  Reads what this device holds; changes nothing. */
 const DATA_LISTS = [['products', 'Medicines'], ['batches', 'Batches'], ['movements', 'Stock movements'], ['sales', 'Sales'], ['purchases', 'Deliveries'],
-  ['customers', 'Customers'], ['suppliers', 'Suppliers'], ['prescriptions', 'Prescriptions'], ['expenses', 'Expenses'], ['transfers', 'Transfers'], ['missedSales', 'Asked for, none in stock']];
+  ['customers', 'Customers'], ['suppliers', 'Suppliers'], ['prescriptions', 'Prescriptions'], ['expenses', 'Expenses'], ['transfers', 'Transfers'], ['missedSales', 'Asked for, none in stock'], ['vouchers', 'Vouchers']];
 export const flatRow = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]));
 function YourData() {
   const { db, products } = useStore();

@@ -1,3 +1,4 @@
+import { rewardLines, pointsLine } from '../loyalty.js';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.js';
 import { useLocation } from 'react-router-dom';
@@ -66,8 +67,10 @@ export function Receipt({ sale }) {
       <div className="receipt-rule" />
       <div className="row between"><span>Subtotal</span><span>{fmt(sale.subtotal)}</span></div>
       {sale.discount > 0 && <div className="row between"><span>Discount</span><span>-{fmt(sale.discount)}</span></div>}
+      {rewardLines(sale).map(([l, v]) => <div key={l} className="row between"><span>{l}</span><span>-{fmt(v)}</span></div>)}
       {sale.tax > 0 && <div className="row between"><span>Tax</span><span>{fmt(sale.tax)}</span></div>}
       <div className="row between grand"><span>TOTAL</span><span>{fmt(sale.total)}</span></div>
+      {!isProforma && pointsLine(sale) && <div className="row between receipt-points"><span>{pointsLine(sale)}</span></div>}
       {!isProforma && sale.returnOf && (isSplit(sale) ? sale.payments : [{ method: sale.payment, amount: sale.paid ?? sale.total }]).filter((p) => p.amount && p.type !== 'credit').map((p, k) => <div key={k} className="row between"><span>Paid back ({p.method})</span><span>{fmt(-p.amount)}</span></div>)}
       {!isProforma && sale.returnOf && unpaid(sale) < -0.005 && <div className="row between"><span>Taken off the balance on credit</span><span>{fmt(-unpaid(sale))}</span></div>}
       {!isProforma && !sale.returnOf && isSplit(sale) && sale.payments.map((p, k) => <div key={k} className="row between"><span>{p.type === 'credit' ? 'On credit' : `Paid (${p.method})`}</span><span>{fmt(p.amount)}</span></div>)}
@@ -141,6 +144,7 @@ export function SaleInvoice({ sale }) {
       <div className="invoice-totals">
         <div><span>Subtotal</span><span>{fmt(sale.subtotal)}</span></div>
         {sale.discount > 0 && <div><span>Discount</span><span>-{fmt(sale.discount)}</span></div>}
+        {rewardLines(sale).map(([l, v]) => <div key={l}><span>{l}</span><span>-{fmt(v)}</span></div>)}
         {sale.tax > 0 && <div><span>Tax</span><span>{fmt(sale.tax)}</span></div>}
         <div className="grand"><span>Total</span><span>{fmt(sale.total)}</span></div>
         <div><span>Paid ({payLabel(sale)}{sale.momo?.txid ? ` · ref ${sale.momo.txid}` : ''})</span><span>{fmt(sale.paid ?? sale.total)}</span></div>
@@ -572,13 +576,15 @@ export function receiptText(sale, s, fmt) {
   L.push('--------------------------------');
   for (const i of sale.items) { L.push(`${i.qty} × ${i.name} — ${fmt(i.qty * i.price)}`); if (i.kit) L.push('  ' + kitContents(i)); }
   L.push('--------------------------------');
-  if (sale.discount > 0) L.push(`Subtotal: ${fmt(sale.subtotal)}`);
+  if (sale.discount > 0 || sale.rewards) L.push(`Subtotal: ${fmt(sale.subtotal)}`);
   if (sale.discount > 0) L.push(`Discount: -${fmt(sale.discount)}`);
+  for (const [l, v] of rewardLines(sale)) L.push(`${l}: -${fmt(v)}`);
   if (sale.tax > 0) L.push(`Tax: ${fmt(sale.tax)}`);
   L.push(`*TOTAL: ${fmt(sale.total)}*`);
   L.push(sale.returnOf ? `Return of ${sale.returnOfNumber} · paid back (${payLabel(sale)}): ${fmt(-(sale.paid ?? sale.total))}` : `Paid (${payLabel(sale)}): ${fmt(sale.paid ?? sale.total)}`);
   if (sale.insurance) L.push(`${sale.insurance.insurer} (${sale.insurance.scheme}, member ${sale.insurance.memberNo}): ${fmt(billed(sale))}`);
   if (unpaid(sale) > 0.005) L.push(`Balance: ${fmt(unpaid(sale))}`);
+  if (pointsLine(sale)) L.push(pointsLine(sale));
   L.push('');
   L.push(s.receiptFooter || 'Thank you. Get well soon!');
   return L.join('\n');

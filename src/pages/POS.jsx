@@ -7,7 +7,8 @@ import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.jsx';
 import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, Loader2, CheckCircle2, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, MessageCircle, MessageSquareText, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.jsx';
 import { missedNote } from '../missed.js';
-import { useStore, useSyncState, uid, now, daysUntil, put, del, move, allocate, audit, normalizePhone, customerBalance, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
+import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.js';
+import { useStore, useSyncState, uid, now, daysUntil, put, del, move, allocate, audit, normalizePhone, customerBalance, customerPoints, today, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
 import { overLimit } from '../credit.js';
 import { parseGs1, findByGtin } from '../gs1.js';
 import { preferFirst, expiryLevel } from '../fefo.js';
@@ -106,6 +107,10 @@ export default function POS({ mode = 'retail' }) {
   useEffect(() => { if (!cart.length && picked.size) setPicked(new Set()); }, [cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const [customerId, setCustomerId] = useState('walk-in');
   const [discount, setDiscount] = useState(0);
+  // 2026-11-29 (src/loyalty.js): points the client spends on this sale, and a voucher taken off it
+  const [usePts, setUsePts] = useState(0);
+  const [voucher, setVoucher] = useState(null);
+  useEffect(() => { setUsePts(0); setVoucher((v) => (v?.customerId && v.customerId !== customerId ? null : v)); }, [customerId]);
   // The sale being rung up is kept on this device so a reload loses nothing. Sales on hold (one per waiting customer)
   // are synced drafts (src/drafts.js): they belong to the person who held them and follow them to another device.
   const holdKey = `rxpos-pos:${syncCfg.tenant || 'device'}:${branchId}:${mode}`;
@@ -447,13 +452,31 @@ export default function POS({ mode = 'retail' }) {
   const money = Number(db.settings.decimals ?? 0);
   const subtotal = cartSubtotal(cart, money);
   const disc = Math.max(0, Math.min(round(Number(discount) || 0, money), subtotal)); // a negative discount would raise the total
-  const tax = taxOf(subtotal - disc, db.settings.taxRate, { decimals: money });
-  const total = round(subtotal - disc + tax, money);
+  // loyalty points and a voucher (src/loyalty.js) come off before tax, like a discount, kept apart from it
+  const loyalty = loyaltyOf(db.settings);
+  const isMember = !!customerId && customerId !== 'walk-in';
+  const ptsBalance = useMemo(() => (isMember && loyalty.on ? customerPoints(db, customerId) : 0), [customerId, db.sales, db._window, loyalty.on]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rew = applyRewards({ amount: subtotal - disc, points: Math.min(usePts, ptsBalance), voucher, cfg: loyalty, decimals: money });
+  const tax = taxOf(subtotal - disc - rew.total, db.settings.taxRate, { decimals: money });
+  const total = round(subtotal - disc - rew.total + tax, money);
   // step 22 (src/insurance.js): an insured sale is split; the patient pays the co-pay now, the insurer owes the rest
   const schemes = useMemo(() => schemeChoices(db.insurers), [db.insurers]);
   const insured = schemes.find((x) => x.key === insKey) || null;
   const split = insured ? copayOf(insured.scheme, total, money) : null;
   const due = split ? split.copay : total; // what is paid at the till
+  const earns = pointsFor(due, loyalty, customerId); // points this sale earns the client
+  // the row with points and Voucher shows only when it can be used: points the client can spend, or a voucher to take
+  const hasVouchers = useMemo(() => (db.vouchers || []).some((v) => !v.deleted && voucherState(v, today()) === 'active'), [db.vouchers]);
+  const canRedeem = maxRedeem(ptsBalance, subtotal - disc - rew.voucherValue, loyalty);
+  const askVoucher = async () => {
+    const code = await askText({ title: 'Voucher', message: 'Type or scan the voucher code.', confirmText: 'Use voucher', minLength: 3 });
+    if (!code) return;
+    const r = checkVoucher(db.vouchers || [], code, today());
+    if (!r.ok) return toast(r.error, 'error');
+    if (r.voucher.customerId && r.voucher.customerId !== customerId) return toast(`Voucher ${r.voucher.code} is for ${db.customers.find((c) => c.id === r.voucher.customerId)?.name || 'another client'}: choose that client first`, 'warn');
+    setVoucher(r.voucher);
+    toast(`Voucher ${r.voucher.code}: ${fmt(Math.min(Number(r.voucher.value) || 0, subtotal - disc))} off`, 'success');
+  };
   const change = (Number(tendered) || 0) - due;
   const settled = ptype === 'split' ? settleSplit(parts.map((p) => ({ ...p, type: typeOf(p.method), bankId: bankOf(typeOf(p.method)) })), due, money, fmt) : null;
   const partsGiven = parts.reduce((a, p) => a + (Number(p.amount) || 0), 0);
@@ -497,6 +520,7 @@ export default function POS({ mode = 'retail' }) {
     setPayment(methods.some((m) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? x.payment : methods[0]?.name || 'Cash'); setTendered(x.tendered || ''); setPicked(new Set()); setCursor(-1);
     setParts(x.payment === SPLIT && Array.isArray(x.parts) ? x.parts.filter((p) => methods.some((m) => m.name === p.method)) : []);
     setInsKey(x.insKey || ''); setMemberNo(x.memberNo || '');
+    setUsePts(0); setVoucher(null); // points and vouchers are taken when the sale is charged, never held
   }
   const clearSale = () => loadSale({});
   const holdSale = async () => {
@@ -555,6 +579,7 @@ export default function POS({ mode = 'retail' }) {
     const owes = customerBalance(db, customer.id);
     const out = [];
     if (visits >= LOYAL_VISITS) out.push({ k: 'loyal', text: `Loyalty member · ${visits} visits` });
+    if (loyaltyOf(db.settings).on) { const pts = customerPoints(db, customer.id); if (pts > 0) out.push({ k: 'loyal', text: `${pts.toLocaleString()} points` }); }
     if (owes > 0.5) out.push({ k: 'credit', text: `Balance due ${fmt(owes)}` });
     else if (owes < -0.5) out.push({ k: 'credit', text: `Store credit ${fmt(-owes)}` });
     if (!out.length) out.push({ k: 'std', text: `Standard account${visits ? ` · ${visits} visit${visits === 1 ? '' : 's'}` : ''}` });
@@ -717,6 +742,8 @@ export default function POS({ mode = 'retail' }) {
         : { bankId: ptype === 'cash' || credit ? CASH : db.settings.nonCashBankId || CASH }),
       customerId, customerName: customer?.name || 'Walk-in Customer', cashier: user.name, status: 'completed', ...(location.state?.proforma?.id ? { proformaId: location.state.proforma.id } : {}), ...(cart.some(isCd) && cdRef.current ? { controlled: cdRef.current } : {}), ...(cart.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),
       ...(split ? { insurance: { insurerId: insured.insurer.id, insurer: insured.insurer.name, schemeId: insured.scheme.id, scheme: insured.scheme.name, memberNo: memberNo.trim(), share: split.insurer } } : {}), ...extra,
+      ...(rew.total > 0 ? { rewards: { ...(rew.points ? { points: rew.points, pointsValue: rew.pointsValue } : {}), ...(voucher && rew.voucherValue ? { voucherId: voucher.id, voucherCode: voucher.code, voucherValue: rew.voucherValue } : {}) } } : {}),
+      ...(earns > 0 ? { pointsEarned: earns } : {}), ...(isMember && loyalty.on && (earns || rew.points || ptsBalance) ? { pointsBalance: ptsBalance - rew.points + earns } : {}),
     };
     const expiredLines = cart.filter((l) => l.allowExpired); // 1.6
     const safetyAck = safetyRef.current;
@@ -733,6 +760,13 @@ export default function POS({ mode = 'retail' }) {
     try {
     await update((d) => {
       sale.number = numberFor(d, 'R'); // saved with the sale: never repeats, even offline
+      // the voucher as it is now on this device: another till may have used it since it was entered
+      if (sale.rewards?.voucherId) {
+        const v = (d.vouchers || []).find((x) => x.id === sale.rewards.voucherId);
+        const ok = v ? checkVoucher([v], v.code, today()) : { ok: false, error: 'The voucher is no longer there' };
+        if (!ok.ok) throw new Error(ok.error + '. Remove it from the sale and charge again.');
+        put(d, 'vouchers', { ...v, usedAt: sale.date, usedSaleId: sale.id, usedNumber: sale.number, usedBy: user.name });
+      }
       put(d, 'sales', sale);
       for (const a of items.flatMap(stockParts)) move(d, { productId: a.productId, qty: -a.qty, type: 'Sale', ref: sale.number, user: user.name, batchId: a.batchId, branchId });
       // kits: the warning given (recommendation 5) and any medicine swapped for this sale (recommendation 3)
@@ -744,6 +778,8 @@ export default function POS({ mode = 'retail' }) {
       const pf = location.state?.proforma;
       if (pf) put(d, 'proformas', { ...d.proformas.find((x) => x.id === pf.id), status: 'Converted', saleNumber: sale.number });
       if (disc > 0) audit(d, user, 'Discount given', `${sale.number}: ${fmt(disc)}`, branchId);
+      if (sale.rewards?.points) audit(d, user, 'Loyalty points spent', `${sale.number}: ${sale.customerName}, ${sale.rewards.points} points = ${fmt(sale.rewards.pointsValue)}`, branchId);
+      if (sale.rewards?.voucherId) audit(d, user, 'Voucher used', `${sale.number}: ${sale.rewards.voucherCode}, ${fmt(sale.rewards.voucherValue)}`, branchId);
       if (sale.creditOver) audit(d, user, 'Credit limit exceeded', `${sale.number}: ${sale.customerName} owed ${fmt(sale.creditOver.owed)}, + ${fmt(sale.creditOver.adds)} on credit, limit ${fmt(sale.creditOver.limit)}${sale.creditOver.reason ? ' · ' + sale.creditOver.reason : ''}`, branchId);
       // 1.6 an expired-stock sale is recorded in the audit log, with the pharmacist's reason per medicine
       if (expiredLines.length) audit(d, user, 'Expired stock sold', `${sale.number}: ${expiredLines.map((l) => `${l.name} (${l.expiredReason || 'no reason given'})`).join('; ')}`, branchId);
@@ -802,6 +838,7 @@ export default function POS({ mode = 'retail' }) {
   const saveProforma = async () => {
     if (training) return toast('Training mode: proformas are not saved. Turn training off to make a real one.', 'info');
     if (!cart.length) return;
+    if (rew.total > 0) return toast('Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation', 'warn');
     if (!(await ask({ title: 'Save as a proforma?', message: 'The sale is saved as a quotation and the till is cleared.', confirmText: 'Save proforma' }))) return;
     const pf = {
       id: uid(), number: '', date: now(), type: mode, status: 'Open',
@@ -1125,6 +1162,16 @@ export default function POS({ mode = 'retail' }) {
           <div className="row between gap"><span className="muted">Subtotal <b className="num">{fmt(subtotal)}</b></span>
             <span className="row gap"><span className="muted">Discount</span><MoneyInput inputRef={discRef} aria-label="Discount" className="small-input" value={discount} onChange={(v) => setDiscount(v)} disabled={!can('pos.discount')} title={can('pos.discount') ? undefined : 'Giving discounts needs the "Give discounts" permission'} /></span></div>
           {layout !== 'classic' && disc > 0 && <div className="row between promo-row"><span className="muted">Promos / member discount</span><span className="num">− {fmt(disc)}</span></div>}
+          {/* 2026-11-29: loyalty points and vouchers (src/loyalty.js) */}
+          {rew.points > 0 && <div className="row between reward-row"><span className="muted">Loyalty points ({rew.points.toLocaleString()}) <button type="button" className="link-btn" onClick={() => setUsePts(0)} aria-label="Remove the points">remove</button></span><span className="num">− {fmt(rew.pointsValue)}</span></div>}
+          {voucher && <div className="row between reward-row"><span className="muted">Voucher {voucher.code} <button type="button" className="link-btn" onClick={() => setVoucher(null)} aria-label="Remove the voucher">remove</button></span><span className="num">− {fmt(rew.voucherValue)}</span></div>}
+          {cart.length > 0 && ((isMember && loyalty.on && (canRedeem > 0 || rew.points > 0)) || hasVouchers) && (
+            <div className="row gap wrap loyalty-row">
+              {isMember && loyalty.on && <span className="muted small" data-points={ptsBalance}>{ptsBalance.toLocaleString()} points{earns > 0 ? ` · earns ${earns.toLocaleString()}` : ''}</span>}
+              {isMember && loyalty.on && !rew.points && canRedeem > 0 && <button type="button" className="btn ghost sm" onClick={() => setUsePts(canRedeem)}>Use {canRedeem.toLocaleString()} points (− {fmt(canRedeem * loyalty.worth)})</button>}
+              {!voucher && <button type="button" className="btn ghost sm" onClick={askVoucher}>Voucher</button>}
+            </div>
+          )}
           {tax > 0 && <div className="row between"><span className="muted">Tax ({db.settings.taxRate}%)</span><span className="num">{fmt(tax)}</span></div>}
           <div className="row between grand"><span>Total{layout !== 'classic' && <small className="grand-sub">Net balance due</small>}</span><span className="num bump" key={total}>{fmt(total)}</span></div>
           {schemes.length > 0 && (

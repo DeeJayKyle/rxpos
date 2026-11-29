@@ -8,7 +8,7 @@
 import { ENTRY_TABLES, entriesOf } from '../src/balances.js';
 
 const PAGE = 5000;
-const KINDS = ['customer', 'supplier', 'insurer', 'account', 'loan'];
+const KINDS = ['customer', 'supplier', 'insurer', 'account', 'loan', 'points']; // points: loyalty (src/loyalty.js)
 
 /** A window start the cloud accepts: a date, as the apps send it (YYYY-MM-DD or an ISO time) */
 export const validWindow = (w) => typeof w === 'string' && /^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/.test(w) ? w : null;
