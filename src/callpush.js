@@ -5,6 +5,7 @@
 // plugin says so. Asking Firebase for a token in an app built without it would crash the app, so that check comes first.
 import { registerPlugin } from '@capacitor/core';
 import { isAndroid } from './platform.js';
+import { freshCfg } from './session.js';
 
 const Native = isAndroid ? registerPlugin('RxPOSNative') : null;
 let listening = false, lastToken = '', wakeFn = () => {}, curCfg = null;
@@ -35,9 +36,8 @@ export async function setupCallPush(cfg, onWake) {
       await PushNotifications.addListener('registration', ({ value }) => {
         if (!value || value === lastToken || !curCfg?.key) return;
         lastToken = value;
-        const cfg = curCfg;
-        fetch(cfg.url + '/api/rtc/push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ token: value, platform: 'android' }) })
-          .catch(() => { lastToken = ''; });
+        freshCfg(curCfg).then((cfg) => fetch(cfg.url + '/api/rtc/push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ token: value, platform: 'android' }) }))
+          .then((r) => { if (!r.ok) lastToken = ''; }).catch(() => { lastToken = ''; });
       });
       // a push while the app is open, or the person tapped the notification: look for the call straight away
       await PushNotifications.addListener('pushNotificationReceived', () => wakeFn());

@@ -1,40 +1,42 @@
-import { mainPack, packPrice, sellInPacks } from '../packs.js';
+import { packPrice, startPack, soldLoose } from '../packs.js';
 import { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.jsx';
 import Tour, { knewPage } from '../components/Tour.jsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.jsx';
-import { Settings2, ShoppingCart, Trash2, X, ScanText, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, Loader2, CheckCircle2, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, MessageCircle, MessageSquareText, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
+import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, Loader2, CheckCircle2, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, MessageCircle, MessageSquareText, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.jsx';
+import { missedNote } from '../missed.js';
 import { useStore, useSyncState, uid, now, daysUntil, put, del, move, allocate, audit, normalizePhone, customerBalance, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
 import { overLimit } from '../credit.js';
 import { parseGs1, findByGtin } from '../gs1.js';
 import { preferFirst, expiryLevel } from '../fefo.js';
 import ClinicalSafetyPill, { SafetyBadge } from '../components/ClinicalSafetyPill.jsx';
 import { safetyCheck } from '../clinical.js';
-import AiVisionScanner from '../components/AiVisionScanner.jsx';
 import { FefoPill } from '../components/FefoPill.jsx';
 import { takeStaged, onStaged } from '../components/aiStage.js';
 import { matchProduct } from '../invoiceScan.js';
 import { copayOf, schemeChoices } from '../insurance.js';
 import { maxDiscountOf } from '../access.js';
-import { draftsFor, saleDraft } from '../drafts.js';
+import { draftsFor, saleDraft, slipCode, asSlipCode, draftBySlip } from '../drafts.js';
 import { keepsData } from '../webpolicy.js';
 import { CASH } from '../finance.js';
+import { SPLIT, settleSplit } from '../tenders.js';
 import { cartSubtotal, taxOf, round, formatQty } from '../money.js';
 import { searchProducts, searchKey } from '../search.js';
 import { Modal, SearchBox, ReceiptPdfButton, PageTip } from '../ui.jsx';
 import { MoneyInput, MedThumb } from '../forms.jsx';
 import { toast, ask, askText } from '../feedback.jsx';
 import { payRequest, payStatus, guessNetwork, cloudConfig, whatsappLink, sendSms } from '../cloud.js';
-import { Receipt, receiptText } from './Sales.jsx';
+import { Receipt, receiptText, useReceiptPrinter } from './Sales.jsx';
+import { openDrawer } from '../printer.js';
 import { CameraButton, CameraScanner } from '../camscan.jsx';
 import { deviceSettings, setDevice, onDevice } from '../device.js';
 import { kitView, basketDemand, shortText, stockParts } from '../kits.js';
 import KitIcon from '../components/KitIcon.jsx';
 import { pharmacyLogo } from '../logo.jsx';
 import { BranchStockButton } from '../components/BranchStock.jsx';
-import { showDate } from '../showdate.js';
+import { showDate, showDateTime } from '../showdate.js';
 
 // Receipt numbers must be unique across synced devices, so they are time-based rather than sequential
 
@@ -52,6 +54,7 @@ const AZ = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
 export default function POS({ mode = 'retail' }) {
   const { db, products, kits, update, user, fmt, batchesOf, branchId, syncCfg, features, can, numberFor } = useStore();
+  const printReceiptNow = useReceiptPrinter();
   // Kits (1.10.0, src/kits.js): sold at the till next to the medicines; their stock is what their components make
   const catalog = useMemo(() => [...kits.filter((k) => k.active !== false), ...products], [kits, products]);
   const prodById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -161,12 +164,21 @@ export default function POS({ mode = 'retail' }) {
   const cdRef = useRef(null); // the details for this sale, once given
   const rxRef = useRef(null); // a scanned prescription's patient and prescriber: fills the register when it is asked
   const safetyRef = useRef(null); // a major allergy / interaction the pharmacist acknowledged at this checkout, with the reason
-  const [rxScan, setRxScan] = useState(false);
   // Payment methods come from Settings → Payment methods; their type decides the behaviour
   const methods = (db.settings.paymentMethods?.length ? db.settings.paymentMethods : DEFAULT_PAYMENT_METHODS).filter((m) => m.type !== 'momo' || features.momo !== false);
   const [payment, setPayment] = useState(methods[0]?.name || 'Cash');
-  const ptype = methods.find((m) => m.name === payment)?.type || 'other';
+  const ptype = payment === SPLIT ? 'split' : methods.find((m) => m.name === payment)?.type || 'other';
   const [tendered, setTendered] = useState('');
+  // Nov 2026 audit item 5: one sale paid several ways (src/tenders.js): the parts as typed, while "Split" is chosen
+  const [parts, setParts] = useState([]);
+  const typeOf = (name) => methods.find((m) => m.name === name)?.type || 'other';
+  const bankOf = (type) => (type === 'cash' || type === 'credit' ? CASH : db.settings.nonCashBankId || CASH);
+  const startSplit = () => {
+    const cash = methods.find((m) => m.type === 'cash')?.name || methods[0]?.name || 'Cash';
+    const other = methods.find((m) => m.name !== cash && m.type !== 'momo')?.name || methods.find((m) => m.name !== cash)?.name || cash;
+    setPayment(SPLIT);
+    setParts((p) => (p.length ? p : [{ key: uid(), method: cash, amount: '' }, { key: uid(), method: other, amount: '' }]));
+  };
   // step 22: the insurer and scheme billed for this sale ('' = not insured) and the patient's member number
   const [insKey, setInsKey] = useState('');
   const [memberNo, setMemberNo] = useState('');
@@ -294,13 +306,21 @@ export default function POS({ mode = 'retail' }) {
     if (to !== from) toast(`${prodById.get(to)?.name} instead of ${prodById.get(from)?.name} in this ${k.name}`, 'info');
   };
 
+  // "asked for, we had none" (src/missed.js): one tap notes the lost sale for Reorder
+  const noteMissed = (what) => {
+    try {
+      const rec = missedNote({ ...what, user: user.name, branchId });
+      update((d) => { put(d, 'missedSales', rec); });
+      toast(`Noted: a customer asked for ${rec.name || prodById.get(rec.productId)?.name || 'it'}. Reorder shows it.`, 'success');
+    } catch (e) { toast(e.message, 'warn'); }
+  };
   const add = async (p) => {
     if (p.isKit) return addKit(p);
     if (p.stock <= 0) {
       const g = genericKey(p.generic || p.name);
       const list = g ? products.filter((x) => x.id !== p.id && x.stock > 0 && genericKey(x.generic || x.name) === g).slice(0, 8) : [];
       if (list.length) return setSubs({ p, list });
-      return toast(`${p.name} is out of stock at ${branchName}`, 'error');
+      return toast(`${p.name} is out of stock at ${branchName}`, 'error', { action: { label: 'Customer asked: note it', run: () => noteMissed({ productId: p.id, name: p.name }) } });
     }
     // FEFO: sell from the earliest-expiring batch; expired batches are only used if the pharmacist confirms
     const sellable = batchesOf(p.id).filter((b) => b.qty > 0 && (!b.expiry || daysUntil(b.expiry) >= 0)).reduce((a, b) => a + b.qty, 0);
@@ -317,12 +337,15 @@ export default function POS({ mode = 'retail' }) {
       allowExpired = true;
       expiredReason = reason;
     }
+    // not sold loose (Selling units): only whole packs, so none to sell when the stock is less than the smallest one
+    if (!inCart && !soldLoose(p) && packsOf(p.id).length && !startPack(p, db.settings, wholesale)) return toast(`${p.name} is sold only by ${packsOf(p.id).map((k) => k.name.toLowerCase()).join(' or ')}: not a whole one in stock (${p.stock} ${(p.unit || 'unit').toLowerCase()}s)`, 'warn');
     setCart((c) => {
       const line = c.find((l) => l.id === p.id);
       if (line) return c.map((l) => (l.id === p.id ? { ...l, allowExpired, expiredReason, qty: Math.min(l.qty + (l.pack?.size || 1), p.stock) } : l));
       const first = { id: p.id, name: p.name, price: priceOf(p), cost: p.cost, qty: 1, max: p.stock, rx: p.rx, controlled: !!p.controlled, allowExpired, expiredReason };
-      // retail sells single units and wholesale whole packs by default (Settings → Receipts & stock); the line can be switched
-      const k = sellInPacks(db.settings, wholesale) ? mainPack(p) : null;
+      // the unit set for this medicine in Selling units (a strip, a pair…), else retail sells single units and wholesale
+      // whole packs (Settings → Receipts & stock); a medicine not sold loose starts on its smallest pack. Switchable.
+      const k = startPack(p, db.settings, wholesale);
       if (k && Number(k.size) <= p.stock) { const pp = packPrice(k, priceOf(p), wholesale), size = Number(k.size); return [...c, { ...first, pack: { name: k.name, size, price: pp }, price: pp / size, qty: size }]; }
       return [...c, first];
     });
@@ -344,6 +367,8 @@ export default function POS({ mode = 'retail' }) {
     e.preventDefault();
     // "/" commands typed in the search box, as in the command bar: /hold, /pay, /disc 10, /void 2, /qty 2 5 …
     if (q.startsWith('/')) { e.preventDefault(); const err = runCommand(q.slice(1).trim().toLowerCase()); if (err) toast(err, 'warn'); else setQ(''); return; }
+    const slipQ = asSlipCode(q);
+    if (slipQ && draftBySlip(db, slipQ, branchId)) { setQ(''); openSlip(slipQ); return; }
     const g = parseGs1(q);
     if (g) { scanPack(g); setQ(''); return; }
     const exact = catalog.find((p) => p.barcode && p.barcode === q.trim()); // a kit's label scans too
@@ -400,6 +425,7 @@ export default function POS({ mode = 'retail' }) {
   // each medicine's packs, looked up by id (a search through every medicine per tile made the grid slow)
   const packsById = useMemo(() => { const m = new Map(); for (const p of products) if (p.packs?.length) m.set(p.id, p.packs.filter((k) => k.name && Number(k.size) > 1)); return m; }, [products]);
   const packsOf = (id) => packsById.get(id) || NO_PACKS;
+  const looseOf = (id) => { const p = products.find((x) => x.id === id); return !p || !packsOf(id).length || soldLoose(p); }; // single units offered?
   const stepOf = (l) => l.pack?.size || 1;
   const setCount = (l, n) => {
     const size = stepOf(l), most = Math.floor(l.max / size);
@@ -409,6 +435,7 @@ export default function POS({ mode = 'retail' }) {
   const choosePack = (l, name) => {
     const p = products.find((x) => x.id === l.id);
     const k = packsOf(l.id).find((x) => x.name === name);
+    if (!k && !soldLoose(p)) return toast(`${p.name} isn't sold as single ${(p.unit || 'unit').toLowerCase()}s (Selling units)`, 'warn');
     if (!k) return setLine(l.id, { pack: null, price: priceOf(p), qty: Math.max(1, Math.min(l.qty, l.max)) });
     const size = Number(k.size);
     if (size > l.max) return toast(`Not a whole ${k.name.toLowerCase()} in stock (${l.max} left)`, 'warn');
@@ -428,6 +455,8 @@ export default function POS({ mode = 'retail' }) {
   const split = insured ? copayOf(insured.scheme, total, money) : null;
   const due = split ? split.copay : total; // what is paid at the till
   const change = (Number(tendered) || 0) - due;
+  const settled = ptype === 'split' ? settleSplit(parts.map((p) => ({ ...p, type: typeOf(p.method), bankId: bankOf(typeOf(p.method)) })), due, money, fmt) : null;
+  const partsGiven = parts.reduce((a, p) => a + (Number(p.amount) || 0), 0);
   // the customer display (a second window facing the client): the sale as it is now, sent over a BroadcastChannel
   const displayRef = useRef({ ch: null, last: null });
   useEffect(() => {
@@ -443,10 +472,10 @@ export default function POS({ mode = 'retail' }) {
     const msg = done && !done.proforma && !done.reprint
       ? { ...base, done: true, total: fmt(done.total), paid: done.tendered ? fmt(done.tendered) : '', change: done.tendered > done.total ? fmt(done.tendered - done.total) : '' }
       : { ...base, lines: cart.map((l) => ({ name: l.name, qty: l.pack ? `${l.qty / l.pack.size} ${l.pack.name}` : String(l.qty), amount: fmt(l.price * l.qty) })),
-        discount: disc > 0 ? fmt(disc) : '', total: fmt(due), paid: tendered !== '' && ptype === 'cash' ? fmt(Number(tendered) || 0) : '', change: tendered !== '' && ptype === 'cash' && change > 0 ? fmt(change) : '' };
+        discount: disc > 0 ? fmt(disc) : '', total: fmt(due), paid: tendered !== '' && ptype === 'cash' ? fmt(Number(tendered) || 0) : settled?.ok ? fmt(settled.tendered) : '', change: tendered !== '' && ptype === 'cash' && change > 0 ? fmt(change) : settled?.ok && settled.change > 0 ? fmt(settled.change) : '' };
     displayRef.current.last = msg;
     try { displayRef.current.ch?.postMessage(msg); } catch { /* closed */ }
-  }, [cart, disc, due, tendered, ptype, change, done, db.settings.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cart, disc, due, tendered, ptype, change, done, db.settings.name, settled?.tendered]); // eslint-disable-line react-hooks/exhaustive-deps
   const openDisplay = () => window.open(location.pathname + '#/display', 'rxpos-display', 'popup,width=1024,height=720');
   const customer = db.customers.find((c) => c.id === customerId);
   const items = cart.reduce((a, l) => a + l.qty, 0);
@@ -460,22 +489,33 @@ export default function POS({ mode = 'retail' }) {
   }, [total, items, cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sales on hold: serve the next customer while one is still deciding, then switch back ----
-  const snapshot = () => ({ id: uid(), at: now(), cart, customerId, discount, payment, tendered, insKey, memberNo });
+  const snapshot = () => ({ id: uid(), at: now(), cart, customerId, discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts } : {}) });
   function loadSale(x) {
     cdRef.current = null; rxRef.current = null; safetyRef.current = null;
     // stock may have moved while the sale was on hold: each line's limit is today's stock
     setCart((x.cart || []).map((l) => { const p = catalog.find((y) => y.id === l.id); return p ? { ...l, max: p.stock, qty: Math.min(l.qty, Math.max(1, p.stock)) } : l; })); setCustomerId(x.customerId || 'walk-in'); setDiscount(x.discount || 0);
-    setPayment(methods.some((m) => m.name === x.payment) ? x.payment : methods[0]?.name || 'Cash'); setTendered(x.tendered || ''); setPicked(new Set()); setCursor(-1);
+    setPayment(methods.some((m) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? x.payment : methods[0]?.name || 'Cash'); setTendered(x.tendered || ''); setPicked(new Set()); setCursor(-1);
+    setParts(x.payment === SPLIT && Array.isArray(x.parts) ? x.parts.filter((p) => methods.some((m) => m.name === p.method)) : []);
     setInsKey(x.insKey || ''); setMemberNo(x.memberNo || '');
   }
   const clearSale = () => loadSale({});
   const holdSale = async () => {
     if (training) return toast('Training mode: sales are not held. Turn training off to hold a real sale.', 'info');
     if (!cart.length) return toast('Nothing to hold: the sale is empty', 'info');
-    try { await changeHeld([], [snapshot()]); } catch { return; }
+    const snap = snapshot();
+    try { await changeHeld([], [snap]); } catch { return; }
     clearSale(); focusSearch();
-    toast('Sale on hold. Tap it above the sale to carry on (also in Sales History → Held sales).', 'info');
+    toast('Sale on hold. Tap it above the sale to carry on (also in Sales History → Held sales).', 'info', { action: { label: 'Print a slip', run: () => setSlip({ ...snap, code: slipCode(snap.id) }) } });
   };
+  // a slip from another counter: its code opens that held sale here (whoever held it), with today's stock
+  const openSlip = async (code) => {
+    const d = draftBySlip(db, code, branchId);
+    if (!d || (d.mode || 'retail') !== mode) { toast(d ? `Slip ${code} is a ${d.mode} sale: open it on the ${d.mode} till` : `No sale on hold here has the slip ${code} (already paid, or held at another branch?)`, 'warn'); return; }
+    try { await changeHeld([d.id], cart.length ? [snapshot()] : []); } catch { return; }
+    loadSale(d.data); focusSearch();
+    toast(`Slip ${code} opened: ${d.userName ? `held by ${d.userName}, ` : ''}check the items and charge it`, 'success');
+  };
+  const [slip, setSlip] = useState(null);
   const resumeSale = async (id) => {
     const x = held.find((h) => h.id === id);
     if (!x) return;
@@ -593,7 +633,8 @@ export default function POS({ mode = 'retail' }) {
     if (unticked) return toast(`${unticked.name}: tick that the client was given the warning before charging`, 'warn');
     const short = basketShort();
     if (short) return toast(short, 'error');
-    const credit = ptype === 'credit';
+    if (ptype === 'split' && !settled.ok) return toast(settled.error, 'error');
+    const credit = ptype === 'credit' || (ptype === 'split' && settled.credit > 0);
     if (credit && customerId === 'walk-in') return toast('Select a registered customer for a credit sale', 'warn');
     if (capture === 'required' && customerId === 'walk-in') return toast('Choose or add the client for this sale', 'warn');
     if (insured && customerId === 'walk-in') return toast('Choose the insured client for this sale', 'warn');
@@ -624,7 +665,7 @@ export default function POS({ mode = 'retail' }) {
     // step 8: a credit sale over the client's limit: Finance roles go on; others give a reason (audited, flagged)
     let creditOver = null;
     if (credit) {
-      const over = overLimit({ limit: customer?.creditLimit, owed: customerBalance(db, customerId), total: due, tendered });
+      const over = overLimit({ limit: customer?.creditLimit, owed: customerBalance(db, customerId), total: due, tendered: ptype === 'split' ? settled.paid : tendered });
       if (over && can('finance')) creditOver = { ...over, finance: true };
       else if (over) {
         const reason = await askText({ title: 'Over the credit limit', message: `${customer.name} owes ${fmt(over.owed)}. This sale adds ${fmt(over.adds)} on credit, over the limit of ${fmt(over.limit)}. Why sell on credit anyway? The reason is recorded in the audit log and the owner is told.`, confirmText: 'Sell on credit', minLength: 3 });
@@ -647,7 +688,7 @@ export default function POS({ mode = 'retail' }) {
   const finalize = async (extra = {}) => {
     if (saving.current) return false;
     const credit = ptype === 'credit';
-    const paid = credit ? Math.min(Number(tendered) || 0, due) : due;
+    const paid = ptype === 'split' ? settled.paid : credit ? Math.min(Number(tendered) || 0, due) : due;
     // Split each line across batches, earliest expiry first. What one line takes from a batch is not offered to the next
     // (a kit and a plain line, or two kits, may share a medicine).
     const used = new Map();
@@ -670,8 +711,10 @@ export default function POS({ mode = 'retail' }) {
     const sale = {
       id: uid(), number: '', date: now(), type: mode, branchId, // numbered in the commit below (step 7)
       items, subtotal, discount: disc, tax, total, payment, paid,
-      tendered: ptype === 'cash' ? Number(tendered) || due : paid,
-      bankId: ptype === 'cash' || credit ? CASH : db.settings.nonCashBankId || CASH,
+      tendered: ptype === 'cash' ? Number(tendered) || due : ptype === 'split' ? settled.tendered : paid,
+      // a split sale: each part into its own account (src/tenders.js); the sale's own account is its first part's
+      ...(ptype === 'split' ? { payments: settled.payments, bankId: settled.payments.find((p) => p.bankId)?.bankId || CASH }
+        : { bankId: ptype === 'cash' || credit ? CASH : db.settings.nonCashBankId || CASH }),
       customerId, customerName: customer?.name || 'Walk-in Customer', cashier: user.name, status: 'completed', ...(location.state?.proforma?.id ? { proformaId: location.state.proforma.id } : {}), ...(cart.some(isCd) && cdRef.current ? { controlled: cdRef.current } : {}), ...(cart.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),
       ...(split ? { insurance: { insurerId: insured.insurer.id, insurer: insured.insurer.name, schemeId: insured.scheme.id, scheme: insured.scheme.name, memberNo: memberNo.trim(), share: split.insurer } } : {}), ...extra,
     };
@@ -717,7 +760,10 @@ export default function POS({ mode = 'retail' }) {
     setMomo(null);
     setSheet(false);
     clearSale();
-    if (db.settings.autoPrint) setTimeout(() => window.print(), 350);
+    // the receipt straight to the thermal printer (This device → Receipt printer), and the cash drawer opens on a cash sale
+    const cash = ptype === 'cash';
+    if (db.settings.autoPrint) setTimeout(() => printReceiptNow(sale, { cash }), 350);
+    else if (cash) openDrawer().catch((e) => toast(`Cash drawer: ${e.message}`, 'warn'));
     return true;
   };
 
@@ -894,7 +940,6 @@ export default function POS({ mode = 'retail' }) {
             )}
           </div>
           <CameraButton className="btn ghost big cam-btn" onClick={() => setCam(true)} />
-          {features.ai !== false && (can('pos.sell') || can('prescriptions')) && <button type="button" className="btn ghost big rx-scan-btn" title="Scan Prescription (Rx)" onClick={() => setRxScan(true)}><ScanText size={18} /><span>Scan Rx</span></button>}
         </div>
         <div className="chips-row" role="toolbar" aria-label="Filter medicines">
           {[['instock', 'In stock'], ['', 'All'], ['fav', `Favourites${favs.size ? ` · ${favs.size}` : ''}`]].map(([k, label]) => (
@@ -950,7 +995,7 @@ export default function POS({ mode = 'retail' }) {
             );
           })}
           {!results.length && (
-            <div className="cart-empty" style={{ gridColumn: '1/-1' }}><ScanBarcode size={36} /><span>{q ? `No medicines match “${q}”` : view === 'fav' ? 'No favourites yet: tap the star on a medicine to keep it here' : view === 'instock' ? 'Nothing in stock here yet' : 'No medicines here'}</span></div>
+            <div className="cart-empty" style={{ gridColumn: '1/-1' }}><ScanBarcode size={36} /><span>{q ? <>No medicines match “{q}”{q.trim().length > 2 && !/^\d{6,}$/.test(q.trim()) && <> · <button type="button" className="link-btn" onClick={() => noteMissed({ name: q.trim() })}>Customer asked for it? Note it</button></>}</> : view === 'fav' ? 'No favourites yet: tap the star on a medicine to keep it here' : view === 'instock' ? 'Nothing in stock here yet' : 'No medicines here'}</span></div>
           )}
         </div>
       {fkeys && !touch && <FKeyBar items={fkeyItems({ can, features, wholesale })} onGo={(to) => navigate(to)} onHide={() => { showFkeys(false); setFkeys(false); }}
@@ -1026,15 +1071,15 @@ export default function POS({ mode = 'retail' }) {
                 {l.allowExpired && <span className="badge safety-expired" title={`Expired stock, reason: ${l.expiredReason || '—'}`}><AlertTriangle size={11} aria-hidden="true" /> Expired stock · reason recorded</span>}
                 {Number(l.price) < (l.cost || 0) && <small className="text-danger below-cost"> below cost{can('reports') ? ` (${fmt(l.cost)})` : ''}</small>}
                 <small className="muted">
-                  {packsOf(l.id).length > 0 && packsOf(l.id).length <= 2 ? (
+                  {packsOf(l.id).length > 0 && packsOf(l.id).length <= 3 ? (
                     <span className="unit-toggle" role="radiogroup" aria-label={`Sell ${l.name} by`}>
-                      {[['', products.find((p) => p.id === l.id)?.unit || 'Unit'], ...packsOf(l.id).map((k) => [k.name, k.name])].map(([v, text]) => (
+                      {[...(looseOf(l.id) ? [['', products.find((p) => p.id === l.id)?.unit || 'Unit']] : []), ...packsOf(l.id).map((k) => [k.name, k.name])].map(([v, text]) => (
                         <button key={v || 'unit'} type="button" role="radio" data-value={v} aria-checked={(l.pack?.name || '') === v} className={(l.pack?.name || '') === v ? 'on' : ''} onClick={() => choosePack(l, v)}>{text}</button>
                       ))}
                     </span>
                   ) : packsOf(l.id).length > 0 && (
                     <select className="pack-select" value={l.pack?.name || ''} onChange={(e) => choosePack(l, e.target.value)} aria-label="Sell by">
-                      <option value="">{products.find((p) => p.id === l.id)?.unit || 'Unit'}</option>
+                      {looseOf(l.id) && <option value="">{products.find((p) => p.id === l.id)?.unit || 'Unit'}</option>}
                       {packsOf(l.id).map((k) => <option key={k.name} value={k.name}>{k.name} ({k.size})</option>)}
                     </select>
                   )}
@@ -1098,6 +1143,26 @@ export default function POS({ mode = 'retail' }) {
         <div className="pay-methods">
           {methods.map((m, i) => <button key={m.id} className={'chip pay-' + (m.type || 'other') + (payment === m.name ? ' active' : '')} onClick={() => setPayment(m.name)} title={i < 9 ? `Alt+${i + 1}` : undefined}>{m.name}{i < 9 && !touch && <kbd>{i + 1}</kbd>}</button>)}
         </div>
+        {ptype === 'split' && (
+          <div className="split-parts" data-testid="split-parts">
+            {parts.map((p, n) => (
+              <div key={p.key} className="row gap split-part">
+                <select aria-label={`Part ${n + 1} method`} value={p.method} onChange={(e) => setParts(parts.map((x) => (x.key === p.key ? { ...x, method: e.target.value } : x)))}>
+                  {methods.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                </select>
+                <MoneyInput aria-label={`Part ${n + 1} amount`} currency={db.settings.currency || ''} value={p.amount} onChange={(v) => setParts(parts.map((x) => (x.key === p.key ? { ...x, amount: v === '' ? '' : String(v) } : x)))} />
+                <button type="button" className="btn sm ghost" title="The rest of what is due" onClick={() => { const rest = Math.max(0, due - parts.filter((x) => x.key !== p.key).reduce((a, x) => a + (Number(x.amount) || 0), 0)); setParts(parts.map((x) => (x.key === p.key ? { ...x, amount: String(rest) } : x))); }}>Rest</button>
+                {parts.length > 2 && <button type="button" className="icon-btn sm" aria-label={`Remove part ${n + 1}`} onClick={() => setParts(parts.filter((x) => x.key !== p.key))}><X size={14} /></button>}
+              </div>
+            ))}
+            <div className="row between gap">
+              <button type="button" className="btn sm ghost" onClick={() => setParts([...parts, { key: uid(), method: methods.find((m) => !parts.some((x) => x.method === m.name))?.name || methods[0].name, amount: String(Math.max(0, due - partsGiven)) }])}><Plus size={14} />Add a part</button>
+              {settled?.ok
+                ? <span className="small">{settled.change > 0 ? <>Change <strong className="num">{fmt(settled.change)}</strong></> : 'Paid in full'}{settled.credit > 0 && <> · <span className="text-warn">on credit {fmt(settled.credit)}</span></>}</span>
+                : <span className="small text-warn">{partsGiven < due ? `Still due ${fmt(due - partsGiven)}` : settled?.error}</span>}
+            </div>
+          </div>
+        )}
         {(ptype === 'cash' || ptype === 'credit') && (
           <div className={'row between tender-row' + (tendered !== '' ? ' typing' : '')}>
             <label className="field grow"><span>{ptype === 'credit' ? 'Paid now (rest on credit)' : 'Amount tendered'}</span>
@@ -1110,6 +1175,7 @@ export default function POS({ mode = 'retail' }) {
         <div className="row gap pay-row">
           <button className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
           <button className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
+          {methods.length > 1 && <button type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
           <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={checkout} disabled={!cart.length} title="F9"><span>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}{!touch && (layout !== 'classic' || premium) && <small className="kbd-sub">[F9]</small>}</span></button>
         </div>
         </div>
@@ -1214,6 +1280,21 @@ export default function POS({ mode = 'retail' }) {
         );
       })()}
 
+      {slip && (
+        <Modal title={<><Printer size={18} /> Sales slip {slip.code}</>} onClose={() => setSlip(null)}>
+          <p className="muted small">The customer takes this slip to any counter at this branch. Typing or scanning {slip.code} in the till's search opens the sale there to charge it. Nothing is charged and no stock is taken until then.</p>
+          <div className={'receipt sale-slip print-area paper-' + (db.settings.paperWidth || 80)}>
+            <strong>{db.settings.name}</strong>
+            <div className="slip-code">{slip.code}</div>
+            <div className="small">Pay at any counter · {showDateTime(slip.at)}</div>
+            <table className="compact"><tbody>{slip.cart.map((l) => <tr key={l.id + (l.pack?.name || '')}><td>{l.name}</td><td className="num">× {l.qty}</td><td className="num">{fmt(l.price * l.qty)}</td></tr>)}</tbody></table>
+            <div className="row between"><strong>Total</strong><strong>{fmt(slip.cart.reduce((a, l) => a + l.price * l.qty, 0) - (Number(slip.discount) || 0))}</strong></div>
+            <div className="small">Not a receipt · prepared by {user.name}</div>
+          </div>
+          <div className="form-actions"><button className="btn ghost" onClick={() => setSlip(null)}>Close</button><button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print slip</button></div>
+        </Modal>
+      )}
+
       {subs && (
         <Modal title={<><Repeat size={18} /> {subs.p.name} is out of stock</>} onClose={() => setSubs(null)}>
           <p className="muted">In-stock alternatives with the same active ingredient:</p>
@@ -1225,6 +1306,7 @@ export default function POS({ mode = 'retail' }) {
               </button>
             ))}
           </div>
+          <div className="form-actions"><button type="button" className="btn ghost" onClick={() => { noteMissed({ productId: subs.p.id, name: subs.p.name }); setSubs(null); }}>None of these: note that the customer asked for it</button></div>
         </Modal>
       )}
 
@@ -1267,7 +1349,6 @@ export default function POS({ mode = 'retail' }) {
         </Modal>
       )}
 
-      {rxScan && <AiVisionScanner mode="prescription" onClose={() => setRxScan(false)} onConfirm={(r) => { stageLines(r.items.map((x) => ({ productId: x.productId, qty: x.qty, unit: x.unit })), r); if (r.patient && customerId === 'walk-in') toast(`Prescription for ${r.patient}: choose or add the client if you keep their records`, 'info'); }} />}
       {cam && (
         <CameraScanner title="Scan items into the sale" onClose={() => { setCam(false); focusSearch(); }} onCode={(code) => {
           const g = parseGs1(code);
@@ -1328,8 +1409,8 @@ export default function POS({ mode = 'retail' }) {
           {!done.proforma && !done.reprint && (
             <div className="sale-done-banner no-print" role="status">
               <CheckCircle2 size={22} aria-hidden="true" />
-              <span className="grow"><strong>{done.training ? 'Practice sale done' : 'Sale complete'}</strong> · {done.training ? 'nothing was saved' : `Receipt ${done.number}`}{done.payment === 'Cash' && done.tendered > done.total ? <> · change <b className="num">{fmt(done.tendered - done.total)}</b></> : null}</span>
-              <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
+              <span className="grow"><strong>{done.training ? 'Practice sale done' : 'Sale complete'}</strong> · {done.training ? 'nothing was saved' : `Receipt ${done.number}`}{done.payment === 'Cash' && done.tendered > done.total ? <> · change <b className="num">{fmt(done.tendered - done.total)}</b></> : done.payment === SPLIT && done.tendered > done.paid ? <> · change <b className="num">{fmt(done.tendered - done.paid)}</b></> : null}</span>
+              <button className="btn primary" onClick={() => printReceiptNow(done)}><Printer size={16} />Print</button>
               <button className="btn ghost" autoFocus onClick={() => { setDone(null); focusSearch(); }}>New sale</button>
             </div>
           )}
@@ -1339,7 +1420,7 @@ export default function POS({ mode = 'retail' }) {
           <div className="form-actions no-print">
             {(done.proforma || done.reprint) && <button className="btn ghost" onClick={() => { setDone(null); focusSearch(); }}>New sale</button>}
             <ReceiptPdfButton sale={done} />
-            {(done.proforma || done.reprint) && <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>}
+            {(done.proforma || done.reprint) && <button className="btn primary" onClick={() => printReceiptNow(done)}><Printer size={16} />Print</button>}
           </div>
         </Modal>
       )}

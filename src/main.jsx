@@ -1,4 +1,5 @@
 import { startWebPolicy } from './webpolicy.js';
+import { startHoverTips } from './hovertips.js';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/inter';
@@ -26,6 +27,7 @@ import './styles/cleanup.css'; // the 1.16.0 clean-up
 import './styles/os-styles.css'; // the 1.17.0 Linux and Apple styles and the Terminal theme
 import './styles/gradients.css';
 import './styles/behaviour.css'; // last: the 1.17.0 gradient choices, then the 1.18.0 behaviours
+import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tables (last)
 import { applyTheme, startupTheme, savedAccent } from './themes.js';
 import { applyStyle, savedStyle } from './surface.js';
 import { applyBehaviour } from './behaviour.js';
@@ -51,6 +53,7 @@ import { startCrashReports, reportError, flush } from './crash.js';
 
 // The web version is online only and keeps nothing on the computer (src/webpolicy.js); runs before anything reads storage
 startWebPolicy();
+startHoverTips(); // every control says what it does on mouse hover (src/hovertips.js)
 
 // Pharmacy web addresses are /<pharmacy> with no trailing slash; drop a stray one for a clean URL.
 // (Kept here rather than as an inline <script> in index.html so the web Content-Security-Policy can forbid inline scripts.)

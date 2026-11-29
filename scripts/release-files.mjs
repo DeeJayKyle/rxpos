@@ -70,7 +70,9 @@ export function writeReleaseFiles(dist, info, version) {
   fs.rmSync(path.join(dist, 'updates'), { recursive: true, force: true });
   // Cloudflare Pages settings files (_headers, _redirects, _routes.json …) are read by the host and never served as
   // files: listing them made every Windows update fail ("_headers arrived damaged", the site's page came back instead)
-  const names = walk(dist).filter((f) => f !== 'version.json' && !f.startsWith('updates/') && !/^_[^/]*$/.test(f)).sort();
+  // videos/ holds the website's how-to clips (public/videos, scripts/record-site-videos.mjs): the website serves them,
+  // the apps never need them, so they stay out of the app updates
+  const names = walk(dist).filter((f) => f !== 'version.json' && !f.startsWith('updates/') && !f.startsWith('videos/') && !/^_[^/]*$/.test(f)).sort();
   const files = names.map((name) => { const data = fs.readFileSync(path.join(dist, name)); return { path: name, size: data.length, sha256: sha256(data), data }; });
   const archive = zip(files.map((f) => ({ name: f.path, data: f.data })));
   const zipName = `updates/web-${info.build}.zip`;

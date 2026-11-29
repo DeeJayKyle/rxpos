@@ -1,6 +1,7 @@
+import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.js';
 import { useEffect, useState, useRef } from 'react';
-import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, MapPin, Search, Thermometer, RefreshCw } from 'lucide-react';
-import { useStore, useSyncState, uid, audit, downloadFile, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
+import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LockKeyhole, MapPin, Search, Thermometer, RefreshCw } from 'lucide-react';
+import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.jsx';
@@ -15,6 +16,7 @@ import { pharmacyDefaults, validatePharmacyDefaults } from '../pharmacy-settings
 import { Updates } from './Device.jsx';
 import ReportEmails from './ReportEmails.jsx';
 import { showDateTime } from '../showdate.js';
+import { IDLE_LOCK_CHOICES } from '../behaviour.js';
 
 export default function Settings() {
   const { syncStatus } = useSyncState();
@@ -45,7 +47,8 @@ export default function Settings() {
     const num = (k, d = 0) => (s[k] === '' || s[k] == null ? d : Number(s[k]) || 0);
     const next = { ...s, taxRate: num('taxRate'), decimals: num('decimals'), retailMarkup: num('retailMarkup', 50), wholesaleMarkup: num('wholesaleMarkup', 25), priceRound: num('priceRound'), minMargin: num('minMargin', 20),
       expiryWarnDays: num('expiryWarnDays', 90), paperWidth: num('paperWidth', 80), leadDays: num('leadDays', 7), coverDays: num('coverDays', 30), deadDays: num('deadDays', 90),
-      idleMinutes: num('idleMinutes', 3), quietFrom: num('quietFrom', 21), quietTo: num('quietTo', 7) };
+      idleMinutes: num('idleMinutes', 0), quietFrom: num('quietFrom', 21), quietTo: num('quietTo', 7),
+      ...(s.idleLock != null && s.idleLock !== '' ? { idleLock: Number(s.idleLock) } : {}) };
     try {
       await saveSettings(tab === 'general' ? { ...db.settings, ...validatePharmacyDefaults(next) } : next);
       if (tab !== 'general') await update((d) => audit(d, user, 'Settings changed', tab, branchId));
@@ -169,6 +172,8 @@ export default function Settings() {
         <form className="card" onSubmit={submitSettings}>
           <h3><Printer size={18} />Receipts, expiry & reordering</h3>
           <div className="form-grid">
+            {/* 1.22.0: the Brand colour theme (the theme menu in the top bar) takes this colour on every device */}
+            <label className="field"><span>Brand colour (the Brand colour theme)</span><input type="color" value={/^#[0-9a-f]{6}$/i.test(s.brandColor || '') ? s.brandColor : '#16a34a'} onChange={(e) => setS({ ...s, brandColor: e.target.value })} /></label>
             <label className="field"><span>Receipt printer paper</span>
               <select value={s.paperWidth || 80} onChange={(e) => setS({ ...s, paperWidth: Number(e.target.value) })}><option value={80}>80 mm thermal</option><option value={58}>58 mm thermal</option><option value={210}>A4 / normal printer</option></select>
             </label>
@@ -176,6 +181,21 @@ export default function Settings() {
             <label className="field check"><input type="checkbox" checked={!!s.blindCashUp} onChange={(e) => setS({ ...s, blindCashUp: e.target.checked })} /><span>Blind cash-up: staff count the cash before they see what the drawer should hold<Help text={HELP.blind} /></span></label>
             <label className="field"><span>Refunds above this need a manager (0 = never)<Help text={HELP.refundApprove} /></span>
               <input type="number" min="0" step="1000" value={s.refundApproveAbove ?? 100000} onChange={(e) => setS({ ...s, refundApproveAbove: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            {/* stock review (27 Nov 2026, src/stockcontrol.js) */}
+            <h4 className="full">Stock controls</h4>
+            <label className="field"><span>One stock change losing more than this needs a manager, and the owner is told (0 = never)</span>
+              <input type="number" min="0" step="1000" value={s.stockLossLimit ?? LOSS_LIMIT} onChange={(e) => setS({ ...s, stockLossLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <label className="field"><span>Tell the owner when a day's stock losses by hand pass (0 = never)</span>
+              <input type="number" min="0" step="10000" value={s.stockLossDayLimit ?? LOSS_DAY_LIMIT} onChange={(e) => setS({ ...s, stockLossDayLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <label className="field"><span>Remind when no delivery is recorded for this many days (0 = never)</span>
+              <input type="number" min="0" step="1" value={s.deliveryGapDays ?? DELIVERY_GAP_DAYS} onChange={(e) => setS({ ...s, deliveryGapDays: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
+            <label className="field"><span>Staff commission on their sales, % (0 = none; Reports → By staff)</span>
+              <input type="number" min="0" max="50" step="0.5" value={s.commissionPct ?? 0} onChange={(e) => setS({ ...s, commissionPct: Math.min(50, Math.max(0, Number(e.target.value) || 0)) })} /></label>
+            <label className="field"><span>Weekly order day (a reminder on the dashboard to draft the orders)</span>
+              <select value={s.orderDay ?? ''} onChange={(e) => setS({ ...s, orderDay: e.target.value === '' ? '' : Number(e.target.value) })}>
+                <option value="">No weekly reminder</option>
+                {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option key={d} value={i}>{d}</option>)}
+              </select></label>
             {field('receiptFooter', 'Receipt footer message')}
             <label className="field"><span>Add Stock receives medicines with packs in</span>
               <select value={s.receiveUnit || 'pack'} onChange={(e) => setS({ ...s, receiveUnit: e.target.value })}><option value="pack">Packs (the largest pack, e.g. boxes)</option><option value="unit">Single units</option></select>
@@ -211,7 +231,7 @@ export default function Settings() {
           <p className="muted small">Placeholders: {'{name} {pharmacy} {medicine} {date} {amount}'}. Keep SMS under 160 characters to pay for one message.</p>
           <label className="field full"><span>Refill reminder</span><textarea rows={3} value={s.smsRefill || ''} onChange={(e) => setS({ ...s, smsRefill: e.target.value })} /><small className="muted">{(s.smsRefill || '').length} characters</small></label>
           <label className="field full"><span>Payment reminder</span><textarea rows={3} value={s.smsDebt || ''} onChange={(e) => setS({ ...s, smsDebt: e.target.value })} /><small className="muted">{(s.smsDebt || '').length} characters</small></label>
-          <h3 style={{ marginTop: 18 }}>Password recovery & client details</h3>
+          <h3 className="mt-4">Password recovery & client details</h3>
           <div className="form-grid">
             <label className="field"><span>Administrator's WhatsApp (staff who forget their password message this number)</span><input inputMode="tel" placeholder="07XX XXX XXX" value={s.adminWhatsApp || ''} onChange={(e) => setS({ ...s, adminWhatsApp: e.target.value })} /></label>
             <label className="field"><span>Client details at the POS</span>
@@ -225,13 +245,27 @@ export default function Settings() {
         </form>
       )}
 
+      {tab === 'alerts' && (
+        <form className="card" onSubmit={submitSettings} data-setting="till-lock">
+          <h3><LockKeyhole size={18} />Till lock</h3>
+          <div className="form-grid">
+            <label className="field"><span>Lock the till by itself when nobody uses it</span>
+              <select value={String(s.idleLock ?? 5)} onChange={(e) => setS({ ...s, idleLock: Number(e.target.value) })}>
+                {IDLE_LOCK_CHOICES.map(([m, l]) => <option key={m} value={m}>{l}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="muted small">For every device of the pharmacy. The person opens it again with their quick PIN or password; the sale behind it waits. Off: the till never locks by itself (Ctrl+Shift+L still locks it). A device can pick its own time in Control Centre unless this is Off.</p>
+          <div className="form-actions"><button className="btn primary">Save</button></div>
+        </form>
+      )}
       {tab === 'alerts' && <DailySummary s={s} setS={setS} onSave={submitSettings} />}
       {tab === 'alerts' && <ReportEmails />}
       {tab === 'alerts' && (
         <form className="card" onSubmit={submitSettings}>
           <h3><BellRing size={18} />Idle promotions & reminders</h3>
           <div className="form-grid">
-            {features.promos !== false && <label className="field"><span>Show product promotions after the app is idle for (minutes, 0 = never)</span><input type="number" min="0" step="0.5" value={s.idleMinutes ?? 3} onChange={(e) => setS({ ...s, idleMinutes: e.target.value })} /></label>}
+            {features.promos !== false && <label className="field"><span>Show product promotions after the app is idle for (minutes, 0 = never)</span><input type="number" min="0" step="0.5" value={s.idleMinutes ?? 0} onChange={(e) => setS({ ...s, idleMinutes: e.target.value })} /></label>}
             {features.hourly !== false && <>
               <label className="field check"><input type="checkbox" checked={s.hourlyChime !== false} onChange={(e) => setS({ ...s, hourlyChime: e.target.checked })} /><span>Hourly time reminder with today's to-dos</span></label>
               <label className="field check"><input type="checkbox" checked={s.hourlySound !== false} onChange={(e) => setS({ ...s, hourlySound: e.target.checked })} /><span>Play a soft chime</span></label>
@@ -246,7 +280,7 @@ export default function Settings() {
               {Notification.permission === 'default' && <> · <button type="button" className="link-btn" onClick={() => Notification.requestPermission().then(() => setS({ ...s }))}>Turn on</button></>}</p>
           )}
           {features.weather !== false && <>
-            <h3 style={{ marginTop: 18 }}><MapPin size={18} />Weather location</h3>
+            <h3 className="mt-4"><MapPin size={18} />Weather location</h3>
             <label className="field"><span>Weather location</span>
               <select value={s.weatherMode || 'device'} onChange={(e) => setS({ ...s, weatherMode: e.target.value })}>
                 <option value="device">Where each device is (GPS, or its internet connection)</option>
@@ -258,7 +292,7 @@ export default function Settings() {
               <button type="button" className="btn ghost" onClick={findPlace}><Search size={16} />Find</button>
             </div>
             {places && <div className="picker-list">{places.map((p) => <button type="button" key={p.name + p.lat} onClick={() => { setS({ ...s, weatherPlace: p }); setPlaces(null); setPlaceQ(''); }}>{p.name}</button>)}{!places.length && <span className="muted small">No place found</span>}</div>}</div>}
-            <h3 style={{ marginTop: 18 }}><Thermometer size={18} />Storage limits</h3>
+            <h3 className="mt-4"><Thermometer size={18} />Storage limits</h3>
             <div className="form-grid">
               <label className="field"><span>Room: lowest (°C)</span><input type="number" value={s.roomMin ?? lim.roomMin} onChange={(e) => setS({ ...s, roomMin: e.target.value })} /></label>
               <label className="field"><span>Room: highest (°C)</span><input type="number" value={s.roomMax ?? lim.roomMax} onChange={(e) => setS({ ...s, roomMax: e.target.value })} /></label>
@@ -293,7 +327,7 @@ export default function Settings() {
                 ))}
               </tbody>
             </table>
-            <div className="row gap" style={{ marginTop: 10 }}>
+            <div className="row gap mt-3">
               <button type="button" className="btn sm ghost" onClick={() => setMethods([...methods, { id: uid(), name: '', type: 'other' }])}><Plus size={14} />Add payment method</button>
               <button type="button" className="btn sm ghost" onClick={() => setMethods(DEFAULT_PAYMENT_METHODS)}><RotateCcw size={14} />Defaults</button>
             </div>
@@ -340,6 +374,7 @@ export default function Settings() {
           {can('settings.manage') && syncCfg?.url && <DailyStockSheet syncCfg={syncCfg} />}
         </div>
       )}
+      {tab === 'backup' && can('reports') && <YourData />}
         </div>
       </div>
     </div>
@@ -351,13 +386,19 @@ export default function Settings() {
 function DailySummary({ s, setS, onSave }) {
   const { syncCfg, can } = useStore();
   const [preview, setPreview] = useState(null);
+  const [smsPreview, setSmsPreview] = useState('');
   const [busy, setBusy] = useState('');
   const run = async (send) => {
     setBusy(send ? 'send' : 'preview');
     try {
       const r = await daySummary(syncCfg, send);
       setPreview(r.text);
-      if (send) toast(r.sent ? `Summary emailed to ${r.sent} address${r.sent > 1 ? 'es' : ''}` : r.error || 'Add an email address first, then save', r.sent ? 'success' : 'warn');
+      setSmsPreview(r.smsText || '');
+      if (send) {
+        const done = [r.sent && `emailed to ${r.sent} address${r.sent > 1 ? 'es' : ''}`, r.smsSent && `sent by SMS to ${r.smsSent} phone${r.smsSent > 1 ? 's' : ''}`].filter(Boolean);
+        const why = [r.error, r.smsError].filter(Boolean).join('; ');
+        toast(done.length ? `Summary ${done.join(' and ')}${why ? ` (${why})` : ''}` : why || 'Add an email address or a phone number first, then save', done.length ? 'success' : 'warn');
+      }
     } catch (e) { toast(e.message, 'error'); }
     finally { setBusy(''); }
   };
@@ -365,17 +406,20 @@ function DailySummary({ s, setS, onSave }) {
   return (
     <form className="card" onSubmit={onSave}>
       <h3><MessageSquareText size={18} />Daily summary for the owner</h3>
-      <p className="muted small">Every evening at 9 pm: the day's sales and how they were paid, profit, expenses, refunds, each branch, best sellers, and stock expiring or running low.</p>
+      <p className="muted small">Every evening at 9 pm: the day's sales and how they were paid, profit, expenses, refunds, each branch, best sellers, and stock expiring or running low. By email in full, and by SMS in short if you add phones. WhatsApp: preview it and tap Share on WhatsApp.</p>
       <div className="form-grid">
         <label className="field full"><span>Email it to (up to 5 addresses, separated by commas)</span><input type="text" inputMode="email" value={s.summaryEmails || ''} onChange={(e) => setS({ ...s, summaryEmails: e.target.value })} placeholder="owner@example.com" /></label>
+        <label className="field full"><span>And send it by SMS to (up to 3 phones, separated by commas; uses this pharmacy&apos;s SMS account)</span><input type="text" inputMode="tel" value={s.summaryPhones || ''} onChange={(e) => setS({ ...s, summaryPhones: e.target.value })} placeholder="0772 123 456" /></label>
+        <label className="field check full"><input type="checkbox" checked={!!s.morningLowStock} onChange={(e) => setS({ ...s, morningLowStock: e.target.checked })} /><span>Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)</span></label>
       </div>
       <div className="row gap">
         <button className="btn primary">Save</button>
         <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(false)}>{busy === 'preview' ? 'Loading…' : "Preview today's summary"}</button>
-        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Email it now'}</button>
+        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Send it now'}</button>
         {preview && <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(preview)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
       </div>
       {preview && <pre className="summary-preview">{preview}</pre>}
+      {smsPreview && <p className="muted small">The SMS reads: <q>{smsPreview}</q> ({smsPreview.length} characters)</p>}
     </form>
   );
 }
@@ -393,18 +437,40 @@ function DailyStockSheet({ syncCfg }) {
     try { setLink((await dailyStockLink(syncCfg, true)).url); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   };
   return (
-    <div className="card" style={{ marginTop: 16 }}>
+    <div className="card mt-4">
       <h3><Sheet size={18} />Daily stock sheet (Google Sheets)</h3>
       <p className="muted small">Every day&apos;s sales, opening and closing stock value, purchases (stock added at cost), cost of stock sold, profit and expenses, worked out by the cloud from all your devices. Paste the formula into an empty tab of your Google Sheet: it refreshes by itself, and a day corrects itself if a till sends its sales late. Anyone who can open the sheet can read these daily totals (nothing else).</p>
       {link === undefined ? <p className="muted small">Loading…</p> : link ? (
         <>
-          <code className="small" style={{ display: 'block', wordBreak: 'break-all', margin: '8px 0' }}>{formula}</code>
+          <code className="small break-all">{formula}</code>
           <div className="row gap">
             <button type="button" className="btn primary" onClick={() => copy(formula, 'Formula')}><Copy size={16} />Copy formula</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={renew}><RefreshCw size={16} />Make a new link</button>
           </div>
         </>
       ) : <button type="button" className="btn primary" disabled={busy} onClick={renew}><Sheet size={16} />Create the link</button>}
+    </div>
+  );
+}
+
+/** Your data (27 Nov 2026, from the SmarterPOS review): every main list as a spreadsheet (CSV opens in Excel), any time.
+ *  Reads what this device holds; changes nothing. */
+const DATA_LISTS = [['products', 'Medicines'], ['batches', 'Batches'], ['movements', 'Stock movements'], ['sales', 'Sales'], ['purchases', 'Deliveries'],
+  ['customers', 'Customers'], ['suppliers', 'Suppliers'], ['prescriptions', 'Prescriptions'], ['expenses', 'Expenses'], ['transfers', 'Transfers'], ['missedSales', 'Asked for, none in stock']];
+export const flatRow = (r) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]));
+function YourData() {
+  const { db, products } = useStore();
+  const stockOf = new Map(products.map((p) => [p.id, p.stock]));
+  const rowsOf = (t) => (db[t] || []).map((r) => flatRow(t === 'products' ? { ...r, stockHere: stockOf.get(r.id) ?? '' } : r));
+  return (
+    <div className="card your-data">
+      <h3><Sheet size={18} />Your data, as spreadsheets</h3>
+      <p className="muted">Your pharmacy's records belong to you. Download any list as a CSV file that opens in Excel, as often as you like. The backup above keeps everything in one file.</p>
+      <div className="row gap wrap">
+        {DATA_LISTS.map(([t, label]) => (
+          <button key={t} type="button" className="btn sm ghost" disabled={!(db[t] || []).length} onClick={() => downloadFile(`rxpos-${t}-${today()}.csv`, toCSV(rowsOf(t)), 'text/csv')}>{label} ({(db[t] || []).length})</button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -21,7 +21,7 @@ export const PAGE_INFO = {
   '/expense-categories': 'How expenses are grouped', '/banks': 'Accounts and mobile money', '/bank-tx': 'Deposits and withdrawals', '/loans': 'Borrowed and lent',
   '/debtors': 'Who owes you', '/creditors': 'Who you owe', '/cash-book': 'Every shilling in and out', '/payroll': 'Salaries and attendance',
   '/weekly': 'The week at a glance', '/reports': 'Sales, profit, stock', '/users': 'Staff and permissions', '/settings': 'Pharmacy settings',
-  '/audit': 'Who did what', '/device': 'This device, updates',
+  '/audit': 'Who did what', '/device': 'This device, updates', '/help': 'WhatsApp support, questions',
 };
 
 /**

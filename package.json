@@ -1,7 +1,7 @@
 {
   "name": "rxpos",
   "productName": "RxPOS",
-  "version": "1.21.0",
+  "version": "1.29.0",
   "description": "RxPOS - pharmacy point of sale and inventory management",
   "author": "RxPOS",
   "license": "MIT",
@@ -57,6 +57,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.13.0",
     "puppeteer-core": "25.12.0",
+    "rxpos-printer": "file:plugins/rxpos-printer",
     "typescript": "5.6.3",
     "vite": "5.4.8",
     "wrangler": "4.142.0"
@@ -70,6 +71,7 @@
     "files": [
       "dist/**/*",
       "!dist/updates/**",
+      "!dist/videos/**",
       "electron/**/*",
       "server/**/*",
       "build/icon.png",

@@ -5,18 +5,28 @@ const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PA
 
 check('all themes allowed: light → Mint Teal', paletteFor('light') === 'mint-teal');
 check('all themes allowed: dark → RxPOS Navy Teal', paletteFor('dark') === 'navy-teal');
-check('without the defaults: the first palette of that base', paletteFor('light', THEMES.filter((t) => t.id !== 'mint-teal')) === 'electric-blue' && paletteFor('dark', THEMES.filter((t) => t.id !== 'navy-teal')) === 'midnight-blue');
+check('without the defaults: the first palette of that base', paletteFor('light', THEMES.filter((t) => t.id !== 'mint-teal')) === 'pharmacy-blue' && paletteFor('dark', THEMES.filter((t) => t.id !== 'navy-teal')) === 'midnight-blue');
 // 1.16.0 (the owner's clean-up): light themes on a near-white page with a breath of their soft colour
 check('Navy Teal: the navy page, teal actions; Mint Teal: white cards on a near-white mint page', (() => { const o = themeVars(THEMES.find((t) => t.id === 'navy-teal')), d = themeVars(THEMES.find((t) => t.id === 'mint-teal')); return o['--bg'] === '#0a2233' && o['--primary'] === '#14b8a6' && d['--bg'] === '#ecf5f5' && d['--surface'] === '#ffffff' && d['--primary'] === '#0f8a8a'; })());
 check('light pages are near white (1.16.0)', THEMES.filter((t) => t.base === 'light').every((t) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(themeVars(t)['--bg'].slice(i, i + 2), 16)); return Math.min(r, g, b) >= 0xd8; }));
-const restricted = allowedThemes({ themes: ['tokyo-night', 'mint', 'clinic-blue'] }); // retired ids: navy-teal, emerald-mint, sky-blue
-check('restricted: light prefers the owner\'s default when it is light (a retired id counts as its replacement)', paletteFor('light', restricted, 'mint') === 'emerald-mint');
-check('restricted: light falls back to the first allowed light palette', paletteFor('light', restricted) === 'sky-blue');
-check('restricted: dark → the only allowed dark palette', paletteFor('dark', restricted, 'mint') === 'navy-teal');
-// 1.17.0: an owner's light themes bring their dark twins, so Dark has one of them rather than falling back to a light one
-check('only light themes allowed: Dark takes the first one\'s dark twin', paletteFor('dark', allowedThemes({ themes: ['mint', 'clinic-blue', 'sunrise'] })) === 'sky-blue-dark');
-check('a merged look-alike opens as the theme it joined (Forest Green → Pharmacy Green, Amber Gold → Pharmacy Amber)', themeById('forest-green').id === 'pharmacy-green' && themeById('amber-gold').id === 'pharmacy-amber' && themeById('lavender').id === 'royal-purple');
-check('the 31 themes in 7 sets of 3 to 7, each one in a group; every dark theme in Dark or Multi-colour (1.17.0: look-alikes merged)', THEMES.length === 31 && THEME_GROUPS.length === 7 && THEME_GROUPS.every((g) => { const n = THEMES.filter((t) => t.group === g).length; return n >= 3 && n <= 9; }) && THEMES.every((t) => THEME_GROUPS.includes(t.group)) && THEMES.filter((t) => t.group === 'Dark').every((t) => t.base === 'dark') && THEMES.filter((t) => t.base === 'dark').length === 9 && THEMES.filter((t) => t.base === 'dark').every((t) => ['Dark', 'Multi-colour'].includes(t.group)));
+const restricted = allowedThemes({ themes: ['high-contrast', 'tokyo-night'] }); // a retired id counts as its replacement (Dark)
+check('restricted: light falls back to the first allowed light palette', paletteFor('light', restricted) === 'high-contrast');
+check('restricted: dark → the only allowed dark palette (a retired id counts as its replacement)', paletteFor('dark', restricted) === 'navy-teal');
+// an owner's light themes bring their dark twins, so Dark has one of them rather than falling back to a light one
+check('only light themes allowed: Dark takes the first one\'s dark twin', paletteFor('dark', allowedThemes({ themes: ['high-contrast', 'brand'] })) === 'high-contrast-dark');
+check('a retired theme opens as the closest kept one, its dark twin as that one\'s twin; the 1.22.1 look-alikes are themes again (1.28.0)', themeById('forest-green').id === 'pharmacy-green' && themeById('amber-gold').id === 'pharmacy-amber' && themeById('dark-forest').id === 'pharmacy-night' && themeById('sage-emerald-dark').id === 'emerald-mint-dark' && themeById('cobalt-amber').id === 'pharmacy-blue' && ['pharmacy-amber', 'terminal', 'emerald-mint', 'electric-blue', 'neon-indigo', 'charcoal-lime'].every((id) => themeById(id).id === id));
+check('themes in the colour families again (1.28.0, as 1.17.0), each theme in one', THEME_GROUPS.join() === 'Blues,Greens & Teals,Purples,Warm,Neutral & Lime,Dark,Multi-colour' && THEMES.every((t) => THEME_GROUPS.includes(t.group)) && THEME_GROUPS.every((g) => THEMES.some((t) => t.group === g)));
+check('the plain four stay: Light, Dark, High contrast and Brand colour', ['mint-teal:Light', 'navy-teal:Dark', 'high-contrast:High contrast', 'brand:Brand colour'].every((x) => { const [id, n] = x.split(':'); return themeById(id).id === id && themeById(id).name === n; }));
+check('the Dark family is all dark themes', THEMES.filter((t) => t.group === 'Dark').every((t) => t.base === 'dark'));
+{ const near = []; for (const g of THEME_GROUPS) { const ts = THEMES.filter((t) => t.group === g); for (const a of ts) for (const b of ts) if (a.id < b.id && a.base === b.base && contrast(a.c.primary, b.c.primary) < 1.06 && contrast(a.c.bg, b.c.bg) < 1.06 && contrast(a.c.sidebar, b.c.sidebar) < 1.06) near.push(a.id + '~' + b.id); }
+  check('no near-duplicates within a group', near.length === 0, near.join(', ')); }
+{
+  const { setBrandColor } = await import('../src/themes.js');
+  setBrandColor('#7c3aed');
+  const ok = themeVars(themeById('brand'))['--primary'] === '#7c3aed' && themeById('brand-dark').c.primary === '#7c3aed';
+  setBrandColor('not a colour');
+  check('the Brand colour theme takes the pharmacy\'s colour (and its dark twin); a bad colour falls back to green', ok && themeById('brand').c.primary === '#16a34a');
+}
 // the Pharmacy themes (19 Nov 2026): one glossy theme in every set, its figure cards, banner and menu readable (AA)
 {
   const glossy = THEMES.filter((t) => t.glossy);
@@ -33,9 +43,9 @@ check('the 31 themes in 7 sets of 3 to 7, each one in a group; every dark theme 
     if (contrast(v['--chart-line'], v['--surface']) < 4.5) bad.push(`${t.id} chart line / badge words`);
   }
   check('every theme: the figure cards, the welcome banner, the menu and the chart\'s count line read at AA', bad.length === 0, bad.join(', '));
-  check('the palettes keep their own colours: a second series, the card, the ink and Royal Iris\'s yellow pill', (() => { const v = (id) => themeVars(themeById(id)); return v('alabaster-indigo-coral')['--viz-2'] === '#ff4d6b' && v('terminal')['--surface'] === '#0a120a' && v('sandstone-terracotta')['--text'] === '#292524' && v('royal-iris-butter')['--pill'] === '#fff275' && v('cool-crisp')['--hue-8'] === undefined && v('vibrant-neon')['--viz-1'] === '#22d3ee'; })());
+  check('High contrast: black words on a white page', (() => { const v = themeVars(themeById('high-contrast')); return v['--text'] === '#000000' && v['--bg'] === '#ffffff' && contrast(v['--text'], v['--bg']) >= 20; })());
 }
-check('every retired id resolves to a kept theme (saved preferences keep working)', Object.entries(RETIRED).every(([o, n]) => !THEMES.some((t) => t.id === o) && themeById(o).id === n) && themeById('daylight-clinical').id === 'mint-teal' && themeById('midnight-pro').id === 'navy-teal' && themeById('oled').id === 'navy-teal');
+check('every retired id resolves to a kept theme (saved preferences keep working)', Object.keys(RETIRED).every((o) => !THEMES.some((t) => t.id === o) && THEMES.some((t) => t.id === themeById(o).id)) && themeById('daylight-clinical').id === 'mint-teal' && themeById('midnight-pro').id === 'navy-teal' && themeById('oled').id === 'navy-teal');
 check('every theme is flat (no page gradient)', THEMES.every((t) => themeVars(t)['--bg-grad'] === 'none'));
 
 // only the 15 themes (the owner's choice, 17 Nov 2026): no accent presets; a saved one changes nothing
@@ -76,8 +86,8 @@ check('every menu reads (its text on the menu colour ≥ 4.5:1)', THEMES.every((
 {
   const { THEME_TWINS, twinFor } = await import('../src/themes.js');
   check('a dark twin for every light theme, each dark, in its theme\'s set and not in the list', THEME_TWINS.length === THEMES.filter((t) => t.base === 'light').length && THEME_TWINS.every((t) => t.base === 'dark' && THEMES.find((x) => x.id === t.twinOf)?.group === t.group && !THEMES.includes(t)));
-  check('Dark keeps the theme (Pharmacy Green → its twin), Light comes back; a dark theme has no twin', twinFor('pharmacy-green', 'dark') === 'pharmacy-green-dark' && twinFor('pharmacy-green-dark', 'light') === 'pharmacy-green' && twinFor('navy-teal', 'light') === '');
-  check('a twin keeps its theme\'s brand colour', themeVars(themeById('pharmacy-green-dark'))['--primary'] === themeVars(themeById('pharmacy-green'))['--primary']);
+  check('Dark keeps the theme (Brand colour → its twin), Light comes back; a dark theme has no twin', twinFor('brand', 'dark') === 'brand-dark' && twinFor('brand-dark', 'light') === 'brand' && twinFor('navy-teal', 'light') === '');
+  check('a twin keeps its theme\'s brand colour', themeVars(themeById('brand-dark'))['--primary'] === themeVars(themeById('brand'))['--primary']);
   const bad = [];
   for (const t of THEME_TWINS) {
     const v = themeVars(t);

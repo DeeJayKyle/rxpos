@@ -1,8 +1,8 @@
-import { useState, useMemo, useRef } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { Download, Barcode as BarcodeIcon, SlidersHorizontal, Save, Undo2, Pencil, ScrollText, Boxes, Tag, Wand2 } from 'lucide-react';
-import { CrudPage, Tabs, Modal, SearchBox, Empty, PdfButton, FilterChips, ExportMenu } from '../ui.jsx';
-import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, MAIN_BRANCH, putMany } from '../store.jsx';
+import { useState, useMemo, useRef, useEffect } from 'react';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { Download, Barcode as BarcodeIcon, SlidersHorizontal, Save, Undo2, Pencil, ScrollText, Boxes, Tag, Wand2, AlertTriangle } from 'lucide-react';
+import { CrudPage, Tabs, Modal, SearchBox, Empty, PdfButton, FilterChips, ExportMenu, useSort } from '../ui.jsx';
+import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, MAIN_BRANCH, putMany, now } from '../store.jsx';
 import { ask, askText, toast } from '../feedback.jsx';
 import { formatQty } from '../money.js';
 import { removalSplit } from '../fefo.js';
@@ -11,7 +11,8 @@ import { useHoverCard, useListControls } from '../listcontrols.jsx';
 import { HELP } from '../forms.jsx';
 import ExpiryCalendar from '../components/ExpiryCalendar.jsx';
 import { deviceSettings, setDevice } from '../device.js';
-import { useLoadMore, useColumns, BulkBar, useWide, DetailsPane, HealthBar } from '../tablekit.jsx';
+import { useLoadMore, useColumns, ColTh, BulkBar, useWide, DetailsPane, HealthBar } from '../tablekit.jsx';
+import { DataTable } from '../datatable.jsx';
 import { ProductArt } from '../idleart.jsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.jsx';
 import { BranchStockList } from '../components/BranchStock.jsx';
@@ -19,6 +20,10 @@ import { dateLocale } from '../showdate.js';
 import { DateInput } from '../fields.jsx';
 import NameCheck from '../components/NameCheck.jsx';
 import { usePageMenu } from '../pagemenu.js';
+import { packsOf, soldLoose, unitPresets, unitChange } from '../packs.js';
+import { packSlip, packText, lotChange } from '../stockcount.js';
+import { useManagerApproval, useApprovalBox, ReasonFields } from '../components/ManagerApproval.jsx';
+import { lossLimit, lossOf, needsApproval, reasonReady, reasonNote, adjustmentBurst, BURST_ADJUSTMENTS } from '../stockcontrol.js';
 
 const expiryClass = (expiry, warn) => {
   if (!expiry) return '';
@@ -101,7 +106,8 @@ export function MedicineList() {
     { key: 'category', label: 'Category / class' },
     { key: 'form', label: 'Formulation', type: 'select', options: db.formulations.map((f) => f.name) },
     { key: 'strength', label: 'Strength' },
-    { key: 'unit', label: 'Selling unit', type: 'select', options: UNITS },
+    // the unit stock is counted in; once there is stock, a different unit converts it (Selling units → Change unit of issue)
+    { key: 'unit', label: 'Stock unit (smallest sold)', type: 'select', options: UNITS, validate: (v, r) => { const was = products.find((x) => x.id === r.id); return was && was.unit && v !== was.unit && (was.totalStock || 0) !== 0 ? `${was.name} has stock counted in ${was.unit}s. To count it in ${v}s, use Selling units → Change unit of issue (it converts the stock and prices)` : ''; } },
     // D1: checked as each field is left: a barcode another medicine has, a price under the cost, an expiry gone by
     { key: 'barcode', label: 'Barcode / SKU (blank = generate)', validate: (v, r) => (v && db.products.some((x) => x.barcode === String(v).trim() && x.id !== r.id) ? `Another medicine has this barcode (${db.products.find((x) => x.barcode === String(v).trim() && x.id !== r.id).name})` : '') },
     { key: 'cost', label: 'Cost price', type: 'money', required: true },
@@ -150,26 +156,26 @@ export function MedicineList() {
         {manage && <button type="button" className="btn ghost" onClick={() => setTidy(true)} title="Suggestions for consistent names (house style and AI); nothing changes until you approve"><Wand2 size={16} />Tidy names</button>}
       </>}
       blank={{ form: 'Tablets', unit: 'Piece', reorder: 10, rx: false }}
-      extraActions={(p) => manage && <button className="btn sm ghost" title="Sell or receive by strip, box…" onClick={() => setPacksFor(p)}>Packs{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}
+      extraActions={(p) => manage && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={() => setPacksFor(p)}>Selling units{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}
       bulk={manage ? () => [{ label: 'Change price…', run: bulkPrice }, { label: 'Set category…', run: bulkField('category', 'Category') }, { label: 'Set reorder level…', run: bulkField('reorder', 'Reorder level') }] : undefined}
       rowMenu={(p) => [
         { label: 'Stock card', Icon: ScrollText, run: () => navigate('/stock-card', { state: { productId: p.id } }) },
-        manage && { label: 'Packs (strip, box…)', Icon: Boxes, run: () => setPacksFor(p) },
+        manage && { label: 'Selling units (pair, strip, box…)', Icon: Boxes, run: () => setPacksFor(p) },
       ].filter(Boolean)}
       board={{ groups: [['out', 'Out of stock', 'danger'], ['low', 'Running low', 'warn'], ['ok', 'In stock', 'ok']], of: (p) => (p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok') }}
       card={(p) => ({ title: p.name, sub: [p.generic, p.strength, p.form].filter(Boolean).join(' · '), value: fmt(p.price), art: <ProductArt p={p} size={56} />,
         chips: [[`${formatQty(p.stock)} in stock`, p.stock <= 0 ? 'danger' : p.stock <= (p.reorder || 0) ? 'warn' : 'ok'], p.rx && ['Rx'], p.controlled && ['CD', 'danger'], p.shelf && ['Shelf ' + p.shelf]].filter(Boolean) })}
       columns={[
-        { label: 'Medicine', render: (p) => <><strong {...peek.bind(p)}>{p.name}</strong> {p.rx && <span className="badge">Rx</span>}{p.chronic && <span className="badge ok">Chronic</span>}{p.controlled && <span className="badge danger">CD</span>}<br /><small className="muted">{[p.generic, p.barcode].filter(Boolean).join(' · ')}</small>
+        { label: 'Medicine', sortBy: (p) => p.name, render: (p) => <><strong {...peek.bind(p)}>{p.name}</strong> {p.rx && <span className="badge">Rx</span>}{p.chronic && <span className="badge ok">Chronic</span>}{p.controlled && <span className="badge danger">CD</span>}<br /><small className="muted">{[p.generic, p.barcode].filter(Boolean).join(' · ')}</small>
           {review && <span className="status-tags">{recordIssues(p, dupBarcodes).map((x) => <span key={x} className="status warn"><i aria-hidden="true" />{x}</span>)}</span>}</> },
-        { label: 'Strength', empty: (p) => !p.strength, render: (p) => p.strength || <span className="muted">—</span> },
+        { label: 'Strength', sortBy: (p) => p.strength, empty: (p) => !p.strength, render: (p) => p.strength || <span className="muted">—</span> },
         { label: 'Formulation', key: 'form' },
-        { label: 'Category / class', empty: (p) => !p.category, render: (p) => p.category || <span className="muted">—</span> },
-        { label: 'Sold as', render: (p) => <>{p.unit || <span className="muted">—</span>}{p.packs?.filter((k) => k.name && Number(k.size) > 1).map((k) => <small key={k.name} className="muted nowrap"><br />1 {k.name.toLowerCase()} = {k.size}</small>)}</> },
-        { label: 'Cost', num: true, render: (p) => fmt(p.cost) },
-        { label: 'Wholesale', num: true, empty: (p) => !Number(p.wholesale), render: (p) => fmt(p.wholesale) },
-        { label: 'Retail', num: true, render: (p) => fmt(p.price) },
-        { label: 'Stock', num: true, render: (p) => <span className={p.stock <= 0 ? 'badge danger' : p.stock <= (p.reorder || 0) ? 'badge warn' : ''}>{formatQty(p.stock)}</span> },
+        { label: 'Category / class', sortBy: (p) => p.category, empty: (p) => !p.category, render: (p) => p.category || <span className="muted">—</span> },
+        { label: 'Sold as', sortBy: (p) => p.unit, render: (p) => <>{p.unit || <span className="muted">—</span>}{p.loose === false && <small className="muted"> (not loose)</small>}{p.packs?.filter((k) => k.name && Number(k.size) > 1).map((k) => <small key={k.name} className="muted nowrap"><br />1 {k.name.toLowerCase()} = {k.size}</small>)}</> },
+        { label: 'Cost', num: true, sortBy: (p) => Number(p.cost) || 0, render: (p) => fmt(p.cost) },
+        { label: 'Wholesale', num: true, sortBy: (p) => Number(p.wholesale) || 0, empty: (p) => !Number(p.wholesale), render: (p) => fmt(p.wholesale) },
+        { label: 'Retail', num: true, sortBy: (p) => Number(p.price) || 0, render: (p) => fmt(p.price) },
+        { label: 'Stock', num: true, sortBy: (p) => Number(p.stock) || 0, render: (p) => <span className={p.stock <= 0 ? 'badge danger' : p.stock <= (p.reorder || 0) ? 'badge warn' : ''}>{formatQty(p.stock)}</span> },
       ]}
     />
     {peek.node}
@@ -184,7 +190,7 @@ export function Formulations() {
     <CrudPage
       title="Formulations" singular="Formulation" table="formulations"
       fields={[{ key: 'name', label: 'Name', required: true }, { key: 'description', label: 'Description', full: true }]}
-      columns={[{ label: 'Name', key: 'name' }, { label: 'Description', key: 'description' }, { label: 'Medicines', num: true, render: (f) => count[f.name] || 0 }]}
+      columns={[{ label: 'Name', key: 'name' }, { label: 'Description', key: 'description' }, { label: 'Medicines', num: true, sortBy: (f) => count[f.name] || 0, render: (f) => count[f.name] || 0 }]}
     />
   );
 }
@@ -197,6 +203,7 @@ export function StockLevels() {
   const listRef = useRef(null);
   const [open, setOpen] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [unitsFor, setUnitsFor] = useState(null);
   const warn = db.settings.expiryWarnDays || 90;
   const multi = db.branches.length > 1;
   const ql = q.toLowerCase();
@@ -213,7 +220,10 @@ export function StockLevels() {
   const [folded, toggleFold] = useFolded();
   // UI batch 3 (C): 100 rows then more (C7), columns (C2), ticks and a bottom bar (C4), edit in place (C5), arrow
   // keys (C6), the batches beside the list on wide screens (C8), a stock bar (C9)
-  const page = useLoadMore(rows, { resetKey: q + '|' + filter + '|' + order });
+  // the shared table (2026-11-26): click a heading to sort by it (inside each group when grouped); kept on this device
+  const sorted = useSort(rows, { name: (p) => p.name, batch: (p) => p.batch || '', expiry: (p) => p.expiry || '', shelf: (p) => p.shelf || '', reorder: (p) => Number(p.reorder) || 0,
+    stock: (p) => Number(p.stock) || 0, all: (p) => Number(p.totalStock) || 0, price: (p) => Number(p.price) || 0, value: (p) => batchValue(p, batchesOf).value }, null, 1, 'inventory');
+  const page = useLoadMore(sorted.rows, { resetKey: q + '|' + filter + '|' + order + '|' + sorted.by + '|' + sorted.dir });
   const shownRows = useMemo(() => groupedRows(page.rows, order, folded), [page.rows, order, folded]);
   const flat = useMemo(() => shownRows.filter((r) => r.heading === undefined).map((r) => r.p), [shownRows]);
   const searchRef = useRef(null);
@@ -221,7 +231,7 @@ export function StockLevels() {
   const lc = useListControls({ rows: flat, onOpen: (p) => setOpen(p), onEdit: can('inventory.edit') ? (p) => setEditing(p) : null, searchRef, onClearSearch: () => setQ('') });
   const colsK = useColumns('inventory', [{ id: 'name', label: 'Medicine', fixed: true }, { id: 'batch', label: 'Next batch' }, { id: 'expiry', label: 'Expiry' }, { id: 'shelf', label: 'Shelf' },
     { id: 'reorder', label: 'Reorder at' }, { id: 'stock', label: 'In stock' }, ...(multi ? [{ id: 'all', label: 'All branches' }] : []), { id: 'price', label: 'Retail price' }, { id: 'value', label: 'Value (cost)' }]);
-  const cols = colsK.shown.length + 2 + (can('inventory.edit') ? 1 : 0);
+  const cols = colsK.shown.length + 2 + (can('inventory.edit') || can('medicines.manage') ? 1 : 0);
   // C5: price (medicines.manage) and reorder level (inventory.edit) edited in the table; Enter saves, Esc cancels;
   // audited like the form
   const [cellEdit, setCellEdit] = useState(null); // { id, k, v }
@@ -313,14 +323,14 @@ export function StockLevels() {
       <div className={'list-and-details' + (open && wide ? ' with-details' : '')}>
       <div className="card table-wrap" ref={listRef}>
         <table className="phone-rows">
-          <thead><tr><th className="tick"><input {...lc.allProps} /></th>{colsK.shown.map((id) => <th key={id} className={['reorder', 'stock', 'all', 'price', 'value'].includes(id) ? 'num' : ''}>{{ name: 'Medicine', batch: 'Next batch', expiry: 'Expiry', shelf: 'Shelf', reorder: 'Reorder at', stock: 'In stock', all: 'All branches', price: 'Retail price', value: 'Value (cost)' }[id]}</th>)}{can('inventory.edit') && <th />}</tr></thead>
+          <thead><tr><th className="tick"><input {...lc.allProps} /></th>{colsK.shown.map((id) => <ColTh key={id} cols={colsK} id={id} sort={sorted} k={id} className={['reorder', 'stock', 'all', 'price', 'value'].includes(id) ? 'num' : ''}>{{ name: 'Medicine', batch: 'Next batch', expiry: 'Expiry', shelf: 'Shelf', reorder: 'Reorder at', stock: 'In stock', all: 'All branches', price: 'Retail price', value: 'Value (cost)' }[id]}</ColTh>)}{(can('inventory.edit') || can('medicines.manage')) && <th />}</tr></thead>
           <tbody>
             {shownRows.map((r) => r.heading !== undefined ? <GroupHeadingRow key={'g:' + r.heading} row={r} colSpan={cols} onToggle={() => toggleFold(r.heading)} /> : (({ p }) => { const i = flat.indexOf(p); const rp = lc.rowProps(p, i); const c = cellOf(p); return (
               <tr key={p.id} {...rp} className={[rp.className, open?.id === p.id && wide ? 'row-open' : ''].filter(Boolean).join(' ')} onClick={(e) => { rp.onClick(e); if (!e.target.closest('button, a, input, select, label, .cell-editable')) setOpen(p); }} style={{ cursor: 'pointer' }}>
                 <td className="tick" onClick={(e) => e.stopPropagation()}><input {...lc.tickProps(p, i)} /></td>
                 <td className="row-title"><strong>{p.name}</strong><br /><small className="muted">{p.form}</small><StockStatus p={p} warn={warn} /></td>
                 {colsK.shown.filter((id) => id !== 'name').map((id) => c[id])}
-                {can('inventory.edit') && <td className="actions"><button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button></td>}
+                {(can('inventory.edit') || can('medicines.manage')) && <td className="actions">{can('inventory.edit') && <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button>}{can('medicines.manage') && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={(e) => { e.stopPropagation(); setUnitsFor(p); }}><Boxes size={14} />Units</button>}</td>}
               </tr>
             ); })(r))}
             {!rows.length && <Empty colSpan={cols} action={!products.length && can('medicines.manage') ? { label: 'Add a medicine', to: '/medicines' } : can('stock.receive') && filter !== 'low' ? { label: 'Add stock', to: '/add-stock' } : undefined}>
@@ -338,6 +348,7 @@ export function StockLevels() {
         can('medicines.manage') && { label: 'Change price', Icon: Tag, run: changePrices },
       ]} />
       {editing && <InventoryEditor product={editing} onClose={() => setEditing(null)} />}
+      {unitsFor && <PacksEditor product={unitsFor} onClose={() => setUnitsFor(null)} />}
       {open && !wide && <DetailsPane title={`${open.name} – batches at ${branch?.name}`} onClose={() => setOpen(null)}>{batchesTable}</DetailsPane>}
     </div>
   );
@@ -349,7 +360,6 @@ export function Expiry() {
   const navigate = useNavigate();
   const location = useLocation();
   const [tab, setTab] = useState(location.state?.tab === 'expired' ? 'expired' : 'soon');
-  const expRef = useRef(null);
   const warn = db.settings.expiryWarnDays || 90;
   const rows = useMemo(() => products.filter((p) => p.stock > 0).flatMap((p) => batchesOf(p.id).filter((b) => b.qty > 0 && b.expiry).map((b) => ({ ...b, p, days: daysUntil(b.expiry) })))
     .filter((r) => (tab === 'expired' ? r.days < 0 : r.days >= 0 && r.days <= warn))
@@ -359,48 +369,91 @@ export function Expiry() {
   const [view, setViewState] = useState(() => deviceSettings().expiryView || 'list');
   const setView = (v) => { setViewState(v); setDevice({ expiryView: v }); };
   const allBatches = useMemo(() => products.filter((p) => p.stock > 0).flatMap((p) => batchesOf(p.id).filter((b) => b.qty > 0 && b.expiry).map((b) => ({ ...b, p, days: daysUntil(b.expiry) }))), [products, batchesOf]);
-  const writeOff = async (r) => {
-    if (busy) return;
-    if (!(await ask({ title: 'Write off expired stock?', message: `${r.qty} × ${r.p.name} (batch ${r.batch}) will be removed from stock.`, effects: [`${r.qty} taken off batch ${r.batch}`, `a write-off of ${fmt(r.qty * (r.cost || r.p.cost || 0))} at cost in the stock card and the audit log`], confirmText: 'Write off', danger: true }))) return;
-    setBusy(r.p.id + r.id);
+  // stock review (27 Nov 2026): the monthly expiry check writes off every expired batch in one step (or one batch), and
+  // a write-off over the pharmacy's limit by someone who isn't a manager needs a manager's approval
+  const [writing, setWriting] = useState(null); // the batches about to be written off
+  const expiredRows = useMemo(() => allBatches.filter((r) => r.days < 0), [allBatches]);
+  const writeOff = (r) => setWriting([r]);
+  const doWriteOff = async (list, approvedBy) => {
+    setBusy('all');
+    let done = 0, gone = 0, value = 0;
     try {
       await update((d) => {
-        move(d, { productId: r.p.id, qty: -r.qty, type: 'Expired write-off', ref: r.batch, user: user.name, batchId: r.legacy ? null : r.id, branchId });
-        audit(d, user, 'Expired write-off', `${r.p.name} batch ${r.batch}: ${r.qty} units (${fmt(r.qty * (r.cost || r.p.cost))})`, branchId);
+        for (const r of list) {
+          // stock audit (26 Nov 2026): only what the batch still holds. Written off on two devices (or written off again
+          // before the list caught up), a batch went below zero: Monticope 38 → −38. What changed on the batch since this
+          // list was drawn is taken into account, and nothing is written off when it is already empty.
+          const qty = Math.round((r.qty + lotChange(d.movements, db.movements, { branchId, productId: r.p.id, batchId: r.legacy ? null : r.id })) * 1e6) / 1e6;
+          if (!(qty > 0)) { gone++; continue; }
+          move(d, { productId: r.p.id, qty: -qty, type: 'Expired write-off', ref: r.batch, reason: 'expired', ...(approvedBy ? { approvedBy } : {}), user: user.name, batchId: r.legacy ? null : r.id, branchId });
+          audit(d, user, 'Expired write-off', `${r.p.name} batch ${r.batch}: ${qty} units (${fmt(qty * (r.cost || r.p.cost))})${approvedBy ? ` · approved by ${approvedBy}` : ''}`, branchId);
+          done++; value += qty * (r.cost || r.p.cost || 0);
+        }
       });
-    } catch (e) { return toast(`${r.p.name} batch ${r.batch} was NOT written off: ${e.message}`, 'error'); }
+    } catch (e) { return toast(`Nothing was written off: ${e.message}`, 'error'); }
     finally { setBusy(''); }
-    toast(`${r.p.name} batch ${r.batch} written off`);
+    setWriting(null);
+    if (!done) return toast('Already written off; nothing was changed', 'warn');
+    toast(`${done} batch${done === 1 ? '' : 'es'} written off (${fmt(value)} at cost)${gone ? `; ${gone} already empty` : ''}`);
   };
   return (
     <div className="page">
       <div className="page-head"><div><h1>Expiring / Expired</h1><div className="sub">{rows.length} batches · {fmt(rows.reduce((a, r) => a + r.qty * (r.cost || r.p.cost), 0))} at cost</div></div>
-        <PdfButton target={expRef} title={tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`} subtitle={`${rows.length} batches in stock · ${fmt(rows.reduce((a, r) => a + r.qty * (r.cost || r.p.cost), 0))} at cost`} /></div>
+        {can('stock.adjust') && expiredRows.length > 0 && <div className="row gap"><button type="button" className="btn danger" disabled={!!busy} onClick={() => setWriting(expiredRows)} title="The monthly expiry check: every expired batch in stock here">Write off all expired ({expiredRows.length})</button></div>}
+      </div>
+      {writing && <WriteOffSheet rows={writing} busy={busy === 'all'} onCancel={() => setWriting(null)} onConfirm={doWriteOff} />}
       <div className="list-filters">
         {view === 'list' && <FilterChips label="Show" value={tab} onChange={setTab} options={[['soon', `Expiring within ${warn} days`], ['expired', 'Expired']]} />}
         <div className="seg" role="radiogroup" aria-label="View">{[['list', 'List'], ['calendar', 'Calendar']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}</div>
       </div>
       {view === 'calendar' && <ExpiryCalendar batches={allBatches} warn={warn} onOpen={(b) => navigate('/stock-card', { state: { productId: b.p.id } })} />}
-      {view === 'list' && <div className="card table-wrap" ref={expRef}>
-        <table className="phone-rows">
-          <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>When</th><th className="num">Qty</th><th className="num">Value</th><th /></tr></thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.p.id + r.id}>
-                <td className="row-title"><strong>{r.p.name}</strong></td><td data-label="Batch" className="batch-cell">{r.batch}</td><td data-label="Expiry" className={'nowrap ' + expiryClass(r.expiry, warn)}>{r.expiry}</td>
-                <td data-label="When" className={'nowrap ' + expiryClass(r.expiry, warn)}>{r.days < 0 ? `${-r.days} days ago` : r.days === 0 ? 'today' : `in ${r.days} days`}</td>
-                <td data-label="Qty" className="num">{formatQty(r.qty)}</td><td data-label="Value" className="num">{fmt(r.qty * (r.cost || r.p.cost))}</td>
-                <td className="actions">
-                  {(can('stock.receive') || can('stock.adjust')) && <button className="btn sm ghost" title="Send it back to the supplier for a credit note or refund" onClick={() => navigate('/returns', { state: { returnBatch: { productId: r.p.id, batchId: r.id, reason: r.days < 0 ? 'Expired' : 'Short expiry' } } })}>Return</button>}
-                  {tab === 'expired' && can('stock.adjust') && <button className="btn sm danger" disabled={!!busy} onClick={() => writeOff(r)}>{busy === r.p.id + r.id ? 'Writing off…' : 'Write off'}</button>}
-                </td>
-              </tr>
-            ))}
-            {!rows.length && <Empty colSpan={7}>{tab === 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉'}</Empty>}
-          </tbody>
-        </table>
-      </div>}
+      {view === 'list' && <DataTable id="expiry" className="phone-rows" rows={rows} rowKey={(r) => r.p.id + r.id} sort={['expiry', 1]} resetKey={tab}
+        pdf={{ title: tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`, subtitle: `${rows.length} batches in stock · ${fmt(rows.reduce((a, r) => a + r.qty * (r.cost || r.p.cost), 0))} at cost` }}
+        empty={tab === 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉'} columns={[
+          { id: 'name', label: 'Medicine', className: 'row-title', sortBy: (r) => r.p.name, render: (r) => <strong>{r.p.name}</strong> },
+          { id: 'batch', label: 'Batch', key: 'batch', className: 'batch-cell' },
+          { id: 'expiry', label: 'Expiry', key: 'expiry', tdClass: (r) => 'nowrap ' + expiryClass(r.expiry, warn) },
+          { id: 'when', label: 'When', sortBy: (r) => r.days, csv: (r) => r.days, tdClass: (r) => 'nowrap ' + expiryClass(r.expiry, warn), render: (r) => (r.days < 0 ? `${-r.days} days ago` : r.days === 0 ? 'today' : `in ${r.days} days`) },
+          { id: 'qty', label: 'Qty', num: true, sortBy: (r) => r.qty, render: (r) => formatQty(r.qty) },
+          { id: 'value', label: 'Value', num: true, sortBy: (r) => r.qty * (r.cost || r.p.cost || 0), render: (r) => fmt(r.qty * (r.cost || r.p.cost)) },
+          { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r) => <>
+            {(can('stock.receive') || can('stock.adjust')) && <button className="btn sm ghost" title="Send it back to the supplier for a credit note or refund" onClick={() => navigate('/returns', { state: { returnBatch: { productId: r.p.id, batchId: r.id, reason: r.days < 0 ? 'Expired' : 'Short expiry' } } })}>Return</button>}
+            {tab === 'expired' && can('stock.adjust') && <button className="btn sm danger" disabled={!!busy} onClick={() => writeOff(r)}>Write off</button>}
+          </> },
+        ]} />}
     </div>
+  );
+}
+
+/** Writing off expired batches (one, or all of them in the monthly expiry check), with a manager's approval when the
+ *  value is over the pharmacy's limit and someone else does it (stock review, 27 Nov 2026) */
+function WriteOffSheet({ rows, busy, onCancel, onConfirm }) {
+  const { db, fmt, user } = useStore();
+  const value = rows.reduce((a, r) => a + r.qty * (Number(r.cost) || Number(r.p.cost) || 0), 0);
+  const approvalWith = useManagerApproval();
+  const approval = approvalWith(lossLimit(db.settings));
+  const ap = useApprovalBox(approval, needsApproval(value, db.settings, user));
+  const go = async (e) => {
+    e.preventDefault();
+    const by = ap.needed ? await ap.check() : null;
+    if (ap.needed && !by) return;
+    onConfirm(rows, by);
+  };
+  return (
+    <Modal title={rows.length === 1 ? `Write off ${rows[0].p.name}?` : `Write off ${rows.length} expired batches?`} onClose={onCancel} wide={rows.length > 1}>
+      <form className="stack" onSubmit={go}>
+        <p>{rows.length === 1 ? `${formatQty(rows[0].qty)} of batch ${rows[0].batch} will be taken off stock.` : 'Every batch below will be taken off stock. A batch can also be sent back to its supplier instead (Return), for a credit note.'} The write-off is {fmt(value)} at cost, in the stock card and the audit log.</p>
+        {rows.length > 1 && (
+          <div className="table-wrap" style={{ maxHeight: 280, overflow: 'auto' }}>
+            <table className="compact"><thead><tr><th>Medicine</th><th>Batch</th><th>Expired</th><th className="num">Qty</th><th className="num">Value</th></tr></thead><tbody>
+              {rows.map((r) => <tr key={r.p.id + r.id}><td>{r.p.name}</td><td>{r.batch}</td><td>{r.expiry}</td><td className="num">{formatQty(r.qty)}</td><td className="num">{fmt(r.qty * (Number(r.cost) || Number(r.p.cost) || 0))}</td></tr>)}
+            </tbody></table>
+          </div>
+        )}
+        {ap.needed && ap.fields(`A manager must approve a write-off over ${fmt(approval.limit)}`)}
+        <div className="form-actions"><button type="button" className="btn ghost" onClick={onCancel}>Cancel</button><button className="btn danger" disabled={busy || ap.blocked}>{busy ? 'Writing off…' : `Write off ${fmt(value)}`}</button></div>
+      </form>
+    </Modal>
   );
 }
 
@@ -409,16 +462,20 @@ export function QuickEdit() {
   const { db, products, update, fmt, user, branchId } = useStore();
   const [q, setQ] = useState('');
   const [edits, setEdits] = useState({});
+  // the shared table (2026-11-26): every medicine, no limit (100 rows, then more as the list scrolls); "In stock" first
+  const [show, setShow] = useState('instock');
   const ql = q.toLowerCase();
-  // Only medicines this pharmacy actually has (not the whole built-in catalog)
-  const stocked = products.filter((p) => p.stock > 0 || p.totalStock > 0);
-  const rows = stocked.filter((p) => !q || `${p.name} ${p.generic} ${p.barcode}`.toLowerCase().includes(ql)).slice(0, 300);
+  const stocked = useMemo(() => products.filter((p) => p.stock > 0 || p.totalStock > 0), [products]);
+  const base = show === 'instock' ? stocked : products;
+  const rows = useMemo(() => base.filter((p) => !q || `${p.name} ${p.generic || ''} ${p.barcode || ''}`.toLowerCase().includes(ql)), [base, q, ql]);
   const val = (p, k) => edits[p.id]?.[k] ?? p[k] ?? '';
   const set = (p, k, v) => setEdits((e) => ({ ...e, [p.id]: { ...e[p.id], [k]: v } }));
   const count = Object.keys(edits).length;
-  const save = () => {
+  const save = async () => {
+    // many changes at once are checked first: a slip in a long list must not change hundreds of prices
+    if (count > 50 && !(await ask({ title: `Save ${count} changes?`, message: 'Prices, costs and reorder levels of these medicines change on every device.', effects: [`${count} medicines changed`], confirmText: 'Save' }))) return;
     update((d) => {
-      const changes = [];
+      const changes = [], costs = [];
       for (const [id, patch] of Object.entries(edits)) {
         const p = d.products.find((x) => x.id === id);
         if (!p) continue;
@@ -426,8 +483,12 @@ export function QuickEdit() {
         ['cost', 'wholesale', 'price', 'reorder'].forEach((k) => k in clean && (clean[k] = Number(clean[k]) || 0));
         put(d, 'products', { ...p, ...clean });
         if ('price' in clean && clean.price !== p.price) changes.push(`${p.name}: ${fmt(p.price)} → ${fmt(clean.price)}`);
+        // costs and wholesale prices too (27 Nov 2026: 67 costs saved here at once left no trace in the audit log)
+        const other = ['cost', 'wholesale'].filter((k) => k in clean && clean[k] !== (Number(p[k]) || 0)).map((k) => `${k} ${fmt(p[k] || 0)} → ${fmt(clean[k])}`);
+        if (other.length) costs.push(`${p.name}: ${other.join(', ')}`);
       }
       if (changes.length) audit(d, user, 'Price changed (quick edit)', changes.join('; ').slice(0, 1000), branchId);
+      if (costs.length) audit(d, user, 'Cost changed (quick edit)', `${costs.length} medicine${costs.length === 1 ? '' : 's'}: ${costs.join('; ')}`.slice(0, 1000), branchId);
     });
     toast(`${count} medicine${count === 1 ? '' : 's'} updated`);
     setEdits({});
@@ -439,11 +500,23 @@ export function QuickEdit() {
     update((d) => { for (const p of missing) { const code = newInternalBarcode(used); used.add(code); put(d, 'products', { ...d.products.find((x) => x.id === p.id), barcode: code }); } });
     toast(`Generated ${missing.length} barcodes`);
   };
-  const cols = [['cost', 'Cost', 'number'], ['wholesale', 'Wholesale', 'number'], ['price', 'Retail', 'number'], ['reorder', 'Reorder', 'number'], ['shelf', 'Shelf', 'text'], ['barcode', 'Barcode', 'text']];
+  const input = (k, type, label) => ({
+    id: k, label, sortBy: (p) => (type === 'number' ? Number(p[k]) || 0 : String(p[k] ?? '')), csv: (p) => val(p, k),
+    render: (p) => <input type={type} step="any" inputMode={type === 'number' ? 'decimal' : undefined} aria-label={`${label} of ${p.name}`} value={val(p, k)} onChange={(e) => set(p, k, e.target.value)} />,
+  });
+  const margin = (p) => { const price = Number(val(p, 'price')), cost = Number(val(p, 'cost')); return price ? (price - cost) / price : null; };
+  const columns = [
+    { id: 'name', label: 'Medicine', sortBy: (p) => p.name, csv: (p) => p.name, render: (p) => <>{p.name}<br /><small className="muted">{formatQty(p.stock)} in stock</small></> },
+    { id: 'stock', label: 'In stock', num: true, sortBy: (p) => Number(p.stock) || 0, render: (p) => formatQty(p.stock) },
+    input('cost', 'number', 'Cost'), input('wholesale', 'number', 'Wholesale'), input('price', 'number', 'Retail'), input('reorder', 'number', 'Reorder'),
+    input('shelf', 'text', 'Shelf'), input('barcode', 'text', 'Barcode'),
+    { id: 'margin', label: 'Margin', num: true, sortBy: (p) => margin(p) ?? -Infinity, csv: (p) => (margin(p) == null ? '' : Math.round(margin(p) * 100) + '%'),
+      render: (p) => { const m = margin(p); return <>{m == null ? '—' : Math.round(m * 100) + '%'}<br /><small className="muted">{fmt(Number(val(p, 'price')) - Number(val(p, 'cost')))}</small></>; } },
+  ];
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Quick Edit</h1><div className="sub">{stocked.length.toLocaleString()} medicines in stock · edit many prices at once, then save</div></div>
+        <div><h1>Quick Edit</h1><div className="sub">{stocked.length.toLocaleString()} in stock · {products.length.toLocaleString()} medicines · edit many prices at once, then save</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} />
           <button className="btn ghost" onClick={fillBarcodes}><BarcodeIcon size={16} />Generate missing barcodes</button>
@@ -451,31 +524,17 @@ export function QuickEdit() {
           <button className="btn primary" disabled={!count} onClick={save}><Save size={16} />Save {count || ''} change{count === 1 ? '' : 's'}</button>
         </div>
       </div>
-      <div className="card table-wrap">
-        <table className="lines">
-          <thead><tr><th>Medicine</th>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th className="num">Margin</th></tr></thead>
-          <tbody>
-            {!rows.length && <Empty colSpan={8}>{stocked.length ? 'Nothing matches' : 'No medicines in stock yet. Receive stock with Add Stock first.'}</Empty>}
-            {rows.map((p) => {
-              const price = Number(val(p, 'price')), cost = Number(val(p, 'cost'));
-              return (
-                <tr key={p.id} className={edits[p.id] ? 'edited' : ''}>
-                  <td>{p.name}<br /><small className="muted">{p.stock} in stock</small></td>
-                  {cols.map(([k, , type]) => <td key={k}><input type={type} step="any" value={val(p, k)} onChange={(e) => set(p, k, e.target.value)} /></td>)}
-                  <td className="num">{price ? Math.round(((price - cost) / price) * 100) + '%' : '—'}<br /><small className="muted">{fmt(price - cost)}</small></td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable id="quick-edit" className="lines quick-edit" columns={columns} rows={rows} resetKey={q + '|' + show} sort={['name', 1]}
+        caption={<FilterChips label="Show" value={show} onChange={setShow} options={[['instock', 'In stock', stocked.length], ['all', 'All medicines', products.length]]} />}
+        rowProps={(p) => ({ className: edits[p.id] ? 'edited' : undefined })}
+        empty={q ? `Nothing matches “${q}”.` : show === 'instock' ? 'No medicines in stock yet. Receive stock with Add Stock, or show all medicines.' : 'No medicines yet.'} />
     </div>
   );
 }
 
 /** Every stock movement for a medicine at this branch with running balance, plus counts/adjustments per batch. */
 export function StockCard() {
-  const { db, products, update, user, batchesOf, branchId, branch, can } = useStore();
+  const { db, products, update, user, batchesOf, branchId, branch, can, fmt } = useStore();
   const location = useLocation();
   const stocked = useMemo(() => products.filter((x) => x.stock > 0 || x.totalStock > 0), [products]);
   const [id, setId] = useState(location.state?.productId || stocked[0]?.id || '');
@@ -489,20 +548,32 @@ export function StockCard() {
     return db.movements.filter((m) => m.productId === id && (m.branchId || MAIN_BRANCH) === branchId)
       .sort((a, b) => a.date.localeCompare(b.date)).map((m) => ({ ...m, bal: (bal += m.qty) }));
   }, [db.movements, id, branchId]);
+
   const ql = q.toLowerCase();
-  // Only medicines in stock (plus the one opened from elsewhere), not the whole built-in catalog
-  const options = stocked.filter((x) => !q || `${x.name} ${x.generic || ''} ${x.barcode || ''}`.toLowerCase().includes(ql)).slice(0, 300);
+  // Only medicines in stock (plus the one opened from elsewhere), not the whole built-in catalog; every one of them
+  // (no longer cut at 300: the shared table, 2026-11-26)
+  const options = stocked.filter((x) => !q || `${x.name} ${x.generic || ''} ${x.barcode || ''}`.toLowerCase().includes(ql));
   if (p && !options.some((x) => x.id === p.id)) options.unshift(p);
 
+  const unitName = String(p?.unit || 'unit').toLowerCase();
   const saving = useRef(false); // a second tap on Save while it is being saved must not record it twice
-  const saveAdjust = (e) => {
+  // stock review (27 Nov 2026, src/stockcontrol.js): a reason from a list, a manager's approval for a loss over the
+  // pharmacy's limit, and a nudge to Stock Count when a stock take is being typed in as many adjustments
+  const adjB = adjust ? batches.find((x) => x.id === adjust.batchId) : null;
+  const adjDiff = !adjust ? 0 : adjust.mode === 'count' ? Number(adjust.counted) - (adjB?.qty || 0) : (Number(adjust.qty) || 0) * (adjust.mode === 'remove' ? -1 : 1);
+  const adjLoss = Math.max(0, -adjDiff) * (Number(adjB?.cost) || Number(p?.cost) || 0);
+  const approvalWith = useManagerApproval();
+  const approval = approvalWith(lossLimit(db.settings));
+  const ap = useApprovalBox(approval, needsApproval(adjLoss, db.settings, user));
+  const [burst, setBurst] = useState(0);
+  const saveAdjust = async (e) => {
     e.preventDefault();
     if (saving.current) return;
-    const b = batches.find((x) => x.id === adjust.batchId);
+    const b = adjB;
     let batchId = b && !b.legacy ? b.id : null;
-    const counted = Number(adjust.counted);
-    const diff = adjust.mode === 'count' ? counted - (b?.qty || 0) : Number(adjust.qty) * (adjust.mode === 'remove' ? -1 : 1);
+    const diff = adjDiff;
     if (!diff) return setAdjust(null);
+    if (!reasonReady(adjust.reason, adjust.note)) return toast('Choose why the stock changed (and say why for “Other”)', 'warn');
     // Remove: never more than a batch holds (a batch going negative while others still have stock hides stock and value);
     // what the chosen batch doesn't have comes from the medicine's other batches, earliest expiry first
     let parts = null;
@@ -510,15 +581,20 @@ export function StockCard() {
       try { parts = removalSplit(batches, adjust.batchId, -diff); } catch (err) { toast(err.message, 'error'); return; }
     }
     saving.current = true;
+    const approvedBy = ap.needed ? await ap.check() : null;
+    if (ap.needed && !approvedBy) { saving.current = false; return; }
+    const note = reasonNote(adjust.reason, adjust.note);
+    const extra = { reason: adjust.reason, ...(approvedBy ? { approvedBy } : {}) };
     update((d) => {
       if (adjust.mode === 'add' && adjust.batchId === 'new') batchId = addBatch(d, { productId: p.id, batch: adjust.newBatch, expiry: adjust.newExpiry, cost: p.cost }).id;
       const type = adjust.mode === 'count' ? 'Stock count' : 'Adjustment';
-      if (parts) for (const x of parts) move(d, { productId: p.id, qty: -x.qty, type, note: adjust.reason, user: user.name, batchId: x.batchId, branchId });
-      else move(d, { productId: p.id, qty: diff, type, note: adjust.reason, user: user.name, batchId, branchId });
+      if (parts) for (const x of parts) move(d, { productId: p.id, qty: -x.qty, type, note, ...extra, user: user.name, batchId: x.batchId, branchId });
+      else move(d, { productId: p.id, qty: diff, type, note, ...extra, user: user.name, batchId, branchId });
       const where = parts ? parts.map((x) => `${x.batch || '—'} −${x.qty}`).join(', ') : b?.batch || adjust.newBatch || '';
-      audit(d, user, adjust.mode === 'count' ? 'Stock count' : 'Stock adjusted', `${p.name} ${where}: ${diff > 0 ? '+' : ''}${diff} (${adjust.reason})`, branchId);
+      audit(d, user, adjust.mode === 'count' ? 'Stock count' : 'Stock adjusted', `${p.name} ${where}: ${diff > 0 ? '+' : ''}${diff} (${note})${approvedBy ? ` · approved by ${approvedBy}` : ''}`, branchId);
     });
     toast('Stock updated');
+    if (adjust.mode !== 'count') setBurst(adjustmentBurst(db.movements, user.name, now()) + 1);
     setAdjust(null);
     setTimeout(() => { saving.current = false; }, 800);
   };
@@ -530,9 +606,16 @@ export function StockCard() {
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} placeholder="Find medicine…" />
           <select value={id} onChange={(e) => setId(e.target.value)}>{options.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          {p && p.stock > 0 && can('stock.adjust') && <button className="btn primary" onClick={() => { const first = batches.find((x) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
+          {p && p.stock > 0 && can('stock.adjust') && <button className="btn primary" onClick={() => { const first = batches.find((x) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: 'count', note: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
         </div>
       </div>
+      {burst >= BURST_ADJUSTMENTS && (
+        <div className="notice warn-notice" role="status">
+          <AlertTriangle size={15} /> You have made {burst} adjustments in the last hour. For a stock take, a <Link to="/stock-count">Stock count</Link> is safer:
+          it gives a count sheet, can hide the system figures while counting, and shows every difference for review before anything changes.
+          <button type="button" className="link-btn small" onClick={() => setBurst(0)}>Hide</button>
+        </div>
+      )}
       {p && (
         <div className="stats">
           <div className="card stat"><small>In stock here</small><strong>{p.stock}</strong><span className="muted small">{p.unit || 'units'}</span></div>
@@ -541,21 +624,18 @@ export function StockCard() {
           ))}
         </div>
       )}
-      <div className="card table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Type</th><th>Batch</th><th>Reference</th><th>By</th><th className="num">In</th><th className="num">Out</th><th className="num">Balance</th></tr></thead>
-          <tbody>
-            {lines.slice().reverse().slice(0, 500).map((m) => (
-              <tr key={m.id}>
-                <td>{new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</td><td>{m.type}</td><td>{m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—'}</td>
-                <td>{m.ref}{m.note ? ` (${m.note})` : ''}</td><td>{m.user}</td>
-                <td className="num text-ok">{m.qty > 0 ? formatQty(m.qty) : ''}</td><td className="num text-danger">{m.qty < 0 ? formatQty(-m.qty) : ''}</td><td className="num"><strong>{formatQty(m.bal)}</strong></td>
-              </tr>
-            ))}
-            {!lines.length && <Empty colSpan={8}>No stock movements at this branch</Empty>}
-          </tbody>
-        </table>
-      </div>
+      {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
+      <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
+        empty="No stock movements at this branch" columns={[
+          { id: 'date', label: 'Date', sortBy: (m) => m.date, csv: (m) => m.date, render: (m) => new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+          { id: 'type', label: 'Type', key: 'type' },
+          { id: 'batch', label: 'Batch', sortBy: (m) => (m.batchId ? batchName[m.batchId] || '' : p?.batch || ''), render: (m) => (m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—') },
+          { id: 'ref', label: 'Reference', sortBy: (m) => `${m.ref || ''}${m.note ? ` (${m.note})` : ''}`, render: (m) => <>{m.ref}{m.note ? ` (${m.note})` : ''}</> },
+          { id: 'user', label: 'By', key: 'user' },
+          { id: 'in', label: 'In', num: true, className: 'text-ok', sortBy: (m) => (m.qty > 0 ? m.qty : 0), render: (m) => (m.qty > 0 ? formatQty(m.qty) : '') },
+          { id: 'out', label: 'Out', num: true, className: 'text-danger', sortBy: (m) => (m.qty < 0 ? -m.qty : 0), render: (m) => (m.qty < 0 ? formatQty(-m.qty) : '') },
+          { id: 'bal', label: 'Balance', num: true, sortBy: (m) => m.bal, render: (m) => <strong>{formatQty(m.bal)}</strong> },
+        ]} />
       {adjust && (
         <Modal title={`Count / adjust – ${p.name}`} onClose={() => setAdjust(null)}>
           <form onSubmit={saveAdjust} className="stack">
@@ -573,10 +653,19 @@ export function StockCard() {
               </div>
             )}
             {adjust.mode === 'count'
-              ? <label className="field"><span>Counted quantity (system says {batches.find((b) => b.id === adjust.batchId)?.qty || 0})</span><input type="number" min="0" value={adjust.counted} onChange={(e) => setAdjust({ ...adjust, counted: e.target.value })} required /></label>
-              : <label className="field"><span>Quantity to {adjust.mode}</span><input type="number" min="1" value={adjust.qty} onChange={(e) => setAdjust({ ...adjust, qty: e.target.value })} required /></label>}
-            <label className="field"><span>Reason</span><input value={adjust.reason} onChange={(e) => setAdjust({ ...adjust, reason: e.target.value })} placeholder="e.g. damaged, stock take, sample" required /></label>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setAdjust(null)}>Cancel</button><button className="btn primary">Save</button></div>
+              ? <label className="field"><span>Counted quantity in {unitName}s (system says {batches.find((b) => b.id === adjust.batchId)?.qty || 0})</span><input type="number" min="0" value={adjust.counted} onChange={(e) => setAdjust({ ...adjust, counted: e.target.value })} required />
+                {(() => {
+                  // stock audit (26 Nov 2026): stock is in single units; a count typed in boxes set 300 tablets to 3
+                  const sys = batches.find((b) => b.id === adjust.batchId)?.qty || 0, slip = packSlip(p, adjust.counted, sys), txt = packText(p, adjust.counted);
+                  if (slip) return <small className="text-warn">Counted by the {slip.pack.name.toLowerCase()}? {adjust.counted} × {slip.pack.size} = {slip.units} {unitName}s. <button type="button" className="link-btn small" onClick={() => setAdjust({ ...adjust, counted: String(slip.units) })}>Use {slip.units}</button></small>;
+                  return txt ? <small className="muted">= {txt}</small> : null;
+                })()}</label>
+              : <label className="field"><span>Quantity to {adjust.mode} ({unitName}s)</span><input type="number" min="1" value={adjust.qty} onChange={(e) => setAdjust({ ...adjust, qty: e.target.value })} required />
+                {packText(p, adjust.qty) && <small className="muted">= {packText(p, adjust.qty)}</small>}</label>}
+            <ReasonFields reason={adjust.reason} note={adjust.note} onChange={(patch) => setAdjust({ ...adjust, ...patch })} />
+            {adjLoss > 0 && <small className="muted">Takes {fmt(adjLoss)} of stock off, at cost.</small>}
+            {ap.needed && ap.fields(`A manager must approve taking off more than ${fmt(approval.limit)}`)}
+            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setAdjust(null)}>Cancel</button><button className="btn primary" disabled={ap.blocked}>Save</button></div>
           </form>
         </Modal>
       )}
@@ -586,30 +675,44 @@ export function StockCard() {
 
 /** Admin & manager: edit an item's details and its batches (number, expiry, quantity) in one place */
 function InventoryEditor({ product, onClose }) {
-  const { fmt, update, user, batchesOf, branchId } = useStore();
+  const { db, fmt, update, user, batchesOf, branchId, syncNow } = useStore();
+  // stock audit (26 Nov 2026): the latest sales from the other tills first, and the "actual quantity" typed is what the
+  // batch is set to, against its stock when saved (not when this was opened: a sale made meanwhile was counted twice)
+  useEffect(() => { if (navigator.onLine) Promise.resolve(syncNow?.()).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const qtyNow = (r) => (batchesOf(product.id).find((b) => b.id === r.id)?.qty ?? r.qty);
   const [p, setP] = useState(() => ({ name: product.name, generic: product.generic || '', form: product.form || '', cost: product.cost || 0, wholesale: product.wholesale || 0, price: product.price || 0, reorder: product.reorder || 0, shelf: product.shelf || '' }));
   const [rows, setRows] = useState(() => batchesOf(product.id).filter((b) => b.qty !== 0).map((b) => ({ ...b, newQty: b.qty, newBatch: b.batch, newExpiry: b.expiry || '' })));
-  const [reason, setReason] = useState('');
+  // stock review (27 Nov 2026): the reason is picked from a list, and a loss over the limit needs a manager's approval
+  const [why, setWhy] = useState({ reason: '', note: '' });
   const setRow = (k, patch) => setRows((r) => r.map((x, n) => (n === k ? { ...x, ...patch } : x)));
-  const save = (e) => {
+  const unitName = String(product.unit || 'unit').toLowerCase();
+  const qtyChanges = rows.filter((r) => r.touched && Math.round(Number(r.newQty) || 0) !== qtyNow(r)).map((r) => ({ ...r, qty: qtyNow(r) }));
+  const editLoss = lossOf(qtyChanges.map((r) => ({ qty: Math.round(Number(r.newQty) || 0) - r.qty, cost: Number(r.cost) || Number(product.cost) || 0 })));
+  const approvalWith = useManagerApproval();
+  const approval = approvalWith(lossLimit(db.settings));
+  const ap = useApprovalBox(approval, needsApproval(editLoss, db.settings, user));
+  const save = async (e) => {
     e.preventDefault();
-    const qtyChanges = rows.filter((r) => Number(r.newQty) !== r.qty);
-    if (qtyChanges.length && !reason.trim()) return toast('Give a reason for the quantity change', 'warn');
+    if (qtyChanges.length && !reasonReady(why.reason, why.note)) return toast('Choose why the quantity changed (and say why for “Other”)', 'warn');
+    const approvedBy = qtyChanges.length && ap.needed ? await ap.check() : null;
+    if (qtyChanges.length && ap.needed && !approvedBy) return;
+    const reason = reasonNote(why.reason, why.note);
     update((d) => {
       const cur = d.products.find((x) => x.id === product.id) || product;
       const num = (v) => Number(v) || 0;
       const next = { ...cur, ...p, cost: num(p.cost), wholesale: num(p.wholesale), price: num(p.price), reorder: num(p.reorder) };
       put(d, 'products', next);
       if (next.price !== cur.price) audit(d, user, 'Price changed', `${cur.name}: ${fmt(cur.price)} → ${fmt(next.price)} (inventory edit)`, branchId);
+      if (next.cost !== (Number(cur.cost) || 0)) audit(d, user, 'Cost changed', `${cur.name}: ${fmt(cur.cost || 0)} → ${fmt(next.cost)} (inventory edit)`, branchId);
       for (const r of rows) {
         if (!r.legacy && (r.newBatch !== r.batch || r.newExpiry !== (r.expiry || ''))) {
           const b = d.batches.find((x) => x.id === r.id);
           if (b) put(d, 'batches', { ...b, batch: r.newBatch.trim() || b.batch, expiry: r.newExpiry });
         }
-        const diff = Math.round(Number(r.newQty) || 0) - r.qty;
-        if (diff) move(d, { productId: product.id, qty: diff, type: 'Inventory edit', note: reason.trim(), user: user.name, batchId: r.legacy ? null : r.id, branchId });
+        const diff = r.touched ? Math.round(Number(r.newQty) || 0) - qtyNow(r) : 0;
+        if (diff) move(d, { productId: product.id, qty: diff, type: 'Inventory edit', note: reason, reason: why.reason, ...(approvedBy ? { approvedBy } : {}), user: user.name, batchId: r.legacy ? null : r.id, branchId });
       }
-      audit(d, user, 'Inventory edited', `${next.name}${qtyChanges.length ? `: ${qtyChanges.map((r) => `${r.batch} ${r.qty}→${r.newQty}`).join(', ')} (${reason.trim()})` : ''}`, branchId);
+      audit(d, user, 'Inventory edited', `${next.name}${qtyChanges.length ? `: ${qtyChanges.map((r) => `${r.batch} ${r.qty}→${r.newQty}`).join(', ')} (${reason})${approvedBy ? ` · approved by ${approvedBy}` : ''}` : ''}`, branchId);
     });
     toast(`${p.name} saved`);
     onClose();
@@ -630,61 +733,161 @@ function InventoryEditor({ product, onClose }) {
               <tr key={r.id}>
                 <td><input value={r.newBatch} disabled={r.legacy} onChange={(e) => setRow(k, { newBatch: e.target.value })} /></td>
                 <td><DateInput monthYear value={r.newExpiry} disabled={r.legacy} onChange={(v) => setRow(k, { newExpiry: v })} /></td>
-                <td className="num">{r.qty}</td>
-                <td><input type="number" min="0" aria-label="Actual qty" value={r.newQty} onChange={(e) => setRow(k, { newQty: e.target.value })} /></td>
+                <td className="num">{formatQty(qtyNow(r))} <small className="muted">{unitName}s</small></td>
+                <td><input type="number" min="0" aria-label="Actual qty" value={r.newQty} onChange={(e) => setRow(k, { newQty: e.target.value, touched: true })} />
+                  {(() => {
+                    // stock is in single units: catch a figure typed in boxes, and say what a figure is in packs
+                    const slip = r.touched && packSlip(product, r.newQty, qtyNow(r)), txt = packText(product, r.newQty);
+                    if (slip) return <small className="text-warn">Counted by the {slip.pack.name.toLowerCase()}? {r.newQty} × {slip.pack.size} = {slip.units} {unitName}s. <button type="button" className="link-btn small" onClick={() => setRow(k, { newQty: String(slip.units) })}>Use {slip.units}</button></small>;
+                    return txt ? <small className="muted">= {txt}</small> : null;
+                  })()}</td>
               </tr>
             ))}
             {!rows.length && <Empty colSpan={4}>No stock at this branch. Use Add Stock to receive it.</Empty>}
           </tbody>
         </table>
-        <label className="field"><span>Reason for quantity changes (kept in the audit log)</span><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. stock take, damaged, found extra" /></label>
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save</button></div>
+        {qtyChanges.length > 0 && <>
+          <ReasonFields reason={why.reason} note={why.note} onChange={(patch) => setWhy({ ...why, ...patch })} />
+          {editLoss > 0 && <small className="muted">The quantity changes take {fmt(editLoss)} of stock off, at cost. For a stock take, use Stock count instead: it shows every difference for review first.</small>}
+          {ap.needed && ap.fields(`A manager must approve taking off more than ${fmt(approval.limit)}`)}
+        </>}
+        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={qtyChanges.length > 0 && ap.blocked}>Save</button></div>
       </form>
     </Modal>
   );
 }
 
 /**
- * Pack sizes for a medicine: stock is always kept in its smallest unit (e.g. tablets); a pack is a number of those
- * units with its own price (blank = unit price × size). The POS can sell, and Add Stock receive, by pack.
+ * Selling units for a medicine (Nov 2026, the owner's request): stock is always kept in its smallest unit (e.g.
+ * tablets); a selling unit is a number of those (a pair, a half strip, a strip, a box) with its own retail and wholesale
+ * price (blank = unit price × size). The admin also chooses which unit the till starts on and whether single units are
+ * sold at all ("sold loose"). The till offers every unit set here; Add Stock can receive by them.
  */
 export function PacksEditor({ product, onClose }) {
-  const { update, user, branchId, fmt } = useStore();
-  const [rows, setRows] = useState(() => (product.packs?.length ? product.packs : [{ name: 'Strip', size: 10, price: '' }]).map((k) => ({ ...k, price: k.price ?? '' })));
+  const { update, user, branchId, fmt, can } = useStore();
+  const [rows, setRows] = useState(() => (product.packs?.length ? product.packs : []).map((k) => ({ ...k, price: k.price ?? '', wholesale: k.wholesale ?? '' })));
+  const [sellAs, setSellAs] = useState(product.sellAs ?? null); // null = as Settings → Receipts & stock says
+  const [loose, setLoose] = useState(soldLoose(product));
+  const [changing, setChanging] = useState(false);
   const unit = product.unit || 'Unit';
   const set = (n, patch) => setRows((r) => r.map((x, i) => (i === n ? { ...x, ...patch } : x)));
+  const presets = unitPresets({ packs: rows });
+  const addPreset = (k) => setRows((r) => (r.some((x) => x.name.trim().toLowerCase() === k.name.toLowerCase()) ? r : [...r, { name: k.name, size: k.size, price: '', wholesale: '' }]));
   const save = (e) => {
     e.preventDefault();
-    const packs = rows.filter((k) => k.name.trim() && Number(k.size) > 1).map((k) => ({ name: k.name.trim(), size: Math.round(Number(k.size)), price: k.price === '' ? null : Number(k.price) || null }));
-    if (new Set(packs.map((k) => k.name.toLowerCase())).size !== packs.length) return toast('Each pack needs its own name', 'warn');
+    const named = rows.filter((k) => String(k.name).trim());
+    const bad = named.find((k) => !(Number(k.size) >= 2) || !Number.isInteger(Number(k.size)));
+    if (bad) return toast(`${bad.name}: how many ${unit.toLowerCase()}s are in it? A whole number, 2 or more`, 'warn');
+    const amt = (v) => (v === '' || v == null ? null : Number(v) || null);
+    const packs = named.map((k) => ({ name: String(k.name).trim(), size: Number(k.size), price: amt(k.price), ...(amt(k.wholesale) ? { wholesale: amt(k.wholesale) } : {}) })).sort((a, b) => a.size - b.size); // smallest first, as the till lists them
+    if (new Set(packs.map((k) => k.name.toLowerCase())).size !== packs.length) return toast('Each selling unit needs its own name', 'warn');
+    if (packs.some((k) => k.name.toLowerCase() === unit.toLowerCase())) return toast(`"${unit}" is the stock unit itself; name the pack differently`, 'warn');
+    const start = sellAs && !packs.some((k) => k.name === sellAs) ? null : sellAs;
+    if (!loose && !packs.length) return toast(`Add the units it is sold in, or tick "Sold loose" so single ${unit.toLowerCase()}s can be sold`, 'warn');
+    if (!loose && start === '') return toast(`It isn't sold as single ${unit.toLowerCase()}s, so the till can't start on one`, 'warn');
     update((d) => {
       const cur = d.products.find((x) => x.id === product.id) || product;
       const { stock, totalStock, ...rest } = cur;
-      put(d, 'products', { ...rest, packs });
-      audit(d, user, 'Pack sizes changed', `${product.name}: ${packs.map((k) => `${k.name} = ${k.size} ${unit}`).join(', ') || 'none'}`, branchId);
+      put(d, 'products', { ...rest, packs, sellAs: start, loose });
+      const words = [...(loose ? [`${unit} (single)`] : []), ...packs.map((k) => `${k.name} = ${k.size} ${unit}`)].join(', ');
+      audit(d, user, 'Selling units changed', `${product.name}: ${words || 'none'}; the till starts on ${start === null ? 'the settings default' : start || unit}${loose ? '' : '; not sold loose'}`, branchId);
     });
-    toast(`${product.name}: pack sizes saved`);
+    toast(`${product.name}: selling units saved`);
     onClose();
   };
+  if (changing) return <UnitChange product={product} onClose={onClose} />;
   return (
-    <Modal title={`Pack sizes – ${product.name}`} onClose={onClose}>
+    <Modal title={`Selling units – ${product.name}`} onClose={onClose} size="lg">
       <form className="stack" onSubmit={save}>
-        <p className="muted small">Stock is counted in <strong>{unit}</strong>s ({fmt(product.price)} each). Add the packs you sell or receive, e.g. Strip = 10, Box = 100. Leave the price blank for {unit.toLowerCase()} price × size.</p>
+        <p className="muted small">Stock is counted in <strong>{unit}s</strong> ({fmt(product.price)} each). Add every unit the till may sell it by: a pair, a half strip, a strip, a box. Leave a price blank for {unit.toLowerCase()} price × size.</p>
+        <div className="row gap wrap" role="group" aria-label="Add a ready-made unit">
+          {presets.map((k) => <button key={k.name} type="button" className="btn sm ghost" disabled={rows.some((x) => String(x.name).trim().toLowerCase() === k.name.toLowerCase())} title={k.note || (k.size ? `${k.size} ${unit.toLowerCase()}s` : 'Set the strip first')} onClick={() => addPreset(k)}>+ {k.name}{k.size ? ` (${k.size})` : ''}</button>)}
+          <button type="button" className="btn sm ghost" onClick={() => setRows((r) => [...r, { name: '', size: '', price: '', wholesale: '' }])}>+ Other</button>
+        </div>
         <table className="lines">
-          <thead><tr><th>Pack name</th><th>{unit}s in it</th><th>Pack price</th><th /></tr></thead>
+          <thead><tr><th>Till starts on</th><th>Unit</th><th>{unit}s in it</th><th>Retail price</th><th>Wholesale price</th><th /></tr></thead>
           <tbody>
+            <tr>
+              <td><input type="radio" name="sellAs" checked={sellAs === ''} disabled={!loose} onChange={() => setSellAs('')} aria-label={`Till starts on one ${unit}`} /></td>
+              <td><label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={loose} onChange={(e) => { setLoose(e.target.checked); if (!e.target.checked && sellAs === '') setSellAs(null); }} />{unit} <span className="muted small">(sold loose)</span></label></td>
+              <td>1</td><td>{fmt(product.price)}</td><td>{Number(product.wholesale) > 0 ? fmt(product.wholesale) : '—'}</td><td />
+            </tr>
             {rows.map((k, n) => (
               <tr key={n}>
-                <td><input value={k.name} onChange={(e) => set(n, { name: e.target.value })} placeholder="Strip / Box / Bottle" aria-label="Pack name" /></td>
-                <td><input type="number" min="2" value={k.size} onChange={(e) => set(n, { size: e.target.value })} aria-label="Units in the pack" /></td>
-                <td><input type="number" min="0" step="any" value={k.price} placeholder={String((product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { price: e.target.value })} aria-label="Pack price" /></td>
-                <td><button type="button" className="icon-btn" aria-label="Remove pack" onClick={() => setRows((r) => r.filter((_, i) => i !== n))}>×</button></td>
+                <td><input type="radio" name="sellAs" checked={!!k.name && sellAs === String(k.name).trim()} disabled={!String(k.name).trim()} onChange={() => setSellAs(String(k.name).trim())} aria-label={`Till starts on ${k.name || 'this unit'}`} /></td>
+                <td><input value={k.name} onChange={(e) => { if (sellAs && sellAs === String(k.name).trim()) setSellAs(e.target.value.trim()); set(n, { name: e.target.value }); }} placeholder="Strip / Pair / Box" aria-label="Unit name" /></td>
+                <td><input type="number" min="2" step="1" value={k.size} onChange={(e) => set(n, { size: e.target.value })} aria-label={`${unit}s in it`} /></td>
+                <td><input type="number" min="0" step="any" value={k.price} placeholder={String((product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { price: e.target.value })} aria-label="Retail price" /></td>
+                <td><input type="number" min="0" step="any" value={k.wholesale} placeholder={String((product.wholesale || product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { wholesale: e.target.value })} aria-label="Wholesale price" /></td>
+                <td><button type="button" className="icon-btn" aria-label={`Remove ${k.name || 'unit'}`} onClick={() => { if (sellAs === String(k.name).trim()) setSellAs(null); setRows((r) => r.filter((_, i) => i !== n)); }}>×</button></td>
               </tr>
             ))}
           </tbody>
         </table>
-        <button type="button" className="btn sm ghost" onClick={() => setRows((r) => [...r, { name: '', size: '', price: '' }])}>+ Add pack</button>
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save packs</button></div>
+        <label className="row gap small"><input type="radio" name="sellAs" checked={sellAs === null} onChange={() => setSellAs(null)} />Till starts as Settings → Receipts & stock says (single units in retail, the largest pack in wholesale)</label>
+        {can('stock.adjust') && <p className="muted small">Counted in the wrong unit (e.g. boxes when you sell tablets)? <button type="button" className="btn sm ghost" onClick={() => setChanging(true)}>Change unit of issue…</button></p>}
+        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save selling units</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Change the unit of issue (the unit stock is counted in), e.g. from Box to Tablet with 1 box = 100 tablets. Unlike
+ * picking another "Stock unit" in the medicine form (a rename only), this converts: every batch in every branch gets
+ * a "Unit change" movement, prices and cost are divided, the reorder level and pack sizes multiplied, the old unit is
+ * kept as a pack at its old price, and the change is recorded so earlier sales count in the new unit (src/packs.js).
+ * Needs Adjust stock (and Medicines); written to the audit log.
+ */
+export function UnitChange({ product, onClose }) {
+  const { db, update, user, branchId, fmt, can, batchesOf } = useStore();
+  const from = product.unit || 'Unit';
+  const [to, setTo] = useState(from === 'Tablet' ? '' : 'Tablet');
+  const [factor, setFactor] = useState('');
+  const [busy, setBusy] = useState(false);
+  const f = Number(factor);
+  const okFactor = Number.isInteger(f) && f >= 2;
+  const lots = useMemo(() => (db.branches || []).flatMap((b) => batchesOf(product.id, b.id).filter((x) => x.qty).map((x) => ({ branchId: b.id, branch: b.name, batchId: x.legacy ? null : x.id, batch: x.batch, qty: x.qty }))), [db.branches, batchesOf, product.id]);
+  const held = lots.reduce((a, l) => a + l.qty, 0);
+  const allowed = can('stock.adjust') && can('medicines.manage');
+  const go = async (e) => {
+    e.preventDefault();
+    if (!allowed) return toast('Changing the unit of issue needs the Adjust stock and Medicines permissions', 'warn');
+    if (!String(to).trim()) return toast('Name the new unit', 'warn');
+    if (!okFactor) return toast(`How many ${to || 'new unit'}s are in one ${from}? A whole number, 2 or more`, 'warn');
+    if (!(await ask({ title: `Count ${product.name} in ${to}s?`, message: `1 ${from} = ${f} ${to}s. Stock ${formatQty(held)} ${from.toLowerCase()}s becomes ${formatQty(held * f)} ${to.toLowerCase()}s in ${new Set(lots.map((l) => l.branchId)).size || 0} branch(es); the price ${fmt(product.price)} per ${from.toLowerCase()} becomes ${fmt(Number(product.price) / f)} per ${to.toLowerCase()}. Make sure every till has synced first: a sale still waiting on another device would be taken in the old unit.`, confirmText: 'Change unit' }))) return;
+    setBusy(true);
+    try {
+      await update((d) => {
+        const cur = d.products.find((x) => x.id === product.id) || product;
+        const { stock, totalStock, ...rest } = cur;
+        const at = new Date().toISOString();
+        const r = unitChange(rest, { to: String(to).trim(), factor: f, lots, batches: d.batches, at, by: user.name, decimals: db.settings.decimals ?? 0 });
+        put(d, 'products', r.product);
+        for (const b of r.batches) put(d, 'batches', b);
+        for (const m of r.moves) move(d, { ...m, ref: 'unit:' + product.id, user: user.name });
+        audit(d, user, 'Unit of issue changed', `${product.name}: 1 ${from} = ${f} ${r.product.unit}; stock ${formatQty(held)} → ${formatQty(held * f)}; retail ${fmt(product.price)} → ${fmt(r.product.price)}; cost ${fmt(product.cost)} → ${fmt(r.product.cost)}; reorder ${product.reorder || 0} → ${r.product.reorder || 0}`, branchId);
+      });
+      toast(`${product.name} is now counted in ${to}s`, 'success', { sync: true });
+      onClose();
+    } catch (err) { toast(`Not changed: ${err.message}`, 'error'); } finally { setBusy(false); }
+  };
+  return (
+    <Modal title={`Change unit of issue – ${product.name}`} onClose={onClose}>
+      <form className="stack" onSubmit={go}>
+        <p className="muted small">Now counted in <strong>{from}s</strong>: {formatQty(held)} in stock, {fmt(product.price)} each. To sell single {to ? to.toLowerCase() : 'tablet'}s, convert the stock: each batch is multiplied, the prices and cost divided, and the {from.toLowerCase()} stays on sale as a pack at its old price.</p>
+        <div className="form-grid">
+          <label className="field"><span>New unit</span><input value={to} onChange={(e) => setTo(e.target.value)} list="unit-names" placeholder="Tablet" required /></label>
+          <label className="field"><span>{to || 'New unit'}s in one {from}</span><input type="number" min="2" step="1" value={factor} onChange={(e) => setFactor(e.target.value)} placeholder="e.g. 100" required /></label>
+        </div>
+        <datalist id="unit-names">{UNITS.map((u) => <option key={u} value={u} />)}</datalist>
+        {okFactor && to && <div className="card small">
+          <div>Stock: {formatQty(held)} {from.toLowerCase()}s → <strong>{formatQty(held * f)} {to.toLowerCase()}s</strong></div>
+          <div>Retail: {fmt(product.price)} → <strong>{fmt(Number(product.price) / f)}</strong> per {to.toLowerCase()} · cost {fmt(product.cost)} → {fmt(Number(product.cost) / f)}</div>
+          <div>Reorder level: {product.reorder || 0} → {(Number(product.reorder) || 0) * f} · packs: {[...packsOf(product).map((k) => `${k.name} ${k.size} → ${k.size * f}`), `${from} = ${f} (new)`].join(', ')}</div>
+        </div>}
+        {!allowed && <p className="text-warn small">Needs the Adjust stock and Medicines permissions.</p>}
+        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !allowed}>{busy ? 'Changing…' : 'Change unit'}</button></div>
       </form>
     </Modal>
   );
