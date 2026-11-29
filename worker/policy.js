@@ -38,6 +38,7 @@ export const TABLE_RULES = {
   anomalies: { write: ['audit'], delete: ['audit'] }, // step 3 sale findings: marking one checked
   cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.js)
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.js)
+  fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.js), never by a device
 };
 
 /** Stock movement type → who may record it. Any other type needs stock.adjust. */
@@ -70,7 +71,7 @@ export const KNOWN_TABLES = new Set([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the

@@ -1,5 +1,12 @@
 # RxPOS release notes
 
+## Next release
+
+- **URA EFRIS fiscal receipts** (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the
+  receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made
+  offline is fiscalised when its till is back online. A refund becomes a credit note application; its number appears
+  on the receipt once URA approves it. Keys are added in the Owner console; Settings → Receipts & stock tests and switches it on.
+
 ## RxPOS 1.29.0 · November 2026 (website redesign, Get help, the evening SMS, balance sheet and cash flow, plans and renewals)
 
 - **Get help** (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with

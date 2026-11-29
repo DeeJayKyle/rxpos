@@ -27,6 +27,9 @@ import DraftsList, { useDraftCount } from './Drafts.jsx';
 import { useListControls, useContextMenu } from '../listcontrols.jsx';
 import { Copy } from 'lucide-react';
 import { pharmacyLogo } from '../logo.jsx';
+import { Qr } from '../qr.jsx';
+import { efrisOn, fiscalText } from '../efris.js';
+import { kickEfris } from '../efrisqueue.jsx';
 import { showDateTime, dateLocale } from '../showdate.js';
 import { printReceipt, isDirect } from '../printer.js';
 
@@ -83,8 +86,30 @@ export function Receipt({ sale }) {
       {sale.momo && <div className="small muted">{sale.momo.confirmed ? 'Payment confirmed by the mobile network' : sale.momo.manual ? 'Payment recorded by staff (transaction ID from the customer; not confirmed by the network)' : ''}</div>}
       {sale.status === 'refunded' && <div className="center receipt-tag">REFUNDED</div>}
       {sale.status === 'refunded' && (sale.refundedAt || sale.refundReason) && <div className="center small muted no-print">{[sale.refundedAt && `On ${new Date(sale.refundedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`, sale.refundedBy && `by ${sale.refundedBy}`, sale.refundReason].filter(Boolean).join(' · ')}</div>}
+      {!isProforma && !sale.training && <FiscalBlock sale={sale} />}
       <div className="receipt-barcode"><Barcode value={sale.number} height={34} module={1.6} /></div>
       <p className="center">{isProforma ? 'Prices valid for 7 days.' : s.receiptFooter}</p>
+    </div>
+  );
+}
+
+/** The sale's URA EFRIS fiscal receipt (src/efris.js): FDN, verification code and QR, or that it is still to come */
+export const fiscalOf = (db, sale) => (db.fiscal || []).find((f) => f.id === sale?.id) || null;
+export function FiscalBlock({ sale }) {
+  const { db } = useStore();
+  const f = fiscalOf(db, sale);
+  if (!f && (!efrisOn(db.settings) || sale?.returnOf)) return null;
+  if (f?.kind === 'credit') return <div className="receipt-fiscal center small"><div className="receipt-rule" /><div className="receipt-tag">URA EFRIS credit note{f.env === 'test' ? ' (TEST)' : ''}</div>{fiscalText(f).map((l) => <div key={l}>{l}</div>)}</div>;
+  if (f?.status !== 'issued') {
+    return <div className="receipt-fiscal center small">{f?.status === 'failed' ? <><b>Not fiscalised:</b> {f.error}<span className="no-print"> (tried again later)</span></> : 'URA EFRIS fiscal receipt pending: reprint this receipt once the till is online.'}</div>;
+  }
+  return (
+    <div className="receipt-fiscal center">
+      <div className="receipt-rule" />
+      <div className="receipt-tag">URA EFRIS e-receipt{f.env === 'test' ? ' (TEST)' : ''}</div>
+      {fiscalText(f).map((l) => <div key={l} className="small">{l}</div>)}
+      {f.creditNote && !f.creditNote.fdn && <div className="small">Credit note: {f.creditNote.status === 'pending' ? 'waiting for URA approval' : f.creditNote.status}{f.creditNote.error ? ' · ' + f.creditNote.error : ''}</div>}
+      {f.qr && <div className="receipt-qr"><Qr text={f.qr} label="URA EFRIS verification QR code" /></div>}
     </div>
   );
 }
@@ -99,7 +124,7 @@ export function useReceiptPrinter() {
     const multi = db.branches.length > 1;
     const sl = sale.proforma || String(sale.number).startsWith('PF') ? { ...sale, proforma: true } : sale;
     return printReceipt(sl, {
-      settings: s, fmt, when: showDateTime(sale.date), cash,
+      settings: s, fmt, when: showDateTime(sale.date), cash, fiscal: fiscalOf(db, sale),
       branchName: multi && branch ? branch.name : '',
       address: (multi && branch?.address ? branch.address : s.address) || '',
     }, { dialog, onFallback: (e) => toast(`Receipt printer: ${e.message}. The print dialog opened instead.`, 'warn') });
@@ -264,6 +289,7 @@ export default function Sales() {
     if (err) return toast(err, 'warn');
     setRefunding(null); setView(ret);
     toast(`${ret.number}: returned and put back into stock`);
+    if (efrisOn(localDb.settings) && localDb.fiscal?.some((f) => f.id === sale.id && f.status === 'issued')) kickEfris(); // its credit note to URA
   };
   const doRefund = async (sale, why, approvedBy = null, picks = null) => {
     if (picks) return doReturn(sale, why, approvedBy, picks);
@@ -290,6 +316,7 @@ export default function Sales() {
     if (already) return toast(`${sale.number} was already refunded; nothing was changed`, 'warn');
     if (partly) return toast(`Part of ${sale.number} was returned in the meantime; nothing was changed. Open it again to return what is left.`, 'warn');
     toast(`${sale.number} refunded and items returned to stock`);
+    if (efrisOn(localDb.settings) && localDb.fiscal?.some((f) => f.id === sale.id && f.status === 'issued')) kickEfris(); // the credit note to URA (src/efrisqueue.jsx)
   };
 
   const branchName = (id) => db.branches.find((b) => b.id === (id || MAIN_BRANCH))?.name || '—';
@@ -568,7 +595,7 @@ export function EditHistory({ sale, bare }) {
 }
 
 /** A plain-text receipt for sending to the customer on WhatsApp or SMS */
-export function receiptText(sale, s, fmt) {
+export function receiptText(sale, s, fmt, fiscal = null) {
   const L = [];
   L.push(`*${s.name || 'Pharmacy'}*`);
   if (s.address) L.push(s.address);
@@ -585,6 +612,7 @@ export function receiptText(sale, s, fmt) {
   L.push(sale.returnOf ? `Return of ${sale.returnOfNumber} · paid back (${payLabel(sale)}): ${fmt(-(sale.paid ?? sale.total))}` : `Paid (${payLabel(sale)}): ${fmt(sale.paid ?? sale.total)}`);
   if (sale.insurance) L.push(`${sale.insurance.insurer} (${sale.insurance.scheme}, member ${sale.insurance.memberNo}): ${fmt(billed(sale))}`);
   if (unpaid(sale) > 0.005) L.push(`Balance: ${fmt(unpaid(sale))}`);
+  if (fiscal) { L.push(''); L.push('URA EFRIS e-receipt'); for (const l of fiscalText(fiscal)) L.push(l); }
   L.push('');
   L.push(s.receiptFooter || 'Thank you. Get well soon!');
   return L.join('\n');

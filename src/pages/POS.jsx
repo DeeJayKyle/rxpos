@@ -29,8 +29,10 @@ import { Modal, SearchBox, ReceiptPdfButton, PageTip } from '../ui.jsx';
 import { MoneyInput, MedThumb } from '../forms.jsx';
 import { toast, ask, askText } from '../feedback.jsx';
 import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig, whatsappLink, sendSms } from '../cloud.js';
-import { Receipt, receiptText, useReceiptPrinter } from './Sales.jsx';
+import { Receipt, receiptText, useReceiptPrinter, fiscalOf } from './Sales.jsx';
 import { openDrawer } from '../printer.js';
+import { efrisOn } from '../efris.js';
+import { kickEfris } from '../efrisqueue.jsx';
 import { CameraButton, CameraScanner } from '../camscan.jsx';
 import { deviceSettings, setDevice, onDevice } from '../device.js';
 import { kitView, basketDemand, shortText, stockParts } from '../kits.js';
@@ -691,6 +693,17 @@ export default function POS({ mode = 'retail' }) {
   // 1.6 a sale is only "complete" once it is saved on the device (sale, stock movements, audit and the note to send it
   // to the cloud, in one transaction); a second press while it is being saved is ignored
   const saving = useRef(false);
+  // URA EFRIS: an automatic print waits (at most 15 s) for the fiscal number, so the slip carries FDN and QR; offline it
+  // prints at once and says the fiscal receipt is pending (reprint it later from Sales)
+  const dbRef = useRef(db);
+  dbRef.current = db;
+  const printWhenFiscal = (sale, opts) => {
+    const go = () => printReceiptNow(sale, opts);
+    if (!efrisOn(db.settings) || !navigator.onLine) return setTimeout(go, 350);
+    const until = Date.now() + 15000;
+    const tick = () => (dbRef.current.fiscal?.some((f) => f.id === sale.id) || Date.now() > until ? go() : setTimeout(tick, 500));
+    setTimeout(tick, 350);
+  };
   // Returns true once the sale is saved, false when it was not (the basket is then kept)
   const finalize = async (extra = {}) => {
     if (saving.current) return false;
@@ -767,9 +780,10 @@ export default function POS({ mode = 'retail' }) {
     setMomo(null);
     setSheet(false);
     clearSale();
+    if (efrisOn(db.settings)) kickEfris(); // URA EFRIS: the receipt gets its fiscal number (src/efrisqueue.jsx)
     // the receipt straight to the thermal printer (This device → Receipt printer), and the cash drawer opens on a cash sale
     const cash = ptype === 'cash';
-    if (db.settings.autoPrint) setTimeout(() => printReceiptNow(sale, { cash }), 350);
+    if (db.settings.autoPrint) printWhenFiscal(sale, { cash });
     else if (cash) openDrawer().catch((e) => toast(`Cash drawer: ${e.message}`, 'warn'));
     return sale; // saved (truthy): its id and number link a Mobile Money payment to it
   };
@@ -1601,7 +1615,7 @@ function SendReceipt({ sale }) {
   const [smsReady, setSmsReady] = useState(false);
   const [sent, setSent] = useState('');
   useEffect(() => { if (syncCfg?.url && navigator.onLine) cloudConfig(syncCfg).then((c) => setSmsReady(!!c.sms)).catch(() => {}); }, [syncCfg]);
-  const text = receiptText(sale, db.settings, fmt);
+  const text = receiptText(sale, db.settings, fmt, fiscalOf(db, sale));
   const wa = normalizePhone(phone);
   const sms = async () => {
     try { await sendSms(syncCfg, [wa], text); setSent('sms'); toast('Receipt sent by SMS'); } catch (e) { toast(e.message, 'error'); }
