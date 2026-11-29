@@ -15,6 +15,7 @@
 //    first cancels what they still owe on the sale, and only the rest is paid back, the way the sale was paid.
 import { tendersOf, isSplit, SPLIT } from './tenders.js';
 import { round } from './money.js';
+import { saleTax, TAX_CATEGORIES } from './tax.js';
 
 const num = (v) => Number(v) || 0;
 const EPS = 1e-9;
@@ -112,20 +113,37 @@ export function planReturn(sale, returns, picks, decimals = 0) {
   const paid = num(sale.paid ?? sale.total);
   const owedOnSale = Math.max(0, total - paid - share);
   const tenders = tendersOf(sale);
+  // VAT per item (src/tax.js): a sale made with it gives back each returned line's own VAT, by category, so an
+  // exempt medicine returned takes no VAT off and a standard-rated one takes off exactly its own
+  const perItem = Array.isArray(sale?.taxBreakdown) && sale.taxBreakdown.length > 0;
+  const vatLines = perItem ? saleTax(items, { discount, standardRate: sale.taxRate, decimals }).lines : null;
+  const vatAt = (qtyOf, all) => {
+    if (all) return { tax, rows: new Map(sale.taxBreakdown.map((x) => [x.category, { net: num(x.net), tax: num(x.tax) }])) };
+    const rows = new Map();
+    items.forEach((i, n) => {
+      const f = num(i.qty) ? Math.min(1, qtyOf(n) / num(i.qty)) : 0, l = vatLines[n];
+      const row = rows.get(l.taxCategory) || { net: 0, tax: 0 };
+      row.net = r(row.net + r(l.taxable * f)); row.tax = r(row.tax + r(l.tax * f));
+      rows.set(l.taxCategory, row);
+    });
+    return { tax: r([...rows.values()].reduce((a, x) => a + x.tax, 0)), rows };
+  };
   // cumulative figures at a returned line value v (all of the sale when everything is back)
-  const cum = (v, all) => {
-    if (all) return { sub: subtotal, disc: discount, tax, total, ins: share, unpaid: owedOnSale, back: paid, by: tenders.map((t) => t.amount) };
+  const cum = (v, all, qtyOf) => {
+    if (all) return { sub: subtotal, disc: discount, tax, total, ins: share, unpaid: owedOnSale, back: paid, by: tenders.map((t) => t.amount), vat: perItem ? vatAt(qtyOf, true) : null };
     const F = subtotal > 0 ? v / subtotal : 0;
-    const sub = r(v), disc = r(discount * F), tx = r(tax * F), tot = r(sub - disc + tx);
+    const vat = perItem ? vatAt(qtyOf, false) : null;
+    const sub = r(v), disc = r(discount * F), tx = vat ? vat.tax : r(tax * F), tot = r(sub - disc + tx);
     const ins = total > 0 ? Math.min(share, r(share * (tot / total))) : 0;
     const client = Math.max(0, tot - ins);
     const unpaid = Math.min(owedOnSale, client), back = r(client - unpaid);
     // paid back the way it was paid, in proportion; the last tender takes the rounding
     const by = tenders.map((t) => (paid ? r((t.amount * back) / paid) : 0));
     if (by.length) by[by.length - 1] = r(back - by.slice(0, -1).reduce((a, x) => a + x, 0));
-    return { sub, disc, tax: tx, total: tot, ins, unpaid, back, by };
+    return { sub, disc, tax: tx, total: tot, ins, unpaid, back, by, vat };
   };
-  const A = cum(before, false), B = cum(after, full);
+  const qBefore = (n) => done.get(n) || 0, qAfter = (n) => (done.get(n) || 0) + (want.get(n) || 0);
+  const A = cum(before, false, qBefore), B = cum(after, full, qAfter);
   const d = (k) => r(B[k] - A[k]);
 
   // the lines, with the batches their stock goes back to
@@ -135,6 +153,7 @@ export function planReturn(sale, returns, picks, decimals = 0) {
     const back = backByBatch(returns, line);
     const sold = num(item.qty);
     const base = { ...item, line, qty: -q };
+    if (perItem) base.tax = -r(vatLines[line].tax * (sold ? q / sold : 0));
     delete base.alloc;
     if (item.pack) base.pack = { ...item.pack, count: -(q / num(item.pack.size)) };
     if (item.kit?.components) {
@@ -151,6 +170,10 @@ export function planReturn(sale, returns, picks, decimals = 0) {
     ok: true, full, items: out.sort((a, b) => a.line - b.line),
     subtotal: d('sub'), discount: d('disc'), tax: d('tax'), total: d('total'), insurer: d('ins'), unpaid: d('unpaid'), back: d('back'),
     tenders: tenders.map((t, i) => ({ ...t, amount: r(B.by[i] - A.by[i]) })).filter((t) => t.amount),
+    ...(perItem ? { taxRate: num(sale.taxRate), taxBreakdown: TAX_CATEGORIES.filter((c) => B.vat.rows.has(c.id)).map((c) => {
+      const b = B.vat.rows.get(c.id), a = A.vat.rows.get(c.id) || { net: 0, tax: 0 }, x = sale.taxBreakdown.find((y) => y.category === c.id);
+      return { category: c.id, efris: c.efris, rate: x ? x.rate : 0, net: r(b.net - a.net), tax: r(b.tax - a.tax) };
+    }).filter((x) => x.net || x.tax) } : {}),
   };
 }
 
@@ -169,6 +192,7 @@ export function returnRecord(sale, plan, { reason = '', approvedBy = null } = {}
     returnOf: sale.id, returnOfNumber: sale.number, type: sale.type || 'retail',
     customerId: sale.customerId, customerName: sale.customerName,
     items: plan.items, subtotal: neg(plan.subtotal), discount: neg(plan.discount), tax: neg(plan.tax), total: neg(plan.total),
+    ...(plan.taxBreakdown ? { taxRate: plan.taxRate, taxBreakdown: plan.taxBreakdown.map((x) => ({ ...x, net: neg(x.net), tax: neg(x.tax) })) } : {}),
     paid: neg(plan.back), tendered: neg(plan.back),
     payment: split ? SPLIT : sale.payment, ...(payments ? { payments } : {}), bankId: plan.tenders[0]?.bankId ?? sale.bankId,
     ...(sale.insurance ? { insurance: { ...sale.insurance, share: neg(plan.insurer) } } : {}),
