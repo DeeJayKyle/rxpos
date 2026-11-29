@@ -39,6 +39,7 @@ import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-setti
 import { DEFAULT_ROLES } from '../src/access.js';
 import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView } from './policy.js';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.js';
+import { loyaltyOf } from '../src/loyalty.js';
 import { CORRECTION_TYPES } from '../src/stockcontrol.js';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.js';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.js';
@@ -1078,6 +1079,11 @@ async function sync(env, body, who, ctx) {
       }
       for (const x of toCheck.values()) if (x.returnOf && returned.has(String(x.returnOf))) returned.get(String(x.returnOf)).others.push(x);
     }
+    // 2026-11-29 (src/loyalty.js): the vouchers these sales took (this push, else the cloud) and the loyalty rates
+    const vIds = [...new Set([...toCheck.values()].map((x) => x.rewards?.voucherId).filter(Boolean).map(String))];
+    const vouchers = new Map(vIds.filter((x) => current.has('vouchers|' + x)).map((x) => [x, current.get('vouchers|' + x)]));
+    for (const x of vIds.filter((v) => !vouchers.has(v))) vouchers.set(x, (await existingRec(db, tenant, 'vouchers', x).catch(() => null)) ?? null);
+    const loyaltyCfg = [...toCheck.values()].some((x) => x.rewards) ? loyaltyOf(await existingRec(db, tenant, 'settings', 'settings').catch(() => null)) : null;
     for (const sale of toCheck.values()) {
       // step 8: a sale left partly unpaid, to a client with a credit limit: what they owed before it, from the cloud's
       // own records (the Debtors figure: unpaid credit sales not refunded, less their payments; an insurer's share is
@@ -1095,7 +1101,8 @@ async function sync(env, body, who, ctx) {
         }
       }
       const proforma = sale.proformaId ? pfs.get(String(sale.proformaId)) ?? null : undefined;
-      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined });
+      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
+        rewards: { voucher: sale.rewards?.voucherId ? vouchers.get(String(sale.rewards.voucherId)) ?? null : undefined, cfg: loyaltyCfg } });
       const fp = fingerprint(moneyView(sale));
       found.forEach((f, n) => finding({ id: `${sale.id}~${f.kind}${n}~${fp}`, saleId: sale.id, saleNumber: sale.number || '', saleDate: sale.date || '', branchId: sale.branchId || '', cashier: sale.cashier || '',
         pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso }));

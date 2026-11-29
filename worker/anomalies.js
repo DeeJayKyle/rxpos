@@ -11,6 +11,7 @@ import { packPrice } from '../src/packs.js';
 import { overLimit } from '../src/credit.js';
 import { isKit, kitExpectedPrice, unitsUsed } from '../src/kits.js';
 import { returnFindings } from '../src/returns.js';
+import { rewardOf, rewardFindings } from '../src/loyalty.js';
 import { CORRECTION_TYPES, lossLimit, lossDayLimit } from '../src/stockcontrol.js';
 
 const num = (v) => Number(v) || 0;
@@ -51,8 +52,12 @@ export async function saleFindings(sale, products, can, ctx = {}) {
     out.push({ kind: 'invalid', detail: `Negative amount or a quantity of zero or less${bad.length ? ` (${bad.map((i) => i.name || i.id).join(', ')})` : ''}`, amount: Math.abs(total) });
   if (Math.abs(linesSum - subtotal) > slack)
     out.push({ kind: 'totals', detail: `The lines add up to ${money(linesSum)} but the sale says ${money(subtotal)}`, amount: Math.abs(linesSum - subtotal) });
-  if (Math.abs(subtotal - discount + tax - total) > 1)
-    out.push({ kind: 'totals', detail: `${money(subtotal)} − discount ${money(discount)} + tax ${money(tax)} is ${money(subtotal - discount + tax)}, but the total says ${money(total)}`, amount: Math.abs(subtotal - discount + tax - total) });
+  // 2026-11-29: loyalty points and a voucher come off like a discount, kept apart from it (src/loyalty.js)
+  const reward = rewardOf(sale), less = discount + reward;
+  if (reward < 0) out.push({ kind: 'invalid', detail: 'Negative loyalty reward', amount: -reward });
+  if (Math.abs(subtotal - less + tax - total) > 1)
+    out.push({ kind: 'totals', detail: `${money(subtotal)} − discount ${money(discount)}${reward ? ` − rewards ${money(reward)}` : ''} + tax ${money(tax)} is ${money(subtotal - less + tax)}, but the total says ${money(total)}`, amount: Math.abs(subtotal - less + tax - total) });
+  if (sale.rewards) out.push(...rewardFindings(sale, ctx.rewards || {}));
   // VAT per item (src/tax.js): the categories' VAT adds up to the sale's, each at its own rate (exempt and zero-rated
   // carry none), so a receipt can't show one VAT and charge another
   if (Array.isArray(sale.taxBreakdown) && sale.taxBreakdown.length) {

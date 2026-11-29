@@ -16,6 +16,7 @@ export const SETTINGS_INDEX = [
   ['Target margin', 'Lower margins are flagged', '/settings', 'general'], ['Round worked-out prices', 'Round prices up', '/settings', 'general'],
   ['Non-cash sales go to', 'Bank for mobile money and card sales', '/settings', 'general'], ['This device works as branch', 'Which branch this device sells for', '/settings', 'general'],
   ['Payment methods at the POS', 'Cash, mobile money, card, insurance', '/settings', 'payments'],
+  ['Loyalty points', 'Points per shilling, what a point is worth', '/loyalty'], ['Vouchers', 'Issue, cancel, codes and expiry', '/loyalty'],
   ['Receipt printer paper', '80 mm, 58 mm or A4', '/settings', 'receipts'], ['Print the receipt automatically', 'After each sale', '/settings', 'receipts'],
   ['Blind cash-up', 'Count the cash before seeing the total', '/settings', 'receipts'], ['Receipt footer message', 'Text at the bottom of receipts', '/settings', 'receipts'],
   ['Add Stock receives medicines with packs in', 'Packs or single units', '/settings', 'receipts'], ['Retail till sells in', 'Units or packs', '/settings', 'receipts'],

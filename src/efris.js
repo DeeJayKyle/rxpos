@@ -16,6 +16,7 @@
 // lines are exempt when it had none.
 
 import { tendersOf } from './tenders.js';
+import { rewardOf } from './loyalty.js';
 
 export const EFRIS_TAX = {
   standard: { code: '01', name: 'Standard' },
@@ -60,7 +61,7 @@ export function saleLines(sale, { standardRate } = {}) {
   if (!items.length) throw new Error('The sale has no lines');
   const gross0 = items.map((i) => Math.max(0, num(i.qty) * num(i.price) - num(i.discount))); // a line's own discount, as src/money.js lineTotal
   const subtotal = gross0.reduce((a, b) => a + b, 0);
-  const disc = Math.min(num(sale.discount), subtotal);
+  const disc = Math.min(num(sale.discount) + rewardOf(sale), subtotal); // loyalty points and a voucher come off like the discount (src/loyalty.js)
   const perLine = items.every((i) => i.taxCategory && Number.isFinite(Number(i.tax)));
   const rate = num(standardRate ?? sale.taxRate);
   let left = disc;

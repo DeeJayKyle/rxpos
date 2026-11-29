@@ -15,6 +15,7 @@
 //    first cancels what they still owe on the sale, and only the rest is paid back, the way the sale was paid.
 import { tendersOf, isSplit, SPLIT } from './tenders.js';
 import { round } from './money.js';
+import { rewardOf } from './loyalty.js';
 import { saleTax, TAX_CATEGORIES } from './tax.js';
 
 const num = (v) => Number(v) || 0;
@@ -108,7 +109,8 @@ export function planReturn(sale, returns, picks, decimals = 0) {
   const before = value((n) => done.get(n) || 0);
   const after = value((n) => (done.get(n) || 0) + (want.get(n) || 0));
   const full = items.every((i, n) => (done.get(n) || 0) + (want.get(n) || 0) >= num(i.qty) - EPS);
-  const subtotal = num(sale.subtotal), discount = num(sale.discount), tax = num(sale.tax), total = num(sale.total);
+  // loyalty points and a voucher (src/loyalty.js) came off like a discount: a return gives back its share net of them
+  const subtotal = num(sale.subtotal), discount = num(sale.discount) + rewardOf(sale), tax = num(sale.tax), total = num(sale.total);
   const share = sale.insurance ? Math.max(0, num(sale.insurance.share)) : 0;
   const paid = num(sale.paid ?? sale.total);
   const owedOnSale = Math.max(0, total - paid - share);

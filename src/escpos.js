@@ -2,6 +2,7 @@
 // straight to the printer by src/printer.js: no print dialog, and the cash drawer opens through the printer's drawer port.
 // Pure: no browser, no store, so the same bytes are tested in Node (tests/unit-escpos.mjs).
 import { kitContents } from './kits.js';
+import { rewardLines, pointsLine } from './loyalty.js';
 import { isSplit } from './tenders.js';
 import { fiscalText } from './efris.js';
 
@@ -126,6 +127,7 @@ export function receiptBytes(sale, { settings: s = {}, branchName = '', address 
   const row = (a, b) => { for (const l of twoCols(a, b, W)) e.line(l); };
   row('Subtotal', fmt(sale.subtotal));
   if (sale.discount > 0) row('Discount', '-' + fmt(sale.discount));
+  for (const [l, v] of rewardLines(sale)) row(l, '-' + fmt(v));
   if (sale.tax > 0) row('Tax', fmt(sale.tax));
   e.bold(true); row('TOTAL', fmt(sale.total)); e.bold(false);
   if (!isProforma) {
@@ -138,6 +140,7 @@ export function receiptBytes(sale, { settings: s = {}, branchName = '', address 
     }
     if (sale.insurance) { row(`${sale.insurance.insurer} (${sale.insurance.scheme})`, fmt(billed(sale))); e.line('Member no. ' + sale.insurance.memberNo); }
     if (unpaid(sale) > 0.005) row('Balance on credit', fmt(unpaid(sale)));
+    if (pointsLine(sale)) for (const l of wrap(pointsLine(sale), W)) e.line(l);
   }
   if (sale.momo?.txid) row(`${sale.momo.provider === 'airtel' ? 'Airtel' : 'MoMo'} Ref`, sale.momo.txid);
   if (sale.momo?.confirmed) for (const l of wrap('Payment confirmed by the mobile network', W)) e.line(l);

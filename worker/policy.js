@@ -11,6 +11,8 @@
 // drafts, temperature log, audit, the controlled register…) carry no money or stock and stay open to any staff member,
 // as before; audit, movements and controlled stay append-only (worker/index.js INSERT_ONLY).
 
+import { isUseOnly, voucherView } from '../src/loyalty.js';
+
 const SELL = ['pos.sell', 'pos.wholesale'];
 
 /** table → permissions for creating/updating (`write`) and deleting (`delete`); any one of the list is enough */
@@ -60,7 +62,7 @@ export const MOVEMENT_RULES = {
 };
 
 /** Tables whose decision depends on the stored record: worker/index.js fetches it only for these */
-export const NEEDS_OLD = new Set(['sales', 'purchases', 'payments', 'proformas', 'dayCloses']);
+export const NEEDS_OLD = new Set(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers']);
 
 // 2026-11 audit: every table the apps sync (src/store.jsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was
@@ -71,7 +73,7 @@ export const KNOWN_TABLES = new Set([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the
@@ -129,6 +131,8 @@ export function moneyView(s) {
     // Nov 2026: a split sale's tenders, and what a return gives back (only on those, so every other view is as it was)
     ...(Array.isArray(s?.payments) && s.payments.length ? [s.payments.map((p) => [String(p?.method ?? ''), num(p?.amount), String(p?.bankId ?? '')])] : []),
     ...(s?.returnOf ? [['return', String(s.returnOf)]] : []),
+    // 2026-11-29: loyalty points and a voucher taken off the sale (src/loyalty.js), and the points it earned
+    ...(s?.rewards || s?.pointsEarned ? [['rewards', num(s?.rewards?.points), num(s?.rewards?.pointsValue), String(s?.rewards?.voucherId ?? ''), num(s?.rewards?.voucherValue), num(s?.pointsEarned)]] : []),
     // VAT per item (src/tax.js): each line's VAT category and the rate (only on sales made with it, so older ones keep
     // the view they had)
     ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i) => String(i?.taxCategory ?? ''))]] : []),
@@ -209,6 +213,14 @@ export async function decide(ch, old, role, can) {
     if (!deleted && !old && (await anyOf(can, SELL))) return { ok: true };
     if (!deleted && old && (await anyOf(can, SELL)) && (isConversionOnly(old, rec) || pfView(old) + s(old.status) === pfView(rec) + s(rec?.status))) return { ok: true };
     return { ok: false, need: 'proformas' };
+  }
+  if (t === 'vouchers') {
+    // 2026-11-29 (src/loyalty.js): issuing, changing and cancelling a voucher is "Loyalty vouchers"; the till may only
+    // mark an unused one used by its sale (a seller could otherwise make a voucher of any value and spend it)
+    if (await can('vouchers')) return { ok: true };
+    if (!deleted && isUseOnly(old, rec) && (await anyOf(can, SELL))) return { ok: true };
+    if (!deleted && old && rec && voucherView(old) === voucherView(rec) && String(old.usedSaleId ?? '') === String(rec.usedSaleId ?? '') && !!old.usedAt === !!rec.usedAt && (await anyOf(can, SELL))) return { ok: true }; // a re-send
+    return { ok: false, need: 'vouchers' };
   }
   if (!KNOWN_TABLES.has(t)) return { ok: false, need: 'a known table' };
   const rule = Object.hasOwn(TABLE_RULES, t) ? TABLE_RULES[t] : null;

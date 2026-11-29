@@ -1,3 +1,4 @@
+import { rewardLines, pointsLine, rewardOf } from '../loyalty.js';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.js';
 import { useLocation } from 'react-router-dom';
@@ -70,8 +71,10 @@ export function Receipt({ sale }) {
       <div className="receipt-rule" />
       <div className="row between"><span>Subtotal</span><span>{fmt(sale.subtotal)}</span></div>
       {sale.discount > 0 && <div className="row between"><span>Discount</span><span>-{fmt(sale.discount)}</span></div>}
+      {rewardLines(sale).map(([l, v]) => <div key={l} className="row between"><span>{l}</span><span>-{fmt(v)}</span></div>)}
       {receiptVatRows(sale, fmt).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
       <div className="row between grand"><span>TOTAL</span><span>{fmt(sale.total)}</span></div>
+      {!isProforma && pointsLine(sale) && <div className="row between receipt-points"><span>{pointsLine(sale)}</span></div>}
       {!isProforma && sale.returnOf && (isSplit(sale) ? sale.payments : [{ method: sale.payment, amount: sale.paid ?? sale.total }]).filter((p) => p.amount && p.type !== 'credit').map((p, k) => <div key={k} className="row between"><span>Paid back ({p.method})</span><span>{fmt(-p.amount)}</span></div>)}
       {!isProforma && sale.returnOf && unpaid(sale) < -0.005 && <div className="row between"><span>Taken off the balance on credit</span><span>{fmt(-unpaid(sale))}</span></div>}
       {!isProforma && !sale.returnOf && isSplit(sale) && sale.payments.map((p, k) => <div key={k} className="row between"><span>{p.type === 'credit' ? 'On credit' : `Paid (${p.method})`}</span><span>{fmt(p.amount)}</span></div>)}
@@ -167,6 +170,7 @@ export function SaleInvoice({ sale }) {
       <div className="invoice-totals">
         <div><span>Subtotal</span><span>{fmt(sale.subtotal)}</span></div>
         {sale.discount > 0 && <div><span>Discount</span><span>-{fmt(sale.discount)}</span></div>}
+        {rewardLines(sale).map(([l, v]) => <div key={l}><span>{l}</span><span>-{fmt(v)}</span></div>)}
         {receiptVatRows(sale, fmt).map(([k, v]) => <div key={k}><span>{k}</span><span>{v}</span></div>)}
         <div className="grand"><span>Total</span><span>{fmt(sale.total)}</span></div>
         <div><span>Paid ({payLabel(sale)}{sale.momo?.txid ? ` · ref ${sale.momo.txid}` : ''})</span><span>{fmt(sale.paid ?? sale.total)}</span></div>
@@ -436,7 +440,9 @@ export default function Sales() {
 function SaleEditor({ sale, onClose }) {
   const { db, products, fmt, update, user, batchesOf } = useStore();
   const methods = db.settings.paymentMethods?.length ? db.settings.paymentMethods : DEFAULT_PAYMENT_METHODS;
-  const rate = sale.tax > 0 && sale.subtotal - (sale.discount || 0) > 0 ? sale.tax / (sale.subtotal - (sale.discount || 0)) : 0;
+  // loyalty points and a voucher the sale took (src/loyalty.js) stay off it when it is corrected
+  const reward = rewardOf(sale);
+  const rate = sale.tax > 0 && sale.subtotal - (sale.discount || 0) - reward > 0 ? sale.tax / (sale.subtotal - (sale.discount || 0) - reward) : 0;
   const [f, setF] = useState(() => ({ customerId: sale.customerId || 'walk-in', payment: sale.payment, discount: sale.discount || 0, paid: sale.paid ?? sale.total, reason: '', items: sale.items.map((i) => ({ ...i })) }));
   const [q, setQ] = useState('');
   const br = sale.branchId || MAIN_BRANCH;
@@ -447,9 +453,10 @@ function SaleEditor({ sale, onClose }) {
   // a sale made with per-item VAT (src/tax.js) is re-taxed line by line at the rate it was sold at; an older sale
   // keeps its one rate, worked out from what it charged
   const perItem = Array.isArray(sale.taxBreakdown);
-  const vat = perItem ? saleTax(f.items.map((i) => ({ ...i, taxCategory: i.taxCategory || categoryOf(products.find((p) => p.id === i.id), db.settings) })), { discount: disc, standardRate: sale.taxRate, decimals: money }) : null;
-  const tax = vat ? vat.tax : taxOf(subtotal - disc, rate * 100, { decimals: money });
-  const total = round(subtotal - disc + tax, money);
+  const vat = perItem ? saleTax(f.items.map((i) => ({ ...i, taxCategory: i.taxCategory || categoryOf(products.find((p) => p.id === i.id), db.settings) })), { discount: disc + Math.min(reward, subtotal - disc), standardRate: sale.taxRate, decimals: money }) : null;
+  const rw = Math.min(reward, subtotal - disc);
+  const tax = vat ? vat.tax : taxOf(subtotal - disc - rw, rate * 100, { decimals: money });
+  const total = round(subtotal - disc - rw + tax, money);
   const ptype = methods.find((m) => m.name === f.payment)?.type || (f.payment === 'Credit' ? 'credit' : 'cash');
   const setItem = (k, patch) => setF((x) => ({ ...x, items: x.items.map((i, n) => (n === k ? { ...i, ...patch } : i)) }));
   const matches = q.trim() ? products.filter((p) => p.stock > 0 && `${p.name} ${p.generic} ${p.barcode}`.toLowerCase().includes(q.toLowerCase()) && !f.items.some((i) => i.id === p.id)).slice(0, 8) : [];
@@ -605,13 +612,15 @@ export function receiptText(sale, s, fmt, fiscal = null) {
   L.push('--------------------------------');
   for (const i of sale.items) { L.push(`${i.qty} × ${i.name} — ${fmt(i.qty * i.price)}${lineMark(sale, i) ? ' ' + lineMark(sale, i) : ''}`); if (i.kit) L.push('  ' + kitContents(i)); }
   L.push('--------------------------------');
-  if (sale.discount > 0) L.push(`Subtotal: ${fmt(sale.subtotal)}`);
+  if (sale.discount > 0 || sale.rewards) L.push(`Subtotal: ${fmt(sale.subtotal)}`);
   if (sale.discount > 0) L.push(`Discount: -${fmt(sale.discount)}`);
+  for (const [l, v] of rewardLines(sale)) L.push(`${l}: -${fmt(v)}`);
   for (const [k, v] of receiptVatRows(sale, fmt)) L.push(`${k}: ${v}`);
   L.push(`*TOTAL: ${fmt(sale.total)}*`);
   L.push(sale.returnOf ? `Return of ${sale.returnOfNumber} · paid back (${payLabel(sale)}): ${fmt(-(sale.paid ?? sale.total))}` : `Paid (${payLabel(sale)}): ${fmt(sale.paid ?? sale.total)}`);
   if (sale.insurance) L.push(`${sale.insurance.insurer} (${sale.insurance.scheme}, member ${sale.insurance.memberNo}): ${fmt(billed(sale))}`);
   if (unpaid(sale) > 0.005) L.push(`Balance: ${fmt(unpaid(sale))}`);
+  if (pointsLine(sale)) L.push(pointsLine(sale));
   if (fiscal) { L.push(''); L.push('URA EFRIS e-receipt'); for (const l of fiscalText(fiscal)) L.push(l); }
   L.push('');
   L.push(s.receiptFooter || 'Thank you. Get well soon!');

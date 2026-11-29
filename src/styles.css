@@ -3429,3 +3429,8 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .plan-notice { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; margin: 0 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-size: 14px; }
 .plan-notice.overdue, .plan-notice.grace { border-color: var(--warn, #d97706); }
 .plan-notice .grow { flex: 1; min-width: 200px; }
+
+/* 2026-11-29: loyalty points and vouchers at the till (src/loyalty.js) */
+.loyalty-row { align-items: center; padding: 2px 0; }
+.loyalty-row .btn.sm { min-height: 28px; }
+.reward-row .link-btn { font-size: 12px; margin-left: 6px; }

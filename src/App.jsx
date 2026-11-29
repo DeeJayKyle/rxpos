@@ -5,7 +5,7 @@ import { MessageCircle,
   Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins,
   ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Sun, Moon, Menu, LogOut, ChevronDown,
   BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
-  Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, SlidersHorizontal,
+  Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, SlidersHorizontal, Gift,
 } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.js';
 import { endRenewal } from './session.js';
@@ -77,6 +77,7 @@ const P = {
   Prescriptions: page(() => import('./pages/Prescriptions.jsx')),
   Customers: page(ppl, 'Customers'), Suppliers: page(ppl, 'Suppliers'),
   Insurers: page(() => import('./pages/Insurers.jsx')),
+  Loyalty: page(() => import('./pages/Loyalty.jsx')),
   Shelves: page(() => import('./pages/Shelves.jsx')),
   Kits: page(() => import('./pages/Kits.jsx')),
   Payroll: page(() => import('./pages/Payroll.jsx')),
@@ -153,6 +154,7 @@ const NAV = [
     ['/customers', 'Customers', Users, null, null, <P.Customers />, 'customers'],
     ['/suppliers', 'Suppliers', Truck, null, null, <P.Suppliers />, 'suppliers'],
     ['/insurers', 'Insurers', ShieldCheck, null, null, <P.Insurers />, ['customers', 'finance']],
+    ['/loyalty', 'Loyalty & Vouchers', Gift, null, null, <P.Loyalty />, ['vouchers', 'settings.manage']],
     ['/chat', 'Chat', MessagesSquare, null, 'chat', <P.Chat />, 'chat', 'chat'],
     ['/messages', 'Messages & SMS', Megaphone, null, null, <P.Messages />, 'reminders', 'reminders'],
     ['/reminders', 'Reminders', BellRing, null, null, <P.Reminders />, 'reminders', 'reminders'],

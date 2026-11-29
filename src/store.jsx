@@ -11,6 +11,7 @@ import { registerSession, endRenewal } from './session.js';
 import { nextNumber } from './docnumbers.js';
 import { clientOwes } from './insurance.js';
 import { windowSums } from './balances.js';
+import { pointsEntries } from './loyalty.js';
 import { pruneOf } from './historywindow.js';
 import { createStockIndexer } from './stockindex.js';
 import { FIELD_TABLES, stampFields, mergeFields, sameRecord } from './fieldmerge.js';
@@ -41,6 +42,7 @@ export const TABLES = [
   'notes', // 2026-11-14: Notes & SOP pages (src/notes.js)
   'cashMoves', // Nov 2026 audit item 7: cash paid into or out of the till during a shift (src/cashmoves.js)
   'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.js)
+  'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.js)
   'prefs', // 2026-11-26: each person's table and tab layouts, on every device they sign in on (src/layoutsync.jsx)
   'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.js, src/efris.js)
 ];
@@ -917,6 +919,14 @@ export function customerBalance(db, id) {
   const credit = db.sales.filter((s) => s.customerId === id).reduce((a, s) => a + clientOwes(s), 0); // an insurer's share is not the client's debt (step 22)
   const paid = db.payments.filter((p) => p.kind === 'customer' && p.partyId === id).reduce((a, p) => a + p.amount, 0);
   return credit - paid;
+}
+/** A client's loyalty points: earned minus spent on their sales (src/loyalty.js, src/balances.js) */
+export function customerPoints(db, id) {
+  const w = windowSums(db);
+  if (w) return w.points.get(id) || 0;
+  let n = 0;
+  for (const s of db.sales) if (s.customerId === id) for (const e of pointsEntries(s)) n += e.amount;
+  return n;
 }
 /** Amount we owe a supplier: purchases minus amounts paid on them, later payments and credit notes for returns. */
 export function supplierBalance(db, id) {

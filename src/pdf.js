@@ -1,6 +1,7 @@
 // PDF downloads: receipts and reports. jsPDF + jspdf-autotable (MIT), loaded only when someone asks for a PDF.
 // Web / Windows: the file downloads. Android: it is saved and the share sheet opens (WhatsApp, Drive, Files…).
 import { isAndroid } from './platform.js';
+import { rewardLines, pointsLine } from './loyalty.js';
 import { isSplit, payLabel } from './tenders.js';
 import { downloadFile, localDate } from './store.jsx';
 import { kitContents } from './kits.js';
@@ -57,6 +58,7 @@ export async function receiptPdf(sale, { db, fmt }) {
   const totals = [
     ['Subtotal', money(fmt, sale.subtotal ?? sale.total)],
     ...(sale.discount > 0 ? [['Discount', '-' + money(fmt, sale.discount)]] : []),
+    ...rewardLines(sale).map(([l, v]) => [l, '-' + money(fmt, v)]),
     ...receiptVatRows(sale, (n) => money(fmt, n)),
     ['TOTAL', money(fmt, sale.total), true],
     ...(!isProforma && sale.returnOf ? [[`Return of ${sale.returnOfNumber || ''}`, ''], [`Paid back (${payLabel(sale) || 'Cash'})`, money(fmt, -(sale.paid ?? sale.total))]] : []),
@@ -66,6 +68,7 @@ export async function receiptPdf(sale, { db, fmt }) {
     ...(!isProforma && !sale.returnOf && sale.payment === 'Cash' && sale.tendered > sale.total ? [['Change', money(fmt, sale.tendered - sale.total)]] : []),
     ...(!isProforma && !sale.returnOf && !isSplit(sale) && (sale.paid ?? sale.total) < sale.total ? [['Balance on credit', money(fmt, sale.total - sale.paid)]] : []),
     ...(sale.momo?.txid ? [[sale.momo.provider === 'airtel' ? 'Airtel Ref' : 'MoMo Ref', sale.momo.txid]] : []),
+    ...(!isProforma && pointsLine(sale) ? [[pointsLine(sale), '']] : []),
   ];
   const footer = isProforma ? 'Prices valid for 7 days.' : s.receiptFooter || '';
   const fs = paper <= 58 ? 7 : 8, lh = fs * 0.42;
