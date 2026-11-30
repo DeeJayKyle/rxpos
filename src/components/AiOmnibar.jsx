@@ -78,7 +78,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }) {
         out.push({ section: 'Medicines', label: p.name, Icon: Pill, hint: `${p.stock} in stock · ${fmt(p.price)}`, go: () => navigate('/stock-card', { state: { productId: p.id } }) }));
       db.customers.filter((c) => has(c.name, c.phone)).slice(0, 4).forEach((c) =>
         out.push({ section: 'Customers', label: c.name, Icon: User, hint: c.phone, go: () => navigate('/customers', { state: { q: c.name } }) }));
-      db.sales.filter((x) => has(x.number)).slice(0, 4).forEach((x) =>
+      if (can('sales.view')) db.sales.filter((x) => has(x.number)).slice(0, 4).forEach((x) => // roles review: other people's receipts need "See all sales"
         out.push({ section: 'Receipts', label: x.number, Icon: ReceiptText, hint: fmt(x.total), go: () => navigate('/sales', { state: { q: x.number } }) }));
       if (s.length >= 3) {
         if (!online || !linked) out.push({ section: 'AI', label: !linked ? 'AI needs this device linked to the cloud' : 'AI needs the internet: the results above are from this device', Icon: WifiOff, disabled: true, go: () => {} });

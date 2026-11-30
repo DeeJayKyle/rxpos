@@ -25,7 +25,8 @@ const refundOnlyRole = (ch, old) => decide(ch, old, 'refunder', (p) => p === 'sa
 check('refund-only permission refunds, keeping the money as it was', await ok(refundOnlyRole(S(refunded), sale)));
 check('refund-only permission cannot change the money while refunding', !(await ok(refundOnlyRole(S({ ...refunded, total: 1 }), sale))));
 check('refund-only permission cannot re-price a sale', !(await ok(refundOnlyRole(S(repriced), sale))));
-check('a pharmacist (sales.edit) can edit a past sale', await ok(pharmacist(S(repriced), sale)));
+check('a manager (sales.edit) can edit a past sale', await ok(manager(S(repriced), sale)));
+check('roles review 30 Nov 2026: a pharmacist no longer edits past sales', !(await ok(pharmacist(S(repriced), sale))));
 check('nobody but an admin deletes a sale: pharmacist refused', !(await ok(pharmacist(S(null, true), sale))));
 check('nobody but an admin deletes a sale: manager refused', !(await ok(manager(S(null, true), sale))));
 check('an admin can delete a sale', await ok(admin(S(null, true), sale)));
@@ -59,8 +60,8 @@ check('a cashier records the stock movement of a sale', await ok(cashier(M('Sale
 check('…but not a Sale movement that names no receipt (2026-11-17 audit)', !(await ok(cashier(M('Sale', -1, '')))));
 for (const type of ['Inventory edit', 'Expired write-off', 'Stock count', 'Purchase', 'Refund', 'Sale edit', 'Transfer out', 'Opening stock'])
   check(`a cashier cannot record a "${type}" movement`, !(await ok(cashier(M(type)))));
-check('an unknown movement type needs stock.adjust', !(await ok(dispenser(M('Mystery')))) && (await ok(pharmacist(M('Mystery')))));
-check('a pharmacist records refunds and write-offs', (await ok(pharmacist(M('Refund')))) && (await ok(pharmacist(M('Expired write-off')))));
+check('an unknown movement type needs stock.adjust', !(await ok(dispenser(M('Mystery')))) && !(await ok(pharmacist(M('Mystery')))) && (await ok(manager(M('Mystery')))));
+check('a pharmacist records refunds; write-offs are the manager\'s (roles review 30 Nov 2026)', (await ok(pharmacist(M('Refund')))) && !(await ok(pharmacist(M('Expired write-off')))) && (await ok(manager(M('Expired write-off')))));
 check('every movement type the apps use has a rule', ['Adjustment', 'Sale', 'Sale edit', 'Refund', 'Purchase', 'Purchase edit', 'Opening stock', 'Inventory edit', 'Expired write-off', 'Stock count', 'Supplier return', 'Transfer in', 'Transfer out'].every((t) => MOVEMENT_RULES[t]));
 
 // open tables stay open

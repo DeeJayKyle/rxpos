@@ -57,7 +57,7 @@ function toDate(v) {
 }
 
 export default function Import() {
-  const { db, update, user, branchId, fmt, features } = useStore();
+  const { db, update, user, branchId, fmt, features, can } = useStore();
   const [tab, setTab] = useState('catalog');
   const [sheet, setSheet] = useState(null); // { headers, rows, fileName }
   const [map, setMap] = useState({});
@@ -142,8 +142,10 @@ export default function Import() {
         const code = r.barcode != null && String(r.barcode).trim() ? String(r.barcode).trim() : '';
         const existing = (code && byCode.get(code)) || byName.get(name.toLowerCase());
         if (existing && mode === 'skip') { skipped++; continue; }
-        const cost = r.cost != null ? toNumber(r.cost) : existing?.cost || 0;
-        const price = r.price != null && toNumber(r.price) ? toNumber(r.price) : existing?.price || Math.round(cost * (1 + s.retailMarkup / 100));
+        // roles review (30 Nov 2026): an existing medicine's cost and prices change only with their switches
+        const keepCost = existing && !can('costs.edit'), keepPrice = existing && !can('prices.edit');
+        const cost = keepCost ? existing.cost || 0 : r.cost != null ? toNumber(r.cost) : existing?.cost || 0;
+        const price = keepPrice ? existing.price || 0 : r.price != null && toNumber(r.price) ? toNumber(r.price) : existing?.price || Math.round(cost * (1 + s.retailMarkup / 100));
         const form = r.form ? String(r.form).trim() : existing?.form || 'Others';
         if (form && !forms.has(form.toLowerCase())) { put(d, 'formulations', { id: 'form-' + form.toLowerCase().replace(/\W+/g, '-'), name: form }); forms.add(form.toLowerCase()); }
         const p = put(d, 'products', {
@@ -152,7 +154,7 @@ export default function Import() {
           category: r.category != null ? String(r.category).trim() : existing?.category || '',
           strength: r.strength != null ? String(r.strength).trim() : existing?.strength || '',
           unit: r.unit != null ? String(r.unit).trim() : existing?.unit || 'Piece',
-          wholesale: r.wholesale != null && toNumber(r.wholesale) ? toNumber(r.wholesale) : existing?.wholesale || Math.round(cost * (1 + s.wholesaleMarkup / 100)),
+          wholesale: keepPrice ? existing.wholesale || 0 : r.wholesale != null && toNumber(r.wholesale) ? toNumber(r.wholesale) : existing?.wholesale || Math.round(cost * (1 + s.wholesaleMarkup / 100)),
           reorder: r.reorder != null ? toNumber(r.reorder) : existing?.reorder || 0,
           barcode: code || existing?.barcode || newInternalBarcode(used),
         });

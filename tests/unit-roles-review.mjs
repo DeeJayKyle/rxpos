@@ -1,0 +1,94 @@
+// Roles review (30 Nov 2026): the new switches, how a role saved before then reads them, who approves, and the cloud's
+// check on cost and price changes (src/access.js, src/stockcontrol.js, worker/policy.js).
+//   node unit-roles-review.mjs
+import assert from 'node:assert/strict';
+import { DEFAULT_ROLES, ALL_PERMISSIONS, NEW_PERMISSIONS, upgradeRole, permissionsOf, rolesOf, canApprove } from '../src/access.js';
+import { isApprover, needsApproval } from '../src/stockcontrol.js';
+import { priceChangeNeed, explainedBy } from '../worker/policy.js';
+import { homeFor } from '../src/landing.js';
+let passed = 0;
+const ok = async (name, fn) => { await fn(); passed++; console.log('PASS ', name); };
+const role = (id) => DEFAULT_ROLES.find((r) => r.id === id);
+const has = (id, p) => role(id).permissions.includes(p);
+const canOf = (perms) => (p) => perms.includes(p);
+
+await ok('every new switch exists and every role can be given it', () => NEW_PERMISSIONS.forEach((k) => assert.ok(ALL_PERMISSIONS.includes(k), k)));
+await ok('dispensers and cashiers: no Dashboard, no expected cash, no list of all sales', () => ['dispenser', 'cashier'].forEach((r) => ['dashboard', 'shifts.expected', 'sales.view'].forEach((p) => assert.ok(!has(r, p), `${r} ${p}`))));
+await ok('pharmacists count but do not post, and change no costs or past sales/purchases', () => {
+  assert.ok(has('pharmacist', 'stock.count') && has('pharmacist', 'prices.edit') && has('pharmacist', 'dashboard'));
+  ['stock.adjust', 'costs.edit', 'sales.edit', 'purchases.edit', 'shifts.expected', 'approve'].forEach((p) => assert.ok(!has('pharmacist', p), p));
+});
+await ok('managers have every switch but settings and restore defaults, approving included', () => {
+  assert.ok(['approve', 'costs.edit', 'prices.edit', 'dashboard', 'shifts.expected', 'stock.adjust'].every((p) => has('manager', p)));
+  assert.ok(!has('manager', 'settings.manage') && !has('manager', 'data.reset'));
+});
+
+await ok('a built-in role saved before the review gets the new defaults for the new switches only', () => {
+  const saved = { id: 'dispenser', permissions: ['pos.sell', 'sales.view', 'shifts', 'customers'] };
+  const up = upgradeRole(saved);
+  assert.ok(up.permissions.includes('sales.view'), 'a saved switch stays as the pharmacy set it');
+  assert.ok(!up.permissions.includes('dashboard') && !up.permissions.includes('shifts.expected'));
+  assert.equal(up.legacyPerms, true);
+  const pharm = upgradeRole({ id: 'pharmacist', permissions: ['pos.sell', 'medicines.manage'] });
+  assert.ok(pharm.permissions.includes('dashboard') && pharm.permissions.includes('prices.edit') && !pharm.permissions.includes('costs.edit'));
+  const mgr = upgradeRole({ id: 'manager', permissions: ['pos.sell'] });
+  assert.ok(mgr.permissions.includes('approve'));
+});
+await ok('a pharmacy\'s own role saved before the review keeps what it could do', () => {
+  const up = upgradeRole({ id: 'front-desk', permissions: ['pos.sell', 'medicines.manage'] });
+  ['dashboard', 'shifts.expected', 'prices.edit', 'costs.edit'].forEach((p) => assert.ok(up.permissions.includes(p), p));
+  assert.ok(!up.permissions.includes('approve'));
+  assert.ok(!upgradeRole({ id: 'till', permissions: ['pos.sell'] }).permissions.includes('costs.edit'));
+});
+await ok('a role saved from the editor now is read exactly as ticked', () => {
+  const rec = { id: 'front-desk', permissions: ['pos.sell'], permsVersion: 2 };
+  assert.equal(upgradeRole(rec), rec);
+  assert.deepEqual([...permissionsOf({ roles: [rec] }, 'front-desk')], ['pos.sell']);
+});
+await ok('built-in roles can be renamed', () => assert.equal(rolesOf({ roles: [{ id: 'dispenser', name: 'Counter staff', permissions: ['pos.sell'], permsVersion: 2 }] }).find((r) => r.id === 'dispenser').name, 'Counter staff'));
+
+await ok('approving follows the switch, not the role name', () => {
+  const db = { roles: [{ id: 'supervisor', name: 'Supervisor', permissions: ['approve'], permsVersion: 2 }, { id: 'manager', permissions: ['pos.sell'], permsVersion: 2 }] };
+  assert.ok(isApprover({ role: 'supervisor' }, db) && canApprove(db, { role: 'supervisor' }));
+  assert.ok(!isApprover({ role: 'manager' }, db), 'a manager whose switch is off does not approve');
+  assert.ok(isApprover({ role: 'admin' }, db) && isApprover({ role: 'manager' }, { roles: [] }));
+  assert.equal(needsApproval(60000, {}, { role: 'supervisor' }, db), false);
+  assert.equal(needsApproval(60000, {}, { role: 'manager' }, db), true);
+});
+await ok('landing: no Dashboard switch → the till', () => {
+  assert.equal(homeFor('dispenser', canOf(role('dispenser').permissions)), '/pos');
+  assert.equal(homeFor('manager', canOf(role('manager').permissions)), '/');
+  assert.equal(homeFor('supervisor', canOf(['pos.sell', 'dashboard', 'approve'])), '/');
+});
+
+const med = { id: 'm1', name: 'Amox', cost: 500, price: 1000, wholesale: 900, packs: [{ name: 'Box', size: 10, price: 9000 }] };
+const need = (perms, before, after, explained, t = 'products') => priceChangeNeed(t, before, after, canOf(perms), explained);
+await ok('a cost change needs "Change cost prices"', async () => {
+  assert.equal(await need(['medicines.manage', 'prices.edit', 'stock.receive'], med, { ...med, cost: 400 }), 'costs.edit');
+  assert.equal(await need(['costs.edit'], med, { ...med, cost: 400 }), null);
+  assert.equal(await need(['stock.adjust'], { id: 'b1', cost: 500 }, { id: 'b1', cost: 1 }, new Set(), 'batches'), 'costs.edit');
+});
+await ok('a selling price change (retail, wholesale, pack) needs "Change selling prices"', async () => {
+  for (const after of [{ ...med, price: 1 }, { ...med, wholesale: 1 }, { ...med, packs: [{ name: 'Box', size: 10, price: 1 }] }]) {
+    assert.equal(await need(['medicines.manage', 'costs.edit'], med, after), 'prices.edit');
+    assert.equal(await need(['prices.edit'], med, after), null);
+  }
+});
+await ok('other fields change freely (name, shelf, reorder)', async () => assert.equal(await need(['medicines.manage'], med, { ...med, name: 'Amoxil', shelf: 'B2', reorder: 5 }), null));
+await ok('a delivery in the same push explains cost and price for whoever receives stock', async () => {
+  const push = [{ t: 'movements', id: 'mv', rec: { type: 'Purchase', productId: 'm1', qty: 10 } }];
+  assert.equal(await need(['stock.receive'], med, { ...med, cost: 450, price: 1100 }, explainedBy(push)), null);
+  assert.equal(await need(['pos.sell'], med, { ...med, cost: 450 }, explainedBy(push)), 'costs.edit', 'not for someone who cannot receive');
+  assert.equal(await need(['stock.receive'], med, { ...med, cost: 450 }, explainedBy([{ t: 'audit', id: 'a', rec: {} }])), 'costs.edit', 'Quick Edit alone is no delivery');
+  assert.equal(await need(['purchases.edit'], med, { ...med, cost: 450 }, explainedBy([{ t: 'purchases', id: 'p', rec: {} }])), null);
+});
+await ok('a unit change explains new cost and prices for whoever may adjust stock', async () => {
+  const push = [{ t: 'movements', id: 'mv', rec: { type: 'Unit change', productId: 'm1', qty: 90 } }];
+  assert.equal(await need(['stock.adjust'], med, { ...med, cost: 50, price: 100, wholesale: 90 }, explainedBy(push)), null);
+});
+await ok('a kit\'s cost follows its contents for whoever builds kits; its price still needs the switch', async () => {
+  const kit = { id: 'k1', form: 'Kit', cost: 2000, price: 3000 };
+  assert.equal(await need(['medicines.manage'], kit, { ...kit, cost: 2100 }), null);
+  assert.equal(await need(['medicines.manage'], kit, { ...kit, price: 3500 }), 'prices.edit');
+});
+console.log(`\n${passed} passed, 0 failed`);

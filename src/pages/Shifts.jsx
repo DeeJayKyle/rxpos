@@ -53,7 +53,11 @@ export default function Shifts() {
   const live = useMemo(() => (open ? shiftSummary(db, open) : null), [db, open]);
   // step 20: blind cash-up (Settings): staff count the cash before they see what the drawer should hold, so while a
   // shift is open its money figures are hidden from whoever may not see everyone's shifts
-  const blind = !!db.settings.blindCashUp;
+  // roles review (30 Nov 2026): without "See the cash expected in the drawer" the cash-up is always blind and the
+  // expected cash, the difference and the shift's money are never shown (selling off the till and keeping the
+  // difference relied on seeing what the drawer should hold)
+  const seeCash = can('shifts.expected') || can('shifts.all');
+  const blind = !!db.settings.blindCashUp || !seeCash;
   const hideMoney = blind && !can('shifts.all');
   const list = db.shifts.filter((s) => (tab === 'all' ? true : s.userId === user.id)).sort((a, b) => b.openedAt.localeCompare(a.openedAt));
 
@@ -88,7 +92,7 @@ export default function Shifts() {
   const closeShift = (counts, note) => {
     const counted = NOTES.reduce((a, n) => a + n * (Number(counts[n]) || 0), 0) + (Number(counts.coins) || 0);
     const summary = shiftSummary(db, open);
-    const blindCount = !!db.settings.blindCashUp; // step 20: counted before the expected cash was shown
+    const blindCount = blind; // step 20: counted before the expected cash was shown
     const closed = { ...open, closedAt: now(), counts, counted, expected: summary.expectedCash, variance: counted - summary.expectedCash, note, summary, ...(blindCount ? { blind: true } : {}) };
     update((d) => {
       put(d, 'shifts', closed);
@@ -96,7 +100,7 @@ export default function Shifts() {
     });
     setClosing(null);
     if (thenSignOut) { navigate('.', { replace: true, state: null }); window.dispatchEvent(new Event('rxpos:signout')); return; }
-    setReport(closed);
+    if (seeCash) setReport(closed); else toast('Shift closed');
   };
   // the owner's request (2026-11-20): past sales made outside any shift become their people's shifts, but only once
   // the owner has looked at the list and approved it (the owner's law: no change to the data without their approval)
@@ -149,7 +153,7 @@ export default function Shifts() {
           </div>
         </>
       )}
-      {(can('day.close') || user.role === 'admin') && <DayClose />}
+      {can('day.close') && <DayClose />}
       {isOwner && missing.length > 0 && (
         <div className="notice info-notice row between gap wrap" data-testid="shift-backfill">
           <span>{missing.reduce((a, g) => a + g.sales, 0)} past sale{missing.length === 1 && missing[0].sales === 1 ? ' was' : 's were'} made outside any shift ({missing.length} day{missing.length === 1 ? '' : 's'} of work by {new Set(missing.map((g) => g.user)).size} {new Set(missing.map((g) => g.user)).size === 1 ? 'person' : 'people'}). Nothing changes until you approve.</span>
@@ -171,13 +175,14 @@ export default function Shifts() {
         { id: 'opened', label: 'Opened', sortBy: (x) => x.openedAt, render: (x) => new Date(x.openedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
         { id: 'closed', label: 'Closed', sortBy: (x) => x.closedAt || '', render: (x) => (x.closedAt ? new Date(x.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : <span className="badge warn">open</span>) },
         ...(db.branches.length > 1 ? [{ id: 'branch', label: 'Branch', sortBy: (x) => db.branches.find((b) => b.id === x.branchId)?.name || '', render: (x) => db.branches.find((b) => b.id === x.branchId)?.name }] : []),
-        { id: 'sales', label: 'Sales', num: true, sortBy: (x) => x.summary?.total ?? 0, render: (x) => (x.summary ? fmt(x.summary.total) : '—') },
+        ...(seeCash ? [{ id: 'sales', label: 'Sales', num: true, sortBy: (x) => x.summary?.total ?? 0, render: (x) => (x.summary ? fmt(x.summary.total) : '—') },
         { id: 'expected', label: 'Expected cash', num: true, sortBy: (x) => (x.closedAt ? x.expected : 0), render: (x) => (x.closedAt ? fmt(x.expected) : '—') },
         { id: 'counted', label: 'Counted', num: true, sortBy: (x) => (x.closedAt && !x.rebuilt ? x.counted : 0), render: (x) => (x.closedAt && !x.rebuilt ? fmt(x.counted) : '—') },
         { id: 'variance', label: 'Over / short', num: true, sortBy: (x) => (x.closedAt && !x.rebuilt ? x.variance : 0),
           tdClass: (x) => (x.rebuilt ? 'muted small' : x.variance < 0 ? 'text-danger' : x.variance > 0 ? 'text-warn' : 'text-ok'),
           render: (x) => (x.rebuilt ? <span title={x.note}>rebuilt from sales</span> : x.closedAt ? (x.variance === 0 ? 'Balanced' : (x.variance > 0 ? '+' : '') + fmt(x.variance)) : '—') },
-        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (x) => x.closedAt && <button className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button> },
+        ] : []),
+        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (x) => x.closedAt && seeCash && <button className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button> },
       ]} />
 
       {closing?.mode === 'open' && (
@@ -191,7 +196,7 @@ export default function Shifts() {
       {closing?.mode === 'close' && (() => {
         const counted = NOTES.reduce((a, n) => a + n * (Number(closing.counts[n]) || 0), 0) + (Number(closing.counts.coins) || 0);
         const diff = counted - live.expectedCash;
-        const shown = !blind || closing.revealed; // blind: the expected cash appears only once the count is in
+        const shown = !blind || (closing.revealed && seeCash); // blind: the expected cash appears only once the count is in
         return (
           <Modal title="Close shift – count the cash" onClose={() => setClosing(null)} wide>
             <div className="cash-count">
@@ -205,12 +210,13 @@ export default function Shifts() {
               {shown && <div className="row between"><span className="muted">Expected cash</span><span className="num">{fmt(live.expectedCash)}</span></div>}
               <div className="row between"><span className="muted">Counted</span><span className="num">{fmt(counted)}</span></div>
               {shown && <div className={'row between grand ' + (diff < 0 ? 'text-danger' : diff > 0 ? 'text-warn' : 'text-ok')}><span>{diff === 0 ? 'Balanced' : diff > 0 ? 'Over' : 'Short'}</span><span className="num">{fmt(Math.abs(diff))}</span></div>}
-              {!shown && <small className="muted">Blind cash-up: enter what you counted, then see what the drawer should hold. The count can't be changed after that.</small>}
+              {!shown && <small className="muted">{seeCash ? 'Blind cash-up: enter what you counted, then see what the drawer should hold. The count can\'t be changed after that.' : 'Enter what you counted. A manager sees whether the drawer balances.'}</small>}
             </div>
             <label className="field mt-3"><span>Note (explain any difference)</span><input value={closing.note} onChange={(e) => setClosing({ ...closing, note: e.target.value })} /></label>
             <div className="form-actions">
               <button className="btn ghost" onClick={() => setClosing(null)}>Cancel</button>
-              {!shown ? <button className="btn primary" onClick={() => setClosing({ ...closing, revealed: true })}>Show the difference</button> : <>
+              {!shown && !seeCash ? <button className="btn primary" onClick={() => closeShift(closing.counts, closing.note)}>Close shift</button>
+              : !shown ? <button className="btn primary" onClick={() => setClosing({ ...closing, revealed: true })}>Show the difference</button> : <>
               <button className="btn primary" onClick={async () => { if (diff !== 0 && !closing.note.trim() && !(await ask({ title: `Cash is ${diff > 0 ? 'over' : 'short'} by ${fmt(Math.abs(diff))}`, message: 'Close the shift without a note?', confirmText: 'Close anyway' }))) return; closeShift(closing.counts, closing.note); }}>Close shift</button>
               </>}
             </div>

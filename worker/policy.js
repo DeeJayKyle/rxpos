@@ -17,10 +17,11 @@ const SELL = ['pos.sell', 'pos.wholesale'];
 
 /** table → permissions for creating/updating (`write`) and deleting (`delete`); any one of the list is enough */
 export const TABLE_RULES = {
-  products: { write: ['medicines.manage', 'stock.receive', 'inventory.edit', 'purchases.edit'], delete: ['medicines.manage'] },
+  // roles review (30 Nov 2026): a change to a medicine's cost or selling prices is checked again by priceChangeNeed
+  products: { write: ['medicines.manage', 'prices.edit', 'costs.edit', 'stock.receive', 'inventory.edit', 'purchases.edit'], delete: ['medicines.manage'] },
   formulations: { write: ['medicines.manage'], delete: ['medicines.manage'] },
   catalogHidden: { write: ['medicines.manage'], delete: ['medicines.manage'] },
-  batches: { write: ['stock.receive', 'purchases.edit', 'inventory.edit', 'medicines.manage', 'stock.adjust'], delete: ['inventory.edit', 'purchases.edit'] },
+  batches: { write: ['stock.receive', 'purchases.edit', 'inventory.edit', 'medicines.manage', 'stock.adjust', 'costs.edit'], delete: ['inventory.edit', 'purchases.edit'] },
   purchaseOrders: { write: ['stock.receive', 'purchases.edit'], delete: ['stock.receive'] },
   supplierReturns: { write: ['stock.receive', 'stock.adjust'], delete: ['stock.adjust'] },
   stockCounts: { write: ['stock.count', 'stock.adjust'], delete: ['stock.adjust'] },
@@ -88,7 +89,7 @@ export const READ_GROUPS = [
   // Finance, Reports, the dashboard's expense figures (finance|reports), a payroll run's expenses, Close the day
   { code: 'f', tables: ['expenses', 'expenseCategories', 'bankTx', 'loans'], perms: ['finance', 'reports', 'payroll', 'day.close'] },
   // Add stock / Purchases, Returns, Reorder, supplier balances (People → Suppliers), Reports, Close the day
-  { code: 'p', tables: ['purchases', 'supplierReturns', 'purchaseOrders'], perms: ['stock.receive', 'purchases.edit', 'stock.adjust', 'suppliers', 'reorder', 'reports', 'finance', 'day.close'] },
+  { code: 'p', tables: ['purchases', 'supplierReturns', 'purchaseOrders'], perms: ['stock.receive', 'purchases.edit', 'stock.adjust', 'suppliers', 'reports', 'finance', 'day.close'] },
   { code: 'a', tables: ['audit'], perms: ['audit'] },
 ];
 /** Tables that only some roles receive */
@@ -244,3 +245,41 @@ export function dmHidden(t, recText, uid) {
 
 /** 2026-11-26: a staff device writes only its own person's layout record (prefs "u:<uid>", for that uid) */
 export const prefsRefused = (ch, uid) => ch.t === 'prefs' && (String(ch.id) !== 'u:' + uid || (!ch.deleted && String(ch.rec?.userId || '') !== String(uid)));
+
+// Roles review (30 Nov 2026). Quick Edit saved changed costs on 139 medicines with no stock received, and any role that
+// could add a medicine could change every cost and price. A medicine's (or batch's) cost now changes only with "Change
+// cost prices", and its selling prices (retail, wholesale, pack prices) only with "Change selling prices", unless the
+// same push carries what explains it: a delivery (a purchase, or a Purchase / Purchase edit movement) for whoever may
+// receive or edit deliveries, or a change of the unit of issue (which divides cost and prices) for whoever may adjust
+// stock. A kit's cost follows its contents, so whoever may build kits may change it.
+/** Movement types that explain a cost or price change in the same push → who may make it */
+export const EXPLAINS_PRICES = { Purchase: ['stock.receive', 'purchases.edit'], 'Purchase edit': ['stock.receive', 'purchases.edit'], 'Unit change': ['stock.adjust'] };
+/** The permissions a push's documents allow a cost or price change for: changes → Set */
+export function explainedBy(changes) {
+  const out = new Set();
+  for (const c of changes || []) {
+    if (!c || c.deleted) continue;
+    if (c.t === 'purchases') { out.add('stock.receive'); out.add('purchases.edit'); }
+    if (c.t === 'movements') for (const p of EXPLAINS_PRICES[c.rec?.type] || []) out.add(p);
+  }
+  return out;
+}
+const packPrices = (r) => JSON.stringify((Array.isArray(r?.packs) ? r.packs : []).map((k) => [s(k?.name), num(k?.price), num(k?.wholesale)]));
+/**
+ * Does this change to a medicine or batch move its cost or selling prices without the right switch?
+ * t: 'products' | 'batches' · before: the stored (or catalog) record · after: what it becomes · can(perm) →
+ * boolean | Promise · explained: explainedBy(the push). → null when allowed, else the permission that was missing.
+ */
+export async function priceChangeNeed(t, before, after, can, explained = new Set()) {
+  if (!before || !after || (t !== 'products' && t !== 'batches')) return null;
+  const costMoved = num(before.cost) !== num(after.cost);
+  const priceMoved = t === 'products' && (num(before.price) !== num(after.price) || num(before.wholesale) !== num(after.wholesale) || packPrices(before) !== packPrices(after));
+  if (!costMoved && !priceMoved) return null;
+  const byDocument = await anyOf(can, [...explained]);
+  if (costMoved && !byDocument && !(await can('costs.edit'))) {
+    const kit = t === 'products' && (after.form === 'Kit' || before.form === 'Kit');
+    if (!(kit && (await can('medicines.manage')))) return 'costs.edit';
+  }
+  if (priceMoved && !byDocument && !(await can('prices.edit'))) return 'prices.edit';
+  return null;
+}

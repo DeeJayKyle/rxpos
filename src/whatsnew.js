@@ -2,11 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.31.0',
+  version: '1.32.0',
   items: [
-    { text: 'VAT per medicine: standard, zero-rated or exempt, on the medicine list', to: '/medicines' },
-    { text: 'Loyalty points and vouchers for registered customers', to: '/customers' },
-    { text: 'Mobile Money payments are never lost, even if the till closes', to: '/pos' },
+    { text: 'Roles and permissions tidied: every switch for every role, set by the administrator', to: '/users' },
+    { text: 'Cost prices and selling prices now have their own switches', to: '/quick-edit' },
+    { text: 'Staff without the Dashboard switch see only their own receipts, and count the cash blind', to: '/shifts' },
   ],
 };
 

@@ -215,7 +215,7 @@ export default function Sales() {
   const closed = useMemo(() => closedSet(db.dayCloses), [db.dayCloses]);
   const locked = (s) => inClosedDay(s, closed, dayOf);
   const [editing, setEditing] = useState(null);
-  const [branch, setBranch] = useState(user.role === 'cashier' ? branchId : 'all');
+  const [branch, setBranch] = useState(can('sales.view') ? 'all' : branchId);
   const [view, setView] = useState(null);
   const [tab, setTab] = useState(location.state?.tab || 'sales');
   const draftCount = useDraftCount('sale');
@@ -231,7 +231,11 @@ export default function Sales() {
   const phoneOf = (s) => db.customers.find((c) => c.id === s.customerId)?.phone || '';
 
   const ql = q.toLowerCase();
-  const inScope = db.sales.filter((s) => (branch === 'all' || (s.branchId || MAIN_BRANCH) === branch) && (!from || dayOf(s.date) >= from) && (!to || dayOf(s.date) <= to));
+  // roles review (30 Nov 2026): without "See all sales" a person sees only their own receipts from today (to reprint
+  // one), with no day total
+  const allSales = can('sales.view');
+  const mine = (s) => (s.cashier === user.name || s.createdBy === user.name) && dayOf(s.date) === dayOf(now());
+  const inScope = db.sales.filter((s) => (allSales || mine(s)) && (branch === 'all' || (s.branchId || MAIN_BRANCH) === branch) && (!from || dayOf(s.date) >= from) && (!to || dayOf(s.date) <= to));
   const opts = (k) => (k === 'payment' ? [...new Set(inScope.flatMap((s) => (isSplit(s) ? s.payments.map((p) => p.method) : [s.payment])).filter(Boolean))].sort() : [...new Set(inScope.map((s) => s[k]).filter(Boolean))].sort());
   const rows = inScope.filter((s) =>
     (!q || [s.number, s.customerName, s.cashier, payLabel(s), s.type, s.returnOfNumber, s.momo?.txid, ...s.items.map((i) => i.name)].join(' ').toLowerCase().includes(ql)) &&
@@ -249,7 +253,7 @@ export default function Sales() {
   const searchRef = useRef(null);
   // Nov 2026: a return (credit note), a sale paid several ways or one with returns is refunded or returned, not edited
   const canEditSale = (x) => x.status !== 'refunded' && !x.returnOf && !isSplit(x) && !returnsOf(x, db.sales).length && can('sales.edit') && !locked(x);
-  const canRefund = (x) => x.status !== 'refunded' && !x.returnOf && !x.imported && user.role !== 'cashier' && can('sales.refund') && !fullyReturned(x, returnsOf(x, db.sales));
+  const canRefund = (x) => x.status !== 'refunded' && !x.returnOf && !x.imported && can('sales.refund') && !fullyReturned(x, returnsOf(x, db.sales));
   const lc = useListControls({ rows: page.rows, onOpen: (x) => setView(x), onEdit: (x) => canEditSale(x) && setEditing(x), searchRef, onClearSearch: () => setQ(''), enabled: tab === 'sales' });
   const menu = useContextMenu();
   const [dv, setDv] = useState(() => savedView('sales'));
@@ -346,9 +350,9 @@ export default function Sales() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Sales History</h1><div className="sub">{saleCount} sales · {fmt(valid.reduce((a, s) => a + s.total, 0))}{older.W && !from ? ` · this device keeps sales from ${older.W}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
+        <div><h1>Sales History</h1><div className="sub">{saleCount} sales{allSales ? ` · ${fmt(valid.reduce((a, s) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${older.W}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
         <div className="row gap">
-          {db.branches.length > 1 && user.role !== 'cashier' && (
+          {db.branches.length > 1 && allSales && (
             <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
               <option value="all">All branches</option>
               {db.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -359,13 +363,13 @@ export default function Sales() {
           <SearchBox value={q} onChange={setQ} placeholder="Receipt, customer, medicine…" inputRef={searchRef} />
           <DateRange from={from} to={to} onChange={(r) => { setFrom(r.from); setTo(r.to); }} />
           {tab === 'sales' && <button type="button" className={'btn ghost filters-btn' + (activeFilters ? ' on' : '')} aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)}><SlidersHorizontal size={16} />Filters{activeFilters > 0 && <span className="badge-count">{activeFilters}</span>}</button>}
-          <ExportMenu>
+          {allSales && <ExportMenu>
           <button className="btn ghost" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} />CSV</button>
           <PdfButton title="Sales history" subtitle={[from || to ? `${from || 'start'} to ${to || 'today'}` : 'All dates', q && `search "${q}"`, onlyEdited && 'edited sales only', `${saleCount} sales · ${fmt(valid.reduce((a, s) => a + s.total, 0))}`].filter(Boolean).join(' · ')}
             data={() => [{ head: ['Receipt', 'Date', 'Customer', 'Cashier', 'Payment', 'Status', 'Total'], numeric: [6],
               body: rows.map((s) => [s.number, new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), s.customerName, s.cashier, payLabel(s), (s.returnOf ? `return of ${s.returnOfNumber}` : s.status) + (s.edits?.length ? ' (edited)' : ''), fmt(s.total)]),
               foot: ['', '', '', '', '', 'Total (excl. refunds)', fmt(valid.reduce((a, s) => a + s.total, 0))] }]} />
-          </ExportMenu>
+          </ExportMenu>}
         </div>
       </div>
       <SubViews value={tab} onChange={setTab} main="sales" mainLabel="All sales" views={[['drafts', 'Held sales', draftCount, PauseCircle]]} />
@@ -416,7 +420,7 @@ export default function Sales() {
             ); })}
             {!rows.length && (db.sales.length ? <Empty colSpan={colsK.shown.length + 2}>No sales match. Try another receipt number, customer, filter or date.</Empty> : <Empty colSpan={colsK.shown.length + 2} action={{ label: 'Open the POS', to: '/pos' }}>No sales yet. Every sale rung up at the POS appears here with its receipt, to reprint, refund or correct.</Empty>)}
           </tbody>
-          {rows.length > 0 && <tfoot><tr className="total-row"><td colSpan={Math.max(1, colsK.shown.indexOf('total') + 1)}>Total (excl. refunds) · {saleCount.toLocaleString()} sales</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a, s) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - colsK.shown.indexOf('total'))} /></tr></tfoot>}
+          {rows.length > 0 && allSales && <tfoot><tr className="total-row"><td colSpan={Math.max(1, colsK.shown.indexOf('total') + 1)}>Total (excl. refunds) · {saleCount.toLocaleString()} sales</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a, s) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - colsK.shown.indexOf('total'))} /></tr></tfoot>}
         </table>
         {menu.node}
         {page.footer}

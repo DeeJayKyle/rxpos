@@ -76,9 +76,10 @@ await dee.evaluate(() => [...document.querySelectorAll('.filter-chips button')].
 check('a dispenser sees the expired batch', await dee.evaluate(() => /OLD/.test(document.querySelector('.page')?.innerText || '')));
 check('…without "Write off" (needs stock.adjust)', !(await buttons(dee)).includes('Write off'));
 await go(dee, '#/sales');
-await dee.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'View')?.click()); await wait(600);
+// roles review (30 Nov 2026): without "See all sales" a dispenser sees only their own receipts from today, no total
+const deeSales = await dee.evaluate(() => document.querySelector('.page')?.innerText || '');
+check('a dispenser does not see other people\'s sales or the day\'s total', !/RBIG1/.test(deeSales) && !/Total \(excl/.test(deeSales) && /your receipts from today/.test(deeSales), deeSales.replace(/\s+/g, ' ').slice(0, 200));
 const saleBtns = await buttons(dee);
-check('a dispenser opens the sale', saleBtns.some((x) => /Print|Close/.test(x)), saleBtns.slice(-8).join(','));
 check('…without "Refund" (needs sales.refund)', !saleBtns.includes('Refund'));
 check('the dispenser device has nothing refused either', /^Synced/.test(await pill(dee)), await pill(dee));
 

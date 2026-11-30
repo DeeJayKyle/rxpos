@@ -11,8 +11,8 @@ import { isApprover, STOCK_REASONS } from '../stockcontrol.js';
 export function useManagerApproval() {
   const { db, user, syncCfg } = useStore();
   return useCallback((limit) => {
-    if (!(Number(limit) > 0) || isApprover(user)) return null;
-    const approvers = db.users.filter((u) => isApprover(u) && u.id !== user.id && u.active !== false).map((u) => ({ id: u.id, name: u.name }));
+    if (!(Number(limit) > 0) || isApprover(user, db)) return null;
+    const approvers = db.users.filter((u) => isApprover(u, db) && u.id !== user.id && u.active !== false).map((u) => ({ id: u.id, name: u.name }));
     return { limit: Number(limit), approvers, verify: async (id, secret) => {
       if (hasPin(syncCfg.tenant, id) && /^\d{4,8}$/.test(secret) && (await verifyPin(syncCfg.tenant, id, secret)).ok) return true;
       if (await verifyOffline(syncCfg.tenant, id, secret).catch(() => false)) return true;
@@ -20,7 +20,7 @@ export function useManagerApproval() {
       if (!email || !syncCfg.url || !navigator.onLine) return false;
       try { const r = await cloudLogin(syncCfg.url, email, secret, syncCfg.tenant); cloudLogout({ url: syncCfg.url, key: r.token }).catch(() => {}); return !!r.token; } catch { return false; }
     } };
-  }, [db.users, user, syncCfg]);
+  }, [db, user, syncCfg]);
 }
 
 /**

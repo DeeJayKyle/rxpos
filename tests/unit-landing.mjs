@@ -10,7 +10,8 @@ ok('administrators and managers land on the dashboard', () => { assert.equal(hom
 ok('pharmacists, dispensers and cashiers land on the till', () => ['pharmacist', 'dispenser', 'cashier'].forEach((r) => assert.equal(homeFor(r, canOf(r)), '/pos')));
 ok('a custom role: the till when it sells without reports, else the dashboard', () => {
   assert.equal(homeFor('front-desk', (p) => p === 'pos.sell'), '/pos');
-  assert.equal(homeFor('supervisor', (p) => ['pos.sell', 'reports'].includes(p)), '/');
+  assert.equal(homeFor('supervisor', (p) => ['pos.sell', 'reports', 'dashboard'].includes(p)), '/');
+  assert.equal(homeFor('supervisor', (p) => ['pos.sell', 'reports'].includes(p)), '/pos', 'no Dashboard switch: the till');
   assert.equal(homeFor('store', (p) => p === 'inventory.view'), '/');
 });
 ok('a cashier\'s bottom bar has no Stock tab (they cannot open Inventory)', () => {

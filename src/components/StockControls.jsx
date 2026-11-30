@@ -18,7 +18,7 @@ const OVERSOLD_DAYS = 14; // a batch sold below zero in the last two weeks (src/
 export function StockControlsCard({ db, branchId, fmt, exp, lowCount }) {
   const day = today();
   const { stockIndex, user } = useStore();
-  const requests = isApprover(user) ? (db.purchaseOrders || []).filter((o) => o.status === 'Requested' && (o.branchId || 'main') === branchId) : [];
+  const requests = isApprover(user, db) ? (db.purchaseOrders || []).filter((o) => o.status === 'Requested' && (o.branchId || 'main') === branchId) : [];
   const short = useMemo(() => {
     const since = new Date(Date.now() - OVERSOLD_DAYS * 864e5).toISOString();
     const names = new Map(db.products.map((p) => [p.id, p.name])), lots = new Map(db.batches.map((b) => [b.id, b.batch]));

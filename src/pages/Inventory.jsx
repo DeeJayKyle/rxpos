@@ -118,9 +118,10 @@ export function MedicineList() {
     { key: 'unit', label: 'Stock unit (smallest sold)', type: 'select', options: UNITS, validate: (v, r) => { const was = products.find((x) => x.id === r.id); return was && was.unit && v !== was.unit && (was.totalStock || 0) !== 0 ? `${was.name} has stock counted in ${was.unit}s. To count it in ${v}s, use Selling units → Change unit of issue (it converts the stock and prices)` : ''; } },
     // D1: checked as each field is left: a barcode another medicine has, a price under the cost, an expiry gone by
     { key: 'barcode', label: 'Barcode / SKU (blank = generate)', validate: (v, r) => (v && db.products.some((x) => x.barcode === String(v).trim() && x.id !== r.id) ? `Another medicine has this barcode (${db.products.find((x) => x.barcode === String(v).trim() && x.id !== r.id).name})` : '') },
-    { key: 'cost', label: 'Cost price', type: 'money', required: true },
-    { key: 'price', label: `Retail price (blank = cost +${s.retailMarkup}%)`, type: 'money', validate: (v, r) => (Number(v) > 0 && Number(r.cost) > Number(v) ? 'The retail price is below the cost' : '') },
-    { key: 'wholesale', label: `Wholesale price (blank = cost +${s.wholesaleMarkup}%)`, type: 'money', help: HELP.wholesale, validate: (v, r) => (Number(v) > 0 && Number(r.cost) > Number(v) ? 'The wholesale price is below the cost' : '') },
+    // roles review (30 Nov 2026): an existing medicine's cost and selling prices need their own switches (a new one's are set as it is added)
+    { key: 'cost', label: 'Cost price', type: 'money', required: true, hidden: (r) => !r._new && !can('costs.edit') },
+    { key: 'price', label: `Retail price (blank = cost +${s.retailMarkup}%)`, type: 'money', hidden: (r) => !r._new && !can('prices.edit'), validate: (v, r) => (Number(v) > 0 && Number(r.cost) > Number(v) ? 'The retail price is below the cost' : '') },
+    { key: 'wholesale', label: `Wholesale price (blank = cost +${s.wholesaleMarkup}%)`, type: 'money', hidden: (r) => !r._new && !can('prices.edit'), help: HELP.wholesale, validate: (v, r) => (Number(v) > 0 && Number(r.cost) > Number(v) ? 'The wholesale price is below the cost' : '') },
     { key: 'taxCategory', label: `VAT category (blank = ${taxCategory(categoryOf(null, s)).label.toLowerCase()})`, type: 'select', options: categoryOptions(s.taxRate), help: HELP.taxCategory },
     { key: 'reorder', label: 'Reorder level', type: 'number', help: HELP.reorder },
     { key: 'shelf', label: 'Shelf / location' },
@@ -166,7 +167,7 @@ export function MedicineList() {
       </>}
       blank={{ form: 'Tablets', unit: 'Piece', reorder: 10, rx: false }}
       extraActions={(p) => manage && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={() => setPacksFor(p)}>Selling units{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}
-      bulk={manage ? () => [{ label: 'Change price…', run: bulkPrice }, { label: 'Set category…', run: bulkField('category', 'Category') }, { label: 'Set reorder level…', run: bulkField('reorder', 'Reorder level') }, ...TAX_CATEGORIES.map((c) => ({ label: `VAT: ${c.label.toLowerCase()}…`, run: bulkTax(c.id) }))] : undefined}
+      bulk={manage ? () => [can('prices.edit') && { label: 'Change price…', run: bulkPrice }, { label: 'Set category…', run: bulkField('category', 'Category') }, { label: 'Set reorder level…', run: bulkField('reorder', 'Reorder level') }, ...TAX_CATEGORIES.map((c) => ({ label: `VAT: ${c.label.toLowerCase()}…`, run: bulkTax(c.id) }))].filter(Boolean) : undefined}
       rowMenu={(p) => [
         { label: 'Stock card', Icon: ScrollText, run: () => navigate('/stock-card', { state: { productId: p.id } }) },
         manage && { label: 'Selling units (pair, strip, box…)', Icon: Boxes, run: () => setPacksFor(p) },
@@ -241,11 +242,11 @@ export function StockLevels() {
   const lc = useListControls({ rows: flat, onOpen: (p) => setOpen(p), onEdit: can('inventory.edit') ? (p) => setEditing(p) : null, searchRef, onClearSearch: () => setQ('') });
   const colsK = useColumns('inventory', [{ id: 'name', label: 'Medicine', fixed: true }, { id: 'batch', label: 'Next batch' }, { id: 'expiry', label: 'Expiry' }, { id: 'shelf', label: 'Shelf' },
     { id: 'reorder', label: 'Reorder at' }, { id: 'stock', label: 'In stock' }, ...(multi ? [{ id: 'all', label: 'All branches' }] : []), { id: 'price', label: 'Retail price' }, { id: 'value', label: 'Value (cost)' }]);
-  const cols = colsK.shown.length + 2 + (can('inventory.edit') || can('medicines.manage') ? 1 : 0);
+  const cols = colsK.shown.length + 2 + (can('inventory.edit') || can('prices.edit') ? 1 : 0);
   // C5: price (medicines.manage) and reorder level (inventory.edit) edited in the table; Enter saves, Esc cancels;
   // audited like the form
   const [cellEdit, setCellEdit] = useState(null); // { id, k, v }
-  const canCell = (k) => (k === 'price' ? can('medicines.manage') : can('inventory.edit'));
+  const canCell = (k) => (k === 'price' ? can('prices.edit') : can('inventory.edit'));
   const saveCell = () => {
     const c = cellEdit; setCellEdit(null);
     if (!c) return;
@@ -340,7 +341,7 @@ export function StockLevels() {
                 <td className="tick" onClick={(e) => e.stopPropagation()}><input {...lc.tickProps(p, i)} /></td>
                 <td className="row-title"><strong>{p.name}</strong><br /><small className="muted">{p.form}</small><StockStatus p={p} warn={warn} /></td>
                 {colsK.shown.filter((id) => id !== 'name').map((id) => c[id])}
-                {(can('inventory.edit') || can('medicines.manage')) && <td className="actions">{can('inventory.edit') && <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button>}{can('medicines.manage') && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={(e) => { e.stopPropagation(); setUnitsFor(p); }}><Boxes size={14} />Units</button>}</td>}
+                {(can('inventory.edit') || can('prices.edit')) && <td className="actions">{can('inventory.edit') && <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button>}{can('medicines.manage') && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={(e) => { e.stopPropagation(); setUnitsFor(p); }}><Boxes size={14} />Units</button>}</td>}
               </tr>
             ); })(r))}
             {!rows.length && <Empty colSpan={cols} action={!products.length && can('medicines.manage') ? { label: 'Add a medicine', to: '/medicines' } : can('stock.receive') && filter !== 'low' ? { label: 'Add stock', to: '/add-stock' } : undefined}>
@@ -355,7 +356,7 @@ export function StockLevels() {
       <BulkBar count={lc.ticked.size} onClear={lc.clear} actions={[
         can('medicines.manage') && { label: 'Print labels', Icon: BarcodeIcon, run: () => navigate('/labels', { state: { productIds: lc.tickedRows.map((p) => p.id) } }) },
         { label: 'Export', Icon: Download, run: () => downloadFile('inventory.csv', csvOf(lc.tickedRows), 'text/csv') },
-        can('medicines.manage') && { label: 'Change price', Icon: Tag, run: changePrices },
+        can('prices.edit') && { label: 'Change price', Icon: Tag, run: changePrices },
       ]} />
       {editing && <InventoryEditor product={editing} onClose={() => setEditing(null)} />}
       {unitsFor && <PacksEditor product={unitsFor} onClose={() => setUnitsFor(null)} />}
@@ -442,7 +443,7 @@ function WriteOffSheet({ rows, busy, onCancel, onConfirm }) {
   const value = rows.reduce((a, r) => a + r.qty * (Number(r.cost) || Number(r.p.cost) || 0), 0);
   const approvalWith = useManagerApproval();
   const approval = approvalWith(lossLimit(db.settings));
-  const ap = useApprovalBox(approval, needsApproval(value, db.settings, user));
+  const ap = useApprovalBox(approval, needsApproval(value, db.settings, user, db));
   const go = async (e) => {
     e.preventDefault();
     const by = ap.needed ? await ap.check() : null;
@@ -469,9 +470,12 @@ function WriteOffSheet({ rows, busy, onCancel, onConfirm }) {
 
 /** Spreadsheet-style editing of prices, reorder levels, shelf and barcode. */
 export function QuickEdit() {
-  const { db, products, update, fmt, user, branchId } = useStore();
+  const { db, products, update, fmt, user, branchId, can } = useStore();
   const [q, setQ] = useState('');
   const [edits, setEdits] = useState({});
+  // roles review (30 Nov 2026): Quick Edit saved 139 costs at once with no stock received. Each column now needs its own
+  // switch: cost prices, selling prices, or the medicine's details (reorder, shelf, barcode)
+  const mayEdit = (k) => (k === 'cost' ? can('costs.edit') : k === 'price' || k === 'wholesale' ? can('prices.edit') : can('medicines.manage'));
   // the shared table (2026-11-26): every medicine, no limit (100 rows, then more as the list scrolls); "In stock" first
   const [show, setShow] = useState('instock');
   const ql = q.toLowerCase();
@@ -512,7 +516,8 @@ export function QuickEdit() {
   };
   const input = (k, type, label) => ({
     id: k, label, sortBy: (p) => (type === 'number' ? Number(p[k]) || 0 : String(p[k] ?? '')), csv: (p) => val(p, k),
-    render: (p) => <input type={type} step="any" inputMode={type === 'number' ? 'decimal' : undefined} aria-label={`${label} of ${p.name}`} value={val(p, k)} onChange={(e) => set(p, k, e.target.value)} />,
+    render: (p) => (mayEdit(k) ? <input type={type} step="any" inputMode={type === 'number' ? 'decimal' : undefined} aria-label={`${label} of ${p.name}`} value={val(p, k)} onChange={(e) => set(p, k, e.target.value)} />
+      : <span className="muted">{type === 'number' ? fmt(Number(val(p, k)) || 0) : val(p, k)}</span>),
   });
   const margin = (p) => { const price = Number(val(p, 'price')), cost = Number(val(p, 'cost')); return price ? (price - cost) / price : null; };
   const columns = [
@@ -529,7 +534,7 @@ export function QuickEdit() {
         <div><h1>Quick Edit</h1><div className="sub">{stocked.length.toLocaleString()} in stock · {products.length.toLocaleString()} medicines · edit many prices at once, then save</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} />
-          <button className="btn ghost" onClick={fillBarcodes}><BarcodeIcon size={16} />Generate missing barcodes</button>
+          {can('medicines.manage') && <button className="btn ghost" onClick={fillBarcodes}><BarcodeIcon size={16} />Generate missing barcodes</button>}
           <button className="btn ghost" disabled={!count} onClick={() => setEdits({})}><Undo2 size={16} />Discard</button>
           <button className="btn primary" disabled={!count} onClick={save}><Save size={16} />Save {count || ''} change{count === 1 ? '' : 's'}</button>
         </div>
@@ -574,7 +579,7 @@ export function StockCard() {
   const adjLoss = Math.max(0, -adjDiff) * (Number(adjB?.cost) || Number(p?.cost) || 0);
   const approvalWith = useManagerApproval();
   const approval = approvalWith(lossLimit(db.settings));
-  const ap = useApprovalBox(approval, needsApproval(adjLoss, db.settings, user));
+  const ap = useApprovalBox(approval, needsApproval(adjLoss, db.settings, user, db));
   const [burst, setBurst] = useState(0);
   const saveAdjust = async (e) => {
     e.preventDefault();
@@ -685,7 +690,7 @@ export function StockCard() {
 
 /** Admin & manager: edit an item's details and its batches (number, expiry, quantity) in one place */
 function InventoryEditor({ product, onClose }) {
-  const { db, fmt, update, user, batchesOf, branchId, syncNow } = useStore();
+  const { db, fmt, update, user, batchesOf, branchId, syncNow, can } = useStore();
   // stock audit (26 Nov 2026): the latest sales from the other tills first, and the "actual quantity" typed is what the
   // batch is set to, against its stock when saved (not when this was opened: a sale made meanwhile was counted twice)
   useEffect(() => { if (navigator.onLine) Promise.resolve(syncNow?.()).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -700,7 +705,7 @@ function InventoryEditor({ product, onClose }) {
   const editLoss = lossOf(qtyChanges.map((r) => ({ qty: Math.round(Number(r.newQty) || 0) - r.qty, cost: Number(r.cost) || Number(product.cost) || 0 })));
   const approvalWith = useManagerApproval();
   const approval = approvalWith(lossLimit(db.settings));
-  const ap = useApprovalBox(approval, needsApproval(editLoss, db.settings, user));
+  const ap = useApprovalBox(approval, needsApproval(editLoss, db.settings, user, db));
   const save = async (e) => {
     e.preventDefault();
     if (qtyChanges.length && !reasonReady(why.reason, why.note)) return toast('Choose why the quantity changed (and say why for “Other”)', 'warn');
@@ -727,7 +732,9 @@ function InventoryEditor({ product, onClose }) {
     toast(`${p.name} saved`);
     onClose();
   };
-  const f = (k, label, type = 'text') => <label className="field"><span>{label}</span><input type={type} step="any" value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} /></label>;
+  // roles review (30 Nov 2026): cost and selling prices need their own switches; without one the figure is shown, not changed
+  const locked = (k) => (k === 'cost' && !can('costs.edit')) || ((k === 'price' || k === 'wholesale') && !can('prices.edit'));
+  const f = (k, label, type = 'text') => <label className="field"><span>{label}</span><input type={type} step="any" value={p[k]} readOnly={locked(k)} title={locked(k) ? 'Your role may not change this' : undefined} onChange={(e) => setP({ ...p, [k]: e.target.value })} /></label>;
   return (
     <Modal title={`Edit ${product.name}`} onClose={onClose} wide>
       <form onSubmit={save} className="stack">
@@ -827,8 +834,8 @@ export function PacksEditor({ product, onClose }) {
                 <td><input type="radio" name="sellAs" checked={!!k.name && sellAs === String(k.name).trim()} disabled={!String(k.name).trim()} onChange={() => setSellAs(String(k.name).trim())} aria-label={`Till starts on ${k.name || 'this unit'}`} /></td>
                 <td><input value={k.name} onChange={(e) => { if (sellAs && sellAs === String(k.name).trim()) setSellAs(e.target.value.trim()); set(n, { name: e.target.value }); }} placeholder="Strip / Pair / Box" aria-label="Unit name" /></td>
                 <td><input type="number" min="2" step="1" value={k.size} onChange={(e) => set(n, { size: e.target.value })} aria-label={`${unit}s in it`} /></td>
-                <td><input type="number" min="0" step="any" value={k.price} placeholder={String((product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { price: e.target.value })} aria-label="Retail price" /></td>
-                <td><input type="number" min="0" step="any" value={k.wholesale} placeholder={String((product.wholesale || product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { wholesale: e.target.value })} aria-label="Wholesale price" /></td>
+                <td><input type="number" min="0" step="any" value={k.price} placeholder={String((product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { price: e.target.value })} readOnly={!can('prices.edit')} aria-label="Retail price" /></td>
+                <td><input type="number" min="0" step="any" value={k.wholesale} placeholder={String((product.wholesale || product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { wholesale: e.target.value })} readOnly={!can('prices.edit')} aria-label="Wholesale price" /></td>
                 <td><button type="button" className="icon-btn" aria-label={`Remove ${k.name || 'unit'}`} onClick={() => { if (sellAs === String(k.name).trim()) setSellAs(null); setRows((r) => r.filter((_, i) => i !== n)); }}>×</button></td>
               </tr>
             ))}
