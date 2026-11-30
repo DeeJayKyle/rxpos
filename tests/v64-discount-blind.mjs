@@ -24,7 +24,7 @@ const login = async (email) => (await api('/api/login', { email, password: email
 const [ari, cleo] = [await login('ari@limit.rx'), await login('cleo@limit.rx')];
 
 // the admin lets cashiers give discounts, up to 10% of a sale
-let r = await push(ari, [{ t: 'roles', id: 'cashier', rec: { id: 'cashier', name: 'Cashier', permissions: ['pos.sell', 'pos.discount', 'sales.view', 'shifts', 'customers', 'chat'], maxDiscount: 10 } }]);
+let r = await push(ari, [{ t: 'roles', id: 'cashier', rec: { id: 'cashier', name: 'Cashier', permissions: ['pos.sell', 'pos.discount', 'sales.view', 'shifts', 'shifts.expected', 'customers', 'chat'], maxDiscount: 10, permsVersion: 2 } }]); // roles review (30 Nov 2026): this cashier may see the expected cash once counted
 check('the admin sets the cashier role\'s discount limit to 10%', r.applied === 1);
 const sale = (id, number, discount) => ({ id, number, date: new Date().toISOString(), type: 'retail', branchId: 'main', cashier: 'Cleo Cashier', items: [{ id: 'p1', name: 'Limit Tabs', qty: 2, price: 1000 }], subtotal: 2000, discount, tax: 0, total: 2000 - discount, paid: 2000 - discount, payment: 'Cash', customerId: 'walk-in', status: 'completed' });
 r = await push(cleo, [{ t: 'sales', id: 'ok', rec: sale('ok', 'R-OK10', 200) }, { t: 'sales', id: 'big', rec: sale('big', 'R-BIG', 600) }]);
