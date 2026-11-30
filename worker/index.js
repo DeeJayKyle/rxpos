@@ -36,8 +36,8 @@ import { twoStepDdl, twoStepOf, totpCheck, markUsed, twoStepRoutes, looksLikeRec
 import { tokenSecret, purposeLabel } from './secret.js';
 import { serviceAccount, pushRing, saveToken, dropToken } from './callpush.js';
 import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-settings.js';
-import { DEFAULT_ROLES } from '../src/access.js';
-import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView } from './policy.js';
+import { DEFAULT_ROLES, upgradeRole } from '../src/access.js';
+import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView, priceChangeNeed, explainedBy } from './policy.js';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.js';
 import { loyaltyOf } from '../src/loyalty.js';
 import { CORRECTION_TYPES } from '../src/stockcontrol.js';
@@ -351,12 +351,22 @@ async function authenticate(req, env) {
   return { ...who, tenantRow: t };
 }
 
+/** A built-in catalog medicine this pharmacy never stored: its cost and prices as the catalog has them */
+const CATALOG_COL = Object.fromEntries(CATALOG.columns.map((c, i) => [c, i]));
+function catalogProduct(id) {
+  const row = /^cat-\d+$/.test(String(id)) ? CATALOG.rows[Number(String(id).slice(4)) - 1] : null;
+  if (!row) return null;
+  // as the apps build it (src/store.jsx baseProduct)
+  const price = row[CATALOG_COL.price], wholesale = row[CATALOG_COL.wholesale] || price;
+  return { price, wholesale, cost: row[CATALOG_COL.cost] || Math.round(wholesale * 0.8) };
+}
+
 /** Every permission of this role in this pharmacy, read once: a Set, or 'all' for an administrator */
 async function permsOf(env, tenant, role) {
   if (role === 'admin') return 'all';
   const r = await env.DB.prepare('SELECT rec FROM records WHERE tenant = ?1 AND k = ?2 AND deleted = 0').bind(tenant, 'roles|' + role).first();
   let rec;
-  try { rec = r?.rec ? JSON.parse(r.rec) : null; } catch { rec = null; }
+  try { rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); } catch { rec = null; }
   if (Array.isArray(rec?.permissions)) return new Set(rec.permissions);
   return DEFAULT_ROLE_PERMS[role] || new Set();
 }
@@ -492,7 +502,7 @@ const anyPerm = async (env, who, list) => { if (who.viaKey) return true; const p
 async function roleCan(env, tenant, role, perm) {
   if (role === 'admin') return true;
   const r = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND id = ?2 AND deleted = 0").bind(tenant, role).first();
-  const rec = r?.rec ? JSON.parse(r.rec) : null;
+  const rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); // a role saved before 30 Nov 2026 reads its new switches (src/access.js)
   // A stored (customised) role wins; otherwise fall back to the built-in role's permissions.
   if (rec?.permissions) return rec.permissions.includes(perm);
   return DEFAULT_ROLE_PERMS[role]?.has(perm) || false;
@@ -863,6 +873,7 @@ async function sync(env, body, who, ctx) {
   const remember = db.prepare('INSERT OR IGNORE INTO sync_ops (tenant, op, at) VALUES (?1, ?2, ?3)');
   const nowIso = new Date().toISOString();
   const refuse = (ch) => { refused++; refusedKeys.push(ch.t + '|' + ch.id); };
+  let explained = null; // roles review (30 Nov 2026): what this push's deliveries and unit changes allow (worker/policy.js)
   const ledger = new Set(); // positions of the op-ledger inserts in the batch (not counted as applied records)
   let tenantCount = null; // counted once, only if we actually insert new rows (quota guard)
   let tenantAdded = 0, countExact = false; // step 15: rows this push may add, and whether the count was taken exactly
@@ -936,6 +947,8 @@ async function sync(env, body, who, ctx) {
       allowed[perm] ??= await can(perm);
       if (!allowed[perm] && !(ch.t === 'users' && (await ownProfileEdit(db, tenant, who, ch)))) { refuse(ch); continue; }
       if (ch.t === 'users' && (await adminChangeRefused(db, tenant, ch, who))) { refuse(ch); continue; }
+      // roles review (30 Nov 2026, the owner's rule): only an administrator turns a role's switches on or off
+      if (ch.t === 'roles' && who.role !== 'admin') { refuse(ch); continue; }
     }
     const id = String(ch.id);
     // Owner-only shared defaults, including protection against older installed clients.
@@ -998,6 +1011,16 @@ async function sync(env, body, who, ctx) {
     // 2026-11-17 audit: always stored as canonical ISO. Rows are ordered by comparing `at` as text, so a time the clock
     // check accepted but written another way ("Jan 1 2000" sorts after every ISO time) won every later edit for good.
     const at = new Date(Math.min(Number.isFinite(atMs) ? atMs : Date.now(), Date.now() + CLOCK_SKEW_MS)).toISOString();
+    // roles review (30 Nov 2026, worker/policy.js priceChangeNeed): a medicine's or batch's cost and selling prices
+    // change only with their switches, or with a delivery or unit change in the same push. Checked on what the change
+    // would actually store (after the field merge), against the stored copy, or the catalog's for a catalog medicine.
+    if (!who.viaKey && (ch.t === 'products' || ch.t === 'batches') && !ch.deleted && rec) {
+      const st = stored.get(k);
+      const before = st ? st.rec : ch.t === 'products' ? catalogProduct(id) : null;
+      const after = st ? mergeFields(st.rec, st.at, clampFields({ ...rec, id }, at), at) : rec;
+      explained ??= explainedBy(changes);
+      if (before && (await priceChangeNeed(ch.t, before, after, can, explained))) { refuse(ch); continue; }
+    }
     const old = FIELD_TABLES.has(ch.t) && !ch.deleted && rec ? stored.get(k) : null;
     if (old) {
       // step 14: newer value of each field wins; the record's time becomes the newest field time. If the result is not

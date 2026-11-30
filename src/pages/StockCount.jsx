@@ -506,7 +506,7 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
   const countLoss = -diffRows.filter((r) => r.value < 0).reduce((a, r) => a + r.value, 0) - zeroValue;
   const approvalWith = useManagerApproval();
   const approval = approvalWith(limit);
-  const ap = useApprovalBox(approval, needsApproval(countLoss, db.settings, user));
+  const ap = useApprovalBox(approval, needsApproval(countLoss, db.settings, user, db));
 
   const post = async () => {
     if (big.length && !recounted) return toast(`Recount the ${big.length} line${big.length === 1 ? '' : 's'} over ${fmt(limit)} first, then tick that you did`, 'warn');

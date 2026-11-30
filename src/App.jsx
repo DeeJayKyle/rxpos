@@ -132,7 +132,7 @@ const NAV = [
   { group: 'Stock', items: [
     ['/inventory', 'Inventory', Boxes, 'F7', 'low', <P.StockLevels />, 'inventory.view'],
     ['/medicines', 'Medicine List', Pill, null, null, <P.MedicineList />, 'inventory.view'],
-    ['/quick-edit', 'Quick Edit', PencilRuler, null, null, <P.QuickEdit />, 'medicines.manage'],
+    ['/quick-edit', 'Quick Edit', PencilRuler, null, null, <P.QuickEdit />, ['medicines.manage', 'prices.edit', 'costs.edit']],
     ['/stock-card', 'Stock Card', ScrollText, null, null, <P.StockCard />, 'inventory.view'],
     ['/formulations', 'Formulations', FlaskConical, null, null, <P.Formulations />, 'medicines.manage'],
     ['/add-stock', 'Add Stock', PackagePlus, 'F4', null, <P.AddStock />, 'stock.receive'],
@@ -174,7 +174,7 @@ const NAV = [
   ] },
   { group: 'Reports', items: [
     ['/reports', 'Reports', BarChart3, null, null, <P.Reports />, ['reports', 'reports.lines'], 'reports'],
-    ['/sales', 'Sales History', ReceiptText, 'F6', null, <P.Sales />, 'sales.view'],
+    ['/sales', 'Sales History', ReceiptText, 'F6', null, <P.Sales />, ['sales.view', 'pos.sell', 'pos.wholesale']], // without sales.view: own receipts from today
     ['/weekly', 'Weekly Summary', CalendarRange, null, null, <P.Weekly />, 'reports', 'reports'],
     ['/audit', 'Audit Log', ShieldCheck, null, null, <P.Audit />, 'audit'],
   ] },

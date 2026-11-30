@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useContextMenu } from '../listcontrols.jsx';
 import { usePageMenu } from '../pagemenu.js';
 import { Link, useNavigate } from 'react-router-dom';
-import { Banknote, Wallet, CalendarClock, PackageX, Pill, Coins, Users, ShoppingCart, ReceiptText, Share2, Megaphone, TrendingUp, ShieldAlert, PauseCircle, SearchCheck, SlidersHorizontal, ArrowUp, ArrowDown, ArrowRight, Sparkles, X, GripVertical, EyeOff, Maximize2, Minimize2, RotateCcw } from 'lucide-react';
+import { ClipboardList, Clock, Banknote, Wallet, CalendarClock, PackageX, Pill, Coins, Users, ShoppingCart, ReceiptText, Share2, Megaphone, TrendingUp, ShieldAlert, PauseCircle, SearchCheck, SlidersHorizontal, ArrowUp, ArrowDown, ArrowRight, Sparkles, X, GripVertical, EyeOff, Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import { draftsFor, seesAllDrafts, isOld, ageText } from '../drafts.js';
 import { useStore, today, dayOf, isLowStock, expiryCounts, stockValue, MAIN_BRANCH, put, audit, now } from '../store.jsx';
 import { Stat, Empty, Modal } from '../ui.jsx';
@@ -78,7 +78,43 @@ export function dashLayout(d = deviceSettings()) {
 }
 const saveDash = (patch) => setDevice({ dash: { ...(deviceSettings().dash || {}), ...patch } });
 
+/**
+ * Roles review (30 Nov 2026): the Dashboard's sales, stock and money figures need "See the Dashboard". Without it, Home
+ * is a greeting and shortcuts to the pages the person may open: a dispenser who can read the day's takings can match
+ * the drawer to them and keep what was sold off the till.
+ */
 export default function Dashboard() {
+  const { can } = useStore();
+  return can('dashboard') ? <FullDashboard /> : <PlainHome />;
+}
+
+function PlainHome() {
+  const { user, can } = useStore();
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const links = [['/pos', 'Sell', ShoppingCart, ['pos.sell']], ['/sales', 'My receipts today', ReceiptText, ['pos.sell', 'sales.view']], ['/inventory', 'Stock', Pill, ['inventory.view']],
+    ['/customers', 'Customers', Users, ['customers']], ['/prescriptions', 'Prescriptions', ClipboardList, ['prescriptions']], ['/shifts', 'My shift', Clock, ['shifts']]]
+    .filter(([, , , perms]) => perms.some((x) => can(x)));
+  return (
+    <div className="page dash-page plain-home">
+      <section className="page-head welcome" aria-label="Welcome">
+        <div className="welcome-text">
+          <h1>{greet}, {user.name.split(' ')[0]}</h1>
+          <div className="sub">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</div>
+        </div>
+        {can('pos.sell') && <div className="dash-tools"><Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link></div>}
+      </section>
+      <div className="card">
+        <div className="card-head"><h3>Shortcuts</h3></div>
+        <div className="row gap wrap">
+          {links.map(([to, label, Icon]) => <Link key={to} className="btn ghost" to={to}><Icon size={16} />{label}</Link>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FullDashboard() {
   const { db, products, kits, fmt, fmtShort, user, branchId, branch, features, batchesOf, day, can } = useStore();
   // recommendation 6 (1.10.0): kits that can be made 3 times or fewer, with the medicine that holds them back
   const lowKits = kits.filter((k) => k.active !== false && k.canMake != null && k.canMake <= 3);

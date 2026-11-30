@@ -109,7 +109,7 @@ export default function Device() {
             <div className="row gap wrap">
               {[0, 1, 2, 3].map((i) => {
                 const cur = d.bottomBar || [];
-                const opts = BAR_CHOICES.filter(([, , perm]) => !perm || can(perm));
+                const opts = BAR_CHOICES.filter(([, , perm]) => !perm || [].concat(perm).some((x) => can(x)));
                 return (
                   <label key={i} className="field"><span>{i < 2 ? `Left ${i + 1}` : `Right ${i - 1}`}</span>
                     <select data-slot={i} value={cur[i] || ''} onChange={(e) => { const next = [...cur]; next[i] = e.target.value; setDevice({ bottomBar: next.filter(Boolean).length ? next.slice(0, 4).map((x) => x || '') : null }); }}>

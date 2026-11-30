@@ -1,5 +1,22 @@
 # RxPOS release notes
 
+## RxPOS 1.32.0 · November 2026 (roles and permissions tidied)
+
+- **Every permission is a switch any role can have, and only the administrator turns switches on or off.** Built-in
+  roles can be renamed. Managers still add and edit staff, but no longer change roles.
+- **New switches**: See the Dashboard, See the cash expected in the drawer, See all sales, Change selling prices,
+  Change cost prices, and Approve with my PIN (big refunds, stock losses, order requests: it was fixed to managers).
+- **Costs and prices**: Quick Edit, the medicine form, Inventory edit, selling units and Import change a cost only with
+  "Change cost prices" and a selling price only with "Change selling prices". The cloud refuses either without the
+  switch, unless the change comes with a delivery or a change of the unit of issue.
+- **Dispensers and cashiers** land on the till and no longer see the Dashboard, the day's takings, other people's
+  receipts (only their own from today, to reprint one) or the cash the drawer should hold: the cash-up is blind.
+- **Pharmacists** count stock and a manager posts the count; they no longer change costs, write off stock, or edit
+  past sales and purchases. Refunds and selling prices stay.
+- A role a pharmacy saved before this keeps its ticks; the new switches start as the new defaults (built-in roles) or as
+  before (the pharmacy's own roles). The administrator sees "Reset to default" with a note on a built-in role saved
+  earlier.
+
 ## RxPOS 1.31.0 · November 2026 (VAT per item, EFRIS receipts, Mobile Money never lost, calls, loyalty, no lock screen)
 
 - **VAT per item**: each medicine is standard, zero-rated or exempt (a pharmacy default for unclassified ones, standard

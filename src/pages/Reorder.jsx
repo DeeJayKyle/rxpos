@@ -104,7 +104,7 @@ export default function Reorder() {
   // Branch requests (27 Nov 2026, from the SmarterPOS review): someone who isn't a manager sends the orders as requests;
   // a manager (or administrator) approves each one, which makes it an ordinary draft order. Nothing reaches a supplier
   // until someone sends it.
-  const approver = isApprover(user);
+  const approver = isApprover(user, db);
   const createPOs = () => {
     if (!plan?.length) return;
     const lines = plan.reduce((a, o) => a + o.lines.length, 0);

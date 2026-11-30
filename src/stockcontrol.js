@@ -9,6 +9,8 @@
 //  • shrinkage (losses ÷ cost of sales), deliveries against cost of sales, and nudges for a missing delivery, the
 //    weekly order and stock takes entered as many adjustments
 
+import { permissionsOf } from './access.js';
+
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /** Why stock was changed by hand: [code, words]. The code is saved on the movement as `reason`. */
@@ -47,13 +49,17 @@ export const lossLimit = (s) => setting(s, 'stockLossLimit', LOSS_LIMIT);
 export const lossDayLimit = (s) => setting(s, 'stockLossDayLimit', LOSS_DAY_LIMIT);
 export const deliveryGapDays = (s) => setting(s, 'deliveryGapDays', DELIVERY_GAP_DAYS);
 
-/** Managers and administrators approve (the same people who approve big refunds) */
-export const isApprover = (u) => !!u && ['admin', 'manager'].includes(u.role);
+/**
+ * Who approves (big refunds, stock losses, order requests): an administrator, or a role with "Approve with my PIN"
+ * (roles review 30 Nov 2026; before, Administrator and Manager by name). Without the pharmacy's records (db) the
+ * built-in rule stands.
+ */
+export const isApprover = (u, db) => !!u && (u.role === 'admin' || (db ? permissionsOf(db, u.role).has('approve') : u.role === 'manager'));
 
 /** Does a hand change that loses `lossValue` (at cost, ≥ 0) need a manager's approval from this person? */
-export function needsApproval(lossValue, settings, user) {
+export function needsApproval(lossValue, settings, user, db) {
   const limit = lossLimit(settings);
-  return limit > 0 && num(lossValue) > limit && !isApprover(user);
+  return limit > 0 && num(lossValue) > limit && !isApprover(user, db);
 }
 
 /** The cost of one unit a movement moved: its batch's cost, else the medicine's */
