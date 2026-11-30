@@ -1,0 +1,35 @@
+name: Roles
+
+# Each pharmacy's roles and staff, and what resetting the built-in roles to the defaults of the roles review (30 Nov
+# 2026) would change (tools/roles-reset.mjs). Reading only unless apply is yes, which is set only after the owner saw
+# the list and said yes (the owner's law, CLAUDE.md). The pharmacy's own roles are listed, never changed.
+on:
+  workflow_dispatch:
+    inputs:
+      pharmacies:
+        description: 'Pharmacy web addresses, space-separated (empty = all)'
+        default: ''
+      apply:
+        description: 'Reset the built-in roles? (yes only after the owner approved the list / no = list only)'
+        default: 'no'
+
+permissions:
+  contents: read
+
+jobs:
+  roles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+      - name: Roles (and the reset, when approved)
+        env:
+          RXPOS_API: https://api.rxposug.com
+          OWNER_KEY: ${{ secrets.OWNER_KEY }}
+          APPLY: ${{ inputs.apply }}
+          OWNER_APPROVED: ${{ inputs.apply == 'yes' && 'yes' || 'no' }}
+          ONLY: ${{ inputs.pharmacies }}
+        run: node tools/roles-reset.mjs $ONLY

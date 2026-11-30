@@ -18,6 +18,7 @@ const SUITES = [
   ['refunds counted on the refund day in cloud reports (unit)', 'unit-refund-day.mjs', []],
   ['role-based landing and bottom bar (unit)', 'unit-landing.mjs', []],
   ['roles review: new switches, saved roles, approvers, cost and price changes (unit)', 'unit-roles-review.mjs', []],
+  ['roles list and reset to the defaults (unit)', 'unit-roles-reset.mjs', []],
   ['a borrowed sign-in confirms before a personal cloud call (unit)', 'unit-person-guard.mjs', []],
   ['invoice reading cross-check (unit)', 'unit-invoice-read.mjs', []],
   ['invoice lines matched to medicines, photo clean-up (unit)', 'unit-invoice-match.mjs', []],
