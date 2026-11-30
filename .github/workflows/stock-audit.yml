@@ -65,7 +65,9 @@ jobs:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
           ONLY: ${{ inputs.pharmacies }}
-        run: node tools/edit-count-report.mjs $ONLY --out edit-count-report.json
+        run: |
+          node tools/edit-count-report.mjs $ONLY --out edit-count-report.json
+          echo "REPORT-JSON-GZ-B64-BEGIN"; gzip -9c edit-count-report.json | base64 -w0; echo; echo "REPORT-JSON-GZ-B64-END"
       - name: Keep the report figures (3 days)
         if: ${{ inputs.report }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
