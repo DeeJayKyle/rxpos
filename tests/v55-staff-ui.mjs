@@ -81,6 +81,12 @@ const deeSales = await dee.evaluate(() => document.querySelector('.page')?.inner
 check('a dispenser does not see other people\'s sales or the day\'s total', !/RBIG1/.test(deeSales) && !/Total \(excl/.test(deeSales) && /your receipts from today/.test(deeSales), deeSales.replace(/\s+/g, ' ').slice(0, 200));
 const saleBtns = await buttons(dee);
 check('…without "Refund" (needs sales.refund)', !saleBtns.includes('Refund'));
+// 1.33.0 (the owner): a dispenser's Dashboard shows stock and expiry, with no sales or money
+await go(dee, '#/');
+await dee.waitForSelector('.health-card', { timeout: 8000 }).catch(() => {});
+const deeHome = await dee.evaluate(() => document.querySelector('.page')?.innerText || '');
+check('a dispenser\'s Dashboard shows stock health and alerts', /Stock health/.test(deeHome) && /Low stock/.test(deeHome), deeHome.replace(/\s+/g, ' ').slice(0, 200));
+check('…but no sales, takings, profit or stock value', !/Today's sales|Gross profit|Transactions|Latest sales|Stock value|150,000|Top medicines/i.test(deeHome), deeHome.replace(/\s+/g, ' ').slice(0, 300));
 check('the dispenser device has nothing refused either', /^Synced/.test(await pill(dee)), await pill(dee));
 
 // safer refunds: a pharmacist refunding over UGX 100,000 needs a manager's password; the approver is recorded

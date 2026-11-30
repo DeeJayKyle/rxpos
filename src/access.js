@@ -40,11 +40,12 @@ export const PERMISSIONS = [
     ['transfers', 'Stock transfers between branches'],
   ]],
   ['Management', [
-    ['dashboard', 'See the Dashboard (sales, stock and money figures on Home)'],
+    ['dashboard', 'See the Dashboard (stock, expiry and reminders on Home)'],
+    ['dashboard.sales', 'Sales and money on the Dashboard (sales, receipts, profit, expenses, stock value)'],
     ['approve', 'Approve with my PIN (big refunds, stock losses, order requests)'],
     ['finance', 'Finance (expenses, banks, loans, cash book)'],
     ['payroll', 'Payroll & staff (salaries, attendance, advances)'],
-    ['reports', 'Reports & dashboard money figures'],
+    ['reports', 'Reports (and profit and purchases on the Dashboard)'],
     ['reports.lines', 'Sales lines report only (what was sold and by whom, no profit)'],
     ['branches.view', 'See all branches'],
     ['audit', 'Audit log'],
@@ -62,9 +63,10 @@ export const DEFAULT_ROLES = [
   { id: 'manager', name: 'Manager', builtIn: true, permissions: ALL_PERMISSIONS.filter((p) => !['settings.manage', 'data.reset'].includes(p)) },
   // 30 Nov 2026: pharmacists count stock (a manager posts it), sell and receive; no cost changes, no editing past
   // sales or purchases, no expected cash
-  { id: 'pharmacist', name: 'Pharmacist', builtIn: true, permissions: ['pos.sell', 'pos.wholesale', 'pos.discount', 'sales.view', 'sales.refund', 'proformas', 'shifts', 'prescriptions', 'customers', 'suppliers', 'reminders', 'chat', 'inventory.view', 'medicines.manage', 'prices.edit', 'stock.receive', 'stock.count', 'transfers', 'reports', 'dashboard'] },
-  // 30 Nov 2026: no Dashboard, no expected cash, only their own receipts from today
-  { id: 'dispenser', name: 'Dispenser', builtIn: true, permissions: ['pos.sell', 'shifts', 'prescriptions', 'customers', 'chat', 'inventory.view', 'stock.count'] },
+  { id: 'pharmacist', name: 'Pharmacist', builtIn: true, permissions: ['pos.sell', 'pos.wholesale', 'pos.discount', 'sales.view', 'sales.refund', 'proformas', 'shifts', 'prescriptions', 'customers', 'suppliers', 'reminders', 'chat', 'inventory.view', 'medicines.manage', 'prices.edit', 'stock.receive', 'stock.count', 'transfers', 'reports', 'dashboard', 'dashboard.sales'] },
+  // 30 Nov 2026: no expected cash, only their own receipts from today; the Dashboard without sales or money (the
+  // owner, 30 Nov 2026: "show anything except sales related tabs like sales, profit")
+  { id: 'dispenser', name: 'Dispenser', builtIn: true, permissions: ['pos.sell', 'shifts', 'prescriptions', 'customers', 'chat', 'inventory.view', 'stock.count', 'dashboard'] },
   { id: 'cashier', name: 'Cashier', builtIn: true, permissions: ['pos.sell', 'shifts', 'customers', 'chat', 'reports.lines'] },
 ].map((r) => ({ ...r, updatedAt: t0 }));
 
@@ -100,9 +102,9 @@ export function featureSet(db) {
 }
 
 /** The switches added on 30 Nov 2026. A role saved before then never had them. */
-export const NEW_PERMISSIONS = ['dashboard', 'shifts.expected', 'prices.edit', 'costs.edit', 'approve'];
-/** The permission version a role saved from the role editor carries now */
-export const PERMS_VERSION = 2;
+export const NEW_PERMISSIONS = ['dashboard', 'dashboard.sales', 'shifts.expected', 'prices.edit', 'costs.edit', 'approve'];
+/** The permission version a role saved from the role editor carries now (3: "Sales and money on the Dashboard") */
+export const PERMS_VERSION = 3;
 /**
  * A role record saved before 30 Nov 2026 lists permissions without the new switches. So that no saved role loses what
  * it could do and no pharmacy's data has to change, the new switches are read from what the role already had: a
@@ -113,11 +115,20 @@ export const PERMS_VERSION = 2;
 export function upgradeRole(rec) {
   if (!rec || !Array.isArray(rec.permissions) || Number(rec.permsVersion) >= PERMS_VERSION) return rec;
   const had = new Set(rec.permissions);
+  const v = Number(rec.permsVersion) || 0;
   const builtIn = DEFAULT_ROLES.find((d) => d.id === rec.id);
-  const add = builtIn
-    ? NEW_PERMISSIONS.filter((k) => builtIn.permissions.includes(k))
-    : ['dashboard', 'shifts.expected', ...(had.has('medicines.manage') ? ['prices.edit', 'costs.edit'] : [])];
-  return { ...rec, permissions: [...had, ...add.filter((k) => !had.has(k))], legacyPerms: true };
+  if (v < 2) {
+    const add = builtIn
+      ? NEW_PERMISSIONS.filter((k) => builtIn.permissions.includes(k))
+      : ['dashboard', 'shifts.expected', ...(had.has('medicines.manage') ? ['prices.edit', 'costs.edit'] : [])];
+    add.forEach((k) => had.add(k));
+  }
+  // version 3 (30 Nov 2026): the Dashboard's sales and money moved to their own switch. Whoever saw the Dashboard keeps
+  // its figures, except a built-in role whose default leaves them out (the dispenser). The built-in dispenser, which had
+  // no Dashboard in version 2, gets the Dashboard without them (the owner's request).
+  if (builtIn ? builtIn.permissions.includes('dashboard.sales') && had.has('dashboard') : had.has('dashboard')) had.add('dashboard.sales');
+  if (builtIn && v === 2 && rec.id === 'dispenser') had.add('dashboard');
+  return { ...rec, permissions: [...had], legacyPerms: v < 2 || undefined };
 }
 
 /** Roles in use: defaults, overridden/extended by the pharmacy's own role records. */

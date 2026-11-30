@@ -2,11 +2,10 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.32.0',
+  version: '1.33.0',
   items: [
-    { text: 'Roles and permissions tidied: every switch for every role, set by the administrator', to: '/users' },
-    { text: 'Cost prices and selling prices now have their own switches', to: '/quick-edit' },
-    { text: 'Staff without the Dashboard switch see only their own receipts, and count the cash blind', to: '/shifts' },
+    { text: 'Dispensers see the Dashboard with stock and expiry, but no sales or money', to: '/' },
+    { text: 'New switch for roles: Sales and money on the Dashboard', to: '/users' },
   ],
 };
 
