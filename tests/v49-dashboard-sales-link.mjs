@@ -18,7 +18,7 @@ const t = await owner('/tenants', { name: 'Dashboard Link Test', admin: { name: 
 const tid = t.tenant.id, slug = t.tenant.slug;
 // roles review (30 Nov 2026): cashiers no longer see the Dashboard by default; this pharmacy's administrator has
 // switched it on for them
-await owner('/tenants/' + tid + '/records', { records: [{ t: 'roles', id: 'cashier', rec: { name: 'Cashier', permissions: [...DEFAULT_ROLES.find((r) => r.id === 'cashier').permissions, 'dashboard'], permsVersion: PERMS_VERSION } }] });
+await owner('/tenants/' + tid + '/records', { records: [{ t: 'roles', id: 'cashier', rec: { name: 'Cashier', permissions: [...DEFAULT_ROLES.find((r) => r.id === 'cashier').permissions, 'dashboard', 'dashboard.sales'], permsVersion: PERMS_VERSION } }] });
 await owner('/tenants/' + tid + '/users', { user: { name: 'Cal Cashier', email: 'cal@test.rx', role: 'cashier', password: 'cal-pass-1234' } });
 
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });

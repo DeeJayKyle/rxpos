@@ -84,7 +84,7 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }) {
 }
 
 /** The batches in stock that expire soonest (within the warning days), with their shelf: sell these first */
-export function SellFirstCard({ exp, warn, fmt }) {
+export function SellFirstCard({ exp, warn, fmt, money = true }) {
   const list = exp.soonBatches.slice(0, 8);
   return (
     <div className="card" aria-label="Sell these first">
@@ -94,7 +94,7 @@ export function SellFirstCard({ exp, warn, fmt }) {
         {list.map((b) => (
           <tr key={b.p.id + b.id}>
             <td><strong>{b.p.name}</strong><br /><small className="muted">batch {b.batch || '—'}{b.p.shelf ? ` · shelf ${b.p.shelf}` : ''}</small></td>
-            <td className="num">{formatQty(b.qty)}<br /><small className="muted">{fmt(b.qty * (Number(b.cost) || Number(b.p.cost) || 0))}</small></td>
+            <td className="num">{formatQty(b.qty)}{money && <><br /><small className="muted">{fmt(b.qty * (Number(b.cost) || Number(b.p.cost) || 0))}</small></>}</td>
             <td className="num"><span className={b.days <= 30 ? 'text-danger' : 'text-warn'}>{b.days === 0 ? 'today' : `${b.days} days`}</span></td>
           </tr>
         ))}

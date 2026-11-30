@@ -1,5 +1,12 @@
 # RxPOS release notes
 
+## RxPOS 1.33.0 · November 2026 (Dashboard for dispensers without sales)
+
+- **Dispensers see the Dashboard again, without sales or money**: stock health, low stock, expiry, sell-first batches
+  and stock alerts. Sales, receipts, takings, profit, expenses, stock value and the sales charts stay hidden.
+- **New switch "Sales and money on the Dashboard"**, set by the administrator for any role. Managers and pharmacists
+  have it; dispensers and cashiers don't. Every role that saw the Dashboard before keeps its figures.
+
 ## RxPOS 1.32.0 · November 2026 (roles and permissions tidied)
 
 - **Every permission is a switch any role can have, and only the administrator turns switches on or off.** Built-in

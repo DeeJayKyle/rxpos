@@ -58,6 +58,8 @@ const WIDGETS = [
 // 1.18.0 Home screen: every widget with its starting size there, and the small ones made for it (clock, figures)
 const HOME_SIZES = { stockctl: 'l', sellfirst: 'm', figures: 'l', bento: 'l', chart: 'l', health: 'm', top: 'm', recent: 'm', busy: 'l', checks: 'l', alerts: 'l', promote: 'm', weather: 'm', totals: 'l', monthly: 'm' };
 const HOME_ON = ['clock', 'w-sales', 'w-low', 'w-expiry', 'chart', 'health', 'top', 'recent'];
+// 30 Nov 2026 (the owner): the cards about sales and money show only with "Sales and money on the Dashboard"
+const SALES_CARDS = new Set(['figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'w-sales']);
 const HOME_WIDGETS = [
   { id: 'clock', name: 'Clock', size: 's' },
   { id: 'w-sales', name: "Today's sales", size: 's' },
@@ -79,9 +81,10 @@ export function dashLayout(d = deviceSettings()) {
 const saveDash = (patch) => setDevice({ dash: { ...(deviceSettings().dash || {}), ...patch } });
 
 /**
- * Roles review (30 Nov 2026): the Dashboard's sales, stock and money figures need "See the Dashboard". Without it, Home
- * is a greeting and shortcuts to the pages the person may open: a dispenser who can read the day's takings can match
- * the drawer to them and keep what was sold off the till.
+ * Roles review (30 Nov 2026): the Dashboard needs "See the Dashboard". Without it, Home is a greeting and shortcuts to the
+ * pages the person may open. Its sales and money (sales, receipts, profit, expenses, stock value) need "Sales and money
+ * on the Dashboard" as well: a dispenser who can read the day's takings can match the drawer to them and keep what was
+ * sold off the till, so dispensers see stock, expiry and reminders only.
  */
 export default function Dashboard() {
   const { can } = useStore();
@@ -128,7 +131,8 @@ function FullDashboard() {
   const ins = useInsights();
   const promote = [ins.shortExpiry[0], ins.highMargin[0], ins.slow[0], ins.highMargin[1], ins.shortExpiry[1]].filter(Boolean).filter((x, i, a) => a.findIndex((y) => y.p.id === x.p.id) === i).slice(0, 4);
   const warn = db.settings.expiryWarnDays || 90;
-  const period = layout.period;
+  const money = can('dashboard.sales');
+  const period = money ? layout.period : 'today';
 
   const m = useMemo(() => {
     const valid = db.sales.filter((s) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === branchId);
@@ -213,7 +217,7 @@ function FullDashboard() {
         </div>
       );
     },
-    health: () => <HealthCard health={health} fmt={fmt} value={sv.value} exp={exp} low={lowStock.length} drafts={drafts} oldDrafts={oldDrafts} warn={warn} />,
+    health: () => <HealthCard health={health} fmt={fmt} value={money ? sv.value : null} exp={exp} low={lowStock.length} drafts={drafts} oldDrafts={oldDrafts} warn={warn} />,
     top: () => (
       <div className="card">
         <div className="card-head">
@@ -242,7 +246,7 @@ function FullDashboard() {
     recent: () => <RecentSales sales={db.sales} branchId={branchId} fmt={fmt} />,
     checks: () => (can('audit') && (db.anomalies || []).some((a) => !a.reviewed) ? <SaleChecks /> : null),
     stockctl: () => (can('reports') || can('stock.adjust') ? <StockControlsCard db={db} branchId={branchId} fmt={fmt} exp={exp} lowCount={lowStock.length} /> : null),
-    sellfirst: () => <SellFirstCard exp={exp} warn={warn} fmt={fmt} />,
+    sellfirst: () => <SellFirstCard exp={exp} warn={warn} fmt={fmt} money={money} />,
     busy: () => { const wk = new Date(); wk.setDate(wk.getDate() - 6); const w7 = dayOf(wk.toISOString()); const from = fig.range.from < w7 ? fig.range.from : w7;
       return <BusyHours sales={db.sales} branchId={branchId} from={from} words={from === fig.range.from && !isToday ? (PERIOD_WORDS[period].startsWith('last') ? 'in the ' : '') + PERIOD_WORDS[period] : 'in the last 7 days'} />; },
     bento: () => <BentoDashboard byDay={m.byDay} db={db} branchId={branchId} fmt={fmt} fmtShort={fmtShort} can={can} counts={{ expiry: exp.soon + exp.expired, low: lowStock.length }} />,
@@ -277,9 +281,9 @@ function FullDashboard() {
     totals: () => (
       <div className="stats">
         <Stat to="/medicines" label="Products" value={products.length.toLocaleString()} icon={Pill} />
-        <Stat to="/inventory" label="Inventory value" value={fmtShort(sv.value)} full={fmt(sv.value)} sub={`at cost · expired ${fmt(sv.expired)} not included`} icon={Coins} />
+        {money && <Stat to="/inventory" label="Inventory value" value={fmtShort(sv.value)} full={fmt(sv.value)} sub={`at cost · expired ${fmt(sv.expired)} not included`} icon={Coins} />}
         <Stat to="/customers" label="Customers" value={db.customers.length.toLocaleString()} icon={Users} />
-        <Stat to="/sales" state={{ from: today().slice(0, 7) + '-01', to: today() }} label="This month" value={fmtShort(m.byMonth[today().slice(0, 7)]?.total)} full={fmt(m.byMonth[today().slice(0, 7)]?.total)} sub={`${m.byMonth[today().slice(0, 7)]?.n || 0} sales`} icon={ReceiptText} />
+        {money && <Stat to="/sales" state={{ from: today().slice(0, 7) + '-01', to: today() }} label="This month" value={fmtShort(m.byMonth[today().slice(0, 7)]?.total)} full={fmt(m.byMonth[today().slice(0, 7)]?.total)} sub={`${m.byMonth[today().slice(0, 7)]?.n || 0} sales`} icon={ReceiptText} />}
       </div>
     ),
     monthly: () => (
@@ -303,6 +307,11 @@ function FullDashboard() {
   });
   const dock = [['/pos', 'Sell', ShoppingCart, 'pos.sell'], ['/inventory', 'Inventory', Pill, 'inventory.view'], ['/sales', 'Sales', ReceiptText, 'sales.view'], ['/customers', 'Customers', Users, 'customers'], ['/reports', 'Reports', TrendingUp, 'reports']]
     .filter(([, , , perm]) => can(perm)).map(([to, label, Icon]) => ({ to, label, Icon }));
+  if (!money) for (const id of SALES_CARDS) cards[id] = () => null;
+  // without sales and money, the stock alert tiles stand in for the figures unless this device chose its cards
+  const shown = money || deviceSettings().dash?.shown ? layout.shown : new Set([...layout.shown, 'alerts']);
+  const myLayout = money ? layout : { ...layout, shown, order: layout.order.filter((id) => !SALES_CARDS.has(id)) };
+  const homeCatalogue = money ? HOME_WIDGETS : HOME_WIDGETS.filter((w) => !SALES_CARDS.has(w.id));
   const spans = Object.fromEntries(WIDGETS.map((w) => [w.id, w.span]));
   usePageMenu([
     !behaviour.home && { label: 'Edit widgets…', Icon: SlidersHorizontal, run: () => setEditing(true) },
@@ -316,7 +325,7 @@ function FullDashboard() {
         <div className="welcome-text">
           {/* 1.16.0 (the owner's clean-up): the pharmacy's name is in the menu; today's date is in the line under the greeting */}
           <h1>{greet}, {user.name.split(' ')[0]}</h1>
-          <div className="sub"><Link className="date-pill" to="/calendar" title="Open the calendar">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</Link> · Here&apos;s {db.branches.length > 1 ? (branch?.name || 'this branch') : 'your pharmacy'} {isToday ? 'today' : PERIOD_WORDS[period]} <span className="muted" title="Sales are completed receipts at this branch (refunds left out), including tax. Gross profit is sales less tax and the cost recorded on each line.">· sales incl. tax, refunds left out</span></div>
+          <div className="sub"><Link className="date-pill" to="/calendar" title="Open the calendar">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</Link> · Here&apos;s {db.branches.length > 1 ? (branch?.name || 'this branch') : 'your pharmacy'} {isToday ? 'today' : PERIOD_WORDS[period]}{money && <> <span className="muted" title="Sales are completed receipts at this branch (refunds left out), including tax. Gross profit is sales less tax and the cost recorded on each line.">· sales incl. tax, refunds left out</span></>}</div>
         </div>
         <div className="dash-tools">
           <Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link>
@@ -324,9 +333,9 @@ function FullDashboard() {
       </section>
 
       <div className="dash-bar">
-        <div className="seg period-chips" role="radiogroup" aria-label="Period">
+        {money ? <div className="seg period-chips" role="radiogroup" aria-label="Period">
           {PERIODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={period === k} className={period === k ? 'on' : ''} onClick={() => saveDash({ period: k })}>{l}</button>)}
-        </div>
+        </div> : <span />}
         {!behaviour.home && <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Edit widgets</button>}
       </div>
 
@@ -341,8 +350,8 @@ function FullDashboard() {
         </div>
       )}
 
-      {behaviour.home ? <HomeScreen catalogue={HOME_WIDGETS} cards={cards} dock={dock} /> : <DashGrid layout={layout} spans={spans} cards={cards} onEdit={() => setEditing(true)} />}
-      {editing && <EditWidgets layout={layout} onClose={() => setEditing(false)} />}
+      {behaviour.home ? <HomeScreen catalogue={homeCatalogue} cards={cards} dock={dock} /> : <DashGrid layout={myLayout} spans={spans} cards={cards} onEdit={() => setEditing(true)} />}
+      {editing && <EditWidgets layout={myLayout} onClose={() => setEditing(false)} />}
     </div>
   );
 }
@@ -352,7 +361,7 @@ function HealthCard({ health, fmt, value, exp, low, drafts, oldDrafts, warn }) {
   const r = 52, len = Math.PI * r, k = health.score / 100;
   const tone = health.score >= 80 ? 'ok' : health.score >= 60 ? 'warn' : 'danger';
   const rows = [
-    ['Stock value', fmt(value), '/inventory', null, 'at cost, expired not included'],
+    ...(value == null ? [] : [['Stock value', fmt(value), '/inventory', null, 'at cost, expired not included']]),
     ['Low stock', low, '/inventory', { filter: 'low' }, 'at or below the reorder level'],
     ['Soon expiring', exp.soon, '/expiry', null, `within ${warn} days`],
     ['Expired', exp.expired, '/expiry', { tab: 'expired' }, 'in stock: return or write off'],

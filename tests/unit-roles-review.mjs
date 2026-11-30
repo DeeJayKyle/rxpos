@@ -13,7 +13,22 @@ const has = (id, p) => role(id).permissions.includes(p);
 const canOf = (perms) => (p) => perms.includes(p);
 
 await ok('every new switch exists and every role can be given it', () => NEW_PERMISSIONS.forEach((k) => assert.ok(ALL_PERMISSIONS.includes(k), k)));
-await ok('dispensers and cashiers: no Dashboard, no expected cash, no list of all sales', () => ['dispenser', 'cashier'].forEach((r) => ['dashboard', 'shifts.expected', 'sales.view'].forEach((p) => assert.ok(!has(r, p), `${r} ${p}`))));
+await ok('dispensers and cashiers: no Dashboard sales or money, no expected cash, no list of all sales', () => ['dispenser', 'cashier'].forEach((r) => ['dashboard.sales', 'shifts.expected', 'sales.view'].forEach((p) => assert.ok(!has(r, p), `${r} ${p}`))));
+await ok('dispensers see the Dashboard without sales; managers and pharmacists with them', () => {
+  assert.ok(has('dispenser', 'dashboard') && !has('cashier', 'dashboard'));
+  assert.ok(['manager', 'pharmacist'].every((r) => has(r, 'dashboard') && has(r, 'dashboard.sales')));
+});
+await ok('version 3: whoever saw the Dashboard keeps its figures; the saved default dispenser gets the Dashboard only', () => {
+  const own = upgradeRole({ id: 'front-desk', permissions: ['pos.sell', 'dashboard'], permsVersion: 2 });
+  assert.ok(own.permissions.includes('dashboard.sales') && !own.legacyPerms);
+  assert.ok(!upgradeRole({ id: 'till', permissions: ['pos.sell'], permsVersion: 2 }).permissions.includes('dashboard.sales'));
+  const mgr = upgradeRole({ id: 'manager', permissions: ['pos.sell', 'dashboard'], permsVersion: 2 });
+  assert.ok(mgr.permissions.includes('dashboard.sales'));
+  const disp = upgradeRole({ id: 'dispenser', permissions: role('dispenser').permissions.filter((p) => p !== 'dashboard'), permsVersion: 2 });
+  assert.ok(disp.permissions.includes('dashboard') && !disp.permissions.includes('dashboard.sales'));
+  const cashier = upgradeRole({ id: 'cashier', permissions: ['pos.sell', 'dashboard'], permsVersion: 2 });
+  assert.ok(!cashier.permissions.includes('dashboard.sales'), 'a built-in role keeps its default for the new switch');
+});
 await ok('pharmacists count but do not post, and change no costs or past sales/purchases', () => {
   assert.ok(has('pharmacist', 'stock.count') && has('pharmacist', 'prices.edit') && has('pharmacist', 'dashboard'));
   ['stock.adjust', 'costs.edit', 'sales.edit', 'purchases.edit', 'shifts.expected', 'approve'].forEach((p) => assert.ok(!has('pharmacist', p), p));
@@ -27,7 +42,7 @@ await ok('a built-in role saved before the review gets the new defaults for the 
   const saved = { id: 'dispenser', permissions: ['pos.sell', 'sales.view', 'shifts', 'customers'] };
   const up = upgradeRole(saved);
   assert.ok(up.permissions.includes('sales.view'), 'a saved switch stays as the pharmacy set it');
-  assert.ok(!up.permissions.includes('dashboard') && !up.permissions.includes('shifts.expected'));
+  assert.ok(up.permissions.includes('dashboard') && !up.permissions.includes('dashboard.sales') && !up.permissions.includes('shifts.expected'));
   assert.equal(up.legacyPerms, true);
   const pharm = upgradeRole({ id: 'pharmacist', permissions: ['pos.sell', 'medicines.manage'] });
   assert.ok(pharm.permissions.includes('dashboard') && pharm.permissions.includes('prices.edit') && !pharm.permissions.includes('costs.edit'));
@@ -41,7 +56,7 @@ await ok('a pharmacy\'s own role saved before the review keeps what it could do'
   assert.ok(!upgradeRole({ id: 'till', permissions: ['pos.sell'] }).permissions.includes('costs.edit'));
 });
 await ok('a role saved from the editor now is read exactly as ticked', () => {
-  const rec = { id: 'front-desk', permissions: ['pos.sell'], permsVersion: 2 };
+  const rec = { id: 'front-desk', permissions: ['pos.sell'], permsVersion: 3 };
   assert.equal(upgradeRole(rec), rec);
   assert.deepEqual([...permissionsOf({ roles: [rec] }, 'front-desk')], ['pos.sell']);
 });
@@ -55,7 +70,8 @@ await ok('approving follows the switch, not the role name', () => {
   assert.equal(needsApproval(60000, {}, { role: 'supervisor' }, db), false);
   assert.equal(needsApproval(60000, {}, { role: 'manager' }, db), true);
 });
-await ok('landing: no Dashboard switch → the till', () => {
+await ok('landing: dispensers and roles without the Dashboard → the till', () => {
+  assert.equal(homeFor('front-desk', canOf(['pos.sell'])), '/pos');
   assert.equal(homeFor('dispenser', canOf(role('dispenser').permissions)), '/pos');
   assert.equal(homeFor('manager', canOf(role('manager').permissions)), '/');
   assert.equal(homeFor('supervisor', canOf(['pos.sell', 'dashboard', 'approve'])), '/');
