@@ -49,11 +49,12 @@
 
   /* room under every page so the last row is never behind the Dock */
   :root[data-dock='on'] .page { padding-bottom: 110px; }
-  :root[data-dock='on'] .bulk-bar.bulk-dock { bottom: 104px; }
 
   /* the till: tucked away, a 6px edge left to reach; it slides up under the mouse or the keyboard's Tab */
   :root[data-dock='on'] .bottom-nav.dock-autohide { transform: translate(-50%, calc(100% + 14px - 6px)); opacity: .55; }
   :root[data-dock='on'] .bottom-nav.dock-autohide::before { content: ''; position: absolute; left: -20px; right: -20px; top: -12px; height: 18px; }
+  /* ticked rows: their action bar takes the bottom, and the Dock steps aside until the rows are unticked */
+  :root[data-dock='on']:has(.bulk-dock) .bottom-nav { transform: translate(-50%, calc(100% + 24px)); opacity: 0; pointer-events: none; }
   :root[data-dock='on'] .bottom-nav.dock-autohide:hover, :root[data-dock='on'] .bottom-nav.dock-autohide:focus-within { transform: translateX(-50%); opacity: 1; }
 }
 @media screen and (min-width: 901px) and (prefers-reduced-motion: reduce) {
