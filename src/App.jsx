@@ -27,6 +27,7 @@ import { AutoReorder } from './reorder.js';
 import { EfrisQueue } from './efrisqueue.jsx';
 import { isWeb, isNative } from './platform.js';
 import { keepsData } from './webpolicy.js';
+import { liveUp, onLive } from './live.js';
 import RefreshHost from './refresh.jsx';
 import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.js';
 import { applyTheme, saveTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.js';
@@ -407,8 +408,20 @@ function useOnline() {
  * of changes waiting, Synced, or Needs attention (a change the cloud refused, a failed save on the device, an expired
  * sign-in). The tooltip says why; clicking tries again (or opens This device when something needs attention).
  */
+/** Whether the live line to the cloud is up (1.34: the web version says "Live" while it is) */
+function useLiveLine() {
+  const [up, setUp] = useState(liveUp);
+  useEffect(() => {
+    const off = onLive((m) => { if (m.type === 'open' || m.type === 'closed') setUp(liveUp()); });
+    const t = setInterval(() => setUp(liveUp()), 10000); // a silent line is replaced: check now and then
+    return () => { off(); clearInterval(t); };
+  }, []);
+  return up;
+}
+
 function ClockPill() {
   const { syncNow, setUser } = useStore();
+  const live = useLiveLine();
   const { syncStatus, pending, storageIssue } = useSyncState();
   const navigate = useNavigate();
   const online = useOnline();
@@ -437,7 +450,8 @@ function ClockPill() {
     // shown only when something needs the person (offline, refused changes, sign in again, storage): the owner asked for
     // no sync button while all is well (17 Nov 2026); F5 still syncs, and the account menu has Sync now
     <button className={'pill clock ' + (quiet ? 'ok quiet' : tone)} title={tip} aria-label={quiet ? `${label}. ${tip}` : `${label} ${clockTime} ${clockDate}. ${tip}`} onClick={click}>
-      <i /><span className="clock-state" aria-live="polite">{label}</span>
+      {/* 1.34: the web version shows Live while its live line to the cloud is up */}
+      <i /><span className="clock-state" aria-live="polite">{label}{isWeb && live && quiet && online && <span className="clock-live"> · Live</span>}</span>
       {!quiet && <>{' '}<span className="clock-time">{clockTime}</span>{' '}<span className="clock-date">{clockDate}</span></>}
     </button>
   );
@@ -966,7 +980,11 @@ function TilePane({ groups, here, tile }) {
  * connection. Changes already made go up as soon as it's back. The Windows and Android apps keep working offline. */
 function WebOffline() {
   const online = useOnline();
-  if (!isWeb || online) return null;
+  // 1.34: a connection that drops for a moment (Wi-Fi switching, a phone changing masts) doesn't cover the screen:
+  // it shows after 4 s without internet
+  const [long, setLong] = useState(false);
+  useEffect(() => { if (online) { setLong(false); return undefined; } const t = setTimeout(() => setLong(true), 4000); return () => clearTimeout(t); }, [online]);
+  if (!isWeb || online || !long) return null;
   return (
     <div className="modal-bg web-offline" role="alertdialog" aria-modal="true" aria-labelledby="web-offline-title">
       <div className="modal dialog">
@@ -997,8 +1015,9 @@ function FirstDownload() {
   return (
     <div className="first-sync">
       <div className="spinner" />
-      <h3>Setting up {db.settings.name !== 'My Pharmacy' ? db.settings.name : 'your pharmacy'} on this device…</h3>
-      <p className="muted">{syncStatus.progress || 'Downloading medicines, stock and staff. This happens only once.'}</p>
+      {/* 1.34: the web version opens the pharmacy live from the cloud each visit; the apps set it up once */}
+      <h3>{isWeb ? 'Opening' : 'Setting up'} {db.settings.name !== 'My Pharmacy' ? db.settings.name : 'your pharmacy'}{isWeb ? ' live from the cloud…' : ' on this device…'}</h3>
+      <p className="muted">{syncStatus.progress || (isWeb ? 'Medicines, stock and staff first: the till is ready in a moment.' : 'Downloading medicines, stock and staff. This happens only once.')}</p>
     </div>
   );
 }
@@ -1009,6 +1028,9 @@ function HistoryLoading() {
   // stage 4: a device keeping recent history waits for the cloud's brought-forward figures (needs the internet)
   if (syncStatus.balancesPending) return <div className="history-loading" role="status">Older balances are still coming from the cloud: stock, debts and cash shown may be incomplete until this device is online</div>;
   if (!(syncStatus.history && syncStatus.state === 'syncing')) return null;
+  // 1.34: the web version is ready once the core is in and the rest arrives quietly: no "downloading" banner there
+  // (the element stays, hidden, so checks can tell the app is ready)
+  if (isWeb) return <div className="history-loading" hidden />;
   return <div className="history-loading" role="status">{syncStatus.progress || 'Downloading older records…'} · sales history and reports fill in as they arrive; selling and stock are ready</div>;
 }
 
