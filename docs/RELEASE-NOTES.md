@@ -1,5 +1,19 @@
 # RxPOS release notes
 
+## RxPOS 1.35.0 · December 2026 (audit fixes: safer records, evening emails that always arrive)
+
+- **Receipt numbers can never go back**: a till's document counters only go up in the cloud, whoever sends them, so no
+  receipt or invoice number repeats (EFRIS).
+- **The temperature log holds for an inspection**: a reading is never changed once saved, and deleting one needs
+  "Edit inventory" (the Delete button shows only to those who have it). The old controlled-drug register table can no
+  longer be written from a device; the register itself (from sales and stock movements) is unchanged.
+- **Evening summaries and Excel reports always arrive**: each pharmacy is sent on its own, and one that was missed (a
+  refused email, a run cut short) is sent again until 22:55 Uganda time, never twice.
+- **AI**: an unreadable answer when making a drug quiz or reading a prescription now says "try again" instead of failing,
+  and the AI search bar only ever opens a page of RxPOS.
+- **Security updates** of the app's libraries (React Router 7, zod), and Android builds that no longer fail when
+  Maven Central is busy.
+
 ## RxPOS 1.34.0 · December 2026 (Live web version, faster sync, floating Dock)
 
 - **The web version opens live from the cloud.** It says "Opening … live from the cloud" (not "Setting up on this

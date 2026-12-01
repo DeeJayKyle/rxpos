@@ -3,6 +3,7 @@
 // sends each schedule that is due an email with an Excel workbook attached: daily (that day), weekly (on Sundays: the
 // last 7 days) or monthly (on the last day: the month). Sheets: summary, sales, sales by medicine, expenses, and stock
 // that needs attention. Sent through Brevo like the daily summary. The workbook is written here, with no dependency.
+import { tryAgain } from './nightly.js';
 import { eatDay, summarise, attention, refundedOn, REFUNDS_SQL } from './summary.js';
 import { breakdownLabel } from '../src/tax.js';
 import { payLabel } from '../src/tenders.js';
@@ -175,11 +176,13 @@ export function reportSheets({ kinds, sales, refunds = sales.filter((s) => s.sta
 }
 
 /** Send every report schedule that is due (or just [scheduleId] of [tenantId], now, whatever its frequency). */
-export async function scheduledReports(env, { now = new Date(), dry = false, tenantId = null, scheduleId = null } = {}) {
+/** ledger (worker/nightly.js): the nightly run passes it, so each report is sent once and a failure is tried again */
+export async function scheduledReports(env, { now = new Date(), dry = false, tenantId = null, scheduleId = null, ledger = null } = {}) {
   const db = env.DB;
   const tenants = (await db.prepare("SELECT id, name FROM tenants WHERE status IS NULL OR status = 'active'").all()).results.filter((t) => !tenantId || t.id === tenantId);
   const out = [];
   for (const t of tenants) {
+    let item = ''; // the report being sent (its ledger key), for the catch below
     // 2026-11-17 audit: one pharmacy's bad record no longer stops every later pharmacy's email
     try {
     const rows = async (sql, ...args) => (await db.prepare(sql).bind(t.id, ...args).all()).results.map((r) => JSON.parse(r.rec || 'null')).filter(Boolean);
@@ -191,6 +194,8 @@ export async function scheduledReports(env, { now = new Date(), dry = false, ten
     for (const s of schedules) {
       const p = scheduleId ? periodToDate(s.frequency, now) : periodFor(s.frequency, now);
       if (!p) continue;
+      item = `${t.id}:${s.id}`;
+      if (ledger && !(await ledger.start(item))) continue; // sent already, being sent by another run, or out of tries
       const to = String(s.emails || '').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => EMAIL.test(x)).slice(0, 10);
       const kinds = (Array.isArray(s.reports) ? s.reports : []).filter((k) => REPORT_KINDS.includes(k));
       const sales = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", p.startIso, p.endIso);
@@ -218,8 +223,13 @@ export async function scheduledReports(env, { now = new Date(), dry = false, ten
         }
       }
       out.push({ tenant: t.id, schedule: s.id, period: p.label, to, sent, error, file, sheets: sheets.map((x) => ({ name: x.name, rows: x.rows.length })) });
+      if (ledger) await ledger.finish(item, !tryAgain({ error, sent }), error);
+      item = '';
     }
-      } catch (e) { console.warn('scheduled job skipped a pharmacy', t.id, e.message); out.push({ tenant: t.id, error: e.message }); }
+      } catch (e) {
+        console.warn('scheduled job skipped a pharmacy', t.id, e.message); out.push({ tenant: t.id, error: e.message });
+        if (ledger && item) await ledger.finish(item, false, e.message).catch(() => {});
+      }
   }
   return out;
 }

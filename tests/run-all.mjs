@@ -56,6 +56,8 @@ const SUITES = [
   ['delivery check by scan (unit)', 'unit-deliverycheck.mjs', []],
   ['CSV export never a formula (unit)', 'unit-csv.mjs', []],
   ['server write policy (unit)', 'unit-policy.mjs', []],
+  ['evening emails one pharmacy at a time, with retries (unit)', 'unit-nightly.mjs', []],
+  ['sync rules: device clock, closed days (unit)', 'unit-syncrules.mjs', []],
   ['2026-11 audit fixes, against the real cloud code (unit)', 'unit-audit-2026-11.mjs', []],
   ['2026-11-17 audit fixes, against the real cloud code (unit)', 'unit-audit-2026-11-17.mjs', []],
   ['Mobile Money kept in the cloud: callbacks, reconciliation, one payment one sale (unit)', 'unit-pay-callbacks.mjs', []],
@@ -220,13 +222,10 @@ const HUB_SUITES = new Set(['unit-policy.mjs', 'v14-api.mjs', 'v23-perms.mjs', '
 // failed, so the deploy gate isn't blocked by the outside world. Listed by exact check name: anything else that fails
 // still fails. Local runs (no RXPOS_CI) count them as failures as before.
 const CI = process.env.RXPOS_CI === '1';
-const NEEDS_OUTSIDE = new Map([
-  ['weather loads (Open-Meteo)', 'Open-Meteo'],
-  ['AI drug quiz (Workers AI)', 'Workers AI'],
-  ['AI reads a prescription photo (Workers AI vision)', 'Workers AI'],
-  ['weather uses the device location (GPS)', 'Open-Meteo'],
-  ['outside temperature & humidity logged every 6 hours', 'Open-Meteo'],
-]);
+// 1 Dec 2026 audit: the weather checks now use a stand-in for Open-Meteo (tests/fakeweather.mjs) and the AI checks
+// test the 503 of a cloud without Workers AI (the answers themselves: unit-ai-routes.mjs, mocked), so no check needs
+// an outside service any more. A new one that does goes here, with the service it needs.
+const NEEDS_OUTSIDE = new Map([]);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const state = path.join(here, '.state');

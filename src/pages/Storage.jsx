@@ -63,7 +63,7 @@ function Sparkline({ points, min, max, lo, hi }) {
 }
 
 export default function Storage() {
-  const { db, update, user, branchId } = useStore();
+  const { db, update, user, branchId, can } = useStore();
   const limits = storageLimits(db.settings);
   const [place, setPlace] = useState('Fridge');
   const [adding, setAdding] = useState(null);
@@ -112,7 +112,7 @@ export default function Storage() {
           { id: 'humidity', label: 'Humidity', num: true, sortBy: (r) => r.humidity ?? null, render: (r) => (r.humidity != null ? r.humidity + '%' : '—') },
           { id: 'by', label: 'By', key: 'by' },
           { id: 'note', label: 'Note', key: 'note' },
-          { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r) => <button className="icon-btn" title="Delete" onClick={async () => (await ask({ title: 'Delete this reading?', danger: true, confirmText: 'Delete' })) && update((d) => del(d, 'tempLogs', r.id))}><Trash2 size={15} /></button> },
+          { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r) => can('inventory.edit') && <button className="icon-btn" title="Delete" onClick={async () => (await ask({ title: 'Delete this reading?', danger: true, confirmText: 'Delete' })) && update((d) => del(d, 'tempLogs', r.id))}><Trash2 size={15} /></button> },
         ]} />
       {adding && (
         <Modal title="Record a temperature reading" onClose={() => setAdding(null)}>

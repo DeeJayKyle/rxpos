@@ -8,9 +8,11 @@
 //
 // The permission lists mirror what each screen of BOTH apps (src/pages, rxpos_flutter/lib/features) already requires
 // before it writes the table, so nothing the apps do legitimately is refused. Tables not listed here (chat, calendar,
-// drafts, temperature log, audit, the controlled register…) carry no money or stock and stay open to any staff member,
-// as before; audit, movements and controlled stay append-only (worker/index.js INSERT_ONLY).
+// drafts, notes, audit…) carry no money or stock and stay open to any staff member, as before; audit, movements and
+// controlled stay append-only (worker/index.js INSERT_ONLY). The temperature log, the document counters and the old
+// controlled register have their own rules below (1 Dec 2026 audit).
 
+import { DOC_KINDS } from '../src/docnumbers.js';
 import { isUseOnly, voucherView } from '../src/loyalty.js';
 
 const SELL = ['pos.sell', 'pos.wholesale'];
@@ -42,6 +44,10 @@ export const TABLE_RULES = {
   cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.js)
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.js)
   fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.js), never by a device
+  // 1 Dec 2026 audit: the old `controlled` register table. The register is built from sales and stock movements
+  // (src/pages/Controlled.jsx), which are checked; no app writes this table, so a staff device may not add to it
+  // (an entry could never be removed from the legal register). The pharmacy key (import tools) still can.
+  controlled: { write: [], delete: [] },
 };
 
 /** Stock movement type → who may record it. Any other type needs stock.adjust. */
@@ -63,7 +69,7 @@ export const MOVEMENT_RULES = {
 };
 
 /** Tables whose decision depends on the stored record: worker/index.js fetches it only for these */
-export const NEEDS_OLD = new Set(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers']);
+export const NEEDS_OLD = new Set(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters']);
 
 // 2026-11 audit: every table the apps sync (src/store.jsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was
@@ -162,6 +168,11 @@ export const isConversionOnly = (old, rec) => !!old && !!rec && rec.status === '
 const SIGN = { Sale: -1, Refund: 1 };
 export const movementSignOk = (rec) => !SIGN[rec?.type] || Math.sign(Number(rec?.qty) || 0) === SIGN[rec.type];
 
+/** A temperature reading's facts: two records with the same view are the same reading */
+const readingView = (r) => JSON.stringify([s(r?.at), s(r?.place), num(r?.temp), r?.humidity == null ? null : num(r.humidity), s(r?.by), s(r?.branchId)]);
+/** A till's counters may be created, or raised; never lowered, and never moved to another till */
+export const countersOnlyUp = (old, rec) => !!rec && (!old || (s(old.till) === s(rec.till) && DOC_KINDS.every((k) => num(rec[k]) >= num(old[k]))));
+
 const anyOf = async (can, perms) => { for (const p of perms) if (await can(p)) return true; return false; };
 
 /**
@@ -222,6 +233,20 @@ export async function decide(ch, old, role, can) {
     if (!deleted && isUseOnly(old, rec) && (await anyOf(can, SELL))) return { ok: true };
     if (!deleted && old && rec && voucherView(old) === voucherView(rec) && String(old.usedSaleId ?? '') === String(rec.usedSaleId ?? '') && !!old.usedAt === !!rec.usedAt && (await anyOf(can, SELL))) return { ok: true }; // a re-send
     return { ok: false, need: 'vouchers' };
+  }
+  if (t === 'tempLogs') {
+    // 1 Dec 2026 audit: the cold-chain log must hold for an inspection. Anyone may add a reading (the automatic
+    // weather reading is saved by whoever's device is open, src/engage.jsx), but a reading is never rewritten, except
+    // an automatic one by another automatic one (two devices saving the same hour); removing one needs "Edit inventory".
+    if (deleted) return (await can('inventory.edit')) ? { ok: true } : { ok: false, need: 'inventory.edit' };
+    if (!old || readingView(old) === readingView(rec) || (old.auto && rec?.auto && s(old.place) === 'Outside' && s(rec.place) === 'Outside')) return { ok: true };
+    return (await can('inventory.edit')) ? { ok: true } : { ok: false, need: 'inventory.edit' };
+  }
+  if (t === 'counters') {
+    // 1 Dec 2026 audit: a till's document counters (src/docnumbers.js) only ever go up, so no device can make a
+    // receipt or invoice number repeat (EFRIS). Not even an administrator: the pharmacy key may repair one.
+    if (deleted) return { ok: false, need: 'the pharmacy key' };
+    return countersOnlyUp(old, rec) ? { ok: true } : { ok: false, need: 'counters that only go up' };
   }
   if (!KNOWN_TABLES.has(t)) return { ok: false, need: 'a known table' };
   const rule = Object.hasOwn(TABLE_RULES, t) ? TABLE_RULES[t] : null;

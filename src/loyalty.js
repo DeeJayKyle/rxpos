@@ -104,6 +104,7 @@ export const isUseOnly = (old, rec) => !!old && !!rec && !old.usedAt && !old.use
  * A sale's rewards, worked out at the till: the voucher's value and the points' value come off `amount` (subtotal −
  * discount), never more than it. → { points, pointsValue, voucherValue, total } (total = what both take off)
  */
+/** @param {{ amount: number, points?: number, voucher?: any, cfg?: any, decimals?: number }} args */
 export function applyRewards({ amount, points = 0, voucher = null, cfg, decimals = 0 }) {
   let left = Math.max(0, Number(amount) || 0);
   const voucherValue = voucher ? round(Math.min(Number(voucher.value) || 0, left), decimals) : 0;
@@ -118,6 +119,8 @@ export function applyRewards({ amount, points = 0, voucher = null, cfg, decimals
  * another sale or past its expiry, and is worth what came off; the points came off at no more than the pharmacy's
  * rate. ctx: { voucher (the stored record, null when unknown, undefined when not looked up), cfg (loyaltyOf) }.
  * → [{ kind: 'reward', detail, amount }]
+ * @param {any} sale
+ * @param {{ voucher?: any, cfg?: any }} [ctx]
  */
 export function rewardFindings(sale, { voucher, cfg } = {}) {
   const out = [];

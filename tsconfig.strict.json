@@ -1,0 +1,13 @@
+{
+  // Strict checking, one file at a time (1 Dec 2026 audit). `npm run typecheck` checks these with strict null
+  // checks on top of tsconfig.json. A module joins the list once it passes; don't take one off to make a change pass.
+  // Next step for each: noImplicitAny (give every parameter a JSDoc type).
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "strict": true, "noImplicitAny": false },
+  "files": [
+    "src/contracts.d.ts",
+    "src/money.js", "src/tax.js", "src/tenders.js", "src/fefo.js", "src/credit.js", "src/packs.js",
+    "src/docnumbers.js", "src/dayclose.js", "src/fieldmerge.js", "src/ids.js", "src/dates.js", "src/loyalty.js",
+    "worker/policy.js", "worker/syncrules.js", "worker/nightly.js", "worker/throttle.js", "worker/passwords.js"
+  ]
+}

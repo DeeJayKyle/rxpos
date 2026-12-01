@@ -13,6 +13,9 @@ const recs = async (tid, t) => ((await owner(`/tenants/${tid}/records?t=${t}&off
 const until = async (p, fn, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await p.evaluate(fn).catch(() => false)) return true; await wait(300); } return false; };
 const ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
 const day = (n) => new Date(Date.now() + 3 * 3600e3 + n * 864e5).toISOString().slice(0, 10); // Uganda's date
+// a moment a little earlier today, but never before Uganda's midnight: the cloud's evening summary counts Uganda's day,
+// so just after 21:00 UTC a time '14 minutes ago' was yesterday's (CI, 1 Dec 2026)
+const earlierToday = (d) => new Date(Math.max(Date.now() - d * 864e5, Date.parse(day(0) + 'T00:00:00+03:00') + 1000)).toISOString();
 const errors = [];
 
 const t = await owner('/tenants', { name: 'Renewal Test Pharmacy', admin: { name: 'Rita Admin', email: 'rita@renew.rx', password: 'rita-pass-1234' } });
@@ -22,9 +25,9 @@ await owner('/tenants/' + tid + '/records', { records: [
   { t: 'products', id: 'p1', rec: { name: 'Sample Tabs 500mg', form: 'Tablets', unit: 'Tablet', price: 1000, cost: 600, reorder: 5 } },
   { t: 'batches', id: 'b1', rec: { productId: 'p1', batch: 'ST1', expiry: day(400), cost: 600 } },
   { t: 'movements', id: 'm1', rec: { productId: 'p1', qty: 100, type: 'Opening stock', batchId: 'b1', branchId: 'main', date: ago(20) } },
-  { t: 'movements', id: 'm2', rec: { productId: 'p1', qty: -10, type: 'Sale', ref: 'R1', batchId: 'b1', branchId: 'main', date: ago(0.01) } },
-  { t: 'sales', id: 's1', rec: { number: 'R1', date: ago(0.01), type: 'retail', branchId: 'main', items: [{ id: 'p1', name: 'Sample Tabs 500mg', qty: 10, price: 1000, cost: 600 }], subtotal: 10000, discount: 0, tax: 0, total: 10000, paid: 10000, payment: 'Cash', user: 'Rita Admin' } },
-  { t: 'loans', id: 'l1', rec: { lender: 'Test Bank', date: ago(0.02), amount: 50000, interestRate: 0, bankId: 'cash-drawer' } },
+  { t: 'movements', id: 'm2', rec: { productId: 'p1', qty: -10, type: 'Sale', ref: 'R1', batchId: 'b1', branchId: 'main', date: earlierToday(0.01) } },
+  { t: 'sales', id: 's1', rec: { number: 'R1', date: earlierToday(0.01), type: 'retail', branchId: 'main', items: [{ id: 'p1', name: 'Sample Tabs 500mg', qty: 10, price: 1000, cost: 600 }], subtotal: 10000, discount: 0, tax: 0, total: 10000, paid: 10000, payment: 'Cash', user: 'Rita Admin' } },
+  { t: 'loans', id: 'l1', rec: { lender: 'Test Bank', date: earlierToday(0.02), amount: 50000, interestRate: 0, bankId: 'cash-drawer' } },
   { t: 'settings', id: 'settings', rec: { name: 'Renewal Test Pharmacy', summaryPhones: '0772 123 456, 0701 234 567' } },
 ] });
 await owner('/tenants/' + tid + '/users', { user: { name: 'Paul Pharmacist', email: 'paul@renew.rx', role: 'pharmacist', password: 'paul-pass-1234' } });
@@ -60,6 +63,7 @@ await owner('/tenants/' + tid, { plan: { name: 'Pharmacy', price: 550000, paidUn
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });
 const signIn = async (email, pw) => {
   const p = await (await b.createBrowserContext()).newPage();
+  await p.emulateTimezone('Africa/Kampala'); // a pharmacy's device: the renewal days count from Uganda's date
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('dialog', (d) => d.dismiss().catch(() => {}));
   await p.setViewport({ width: 1366, height: 900 });
