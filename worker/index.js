@@ -23,10 +23,12 @@ import { backup, restore } from './backup.js';
 import { scrubText, scrubPage } from './crashscrub.js';
 import { uptimeCheck } from './uptime.js';
 import { watchdog } from './watchdog.js';
-import { dailySummaries, morningLowStock } from './summary.js';
+import { dailySummaries, morningLowStock, eatDay } from './summary.js';
 import { planReminders, planOf, readSupport, saveSupport } from './plans.js';
 import { cleanPlan } from '../src/plan.js';
 import { scheduledReports } from './reports.js';
+import { NIGHTLY_DDL, nightlyLedger, inCatchUp } from './nightly.js';
+import { storedAt, closedDayVerdict } from './syncrules.js';
 import { dailyStockFor, toCsv } from './dailystock.js';
 import { clean as cleanInvoice, finish as finishInvoice } from './invoiceread.js';
 import { INVOICE_PROMPT } from './invoiceprompt.js';
@@ -44,8 +46,7 @@ import { CORRECTION_TYPES } from '../src/stockcontrol.js';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.js';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.js';
 import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.js';
-import { LOCKED_TABLES, DOCUMENT_MOVES, closedSet, inClosedDay, recordDay } from '../src/dayclose.js';
-import { isRefundOnly } from './policy.js';
+import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.js';
 import { localDay, catalogCost } from './dailystock.js';
 import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.js';
 import { dmHidden, prefsRefused } from './policy.js';
@@ -108,7 +109,6 @@ async function recordCount(db, tenant, { exact = false } = {}) {
   await db.prepare('INSERT INTO tenant_counts (tenant, n, at) VALUES (?1, ?2, ?3) ON CONFLICT(tenant) DO UPDATE SET n = ?2, at = ?3').bind(tenant, n, Date.now()).run();
   return n;
 }
-const CLOCK_SKEW_MS = 5 * 60000; // 1.3 how far ahead of server time a device's clock may be before it is clamped
 
 const existingRec = async (db, tenant, t, id) => {
   const row = await db.prepare('SELECT rec FROM records WHERE tenant = ?1 AND k = ?2 AND deleted = 0').bind(tenant, t + '|' + id).first();
@@ -215,6 +215,8 @@ function ensureSchema(db) {
     // stock review (27 Nov 2026): the app version each device last synced with, for the owner console
     if (!have.has('device_builds')) ddl.push('CREATE TABLE device_builds (tenant TEXT NOT NULL, device TEXT NOT NULL, build INTEGER, version TEXT, platform TEXT, who TEXT, last_at TEXT NOT NULL, PRIMARY KEY (tenant, device))');
     if (!have.has('sign_ins')) ddl.push('CREATE TABLE sign_ins (sid TEXT PRIMARY KEY, tenant TEXT NOT NULL, uid TEXT NOT NULL, created INTEGER NOT NULL, last INTEGER NOT NULL, cur TEXT NOT NULL, prev TEXT, revoked INTEGER NOT NULL DEFAULT 0)');
+    // 1 Dec 2026 audit: the 21:00 jobs per pharmacy, with retries (worker/nightly.js)
+    if (!have.has('nightly_runs')) ddl.push(NIGHTLY_DDL);
     if (!have.has('reset_codes')) ddl.push('CREATE TABLE reset_codes (k TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, window_start INTEGER NOT NULL DEFAULT 0)');
     // dropping an old index is optional: never let it block the API (e.g. when the daily write limit is reached)
     for (const sql of ddl) await db.prepare(sql).run().catch((e) => { if (!sql.startsWith('DROP')) throw e; });
@@ -989,28 +991,12 @@ async function sync(env, body, who, ctx) {
       if (tenantCount >= MAX_TENANT_RECORDS) { refuse(ch); continue; }
       tenantCount++; tenantAdded++;
     }
-    // step 18: a closed day's records can't be changed or deleted; a refund of its sale, or something new dated in it
-    // (a till that sold offline and reconnects later), is kept and flagged for the owner
-    if (closed && LOCKED_TABLES.has(ch.t)) {
-      const old = lockedOld.get(ch.t + '|' + id);
-      const bare = (r) => { const { updatedAt: _u, _f, ...x } = r || {}; return x; };
-      if (old && inClosedDay(old, closed, localDay)) {
-        const same = !ch.deleted && rec && sameRecord(bare(old), bare({ ...rec, id: old.id ?? rec.id }));
-        const refund = ch.t === 'sales' && !ch.deleted && rec && isRefundOnly(old, rec);
-        if (!same && !refund) { refuse(ch); continue; }
-        if (refund) dayFlags.push({ t: ch.t, id, rec, kind: 'closed-refund' });
-      } else if (!ch.deleted && rec && inClosedDay(rec, closed, localDay)) {
-        if (old) { refuse(ch); continue; } // an open day's record moved back into a closed day
-        if (!(ch.t === 'movements' && DOCUMENT_MOVES.has(rec.type))) dayFlags.push({ t: ch.t, id, rec, kind: 'late' });
-      }
-    }
+    // step 18: closed days (worker/syncrules.js closedDayVerdict)
+    const dayVerdict = closedDayVerdict(ch, closed ? lockedOld.get(ch.t + '|' + id) : null, closed, localDay);
+    if (dayVerdict === 'refuse') { refuse(ch); continue; }
+    if (dayVerdict) dayFlags.push({ t: ch.t, id, rec, kind: dayVerdict });
     const k = ch.t + '|' + id;
-    // 1.3 clamp a device's clock to server time plus a little skew. A wrong or deliberately future-dated clock can
-    // otherwise win last-writer-wins forever and leave a record that no normal edit can ever overwrite.
-    const atMs = Date.parse(ch.at);
-    // 2026-11-17 audit: always stored as canonical ISO. Rows are ordered by comparing `at` as text, so a time the clock
-    // check accepted but written another way ("Jan 1 2000" sorts after every ISO time) won every later edit for good.
-    const at = new Date(Math.min(Number.isFinite(atMs) ? atMs : Date.now(), Date.now() + CLOCK_SKEW_MS)).toISOString();
+    const at = storedAt(ch.at); // 1.3 the device's clock, clamped (worker/syncrules.js)
     // roles review (30 Nov 2026, worker/policy.js priceChangeNeed): a medicine's or batch's cost and selling prices
     // change only with their switches, or with a delivery or unit change in the same push. Checked on what the change
     // would actually store (after the field merge), against the stored copy, or the catalog's for a catalog medicine.
@@ -2016,7 +2002,8 @@ async function ai(env, path, body, who) {
     }
     if (!parsed) {
       const out = await runAi(env, VISION, { messages: [{ role: 'user', content: [{ type: 'text', text: withTextLayer(prompt, text) }, { type: 'image_url', image_url: { url: body.image } }] }], max_tokens: 900, temperature: 0.1 });
-      parsed = firstJson(out.response);
+      // 1 Dec 2026 audit: an answer with no JSON in it is a clear "try again" (502), not a crash (500)
+      try { parsed = firstJson(out.response); } catch { return json({ error: 'The AI answer could not be read. Try again.' }, 502); }
     }
     parsed.medicines = (Array.isArray(parsed.medicines) ? parsed.medicines : []).filter((x) => x && x.name).slice(0, 15);
     return json({ ...parsed, model });
@@ -2071,7 +2058,8 @@ async function ai(env, path, body, who) {
       'Cover what each is used for, important side effects, key counselling points, and common interactions or cautions. Use accurate, standard pharmacology (WHO / BNF level). ' +
       'Reply with ONLY a JSON array, no other text: [{"q":"question","options":["A","B","C","D"],"answer":0,"explain":"one short sentence why"}]. "answer" is the index (0-3) of the correct option. Each question has exactly 4 options and only one correct answer.';
     const out = await runAi(env, TEXT, { messages: [{ role: 'system', content: 'You are a careful clinical pharmacist and educator.' }, { role: 'user', content: prompt }], max_tokens: 2200, temperature: 0.4 });
-    const qs = firstJson(out.response, '[').filter((x) => x && x.q && Array.isArray(x.options) && x.options.length === 4 && x.answer >= 0 && x.answer < 4).slice(0, n);
+    let qs; try { qs = firstJson(out.response, '['); } catch { qs = []; } // no JSON in the answer: the 502 below
+    qs = qs.filter((x) => x && x.q && Array.isArray(x.options) && x.options.length === 4 && x.answer >= 0 && x.answer < 4).slice(0, n);
     if (!qs.length) return json({ error: 'The AI did not produce a usable quiz. Try again.' }, 502);
     return json({ questions: qs, model: TEXT });
   }
@@ -2163,6 +2151,27 @@ async function calendarFeed(env, tenant) {
   return new Response(lines.join('\r\n'), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'max-age=900', ...cors } });
 }
 
+/**
+ * The evening summary emails/SMS (worker/summary.js) and the scheduled Excel reports due today (worker/reports.js),
+ * one pharmacy and one report at a time, recorded in nightly_runs (worker/nightly.js), so a later run sends only what
+ * is still missing. Never throws.
+ */
+async function eveningEmails(env, event) {
+  const e = withDatabase(env);
+  const now = new Date(event.scheduledTime || Date.now());
+  try {
+    await ensureSchema(e.DB);
+    const { day } = eatDay(now);
+    const r = await dailySummaries(e, { now, sms: summarySmsSender(env), ledger: nightlyLedger(e.DB, 'summary', day) });
+    if (r.length) console.log('daily summaries', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '));
+  } catch (err) { console.log('daily summaries failed', err.message); }
+  try {
+    const { day } = eatDay(now);
+    const r = await scheduledReports(e, { now, ledger: nightlyLedger(e.DB, 'report', day) });
+    if (r.length) console.log('scheduled reports', r.map((x) => `${x.tenant}/${x.schedule}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '));
+  } catch (err) { console.log('scheduled reports failed', err.message); }
+}
+
 export default {
   // Every 5 minutes: uptime watch (worker/uptime.js). Mondays 06:00 UTC: use the Brevo key once so Brevo never
   // disables it for 90 days of inactivity (password emails are rare).
@@ -2172,16 +2181,16 @@ export default {
       ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
       ctx.waitUntil(pruneSnapshots(withDatabase(env), epochOf).then((n) => console.log('ready-made downloads pruned', n)).catch((e) => console.log('snapshot prune failed', e.message)));
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
-      ctx.waitUntil(dailySummaries(withDatabase(env), { sms: summarySmsSender(env) }).then((r) => console.log('daily summaries', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('daily summaries failed', e.message)));
+      ctx.waitUntil(eveningEmails(env, event));
       // renewal reminders for pharmacies whose plan is due or overdue, by email and SMS, and the owner's list (worker/plans.js)
       ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
-      // and the scheduled Excel reports that are due today (worker/reports.js)
-      ctx.waitUntil(scheduledReports(withDatabase(env)).then((r) => console.log('scheduled reports', r.map((x) => `${x.tenant}/${x.schedule}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('scheduled reports failed', e.message)));
       return;
     }
     if (event.cron !== '0 6 * * 1') {
       // 04:00 UTC = 7 am in Uganda: the morning list of what to order, for pharmacies that switched it on (one 5-minute run)
       const at = new Date(event.scheduledTime || Date.now());
+      // 18:10–19:55 UTC: the evening emails a pharmacy has not had yet (a run cut short, a refused email; worker/nightly.js)
+      if (inCatchUp(at)) ctx.waitUntil(eveningEmails(env, event));
       if (at.getUTCHours() === 4 && at.getUTCMinutes() < 5) ctx.waitUntil(morningLowStock(withDatabase(env)).then((r) => console.log('morning lists', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('morning lists failed', e.message)));
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
       ctx.waitUntil(watchdog(withDatabase(env)).then((r) => console.log('watchdog', JSON.stringify(r))).catch((e) => console.log('watchdog failed', e.message)));

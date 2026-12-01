@@ -31,6 +31,10 @@ export const formatNumber = (kind, code, till, n) => `${kind}-${code}-${String(t
 /**
  * The next number for a document, counted in `d` (the store's draft inside update()), so the count and the document
  * are saved together. put: store.jsx put. till: this device's till number (or nothing). branch: the branch record.
+ * @param {any} d
+ * @param {Function} put
+ * @param {string} kind
+ * @param {{ till?: number | string, branch?: { code?: string, name?: string } }} [opts]
  */
 export function nextNumber(d, put, kind, { till, branch } = {}) {
   const t = Number(till);

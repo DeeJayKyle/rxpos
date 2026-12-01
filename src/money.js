@@ -65,14 +65,20 @@ export function formatQty(n, unit = '') {
 // 'Boxes' → 'Box', 'Glasses' → 'Glass', 'tablets' → 'tablet', 'Bottles' → 'Bottle'.
 const singular = (unit) => (/(x|z|ch|sh|ss)es$/i.test(unit) ? unit.slice(0, -2) : unit.replace(/s$/i, ''));
 
-/** Format for display in the PHARMACY'S locale and currency, not the device's (review Phase 1.5). */
+/**
+ * Format for display in the PHARMACY'S locale and currency, not the device's (review Phase 1.5).
+ * @param {number | string} n
+ * @param {{ currency?: string, decimals?: number, locale?: string }} [opts]
+ */
 export function formatMoney(n, { currency = '', decimals = 0, locale } = {}) {
   const grouped = formatterFor(locale || 'en-UG', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(n) || 0);
   return `${currency} ${grouped}`.trim();
 }
 
 /** A long amount said short for a figure card (UI batch 3, B6): UGX 1.2M, UGX 350K, UGX 2.5B. Below 100,000 the
- * amount is shown in full (formatMoney). The full amount stays in the card's tooltip and for screen readers. */
+ * amount is shown in full (formatMoney). The full amount stays in the card's tooltip and for screen readers.
+ * @param {number | string} n
+ * @param {{ currency?: string, decimals?: number, locale?: string }} [opts] */
 export function shortMoney(n, { currency = '', decimals = 0, locale } = {}) {
   const v = Number(n) || 0, a = Math.abs(v);
   if (a < 100000) return formatMoney(v, { currency, decimals, locale });

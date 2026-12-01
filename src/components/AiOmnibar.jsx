@@ -42,7 +42,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }) {
       if (kind === 'command') {
         const r = await aiCopilot(syncCfg, { mode: 'command', text });
         if (r.action === 'ADD_ITEMS') { stageForTill(r.items); navigate('/pos'); onClose(); return; }
-        if (r.action === 'NAVIGATE') { navigate(r.to); onClose(); return; }
+        if (r.action === 'NAVIGATE' && /^\/(?!\/)[a-z0-9/-]*$/i.test(String(r.to || ''))) { navigate(r.to); onClose(); return; } // only an app page, never another site
         setAi({ kind, answer: r.reply });
       } else if (kind === 'ask') {
         const r = await aiCopilot(syncCfg, { mode: 'ask', text, facts: ownerFacts({ db, products, batchesOf }) });

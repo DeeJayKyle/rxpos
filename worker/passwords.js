@@ -46,7 +46,7 @@ export async function hashNew(env, pw) {
   let hash;
   try { hash = await pbkdf2(pw, salt, iter); } catch (e) {
     if (iter === FLOOR) throw e;
-    console.warn(`PBKDF2 at ${iter} rounds was refused (${e.message}); using ${FLOOR}. Lower PBKDF2_ITER.`);
+    console.warn(`PBKDF2 at ${iter} rounds was refused (${e instanceof Error ? e.message : e}); using ${FLOOR}. Lower PBKDF2_ITER.`);
     iter = FLOOR;
     hash = await pbkdf2(pw, salt, iter);
   }

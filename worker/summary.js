@@ -3,6 +3,7 @@
 // best sellers, and stock that needs attention. The same text is shown in the app (Weekly Summary → Today) with a
 // WhatsApp share button. Sent through Brevo (BREVO_API_KEY), like password emails.
 
+import { tryAgain } from './nightly.js';
 import { sumBreakdowns } from '../src/tax.js';
 import { totalByMethod } from '../src/tenders.js';
 import { catalogCost } from './dailystock.js';
@@ -135,7 +136,8 @@ const fmtMoney = (settings) => (n) => `${settings.currency || 'UGX'} ${Math.roun
 
 /** Build (and unless dry, email and SMS) today's summary for every pharmacy that asked for it.
  *  sms(tenantRow, phones, text) → { sent, error } sends through that pharmacy's own SMS keys (worker/index.js). */
-export async function dailySummaries(env, { now = new Date(), dry = false, tenantId = null, sms = null } = {}) {
+/** ledger (worker/nightly.js): the nightly run passes it, so each pharmacy is sent once and a failure is tried again */
+export async function dailySummaries(env, { now = new Date(), dry = false, tenantId = null, sms = null, ledger = null } = {}) {
   const db = env.DB;
   const { day, startIso, endIso } = eatDay(now);
   const tenants = (await db.prepare("SELECT id, name, status, secrets FROM tenants WHERE status IS NULL OR status = 'active'").all()).results.filter((t) => !tenantId || t.id === tenantId);
@@ -148,6 +150,7 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
     const to = String(settings.summaryEmails || '').split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)).slice(0, 5);
     const phones = summaryPhones(settings);
     if (!to.length && !phones.length && !tenantId) continue;
+    if (ledger && !(await ledger.start(t.id))) continue; // done already, being sent by another run, or out of tries
     const rows = async (sql, ...args) => (await db.prepare(sql).bind(t.id, ...args).all()).results.map((r) => JSON.parse(r.rec || 'null')).filter(Boolean);
     const sales = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", startIso, endIso);
     const refunds = await rows(REFUNDS_SQL, startIso, endIso);
@@ -176,7 +179,11 @@ export async function dailySummaries(env, { now = new Date(), dry = false, tenan
       else { const r = await sms(t, phones, smsText).catch((e) => ({ sent: 0, error: e.message })); smsSent = r.sent || 0; smsError = r.error || ''; }
     }
     out.push({ tenant: t.id, day, to, sent, error, phones, smsSent, smsError, smsText, figures: f, text });
-      } catch (e) { console.warn('scheduled job skipped a pharmacy', t.id, e.message); out.push({ tenant: t.id, error: e.message }); }
+    if (ledger) await ledger.finish(t.id, !tryAgain({ error: error || smsError, sent, smsSent }), error || smsError);
+      } catch (e) {
+        console.warn('scheduled job skipped a pharmacy', t.id, e.message); out.push({ tenant: t.id, error: e.message });
+        if (ledger) await ledger.finish(t.id, false, e.message).catch(() => {});
+      }
   }
   return out;
 }

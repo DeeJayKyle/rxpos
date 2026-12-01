@@ -1,6 +1,7 @@
 // RxPOS 1.4 UI walkthrough: node v14-ui.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
+import { fakeWeather } from './fakeweather.mjs';
 import fs from 'node:fs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -40,6 +41,7 @@ await owner.keyboard.press('Escape'); await owner.evaluate(() => document.queryS
 // ---------- pharmacy admin on their own web address ----------
 const ctx = await b.createBrowserContext();
 const p = await mk(ctx);
+await fakeWeather(p); // Open-Meteo stand-in: the weather checks no longer need the internet
 await p.goto(base + '/mukono-health-pharmacy', { waitUntil: 'networkidle2' }); await wait(1800);
 const auth = await text(p);
 check('sign-in page shows the pharmacy by its address', /Sign in to Mukono Health Pharmacy/.test(auth));

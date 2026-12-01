@@ -1,6 +1,7 @@
 // RxPOS batch-15 features: node v15.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
+import { fakeWeather } from './fakeweather.mjs';
 import fs from 'node:fs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -37,7 +38,12 @@ const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Con
 const auth = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + login.token };
 let r = await fetch(base + '/api/ai/quiz', { method: 'POST', headers: auth, body: JSON.stringify({ drugs: ['amoxicillin', 'metformin', 'paracetamol', 'amlodipine'], count: 4 }) });
 j = await r.json();
-check('AI drug quiz (Workers AI)', r.ok && j.questions?.length >= 3 && j.questions.every((q) => q.options.length === 4), j.error || j.questions?.[0]?.q);
+// 1 Dec 2026 audit: a local cloud has no Workers AI (it needs a Cloudflare sign-in), so these checks failed on every
+// machine without one and CI skipped them. Now: with AI, the real answer is checked; without, the clear 503 is. What
+// the routes make of a model's answer is checked with a mocked Workers AI in unit-ai-routes.mjs (quiz and prescription).
+const noAi = r.status === 503 && /AI is not set up/.test(j.error || '');
+if (noAi) check('AI drug quiz: a cloud without Workers AI says so (503)', true);
+else check('AI drug quiz (Workers AI)', r.ok && j.questions?.length >= 3 && j.questions.every((q) => q.options.length === 4), j.error || j.questions?.[0]?.q);
 
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 // make a typed prescription picture
@@ -57,12 +63,14 @@ await pg.close();
 r = await fetch(base + '/api/ai/prescription', { method: 'POST', headers: auth, body: JSON.stringify({ image: rxImg }) });
 j = await r.json();
 const names = (j.medicines || []).map((m) => m.name.toLowerCase()).join(', ');
-check('AI reads a prescription photo (Workers AI vision)', r.ok && /amox/.test(names) && /paracet/.test(names), j.error || names);
+if (noAi) check('AI prescription photo: a cloud without Workers AI says so (503)', r.status === 503 && /AI is not set up/.test(j.error || ''), r.status + ' ' + (j.error || ''));
+else check('AI reads a prescription photo (Workers AI vision)', r.ok && /amox/.test(names) && /paracet/.test(names), j.error || names);
 
 // ----- UI as the admin -----
 const ctxA = await b.createBrowserContext();
 await ctxA.overridePermissions(base, ['geolocation', 'notifications', 'microphone', 'camera']);
 const A = await ctxA.newPage(); await A.setViewport({ width: 1366, height: 860 });
+await fakeWeather(A); // Open-Meteo stand-in: the weather checks no longer need the internet
 await A.setGeolocation({ latitude: 0.3136, longitude: 32.5811 });
 const errors = []; A.on('pageerror', (e) => errors.push('A: ' + e.message));
 await A.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(1200);

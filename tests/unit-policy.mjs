@@ -90,5 +90,26 @@ check('the classic till may still save a new proforma for anyone who sells', awa
 check('a seller may sell (convert) a proforma', await pfBy('cashier', sells, PF, { ...PF, status: 'Converted', saleNumber: 'R-1' }));
 check('…but not change its prices or discount', !(await pfBy('cashier', sells, PF, { ...PF, discount: 900 })) && !(await pfBy('cashier', sells, PF, { ...PF, items: [{ id: 'p1', qty: 1, price: 10 }] })));
 check('someone with Proformas may edit it', await pfBy('pharmacist', (p) => p === 'proformas', PF, { ...PF, discount: 900 }));
+
+// 1 Dec 2026 audit: the old controlled register, the temperature log and the document counters
+check('no staff member writes the old controlled register', !(await ok(admin({ t: 'controlled', id: 'c1', rec: { qty: 5 } }))) && !(await ok(pharmacist({ t: 'controlled', id: 'c1', rec: { qty: 5 } }))));
+const TL = { id: 'r1', at: '2026-12-01T08:00:00', place: 'Fridge', temp: 5, humidity: null, by: 'Ann', branchId: 'main' };
+const T = (rec, deleted) => ({ t: 'tempLogs', id: 'r1', rec, deleted });
+check('anyone may record a new temperature reading', await ok(cashier(T(TL))) && await ok(dispenser(T(TL))));
+check('a re-sent reading is accepted', await ok(cashier(T({ ...TL }), TL)));
+check('a cashier cannot rewrite a reading', !(await ok(cashier(T({ ...TL, temp: 4 }), TL))));
+check('a cashier cannot delete a reading', !(await ok(cashier(T(null, true), TL))));
+check('a manager (inventory.edit) can delete a reading', await ok(manager(T(null, true), TL)));
+const WX = { id: 'wx-main-2026-12-01T06', at: '2026-12-01T06:00:00', place: 'Outside', temp: 21.4, humidity: 70, by: 'Automatic (weather)', auto: true, branchId: 'main' };
+check('an automatic weather reading may replace an automatic one (two devices, same hour)', await ok(cashier({ t: 'tempLogs', id: WX.id, rec: { ...WX, temp: 21.6 } }, WX)));
+check('…but a hand reading cannot be overwritten by one marked automatic', !(await ok(cashier(T({ ...TL, place: 'Outside', auto: true }), TL))));
+const C0 = { id: 'till-3', till: 3, R: 412, PF: 7 };
+const Cn = (rec, deleted) => ({ t: 'counters', id: 'till-3', rec, deleted });
+check('a new till counter is accepted', await ok(cashier(Cn(C0))));
+check('a counter may go up', await ok(cashier(Cn({ ...C0, R: 413 }), C0)));
+check('a counter may not go down, even by an admin', !(await ok(admin(Cn({ ...C0, R: 1 }), C0))));
+check('a counter left out counts as going down', !(await ok(cashier(Cn({ id: 'till-3', till: 3, R: 413 }), C0))));
+check('a counter may not move to another till', !(await ok(cashier(Cn({ ...C0, till: 4, R: 413 }), C0))));
+check('a counter may not be deleted', !(await ok(admin(Cn(null, true), C0))));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

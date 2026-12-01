@@ -268,6 +268,18 @@ await ok('cloud: with Claude set up, an invoice page is read by Claude and Mistr
   assert.equal(p.model, CLAUDE_MODEL);
   assert.equal(p.medicines[0].name, 'Amoxicillin');
 });
+await ok('cloud: the drug quiz keeps only well-formed questions (4 options, one answer in range)', async () => {
+  const MISTRAL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
+  const q = (n, answer = 1, options = ['A', 'B', 'C', 'D']) => ({ q: 'Question ' + n, options, answer, explain: 'Why' });
+  const open = fakeAi({ [MISTRAL]: 'Here: ' + JSON.stringify([q(1), q(2, 3), q(3, 0), q(4, 7), q(5, 1, ['A', 'B'])]) });
+  const r = await req({ ...baseEnv, AI: open }, '/api/ai/quiz', { drugs: ['amoxicillin', 'metformin', 'paracetamol'], count: 4 }, token);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.deepEqual(j.questions.map((x) => x.q), ['Question 1', 'Question 2', 'Question 3']);
+  assert.match(open.calls[0].input.messages[1].content, /amoxicillin, metformin, paracetamol/);
+  assert.equal((await req({ ...baseEnv, AI: open }, '/api/ai/quiz', { drugs: ['amoxicillin'] }, token)).status, 400, 'two medicines at least');
+  assert.equal((await req({ ...baseEnv, AI: fakeAi({ [MISTRAL]: 'no json at all' }) }, '/api/ai/quiz', { drugs: ['a', 'b'] }, token)).status, 502);
+});
 await ok('cloud: the owner switching Claude off for a pharmacy leaves it on the open models', async () => {
   await owner('/tenants/' + tenant.id, { features: { aiPremium: false } });
   const MISTRAL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
