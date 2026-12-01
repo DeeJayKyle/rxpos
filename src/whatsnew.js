@@ -2,11 +2,10 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.34.0',
+  version: '1.35.0',
   items: [
-    { text: 'The web version opens live from the cloud: the till is ready in moments, with no "Offline" by mistake', to: '/' },
-    { text: 'Stock, debts and cash are right from the first screen after signing in', to: '/inventory' },
-    { text: 'Computers: a floating Dock that magnifies under the mouse (This device → Extras to turn it off)', to: '/device' },
+    { text: 'Evening summaries and reports are sent again if one is missed', to: '/settings' },
+    { text: 'Temperature readings can no longer be changed once saved', to: '/storage' },
   ],
 };
 
