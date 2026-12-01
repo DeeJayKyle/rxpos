@@ -184,6 +184,7 @@ const SUITES = [
   ['front page, oversold batches, missed sales, sync status', 'v93-shop-window.mjs', []],
   ['sales slips, branch requests, commission, your data, website pages', 'v94-shop-window-2.mjs', []],
   ['loyalty points and vouchers at the till', 'v97-loyalty.mjs', []],
+  ['the floating Dock on computers (magnify, roles, till autohide)', 'v98-dock.mjs', ['.output/v98']],
   ['plans and renewals, Get help, the evening SMS, balance sheet and cash flow', 'v95-plans-help.mjs', []],
   ['kits: build, sell, swap, label, refund', 'v82-kits.mjs', ['.output/v82']],
   ['tables and lists (UI batch 3, C)', 'v83-tables.mjs', ['.output/v83']],

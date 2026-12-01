@@ -1,5 +1,20 @@
 # RxPOS release notes
 
+## RxPOS 1.34.0 · December 2026 (Live web version, faster sync, floating Dock)
+
+- **The web version opens live from the cloud.** It says "Opening … live from the cloud" (not "Setting up on this
+  device"), the till is ready as soon as medicines and stock are in, and the rest arrives quietly with no "Downloading
+  older records" banner. The status shows **Live** while it is connected to the cloud.
+- **Stock, debts and cash are right on the first screen**: the brought-forward figures are fetched side by side with
+  the records instead of after the whole history (web, Windows and Android).
+- **No more false "Offline"**: one dropped or slow request is tried again in 2 seconds without changing the status;
+  Offline shows only when the internet is really off, or the cloud stayed out of reach twice while the live line was
+  down. On the web, the "No internet" screen waits 4 seconds, so a Wi-Fi switch doesn't cover the screen.
+- **Faster first downloads**: six ready-made chunks are downloaded side by side (was three), which helps most on slow,
+  far mobile links.
+- **Computers: the bottom bar is now a floating macOS-style Dock** that magnifies under the mouse; turn it off in
+  This device → Extras.
+
 ## RxPOS 1.33.0 · November 2026 (Dashboard for dispensers without sales)
 
 - **Dispensers see the Dashboard again, without sales or money**: stock health, low stock, expiry, sell-first batches

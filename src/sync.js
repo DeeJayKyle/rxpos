@@ -110,7 +110,7 @@ async function snapshotChunk(url, key, body) {
     throw e.name === 'AbortError' ? new Error('The cloud took too long to answer') : e;
   } finally { clearTimeout(timer); }
 }
-export const CHUNKS_AT_ONCE = 3; // chunks downloaded side by side
+export const CHUNKS_AT_ONCE = 6; // chunks downloaded side by side (1.34: 6, so slow, far links fill the line)
 
 /**
  * Faster sync, stage 4 (docs/SYNC-HISTORY-WINDOW.md): the window start for keeping `months` of history on this device
@@ -196,6 +196,7 @@ export function missingEntries(entries, db, laterKeys = new Set()) {
 export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, store, pruneWindow = async () => {} }) {
   let busy = false, again = false, timer = null, stopped = false;
   let lastRun = 0, failures = 0, retryAt = 0;
+  let missed = 0; // 1.34: runs in a row that could not reach the cloud (one miss alone is not "offline")
   let waiters = []; // callers waiting for the sync running now (and the extra round it may need)
   const counts = async () => ({ pending: await store.count().catch(() => 0), rejected: (await store.rejected().catch(() => [])).length });
 
@@ -258,6 +259,17 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       // after the records before it are on the device, so an interrupted download still resumes where it stopped.
       let held = [], heldCursor = cursor, heldAt = Date.now();
       let needBalances = false; // stage 4: an old record arrived (an entry before the window may have changed)
+      // 1.34: a full download asks for the brought-forward figures at once, side by side with the records, and saves
+      // them when the core is in, so stock, debts and cash are right on the first screen (they used to come after the
+      // whole history). The end of the run asks once more (in the background, the app already in use), so a change
+      // to an old record made while downloading is still counted.
+      let early = null, earlyUsed = false;
+      if (full && c.window && c.balances?.W !== c.window) { early = fetchBalances(c.url, c.key, c.window, c.deviceId).catch(() => undefined); }
+      const takeEarly = async () => {
+        if (!early) return;
+        const bf = await early; early = null;
+        if (bf && bf.W === getCfg().window) { await saveCfg({ ...getCfg(), balances: bf }); earlyUsed = true; }
+      };
       const flush = async () => {
         if (held.length) {
           const ch = held; held = [];
@@ -356,9 +368,9 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
           if (sending || !r.more || held.length >= FLUSH || Date.now() - heldAt >= FLUSH_MS) await flush();
           if (!sending && !r.more) {
             // the core is in: the history next, from the start; then what changed since the core ended
-            if (phase === 'core') { phase = 'history'; await saveCfg({ ...getCfg(), phase, coreCursor: cursor, cursor: 0 }); cursor = 0; heldCursor = 0; }
+            if (phase === 'core') { await takeEarly(); phase = 'history'; await saveCfg({ ...getCfg(), phase, coreCursor: cursor, cursor: 0 }); cursor = 0; heldCursor = 0; }
             else if (phase === 'history') { phase = 'tail'; cursor = getCfg().coreCursor || 0; heldCursor = cursor; await saveCfg({ ...getCfg(), phase, cursor }); }
-            else break;
+            else { await takeEarly(); break; }
           }
           const what = later() ? 'Downloading older records' : 'Downloading';
           onStatus({ state: 'syncing', first: !c.lastSync, history: later(), progress: sending ? `Sending ${sent.toLocaleString()} of ${total.toLocaleString()} changes` : `${what}… ${(pulled + held.length).toLocaleString()} records`, ...(await counts()) });
@@ -371,7 +383,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       // stage 4: brought-forward figures for the window, when there are none yet or an old record changed
       {
         const cc = getCfg();
-        if (cc.window && (needBalances || cc.balances?.W !== cc.window)) {
+        if (cc.window && (needBalances || earlyUsed || cc.balances?.W !== cc.window)) {
           const bf = await fetchBalances(c.url, c.key, cc.window, c.deviceId).catch(() => undefined); // undefined: try again next time
           if (bf) await saveCfg({ ...getCfg(), balances: bf });
           // a cloud or hub without them: this device keeps everything (downloaded again in full, merged)
@@ -391,7 +403,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       }
       const next = { ...getCfg(), lastSync: now(), lastError: '', ...(full ? { fullPull: FULL_PULL, fullInProgress: false, phase: null } : {}) };
       await saveCfg(next);
-      failures = 0; retryAt = 0; renewedAfter401 = false;
+      failures = 0; retryAt = 0; renewedAfter401 = false; missed = 0;
       const pendingBf = !!next.window && next.balances?.W !== next.window; // stage 4: balances not complete yet
       result = { state: 'ok', lastSync: next.lastSync, pushed: sent, pulled, refused, stale, clockSkew, ...(pendingBf ? { balancesPending: true } : {}), ...(await counts()) };
     } catch (e) {
@@ -401,9 +413,15 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       if (expired && !renewedAfter401 && renewable(getCfg())) { renewedAfter401 = true; retryNow = await renewPass(true).catch(() => false); if (retryNow) { failures--; expired = false; } }
       // the cloud can't be reached (no route, DNS, refused): that is "offline", not a fault to look into
       const unreachable = !e.status && (e instanceof TypeError || /fetch|network|took too long/i.test(e.message || ''));
-      retryAt = expired ? 0 : Date.now() + backoff(failures);
+      // 1.34: one miss on a working connection (a dropped request, a slow reply, a phone switching networks) is not
+      // "Offline": it is tried again in 2 s and the status stays as it was. Offline is shown when the browser says the
+      // internet is off, or the cloud stayed out of reach twice in a row while the live line is down too.
+      missed = unreachable ? missed + 1 : 0;
+      const blip = unreachable && navigator.onLine && (missed < 2 || liveUp());
+      retryAt = expired ? 0 : Date.now() + (blip ? 2000 : backoff(failures));
       await saveCfg({ ...getCfg(), lastError: e.message }).catch(() => {}); // a storage problem is already shown
-      result = unreachable ? { state: 'offline', error: 'The cloud can\'t be reached right now.', lastSync: cfg.lastSync, retryAt, ...(await counts()) }
+      result = blip ? { state: 'syncing', quiet: true, first: !cfg.lastSync, lastSync: cfg.lastSync, retryAt, ...(await counts()) }
+        : unreachable ? { state: 'offline', error: 'The cloud can\'t be reached right now.', lastSync: cfg.lastSync, retryAt, ...(await counts()) }
         : { state: 'error', error: expired ? 'Sign-in expired. Sign out and sign in again to keep syncing.' : e.message, lastSync: cfg.lastSync, expired, retryAt, ...(await counts()) };
     } finally {
       busy = false;

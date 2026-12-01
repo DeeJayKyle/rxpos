@@ -218,3 +218,36 @@ export function useKeyboardFit() {
     };
   }, []);
 }
+
+/**
+ * The Dock (computers, 1.34): like the macOS Dock, the icons under the mouse grow and their neighbours a little less,
+ * pushing each other apart. Each item gets --m (0 to 1, how close the mouse is) and CSS does the rest. Mouse only:
+ * phones and touch screens keep the plain bottom bar, and reduced motion keeps every icon still.
+ */
+export function useDockMagnify(ref) {
+  useEffect(() => {
+    const bar = ref.current;
+    if (!bar) return undefined;
+    const RANGE = 120; // px from the mouse at which an icon stops growing
+    let frame = 0, x = null, rest = null; // rest: each item's centre before anything grew (taken as the mouse comes in)
+    const items = () => bar.querySelectorAll(':scope > a, :scope > button');
+    const on = (e) => e.pointerType === 'mouse' && window.innerWidth > 900 && !reduced();
+    const paint = () => {
+      frame = 0;
+      const list = [...items()];
+      if (x !== null && (!rest || rest.length !== list.length)) rest = list.map((el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; });
+      list.forEach((el, i) => {
+        if (x === null) { el.style.removeProperty('--m'); return; }
+        // measured from the resting centres, so the growth itself never shifts the wave under the mouse
+        const m = Math.max(0, 1 - Math.abs(x - rest[i]) / RANGE);
+        el.style.setProperty('--m', (m * m * (3 - 2 * m)).toFixed(3)); // smoothstep: a soft wave like the real one
+      });
+      if (x === null) rest = null;
+    };
+    const move = (e) => { if (!on(e)) return; x = e.clientX; if (!frame) frame = requestAnimationFrame(paint); };
+    const leave = () => { x = null; if (!frame) frame = requestAnimationFrame(paint); };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerleave', leave);
+    return () => { cancelAnimationFrame(frame); bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerleave', leave); };
+  }, [ref]);
+}
