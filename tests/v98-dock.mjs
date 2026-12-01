@@ -58,7 +58,8 @@ check('magnify: everything settles when the mouse leaves', await p.evaluate(() =
 await go(p, '#/pos'); await wait(500);
 d = await dock(p);
 check('till: the Dock is tucked away (only its edge shows)', d.bottom > d.vh + 40, JSON.stringify(d));
-await p.mouse.move(d.vw / 2, d.vh - 2); await wait(600);
+await p.mouse.move(d.vw / 2, d.vh - 60); await p.mouse.move(d.vw / 2, d.vh - 2, { steps: 6 });
+for (let i = 0; i < 10 && (await dock(p)).bottom >= d.vh; i++) await wait(200); // the slide takes about a third of a second
 d = await dock(p);
 check('till: it slides up when the mouse reaches the bottom edge', d.bottom < d.vh, JSON.stringify(d));
 
