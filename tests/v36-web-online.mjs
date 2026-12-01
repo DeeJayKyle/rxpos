@@ -62,6 +62,26 @@ check('a sale can be made', await until(p, () => /Sale complete/.test(document.b
 await p.keyboard.press('Escape'); await wait(2500); // let it reach the cloud
 const sales = (await owner('/tenants/' + tid + '/records?t=sales').catch(() => null));
 check('…and it reached the cloud', sales?.total >= 1, JSON.stringify(sales)?.slice(0, 80));
+// ---- 1.34: live, and no false "Offline" ----
+check('the status says Live while the live line to the cloud is up', await until(p, () => !!document.querySelector('.pill.clock .clock-live') && /^Synced .* · Live$/.test(document.querySelector('.pill.clock .clock-state')?.innerText.trim() || ''), 15000), await p.evaluate(() => document.querySelector('.pill.clock')?.innerText));
+{
+  // the cloud misses one request (a dropped reply): tried again in 2 s, never shown as Offline
+  await p.setRequestInterception(true);
+  let dropped = 0;
+  const drop = (r) => { if (!dropped && r.url().includes('/api/sync')) { dropped++; r.abort('connectionreset'); } else r.continue(); };
+  p.on('request', drop);
+  await p.evaluate(() => document.querySelector('.pill.clock')?.click());
+  let saw = '';
+  for (let i = 0; i < 20; i++) { const txt = await p.evaluate(() => document.querySelector('.pill.clock')?.innerText || ''); if (/Offline/.test(txt)) saw = txt; await wait(200); }
+  p.off('request', drop); await p.setRequestInterception(false);
+  check('one dropped request to the cloud is not shown as Offline', dropped === 1 && !saw, `dropped ${dropped}, saw "${saw}"`);
+  check('…and the status is back to Live', await until(p, () => /^Synced .* · Live$/.test(document.querySelector('.pill.clock .clock-state')?.innerText.trim() || ''), 10000));
+}
+// the internet off for a moment (Wi-Fi switching): the "No internet" screen doesn't flash up
+await p.setOfflineMode(true); await wait(1500);
+const flashed = await p.evaluate(() => !!document.querySelector('.web-offline'));
+await p.setOfflineMode(false); await wait(500);
+check('a 1.5 s drop of the internet does not cover the screen', !flashed);
 const stored = await p.evaluate(async () => ({ db: (await indexedDB.databases?.() || []).map((d) => d.name), keys: Object.keys(window.localStorage), caches: (await caches.keys()).length }));
 check('after working: no on-device database and no caches', !stored.db.includes('pharmapos') && stored.caches === 0, JSON.stringify(stored));
 check('after working: localStorage holds appearance preferences only', stored.keys.every((k) => /^(pharmapos-theme|rxpos-theme-mode|rxpos-accent|rxpos-surface-style|rxpos-rail|pharmapos-nav|rxpos-tip:|rxpos-tour:|rxpos-splash$|rxpos-device|rxpos-sound|rxpos-pos-favs:|rxpos-weekly-|rxpos-announced)/.test(k)), stored.keys.join(','));
@@ -77,7 +97,7 @@ await p2.close();
 
 // ---- offline: work stops with the reason, and resumes when back ----
 await p.setOfflineMode(true); await wait(800);
-check('offline: a screen explains the web version is online only', await until(p, () => !!document.querySelector('.web-offline') && /online only/.test(document.querySelector('.web-offline').innerText), 5000));
+check('offline: a screen explains the web version is online only', await until(p, () => !!document.querySelector('.web-offline') && /online only/.test(document.querySelector('.web-offline').innerText), 9000));
 await p.screenshot({ path: `${out}/web-offline.png` });
 await p.setOfflineMode(false); await wait(800);
 check('back online: the screen goes away', await until(p, () => !document.querySelector('.web-offline'), 5000));

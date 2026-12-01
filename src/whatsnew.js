@@ -2,10 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.33.0',
+  version: '1.34.0',
   items: [
-    { text: 'Dispensers see the Dashboard with stock and expiry, but no sales or money', to: '/' },
-    { text: 'New switch for roles: Sales and money on the Dashboard', to: '/users' },
+    { text: 'The web version opens live from the cloud: the till is ready in moments, with no "Offline" by mistake', to: '/' },
+    { text: 'Stock, debts and cash are right from the first screen after signing in', to: '/inventory' },
+    { text: 'Computers: a floating Dock that magnifies under the mouse (This device → Extras to turn it off)', to: '/device' },
   ],
 };
 

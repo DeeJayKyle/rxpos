@@ -32,7 +32,7 @@ import { showDateTime } from '../showdate.js';
 const account = (action) => window.dispatchEvent(new CustomEvent('rxpos:account', { detail: action }));
 
 /** Who is signed in here, how they sign in on this device, and Log out (the owner's reference, 2026-11-16) */
-const EXTRA_ICONS = { cc: SlidersHorizontal, library: LayoutGrid, home: LayoutDashboard };
+const EXTRA_ICONS = { cc: SlidersHorizontal, library: LayoutGrid, home: LayoutDashboard, dock: PanelBottom };
 
 function AccountCard() {
   const { user, syncCfg, db } = useStore();

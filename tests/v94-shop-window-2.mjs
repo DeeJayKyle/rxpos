@@ -91,6 +91,8 @@ check('approved: an ordinary draft order, with who approved it', ok?.status === 
 
 // ---- sales and commission per staff; your data ----
 await go(ada, '#/reports'); await wait(800);
+// the report opens on this month: early in a month the seeded sales (3 to 9 days ago) are last month's, so use 7 days
+await ada.evaluate(() => document.querySelector('.page [data-range="7d"]')?.click()); await wait(500);
 const staff = await ada.evaluate(() => document.querySelector('.by-staff')?.innerText || '');
 check('Reports: sales and 2% commission per staff member', /Commission 2%/i.test(staff) && /Pat Pharmacist/.test(staff) && /Ada Admin/.test(staff), staff.replace(/\s+/g, ' '));
 await ada.evaluate(() => { location.hash = '#/settings'; }); await wait(800);
