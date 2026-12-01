@@ -48,7 +48,7 @@ import { ControlCentre, useBehaviour } from './components/ControlCentre.jsx';
 import { AppLibrary } from './components/AppLibrary.jsx';
 import { saveBehaviour } from './behaviour.js';
 import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.js';
-import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit } from './mobilenav.jsx';
+import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit, useDockMagnify } from './mobilenav.jsx';
 import AiOmnibar from './components/AiOmnibar.jsx';
 import { warmSearchKeys } from './search.js';
 import { dateLocale } from './showdate.js';
@@ -587,6 +587,8 @@ function Shell() {
   // phones: gliding page transitions, swipe from the left edge to go back, room for the on-screen keyboard
   const contentRef = useRef(null);
   usePageMotion(contentRef);
+  const dockRef = useRef(null);
+  useDockMagnify(dockRef);
   useEdgeSwipeBack(contentRef);
   useKeyboardFit();
   // the keyboard map (src/keymap.js): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
@@ -904,7 +906,8 @@ function Shell() {
           return behaviour.tiling ? <div className="work-tiles">{content}<TilePane groups={groups} here={here} tile={behaviour.tile} /></div> : content;
         })()}
       </div>
-      <nav className="bottom-nav" aria-label="Main">
+      {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till until the mouse reaches the bottom edge */}
+      <nav className={'bottom-nav' + (here.startsWith('/pos') ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
         {/* the pages this role may open (src/landing.js) */}
         {tabs.left.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}
         {tabs.sell && <NavLink to="/pos" className="fab" onClick={() => markNav('tab')}><span className="fab-icon"><ShoppingCart size={22} /></span><span>Sell</span></NavLink>}

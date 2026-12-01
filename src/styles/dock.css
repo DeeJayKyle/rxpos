@@ -1,0 +1,61 @@
+/* 1.34 (the owner's request, 1 Dec 2026): on computers (web and Windows) the phone's bottom bar floats as a Dock, the
+   macOS way: a glass pill centred at the bottom, Home · Stock · a raised Sell · Sales · More, the icons growing under
+   the mouse (useDockMagnify in mobilenav.jsx sets --m on each item), a dot under the page you are on. The same items
+   and role rules as the phone's bar (src/landing.js): a dispenser never sees Sales. Colours come from the theme.
+   Switched off in This device → Extras (data-dock); phones keep their own bar (styles.css, rxpos-nextgen.css).
+   On the till it tucks away below the screen and slides up when the mouse reaches the bottom edge (macOS autohide),
+   so it never covers the sale's Pay button. */
+@media screen and (min-width: 901px) {
+  :root[data-dock='on'] .bottom-nav {
+    --dock-h: 70px;
+    display: flex; align-items: flex-end; gap: 2px; position: fixed; z-index: 45; left: 50%; right: auto; bottom: 14px;
+    transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); padding: 6px 12px 7px;
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 24px;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    -webkit-backdrop-filter: saturate(1.8) blur(22px); backdrop-filter: saturate(1.8) blur(22px);
+    box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .45), 0 1px 0 rgba(255, 255, 255, .35) inset;
+    transition: transform .32s cubic-bezier(.32, .72, 0, 1), opacity .2s;
+  }
+  :root[data-dock='on'] .bottom-nav > a, :root[data-dock='on'] .bottom-nav > button {
+    --m: 0; position: relative; flex: none; width: 66px; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    gap: 3px; padding: 6px 0 8px; margin: 0 calc(var(--m) * 10px); font: inherit; font-size: 11.5px; font-weight: 600; letter-spacing: .01em;
+    color: var(--muted); text-decoration: none; background: none; border: 0; border-radius: 14px; box-shadow: none; cursor: pointer;
+    transition: margin .12s ease-out, color .15s;
+  }
+  :root[data-dock='on'] .bottom-nav > a > svg, :root[data-dock='on'] .bottom-nav > button > svg, :root[data-dock='on'] .bottom-nav .fab-icon {
+    transform-origin: 50% 100%; transform: translateY(calc(var(--m) * -10px)) scale(calc(1 + var(--m) * .55));
+    transition: transform .12s ease-out;
+  }
+  :root[data-dock='on'] .bottom-nav > a > svg, :root[data-dock='on'] .bottom-nav > button > svg { width: 24px; height: 24px; }
+  :root[data-dock='on'] .bottom-nav > a:hover, :root[data-dock='on'] .bottom-nav > button:hover,
+  :root[data-dock='on'] .bottom-nav > a:focus-visible, :root[data-dock='on'] .bottom-nav > button:focus-visible { color: var(--text); }
+  :root[data-dock='on'] .bottom-nav > :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* the page you are on: its colour and a dot under it (no bar on top, the Dock way) */
+  :root[data-dock='on'] .bottom-nav > a.active { color: var(--primary-text, var(--primary)); }
+  :root[data-dock='on'] .bottom-nav > a::before { content: none; }
+  :root[data-dock='on'] .bottom-nav > a.active::after { content: ''; position: absolute; bottom: 1px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px;
+    border-radius: 50%; background: var(--primary); }
+
+  /* Sell: the raised button in the middle */
+  :root[data-dock='on'] .bottom-nav > .fab { width: 76px; margin: 0 calc(4px + var(--m) * 10px); color: var(--muted); }
+  :root[data-dock='on'] .bottom-nav > .fab:hover, :root[data-dock='on'] .bottom-nav > .fab.active { color: var(--primary-text, var(--primary)); }
+  :root[data-dock='on'] .bottom-nav .fab-icon { display: grid; place-items: center; width: 54px; height: 54px; margin-top: -26px; border-radius: 18px;
+    background: var(--accent-grad); color: var(--on-accent);
+    box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--primary) 80%, transparent), 0 0 0 4px color-mix(in srgb, var(--surface) 85%, transparent); }
+  :root[data-dock='on'] .bottom-nav .fab-icon svg { width: 24px; height: 24px; }
+  :root[data-dock='on'] .bottom-nav > .fab.active .fab-icon { box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 85%, transparent), 0 0 24px 2px color-mix(in srgb, var(--primary) 55%, transparent); }
+  :root[data-dock='on'] .bottom-nav > a:active > svg, :root[data-dock='on'] .bottom-nav > button:active > svg, :root[data-dock='on'] .bottom-nav > .fab:active .fab-icon { filter: brightness(.85); }
+
+  /* room under every page so the last row is never behind the Dock */
+  :root[data-dock='on'] .page { padding-bottom: 110px; }
+  :root[data-dock='on'] .bulk-bar.bulk-dock { bottom: 104px; }
+
+  /* the till: tucked away, a 6px edge left to reach; it slides up under the mouse or the keyboard's Tab */
+  :root[data-dock='on'] .bottom-nav.dock-autohide { transform: translate(-50%, calc(100% + 14px - 6px)); opacity: .55; }
+  :root[data-dock='on'] .bottom-nav.dock-autohide::before { content: ''; position: absolute; left: -20px; right: -20px; top: -12px; height: 18px; }
+  :root[data-dock='on'] .bottom-nav.dock-autohide:hover, :root[data-dock='on'] .bottom-nav.dock-autohide:focus-within { transform: translateX(-50%); opacity: 1; }
+}
+@media screen and (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  :root[data-dock='on'] .bottom-nav, :root[data-dock='on'] .bottom-nav * { transition: none !important; }
+}
