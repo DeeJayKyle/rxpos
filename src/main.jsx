@@ -28,7 +28,7 @@ import './styles/os-styles.css'; // the 1.17.0 Linux and Apple styles and the Te
 import './styles/gradients.css';
 import './styles/behaviour.css'; // last: the 1.17.0 gradient choices, then the 1.18.0 behaviours
 import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tables (last)
-import './styles/dock.css'; // 1.32: the bottom bar as a floating macOS-style Dock on computers
+import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers
 import { applyTheme, startupTheme, savedAccent } from './themes.js';
 import { applyStyle, savedStyle } from './surface.js';
 import { applyBehaviour } from './behaviour.js';

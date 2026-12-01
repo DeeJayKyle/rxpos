@@ -1,4 +1,4 @@
-// 1.32 (the owner's request, 1 Dec 2026): on computers the bottom bar floats as a macOS-style Dock: centred, the
+// 1.34 (the owner's request, 1 Dec 2026): on computers the bottom bar floats as a macOS-style Dock: centred, the
 // same role-checked items as the phone's bar (Home · Stock · raised Sell · Sales · More), icons growing under the
 // mouse, a dot under the page you are on, tucked away on the till until the mouse reaches it, off in This device.
 //   node v98-dock.mjs <base> <ownerKey> <outDir>

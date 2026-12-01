@@ -220,7 +220,7 @@ export function useKeyboardFit() {
 }
 
 /**
- * The Dock (computers, 1.32): like the macOS Dock, the icons under the mouse grow and their neighbours a little less,
+ * The Dock (computers, 1.34): like the macOS Dock, the icons under the mouse grow and their neighbours a little less,
  * pushing each other apart. Each item gets --m (0 to 1, how close the mouse is) and CSS does the rest. Mouse only:
  * phones and touch screens keep the plain bottom bar, and reduced motion keeps every icon still.
  */

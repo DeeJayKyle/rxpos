@@ -8,7 +8,7 @@
 // 1.22.0 (the owner's clean-up): the extras are off on a new device and switched on in This device → Extras:
 //   cc       the Control Centre button in the top bar (the switches above, sync)
 //   library  the App Library tile in Control Centre
-// 1.32 (the owner's request, 1 Dec 2026): on computers the phone's bottom bar floats as a macOS-style Dock
+// 1.34 (the owner's request, 1 Dec 2026): on computers the phone's bottom bar floats as a macOS-style Dock
 // (Home · Stock · raised Sell · Sales · More, the icons grow under the mouse). On by default; This device → Extras.
 //   dock     the floating Dock on wide screens (phones always have the bottom bar)
 const KEY = 'rxpos-behaviour';
