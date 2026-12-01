@@ -444,14 +444,16 @@ function ClockPill() {
   const label = s === 'off' && !pending ? 'On this device' : storageIssue ? 'Needs attention' : syncStatus.expired ? 'Sign in again' : attention ? 'Needs attention'
     : !online || s === 'offline' ? ['Offline', waiting].filter(Boolean).join(' · ') : quiet ? (lastAt ? `Synced ${lastAt}` : 'Connecting…') : s === 'syncing' ? 'Syncing…' : waiting || 'Synced';
   const clockTime = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), clockDate = now.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+  const liveShown = isWeb && live && quiet && online; // 1.34: "Synced 14:05 · Live" on the web
+  const spoken = liveShown ? `${label} · Live` : label; // the accessible name starts with the visible words
   const click = () => (syncStatus.expired ? setUser(null) : storageIssue || syncStatus.rejected > 0 ? navigate('/device') : syncNow());
   return (
     // step 24: the spoken name starts with the words on the pill (axe label-content-name-mismatch), then the detail
     // shown only when something needs the person (offline, refused changes, sign in again, storage): the owner asked for
     // no sync button while all is well (17 Nov 2026); F5 still syncs, and the account menu has Sync now
-    <button className={'pill clock ' + (quiet ? 'ok quiet' : tone)} title={tip} aria-label={quiet ? `${label}. ${tip}` : `${label} ${clockTime} ${clockDate}. ${tip}`} onClick={click}>
+    <button className={'pill clock ' + (quiet ? 'ok quiet' : tone)} title={tip} aria-label={quiet ? `${spoken}. ${tip}` : `${spoken} ${clockTime} ${clockDate}. ${tip}`} onClick={click}>
       {/* 1.34: the web version shows Live while its live line to the cloud is up */}
-      <i /><span className="clock-state" aria-live="polite">{label}{isWeb && live && quiet && online && <span className="clock-live"> · Live</span>}</span>
+      <i /><span className="clock-state" aria-live="polite">{label}{liveShown && <span className="clock-live"> · Live</span>}</span>
       {!quiet && <>{' '}<span className="clock-time">{clockTime}</span>{' '}<span className="clock-date">{clockDate}</span></>}
     </button>
   );
