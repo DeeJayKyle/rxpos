@@ -8,8 +8,11 @@
 // 1.22.0 (the owner's clean-up): the extras are off on a new device and switched on in This device → Extras:
 //   cc       the Control Centre button in the top bar (the switches above, sync)
 //   library  the App Library tile in Control Centre
+// 1.32 (the owner's request, 1 Dec 2026): on computers the phone's bottom bar floats as a macOS-style Dock
+// (Home · Stock · raised Sell · Sales · More, the icons grow under the mouse). On by default; This device → Extras.
+//   dock     the floating Dock on wide screens (phones always have the bottom bar)
 const KEY = 'rxpos-behaviour';
-export const DEFAULTS = { sheets: false, island: false, home: false, tiling: false, tile: '', cc: false, library: false };
+export const DEFAULTS = { sheets: false, island: false, home: false, tiling: false, tile: '', cc: false, library: false, dock: true };
 export const BEHAVIOURS = [
   ['sheets', 'Sheets & gestures', 'Pop-ups rise from the bottom; drag them down to close'],
   ['island', 'Dynamic Island', 'Messages in a black pill at the top that grows to show them'],
@@ -21,6 +24,7 @@ export const EXTRAS = [
   ['cc', 'Control Centre', 'A button in the top bar with quick switches and sync'],
   ['library', 'App Library', 'Every page as app icons, opened from Control Centre'],
   ['home', 'Home screen', 'The dashboard as widgets in three sizes, with a dock of pages'],
+  ['dock', 'Dock', 'A floating bar of your main pages at the bottom of the screen (computers)'],
 ];
 
 export function savedBehaviour() {
@@ -37,7 +41,7 @@ export function onBehaviour(fn) { listeners.add(fn); return () => listeners.dele
 /** The switches as data attributes on <html> (CSS does the look) */
 export function applyBehaviour(b = savedBehaviour()) {
   const el = document.documentElement;
-  for (const k of ['sheets', 'island', 'home', 'tiling']) { if (b[k]) el.dataset[k] = 'on'; else delete el.dataset[k]; }
+  for (const k of ['sheets', 'island', 'home', 'tiling', 'dock']) { if (b[k]) el.dataset[k] = 'on'; else delete el.dataset[k]; }
 }
 
 export function saveBehaviour(patch) {
