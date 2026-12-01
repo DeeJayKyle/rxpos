@@ -97,6 +97,8 @@ await go('#/sales');
 const editsAfter = await p.evaluate(() => document.querySelectorAll('.act-edit').length);
 check('today\'s sale has no Edit once the day is closed', editsBefore >= 1 && editsAfter === editsBefore - 1, `${editsBefore} → ${editsAfter}`);
 await go('#/expenses');
+// the list opens on this month: on the 1st, yesterday is last month, so show all dates
+await p.evaluate(() => document.querySelector('.page [data-range="all"]')?.click()); await wait(300);
 check('…nor today\'s expense (shown as "Day closed"; yesterday\'s, reopened, keeps Edit)', await p.evaluate(() => [...document.querySelectorAll('.page tbody tr')].some((tr) => /UGX 1,000/.test(tr.innerText) && /Day closed/.test(tr.innerText) && !/Edit/.test(tr.innerText)) && [...document.querySelectorAll('.page tbody tr')].some((tr) => /UGX 7,500/.test(tr.innerText) && /Edit/.test(tr.innerText))));
 await b.close();
 
