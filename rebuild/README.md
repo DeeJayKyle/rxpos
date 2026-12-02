@@ -19,6 +19,7 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 | [docs/03-ADR-0001-architecture.md](docs/03-ADR-0001-architecture.md) | Phase 2: architecture, with the scope decision for the owner |
 | [docs/04-risks-and-decisions.md](docs/04-risks-and-decisions.md) | Risk register and open decisions |
 | [docs/05-test-results.md](docs/05-test-results.md) | Every test run and its result |
+| [docs/06-ADR-0002-sqlite-wasm.md](docs/06-ADR-0002-sqlite-wasm.md) | One database engine on every platform (SQLite in WebAssembly) |
 
 ## Phases
 
@@ -26,12 +27,12 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 |---|---|---|
 | 1 | Inspection, inventory, parity matrix | **Done** (documents; no suite re-run) |
 | 2 | Architecture, invariants, sync contract, migration strategy | **Accepted** (owner chose "new app, same cloud", 2 Dec 2026) |
-| 3 | Project, shells, design system, database, migrations, tests | **In progress**: typed domain core, versioned SQLite schema, atomic sale with outbox, app shell (menu by role, status bar, 57 themes) |
+| 3 | Project, shells, design system, database, migrations, tests | **Mostly done**: domain core, SQLite schema, SQLite in WebAssembly in a data worker (ADR-0002), fictional demo pharmacy, 57 themes. Open: encryption at rest |
 | 4 | Users, branches, staff access, app shell | **In progress**: offline sign-in and PIN rules; menu by permission. Next: real sign-in against the local cloud |
-| 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | Not started |
-| 6 | Checkout, atomic stock, payments, receipts, refunds, returns | Not started |
-| 7 | Outbox, sync against the existing cloud, conflicts, recovery | Not started |
-| 8 | Reports, finance, insurance, exports and sheets | Not started |
+| 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | **In progress**: inventory, stock card, add stock, adjust, count, expiry, purchases built and tested. Open: units/packs, quick edit, reorder, transfers |
+| 6 | Checkout, atomic stock, payments, receipts, refunds, returns | **In progress**: retail/wholesale POS, receipt, sales history, returns (live rules), shifts. Open: split payment, insurance, held sales, crash-injection test |
+| 7 | Outbox, sync against the existing cloud, conflicts, recovery | **In progress**: sync client tested against a throw-away copy of the cloud code. Open: wiring into the app, which needs a test cloud |
+| 8 | Reports, finance, insurance, exports and sheets | **In progress**: dashboard, reports, expenses, audit log. Open: insurance, finance books, exports |
 | 9 | Remaining modules, training isolation | Not started |
 | 10 | Backup/restore, migration rehearsal | Not started |
 | 11 | Full tests, security, performance, UI refinement | Not started |

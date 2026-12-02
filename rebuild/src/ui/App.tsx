@@ -1,28 +1,19 @@
-// The rebuild's application shell (Phase 3–4): menu by permission, status always in sight, themes, keyboard keys.
-// It runs on fictional preview data and stores nothing; the pages behind the menu are built in later phases and say so.
+// The rebuild's application shell: sign-in, the menu by permission, status always in sight, themes, keyboard keys,
+// and the pages. The data lives in the data worker (app/worker.ts); this preview runs the fictional demo pharmacy.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Building2, CircleUser, CloudOff, CloudUpload, CheckCircle2, Menu, X, GraduationCap, HardDriveDownload, Moon, Sun, Construction, AlertTriangle,
+  Building2, CircleUser, CloudOff, Menu, X, HardDriveDownload, Moon, Sun, Construction, LogOut, Pill,
 } from 'lucide-react';
-import { BUILT_IN_ROLES } from '../domain/permissions.ts';
+import type { Role } from '../domain/permissions.ts';
 import { visibleNav, allNavItems, type NavItem } from './nav.ts';
 import { apply, resolve, PICKABLE, GROUPS, DEFAULT } from './theme.ts';
-
-type SyncState = { kind: 'synced'; at: string } | { kind: 'offline'; waiting: number } | { kind: 'syncing'; waiting: number } | { kind: 'attention'; reason: string };
-type Backup = { kind: 'ok'; at: string } | { kind: 'missing' };
-
-/** Fictional preview pharmacy: nothing here is real data */
-const PREVIEW = {
-  pharmacy: 'Demo Pharmacy (preview)',
-  branches: ['Main', 'East branch'],
-  staff: { admin: 'Grace (Administrator)', manager: 'Peter (Manager)', pharmacist: 'Ruth (Pharmacist)', dispenser: 'Sam (Dispenser)', cashier: 'Ann (Cashier)' } as Record<string, string>,
-};
-const SYNC_STATES: Record<string, SyncState> = {
-  synced: { kind: 'synced', at: '14:05' },
-  offline: { kind: 'offline', waiting: 3 },
-  syncing: { kind: 'syncing', waiting: 2 },
-  attention: { kind: 'attention', reason: '1 change refused: review it on This Device' },
-};
+import { system, useQuery } from '../app/client.ts';
+import { SessionCtx, ToastHost, Notice, type SessionInfo } from './kit.tsx';
+import { Dashboard } from './pages/Dashboard.tsx';
+import { POS } from './pages/POS.tsx';
+import { Sales } from './pages/Sales.tsx';
+import { AddStock, Expiry, Inventory, StockCard, StockCount } from './pages/Stock.tsx';
+import { Audit, Customers, Device, Expenses, Purchases, Reports, Shifts, Suppliers } from './pages/More.tsx';
 
 const useHashPath = () => {
   const read = () => decodeURIComponent(location.hash.replace(/^#/, '')) || '/';
@@ -33,34 +24,68 @@ const useHashPath = () => {
 const saved = (k: string, d: string) => { try { return localStorage.getItem('rxnext-' + k) ?? d; } catch { return d; } };
 const save = (k: string, v: string) => { try { localStorage.setItem('rxnext-' + k, v); } catch { /* blocked: per-session only */ } };
 
-function SyncChip({ s }: { s: SyncState }) {
-  if (s.kind === 'synced') return <span className="chip ok"><CheckCircle2 size={15} aria-hidden /> Synced {s.at}</span>;
-  if (s.kind === 'offline') return <span className="chip warn"><CloudOff size={15} aria-hidden /> Offline · {s.waiting} waiting</span>;
-  if (s.kind === 'syncing') return <span className="chip info"><CloudUpload size={15} aria-hidden /> Syncing · {s.waiting} waiting</span>;
-  return <span className="chip danger"><AlertTriangle size={15} aria-hidden /> Needs attention</span>;
-}
-
 export function App() {
-  const [path, go] = useHashPath();
-  const [roleId, setRoleId] = useState(() => saved('role', 'cashier'));
-  const [branch, setBranch] = useState(PREVIEW.branches[0]!);
+  const [boot, setBoot] = useState<{ durable: boolean } | { error: string } | null>(null);
+  const [session, setSession] = useState<SessionInfo | null>(null);
   const [themeId, setThemeId] = useState(() => saved('theme', DEFAULT.light));
   const [mode, setMode] = useState<'light' | 'dark'>(() => (saved('mode', 'light') === 'dark' ? 'dark' : 'light'));
-  const [syncKey, setSyncKey] = useState('synced');
-  const [training, setTraining] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const backup: Backup = { kind: 'ok', at: 'today 01:40' };
+  useEffect(() => { apply(resolve(themeId, mode)); save('theme', themeId); save('mode', mode); }, [themeId, mode]);
+  const start = () => { setBoot(null); system.boot('demo').then((b) => setBoot(b), (e: Error) => setBoot({ error: e.message })); };
+  useEffect(start, []);
+  const theme = { themeId, setThemeId, mode, setMode };
 
-  const role = BUILT_IN_ROLES.find((r) => r.id === roleId) ?? BUILT_IN_ROLES[0]!;
+  let body: ReactNode;
+  if (!boot) body = <div className="splash" role="status"><span className="logo" aria-hidden>Rx</span> Opening the pharmacy on this device…</div>;
+  else if ('error' in boot) body = <div className="splash"><Notice tone="danger">The database could not be opened: {boot.error}</Notice></div>;
+  else if (!session) body = <SignIn onIn={setSession} />;
+  else body = (
+    <SessionCtx.Provider value={session}>
+      <Shell session={session} durable={boot.durable} theme={theme} onSession={setSession}
+        onOut={() => { void system.signOut(); setSession(null); }}
+        onReset={() => { void system.resetDemo().then(() => { setSession(null); start(); }); }} />
+    </SessionCtx.Provider>
+  );
+  return <ToastHost>{body}</ToastHost>;
+}
+
+function SignIn({ onIn }: { onIn: (s: SessionInfo) => void }) {
+  const { data: staff } = useQuery('staff');
+  const { data: info } = useQuery('session');
+  const [err, setErr] = useState('');
+  const go = (id: string) => system.signIn(id).then((s) => { if (s.signedIn) onIn(s); }, (e: Error) => setErr(e.message));
+  return (
+    <main className="signin" id="main">
+      <div className="card">
+        <div className="brand dark"><span className="logo" aria-hidden>Rx</span> RxPOS <small>rebuild preview</small></div>
+        <h1>{info?.pharmacy ?? '…'}</h1>
+        <p className="lead">A fictional demo pharmacy: every name, medicine and sale is made up. Choose who you are to see the app as that person.</p>
+        <ul className="staff">
+          {staff?.map((p) => (
+            <li key={p.id}><button onClick={() => void go(p.id)}><CircleUser size={22} aria-hidden /><span><b>{p.name}</b><small>{p.roleName}</small></span></button></li>
+          ))}
+        </ul>
+        {err && <Notice tone="danger">{err}</Notice>}
+        <Notice tone="info">Signing in to a real pharmacy is switched off in this preview: it is never connected to a live pharmacy’s data. Password and PIN sign-in are built and tested (offline unlock) and come with the cloud connection.</Notice>
+      </div>
+    </main>
+  );
+}
+
+type Theme = { themeId: string; setThemeId: (v: string) => void; mode: 'light' | 'dark'; setMode: (m: 'light' | 'dark') => void };
+
+function Shell({ session, durable, theme, onSession, onOut, onReset }: { session: SessionInfo; durable: boolean; theme: Theme; onSession: (s: SessionInfo) => void; onOut: () => void; onReset: () => void }) {
+  const [full, go] = useHashPath();
+  const [path, query = ''] = full.split('?');
+  const params = new URLSearchParams(query);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { data: st } = useQuery('status');
+  const role: Role = useMemo(() => ({ id: session.user.roleId, name: session.user.roleName, builtIn: true, permissions: session.user.permissions as Role['permissions'] }), [session]);
   const nav = useMemo(() => visibleNav(role), [role]);
   const flat = nav.flatMap((g) => g.items);
   const current: NavItem | undefined = allNavItems().find((i) => i.path === path);
   const allowed = flat.some((i) => i.path === path);
-  const sync = SYNC_STATES[syncKey] ?? SYNC_STATES['synced']!;
 
-  useEffect(() => { apply(resolve(themeId, mode)); save('theme', themeId); save('mode', mode); }, [themeId, mode]);
-  useEffect(() => { save('role', roleId); }, [roleId]);
-  useEffect(() => { setMenuOpen(false); }, [path]);
+  useEffect(() => { setMenuOpen(false); }, [full]);
   // function keys as in the live app (F2 sale, F3 wholesale, F4 add stock, F6 sales, F7 inventory)
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -75,8 +100,26 @@ export function App() {
   let page: ReactNode;
   if (!current) page = <Missing />;
   else if (!allowed) page = <NotAllowed label={current.label} />;
-  else if (current.path === '/') page = <Home onGo={go} items={flat} role={role.name} sync={sync} backup={backup} />;
-  else page = <NotBuilt item={current} />;
+  else switch (current.path) {
+    case '/': page = <Dashboard go={go} />; break;
+    case '/pos': page = <POS key="retail" />; break;
+    case '/pos/wholesale': page = <POS key="wholesale" wholesale />; break;
+    case '/sales': page = <Sales {...(params.get('id') ? { openId: params.get('id')! } : {})} />; break;
+    case '/inventory': case '/medicines': page = <Inventory go={go} />; break;
+    case '/stock-card': page = <StockCard go={go} {...(params.get('id') ? { id: params.get('id')! } : {})} />; break;
+    case '/add-stock': page = <AddStock />; break;
+    case '/expiry': page = <Expiry />; break;
+    case '/stock-count': page = <StockCount />; break;
+    case '/purchases': page = <Purchases />; break;
+    case '/customers': page = <Customers />; break;
+    case '/suppliers': page = <Suppliers />; break;
+    case '/expenses': page = <Expenses />; break;
+    case '/shifts': page = <Shifts />; break;
+    case '/reports': page = <Reports />; break;
+    case '/audit': page = <Audit />; break;
+    case '/device': page = <Device durable={durable} onReset={onReset} />; break;
+    default: page = <NotBuilt item={current} />;
+  }
 
   return (
     <div className={'shell' + (menuOpen ? ' menu-open' : '')}>
@@ -107,80 +150,35 @@ export function App() {
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <div className="where">
-            <strong>{PREVIEW.pharmacy}</strong>
+            <strong>{session.pharmacy}</strong>
             <label className="chip plain"><Building2 size={15} aria-hidden /><span className="sr">Branch</span>
-              <select value={branch} onChange={(e) => setBranch(e.target.value)}>{PREVIEW.branches.map((b) => <option key={b}>{b}</option>)}</select>
+              <select value={session.branchId} onChange={(e) => { void system.switchBranch(e.target.value).then((s) => { if (s && s.signedIn) onSession(s); }); }}>
+                {session.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
             </label>
           </div>
           <div className="status" role="status" aria-live="polite">
-            <SyncChip s={sync} />
-            {backup.kind === 'ok'
-              ? <span className="chip plain hide-sm"><HardDriveDownload size={15} aria-hidden /> Backup {backup.at}</span>
-              : <span className="chip danger"><HardDriveDownload size={15} aria-hidden /> No backup</span>}
-            <span className="chip plain"><CircleUser size={15} aria-hidden /> {PREVIEW.staff[role.id] ?? role.name}</span>
-            <button className="icon-btn" onClick={() => setMode(mode === 'light' ? 'dark' : 'light')} aria-label={mode === 'light' ? 'Dark mode' : 'Light mode'}>
-              {mode === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+            {session.demo
+              ? <span className="chip info"><CloudOff size={15} aria-hidden /> Demo · not connected{st?.waiting ? ` · ${st.waiting} unsent` : ''}</span>
+              : <span className="chip warn"><CloudOff size={15} aria-hidden /> Offline · {st?.waiting ?? 0} waiting</span>}
+            <span className={'chip ' + (durable ? 'plain' : 'warn') + ' hide-sm'}><HardDriveDownload size={15} aria-hidden /> {durable ? 'Saved on this device' : 'Not kept: memory only'}</span>
+            <span className="chip plain"><CircleUser size={15} aria-hidden /> {session.user.name} · {session.user.roleName}</span>
+            <button className="icon-btn" onClick={() => theme.setMode(theme.mode === 'light' ? 'dark' : 'light')} aria-label={theme.mode === 'light' ? 'Dark mode' : 'Light mode'}>
+              {theme.mode === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
+            <button className="icon-btn" onClick={onOut} aria-label="Sign out" title="Sign out"><LogOut size={18} /></button>
           </div>
         </header>
-        {training && (
-          <div className="training" role="status"><GraduationCap size={16} aria-hidden /> <strong>Training mode</strong> · practice database: nothing reaches real sales, stock or the cloud
-            <button className="link" onClick={() => setTraining(false)}>Stop training</button></div>
-        )}
         <div className="preview-bar" aria-label="Preview controls">
-          <strong>Preview controls</strong>
-          <label>See the menu as <select value={roleId} onChange={(e) => setRoleId(e.target.value)}>{BUILT_IN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-          <label>Sync status <select value={syncKey} onChange={(e) => setSyncKey(e.target.value)}>
-            <option value="synced">Synced</option><option value="offline">Offline, 3 waiting</option><option value="syncing">Syncing</option><option value="attention">Needs attention</option>
-          </select></label>
-          <label>Theme <select value={themeId} onChange={(e) => setThemeId(e.target.value)}>
+          <strong><Pill size={14} aria-hidden /> Preview</strong>
+          <span>Fictional demo pharmacy · sign out to see the app as another staff member</span>
+          <label>Theme <select value={theme.themeId} onChange={(e) => theme.setThemeId(e.target.value)}>
             {GROUPS.map((g) => <optgroup key={g} label={g}>{PICKABLE.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
           </select></label>
-          <label className="check"><input type="checkbox" checked={training} onChange={(e) => setTraining(e.target.checked)} /> Training mode</label>
         </div>
-        {sync.kind === 'attention' && <div className="banner danger" role="alert"><AlertTriangle size={16} aria-hidden /> {sync.reason}</div>}
         <main id="main" tabIndex={-1}>{page}</main>
       </div>
     </div>
-  );
-}
-
-function Home({ onGo, items, role, sync, backup }: { onGo: (p: string) => void; items: NavItem[]; role: string; sync: SyncState; backup: Backup }) {
-  const quick = items.filter((i) => i.key);
-  const waiting = sync.kind === 'offline' || sync.kind === 'syncing' ? sync.waiting : 0;
-  return (
-    <>
-      <h1>Dashboard</h1>
-      <p className="lead">This is the RxPOS rebuild preview, signed in as {role}. It uses made-up data and stores nothing.</p>
-      <div className="bento">
-        <section className="tile hero">
-          <h2>Quick start</h2>
-          <div className="quick">
-            {quick.map((i) => <button key={i.path} className="btn" onClick={() => onGo(i.path)}>{i.label} <kbd>{i.key}</kbd></button>)}
-            {!quick.length && <p>No till pages for this role.</p>}
-          </div>
-        </section>
-        <section className="tile">
-          <h2>Unsent work</h2>
-          <p className="big">{waiting}</p>
-          <p>{waiting ? `${waiting} changes on this device wait for the cloud. They are kept through restarts and sign-out.` : 'Everything on this device is in the cloud.'}</p>
-        </section>
-        <section className="tile">
-          <h2>Backup</h2>
-          <p className="big small-big">{backup.kind === 'ok' ? 'OK' : 'Missing'}</p>
-          <p>{backup.kind === 'ok' ? `Last device backup ${backup.at}.` : 'No backup yet on this device.'}</p>
-        </section>
-        <section className="tile wide">
-          <h2>What this preview has</h2>
-          <ul className="ticks">
-            <li>The live app's {allNavItems().length} menu pages, shown by the same permissions and keys (F2, F3, F4, F6, F7)</li>
-            <li>All 33 colour themes and their dark twins, with the same colours as the live app</li>
-            <li>Branch, staff member, sync, unsent work, backup and training mode always in sight, in words as well as colour</li>
-          </ul>
-          <p>The pages themselves come in the next phases. Each one says so until it is built and tested.</p>
-        </section>
-      </div>
-    </>
   );
 }
 

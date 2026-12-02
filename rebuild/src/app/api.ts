@@ -1,0 +1,306 @@
+// What the screens can ask of the device database (brief §4: the screen never touches storage directly). It runs in
+// the data worker (worker.ts) next to the database, and in Node for tests. Queries read; commands go through the
+// business operations (sale.ts, ops.ts), which check permissions and write atomically.
+//
+// Money crosses this boundary in the pharmacy's major units for display (as the cloud stores it) and goes back in as
+// integer minor units (toMinor in the screen, with the pharmacy's decimals).
+
+import type { Sql } from '../data/sql.ts';
+import { getRecord, listRecords, pendingOps, type Rec } from '../data/records.ts';
+import { recordSale, type SaleCtx, type SaleInput } from '../data/sale.ts';
+import * as ops from '../data/ops.ts';
+import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
+import { daysBetween, expiryLevel } from '../domain/stock.ts';
+import { rateBp, type Micro, type Minor } from '../domain/money.ts';
+
+export interface Session { userId: string; branchId: string; till: number; demo: boolean }
+
+export interface Env {
+  db: Sql;
+  /** the clock: the demo pharmacy runs on its own fixed date so its screenshots never change */
+  now: () => string;
+  /** YYYY-MM-DD in the pharmacy's time zone */
+  today: () => string;
+  uid: () => string;
+  session?: Session;
+}
+
+export class NotSignedIn extends Error { override name = 'NotSignedIn'; }
+
+const num = (v: unknown) => Number(v) || 0;
+export const settingsOf = (db: Sql): Rec => getRecord(db, 'settings', 'main') ?? { id: 'main', name: 'My Pharmacy', currency: 'UGX', decimals: 0, taxRate: 0 };
+
+export function roleOf(db: Sql, roleId: string): Role {
+  const builtIn = BUILT_IN_ROLES.find((r) => r.id === roleId);
+  if (builtIn) return builtIn;
+  const custom = getRecord(db, 'roles', roleId);
+  return { id: roleId, name: String(custom?.['name'] ?? roleId), builtIn: false, permissions: (custom?.['permissions'] as Role['permissions']) ?? [] };
+}
+
+function ctxOf(env: Env): SaleCtx {
+  const s = env.session;
+  if (!s) throw new NotSignedIn('Sign in first.');
+  const user = getRecord(env.db, 'users', s.userId);
+  if (!user || user['disabled'] || user['active'] === false) throw new NotSignedIn('This staff account is no longer active.');
+  const set = settingsOf(env.db);
+  const rate = num(set['taxRate']);
+  return {
+    user: { id: user.id, name: String(user['name']), role: roleOf(env.db, String(user['role'])) },
+    branchId: s.branchId, till: s.till, decimals: num(set['decimals']),
+    ...(rate > 0 ? { tax: { rate: rateBp(rate), inclusive: !!set['taxInclusive'] } } : {}),
+    today: env.today(), now: env.now(), uid: env.uid,
+  };
+}
+
+/** Stock on hand per product (and per batch) at a branch, in one pass over the ledger */
+function stockMap(db: Sql, branchId: string) {
+  const rows = db.all<{ product_id: string; batch_id: string | null; q: number }>(
+    'SELECT product_id, batch_id, SUM(qty_micro) AS q FROM stock_ledger WHERE branch_id = ? GROUP BY product_id, batch_id', branchId);
+  const byProduct = new Map<string, number>();
+  const byBatch = new Map<string, number>();
+  for (const r of rows) {
+    byProduct.set(r.product_id, (byProduct.get(r.product_id) ?? 0) + Number(r.q));
+    byBatch.set(r.batch_id ?? `${r.product_id}|`, Number(r.q));
+  }
+  return { byProduct, byBatch };
+}
+
+const day = (iso: unknown) => String(iso ?? '').slice(0, 10);
+const isSale = (s: Rec) => !s['returnOf'] && s['status'] !== 'refunded' && !s['deleted'];
+const isMoney = (s: Rec) => s['status'] !== 'refunded' && !s['deleted']; // sales and credit notes, net
+/** gross profit of a sale or credit note: lines at price less cost, less the sale's discount */
+function profitOf(s: Rec): number {
+  const items = (s['items'] as { price: number; qty: number; cost?: number; discount?: number }[]) ?? [];
+  const lines = items.reduce((a, i) => a + num(i.price) * num(i.qty) - num(i.discount) * Math.sign(num(i.qty) || 1) - num(i.cost) * num(i.qty), 0);
+  return lines - num(s['discount']);
+}
+
+export const api = {
+  // ------------------------------------------------------------ who and where
+  staff(env: Env) {
+    return listRecords(env.db, 'users').filter((u) => !u['disabled'] && u['active'] !== false)
+      .map((u) => ({ id: u.id, name: String(u['name']), role: String(u['role']), roleName: roleOf(env.db, String(u['role'])).name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  session(env: Env) {
+    const set = settingsOf(env.db);
+    const branches = listRecords(env.db, 'branches').map((b) => ({ id: b.id, name: String(b['name']) }));
+    if (!env.session) return { signedIn: false as const, pharmacy: String(set['name']), branches };
+    const c = ctxOf(env);
+    return {
+      signedIn: true as const, pharmacy: String(set['name']), branches, branchId: c.branchId, till: c.till, demo: env.session.demo,
+      user: { id: c.user.id, name: c.user.name, roleId: c.user.role.id, roleName: roleOf(env.db, c.user.role.id).name, permissions: [...c.user.role.permissions] },
+      currency: String(set['currency'] ?? 'UGX'), decimals: c.decimals, today: c.today,
+    };
+  },
+  status(env: Env) {
+    return {
+      waiting: pendingOps(env.db),
+      refused: env.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_rejected')?.n ?? 0,
+      lastSync: env.db.get<{ value: string }>("SELECT value FROM kv WHERE key = 'sync:last'")?.value ?? null,
+      lastBackup: env.db.get<{ value: string }>("SELECT value FROM kv WHERE key = 'backup:last'")?.value ?? null,
+    };
+  },
+
+  // ------------------------------------------------------------ dashboard
+  dashboard(env: Env) {
+    const c = ctxOf(env);
+    const today = c.today;
+    const month = today.slice(0, 7);
+    const sales = listRecords(env.db, 'sales').filter((s) => s['branchId'] === c.branchId && isMoney(s));
+    const todays = sales.filter((s) => day(s['date']) === today);
+    const days: { day: string; total: number; count: number }[] = [];
+    for (let k = 13; k >= 0; k--) {
+      const d = new Date(Date.parse(today + 'T12:00:00Z') - k * 864e5).toISOString().slice(0, 10);
+      const of = sales.filter((s) => day(s['date']) === d);
+      days.push({ day: d, total: of.reduce((a, s) => a + num(s['total']), 0), count: of.filter(isSale).length });
+    }
+    const top = new Map<string, { name: string; qty: number; total: number }>();
+    for (const s of sales) if (day(s['date']).startsWith(month)) for (const i of (s['items'] as { id: string; name: string; qty: number; price: number }[])) {
+      const t = top.get(i.id) ?? { name: i.name, qty: 0, total: 0 };
+      t.qty += num(i.qty); t.total += num(i.qty) * num(i.price);
+      top.set(i.id, t);
+    }
+    const inv = api.inventory(env);
+    const owed = sales.filter((s) => s['payment'] === 'Credit').reduce((a, s) => a + num(s['total']) - num(s['paid']), 0);
+    const expenses = listRecords(env.db, 'expenses').filter((e) => e['branchId'] === c.branchId && day(e['date']).startsWith(month));
+    return {
+      today: { total: todays.reduce((a, s) => a + num(s['total']), 0), count: todays.filter(isSale).length, profit: todays.reduce((a, s) => a + profitOf(s), 0) },
+      month: { total: sales.filter((s) => day(s['date']).startsWith(month)).reduce((a, s) => a + num(s['total']), 0), expenses: expenses.reduce((a, e) => a + num(e['amount']), 0) },
+      days,
+      top: [...top.values()].sort((a, b) => b.total - a.total).slice(0, 5),
+      low: inv.filter((p) => p.low).length,
+      outOf: inv.filter((p) => p.stock <= 0).length,
+      expiring: api.expiry(env, 90).filter((b) => b.level !== 'expired').length,
+      expired: api.expiry(env, 0).filter((b) => b.level === 'expired').length,
+      owed,
+      recent: [...todays].sort((a, b) => String(b['date']).localeCompare(String(a['date']))).slice(0, 6)
+        .map((s) => ({ id: s.id, number: String(s['number']), date: String(s['date']), total: num(s['total']), payment: String(s['payment']), cashier: String(s['cashier']), isReturn: !!s['returnOf'] })),
+    };
+  },
+
+  // ------------------------------------------------------------ medicines and stock
+  inventory(env: Env, q = '') {
+    const c = ctxOf(env);
+    const { byProduct, byBatch } = stockMap(env.db, c.branchId);
+    const batches = listRecords(env.db, 'batches');
+    const needle = q.trim().toLowerCase();
+    return listRecords(env.db, 'products').filter((p) => !p['deleted'])
+      .filter((p) => !needle || [p['name'], p['generic'], p['barcode'], p['category']].some((v) => String(v ?? '').toLowerCase().includes(needle)))
+      .map((p) => {
+        const stock = (byProduct.get(p.id) ?? 0) / 1e6;
+        const live = batches.filter((b) => b['productId'] === p.id && (byBatch.get(b.id) ?? 0) > 0)
+          .sort((a, b) => String(a['expiry'] || '9999').localeCompare(String(b['expiry'] || '9999')));
+        const next = live[0] ? String(live[0]['expiry'] ?? '') : '';
+        const reorder = num(p['reorderLevel']);
+        return {
+          id: p.id, name: String(p['name']), generic: String(p['generic'] ?? ''), category: String(p['category'] ?? ''), unit: String(p['unit'] ?? ''),
+          price: num(p['price']), wholesale: num(p['wholesale'] ?? p['price']), cost: num(p['cost']), stock, reorder, low: stock > 0 && reorder > 0 && stock <= reorder,
+          nextExpiry: next, level: next ? expiryLevel(next, c.today) : '', batches: live.length, barcode: String(p['barcode'] ?? ''),
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  stockCard(env: Env, productId: string) {
+    const c = ctxOf(env);
+    const p = getRecord(env.db, 'products', productId);
+    if (!p) return null;
+    const { byBatch } = stockMap(env.db, c.branchId);
+    const batches = listRecords(env.db, 'batches').filter((b) => b['productId'] === productId)
+      .map((b) => ({ id: b.id, batch: String(b['batch'] ?? ''), expiry: String(b['expiry'] ?? ''), qty: (byBatch.get(b.id) ?? 0) / 1e6, level: expiryLevel(String(b['expiry'] ?? ''), c.today) }))
+      .sort((a, b) => a.expiry.localeCompare(b.expiry));
+    const rows = env.db.all<{ id: string; batch_id: string | null; qty_micro: number; type: string; at: string; ref: string }>(
+      'SELECT id, batch_id, qty_micro, type, at, ref FROM stock_ledger WHERE product_id = ? AND branch_id = ? ORDER BY at, id', productId, c.branchId);
+    let bal = 0;
+    const moves = rows.map((r) => { bal += Number(r.qty_micro); return { id: r.id, at: r.at, type: r.type, ref: r.ref, qty: Number(r.qty_micro) / 1e6, balance: bal / 1e6, batch: batches.find((b) => b.id === r.batch_id)?.batch ?? '' }; });
+    return { product: { id: p.id, name: String(p['name']), price: num(p['price']), cost: num(p['cost']), unit: String(p['unit'] ?? '') }, batches, moves: moves.reverse() };
+  },
+  expiry(env: Env, withinDays = 180) {
+    const c = ctxOf(env);
+    const { byBatch } = stockMap(env.db, c.branchId);
+    const products = new Map(listRecords(env.db, 'products').map((p) => [p.id, p]));
+    return listRecords(env.db, 'batches')
+      .map((b) => ({ b, qty: (byBatch.get(b.id) ?? 0) / 1e6, expiry: String(b['expiry'] ?? '') }))
+      .filter((x) => x.qty > 0 && /^\d{4}-\d{2}-\d{2}/.test(x.expiry) && daysBetween(c.today, x.expiry) <= withinDays)
+      .map((x) => {
+        const p = products.get(String(x.b['productId']));
+        return { batchId: x.b.id, productId: String(x.b['productId']), name: String(p?.['name'] ?? '?'), batch: String(x.b['batch'] ?? ''), expiry: x.expiry,
+          days: daysBetween(c.today, x.expiry), qty: x.qty, value: x.qty * num(x.b['cost'] ?? p?.['cost']), level: expiryLevel(x.expiry, c.today) };
+      })
+      .sort((a, b) => a.expiry.localeCompare(b.expiry));
+  },
+
+  // ------------------------------------------------------------ sales
+  sales(env: Env, f: { from?: string; to?: string; q?: string } = {}) {
+    const c = ctxOf(env);
+    const q = (f.q ?? '').trim().toLowerCase();
+    return listRecords(env.db, 'sales').filter((s) => s['branchId'] === c.branchId && !s['deleted'])
+      .filter((s) => (!f.from || day(s['date']) >= f.from) && (!f.to || day(s['date']) <= f.to))
+      .filter((s) => !q || [s['number'], s['customerName'], s['cashier']].some((v) => String(v ?? '').toLowerCase().includes(q)))
+      .sort((a, b) => String(b['date']).localeCompare(String(a['date'])))
+      .map((s) => ({ id: s.id, number: String(s['number']), date: String(s['date']), customer: String(s['customerName'] ?? ''), cashier: String(s['cashier'] ?? ''),
+        payment: String(s['payment']), total: num(s['total']), paid: num(s['paid']), lines: (s['items'] as unknown[]).length, status: String(s['status'] ?? ''),
+        isReturn: !!s['returnOf'], returnOfNumber: String(s['returnOfNumber'] ?? '') }));
+  },
+  sale(env: Env, id: string) {
+    ctxOf(env);
+    const s = getRecord(env.db, 'sales', id);
+    if (!s) return null;
+    const returns = listRecords(env.db, 'sales').filter((r) => r['returnOf'] === id).map((r) => ({ id: r.id, number: String(r['number']), total: num(r['total']), date: String(r['date']) }));
+    const left = s['returnOf'] ? [] : ops.returnableLines(env.db, id).map((l) => ({ line: l.line, name: l.item.name, sold: l.sold / 1e6, left: l.left / 1e6, price: num(l.item.price) }));
+    return { sale: s, returns, left, settings: settingsOf(env.db) };
+  },
+
+  // ------------------------------------------------------------ people and money
+  customers(env: Env) {
+    ctxOf(env);
+    const sales = listRecords(env.db, 'sales').filter(isMoney);
+    return listRecords(env.db, 'customers').filter((x) => x.id !== 'walk-in' && !x['deleted']).map((x) => {
+      const mine = sales.filter((s) => s['customerId'] === x.id);
+      return { id: x.id, name: String(x['name']), phone: String(x['phone'] ?? ''), allergies: String(x['allergies'] ?? ''),
+        spent: mine.reduce((a, s) => a + num(s['total']), 0), owed: mine.reduce((a, s) => a + num(s['total']) - num(s['paid']), 0), visits: mine.filter(isSale).length,
+        last: mine.map((s) => String(s['date'])).sort().at(-1) ?? '' };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  },
+  suppliers(env: Env) {
+    ctxOf(env);
+    const purchases = listRecords(env.db, 'purchases');
+    return listRecords(env.db, 'suppliers').filter((x) => !x['deleted']).map((x) => {
+      const mine = purchases.filter((p) => p['supplierId'] === x.id);
+      return { id: x.id, name: String(x['name']), phone: String(x['phone'] ?? ''), deliveries: mine.length,
+        bought: mine.reduce((a, p) => a + num(p['total']), 0), owed: mine.reduce((a, p) => a + num(p['total']) - num(p['paid']), 0) };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  },
+  purchases(env: Env) {
+    const c = ctxOf(env);
+    return listRecords(env.db, 'purchases').filter((p) => p['branchId'] === c.branchId)
+      .sort((a, b) => String(b['date']).localeCompare(String(a['date'])))
+      .map((p) => ({ id: p.id, number: String(p['number']), date: String(p['date']), supplier: String(p['supplierName']), invoice: String(p['invoice'] ?? ''),
+        lines: (p['items'] as unknown[]).length, total: num(p['total']), paid: num(p['paid']), by: String(p['receivedBy'] ?? '') }));
+  },
+  expenses(env: Env, month?: string) {
+    const c = ctxOf(env);
+    return listRecords(env.db, 'expenses').filter((e) => e['branchId'] === c.branchId && (!month || day(e['date']).startsWith(month)))
+      .sort((a, b) => String(b['date']).localeCompare(String(a['date'])))
+      .map((e) => ({ id: e.id, date: String(e['date']), category: String(e['category']), description: String(e['description']), amount: num(e['amount']), method: String(e['method'] ?? 'Cash'), by: String(e['recordedBy'] ?? '') }));
+  },
+  shifts(env: Env) {
+    const c = ctxOf(env);
+    const all = listRecords(env.db, 'shifts').filter((s) => s['branchId'] === c.branchId).sort((a, b) => String(b['openedAt']).localeCompare(String(a['openedAt'])));
+    const mine = all.find((s) => s['userId'] === c.user.id && !s['closedAt']);
+    return {
+      open: mine ? { id: mine.id, openedAt: String(mine['openedAt']), float: num(mine['float']), expected: ops.expectedCash(env.db, mine, c.decimals, c.now) / 10 ** c.decimals } : null,
+      list: all.slice(0, 30).map((s) => ({ id: s.id, user: String(s['user']), openedAt: String(s['openedAt']), closedAt: String(s['closedAt'] ?? ''), float: num(s['float']),
+        expected: s['expected'] === undefined ? null : num(s['expected']), counted: s['counted'] === undefined ? null : num(s['counted']), variance: s['variance'] === undefined ? null : num(s['variance']) })),
+    };
+  },
+  report(env: Env, from: string, to: string) {
+    const c = ctxOf(env);
+    const sales = listRecords(env.db, 'sales').filter((s) => s['branchId'] === c.branchId && isMoney(s) && day(s['date']) >= from && day(s['date']) <= to);
+    const expenses = listRecords(env.db, 'expenses').filter((e) => e['branchId'] === c.branchId && day(e['date']) >= from && day(e['date']) <= to);
+    const byPay = new Map<string, number>();
+    for (const s of sales) byPay.set(String(s['payment']), (byPay.get(String(s['payment'])) ?? 0) + num(s['total']));
+    const byExp = new Map<string, number>();
+    for (const e of expenses) byExp.set(String(e['category']), (byExp.get(String(e['category'])) ?? 0) + num(e['amount']));
+    const total = sales.reduce((a, s) => a + num(s['total']), 0);
+    const profit = sales.reduce((a, s) => a + profitOf(s), 0);
+    const spent = expenses.reduce((a, e) => a + num(e['amount']), 0);
+    return {
+      receipts: sales.filter(isSale).length, returns: sales.filter((s) => s['returnOf']).length, total, discount: sales.reduce((a, s) => a + num(s['discount']), 0),
+      tax: sales.reduce((a, s) => a + num(s['tax']), 0), profit, expenses: spent, net: profit - spent,
+      byPayment: [...byPay].map(([method, amount]) => ({ method, amount })).sort((a, b) => b.amount - a.amount),
+      byExpense: [...byExp].map(([category, amount]) => ({ category, amount })).sort((a, b) => b.amount - a.amount),
+    };
+  },
+  audit(env: Env, limit = 200) {
+    const c = ctxOf(env);
+    return listRecords(env.db, 'audit').filter((a) => !a['branchId'] || a['branchId'] === c.branchId)
+      .sort((a, b) => String(b['date']).localeCompare(String(a['date']))).slice(0, limit)
+      .map((a) => ({ id: a.id, date: String(a['date']), user: String(a['user']), action: String(a['action']), details: String(a['details'] ?? '') }));
+  },
+  refused(env: Env) {
+    ctxOf(env);
+    return env.db.all<{ op: string; t: string; id: string; at: string; refused_at: string; deleted: number }>('SELECT op, t, id, at, refused_at, deleted FROM sync_rejected ORDER BY refused_at DESC');
+  },
+
+  // ------------------------------------------------------------ commands
+  sell: (env: Env, input: SaleInput) => recordSale(env.db, ctxOf(env), input),
+  receive: (env: Env, input: ops.ReceiveInput) => ops.receiveStock(env.db, ctxOf(env), input),
+  adjust: (env: Env, a: Parameters<typeof ops.adjustStock>[2]) => ops.adjustStock(env.db, ctxOf(env), a),
+  count: (env: Env, counts: Parameters<typeof ops.postCount>[2], note?: string) => ops.postCount(env.db, ctxOf(env), counts, note),
+  returnSale: (env: Env, saleId: string, lines: { line: number; qty: Micro }[], reason: string) => ops.returnSale(env.db, ctxOf(env), saleId, lines, reason),
+  openShift: (env: Env, float: Minor) => ops.openShift(env.db, ctxOf(env), float),
+  closeShift: (env: Env, counted: Minor, note?: string) => ops.closeShift(env.db, ctxOf(env), counted, note),
+  addExpense: (env: Env, e: Parameters<typeof ops.addExpense>[2]) => ops.addExpense(env.db, ctxOf(env), e),
+  saveProduct: (env: Env, p: ops.ProductInput) => ops.saveProduct(env.db, ctxOf(env), p),
+  saveParty: (env: Env, t: 'customers' | 'suppliers', p: Parameters<typeof ops.saveParty>[3]) => ops.saveParty(env.db, ctxOf(env), t, p),
+};
+
+export type Api = typeof api;
+export type Method = keyof Api;
+/** What a method returns to the screen */
+export type Result<M extends Method> = ReturnType<Api[M]>;
+/** A method's arguments after the environment */
+export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
+/** Commands change data: the worker tells every screen to read again after one */
+export const COMMANDS: readonly Method[] = ['sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];

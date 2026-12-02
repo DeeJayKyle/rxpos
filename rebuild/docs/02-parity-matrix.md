@@ -14,10 +14,10 @@ for everything.
 
 | # | Feature and workflow | Current code | Permission | Offline | Existing tests | Existing | Phase | Acceptance for the rebuild | Rebuild |
 |---|---|---|---|---|---|---|---|---|---|
-| A1 | Retail POS: search, scan, basket, F-keys, keyboard-only sale | pages/POS.jsx, keymap.js, search.js, FKeyBar | pos.sell | A | v17, v51, v52, v87, bench | Verified | 6 | Search < 50 ms and sale < 300 ms on the 51k-record set; every shortcut of keymap.js | Not started |
-| A2 | Wholesale POS (wholesale prices) | POS.jsx `/pos/wholesale` | pos.wholesale | A | v17 | Verified | 6 | Wholesale price used; cannot sell wholesale without the permission (client and server) | Not started |
-| A3 | Sale is stored atomically with lines, movements, payment, outbox | store.jsx, storage.js commit | pos.sell | A | v37 | Verified | 6 | Crash-injection test: never a sale without movements or the reverse | In progress |
-| A4 | Batch FEFO allocation, expired batch blocked unless confirmed | fefo.js, FefoPill | pos.sell | A | unit-fefo, unit-expiry | Verified | 6 | Same allocation on the expiry-cases.json fixtures | In progress |
+| A1 | Retail POS: search, scan, basket, F-keys, keyboard-only sale | pages/POS.jsx, keymap.js, search.js, FKeyBar | pos.sell | A | v17, v51, v52, v87, bench | Verified | 6 | Search < 50 ms and sale < 300 ms on the 51k-record set; every shortcut of keymap.js | Built: page + logic, browser-tested on demo data; acceptance check open |
+| A2 | Wholesale POS (wholesale prices) | POS.jsx `/pos/wholesale` | pos.wholesale | A | v17 | Verified | 6 | Wholesale price used; cannot sell wholesale without the permission (client and server) | Built: page + logic, browser-tested on demo data; acceptance check open |
+| A3 | Sale is stored atomically with lines, movements, payment, outbox | store.jsx, storage.js commit | pos.sell | A | v37 | Verified | 6 | Crash-injection test: never a sale without movements or the reverse | Built: page + logic, browser-tested on demo data; acceptance check open |
+| A4 | Batch FEFO allocation, expired batch blocked unless confirmed | fefo.js, FefoPill | pos.sell | A | unit-fefo, unit-expiry | Verified | 6 | Same allocation on the expiry-cases.json fixtures | Built: page + logic, browser-tested on demo data; acceptance check open |
 | A5 | Packs and units: sell by strip/box, stock in tablets | packs.js | pos.sell | A | v50, v68, unit-packs | Verified | 5 | Conversions exact; unit change recorded as a movement | Not started |
 | A6 | Discounts within role limit, price override | POS.jsx, ManagerApproval | pos.discount, pos.price_edit | A | v64 | Verified | 6 | Over-limit discount refused by client and flagged by server | Not started |
 | A7 | Split payments, cash/credit/bank/MoMo tenders | tenders.js | pos.sell | A | unit-money, v90 | Verified | 6 | Tenders sum to total exactly; booked to the right account | Not started |
@@ -26,12 +26,12 @@ for everything.
 | A10 | Insurance sale: scheme co-pay, cap, insurer share owed | insurance.js, Insurers.jsx | pos.sell; customers/finance | A | v66, unit-insurance | Verified | 8 | insurance-cases.json identical; historic insured sales and balances unchanged | Not started |
 | A11 | Loyalty points and vouchers, cloud-checked | loyalty.js, Loyalty.jsx | pos.sell; vouchers | A (vouchers use-once checked in cloud) | v97, unit-loyalty | Verified | 9 | Points and voucher reconcile; voucher used once across devices | Not started |
 | A12 | VAT per item category, inclusive/exclusive | tax.js | settings.manage | A | v96, unit-vat | Verified | 6 | Same totals on fixtures; rounding once per tax | Not started |
-| A13 | Receipts: print (ESC/POS, A4), reprint, WhatsApp, document numbers per till | escpos.js, pdf.js, docnumbers.js, PrinterCard | pos.sell | A | v47-receipt, v59, v62, unit-escpos, unit-docnumbers | Verified | 6 | Numbers never repeat; reprint marked as copy | In progress |
+| A13 | Receipts: print (ESC/POS, A4), reprint, WhatsApp, document numbers per till | escpos.js, pdf.js, docnumbers.js, PrinterCard | pos.sell | A | v47-receipt, v59, v62, unit-escpos, unit-docnumbers | Verified | 6 | Numbers never repeat; reprint marked as copy | Built: page + logic, browser-tested on demo data; acceptance check open |
 | A14 | Sales on hold / drafts / sale slips (S-XXXXXX) | drafts.js, Drafts.jsx | pos.sell | A | v41 | Verified | 6 | Held sale never touches stock or books | Not started |
-| A15 | Refunds and partial returns, linked to original | returns.js, RefundSheet, Sales.jsx | sales.refund | A | v90-split-returns, unit-split-returns, unit-refund-day | Verified | 6 | No over-refund, including two devices refunding offline (new test) | Not started |
-| A16 | Edit past sale (admin), delete sale (admin only) | Sales.jsx, policy.js | sales.edit | A | v55-write-policy, v56 | Verified | 6 | Server refuses without permission; audit before/after | Not started |
+| A15 | Refunds and partial returns, linked to original | returns.js, RefundSheet, Sales.jsx | sales.refund | A | v90-split-returns, unit-split-returns, unit-refund-day | Verified | 6 | No over-refund, including two devices refunding offline (new test) | Built: page + logic, browser-tested on demo data; acceptance check open |
+| A16 | Edit past sale (admin), delete sale (admin only) | Sales.jsx, policy.js | sales.edit | A | v55-write-policy, v56 | Verified | 6 | Server refuses without permission; audit before/after | Built: page + logic, browser-tested on demo data; acceptance check open |
 | A17 | Proformas (quotations), converted at the till | Proformas.jsx | proformas | A | v17 | Implemented | 6 | Conversion changes only status and number | Not started |
-| A18 | Shifts and cash-up, blind cash-up, cash in/out | Shifts.jsx, cashmoves.js, shiftstart.js | shifts, shifts.expected, shifts.all | A | unit-shifts-from-sales | Verified | 8 | Expected cash reconciles to sales, refunds and cash moves | Not started |
+| A18 | Shifts and cash-up, blind cash-up, cash in/out | Shifts.jsx, cashmoves.js, shiftstart.js | shifts, shifts.expected, shifts.all | A | unit-shifts-from-sales | Verified | 8 | Expected cash reconciles to sales, refunds and cash moves | Built: page + logic, browser-tested on demo data; acceptance check open |
 | A19 | Close the day, reopen by admin with reason | dayclose.js | day.close | A | v63 | Verified | 8 | Closed day refuses changes on client and server | Not started |
 | A20 | Training mode (nothing saved, no sync, no MoMo) | POS.jsx `training` | pos.sell | A | (screens only) | Partial | 9 | Brief asks for a separate store; current design saves nothing. Proof that no record, movement or op is written | Not started |
 | A21 | Customer display (second screen) | CustomerDisplay.jsx | pos.sell | A | none found | Implemented | 9 | Shows basket and total, no other data | Not started |
@@ -44,19 +44,19 @@ for everything.
 
 | # | Feature and workflow | Current code | Permission | Offline | Existing tests | Existing | Phase | Acceptance | Rebuild |
 |---|---|---|---|---|---|---|---|---|---|
-| B1 | Medicines: list, add, edit, generic/brand, formulation, strength, pack sizes, categories | Inventory.jsx, medname.js, medgroups.jsx | medicines.manage | A | unit-medname, unit-medmerge | Verified | 5 | All fields kept; ids preserved | Not started |
+| B1 | Medicines: list, add, edit, generic/brand, formulation, strength, pack sizes, categories | Inventory.jsx, medname.js, medgroups.jsx | medicines.manage | A | unit-medname, unit-medmerge | Verified | 5 | All fields kept; ids preserved | Built: page + logic, browser-tested on demo data; acceptance check open |
 | B2 | Built-in 9,710-medicine catalog, hidden entries | catalog, catalogHidden | medicines.manage | A | catalog-test | Verified | 5 | Same catalog ids; not stored per pharmacy | Not started |
 | B3 | Prices: retail, wholesale, pack prices, markup rule (never lowers) | Inventory.jsx, Purchases.jsx | prices.edit, costs.edit | A | v86, unit-cost-check | Verified | 5 | Price change permissions on client and server | Not started |
-| B4 | Batches, expiry, stock card per batch | Inventory.jsx, stock card | inventory.view | A | unit-stockindex | Verified | 5 | Stock = sum of movements per batch | Not started |
-| B5 | Add stock / receive delivery (cost or line total, new medicines on the spot) | Purchases.jsx | stock.receive | A | v49, v86 | Verified | 5 | Receive commits atomically; draft deleted in the same commit | Not started |
+| B4 | Batches, expiry, stock card per batch | Inventory.jsx, stock card | inventory.view | A | unit-stockindex | Verified | 5 | Stock = sum of movements per batch | Built: page + logic, browser-tested on demo data; acceptance check open |
+| B5 | Add stock / receive delivery (cost or line total, new medicines on the spot) | Purchases.jsx | stock.receive | A | v49, v86 | Verified | 5 | Receive commits atomically; draft deleted in the same commit | Built: page + logic, browser-tested on demo data; acceptance check open |
 | B6 | Scan invoice → delivery draft for review (AI suggests, person ticks every line) | invoiceScan.js, invoiceMatch.js, worker/invoiceread.js | stock.receive | C | v47-scan-drafts, unit-invoice-read, unit-invoice-match | Verified | 9 | Nothing reaches stock before the reviewer's tick | Not started |
-| B7 | Edit past purchase | Purchases.jsx | purchases.edit | A | v55 | Verified | 5 | Movement "Purchase edit"; audit | Not started |
+| B7 | Edit past purchase | Purchases.jsx | purchases.edit | A | v55 | Verified | 5 | Movement "Purchase edit"; audit | Built: page + logic, browser-tested on demo data; acceptance check open |
 | B8 | Purchase orders, request → manager approves, receive into Add Stock | poPlan.js, Reorder.jsx | stock.receive | A | v80, unit-poplan | Verified | 5 | Partial delivery stays open | Not started |
 | B9 | Reorder suggestions and dead stock | reorder.js | stock.receive | A | (in v80) | Implemented | 5 | Same suggestions on fixtures | Not started |
 | B10 | Returns to supplier (credit note or refund) | Returns.jsx | stock.receive, stock.adjust | A | unit-split-returns | Verified | 5 | Supplier balance changes | Not started |
-| B11 | Stock count: full/shelf/formulation/expiring/random/scan, blind, multi-device, post by adjuster | StockCount.jsx, stockcount.js | stock.count, stock.adjust | A | unit-stock-audit, unit-stockaudit | Verified | 5 | Sales during the count not undone; posting needs stock.adjust | Not started |
-| B12 | Adjustments and write-offs with reasons, approval by PIN for losses | StockControls, ManagerApproval | stock.adjust, approve | A | v92 | Verified | 5 | Reason required; approver recorded | Not started |
-| B13 | Expiring / expired list, expiry calendar | ExpiryCalendar | inventory.view | A | unit-expiry | Verified | 5 | Same alerts | Not started |
+| B11 | Stock count: full/shelf/formulation/expiring/random/scan, blind, multi-device, post by adjuster | StockCount.jsx, stockcount.js | stock.count, stock.adjust | A | unit-stock-audit, unit-stockaudit | Verified | 5 | Sales during the count not undone; posting needs stock.adjust | Built: page + logic, browser-tested on demo data; acceptance check open |
+| B12 | Adjustments and write-offs with reasons, approval by PIN for losses | StockControls, ManagerApproval | stock.adjust, approve | A | v92 | Verified | 5 | Reason required; approver recorded | Built: page + logic, browser-tested on demo data; acceptance check open |
+| B13 | Expiring / expired list, expiry calendar | ExpiryCalendar | inventory.view | A | unit-expiry | Verified | 5 | Same alerts | Built: page + logic, browser-tested on demo data; acceptance check open |
 | B14 | Transfers between branches (in transit → received, shortages) | Branches / transfers | transfers | A | (v17) | Implemented | 5 | Interrupted transfer recoverable; both sides traceable | Not started |
 | B15 | Oversold alert after offline selling | oversold.js | dashboard | A | v37 | Verified | 7 | Two devices, last unit: both sales kept, alert shown | Not started |
 | B16 | Controlled drugs register and batch recalls | Controlled.jsx | prescriptions | A | v55 | Verified | 9 | Register built from sales/movements; append-only | Not started |
@@ -71,8 +71,8 @@ for everything.
 
 | # | Feature | Current code | Permission | Offline | Existing tests | Existing | Phase | Acceptance | Rebuild |
 |---|---|---|---|---|---|---|---|---|---|
-| C1 | Customers (allergies, insurance, credit limit) | People.jsx | customers | A | v60 | Verified | 9 | Sensitive fields encrypted at rest | Not started |
-| C2 | Suppliers and balances (creditors) | People.jsx, balances.js | suppliers | A | unit-balances | Verified | 9 | balance-cases.json identical | Not started |
+| C1 | Customers (allergies, insurance, credit limit) | People.jsx | customers | A | v60 | Verified | 9 | Sensitive fields encrypted at rest | Built: page + logic, browser-tested on demo data; acceptance check open |
+| C2 | Suppliers and balances (creditors) | People.jsx, balances.js | suppliers | A | unit-balances | Verified | 9 | balance-cases.json identical | Built: page + logic, browser-tested on demo data; acceptance check open |
 | C3 | Prescriptions and refill intervals | Prescriptions.jsx | prescriptions | A | v17 | Implemented | 9 | | Not started |
 | C4 | Scan prescription (AI reads, person confirms) | Scan.jsx, AiVisionScanner | prescriptions | C | unit-ai-routes | Verified | 9 | AI is optional; never writes without approval | Not started |
 | C5 | Drug information and drug quiz | DrugInfo.jsx, Quiz.jsx | any | A (cached) / C | unit-ai-routes | Implemented | 9 | | Not started |
@@ -88,18 +88,18 @@ for everything.
 
 | # | Feature | Current code | Permission | Offline | Existing tests | Existing | Phase | Acceptance | Rebuild |
 |---|---|---|---|---|---|---|---|---|---|
-| D1 | Expenses and categories | Finance.jsx | finance | A | v17 | Verified | 8 | | Not started |
+| D1 | Expenses and categories | Finance.jsx | finance | A | v17 | Verified | 8 | | Built: page + logic, browser-tested on demo data; acceptance check open |
 | D2 | Banks, deposits/withdrawals/transfers, live balances | Finance.jsx, finance.js | finance | A | unit-balances | Verified | 8 | Balances reconcile to transactions | Not started |
 | D3 | Loans, debtors, creditors, cash book | Finance.jsx, statements.js | finance | A | unit-plans-statements | Verified | 8 | | Not started |
 | D4 | Payroll, attendance, advances (books salaries as expenses) | Payroll.jsx, payroll.js | payroll | A | unit-payroll (payroll-cases.json) | Verified | 9 | Same payslips on fixtures | Not started |
-| D5 | Reports: sales, by product, purchases, expenses, stock valuation, income statement, balance sheet, cash flow; PDF/CSV | Reports.jsx, reportSummary.js | reports | A | unit-report-summary, v41 | Verified | 8 | Reconcile to source transactions | Not started |
+| D5 | Reports: sales, by product, purchases, expenses, stock valuation, income statement, balance sheet, cash flow; PDF/CSV | Reports.jsx, reportSummary.js | reports | A | unit-report-summary, v41 | Verified | 8 | Reconcile to source transactions | Built: page + logic, browser-tested on demo data; acceptance check open |
 | D6 | Sales lines report (per line, discount share, profit vs saved cost) | SalesLines.jsx | reports, reports.lines | A | v41 | Verified | 8 | | Not started |
 | D7 | Sales and commission per staff | Reports.jsx | reports | A | v41 | Verified | 8 | | Not started |
 | D8 | Weekly summary, 9 pm owner summary email | Weekly.jsx, worker/summary.js | reports | C (email) | unit-nightly | Verified | 8 | | Not started |
 | D9 | Scheduled Excel report emails (daily/weekly/monthly) | ReportEmails.jsx, worker/reports.js | reports | C | v54 | Verified | 8 | Period boundaries in Uganda time | Not started |
 | D10 | Daily stock sheet CSV for Google Sheets (`=IMPORTDATA`) | worker/dailystock.js | settings.manage | C | v46, unit-daily-stock | Verified | 8 | Opening + purchases − cost − other = closing every day; link and columns unchanged | Not started |
 | D11 | RxPOS → Daily → Weekly → Monthly workbooks; JBM monthly cash reset | **Not in the repository** (owner's workbooks) | n/a | n/a | none | Unknown | 8 | Needs read access to the workbooks; synthetic test of the monthly reset | Blocked (no workbook access) |
-| D12 | Dashboard: today vs yesterday, trends, top 10, bento, sales hidden for dispensers | Dashboard.jsx, BentoDashboard, dashboard.js | dashboard, dashboard.sales | A | v49-dashboard-sales-link, v77 | Verified | 4 | | Not started |
+| D12 | Dashboard: today vs yesterday, trends, top 10, bento, sales hidden for dispensers | Dashboard.jsx, BentoDashboard, dashboard.js | dashboard, dashboard.sales | A | v49-dashboard-sales-link, v77 | Verified | 4 | | Built: page + logic, browser-tested on demo data; acceptance check open |
 | D13 | Spreadsheet export of every main list | sheet.js | per list | A | unit-csv | Verified | 8 | Permission-checked export | Not started |
 
 ## E. Administration, security and platform
@@ -112,11 +112,11 @@ for everything.
 | E4 | Users and roles, 39 permissions, custom roles, roles reset (owner yes) | Users.jsx, access.js | users.manage; admin | C | v23, v55-staff-ui, unit-roles-reset, unit-roles-review | Verified | 4 | Same permission keys and built-in roles | In progress |
 | E5 | Branches, branch scope, owner overview | Branches.jsx, BranchStock | branches.view | A | v42 | Verified | 4 | Per-branch separation in every query | Not started |
 | E6 | Server write policy and read groups | worker/policy.js | n/a | C | v55-write-policy, v29, unit-policy | Verified | 7 | Reused as-is (backend kept) | Not started |
-| E7 | Audit log | Audit.jsx, auditText.js | audit | A | v29 | Verified | 4 | Append-only; actor, device, branch, reason | Not started |
+| E7 | Audit log | Audit.jsx, auditText.js | audit | A | v29 | Verified | 4 | Append-only; actor, device, branch, reason | Built: page + logic, browser-tested on demo data; acceptance check open |
 | E8 | Settings (pharmacy, payment methods, features) | Settings.jsx, pharmacy-settings.js | settings.manage | A | v43, v78, unit-pharmacy-settings | Verified | 4 | | Not started |
 | E9 | Themes (32), colour level, layouts, text size, Dock bar, phone/desktop layouts | themes.js, vivid.js, LookExtras | per device | A | v33, v35, v85, v89, v98, contrast-test, shots-themes | Verified | 3 | Every theme kept and passes WCAG AA | In progress |
 | E10 | Accessibility (axe, focus traps, keyboard) | focustrap.js | n/a | A | v67-a11y | Verified | 11 | axe clean on every page | Not started |
-| E11 | This device: sync & storage, rejected changes, update, sounds, notifications | Device.jsx | any | A | v21, v76 | Verified | 7 | Pending and refused work visible | Not started |
+| E11 | This device: sync & storage, rejected changes, update, sounds, notifications | Device.jsx | any | A | v21, v76 | Verified | 7 | Pending and refused work visible | Built: page + logic, browser-tested on demo data; acceptance check open |
 | E12 | On-device encryption (AES-GCM, DPAPI on Windows) | vault.js | n/a | A | v90-device-security | Verified | 3 | Keys in Windows DPAPI / Android Keystore | Not started |
 | E13 | Device daily snapshots (7) and "Download my data" | backup in idb.js, crash.js | any | A | v76, v20 | Verified | 10 | Restore into an isolated profile tested | Not started |
 | E14 | Live updates with roll-back (Windows and Android) | update.js, electron/updater.cjs | n/a | C | electron-update | Verified (CI) | 12 | New app id and channel; never the production channel without approval | Not started |

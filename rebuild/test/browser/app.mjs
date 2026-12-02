@@ -1,0 +1,178 @@
+// Browser checks of the app (Chromium via Playwright, pre-installed): the demo pharmacy boots in the data worker,
+// sign-in, menu by role, a sale end to end, a return, a delivery, every built page, data kept after a reload,
+// accessibility (axe, WCAG 2.x A/AA) on every page in a light and a dark theme, phone layout, no console errors.
+//   npx vite build && node test/browser/app.mjs <screenshot dir>
+import { createRequire } from 'node:module';
+// Playwright is pre-installed in CI images and this environment; it is not a dependency of the app
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { join, extname } from 'node:path';
+
+const dist = new URL('../../dist/', import.meta.url).pathname;
+const out = process.argv[2] || '/tmp/rxnext-shots';
+mkdirSync(out, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.map': 'application/json', '.wasm': 'application/wasm' };
+const server = createServer((req, res) => {
+  const p = join(dist, decodeURIComponent(req.url.split('?')[0]).replace(/^\/$/, '/index.html'));
+  if (!existsSync(p)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': types[extname(p)] || 'application/octet-stream' });
+  res.end(readFileSync(p));
+}).listen(0);
+const url = `http://127.0.0.1:${server.address().port}/`;
+const axe = readFileSync(new URL('../../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+
+let failed = 0;
+const check = (ok, what) => { console.log(`${ok ? 'ok' : 'NOT OK'} - ${what}`); if (!ok) failed++; };
+const browser = await chromium.launch();
+const errors = [];
+async function open(viewport, theme) {
+  // bypassCSP only so the test can inject axe; the app itself runs under its CSP in every other check
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, bypassCSP: true });
+  if (theme) await ctx.addInitScript(([t, m]) => { localStorage.setItem('rxnext-theme', t); localStorage.setItem('rxnext-mode', m); }, theme);
+  const p = await ctx.newPage();
+  p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await p.goto(url);
+  return p;
+}
+const signIn = async (p, name) => { await p.getByRole('button', { name: new RegExp(name) }).click({ timeout: 60000 }); await p.waitForSelector('.side nav a', { state: 'attached' }); await p.waitForSelector('main h1'); };
+const signOut = async (p) => { await p.getByRole('button', { name: 'Sign out' }).click(); await p.waitForSelector('.signin'); };
+const menu = (p) => p.$$eval('.side nav a', (as) => as.map((a) => a.textContent.trim()));
+const axeRun = async (p) => { await p.addScriptTag({ content: axe }); return p.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes[0]?.target})`)); };
+const go = async (p, path, h1) => { await p.goto(url + '#' + path); await p.waitForFunction((t) => document.querySelector('main h1')?.textContent === t, h1); await p.waitForTimeout(300); };
+const toast = async (p, re) => { const t = p.locator('.toast').filter({ hasText: re }); await t.first().waitFor({ timeout: 10000 }); return t.first().textContent(); };
+
+// ------------------------------------------------------------ cashier: sign-in, menu, a sale
+const d = await open({ width: 1366, height: 860 });
+const t0 = Date.now();
+await d.getByRole('button', { name: /Ann Namuli/ }).waitFor({ timeout: 60000 });
+check(true, `the demo pharmacy was made and opened in ${Date.now() - t0} ms`);
+check((await d.textContent('.signin')).includes('never connected to a live pharmacy'), 'sign-in says real pharmacies are not connected');
+let v = await axeRun(d);
+check(v.length === 0, `axe, sign-in: ${v.join(', ') || 'no violations'}`);
+await d.screenshot({ path: `${out}/01-sign-in.png` });
+await signIn(d, 'Ann Namuli');
+let m = await menu(d);
+check(m.some((x) => x.startsWith('POS – Retail')) && !m.some((x) => x.startsWith('Expenses')) && !m.some((x) => x.startsWith('Settings')), 'cashier menu: POS yes, Expenses and Settings no');
+await d.goto(url + '#/expenses');
+await d.waitForSelector('main h1');
+check((await d.textContent('main')).includes('does not include this page'), 'a page outside the role is refused');
+await d.goto(url + '#/');
+await d.waitForSelector('main h1');
+await d.keyboard.press('F2');
+await d.waitForFunction(() => document.querySelector('main h1')?.textContent === 'POS – Retail');
+check(true, 'F2 opens the retail POS');
+await d.fill('.search input', 'amox');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.fill('.search input', 'paracet');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.fill('input[aria-label="Quantity of Paracetamol 500mg"]', '10');
+check((await d.$$('.cart tbody tr')).length === 2, 'two medicines in the basket');
+const total = await d.textContent('.sums dd.total');
+check(/UGX\s1,500/.test(total), `total is worked out (${total})`);
+await d.fill('.pay .field:has-text("Cash given") input', '5000');
+check((await d.textContent('.change')).includes('3,500'), 'change is shown');
+await d.screenshot({ path: `${out}/02-pos-basket.png` });
+await d.keyboard.press('F9');
+const sold = await toast(d, /recorded/);
+check(/^R-SUN-01-\d{6} recorded/.test(sold), `F9 records the sale with a till receipt number (${sold})`);
+await d.waitForSelector('#receipt');
+check((await d.textContent('#receipt')).includes('Amoxicillin 500mg'), 'the receipt lists the medicines');
+await d.screenshot({ path: `${out}/03-pos-receipt.png` });
+await d.getByRole('button', { name: 'New sale' }).click();
+check((await d.$$('.cart tbody tr td.muted')).length === 1, 'the basket is empty again');
+await d.fill('.search input', 'loperamide');
+await d.waitForSelector('.results button');
+check(await d.locator('.results button').first().isDisabled(), 'an out-of-stock medicine cannot be added');
+// the sale is still there after closing and opening the app (OPFS)
+await d.reload();
+await signIn(d, 'Ann Namuli');
+await go(d, '/sales', 'Sales History');
+const receipt = sold.split(' ')[0];
+check((await d.textContent('main')).includes(receipt), 'the sale is still there after a reload (kept on this device)');
+v = await axeRun(d);
+check(v.length === 0, `axe, sales history: ${v.join(', ') || 'no violations'}`);
+await signOut(d);
+
+// ------------------------------------------------------------ manager: every built page
+await signIn(d, 'Peter Okello');
+m = await menu(d);
+check(m.length >= 50, `manager sees ${m.length} pages`);
+const pages = [
+  ['/', 'Dashboard', '04-dashboard'], ['/inventory', 'Inventory', '05-inventory'], ['/expiry', 'Expiring / Expired', '07-expiry'],
+  ['/purchases', 'Purchase History', '09-purchases'], ['/stock-count', 'Stock Count', '10-stock-count'], ['/customers', 'Customers', '12-customers'],
+  ['/suppliers', 'Suppliers', '13-suppliers'], ['/expenses', 'Expenses', '14-expenses'], ['/shifts', 'Shifts & Cash-up', '15-shifts'],
+  ['/reports', 'Reports', '16-reports'], ['/audit', 'Audit Log', '17-audit'], ['/device', 'This Device & Updates', '18-device'],
+];
+for (const [path, h1, shot] of pages) {
+  await go(d, path, h1);
+  v = await axeRun(d);
+  check(v.length === 0, `axe, ${h1}: ${v.join(', ') || 'no violations'}`);
+  await d.screenshot({ path: `${out}/${shot}.png` });
+}
+// stock card from the inventory
+await go(d, '/inventory', 'Inventory');
+await d.getByRole('link', { name: 'Paracetamol 500mg' }).click();
+await d.waitForSelector('main .h2');
+check((await d.textContent('main')).includes(receipt), 'the stock card lists the sale just made');
+v = await axeRun(d);
+check(v.length === 0, `axe, Stock Card: ${v.join(', ') || 'no violations'}`);
+await d.screenshot({ path: `${out}/06-stock-card.png` });
+// a delivery
+await go(d, '/add-stock', 'Add Stock');
+await d.selectOption('main .field:has-text("Supplier") select', { index: 1 });
+await d.fill('main .field:has-text("invoice") input', 'INV-TEST-1');
+await d.selectOption('main .field:has-text("Add a medicine") select', { label: 'Ibuprofen 400mg' });
+await d.fill('input[aria-label="Quantity of Ibuprofen 400mg"]', '100');
+await d.fill('input[aria-label="Batch of Ibuprofen 400mg"]', 'IB-T1');
+await d.fill('input[aria-label="Expiry of Ibuprofen 400mg"]', '2028-03-31');
+v = await axeRun(d);
+check(v.length === 0, `axe, Add Stock: ${v.join(', ') || 'no violations'}`);
+await d.screenshot({ path: `${out}/08-add-stock.png` });
+await d.getByRole('button', { name: 'Save delivery' }).click();
+const grn = await toast(d, /GRN-/);
+check(/^GRN-SUN-01-\d{6}: 1 lines received/.test(grn), `a delivery is saved with its goods received number (${grn})`);
+// a return of the cashier's sale
+await go(d, '/sales', 'Sales History');
+await d.getByRole('button', { name: receipt }).first().click();
+await d.getByRole('button', { name: 'Return items' }).click();
+await d.fill('input[aria-label="Return how many Paracetamol 500mg"]', '4');
+await d.fill('.dlg .field:has-text("Reason") input', 'Client had some at home');
+await d.screenshot({ path: `${out}/11-return.png` });
+await d.getByRole('button', { name: 'Record the return' }).click();
+const cn = await toast(d, /CN-/);
+check(/^CN-SUN-01-\d{6}: returned/.test(cn), `a return makes a credit note (${cn})`);
+await d.keyboard.press('Escape');
+await go(d, '/audit', 'Audit Log');
+check((await d.textContent('main')).includes('Client had some at home'), 'the return is in the audit log with its reason');
+
+// ------------------------------------------------------------ dark theme and phone
+const dk = await open({ width: 1366, height: 860 }, ['navy-teal', 'dark']);
+await signIn(dk, 'Peter Okello');
+for (const [path, h1] of [['/', 'Dashboard'], ['/pos', 'POS – Retail'], ['/inventory', 'Inventory'], ['/reports', 'Reports']]) {
+  await go(dk, path, h1);
+  v = await axeRun(dk);
+  check(v.length === 0, `axe, dark theme, ${h1}: ${v.join(', ') || 'no violations'}`);
+}
+await go(dk, '/', 'Dashboard');
+await dk.screenshot({ path: `${out}/19-dashboard-dark.png` });
+const ph = await open({ width: 390, height: 844 });
+await signIn(ph, 'Ruth Nakato');
+await ph.screenshot({ path: `${out}/20-phone-dashboard.png` });
+check(!(await ph.isVisible('.side')), 'phone: the menu is hidden until opened');
+await go(ph, '/pos', 'POS – Retail');
+await ph.fill('.search input', 'cetiri');
+await ph.waitForSelector('.results button');
+await ph.press('.search input', 'Enter');
+await ph.screenshot({ path: `${out}/21-phone-pos.png` });
+const overflow = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+check(!overflow, 'phone: no sideways scrolling');
+
+check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+await browser.close();
+server.close();
+console.log(failed ? `\n${failed} FAILED` : '\nall browser checks passed');
+process.exit(failed ? 1 : 0);

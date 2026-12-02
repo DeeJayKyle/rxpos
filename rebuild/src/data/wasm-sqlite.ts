@@ -26,22 +26,25 @@ export function wrapOo1(db: Oo1Db): Sql {
 
 type Sqlite3 = {
   oo1: { DB: new (name: string) => Oo1Db };
-  installOpfsSAHPoolVfs?: (o: { name?: string }) => Promise<{ OpfsSAHPoolDb: new (name: string) => Oo1Db }>;
+  installOpfsSAHPoolVfs?: (o: { name?: string }) => Promise<{ OpfsSAHPoolDb: new (name: string) => Oo1Db; unlink(name: string): boolean }>;
 };
 
 /**
  * Open the pharmacy database. In a worker with OPFS: a durable file. Otherwise (tests, a browser without OPFS): in
  * memory, and `durable` says so, so the app can tell the person that nothing will be kept.
  */
-export async function openWasmSqlite(name = '/rxpos.sqlite3'): Promise<{ db: Sql; durable: boolean }> {
+/** `drop` closes the database and deletes its file (the demo and training pharmacies only). */
+export async function openWasmSqlite(name = '/rxpos.sqlite3'): Promise<{ db: Sql; durable: boolean; drop: () => void }> {
   const { default: init } = await import('@sqlite.org/sqlite-wasm');
   const sqlite3 = (await (init as unknown as () => Promise<Sqlite3>)());
   const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
   if (inWorker && sqlite3.installOpfsSAHPoolVfs && 'storage' in navigator) {
     try {
       const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'rxpos' });
-      return { db: wrapOo1(new pool.OpfsSAHPoolDb(name)), durable: true };
+      const db = wrapOo1(new pool.OpfsSAHPoolDb(name));
+      return { db, durable: true, drop: () => { db.close(); pool.unlink(name); } };
     } catch { /* no OPFS here: fall back to memory, and say so */ }
   }
-  return { db: wrapOo1(new sqlite3.oo1.DB(':memory:')), durable: false };
+  const db = wrapOo1(new sqlite3.oo1.DB(':memory:'));
+  return { db, durable: false, drop: () => db.close() };
 }

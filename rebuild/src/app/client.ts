@@ -1,0 +1,61 @@
+// The screens' side of the data worker: call(method, ...args) and useQuery, which reads again whenever data changed.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Args, Method, Result } from './api.ts';
+import type { Reply, Request } from './protocol.ts';
+
+export class AppError extends Error {
+  constructor(name: string, message: string) { super(message); this.name = name; }
+}
+
+let worker: Worker | undefined;
+let seq = 0;
+const waiting = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>();
+const listeners = new Set<() => void>();
+
+function start(): Worker {
+  if (worker) return worker;
+  worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = (e: MessageEvent<Reply>) => {
+    const r = e.data;
+    if ('changed' in r) { for (const l of listeners) l(); return; }
+    const w = waiting.get(r.id);
+    if (!w) return;
+    waiting.delete(r.id);
+    if (r.ok) w.ok(r.result); else w.fail(new AppError(r.error.name, r.error.message));
+  };
+  return worker;
+}
+
+function send(method: string, args: unknown[]): Promise<unknown> {
+  const w = start();
+  const id = ++seq;
+  return new Promise((ok, fail) => {
+    waiting.set(id, { ok, fail });
+    w.postMessage({ id, method, args } satisfies Request);
+  });
+}
+
+export const call = <M extends Method>(method: M, ...args: Args<M>) => send(method, args) as Promise<Result<M>>;
+export const system = {
+  boot: (mode: 'demo' | 'training' = 'demo') => send('boot', [mode]) as Promise<{ durable: boolean; demo: boolean }>,
+  signIn: (userId: string, branchId?: string) => send('signIn', [userId, branchId]) as Promise<Result<'session'>>,
+  signOut: () => send('signOut', []),
+  switchBranch: (branchId: string) => send('switchBranch', [branchId]) as Promise<Result<'session'>>,
+  resetDemo: () => send('resetDemo', []),
+};
+export const onChange = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+
+/** Read once, and again after any change */
+export function useQuery<M extends Method>(method: M, ...args: Args<M>) {
+  const [state, setState] = useState<{ data?: Result<M>; error?: Error; loading: boolean }>({ loading: true });
+  const key = JSON.stringify(args);
+  const live = useRef(true);
+  const load = useCallback(() => {
+    call(method, ...(JSON.parse(key) as Args<M>)).then(
+      (data) => { if (live.current) setState({ data, loading: false }); },
+      (error: Error) => { console.error(`${method}: ${error.message}`); if (live.current) setState({ error, loading: false }); },
+    );
+  }, [method, key]);
+  useEffect(() => { live.current = true; load(); const off = onChange(load); return () => { live.current = false; off(); }; }, [load]);
+  return { ...state, reload: load };
+}

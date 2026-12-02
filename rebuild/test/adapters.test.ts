@@ -33,3 +33,18 @@ async function scenario(db: Sql) {
 
 test('node:sqlite adapter', async () => scenario(openNodeSqlite()));
 test('sqlite-wasm adapter (the one the app uses)', async () => { const { db, durable } = await openWasmSqlite(); assert.equal(durable, false); await scenario(db); });
+
+test('a transaction inside a transaction is a savepoint: an inner failure undoes only the inner writes', async () => {
+  const { openNodeSqlite } = await import('../src/data/node-sqlite.ts');
+  const { transaction } = await import('../src/data/sql.ts');
+  const db = openNodeSqlite();
+  db.exec('CREATE TABLE t (x INTEGER)');
+  transaction(db, () => {
+    db.run('INSERT INTO t VALUES (1)');
+    try { transaction(db, () => { db.run('INSERT INTO t VALUES (2)'); throw new Error('inner'); }); } catch { /* expected */ }
+    transaction(db, () => { db.run('INSERT INTO t VALUES (3)'); });
+  });
+  assert.deepEqual(db.all<{ x: number }>('SELECT x FROM t ORDER BY x').map((r) => r.x), [1, 3]);
+  assert.throws(() => transaction(db, () => { db.run('INSERT INTO t VALUES (4)'); transaction(db, () => db.run('INSERT INTO t VALUES (5)')); throw new Error('outer'); }));
+  assert.equal(db.get<{ n: number }>('SELECT COUNT(*) n FROM t')!.n, 2);
+});

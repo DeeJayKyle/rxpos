@@ -89,3 +89,37 @@ the default light and dark themes; **colour contrast passes on all 33 light them
 one checked); phone has no sideways scrolling and the menu stays hidden until its button opens it; no console errors.
 The first run failed contrast on 31 themes (menu text read from the wrong variable) and the phone-menu check; both
 were fixed before this result.
+
+## 2 Dec 2026: milestone 2, the app runs on a fictional pharmacy
+
+What was run, in this environment (Node 22, Chromium via Playwright), on synthetic data only. No live cloud, pharmacy
+or account was touched.
+
+| Run | Result |
+|---|---|
+| `npm test` (unit, differential, sync against a throw-away copy of the cloud code, adapters, operations, app API) | **61 of 61 pass** |
+| `npm run typecheck` (TypeScript strict) | clean |
+| `npm run test:browser` (built app in Chromium, 50 checks) | **all pass** |
+
+New since the last run:
+
+- **Returns match the live rules line for line.** `test/ops.test.ts` makes a credit sale with a discount, returns it
+  in three steps, and compares each credit note field by field with the live app's own `planReturn` and
+  `returnRecord` (src/returns.js, imported read-only). The cloud's return check (`returnFindings`) finds nothing, the
+  cloud's write policy accepts each one, and after the last step the sale nets to exactly zero and the stock is back.
+- **Receiving, adjusting, counting, shifts, expenses** each write atomically under one txn, are accepted by the live
+  write policy, and refuse a person without the permission while storing nothing.
+- **Transactions nest** (savepoints): an inner failure undoes only the inner writes.
+- **Demo pharmacy** (`src/app/demo.ts`): made through the real business operations; the same every time; never
+  oversells; refuses to be made on a device that holds any other pharmacy.
+- **Browser** (`test/browser/app.mjs`): the demo is made in the data worker (SQLite in WebAssembly on OPFS) in about
+  1.3 s; a cashier's sale end to end with the keyboard (search, Enter, F9) gets a till receipt number; an
+  out-of-stock medicine cannot be added; the sale is still there after a reload; a manager's delivery gets a GRN
+  number; a return gets a CN number and its reason is in the audit log; axe finds no WCAG A/AA issue on 17 pages in
+  a light theme and 4 in a dark one; on a phone the menu is hidden and nothing scrolls sideways; no console errors.
+
+Bug found and fixed by these checks: the stock card query used `rowid` on a table without one; the page waited
+forever instead of saying so. Query errors are now logged, so the browser check's "no console errors" catches them.
+
+Not yet tested: search speed on the 51k-record set (A1), crash injection during a sale (A3), two devices returning
+the same sale offline (A15), training mode, backup and restore, the Windows and Android builds.

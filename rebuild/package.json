@@ -13,7 +13,7 @@
     "dev": "vite",
     "build": "vite build",
     "themes": "node scripts/export-themes.mjs",
-    "test:browser": "vite build && node test/browser/shell.mjs"
+    "test:browser": "vite build && node test/browser/app.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
