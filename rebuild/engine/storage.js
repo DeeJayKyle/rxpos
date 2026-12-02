@@ -3,6 +3,7 @@
 // is the live module's own (diff, uuid, storageError, openBuckets, STORAGE_VERSION, the web version's memory storage),
 // except where the pharmacy is kept on a device: SQLite in the engine's data worker instead of IndexedDB.
 import * as live from 'live-storage';
+import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
 import { memoryOnly, conn } from '../../src/idb.js';
 import { deviceKey as vaultKey } from '../../src/vault.js';
 import { isAndroid } from '../../src/platform.js';
@@ -29,7 +30,13 @@ function sqliteStorage() {
   const waiting = new Map();
   // the Windows app's key protection (the live preload's rxposShell.protect/unprotect), asked for by the worker
   const sh = /** @type {any} */ (globalThis).rxposShell;
-  worker.postMessage({ init: { shell: !!(sh?.protect && sh?.unprotect) } });
+  // the page fetches SQLite's WebAssembly and hands it over, so the worker (which carries SQLite's code in its own
+  // script) makes no request of its own: every file the app loads is asked for by the page, as in the live app
+  const ready = fetch(wasmUrl).then((r) => { if (!r.ok) throw new Error('SQLite could not be loaded (' + r.status + ')'); return r.arrayBuffer(); });
+  ready.then(
+    (wasm) => worker.postMessage({ init: { shell: !!(sh?.protect && sh?.unprotect), wasm } }, [wasm]),
+    () => worker.postMessage({ init: { shell: !!(sh?.protect && sh?.unprotect) } }), // SQLite then fetches it itself
+  );
   worker.onmessage = (e) => {
     if (e.data?.guard) {
       const { guard, gid, value } = e.data;

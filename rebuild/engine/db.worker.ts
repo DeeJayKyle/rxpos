@@ -11,6 +11,9 @@ import { dailyCopy } from './dailycopy.ts';
 // live shell's rxposShell.protect, reached through the page: a worker cannot see it); where that is not available
 // (protect answers null) or elsewhere, the browser's own non-extractable key store.
 let shell = false;
+let wasm: ArrayBuffer | undefined; // SQLite's WebAssembly, fetched by the page (engine/storage.js)
+let started: () => void = () => {};
+const init = new Promise<void>((ok) => { started = ok; }); // the page's first message: opening waits for it
 let gseq = 0;
 const asks = new Map<number, { ok: (v: string | null) => void; fail: (e: Error) => void }>();
 const ask = (guard: 'protect' | 'unprotect', value: string) => new Promise<string | null>((ok, fail) => {
@@ -35,7 +38,8 @@ async function guard(): Promise<KeyGuard> {
 
 let ready: Promise<Engine> | undefined;
 const open = () => (ready ??= (async () => {
-  const { db, durable } = await openWasmSqlite('/rxpos-app.sqlite3');
+  await init;
+  const { db, durable } = await openWasmSqlite('/rxpos-app.sqlite3', wasm);
   // never keep the pharmacy where it would be lost at the next start: the live store then opens without saving or
   // syncing and says the device's storage could not be read (store.jsx), as for any storage failure
   if (!durable) throw new Error('This device\'s storage could not be opened (is RxPOS open in another window?). Nothing was changed.');
@@ -47,11 +51,11 @@ const open = () => (ready ??= (async () => {
 })());
 
 let queue: Promise<unknown> = Promise.resolve();
-type In = { id: number; method: keyof Engine | 'dailyCopy'; args: unknown[] } | { init: { shell: boolean } } | { gid: number; ok: boolean; value: string | null };
+type In = { id: number; method: keyof Engine | 'dailyCopy'; args: unknown[] } | { init: { shell: boolean; wasm?: ArrayBuffer } } | { gid: number; ok: boolean; value: string | null };
 self.onmessage = (e: MessageEvent<In>) => {
   const m = e.data;
   // start opening at once (SQLite's WebAssembly, the pool, the key), while the page is still starting the app
-  if ('init' in m) { shell = m.init.shell; open().catch(() => { /* reported to the first call */ }); return; }
+  if ('init' in m) { shell = m.init.shell; wasm = m.init.wasm; started(); open().catch(() => { /* reported to the first call */ }); return; }
   if ('gid' in m) { const a = asks.get(m.gid); asks.delete(m.gid); if (a) { if (m.ok) a.ok(m.value); else a.fail(new Error(String(m.value))); } return; }
   const { id, method, args } = m;
   queue = queue.then(async () => {

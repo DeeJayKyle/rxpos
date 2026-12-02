@@ -3,6 +3,8 @@
 // on the Origin Private File System ("opfs-sahpool", durable, private to the app, no special headers needed), so the
 // screen never waits on the database. ADR-0002 records why this replaced the native drivers named in ADR-0001.
 import type { Sql, SqlValue } from './sql.ts';
+// imported with the module, not on first use: a worker then carries SQLite in its own script and fetches nothing
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 
 /** The part of sqlite-wasm's oo1.DB this adapter uses */
 export interface Oo1Db {
@@ -38,10 +40,10 @@ type Pool = { OpfsSAHPoolDb: new (name: string) => Oo1Db; unlink(name: string): 
 // one SQLite runtime and one storage pool per worker: the pool holds the OPFS files open, so a second install would
 // fight the first for them
 let runtime: Promise<{ sqlite3: Sqlite3; pool: Pool | null }> | undefined;
-function load() {
+function load(wasmBinary?: ArrayBuffer) {
   runtime ??= (async () => {
-    const { default: init } = await import('@sqlite.org/sqlite-wasm');
-    const sqlite3 = await (init as unknown as () => Promise<Sqlite3>)();
+    // the WebAssembly can be handed in already fetched (the engine's page fetches it), else SQLite fetches it itself
+    const sqlite3 = await (sqlite3InitModule as unknown as (o?: { wasmBinary?: ArrayBuffer }) => Promise<Sqlite3>)(wasmBinary ? { wasmBinary } : undefined);
     const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
     let pool: Pool | null = null;
     if (inWorker && sqlite3.installOpfsSAHPoolVfs && 'storage' in navigator) {
@@ -57,8 +59,8 @@ function load() {
 }
 
 /** `drop` closes the database and deletes its file (the demo and training pharmacies only). */
-export async function openWasmSqlite(name = '/rxpos.sqlite3'): Promise<{ db: Sql; durable: boolean; drop: () => void }> {
-  const { sqlite3, pool } = await load();
+export async function openWasmSqlite(name = '/rxpos.sqlite3', wasmBinary?: ArrayBuffer): Promise<{ db: Sql; durable: boolean; drop: () => void }> {
+  const { sqlite3, pool } = await load(wasmBinary);
   if (pool) {
     const db = wrapOo1(new pool.OpfsSAHPoolDb(name));
     return { db, durable: true, drop: () => { db.close(); pool.unlink(name); } };
