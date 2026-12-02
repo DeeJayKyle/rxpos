@@ -74,14 +74,14 @@ The live suites that look inside the device (tests/devicedata.mjs, v37's outbox 
 engine when the app runs on it: tests/appmode.mjs notes the engine's data worker when the app starts it. The app itself
 has no test switch. The same suites still pass on the live build.
 
-## What this retires
+## What this retired
 
-The rebuild's own screens and TypeScript domain (`rebuild/src/ui`, `src/app`, `src/domain`, the copied rules) are no
-longer the product. They stay in the folder until the engine build has passed the full live suite, then go.
-The brief's "TypeScript throughout" and "UI separated from rules" are dropped for the screens: they would make it a
-different app.
+The rebuild's own screens and TypeScript domain (`rebuild/src/ui`, `src/app`, `src/domain`, `src/rules`, `src/sync`,
+the copied rules, its own Electron shell and Vite app) were removed on 2 Dec 2026, once the engine build had passed
+every live suite (CI, all 8 groups) and the Windows and Android builds. What stays is the engine and the parts of the
+data layer it uses (`src/data`: sql, seal, devicekey, the two SQLite adapters), with their tests. The brief's
+"TypeScript throughout" and "UI separated from rules" are dropped for the screens: they would make it a different app.
 
 ## Open
 
 - Run the Windows .exe and Android .apk on a real PC and phone (not possible in this environment).
-- The full live suite on the engine build: CI job `live-suites` (8 groups) in rebuild.yml.

@@ -29,8 +29,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22 # node:sqlite
-      # the live app's modules are imported read-only by the differential tests, and its cloud code runs in a
-      # throw-away local copy for the sync tests
+      # the live app's storage module is imported read-only by the engine's differential test
       - run: npm ci --ignore-scripts
       - run: npm ci --ignore-scripts
         working-directory: rebuild
@@ -38,18 +37,6 @@ jobs:
         working-directory: rebuild
       - run: npm test
         working-directory: rebuild
-      - name: Browser checks (Chromium)
-        working-directory: rebuild
-        run: |
-          npm i -g playwright@1.63.0
-          npx -y playwright@1.63.0 install --with-deps chromium
-          NODE_PATH="$(npm root -g)" npm run test:browser -- shots
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: rebuild-screenshots
-          path: rebuild/shots/
-          retention-days: 14
 
   # Every live suite against the engine build (RXPOS_ENGINE=1): the rebuild must behave exactly as the live app
   live-suites:
@@ -111,7 +98,7 @@ jobs:
       - name: Windows installer and portable .exe, as the live build (unsigned, app id io.github.rxpos.next)
         working-directory: rebuild/app-shell
         shell: bash
-        run: npm install --no-audit --no-fund && ../node_modules/.bin/electron-builder --win --publish never
+        run: npm install --no-audit --no-fund && npx electron-builder --win --publish never
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rxpos-next-windows-preview

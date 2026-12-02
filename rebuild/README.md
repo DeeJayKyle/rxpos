@@ -1,7 +1,20 @@
 # RxPOS rebuild
 
-A fresh rebuild of RxPOS for Windows and Android, kept apart from the live app. Nothing in this folder is built,
-released or connected to any pharmacy. The live app (`src/`, `worker/`, `electron/`) is not changed by this work.
+The live RxPOS React app, exactly, with a new storage engine underneath: SQLite in WebAssembly instead of
+IndexedDB on the Windows and Android apps (ADR-0003). Nothing in this folder is released or connected to any pharmacy.
+The live app (`src/`, `worker/`, `electron/`) is not changed by this work.
+
+## What it is
+
+- Every screen, rule, the store and the sync are the live app's own files (`../src`), built unchanged.
+- Two live files are swapped at build time (`engine/vite.config.mjs`):
+  - `src/storage.js` → `engine/storage.js`: on the apps, the pharmacy is kept in SQLite in a data worker
+    (`engine/db.worker.ts`, `engine/core.ts`), every value sealed with the device key (`src/data/seal.ts`,
+    `src/data/devicekey.ts`). The web version keeps nothing, as live.
+  - `src/snapshot.worker.js` → `engine/snapshot.worker.js`: the daily undo copy, made by that data worker
+    (`engine/dailycopy.ts`) in the live format.
+- The Windows app is the live Electron shell around this build (`engine/stage-shell.mjs`), the Android app the live
+  Capacitor steps (`engine/stage-android.mjs`), each with only its identity changed (`io.github.rxpos.next`).
 
 ## Safety rules (from the owner's brief and CLAUDE.md, the stricter of the two)
 
@@ -10,46 +23,22 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 - No merge, deploy, tag, release, migration or data change without the owner's specific yes.
 - No secrets, personal data or private addresses in code, logs, reports or screenshots.
 
+## How it is checked
+
+- `cd rebuild && npm ci && npm test && npm run typecheck`: the engine against the live storage (the same commits
+  give the same pharmacy, outbox and refusals), sealing and the device key, and the WebAssembly SQLite against Node's.
+- Every live suite against the engine build: `RXPOS_ENGINE=1 npm test` at the repository root (needs `npm ci` in
+  `rebuild/`). CI runs it in 8 groups, with the Windows and Android test builds (`.github/workflows/rebuild.yml`).
+- Build it: `npm run build` here (→ `rebuild/dist-app`).
+
+Needs Node 22.6+. The root `npm run lint` does not know about `rebuild/`: run it without `rebuild/node_modules`
+present (CI never has it), so the live app's lint config stays unchanged.
+
 ## Documents
 
 | | |
 |---|---|
-| [docs/01-current-system.md](docs/01-current-system.md) | Phase 1: the existing app as the code shows it |
-| [docs/02-parity-matrix.md](docs/02-parity-matrix.md) | Every existing feature and what the rebuild owes it |
-| [docs/03-ADR-0001-architecture.md](docs/03-ADR-0001-architecture.md) | Phase 2: architecture, with the scope decision for the owner |
-| [docs/04-risks-and-decisions.md](docs/04-risks-and-decisions.md) | Risk register and open decisions |
-| [docs/05-test-results.md](docs/05-test-results.md) | Every test run and its result |
+| [docs/08-ADR-0003-live-screens-new-engine.md](docs/08-ADR-0003-live-screens-new-engine.md) | **The decision now in force**: the live app exactly, new engine underneath |
 | [docs/06-ADR-0002-sqlite-wasm.md](docs/06-ADR-0002-sqlite-wasm.md) | One database engine on every platform (SQLite in WebAssembly) |
-
-## Phases
-
-| Phase | Deliverable | Status |
-|---|---|---|
-| 1 | Inspection, inventory, parity matrix | **Done** (documents; no suite re-run) |
-| 2 | Architecture, invariants, sync contract, migration strategy | **Accepted** (owner chose "new app, same cloud", 2 Dec 2026) |
-| 3 | Project, shells, design system, database, migrations, tests | **Mostly done**: domain core, SQLite schema, SQLite in WebAssembly in a data worker (ADR-0002), fictional demo pharmacy, 57 themes. Open: encryption at rest |
-| 4 | Users, branches, staff access, app shell | **In progress**: connect a device to its pharmacy (till number, download), email and password sign-in online and offline (30 days), menu by permission; test clouds on this computer only. Open: PIN screen, two-step, first password change |
-| 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | **In progress**: inventory, stock card, add stock, adjust, count, expiry, purchases built and tested. Open: units/packs, quick edit, reorder, transfers |
-| 6 | Checkout, atomic stock, payments, receipts, refunds, returns | **In progress**: retail/wholesale POS, receipt, sales history, returns (live rules), shifts. Open: split payment, insurance, held sales, crash-injection test |
-| 7 | Outbox, sync against the existing cloud, conflicts, recovery | **In progress**: sync client wired into the app: runs by itself after each change and every 30 s, status always in sight (Synced / Offline / Sign in again), tested in Chromium against a throw-away copy of the cloud code. Open: live line, history window, conflict review screen |
-| 8 | Reports, finance, insurance, exports and sheets | **In progress**: dashboard, reports, expenses, audit log. Open: insurance, finance books, exports |
-| 9 | Remaining modules, training isolation | Not started |
-| 10 | Backup/restore, migration rehearsal | Not started |
-| 11 | Full tests, security, performance, UI refinement | Not started |
-| 12 | Windows and Android builds, docs, pilot and rollback plan | **In progress**: Windows .exe and Android .apk test builds pass in CI (not published, separate app id). Open: run on real devices, signing, Android Keystore |
-
-## Running it
-
-```bash
-cd rebuild && npm ci && npm test && npm run typecheck
-npm run dev            # the shell preview at http://localhost:5180 (fictional data, stores nothing)
-npm run test:browser   # browser checks with the pre-installed Playwright Chromium
-```
-
-Needs Node 22.6+. The tests import the live app's own modules read-only (`../src`, `../worker`) to compare results;
-they never start a cloud or touch data. The root `npm run lint` does not know about `rebuild/`: run it without
-`rebuild/node_modules` present (CI never has it), so the live app's lint config stays unchanged.
-
-## Test results
-
-[docs/05-test-results.md](docs/05-test-results.md).
+| [docs/03-ADR-0001-architecture.md](docs/03-ADR-0001-architecture.md) | "New app, same cloud" (its own-screens rows replaced by ADR-0003) |
+| [docs/01-current-system.md](docs/01-current-system.md), [02](docs/02-parity-matrix.md), [04](docs/04-risks-and-decisions.md), [05](docs/05-test-results.md), [07](docs/07-release-plan.md) | Earlier phases: the existing app, parity matrix, risks, test results, release plan |

@@ -16,7 +16,6 @@
     "types": [
       "node"
     ],
-    "jsx": "react-jsx",
     "lib": [
       "ES2022",
       "DOM",
@@ -26,7 +25,6 @@
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx",
     "engine/**/*.ts"
   ]
 }
