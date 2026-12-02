@@ -4,7 +4,7 @@
 // safety, the role's discount ceiling, credit limits and the client's badges. The rules are the live modules,
 // unchanged; the data worker checks them again where the sale is saved (sale.ts), in one transaction.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle, AlertTriangle, Package, Tag } from 'lucide-react';
+import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle, AlertTriangle, Package, Tag, FileText } from 'lucide-react';
 import { AppError, call, useQuery } from '../../app/client.ts';
 import type { ControlledDetails, Directions, PaymentMethod } from '../../data/sale.ts';
 import { toMicro, toMinor, type Minor } from '../../domain/money.ts';
@@ -38,7 +38,7 @@ interface HeldLine { directions?: Directions; kit?: LineKit; swaps?: Record<stri
 interface HeldSnap { id: string; at: string; cart: HeldLine[]; customerId: string; discount: string | number; payment: string; tendered: string; insKey?: string; memberNo?: string; parts?: { key?: string; method: string; amount: string | number }[] }
 const useTill = () => useQuery('till');
 
-export function POS({ wholesale = false }: { wholesale?: boolean }) {
+export function POS({ wholesale = false, proformaId: pfParam }: { wholesale?: boolean; proformaId?: string }) {
   const s = useSession();
   const can = useCan();
   const fmt = useMoney();
@@ -79,6 +79,10 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const sellable = (pid: string) => prodById.get(pid)?.sellable ?? 0;
   /** a kit as it would be sold now, with this sale's swaps */
   const kitNow = (k: Product, swaps?: Record<string, string>) => kitView(k, prodById, { stockOf: sellable, swaps }) as Product & { canMake: number | null; cost: number; rx: boolean; controlled: boolean; services: LineKit['services']; short: { productId: string; missing: boolean; swappedFrom: string }[]; components: { productId: string; name: string; qty: number; cost: number; have: number; swappedFrom: string }[] };
+  // a proforma being sold (Proformas → Sell): its lines, client and discount, and its id on the sale
+  const [pfId, setPfId] = useState<string | null>(null);
+  const [pfDone, setPfDone] = useState<Record<string, unknown> | null>(null);
+  const { data: pfRec } = useQuery('proforma', pfParam ?? '');
   const [labelFor, setLabelFor] = useState<string | null>(null); // the line whose dispensing directions are being edited
   const [swapFor, setSwapFor] = useState<{ kit?: Product; lineId?: string; from: string } | null>(null);
   const customer: Customer | undefined = customers.find((c) => c.id === customerId);
@@ -374,7 +378,34 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
 
   const reset = () => {
     setLines([]); setDiscount(''); setTendered(''); setParts([]); setCustomerId(''); setMethod(''); setUsePts(0); setVoucher(null); setInsKey(''); setMemberNo('');
-    setSaleId(crypto.randomUUID()); cdRef.current = null;
+    setSaleId(crypto.randomUUID()); cdRef.current = null; setPfId(null);
+  };
+  // Load a proforma into the basket (Proformas → Sell), once the medicines are here; the link is cleared so a reload
+  // or the next sale never converts it again
+  useEffect(() => {
+    if (!pfParam || !pfRec || !till) return;
+    const items = (pfRec['items'] as (HeldLine & { kit?: LineKit })[]) ?? [];
+    setLines(items.map((i) => { const p = byId.get(i.id); return { productId: i.id, name: i.name, price: Number(i.price) || 0, cost: Number(i.cost) || 0, qty: Number(i.qty) || 1, max: p?.stock ?? 0, unit: p?.unit ?? '', rx: !!p?.rx, controlled: !!p?.controlled, ...(i.kit ? { kit: i.kit, swaps: i.swaps ?? {} } : {}) }; }));
+    setCustomerId(pfRec['customerId'] && pfRec['customerId'] !== 'walk-in' ? String(pfRec['customerId']) : '');
+    setDiscount(String(Number(pfRec['discount']) || ''));
+    setPfId(String(pfRec.id));
+    location.hash = wholesale ? '/pos/wholesale' : '/pos';
+  }, [pfParam, pfRec, till]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** F10: the basket as a quotation (POS.jsx saveProforma); the till is cleared */
+  const saveProforma = async () => {
+    if (s.training) return toast('info', 'Training mode: proformas are not saved. Turn training off to make a real one.');
+    if (!lines.length) return;
+    if (P.rew.total > 0) return toast('warn', 'Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation');
+    if (!(await ask({ title: 'Save as a proforma?', message: 'The sale is saved as a quotation and the till is cleared.', confirmText: 'Save proforma' }))) return;
+    try {
+      const pf = await call('saveProforma', {
+        id: crypto.randomUUID(), type: wholesale ? 'wholesale' : 'retail',
+        lines: lines.map((l) => ({ productId: l.productId, name: l.name, price: (l.price * 10 ** d) as Minor, qty: toMicro(l.qty), cost: mm(l.cost), ...(l.kit ? { kit: { swaps: l.swaps ?? {} } } : {}) })),
+        ...(disc ? { discount: mm(disc) as Minor } : {}), ...(customer ? { customerId: customer.id } : {}),
+      });
+      setPfDone(pf);
+      reset();
+    } catch (e) { toast('danger', 'The proforma was not saved: ' + (e as Error).message); }
   };
 
   /** a kit line's medicines and the other lines together must be in stock: the first one short, in words ('' = fine) */
@@ -403,7 +434,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     if (insured && !memberNo.trim()) return toast('warn', `Enter the client's ${insured.insurer} member number`);
     if (ptype === 'cash' && tendered !== '' && change < 0) return toast('danger', `Amount tendered is less than ${P.split ? 'the client pays' : 'the total'}`);
     const maxDisc = till?.maxDiscount;
-    if (maxDisc != null && disc > 0 && subtotal > 0 && (disc / subtotal) * 100 > maxDisc + 1e-9)
+    if (maxDisc != null && disc > 0 && subtotal > 0 && !pfId && (disc / subtotal) * 100 > maxDisc + 1e-9)
       return toast('danger', `Your role may give at most ${maxDisc}% discount (${fmt(Math.floor((subtotal * maxDisc) / 100))} on this sale)`);
     // controlled drugs: patient, prescriber and prescription go in the register (asked once per sale)
     if (lines.some((l) => l.controlled) && !cdRef.current) return setCdForm({ patient: customer?.name ?? '', idNo: customer?.phone ?? '', prescriber: '', prescriberReg: '', rxNo: '' });
@@ -440,7 +471,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       })),
       ...(disc ? { discount: mm(disc) as Minor } : {}),
       ...(customer ? { customerId: customer.id, customerName: customer.name } : {}),
-      ...(cdRef.current ? { controlled: cdRef.current } : {}),
+      ...(cdRef.current ? { controlled: cdRef.current } : {}), ...(pfId ? { proformaId: pfId } : {}),
       ...(safetyReason ? { safetyReason } : {}), ...(creditOverReason ? { creditOverReason } : {}),
     }).catch((e: unknown) => {
       // another device changed the client or the stock since: the data worker asks for what it needs
@@ -457,6 +488,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'F9' || (e.key === 'Enter' && e.ctrlKey)) { e.preventDefault(); void checkout(); }
       if (e.altKey && (e.key === 'h' || e.key === 'H')) { e.preventDefault(); void holdSale(); }
+      if (e.key === 'F10') { e.preventDefault(); void saveProforma(); }
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
@@ -638,6 +670,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
               {P.settled && (P.settled.ok ? (P.settled.change > 0 ? <p className="change">Change: <b>{fmt(P.settled.change, true)}</b></p> : null) : <p className="muted">{String(P.settled.error).replace(/^(\d)/, (x) => x)}</p>)}
             </div>
           )}
+          <button className="ghost" onClick={() => void saveProforma()} disabled={!lines.length} title="F10"><FileText size={16} aria-hidden /> Proforma</button>
           <button className="primary big-btn" onClick={() => void checkout()} disabled={busy || !lines.length}>{busy ? 'Saving…' : <>Complete sale <kbd>F9</kbd></>}</button>
           {till?.lastSaleId && <button className="ghost sm" onClick={() => setReceiptId(till.lastSaleId)}><Printer size={14} aria-hidden /> Reprint the last receipt</button>}
         </aside>
@@ -747,6 +780,15 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
         </Dialog>
       )}
       {askNode}
+      {pfDone && (
+        <Dialog title="Proforma saved" onClose={() => { setPfDone(null); focusSearch(); }}>
+          <Receipt sale={{ ...pfDone, proforma: true }} settings={till?.settings ?? {}} />
+          <div className="row-end no-print">
+            <button className="ghost" onClick={() => { setPfDone(null); focusSearch(); }}>New sale</button>
+            <button className="primary" onClick={() => print()} data-autofocus=""><Printer size={16} aria-hidden /> Print</button>
+          </div>
+        </Dialog>
+      )}
       {receiptId && <ReceiptDialog id={receiptId} onClose={() => { setReceiptId(null); focusSearch(); }} />}
     </>
   );
@@ -770,12 +812,14 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
   const fmt = useMoney();
   const items = (sale['items'] as { name: string; qty: number; price: number; directions?: Directions; pack?: { name: string; size: number; count: number; price: number }; kit?: unknown; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
   const n = (k: string) => Number(sale[k]) || 0;
+  const isProforma = !!sale['proforma'] || String(sale['number']).startsWith('PF');
   return (
     <div className="receipt" id="receipt">
       <div className="c"><b>{String(settings['name'] ?? '')}</b><br />{String(settings['address'] ?? '')}<br />{String(settings['phone'] ?? '')}</div>
+      {isProforma && <div className="c tag">PROFORMA INVOICE</div>}
       {!!sale['returnOf'] && <div className="c tag">RETURN · CREDIT NOTE<br />Return of {String(sale['returnOfNumber'])}</div>}
       <div className="row between"><span>{String(sale['number'])}</span><span>{dateTimeText(String(sale['date']))}</span></div>
-      <div>Served by {String(sale['cashier'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
+      <div>{isProforma ? 'Prepared by' : 'Served by'} {String(sale['cashier'] ?? sale['createdBy'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
       <hr />
       {items.map((i, k) => (
         <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}{i.kit ? <><br /><small className="receipt-kit">KIT · {String(kitContents(i))}</small></> : null}{i.directions ? <><br /><small className="receipt-dir">{[i.directions.dose, i.directions.freq, i.directions.days && `for ${i.directions.days} days`].filter(Boolean).join(' ')}{i.directions.notes?.length ? ` · ${i.directions.notes.join(', ')}` : ''}</small></> : null}</span><span>{fmt(i.qty * i.price)}</span></span></div>
@@ -785,13 +829,15 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
       {!!n('discount') && <div className="row between"><span>Discount</span><span>−{fmt(Math.abs(n('discount')))}</span></div>}
       {(receiptVatRows(sale, (v: number) => fmt(v)) as [string, string][]).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
       <div className="row between tot"><span>Total</span><span>{fmt(n('total'), true)}</span></div>
+      {!isProforma && <>
       {!!sale['insurance'] && <div className="row between"><span>{String((sale['insurance'] as Rec)['insurer'])} ({String((sale['insurance'] as Rec)['memberNo'])})</span><span>{fmt(Number((sale['insurance'] as Rec)['share']) || 0)}</span></div>}
       <div className="row between"><span>{sale['returnOf'] ? 'Paid back' : 'Paid'} ({payLabel(sale) as string})</span><span>{fmt(Math.abs(n('paid')))}</span></div>
       {Array.isArray(sale['payments']) && (sale['payments'] as { method: string; amount: number }[]).map((p, k) => <div key={k} className="row between small"><span>· {p.method}</span><span>{fmt(p.amount)}</span></div>)}
       {(sale['payment'] === 'Cash' || Array.isArray(sale['payments'])) && n('tendered') > n('paid') && <div className="row between"><span>Cash given · change</span><span>{fmt(n('tendered'))} · {fmt(n('tendered') - n('paid'))}</span></div>}
       {n('total') - n('paid') > 0 && <div className="row between"><span>On account</span><span>{fmt(n('total') - n('paid'))}</span></div>}
+      </>}
       <hr />
-      <div className="c small">{String(settings['receiptFooter'] ?? '')}</div>
+      <div className="c small">{isProforma ? 'Prices valid for 7 days.' : String(settings['receiptFooter'] ?? '')}</div>
     </div>
   );
 }

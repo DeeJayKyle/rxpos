@@ -18,7 +18,7 @@ import { copayOf } from '../../src/insurance.js';
 import { openNodeSqlite } from '../src/data/node-sqlite.ts';
 import { migrate } from '../src/data/schema.ts';
 import { listRecords, putRecord } from '../src/data/records.ts';
-import { recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
+import { recordProforma, recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
 import { balanceOf, receiveStock, saveKit, saveParty, saveProduct, saveSellingUnits } from '../src/data/ops.ts';
 import { roleOf, api as API, type Env } from '../src/app/api.ts';
 // @ts-ignore
@@ -315,4 +315,27 @@ test('dispensing directions are kept on the sale item as today\'s till writes th
   const r = recordSale(db, ctx(), sale({ lines: [{ ...paraLine(para.id, 15)[0]!, directions }] })).sale;
   assert.deepEqual((r['items'] as Record<string, unknown>[])[0]!['directions'], directions);
   refusal(() => recordSale(db, ctx(), sale({ lines: [{ ...paraLine(para.id, 1)[0]!, directions: { ...directions, notes: 'x' as never } }] })));
+});
+
+test("proformas (POS.jsx saveProforma, worker/anomalies.js proformaVerdict): a quotation numbered PF, sold once with its own discount", async () => {
+  const { db, para } = fresh();
+  putRecord(db, T('r'), 'roles', { id: 'cashier', name: 'Cashier', permissions: [...role('cashier').permissions, 'pos.discount'], maxDiscount: 5, permsVersion: 3 });
+  const cashier = ctx('cashier', { maxDiscountPct: 5, user: { id: 'u-c', name: 'Cashier One', role: { ...role('cashier'), permissions: [...role('cashier').permissions, 'pos.discount'] } as never } });
+  const mgr = ctx('manager', { maxDiscountPct: 20 });
+  // points and vouchers are taken when a sale is charged, never on a quotation; the role's ceiling applies here
+  assert.match(refusal(() => recordProforma(db, cashier, { id: 'x', type: 'retail', lines: paraLine(para.id, 10), usePoints: 5 })).message, /Take the loyalty points or voucher off first/);
+  assert.match(refusal(() => recordProforma(db, cashier, { id: 'x', type: 'retail', lines: paraLine(para.id, 10), discount: 1000 as Minor })).message, /at most 5% discount/);
+  const pf = recordProforma(db, mgr, { id: 'pf1', type: 'retail', lines: paraLine(para.id, 10), discount: 1000 as Minor });
+  assert.match(String(pf['number']), /^PF-MAI-02-000001$/);
+  assert.deepEqual([pf['status'], pf['subtotal'], pf['discount'], pf['total'], pf['customerName'], pf['createdBy']], ['Open', 5000, 1000, 4000, 'Walk-in Customer', 'Manager One']);
+  assert.deepEqual(await decide({ t: 'proformas', id: pf.id, rec: pf }, null, 'cashier', canOf('cashier')), { ok: true });
+  assert.equal(db.get<{ n: number }>("SELECT COUNT(*) n FROM stock_ledger")!.n, 4, 'nothing leaves stock for a quotation');
+  // a cashier sells it with the manager's 20% discount; another basket naming it is checked as an ordinary sale
+  assert.match(refusal(() => recordSale(db, cashier, sale({ lines: paraLine(para.id, 11), discount: 1000 as Minor, proformaId: 'pf1' }))).message, /at most 5% discount/);
+  const r = recordSale(db, cashier, sale({ lines: paraLine(para.id, 10), discount: 1000 as Minor, proformaId: 'pf1' })).sale;
+  assert.equal(r['proformaId'], 'pf1');
+  const after = listRecords(db, 'proformas')[0]!;
+  assert.deepEqual([after['status'], after['saleNumber']], ['Converted', r['number']]);
+  // sold already: a second sale of it gets no special discount
+  assert.match(refusal(() => recordSale(db, cashier, sale({ lines: paraLine(para.id, 10), discount: 1000 as Minor, proformaId: 'pf1' }))).message, /at most 5% discount/);
 });

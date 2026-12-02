@@ -236,6 +236,31 @@ check((await d.textContent('main')).includes(receipt), 'the stock card lists the
 v = await axeRun(d);
 check(v.length === 0, `axe, Stock Card: ${v.join(', ') || 'no violations'}`);
 await d.screenshot({ path: `${out}/06-stock-card.png` });
+// a proforma (F10), then sold from Proformas → Sell with its lines and discount
+await go(d, '/pos', 'POS – Retail');
+await d.fill('.search input', 'ibupro');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.fill('input[aria-label="Quantity of Ibuprofen 400mg"]', '6');
+await d.fill('#disc', '200');
+await d.keyboard.press('F10');
+await d.getByRole('button', { name: 'Save proforma' }).click();
+await d.waitForSelector('dialog[open] >> text=PROFORMA INVOICE');
+const pfNo = (await d.textContent('#receipt .row.between span')).trim();
+check(/^PF-SUN-01-\d{6}$/.test(pfNo) && (await d.textContent('#receipt')).includes('Prices valid for 7 days.'), `F10 saves a proforma with its own number (${pfNo}) and clears the till`);
+await d.locator('dialog[open]').getByRole('button', { name: 'New sale' }).click();
+await go(d, '/proformas', 'Proformas');
+v = await axeRun(d);
+check(v.length === 0, `axe, Proformas: ${v.join(', ') || 'no violations'}`);
+await d.screenshot({ path: `${out}/07-proformas.png` });
+await d.locator('tr', { hasText: pfNo }).getByRole('button', { name: 'Sell' }).click();
+await d.waitForSelector('input[aria-label="Quantity of Ibuprofen 400mg"]');
+check((await d.inputValue('input[aria-label="Quantity of Ibuprofen 400mg"]')) === '6' && (await d.inputValue('#disc')) === '200', 'Sell opens the proforma at the till with its lines and discount');
+await d.keyboard.press('F9');
+const pfSold = (await toast(d, /recorded/)).split(' ')[0];
+await d.locator('dialog[open]').getByRole('button', { name: 'New sale' }).click();
+await go(d, '/proformas', 'Proformas');
+check((await d.textContent(`tr:has-text("${pfNo}")`)).includes(`Converted → ${pfSold}`), `the proforma is marked sold as ${pfSold}`);
 // a debt payment, and a client cannot be made to pay more than they owe
 await go(d, '/debtors', 'Debtors');
 await d.getByRole('button', { name: 'Receive payment' }).first().click();

@@ -12,6 +12,7 @@ import { SessionCtx, ToastHost, Notice, type SessionInfo } from './kit.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { POS } from './pages/POS.tsx';
 import { Sales } from './pages/Sales.tsx';
+import { Proformas } from './pages/Proformas.tsx';
 import { AddStock, Expiry, Inventory, StockCard, StockCount } from './pages/Stock.tsx';
 import { Balances, Medicines, QuickEdit, Reorder, Settings } from './pages/Extra.tsx';
 import { Audit, Customers, Device, Expenses, Purchases, Reports, Shifts, Suppliers } from './pages/More.tsx';
@@ -103,8 +104,9 @@ function Shell({ session, durable, theme, onSession, onOut, onReset }: { session
   else if (!allowed) page = <NotAllowed label={current.label} />;
   else switch (current.path) {
     case '/': page = <Dashboard go={go} />; break;
-    case '/pos': page = <POS key="retail" />; break;
-    case '/pos/wholesale': page = <POS key="wholesale" wholesale />; break;
+    case '/pos': page = <POS key="retail" {...(params.get('proforma') ? { proformaId: params.get('proforma')! } : {})} />; break;
+    case '/pos/wholesale': page = <POS key="wholesale" wholesale {...(params.get('proforma') ? { proformaId: params.get('proforma')! } : {})} />; break;
+    case '/proformas': page = <Proformas go={go} />; break;
     case '/sales': page = <Sales {...(params.get('id') ? { openId: params.get('id')! } : {})} />; break;
     case '/inventory': page = <Inventory go={go} />; break;
     case '/medicines': page = <Medicines />; break;

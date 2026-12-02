@@ -24,7 +24,7 @@ export interface KitInfo {
 import { deleteRecord, getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
 import { transaction } from '../data/sql.ts';
 import { draftsFor, saleDraft, draftBySlip, asSlipCode } from '../rules/drafts.js';
-import { recordSale, type SaleCtx, type SaleInput } from '../data/sale.ts';
+import { recordSale, recordProforma, type ProformaInput, type SaleCtx, type SaleInput } from '../data/sale.ts';
 import * as ops from '../data/ops.ts';
 import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
 import { daysBetween, expiryLevel } from '../domain/stock.ts';
@@ -399,6 +399,19 @@ export const api = {
       });
     });
   },
+  /** Quotations (src/pages/Proformas.jsx), newest first */
+  proformas(env: Env) {
+    return listRecords(env.db, 'proformas').filter((p) => !p['deleted']).sort((a, b) => String(b['date']).localeCompare(String(a['date'])));
+  },
+  proforma(env: Env, id: string) { return getRecord(env.db, 'proformas', id) ?? null; },
+  /** F10 at the till (POS.jsx saveProforma) */
+  saveProforma: (env: Env, input: ProformaInput) => recordProforma(env.db, ctxOf(env), input),
+  /** Proformas → Delete (store.jsx remove: the record goes, as a tombstone) */
+  deleteProforma(env: Env, id: string) {
+    const c = ctxOf(env);
+    if (!can(c.user.role, 'proformas')) throw new ops.Refused(`${c.user.name} may not delete proformas (needs: proformas).`);
+    return transaction(env.db, () => { if (getRecord(env.db, 'proformas', id)) deleteRecord(env.db, { txn: c.uid(), at: c.now, uid: c.uid }, 'proformas', id); });
+  },
   /** Discard a held sale (POS.jsx: audited as "Draft discarded") */
   discardHeld(env: Env, id: string, label: string, total: string) {
     const c = ctxOf(env);
@@ -467,4 +480,4 @@ export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveSellingUnits', 'saveKit', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['saveProforma', 'deleteProforma', 'changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveSellingUnits', 'saveKit', 'saveParty'];

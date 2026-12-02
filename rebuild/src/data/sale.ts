@@ -236,7 +236,13 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if (P.ptype === 'cash' && input.tendered !== undefined && P.change < 0) throw new SaleRefused(`Amount tendered is less than ${P.split ? 'the client pays' : 'the total'}`);
     if (P.disc > 0 && !can(ctx.user.role, 'pos.discount')) throw new SaleRefused(`${ctx.user.name} may not give discounts.`);
     const maxDisc = ctx.maxDiscountPct;
-    if (maxDisc != null && P.disc > 0 && P.subtotal > 0 && !input.proformaId && (P.disc / P.subtotal) * 100 > maxDisc + 1e-9)
+    // a proforma's discount was set by whoever made the quotation, but only when the sale really is that quotation
+    // (worker/anomalies.js proformaVerdict): it exists, is not sold yet, same lines at the same prices, no more discount
+    const pfRec = input.proformaId ? getRecord(db, 'proformas', input.proformaId) : undefined;
+    const lineKey = (items: { id: unknown; qty: unknown; price: unknown }[]) => items.map((i) => [String(i.id ?? ''), Number(i.qty) || 0, Math.round((Number(i.price) || 0) * 100)] as const).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+    const pfTrusted = !!pfRec && pfRec['status'] !== 'Converted' && P.disc <= (Number(pfRec['discount']) || 0) + 1
+      && JSON.stringify(lineKey(input.lines.map((l) => ({ id: l.productId, qty: l.qty / 1e6, price: unitPrice(l) })))) === JSON.stringify(lineKey((pfRec['items'] as { id: unknown; qty: unknown; price: unknown }[]) ?? []));
+    if (maxDisc != null && P.disc > 0 && P.subtotal > 0 && !pfTrusted && (P.disc / P.subtotal) * 100 > maxDisc + 1e-9)
       throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${fmt(Math.floor((P.subtotal * maxDisc) / 100))} on this sale)`);
     const cdOf = (k: number) => (kits[k] ? kits[k]!.controlled : !!products[k]?.['controlled']);
     const cdLines = input.lines.filter((_, k) => cdOf(k));
@@ -342,3 +348,57 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
 }
 
 const typeOfMethod = (methods: readonly PayMethod[], name: string) => methods.find((m) => m.name === name)?.type || 'other';
+
+/** A quotation from the till (POS.jsx saveProforma): F10 */
+export interface ProformaInput { id: string; type: 'retail' | 'wholesale'; lines: SaleLine[]; discount?: Minor; customerId?: string; usePoints?: number; voucherCode?: string }
+
+/**
+ * Save the basket as a proforma (src/pages/POS.jsx saveProforma, same record and words): numbered PF, priced as a sale
+ * would be, nothing taken from stock. The role's discount ceiling applies here, since a sale of it is not checked again.
+ */
+export function recordProforma(db: Sql, ctx: SaleCtx, input: ProformaInput): Rec {
+  if (!can(ctx.user.role, input.type === 'wholesale' ? 'pos.wholesale' : 'pos.sell') && !can(ctx.user.role, 'proformas')) throw new SaleRefused(`${ctx.user.name} may not make proformas.`);
+  if (!input.lines.length) throw new SaleRefused('The basket is empty.');
+  if ((input.usePoints ?? 0) > 0 || input.voucherCode) throw new SaleRefused('Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation');
+  if (!(ctx.till > 0)) throw new SaleRefused('This device has no till number yet: connect once so the cloud can give it one.');
+  return transaction(db, () => {
+    const old = getRecord(db, 'proformas', input.id);
+    if (old) return old;
+    const w: WriteCtx = { txn: ctx.uid(), at: ctx.now, uid: ctx.uid };
+    const settings = ctx.settings ?? {};
+    const d = ctx.decimals, f = 10 ** d;
+    const products = input.lines.map((l) => getRecord(db, 'products', l.productId));
+    products.forEach((p, k) => { if (!p) throw new SaleRefused(`${input.lines[k]!.name} is not on this device.`); });
+    const customerId = input.customerId || 'walk-in';
+    const customer = customerId !== 'walk-in' ? getRecord(db, 'customers', customerId) : undefined;
+    const P = priceSale({
+      lines: input.lines.map((l) => ({ id: l.productId, price: l.price / f, qty: l.qty / 1e6 })), products: new Map(input.lines.map((l, k) => [l.productId, products[k]])), settings, decimals: d,
+      discount: (input.discount ?? 0) / f, customerId, pointsBalance: 0, usePoints: 0, voucher: null, scheme: null, methods: methodsOf(settings), payment: 'Cash', tendered: '', parts: [],
+    });
+    if (P.disc > 0 && !can(ctx.user.role, 'pos.discount')) throw new SaleRefused(`${ctx.user.name} may not give discounts.`);
+    const maxDisc = ctx.maxDiscountPct;
+    const fmt = (n: number) => formatMoney(n, { currency: String(settings['currency'] ?? ''), decimals: d, locale: String(settings['locale'] || 'en-UG') }) as string;
+    if (maxDisc != null && P.disc > 0 && P.subtotal > 0 && (P.disc / P.subtotal) * 100 > maxDisc + 1e-9) throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${fmt(Math.floor((P.subtotal * maxDisc) / 100))} on this sale)`);
+    const sellableOf = (pid: string) => batchesOf(db, pid, ctx.branchId).reduce((a, b) => a + (b.qty > 0 && (!b.expiry || b.expiry >= ctx.today) ? b.qty : 0), 0) / 1e6;
+    const items = input.lines.map((l, k) => {
+      const rec = products[k]!;
+      let kit: Record<string, unknown> | undefined;
+      if (isKit(rec)) {
+        // the kit as the till's line keeps it (POS.jsx kitLine), so selling the proforma later rings up the same kit
+        const swaps = l.kit?.swaps ?? {};
+        const byId = new Map<string, Rec>();
+        for (const id of new Set<string>([...(kitParts(rec['kit']).stock as { productId: string }[]).map((x) => x.productId), ...Object.keys(swaps), ...Object.values(swaps)])) { const p = getRecord(db, 'products', id); if (p && !isKit(p)) byId.set(id, p); }
+        const v = kitView(rec, byId, { stockOf: sellableOf, swaps }) as KitNow;
+        kit = { icon: v.kit.icon, color: v.kit.color, warning: v.kit.warning || '', ack: !!v.kit.ack, services: v.services,
+          components: v.components.map((c) => ({ productId: c.productId, name: c.name, qty: c.qty, cost: c.cost, ...(c.swappedFrom ? { swappedFrom: c.swappedFrom, swappedFromName: String(byId.get(c.swappedFrom)?.['name'] ?? '') } : {}) })) };
+      }
+      return { id: l.productId, name: l.name, price: l.price / f, ...(l.cost !== undefined ? { cost: l.cost / f } : {}), qty: l.qty / 1e6, taxCategory: P.vat.lines[k]!.taxCategory, tax: P.vat.lines[k]!.tax, ...(kit ? { kit, swaps: l.kit?.swaps ?? {} } : {}) };
+    });
+    const number = nextNumber(db, w, ctx.till, getRecord(db, 'branches', ctx.branchId), 'PF');
+    return putRecord(db, w, 'proformas', {
+      id: input.id, number, date: ctx.now, type: input.type, status: 'Open', items,
+      subtotal: P.subtotal, discount: P.disc, tax: P.tax, taxRate: Number(settings['taxRate']) || 0, taxBreakdown: P.vat.breakdown, total: P.total,
+      customerId, customerName: String(customer?.['name'] ?? 'Walk-in Customer'), createdBy: ctx.user.name,
+    });
+  });
+}
