@@ -85,6 +85,8 @@ export function engine(db: Sql) {
     },
     rejected: () => kvGet<unknown[]>(db, KV_REJECTED) ?? [],
     clearRejected: () => { kvDel(db, KV_REJECTED); },
+    /** One of the storage's own values (storage-version, migrated-v1-counts, s2:settings …), opened: for checks */
+    kvValue: (k: string) => kvGet<unknown>(db, k) ?? null,
     /** What is stored, exactly as stored (sealed): for checks that nothing is kept in the clear */
     raw: () => ({
       records: db.all<{ t: string; id: string; v: string }>('SELECT t, id, v FROM live_records'),

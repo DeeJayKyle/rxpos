@@ -5,6 +5,7 @@ import { openWasmSqlite } from '../src/data/wasm-sqlite.ts';
 import { browserGuard, deviceKey, type KeyGuard } from '../src/data/devicekey.ts';
 import { makeCodec, useCodec } from '../src/data/seal.ts';
 import { engine, migrateEngine, type Engine } from './core.ts';
+import { dailyCopy } from './dailycopy.ts';
 
 // The key's guard, as in the live app (src/vault.js): on Windows the key is kept with Windows' protection (DPAPI, the
 // live shell's rxposShell.protect, reached through the page: a worker cannot see it); where that is not available
@@ -43,7 +44,7 @@ const open = () => (ready ??= (async () => {
 })());
 
 let queue: Promise<unknown> = Promise.resolve();
-type In = { id: number; method: keyof Engine; args: unknown[] } | { init: { shell: boolean } } | { gid: number; ok: boolean; value: string | null };
+type In = { id: number; method: keyof Engine | 'dailyCopy'; args: unknown[] } | { init: { shell: boolean } } | { gid: number; ok: boolean; value: string | null };
 self.onmessage = (e: MessageEvent<In>) => {
   const m = e.data;
   if ('init' in m) { shell = m.init.shell; return; }
@@ -52,6 +53,11 @@ self.onmessage = (e: MessageEvent<In>) => {
   queue = queue.then(async () => {
     try {
       const eng = await open();
+      if (method === 'dailyCopy') { // the daily undo copy (engine/dailycopy.ts), in turn with the commits
+        const [key, vaultKey] = args as [string, CryptoKey];
+        (self as unknown as Worker).postMessage({ id, ok: true, result: await dailyCopy(eng, key, vaultKey) });
+        return;
+      }
       const fn = eng[method] as (...a: unknown[]) => unknown;
       if (typeof fn !== 'function') throw new Error('Unknown storage call: ' + String(method));
       (self as unknown as Worker).postMessage({ id, ok: true, result: fn(...args) });

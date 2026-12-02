@@ -4,7 +4,9 @@
 // Identity changes, each checked to apply exactly once (the build stops if the live file changed under it):
 //   - its own data folder, so it can never open or move the pharmacy of an RxPOS installed on the same PC
 //   - its own Windows app id, so it installs beside RxPOS
-//   - no updates from rxposug.com: the live updates would replace the preview with the live app
+//   - updates are read from its own files, not rxposug.com: the updater runs as live and finds itself current (the
+//     live updates would replace the preview with the live app, which keeps the pharmacy in IndexedDB)
+// Packaging is the live package.json "build" (installer and portable, server/ for hub mode) with only names changed.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +20,7 @@ const PATCHES = {
     ["app.setAppUserModelId('io.github.rxpos');", "app.setAppUserModelId('io.github.rxpos.next');"],
   ],
   'updater.cjs': [
-    ["const CLOUD = process.env.RXPOS_UPDATE_URL || 'https://rxposug.com';", "const CLOUD = process.env.RXPOS_UPDATE_URL || 'http://127.0.0.1:9'; // rebuild preview: never the live updates"],
+    ["const CLOUD = process.env.RXPOS_UPDATE_URL || 'https://rxposug.com';", "const CLOUD = process.env.RXPOS_UPDATE_URL || require('url').pathToFileURL(require('path').join(__dirname, '..', 'dist')).href; // rebuild preview: its own version.json, never the live updates"],
   ],
 };
 
@@ -38,17 +40,19 @@ export function stage() {
   fs.cpSync(path.join(here, '../dist-app'), path.join(out, 'dist'), { recursive: true });
   fs.mkdirSync(path.join(out, 'build'), { recursive: true });
   for (const f of fs.readdirSync(path.join(root, 'build'))) if (/^icon\./.test(f)) fs.copyFileSync(path.join(root, 'build', f), path.join(out, 'build', f));
+  // hub mode (RxPOS.exe --hub) runs server/hub.mjs, as in the live app
+  fs.cpSync(path.join(root, 'server'), path.join(out, 'server'), { recursive: true });
   const live = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const electron = JSON.parse(fs.readFileSync(path.join(here, '../package.json'), 'utf8')).devDependencies.electron;
+  const b = structuredClone(live.build);
+  if (b.appId !== 'io.github.rxpos' || b.productName !== 'RxPOS') throw new Error('package.json "build" is not the live one');
+  Object.assign(b, { appId: 'io.github.rxpos.next', productName: 'RxPOS Next (preview)', publish: null });
+  b.nsis = { ...b.nsis, shortcutName: 'RxPOS Next (preview)', artifactName: 'RxPOS-Next-preview-Setup.exe' };
+  b.portable = { ...b.portable, artifactName: 'RxPOS-Next-preview-Portable-${version}.exe' };
   fs.writeFileSync(path.join(out, 'package.json'), JSON.stringify({
-    name: 'rxpos-next', version: live.version, private: true, main: 'electron/main.cjs',
+    name: 'rxpos-next', version: live.version, private: true, main: live.main,
     description: 'RxPOS rebuild preview: the live app with the new storage engine. Not released.',
-    devDependencies: { electron },
-    build: {
-      appId: 'io.github.rxpos.next', productName: 'RxPOS Next (preview)', directories: { output: 'release' },
-      files: ['dist/**', 'electron/**', 'build/icon.*', 'package.json'], asar: true,
-      win: { target: ['portable'], icon: 'build/icon.png', artifactName: 'RxPOS-Next-preview-${version}.exe' }, publish: null,
-    },
+    dependencies: live.dependencies, devDependencies: { electron: live.devDependencies.electron, 'electron-builder': live.devDependencies['electron-builder'] },
+    build: b,
   }, null, 2));
   return out;
 }

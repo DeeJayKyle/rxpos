@@ -97,6 +97,8 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false' # unsigned test build
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0 # the same build number as the live build (scripts/release-files.mjs)
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
@@ -106,10 +108,10 @@ jobs:
       # the live app built with the engine (ADR-0003), inside the live Electron shell with only its identity changed
       - run: npx vite build --config rebuild/engine/vite.config.mjs
       - run: node rebuild/engine/stage-shell.mjs
-      - name: Windows portable .exe (unsigned, app id io.github.rxpos.next)
+      - name: Windows installer and portable .exe, as the live build (unsigned, app id io.github.rxpos.next)
         working-directory: rebuild/app-shell
         shell: bash
-        run: npm install --no-audit --no-fund && ../node_modules/.bin/electron-builder --win portable --x64 --publish never
+        run: npm install --no-audit --no-fund && ../node_modules/.bin/electron-builder --win --publish never
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rxpos-next-windows-preview

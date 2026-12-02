@@ -9,10 +9,11 @@ everything in the React app". Asked how, the owner chose **live screens, new eng
 
 - Every screen, rule, the store and the sync are the live React app's own files (`../src`), built unchanged. Nothing
   is copied, so nothing can drift: a change to the live app is in the rebuild at its next build.
-- One file is swapped at build time: `src/storage.js` → `engine/storage.js`. It keeps the live module's own `diff`,
+- Two files are swapped at build time. `src/storage.js` → `engine/storage.js` keeps the live module's own `diff`,
   `uuid`, `storageError`, `openBuckets`, `STORAGE_VERSION` and its memory storage (the web version), and replaces only
   where the Windows and Android apps keep the pharmacy: SQLite in WebAssembly in a data worker (`engine/db.worker.ts`,
-  ADR-0002), every value sealed with the device key, one SQL transaction per commit (`engine/core.ts`).
+  ADR-0002), every value sealed with the device key, one SQL transaction per commit (`engine/core.ts`). `src/snapshot.worker.js` → `engine/snapshot.worker.js`: the daily
+  undo copy, made by that data worker (below).
 - Build: `npx vite build --config rebuild/engine/vite.config.mjs` (the live `vite.config.js` plus the swap) →
   `rebuild/dist-app`.
 
@@ -29,16 +30,20 @@ everything in the React app". Asked how, the owner chose **live screens, new eng
 `engine/stage-shell.mjs` stages the LIVE Electron shell (`../electron`: window, tray, badges, printer and cash drawer,
 Windows key protection, menus, CSP) around the engine build, changing only its identity, each line checked to apply
 exactly once: its own data folder (`RxPOS-Next-preview`, so it can never open or move the pharmacy of an RxPOS
-installed on the same PC), its own Windows app id (`io.github.rxpos.next`), and no updates from rxposug.com (they would
-replace the preview with the live app). The engine's device key is kept with Windows' protection through the live
+installed on the same PC), its own Windows app id (`io.github.rxpos.next`), and updates read from its own version.json (below), never
+from rxposug.com (they would replace the preview with the live app). Packaging is the live one: installer and
+portable .exe, server/ for hub mode. The engine's device key is kept with Windows' protection through the live
 preload's `rxposShell.protect`, as the live app keeps its key (src/vault.js).
 
-## No live updates, on every platform
+## Updates: the same build, answered from its own version.json
 
-The preview is built as build 0, the live app's own "no updates" (src/update.js returns at once when BUILD is 0), and
-its version label says "rebuild preview". Without this, the Android preview would download the live app from
-rxposug.com and switch to it: a build that reads the IndexedDB the engine has emptied. The cloud records the number
-only for the owner console's device list, where a preview shows as build 0.
+The preview carries the live build's number, label and release files (version.json, the update archive, the hub's
+cloud code: the live release step, run into the engine build's folder), so Settings, crash reports and the owner
+console show exactly what the live build shows, and src/update.js runs every step as it does live. Only where it asks
+for a newer build is different, so it can never download the live app (which keeps the pharmacy in IndexedDB, not
+the engine): the Windows updater (electron/updater.cjs) reads the version.json shipped inside the app
+(engine/stage-shell.mjs), the Android app's question to rxposug.com/api/version is answered from its own version.json
+(engine/storage.js), and the web version already asks ./version.json. Each finds itself current.
 
 ## The Android app
 
@@ -55,6 +60,14 @@ IndexedDB emptied. A failed move fails the load, so the live store opens without
 empty engine can never be saved over the pharmacy; the move is tried again at the next start. Checked by the live
 suite v90 (an old version's plain records, an unsent client reaching the cloud after the update).
 
+## The daily undo copy
+
+Live, store.jsx starts a worker (src/snapshot.worker.js) that reads the records from IndexedDB and writes the day's
+copy, off the main thread. In the engine build that worker (engine/snapshot.worker.js, the second swapped file) asks
+the engine's data worker to make it (engine/dailycopy.ts): the same key (`snap:<day>` in IndexedDB), the same format
+(record buckets as the live storage keeps them, each sealed with the live device key, src/vault.js), the newest seven
+kept, the same answer to store.jsx. Restoring a copy is the live code, unchanged. Checked by the live suite v76.
+
 ## Test helpers
 
 The live suites that look inside the device (tests/devicedata.mjs, v37's outbox count and its full-disk check) read the
@@ -70,7 +83,5 @@ different app.
 
 ## Open
 
-- Daily undo copies: the live worker reads IndexedDB, finds no records under the engine, and the live fallback writes
-  the copy from memory (sealed, on the main thread). To do: the engine makes the copy in its data worker.
 - Run the Windows .exe and Android .apk on a real PC and phone (not possible in this environment).
 - The full live suite on the engine build: CI job `live-suites` (8 groups) in rebuild.yml.

@@ -25,6 +25,11 @@ export async function asDesktopApp(page, base) {
     window.__rxposEngine = [];
     window.Worker = class extends W { constructor(u, o) { super(u, o); if (/db\.worker/.test(String(u))) window.__rxposEngine.push(this); } };
   });
+  // the engine build's own errors go to the suite's output (shown when a suite fails), so a failure on CI says why
+  if (process.env.RXPOS_ENGINE) {
+    page.on('pageerror', (e) => console.error('page error:', e.message));
+    page.on('console', (m) => m.type() === 'error' && console.error('page console:', m.text().slice(0, 400)));
+  }
   await page.setRequestInterception(true);
   if (process.env.APPMODE_DEBUG) {
     page.on('requestfailed', (r) => /rxposug/.test(r.url()) && console.log('appmode failed:', r.method(), r.url(), r.failure()?.errorText));

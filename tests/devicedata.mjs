@@ -5,6 +5,7 @@
 //   await deviceKv(p, 'sync')     → the kv value, opened
 //   await deviceRaw(p)            → { records: [stored bucket values], kv: { key: stored value } } exactly as stored
 //   await deviceOutboxCount(p)    → changes waiting for the cloud
+//   await deviceOutbox(p)         → those changes, oldest first ({ op, t, id, … })
 //   await failDeviceWrites(p, on) → every save on the device fails as on a full disk (on = false: works again)
 // With the rebuild's storage engine (RXPOS_ENGINE=1) the records and the outbox are in its data worker (SQLite), noted
 // by tests/appmode.mjs; the small device values (sign-in, copies) stay in IndexedDB as in the live app.
@@ -21,6 +22,9 @@ const inPage = async (what, key) => {
     return l ? Object.entries(l.tables).map(([t, rs]) => ({ t, rs })) : [];
   }
   if (eng && what === 'outbox') return engine('count');
+  if (eng && what === 'outbox-list') return engine('outbox');
+  // the storage's own values (storage-version, migrated-v1-counts …) are in the engine; the device's other values in IndexedDB
+  if (eng && what === 'kv') { const v = await engine('kvValue', key); if (v !== null) return v; }
   if (what === 'fail') {
     if (key) { window.__realIdbAdd ??= IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function () { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); }; }
     else if (window.__realIdbAdd) IDBObjectStore.prototype.add = window.__realIdbAdd;
@@ -50,6 +54,7 @@ const inPage = async (what, key) => {
       return { records, kv: Object.fromEntries(keys.map((k, i) => [String(k), vals[i]])) };
     }
     if (what === 'outbox') return db.objectStoreNames.contains('outbox') ? get('outbox', 'count') : 0;
+    if (what === 'outbox-list') return db.objectStoreNames.contains('outbox') ? get('outbox', 'getAll') : [];
     if (what === 'kv') {
       const v = await open(await get('kv', 'get', key));
       // a daily copy keeps its record buckets sealed one by one
@@ -64,4 +69,5 @@ export const deviceRecords = (p) => p.evaluate(inPage, 'records');
 export const deviceKv = (p, key) => p.evaluate(inPage, 'kv', key);
 export const deviceRaw = (p) => p.evaluate(inPage, 'raw');
 export const deviceOutboxCount = (p) => p.evaluate(inPage, 'outbox');
+export const deviceOutbox = (p) => p.evaluate(inPage, 'outbox-list');
 export const failDeviceWrites = (p, on) => p.evaluate(inPage, 'fail', on);
