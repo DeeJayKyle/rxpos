@@ -31,7 +31,7 @@ export async function asDesktopApp(page, base) {
     page.on('console', (m) => m.type() === 'error' && console.error('page console:', m.text().slice(0, 400)));
     page.on('response', (r) => r.status() >= 400 && console.error('page request failed:', r.status(), r.url().slice(0, 200)));
     page.on('requestfailed', (r) => console.error('page request failed:', r.failure()?.errorText, r.url().slice(0, 200)));
-    page.on('load', () => setTimeout(() => page.evaluate(() => document.body?.innerText.replace(/\s+/g, ' ').slice(0, 300)).then((t) => console.error('page shows (2.5 s after load):', t), () => {}), 2500));
+    page.on('load', () => setTimeout(() => page.evaluate(() => document.body?.innerText.replace(/\s+/g, ' ').slice(0, 300)).then((t) => console.error('page shows (0.8 s after load):', t), () => {}), 800));
   }
   await page.setRequestInterception(true);
   if (process.env.APPMODE_DEBUG) {
