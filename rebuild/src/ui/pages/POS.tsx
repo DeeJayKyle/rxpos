@@ -21,7 +21,7 @@ import { round } from '../../rules/money.js';
 import { priceSale } from '../../data/pricing.ts';
 import { packPrice, startPack, soldLoose } from '../../rules/packs.js';
 import { kitView, basketDemand, shortText, kitContents } from '../../rules/kits.js';
-import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
+import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateText, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
 
 type Product = NonNullable<ReturnType<typeof useTill>['data']>['products'][number];
 type Customer = NonNullable<ReturnType<typeof useTill>['data']>['customers'][number];
@@ -678,7 +678,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
               <div className="dl-drug">{line.name} <span>× {line.qty}</span></div>
               <div className="dl-dir">{text || 'Directions…'}</div>
               {dd.notes.length > 0 && <div className="dl-notes">{dd.notes.join(' · ')}</div>}
-              <div className="dl-foot"><span>{dd.patient || 'Patient'}</span><span>{dateTimeText(new Date().toISOString()).split(',')[0]}</span></div>
+              <div className="dl-foot"><span>{dd.patient || 'Patient'}</span><span>{dateText(new Date().toISOString())}</span></div>
             </div>
             <div className="row-end">
               <button className="ghost" onClick={() => { setLine(i, { directions: undefined }); setLabelFor(null); }}>Clear</button>

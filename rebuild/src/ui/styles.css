@@ -274,7 +274,8 @@ a { color: var(--primary-text, var(--primary)); }
   .no-print { display: none; }
 }
 
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.grid2 .field input, .grid2 .field select { width: 100%; min-width: 0; box-sizing: border-box; }
 .check-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 .check-row input { min-height: 0; width: 18px; height: 18px; }
 @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
