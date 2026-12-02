@@ -20,7 +20,7 @@
 | R4 | Unsynced sales on a device lost when switching apps | Lost sales and stock | Switching refused while the old app's outbox is not empty; written cutover steps; pilot first | Owner and Claude |
 | R5 | Refund twice for the same sale from two offline devices | Money out twice | Rebuild test for it; cloud flags the second refund (to be added to the new client's checks) | Claude |
 | R6 | Device-only unsynced work is not in the nightly backup | A lost device loses its unsynced sales | Device backup of the outbox in the rebuild; status of unsynced work on the dashboard | Claude |
-| R7 | Floating-point money if `decimals > 0` | Rounding tails | Integer minor units in the rebuild | Claude |
+| R7 | Floating-point money: measured 23 of 20,000 part-unit lines rounded 1 UGX low in the live app (05-test-results.md) | 1 UGX on some part-unit lines | Integer minor units in the rebuild; the live app is unchanged unless the owner asks | Owner (live app), Claude (rebuild) |
 | R8 | 17 Nov P2-8: one pharmacy's restore makes all devices re-download | Load and delay after a restore | Existing app's issue; noted, not changed by the rebuild | Owner |
 | R9 | No Windows/Android hardware here | Printer, scanner, drawer, biometrics unverified | CI builds; a device test checklist for the owner; never reported as verified without it | Owner |
 | R10 | Major dependency upgrades pending (Capacitor 8, electron-builder 26) | The rebuild could start on outdated shells | Rebuild starts on current major versions, pinned | Claude |
