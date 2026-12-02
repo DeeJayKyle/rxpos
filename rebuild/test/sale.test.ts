@@ -127,7 +127,8 @@ test('refusals store nothing: no permission, discount without permission, empty 
   assert.throws(() => recordSale(db, ctx({ user: nobody }), sale()), SaleRefused);
   assert.throws(() => recordSale(db, ctx(), sale({ discount: 100 as Minor })), /discounts/);
   assert.throws(() => recordSale(db, ctx(), sale({ lines: [] })), /empty/);
-  assert.throws(() => recordSale(db, ctx(), sale({ paid: 3000 as Minor })), /credit/);
+  assert.throws(() => recordSale(db, ctx(), sale({ tendered: 3000 as Minor })), /Amount tendered is less than the total/);
+  assert.throws(() => recordSale(db, ctx(), sale({ payment: 'Cheque' })), /not one of this pharmacy's payment methods/);
   assert.throws(() => recordSale(db, ctx(), sale({ type: 'wholesale' })), /wholesale/);
   assert.throws(() => recordSale(db, ctx({ till: 0 }), sale()), /till number/);
   assert.deepEqual(counts(db), before);
@@ -172,7 +173,7 @@ test('VAT per item as today (src/tax.js saleTax): each medicine by its category,
   const vat = { taxRate: 18 };
   // 3000 − 300 discount, shared 100 / 200; VAT 18% of the cream's 1800 = 324; total 3024
   const manager = { id: 'u-man', name: 'Manager One', role: role('manager') };
-  const s = recordSale(db, ctx({ vat, user: manager }), sale({ lines, discount: 300 as Minor, paid: 3024 as Minor })).sale;
+  const s = recordSale(db, ctx({ settings: vat, user: manager }), sale({ lines, discount: 300 as Minor, paid: 3024 as Minor })).sale;
   const live = saleTax([{ price: 500, qty: 2, taxCategory: 'exempt' }, { price: 1000, qty: 2, taxCategory: 'standard' }], { discount: 300, standardRate: 18, decimals: 0 });
   assert.deepEqual([s['subtotal'], s['discount'], s['tax'], s['total'], s['taxRate']], [3000, 300, live.tax, 3000 - 300 + live.tax, 18]);
   assert.equal(live.tax, 324);
@@ -181,8 +182,8 @@ test('VAT per item as today (src/tax.js saleTax): each medicine by its category,
   // a medicine not yet classified follows the pharmacy's default (standard until it is changed), as live
   putRecord(db, w, 'products', { id: 'para', name: 'Paracetamol 500mg', price: 500 });
   const one = { lines: [{ productId: 'para', name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(1) }] };
-  assert.equal(recordSale(db, ctx({ vat: { taxRate: 18, defaultTaxCategory: 'exempt' } }), sale({ ...one, paid: 500 as Minor })).sale['tax'], 0);
-  assert.equal(recordSale(db, ctx({ vat }), sale({ ...one, paid: 590 as Minor })).sale['tax'], 90);
+  assert.equal(recordSale(db, ctx({ settings: { taxRate: 18, defaultTaxCategory: 'exempt' } }), sale({ ...one, paid: 500 as Minor })).sale['tax'], 0);
+  assert.equal(recordSale(db, ctx({ settings: vat }), sale({ ...one, paid: 590 as Minor })).sale['tax'], 90);
   // no VAT rate (not registered): nothing charged, categories still kept
   const n = recordSale(db, ctx(), sale()).sale;
   assert.deepEqual([n['tax'], n['total'], n['taxRate']], [0, 3500, 0]);

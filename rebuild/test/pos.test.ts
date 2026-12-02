@@ -11,11 +11,15 @@ import { decide } from '../../worker/policy.js';
 import { maxDiscountOf, permissionsOf } from '../../src/access.js';
 // @ts-ignore
 import { overLimit } from '../../src/credit.js';
+// @ts-ignore
+import { settleSplit } from '../../src/tenders.js';
+// @ts-ignore
+import { copayOf } from '../../src/insurance.js';
 import { openNodeSqlite } from '../src/data/node-sqlite.ts';
 import { migrate } from '../src/data/schema.ts';
 import { listRecords, putRecord } from '../src/data/records.ts';
 import { recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
-import { receiveStock, saveParty, saveProduct } from '../src/data/ops.ts';
+import { balanceOf, receiveStock, saveParty, saveProduct } from '../src/data/ops.ts';
 import { roleOf, api as API, type Env } from '../src/app/api.ts';
 import { toMicro, type Minor } from '../src/domain/money.ts';
 import { BUILT_IN_ROLES } from '../src/domain/permissions.ts';
@@ -44,7 +48,7 @@ function fresh() {
   const allergic = saveParty(db, ctx(), 'customers', { name: 'Fictional Client A', phone: '+256 700 000 001', allergies: 'Penicillin', creditLimit: 5000 as Minor });
   return { db, para, amox, morph, allergic };
 }
-const sale = (o: Partial<SaleInput> & Pick<SaleInput, 'lines'>): SaleInput => ({ id: randomUUID(), type: 'retail', payment: 'Cash', paid: o.lines.reduce((a, l) => a + (l.price * l.qty) / 1e6, 0) as Minor, ...o });
+const sale = (o: Partial<SaleInput> & Pick<SaleInput, 'lines'>): SaleInput => ({ id: randomUUID(), type: 'retail', payment: 'Cash', ...o });
 const refusal = (f: () => unknown) => { try { f(); } catch (e) { assert.ok(e instanceof SaleRefused, String(e)); return e; } return assert.fail('not refused'); };
 
 test("the role's discount ceiling: the live rule (src/access.js maxDiscountOf), the live words, nothing saved", () => {
@@ -56,7 +60,7 @@ test("the role's discount ceiling: the live rule (src/access.js maxDiscountOf), 
   const c = ctx('pharmacist', { maxDiscountPct: maxDiscountOf(roles, 'pharmacist') });
   const lines = [{ productId: para.id, name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(20) }];
   const e = refusal(() => recordSale(db, c, sale({ lines, discount: 1001 as Minor, paid: 8999 as Minor })));
-  assert.equal(e.message, 'Your role may give at most 10% discount (1000 on this sale)');
+  assert.equal(e.message, 'Your role may give at most 10% discount (1,000 on this sale)');
   assert.equal(listRecords(db, 'sales').length, 0);
   const ok = recordSale(db, c, sale({ lines, discount: 1000 as Minor, paid: 9000 as Minor }));
   assert.equal(ok.sale['discount'], 1000);
@@ -101,14 +105,14 @@ test('credit over the limit (src/credit.js): a reason from anyone without Financ
   assert.deepEqual(overLimit({ limit: 5000, owed: 4000, total: 2000, tendered: 0 }), { limit: 5000, owed: 4000, adds: 2000 });
   const e = refusal(() => recordSale(db, ctx('pharmacist'), sale({ lines: lines(4), ...who })));
   assert.equal((e as SaleRefused).needs, 'creditOverReason');
-  assert.match(e.message, /^Fictional Client A owes 4000\. This sale adds 2000 on credit, over the limit of 5000\./);
+  assert.match(e.message, /^Fictional Client A owes 4,000\. This sale adds 2,000 on credit, over the limit of 5,000\./);
   const r = recordSale(db, ctx('pharmacist'), sale({ lines: lines(4), ...who, creditOverReason: 'Pays on Friday' }));
   assert.deepEqual(r.sale['creditOver'], { limit: 5000, owed: 4000, adds: 2000, reason: 'Pays on Friday' });
   const f = recordSale(db, ctx('manager'), sale({ lines: lines(2), ...who }));
   assert.equal((f.sale['creditOver'] as { finance?: boolean }).finance, true);
   const audits = listRecords(db, 'audit').filter((x) => x['action'] === 'Credit limit exceeded').map((x) => String(x['details'])).sort();
   assert.equal(audits.length, 2);
-  assert.ok(audits.some((x) => x.endsWith('owed 4000, + 2000 on credit, limit 5000 · Pays on Friday')));
+  assert.ok(audits.some((x) => x.endsWith('owed 4,000, + 2,000 on credit, limit 5,000 · Pays on Friday')));
 });
 
 test("a GS1 scan's batch is taken first (src/fefo.js preferFirst); otherwise first expiry first out", () => {
@@ -141,4 +145,69 @@ test('"Customer asked: note it" writes the live missed-sale note (src/missed.js)
   assert.equal(listRecords(db, 'missedSales').length, 1);
   assert.deepEqual(await decide({ t: 'missedSales', id: rec.id, rec }, null, 'cashier', canOf('cashier')), { ok: true });
   assert.throws(() => API.noteMissed(env, {}), /Type what the customer asked for/);
+});
+
+// ------------------------------------------------------------ payments, insurance, loyalty (POS.jsx finalize)
+const T = (id: string) => ({ txn: id, at: T0, uid: randomUUID });
+const paraLine = (pid: string, n: number) => [{ productId: pid, name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(n) }];
+
+test("payment methods are the pharmacy's (Settings → Payment methods); split payments settle as src/tenders.js does", async () => {
+  const { db, para, allergic } = fresh();
+  const settings = { nonCashBankId: 'bank-1' };
+  const c = ctx('manager', { settings });
+  // one non-cash method: paid in full, into the non-cash account
+  const card = recordSale(db, c, sale({ lines: paraLine(para.id, 4), payment: 'Card' })).sale;
+  assert.deepEqual([card['paid'], card['tendered'], card['bankId']], [2000, 2000, 'bank-1']);
+  // cash with change; the drawer account
+  const cash = recordSale(db, c, sale({ lines: paraLine(para.id, 3), tendered: 2000 as Minor })).sale;
+  assert.deepEqual([cash['paid'], cash['tendered'], cash['bankId']], [1500, 2000, 'cash-drawer']);
+  // split: 1000 cash + 2000 Mobile Money for 2500 due: 500 change off the cash part
+  const parts = [{ method: 'Cash', amount: 1000 }, { method: 'Mobile Money', amount: 2000 }];
+  const sp = recordSale(db, c, sale({ lines: paraLine(para.id, 5), payment: 'Split', parts })).sale;
+  const live = settleSplit([{ method: 'Cash', amount: 1000, type: 'cash', bankId: 'cash-drawer' }, { method: 'Mobile Money', amount: 2000, type: 'momo', bankId: 'bank-1' }], 2500, 0);
+  assert.deepEqual(sp['payments'], live.payments);
+  assert.deepEqual([sp['paid'], sp['tendered'], sp['payment'], sp['bankId']], [live.paid, live.tendered, 'Split', 'cash-drawer']);
+  // a split with a credit part needs a registered client; not enough given is refused in the live words
+  assert.equal(refusal(() => recordSale(db, c, sale({ lines: paraLine(para.id, 2), payment: 'Split', parts: [{ method: 'Cash', amount: 500 }, { method: 'Credit', amount: 500 }] }))).message, 'Select a registered customer for a credit sale');
+  assert.equal(refusal(() => recordSale(db, c, sale({ lines: paraLine(para.id, 2), payment: 'Split', parts: [{ method: 'Cash', amount: 500 }, { method: 'Card', amount: 100 }] }))).message, '400 still to pay');
+  const sc = recordSale(db, c, sale({ lines: paraLine(para.id, 2), payment: 'Split', parts: [{ method: 'Cash', amount: 400 }, { method: 'Credit', amount: 600 }], customerId: allergic.id })).sale;
+  assert.equal(sc['paid'], 400);
+  assert.equal(balanceOf(db, 'customer', allergic.id, 0), 600);
+  for (const s of [card, cash, sp, sc]) assert.deepEqual(await decide({ t: 'sales', id: s.id, rec: s }, null, 'manager', canOf('manager')), { ok: true });
+});
+
+test('an insured sale: the client pays the co-pay, the insurer owes the rest (src/insurance.js copayOf)', async () => {
+  const { db, para, allergic } = fresh();
+  putRecord(db, T('i'), 'insurers', { id: 'ins1', name: 'Fictional Health Cover', schemes: [{ id: 'gold', name: 'Gold', copayPct: 10, copayFixed: 0, limit: 0 }] });
+  const lines = paraLine(para.id, 10); // 5000
+  assert.equal(refusal(() => recordSale(db, ctx(), sale({ lines, insurance: { key: 'ins1|gold', memberNo: 'M-1' } }))).message, 'Choose the insured client for this sale');
+  assert.equal(refusal(() => recordSale(db, ctx(), sale({ lines, customerId: allergic.id, insurance: { key: 'ins1|gold', memberNo: ' ' } }))).message, "Enter the client's Fictional Health Cover member number");
+  const s = recordSale(db, ctx(), sale({ lines, customerId: allergic.id, insurance: { key: 'ins1|gold', memberNo: ' M-1 ' } })).sale;
+  assert.deepEqual(copayOf({ copayPct: 10 }, 5000, 0), { copay: 500, insurer: 4500 });
+  assert.deepEqual([s['total'], s['paid']], [5000, 500]);
+  assert.deepEqual(s['insurance'], { insurerId: 'ins1', insurer: 'Fictional Health Cover', schemeId: 'gold', scheme: 'Gold', memberNo: 'M-1', share: 4500 });
+  assert.deepEqual(await decide({ t: 'sales', id: s.id, rec: s }, null, 'manager', canOf('manager')), { ok: true });
+});
+
+test('loyalty: points earned and spent, a voucher used once, all as src/loyalty.js and POS.jsx', () => {
+  const { db, para, allergic } = fresh();
+  const who = { customerId: allergic.id, customerName: 'Fictional Client A' };
+  const settings = { loyalty: { on: true, spend: 1000, worth: 10, minRedeem: 100 } };
+  // 30 × 500 = 15,000: 15 points; again → 30; and so on until 120 points
+  for (let i = 0; i < 8; i++) recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 30), ...who }));
+  const last = listRecords(db, 'sales').sort((a, b) => String(a['number']).localeCompare(String(b['number']))).at(-1)!;
+  assert.deepEqual([last['pointsEarned'], last['pointsBalance']], [15, 120]);
+  // spend 100 points (worth 1,000) on a 2,000 sale: VAT base and total drop by it; 1 point earned on the 1,000 paid
+  const spent = recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 4), ...who, usePoints: 100 })).sale;
+  assert.deepEqual(spent['rewards'], { points: 100, pointsValue: 1000 });
+  assert.deepEqual([spent['total'], spent['paid'], spent['pointsEarned'], spent['pointsBalance']], [1000, 1000, 1, 21]);
+  assert.match(String(listRecords(db, 'audit').find((a) => a['action'] === 'Loyalty points spent')!['details']), /Fictional Client A, 100 points = 1,000$/);
+  // a voucher: 700 off, then used; a second use is refused in the live words
+  putRecord(db, T('v'), 'vouchers', { id: 'v1', code: 'V-ABC234', value: 700, expiry: '2027-12-31' });
+  const v = recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 2), voucherCode: 'v-abc234' })).sale;
+  assert.deepEqual([v['total'], (v['rewards'] as Record<string, unknown>)['voucherValue']], [300, 700]);
+  assert.equal(listRecords(db, 'vouchers')[0]!['usedSaleId'], v.id);
+  assert.match(refusal(() => recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 2), voucherCode: 'V-ABC234' }))).message, /^Voucher V-ABC234 was already used \(R-MAI-02-\d{6}\)\. Remove it/);
+  // more points than the client has is refused
+  refusal(() => recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 40), ...who, usePoints: 500 })));
 });

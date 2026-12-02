@@ -13,14 +13,15 @@ import { parseGs1, findByGtin } from '../../rules/gs1.js';
 import { genericKey } from '../../rules/druglabel.js';
 import { safetyCheck } from '../../rules/clinical.js';
 import { overLimit } from '../../rules/credit.js';
-import { cartSubtotal, round } from '../../rules/money.js';
-import { saleTax, categoryOf, breakdownLabel, receiptVatRows, lineMark } from '../../rules/tax.js';
+import { breakdownLabel, receiptVatRows, lineMark } from '../../rules/tax.js';
+import { maxRedeem, checkVoucher } from '../../rules/loyalty.js';
+import { SPLIT, payLabel } from '../../rules/tenders.js';
+import { priceSale } from '../../data/pricing.ts';
 import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
 
 type Product = NonNullable<ReturnType<typeof useTill>['data']>['products'][number];
 type Customer = NonNullable<ReturnType<typeof useTill>['data']>['customers'][number];
 interface Line { productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string }
-const METHODS: PaymentMethod[] = ['Cash', 'Mobile Money', 'Card', 'Bank', 'Credit'];
 const LOYAL_VISITS = 5; // POS.jsx
 const useTill = () => useQuery('till');
 
@@ -35,9 +36,13 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const [active, setActive] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
   const [discount, setDiscount] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('Cash');
+  const [method, setMethod] = useState<PaymentMethod>('');
   const [tendered, setTendered] = useState('');
-  const [paidNow, setPaidNow] = useState('');
+  const [parts, setParts] = useState<{ key: string; method: string; amount: string }[]>([]);
+  const [usePts, setUsePts] = useState(0);
+  const [voucher, setVoucher] = useState<Record<string, unknown> | null>(null);
+  const [insKey, setInsKey] = useState('');
+  const [memberNo, setMemberNo] = useState('');
   const [customerId, setCustomerId] = useState('');
   const [custQ, setCustQ] = useState('');
   const [saleId, setSaleId] = useState(() => crypto.randomUUID());
@@ -61,14 +66,34 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
 
   const d = s.decimals;
   const mm = (v: number) => toMinor(v, d);
-  // money as today's till (POS.jsx): lines rounded, discount capped, VAT per item by category, added to the price
-  const subtotal = cartSubtotal(lines, d) as number;
-  const disc = Math.max(0, Math.min(round(Number(discount) || 0, d) as number, subtotal));
-  const vat = useMemo(() => saleTax(lines.map((l) => ({ ...l, taxCategory: categoryOf(byId.get(l.productId), till?.vat ?? {}) })), { discount: disc, standardRate: till?.vat.taxRate ?? 0, decimals: d }) as { tax: number; breakdown: { category: string; rate: number; tax: number }[] },
-    [lines, byId, disc, till, d]);
-  const total = round(subtotal - disc + vat.tax, d) as number;
-  const cash = Number(tendered) || 0;
-  const change = cash - total;
+  // money and payment as today's till (POS.jsx), from the same function the data worker checks the sale with
+  const methods = till?.methods ?? [];
+  const payment = method || methods[0]?.name || 'Cash';
+  const insured = till?.schemes.find((x) => x.key === insKey) ?? null;
+  const P = useMemo(() => priceSale({
+    lines: lines.map((l) => ({ id: l.productId, price: l.price, qty: l.qty })), products: byId as ReadonlyMap<string, Record<string, unknown>>, settings: till?.settings ?? {}, decimals: d,
+    discount: Number(discount) || 0, customerId: customer?.id ?? 'walk-in', pointsBalance: customer?.points ?? 0, usePoints: usePts, voucher, scheme: insured?.scheme ?? null,
+    methods, payment, tendered, parts,
+  }), [lines, byId, till, d, discount, customer, usePts, voucher, insured, methods, payment, tendered, parts]);
+  const { subtotal, disc, vat, total, due, change } = P;
+  const ptype = P.ptype;
+  const canRedeem = maxRedeem(P.ptsBalance, subtotal - disc - P.rew.voucherValue, P.loyalty) as number;
+  const startSplit = () => {
+    const cashName = methods.find((m) => m.type === 'cash')?.name || methods[0]?.name || 'Cash';
+    const other = methods.find((m) => m.name !== cashName && m.type !== 'momo')?.name || methods.find((m) => m.name !== cashName)?.name || cashName;
+    setMethod(SPLIT);
+    setParts((p) => (p.length ? p : [{ key: crypto.randomUUID(), method: cashName, amount: '' }, { key: crypto.randomUUID(), method: other, amount: '' }]));
+  };
+  const askVoucher = async () => {
+    const code = await askText({ title: 'Voucher', message: 'Type or scan the voucher code.', confirmText: 'Use voucher', minLength: 3 });
+    if (!code) return;
+    const r = checkVoucher(till?.vouchers ?? [], code, s.today) as { ok: boolean; error?: string; voucher?: Record<string, unknown> };
+    if (!r.ok) return toast('danger', String(r.error));
+    const v = r.voucher!;
+    if (v['customerId'] && v['customerId'] !== (customer?.id ?? 'walk-in')) return toast('warn', `Voucher ${String(v['code'])} is for ${customers.find((c) => c.id === v['customerId'])?.name || 'another client'}: choose that client first`);
+    setVoucher(v);
+    toast('ok', `Voucher ${String(v['code'])}: ${fmt(Math.min(Number(v['value']) || 0, subtotal - disc))} off`);
+  };
 
   const noteMissed = (what: { productId: string | null; name: string }) => {
     void call('noteMissed', what).then(
@@ -188,18 +213,21 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const safety = useMemo(() => safetyCheck(lines.map((l) => ({ id: l.productId, name: l.name })), products, customer ?? null) as { level: string; findings: { level: string; text: string }[] }, [lines, products, customer]);
 
   const reset = () => {
-    setLines([]); setDiscount(''); setTendered(''); setPaidNow(''); setCustomerId(''); setMethod('Cash');
+    setLines([]); setDiscount(''); setTendered(''); setParts([]); setCustomerId(''); setMethod(''); setUsePts(0); setVoucher(null); setInsKey(''); setMemberNo('');
     setSaleId(crypto.randomUUID()); cdRef.current = null;
   };
 
   const checkout = async (): Promise<void> => {
     if (!lines.length) return;
-    const credit = method === 'Credit';
     const short = lines.find((l) => l.qty > (l.allowExpired ? byId.get(l.productId)?.stock ?? 0 : byId.get(l.productId)?.sellable ?? 0) + 1e-9);
     if (short) return toast('danger', `${short.name}: this sale needs ${short.qty} but only ${short.allowExpired ? byId.get(short.productId)?.stock ?? 0 : byId.get(short.productId)?.sellable ?? 0} can be sold`);
+    if (ptype === 'split' && !P.settled!.ok) return toast('danger', String(P.settled!.error));
+    const credit = P.onCredit;
     if (credit && !customer) return toast('warn', 'Select a registered customer for a credit sale');
     if (till?.clientCapture === 'required' && !customer) return toast('warn', 'Choose or add the client for this sale');
-    if (method === 'Cash' && tendered !== '' && change < 0) return toast('danger', 'Amount tendered is less than the total');
+    if (insured && !customer) return toast('warn', 'Choose the insured client for this sale');
+    if (insured && !memberNo.trim()) return toast('warn', `Enter the client's ${insured.insurer} member number`);
+    if (ptype === 'cash' && tendered !== '' && change < 0) return toast('danger', `Amount tendered is less than ${P.split ? 'the client pays' : 'the total'}`);
     const maxDisc = till?.maxDiscount;
     if (maxDisc != null && disc > 0 && subtotal > 0 && (disc / subtotal) * 100 > maxDisc + 1e-9)
       return toast('danger', `Your role may give at most ${maxDisc}% discount (${fmt(Math.floor((subtotal * maxDisc) / 100))} on this sale)`);
@@ -215,10 +243,9 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       if (!reason) return;
       safetyReason = reason;
     }
-    const paid = credit ? Math.min(total, Number(paidNow) || 0) : total;
     let creditOverReason: string | undefined;
     if (credit && customer) {
-      const over = overLimit({ limit: customer.creditLimit, owed: customer.owed, total, tendered: paid }) as { limit: number; owed: number; adds: number } | null;
+      const over = overLimit({ limit: customer.creditLimit, owed: customer.owed, total: due, tendered: ptype === 'split' ? P.settled!.paid : P.paid }) as { limit: number; owed: number; adds: number } | null;
       if (over && !till?.finance) {
         const reason = await askText({ title: 'Over the credit limit', message: `${customer.name} owes ${fmt(over.owed)}. This sale adds ${fmt(over.adds)} on credit, over the limit of ${fmt(over.limit)}. Why sell on credit anyway? The reason is recorded in the audit log and the owner is told.`, confirmText: 'Sell on credit', minLength: 3 });
         if (!reason) return;
@@ -226,7 +253,11 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       }
     }
     const r = await run(() => call('sell', {
-      id: saleId, type: wholesale ? 'wholesale' : 'retail', payment: method, paid: mm(paid), tendered: mm(method === 'Cash' && tendered !== '' ? cash : paid),
+      id: saleId, type: wholesale ? 'wholesale' : 'retail', payment,
+      ...(ptype === 'credit' ? { paid: mm(Number(tendered) || 0) } : {}), ...(ptype === 'cash' && tendered !== '' ? { tendered: mm(Number(tendered) || 0) } : {}),
+      ...(ptype === 'split' ? { parts: parts.map((p) => ({ method: p.method, amount: Number(p.amount) || 0 })) } : {}),
+      ...(P.rew.points ? { usePoints: P.rew.points } : {}), ...(voucher ? { voucherCode: String(voucher['code']) } : {}),
+      ...(insured ? { insurance: { key: insured.key, memberNo } } : {}),
       lines: lines.map((l) => ({
         productId: l.productId, name: l.name, price: mm(l.price), qty: toMicro(l.qty), cost: mm(l.cost),
         ...(l.allowExpired ? { allowExpired: { reason: l.expiredReason || 'no reason given' } } : {}), ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}),
@@ -325,21 +356,55 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
           </div>
           <div className="badges">{badges.map((b) => <Badge key={b.text} tone={b.k === 'credit' ? 'warn' : b.k === 'loyal' ? 'ok' : 'plain'}>{b.text}</Badge>)}</div>
           {customer?.allergies && !/^(none|nil|nkda|no known)/i.test(customer.allergies.trim()) && <Notice tone="danger">Allergy: {customer.allergies}</Notice>}
+          {!!till?.schemes.length && (
+            <div className="grid2">
+              <label className="field"><span>Insurance</span><select value={insKey} onChange={(e) => setInsKey(e.target.value)}>
+                <option value="">Not insured</option>{till.schemes.map((x) => <option key={x.key} value={x.key}>{x.insurer} · {String(x.scheme['name'])}</option>)}</select></label>
+              {insured && <label className="field"><span>Member number</span><input value={memberNo} onChange={(e) => setMemberNo(e.target.value)} /></label>}
+            </div>
+          )}
+          {customer && P.loyalty.on && (canRedeem > 0 || usePts > 0 || (till?.vouchers.length ?? 0) > 0) && (
+            <div className="row gap wrap">
+              {(canRedeem > 0 || usePts > 0) && <label className="field grow"><span>Use points (has {P.ptsBalance.toLocaleString()}, up to {canRedeem.toLocaleString()})</span>
+                <input inputMode="numeric" value={usePts || ''} onChange={(e) => setUsePts(Math.max(0, Math.min(canRedeem, Math.floor(Number(e.target.value) || 0))))} placeholder="0" /></label>}
+            </div>
+          )}
+          {(till?.vouchers.length ?? 0) > 0 && (voucher
+            ? <p className="row between">Voucher {String(voucher['code'])} <button className="ghost sm" onClick={() => setVoucher(null)}>Remove</button></p>
+            : <button className="ghost sm" onClick={() => void askVoucher()}>Voucher…</button>)}
           <dl className="sums">
             <dt>Subtotal</dt><dd>{fmt(subtotal)}</dd>
             {can('pos.discount') && <><dt><label htmlFor="disc">Discount{till?.maxDiscount != null ? ` (up to ${till.maxDiscount}%)` : ''}</label></dt><dd><input id="disc" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></dd></>}
-            {vat.tax > 0 && vat.breakdown.filter((r) => r.tax).map((r) => <Fragment key={r.category}><dt>{breakdownLabel(r) as string}</dt><dd>{fmt(r.tax)}</dd></Fragment>)}
+            {P.rew.pointsValue > 0 && <><dt>Points ({P.rew.points})</dt><dd>−{fmt(P.rew.pointsValue)}</dd></>}
+            {P.rew.voucherValue > 0 && <><dt>Voucher</dt><dd>−{fmt(P.rew.voucherValue)}</dd></>}
+            {vat.tax > 0 && vat.breakdown.filter((r) => Number(r['tax'])).map((r) => <Fragment key={String(r['category'])}><dt>{breakdownLabel(r) as string}</dt><dd>{fmt(Number(r['tax']))}</dd></Fragment>)}
             <dt className="total">Total</dt><dd className="total">{fmt(total, true)}</dd>
+            {P.split && <><dt>{insured?.insurer} pays</dt><dd>{fmt(P.split.insurer)}</dd><dt><b>The client pays</b></dt><dd><b>{fmt(due, true)}</b></dd></>}
           </dl>
           <fieldset className="methods"><legend>Paid by</legend>
-            {METHODS.map((m) => <label key={m} className={'chipbtn' + (m === method ? ' on' : '')}><input type="radio" name="pay" checked={m === method} onChange={() => setMethod(m)} /> {m}</label>)}
+            {methods.map((m) => <label key={m.name} className={'chipbtn' + (m.name === payment ? ' on' : '')}><input type="radio" name="pay" checked={m.name === payment} onChange={() => setMethod(m.name)} /> {m.name}</label>)}
+            <label className={'chipbtn' + (payment === SPLIT ? ' on' : '')}><input type="radio" name="pay" checked={payment === SPLIT} onChange={startSplit} /> Split</label>
           </fieldset>
-          {method === 'Cash' && (
-            <label className="field"><span>Cash given</span><input inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} placeholder={fmt(total)} /></label>
+          {ptype === 'cash' && (
+            <label className="field"><span>Cash given</span><input inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} placeholder={fmt(due)} /></label>
           )}
-          {method === 'Cash' && tendered !== '' && change > 0 && <p className="change">Change: <b>{fmt(change, true)}</b></p>}
-          {method === 'Credit' && (
-            <label className="field"><span>Paid now (the rest goes on the client’s account)</span><input inputMode="decimal" value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder="0" /></label>
+          {ptype === 'cash' && tendered !== '' && change > 0 && <p className="change">Change: <b>{fmt(change, true)}</b></p>}
+          {ptype === 'credit' && (
+            <label className="field"><span>Paid now (the rest goes on the client’s account)</span><input inputMode="decimal" value={tendered} onChange={(e) => setTendered(e.target.value)} placeholder="0" /></label>
+          )}
+          {ptype === 'split' && (
+            <div className="stack" aria-label="Split payment">
+              {parts.map((p, i) => (
+                <div key={p.key} className="split-row">
+                  <select aria-label={`Part ${i + 1}: method`} value={p.method} onChange={(e) => setParts(parts.map((x) => (x.key === p.key ? { ...x, method: e.target.value } : x)))}>
+                    {methods.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}</select>
+                  <input aria-label={`Part ${i + 1}: amount`} inputMode="decimal" value={p.amount} onChange={(e) => setParts(parts.map((x) => (x.key === p.key ? { ...x, amount: e.target.value } : x)))} placeholder="0" />
+                  {parts.length > 2 && <button className="icon-btn sm" aria-label={`Remove part ${i + 1}`} onClick={() => setParts(parts.filter((x) => x.key !== p.key))}><X size={14} /></button>}
+                </div>
+              ))}
+              <button className="ghost sm" onClick={() => setParts([...parts, { key: crypto.randomUUID(), method: methods[0]?.name ?? 'Cash', amount: '' }])}><Plus size={14} aria-hidden /> Another part</button>
+              {P.settled && (P.settled.ok ? (P.settled.change > 0 ? <p className="change">Change: <b>{fmt(P.settled.change, true)}</b></p> : null) : <p className="muted">{String(P.settled.error).replace(/^(\d)/, (x) => x)}</p>)}
+            </div>
           )}
           <button className="primary big-btn" onClick={() => void checkout()} disabled={busy || !lines.length}>{busy ? 'Saving…' : <>Complete sale <kbd>F9</kbd></>}</button>
           {till?.lastSaleId && <button className="ghost sm" onClick={() => setReceiptId(till.lastSaleId)}><Printer size={14} aria-hidden /> Reprint the last receipt</button>}
@@ -414,8 +479,10 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
       {!!n('discount') && <div className="row between"><span>Discount</span><span>−{fmt(Math.abs(n('discount')))}</span></div>}
       {(receiptVatRows(sale, (v: number) => fmt(v)) as [string, string][]).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
       <div className="row between tot"><span>Total</span><span>{fmt(n('total'), true)}</span></div>
-      <div className="row between"><span>{sale['returnOf'] ? 'Paid back' : 'Paid'} ({String(sale['payment'])})</span><span>{fmt(Math.abs(n('paid')))}</span></div>
-      {sale['payment'] === 'Cash' && n('tendered') > n('paid') && <div className="row between"><span>Cash given · change</span><span>{fmt(n('tendered'))} · {fmt(n('tendered') - n('paid'))}</span></div>}
+      {!!sale['insurance'] && <div className="row between"><span>{String((sale['insurance'] as Rec)['insurer'])} ({String((sale['insurance'] as Rec)['memberNo'])})</span><span>{fmt(Number((sale['insurance'] as Rec)['share']) || 0)}</span></div>}
+      <div className="row between"><span>{sale['returnOf'] ? 'Paid back' : 'Paid'} ({payLabel(sale) as string})</span><span>{fmt(Math.abs(n('paid')))}</span></div>
+      {Array.isArray(sale['payments']) && (sale['payments'] as { method: string; amount: number }[]).map((p, k) => <div key={k} className="row between small"><span>· {p.method}</span><span>{fmt(p.amount)}</span></div>)}
+      {(sale['payment'] === 'Cash' || Array.isArray(sale['payments'])) && n('tendered') > n('paid') && <div className="row between"><span>Cash given · change</span><span>{fmt(n('tendered'))} · {fmt(n('tendered') - n('paid'))}</span></div>}
       {n('total') - n('paid') > 0 && <div className="row between"><span>On account</span><span>{fmt(n('total') - n('paid'))}</span></div>}
       <hr />
       <div className="c small">{String(settings['receiptFooter'] ?? '')}</div>

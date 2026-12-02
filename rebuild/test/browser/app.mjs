@@ -125,6 +125,21 @@ await d.getByRole('button', { name: 'Cancel' }).click();
 check((await d.$$('.cart tbody tr')).length === 1, 'cancelled at the reason: nothing recorded, the basket stays');
 await d.getByRole('button', { name: `Remove Amoxicillin 500mg` }).click();
 await d.getByRole('button', { name: 'Back to walk-in customer' }).click();
+// payment methods are the pharmacy's; Split pays one sale several ways (src/tenders.js), change only from cash
+check((await d.$$eval('.methods label', (ls) => ls.map((l) => l.textContent.trim()))).join('|') === 'Cash|Mobile Money|Card|Bank Transfer|Insurance|Credit|Split', 'the payment methods are today\'s defaults, plus Split');
+await d.fill('.search input', 'paracet');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.fill('input[aria-label="Quantity of Paracetamol 500mg"]', '20');
+await d.locator('.methods label', { hasText: 'Split' }).click();
+await d.fill('[aria-label="Part 1: amount"]', '1000');
+await d.fill('[aria-label="Part 2: amount"]', '500');
+check((await d.textContent('[aria-label="Split payment"]')).includes('500 still to pay'), 'a split short of the total says what is still to pay');
+await d.fill('[aria-label="Part 1: amount"]', '2000');
+check((await d.textContent('[aria-label="Split payment"]')).includes('Change: UGX 500'), 'cash over the rest gives change');
+await d.screenshot({ path: `${out}/02d-pos-split.png` });
+await d.getByRole('button', { name: 'Remove Paracetamol 500mg' }).click();
+await d.locator('.methods label', { hasText: 'Cash' }).click();
 // the sale is still there after closing and opening the app (OPFS)
 await d.reload();
 await signIn(d, 'Ann Namuli');

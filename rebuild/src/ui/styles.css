@@ -289,3 +289,5 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .cust-find ul { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .cust-find li button { width: 100%; text-align: left; padding: 8px 10px; background: none; border: 0; }
 .cust-find li button:hover { background: var(--surface-2); }
+.split-row { display: flex; gap: 8px; align-items: center; }
+.split-row select, .split-row input { flex: 1 1 0; min-width: 0; width: auto; }

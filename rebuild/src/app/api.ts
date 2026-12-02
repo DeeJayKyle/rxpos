@@ -7,6 +7,9 @@
 
 import { rolesOf, permissionsOf, maxDiscountOf } from '../rules/access.js';
 import { missedNote } from '../rules/missed.js';
+import { pointsEntries, voucherState } from '../rules/loyalty.js';
+import { schemeChoices } from '../rules/insurance.js';
+import { methodsOf } from '../data/pricing.ts';
 import type { Sql } from '../data/sql.ts';
 import { getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
 import { recordSale, type SaleCtx, type SaleInput } from '../data/sale.ts';
@@ -50,12 +53,11 @@ function ctxOf(env: Env): SaleCtx {
   const user = getRecord(env.db, 'users', s.userId);
   if (!user || user['disabled'] || user['active'] === false) throw new NotSignedIn('This staff account is no longer active.');
   const set = settingsOf(env.db);
-  const rate = num(set['taxRate']);
   return {
     user: { id: user.id, name: String(user['name']), role: roleOf(env.db, String(user['role'])) },
     maxDiscountPct: maxDiscountOf({ roles: listRecords(env.db, 'roles') }, String(user['role'])) as number | null,
     branchId: s.branchId, till: s.till, decimals: num(set['decimals']),
-    vat: { taxRate: rate, defaultTaxCategory: set['defaultTaxCategory'] },
+    settings: set,
     today: env.today(), now: env.now(), uid: env.uid,
   };
 }
@@ -201,11 +203,16 @@ export const api = {
       owed: ops.balanceOf(env.db, 'customer', x.id, d) / 10 ** d,
       // POS.jsx custBadges: every sale of theirs not refunded
       visits: sales.filter((s) => s['customerId'] === x.id && s['status'] !== 'refunded').length,
+      // store.jsx customerPoints
+      points: sales.filter((s) => s['customerId'] === x.id).flatMap((s) => pointsEntries(s) as { amount: number }[]).reduce((a, e) => a + e.amount, 0),
     })).sort((a, b) => a.name.localeCompare(b.name));
     const mine = sales.filter((s) => (String(s['branchId'] || 'main')) === (c.branchId || 'main'));
     const last = mine.reduce<Rec | null>((b, x) => (!b || String(x['date']) > String(b['date']) ? x : b), null);
     return {
-      products, customers, vat: { taxRate: num(set['taxRate']), defaultTaxCategory: String(set['defaultTaxCategory'] ?? '') }, clientCapture: String(set['clientCapture'] || 'optional'), maxDiscount: c.maxDiscountPct ?? null,
+      products, customers, settings: set, methods: methodsOf(set),
+      schemes: (schemeChoices(listRecords(env.db, 'insurers')) as { key: string; insurer: Rec; scheme: Rec }[]).map((x) => ({ key: x.key, insurer: String(x.insurer['name']), scheme: x.scheme })),
+      vouchers: listRecords(env.db, 'vouchers').filter((v) => !v['deleted'] && voucherState(v, c.today) === 'active'),
+      clientCapture: String(set['clientCapture'] || 'optional'), maxDiscount: c.maxDiscountPct ?? null,
       finance: can(c.user.role, 'finance'), branchName: String(getRecord(env.db, 'branches', c.branchId)?.['name'] ?? ''), lastSaleId: last?.id ?? null,
     };
   },

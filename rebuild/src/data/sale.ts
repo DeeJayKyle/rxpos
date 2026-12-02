@@ -17,8 +17,11 @@ import { can, type Role } from '../domain/permissions.ts';
 // today's rules, unchanged (src/rules/README.md)
 import { safetyCheck } from '../rules/clinical.js';
 import { overLimit } from '../rules/credit.js';
-import { cartSubtotal, round } from '../rules/money.js';
-import { saleTax, categoryOf } from '../rules/tax.js';
+import { formatMoney } from '../rules/money.js';
+import { schemeChoices } from '../rules/insurance.js';
+import { checkVoucher, pointsEntries } from '../rules/loyalty.js';
+import { SPLIT } from '../rules/tenders.js';
+import { priceSale, methodsOf, type PayMethod } from './pricing.ts';
 import { balanceOf } from './ops.ts';
 
 export interface SaleLine {
@@ -37,7 +40,8 @@ export interface SaleLine {
 /** Controlled drugs register details (POS.jsx cdForm): asked once per sale that has a controlled medicine */
 export interface ControlledDetails { patient: string; idNo: string; prescriber: string; prescriberReg: string; rxNo: string }
 
-export type PaymentMethod = 'Cash' | 'Mobile Money' | 'Card' | 'Bank' | 'Credit';
+/** A payment method's name from Settings → Payment methods (src/store.jsx DEFAULT_PAYMENT_METHODS), or 'Split' */
+export type PaymentMethod = string;
 
 export interface SaleInput {
   /** made by the till when the basket opens; the same id again is the same sale */
@@ -46,8 +50,18 @@ export interface SaleInput {
   lines: readonly SaleLine[];
   discount?: Minor;
   payment: PaymentMethod;
-  paid: Minor;
+  /** a credit sale: what is paid now (the rest goes on the client's account). Otherwise worked out (the amount due). */
+  paid?: Minor;
+  /** cash: what the client gave (absent: the exact amount) */
   tendered?: Minor;
+  /** a split payment: the parts as typed, in the currency (src/tenders.js settleSplit) */
+  parts?: { method: string; amount: number; ref?: string }[];
+  /** loyalty points to spend (src/loyalty.js), and a voucher by its code */
+  usePoints?: number;
+  voucherCode?: string;
+  /** an insured sale: the scheme ('insurerId|schemeId', src/insurance.js schemeChoices) and the member number */
+  insurance?: { key: string; memberNo: string };
+  proformaId?: string;
   customerId?: string;
   customerName?: string;
   controlled?: ControlledDetails;
@@ -63,8 +77,8 @@ export interface SaleCtx {
   /** this device's till number from the cloud; without one a sale cannot be numbered (the rebuild never guesses) */
   till: number;
   decimals: number;
-  /** the pharmacy's VAT settings (settings.taxRate %, settings.defaultTaxCategory) for src/tax.js */
-  vat?: { taxRate?: unknown; defaultTaxCategory?: unknown };
+  /** the pharmacy's settings record (VAT, loyalty, payment methods, accounts, currency); absent in old tests: none */
+  settings?: Record<string, unknown>;
   /** YYYY-MM-DD in the pharmacy's time zone, for expiry */
   today: string;
   now: string;
@@ -123,36 +137,57 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if (l.price < 0) throw new SaleRefused(`${l.name}: the price cannot be negative.`);
     if (l.allowExpired && !l.allowExpired.reason.trim()) throw new SaleRefused(`${l.name}: selling expired stock needs a reason.`);
   }
+  if ((input.discount ?? 0) < 0) throw new SaleRefused('The discount must be between 0 and the subtotal.');
 
   return transaction(db, () => {
     const existing = getRecord(db, 'sales', input.id);
     if (existing) return { sale: existing, duplicate: true };
 
     const w: WriteCtx = { txn: ctx.uid(), at: ctx.now, uid: ctx.uid };
-    // money as today's till works it out (src/pages/POS.jsx with src/money.js and src/tax.js, unchanged): each line
-    // rounded, the discount capped at the subtotal, VAT per item by each medicine's tax category, added to the price
-    const d0 = ctx.decimals, f = 10 ** d0;
+    const settings = ctx.settings ?? {};
+    const d = ctx.decimals, f = 10 ** d;
+    const fmt = (n: number) => formatMoney(n, { currency: String(settings['currency'] ?? ''), decimals: d, locale: String(settings['locale'] || 'en-UG') }) as string;
+    // what the till says, checked against what this device holds: the medicines, the client, the scheme, the voucher
     const products = input.lines.map((l) => getRecord(db, 'products', l.productId));
-    const wire = input.lines.map((l, k) => ({ price: l.price / f, qty: l.qty / 1e6, ...(l.discount ? { discount: l.discount / f } : {}), taxCategory: categoryOf(products[k], ctx.vat ?? {}) as string }));
-    const subMajor = cartSubtotal(wire, d0) as number;
-    const askedDisc = (input.discount ?? 0) / f;
-    if (askedDisc < 0) throw new SaleRefused('The discount must be between 0 and the subtotal.');
-    const discMajor = Math.max(0, Math.min(round(askedDisc, d0) as number, subMajor));
-    const vat = saleTax(wire, { discount: discMajor, standardRate: Number(ctx.vat?.taxRate) || 0, decimals: d0 }) as { lines: { taxCategory: string; tax: number }[]; tax: number; breakdown: Rec[] };
-    const totalMajor = round(subMajor - discMajor + vat.tax, d0) as number;
-    const subtotal = toMinorN(subMajor, d0), discount = toMinorN(discMajor, d0), tax = toMinorN(vat.tax, d0), total = toMinorN(totalMajor, d0);
-    if (discount > 0 && !can(ctx.user.role, 'pos.discount')) throw new SaleRefused(`${ctx.user.name} may not give discounts.`);
-    // step 20: the role's discount ceiling (POS.jsx checkout, same rule and words)
-    const maxDisc = ctx.maxDiscountPct;
-    if (maxDisc != null && discMajor > 0 && subMajor > 0 && (discMajor / subMajor) * 100 > maxDisc + 1e-9) {
-      throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${toMajorText(toMinorN(Math.floor((subMajor * maxDisc) / 100), d0), d0)} on this sale)`);
+    const customerId = input.customerId || 'walk-in';
+    const customer = customerId !== 'walk-in' ? getRecord(db, 'customers', customerId) : undefined;
+    const customerName = String(customer?.['name'] ?? input.customerName ?? 'Walk-in Customer');
+    const methods = methodsOf(settings);
+    if (input.payment !== SPLIT && !methods.some((m) => m.name === input.payment)) throw new SaleRefused(`${input.payment} is not one of this pharmacy's payment methods.`);
+    let insured: { insurer: Rec; scheme: Rec } | null = null;
+    if (input.insurance?.key) {
+      const choice = (schemeChoices(listRecords(db, 'insurers')) as { key: string; insurer: Rec; scheme: Rec }[]).find((c) => c.key === input.insurance!.key);
+      if (!choice) throw new SaleRefused('That insurance scheme is not on this device (or was archived).');
+      insured = choice;
     }
-    if (input.paid < 0 || input.paid > total) throw new SaleRefused('The amount paid must be between 0 and the total.');
-    if (input.paid < total && input.payment !== 'Credit') throw new SaleRefused('Only a credit sale may be paid less than its total.');
+    let voucher: Rec | null = null;
+    if (input.voucherCode) {
+      const r = checkVoucher(listRecords(db, 'vouchers'), input.voucherCode, ctx.today) as { ok: boolean; error?: string; voucher?: Rec };
+      if (!r.ok) throw new SaleRefused(`${String(r.error)}. Remove it from the sale and charge again.`);
+      if (r.voucher!['customerId'] && r.voucher!['customerId'] !== customerId) throw new SaleRefused(`Voucher ${String(r.voucher!['code'])} is for ${String(getRecord(db, 'customers', String(r.voucher!['customerId']))?.['name'] ?? 'another client')}: choose that client first`);
+      voucher = r.voucher!;
+    }
+    const pointsBalance = customer ? listRecords(db, 'sales').filter((x) => x['customerId'] === customer.id).flatMap((x) => pointsEntries(x) as { amount: number }[]).reduce((a, e) => a + e.amount, 0) : 0;
+    const P = priceSale({
+      lines: input.lines.map((l) => ({ id: l.productId, price: l.price / f, qty: l.qty / 1e6, ...(l.discount ? { discount: l.discount / f } : {}) })),
+      products: new Map(input.lines.map((l, k) => [l.productId, products[k]])), settings, decimals: d, discount: (input.discount ?? 0) / f,
+      customerId, pointsBalance, usePoints: Math.max(0, Math.floor(input.usePoints ?? 0)), voucher, scheme: insured?.scheme ?? null, methods,
+      payment: input.payment, tendered: input.payment === SPLIT ? '' : typeOfMethod(methods, input.payment) === 'credit' ? (input.paid ?? 0) / f : input.tendered !== undefined ? input.tendered / f : '',
+      parts: (input.parts ?? []).map((p) => ({ method: p.method, amount: p.amount, ...(p.ref ? { ref: p.ref } : {}) })),
+    });
+    if ((input.usePoints ?? 0) > 0 && P.rew.points < Math.floor(input.usePoints ?? 0)) throw new SaleRefused(`${customerName} has ${P.ptsBalance} points: fewer than the ${Math.floor(input.usePoints ?? 0)} asked for.`);
 
-    // the medicines as recorded (read above), not as the till says: controlled, Rx, generic, for the checks below
-    const customer = input.customerId ? getRecord(db, 'customers', input.customerId) : undefined;
-    if (input.payment === 'Credit' && (!input.customerId || input.customerId === 'walk-in')) throw new SaleRefused('Select a registered customer for a credit sale');
+    // checkout's checks, in today's order and words (POS.jsx checkout)
+    if (P.ptype === 'split' && !P.settled!.ok) throw new SaleRefused(String(P.settled!.error));
+    if (P.onCredit && customerId === 'walk-in') throw new SaleRefused('Select a registered customer for a credit sale');
+    if (settings['clientCapture'] === 'required' && customerId === 'walk-in') throw new SaleRefused('Choose or add the client for this sale');
+    if (insured && customerId === 'walk-in') throw new SaleRefused('Choose the insured client for this sale');
+    if (insured && !input.insurance!.memberNo.trim()) throw new SaleRefused(`Enter the client's ${String(insured.insurer['name'])} member number`);
+    if (P.ptype === 'cash' && input.tendered !== undefined && P.change < 0) throw new SaleRefused(`Amount tendered is less than ${P.split ? 'the client pays' : 'the total'}`);
+    if (P.disc > 0 && !can(ctx.user.role, 'pos.discount')) throw new SaleRefused(`${ctx.user.name} may not give discounts.`);
+    const maxDisc = ctx.maxDiscountPct;
+    if (maxDisc != null && P.disc > 0 && P.subtotal > 0 && !input.proformaId && (P.disc / P.subtotal) * 100 > maxDisc + 1e-9)
+      throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${fmt(Math.floor((P.subtotal * maxDisc) / 100))} on this sale)`);
     const cdLines = input.lines.filter((_, k) => !!products[k]?.['controlled']);
     let controlled: ControlledDetails | undefined;
     if (cdLines.length) {
@@ -163,24 +198,23 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       }
       controlled = { patient: t(c.patient), idNo: t(c.idNo), prescriber: t(c.prescriber), prescriberReg: t(c.prescriberReg), rxNo: t(c.rxNo) };
     }
-    // clinical safety (src/clinical.js, unchanged): a major finding needs the pharmacist's reason
+    // clinical safety (src/clinical.js): a major finding needs the pharmacist's reason
     const safety = safetyCheck(input.lines.map((l, k) => ({ id: l.productId, name: l.name, ...(products[k] ?? {}) })), products.filter(Boolean), customer ?? null) as { level: string; findings: { level: string; text: string }[] };
-    const majors = safety.findings.filter((f) => f.level === 'major').map((f) => f.text);
+    const majors = safety.findings.filter((x) => x.level === 'major').map((x) => x.text);
     if (majors.length && (input.safetyReason ?? '').trim().length < 3) throw new SaleRefused(majors.join('\n'), 'safetyReason');
-    // credit limit (src/credit.js, unchanged): over it, Finance goes on, anyone else gives a reason
+    // credit limit (src/credit.js): over it, Finance goes on, anyone else gives a reason
     let creditOver: { limit: number; owed: number; adds: number; finance?: true; reason?: string } | undefined;
-    if (input.payment === 'Credit' && customer) { // the limit is the client's record's (none on this device: no limit, as live)
-      const d0 = ctx.decimals;
-      const over = overLimit({ limit: customer['creditLimit'], owed: balanceOf(db, 'customer', customer.id, d0) / 10 ** d0, total: major_(total, d0), tendered: major_(input.paid, d0) }) as { limit: number; owed: number; adds: number } | null;
+    if (P.onCredit && customer) {
+      const over = overLimit({ limit: customer['creditLimit'], owed: balanceOf(db, 'customer', customer.id, d) / f, total: P.due, tendered: P.ptype === 'split' ? P.settled!.paid : P.paid }) as { limit: number; owed: number; adds: number } | null;
       if (over && can(ctx.user.role, 'finance')) creditOver = { ...over, finance: true };
       else if (over) {
         const reason = (input.creditOverReason ?? '').trim();
-        if (reason.length < 3) throw new SaleRefused(`${String(customer['name'])} owes ${toMajorText(toMinorN(over.owed, d0), d0)}. This sale adds ${toMajorText(toMinorN(over.adds, d0), d0)} on credit, over the limit of ${toMajorText(toMinorN(over.limit, d0), d0)}. Why sell on credit anyway? The reason is recorded in the audit log and the owner is told.`, 'creditOverReason');
+        if (reason.length < 3) throw new SaleRefused(`${customerName} owes ${fmt(over.owed)}. This sale adds ${fmt(over.adds)} on credit, over the limit of ${fmt(over.limit)}. Why sell on credit anyway? The reason is recorded in the audit log and the owner is told.`, 'creditOverReason');
         creditOver = { ...over, reason };
       }
     }
 
-    // stock: first expiry first out, across lines of the same medicine (a used-map like POS.jsx `take`)
+    // stock: first expiry first out, across lines of the same medicine (POS.jsx finalize `take`)
     const used = new Map<string, number>();
     const allocs: Allocation[][] = input.lines.map((l) => {
       const all = batchesOf(db, l.productId, ctx.branchId);
@@ -192,43 +226,49 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     });
 
     const number = nextNumber(db, w, ctx.till, getRecord(db, 'branches', ctx.branchId));
-    const d = ctx.decimals;
     const items = input.lines.map((l, k) => ({
-      id: l.productId, name: l.name, price: major(l.price, d), qty: l.qty / 1e6,
-      ...(l.cost !== undefined ? { cost: major(l.cost, d) } : {}),
-      ...(l.discount ? { discount: major(l.discount, d) } : {}),
+      taxCategory: P.vat.lines[k]!.taxCategory, tax: P.vat.lines[k]!.tax,
+      id: l.productId, name: l.name, price: l.price / f, ...(l.cost !== undefined ? { cost: l.cost / f } : {}), qty: l.qty / 1e6,
+      ...(l.discount ? { discount: l.discount / f } : {}),
       ...(products[k]?.['controlled'] ? { controlled: true } : {}),
-      taxCategory: vat.lines[k]!.taxCategory, tax: vat.lines[k]!.tax,
       alloc: (allocs[k] ?? []).map((a) => ({ batchId: a.batchId, qty: a.qty / 1e6, batch: a.batch, expiry: a.expiry })),
     }));
+    const rew = P.rew;
     const sale = putRecord(db, w, 'sales', {
-      id: input.id, number, date: ctx.now, type: input.type, branchId: ctx.branchId, items,
-      subtotal: major(subtotal, d), discount: major(discount, d), tax: major(tax, d), total: major(total, d),
-      payment: input.payment, paid: major(input.paid, d), tendered: major(input.tendered ?? input.paid, d),
-      customerId: input.customerId || 'walk-in', customerName: input.customerName ?? 'Walk-in Customer',
-      cashier: ctx.user.name, createdBy: ctx.user.id, status: 'completed',
-      taxRate: Number(ctx.vat?.taxRate) || 0, taxBreakdown: vat.breakdown,
-      bankId: 'cash-drawer', // src/finance.js CASH: cash and credit go to the till drawer; other accounts follow with Finance parity
-      ...(controlled ? { controlled } : {}),
-      ...(input.lines.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),
+      id: input.id, number, date: ctx.now, type: input.type, branchId: ctx.branchId,
+      items, subtotal: P.subtotal, discount: P.disc, tax: P.tax, taxRate: Number(settings['taxRate']) || 0, taxBreakdown: P.vat.breakdown, total: P.total, payment: input.payment, paid: P.paid,
+      tendered: P.tendered, ...P.pay,
+      customerId, customerName, cashier: ctx.user.name, createdBy: ctx.user.id, status: 'completed',
+      ...(input.proformaId ? { proformaId: input.proformaId } : {}), ...(controlled ? { controlled } : {}), ...(input.lines.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),
+      ...(P.split && insured ? { insurance: { insurerId: insured.insurer.id, insurer: insured.insurer['name'], schemeId: insured.scheme.id, scheme: insured.scheme['name'], memberNo: input.insurance!.memberNo.trim(), share: P.split.insurer } } : {}),
       ...(creditOver ? { creditOver } : {}),
+      ...(rew.total > 0 ? { rewards: { ...(rew.points ? { points: rew.points, pointsValue: rew.pointsValue } : {}), ...(voucher && rew.voucherValue ? { voucherId: voucher.id, voucherCode: voucher['code'], voucherValue: rew.voucherValue } : {}) } } : {}),
+      ...(P.earns > 0 ? { pointsEarned: P.earns } : {}), ...(P.isMember && P.loyalty.on && (P.earns || rew.points || P.ptsBalance) ? { pointsBalance: P.ptsBalance - rew.points + P.earns } : {}),
     });
 
+    if (voucher && rew.voucherValue) putRecord(db, w, 'vouchers', { ...voucher, usedAt: sale['date'], usedSaleId: sale.id, usedNumber: number, usedBy: ctx.user.name });
     input.lines.forEach((l, k) => {
       for (const a of allocs[k] ?? []) {
         putMovement(db, w, { productId: l.productId, batchId: a.batchId, branchId: ctx.branchId, qty: -a.qty as Micro, type: 'Sale', ref: number, user: ctx.user.name });
       }
     });
+    if (input.proformaId) {
+      const pf = getRecord(db, 'proformas', input.proformaId);
+      if (pf) putRecord(db, w, 'proformas', { ...pf, status: 'Converted', saleNumber: number });
+    }
 
     const audit = (action: string, details: string) => putRecord(db, w, 'audit', {
       id: ctx.uid(), date: ctx.now, user: ctx.user.name, userId: ctx.user.id, action, details, branchId: ctx.branchId,
     });
-    if (discount > 0) audit('Discount given', `${number}: ${toMajorText(discount, d)}`);
-    if (creditOver) audit('Credit limit exceeded', `${number}: ${String(sale['customerName'])} owed ${toMajorText(toMinorN(creditOver.owed, d), d)}, + ${toMajorText(toMinorN(creditOver.adds, d), d)} on credit, limit ${toMajorText(toMinorN(creditOver.limit, d), d)}${creditOver.reason ? ' · ' + creditOver.reason : ''}`);
+    if (P.disc > 0) audit('Discount given', `${number}: ${fmt(P.disc)}`);
+    if (rew.points) audit('Loyalty points spent', `${number}: ${customerName}, ${rew.points} points = ${fmt(rew.pointsValue)}`);
+    if (voucher && rew.voucherValue) audit('Voucher used', `${number}: ${String(voucher['code'])}, ${fmt(rew.voucherValue)}`);
+    if (creditOver) audit('Credit limit exceeded', `${number}: ${customerName} owed ${fmt(creditOver.owed)}, + ${fmt(creditOver.adds)} on credit, limit ${fmt(creditOver.limit)}${creditOver.reason ? ' · ' + creditOver.reason : ''}`);
     const expired = input.lines.filter((l) => l.allowExpired);
-    if (expired.length) audit('Expired stock sold', `${number}: ${expired.map((l) => `${l.name} (${l.allowExpired?.reason})`).join('; ')}`);
-
+    if (expired.length) audit('Expired stock sold', `${number}: ${expired.map((l) => `${l.name} (${l.allowExpired?.reason || 'no reason given'})`).join('; ')}`);
     if (majors.length) audit('Clinical warning overridden', `${number}: ${majors.join('; ')} · ${(input.safetyReason ?? '').trim()}`);
     return { sale, duplicate: false };
   });
 }
+
+const typeOfMethod = (methods: readonly PayMethod[], name: string) => methods.find((m) => m.name === name)?.type || 'other';
