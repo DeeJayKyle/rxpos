@@ -9,6 +9,7 @@ import { rolesOf, permissionsOf, maxDiscountOf } from '../rules/access.js';
 import { missedNote } from '../rules/missed.js';
 import { pointsEntries, voucherState } from '../rules/loyalty.js';
 import { schemeChoices } from '../rules/insurance.js';
+import { packsOf } from '../rules/packs.js';
 import { methodsOf } from '../data/pricing.ts';
 import type { Sql } from '../data/sql.ts';
 import { deleteRecord, getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
@@ -194,7 +195,11 @@ export const api = {
       return {
         ...p, id: p.id, name: String(p['name']), generic: String(p['generic'] ?? ''), category: String(p['category'] ?? ''), unit: String(p['unit'] ?? ''),
         barcode: String(p['barcode'] ?? ''), price: num(p['price']), wholesale: num(p['wholesale']) || num(p['price']), cost: num(p['cost']),
-        rx: !!p['rx'], controlled: !!p['controlled'], stock, sellable, batches, low: stock > 0 && reorder > 0 && stock <= reorder,
+        rx: !!p['rx'], controlled: !!p['controlled'],
+        // its selling units (src/packs.js): which packs, the one a line starts on, and whether single units are sold
+        packs: (packsOf(p) as { name: string; size: number; price?: number | null; wholesale?: number }[]).map((k) => ({ ...k, size: Number(k.size) })),
+        sellAs: p['sellAs'] as string | null | undefined, loose: p['loose'] as boolean | undefined,
+        stock, sellable, batches, low: stock > 0 && reorder > 0 && stock <= reorder,
         nextExpiry: next, level: next ? expiryLevel(next, c.today) : '',
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
@@ -398,6 +403,7 @@ export const api = {
   closeShift: (env: Env, counted: Minor, note?: string) => ops.closeShift(env.db, ctxOf(env), counted, note),
   addExpense: (env: Env, e: Parameters<typeof ops.addExpense>[2]) => ops.addExpense(env.db, ctxOf(env), e),
   saveProduct: (env: Env, p: ops.ProductInput) => ops.saveProduct(env.db, ctxOf(env), p),
+  saveSellingUnits: (env: Env, productId: string, x: { packs: ops.SellingUnitInput[]; sellAs: string | null; loose: boolean }) => ops.saveSellingUnits(env.db, ctxOf(env), productId, x),
   saveParty: (env: Env, t: 'customers' | 'suppliers', p: Parameters<typeof ops.saveParty>[3]) => ops.saveParty(env.db, ctxOf(env), t, p),
   reorder(env: Env, coverDays = 30) {
     const c = ctxOf(env);
@@ -436,4 +442,4 @@ export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveSellingUnits', 'saveParty'];

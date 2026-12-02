@@ -35,6 +35,9 @@ export interface SaleLine {
   allowExpired?: { reason: string };
   /** the batch a GS1 scan named: taken first when it is in stock (src/fefo.js preferFirst) */
   preferBatch?: string;
+  /** sold by a pack (strip, box… src/packs.js): qty stays in stock units, a whole number of packs, and `price` stays
+   *  the unit price (the pack's ÷ its size); the item records the pack as today's till does (POS.jsx finalize) */
+  pack?: { name: string; size: number };
 }
 
 /** Controlled drugs register details (POS.jsx cdForm): asked once per sale that has a controlled medicine */
@@ -136,6 +139,11 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if (!(l.qty > 0)) throw new SaleRefused(`${l.name}: the quantity must be more than 0.`);
     if (l.price < 0) throw new SaleRefused(`${l.name}: the price cannot be negative.`);
     if (l.allowExpired && !l.allowExpired.reason.trim()) throw new SaleRefused(`${l.name}: selling expired stock needs a reason.`);
+    if (l.pack) {
+      const size = Number(l.pack.size);
+      if (!String(l.pack.name ?? '').trim() || !Number.isInteger(size) || size < 2) throw new SaleRefused(`${l.name}: a pack holds 2 or more units.`);
+      if ((l.qty / 1e6) % size !== 0) throw new SaleRefused(`${l.name}: sold by the ${l.pack.name.toLowerCase()}, so a whole number of them (${size} each).`);
+    }
   }
   if ((input.discount ?? 0) < 0) throw new SaleRefused('The discount must be between 0 and the subtotal.');
 
@@ -167,9 +175,10 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       if (r.voucher!['customerId'] && r.voucher!['customerId'] !== customerId) throw new SaleRefused(`Voucher ${String(r.voucher!['code'])} is for ${String(getRecord(db, 'customers', String(r.voucher!['customerId']))?.['name'] ?? 'another client')}: choose that client first`);
       voucher = r.voucher!;
     }
+    const unitPrice = (l: SaleLine) => l.price / f;
     const pointsBalance = customer ? listRecords(db, 'sales').filter((x) => x['customerId'] === customer.id).flatMap((x) => pointsEntries(x) as { amount: number }[]).reduce((a, e) => a + e.amount, 0) : 0;
     const P = priceSale({
-      lines: input.lines.map((l) => ({ id: l.productId, price: l.price / f, qty: l.qty / 1e6, ...(l.discount ? { discount: l.discount / f } : {}) })),
+      lines: input.lines.map((l) => ({ id: l.productId, price: unitPrice(l), qty: l.qty / 1e6, ...(l.discount ? { discount: l.discount / f } : {}) })),
       products: new Map(input.lines.map((l, k) => [l.productId, products[k]])), settings, decimals: d, discount: (input.discount ?? 0) / f,
       customerId, pointsBalance, usePoints: Math.max(0, Math.floor(input.usePoints ?? 0)), voucher, scheme: insured?.scheme ?? null, methods,
       payment: input.payment, tendered: input.payment === SPLIT ? '' : typeOfMethod(methods, input.payment) === 'credit' ? (input.paid ?? 0) / f : input.tendered !== undefined ? input.tendered / f : '',
@@ -228,9 +237,10 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     const number = nextNumber(db, w, ctx.till, getRecord(db, 'branches', ctx.branchId));
     const items = input.lines.map((l, k) => ({
       taxCategory: P.vat.lines[k]!.taxCategory, tax: P.vat.lines[k]!.tax,
-      id: l.productId, name: l.name, price: l.price / f, ...(l.cost !== undefined ? { cost: l.cost / f } : {}), qty: l.qty / 1e6,
+      id: l.productId, name: l.name, price: unitPrice(l), ...(l.cost !== undefined ? { cost: l.cost / f } : {}), qty: l.qty / 1e6,
       ...(l.discount ? { discount: l.discount / f } : {}),
       ...(products[k]?.['controlled'] ? { controlled: true } : {}),
+      ...(l.pack ? { pack: { name: l.pack.name, size: Number(l.pack.size), count: l.qty / 1e6 / Number(l.pack.size), price: unitPrice(l) * Number(l.pack.size) } } : {}),
       alloc: (allocs[k] ?? []).map((a) => ({ batchId: a.batchId, qty: a.qty / 1e6, batch: a.batch, expiry: a.expiry })),
     }));
     const rew = P.rew;

@@ -114,6 +114,11 @@ export function seedDemo(db: Sql, seed = 7): void {
       ops.saveProduct(db, c0, { name, category, unit, price: price as Minor, cost: cost as Minor, reorderLevel: reorder, generic: name.split(' ')[0]!,
         // prescription-only, as a Ugandan pharmacy would mark them: the till asks for the prescription to be checked
         ...(['Antibiotic', 'Cardiovascular', 'Diabetes', 'Steroid'].includes(category) ? { rx: true } : {}) }));
+    // selling units (Medicine list → Selling units): strips and boxes, one sold only by the strip
+    const byName = (n: string) => products.find((p) => p['name'] === n)!.id;
+    ops.saveSellingUnits(db, c0, byName('Paracetamol 500mg'), { packs: [{ name: 'Strip', size: 10 }, { name: 'Box', size: 100, price: 9000 as Minor }], sellAs: null, loose: true });
+    ops.saveSellingUnits(db, c0, byName('Amoxicillin 500mg'), { packs: [{ name: 'Strip', size: 10, price: 4500 as Minor }], sellAs: null, loose: true });
+    ops.saveSellingUnits(db, c0, byName('Cotrimoxazole 960mg'), { packs: [{ name: 'Strip', size: 10 }], sellAs: 'Strip', loose: false });
 
     // deliveries: one per supplier, about a month ago; the first batch of each medicine expires as listed, a second later
     const rec = ctxAt(manager, `${start}T08:00:00.000Z`);

@@ -60,6 +60,44 @@ export function saveProduct(db: Sql, ctx: Ctx, p: ProductInput): Rec {
   });
 }
 
+/** A selling unit as the Selling units editor sends it: prices in minor units, null/absent = unit price × size */
+export interface SellingUnitInput { name: string; size: number; price?: Minor | null; wholesale?: Minor | null }
+
+/**
+ * Selling units of a medicine (src/pages/Inventory.jsx PacksEditor, same checks, words and audit): the packs the till
+ * may sell it by, the one a till line starts on (sellAs: null = Settings default, '' = one stock unit, else a pack's
+ * name) and whether single units are sold at all (loose).
+ */
+export function saveSellingUnits(db: Sql, ctx: Ctx, productId: string, x: { packs: readonly SellingUnitInput[]; sellAs: string | null; loose: boolean }): Rec {
+  need(ctx, 'medicines.manage');
+  const cur = getRecord(db, 'products', productId);
+  if (!cur) throw new Refused('That medicine is not on this device.');
+  const unit = String(cur['unit'] || 'Unit');
+  const d = ctx.decimals;
+  const named = x.packs.filter((k) => String(k.name ?? '').trim());
+  const bad = named.find((k) => !(Number(k.size) >= 2) || !Number.isInteger(Number(k.size)));
+  if (bad) throw new Refused(`${bad.name}: how many ${unit.toLowerCase()}s are in it? A whole number, 2 or more`);
+  const amt = (v: Minor | null | undefined) => (v == null || !(Number(v) > 0) ? null : major(v, d));
+  const packs = named.map((k) => ({ name: String(k.name).trim(), size: Number(k.size), price: amt(k.price), ...(amt(k.wholesale) ? { wholesale: amt(k.wholesale)! } : {}) })).sort((a, b) => a.size - b.size);
+  if (new Set(packs.map((k) => k.name.toLowerCase())).size !== packs.length) throw new Refused('Each selling unit needs its own name');
+  if (packs.some((k) => k.name.toLowerCase() === unit.toLowerCase())) throw new Refused(`"${unit}" is the stock unit itself; name the pack differently`);
+  const sellAs = x.sellAs;
+  const start = sellAs && !packs.some((k) => k.name === sellAs) ? null : sellAs;
+  const loose = !!x.loose;
+  if (!loose && !packs.length) throw new Refused(`Add the units it is sold in, or tick "Sold loose" so single ${unit.toLowerCase()}s can be sold`);
+  if (!loose && start === '') throw new Refused(`It isn't sold as single ${unit.toLowerCase()}s, so the till can't start on one`);
+  // the editor's price boxes are read-only without prices.edit: a pack's price is a selling price
+  const priceKey = (list: unknown) => JSON.stringify(((list as { name: string; price?: unknown; wholesale?: unknown }[] | undefined) ?? []).map((k) => [String(k.name).trim().toLowerCase(), Number(k.price) || null, Number(k.wholesale) || null]).sort());
+  if (priceKey(packs) !== priceKey(cur['packs']) && packs.some((k) => k.price || k.wholesale) && !can(ctx.user.role, 'prices.edit')) throw new Refused(`${ctx.user.name} may not change selling prices.`);
+  return transaction(db, () => {
+    const w = writer(ctx);
+    const rec = putRecord(db, w, 'products', { ...cur, packs, sellAs: start, loose });
+    const words = [...(loose ? [`${unit} (single)`] : []), ...packs.map((k) => `${k.name} = ${k.size} ${unit}`)].join(', ');
+    audit(db, w, ctx, 'Selling units changed', `${String(cur['name'])}: ${words || 'none'}; the till starts on ${start === null ? 'the settings default' : start || unit}${loose ? '' : '; not sold loose'}`);
+    return rec;
+  });
+}
+
 export function saveParty(db: Sql, ctx: Ctx, t: 'customers' | 'suppliers', p: { id?: string; name: string; phone?: string; email?: string; address?: string; notes?: string; allergies?: string; creditLimit?: Minor }): Rec {
   need(ctx, t === 'customers' ? 'customers' : 'suppliers', ...(t === 'suppliers' ? (['stock.receive'] as Permission[]) : []));
   if (!p.name.trim()) throw new Refused('A name is needed.');

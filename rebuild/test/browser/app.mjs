@@ -152,6 +152,22 @@ await d.press('.search input', 'Enter');
 await d.waitForSelector('input[aria-label="Quantity of Paracetamol 500mg"]');
 await d.waitForSelector('.sale-tab-wrap', { state: 'detached', timeout: 5000 }).catch(() => {});
 check((await d.inputValue('input[aria-label="Quantity of Paracetamol 500mg"]')) === '20' && !(await d.$('.sale-tab-wrap')), 'typing the slip code opens the held sale, as it was');
+// selling units (Medicine list → Selling units, src/packs.js): a line switches between a tablet, a strip and a box
+const paraRow = d.locator('.cart tbody tr', { hasText: 'Paracetamol 500mg' });
+await d.locator('[aria-label="Sell Paracetamol 500mg by"]').getByRole('radio', { name: 'Strip' }).click();
+check((await d.inputValue('input[aria-label="Quantity of Paracetamol 500mg"]')) === '1' && /1,000/.test(await paraRow.locator('td').nth(4).textContent()), 'a line switched to a strip sells 1 strip of 10 at the unit price × 10');
+await d.getByRole('button', { name: 'One more Paracetamol 500mg' }).click();
+check((await d.inputValue('input[aria-label="Quantity of Paracetamol 500mg"]')) === '2' && /2,000/.test(await paraRow.locator('td').nth(4).textContent()), '+ adds a whole strip');
+await d.locator('[aria-label="Sell Paracetamol 500mg by"]').getByRole('radio', { name: 'Box' }).click();
+check((await d.inputValue('input[aria-label="Pack price"]')) === '9000' && /9,000/.test(await paraRow.locator('td').nth(4).textContent()), "a box sells at the box's own price");
+await d.fill('.search input', 'cotrim');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+const cotrim = d.locator('[aria-label="Sell Cotrimoxazole 960mg by"]');
+await cotrim.waitFor();
+check((await cotrim.getByRole('radio').count()) === 1 && (await cotrim.getByRole('radio', { name: 'Strip' }).getAttribute('aria-checked')) === 'true', 'a medicine not sold loose starts on its strip and offers no single tablet');
+await d.screenshot({ path: `${out}/02f-pos-packs.png` });
+await d.getByRole('button', { name: 'Remove Cotrimoxazole 960mg' }).click();
 await d.getByRole('button', { name: 'Remove Paracetamol 500mg' }).click();
 await d.locator('.methods label', { hasText: 'Cash' }).click();
 // the sale is still there after closing and opening the app (OPFS)

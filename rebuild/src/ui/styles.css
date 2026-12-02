@@ -300,3 +300,14 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .sale-tab-wrap .sale-tab { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .sale-tab-x { min-height: 32px; width: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 999px 999px 0; background: var(--surface); color: var(--muted); }
 .sale-slip .slip-code { font-size: 28px; font-weight: 800; letter-spacing: .08em; text-align: center; margin: 8px 0; }
+
+/* selling units on a till line (src/styles/rxpos-nextgen.css, POS.jsx) */
+.unit-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 2px; gap: 2px; background: var(--surface-2); vertical-align: middle; }
+.unit-toggle button { font: inherit; font-size: 12px; font-weight: 650; border: 0; background: none; color: var(--muted); border-radius: 999px; padding: 4px 10px; min-height: 28px; cursor: pointer; }
+.unit-toggle button.on { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+.pack-select { padding: 3px 6px; font-size: 12px; border-radius: 7px; min-width: 0; width: auto; }
+.price-input { width: 96px; padding: 3px 7px; font-size: 12px; border-radius: 7px; text-align: right; }
+.sell-by { margin-top: 4px; }
+.sell-by:empty { display: none; }
+.cart .price-input { width: 88px; }
+@media (pointer: coarse) { .unit-toggle button { padding: 6px 14px; min-height: 44px; } .price-input { min-height: 40px; } }

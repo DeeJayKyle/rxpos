@@ -19,7 +19,7 @@ import { openNodeSqlite } from '../src/data/node-sqlite.ts';
 import { migrate } from '../src/data/schema.ts';
 import { listRecords, putRecord } from '../src/data/records.ts';
 import { recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
-import { balanceOf, receiveStock, saveParty, saveProduct } from '../src/data/ops.ts';
+import { balanceOf, receiveStock, saveParty, saveProduct, saveSellingUnits } from '../src/data/ops.ts';
 import { roleOf, api as API, type Env } from '../src/app/api.ts';
 // @ts-ignore
 import { slipCode } from '../../src/drafts.js';
@@ -233,4 +233,38 @@ test("held sales are today's drafts (src/drafts.js): saved, listed for their own
   assert.equal(listRecords(db, 'drafts').length, 0);
   assert.equal(db.get<{ n: number }>("SELECT COUNT(*) n FROM outbox WHERE t = 'drafts' AND deleted = 1")?.n, 1);
   assert.equal(listRecords(db, 'audit').find((a) => a['action'] === 'Draft discarded')!['details'], 'Held sale "Paracetamol" (1 items, UGX 2,000)');
+});
+
+test("selling units (src/packs.js): saved with the editor's checks, a till line starts as the live till starts it, the item records the pack", async () => {
+  const { db, para } = fresh();
+  // @ts-ignore -- live module
+  const live = await import('../../src/packs.js');
+  const admin = ctx('admin');
+  // the editor's checks, in its words (Inventory.jsx PacksEditor)
+  assert.throws(() => saveSellingUnits(db, admin, para.id, { packs: [{ name: 'Strip', size: 1 }], sellAs: null, loose: true }), /Strip: how many tablets are in it\? A whole number, 2 or more/);
+  assert.throws(() => saveSellingUnits(db, admin, para.id, { packs: [{ name: 'Strip', size: 10 }, { name: 'strip', size: 20 }], sellAs: null, loose: true }), /Each selling unit needs its own name/);
+  assert.throws(() => saveSellingUnits(db, admin, para.id, { packs: [{ name: 'Tablet', size: 10 }], sellAs: null, loose: true }), /"Tablet" is the stock unit itself/);
+  assert.throws(() => saveSellingUnits(db, admin, para.id, { packs: [], sellAs: null, loose: false }), /Add the units it is sold in/);
+  assert.throws(() => saveSellingUnits(db, admin, para.id, { packs: [{ name: 'Strip', size: 10 }], sellAs: '', loose: false }), /can't start on one/);
+  // a role that manages medicines but may not edit prices can set units, not their prices (the editor's boxes are read-only)
+  const editor = ctx('admin', { user: { id: 'u-e', name: 'Stock Keeper', role: { id: 'keeper', name: 'Keeper', permissions: ['medicines.manage'] } as never } });
+  assert.throws(() => saveSellingUnits(db, editor, para.id, { packs: [{ name: 'Box', size: 100, price: 45000 as Minor }], sellAs: null, loose: true }), /Stock Keeper may not change selling prices/);
+  saveSellingUnits(db, editor, para.id, { packs: [{ name: 'Strip', size: 10 }], sellAs: null, loose: true });
+  const p = saveSellingUnits(db, admin, para.id, { packs: [{ name: 'Box', size: 100, price: 45000 as Minor }, { name: 'Strip', size: 10 }], sellAs: null, loose: true });
+  assert.deepEqual(p['packs'], [{ name: 'Strip', size: 10, price: null }, { name: 'Box', size: 100, price: 45000 }], 'smallest first, a blank price is null');
+  assert.equal(listRecords(db, 'audit').filter((a) => a['action'] === 'Selling units changed').map((a) => a['details']).includes('Paracetamol 500mg: Tablet (single), Strip = 10 Tablet, Box = 100 Tablet; the till starts on the settings default'), true);
+  assert.deepEqual(await decide({ t: 'products', id: p.id, rec: p }, null, 'admin', canOf('admin')), { ok: true });
+  // what a till line starts on: retail a tablet, wholesale the largest pack the stock fills (100 in stock)
+  const withStock = { ...p, stock: 100 };
+  assert.equal(live.startPack(withStock, {}, false), null);
+  assert.equal(live.startPack(withStock, {}, true).name, 'Box');
+  assert.equal(live.startPack({ ...withStock, stock: 99 }, {}, true), null, 'not a whole box in stock: single units');
+  assert.equal(live.packPrice(p['packs'][0], 500, false), 5000, 'a pack with no price: unit price × size');
+  // a wholesale sale of 1 box: qty in tablets, the unit price the box's ÷ 100, the item's pack as POS.jsx finalize writes it
+  const r = recordSale(db, ctx('manager'), sale({ type: 'wholesale', lines: [{ productId: para.id, name: 'Paracetamol 500mg', price: 450 as Minor, qty: toMicro(100), pack: { name: 'Box', size: 100 } }] })).sale;
+  const item = (r['items'] as Record<string, unknown>[])[0]!;
+  assert.deepEqual([item['qty'], item['price'], item['pack'], r['total']], [100, 450, { name: 'Box', size: 100, count: 1, price: 45000 }, 45000]);
+  assert.deepEqual(await decide({ t: 'sales', id: r.id, rec: r }, null, 'manager', canOf('manager')), { ok: true });
+  // a pack line is whole packs
+  assert.match(refusal(() => recordSale(db, ctx('manager'), sale({ lines: [{ productId: para.id, name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(15), pack: { name: 'Strip', size: 10 } }] }))).message, /sold by the strip, so a whole number of them/);
 });

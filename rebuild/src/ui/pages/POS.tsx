@@ -17,15 +17,19 @@ import { breakdownLabel, receiptVatRows, lineMark } from '../../rules/tax.js';
 import { maxRedeem, checkVoucher } from '../../rules/loyalty.js';
 import { slipCode, asSlipCode } from '../../rules/drafts.js';
 import { SPLIT, payLabel } from '../../rules/tenders.js';
+import { round } from '../../rules/money.js';
 import { priceSale } from '../../data/pricing.ts';
+import { packPrice, startPack, soldLoose } from '../../rules/packs.js';
 import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
 
 type Product = NonNullable<ReturnType<typeof useTill>['data']>['products'][number];
 type Customer = NonNullable<ReturnType<typeof useTill>['data']>['customers'][number];
-interface Line { productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string }
+/** A pack a line is sold by (src/packs.js): qty stays in stock units, a whole number of packs; price is one pack's */
+interface LinePack { name: string; size: number; price: number }
+interface Line { productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
 const LOYAL_VISITS = 5; // POS.jsx
 /** A held sale as today's till keeps it (POS.jsx snapshot): its cart lines are today's cart lines */
-interface HeldLine { id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string }
+interface HeldLine { id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
 interface HeldSnap { id: string; at: string; cart: HeldLine[]; customerId: string; discount: string | number; payment: string; tendered: string; insKey?: string; memberNo?: string; parts?: { key?: string; method: string; amount: string | number }[] }
 const useTill = () => useQuery('till');
 
@@ -107,7 +111,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   // today's draft record with today's cart lines, so it follows its owner to another device, new app or old.
   const snapshot = (): HeldSnap => ({
     id: crypto.randomUUID(), at: new Date().toISOString(),
-    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}) })),
+    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(l.pack ? { pack: l.pack } : {}) })),
     customerId: customer?.id ?? 'walk-in', discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts: parts.map(({ method: m, amount }) => ({ key: crypto.randomUUID(), method: m, amount })) } : {}),
   });
   const loadSale = (x: Partial<HeldSnap>) => {
@@ -115,7 +119,11 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     // stock may have moved while the sale was on hold: each line's limit is today's stock
     setLines((x.cart ?? []).map((l) => {
       const p = byId.get(l.id);
-      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty: p ? Math.min(l.qty, Math.max(1, p.stock)) : l.qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}) };
+      const pk = l.pack && Number(l.pack.size) > 1 ? { name: String(l.pack.name), size: Number(l.pack.size), price: Number(l.pack.price) || 0 } : null;
+      const step = pk?.size ?? 1;
+      // a pack line keeps whole packs: what the stock holds now, rounded down to whole packs (at least one)
+      const qty = p ? Math.max(step, Math.min(l.qty, Math.floor(Math.max(step, p.stock) / step) * step)) : l.qty;
+      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(pk ? { pack: pk } : {}) };
     }));
     setCustomerId(x.customerId && x.customerId !== 'walk-in' ? x.customerId : ''); setDiscount(String(x.discount ?? ''));
     setMethod(methods.some((m) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? String(x.payment) : ''); setTendered(String(x.tendered ?? ''));
@@ -176,18 +184,28 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     const inCart = lines.find((l) => l.productId === p.id);
     let allowExpired = inCart?.allowExpired ?? false;
     let expiredReason = inCart?.expiredReason ?? '';
-    if (inCart && inCart.qty + 1 > p.stock) return toast('warn', `Only ${p.stock} ${p.unit || 'units'} of ${p.name} in stock`);
-    if (!allowExpired && (inCart?.qty ?? 0) + 1 > p.sellable) {
+    const step = inCart?.pack?.size || 1;
+    if (inCart && inCart.qty + step > p.stock) return toast('warn', `Only ${p.stock} ${p.unit || 'units'} of ${p.name} in stock`);
+    // asked only when what is added now must come from expired batches (the unexpired stock is all in the cart already)
+    if (!allowExpired && (inCart?.qty ?? 0) + step > p.sellable) {
       if (!(await ask({ title: 'Only expired stock left', message: `All remaining ${p.name} stock has expired. Sell expired stock anyway?`, confirmText: 'Sell expired', danger: true }))) return;
       const reason = await askText({ title: 'Why sell expired stock?', message: 'This is written to the audit log and flags the sale.', confirmText: 'Confirm', minLength: 3 });
       if (!reason) return;
       allowExpired = true;
       expiredReason = reason;
     }
+    // not sold loose (Selling units): only whole packs, so none to sell when the stock is less than the smallest one
+    const settings = till?.settings ?? {};
+    if (!inCart && !soldLoose(p) && p.packs.length && !startPack(p, settings, wholesale)) return toast('warn', `${p.name} is sold only by ${p.packs.map((k) => k.name.toLowerCase()).join(' or ')}: not a whole one in stock (${p.stock} ${(p.unit || 'unit').toLowerCase()}s)`);
     setLines((ls) => {
       const line = ls.find((l) => l.productId === p.id);
-      if (line) return ls.map((l) => (l.productId === p.id ? { ...l, allowExpired, expiredReason, qty: Math.min(l.qty + 1, p.stock) } : l));
-      return [...ls, { productId: p.id, name: p.name, price: priceOf(p), cost: p.cost, qty: 1, max: p.stock, unit: p.unit, rx: p.rx, controlled: p.controlled, allowExpired, expiredReason }];
+      if (line) return ls.map((l) => (l.productId === p.id ? { ...l, allowExpired, expiredReason, qty: Math.min(l.qty + (l.pack?.size || 1), p.stock) } : l));
+      const first: Line = { productId: p.id, name: p.name, price: priceOf(p), cost: p.cost, qty: 1, max: p.stock, unit: p.unit, rx: p.rx, controlled: p.controlled, allowExpired, expiredReason };
+      // the unit set for this medicine in Selling units (a strip, a pair…), else retail sells single units and wholesale
+      // whole packs (Settings → Receipts & stock); a medicine not sold loose starts on its smallest pack. Switchable.
+      const k = startPack(p, settings, wholesale) as Product['packs'][number] | null;
+      if (k && Number(k.size) <= p.stock) { const pp = packPrice(k, priceOf(p), wholesale) as number, size = Number(k.size); return [...ls, { ...first, pack: { name: k.name, size, price: pp }, price: pp / size, qty: size }]; }
+      return [...ls, first];
     });
     setFind('');
     focusSearch();
@@ -202,6 +220,26 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     if (b) setLines((ls) => ls.map((l) => (l.productId === p.id ? { ...l, preferBatch: b.id } : l)));
   };
   const setQty = (i: number, v: number) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, qty: Math.max(1, Math.min(Number(v) || 1, l.max)) } : l)));
+  const setLine = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...patch } : l)));
+  // Packs (strip, box…): stock and line.qty stay in the medicine's smallest unit; a pack line counts whole packs
+  const stepOf = (l: Line) => l.pack?.size || 1;
+  const setCount = (i: number, n: number | string) => {
+    const l = lines[i]; if (!l) return;
+    const size = stepOf(l), most = Math.floor(l.max / size);
+    if (Number(n) > most) toast('warn', `Only ${most} ${l.pack ? l.pack.name.toLowerCase() + (most === 1 ? '' : 's') + ' ' : ''}in stock`);
+    setQty(i, Math.max(1, Math.min(Math.round(Number(n) || 1), Math.max(1, most))) * size);
+  };
+  const looseOf = (p: Product | undefined) => !p || !p.packs.length || (soldLoose(p) as boolean); // single units offered?
+  const choosePack = (i: number, name: string) => {
+    const l = lines[i]; const p = l && byId.get(l.productId); if (!l || !p) return;
+    const k = p.packs.find((x) => x.name === name);
+    if (!k && !soldLoose(p)) return toast('warn', `${p.name} isn't sold as single ${(p.unit || 'unit').toLowerCase()}s (Selling units)`);
+    if (!k) return setLine(i, { pack: null, price: priceOf(p), qty: Math.max(1, Math.min(l.qty, l.max)) });
+    const size = Number(k.size);
+    if (size > l.max) return toast('warn', `Not a whole ${k.name.toLowerCase()} in stock (${l.max} left)`);
+    const pp = packPrice(k, priceOf(p), wholesale) as number; // the pack's own retail or wholesale price, else unit price × size
+    setLine(i, { pack: { name: k.name, size, price: pp }, price: pp / size, qty: size });
+  };
   const remove = (i: number) => {
     const gone = lines[i];
     if (!gone) return;
@@ -216,17 +254,18 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     let m: RegExpMatchArray | null;
     if ((m = t.match(/^([+-])\s?qty (\d+)(?: (\d+))?$/))) {
       const i = rowOf(m[2]!); if (i < 0) return `There is no line ${m[2]}`;
-      const by = Number(m[3] || 1) * (m[1] === '+' ? 1 : -1);
-      if (lines[i]!.qty + by <= 0) { remove(i); return null; }
-      setQty(i, lines[i]!.qty + by); return null;
+      const by = Number(m[3] || 1) * (m[1] === '+' ? 1 : -1), now1 = lines[i]!.qty / stepOf(lines[i]!);
+      if (now1 + by <= 0) { remove(i); return `Line ${m[2]} removed`; }
+      setCount(i, now1 + by); return null;
     }
-    if ((m = t.match(/^qty (\d+) (\d+)$/))) { const i = rowOf(m[1]!); if (i < 0) return `There is no line ${m[1]}`; setQty(i, Number(m[2])); return null; }
+    if ((m = t.match(/^qty (\d+) (\d+)$/))) { const i = rowOf(m[1]!); if (i < 0) return `There is no line ${m[1]}`; setCount(i, Number(m[2])); return null; }
     if ((m = t.match(/^void (\d+)$/))) { const i = rowOf(m[1]!); if (i < 0) return `There is no line ${m[1]}`; remove(i); return null; }
     if ((m = t.match(/^disc (\d+) (\d+(?:\.\d+)?)%?$/))) {
       const i = rowOf(m[1]!), pct = Number(m[2]); if (i < 0) return `There is no line ${m[1]}`;
       if (!can('pos.price_edit')) return 'You are not allowed to change prices';
       if (!(pct > 0 && pct < 100)) return 'A discount is between 1 and 99%';
-      setLines((ls) => ls.map((l, k) => (k === i ? { ...l, price: Math.round(l.price * (1 - pct / 100) * 100) / 100 } : l))); return null;
+      const fct = 1 - pct / 100;
+      setLines((ls) => ls.map((l, k) => (k === i ? { ...l, price: round(l.price * fct, 2) as number, ...(l.pack ? { pack: { ...l.pack, price: round(l.pack.price * fct, d) as number } } : {}) } : l))); return null;
     }
     if ((m = t.match(/^disc (\d+(?:\.\d+)?)%?$/))) {
       if (!can('pos.discount')) return 'You are not allowed to give discounts';
@@ -324,7 +363,9 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       ...(P.rew.points ? { usePoints: P.rew.points } : {}), ...(voucher ? { voucherCode: String(voucher['code']) } : {}),
       ...(insured ? { insurance: { key: insured.key, memberNo } } : {}),
       lines: lines.map((l) => ({
-        productId: l.productId, name: l.name, price: mm(l.price), qty: toMicro(l.qty), cost: mm(l.cost),
+        // the till's own price, unrounded, as today's till keeps it (a line discount leaves cents); a pack line sends its pack
+        productId: l.productId, name: l.name, price: (l.price * 10 ** d) as Minor, qty: toMicro(l.qty), cost: mm(l.cost),
+        ...(l.pack ? { pack: { name: l.pack.name, size: l.pack.size } } : {}),
         ...(l.allowExpired ? { allowExpired: { reason: l.expiredReason || 'no reason given' } } : {}), ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}),
       })),
       ...(disc ? { discount: mm(disc) as Minor } : {}),
@@ -395,14 +436,33 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
               {lines.map((l, i) => (
                 <tr key={l.productId}>
                   <td className="muted">{i + 1}</td>
-                  <td>{l.name}{l.rx && <> <Badge tone="info">Rx</Badge></>}{l.controlled && <> <Badge tone="danger">CD</Badge></>}
-                    {l.allowExpired && <div><Badge tone="danger">Expired stock: {l.expiredReason}</Badge></div>}</td>
-                  <td className="num">{fmt(l.price)}</td>
+                  <td>{l.name}
+                    {/* safety in words, not colour alone (POS.jsx) */}
+                    {l.controlled ? <> <Badge tone="danger">CD · register</Badge></> : l.rx && <> <Badge tone="info">Rx only</Badge></>}
+                    {l.allowExpired && <div title={`Expired stock, reason: ${l.expiredReason || '—'}`}><Badge tone="danger">Expired stock · reason recorded</Badge></div>}
+                    {Number(l.price) < (l.cost || 0) && <small className="text-danger"> below cost{can('reports') ? ` (${fmt(l.cost)})` : ''}</small>}
+                    <div className="sell-by">{(() => {
+                      const p = byId.get(l.productId); const packs = p?.packs ?? [];
+                      if (!packs.length) return null;
+                      const opts: [string, string][] = [...(looseOf(p) ? [['', p?.unit || 'Unit'] as [string, string]] : []), ...packs.map((k) => [k.name, k.name] as [string, string])];
+                      return packs.length <= 3
+                        ? <span className="unit-toggle" role="radiogroup" aria-label={`Sell ${l.name} by`}>
+                            {opts.map(([v, text]) => <button key={v || 'unit'} type="button" role="radio" aria-checked={(l.pack?.name || '') === v} className={(l.pack?.name || '') === v ? 'on' : ''} onClick={() => choosePack(i, v)}>{text}</button>)}
+                          </span>
+                        : <select className="pack-select" value={l.pack?.name || ''} onChange={(e) => choosePack(i, e.target.value)} aria-label="Sell by">
+                            {looseOf(p) && <option value="">{p?.unit || 'Unit'}</option>}
+                            {packs.map((k) => <option key={k.name} value={k.name}>{k.name} ({k.size})</option>)}
+                          </select>;
+                    })()}</div></td>
+                  <td className="num">{l.pack
+                      ? <input className="price-input" type="number" step="any" aria-label="Pack price" disabled={!can('pos.price_edit')} value={Math.round(l.price * l.pack.size * 100) / 100} onChange={(e) => { const v = Number(e.target.value); setLine(i, { price: v / l.pack!.size, pack: { ...l.pack!, price: v } }); }} />
+                      : <input className="price-input" type="number" step="any" aria-label="Unit price" disabled={!can('pos.price_edit')} value={l.price} onChange={(e) => setLine(i, { price: Number(e.target.value) })} />}
+                  </td>
                   <td>
                     <div className="stepper">
-                      <button className="icon-btn sm" onClick={() => setQty(i, l.qty - 1)} aria-label={`One less ${l.name}`}><Minus size={14} /></button>
-                      <input inputMode="decimal" value={l.qty} onChange={(e) => setQty(i, Number(e.target.value))} aria-label={`Quantity of ${l.name}`} />
-                      <button className="icon-btn sm" onClick={() => { if (l.qty + 1 > l.max) toast('warn', `Only ${l.max} in stock`); setQty(i, l.qty + 1); }} aria-label={`One more ${l.name}`}><Plus size={14} /></button>
+                      <button className="icon-btn sm" onClick={() => (l.qty > stepOf(l) ? setCount(i, l.qty / stepOf(l) - 1) : remove(i))} aria-label={`One less ${l.name}`}><Minus size={14} /></button>
+                      <input type="number" min="1" value={l.qty / stepOf(l)} onChange={(e) => setCount(i, e.target.value)} aria-label={`Quantity of ${l.name}`} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+                      <button className="icon-btn sm" onClick={() => setCount(i, l.qty / stepOf(l) + 1)} aria-label={`One more ${l.name}`}><Plus size={14} /></button>
                     </div>
                   </td>
                   <td className="num">{fmt(l.price * l.qty)}</td>
@@ -552,7 +612,7 @@ export function ReceiptDialog({ id, onClose }: { id: string; onClose: () => void
 type Rec = Record<string, unknown>;
 export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
   const fmt = useMoney();
-  const items = (sale['items'] as { name: string; qty: number; price: number }[]) ?? [];
+  const items = (sale['items'] as { name: string; qty: number; price: number; pack?: { name: string; size: number; count: number; price: number }; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
   const n = (k: string) => Number(sale[k]) || 0;
   return (
     <div className="receipt" id="receipt">
@@ -562,7 +622,7 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
       <div>Served by {String(sale['cashier'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
       <hr />
       {items.map((i, k) => (
-        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{q(i.qty)} × {fmt(i.price)}</span><span>{fmt(i.qty * i.price)}</span></span></div>
+        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}</span><span>{fmt(i.qty * i.price)}</span></span></div>
       ))}
       <hr />
       <div className="row between"><span>Subtotal</span><span>{fmt(n('subtotal'))}</span></div>
