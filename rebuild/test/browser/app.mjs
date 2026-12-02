@@ -373,6 +373,71 @@ check(!overflow, 'phone: no sideways scrolling');
   await ctx.close();
 }
 
+// a pharmacy on a TEST cloud: the live cloud code run locally on throw-away files (test/cloud-harness.mjs), a
+// fictional pharmacy. Connect, sign in, a change reaches the cloud, sign out, sign in again; the live address refused.
+{
+  const { spawn } = await import('node:child_process');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const cdir = mkdtempSync(join(tmpdir(), 'rxnext-bcloud-'));
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const cloud = `http://127.0.0.1:${port}`;
+  const proc = spawn(process.execPath, [new URL('../cloud-harness.mjs', import.meta.url).pathname, String(port), cdir], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await new Promise((res, rej) => { proc.stdout.on('data', (d) => { if (String(d).includes('harness on')) res(); }); proc.on('exit', () => rej(new Error('harness exited'))); });
+  const owner = async (pth, body) => (await fetch(cloud + '/api/owner' + pth, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer local-owner-key-0123456789abcdef' }, body: body ? JSON.stringify(body) : null })).json();
+  const t = await owner('/tenants', { name: 'Browser Test Pharmacy', admin: { name: 'Bea Admin', email: 'bea@browser.rx', password: 'bea-pass-12345' } });
+  try {
+    const c = await open({ width: 1280, height: 820 });
+    await c.getByRole('button', { name: 'Connect to a test cloud instead' }).click({ timeout: 60000 });
+    await c.getByRole('heading', { name: 'Connect this device' }).waitFor();
+    v = await axeRun(c);
+    check(v.length === 0, `axe, connect: ${v.join(', ') || 'no violations'}`);
+    await c.screenshot({ path: `${out}/30-connect.png` });
+    // a live address is refused before anything is sent
+    await c.getByLabel('Test cloud address').fill('https://api.rxposug.com');
+    await c.getByLabel('Email', { exact: true }).fill('bea@browser.rx');
+    await c.getByLabel('Password', { exact: true }).fill('bea-pass-12345');
+    await c.getByRole('button', { name: 'Connect and sign in' }).click();
+    check(/only to a test cloud on this computer/.test(await c.locator('.notice').last().textContent({ timeout: 10000 })), 'a live cloud address is refused');
+    await c.getByLabel('Test cloud address').fill(cloud);
+    await c.getByRole('button', { name: 'Connect and sign in' }).click();
+    await c.waitForSelector('.side nav a', { state: 'attached', timeout: 30000 });
+    check((await c.textContent('.top')).includes('Bea Admin'), 'connected and signed in as the pharmacy’s administrator');
+    check((await c.textContent('.top .where strong')) === 'Browser Test Pharmacy', 'the header names the connected pharmacy');
+    await go(c, '/customers', 'Customers');
+    await c.getByRole('button', { name: 'Add a client' }).click();
+    await c.getByLabel('Name').fill('Browser Sync Client');
+    await c.getByRole('button', { name: 'Save' }).click();
+    // sync runs by itself shortly after a change: no button pressed
+    let rows = [];
+    for (let i = 0; i < 40 && !rows.length; i++) { await c.waitForTimeout(500); rows = (await owner(`/tenants/${t.tenant.id}/records?t=customers&q=Browser%20Sync`)).rows ?? []; }
+    check(rows.length === 1, 'the new client reached the test cloud by itself');
+    await c.locator('.status .chip.ok', { hasText: 'Synced' }).waitFor({ timeout: 10000 });
+    check(!(await c.textContent('.status')).includes('waiting'), 'the status bar shows synced, nothing waiting');
+    await c.screenshot({ path: `${out}/31-connected.png` });
+    await signOut(c);
+    await c.reload();
+    await c.getByRole('heading', { name: 'Browser Test Pharmacy' }).waitFor({ timeout: 60000 });
+    check(true, 'after a reload the device opens its pharmacy and asks for email and password');
+    await c.getByLabel('Email', { exact: true }).fill('bea@browser.rx');
+    await c.getByLabel('Password', { exact: true }).fill('wrong-password-1');
+    await c.getByRole('button', { name: 'Sign in' }).click();
+    check(/Wrong email or password/.test(await c.locator('.notice').last().textContent({ timeout: 10000 })), 'a wrong password is refused by the cloud');
+    await c.getByLabel('Password', { exact: true }).fill('bea-pass-12345');
+    await c.getByRole('button', { name: 'Sign in' }).click();
+    await c.waitForSelector('.side nav a', { state: 'attached', timeout: 30000 });
+    await go(c, '/customers', 'Customers');
+    check((await c.textContent('main')).includes('Browser Sync Client'), 'the pharmacy’s data is kept on the device');
+    await signOut(c);
+    await c.getByRole('button', { name: 'Use the demo pharmacy instead' }).click();
+    await c.getByRole('button', { name: /Ann Namuli/ }).waitFor({ timeout: 60000 });
+    check(true, 'back to the demo pharmacy');
+    await c.context().close();
+    // the refused password is a 401 from the cloud, which Chromium logs; it is the expected answer, not a fault
+    for (let i = errors.length - 1; i >= 0; i--) if (/status of 401/.test(errors[i])) errors.splice(i, 1);
+  } finally { proc.kill(); rmSync(cdir, { recursive: true, force: true }); }
+}
+
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 await browser.close();
 server.close();

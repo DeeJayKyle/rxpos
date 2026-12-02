@@ -106,7 +106,7 @@ for everything.
 
 | # | Feature | Current code | Permission | Offline | Existing tests | Existing | Phase | Acceptance | Rebuild |
 |---|---|---|---|---|---|---|---|---|---|
-| E1 | Sign-in, first password change, two-step, throttling | Auth.jsx, worker/passwords.js, twostep.js, throttle.js | any | C first time | v19, v26, v57, v58, unit-passwords | Verified | 4 | Same rules | Not started |
+| E1 | Sign-in, first password change, two-step, throttling | Auth.jsx, worker/passwords.js, twostep.js, throttle.js | any | C first time | v19, v26, v57, v58, unit-passwords | Verified | 4 | Same rules | In progress (online sign-in; two-step and first change not yet) |
 | E2 | Offline sign-in (30 days), PIN unlock, Remember me (apps only) | offline.js, session.js | any | A | v28, unit-offline | Verified | 4 | Revoked user cannot unlock after the next online check | In progress |
 | E3 | Idle sign-out | idlesignout.js | any | A | unit-idle-signout | Verified | 4 | | Not started |
 | E4 | Users and roles, 39 permissions, custom roles, roles reset (owner yes) | Users.jsx, access.js | users.manage; admin | C | v23, v55-staff-ui, unit-roles-reset, unit-roles-review | Verified | 4 | Same permission keys and built-in roles | In progress |
@@ -126,7 +126,7 @@ for everything.
 | E18 | AI omnibar, system doctor (suggest only) | AiOmnibar, AiSystemDoctor | any | C | unit-ai-routes | Verified | 9 | Optional; never needed for selling | Not started |
 | E19 | Self-hosted hub (same cloud code on SQLite) | server/hub.mjs | n/a | LAN | hub-move | Verified | 7 | Rebuild client works against hub and cloud alike | Not started |
 | E20 | Nightly cloud backup, weekly restore drill | backup.yml, restore-drill.yml, tools/ | owner | C | v31, v33-restore-drill, backup-test | Verified | 10 | Unchanged; rebuild adds device-level backup of unsynced work | Not started |
-| E21 | Sync protocol 2, live line, full download, history window | sync.js, live.js, historywindow.js | n/a | A | v37, v38, v44, v71, v72, v73, unit-sync-* | Verified | 7 | Rebuild client passes the same protocol tests | Not started |
+| E21 | Sync protocol 2, live line, full download, history window | sync.js, live.js, historywindow.js | n/a | A | v37, v38, v44, v71, v72, v73, unit-sync-* | Verified | 7 | Rebuild client passes the same protocol tests | In progress (protocol 2 push/pull in the app; live line and history window not yet) |
 | E22 | Web version online only (encrypted browser copy: open question) | webpolicy.js | n/a | W | v36, v45 | Verified | 7 | Follows the owner's answer, not assumed | Blocked (owner's answer) |
 | E23 | Copying a pharmacy from Rxtera (owner asks each time) | tools/rxtera | owner | C | none | Implemented | Deferred | Not a rebuild feature | Deferred |
 

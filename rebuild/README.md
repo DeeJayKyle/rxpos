@@ -28,10 +28,10 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 | 1 | Inspection, inventory, parity matrix | **Done** (documents; no suite re-run) |
 | 2 | Architecture, invariants, sync contract, migration strategy | **Accepted** (owner chose "new app, same cloud", 2 Dec 2026) |
 | 3 | Project, shells, design system, database, migrations, tests | **Mostly done**: domain core, SQLite schema, SQLite in WebAssembly in a data worker (ADR-0002), fictional demo pharmacy, 57 themes. Open: encryption at rest |
-| 4 | Users, branches, staff access, app shell | **In progress**: offline sign-in and PIN rules; menu by permission. Next: real sign-in against the local cloud |
+| 4 | Users, branches, staff access, app shell | **In progress**: connect a device to its pharmacy (till number, download), email and password sign-in online and offline (30 days), menu by permission; test clouds on this computer only. Open: PIN screen, two-step, first password change |
 | 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | **In progress**: inventory, stock card, add stock, adjust, count, expiry, purchases built and tested. Open: units/packs, quick edit, reorder, transfers |
 | 6 | Checkout, atomic stock, payments, receipts, refunds, returns | **In progress**: retail/wholesale POS, receipt, sales history, returns (live rules), shifts. Open: split payment, insurance, held sales, crash-injection test |
-| 7 | Outbox, sync against the existing cloud, conflicts, recovery | **In progress**: sync client tested against a throw-away copy of the cloud code. Open: wiring into the app, which needs a test cloud |
+| 7 | Outbox, sync against the existing cloud, conflicts, recovery | **In progress**: sync client wired into the app: runs by itself after each change and every 30 s, status always in sight (Synced / Offline / Sign in again), tested in Chromium against a throw-away copy of the cloud code. Open: live line, history window, conflict review screen |
 | 8 | Reports, finance, insurance, exports and sheets | **In progress**: dashboard, reports, expenses, audit log. Open: insurance, finance books, exports |
 | 9 | Remaining modules, training isolation | Not started |
 | 10 | Backup/restore, migration rehearsal | Not started |

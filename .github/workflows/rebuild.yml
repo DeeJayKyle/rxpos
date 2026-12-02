@@ -5,7 +5,7 @@ name: Rebuild (preview)
 
 on:
   push:
-    branches: [claude/project-thread-4742xf]
+    branches: [claude/project-thread-4742xf, ccr-ebd534f5-24z68w]
     paths: ['rebuild/**', '.github/workflows/rebuild.yml']
   workflow_dispatch:
 

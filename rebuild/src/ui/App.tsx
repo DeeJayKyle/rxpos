@@ -2,13 +2,14 @@
 // and the pages. The data lives in the data worker (app/worker.ts); this preview runs the fictional demo pharmacy.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Building2, CircleUser, CloudOff, Menu, X, HardDriveDownload, Moon, Sun, Construction, LogOut, Pill, GraduationCap,
+  Building2, CircleUser, Cloud, CloudOff, RefreshCw, Menu, X, HardDriveDownload, Moon, Sun, Construction, LogOut, Pill, GraduationCap,
 } from 'lucide-react';
 import type { Role } from '../domain/permissions.ts';
 import { visibleNav, allNavItems, type NavItem } from './nav.ts';
 import { apply, resolve, PICKABLE, GROUPS, DEFAULT } from './theme.ts';
-import { system, useQuery } from '../app/client.ts';
-import { SessionCtx, ToastHost, Notice, type SessionInfo } from './kit.tsx';
+import { system, useQuery, type Boot, type Place } from '../app/client.ts';
+import { SessionCtx, ToastHost, Notice, timeText, type SessionInfo } from './kit.tsx';
+import type { Result } from '../app/api.ts';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { POS } from './pages/POS.tsx';
 import { Sales } from './pages/Sales.tsx';
@@ -27,19 +28,21 @@ const saved = (k: string, d: string) => { try { return localStorage.getItem('rxn
 const save = (k: string, v: string) => { try { localStorage.setItem('rxnext-' + k, v); } catch { /* blocked: per-session only */ } };
 
 export function App() {
-  const [boot, setBoot] = useState<{ durable: boolean } | { error: string } | null>(null);
+  const [boot, setBoot] = useState<Boot | { error: string } | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [themeId, setThemeId] = useState(() => saved('theme', DEFAULT.light));
   const [mode, setMode] = useState<'light' | 'dark'>(() => (saved('mode', 'light') === 'dark' ? 'dark' : 'light'));
   useEffect(() => { apply(resolve(themeId, mode)); save('theme', themeId); save('mode', mode); }, [themeId, mode]);
-  const start = () => { setBoot(null); system.boot('demo').then((b) => setBoot(b), (e: Error) => setBoot({ error: e.message })); };
+  // the place this device opens: the fictional demo, or the pharmacy it is connected to (remembered on the device)
+  const start = () => { setBoot(null); system.boot(saved('place', 'demo') === 'pharmacy' ? 'pharmacy' : 'demo').then((b) => setBoot(b), (e: Error) => setBoot({ error: e.message })); };
   useEffect(start, []);
+  const toPlace = (p: Place) => { save('place', p); setSession(null); setBoot(null); system.usePlace(p).then((b) => setBoot(b), (e: Error) => setBoot({ error: e.message })); };
   const theme = { themeId, setThemeId, mode, setMode };
 
   let body: ReactNode;
   if (!boot) body = <div className="splash" role="status"><span className="logo" aria-hidden>Rx</span> Opening the pharmacy on this device…</div>;
   else if ('error' in boot) body = <div className="splash"><Notice tone="danger">The database could not be opened: {boot.error}</Notice></div>;
-  else if (!session) body = <SignIn onIn={setSession} />;
+  else if (!session) body = boot.place === 'pharmacy' ? <PharmacySignIn onIn={setSession} toDemo={() => toPlace('demo')} /> : <SignIn onIn={setSession} toPharmacy={() => toPlace('pharmacy')} />;
   else body = (
     <SessionCtx.Provider value={session}>
       <Shell session={session} durable={boot.durable} theme={theme} onSession={setSession}
@@ -50,7 +53,7 @@ export function App() {
   return <ToastHost>{body}</ToastHost>;
 }
 
-function SignIn({ onIn }: { onIn: (s: SessionInfo) => void }) {
+function SignIn({ onIn, toPharmacy }: { onIn: (s: SessionInfo) => void; toPharmacy: () => void }) {
   const { data: staff } = useQuery('staff');
   const { data: info } = useQuery('session');
   const [err, setErr] = useState('');
@@ -67,9 +70,62 @@ function SignIn({ onIn }: { onIn: (s: SessionInfo) => void }) {
           ))}
         </ul>
         {err && <Notice tone="danger">{err}</Notice>}
-        <Notice tone="info">Signing in to a real pharmacy is switched off in this preview: it is never connected to a live pharmacy’s data. Password and PIN sign-in are built and tested (offline unlock) and come with the cloud connection.</Notice>
+        <Notice tone="info">This preview is never connected to a live pharmacy’s data. It can connect only to a test cloud on this computer, for trying sync with fictional pharmacies.</Notice>
+        <p><button className="link" onClick={toPharmacy}>Connect to a test cloud instead</button></p>
       </div>
     </main>
+  );
+}
+
+/** A device for a pharmacy: connected once with the internet, then everyone signs in with their email and password */
+function PharmacySignIn({ onIn, toDemo }: { onIn: (s: SessionInfo) => void; toDemo: () => void }) {
+  const { data: st } = useQuery('status');
+  const [f, setF] = useState({ url: 'http://127.0.0.1:8792', tenant: '', email: '', password: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const linked = st?.cloud;
+  const submit = (e: { preventDefault(): void }) => {
+    e.preventDefault();
+    setErr(''); setBusy(true);
+    const p = linked ? system.signInPassword(f.email, f.password) : system.connect(f.url, f.tenant, f.email, f.password);
+    p.then((s) => { if (s.signedIn) onIn(s); }, (x: Error) => setErr(x.message)).finally(() => setBusy(false));
+  };
+  if (!st) return <div className="splash" role="status"><span className="logo" aria-hidden>Rx</span> Opening the pharmacy on this device…</div>;
+  return (
+    <main className="signin" id="main">
+      <form className="card" onSubmit={submit}>
+        <div className="brand dark"><span className="logo" aria-hidden>Rx</span> RxPOS <small>rebuild preview</small></div>
+        <h1>{linked ? linked.pharmacy : 'Connect this device'}</h1>
+        <p className="lead">{linked
+          ? 'Sign in with your email and password. Without the internet, this works for anyone who signed in here with the internet in the last 30 days.'
+          : 'Sign in once with the internet: the device gets a till number and downloads the pharmacy. Test clouds on this computer only.'}</p>
+        {!linked && <>
+          <label className="field"><span>Test cloud address</span><input value={f.url} onChange={set('url')} required inputMode="url" autoComplete="off" /></label>
+          <label className="field"><span>Pharmacy code (if your email is in more than one)</span><input value={f.tenant} onChange={set('tenant')} autoComplete="off" /></label>
+        </>}
+        <label className="field"><span>Email</span><input type="email" value={f.email} onChange={set('email')} required autoComplete="username" data-autofocus="" /></label>
+        <label className="field"><span>Password</span><input type="password" value={f.password} onChange={set('password')} required autoComplete="current-password" /></label>
+        {err && <Notice tone="danger">{err}</Notice>}
+        <p><button className="primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : linked ? 'Sign in' : 'Connect and sign in'}</button></p>
+        <p><button className="link" type="button" onClick={toDemo}>Use the demo pharmacy instead</button></p>
+      </form>
+    </main>
+  );
+}
+
+/** How the last sync went, always in sight (brief: status always visible) */
+function SyncChip({ st }: { st: Result<'status'> | undefined }) {
+  const c = st?.cloud;
+  const n = st?.waiting ?? 0;
+  if (!c) return <span className="chip warn"><CloudOff size={15} aria-hidden /> Not connected · {n} waiting</span>;
+  const at = c.sync.at ? ` ${timeText(c.sync.at)}` : '';
+  const text = c.sync.state === 'ok' ? `Synced${at}` : c.sync.state === 'offline' ? 'Offline' : c.sync.state === 'expired' ? 'Sign in again to sync' : c.sync.state === 'never' ? 'Not synced yet' : 'Sync problem';
+  const tone = c.sync.state === 'ok' && !n ? 'ok' : c.sync.state === 'ok' || c.sync.state === 'never' ? 'info' : 'warn';
+  return (
+    <span className={'chip ' + tone} title={c.sync.error ?? ''}>{c.sync.state === 'ok' ? <Cloud size={15} aria-hidden /> : <CloudOff size={15} aria-hidden />} {text}{n ? ` · ${n} waiting` : ''}
+      <button className="icon-btn tiny" onClick={() => void system.syncNow()} aria-label="Sync now" title="Sync now"><RefreshCw size={13} /></button>
+    </span>
   );
 }
 
@@ -169,7 +225,7 @@ function Shell({ session, durable, theme, onSession, onOut, onReset }: { session
           <div className="status" role="status" aria-live="polite">
             {session.demo
               ? <span className="chip info"><CloudOff size={15} aria-hidden /> Demo · not connected{st?.waiting ? ` · ${st.waiting} unsent` : ''}</span>
-              : <span className="chip warn"><CloudOff size={15} aria-hidden /> Offline · {st?.waiting ?? 0} waiting</span>}
+              : <SyncChip st={st} />}
             {!durable && <span className="chip warn"><HardDriveDownload size={15} aria-hidden /> Not kept: memory only</span>}
             <span className={'chip hide-sm ' + (st?.lastBackup ? 'plain' : 'warn')}><HardDriveDownload size={15} aria-hidden /> {st?.lastBackup ? 'Backup made' : 'No backup yet'}</span>
             <span className="chip plain"><CircleUser size={15} aria-hidden /> {session.user.name} · {session.user.roleName}</span>
@@ -181,7 +237,7 @@ function Shell({ session, durable, theme, onSession, onOut, onReset }: { session
         </header>
         <div className="preview-bar" aria-label="Preview controls">
           <strong><Pill size={14} aria-hidden /> Preview</strong>
-          <span>Fictional demo pharmacy · sign out to see the app as another staff member</span>
+          <span>{session.demo ? 'Fictional demo pharmacy · sign out to see the app as another staff member' : 'Connected to a test cloud · fictional pharmacy only'}</span>
           {!session.training && <button className="link" onClick={() => void system.setTraining(true).then((s) => { if (s.signedIn) onSession(s); })}>Start training mode</button>}
           <label>Theme <select value={theme.themeId} onChange={(e) => theme.setThemeId(e.target.value)}>
             {GROUPS.map((g) => <optgroup key={g} label={g}>{PICKABLE.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}

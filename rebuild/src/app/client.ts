@@ -46,8 +46,17 @@ function send(method: string, args: unknown[]): Promise<unknown> {
 }
 
 export const call = <M extends Method>(method: M, ...args: Args<M>) => send(method, args) as Promise<Result<M>>;
+export type Place = 'demo' | 'pharmacy';
+export type Boot = { durable: boolean; demo: boolean; training: boolean; place: Place; linked: boolean };
 export const system = {
-  boot: (mode: 'demo' | 'training' = 'demo') => send('boot', [mode, shell?.platform ?? '']) as Promise<{ durable: boolean; demo: boolean; training: boolean }>,
+  boot: (place: Place = 'demo') => send('boot', [place, shell?.platform ?? '']) as Promise<Boot>,
+  /** open the other place's database (the demo or the pharmacy) */
+  usePlace: (place: Place) => send('usePlace', [place]) as Promise<Boot>,
+  /** connect this device to a pharmacy on a test cloud, signing in as its first person */
+  connect: (url: string, tenant: string, email: string, password: string) => send('connect', [url, tenant, email, password]) as Promise<Result<'session'>>,
+  /** sign in on a connected device: online when the cloud answers, else offline by the device rules */
+  signInPassword: (email: string, password: string) => send('signInPassword', [email, password]) as Promise<Result<'session'>>,
+  syncNow: () => send('syncNow', []),
   setTraining: (on: boolean) => send('setTraining', [on]) as Promise<Result<'session'>>,
   signIn: (userId: string, branchId?: string) => send('signIn', [userId, branchId]) as Promise<Result<'session'>>,
   signOut: () => send('signOut', []),

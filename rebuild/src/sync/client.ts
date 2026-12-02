@@ -134,8 +134,10 @@ export async function syncNow(db: Sql, net: Transport, s: { token: string; devic
 /** Sign in with the internet (POST /api/login): the cloud's token and the person, as the live app gets them */
 export async function signIn(net: Transport, email: string, password: string, tenant?: string) {
   const r = await net.post('/api/login', { email, password, ...(tenant ? { tenant } : {}) });
+  if (r.json['twoFactor'] && typeof r.json['token'] !== 'string') throw new Error('This account uses two-step sign-in, which the preview cannot do yet. Use an account without it.');
+  if (Array.isArray(r.json['choose'])) throw new Error('This email works in more than one pharmacy: type the pharmacy code too.');
   if (r.status !== 200 || typeof r.json['token'] !== 'string') throw new Error(String(r.json['error'] ?? `Sign-in failed (HTTP ${r.status})`));
-  return r.json as { token: string; user: { id: string; name: string; role: string }; tenant: string } & Record<string, unknown>;
+  return r.json as { token: string; user: { id: string; name: string; role: string; email?: string }; tenant: string; slug?: string; pharmacy?: string } & Record<string, unknown>;
 }
 
 /** This device's till number in its pharmacy (POST /api/till), needed to number receipts */
@@ -146,10 +148,18 @@ export async function tillNumber(net: Transport, token: string, deviceId: string
   return n;
 }
 
+/** The cloud could not be reached (no internet, cloud down): not an answer from the cloud */
+export class Unreachable extends Error { override name = 'Unreachable'; }
+
 /** A Transport over fetch */
 export const fetchTransport = (base: string, f: typeof fetch = fetch): Transport => ({
   async post(path, body, token) {
-    const res = await f(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
+    let res: Response;
+    try {
+      res = await f(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
+    } catch (e) {
+      throw new Unreachable(e instanceof Error ? e.message : String(e));
+    }
     let json: Record<string, unknown> = {};
     try { json = (await res.json()) as Record<string, unknown>; } catch { /* not JSON */ }
     return { status: res.status, json };

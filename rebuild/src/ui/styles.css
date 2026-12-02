@@ -123,6 +123,7 @@ button.ghost:hover { background: var(--surface-2); }
 button:disabled { opacity: .55; cursor: not-allowed; }
 button.sm { min-height: 30px; padding: 4px 10px; font-size: 13px; }
 .icon-btn.sm { width: 30px; height: 30px; border-radius: 8px; }
+.icon-btn.tiny { width: 24px; height: 24px; border-radius: 6px; margin-left: 4px; border: 0; background: transparent; color: inherit; }
 .big-btn { width: 100%; justify-content: center; min-height: 52px; font-size: 17px; }
 input, select { border: 1px solid var(--border-strong); background: var(--surface); border-radius: 8px; padding: 7px 10px; min-height: 38px; max-width: 100%; }
 input:focus, select:focus { border-color: var(--primary); }

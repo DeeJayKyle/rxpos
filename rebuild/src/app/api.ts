@@ -31,6 +31,7 @@ import { daysBetween, expiryLevel } from '../domain/stock.ts';
 import { rateBp, type Micro, type Minor } from '../domain/money.ts';
 import { makeBackup, openBackup, restoreBackup, sealBackup } from '../data/backup.ts';
 import { can } from '../domain/permissions.ts';
+import { linkOf, syncStateOf } from './cloud.ts';
 
 export interface Session { userId: string; branchId: string; till: number; demo: boolean; training?: boolean }
 
@@ -105,7 +106,9 @@ export const api = {
       .sort((a, b) => a.name.localeCompare(b.name));
   },
   session(env: Env) {
-    const set = settingsOf(env.db);
+    // a connected pharmacy with no settings saved yet is still called by its own name, not "My Pharmacy"
+    const set = { ...settingsOf(env.db) };
+    if (!getRecord(env.db, 'settings', 'main')) { const l = linkOf(env.db); if (l?.pharmacy) set['name'] = l.pharmacy; }
     const branches = listRecords(env.db, 'branches').map((b) => ({ id: b.id, name: String(b['name']) }));
     if (!env.session) return { signedIn: false as const, pharmacy: String(set['name']), branches };
     const c = ctxOf(env);
@@ -120,6 +123,8 @@ export const api = {
       waiting: pendingOps(env.db),
       refused: env.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_rejected')?.n ?? 0,
       lastSync: env.db.get<{ value: string }>("SELECT value FROM kv WHERE key = 'sync:last'")?.value ?? null,
+      // the pharmacy's cloud, when this device is connected: where, and how the last sync went
+      cloud: (() => { const l = linkOf(env.db); return l ? { url: l.url, pharmacy: l.pharmacy, till: l.till, sync: syncStateOf(env.db) } : null; })(),
       lastBackup: env.db.get<{ value: string }>("SELECT value FROM kv WHERE key = 'backup:last'")?.value ?? null,
     };
   },

@@ -162,3 +162,22 @@ GitHub Actions, workflow `Rebuild (preview)` (.github/workflows/rebuild.yml), ru
 The builds are test artifacts only: kept 14 days, never published, released or signed, and with their own app id so
 they cannot install over the live RxPOS. Not yet done: running the .exe and .apk on a real Windows PC and Android
 phone (I have neither here); the Android Keystore key guard (Android uses the WebView's non-extractable key for now).
+
+## 2 Dec 2026: the app connected to a test cloud
+
+The app can now connect a device to a pharmacy on a test cloud and sync (src/app/cloud.ts, the data worker, the
+sign-in screens). The preview refuses any address other than http://localhost or http://127.0.0.1: in the code, in
+the page's Content-Security-Policy and in the tests. It has never been pointed at the live cloud.
+
+| Check | Result |
+|---|---|
+| typecheck | pass |
+| `npm test`: 91 tests (5 new in test/cloud.test.ts against the live cloud code on throw-away files) | pass |
+| browser checks in Chromium, including the new test-cloud run: connect, live address refused, a new client reaches the cloud by itself, status "Synced", sign out, reload, wrong password refused by the cloud, sign in again, data kept, back to the demo | pass |
+
+New tests cover: only local test clouds; connect (till number, staff downloaded, the pass kept sealed); online then
+offline sign-in, a wrong password online is final (no offline fallback), unknown and 31-day-old sign-ins refused
+offline; a device belongs to one pharmacy; an expired pass asks to sign in again and keeps the outbox.
+
+Known limit: sync uses the pass of the last person who signed in with the internet. Someone who signs in offline
+syncs under that pass until they sign in online; the cloud still checks every change against that pass's role.
