@@ -13,22 +13,51 @@
     "dev": "vite",
     "build": "vite build",
     "themes": "node scripts/export-themes.mjs",
-    "test:browser": "vite build && node test/browser/app.mjs"
+    "test:browser": "vite build && node test/browser/app.mjs",
+    "electron": "vite build && electron .",
+    "build:win": "vite build && electron-builder --win portable --x64 --publish never",
+    "build:android": "vite build && npx cap sync android && cd android && ./gradlew assembleDebug"
   },
   "devDependencies": {
+    "@capacitor/cli": "6.2.2",
     "@types/node": "22.20.7",
     "@types/react": "18.3.32",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "4.3.1",
     "axe-core": "4.14.0",
+    "electron": "43.8.6",
+    "electron-builder": "24.13.3",
     "typescript": "5.6.3",
     "vite": "5.4.8"
   },
   "dependencies": {
+    "@capacitor/android": "6.2.2",
+    "@capacitor/core": "6.2.2",
     "@noble/ciphers": "1.3.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "lucide-react": "1.48.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "io.github.rxpos.next",
+    "productName": "RxPOS Next (preview)",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "artifactName": "RxPOS-Next-preview-${version}.exe"
+    },
+    "publish": null
   }
 }

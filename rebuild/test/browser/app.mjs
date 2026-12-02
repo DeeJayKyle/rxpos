@@ -10,7 +10,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join, extname } from 'node:path';
 
 const dist = new URL('../../dist/', import.meta.url).pathname;
-const out = process.argv[2] || '/tmp/rxnext-shots';
+const out = process.argv[2] || "/tmp/rxnext-shots";
 mkdirSync(out, { recursive: true });
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.map': 'application/json', '.wasm': 'application/wasm' };
 const server = createServer((req, res) => {
@@ -218,6 +218,22 @@ await ph.press('.search input', 'Enter');
 await ph.screenshot({ path: `${out}/21-phone-pos.png` });
 const overflow = await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
 check(!overflow, 'phone: no sideways scrolling');
+
+// the Windows key path: the shell protects the device key (here a stand-in for Electron's DPAPI bridge)
+{
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  let calls = 0;
+  await ctx.exposeFunction('__guardCall', () => { calls++; });
+  await ctx.addInitScript(() => { window.rxposShell = { platform: 'windows', protect: async (v) => { window.__guardCall(); return 'W:' + v; }, unprotect: async (w) => { window.__guardCall(); if (!w.startsWith('W:')) throw new Error('not ours'); return w.slice(2); } }; });
+  const w = await ctx.newPage();
+  w.on('pageerror', (e) => errors.push(String(e)));
+  await w.goto(url);
+  await signIn(w, 'Peter Okello');
+  await w.reload();
+  await signIn(w, 'Peter Okello');
+  check(calls >= 2, `on Windows the device key is protected and unprotected by the shell (${calls} calls)`);
+  await ctx.close();
+}
 
 check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
 await browser.close();

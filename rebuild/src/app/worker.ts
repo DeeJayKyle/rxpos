@@ -4,12 +4,29 @@
 /// <reference lib="webworker" />
 import { openWasmSqlite } from '../data/wasm-sqlite.ts';
 import { migrate } from '../data/schema.ts';
-import { browserGuard, deviceKey } from '../data/devicekey.ts';
+import { browserGuard, deviceKey, type KeyGuard } from '../data/devicekey.ts';
 import { makeCodec, useCodec } from '../data/seal.ts';
 import type { Sql } from '../data/sql.ts';
 import { api, COMMANDS, type Env, type Method } from './api.ts';
 import { DEMO_NOW, DEMO_TODAY, DEMO_STAFF, isDemo, seedDemo } from './demo.ts';
-import type { Request, Reply } from './protocol.ts';
+import type { GuardAnswer, Request, Reply } from './protocol.ts';
+
+// the platform's key guard: Windows protects the key through the screen's side (DPAPI); elsewhere a browser key
+let platform = '';
+let gseq = 0;
+const asks = new Map<number, { ok: (v: string) => void; fail: (e: Error) => void }>();
+const ask = (guard: 'protect' | 'unprotect', value: string) => new Promise<string>((ok, fail) => {
+  const gid = ++gseq;
+  asks.set(gid, { ok, fail });
+  (self as unknown as Worker).postMessage({ guard, gid, value } satisfies Reply);
+});
+const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+const shellGuard: KeyGuard = {
+  name: 'windows-dpapi',
+  wrap: (raw) => ask('protect', b64(raw)),
+  unwrap: async (w) => Uint8Array.from(atob(await ask('unprotect', w)), (c) => c.charCodeAt(0)),
+};
+const guard = async () => (platform === 'windows' ? shellGuard : browserGuard());
 
 let db: Sql | undefined;
 let durable = false;
@@ -28,7 +45,7 @@ async function boot(mode: 'demo' | 'training'): Promise<{ durable: boolean; demo
   db = opened.db; durable = opened.durable; drop = opened.drop; training = mode === 'training';
   migrate(db);
   // every record is sealed with this device's key before anything is read or written
-  useCodec(db, makeCodec(await deviceKey(db, await browserGuard())));
+  useCodec(db, makeCodec(await deviceKey(db, await guard())));
   if (!isDemo(db)) seedDemo(db);
   // the demo runs on its own fixed day; time moves on a second per action so the order of events is kept
   let tick = 0;
@@ -61,12 +78,18 @@ function reset() {
   db = undefined; env = undefined; drop = undefined;
 }
 
-self.onmessage = async (e: MessageEvent<Request>) => {
+self.onmessage = async (e: MessageEvent<Request | GuardAnswer>) => {
+  if ('gid' in e.data) {
+    const a = asks.get(e.data.gid);
+    asks.delete(e.data.gid);
+    if (a) { if (e.data.ok) a.ok(e.data.value); else a.fail(new Error(e.data.value)); }
+    return;
+  }
   const { id, method, args } = e.data;
   const reply = (r: Reply) => (self as unknown as Worker).postMessage(r);
   try {
     let result: unknown;
-    if (method === 'boot') result = await boot((args[0] as 'demo' | 'training') ?? 'demo');
+    if (method === 'boot') { platform = String(args[1] ?? ''); result = await boot((args[0] as 'demo' | 'training') ?? 'demo'); }
     else if (method === 'signIn') result = signIn(String(args[0]), args[1] as string | undefined);
     else if (method === 'signOut') { if (env) delete env.session; result = true; }
     else if (method === 'switchBranch') { if (env?.session) env.session.branchId = String(args[0]); result = env ? api.session(env) : null; }

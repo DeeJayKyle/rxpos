@@ -1,7 +1,10 @@
 // The screens' side of the data worker: call(method, ...args) and useQuery, which reads again whenever data changed.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Args, Method, Result } from './api.ts';
-import type { Reply, Request } from './protocol.ts';
+import type { GuardAnswer, Reply, Request } from './protocol.ts';
+
+type Shell = { platform: string; protect(v: string): Promise<string>; unprotect(v: string): Promise<string> };
+const shell = (globalThis as { rxposShell?: Shell }).rxposShell;
 
 export class AppError extends Error {
   constructor(name: string, message: string) { super(message); this.name = name; }
@@ -17,6 +20,12 @@ function start(): Worker {
   worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   worker.onmessage = (e: MessageEvent<Reply>) => {
     const r = e.data;
+    if ('guard' in r) {
+      // the Windows shell protects the device key; the worker cannot reach it itself
+      const f = r.guard === 'protect' ? shell!.protect : shell!.unprotect;
+      f(r.value).then((value) => worker!.postMessage({ gid: r.gid, ok: true, value } satisfies GuardAnswer), (err: Error) => worker!.postMessage({ gid: r.gid, ok: false, value: err.message } satisfies GuardAnswer));
+      return;
+    }
     if ('changed' in r) { for (const l of listeners) l(); return; }
     const w = waiting.get(r.id);
     if (!w) return;
@@ -37,7 +46,7 @@ function send(method: string, args: unknown[]): Promise<unknown> {
 
 export const call = <M extends Method>(method: M, ...args: Args<M>) => send(method, args) as Promise<Result<M>>;
 export const system = {
-  boot: (mode: 'demo' | 'training' = 'demo') => send('boot', [mode]) as Promise<{ durable: boolean; demo: boolean; training: boolean }>,
+  boot: (mode: 'demo' | 'training' = 'demo') => send('boot', [mode, shell?.platform ?? '']) as Promise<{ durable: boolean; demo: boolean; training: boolean }>,
   setTraining: (on: boolean) => send('setTraining', [on]) as Promise<Result<'session'>>,
   signIn: (userId: string, branchId?: string) => send('signIn', [userId, branchId]) as Promise<Result<'session'>>,
   signOut: () => send('signOut', []),
