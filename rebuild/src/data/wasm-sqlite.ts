@@ -1,0 +1,47 @@
+// Adapter: the official SQLite build for WebAssembly (@sqlite.org/sqlite-wasm), used by the app on every platform:
+// the browser, the Windows app (Electron's Chromium) and the Android app (WebView). In the app it runs in a Web Worker
+// on the Origin Private File System ("opfs-sahpool", durable, private to the app, no special headers needed), so the
+// screen never waits on the database. ADR-0002 records why this replaced the native drivers named in ADR-0001.
+import type { Sql, SqlValue } from './sql.ts';
+
+/** The part of sqlite-wasm's oo1.DB this adapter uses */
+export interface Oo1Db {
+  exec(sql: string | { sql: string; bind?: SqlValue[] }): unknown;
+  changes(): number | bigint;
+  selectObject(sql: string, bind?: SqlValue[]): Record<string, unknown> | undefined;
+  selectObjects(sql: string, bind?: SqlValue[]): Record<string, unknown>[];
+  close(): void;
+}
+
+export function wrapOo1(db: Oo1Db): Sql {
+  db.exec('PRAGMA foreign_keys = ON;');
+  return {
+    exec: (sql) => { db.exec(sql); },
+    run: (sql, ...p) => { db.exec(p.length ? { sql, bind: p } : { sql }); return { changes: Number(db.changes()) }; },
+    get: <T>(sql: string, ...p: SqlValue[]) => { const r = p.length ? db.selectObject(sql, p) : db.selectObject(sql); return (r ? { ...r } : undefined) as T | undefined; },
+    all: <T>(sql: string, ...p: SqlValue[]) => (p.length ? db.selectObjects(sql, p) : db.selectObjects(sql)).map((r) => ({ ...r })) as T[],
+    close: () => db.close(),
+  };
+}
+
+type Sqlite3 = {
+  oo1: { DB: new (name: string) => Oo1Db };
+  installOpfsSAHPoolVfs?: (o: { name?: string }) => Promise<{ OpfsSAHPoolDb: new (name: string) => Oo1Db }>;
+};
+
+/**
+ * Open the pharmacy database. In a worker with OPFS: a durable file. Otherwise (tests, a browser without OPFS): in
+ * memory, and `durable` says so, so the app can tell the person that nothing will be kept.
+ */
+export async function openWasmSqlite(name = '/rxpos.sqlite3'): Promise<{ db: Sql; durable: boolean }> {
+  const { default: init } = await import('@sqlite.org/sqlite-wasm');
+  const sqlite3 = (await (init as unknown as () => Promise<Sqlite3>)());
+  const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
+  if (inWorker && sqlite3.installOpfsSAHPoolVfs && 'storage' in navigator) {
+    try {
+      const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'rxpos' });
+      return { db: wrapOo1(new pool.OpfsSAHPoolDb(name)), durable: true };
+    } catch { /* no OPFS here: fall back to memory, and say so */ }
+  }
+  return { db: wrapOo1(new sqlite3.oo1.DB(':memory:')), durable: false };
+}

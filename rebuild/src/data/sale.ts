@@ -61,22 +61,24 @@ export class SaleRefused extends Error {
 export interface SaleResult { sale: Rec; duplicate: boolean }
 
 const major = (m: Minor, d: number) => Number(toMajorText(m, d));
-const DOC = 'R';
 
-function branchCode(branch: Rec | undefined): string {
+export function branchCode(branch: Rec | undefined): string {
   const own = String(branch?.['code'] ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   if (own) return own;
   const fromName = String(branch?.['name'] ?? '').toUpperCase().normalize('NFKD').replace(/[^A-Z0-9]/g, '').slice(0, 3);
   return fromName || 'BR';
 }
 
-/** Next receipt number on this till, counted in the same transaction (src/docnumbers.js nextNumber, same format) */
-function nextNumber(db: Sql, w: WriteCtx, till: number, branch: Rec | undefined): string {
+/** The live app's document kinds (src/docnumbers.js DOC_KINDS) */
+export type DocKind = 'R' | 'PF' | 'GRN' | 'PO' | 'TR' | 'SC' | 'RT' | 'CN';
+
+/** Next document number on this till, counted in the same transaction (src/docnumbers.js nextNumber, same format) */
+export function nextNumber(db: Sql, w: WriteCtx, till: number, branch: Rec | undefined, kind: DocKind = 'R'): string {
   const id = `till-${till}`;
   const cur = getRecord(db, 'counters', id) ?? { id, till };
-  const n = (Number(cur[DOC]) || 0) + 1;
-  putRecord(db, w, 'counters', { ...cur, [DOC]: n });
-  return `${DOC}-${branchCode(branch)}-${String(till).padStart(2, '0')}-${String(n).padStart(6, '0')}`;
+  const n = (Number(cur[kind]) || 0) + 1;
+  putRecord(db, w, 'counters', { ...cur, [kind]: n });
+  return `${kind}-${branchCode(branch)}-${String(till).padStart(2, '0')}-${String(n).padStart(6, '0')}`;
 }
 
 function batchesOf(db: Sql, productId: string, branchId: string): BatchStock[] {

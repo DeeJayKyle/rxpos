@@ -25,6 +25,7 @@
     "vite": "5.4.8"
   },
   "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "lucide-react": "1.48.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
