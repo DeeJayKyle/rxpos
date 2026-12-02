@@ -105,6 +105,7 @@ self.onmessage = async (e: MessageEvent<Request | GuardAnswer>) => {
     if ((COMMANDS as readonly string[]).includes(method) || ['signIn', 'switchBranch', 'resetDemo', 'setTraining'].includes(method)) reply({ id: 0, changed: true });
   } catch (err) {
     const x = err instanceof Error ? err : new Error(String(err));
-    reply({ id, ok: false, error: { name: x.name, message: x.message } });
+    const needs = (x as { needs?: unknown }).needs;
+    reply({ id, ok: false, error: { name: x.name, message: x.message, ...(typeof needs === 'string' ? { needs } : {}) } });
   }
 };

@@ -232,7 +232,8 @@ a { color: var(--primary-text, var(--primary)); }
 .receipt .small { font-size: 12px; }
 .toasts { position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 100; max-width: min(420px, calc(100vw - 32px)); }
 .toast { padding: 12px 14px; border-radius: 12px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.2); background: var(--surface); border-left: 5px solid var(--ok); }
-.toast.danger { border-left-color: var(--danger); } .toast.warn { border-left-color: var(--warn); }
+.toast.danger { border-left-color: var(--danger); } .toast.warn { border-left-color: var(--warn); } .toast.info { border-left-color: var(--info); }
+.toast-act { display: block; margin-top: 8px; }
 
 /* sign in */
 .splash { display: grid; place-items: center; min-height: 100vh; gap: 10px; color: var(--muted); grid-auto-flow: column; }
@@ -277,3 +278,14 @@ a { color: var(--primary-text, var(--primary)); }
 .check-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
 .check-row input { min-height: 0; width: 18px; height: 18px; }
 @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+button.primary.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.subs { display: flex; flex-direction: column; gap: 8px; }
+.subs button { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.subs button:hover { background: var(--surface-2); }
+.results li button[aria-selected="true"] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.cust-find { position: relative; }
+.cust-find ul { list-style: none; margin: 4px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.cust-find li button { width: 100%; text-align: left; padding: 8px 10px; background: none; border: 0; }
+.cust-find li button:hover { background: var(--surface-2); }

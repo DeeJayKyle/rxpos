@@ -77,6 +77,15 @@ await d.fill('.pay .field:has-text("Cash given") input', '5000');
 check((await d.textContent('.change')).includes('3,500'), 'change is shown');
 await d.screenshot({ path: `${out}/02-pos-basket.png` });
 await d.keyboard.press('F9');
+// amoxicillin is prescription-only: the till asks, with Cancel focused so a scanner's Enter never confirms it
+await d.waitForSelector('dialog[open] >> text=Prescription-only medicine');
+check(await d.evaluate(() => document.activeElement?.textContent === 'Cancel'), 'an Rx sale asks for the prescription, Cancel focused');
+await d.screenshot({ path: `${out}/02b-pos-rx-check.png` });
+await d.keyboard.press('Enter');
+await d.waitForSelector('dialog[open]', { state: 'detached' });
+check((await d.$$('.cart tbody tr')).length === 2, 'Enter on the prescription question records nothing');
+await d.keyboard.press('F9');
+await d.getByRole('button', { name: 'Prescription verified' }).click();
 const sold = await toast(d, /recorded/);
 check(/^R-SUN-01-\d{6} recorded/.test(sold), `F9 records the sale with a till receipt number (${sold})`);
 await d.waitForSelector('#receipt');
@@ -86,7 +95,36 @@ await d.getByRole('button', { name: 'New sale' }).click();
 check((await d.$$('.cart tbody tr td.muted')).length === 1, 'the basket is empty again');
 await d.fill('.search input', 'loperamide');
 await d.waitForSelector('.results button');
-check(await d.locator('.results button').first().isDisabled(), 'an out-of-stock medicine cannot be added');
+// as today's till: an out-of-stock medicine with no same-medicine substitute says so and offers the missed-sale note
+await d.press('.search input', 'Enter');
+const oos = await toast(d, /is out of stock/);
+check(/Loperamide.* is out of stock at /.test(oos), `an out-of-stock medicine is not added, and says so (${oos.split('Customer')[0]})`);
+await d.locator('.toast').filter({ hasText: /is out of stock/ }).getByRole('button', { name: 'Customer asked: note it' }).click();
+check(/Noted: a customer asked for Loperamide/.test(await toast(d, /Noted/)), 'the missed sale is noted for Reorder');
+check((await d.$$('.cart tbody tr td.muted')).length === 1, 'the basket is still empty');
+// a scan that matches nothing never guesses
+await d.fill('.search input', '6001234999999');
+await d.press('.search input', 'Enter');
+check((await toast(d, /No medicine has the barcode/)).includes('6001234999999'), 'an unknown barcode is refused, never guessed');
+// a client with a penicillin allergy: the warning shows on the basket, and charging asks "Sell anyway?" then a reason
+await d.fill('[aria-label="Find a client by name or phone"]', 'esther');
+await d.getByRole('button', { name: /Esther Auma/ }).click();
+await d.fill('.search input', 'amoxicillin');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.waitForSelector('.notice.danger >> text=penicillin allergy recorded for Esther Auma');
+check(true, 'the allergy warning shows on the basket');
+await d.screenshot({ path: `${out}/02c-pos-allergy.png` });
+await d.keyboard.press('F9');
+await d.getByRole('button', { name: 'Prescription verified' }).click();
+await d.waitForSelector('dialog[open] >> text=Major allergy or interaction');
+await d.getByRole('button', { name: 'Sell anyway' }).click();
+await d.waitForSelector('dialog[open] >> text=Why sell despite the warning?');
+check(await d.getByRole('button', { name: 'Confirm' }).isDisabled(), 'overriding a major warning needs a reason');
+await d.getByRole('button', { name: 'Cancel' }).click();
+check((await d.$$('.cart tbody tr')).length === 1, 'cancelled at the reason: nothing recorded, the basket stays');
+await d.getByRole('button', { name: `Remove Amoxicillin 500mg` }).click();
+await d.getByRole('button', { name: 'Back to walk-in customer' }).click();
 // the sale is still there after closing and opening the app (OPFS)
 await d.reload();
 await signIn(d, 'Ann Namuli');

@@ -113,7 +113,7 @@ function AdjustDialog({ productId, batchId, batch, qty, onClose }: { productId: 
         <button className={dir === 'out' ? 'on' : ''} aria-pressed={dir === 'out'} onClick={() => setDir('out')}>Take out</button>
         <button className={dir === 'in' ? 'on' : ''} aria-pressed={dir === 'in'} onClick={() => setDir('in')}>Add</button>
       </div>
-      <label className="field"><span>How many</span><input inputMode="decimal" value={n} onChange={(e) => setN(e.target.value)} autoFocus /></label>
+      <label className="field"><span>How many</span><input inputMode="decimal" value={n} onChange={(e) => setN(e.target.value)} data-autofocus="" /></label>
       <label className="field"><span>Reason</span><select value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Choose…</option>{ADJUST_REASONS.map((r) => <option key={r}>{r}</option>)}</select></label>
       <label className="field"><span>Note (optional)</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <div className="row-end"><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy || !n || !reason} onClick={() => void save()}>Save</button></div>

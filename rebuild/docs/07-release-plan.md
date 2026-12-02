@@ -50,6 +50,16 @@ The format of this copy is the same as the backup format that `test/backup.test.
 (50,306 records). The release adds a rehearsal on a synthetic old-app IndexedDB, including sealed values and unsent
 changes, on both Windows and Android.
 
+## The web version (rxposug.com in a browser)
+
+The same React app is built for the browser and released with the Windows and Android apps, served where today's web
+version is served. It behaves like today's web version (`src/webpolicy.js`): **online only, and nothing is kept on the
+computer.** The pharmacy is held in memory for the visit and comes fresh from the cloud. The sign-in lasts for this tab
+only. At start-up it clears what RxPOS itself left behind (the old `pharmapos` database, `rxpos` caches and the old
+service worker), and appearance preferences are kept. The preview is different today: in the browser it keeps the demo
+pharmacy on the computer (encrypted). That is fine for synthetic demo data, but the release build switches the web
+version to memory only, and a browser check will prove that nothing is left after the tab closes.
+
 ## Same cloud, same accounts
 
 The new app uses the same cloud (sync protocol 2), the same pharmacy sign-in and the same staff accounts. Nothing in

@@ -60,7 +60,16 @@ export function Loading({ what = 'Loading' }: { what?: string }) {
 /** A dialog that keeps focus inside and closes on Escape */
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  // showModal() focuses the first control (the close button). The control React already focused (autoFocus), or the one
+  // marked data-autofocus, gets it back: a scanner's Enter must land where the dialog means it to.
+  useEffect(() => {
+    const d = ref.current;
+    if (!d || d.open) return;
+    const was = document.activeElement as HTMLElement | null;
+    d.showModal();
+    const want = d.querySelector<HTMLElement>("[data-autofocus]") ?? (was && d.contains(was) ? was : null);
+    want?.focus();
+  }, []);
   return (
     <dialog ref={ref} className={'dlg' + (wide ? ' wide' : '')} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-labelledby="dlg-title">
       <div className="dlg-head"><h2 id="dlg-title">{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
@@ -70,20 +79,25 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
 }
 
 // ---------------------------------------------------------------- toasts
-type Toast = { id: number; tone: 'ok' | 'danger' | 'warn'; text: string };
-const ToastCtx = createContext<(tone: Toast['tone'], text: string) => void>(() => undefined);
+export type ToastAction = { label: string; run: () => void };
+type Toast = { id: number; tone: 'ok' | 'danger' | 'warn' | 'info'; text: string; action?: ToastAction };
+const ToastCtx = createContext<(tone: Toast['tone'], text: string, action?: ToastAction) => void>(() => undefined);
 export const useToast = () => useContext(ToastCtx);
 export function ToastHost({ children }: { children: ReactNode }) {
   const [list, setList] = useState<Toast[]>([]);
-  const push = (tone: Toast['tone'], text: string) => {
+  const push = (tone: Toast['tone'], text: string, action?: ToastAction) => {
     const id = Date.now() + Math.random();
-    setList((l) => [...l, { id, tone, text }]);
-    setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), tone === 'danger' ? 8000 : 4000);
+    setList((l) => [...l, { id, tone, text, ...(action ? { action } : {}) }]);
+    setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), tone === 'danger' || action ? 8000 : 4000);
   };
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">{list.map((t) => <div key={t.id} className={`toast ${t.tone}`}>{t.text}</div>)}</div>
+      <div className="toasts" role="status" aria-live="polite">{list.map((t) => (
+        <div key={t.id} className={`toast ${t.tone}`}>{t.text}
+          {t.action && <button className="ghost sm toast-act" onClick={() => { t.action!.run(); setList((l) => l.filter((x) => x.id !== t.id)); }}>{t.action.label}</button>}
+        </div>
+      ))}</div>
     </ToastCtx.Provider>
   );
 }
@@ -107,3 +121,30 @@ export function useAction() {
 }
 
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty-row">{children}</div>;
+
+/**
+ * The live app's ask/askText (src/feedback.jsx) as a hook: a question in a dialog that answers a promise. `focusCancel`
+ * puts the focus on Cancel, so an Enter from a barcode scanner never confirms a question nobody read.
+ */
+type AskOpts = { title: string; message: string; confirmText: string; danger?: boolean; focusCancel?: boolean; minLength?: number };
+export function useAsk() {
+  const [q, setQ] = useState<(AskOpts & { text: boolean; done: (v: string | boolean | null) => void }) | null>(null);
+  const [val, setVal] = useState('');
+  const ask = (o: AskOpts) => new Promise<boolean>((res) => setQ({ ...o, text: false, done: (v) => res(!!v) }));
+  const askText = (o: AskOpts) => new Promise<string | null>((res) => { setVal(''); setQ({ ...o, text: true, done: (v) => res(typeof v === 'string' ? v : null) }); });
+  const close = (v: string | boolean | null) => { const d = q?.done; setQ(null); d?.(v); };
+  const ok = !q?.text || val.trim().length >= (q.minLength ?? 1);
+  const node = q && (
+    <Dialog title={q.title} onClose={() => close(null)}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (ok) close(q.text ? val.trim() : true); }}>
+        <p style={{ whiteSpace: 'pre-line' }}>{q.message}</p>
+        {q.text && <label className="field"><span>Reason</span><input data-autofocus="" value={val} onChange={(e) => setVal(e.target.value)} minLength={q.minLength} required /></label>}
+        <div className="row-end">
+          <button type="button" className="ghost" onClick={() => close(null)} data-autofocus={!q.text && q.focusCancel ? "" : undefined}>Cancel</button>
+          <button className={q.danger ? 'primary danger' : 'primary'} disabled={!ok} data-autofocus={!q.text && !q.focusCancel ? "" : undefined}>{q.confirmText}</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+  return { ask, askText, node };
+}

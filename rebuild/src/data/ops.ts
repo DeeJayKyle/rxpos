@@ -26,7 +26,7 @@ const audit = (db: Sql, w: WriteCtx, ctx: Ctx, action: string, details: string) 
 
 // ---------------------------------------------------------------- medicines, customers, suppliers
 
-export interface ProductInput { id?: string; name: string; generic?: string; formulation?: string; strength?: string; category?: string; unit?: string; barcode?: string; price: Minor; wholesale?: Minor; cost?: Minor; reorderLevel?: number; supplierId?: string }
+export interface ProductInput { id?: string; name: string; generic?: string; form?: string; strength?: string; rx?: boolean; controlled?: boolean; category?: string; unit?: string; barcode?: string; price: Minor; wholesale?: Minor; cost?: Minor; reorderLevel?: number; supplierId?: string }
 
 export function saveProduct(db: Sql, ctx: Ctx, p: ProductInput): Rec {
   const old = p.id ? getRecord(db, 'products', p.id) : undefined;
@@ -44,7 +44,8 @@ export function saveProduct(db: Sql, ctx: Ctx, p: ProductInput): Rec {
     const w = writer(ctx);
     const d = ctx.decimals;
     const rec = putRecord(db, w, 'products', {
-      ...(old ?? {}), id: p.id ?? ctx.uid(), name: p.name.trim(), generic: p.generic ?? '', formulation: p.formulation ?? '', strength: p.strength ?? '',
+      ...(old ?? {}), id: p.id ?? ctx.uid(), name: p.name.trim(), generic: p.generic ?? '', form: p.form ?? String(old?.['form'] ?? ''), strength: p.strength ?? '',
+      ...(p.rx !== undefined ? { rx: p.rx } : {}), ...(p.controlled !== undefined ? { controlled: p.controlled } : {}),
       category: p.category ?? '', unit: p.unit ?? 'Tablet', barcode: p.barcode ?? '', price: major(p.price, d),
       ...(p.wholesale !== undefined ? { wholesale: major(p.wholesale, d) } : {}), ...(p.cost !== undefined ? { cost: major(p.cost, d) } : {}),
       reorderLevel: p.reorderLevel ?? 0, ...(p.supplierId ? { supplierId: p.supplierId } : {}),

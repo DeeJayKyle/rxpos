@@ -14,6 +14,10 @@ import {
 } from '../domain/money.ts';
 import { allocateFefo, type Allocation, type BatchStock } from '../domain/stock.ts';
 import { can, type Role } from '../domain/permissions.ts';
+// today's rules, unchanged (src/rules/README.md)
+import { safetyCheck } from '../rules/clinical.js';
+import { overLimit } from '../rules/credit.js';
+import { balanceOf } from './ops.ts';
 
 export interface SaleLine {
   productId: string;
@@ -24,7 +28,12 @@ export interface SaleLine {
   cost?: Minor;
   /** sell from expired batches: only with a pharmacist's reason (written to the audit log) */
   allowExpired?: { reason: string };
+  /** the batch a GS1 scan named: taken first when it is in stock (src/fefo.js preferFirst) */
+  preferBatch?: string;
 }
+
+/** Controlled drugs register details (POS.jsx cdForm): asked once per sale that has a controlled medicine */
+export interface ControlledDetails { patient: string; idNo: string; prescriber: string; prescriberReg: string; rxNo: string }
 
 export type PaymentMethod = 'Cash' | 'Mobile Money' | 'Card' | 'Bank' | 'Credit';
 
@@ -39,6 +48,11 @@ export interface SaleInput {
   tendered?: Minor;
   customerId?: string;
   customerName?: string;
+  controlled?: ControlledDetails;
+  /** a major allergy or interaction (src/clinical.js) is charged only with the pharmacist's reason */
+  safetyReason?: string;
+  /** a credit sale over the client's limit: the reason, unless the user has Finance (src/credit.js) */
+  creditOverReason?: string;
 }
 
 export interface SaleCtx {
@@ -52,15 +66,22 @@ export interface SaleCtx {
   today: string;
   now: string;
   uid: () => string;
+  /** the role's largest discount in % of the sale (src/access.js maxDiscountOf); null or absent: no limit */
+  maxDiscountPct?: number | null;
 }
 
 export class SaleRefused extends Error {
   override name = 'SaleRefused';
+  /** what the till must ask for before charging again (a reason, the register details) */
+  readonly needs: 'controlled' | 'safetyReason' | 'creditOverReason' | undefined;
+  constructor(message: string, needs?: 'controlled' | 'safetyReason' | 'creditOverReason') { super(message); this.needs = needs; }
 }
 
 export interface SaleResult { sale: Rec; duplicate: boolean }
 
 const major = (m: Minor, d: number) => Number(toMajorText(m, d));
+const major_ = major;
+const toMinorN = (v: number, d: number) => Math.round(v * 10 ** d) as Minor;
 
 export function branchCode(branch: Rec | undefined): string {
   const own = String(branch?.['code'] ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
@@ -110,16 +131,54 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     const discount = input.discount ?? ZERO;
     if (discount < 0 || discount > subtotal) throw new SaleRefused('The discount must be between 0 and the subtotal.');
     if (discount > 0 && !can(ctx.user.role, 'pos.discount')) throw new SaleRefused(`${ctx.user.name} may not give discounts.`);
+    // step 20: the role's discount ceiling (POS.jsx checkout, same rule and words)
+    const maxDisc = ctx.maxDiscountPct;
+    if (maxDisc != null && discount > 0 && subtotal > 0 && (Number(discount) / Number(subtotal)) * 100 > maxDisc + 1e-9) {
+      throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${toMajorText(Math.floor((Number(subtotal) * maxDisc) / 100) as Minor, ctx.decimals)} on this sale)`);
+    }
     const afterDiscount = sub(subtotal, discount);
     const tax = ctx.tax ? taxOf(afterDiscount, ctx.tax.rate, ctx.tax.inclusive) : ZERO;
     const total = ctx.tax && !ctx.tax.inclusive ? add(afterDiscount, tax) : afterDiscount;
     if (input.paid < 0 || input.paid > total) throw new SaleRefused('The amount paid must be between 0 and the total.');
     if (input.paid < total && input.payment !== 'Credit') throw new SaleRefused('Only a credit sale may be paid less than its total.');
 
+    // the medicines as recorded, not as the till says: controlled, Rx, generic, for the checks below
+    const products = input.lines.map((l) => getRecord(db, 'products', l.productId));
+    const customer = input.customerId ? getRecord(db, 'customers', input.customerId) : undefined;
+    if (input.payment === 'Credit' && (!input.customerId || input.customerId === 'walk-in')) throw new SaleRefused('Select a registered customer for a credit sale');
+    const cdLines = input.lines.filter((_, k) => !!products[k]?.['controlled']);
+    let controlled: ControlledDetails | undefined;
+    if (cdLines.length) {
+      const c = input.controlled;
+      const t = (v: unknown) => String(v ?? '').trim();
+      if (!c || !t(c.patient) || !t(c.idNo) || !t(c.prescriber) || !t(c.rxNo)) {
+        throw new SaleRefused(`${cdLines.map((l) => l.name).join(', ')}: controlled drugs need the patient, their ID or phone, the prescriber and the prescription number for the register.`, 'controlled');
+      }
+      controlled = { patient: t(c.patient), idNo: t(c.idNo), prescriber: t(c.prescriber), prescriberReg: t(c.prescriberReg), rxNo: t(c.rxNo) };
+    }
+    // clinical safety (src/clinical.js, unchanged): a major finding needs the pharmacist's reason
+    const safety = safetyCheck(input.lines.map((l, k) => ({ id: l.productId, name: l.name, ...(products[k] ?? {}) })), products.filter(Boolean), customer ?? null) as { level: string; findings: { level: string; text: string }[] };
+    const majors = safety.findings.filter((f) => f.level === 'major').map((f) => f.text);
+    if (majors.length && (input.safetyReason ?? '').trim().length < 3) throw new SaleRefused(majors.join('\n'), 'safetyReason');
+    // credit limit (src/credit.js, unchanged): over it, Finance goes on, anyone else gives a reason
+    let creditOver: { limit: number; owed: number; adds: number; finance?: true; reason?: string } | undefined;
+    if (input.payment === 'Credit' && customer) { // the limit is the client's record's (none on this device: no limit, as live)
+      const d0 = ctx.decimals;
+      const over = overLimit({ limit: customer['creditLimit'], owed: balanceOf(db, 'customer', customer.id, d0) / 10 ** d0, total: major_(total, d0), tendered: major_(input.paid, d0) }) as { limit: number; owed: number; adds: number } | null;
+      if (over && can(ctx.user.role, 'finance')) creditOver = { ...over, finance: true };
+      else if (over) {
+        const reason = (input.creditOverReason ?? '').trim();
+        if (reason.length < 3) throw new SaleRefused(`${String(customer['name'])} owes ${toMajorText(toMinorN(over.owed, d0), d0)}. This sale adds ${toMajorText(toMinorN(over.adds, d0), d0)} on credit, over the limit of ${toMajorText(toMinorN(over.limit, d0), d0)}. Why sell on credit anyway? The reason is recorded in the audit log and the owner is told.`, 'creditOverReason');
+        creditOver = { ...over, reason };
+      }
+    }
+
     // stock: first expiry first out, across lines of the same medicine (a used-map like POS.jsx `take`)
     const used = new Map<string, number>();
     const allocs: Allocation[][] = input.lines.map((l) => {
-      const list = batchesOf(db, l.productId, ctx.branchId).map((b) => ({ ...b, qty: (b.qty - (used.get(b.id) ?? 0)) as Micro }));
+      const all = batchesOf(db, l.productId, ctx.branchId);
+      const ordered = l.preferBatch ? [...all.filter((b) => b.id === l.preferBatch), ...all.filter((b) => b.id !== l.preferBatch)] : all;
+      const list = ordered.map((b) => ({ ...b, qty: (b.qty - (used.get(b.id) ?? 0)) as Micro }));
       const a = allocateFefo(list, l.qty, ctx.today, !!l.allowExpired);
       for (const x of a) if (x.batchId) used.set(x.batchId, (used.get(x.batchId) ?? 0) + x.qty);
       return a;
@@ -131,6 +190,7 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       id: l.productId, name: l.name, price: major(l.price, d), qty: l.qty / 1e6,
       ...(l.cost !== undefined ? { cost: major(l.cost, d) } : {}),
       ...(l.discount ? { discount: major(l.discount, d) } : {}),
+      ...(products[k]?.['controlled'] ? { controlled: true } : {}),
       alloc: (allocs[k] ?? []).map((a) => ({ batchId: a.batchId, qty: a.qty / 1e6, batch: a.batch, expiry: a.expiry })),
     }));
     const sale = putRecord(db, w, 'sales', {
@@ -139,6 +199,11 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       payment: input.payment, paid: major(input.paid, d), tendered: major(input.tendered ?? input.paid, d),
       customerId: input.customerId ?? '', customerName: input.customerName ?? 'Walk-in Customer',
       cashier: ctx.user.name, createdBy: ctx.user.id, status: 'completed',
+      taxRate: ctx.tax ? ctx.tax.rate / 100 : 0,
+      bankId: 'cash-drawer', // src/finance.js CASH: cash and credit go to the till drawer; other accounts follow with Finance parity
+      ...(controlled ? { controlled } : {}),
+      ...(input.lines.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),
+      ...(creditOver ? { creditOver } : {}),
     });
 
     input.lines.forEach((l, k) => {
@@ -151,9 +216,11 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       id: ctx.uid(), date: ctx.now, user: ctx.user.name, userId: ctx.user.id, action, details, branchId: ctx.branchId,
     });
     if (discount > 0) audit('Discount given', `${number}: ${toMajorText(discount, d)}`);
+    if (creditOver) audit('Credit limit exceeded', `${number}: ${String(sale['customerName'])} owed ${toMajorText(toMinorN(creditOver.owed, d), d)}, + ${toMajorText(toMinorN(creditOver.adds, d), d)} on credit, limit ${toMajorText(toMinorN(creditOver.limit, d), d)}${creditOver.reason ? ' · ' + creditOver.reason : ''}`);
     const expired = input.lines.filter((l) => l.allowExpired);
     if (expired.length) audit('Expired stock sold', `${number}: ${expired.map((l) => `${l.name} (${l.allowExpired?.reason})`).join('; ')}`);
 
+    if (majors.length) audit('Clinical warning overridden', `${number}: ${majors.join('; ')} · ${(input.safetyReason ?? '').trim()}`);
     return { sale, duplicate: false };
   });
 }

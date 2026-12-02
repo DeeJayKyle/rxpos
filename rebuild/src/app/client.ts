@@ -7,7 +7,8 @@ type Shell = { platform: string; protect(v: string): Promise<string>; unprotect(
 const shell = (globalThis as { rxposShell?: Shell }).rxposShell;
 
 export class AppError extends Error {
-  constructor(name: string, message: string) { super(message); this.name = name; }
+  readonly needs: string | undefined;
+  constructor(name: string, message: string, needs?: string) { super(message); this.name = name; this.needs = needs; }
 }
 
 let worker: Worker | undefined;
@@ -30,7 +31,7 @@ function start(): Worker {
     const w = waiting.get(r.id);
     if (!w) return;
     waiting.delete(r.id);
-    if (r.ok) w.ok(r.result); else w.fail(new AppError(r.error.name, r.error.message));
+    if (r.ok) w.ok(r.result); else w.fail(new AppError(r.error.name, r.error.message, r.error.needs));
   };
   return worker;
 }

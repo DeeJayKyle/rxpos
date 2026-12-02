@@ -58,7 +58,7 @@ function PartyDialog({ t, onClose }: { t: 'customers' | 'suppliers'; onClose: ()
   };
   return (
     <Dialog title={t === 'customers' ? 'Add a client' : 'Add a supplier'} onClose={onClose}>
-      <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} autoFocus /></label>
+      <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} data-autofocus="" /></label>
       <label className="field"><span>Phone</span><input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" /></label>
       {t === 'customers' && <label className="field"><span>Allergies (shown at every sale)</span><input value={allergies} onChange={(e) => setAllergies(e.target.value)} /></label>}
       <div className="row-end"><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy || !name.trim()} onClick={() => void save()}>Save</button></div>
@@ -123,7 +123,7 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Record an expense" onClose={onClose}>
       <label className="field"><span>Category</span><select value={category} onChange={(e) => setCategory(e.target.value)}>{EXPENSE_CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
-      <label className="field"><span>What for</span><input value={description} onChange={(e) => setDescription(e.target.value)} autoFocus /></label>
+      <label className="field"><span>What for</span><input value={description} onChange={(e) => setDescription(e.target.value)} data-autofocus="" /></label>
       <label className="field"><span>Amount</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
       <label className="field"><span>Paid by</span><select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}><option>Cash</option><option>Mobile Money</option><option>Bank</option></select></label>
       <div className="row-end"><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy || !description || !amount} onClick={() => void save()}>Save</button></div>

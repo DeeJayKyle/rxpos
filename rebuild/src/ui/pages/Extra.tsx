@@ -47,7 +47,7 @@ function PaymentDialog({ kind, id, name, owed, onClose }: { kind: 'customer' | '
   return (
     <Dialog title={kind === 'customer' ? `Payment from ${name}` : `Pay ${name}`} onClose={onClose}>
       <p className="muted">Outstanding: <b>{fmt(owed, true)}</b></p>
-      <label className="field"><span>Amount</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus /></label>
+      <label className="field"><span>Amount</span><input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} data-autofocus="" /></label>
       <label className="field"><span>Method</span><select value={method} onChange={(e) => setMethod(e.target.value as typeof method)}><option>Cash</option><option>Mobile Money</option><option>Bank</option><option>Card</option></select></label>
       <label className="field"><span>Note</span><input value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <div className="row-end"><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy || !(Number(amount) > 0)} onClick={() => void save()}>Record payment</button></div>
@@ -102,7 +102,7 @@ function MedicineDialog({ id, onClose }: { id: string | null; onClose: () => voi
   );
   return (
     <Dialog title={id ? `Edit ${p?.name ?? ''}` : 'Add a medicine'} onClose={onClose}>
-      {field('name', 'Name, strength and form', { autoFocus: true })}
+      {field('name', 'Name, strength and form', { 'data-autofocus': '' })}
       <div className="grid2">{field('generic', 'Generic name')}{field('category', 'Category')}</div>
       <div className="grid2">{field('unit', 'Unit sold')}{field('barcode', 'Barcode')}</div>
       <div className="grid2">{field('price', 'Selling price', { inputMode: 'decimal', disabled: !!id && !can('prices.edit') })}{field('cost', 'Cost price', { inputMode: 'decimal', disabled: !!id && !can('costs.edit') })}</div>

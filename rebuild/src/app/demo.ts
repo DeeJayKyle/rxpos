@@ -111,7 +111,9 @@ export function seedDemo(db: Sql, seed = 7): void {
     const suppliers = SUPPLIERS.map((name, k) => ops.saveParty(db, c0, 'suppliers', { name, phone: `+256 77${k} 000 00${k}` }));
     const customers = CUSTOMERS.map((name, k) => ops.saveParty(db, c0, 'customers', { name, phone: `+256 70${k % 10} 111 ${String(100 + k).slice(-3)}`, ...(k === 1 ? { allergies: 'Penicillin' } : {}) }));
     const products = MEDICINES.map(([name, category, unit, price, cost, reorder]) =>
-      ops.saveProduct(db, c0, { name, category, unit, price: price as Minor, cost: cost as Minor, reorderLevel: reorder, generic: name.split(' ')[0]! }));
+      ops.saveProduct(db, c0, { name, category, unit, price: price as Minor, cost: cost as Minor, reorderLevel: reorder, generic: name.split(' ')[0]!,
+        // prescription-only, as a Ugandan pharmacy would mark them: the till asks for the prescription to be checked
+        ...(['Antibiotic', 'Cardiovascular', 'Diabetes', 'Steroid'].includes(category) ? { rx: true } : {}) }));
 
     // deliveries: one per supplier, about a month ago; the first batch of each medicine expires as listed, a second later
     const rec = ctxAt(manager, `${start}T08:00:00.000Z`);
@@ -165,6 +167,8 @@ export function seedDemo(db: Sql, seed = 7): void {
         recordSale(db, ctxAt(seller, at), {
           id: uid(), type: 'retail', lines, payment, paid: (credit ? Math.floor((total * rand()) / 1000) * 1000 : total) as Minor, tendered: tendered as Minor,
           ...(cust ? { customerId: cust.id, customerName: String(cust['name']) } : {}),
+          // a major allergy or interaction is charged only with the pharmacist's reason, as at the live till
+          safetyReason: 'Pharmacist counselled the client and checked with the prescriber (demo)',
         });
       }
       // running costs

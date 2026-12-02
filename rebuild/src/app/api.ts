@@ -5,8 +5,10 @@
 // Money crosses this boundary in the pharmacy's major units for display (as the cloud stores it) and goes back in as
 // integer minor units (toMinor in the screen, with the pharmacy's decimals).
 
+import { rolesOf, permissionsOf, maxDiscountOf } from '../rules/access.js';
+import { missedNote } from '../rules/missed.js';
 import type { Sql } from '../data/sql.ts';
-import { getRecord, listRecords, pendingOps, type Rec } from '../data/records.ts';
+import { getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
 import { recordSale, type SaleCtx, type SaleInput } from '../data/sale.ts';
 import * as ops from '../data/ops.ts';
 import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
@@ -32,11 +34,14 @@ export class NotSignedIn extends Error { override name = 'NotSignedIn'; }
 const num = (v: unknown) => Number(v) || 0;
 export const settingsOf = (db: Sql): Rec => getRecord(db, 'settings', 'main') ?? { id: 'main', name: 'My Pharmacy', currency: 'UGX', decimals: 0, taxRate: 0 };
 
+/** A role as the live app sees it (src/access.js rolesOf/permissionsOf): built-in roles with the pharmacy's own changes */
 export function roleOf(db: Sql, roleId: string): Role {
-  const builtIn = BUILT_IN_ROLES.find((r) => r.id === roleId);
-  if (builtIn) return builtIn;
-  const custom = getRecord(db, 'roles', roleId);
-  return { id: roleId, name: String(custom?.['name'] ?? roleId), builtIn: false, permissions: (custom?.['permissions'] as Role['permissions']) ?? [] };
+  const live = { roles: listRecords(db, 'roles') };
+  const r = (rolesOf(live) as { id: string; name?: string; builtIn?: boolean }[]).find((x) => x.id === roleId);
+  return {
+    id: roleId, name: String(r?.name ?? roleId), builtIn: !!r?.builtIn || BUILT_IN_ROLES.some((b) => b.id === roleId),
+    permissions: [...(permissionsOf(live, roleId) as Set<string>)] as Role['permissions'],
+  };
 }
 
 function ctxOf(env: Env): SaleCtx {
@@ -48,6 +53,7 @@ function ctxOf(env: Env): SaleCtx {
   const rate = num(set['taxRate']);
   return {
     user: { id: user.id, name: String(user['name']), role: roleOf(env.db, String(user['role'])) },
+    maxDiscountPct: maxDiscountOf({ roles: listRecords(env.db, 'roles') }, String(user['role'])) as number | null,
     branchId: s.branchId, till: s.till, decimals: num(set['decimals']),
     ...(rate > 0 ? { tax: { rate: rateBp(rate), inclusive: !!set['taxInclusive'] } } : {}),
     today: env.today(), now: env.now(), uid: env.uid,
@@ -157,11 +163,50 @@ export const api = {
         const reorder = num(p['reorderLevel']);
         return {
           id: p.id, name: String(p['name']), generic: String(p['generic'] ?? ''), category: String(p['category'] ?? ''), unit: String(p['unit'] ?? ''),
-          price: num(p['price']), wholesale: num(p['wholesale'] ?? p['price']), cost: num(p['cost']), stock, reorder, low: stock > 0 && reorder > 0 && stock <= reorder,
+          price: num(p['price']), wholesale: num(p['wholesale']) || num(p['price']), cost: num(p['cost']), stock, reorder, low: stock > 0 && reorder > 0 && stock <= reorder,
           nextExpiry: next, level: next ? expiryLevel(next, c.today) : '', batches: live.length, barcode: String(p['barcode'] ?? ''),
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
+  },
+  /**
+   * What the till needs at once (POS.jsx): every medicine with its stock, its sellable (unexpired) stock and batches
+   * for first-expiry-first-out and GS1 scans; the clients with what the badges and checks read; the role's limits.
+   */
+  till(env: Env) {
+    const c = ctxOf(env);
+    const { byProduct, byBatch } = stockMap(env.db, c.branchId);
+    const set = settingsOf(env.db);
+    const batchRecs = listRecords(env.db, 'batches');
+    const products = listRecords(env.db, 'products').filter((p) => !p['deleted']).map((p) => {
+      const batches = batchRecs.filter((b) => b['productId'] === p.id)
+        .map((b) => ({ id: b.id, batch: String(b['batch'] ?? ''), expiry: String(b['expiry'] ?? ''), qty: (byBatch.get(b.id) ?? 0) / 1e6 }))
+        .sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999'));
+      const sellable = batches.reduce((a, b) => a + (b.qty > 0 && (!b.expiry || b.expiry >= c.today) ? b.qty : 0), 0);
+      const next = batches.find((b) => b.qty > 0)?.expiry ?? '';
+      const reorder = num(p['reorderLevel']);
+      const stock = (byProduct.get(p.id) ?? 0) / 1e6;
+      return {
+        ...p, id: p.id, name: String(p['name']), generic: String(p['generic'] ?? ''), category: String(p['category'] ?? ''), unit: String(p['unit'] ?? ''),
+        barcode: String(p['barcode'] ?? ''), price: num(p['price']), wholesale: num(p['wholesale']) || num(p['price']), cost: num(p['cost']),
+        rx: !!p['rx'], controlled: !!p['controlled'], stock, sellable, batches, low: stock > 0 && reorder > 0 && stock <= reorder,
+        nextExpiry: next, level: next ? expiryLevel(next, c.today) : '',
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    const sales = listRecords(env.db, 'sales');
+    const d = num(set['decimals']);
+    const customers = listRecords(env.db, 'customers').filter((x) => x.id !== 'walk-in' && !x['deleted']).map((x) => ({
+      id: x.id, name: String(x['name'] ?? ''), phone: String(x['phone'] ?? ''), allergies: String(x['allergies'] ?? ''), creditLimit: num(x['creditLimit']),
+      owed: ops.balanceOf(env.db, 'customer', x.id, d) / 10 ** d,
+      // POS.jsx custBadges: every sale of theirs not refunded
+      visits: sales.filter((s) => s['customerId'] === x.id && s['status'] !== 'refunded').length,
+    })).sort((a, b) => a.name.localeCompare(b.name));
+    const mine = sales.filter((s) => (String(s['branchId'] || 'main')) === (c.branchId || 'main'));
+    const last = mine.reduce<Rec | null>((b, x) => (!b || String(x['date']) > String(b['date']) ? x : b), null);
+    return {
+      products, customers, clientCapture: String(set['clientCapture'] || 'optional'), maxDiscount: c.maxDiscountPct ?? null,
+      finance: can(c.user.role, 'finance'), branchName: String(getRecord(env.db, 'branches', c.branchId)?.['name'] ?? ''), lastSaleId: last?.id ?? null,
+    };
   },
   stockCard(env: Env, productId: string) {
     const c = ctxOf(env);
@@ -287,6 +332,13 @@ export const api = {
 
   // ------------------------------------------------------------ commands
   sell: (env: Env, input: SaleInput) => recordSale(env.db, ctxOf(env), input),
+  /** "Customer asked: note it" (src/missed.js, unchanged): lost demand that Reorder shows */
+  noteMissed(env: Env, what: { productId?: string | null; name?: string; qty?: number }) {
+    const c = ctxOf(env);
+    const rec = (missedNote as (w: object) => Rec)({ ...what, user: c.user.name, branchId: c.branchId });
+    putRecord(env.db, { txn: c.uid(), at: c.now, uid: c.uid }, 'missedSales', rec);
+    return rec;
+  },
   receive: (env: Env, input: ops.ReceiveInput) => ops.receiveStock(env.db, ctxOf(env), input),
   adjust: (env: Env, a: Parameters<typeof ops.adjustStock>[2]) => ops.adjustStock(env.db, ctxOf(env), a),
   count: (env: Env, counts: Parameters<typeof ops.postCount>[2], note?: string) => ops.postCount(env.db, ctxOf(env), counts, note),
@@ -333,4 +385,4 @@ export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];
