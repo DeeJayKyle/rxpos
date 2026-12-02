@@ -18,6 +18,13 @@ export async function asDesktopApp(page, base) {
   const ua = await page.browser().userAgent();
   await page.setUserAgent(ua.replace('HeadlessChrome', 'Chrome') + ' RxPOS Electron/43.0.0');
   await page.setBypassCSP(true); // the real app loads from disk with its own policy, not the web page's
+  // the rebuild's storage engine (RXPOS_ENGINE=1, rebuild/engine) keeps the pharmacy in a data worker: note it when the
+  // app starts it, so tests/devicedata.mjs can read what the device keeps there. Nothing else changes for the app.
+  await page.evaluateOnNewDocument(() => {
+    const W = window.Worker;
+    window.__rxposEngine = [];
+    window.Worker = class extends W { constructor(u, o) { super(u, o); if (/db\.worker/.test(String(u))) window.__rxposEngine.push(this); } };
+  });
   await page.setRequestInterception(true);
   if (process.env.APPMODE_DEBUG) {
     page.on('requestfailed', (r) => /rxposug/.test(r.url()) && console.log('appmode failed:', r.method(), r.url(), r.failure()?.errorText));

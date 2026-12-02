@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import { CHROME } from './chrome.mjs';
 import { asDesktopApp, APP_ARGS } from './appmode.mjs';
-import { deviceRecords } from './devicedata.mjs';
+import { deviceRecords, deviceOutboxCount, failDeviceWrites } from './devicedata.mjs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -62,7 +62,7 @@ const sell = async (p, name) => {
   return number;
 };
 const deviceHas = async (p, number) => (await deviceRecords(p).catch(() => [])).some((x) => x.t === 'sales' && x.rs.some((r) => r.number === number)); // sealed buckets (tests/devicedata.mjs)
-const outboxSize = (p) => p.evaluate(async () => new Promise((res) => { const q = indexedDB.open('pharmapos'); q.onsuccess = () => { const g = q.result.transaction('outbox').objectStore('outbox').count(); g.onsuccess = () => { res(g.result); q.result.close(); }; }; }));
+const outboxSize = (p) => deviceOutboxCount(p);
 
 // ---------- 1. offline sale, restart, reconnect: exactly once in the cloud ----------
 const A = await device();
@@ -121,14 +121,14 @@ check('…and it reaches the cloud (sending no longer depends on clock times)', 
 
 // ---------- 5. a failed write on the device: no "Sale complete", the basket is kept ----------
 await go(A.p, '#/pos');
-await A.p.evaluate(() => { window.__realAdd = IDBObjectStore.prototype.add; IDBObjectStore.prototype.add = function () { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); }; });
+await failDeviceWrites(A.p, true);
 await A.p.evaluate(() => { const i = document.querySelector('.search-row input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Sample Tabs'); i.dispatchEvent(new Event('input', { bubbles: true })); }); await wait(300);
 await A.p.evaluate(() => document.querySelector('.product')?.click()); await wait(300);
 await A.p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true }))); await wait(1500);
 check('a sale the device could not save is NOT shown as complete', !(await A.p.evaluate(() => /Sale complete/.test(document.querySelector('.modal')?.innerText || ''))));
 check('…the person is told why, in plain words', await A.p.evaluate(() => /NOT recorded.*out of storage space/i.test(document.body.innerText)));
 check('…and the basket is kept to try again', (await A.p.evaluate(() => document.querySelectorAll('.cart-line').length)) === 1);
-await A.p.evaluate(() => { IDBObjectStore.prototype.add = window.__realAdd; });
+await failDeviceWrites(A.p, false);
 await A.p.evaluate(() => document.querySelectorAll('.toast button').forEach((x) => x.click()));
 await A.p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true })));
 check('once space is free, the same basket is charged and saved', await until(A.p, () => /Sale complete/.test(document.querySelector('.modal')?.innerText || ''), 8000));

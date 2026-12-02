@@ -24,6 +24,29 @@ everything in the React app". Asked how, the owner chose **live screens, new eng
   suites that drive the app as the Windows app (tests/appmode.mjs) exercise the engine; the rest check that nothing
   else changed.
 
+## The Windows app
+
+`engine/stage-shell.mjs` stages the LIVE Electron shell (`../electron`: window, tray, badges, printer and cash drawer,
+Windows key protection, menus, CSP) around the engine build, changing only its identity, each line checked to apply
+exactly once: its own data folder (`RxPOS-Next-preview`, so it can never open or move the pharmacy of an RxPOS
+installed on the same PC), its own Windows app id (`io.github.rxpos.next`), and no updates from rxposug.com (they would
+replace the preview with the live app). The engine's device key is kept with Windows' protection through the live
+preload's `rxposShell.protect`, as the live app keeps its key (src/vault.js).
+
+## A device updated from today's RxPOS
+
+On first start, when the engine is empty and IndexedDB holds a pharmacy, everything moves into the engine in one
+transaction: records, settings, deletions, the unsent outbox in its order, refusals kept for review. Only then is
+IndexedDB emptied. A failed move fails the load, so the live store opens without saving or syncing (store.jsx) and an
+empty engine can never be saved over the pharmacy; the move is tried again at the next start. Checked by the live
+suite v90 (an old version's plain records, an unsent client reaching the cloud after the update).
+
+## Test helpers
+
+The live suites that look inside the device (tests/devicedata.mjs, v37's outbox count and its full-disk check) read the
+engine when the app runs on it: tests/appmode.mjs notes the engine's data worker when the app starts it. The app itself
+has no test switch. The same suites still pass on the live build.
+
 ## What this retires
 
 The rebuild's own screens and TypeScript domain (`rebuild/src/ui`, `src/app`, `src/domain`, the copied rules) are no
@@ -35,6 +58,5 @@ different app.
 
 - Daily undo copies: the live worker reads IndexedDB, finds no records under the engine, and the live fallback writes
   the copy from memory (sealed, on the main thread). To do: the engine makes the copy in its data worker.
-- Windows: the device key is guarded by the browser key store, not yet DPAPI through the Electron shell.
-- Moving an existing device from IndexedDB to the engine (the pharmacy is downloaded again from the cloud; only the
-  unsent outbox must be carried over or sent first).
+- Android: the live Android build (build.yml: permissions, MainActivity, push, signing) staged with the new app id.
+- The full live suite on the engine build: CI job `live-suites` (8 groups) in rebuild.yml.

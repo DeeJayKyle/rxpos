@@ -85,6 +85,12 @@ export function engine(db: Sql) {
     },
     rejected: () => kvGet<unknown[]>(db, KV_REJECTED) ?? [],
     clearRejected: () => { kvDel(db, KV_REJECTED); },
+    /** What is stored, exactly as stored (sealed): for checks that nothing is kept in the clear */
+    raw: () => ({
+      records: db.all<{ t: string; id: string; v: string }>('SELECT t, id, v FROM live_records'),
+      kv: db.all<{ k: string; v: string }>('SELECT k, v FROM live_kv'),
+      outbox: db.all<{ key: number; v: string }>('SELECT key, v FROM live_outbox'),
+    }),
   };
 }
 export type Engine = ReturnType<typeof engine>;
