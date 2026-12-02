@@ -170,6 +170,23 @@ await d.screenshot({ path: `${out}/02f-pos-packs.png` });
 await d.getByRole('button', { name: 'Remove Cotrimoxazole 960mg' }).click();
 await d.getByRole('button', { name: 'Remove Paracetamol 500mg' }).click();
 await d.locator('.methods label', { hasText: 'Cash' }).click();
+// a kit (src/kits.js): its warning first, sold as one line from its medicines, the warning ticked before charging
+await d.fill('.search input', 'injection set');
+await d.waitForSelector('.results button .kit-badge');
+await d.press('.search input', 'Enter');
+await d.waitForSelector('dialog[open] >> text=Injection Set: before you sell it');
+await d.getByRole('button', { name: 'Add the kit' }).click();
+await d.waitForSelector('.cart tr.kit-line');
+check((await d.textContent('.cart tr.kit-line')).includes('1 × Syringe 5ml') && (await d.textContent('.cart tr.kit-line')).includes('I told the client'), 'a kit is one line showing what it holds and the warning to give');
+await d.keyboard.press('F9');
+check(/tick that the client was given the warning/.test(await toast(d, /tick that the client/)), 'a kit is not charged until the warning is ticked as given');
+await d.locator('.kit-ack input').check();
+await d.screenshot({ path: `${out}/02g-pos-kit.png` });
+await d.keyboard.press('F9');
+const kitSold = await toast(d, /recorded/);
+await d.waitForSelector('#receipt');
+check(/^R-SUN-01-\d{6} recorded/.test(kitSold) && (await d.textContent('#receipt')).includes('KIT · Contains 1 × Syringe 5ml, 1 × Cannula G22'), `the kit sale is recorded and its receipt lists what it held (${kitSold.split(' ')[0]})`);
+await d.locator('dialog[open]').getByRole('button', { name: 'New sale' }).click();
 // the sale is still there after closing and opening the app (OPFS)
 await d.reload();
 await signIn(d, 'Ann Namuli');

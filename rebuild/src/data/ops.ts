@@ -8,9 +8,10 @@ import { nextNumber, type SaleCtx } from './sale.ts';
 import { add, divRound, toMajorText, toMinor, times, type Micro, type Minor } from '../domain/money.ts';
 // today's rules, unchanged (src/rules/README.md)
 import { returnsOf, returnable, planReturn, returnRecord } from '../rules/returns.js';
-import { stockParts } from '../rules/kits.js';
+import { stockParts, isKit, kitView } from '../rules/kits.js';
 import { isTaxCategory } from '../rules/tax.js';
 import { unitScaleAt } from '../rules/packs.js';
+import { formatMoney } from '../rules/money.js';
 import { checkMovement, type MovementType } from '../domain/stock.ts';
 import { can, type Permission } from '../domain/permissions.ts';
 
@@ -94,6 +95,58 @@ export function saveSellingUnits(db: Sql, ctx: Ctx, productId: string, x: { pack
     const rec = putRecord(db, w, 'products', { ...cur, packs, sellAs: start, loose });
     const words = [...(loose ? [`${unit} (single)`] : []), ...packs.map((k) => `${k.name} = ${k.size} ${unit}`)].join(', ');
     audit(db, w, ctx, 'Selling units changed', `${String(cur['name'])}: ${words || 'none'}; the till starts on ${start === null ? 'the settings default' : start || unit}${loose ? '' : '; not sold loose'}`);
+    return rec;
+  });
+}
+
+/** A kit as the Kit editor sends it (src/pages/Kits.jsx): medicine lines by id and quantity, service lines, prices in minor units (0 = the sum of its parts) */
+export interface KitInput {
+  id?: string; name: string; barcode?: string; active?: boolean; category?: string;
+  items: ({ productId: string; qty: number } | { service: true; name: string; price: Minor; cost: Minor })[];
+  icon?: string; color?: string; warning?: string; ack?: boolean; price?: Minor; wholesale?: Minor;
+}
+
+/**
+ * A kit (src/kits.js): a products record with a `kit` recipe and no stock of its own, saved with the Kit editor's checks,
+ * words and audit (src/pages/Kits.jsx KitEditor save). Its price, cost and Rx are kept on the record as worked out now.
+ */
+export function saveKit(db: Sql, ctx: Ctx, f: KitInput): Rec {
+  need(ctx, 'medicines.manage');
+  const name = f.name.trim();
+  const d = ctx.decimals;
+  if (!name) throw new Refused('Give the kit a name');
+  const stock = f.items.filter((i): i is { productId: string; qty: number } => !('service' in i));
+  const services = f.items.filter((i): i is { service: true; name: string; price: Minor; cost: Minor } => 'service' in i);
+  if (stock.some((i) => !i.productId)) throw new Refused('Choose the medicine on every line, or remove the empty lines');
+  if (stock.some((i) => !(Number(i.qty) > 0))) throw new Refused('Every medicine needs a quantity of at least 1');
+  if (services.some((i) => !String(i.name || '').trim())) throw new Refused('Name every service line (e.g. Testing fee)');
+  if (!stock.length && !services.length) throw new Refused('A kit needs at least one medicine');
+  if (new Set(stock.map((i) => i.productId)).size < stock.length) throw new Refused('A medicine is on two lines: put the whole quantity on one line');
+  const all = listRecords(db, 'products').filter((p) => !p['deleted']);
+  if (all.some((p) => p.id !== f.id && String(p['name'] ?? '').trim().toLowerCase() === name.toLowerCase())) throw new Refused(`There is already a medicine or kit called ${name}`);
+  if (f.barcode?.trim() && all.some((p) => p.id !== f.id && p['barcode'] === f.barcode!.trim())) throw new Refused(`The barcode ${f.barcode} is already used`);
+  const byId = new Map(all.filter((p) => !isKit(p)).map((p) => [p.id, p]));
+  for (const i of stock) if (!byId.has(i.productId)) throw new Refused('A medicine in this kit is not on this device.');
+  const kit = {
+    items: f.items.map((i) => ('service' in i ? { service: true, name: String(i.name || '').trim(), price: major(i.price, d) || 0, cost: major(i.cost, d) || 0 } : { productId: i.productId, qty: Number(i.qty) || 0 })),
+    icon: f.icon ?? 'package', color: f.color ?? '#be185d', warning: (f.warning ?? '').trim(), ack: !!f.ack && !!(f.warning ?? '').trim(),
+    price: f.price ? major(f.price, d) : 0, wholesale: f.wholesale ? major(f.wholesale, d) : 0,
+  };
+  const id = f.id ?? ctx.uid();
+  const v = kitView({ id, name, kit }, byId) as { generic: string; price: number; wholesale: number; cost: number; rx: boolean; components: { qty: number; name: string }[]; services: { name: string }[] };
+  return transaction(db, () => {
+    const w = writer(ctx);
+    const old = getRecord(db, 'products', id);
+    const used = new Set(all.map((p) => String(p['barcode'] ?? '')));
+    let barcode = f.barcode?.trim() || String(old?.['barcode'] ?? '');
+    // src/barcode.jsx newInternalBarcode: "20" + 10 digits, in-store range
+    while (!barcode) { const c = '20' + String(Math.floor(Math.random() * 1e10)).padStart(10, '0'); if (!used.has(c)) barcode = c; }
+    const rec = putRecord(db, w, 'products', {
+      ...(old ?? {}), id, name, kit, active: f.active !== false, barcode, form: 'Kit', unit: 'Kit', generic: v.generic, price: v.price, wholesale: v.wholesale, cost: v.cost, reorder: 0, rx: v.rx,
+      ...(f.category !== undefined ? { category: f.category } : {}), ...(old?.['createdAt'] ? {} : { createdAt: ctx.now }),
+    });
+    const fmt = (n: number) => formatMoney(n, { currency: String(getRecord(db, 'settings', 'main')?.['currency'] ?? ''), decimals: d, locale: String(getRecord(db, 'settings', 'main')?.['locale'] || 'en-UG') }) as string;
+    audit(db, w, ctx, old ? 'Kit changed' : 'Kit created', `${name}: ${[...v.components.map((c) => `${c.qty} × ${c.name}`), ...v.services.map((x) => x.name)].join(', ')} · price ${fmt(v.price)}${kit.price ? ' (fixed)' : ''}`);
     return rec;
   });
 }

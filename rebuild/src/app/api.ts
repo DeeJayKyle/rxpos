@@ -10,8 +10,17 @@ import { missedNote } from '../rules/missed.js';
 import { pointsEntries, voucherState } from '../rules/loyalty.js';
 import { schemeChoices } from '../rules/insurance.js';
 import { packsOf } from '../rules/packs.js';
+import { isKit, kitView, shortText } from '../rules/kits.js';
 import { methodsOf } from '../data/pricing.ts';
 import type { Sql } from '../data/sql.ts';
+
+/** A kit at the till (src/kits.js kitView): its recipe as it can be sold now */
+export interface KitInfo {
+  kit: { icon?: string; color?: string; warning?: string; ack?: boolean };
+  components: { productId: string; name: string; qty: number; cost: number; have: number; makes: number; missing: boolean; rx: boolean; controlled: boolean; swappedFrom: string }[];
+  services: { name: string; price: number; cost: number }[];
+  canMake: number | null; short: { productId: string; name: string; qty: number; have: number; missing: boolean; swappedFrom: string }[]; shortText: string;
+}
 import { deleteRecord, getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
 import { transaction } from '../data/sql.ts';
 import { draftsFor, saleDraft, draftBySlip, asSlipCode } from '../rules/drafts.js';
@@ -158,7 +167,8 @@ export const api = {
     const { byProduct, byBatch } = stockMap(env.db, c.branchId);
     const batches = listRecords(env.db, 'batches');
     const needle = q.trim().toLowerCase();
-    return listRecords(env.db, 'products').filter((p) => !p['deleted'])
+    // a kit is a recipe, not stock: Inventory never lists it (src/store.jsx products)
+    return listRecords(env.db, 'products').filter((p) => !p['deleted'] && !isKit(p))
       .filter((p) => !needle || [p['name'], p['generic'], p['barcode'], p['category']].some((v) => String(v ?? '').toLowerCase().includes(needle)))
       .map((p) => {
         const stock = (byProduct.get(p.id) ?? 0) / 1e6;
@@ -184,7 +194,8 @@ export const api = {
     const { byProduct, byBatch } = stockMap(env.db, c.branchId);
     const set = settingsOf(env.db);
     const batchRecs = listRecords(env.db, 'batches');
-    const products = listRecords(env.db, 'products').filter((p) => !p['deleted']).map((p) => {
+    const records = listRecords(env.db, 'products').filter((p) => !p['deleted']);
+    const products = records.filter((p) => !isKit(p)).map((p) => {
       const batches = batchRecs.filter((b) => b['productId'] === p.id)
         .map((b) => ({ id: b.id, batch: String(b['batch'] ?? ''), expiry: String(b['expiry'] ?? ''), qty: (byBatch.get(b.id) ?? 0) / 1e6 }))
         .sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999'));
@@ -201,6 +212,19 @@ export const api = {
         sellAs: p['sellAs'] as string | null | undefined, loose: p['loose'] as boolean | undefined,
         stock, sellable, batches, low: stock > 0 && reorder > 0 && stock <= reorder,
         nextExpiry: next, level: next ? expiryLevel(next, c.today) : '',
+        isKit: false as boolean, kitInfo: null as KitInfo | null,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    // kits (src/kits.js, store.jsx kits): sold next to the medicines, as many as their components' sellable stock makes
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const kits = records.filter((k) => isKit(k) && k['active'] !== false).map((k) => {
+      const v = kitView(k, byId, { stockOf: (id: string) => byId.get(id)?.sellable ?? 0 }) as Rec & KitInfo & { stock: number; price: number; wholesale: number; cost: number; rx: boolean; controlled: boolean; generic: string; expiry: string };
+      return {
+        ...k, id: k.id, name: String(k['name']), generic: v.generic, category: String(k['category'] ?? ''), unit: 'Kit', barcode: String(k['barcode'] ?? ''),
+        price: v.price, wholesale: v.wholesale, cost: v.cost, rx: v.rx, controlled: v.controlled,
+        packs: [] as { name: string; size: number; price?: number | null; wholesale?: number }[], sellAs: undefined as string | null | undefined, loose: undefined as boolean | undefined,
+        stock: v.stock, sellable: v.stock, batches: [] as { id: string; batch: string; expiry: string; qty: number }[], low: false, nextExpiry: v.expiry, level: v.expiry ? expiryLevel(v.expiry, c.today) : '',
+        isKit: true as boolean, kitInfo: { kit: v.kit, components: v.components, services: v.services, canMake: v.canMake, short: v.short, shortText: String(shortText(v) || '') } as KitInfo | null,
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
     const sales = listRecords(env.db, 'sales');
@@ -216,7 +240,7 @@ export const api = {
     const mine = sales.filter((s) => (String(s['branchId'] || 'main')) === (c.branchId || 'main'));
     const last = mine.reduce<Rec | null>((b, x) => (!b || String(x['date']) > String(b['date']) ? x : b), null);
     return {
-      products, customers, settings: set, methods: methodsOf(set),
+      products, kits, customers, settings: set, methods: methodsOf(set),
       schemes: (schemeChoices(listRecords(env.db, 'insurers')) as { key: string; insurer: Rec; scheme: Rec }[]).map((x) => ({ key: x.key, insurer: String(x.insurer['name']), scheme: x.scheme })),
       vouchers: listRecords(env.db, 'vouchers').filter((v) => !v['deleted'] && voucherState(v, c.today) === 'active'),
       clientCapture: String(set['clientCapture'] || 'optional'), maxDiscount: c.maxDiscountPct ?? null,
@@ -403,6 +427,7 @@ export const api = {
   closeShift: (env: Env, counted: Minor, note?: string) => ops.closeShift(env.db, ctxOf(env), counted, note),
   addExpense: (env: Env, e: Parameters<typeof ops.addExpense>[2]) => ops.addExpense(env.db, ctxOf(env), e),
   saveProduct: (env: Env, p: ops.ProductInput) => ops.saveProduct(env.db, ctxOf(env), p),
+  saveKit: (env: Env, k: ops.KitInput) => ops.saveKit(env.db, ctxOf(env), k),
   saveSellingUnits: (env: Env, productId: string, x: { packs: ops.SellingUnitInput[]; sellAs: string | null; loose: boolean }) => ops.saveSellingUnits(env.db, ctxOf(env), productId, x),
   saveParty: (env: Env, t: 'customers' | 'suppliers', p: Parameters<typeof ops.saveParty>[3]) => ops.saveParty(env.db, ctxOf(env), t, p),
   reorder(env: Env, coverDays = 30) {
@@ -442,4 +467,4 @@ export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveSellingUnits', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveSellingUnits', 'saveKit', 'saveParty'];

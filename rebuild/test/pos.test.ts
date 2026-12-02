@@ -19,7 +19,7 @@ import { openNodeSqlite } from '../src/data/node-sqlite.ts';
 import { migrate } from '../src/data/schema.ts';
 import { listRecords, putRecord } from '../src/data/records.ts';
 import { recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
-import { balanceOf, receiveStock, saveParty, saveProduct, saveSellingUnits } from '../src/data/ops.ts';
+import { balanceOf, receiveStock, saveKit, saveParty, saveProduct, saveSellingUnits } from '../src/data/ops.ts';
 import { roleOf, api as API, type Env } from '../src/app/api.ts';
 // @ts-ignore
 import { slipCode } from '../../src/drafts.js';
@@ -267,4 +267,44 @@ test("selling units (src/packs.js): saved with the editor's checks, a till line 
   assert.deepEqual(await decide({ t: 'sales', id: r.id, rec: r }, null, 'manager', canOf('manager')), { ok: true });
   // a pack line is whole packs
   assert.match(refusal(() => recordSale(db, ctx('manager'), sale({ lines: [{ productId: para.id, name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(15), pack: { name: 'Strip', size: 10 } }] }))).message, /sold by the strip, so a whole number of them/);
+});
+
+test("kits (src/kits.js): saved with the editor's checks, sold as one line from their medicines' batches, the warning ticked, a swap recorded", async () => {
+  const { db, para, amox } = fresh();
+  // @ts-ignore -- live module
+  const live = await import('../../src/kits.js');
+  const admin = ctx('admin');
+  assert.throws(() => saveKit(db, admin, { name: ' ', items: [] }), /Give the kit a name/);
+  assert.throws(() => saveKit(db, admin, { name: 'Fever Kit', items: [] }), /A kit needs at least one medicine/);
+  assert.throws(() => saveKit(db, admin, { name: 'Fever Kit', items: [{ productId: para.id, qty: 1 }, { productId: para.id, qty: 2 }] }), /A medicine is on two lines/);
+  assert.throws(() => saveKit(db, admin, { name: 'paracetamol 500mg', items: [{ productId: para.id, qty: 1 }] }), /There is already a medicine or kit called paracetamol 500mg/);
+  assert.throws(() => saveKit(db, ctx('cashier'), { name: 'Fever Kit', items: [{ productId: para.id, qty: 1 }] }), /may not do this/);
+  const kit = saveKit(db, admin, { name: 'Fever Kit', warning: 'Check the temperature first.', ack: true,
+    items: [{ productId: para.id, qty: 2 }, { productId: amox.id, qty: 1 }, { service: true, name: 'Consultation', price: 1000 as Minor, cost: 0 as Minor }] });
+  assert.deepEqual([kit['price'], kit['cost'], kit['rx'], kit['unit'], (kit['barcode'] as string).length], [3200, 1000, true, 'Kit', 12], 'the price and cost are the sum of the parts, Rx from amoxicillin');
+  assert.ok(live.isKit(kit));
+  assert.deepEqual(await decide({ t: 'products', id: kit.id, rec: kit }, null, 'admin', canOf('admin')), { ok: true });
+  const k = (o: Partial<SaleInput['lines'][number]> = {}) => ({ productId: kit.id, name: 'Fever Kit', price: 3200 as Minor, qty: toMicro(2), ...o });
+  // the warning must be ticked as given, in the live words
+  assert.equal(refusal(() => recordSale(db, ctx(), sale({ lines: [k()] }))).message, 'Fever Kit: tick that the client was given the warning before charging');
+  // a kit and a plain line together need more than the stock: refused in the live words (amoxicillin: 20 in stock)
+  assert.equal(refusal(() => recordSale(db, ctx(), sale({ lines: [k({ qty: toMicro(5), kit: { acked: true } }), { productId: amox.id, name: 'Amoxicillin 250mg', price: 1200 as Minor, qty: toMicro(16) }], safetyReason: 'n/a' }))).message,
+    'Amoxicillin 250mg: this sale needs 21 (kits included) but only 20 can be sold');
+  // 2 kits, amoxicillin swapped for a second amoxicillin for this sale
+  const amox2 = saveProduct(db, admin, { name: 'Amoxicillin 500mg', generic: 'amoxicillin', price: 1500 as Minor, cost: 700 as Minor });
+  receiveStock(db, admin, { supplierId: 's', invoice: 'INV-2', date: '2026-12-01', paid: 0 as Minor, lines: [{ productId: amox2.id, name: 'Amoxicillin 500mg', qty: toMicro(5), cost: 700 as Minor, batch: 'AY1', expiry: '2027-09-30' }] });
+  const r = recordSale(db, ctx(), sale({ lines: [k({ kit: { acked: true, swaps: { [amox.id]: amox2.id } } })] })).sale;
+  const item = (r['items'] as Record<string, any>[])[0]!;
+  assert.deepEqual([item['qty'], item['price'], item['alloc'], r['total']], [2, 3200, [], 6400]);
+  assert.deepEqual(item['kit'].components.map((c: any) => [c.name, c.per, c.qty, c.swappedFromName ?? '', c.alloc.map((a: any) => a.batch).join('+')]),
+    [['Paracetamol 500mg', 2, 4, '', 'PS1'], ['Amoxicillin 500mg', 1, 2, 'Amoxicillin 250mg', 'AY1']]);
+  assert.deepEqual([item['kit'].warning, item['kit'].acked, item['kit'].services], ['Check the temperature first.', true, [{ name: 'Consultation', price: 1000, cost: 0 }]]);
+  assert.equal(live.kitContents(item), 'Contains 2 × Paracetamol 500mg, 1 × Amoxicillin 500mg, Consultation · Amoxicillin 500mg instead of Amoxicillin 250mg');
+  // one Sale movement per component batch (live stockParts), none for the kit itself
+  const moves = db.all<{ product_id: string; q: number }>("SELECT product_id, qty_micro AS q FROM stock_ledger WHERE ref = ?", r['number']);
+  assert.deepEqual(moves.map((m) => [m.product_id, m.q / 1e6]).sort(), [[amox2.id, -2], [para.id, -4]].sort());
+  const audits = listRecords(db, 'audit').map((a) => `${a['action']}: ${a['details']}`);
+  assert.ok(audits.includes(`Kit warning given: ${String(r['number'])}: Fever Kit: Check the temperature first.`));
+  assert.ok(audits.includes(`Kit item swapped: ${String(r['number'])}: Fever Kit: Amoxicillin 500mg instead of Amoxicillin 250mg`));
+  assert.deepEqual(await decide({ t: 'sales', id: r.id, rec: r }, null, 'manager', canOf('manager')), { ok: true });
 });

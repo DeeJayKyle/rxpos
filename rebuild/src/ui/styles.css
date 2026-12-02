@@ -311,3 +311,18 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .sell-by:empty { display: none; }
 .cart .price-input { width: 88px; }
 @media (pointer: coarse) { .unit-toggle button { padding: 6px 14px; min-height: 44px; } .price-input { min-height: 40px; } }
+
+/* kits at the till (src/styles/kits.css) */
+.kit-badge { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; background: var(--kit, #be185d); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; vertical-align: middle; }
+.kit-ic { color: var(--kit, #be185d); margin-right: 6px; vertical-align: -2px; }
+.cart tr.kit-line td:first-child { border-left: 4px solid var(--kit); }
+.cart tr.kit-line { background: color-mix(in srgb, var(--kit) 7%, var(--surface)); }
+.kit-parts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 4px; font-size: 12px; }
+.kit-part { padding: 1px 7px; border-radius: 6px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--kit) 30%, var(--border)); }
+.kit-part.swapped { border-style: dashed; border-color: var(--warn, #c2410c); }
+.kit-part.service { font-style: italic; }
+.kit-part .link-btn { margin-left: 4px; background: none; border: 0; padding: 0; color: var(--accent, inherit); text-decoration: underline; cursor: pointer; font: inherit; }
+.kit-ack { flex-basis: 100%; display: flex; gap: 6px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, #c2410c 12%, var(--surface)); color: var(--text); border: 1px solid #c2410c; cursor: pointer; }
+.kit-ack.done { background: color-mix(in srgb, #047857 12%, var(--surface)); border-color: #047857; }
+.kit-ack.info { cursor: default; }
+.kit-ack input { margin-top: 2px; }

@@ -4,7 +4,7 @@
 // safety, the role's discount ceiling, credit limits and the client's badges. The rules are the live modules,
 // unchanged; the data worker checks them again where the sale is saved (sale.ts), in one transaction.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle } from 'lucide-react';
+import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle, AlertTriangle, Package } from 'lucide-react';
 import { AppError, call, useQuery } from '../../app/client.ts';
 import type { ControlledDetails, PaymentMethod } from '../../data/sale.ts';
 import { toMicro, toMinor, type Minor } from '../../domain/money.ts';
@@ -20,16 +20,21 @@ import { SPLIT, payLabel } from '../../rules/tenders.js';
 import { round } from '../../rules/money.js';
 import { priceSale } from '../../data/pricing.ts';
 import { packPrice, startPack, soldLoose } from '../../rules/packs.js';
+import { kitView, basketDemand, shortText, kitContents } from '../../rules/kits.js';
 import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
 
 type Product = NonNullable<ReturnType<typeof useTill>['data']>['products'][number];
 type Customer = NonNullable<ReturnType<typeof useTill>['data']>['customers'][number];
 /** A pack a line is sold by (src/packs.js): qty stays in stock units, a whole number of packs; price is one pack's */
 interface LinePack { name: string; size: number; price: number }
-interface Line { productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
+/** A kit line's recipe as the till keeps it (POS.jsx kitLine) */
+interface LineKit { icon?: string | undefined; color?: string | undefined; warning: string; ack: boolean; services: { name: string; price: number; cost: number }[]; components: { productId: string; name: string; qty: number; cost: number; swappedFrom?: string; swappedFromName?: string }[] }
+interface Line { kit?: LineKit; swaps?: Record<string, string>; acked?: boolean; productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
 const LOYAL_VISITS = 5; // POS.jsx
+/** a till line as today's rule modules read a cart line (src/kits.js basketDemand) */
+const asCartLine = (l: Line) => ({ id: l.productId, qty: l.qty, ...(l.kit ? { kit: l.kit } : {}) });
 /** A held sale as today's till keeps it (POS.jsx snapshot): its cart lines are today's cart lines */
-interface HeldLine { id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
+interface HeldLine { kit?: LineKit; swaps?: Record<string, string>; acked?: boolean; id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
 interface HeldSnap { id: string; at: string; cart: HeldLine[]; customerId: string; discount: string | number; payment: string; tendered: string; insKey?: string; memberNo?: string; parts?: { key?: string; method: string; amount: string | number }[] }
 const useTill = () => useQuery('till');
 
@@ -66,14 +71,21 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const [slip, setSlip] = useState<(HeldSnap & { code: string }) | null>(null);
   const products = till?.products ?? [];
   const customers = till?.customers ?? [];
-  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
-  const keys = useMemo(() => new Map(products.map((p) => [p.id, searchKey(p) as string])), [products]);
+  // Kits (src/kits.js): sold at the till next to the medicines; their stock is what their components make
+  const catalog = useMemo(() => [...(till?.kits ?? []), ...(till?.products ?? [])], [till]);
+  const byId = useMemo(() => new Map(catalog.map((p) => [p.id, p])), [catalog]);
+  const prodById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const keys = useMemo(() => new Map(catalog.map((p) => [p.id, searchKey(p) as string])), [catalog]);
+  const sellable = (pid: string) => prodById.get(pid)?.sellable ?? 0;
+  /** a kit as it would be sold now, with this sale's swaps */
+  const kitNow = (k: Product, swaps?: Record<string, string>) => kitView(k, prodById, { stockOf: sellable, swaps }) as Product & { canMake: number | null; cost: number; rx: boolean; controlled: boolean; services: LineKit['services']; short: { productId: string; missing: boolean; swappedFrom: string }[]; components: { productId: string; name: string; qty: number; cost: number; have: number; swappedFrom: string }[] };
+  const [swapFor, setSwapFor] = useState<{ kit?: Product; lineId?: string; from: string } | null>(null);
   const customer: Customer | undefined = customers.find((c) => c.id === customerId);
   const priceOf = (p: Product) => (wholesale ? p.wholesale || p.price : p.price);
 
   // a typed search looks through every medicine (an out-of-stock one is found and says so), best first (src/search.js)
-  const resultsFor = (query: string): Product[] => (query.trim() ? (searchProducts(products, query, (p: Product) => keys.get(p.id) ?? searchKey(p)) as Product[]).slice(0, 80) : []);
-  const results = useMemo(() => resultsFor(find), [find, products, keys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resultsFor = (query: string): Product[] => (query.trim() ? (searchProducts(catalog, query, (p: Product) => keys.get(p.id) ?? searchKey(p)) as Product[]).slice(0, 80) : []);
+  const results = useMemo(() => resultsFor(find), [find, catalog, keys]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setActive(0), [find]);
 
   const d = s.decimals;
@@ -111,7 +123,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   // today's draft record with today's cart lines, so it follows its owner to another device, new app or old.
   const snapshot = (): HeldSnap => ({
     id: crypto.randomUUID(), at: new Date().toISOString(),
-    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(l.pack ? { pack: l.pack } : {}) })),
+    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(l.pack ? { pack: l.pack } : {}), ...(l.kit ? { kit: l.kit, swaps: l.swaps ?? {}, acked: !!l.acked } : {}) })),
     customerId: customer?.id ?? 'walk-in', discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts: parts.map(({ method: m, amount }) => ({ key: crypto.randomUUID(), method: m, amount })) } : {}),
   });
   const loadSale = (x: Partial<HeldSnap>) => {
@@ -123,7 +135,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       const step = pk?.size ?? 1;
       // a pack line keeps whole packs: what the stock holds now, rounded down to whole packs (at least one)
       const qty = p ? Math.max(step, Math.min(l.qty, Math.floor(Math.max(step, p.stock) / step) * step)) : l.qty;
-      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(pk ? { pack: pk } : {}) };
+      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(pk ? { pack: pk } : {}), ...(l.kit ? { kit: l.kit, swaps: l.swaps ?? {}, acked: !!l.acked } : {}) };
     }));
     setCustomerId(x.customerId && x.customerId !== 'walk-in' ? x.customerId : ''); setDiscount(String(x.discount ?? ''));
     setMethod(methods.some((m) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? String(x.payment) : ''); setTendered(String(x.tendered ?? ''));
@@ -173,7 +185,50 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   };
 
   const focusSearch = () => searchRef.current?.focus();
+  // a kit: the warning first (once per sale), then one more kit if its components (after any swap) make one
+  const kitMost = (v: ReturnType<typeof kitNow>, id: string) => {
+    const others = basketDemand(lines.filter((l) => l.productId !== id).map(asCartLine)) as Map<string, number>; // what the rest of the basket already takes
+    return v.canMake == null ? Infinity : Math.min(v.canMake, ...v.components.map((c) => Math.floor((c.have - (others.get(c.productId) || 0)) / c.qty)));
+  };
+  const kitLine = (k: Product, v: ReturnType<typeof kitNow>, swaps: Record<string, string>, most: number): Line => ({
+    productId: k.id, name: k.name, price: priceOf(v), cost: v.cost, qty: 1, max: most, unit: 'Kit', rx: v.rx, controlled: v.controlled, swaps,
+    kit: { icon: k.kitInfo?.kit.icon, color: k.kitInfo?.kit.color, warning: k.kitInfo?.kit.warning || '', ack: !!k.kitInfo?.kit.ack, services: v.services,
+      components: v.components.map((c) => ({ productId: c.productId, name: c.name, qty: c.qty, cost: c.cost, ...(c.swappedFrom ? { swappedFrom: c.swappedFrom, swappedFromName: prodById.get(c.swappedFrom)?.name || '' } : {}) })) },
+  });
+  const addKit = async (k: Product) => {
+    const inCart = lines.find((l) => l.productId === k.id);
+    const w = k.kitInfo?.kit;
+    if (!inCart && w?.warning && !(await ask({ title: `${k.name}: before you sell it`, message: w.warning + (w.ack ? '\n\nYou will tick that the client was told before charging.' : ''), confirmText: 'Add the kit' }))) return;
+    const v = kitNow(k, inCart?.swaps);
+    const most = kitMost(v, k.id);
+    const want = (inCart?.qty || 0) + 1;
+    if (most < want) {
+      const c = v.short?.[0];
+      if (c && !c.missing) { toast('warn', `${k.name}: ${String(shortText(v))}. Swap it for another medicine for this sale, or sell fewer kits.`); return setSwapFor({ kit: k, ...(inCart ? { lineId: inCart.productId } : {}), from: c.swappedFrom || c.productId }); }
+      return toast('danger', `${k.name}: ${most <= 0 ? 'none can be made' : `only ${most} can be made`} (${String(shortText(v)) || 'not enough stock'})`);
+    }
+    setLines((ls) => (inCart ? ls.map((l) => (l.productId === k.id ? { ...l, qty: want, max: most } : l)) : [...ls, kitLine(k, v, {}, most)]));
+    setFind('');
+    focusSearch();
+  };
+  /** swap one of a kit's medicines for another for this sale only */
+  const swapComponent = (to: string) => {
+    if (!swapFor) return;
+    const { kit: k0, lineId, from } = swapFor;
+    const k = k0 || byId.get(lineId!); if (!k) return;
+    const line = lines.find((l) => l.productId === (lineId || k.id));
+    const swaps = { ...(line?.swaps || {}) };
+    if (to === from) delete swaps[from]; else swaps[from] = to;
+    const v = kitNow(k, swaps);
+    const most = kitMost(v, k.id);
+    if (most < (line?.qty || 1)) return toast('warn', `Still not enough: ${String(shortText(v)) || 'not enough stock'}`);
+    const next = { ...kitLine(k, v, swaps, most), qty: line?.qty || 1, price: line?.price ?? priceOf(v), acked: line?.acked || false };
+    setLines((ls) => (line ? ls.map((l) => (l.productId === line.productId ? next : l)) : [...ls, next]));
+    setSwapFor(null);
+    if (to !== from) toast('info', `${prodById.get(to)?.name} instead of ${prodById.get(from)?.name} in this ${k.name}`);
+  };
   const add = async (p: Product) => {
+    if (p.isKit) return addKit(p);
     if (p.stock <= 0) {
       const g = genericKey(p.generic || p.name) as string;
       const list = g ? products.filter((x) => x.id !== p.id && x.stock > 0 && genericKey(x.generic || x.name) === g).slice(0, 8) : [];
@@ -226,7 +281,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const setCount = (i: number, n: number | string) => {
     const l = lines[i]; if (!l) return;
     const size = stepOf(l), most = Math.floor(l.max / size);
-    if (Number(n) > most) toast('warn', `Only ${most} ${l.pack ? l.pack.name.toLowerCase() + (most === 1 ? '' : 's') + ' ' : ''}in stock`);
+    if (Number(n) > most) toast('warn', l.kit ? `Only ${most} ${l.name} can be made from the stock` : `Only ${most} ${l.pack ? l.pack.name.toLowerCase() + (most === 1 ? '' : 's') + ' ' : ''}in stock`);
     setQty(i, Math.max(1, Math.min(Math.round(Number(n) || 1), Math.max(1, most))) * size);
   };
   const looseOf = (p: Product | undefined) => !p || !p.packs.length || (soldLoose(p) as boolean); // single units offered?
@@ -291,7 +346,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     if (slipQ) { setFind(''); void openSlip(slipQ); return; }
     const g = parseGs1(text) as { gtin: string; expiry?: string; batch?: string } | null;
     if (g) { setFind(''); void scanPack(g); return; }
-    const exact = products.find((p) => p.barcode && p.barcode === text.trim());
+    const exact = catalog.find((p) => p.barcode && p.barcode === text.trim()); // a kit's label scans too
     if (exact) return void add(exact);
     if (/^\d{6,}$/.test(text.trim())) return void toast('warn', `No medicine has the barcode ${text.trim()}`); // a scan that matched nothing: never guess
     const shown = resultsFor(text);
@@ -321,10 +376,24 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     setSaleId(crypto.randomUUID()); cdRef.current = null;
   };
 
+  /** a kit line's medicines and the other lines together must be in stock: the first one short, in words ('' = fine) */
+  const basketShort = () => {
+    const kitIds = new Set(lines.filter((l) => l.kit).flatMap((l) => l.kit!.components.map((c) => c.productId)));
+    const expiredOk = new Set(lines.filter((l) => !l.kit && l.allowExpired).map((l) => l.productId));
+    for (const [pid, need] of basketDemand(lines.map(asCartLine)) as Map<string, number>) {
+      if (!kitIds.has(pid) || expiredOk.has(pid)) continue;
+      const have = sellable(pid);
+      if (need > have + 1e-9) return `${prodById.get(pid)?.name || 'A medicine'}: this sale needs ${need} (kits included) but only ${have} can be sold`;
+    }
+    return '';
+  };
   const checkout = async (): Promise<void> => {
     if (!lines.length) return;
-    const short = lines.find((l) => l.qty > (l.allowExpired ? byId.get(l.productId)?.stock ?? 0 : byId.get(l.productId)?.sellable ?? 0) + 1e-9);
-    if (short) return toast('danger', `${short.name}: this sale needs ${short.qty} but only ${short.allowExpired ? byId.get(short.productId)?.stock ?? 0 : byId.get(short.productId)?.sellable ?? 0} can be sold`);
+    // a kit whose warning must be given: the cashier ticks it on the line before charging
+    const unticked = lines.find((l) => l.kit?.ack && !l.acked);
+    if (unticked) return toast('warn', `${unticked.name}: tick that the client was given the warning before charging`);
+    const short = basketShort();
+    if (short) return toast('danger', short);
     if (ptype === 'split' && !P.settled!.ok) return toast('danger', String(P.settled!.error));
     const credit = P.onCredit;
     if (credit && !customer) return toast('warn', 'Select a registered customer for a credit sale');
@@ -365,7 +434,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       lines: lines.map((l) => ({
         // the till's own price, unrounded, as today's till keeps it (a line discount leaves cents); a pack line sends its pack
         productId: l.productId, name: l.name, price: (l.price * 10 ** d) as Minor, qty: toMicro(l.qty), cost: mm(l.cost),
-        ...(l.pack ? { pack: { name: l.pack.name, size: l.pack.size } } : {}),
+        ...(l.pack ? { pack: { name: l.pack.name, size: l.pack.size } } : {}), ...(l.kit ? { kit: { swaps: l.swaps ?? {}, acked: !!l.acked } } : {}),
         ...(l.allowExpired ? { allowExpired: { reason: l.expiredReason || 'no reason given' } } : {}), ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}),
       })),
       ...(disc ? { discount: mm(disc) as Minor } : {}),
@@ -408,10 +477,20 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
               {results.map((p, i) => (
                 <li key={p.id} role="presentation">
                   <button id={`res-${p.id}`} role="option" aria-selected={i === active} onClick={() => void add(p)} onMouseEnter={() => setActive(i)}>
+                    {p.kitInfo ? <>
+                      {/* a kit looks different from a medicine: its colour, a KIT badge, what it holds and how many can be made */}
+                      <span className="nm kit-nm" style={{ '--kit': p.kitInfo.kit.color || '#be185d' } as React.CSSProperties}><Package size={14} aria-hidden className="kit-ic" />{p.name} <span className="kit-badge">KIT</span>
+                        <small>{[...p.kitInfo.components.map((c) => `${c.qty} × ${c.name}`), ...p.kitInfo.services.map((x) => x.name)].join(' · ')}</small></span>
+                      <span className="st">{p.stock > 0 ? <Badge tone={p.stock <= 3 ? 'warn' : 'ok'}>{p.kitInfo.canMake == null ? 'Always' : `Can make ${p.stock}`}</Badge> : <Badge tone="danger">None can be made</Badge>}
+                        {p.kitInfo.kit.warning && <Badge tone="warn">{p.kitInfo.kit.ack ? 'Warning to give' : 'Warning'}</Badge>}
+                        {p.stock <= 3 && p.kitInfo.shortText && <small className="muted"> {p.kitInfo.shortText}</small>}</span>
+                      <b>{fmt(priceOf(p))}<small className="muted"> / kit</small></b>
+                    </> : <>
                     <span className="nm">{p.name}{p.rx && <> <Badge tone="info">Rx</Badge></>}{p.controlled && <> <Badge tone="danger">CD</Badge></>}<small>{[p.generic, p.category, p.unit].filter(Boolean).join(' · ')}</small></span>
                     <span className="st">{p.stock > 0 ? <Badge tone={p.low ? 'warn' : 'ok'}>{q(p.stock)} in stock</Badge> : <Badge tone="danger">Out of stock</Badge>}
                       {p.nextExpiry && <ExpiryBadge level={p.level} date={p.nextExpiry} />}</span>
                     <b>{fmt(priceOf(p))}</b>
+                    </>}
                   </button>
                 </li>
               ))}
@@ -434,13 +513,28 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
             <thead><tr><th>#</th><th>Medicine</th><th className="num">Price</th><th>Quantity</th><th className="num">Amount</th><th><span className="sr">Remove</span></th></tr></thead>
             <tbody>
               {lines.map((l, i) => (
-                <tr key={l.productId}>
+                <tr key={l.productId} className={l.kit ? 'kit-line' : undefined} style={l.kit ? { '--kit': l.kit.color || '#be185d' } as React.CSSProperties : undefined}>
                   <td className="muted">{i + 1}</td>
-                  <td>{l.name}
+                  <td>{l.kit && <Package size={14} aria-hidden className="kit-ic" />}{l.name}{l.kit && <> <span className="kit-badge">KIT</span></>}
                     {/* safety in words, not colour alone (POS.jsx) */}
                     {l.controlled ? <> <Badge tone="danger">CD · register</Badge></> : l.rx && <> <Badge tone="info">Rx only</Badge></>}
                     {l.allowExpired && <div title={`Expired stock, reason: ${l.expiredReason || '—'}`}><Badge tone="danger">Expired stock · reason recorded</Badge></div>}
                     {Number(l.price) < (l.cost || 0) && <small className="text-danger"> below cost{can('reports') ? ` (${fmt(l.cost)})` : ''}</small>}
+                    {l.kit && (
+                      <div className="kit-parts">
+                        <small className="muted">Can make {l.max >= 999999 || l.max === Infinity ? 'any' : l.max} · per kit: </small>
+                        {l.kit.components.map((c) => (
+                          <span key={c.productId} className={'kit-part' + (c.swappedFrom ? ' swapped' : '')}>
+                            {c.qty} × {c.name}{c.swappedFrom && <em> (for {c.swappedFromName})</em>}
+                            <button type="button" className="link-btn" onClick={() => setSwapFor({ lineId: l.productId, from: c.swappedFrom || c.productId })} aria-label={`Swap ${c.name} in ${l.name}`}>swap</button>
+                          </span>
+                        ))}
+                        {l.kit.services.map((x) => <span key={x.name} className="kit-part service">{x.name}</span>)}
+                        {l.kit.warning && (l.kit.ack
+                          ? <label className={'kit-ack' + (l.acked ? ' done' : '')}><input type="checkbox" checked={!!l.acked} onChange={(e) => setLine(i, { acked: e.target.checked })} /><span><AlertTriangle size={12} aria-hidden /> {l.kit.warning} <b>I told the client</b></span></label>
+                          : <div className="kit-ack info"><AlertTriangle size={12} aria-hidden /> {l.kit.warning}</div>)}
+                      </div>
+                    )}
                     <div className="sell-by">{(() => {
                       const p = byId.get(l.productId); const packs = p?.packs ?? [];
                       if (!packs.length) return null;
@@ -557,6 +651,31 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
           <div className="row-end"><button className="ghost" onClick={() => { noteMissed({ productId: subs.p.id, name: subs.p.name }); setSubs(null); }}>None of these: note that the customer asked for it</button></div>
         </Dialog>
       )}
+      {swapFor && (() => {
+        // the swap list: the same medicine first, then medicines sharing a word of its name (POS.jsx)
+        const k = swapFor.kit || byId.get(swapFor.lineId!);
+        const from = prodById.get(swapFor.from);
+        const g = genericKey(from?.generic || from?.name || '') as string;
+        const used = new Set((k ? kitNow(k).components : []).map((c) => c.productId));
+        const alike = products.filter((x) => x.id !== swapFor.from && !used.has(x.id) && sellable(x.id) > 0);
+        const same = g ? alike.filter((x) => genericKey(x.generic || x.name) === g) : [];
+        const words = String(from?.name || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);
+        const common = (x: Product) => words.filter((w) => x.name.toLowerCase().includes(w)).length;
+        const near = alike.filter((x) => !same.includes(x) && common(x) > 0).sort((a, b) => common(b) - common(a));
+        const list = [...same, ...near].slice(0, 12);
+        return (
+          <Dialog title={`Swap ${from?.name || 'a medicine'} in ${k?.name ?? 'the kit'}`} onClose={() => setSwapFor(null)}>
+            <p className="muted"><Repeat size={14} aria-hidden /> For this sale only: the kit stays as it is. The swap is written on the receipt and in the audit log.</p>
+            <div className="subs">
+              {(lines.find((l) => l.productId === k?.id)?.swaps || {})[swapFor.from] && <button onClick={() => swapComponent(swapFor.from)}><b>Back to {from?.name}</b></button>}
+              {list.map((x) => (
+                <button key={x.id} onClick={() => swapComponent(x.id)}><b>{x.name}</b><span className="muted">{[x.generic, String((x as Record<string, unknown>)['form'] ?? '')].filter(Boolean).join(' · ')} · {q(sellable(x.id))} in stock · cost {fmt(x.cost)}</span></button>
+              ))}
+              {!list.length && <p className="muted">No other medicine like it is in stock.</p>}
+            </div>
+          </Dialog>
+        );
+      })()}
       {cdForm && (
         <Dialog title="Controlled drug: register details" onClose={() => setCdForm(null)}>
           <form className="stack" onSubmit={(e) => {
@@ -612,7 +731,7 @@ export function ReceiptDialog({ id, onClose }: { id: string; onClose: () => void
 type Rec = Record<string, unknown>;
 export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
   const fmt = useMoney();
-  const items = (sale['items'] as { name: string; qty: number; price: number; pack?: { name: string; size: number; count: number; price: number }; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
+  const items = (sale['items'] as { name: string; qty: number; price: number; pack?: { name: string; size: number; count: number; price: number }; kit?: unknown; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
   const n = (k: string) => Number(sale[k]) || 0;
   return (
     <div className="receipt" id="receipt">
@@ -622,7 +741,7 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
       <div>Served by {String(sale['cashier'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
       <hr />
       {items.map((i, k) => (
-        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}</span><span>{fmt(i.qty * i.price)}</span></span></div>
+        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}{i.kit ? <><br /><small className="receipt-kit">KIT · {String(kitContents(i))}</small></> : null}</span><span>{fmt(i.qty * i.price)}</span></span></div>
       ))}
       <hr />
       <div className="row between"><span>Subtotal</span><span>{fmt(n('subtotal'))}</span></div>

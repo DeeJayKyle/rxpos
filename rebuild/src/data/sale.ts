@@ -21,6 +21,7 @@ import { formatMoney } from '../rules/money.js';
 import { schemeChoices } from '../rules/insurance.js';
 import { checkVoucher, pointsEntries } from '../rules/loyalty.js';
 import { SPLIT } from '../rules/tenders.js';
+import { isKit, kitParts, kitView, basketDemand, stockParts } from '../rules/kits.js';
 import { priceSale, methodsOf, type PayMethod } from './pricing.ts';
 import { balanceOf } from './ops.ts';
 
@@ -38,6 +39,15 @@ export interface SaleLine {
   /** sold by a pack (strip, box… src/packs.js): qty stays in stock units, a whole number of packs, and `price` stays
    *  the unit price (the pack's ÷ its size); the item records the pack as today's till does (POS.jsx finalize) */
   pack?: { name: string; size: number };
+  /** a kit (src/kits.js): this sale's swaps { componentId: substituteId } and the warning ticked as given */
+  kit?: { swaps?: Record<string, string>; acked?: boolean };
+}
+
+/** A kit as it can be sold now (src/kits.js kitView) */
+interface KitNow {
+  name: string; kit: { icon?: string; color?: string; warning?: string; ack?: boolean }; cost: number; rx: boolean; controlled: boolean;
+  canMake: number | null; services: { name: string; price: number; cost: number }[];
+  components: { productId: string; name: string; qty: number; cost: number; have: number; missing: boolean; controlled: boolean; swappedFrom: string }[];
 }
 
 /** Controlled drugs register details (POS.jsx cdForm): asked once per sale that has a controlled medicine */
@@ -139,6 +149,7 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if (!(l.qty > 0)) throw new SaleRefused(`${l.name}: the quantity must be more than 0.`);
     if (l.price < 0) throw new SaleRefused(`${l.name}: the price cannot be negative.`);
     if (l.allowExpired && !l.allowExpired.reason.trim()) throw new SaleRefused(`${l.name}: selling expired stock needs a reason.`);
+    if (l.pack && l.kit) throw new SaleRefused(`${l.name}: a kit is sold by the kit.`);
     if (l.pack) {
       const size = Number(l.pack.size);
       if (!String(l.pack.name ?? '').trim() || !Number.isInteger(size) || size < 2) throw new SaleRefused(`${l.name}: a pack holds 2 or more units.`);
@@ -157,6 +168,19 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     const fmt = (n: number) => formatMoney(n, { currency: String(settings['currency'] ?? ''), decimals: d, locale: String(settings['locale'] || 'en-UG') }) as string;
     // what the till says, checked against what this device holds: the medicines, the client, the scheme, the voucher
     const products = input.lines.map((l) => getRecord(db, 'products', l.productId));
+    // a kit is sold from its medicines' unexpired stock here, with this sale's swaps (POS.jsx kitNow)
+    const sellableOf = (pid: string) => batchesOf(db, pid, ctx.branchId).reduce((a, b) => a + (b.qty > 0 && (!b.expiry || b.expiry >= ctx.today) ? b.qty : 0), 0) / 1e6;
+    const kits: (KitNow | null)[] = input.lines.map((l, k) => {
+      const rec = products[k];
+      if (!rec || !isKit(rec)) { if (l.kit) throw new SaleRefused(`${l.name} is not a kit on this device.`); return null; }
+      if (rec['active'] === false) throw new SaleRefused(`${l.name} is switched off: take it off the sale.`);
+      const swaps = l.kit?.swaps ?? {};
+      const ids = new Set<string>([...(kitParts(rec['kit']).stock as { productId: string }[]).map((x) => x.productId), ...Object.keys(swaps), ...Object.values(swaps)]);
+      const byId = new Map<string, Rec>();
+      for (const id of ids) { const p = getRecord(db, 'products', id); if (p && !isKit(p) && !p['deleted']) byId.set(id, p); }
+      for (const to of Object.values(swaps)) if (!byId.has(to)) throw new SaleRefused(`${l.name}: the medicine swapped in is not on this device.`);
+      return kitView(rec, byId, { stockOf: sellableOf, swaps }) as KitNow;
+    });
     const customerId = input.customerId || 'walk-in';
     const customer = customerId !== 'walk-in' ? getRecord(db, 'customers', customerId) : undefined;
     const customerName = String(customer?.['name'] ?? input.customerName ?? 'Walk-in Customer');
@@ -187,6 +211,17 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if ((input.usePoints ?? 0) > 0 && P.rew.points < Math.floor(input.usePoints ?? 0)) throw new SaleRefused(`${customerName} has ${P.ptsBalance} points: fewer than the ${Math.floor(input.usePoints ?? 0)} asked for.`);
 
     // checkout's checks, in today's order and words (POS.jsx checkout)
+    const unticked = input.lines.find((l, k) => kits[k]?.kit.ack && !l.kit?.acked);
+    if (unticked) throw new SaleRefused(`${unticked.name}: tick that the client was given the warning before charging`);
+    // a kit line's medicines and the other lines together must be in stock (POS.jsx basketShort)
+    const asCart = input.lines.map((l, k) => ({ id: l.productId, qty: l.qty / 1e6, allowExpired: !!l.allowExpired, ...(kits[k] ? { kit: { components: kits[k]!.components } } : {}) }));
+    const kitIds = new Set(asCart.flatMap((l) => (l.kit ? l.kit.components.map((c) => c.productId) : [])));
+    const expiredOk = new Set(asCart.filter((l) => !l.kit && l.allowExpired).map((l) => l.id));
+    for (const [pid, need] of basketDemand(asCart) as Map<string, number>) {
+      if (!kitIds.has(pid) || expiredOk.has(pid)) continue;
+      const have = sellableOf(pid);
+      if (need > have + 1e-9) throw new SaleRefused(`${String(getRecord(db, 'products', pid)?.['name'] || 'A medicine')}: this sale needs ${need} (kits included) but only ${have} can be sold`);
+    }
     if (P.ptype === 'split' && !P.settled!.ok) throw new SaleRefused(String(P.settled!.error));
     if (P.onCredit && customerId === 'walk-in') throw new SaleRefused('Select a registered customer for a credit sale');
     if (settings['clientCapture'] === 'required' && customerId === 'walk-in') throw new SaleRefused('Choose or add the client for this sale');
@@ -197,7 +232,8 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     const maxDisc = ctx.maxDiscountPct;
     if (maxDisc != null && P.disc > 0 && P.subtotal > 0 && !input.proformaId && (P.disc / P.subtotal) * 100 > maxDisc + 1e-9)
       throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${fmt(Math.floor((P.subtotal * maxDisc) / 100))} on this sale)`);
-    const cdLines = input.lines.filter((_, k) => !!products[k]?.['controlled']);
+    const cdOf = (k: number) => (kits[k] ? kits[k]!.controlled : !!products[k]?.['controlled']);
+    const cdLines = input.lines.filter((_, k) => cdOf(k));
     let controlled: ControlledDetails | undefined;
     if (cdLines.length) {
       const c = input.controlled;
@@ -208,7 +244,8 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       controlled = { patient: t(c.patient), idNo: t(c.idNo), prescriber: t(c.prescriber), prescriberReg: t(c.prescriberReg), rxNo: t(c.rxNo) };
     }
     // clinical safety (src/clinical.js): a major finding needs the pharmacist's reason
-    const safety = safetyCheck(input.lines.map((l, k) => ({ id: l.productId, name: l.name, ...(products[k] ?? {}) })), products.filter(Boolean), customer ?? null) as { level: string; findings: { level: string; text: string }[] };
+    // as the till checks it: the basket's lines against the medicines (a kit line is not opened up, POS.jsx)
+    const safety = safetyCheck(input.lines.map((l, k) => ({ id: l.productId, name: l.name, ...(kits[k] ? {} : products[k] ?? {}) })), products.filter((p) => p && !isKit(p)), customer ?? null) as { level: string; findings: { level: string; text: string }[] };
     const majors = safety.findings.filter((x) => x.level === 'major').map((x) => x.text);
     if (majors.length && (input.safetyReason ?? '').trim().length < 3) throw new SaleRefused(majors.join('\n'), 'safetyReason');
     // credit limit (src/credit.js): over it, Finance goes on, anyone else gives a reason
@@ -225,23 +262,33 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
 
     // stock: first expiry first out, across lines of the same medicine (POS.jsx finalize `take`)
     const used = new Map<string, number>();
-    const allocs: Allocation[][] = input.lines.map((l) => {
-      const all = batchesOf(db, l.productId, ctx.branchId);
-      const ordered = l.preferBatch ? [...all.filter((b) => b.id === l.preferBatch), ...all.filter((b) => b.id !== l.preferBatch)] : all;
+    const take = (pid: string, qty: Micro, allowExpired: boolean, prefer?: string) => {
+      const all = batchesOf(db, pid, ctx.branchId);
+      const ordered = prefer ? [...all.filter((b) => b.id === prefer), ...all.filter((b) => b.id !== prefer)] : all;
       const list = ordered.map((b) => ({ ...b, qty: (b.qty - (used.get(b.id) ?? 0)) as Micro }));
-      const a = allocateFefo(list, l.qty, ctx.today, !!l.allowExpired);
+      const a = allocateFefo(list, qty, ctx.today, allowExpired);
       for (const x of a) if (x.batchId) used.set(x.batchId, (used.get(x.batchId) ?? 0) + x.qty);
-      return a;
-    });
+      return a.map((x) => ({ batchId: x.batchId, qty: x.qty / 1e6, batch: x.batch, expiry: x.expiry }));
+    };
 
     const number = nextNumber(db, w, ctx.till, getRecord(db, 'branches', ctx.branchId));
-    const items = input.lines.map((l, k) => ({
+    const nameOf = (id: string) => String(getRecord(db, 'products', id)?.['name'] ?? '');
+    const items = input.lines.map((l, k) => (kits[k] ? (() => {
+      // a kit: one line on the receipt; its medicines leave stock from their own batches (src/kits.js)
+      const v = kits[k]!, qty = l.qty / 1e6;
+      return {
+        taxCategory: P.vat.lines[k]!.taxCategory, tax: P.vat.lines[k]!.tax,
+        id: l.productId, name: l.name, price: unitPrice(l), cost: v.cost, qty, ...(v.controlled ? { controlled: true } : {}), alloc: [],
+        kit: { icon: v.kit.icon, color: v.kit.color, ...(v.kit.ack ? { warning: v.kit.warning || '', acked: !!l.kit?.acked } : {}), services: v.services || [],
+          components: v.components.map((c) => ({ id: c.productId, name: c.name, per: c.qty, qty: c.qty * qty, cost: c.cost, ...(c.swappedFrom ? { swappedFrom: c.swappedFrom, swappedFromName: nameOf(c.swappedFrom) } : {}), alloc: take(c.productId, Math.round(c.qty * qty * 1e6) as Micro, false) })) },
+      };
+    })() : {
       taxCategory: P.vat.lines[k]!.taxCategory, tax: P.vat.lines[k]!.tax,
       id: l.productId, name: l.name, price: unitPrice(l), ...(l.cost !== undefined ? { cost: l.cost / f } : {}), qty: l.qty / 1e6,
       ...(l.discount ? { discount: l.discount / f } : {}),
       ...(products[k]?.['controlled'] ? { controlled: true } : {}),
       ...(l.pack ? { pack: { name: l.pack.name, size: Number(l.pack.size), count: l.qty / 1e6 / Number(l.pack.size), price: unitPrice(l) * Number(l.pack.size) } } : {}),
-      alloc: (allocs[k] ?? []).map((a) => ({ batchId: a.batchId, qty: a.qty / 1e6, batch: a.batch, expiry: a.expiry })),
+      alloc: take(l.productId, l.qty, !!l.allowExpired, l.preferBatch),
     }));
     const rew = P.rew;
     const sale = putRecord(db, w, 'sales', {
@@ -257,11 +304,9 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     });
 
     if (voucher && rew.voucherValue) putRecord(db, w, 'vouchers', { ...voucher, usedAt: sale['date'], usedSaleId: sale.id, usedNumber: number, usedBy: ctx.user.name });
-    input.lines.forEach((l, k) => {
-      for (const a of allocs[k] ?? []) {
-        putMovement(db, w, { productId: l.productId, batchId: a.batchId, branchId: ctx.branchId, qty: -a.qty as Micro, type: 'Sale', ref: number, user: ctx.user.name });
-      }
-    });
+    for (const a of items.flatMap((i) => stockParts(i) as { productId: string; batchId: string | null; qty: number }[])) {
+      putMovement(db, w, { productId: a.productId, batchId: a.batchId, branchId: ctx.branchId, qty: -Math.round(a.qty * 1e6) as Micro, type: 'Sale', ref: number, user: ctx.user.name });
+    }
     if (input.proformaId) {
       const pf = getRecord(db, 'proformas', input.proformaId);
       if (pf) putRecord(db, w, 'proformas', { ...pf, status: 'Converted', saleNumber: number });
@@ -270,6 +315,14 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     const audit = (action: string, details: string) => putRecord(db, w, 'audit', {
       id: ctx.uid(), date: ctx.now, user: ctx.user.name, userId: ctx.user.id, action, details, branchId: ctx.branchId,
     });
+    // kits: the warning given and any medicine swapped for this sale
+    for (const i of items) {
+      const kt = (i as { kit?: { acked?: boolean; warning?: string; components: { name: string; swappedFrom?: string; swappedFromName?: string }[] } }).kit;
+      if (!kt) continue;
+      if (kt.acked) audit('Kit warning given', `${number}: ${i.name}: ${kt.warning}`);
+      const sw = kt.components.filter((c) => c.swappedFrom);
+      if (sw.length) audit('Kit item swapped', `${number}: ${i.name}: ${sw.map((c) => `${c.name} instead of ${c.swappedFromName}`).join(', ')}`);
+    }
     if (P.disc > 0) audit('Discount given', `${number}: ${fmt(P.disc)}`);
     if (rew.points) audit('Loyalty points spent', `${number}: ${customerName}, ${rew.points} points = ${fmt(rew.pointsValue)}`);
     if (voucher && rew.voucherValue) audit('Voucher used', `${number}: ${String(voucher['code'])}, ${fmt(rew.voucherValue)}`);

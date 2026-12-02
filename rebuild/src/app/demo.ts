@@ -119,6 +119,11 @@ export function seedDemo(db: Sql, seed = 7): void {
     ops.saveSellingUnits(db, c0, byName('Paracetamol 500mg'), { packs: [{ name: 'Strip', size: 10 }, { name: 'Box', size: 100, price: 9000 as Minor }], sellAs: null, loose: true });
     ops.saveSellingUnits(db, c0, byName('Amoxicillin 500mg'), { packs: [{ name: 'Strip', size: 10, price: 4500 as Minor }], sellAs: null, loose: true });
     ops.saveSellingUnits(db, c0, byName('Cotrimoxazole 960mg'), { packs: [{ name: 'Strip', size: 10 }], sellAs: 'Strip', loose: false });
+    // kits (Kits page): sold at the till from their medicines' stock
+    ops.saveKit(db, c0, { name: 'Malaria RDT Kit', icon: 'droplet', color: '#b91c1c', warning: 'Test before treating: give antimalarials only for a positive result.', ack: false,
+      items: [{ productId: byName('Malaria RDT'), qty: 1 }, { productId: byName('Surgical gloves (pair)'), qty: 1 }, { service: true, name: 'Testing fee', price: 2000 as Minor, cost: 0 as Minor }] });
+    ops.saveKit(db, c0, { name: 'Injection Set', icon: 'syringe', color: '#1d4ed8', warning: 'Single use: one needle and syringe per patient.', ack: true,
+      items: [{ productId: byName('Syringe 5ml'), qty: 1 }, { productId: byName('Cannula G22'), qty: 1 }] });
 
     // deliveries: one per supplier, about a month ago; the first batch of each medicine expires as listed, a second later
     const rec = ctxAt(manager, `${start}T08:00:00.000Z`);
