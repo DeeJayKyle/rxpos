@@ -1,7 +1,7 @@
 # ADR-0001: Architecture of the RxPOS rebuild
 
-Status: **Proposed, waiting for the owner's decision on scope (section 2).** Phase 3 starts on the recommended
-option meanwhile; nothing in it touches the live app, cloud, data or releases.
+Status: **Accepted.** The owner chose option 1, "New app, same cloud", on 2 Dec 2026. Nothing in the rebuild touches
+the live app, cloud, data or releases.
 
 ## 1. Context
 
@@ -43,7 +43,7 @@ against the throw-away local cloud (`worker/test-harness.mjs`) that the existing
 | UI | React 18 + Vite, own design system with the 32 existing themes carried over as tokens | Keeps the look staff know; brief asks to preserve themes |
 | Layers | `domain/` (pure rules, no I/O) → `data/` (repositories, transactions) → `sync/` → `ui/`. UI never computes money or stock | Brief section 3; makes the rules testable alone |
 | Money | Integer minor units (`bigint`-safe `number` of minor units, checked to `Number.MAX_SAFE_INTEGER`), currency precision from settings, half-away-from-zero once per line and once per tax, same as `src/money.js` | Exact, and reproduces today's results on the same fixtures |
-| Device storage | SQLite. Windows: `better-sqlite3` in the Electron **main** process behind a narrow IPC API. Android: `@capacitor-community/sqlite`. Tests and browser dev: `sql.js` (wasm) with the same schema and repository code | One schema, one SQL, three adapters, each tested |
+| Device storage | SQLite. Windows: `better-sqlite3` in the Electron **main** process behind a narrow IPC API. Android: `@capacitor-community/sqlite`. Tests and tools: Node's built-in `node:sqlite` (no extra dependency); browser dev: `sql.js` (wasm). Same schema and repository code, behind one contract (`src/data/sql.ts`) | One schema, one SQL, three adapters, each tested |
 | Transactions | One `BEGIN IMMEDIATE … COMMIT` per business action: the sale, its lines, movements, payments and outbox rows together | Brief section 4; same guarantee as today's IndexedDB commit |
 | Encryption at rest | SQLCipher where the adapter supports it (Android plugin does), else per-field AES-GCM for sensitive columns; key in Windows DPAPI (`safeStorage`) or Android Keystore | Brief section 9 |
 | Sync | **Protocol 2 unchanged**: outbox `{op, txn, t, id, at}`, ≤ 400 ops per request, txn never split, server cursors, refused keys kept | Wire-compatible with the live cloud and hub |

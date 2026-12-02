@@ -16,8 +16,8 @@ for everything.
 |---|---|---|---|---|---|---|---|---|---|
 | A1 | Retail POS: search, scan, basket, F-keys, keyboard-only sale | pages/POS.jsx, keymap.js, search.js, FKeyBar | pos.sell | A | v17, v51, v52, v87, bench | Verified | 6 | Search < 50 ms and sale < 300 ms on the 51k-record set; every shortcut of keymap.js | Not started |
 | A2 | Wholesale POS (wholesale prices) | POS.jsx `/pos/wholesale` | pos.wholesale | A | v17 | Verified | 6 | Wholesale price used; cannot sell wholesale without the permission (client and server) | Not started |
-| A3 | Sale is stored atomically with lines, movements, payment, outbox | store.jsx, storage.js commit | pos.sell | A | v37 | Verified | 6 | Crash-injection test: never a sale without movements or the reverse | Not started |
-| A4 | Batch FEFO allocation, expired batch blocked unless confirmed | fefo.js, FefoPill | pos.sell | A | unit-fefo, unit-expiry | Verified | 6 | Same allocation on the expiry-cases.json fixtures | Not started |
+| A3 | Sale is stored atomically with lines, movements, payment, outbox | store.jsx, storage.js commit | pos.sell | A | v37 | Verified | 6 | Crash-injection test: never a sale without movements or the reverse | In progress |
+| A4 | Batch FEFO allocation, expired batch blocked unless confirmed | fefo.js, FefoPill | pos.sell | A | unit-fefo, unit-expiry | Verified | 6 | Same allocation on the expiry-cases.json fixtures | In progress |
 | A5 | Packs and units: sell by strip/box, stock in tablets | packs.js | pos.sell | A | v50, v68, unit-packs | Verified | 5 | Conversions exact; unit change recorded as a movement | Not started |
 | A6 | Discounts within role limit, price override | POS.jsx, ManagerApproval | pos.discount, pos.price_edit | A | v64 | Verified | 6 | Over-limit discount refused by client and flagged by server | Not started |
 | A7 | Split payments, cash/credit/bank/MoMo tenders | tenders.js | pos.sell | A | unit-money, v90 | Verified | 6 | Tenders sum to total exactly; booked to the right account | Not started |
@@ -26,7 +26,7 @@ for everything.
 | A10 | Insurance sale: scheme co-pay, cap, insurer share owed | insurance.js, Insurers.jsx | pos.sell; customers/finance | A | v66, unit-insurance | Verified | 8 | insurance-cases.json identical; historic insured sales and balances unchanged | Not started |
 | A11 | Loyalty points and vouchers, cloud-checked | loyalty.js, Loyalty.jsx | pos.sell; vouchers | A (vouchers use-once checked in cloud) | v97, unit-loyalty | Verified | 9 | Points and voucher reconcile; voucher used once across devices | Not started |
 | A12 | VAT per item category, inclusive/exclusive | tax.js | settings.manage | A | v96, unit-vat | Verified | 6 | Same totals on fixtures; rounding once per tax | Not started |
-| A13 | Receipts: print (ESC/POS, A4), reprint, WhatsApp, document numbers per till | escpos.js, pdf.js, docnumbers.js, PrinterCard | pos.sell | A | v47-receipt, v59, v62, unit-escpos, unit-docnumbers | Verified | 6 | Numbers never repeat; reprint marked as copy | Not started |
+| A13 | Receipts: print (ESC/POS, A4), reprint, WhatsApp, document numbers per till | escpos.js, pdf.js, docnumbers.js, PrinterCard | pos.sell | A | v47-receipt, v59, v62, unit-escpos, unit-docnumbers | Verified | 6 | Numbers never repeat; reprint marked as copy | In progress |
 | A14 | Sales on hold / drafts / sale slips (S-XXXXXX) | drafts.js, Drafts.jsx | pos.sell | A | v41 | Verified | 6 | Held sale never touches stock or books | Not started |
 | A15 | Refunds and partial returns, linked to original | returns.js, RefundSheet, Sales.jsx | sales.refund | A | v90-split-returns, unit-split-returns, unit-refund-day | Verified | 6 | No over-refund, including two devices refunding offline (new test) | Not started |
 | A16 | Edit past sale (admin), delete sale (admin only) | Sales.jsx, policy.js | sales.edit | A | v55-write-policy, v56 | Verified | 6 | Server refuses without permission; audit before/after | Not started |

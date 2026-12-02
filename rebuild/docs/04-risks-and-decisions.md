@@ -4,7 +4,7 @@
 
 | # | Decision | Recommended | Status |
 |---|---|---|---|
-| D1 | How much to rebuild: new app on the same cloud, new app and new backend, or upgrade the current app (ADR-0001 §2) | New app, same cloud | Asked 2 Dec 2026 |
+| D1 | How much to rebuild: new app on the same cloud, new app and new backend, or upgrade the current app (ADR-0001 §2) | New app, same cloud | **Decided 2 Dec 2026: new app, same cloud** |
 | D2 | Web version: may it keep an encrypted browser copy, wiped on sign-out? (open since 1.34.0) | Not assumed; the rebuild's web build stays online-only until answered | Waiting |
 | D3 | Training mode: keep "nothing is saved", or a separate training database as the brief describes | Separate database (testable, practises the real save path) | Proposed in ADR |
 | D4 | Access to the Daily/Weekly/Monthly workbooks (read-only) to confirm the JBM monthly cash reset | Read-only link or a copy with fictional figures | Needed before Phase 8 |

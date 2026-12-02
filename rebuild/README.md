@@ -25,8 +25,8 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 | Phase | Deliverable | Status |
 |---|---|---|
 | 1 | Inspection, inventory, parity matrix | **Done** (documents; no suite re-run) |
-| 2 | Architecture, invariants, sync contract, migration strategy | **Proposed**, waiting on decision D1 |
-| 3 | Project, shells, design system, database, migrations, tests | **In progress**: typed domain core (money, stock ledger, FEFO, permissions) with differential tests |
+| 2 | Architecture, invariants, sync contract, migration strategy | **Accepted** (owner chose "new app, same cloud", 2 Dec 2026) |
+| 3 | Project, shells, design system, database, migrations, tests | **In progress**: typed domain core, versioned SQLite schema, atomic sale with outbox; next the app shell |
 | 4 | Users, branches, staff access, app shell | Not started |
 | 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | Not started |
 | 6 | Checkout, atomic stock, payments, receipts, refunds, returns | Not started |
