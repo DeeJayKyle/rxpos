@@ -26,8 +26,8 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 |---|---|---|
 | 1 | Inspection, inventory, parity matrix | **Done** (documents; no suite re-run) |
 | 2 | Architecture, invariants, sync contract, migration strategy | **Accepted** (owner chose "new app, same cloud", 2 Dec 2026) |
-| 3 | Project, shells, design system, database, migrations, tests | **In progress**: typed domain core, versioned SQLite schema, atomic sale with outbox; next the app shell |
-| 4 | Users, branches, staff access, app shell | Not started |
+| 3 | Project, shells, design system, database, migrations, tests | **In progress**: typed domain core, versioned SQLite schema, atomic sale with outbox, app shell (menu by role, status bar, 57 themes) |
+| 4 | Users, branches, staff access, app shell | **In progress**: offline sign-in and PIN rules; menu by permission. Next: real sign-in against the local cloud |
 | 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | Not started |
 | 6 | Checkout, atomic stock, payments, receipts, refunds, returns | Not started |
 | 7 | Outbox, sync against the existing cloud, conflicts, recovery | Not started |
@@ -41,6 +41,8 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 
 ```bash
 cd rebuild && npm ci && npm test && npm run typecheck
+npm run dev            # the shell preview at http://localhost:5180 (fictional data, stores nothing)
+npm run test:browser   # browser checks with the pre-installed Playwright Chromium
 ```
 
 Needs Node 22.6+. The tests import the live app's own modules read-only (`../src`, `../worker`) to compare results;

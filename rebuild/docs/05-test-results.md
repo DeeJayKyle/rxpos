@@ -63,3 +63,29 @@ What the new tests prove:
 
 Not yet tested: a real crash of the process mid-transaction (simulated by failing writes), the Windows and Android
 SQLite drivers, sync with the local cloud.
+
+## 2 Dec 2026: offline sign-in, menu permissions and the app shell
+
+| Command | Kind | Result |
+|---|---|---|
+| `npm run typecheck` | strict TypeScript incl. the React shell | Clean |
+| `npm test` | unit, integration, differential | **39 passed, 0 failed** (28 earlier + 7 unlock + 4 menu) |
+| `npm run test:browser` | headless Chromium (Playwright), built app | **14 of 14 checks passed** |
+
+Offline sign-in and PIN (test/unlock.test.ts), same rules as src/offline.js, now in the device database:
+nobody unlocks before an online sign-in on that device; 30-day window, renewed by each online sign-in; nothing is
+queued for the cloud and no password or PIN is stored in plain text; **a person disabled in the synced staff list
+cannot unlock by password or PIN**; two-step accounts need a device that passed two-step online; a PIN unlocks only
+its own person and is removed after 5 wrong tries, leaving the password working.
+
+Menu (test/nav.test.ts): all 54 pages of the live menu, **parsed from src/App.jsx**, are in the rebuild with the same
+name, function key, permissions and feature switch; a cashier, the administrator, switched-off features and nobody
+signed in each see the expected pages.
+
+Browser (test/browser/shell.mjs, 1366×860 and 390×844 phone): cashier menu has POS but not Expenses or Settings; F2
+opens the retail POS; an unbuilt page says "Not built yet"; a page outside the role is refused; the administrator sees
+54 pages; offline status reads "Offline · 3 waiting"; training banner shows; axe WCAG 2 A/AA finds no violations on
+the default light and dark themes; **colour contrast passes on all 33 light themes** (dark twins: only the default
+one checked); phone has no sideways scrolling and the menu stays hidden until its button opens it; no console errors.
+The first run failed contrast on 31 themes (menu text read from the wrong variable) and the phone-menu check; both
+were fixed before this result.

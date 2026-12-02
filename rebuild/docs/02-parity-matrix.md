@@ -107,14 +107,14 @@ for everything.
 | # | Feature | Current code | Permission | Offline | Existing tests | Existing | Phase | Acceptance | Rebuild |
 |---|---|---|---|---|---|---|---|---|---|
 | E1 | Sign-in, first password change, two-step, throttling | Auth.jsx, worker/passwords.js, twostep.js, throttle.js | any | C first time | v19, v26, v57, v58, unit-passwords | Verified | 4 | Same rules | Not started |
-| E2 | Offline sign-in (30 days), PIN unlock, Remember me (apps only) | offline.js, session.js | any | A | v28, unit-offline | Verified | 4 | Revoked user cannot unlock after the next online check | Not started |
+| E2 | Offline sign-in (30 days), PIN unlock, Remember me (apps only) | offline.js, session.js | any | A | v28, unit-offline | Verified | 4 | Revoked user cannot unlock after the next online check | In progress |
 | E3 | Idle sign-out | idlesignout.js | any | A | unit-idle-signout | Verified | 4 | | Not started |
-| E4 | Users and roles, 39 permissions, custom roles, roles reset (owner yes) | Users.jsx, access.js | users.manage; admin | C | v23, v55-staff-ui, unit-roles-reset, unit-roles-review | Verified | 4 | Same permission keys and built-in roles | Not started |
+| E4 | Users and roles, 39 permissions, custom roles, roles reset (owner yes) | Users.jsx, access.js | users.manage; admin | C | v23, v55-staff-ui, unit-roles-reset, unit-roles-review | Verified | 4 | Same permission keys and built-in roles | In progress |
 | E5 | Branches, branch scope, owner overview | Branches.jsx, BranchStock | branches.view | A | v42 | Verified | 4 | Per-branch separation in every query | Not started |
 | E6 | Server write policy and read groups | worker/policy.js | n/a | C | v55-write-policy, v29, unit-policy | Verified | 7 | Reused as-is (backend kept) | Not started |
 | E7 | Audit log | Audit.jsx, auditText.js | audit | A | v29 | Verified | 4 | Append-only; actor, device, branch, reason | Not started |
 | E8 | Settings (pharmacy, payment methods, features) | Settings.jsx, pharmacy-settings.js | settings.manage | A | v43, v78, unit-pharmacy-settings | Verified | 4 | | Not started |
-| E9 | Themes (32), colour level, layouts, text size, Dock bar, phone/desktop layouts | themes.js, vivid.js, LookExtras | per device | A | v33, v35, v85, v89, v98, contrast-test, shots-themes | Verified | 3 | Every theme kept and passes WCAG AA | Not started |
+| E9 | Themes (32), colour level, layouts, text size, Dock bar, phone/desktop layouts | themes.js, vivid.js, LookExtras | per device | A | v33, v35, v85, v89, v98, contrast-test, shots-themes | Verified | 3 | Every theme kept and passes WCAG AA | In progress |
 | E10 | Accessibility (axe, focus traps, keyboard) | focustrap.js | n/a | A | v67-a11y | Verified | 11 | axe clean on every page | Not started |
 | E11 | This device: sync & storage, rejected changes, update, sounds, notifications | Device.jsx | any | A | v21, v76 | Verified | 7 | Pending and refused work visible | Not started |
 | E12 | On-device encryption (AES-GCM, DPAPI on Windows) | vault.js | n/a | A | v90-device-security | Verified | 3 | Keys in Windows DPAPI / Android Keystore | Not started |

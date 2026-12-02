@@ -9,10 +9,24 @@
   },
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test test/*.test.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "dev": "vite",
+    "build": "vite build",
+    "themes": "node scripts/export-themes.mjs",
+    "test:browser": "vite build && node test/browser/shell.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
-    "typescript": "5.6.3"
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.3.1",
+    "axe-core": "4.14.0",
+    "typescript": "5.6.3",
+    "vite": "5.4.8"
+  },
+  "dependencies": {
+    "lucide-react": "1.48.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
   }
 }
