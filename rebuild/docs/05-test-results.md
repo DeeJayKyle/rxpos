@@ -148,3 +148,17 @@ the same sale offline (A15), training mode, backup and restore, the Windows and 
 
 Not yet tested: Windows and Android builds and their key guards, a test cloud wired into the app, search speed on
 the 51k set in the browser, crash injection during a sale, two devices returning one sale offline.
+
+## 2 Dec 2026: first CI run with Windows and Android test builds
+
+GitHub Actions, workflow `Rebuild (preview)` (.github/workflows/rebuild.yml), run 46935618334, on the rebuild branch:
+
+| Job | Result |
+|---|---|
+| test: typecheck, 69 unit/differential/sync tests, browser checks in Chromium | pass |
+| windows: Electron portable .exe, unsigned, app id io.github.rxpos.next | pass (artifact 94 MB) |
+| android: Capacitor debug .apk, app id io.github.rxpos.next | pass (artifact 4.9 MB) |
+
+The builds are test artifacts only: kept 14 days, never published, released or signed, and with their own app id so
+they cannot install over the live RxPOS. Not yet done: running the .exe and .apk on a real Windows PC and Android
+phone (I have neither here); the Android Keystore key guard (Android uses the WebView's non-extractable key for now).

@@ -36,7 +36,7 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 | 9 | Remaining modules, training isolation | Not started |
 | 10 | Backup/restore, migration rehearsal | Not started |
 | 11 | Full tests, security, performance, UI refinement | Not started |
-| 12 | Windows and Android builds, docs, pilot and rollback plan | Not started |
+| 12 | Windows and Android builds, docs, pilot and rollback plan | **In progress**: Windows .exe and Android .apk test builds pass in CI (not published, separate app id). Open: run on real devices, signing, Android Keystore |
 
 ## Running it
 
