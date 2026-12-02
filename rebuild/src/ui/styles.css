@@ -326,3 +326,20 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .kit-ack.done { background: color-mix(in srgb, #047857 12%, var(--surface)); border-color: #047857; }
 .kit-ack.info { cursor: default; }
 .kit-ack input { margin-top: 2px; }
+
+/* the dispensing label (src/styles.css .dispense-label) */
+.line-tools { margin-top: 2px; font-size: 12px; }
+.line-tools .link-btn { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font: inherit; display: inline-flex; align-items: center; gap: 4px; text-decoration: underline; }
+.line-tools .link-btn.text-ok { color: var(--ok); }
+.chips-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.dispense-label { width: 70mm; min-height: 40mm; border: 1px dashed var(--border-strong); border-radius: 6px; padding: 3mm; margin-top: 12px; background: #fff; color: #000; font-family: Arial, sans-serif; font-size: 9pt; display: flex; flex-direction: column; gap: 2px; }
+.dispense-label .dl-drug { font-weight: 800; font-size: 11pt; }
+.dispense-label .dl-drug span { font-weight: 600; }
+.dispense-label .dl-dir { font-size: 12pt; font-weight: 700; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 2px 0; }
+.dispense-label .dl-notes { font-size: 8.5pt; }
+.dispense-label .dl-foot { display: flex; justify-content: space-between; font-size: 8pt; margin-top: auto; }
+.receipt-dir, .receipt-kit { font-size: 11px; }
+@media print {
+  .print-area, .print-area * { visibility: visible; }
+  .dispense-label.print-area { position: absolute; left: 0; top: 0; width: 70mm; border: none; margin: 0; }
+}

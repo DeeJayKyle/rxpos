@@ -170,6 +170,19 @@ await d.screenshot({ path: `${out}/02f-pos-packs.png` });
 await d.getByRole('button', { name: 'Remove Cotrimoxazole 960mg' }).click();
 await d.getByRole('button', { name: 'Remove Paracetamol 500mg' }).click();
 await d.locator('.methods label', { hasText: 'Cash' }).click();
+// dispensing directions (POS.jsx Directions / label): printed on the label and on the receipt
+await d.fill('.search input', 'paracet');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.getByRole('button', { name: 'Directions / label' }).click();
+await d.locator('dialog[open] input[list="dose-list"]').fill('1 tablet');
+await d.locator('dialog[open] input[list="freq-list"]').fill('3 times a day');
+await d.locator('dialog[open] label:has-text("For how many days") input').fill('5');
+await d.locator('dialog[open]').getByRole('button', { name: 'Take after meals' }).click();
+check((await d.textContent('.dispense-label')).includes('1 tablet 3 times a day for 5 days'), 'the label shows the directions as they are typed');
+await d.screenshot({ path: `${out}/02h-pos-label.png` });
+await d.locator('dialog[open]').getByRole('button', { name: 'Done' }).click();
+check(await d.getByRole('button', { name: 'Directions ✓' }).isVisible(), 'the line shows that it has directions');
 // a kit (src/kits.js): its warning first, sold as one line from its medicines, the warning ticked before charging
 await d.fill('.search input', 'injection set');
 await d.waitForSelector('.results button .kit-badge');
@@ -185,7 +198,7 @@ await d.screenshot({ path: `${out}/02g-pos-kit.png` });
 await d.keyboard.press('F9');
 const kitSold = await toast(d, /recorded/);
 await d.waitForSelector('#receipt');
-check(/^R-SUN-01-\d{6} recorded/.test(kitSold) && (await d.textContent('#receipt')).includes('KIT · Contains 1 × Syringe 5ml, 1 × Cannula G22'), `the kit sale is recorded and its receipt lists what it held (${kitSold.split(' ')[0]})`);
+check(/^R-SUN-01-\d{6} recorded/.test(kitSold) && (await d.textContent('#receipt')).includes('KIT · Contains 1 × Syringe 5ml, 1 × Cannula G22') && (await d.textContent('#receipt')).includes('1 tablet 3 times a day for 5 days · Take after meals'), `the kit sale is recorded and its receipt lists what it held and the directions (${kitSold.split(' ')[0]})`);
 await d.locator('dialog[open]').getByRole('button', { name: 'New sale' }).click();
 // the sale is still there after closing and opening the app (OPFS)
 await d.reload();

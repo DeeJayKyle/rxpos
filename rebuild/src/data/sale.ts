@@ -41,7 +41,12 @@ export interface SaleLine {
   pack?: { name: string; size: number };
   /** a kit (src/kits.js): this sale's swaps { componentId: substituteId } and the warning ticked as given */
   kit?: { swaps?: Record<string, string>; acked?: boolean };
+  /** dispensing directions for the label (POS.jsx Directions / label): printed on the label and the receipt */
+  directions?: Directions;
 }
+
+/** A line's dispensing directions as today's till keeps them */
+export interface Directions { dose: string; freq: string; days: string | number; notes: string[]; patient: string }
 
 /** A kit as it can be sold now (src/kits.js kitView) */
 interface KitNow {
@@ -149,6 +154,7 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if (!(l.qty > 0)) throw new SaleRefused(`${l.name}: the quantity must be more than 0.`);
     if (l.price < 0) throw new SaleRefused(`${l.name}: the price cannot be negative.`);
     if (l.allowExpired && !l.allowExpired.reason.trim()) throw new SaleRefused(`${l.name}: selling expired stock needs a reason.`);
+    if (l.directions && (typeof l.directions !== 'object' || !Array.isArray(l.directions.notes) || l.directions.notes.some((n) => typeof n !== 'string'))) throw new SaleRefused(`${l.name}: the directions could not be read.`);
     if (l.pack && l.kit) throw new SaleRefused(`${l.name}: a kit is sold by the kit.`);
     if (l.pack) {
       const size = Number(l.pack.size);
@@ -285,6 +291,7 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     })() : {
       taxCategory: P.vat.lines[k]!.taxCategory, tax: P.vat.lines[k]!.tax,
       id: l.productId, name: l.name, price: unitPrice(l), ...(l.cost !== undefined ? { cost: l.cost / f } : {}), qty: l.qty / 1e6,
+      ...(l.directions && !l.kit ? { directions: { dose: String(l.directions.dose ?? ''), freq: String(l.directions.freq ?? ''), days: l.directions.days ?? '', notes: l.directions.notes, patient: String(l.directions.patient ?? '') } } : {}),
       ...(l.discount ? { discount: l.discount / f } : {}),
       ...(products[k]?.['controlled'] ? { controlled: true } : {}),
       ...(l.pack ? { pack: { name: l.pack.name, size: Number(l.pack.size), count: l.qty / 1e6 / Number(l.pack.size), price: unitPrice(l) * Number(l.pack.size) } } : {}),

@@ -308,3 +308,11 @@ test("kits (src/kits.js): saved with the editor's checks, sold as one line from 
   assert.ok(audits.includes(`Kit item swapped: ${String(r['number'])}: Fever Kit: Amoxicillin 500mg instead of Amoxicillin 250mg`));
   assert.deepEqual(await decide({ t: 'sales', id: r.id, rec: r }, null, 'manager', canOf('manager')), { ok: true });
 });
+
+test('dispensing directions are kept on the sale item as today\'s till writes them, and not on a kit', () => {
+  const { db, para } = fresh();
+  const directions = { dose: '1 tablet', freq: '3 times a day', days: '5', notes: ['Take after meals'], patient: 'Fictional Patient' };
+  const r = recordSale(db, ctx(), sale({ lines: [{ ...paraLine(para.id, 15)[0]!, directions }] })).sale;
+  assert.deepEqual((r['items'] as Record<string, unknown>[])[0]!['directions'], directions);
+  refusal(() => recordSale(db, ctx(), sale({ lines: [{ ...paraLine(para.id, 1)[0]!, directions: { ...directions, notes: 'x' as never } }] })));
+});

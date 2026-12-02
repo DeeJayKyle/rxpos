@@ -4,9 +4,9 @@
 // safety, the role's discount ceiling, credit limits and the client's badges. The rules are the live modules,
 // unchanged; the data worker checks them again where the sale is saved (sale.ts), in one transaction.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle, AlertTriangle, Package } from 'lucide-react';
+import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle, AlertTriangle, Package, Tag } from 'lucide-react';
 import { AppError, call, useQuery } from '../../app/client.ts';
-import type { ControlledDetails, PaymentMethod } from '../../data/sale.ts';
+import type { ControlledDetails, Directions, PaymentMethod } from '../../data/sale.ts';
 import { toMicro, toMinor, type Minor } from '../../domain/money.ts';
 import { searchProducts, searchKey } from '../../rules/search.js';
 import { parseGs1, findByGtin } from '../../rules/gs1.js';
@@ -29,12 +29,12 @@ type Customer = NonNullable<ReturnType<typeof useTill>['data']>['customers'][num
 interface LinePack { name: string; size: number; price: number }
 /** A kit line's recipe as the till keeps it (POS.jsx kitLine) */
 interface LineKit { icon?: string | undefined; color?: string | undefined; warning: string; ack: boolean; services: { name: string; price: number; cost: number }[]; components: { productId: string; name: string; qty: number; cost: number; swappedFrom?: string; swappedFromName?: string }[] }
-interface Line { kit?: LineKit; swaps?: Record<string, string>; acked?: boolean; productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
+interface Line { directions?: Directions | undefined; kit?: LineKit; swaps?: Record<string, string>; acked?: boolean; productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
 const LOYAL_VISITS = 5; // POS.jsx
 /** a till line as today's rule modules read a cart line (src/kits.js basketDemand) */
 const asCartLine = (l: Line) => ({ id: l.productId, qty: l.qty, ...(l.kit ? { kit: l.kit } : {}) });
 /** A held sale as today's till keeps it (POS.jsx snapshot): its cart lines are today's cart lines */
-interface HeldLine { kit?: LineKit; swaps?: Record<string, string>; acked?: boolean; id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
+interface HeldLine { directions?: Directions; kit?: LineKit; swaps?: Record<string, string>; acked?: boolean; id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string; pack?: LinePack | null }
 interface HeldSnap { id: string; at: string; cart: HeldLine[]; customerId: string; discount: string | number; payment: string; tendered: string; insKey?: string; memberNo?: string; parts?: { key?: string; method: string; amount: string | number }[] }
 const useTill = () => useQuery('till');
 
@@ -79,6 +79,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const sellable = (pid: string) => prodById.get(pid)?.sellable ?? 0;
   /** a kit as it would be sold now, with this sale's swaps */
   const kitNow = (k: Product, swaps?: Record<string, string>) => kitView(k, prodById, { stockOf: sellable, swaps }) as Product & { canMake: number | null; cost: number; rx: boolean; controlled: boolean; services: LineKit['services']; short: { productId: string; missing: boolean; swappedFrom: string }[]; components: { productId: string; name: string; qty: number; cost: number; have: number; swappedFrom: string }[] };
+  const [labelFor, setLabelFor] = useState<string | null>(null); // the line whose dispensing directions are being edited
   const [swapFor, setSwapFor] = useState<{ kit?: Product; lineId?: string; from: string } | null>(null);
   const customer: Customer | undefined = customers.find((c) => c.id === customerId);
   const priceOf = (p: Product) => (wholesale ? p.wholesale || p.price : p.price);
@@ -123,7 +124,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   // today's draft record with today's cart lines, so it follows its owner to another device, new app or old.
   const snapshot = (): HeldSnap => ({
     id: crypto.randomUUID(), at: new Date().toISOString(),
-    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(l.pack ? { pack: l.pack } : {}), ...(l.kit ? { kit: l.kit, swaps: l.swaps ?? {}, acked: !!l.acked } : {}) })),
+    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(l.pack ? { pack: l.pack } : {}), ...(l.kit ? { kit: l.kit, swaps: l.swaps ?? {}, acked: !!l.acked } : {}), ...(l.directions ? { directions: l.directions } : {}) })),
     customerId: customer?.id ?? 'walk-in', discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts: parts.map(({ method: m, amount }) => ({ key: crypto.randomUUID(), method: m, amount })) } : {}),
   });
   const loadSale = (x: Partial<HeldSnap>) => {
@@ -135,7 +136,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       const step = pk?.size ?? 1;
       // a pack line keeps whole packs: what the stock holds now, rounded down to whole packs (at least one)
       const qty = p ? Math.max(step, Math.min(l.qty, Math.floor(Math.max(step, p.stock) / step) * step)) : l.qty;
-      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(pk ? { pack: pk } : {}), ...(l.kit ? { kit: l.kit, swaps: l.swaps ?? {}, acked: !!l.acked } : {}) };
+      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}), ...(pk ? { pack: pk } : {}), ...(l.kit ? { kit: l.kit, swaps: l.swaps ?? {}, acked: !!l.acked } : {}), ...(l.directions ? { directions: l.directions } : {}) };
     }));
     setCustomerId(x.customerId && x.customerId !== 'walk-in' ? x.customerId : ''); setDiscount(String(x.discount ?? ''));
     setMethod(methods.some((m) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? String(x.payment) : ''); setTendered(String(x.tendered ?? ''));
@@ -434,7 +435,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       lines: lines.map((l) => ({
         // the till's own price, unrounded, as today's till keeps it (a line discount leaves cents); a pack line sends its pack
         productId: l.productId, name: l.name, price: (l.price * 10 ** d) as Minor, qty: toMicro(l.qty), cost: mm(l.cost),
-        ...(l.pack ? { pack: { name: l.pack.name, size: l.pack.size } } : {}), ...(l.kit ? { kit: { swaps: l.swaps ?? {}, acked: !!l.acked } } : {}),
+        ...(l.pack ? { pack: { name: l.pack.name, size: l.pack.size } } : {}), ...(l.kit ? { kit: { swaps: l.swaps ?? {}, acked: !!l.acked } } : {}), ...(l.directions && !l.kit ? { directions: l.directions } : {}),
         ...(l.allowExpired ? { allowExpired: { reason: l.expiredReason || 'no reason given' } } : {}), ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}),
       })),
       ...(disc ? { discount: mm(disc) as Minor } : {}),
@@ -535,6 +536,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
                           : <div className="kit-ack info"><AlertTriangle size={12} aria-hidden /> {l.kit.warning}</div>)}
                       </div>
                     )}
+                    {!l.kit && <div className="line-tools"><button className={'link-btn' + (l.directions ? ' text-ok' : '')} title={l.directions ? 'Directions ✓' : 'Directions / label'} onClick={() => setLabelFor(l.productId)}><Tag size={12} aria-hidden />{l.directions ? 'Directions ✓' : 'Directions / label'}</button></div>}
                     <div className="sell-by">{(() => {
                       const p = byId.get(l.productId); const packs = p?.packs ?? [];
                       if (!packs.length) return null;
@@ -651,6 +653,41 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
           <div className="row-end"><button className="ghost" onClick={() => { noteMissed({ productId: subs.p.id, name: subs.p.name }); setSubs(null); }}>None of these: note that the customer asked for it</button></div>
         </Dialog>
       )}
+      {labelFor && (() => {
+        const i = lines.findIndex((l) => l.productId === labelFor);
+        const line = lines[i];
+        if (!line) return null;
+        const dd: Directions = line.directions || { dose: '', freq: '', days: '', notes: [], patient: customer?.name ?? '' };
+        const setD = (patch: Partial<Directions>) => setLine(i, { directions: { ...dd, ...patch } });
+        const WARN = ['Take after meals', 'Take before meals', 'May cause drowsiness. Do not drive', 'Complete the full course', 'Shake well before use', 'Keep in a fridge (2–8 °C)', 'Avoid alcohol', 'For external use only'];
+        const text = [dd.dose, dd.freq, dd.days && `for ${dd.days} days`].filter(Boolean).join(' ');
+        const set: Record<string, unknown> = till?.settings ?? {};
+        return (
+          <Dialog title={`Directions – ${line.name}`} onClose={() => setLabelFor(null)}>
+            <div className="grid2">
+              <label className="field"><span>Dose</span><input list="dose-list" placeholder="e.g. 1 tablet" value={dd.dose} onChange={(e) => setD({ dose: e.target.value })} data-autofocus="" /></label>
+              <label className="field"><span>How often</span><input list="freq-list" placeholder="e.g. 3 times a day" value={dd.freq} onChange={(e) => setD({ freq: e.target.value })} /></label>
+              <label className="field"><span>For how many days</span><input type="number" min="0" value={dd.days} onChange={(e) => setD({ days: e.target.value })} /></label>
+              <label className="field"><span>Patient name</span><input value={dd.patient} onChange={(e) => setD({ patient: e.target.value })} /></label>
+            </div>
+            <datalist id="dose-list">{['1 tablet', '2 tablets', '½ tablet', '1 capsule', '5 ml', '10 ml', '2.5 ml', '1 sachet', '2 drops', 'Apply thinly'].map((x) => <option key={x} value={x} />)}</datalist>
+            <datalist id="freq-list">{['once a day', 'twice a day', '3 times a day', '4 times a day', 'every 8 hours', 'at night', 'when needed (max 4 times a day)'].map((x) => <option key={x} value={x} />)}</datalist>
+            <div className="chips-wrap" role="group" aria-label="Label warnings">{WARN.map((w) => <button key={w} type="button" className={'chip' + (dd.notes.includes(w) ? ' ok' : '')} aria-pressed={dd.notes.includes(w)} onClick={() => setD({ notes: dd.notes.includes(w) ? dd.notes.filter((x) => x !== w) : [...dd.notes, w] })}>{w}</button>)}</div>
+            <div className="dispense-label print-area">
+              <strong>{String(set['name'] ?? '')}</strong>{!!set['phone'] && <span> · {String(set['phone'])}</span>}
+              <div className="dl-drug">{line.name} <span>× {line.qty}</span></div>
+              <div className="dl-dir">{text || 'Directions…'}</div>
+              {dd.notes.length > 0 && <div className="dl-notes">{dd.notes.join(' · ')}</div>}
+              <div className="dl-foot"><span>{dd.patient || 'Patient'}</span><span>{dateTimeText(new Date().toISOString()).split(',')[0]}</span></div>
+            </div>
+            <div className="row-end">
+              <button className="ghost" onClick={() => { setLine(i, { directions: undefined }); setLabelFor(null); }}>Clear</button>
+              <button className="ghost" onClick={() => window.print()}><Printer size={16} aria-hidden /> Print label</button>
+              <button className="primary" onClick={() => setLabelFor(null)}>Done</button>
+            </div>
+          </Dialog>
+        );
+      })()}
       {swapFor && (() => {
         // the swap list: the same medicine first, then medicines sharing a word of its name (POS.jsx)
         const k = swapFor.kit || byId.get(swapFor.lineId!);
@@ -731,7 +768,7 @@ export function ReceiptDialog({ id, onClose }: { id: string; onClose: () => void
 type Rec = Record<string, unknown>;
 export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
   const fmt = useMoney();
-  const items = (sale['items'] as { name: string; qty: number; price: number; pack?: { name: string; size: number; count: number; price: number }; kit?: unknown; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
+  const items = (sale['items'] as { name: string; qty: number; price: number; directions?: Directions; pack?: { name: string; size: number; count: number; price: number }; kit?: unknown; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
   const n = (k: string) => Number(sale[k]) || 0;
   return (
     <div className="receipt" id="receipt">
@@ -741,7 +778,7 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
       <div>Served by {String(sale['cashier'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
       <hr />
       {items.map((i, k) => (
-        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}{i.kit ? <><br /><small className="receipt-kit">KIT · {String(kitContents(i))}</small></> : null}</span><span>{fmt(i.qty * i.price)}</span></span></div>
+        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}{i.kit ? <><br /><small className="receipt-kit">KIT · {String(kitContents(i))}</small></> : null}{i.directions ? <><br /><small className="receipt-dir">{[i.directions.dose, i.directions.freq, i.directions.days && `for ${i.directions.days} days`].filter(Boolean).join(' ')}{i.directions.notes?.length ? ` · ${i.directions.notes.join(', ')}` : ''}</small></> : null}</span><span>{fmt(i.qty * i.price)}</span></span></div>
       ))}
       <hr />
       <div className="row between"><span>Subtotal</span><span>{fmt(n('subtotal'))}</span></div>
