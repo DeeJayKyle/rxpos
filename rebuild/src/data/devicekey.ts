@@ -44,12 +44,12 @@ export async function browserGuard(store = 'rxpos-keys'): Promise<KeyGuard> {
 }
 
 /** This database's key: unwrapped if it has one, made if it is new. Throws, never starts over, if the key is lost. */
-export async function deviceKey(db: Sql, guard: KeyGuard): Promise<Uint8Array> {
+export async function deviceKey(db: Sql, guard: KeyGuard, sampleSql = 'SELECT data FROM records LIMIT 1'): Promise<Uint8Array> {
   const stored = db.get<{ value: string }>("SELECT value FROM kv WHERE key = 'device:key'")?.value;
   if (stored) {
     try { return await guard.unwrap(stored); } catch { throw new SealError('This device\'s key cannot open its database (was the data copied from another device, or the app\'s storage partly cleared?). Nothing was changed.'); }
   }
-  const sample = db.get<{ data: string }>('SELECT data FROM records LIMIT 1');
+  const sample = db.get<{ data: string }>(sampleSql);
   if (sample && isSealedText(sample.data)) throw new SealError('This database is sealed but its key is missing. Nothing was changed.');
   const raw = crypto.getRandomValues(new Uint8Array(32));
   db.run("INSERT INTO kv (key, value) VALUES ('device:key', ?)", await guard.wrap(raw));

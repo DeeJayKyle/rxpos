@@ -234,7 +234,10 @@ fs.rmSync(state, { recursive: true, force: true });
 const bin = (p) => path.join(root, 'node_modules', p);
 console.log(HUB ? 'Building the app and starting a local hub (server/hub.mjs)…' : 'Building the app and starting a local cloud…');
 // RXPOS_NO_MINIFY=1: readable function names in CPU profiles (tests/perf-speed.mjs RXPOS_PERF_PROFILE)
-const build = spawn(process.execPath, [bin('vite/bin/vite.js'), 'build', ...(process.env.RXPOS_NO_MINIFY ? ['--minify', 'false'] : [])], { cwd: root });
+// RXPOS_ENGINE=1: the same app built with the rebuild's storage engine underneath (rebuild/engine: SQLite instead of
+// IndexedDB; every screen, rule and the sync unchanged), so every suite checks it too. Needs `npm ci` in rebuild/.
+const engineArgs = process.env.RXPOS_ENGINE ? ['--config', 'rebuild/engine/vite.config.mjs', '--outDir', path.join(root, 'dist'), '--emptyOutDir'] : [];
+const build = spawn(process.execPath, [bin('vite/bin/vite.js'), 'build', ...engineArgs, ...(process.env.RXPOS_NO_MINIFY ? ['--minify', 'false'] : [])], { cwd: root });
 let buildOut = '';
 build.stdout.on('data', (d) => { buildOut += d; });
 build.stderr.on('data', (d) => { buildOut += d; });
