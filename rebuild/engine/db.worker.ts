@@ -35,7 +35,10 @@ async function guard(): Promise<KeyGuard> {
 
 let ready: Promise<Engine> | undefined;
 const open = () => (ready ??= (async () => {
-  const { db } = await openWasmSqlite('/rxpos-app.sqlite3');
+  const { db, durable } = await openWasmSqlite('/rxpos-app.sqlite3');
+  // never keep the pharmacy where it would be lost at the next start: the live store then opens without saving or
+  // syncing and says the device's storage could not be read (store.jsx), as for any storage failure
+  if (!durable) throw new Error('This device\'s storage could not be opened (is RxPOS open in another window?). Nothing was changed.');
   db.exec('CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)'); // the device key's home (devicekey.ts)
   migrateEngine(db);
   // a sealed database whose key is missing is refused, never started over (devicekey.ts)
@@ -47,7 +50,8 @@ let queue: Promise<unknown> = Promise.resolve();
 type In = { id: number; method: keyof Engine | 'dailyCopy'; args: unknown[] } | { init: { shell: boolean } } | { gid: number; ok: boolean; value: string | null };
 self.onmessage = (e: MessageEvent<In>) => {
   const m = e.data;
-  if ('init' in m) { shell = m.init.shell; return; }
+  // start opening at once (SQLite's WebAssembly, the pool, the key), while the page is still starting the app
+  if ('init' in m) { shell = m.init.shell; open().catch(() => { /* reported to the first call */ }); return; }
   if ('gid' in m) { const a = asks.get(m.gid); asks.delete(m.gid); if (a) { if (m.ok) a.ok(m.value); else a.fail(new Error(String(m.value))); } return; }
   const { id, method, args } = m;
   queue = queue.then(async () => {

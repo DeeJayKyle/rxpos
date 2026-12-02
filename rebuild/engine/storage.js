@@ -97,4 +97,8 @@ function sqliteStorage() {
 /** @type {any} */ let current;
 /** The storage for this device: the web version keeps nothing (live behaviour); the apps keep the pharmacy in SQLite */
 export const storage = () => (current ??= memoryOnly() ? live.storage() : sqliteStorage());
+// the apps start their data worker as this module loads, so SQLite is ready by the time the store first asks (the
+// live app's IndexedDB opens at once; without this the worker, SQLite and its WebAssembly would load one after another
+// only then)
+if (typeof Worker === 'function' && !memoryOnly()) storage();
 export const resetStorageForTests = () => { current = undefined; live.resetStorageForTests(); };

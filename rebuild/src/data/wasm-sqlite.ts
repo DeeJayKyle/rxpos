@@ -45,7 +45,11 @@ function load() {
     const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
     let pool: Pool | null = null;
     if (inWorker && sqlite3.installOpfsSAHPoolVfs && 'storage' in navigator) {
-      try { pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'rxpos' }); } catch { /* no OPFS here: memory, and say so */ }
+      // a window closed a moment ago may still hold the pool's files: try again for a few seconds before giving up
+      for (let i = 0; i < 8 && !pool; i++) {
+        try { pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'rxpos' }); } catch { await new Promise((r) => setTimeout(r, 250 * (i + 1))); }
+      }
+      // still none: no OPFS here, memory only (the caller is told: `durable` false)
     }
     return { sqlite3, pool };
   })();
