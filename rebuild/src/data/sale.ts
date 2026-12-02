@@ -17,6 +17,8 @@ import { can, type Role } from '../domain/permissions.ts';
 // today's rules, unchanged (src/rules/README.md)
 import { safetyCheck } from '../rules/clinical.js';
 import { overLimit } from '../rules/credit.js';
+import { cartSubtotal, round } from '../rules/money.js';
+import { saleTax, categoryOf } from '../rules/tax.js';
 import { balanceOf } from './ops.ts';
 
 export interface SaleLine {
@@ -61,7 +63,8 @@ export interface SaleCtx {
   /** this device's till number from the cloud; without one a sale cannot be numbered (the rebuild never guesses) */
   till: number;
   decimals: number;
-  tax?: { rate: RateBp; inclusive: boolean };
+  /** the pharmacy's VAT settings (settings.taxRate %, settings.defaultTaxCategory) for src/tax.js */
+  vat?: { taxRate?: unknown; defaultTaxCategory?: unknown };
   /** YYYY-MM-DD in the pharmacy's time zone, for expiry */
   today: string;
   now: string;
@@ -126,24 +129,28 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
     if (existing) return { sale: existing, duplicate: true };
 
     const w: WriteCtx = { txn: ctx.uid(), at: ctx.now, uid: ctx.uid };
-    const nets = input.lines.map((l) => lineTotal({ price: l.price, qty: l.qty, ...(l.discount ? { discount: l.discount } : {}) }));
-    const subtotal = add(...nets);
-    const discount = input.discount ?? ZERO;
-    if (discount < 0 || discount > subtotal) throw new SaleRefused('The discount must be between 0 and the subtotal.');
+    // money as today's till works it out (src/pages/POS.jsx with src/money.js and src/tax.js, unchanged): each line
+    // rounded, the discount capped at the subtotal, VAT per item by each medicine's tax category, added to the price
+    const d0 = ctx.decimals, f = 10 ** d0;
+    const products = input.lines.map((l) => getRecord(db, 'products', l.productId));
+    const wire = input.lines.map((l, k) => ({ price: l.price / f, qty: l.qty / 1e6, ...(l.discount ? { discount: l.discount / f } : {}), taxCategory: categoryOf(products[k], ctx.vat ?? {}) as string }));
+    const subMajor = cartSubtotal(wire, d0) as number;
+    const askedDisc = (input.discount ?? 0) / f;
+    if (askedDisc < 0) throw new SaleRefused('The discount must be between 0 and the subtotal.');
+    const discMajor = Math.max(0, Math.min(round(askedDisc, d0) as number, subMajor));
+    const vat = saleTax(wire, { discount: discMajor, standardRate: Number(ctx.vat?.taxRate) || 0, decimals: d0 }) as { lines: { taxCategory: string; tax: number }[]; tax: number; breakdown: Rec[] };
+    const totalMajor = round(subMajor - discMajor + vat.tax, d0) as number;
+    const subtotal = toMinorN(subMajor, d0), discount = toMinorN(discMajor, d0), tax = toMinorN(vat.tax, d0), total = toMinorN(totalMajor, d0);
     if (discount > 0 && !can(ctx.user.role, 'pos.discount')) throw new SaleRefused(`${ctx.user.name} may not give discounts.`);
     // step 20: the role's discount ceiling (POS.jsx checkout, same rule and words)
     const maxDisc = ctx.maxDiscountPct;
-    if (maxDisc != null && discount > 0 && subtotal > 0 && (Number(discount) / Number(subtotal)) * 100 > maxDisc + 1e-9) {
-      throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${toMajorText(Math.floor((Number(subtotal) * maxDisc) / 100) as Minor, ctx.decimals)} on this sale)`);
+    if (maxDisc != null && discMajor > 0 && subMajor > 0 && (discMajor / subMajor) * 100 > maxDisc + 1e-9) {
+      throw new SaleRefused(`Your role may give at most ${maxDisc}% discount (${toMajorText(toMinorN(Math.floor((subMajor * maxDisc) / 100), d0), d0)} on this sale)`);
     }
-    const afterDiscount = sub(subtotal, discount);
-    const tax = ctx.tax ? taxOf(afterDiscount, ctx.tax.rate, ctx.tax.inclusive) : ZERO;
-    const total = ctx.tax && !ctx.tax.inclusive ? add(afterDiscount, tax) : afterDiscount;
     if (input.paid < 0 || input.paid > total) throw new SaleRefused('The amount paid must be between 0 and the total.');
     if (input.paid < total && input.payment !== 'Credit') throw new SaleRefused('Only a credit sale may be paid less than its total.');
 
-    // the medicines as recorded, not as the till says: controlled, Rx, generic, for the checks below
-    const products = input.lines.map((l) => getRecord(db, 'products', l.productId));
+    // the medicines as recorded (read above), not as the till says: controlled, Rx, generic, for the checks below
     const customer = input.customerId ? getRecord(db, 'customers', input.customerId) : undefined;
     if (input.payment === 'Credit' && (!input.customerId || input.customerId === 'walk-in')) throw new SaleRefused('Select a registered customer for a credit sale');
     const cdLines = input.lines.filter((_, k) => !!products[k]?.['controlled']);
@@ -191,15 +198,16 @@ export function recordSale(db: Sql, ctx: SaleCtx, input: SaleInput): SaleResult 
       ...(l.cost !== undefined ? { cost: major(l.cost, d) } : {}),
       ...(l.discount ? { discount: major(l.discount, d) } : {}),
       ...(products[k]?.['controlled'] ? { controlled: true } : {}),
+      taxCategory: vat.lines[k]!.taxCategory, tax: vat.lines[k]!.tax,
       alloc: (allocs[k] ?? []).map((a) => ({ batchId: a.batchId, qty: a.qty / 1e6, batch: a.batch, expiry: a.expiry })),
     }));
     const sale = putRecord(db, w, 'sales', {
       id: input.id, number, date: ctx.now, type: input.type, branchId: ctx.branchId, items,
       subtotal: major(subtotal, d), discount: major(discount, d), tax: major(tax, d), total: major(total, d),
       payment: input.payment, paid: major(input.paid, d), tendered: major(input.tendered ?? input.paid, d),
-      customerId: input.customerId ?? '', customerName: input.customerName ?? 'Walk-in Customer',
+      customerId: input.customerId || 'walk-in', customerName: input.customerName ?? 'Walk-in Customer',
       cashier: ctx.user.name, createdBy: ctx.user.id, status: 'completed',
-      taxRate: ctx.tax ? ctx.tax.rate / 100 : 0,
+      taxRate: Number(ctx.vat?.taxRate) || 0, taxBreakdown: vat.breakdown,
       bankId: 'cash-drawer', // src/finance.js CASH: cash and credit go to the till drawer; other accounts follow with Finance parity
       ...(controlled ? { controlled } : {}),
       ...(input.lines.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),

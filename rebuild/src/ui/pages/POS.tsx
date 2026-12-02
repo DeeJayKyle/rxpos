@@ -3,7 +3,7 @@
 // out of stock, the missed-sale note, expired stock only with a reason, Rx and controlled-drug prompts, clinical
 // safety, the role's discount ceiling, credit limits and the client's badges. The rules are the live modules,
 // unchanged; the data worker checks them again where the sale is saved (sale.ts), in one transaction.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X } from 'lucide-react';
 import { AppError, call, useQuery } from '../../app/client.ts';
 import type { ControlledDetails, PaymentMethod } from '../../data/sale.ts';
@@ -13,6 +13,8 @@ import { parseGs1, findByGtin } from '../../rules/gs1.js';
 import { genericKey } from '../../rules/druglabel.js';
 import { safetyCheck } from '../../rules/clinical.js';
 import { overLimit } from '../../rules/credit.js';
+import { cartSubtotal, round } from '../../rules/money.js';
+import { saleTax, categoryOf, breakdownLabel, receiptVatRows, lineMark } from '../../rules/tax.js';
 import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
 
 type Product = NonNullable<ReturnType<typeof useTill>['data']>['products'][number];
@@ -59,9 +61,12 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
 
   const d = s.decimals;
   const mm = (v: number) => toMinor(v, d);
-  const subtotal = lines.reduce((a, l) => a + l.price * l.qty, 0);
-  const disc = Math.min(Number(discount) || 0, subtotal);
-  const total = subtotal - disc;
+  // money as today's till (POS.jsx): lines rounded, discount capped, VAT per item by category, added to the price
+  const subtotal = cartSubtotal(lines, d) as number;
+  const disc = Math.max(0, Math.min(round(Number(discount) || 0, d) as number, subtotal));
+  const vat = useMemo(() => saleTax(lines.map((l) => ({ ...l, taxCategory: categoryOf(byId.get(l.productId), till?.vat ?? {}) })), { discount: disc, standardRate: till?.vat.taxRate ?? 0, decimals: d }) as { tax: number; breakdown: { category: string; rate: number; tax: number }[] },
+    [lines, byId, disc, till, d]);
+  const total = round(subtotal - disc + vat.tax, d) as number;
   const cash = Number(tendered) || 0;
   const change = cash - total;
 
@@ -323,6 +328,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
           <dl className="sums">
             <dt>Subtotal</dt><dd>{fmt(subtotal)}</dd>
             {can('pos.discount') && <><dt><label htmlFor="disc">Discount{till?.maxDiscount != null ? ` (up to ${till.maxDiscount}%)` : ''}</label></dt><dd><input id="disc" inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></dd></>}
+            {vat.tax > 0 && vat.breakdown.filter((r) => r.tax).map((r) => <Fragment key={r.category}><dt>{breakdownLabel(r) as string}</dt><dd>{fmt(r.tax)}</dd></Fragment>)}
             <dt className="total">Total</dt><dd className="total">{fmt(total, true)}</dd>
           </dl>
           <fieldset className="methods"><legend>Paid by</legend>
@@ -401,12 +407,12 @@ export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
       <div>Served by {String(sale['cashier'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
       <hr />
       {items.map((i, k) => (
-        <div key={k} className="ln"><span>{i.name}</span><span className="row between"><span>{q(i.qty)} × {fmt(i.price)}</span><span>{fmt(i.qty * i.price)}</span></span></div>
+        <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{q(i.qty)} × {fmt(i.price)}</span><span>{fmt(i.qty * i.price)}</span></span></div>
       ))}
       <hr />
       <div className="row between"><span>Subtotal</span><span>{fmt(n('subtotal'))}</span></div>
       {!!n('discount') && <div className="row between"><span>Discount</span><span>−{fmt(Math.abs(n('discount')))}</span></div>}
-      {!!n('tax') && <div className="row between"><span>VAT</span><span>{fmt(n('tax'))}</span></div>}
+      {(receiptVatRows(sale, (v: number) => fmt(v)) as [string, string][]).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
       <div className="row between tot"><span>Total</span><span>{fmt(n('total'), true)}</span></div>
       <div className="row between"><span>{sale['returnOf'] ? 'Paid back' : 'Paid'} ({String(sale['payment'])})</span><span>{fmt(Math.abs(n('paid')))}</span></div>
       {sale['payment'] === 'Cash' && n('tendered') > n('paid') && <div className="row between"><span>Cash given · change</span><span>{fmt(n('tendered'))} · {fmt(n('tendered') - n('paid'))}</span></div>}

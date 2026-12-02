@@ -59,9 +59,9 @@ function SaleDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [reason, setReason] = useState('');
   const { run, busy } = useAction();
   if (!data) return <Dialog title="Receipt" onClose={onClose}><Loading /></Dialog>;
-  const canReturn = can('sales.refund', 'sales.edit') && !data.sale['returnOf'] && data.left.some((l) => l.left > 0);
+  const canReturn = can('sales.refund') && !data.sale['returnOf'] && data.left.some((l) => l.left > 0);
   const save = async () => {
-    const lines = Object.entries(picks).map(([line, v]) => ({ line: Number(line), qty: toMicro(Number(v) || 0) })).filter((l) => l.qty > 0);
+    const lines = Object.entries(picks).map(([line, v]) => ({ line: Number(line), qty: Number(v) || 0 })).filter((l) => l.qty > 0);
     const r = await run(() => call('returnSale', id, lines, reason), (x) => `${String(x['number'])}: returned and put back into stock`);
     if (r) { setReturning(false); setPicks({}); setReason(''); }
   };

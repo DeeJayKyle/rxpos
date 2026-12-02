@@ -6,6 +6,11 @@ import { transaction, type Sql } from './sql.ts';
 import { getRecord, listRecords, putMovement, putRecord, stockByBatch, type Rec, type WriteCtx } from './records.ts';
 import { nextNumber, type SaleCtx } from './sale.ts';
 import { add, divRound, toMajorText, toMinor, times, type Micro, type Minor } from '../domain/money.ts';
+// today's rules, unchanged (src/rules/README.md)
+import { returnsOf, returnable, planReturn, returnRecord } from '../rules/returns.js';
+import { stockParts } from '../rules/kits.js';
+import { isTaxCategory } from '../rules/tax.js';
+import { unitScaleAt } from '../rules/packs.js';
 import { checkMovement, type MovementType } from '../domain/stock.ts';
 import { can, type Permission } from '../domain/permissions.ts';
 
@@ -21,12 +26,12 @@ const need = (ctx: Ctx, ...perms: Permission[]) => {
 const major = (m: Minor, d: number) => Number(toMajorText(m, d));
 const minor = (v: unknown, d: number) => toMinor(Number(v) || 0, d);
 const writer = (ctx: Ctx): WriteCtx => ({ txn: ctx.uid(), at: ctx.now, uid: ctx.uid });
-const audit = (db: Sql, w: WriteCtx, ctx: Ctx, action: string, details: string) =>
-  putRecord(db, w, 'audit', { id: ctx.uid(), date: ctx.now, user: ctx.user.name, userId: ctx.user.id, action, details, branchId: ctx.branchId });
+const audit = (db: Sql, w: WriteCtx, ctx: Ctx, action: string, details: string, branchId = ctx.branchId) =>
+  putRecord(db, w, 'audit', { id: ctx.uid(), date: ctx.now, user: ctx.user.name, userId: ctx.user.id, action, details, branchId });
 
 // ---------------------------------------------------------------- medicines, customers, suppliers
 
-export interface ProductInput { id?: string; name: string; generic?: string; form?: string; strength?: string; rx?: boolean; controlled?: boolean; category?: string; unit?: string; barcode?: string; price: Minor; wholesale?: Minor; cost?: Minor; reorderLevel?: number; supplierId?: string }
+export interface ProductInput { id?: string; name: string; generic?: string; form?: string; strength?: string; rx?: boolean; controlled?: boolean; taxCategory?: string; category?: string; unit?: string; barcode?: string; price: Minor; wholesale?: Minor; cost?: Minor; reorderLevel?: number; supplierId?: string }
 
 export function saveProduct(db: Sql, ctx: Ctx, p: ProductInput): Rec {
   const old = p.id ? getRecord(db, 'products', p.id) : undefined;
@@ -45,7 +50,7 @@ export function saveProduct(db: Sql, ctx: Ctx, p: ProductInput): Rec {
     const d = ctx.decimals;
     const rec = putRecord(db, w, 'products', {
       ...(old ?? {}), id: p.id ?? ctx.uid(), name: p.name.trim(), generic: p.generic ?? '', form: p.form ?? String(old?.['form'] ?? ''), strength: p.strength ?? '',
-      ...(p.rx !== undefined ? { rx: p.rx } : {}), ...(p.controlled !== undefined ? { controlled: p.controlled } : {}),
+      ...(p.rx !== undefined ? { rx: p.rx } : {}), ...(p.taxCategory && isTaxCategory(p.taxCategory) ? { taxCategory: p.taxCategory } : {}), ...(p.controlled !== undefined ? { controlled: p.controlled } : {}),
       category: p.category ?? '', unit: p.unit ?? 'Tablet', barcode: p.barcode ?? '', price: major(p.price, d),
       ...(p.wholesale !== undefined ? { wholesale: major(p.wholesale, d) } : {}), ...(p.cost !== undefined ? { cost: major(p.cost, d) } : {}),
       reorderLevel: p.reorderLevel ?? 0, ...(p.supplierId ? { supplierId: p.supplierId } : {}),
@@ -154,121 +159,67 @@ export function postCount(db: Sql, ctx: Ctx, counts: readonly { productId: strin
   });
 }
 
-// ---------------------------------------------------------------- returns (credit notes)
-// The live rules (src/returns.js planReturn/returnRecord), in integer money: a credit note is a `sales` record with
-// returnOf, the lines given back with negative quantities, and negative money worked out on everything returned so
-// far, so returning the rest later brings the sale back to exactly zero. What the client still owes on a credit sale is
-// cancelled first; only the rest is paid back. Stock goes back to the batches the line came from, the last batch
-// first, never more than each gave (less earlier returns).
+// ---------------------------------------------------------------- returns (credit notes) and refunds
+// Exactly today's rules (src/returns.js, src/kits.js, src/packs.js, unchanged) and today's save (src/pages/Sales.jsx
+// doReturn / doRefund): everything back with nothing returned before refunds the whole sale (its status becomes
+// "refunded"); anything else is a credit note of its own, the sale unchanged. Insured, split-payment, per-item VAT,
+// pack and kit sales are handled by the same rules. One transaction: the record, its stock movements and the audit.
 
-interface Alloc { batchId: string | null; qty: number; batch?: string; expiry?: string }
-interface SaleItem { id: string; name: string; price: number; qty: number; discount?: number; alloc?: Alloc[]; pack?: unknown; kit?: unknown; [k: string]: unknown }
+const returnsOfSale = (db: Sql, sale: Rec) => returnsOf(sale, listRecords(db, 'sales')) as Rec[];
 
-const returnsOf = (db: Sql, saleId: string) => listRecords(db, 'sales').filter((r) => r['returnOf'] === saleId && !r['deleted']);
-const mic = (v: unknown) => Math.round((Number(v) || 0) * 1e6);
-
-function returnedByLine(rets: readonly Rec[]): Map<number, number> {
-  const m = new Map<number, number>();
-  for (const r of rets) for (const i of (r['items'] as { line?: number; qty: number }[] ?? [])) if (Number.isInteger(i.line)) m.set(i.line as number, (m.get(i.line as number) ?? 0) - mic(i.qty));
-  return m;
-}
-
-/** What is left to return per line of a sale (quantities in micro units) */
-export function returnableLines(db: Sql, saleId: string): { line: number; item: SaleItem; sold: Micro; left: Micro }[] {
+/** What is left to return per line of a sale (src/returns.js returnable): { line, item, sold, returned, left, step } */
+export function returnableLines(db: Sql, saleId: string): { line: number; item: Rec; sold: number; returned: number; left: number; step: number }[] {
   const sale = getRecord(db, 'sales', saleId);
-  if (!sale) return [];
-  const done = returnedByLine(returnsOf(db, saleId));
-  return (sale['items'] as SaleItem[]).map((item, line) => {
-    const sold = mic(item.qty);
-    return { line, item, sold: sold as Micro, left: Math.max(0, sold - (done.get(line) ?? 0)) as Micro };
-  });
+  return sale ? returnable(sale, returnsOfSale(db, sale)) : [];
 }
 
-/** Rounded a*b/c in integers (c > 0) */
-const mulDiv = (a: number, b: number, c: number) => Number(divRound(BigInt(a) * BigInt(b), BigInt(c)));
+/** What a return would give back, before it is made (the refund sheet shows it) */
+export function previewReturn(db: Sql, ctx: Ctx, saleId: string, picks: readonly { line: number; qty: number }[]) {
+  const sale = getRecord(db, 'sales', saleId);
+  if (!sale) return { ok: false, error: 'That sale was not found.', whole: false };
+  const rets = returnsOfSale(db, sale);
+  const open = returnable(sale, rets) as unknown[];
+  const plan = (!rets.length && !open.length
+    ? { ok: true, full: true, items: [], tenders: [], total: Number(sale['total']) || 0 }
+    : planReturn(sale, rets, picks, ctx.decimals)) as { ok: boolean; full?: boolean; error?: string };
+  return { ...plan, whole: !rets.length && plan.ok && !!plan.full };
+}
 
-export function returnSale(db: Sql, ctx: Ctx, saleId: string, lines: readonly { line: number; qty: Micro }[], reason: string, approvedBy?: string): Rec {
-  need(ctx, 'sales.refund', 'sales.edit');
-  if (!reason.trim()) throw new Refused('Give the reason for the return.');
+export function returnSale(db: Sql, ctx: Ctx, saleId: string, picks: readonly { line: number; qty: number }[], reason: string, approvedBy?: string): Rec {
+  need(ctx, 'sales.refund');
+  if (!reason.trim()) throw new Refused('Choose a reason for the refund.');
+  const why = reason.trim();
   return transaction(db, () => {
     const w = writer(ctx);
-    const d = ctx.decimals;
-    const sale = getRecord(db, 'sales', saleId);
-    if (!sale || sale['returnOf']) throw new Refused('That sale was not found.');
-    if (sale['status'] === 'refunded') throw new Refused('This sale was already refunded.');
-    const items = sale['items'] as SaleItem[];
-    if (sale['insurance'] || sale['payments'] || sale['taxBreakdown'] || items.some((i) => i.pack || i.kit))
-      throw new Refused('Returns of insured, split-payment, per-item VAT or pack/kit sales are not built in the new app yet: use the current app.');
-    const rets = returnsOf(db, saleId);
-    const done = returnedByLine(rets);
-    const want = new Map<number, number>();
-    for (const l of lines) {
-      if (!l.qty) continue;
-      const item = items[l.line];
-      const left = item ? mic(item.qty) - (done.get(l.line) ?? 0) : 0;
-      if (!item || left <= 0) throw new Refused('That line has nothing left to return.');
-      if (l.qty < 0) throw new Refused('A quantity to return is less than 0.');
-      if (l.qty + (want.get(l.line) ?? 0) > left) throw new Refused(`${item.name}: only ${left / 1e6} left to return.`);
-      want.set(l.line, (want.get(l.line) ?? 0) + l.qty);
-    }
-    if (!want.size) throw new Refused('Choose what is returned.');
-
-    // value of returned lines (×1e6 for precision), cumulative before and after this return
-    const lineNet = (i: SaleItem) => times(minor(i.price, d), mic(i.qty) as Micro) - minor(i.discount ?? 0, d);
-    const value = (qtyOf: (n: number) => number) => items.reduce((a, i, n) => a + (mic(i.qty) ? mulDiv(lineNet(i) * 1e6, Math.min(mic(i.qty), qtyOf(n)), mic(i.qty)) : 0), 0);
-    const qBefore = (n: number) => done.get(n) ?? 0, qAfter = (n: number) => (done.get(n) ?? 0) + (want.get(n) ?? 0);
-    const full = items.every((i, n) => qAfter(n) >= mic(i.qty));
-    const subtotal = minor(sale['subtotal'], d), discount = minor(sale['discount'], d), tax = minor(sale['tax'], d), total = minor(sale['total'], d);
-    const paid = minor(sale['paid'] ?? sale['total'], d);
-    const owed = Math.max(0, total - paid);
-    const cum = (v6: number, all: boolean) => {
-      if (all) return { sub: subtotal, disc: discount, tax, total, unpaid: owed, back: paid };
-      const sub = Number(divRound(BigInt(v6), 1000000n));
-      const disc = subtotal > 0 ? mulDiv(discount, v6, subtotal * 1e6) : 0;
-      const tx = subtotal > 0 ? mulDiv(tax, v6, subtotal * 1e6) : 0;
-      const tot = sub - disc + tx;
-      const unpaid = Math.min(owed, Math.max(0, tot));
-      return { sub, disc, tax: tx, total: tot, unpaid, back: Math.max(0, tot) - unpaid };
-    };
-    const A = cum(value(qBefore), false), B = cum(value(qAfter), full);
-    const delta = (k: keyof typeof A) => (B[k] - A[k]) as Minor;
-
-    const number = nextNumber(db, w, ctx.till, getRecord(db, 'branches', ctx.branchId), 'CN');
-    const branchId = String(sale['branchId'] || ctx.branchId);
-    const out: Record<string, unknown>[] = [];
-    for (const [line, q] of [...want].sort((x, y) => x[0] - y[0])) {
-      const item = items[line] as SaleItem;
-      // what earlier returns of this line put back, per batch
-      const back = new Map<string, number>();
-      for (const r of rets) for (const i of (r['items'] as SaleItem[])) if (i['line'] === line) for (const a of i.alloc ?? []) back.set(a.batchId ?? '', (back.get(a.batchId ?? '') ?? 0) - mic(a.qty));
-      const sources = (item.alloc?.length ? item.alloc : [{ batchId: null, qty: 0 }]).map((a) => {
-        const k = a.batchId ?? '';
-        const b = Math.min(mic(a.qty), back.get(k) ?? 0);
-        back.set(k, (back.get(k) ?? 0) - b);
-        return { ...a, left: mic(a.qty) - b };
-      });
-      const alloc: Alloc[] = [];
-      let rest = q;
-      for (const s of [...sources].reverse()) {
-        if (rest <= 0) break;
-        const take = Math.min(rest, s.left);
-        if (take > 0) { alloc.push({ batchId: s.batchId ?? null, ...(s.batch ? { batch: s.batch } : {}), ...(s.expiry ? { expiry: s.expiry } : {}), qty: -take / 1e6 }); rest -= take; }
+    const fmt = (v: number) => toMajorText(toMinor(v, ctx.decimals), ctx.decimals);
+    const cur = getRecord(db, 'sales', saleId);
+    if (!cur || cur['returnOf']) throw new Refused('That sale was not found.');
+    if (cur['status'] === 'refunded') throw new Refused(`${String(cur['number'])} was already refunded; nothing was changed`);
+    const rets = returnsOfSale(db, cur);
+    const branch = String(cur['branchId'] || 'main');
+    const moveBack = (item: Rec, sign: 1 | -1, ref: string) => {
+      for (const a of stockParts(item) as { productId: string; batchId: string | null; qty: number }[]) {
+        const qty = sign * a.qty * (unitScaleAt(getRecord(db, 'products', a.productId), cur['date']) as number);
+        if (qty) putMovement(db, w, { productId: a.productId, batchId: a.batchId, branchId: branch, qty: Math.round(qty * 1e6) as Micro, type: 'Refund', ref, user: ctx.user.name });
       }
-      if (rest > 0) alloc.push({ batchId: sources.at(-1)?.batchId ?? null, qty: -rest / 1e6 });
-      for (const a of alloc) putMovement(db, w, { productId: item.id, batchId: a.batchId, branchId, qty: mic(-a.qty) as Micro, type: 'Refund', ref: number, user: ctx.user.name });
-      const { alloc: _old, ...rest2 } = item;
-      out.push({ ...rest2, line, qty: -q / 1e6, alloc });
+    };
+    const preview = previewReturn(db, ctx, saleId, picks);
+    if (!preview.ok) throw new Refused(String(preview.error ?? 'Nothing to return.'));
+    if (preview.whole) {
+      // the whole sale, nothing returned before (Sales.jsx doRefund)
+      const rec = putRecord(db, w, 'sales', { ...cur, status: 'refunded', refundedBy: ctx.user.name, refundedAt: ctx.now, refundReason: why.slice(0, 240), ...(approvedBy ? { refundApprovedBy: approvedBy } : {}) });
+      for (const i of (cur['items'] as Rec[]) ?? []) moveBack(i, 1, String(cur['number']));
+      audit(db, w, ctx, 'Refund', `${String(cur['number'])} · ${fmt(Number(cur['total']) || 0)} · ${why}${approvedBy ? ' · approved by ' + approvedBy : ''}`, branch);
+      return rec;
     }
-    const neg = (m: Minor) => (m ? -major(m, d) : 0);
-    const cn = putRecord(db, w, 'sales', {
-      id: ctx.uid(), number, date: ctx.now, branchId, cashier: ctx.user.name,
-      returnOf: saleId, returnOfNumber: sale['number'], type: sale['type'] || 'retail', customerId: sale['customerId'], customerName: sale['customerName'],
-      items: out, subtotal: neg(delta('sub')), discount: neg(delta('disc')), tax: neg(delta('tax')), total: neg(delta('total')),
-      paid: neg(delta('back')), tendered: neg(delta('back')), payment: sale['payment'], ...(sale['bankId'] ? { bankId: sale['bankId'] } : {}),
-      status: 'completed', refundReason: reason.trim().slice(0, 240), ...(approvedBy ? { refundApprovedBy: approvedBy } : {}),
-    });
-    audit(db, w, ctx, 'Return', `${number} of ${String(sale['number'])}: ${out.map((i) => `${-Number(i['qty'])} × ${String(i['name'])}`).join(', ')} · ${toMajorText(delta('total'), d)} back · ${reason.trim()}`);
-    return cn;
+    // part of it: a credit note (Sales.jsx doReturn)
+    const plan = planReturn(cur, rets, picks, ctx.decimals) as { ok: boolean; error?: string };
+    if (!plan.ok) throw new Refused(String(plan.error));
+    const number = nextNumber(db, w, ctx.till, getRecord(db, 'branches', branch), 'CN');
+    const ret = putRecord(db, w, 'sales', { id: ctx.uid(), number, date: ctx.now, branchId: branch, cashier: ctx.user.name, ...(returnRecord as (s: Rec, p: unknown, o: object) => Record<string, unknown>)(cur, plan, { reason: why, approvedBy: approvedBy ?? null }) });
+    for (const i of (ret['items'] as Rec[])) moveBack(i, -1, number);
+    audit(db, w, ctx, 'Return', `${number} of ${String(cur['number'])}: ${(ret['items'] as Rec[]).map((i) => `${-Number(i['qty'])} × ${String(i['name'])}`).join(', ')} · ${fmt(-Number(ret['total']))} back${why ? ' · ' + why : ''}${approvedBy ? ' · approved by ' + approvedBy : ''}`, branch);
+    return ret;
   });
 }
 
@@ -348,12 +299,13 @@ export function recordPayment(db: Sql, ctx: Ctx, p: { kind: 'customer' | 'suppli
   });
 }
 
-export const SETTINGS_FIELDS = ['name', 'address', 'phone', 'license', 'tin', 'receiptFooter', 'taxRate', 'taxInclusive', 'expiryWarnDays'] as const;
+export const SETTINGS_FIELDS = ['name', 'address', 'phone', 'license', 'tin', 'receiptFooter', 'taxRate', 'defaultTaxCategory', 'expiryWarnDays'] as const;
 /** The pharmacy's details and receipt text (settings.manage). Other settings are kept as they are. */
 export function saveSettings(db: Sql, ctx: Ctx, changes: Partial<Record<(typeof SETTINGS_FIELDS)[number], string | number | boolean>>): Rec {
   need(ctx, 'settings.manage');
   if (changes.name !== undefined && !String(changes.name).trim()) throw new Refused('The pharmacy needs a name.');
   if (changes.taxRate !== undefined && !(Number(changes.taxRate) >= 0 && Number(changes.taxRate) <= 100)) throw new Refused('VAT is between 0 and 100 %.');
+  if (changes.defaultTaxCategory !== undefined && !isTaxCategory(changes.defaultTaxCategory)) throw new Refused('Choose a VAT category.');
   return transaction(db, () => {
     const old = getRecord(db, 'settings', 'main') ?? { id: 'main' };
     const pick = Object.fromEntries(Object.entries(changes).filter(([k]) => (SETTINGS_FIELDS as readonly string[]).includes(k)));

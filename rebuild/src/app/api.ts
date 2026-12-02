@@ -55,7 +55,7 @@ function ctxOf(env: Env): SaleCtx {
     user: { id: user.id, name: String(user['name']), role: roleOf(env.db, String(user['role'])) },
     maxDiscountPct: maxDiscountOf({ roles: listRecords(env.db, 'roles') }, String(user['role'])) as number | null,
     branchId: s.branchId, till: s.till, decimals: num(set['decimals']),
-    ...(rate > 0 ? { tax: { rate: rateBp(rate), inclusive: !!set['taxInclusive'] } } : {}),
+    vat: { taxRate: rate, defaultTaxCategory: set['defaultTaxCategory'] },
     today: env.today(), now: env.now(), uid: env.uid,
   };
 }
@@ -165,6 +165,7 @@ export const api = {
           id: p.id, name: String(p['name']), generic: String(p['generic'] ?? ''), category: String(p['category'] ?? ''), unit: String(p['unit'] ?? ''),
           price: num(p['price']), wholesale: num(p['wholesale']) || num(p['price']), cost: num(p['cost']), stock, reorder, low: stock > 0 && reorder > 0 && stock <= reorder,
           nextExpiry: next, level: next ? expiryLevel(next, c.today) : '', batches: live.length, barcode: String(p['barcode'] ?? ''),
+          taxCategory: String(p['taxCategory'] ?? ''), rx: !!p['rx'], controlled: !!p['controlled'],
         };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -204,7 +205,7 @@ export const api = {
     const mine = sales.filter((s) => (String(s['branchId'] || 'main')) === (c.branchId || 'main'));
     const last = mine.reduce<Rec | null>((b, x) => (!b || String(x['date']) > String(b['date']) ? x : b), null);
     return {
-      products, customers, clientCapture: String(set['clientCapture'] || 'optional'), maxDiscount: c.maxDiscountPct ?? null,
+      products, customers, vat: { taxRate: num(set['taxRate']), defaultTaxCategory: String(set['defaultTaxCategory'] ?? '') }, clientCapture: String(set['clientCapture'] || 'optional'), maxDiscount: c.maxDiscountPct ?? null,
       finance: can(c.user.role, 'finance'), branchName: String(getRecord(env.db, 'branches', c.branchId)?.['name'] ?? ''), lastSaleId: last?.id ?? null,
     };
   },
@@ -254,7 +255,7 @@ export const api = {
     const s = getRecord(env.db, 'sales', id);
     if (!s) return null;
     const returns = listRecords(env.db, 'sales').filter((r) => r['returnOf'] === id).map((r) => ({ id: r.id, number: String(r['number']), total: num(r['total']), date: String(r['date']) }));
-    const left = s['returnOf'] ? [] : ops.returnableLines(env.db, id).map((l) => ({ line: l.line, name: l.item.name, sold: l.sold / 1e6, left: l.left / 1e6, price: num(l.item.price) }));
+    const left = s['returnOf'] ? [] : ops.returnableLines(env.db, id).map((l) => ({ line: l.line, name: String(l.item['name']), sold: l.sold, left: l.left, step: l.step, price: num(l.item['price']) }));
     return { sale: s, returns, left, settings: settingsOf(env.db) };
   },
 
@@ -342,7 +343,9 @@ export const api = {
   receive: (env: Env, input: ops.ReceiveInput) => ops.receiveStock(env.db, ctxOf(env), input),
   adjust: (env: Env, a: Parameters<typeof ops.adjustStock>[2]) => ops.adjustStock(env.db, ctxOf(env), a),
   count: (env: Env, counts: Parameters<typeof ops.postCount>[2], note?: string) => ops.postCount(env.db, ctxOf(env), counts, note),
-  returnSale: (env: Env, saleId: string, lines: { line: number; qty: Micro }[], reason: string) => ops.returnSale(env.db, ctxOf(env), saleId, lines, reason),
+  /** picks: [{ line, qty }] in the medicine's stock unit, as today's refund sheet sends them */
+  returnSale: (env: Env, saleId: string, picks: { line: number; qty: number }[], reason: string, approvedBy?: string) => ops.returnSale(env.db, ctxOf(env), saleId, picks, reason, approvedBy),
+  previewReturn: (env: Env, saleId: string, picks: { line: number; qty: number }[]) => ops.previewReturn(env.db, ctxOf(env), saleId, picks),
   openShift: (env: Env, float: Minor) => ops.openShift(env.db, ctxOf(env), float),
   closeShift: (env: Env, counted: Minor, note?: string) => ops.closeShift(env.db, ctxOf(env), counted, note),
   addExpense: (env: Env, e: Parameters<typeof ops.addExpense>[2]) => ops.addExpense(env.db, ctxOf(env), e),

@@ -1,5 +1,6 @@
 // Debtors and creditors (matrix D3), medicine list with add/edit (B1), quick price edit (B3), reorder and dead stock
 // (B9), and the pharmacy's settings (E8).
+import { categoryOf, categoryOptions } from '../../rules/tax.js';
 import { useMemo, useState } from 'react';
 import { Plus, Pencil, Save } from 'lucide-react';
 import { call, useQuery } from '../../app/client.ts';
@@ -88,13 +89,14 @@ function MedicineDialog({ id, onClose }: { id: string | null; onClose: () => voi
   const { data: list } = useQuery('inventory', '');
   const p = id ? list?.find((x) => x.id === id) : undefined;
   const [f, setF] = useState<Record<string, string> | null>(null);
-  const v = f ?? (id && !p ? null : { name: p?.name ?? '', generic: p?.generic ?? '', category: p?.category ?? '', unit: p?.unit || 'Tablet', barcode: p?.barcode ?? '', price: String(p?.price ?? ''), cost: String(p?.cost ?? ''), reorder: String(p?.reorder ?? '') });
+  const v = f ?? (id && !p ? null : { name: p?.name ?? '', generic: p?.generic ?? '', category: p?.category ?? '', unit: p?.unit || 'Tablet', barcode: p?.barcode ?? '', price: String(p?.price ?? ''), cost: String(p?.cost ?? ''), reorder: String(p?.reorder ?? ''), taxCategory: p?.taxCategory ?? '', rx: p?.rx ? '1' : '', controlled: p?.controlled ? '1' : '' });
   const { run, busy } = useAction();
   if (!v) return <Dialog title="Medicine" onClose={onClose}><Loading /></Dialog>;
   const set = (k: string, x: string) => setF({ ...v, [k]: x });
   const m = (x: string) => toMinor(Number(x) || 0, s.decimals) as Minor;
   const save = async () => {
-    const r = await run(() => call('saveProduct', { ...(id ? { id } : {}), name: v['name']!, generic: v['generic']!, category: v['category']!, unit: v['unit']!, barcode: v['barcode']!, price: m(v['price']!), ...(can('costs.edit') || !id ? { cost: m(v['cost']!) } : {}), reorderLevel: Number(v['reorder']) || 0 }), (x) => `${String(x['name'])} saved`);
+    const r = await run(() => call('saveProduct', { ...(id ? { id } : {}), name: v['name']!, generic: v['generic']!, category: v['category']!, unit: v['unit']!, barcode: v['barcode']!, price: m(v['price']!), ...(can('costs.edit') || !id ? { cost: m(v['cost']!) } : {}), reorderLevel: Number(v['reorder']) || 0,
+      ...(v['taxCategory'] ? { taxCategory: v['taxCategory'] } : {}), rx: !!v['rx'], controlled: !!v['controlled'] }), (x) => `${String(x['name'])} saved`);
     if (r) onClose();
   };
   const field = (k: string, label: string, extra: Record<string, unknown> = {}) => (
@@ -106,7 +108,11 @@ function MedicineDialog({ id, onClose }: { id: string | null; onClose: () => voi
       <div className="grid2">{field('generic', 'Generic name')}{field('category', 'Category')}</div>
       <div className="grid2">{field('unit', 'Unit sold')}{field('barcode', 'Barcode')}</div>
       <div className="grid2">{field('price', 'Selling price', { inputMode: 'decimal', disabled: !!id && !can('prices.edit') })}{field('cost', 'Cost price', { inputMode: 'decimal', disabled: !!id && !can('costs.edit') })}</div>
-      {field('reorder', 'Reorder when stock falls to', { inputMode: 'decimal' })}
+      <div className="grid2">{field('reorder', 'Reorder when stock falls to', { inputMode: 'decimal' })}
+        <label className="field"><span>VAT category</span><select value={v['taxCategory']} onChange={(e) => set('taxCategory', e.target.value)}>
+          <option value="">The pharmacy's default</option>{(categoryOptions(18) as { value: string; label: string }[]).map((o) => <option key={o.value} value={o.value}>{o.value === 'standard' ? 'Standard rate' : o.label}</option>)}</select></label></div>
+      <label className="check-row"><input type="checkbox" checked={!!v['rx']} onChange={(e) => set('rx', e.target.checked ? '1' : '')} /> Prescription only (Rx): the till asks for the prescription to be checked</label>
+      <label className="check-row"><input type="checkbox" checked={!!v['controlled']} onChange={(e) => set('controlled', e.target.checked ? '1' : '')} /> Controlled drug: the till asks for the register details</label>
       <div className="row-end"><button className="ghost" onClick={onClose}>Cancel</button><button className="primary" disabled={busy || !v['name']!.trim()} onClick={() => void save()}>Save</button></div>
     </Dialog>
   );
@@ -190,7 +196,7 @@ export function Settings() {
   const [f, setF] = useState<Record<string, string | boolean> | null>(null);
   const { run, busy } = useAction();
   if (!data) return <Loading />;
-  const v = f ?? { name: String(data['name'] ?? ''), address: String(data['address'] ?? ''), phone: String(data['phone'] ?? ''), license: String(data['license'] ?? ''), tin: String(data['tin'] ?? ''), receiptFooter: String(data['receiptFooter'] ?? ''), taxRate: String(data['taxRate'] ?? 0), taxInclusive: !!data['taxInclusive'], expiryWarnDays: String(data['expiryWarnDays'] ?? 90) };
+  const v = f ?? { name: String(data['name'] ?? ''), address: String(data['address'] ?? ''), phone: String(data['phone'] ?? ''), license: String(data['license'] ?? ''), tin: String(data['tin'] ?? ''), receiptFooter: String(data['receiptFooter'] ?? ''), taxRate: String(data['taxRate'] ?? 0), defaultTaxCategory: categoryOf(null, data) as string, expiryWarnDays: String(data['expiryWarnDays'] ?? 90) };
   const set = (k: string, x: string | boolean) => setF({ ...v, [k]: x });
   const txt = (k: string, label: string) => <label className="field"><span>{label}</span><input value={String(v[k])} onChange={(e) => set(k, e.target.value)} /></label>;
   const save = () => run(() => call('saveSettings', { ...v, taxRate: Number(v['taxRate']) || 0, expiryWarnDays: Number(v['expiryWarnDays']) || 90 }), () => 'Settings saved').then(() => setF(null));
@@ -202,8 +208,11 @@ export function Settings() {
         <div className="grid2">{txt('phone', 'Phone')}{txt('tin', 'TIN')}</div>
         {txt('license', 'Licence number')}{txt('receiptFooter', 'Receipt footer')}
         <div className="grid2">{txt('taxRate', 'VAT %')}{txt('expiryWarnDays', 'Warn of expiry (days)')}</div>
-        <label className="check-row"><input type="checkbox" checked={!!v['taxInclusive']} onChange={(e) => set('taxInclusive', e.target.checked)} /> Prices already include VAT</label>
-        {Number(v['taxRate']) > 0 && <Notice tone="info">VAT is worked out on every new sale. Sales already made keep the VAT they had.</Notice>}
+        <label className="field"><span>VAT category of medicines not yet classified</span>
+          <select value={String(v['defaultTaxCategory'])} onChange={(e) => set('defaultTaxCategory', e.target.value)}>
+            {(categoryOptions(v['taxRate']) as { value: string; label: string }[]).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select></label>
+        {Number(v['taxRate']) > 0 && <Notice tone="info">VAT is added to the price of each medicine by its VAT category, as in today's app. Sales already made keep the VAT they had.</Notice>}
         <div className="row-end"><button className="primary" disabled={busy || !f} onClick={() => void save()}>Save settings</button></div>
       </div>
     </>

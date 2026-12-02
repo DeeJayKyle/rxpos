@@ -106,7 +106,7 @@ test('returns match the live credit-note rules (src/returns.js) line for line, a
     const plan = planReturn(s, liveRets, picks, 0);
     assert.equal(plan.ok, true);
     const live = returnRecord(s, plan, { reason: 'Wrong item' });
-    const cn = returnSale(db, ctx(), s.id, picks.map((p) => ({ line: p.line, qty: toMicro(p.qty) })), 'Wrong item');
+    const cn = returnSale(db, ctx(), s.id, picks, 'Wrong item');
     for (const k of ['subtotal', 'discount', 'tax', 'total', 'paid', 'tendered', 'payment', 'returnOf', 'returnOfNumber', 'type', 'customerId', 'customerName', 'status', 'refundReason'])
       assert.deepEqual(cn[k], live[k], k);
     assert.deepEqual(cn['items'], live.items);
@@ -126,11 +126,11 @@ test('returns match the live credit-note rules (src/returns.js) line for line, a
 test('a return can never give back more than was sold, and a cashier may not return', () => {
   const { db, para } = fresh();
   const s = creditSale(db, para.id);
-  assert.throws(() => returnSale(db, ctx('cashier'), s.id, [{ line: 0, qty: toMicro(1) }], 'x'), Refused);
-  assert.throws(() => returnSale(db, ctx(), s.id, [{ line: 0, qty: toMicro(8) }], 'x'), /only 7 left/);
-  returnSale(db, ctx(), s.id, [{ line: 0, qty: toMicro(7) }], 'x');
-  assert.throws(() => returnSale(db, ctx(), s.id, [{ line: 0, qty: toMicro(1) }], 'x'), /nothing left/);
-  assert.throws(() => returnSale(db, ctx(), s.id, [{ line: 0, qty: toMicro(1) }], ''), /reason/);
+  assert.throws(() => returnSale(db, ctx('cashier'), s.id, [{ line: 0, qty: 1 }], 'x'), Refused);
+  assert.throws(() => returnSale(db, ctx(), s.id, [{ line: 0, qty: 8 }], 'x'), /only 7 left/);
+  returnSale(db, ctx(), s.id, [{ line: 0, qty: 7 }], 'x');
+  assert.throws(() => returnSale(db, ctx(), s.id, [{ line: 0, qty: 1 }], 'x'), /nothing left/);
+  assert.throws(() => returnSale(db, ctx(), s.id, [{ line: 0, qty: 1 }], ''), /reason/);
 });
 
 test('a shift closes with float + cash sales − cash returns − cash expenses, and the variance', () => {
@@ -139,7 +139,7 @@ test('a shift closes with float + cash sales − cash returns − cash expenses,
   openShift(db, c, 10000 as Minor);
   assert.throws(() => openShift(db, c, 0 as Minor), /already/);
   const s = recordSale(db, c, { id: randomUUID(), type: 'retail', payment: 'Cash', paid: 2500 as Minor, lines: [{ productId: para.id, name: 'P', price: 500 as Minor, qty: toMicro(5) }] }).sale;
-  returnSale(db, c, s.id, [{ line: 0, qty: toMicro(1) }], 'Changed mind');
+  returnSale(db, c, s.id, [{ line: 0, qty: 1 }], 'Changed mind');
   addExpense(db, c, { date: T0, category: 'Transport', description: 'Boda to supplier', amount: 3000 as Minor, method: 'Cash' });
   assert.throws(() => addExpense(db, ctx('cashier'), { date: T0, category: 'X', description: 'y', amount: 1 as Minor, method: 'Cash' }), Refused);
   const closed = closeShift(db, c, 8900 as Minor);

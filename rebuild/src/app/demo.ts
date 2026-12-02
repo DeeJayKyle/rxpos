@@ -185,7 +185,7 @@ export function seedDemo(db: Sql, seed = 7): void {
     const paraBatch = listRecords(db, 'batches').filter((b) => b['productId'] === para.id).sort((a, b) => String(a['expiry']).localeCompare(String(b['expiry'])))[0]!.id;
     ops.adjustStock(db, ctxAt(manager, `${addDays(DEMO_TODAY, -6)}T10:00:00.000Z`), { productId: para.id, batchId: paraBatch, qty: toMicro(-20), reason: 'Damaged', note: 'Wet carton' });
     const someSale = listRecords(db, 'sales').filter((s) => s['payment'] === 'Cash' && String(s['date']).slice(0, 10) === addDays(DEMO_TODAY, -1)).sort((a, b) => a.id.localeCompare(b.id))[0]!;
-    ops.returnSale(db, ctxAt(DEMO_STAFF[2], `${DEMO_TODAY}T08:15:00.000Z`), someSale.id, [{ line: 0, qty: toMicro(1) }], 'Client brought back an unopened pack');
+    ops.returnSale(db, ctxAt(DEMO_STAFF[2], `${DEMO_TODAY}T08:15:00.000Z`), someSale.id, [{ line: 0, qty: 1 }], 'Client brought back an unopened pack');
     ops.openShift(db, ctxAt(DEMO_STAFF[4], `${DEMO_TODAY}T06:55:00.000Z`), 50000 as Minor);
   });
   // the demo is "already in the cloud": nothing waits to be sent, so the unsent count shows only what is done here

@@ -56,7 +56,7 @@ test('commands go through the business rules: a sale, a return, a shift close', 
   assert.match(String(r.sale['number']), /^R-SUN-01-\d{6}$/);
   assert.equal(api.inventory(env).find((p) => p.id === para.id)!.stock, para.stock - 10);
   assert.equal(api.status(env).waiting, 3, 'sale, movement and counter wait for the cloud');
-  assert.throws(() => api.returnSale(env, 'sale-1', [{ line: 0, qty: toMicro(1) }], 'x'), /may not/, 'a cashier cannot return');
+  assert.throws(() => api.returnSale(env, 'sale-1', [{ line: 0, qty: 1 }], 'x'), /may not/, 'a cashier cannot return');
   const shift = api.shifts(env).open!;
   assert.ok(shift.expected >= 50000 + 1000);
   api.closeShift(env, (shift.expected) as Minor);

@@ -7,12 +7,14 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 // @ts-ignore -- the live cloud's write policy, plain JavaScript, imported read-only
 import { decide, movementSignOk } from '../../worker/policy.js';
+// @ts-ignore
+import { saleTax } from '../../src/tax.js';
 import { openNodeSqlite } from '../src/data/node-sqlite.ts';
 import { migrate, SCHEMA_VERSION, SchemaError } from '../src/data/schema.ts';
 import type { Sql } from '../src/data/sql.ts';
 import { getRecord, listRecords, pendingOps, putMovement, putRecord, stockByBatch } from '../src/data/records.ts';
 import { recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
-import { rateBp, toMicro, type Minor } from '../src/domain/money.ts';
+import { toMicro, type Minor } from '../src/domain/money.ts';
 import { BUILT_IN_ROLES } from '../src/domain/permissions.ts';
 
 const role = (id: string) => BUILT_IN_ROLES.find((r) => r.id === id)!;
@@ -159,12 +161,31 @@ test('append-only is enforced by the database', () => {
   assert.throws(() => db.run("DELETE FROM records WHERE t = 'audit'"), /append-only/);
 });
 
-test('VAT: exclusive adds to the total, inclusive is extracted', () => {
+test('VAT per item as today (src/tax.js saleTax): each medicine by its category, added to the price, discount shared', () => {
   const db = fresh();
-  const ex = recordSale(db, ctx({ tax: { rate: rateBp(18), inclusive: false } }), sale({ paid: 4130 as Minor })).sale;
-  assert.deepEqual([ex['subtotal'], ex['tax'], ex['total']], [3500, 630, 4130]);
-  const inc = recordSale(db, ctx({ tax: { rate: rateBp(18), inclusive: true } }), sale()).sale;
-  assert.deepEqual([inc['tax'], inc['total']], [534, 3500]);
+  const w = { txn: 't', at: '2026-12-02T08:00:00.000Z', uid: randomUUID };
+  putRecord(db, w, 'products', { id: 'para', name: 'Paracetamol 500mg', price: 500, taxCategory: 'exempt' });
+  putRecord(db, w, 'products', { id: 'cream', name: 'Body cream (fictional)', price: 1000, taxCategory: 'standard' });
+  putRecord(db, w, 'batches', { id: 'c1', productId: 'cream', batch: 'C1', expiry: '2028-01-31', cost: 500 });
+  putMovement(db, w, { productId: 'cream', batchId: 'c1', branchId: 'main', qty: toMicro(10), type: 'Purchase', ref: 'GRN-1', user: 't' });
+  const lines = [{ productId: 'para', name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(2) }, { productId: 'cream', name: 'Body cream (fictional)', price: 1000 as Minor, qty: toMicro(2) }];
+  const vat = { taxRate: 18 };
+  // 3000 − 300 discount, shared 100 / 200; VAT 18% of the cream's 1800 = 324; total 3024
+  const manager = { id: 'u-man', name: 'Manager One', role: role('manager') };
+  const s = recordSale(db, ctx({ vat, user: manager }), sale({ lines, discount: 300 as Minor, paid: 3024 as Minor })).sale;
+  const live = saleTax([{ price: 500, qty: 2, taxCategory: 'exempt' }, { price: 1000, qty: 2, taxCategory: 'standard' }], { discount: 300, standardRate: 18, decimals: 0 });
+  assert.deepEqual([s['subtotal'], s['discount'], s['tax'], s['total'], s['taxRate']], [3000, 300, live.tax, 3000 - 300 + live.tax, 18]);
+  assert.equal(live.tax, 324);
+  assert.deepEqual(s['taxBreakdown'], live.breakdown);
+  assert.deepEqual((s['items'] as { taxCategory: string; tax: number }[]).map((i) => [i.taxCategory, i.tax]), [['exempt', 0], ['standard', 324]]);
+  // a medicine not yet classified follows the pharmacy's default (standard until it is changed), as live
+  putRecord(db, w, 'products', { id: 'para', name: 'Paracetamol 500mg', price: 500 });
+  const one = { lines: [{ productId: 'para', name: 'Paracetamol 500mg', price: 500 as Minor, qty: toMicro(1) }] };
+  assert.equal(recordSale(db, ctx({ vat: { taxRate: 18, defaultTaxCategory: 'exempt' } }), sale({ ...one, paid: 500 as Minor })).sale['tax'], 0);
+  assert.equal(recordSale(db, ctx({ vat }), sale({ ...one, paid: 590 as Minor })).sale['tax'], 90);
+  // no VAT rate (not registered): nothing charged, categories still kept
+  const n = recordSale(db, ctx(), sale()).sale;
+  assert.deepEqual([n['tax'], n['total'], n['taxRate']], [0, 3500, 0]);
 });
 
 test('the live cloud\'s write policy accepts what the rebuild writes (wire compatibility)', async () => {
