@@ -18,6 +18,7 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 | [docs/02-parity-matrix.md](docs/02-parity-matrix.md) | Every existing feature and what the rebuild owes it |
 | [docs/03-ADR-0001-architecture.md](docs/03-ADR-0001-architecture.md) | Phase 2: architecture, with the scope decision for the owner |
 | [docs/04-risks-and-decisions.md](docs/04-risks-and-decisions.md) | Risk register and open decisions |
+| [docs/05-test-results.md](docs/05-test-results.md) | Every test run and its result |
 
 ## Phases
 
@@ -25,7 +26,7 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 |---|---|---|
 | 1 | Inspection, inventory, parity matrix | **Done** (documents; no suite re-run) |
 | 2 | Architecture, invariants, sync contract, migration strategy | **Proposed**, waiting on decision D1 |
-| 3 | Project, shells, design system, database, migrations, tests | Not started |
+| 3 | Project, shells, design system, database, migrations, tests | **In progress**: typed domain core (money, stock ledger, FEFO, permissions) with differential tests |
 | 4 | Users, branches, staff access, app shell | Not started |
 | 5 | Catalogue, units, batches, stock ledger, adjustments, purchasing | Not started |
 | 6 | Checkout, atomic stock, payments, receipts, refunds, returns | Not started |
@@ -36,7 +37,16 @@ released or connected to any pharmacy. The live app (`src/`, `worker/`, `electro
 | 11 | Full tests, security, performance, UI refinement | Not started |
 | 12 | Windows and Android builds, docs, pilot and rollback plan | Not started |
 
+## Running it
+
+```bash
+cd rebuild && npm ci && npm test && npm run typecheck
+```
+
+Needs Node 22.6+. The tests import the live app's own modules read-only (`../src`, `../worker`) to compare results;
+they never start a cloud or touch data. The root `npm run lint` does not know about `rebuild/`: run it without
+`rebuild/node_modules` present (CI never has it), so the live app's lint config stays unchanged.
+
 ## Test results
 
-None yet: Phases 1 and 2 are documents. This section records each run (date, commit, suites, passed/failed,
-environment) once code exists.
+[docs/05-test-results.md](docs/05-test-results.md).
