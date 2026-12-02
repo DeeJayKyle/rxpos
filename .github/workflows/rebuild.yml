@@ -116,12 +116,16 @@ jobs:
           path: rebuild/app-shell/release/*.exe
           retention-days: 14
 
+  # The live Android build (build.yml, job android) on the engine build, with only its identity changed: app id
+  # io.github.rxpos.next, no Firebase (calls cannot ring a closed preview), debug-signed. Never published.
   android:
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
@@ -129,17 +133,50 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      - run: npm ci
       - run: npm ci --ignore-scripts
         working-directory: rebuild
-      - name: Debug APK (separate app id io.github.rxpos.next)
-        working-directory: rebuild
+      - run: npx vite build --config rebuild/engine/vite.config.mjs
+      - name: Create Android project (as build.yml)
         run: |
-          npx vite build
+          node rebuild/engine/stage-android.mjs
+          rm -rf rebuild/dist-app/updates rebuild/dist-app/videos
           npx cap add android
           npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          printf '\nallprojects { configurations.all { resolutionStrategy { force "androidx.work:work-runtime:2.9.1" } } }\n' >> android/build.gradle
+          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
+      - name: Permissions, no backups, rotation, zoom and the RxPOSNative plugin (as build.yml)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          for p in CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS; do
+            grep -q "android.permission.$p\"" $M || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$p\" />\n</manifest>#" $M
+          done
+          grep -q 'android.hardware.camera"' $M || sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' $M
+          sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' $M
+          grep -q 'android:allowBackup="false"' $M || sed -i 's#<application#<application android:allowBackup="false"#' $M
+          grep -q 'screenOrientation' $M || sed -i 's#<activity#<activity android:screenOrientation="fullUser"#' $M
+          A=$(find android/app/src/main/java -name MainActivity.java)
+          PKG=$(sed -n 's/^package \(.*\);/\1/p' $A)
+          # the live build's MainActivity and RxPOSNative, taken from build.yml itself so they cannot drift
+          awk '/cat > \$A <<JAVA/{f=1;next} f&&/^ *JAVA$/{exit} f' .github/workflows/build.yml | sed 's/^          //' | sed "s/\$PKG/$PKG/" > $A
+          awk '/RxPOSNative.java <<JAVA/{f=1;next} f&&/^ *JAVA$/{exit} f' .github/workflows/build.yml | sed 's/^          //' | sed "s/\$PKG/$PKG/" > $(dirname $A)/RxPOSNative.java
+          grep -q "registerPlugin(RxPOSNative.class)" $A && grep -q "class RxPOSNative" $(dirname $A)/RxPOSNative.java
+          head -3 $A
+      - name: App icon (as build.yml)
+        run: |
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          RES=android/app/src/main/res
+          rm -rf $RES/mipmap-anydpi-v26
+          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            dir=${d%%:*}; size=${d##*:}
+            convert build/icon.png -resize ${size}x${size} $RES/mipmap-$dir/ic_launcher.png
+            cp $RES/mipmap-$dir/ic_launcher.png $RES/mipmap-$dir/ic_launcher_round.png
+          done
+      - name: Debug APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rxpos-next-android-preview
-          path: rebuild/android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14

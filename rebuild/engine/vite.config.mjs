@@ -26,7 +26,12 @@ const liveCfg = typeof live === 'function' ? live({ command: 'build', mode: 'pro
 // the live config's release-files step writes the live app's update files: not for the rebuild
 const plugins = (liveCfg.plugins ?? []).flat().filter((p) => p && p.name !== 'rxpos-release-files');
 
-export default mergeConfig({ ...liveCfg, plugins }, defineConfig({
+// Identity, not behaviour: build 0 is the live app's own "no updates" (src/update.js returns at once when BUILD is 0),
+// so the preview never downloads the live app over itself: on Android that would switch to a build that reads the
+// IndexedDB the engine has emptied. The cloud only records the number (owner console's device list): it shows 0 there.
+const define = { ...liveCfg.define, __RXPOS_BUILD__: '0', __RXPOS_LABEL__: JSON.stringify(JSON.parse(liveCfg.define.__RXPOS_LABEL__) + ' · rebuild preview') };
+
+export default mergeConfig({ ...liveCfg, plugins, define }, defineConfig({
   root,
   plugins: [swap()],
   worker: { format: 'es' },

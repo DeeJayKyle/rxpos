@@ -33,6 +33,20 @@ installed on the same PC), its own Windows app id (`io.github.rxpos.next`), and 
 replace the preview with the live app). The engine's device key is kept with Windows' protection through the live
 preload's `rxposShell.protect`, as the live app keeps its key (src/vault.js).
 
+## No live updates, on every platform
+
+The preview is built as build 0, the live app's own "no updates" (src/update.js returns at once when BUILD is 0), and
+its version label says "rebuild preview". Without this, the Android preview would download the live app from
+rxposug.com and switch to it: a build that reads the IndexedDB the engine has emptied. The cloud records the number
+only for the owner console's device list, where a preview shows as build 0.
+
+## The Android app
+
+`engine/stage-android.mjs` (CI's throw-away checkout only) writes the live capacitor.config.json with only its identity
+changed (app id `io.github.rxpos.next`, name, the engine build as its web folder); rebuild.yml then runs the live
+Android steps, taking MainActivity and RxPOSNative from build.yml itself so they cannot drift. No Firebase (a closed
+preview cannot ring for calls) and debug-signed: never published.
+
 ## A device updated from today's RxPOS
 
 On first start, when the engine is empty and IndexedDB holds a pharmacy, everything moves into the engine in one
@@ -58,5 +72,5 @@ different app.
 
 - Daily undo copies: the live worker reads IndexedDB, finds no records under the engine, and the live fallback writes
   the copy from memory (sealed, on the main thread). To do: the engine makes the copy in its data worker.
-- Android: the live Android build (build.yml: permissions, MainActivity, push, signing) staged with the new app id.
+- Run the Windows .exe and Android .apk on a real PC and phone (not possible in this environment).
 - The full live suite on the engine build: CI job `live-suites` (8 groups) in rebuild.yml.
