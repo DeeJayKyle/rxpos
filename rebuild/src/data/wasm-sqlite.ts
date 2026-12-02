@@ -34,16 +34,30 @@ type Sqlite3 = {
  * memory, and `durable` says so, so the app can tell the person that nothing will be kept.
  */
 /** `drop` closes the database and deletes its file (the demo and training pharmacies only). */
+type Pool = { OpfsSAHPoolDb: new (name: string) => Oo1Db; unlink(name: string): boolean };
+// one SQLite runtime and one storage pool per worker: the pool holds the OPFS files open, so a second install would
+// fight the first for them
+let runtime: Promise<{ sqlite3: Sqlite3; pool: Pool | null }> | undefined;
+function load() {
+  runtime ??= (async () => {
+    const { default: init } = await import('@sqlite.org/sqlite-wasm');
+    const sqlite3 = await (init as unknown as () => Promise<Sqlite3>)();
+    const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
+    let pool: Pool | null = null;
+    if (inWorker && sqlite3.installOpfsSAHPoolVfs && 'storage' in navigator) {
+      try { pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'rxpos' }); } catch { /* no OPFS here: memory, and say so */ }
+    }
+    return { sqlite3, pool };
+  })();
+  return runtime;
+}
+
+/** `drop` closes the database and deletes its file (the demo and training pharmacies only). */
 export async function openWasmSqlite(name = '/rxpos.sqlite3'): Promise<{ db: Sql; durable: boolean; drop: () => void }> {
-  const { default: init } = await import('@sqlite.org/sqlite-wasm');
-  const sqlite3 = (await (init as unknown as () => Promise<Sqlite3>)());
-  const inWorker = typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined';
-  if (inWorker && sqlite3.installOpfsSAHPoolVfs && 'storage' in navigator) {
-    try {
-      const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'rxpos' });
-      const db = wrapOo1(new pool.OpfsSAHPoolDb(name));
-      return { db, durable: true, drop: () => { db.close(); pool.unlink(name); } };
-    } catch { /* no OPFS here: fall back to memory, and say so */ }
+  const { sqlite3, pool } = await load();
+  if (pool) {
+    const db = wrapOo1(new pool.OpfsSAHPoolDb(name));
+    return { db, durable: true, drop: () => { db.close(); pool.unlink(name); } };
   }
   const db = wrapOo1(new sqlite3.oo1.DB(':memory:'));
   return { db, durable: false, drop: () => db.close() };

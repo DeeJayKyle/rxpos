@@ -37,7 +37,8 @@ function send(method: string, args: unknown[]): Promise<unknown> {
 
 export const call = <M extends Method>(method: M, ...args: Args<M>) => send(method, args) as Promise<Result<M>>;
 export const system = {
-  boot: (mode: 'demo' | 'training' = 'demo') => send('boot', [mode]) as Promise<{ durable: boolean; demo: boolean }>,
+  boot: (mode: 'demo' | 'training' = 'demo') => send('boot', [mode]) as Promise<{ durable: boolean; demo: boolean; training: boolean }>,
+  setTraining: (on: boolean) => send('setTraining', [on]) as Promise<Result<'session'>>,
   signIn: (userId: string, branchId?: string) => send('signIn', [userId, branchId]) as Promise<Result<'session'>>,
   signOut: () => send('signOut', []),
   switchBranch: (branchId: string) => send('switchBranch', [branchId]) as Promise<Result<'session'>>,

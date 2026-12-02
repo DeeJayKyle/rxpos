@@ -2,7 +2,7 @@
 // and the pages. The data lives in the data worker (app/worker.ts); this preview runs the fictional demo pharmacy.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Building2, CircleUser, CloudOff, Menu, X, HardDriveDownload, Moon, Sun, Construction, LogOut, Pill,
+  Building2, CircleUser, CloudOff, Menu, X, HardDriveDownload, Moon, Sun, Construction, LogOut, Pill, GraduationCap,
 } from 'lucide-react';
 import type { Role } from '../domain/permissions.ts';
 import { visibleNav, allNavItems, type NavItem } from './nav.ts';
@@ -172,10 +172,15 @@ function Shell({ session, durable, theme, onSession, onOut, onReset }: { session
         <div className="preview-bar" aria-label="Preview controls">
           <strong><Pill size={14} aria-hidden /> Preview</strong>
           <span>Fictional demo pharmacy · sign out to see the app as another staff member</span>
+          {!session.training && <button className="link" onClick={() => void system.setTraining(true).then((s) => { if (s.signedIn) onSession(s); })}>Start training mode</button>}
           <label>Theme <select value={theme.themeId} onChange={(e) => theme.setThemeId(e.target.value)}>
             {GROUPS.map((g) => <optgroup key={g} label={g}>{PICKABLE.filter((t) => t.group === g).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
           </select></label>
         </div>
+        {session.training && (
+          <div className="training" role="status"><GraduationCap size={16} aria-hidden /> <strong>Training mode</strong> · a practice pharmacy: nothing done here reaches real sales, stock or the cloud, and it is all wiped when training stops
+            <button className="link" onClick={() => void system.setTraining(false).then((s) => { if (s.signedIn) onSession(s); })}>Stop training</button></div>
+        )}
         <main id="main" tabIndex={-1}>{page}</main>
       </div>
     </div>

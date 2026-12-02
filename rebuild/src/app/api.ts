@@ -13,7 +13,7 @@ import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
 import { daysBetween, expiryLevel } from '../domain/stock.ts';
 import { rateBp, type Micro, type Minor } from '../domain/money.ts';
 
-export interface Session { userId: string; branchId: string; till: number; demo: boolean }
+export interface Session { userId: string; branchId: string; till: number; demo: boolean; training?: boolean }
 
 export interface Env {
   db: Sql;
@@ -88,7 +88,7 @@ export const api = {
     if (!env.session) return { signedIn: false as const, pharmacy: String(set['name']), branches };
     const c = ctxOf(env);
     return {
-      signedIn: true as const, pharmacy: String(set['name']), branches, branchId: c.branchId, till: c.till, demo: env.session.demo,
+      signedIn: true as const, pharmacy: String(set['name']), branches, branchId: c.branchId, till: c.till, demo: env.session.demo, training: !!env.session.training,
       user: { id: c.user.id, name: c.user.name, roleId: c.user.role.id, roleName: roleOf(env.db, c.user.role.id).name, permissions: [...c.user.role.permissions] },
       currency: String(set['currency'] ?? 'UGX'), decimals: c.decimals, today: c.today,
     };

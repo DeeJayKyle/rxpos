@@ -149,6 +149,27 @@ await d.keyboard.press('Escape');
 await go(d, '/audit', 'Audit Log');
 check((await d.textContent('main')).includes('Client had some at home'), 'the return is in the audit log with its reason');
 
+// ------------------------------------------------------------ training mode: a separate practice pharmacy
+await go(d, '/sales', 'Sales History');
+const before = await d.$$eval('main tbody tr', (r) => r.length);
+await d.getByRole('button', { name: 'Start training mode' }).click();
+await d.waitForSelector('.training');
+check((await d.textContent('.training')).includes('nothing done here reaches real sales'), 'training mode says so on every page');
+await go(d, '/pos', 'POS – Retail');
+await d.fill('.search input', 'zinc');
+await d.waitForSelector('.results button');
+await d.press('.search input', 'Enter');
+await d.keyboard.press('F9');
+const practice = (await toast(d, /recorded/)).split(' ')[0];
+await d.getByRole('button', { name: 'New sale' }).click();
+await d.screenshot({ path: `${out}/22-training.png` });
+await d.getByRole('button', { name: 'Stop training' }).click();
+await d.waitForSelector('.training', { state: 'detached' });
+await go(d, '/sales', 'Sales History');
+const real = await d.textContent('main');
+const after = await d.$$eval('main tbody tr', (r) => r.length);
+check(real.includes(receipt) && after === before, `a training sale (${practice}) is not in the pharmacy's sales (${before} before, ${after} after), the real one (${receipt}) still is`);
+
 // ------------------------------------------------------------ dark theme and phone
 const dk = await open({ width: 1366, height: 860 }, ['navy-teal', 'dark']);
 await signIn(dk, 'Peter Okello');
