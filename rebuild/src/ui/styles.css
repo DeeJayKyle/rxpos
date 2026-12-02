@@ -291,3 +291,12 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .cust-find li button:hover { background: var(--surface-2); }
 .split-row { display: flex; gap: 8px; align-items: center; }
 .split-row select, .split-row input { flex: 1 1 0; min-width: 0; width: auto; }
+.sale-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; align-items: center; }
+.sale-tab { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--text); }
+.sale-tab.on { background: var(--primary-solid); border-color: var(--primary-solid); color: var(--on-accent); }
+.sale-tab.add { border-style: dashed; }
+.sale-tab:disabled { opacity: .55; }
+.sale-tab-wrap { display: inline-flex; align-items: center; }
+.sale-tab-wrap .sale-tab { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.sale-tab-x { min-height: 32px; width: 28px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-left: 0; border-radius: 0 999px 999px 0; background: var(--surface); color: var(--muted); }
+.sale-slip .slip-code { font-size: 28px; font-weight: 800; letter-spacing: .08em; text-align: center; margin: 8px 0; }

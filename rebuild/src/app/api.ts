@@ -11,7 +11,9 @@ import { pointsEntries, voucherState } from '../rules/loyalty.js';
 import { schemeChoices } from '../rules/insurance.js';
 import { methodsOf } from '../data/pricing.ts';
 import type { Sql } from '../data/sql.ts';
-import { getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
+import { deleteRecord, getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
+import { transaction } from '../data/sql.ts';
+import { draftsFor, saleDraft, draftBySlip, asSlipCode } from '../rules/drafts.js';
 import { recordSale, type SaleCtx, type SaleInput } from '../data/sale.ts';
 import * as ops from '../data/ops.ts';
 import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
@@ -216,6 +218,16 @@ export const api = {
       finance: can(c.user.role, 'finance'), branchName: String(getRecord(env.db, 'branches', c.branchId)?.['name'] ?? ''), lastSaleId: last?.id ?? null,
     };
   },
+  /** This person's sales on hold at this branch for one till (src/drafts.js draftsFor), oldest first */
+  held(env: Env, mode: 'retail' | 'wholesale') {
+    const c = ctxOf(env);
+    return draftsFor({ drafts: listRecords(env.db, 'drafts') }, { user: { id: c.user.id, role: c.user.role.id }, branchId: c.branchId, kind: 'sale', mode }) as Rec[];
+  },
+  /** A slip's held sale at this branch, whoever held it (src/drafts.js draftBySlip) */
+  slip(env: Env, code: string) {
+    const c = ctxOf(env);
+    return (draftBySlip({ drafts: listRecords(env.db, 'drafts') }, asSlipCode(code), c.branchId) as Rec | null) ?? null;
+  },
   stockCard(env: Env, productId: string) {
     const c = ctxOf(env);
     const p = getRecord(env.db, 'products', productId);
@@ -340,6 +352,35 @@ export const api = {
 
   // ------------------------------------------------------------ commands
   sell: (env: Env, input: SaleInput) => recordSale(env.db, ctxOf(env), input),
+  /**
+   * Sales on hold (POS.jsx changeHeld): take some out, put some in (at the end, or `first` at the front), in one step.
+   * Each held sale is today's draft record (src/drafts.js saleDraft), so it follows its owner to another device.
+   */
+  changeHeld(env: Env, mode: 'retail' | 'wholesale', out: string[], add: Rec[], first = false) {
+    const c = ctxOf(env);
+    if (env.session?.training) throw new Error('Training mode: sales are not held. Turn training off to hold a real sale.');
+    const mine = api.held(env, mode);
+    const lo = Math.min(Date.now(), ...mine.map((x) => Number(x['order']) || 0));
+    return transaction(env.db, () => {
+      const w = { txn: c.uid(), at: c.now, uid: c.uid };
+      for (const id of out) if (getRecord(env.db, 'drafts', id)) deleteRecord(env.db, w, 'drafts', id);
+      add.forEach((snap, i) => {
+        const cust = getRecord(env.db, 'customers', String(snap['customerId'] ?? ''));
+        putRecord(env.db, w, 'drafts', saleDraft(snap, { user: { id: c.user.id, name: c.user.name }, branchId: c.branchId, mode, customerName: cust?.['name'], order: first ? lo - add.length + i : Date.now() + i }) as Rec);
+      });
+    });
+  },
+  /** Discard a held sale (POS.jsx: audited as "Draft discarded") */
+  discardHeld(env: Env, id: string, label: string, total: string) {
+    const c = ctxOf(env);
+    return transaction(env.db, () => {
+      const w = { txn: c.uid(), at: c.now, uid: c.uid };
+      const d = getRecord(env.db, 'drafts', id);
+      if (!d) return;
+      deleteRecord(env.db, w, 'drafts', id);
+      putRecord(env.db, w, 'audit', { id: c.uid(), date: c.now, user: c.user.name, userId: c.user.id, action: 'Draft discarded', details: `Held sale "${label}" (${((d['data'] as Rec)?.['cart'] as unknown[] ?? []).length} items, ${total})`, branchId: c.branchId });
+    });
+  },
   /** "Customer asked: note it" (src/missed.js, unchanged): lost demand that Reorder shows */
   noteMissed(env: Env, what: { productId?: string | null; name?: string; qty?: number }) {
     const c = ctxOf(env);
@@ -395,4 +436,4 @@ export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['changeHeld', 'discardHeld', 'noteMissed', 'recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];

@@ -75,3 +75,11 @@ export function stockByBatch(db: Sql, productId: string, branchId: string): Map<
 }
 
 export const pendingOps = (db: Sql) => db.get<{ n: number }>('SELECT COUNT(*) AS n FROM outbox')?.n ?? 0;
+
+/** Delete a record and queue the deletion for the cloud (store.jsx del: a tombstone, sync protocol 2 `deleted`) */
+export function deleteRecord(db: Sql, w: WriteCtx, t: string, id: string): void {
+  if ((APPEND_ONLY as readonly string[]).includes(t)) throw new Error(`${t} records are never deleted.`);
+  db.run('DELETE FROM records WHERE t = ? AND id = ?', t, id);
+  db.run('INSERT INTO tombstones (t, id, at) VALUES (?, ?, ?) ON CONFLICT (t, id) DO UPDATE SET at = excluded.at', t, id, w.at);
+  db.run('INSERT INTO outbox (op, txn, t, id, deleted, at) VALUES (?, ?, ?, ?, 1, ?)', w.uid(), w.txn, t, id, w.at);
+}

@@ -4,7 +4,7 @@
 // safety, the role's discount ceiling, credit limits and the client's badges. The rules are the live modules,
 // unchanged; the data worker checks them again where the sale is saved (sale.ts), in one transaction.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X } from 'lucide-react';
+import { Minus, Plus, Trash2, Printer, ShoppingCart, Search, UserRound, Repeat, ClipboardList, X, PauseCircle } from 'lucide-react';
 import { AppError, call, useQuery } from '../../app/client.ts';
 import type { ControlledDetails, PaymentMethod } from '../../data/sale.ts';
 import { toMicro, toMinor, type Minor } from '../../domain/money.ts';
@@ -15,6 +15,7 @@ import { safetyCheck } from '../../rules/clinical.js';
 import { overLimit } from '../../rules/credit.js';
 import { breakdownLabel, receiptVatRows, lineMark } from '../../rules/tax.js';
 import { maxRedeem, checkVoucher } from '../../rules/loyalty.js';
+import { slipCode, asSlipCode } from '../../rules/drafts.js';
 import { SPLIT, payLabel } from '../../rules/tenders.js';
 import { priceSale } from '../../data/pricing.ts';
 import { Badge, Dialog, ExpiryBadge, Notice, PageHead, dateTimeText, qty as q, useAction, useAsk, useCan, useMoney, useSession, useToast } from '../kit.tsx';
@@ -23,6 +24,9 @@ type Product = NonNullable<ReturnType<typeof useTill>['data']>['products'][numbe
 type Customer = NonNullable<ReturnType<typeof useTill>['data']>['customers'][number];
 interface Line { productId: string; name: string; price: number; cost: number; qty: number; max: number; unit: string; rx: boolean; controlled: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string }
 const LOYAL_VISITS = 5; // POS.jsx
+/** A held sale as today's till keeps it (POS.jsx snapshot): its cart lines are today's cart lines */
+interface HeldLine { id: string; name: string; price: number; cost?: number; qty: number; max?: number; rx?: boolean; controlled?: boolean; allowExpired?: boolean; expiredReason?: string; preferBatch?: string }
+interface HeldSnap { id: string; at: string; cart: HeldLine[]; customerId: string; discount: string | number; payment: string; tendered: string; insKey?: string; memberNo?: string; parts?: { key?: string; method: string; amount: string | number }[] }
 const useTill = () => useQuery('till');
 
 export function POS({ wholesale = false }: { wholesale?: boolean }) {
@@ -52,6 +56,10 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
   const cdRef = useRef<ControlledDetails | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const { data: till } = useTill();
+  const mode = wholesale ? 'wholesale' : 'retail';
+  const { data: heldDrafts } = useQuery('held', mode);
+  const held = (heldDrafts ?? []).map((x) => x['data'] as HeldSnap);
+  const [slip, setSlip] = useState<(HeldSnap & { code: string }) | null>(null);
   const products = till?.products ?? [];
   const customers = till?.customers ?? [];
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -93,6 +101,61 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     if (v['customerId'] && v['customerId'] !== (customer?.id ?? 'walk-in')) return toast('warn', `Voucher ${String(v['code'])} is for ${customers.find((c) => c.id === v['customerId'])?.name || 'another client'}: choose that client first`);
     setVoucher(v);
     toast('ok', `Voucher ${String(v['code'])}: ${fmt(Math.min(Number(v['value']) || 0, subtotal - disc))} off`);
+  };
+
+  // ---- sales on hold (POS.jsx): serve the next customer while one is still deciding, then switch back. A held sale is
+  // today's draft record with today's cart lines, so it follows its owner to another device, new app or old.
+  const snapshot = (): HeldSnap => ({
+    id: crypto.randomUUID(), at: new Date().toISOString(),
+    cart: lines.map((l) => ({ id: l.productId, name: l.name, price: l.price, cost: l.cost, qty: l.qty, max: l.max, rx: l.rx, controlled: l.controlled, allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}) })),
+    customerId: customer?.id ?? 'walk-in', discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts: parts.map(({ method: m, amount }) => ({ key: crypto.randomUUID(), method: m, amount })) } : {}),
+  });
+  const loadSale = (x: Partial<HeldSnap>) => {
+    cdRef.current = null;
+    // stock may have moved while the sale was on hold: each line's limit is today's stock
+    setLines((x.cart ?? []).map((l) => {
+      const p = byId.get(l.id);
+      return { productId: l.id, name: l.name, price: Number(l.price) || 0, cost: Number(l.cost) || 0, qty: p ? Math.min(l.qty, Math.max(1, p.stock)) : l.qty, max: p ? p.stock : Number(l.max) || l.qty, unit: p?.unit ?? '', rx: !!(p?.rx ?? l.rx), controlled: !!(p?.controlled ?? l.controlled), allowExpired: !!l.allowExpired, expiredReason: l.expiredReason ?? '', ...(l.preferBatch ? { preferBatch: l.preferBatch } : {}) };
+    }));
+    setCustomerId(x.customerId && x.customerId !== 'walk-in' ? x.customerId : ''); setDiscount(String(x.discount ?? ''));
+    setMethod(methods.some((m) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? String(x.payment) : ''); setTendered(String(x.tendered ?? ''));
+    setParts(x.payment === SPLIT && Array.isArray(x.parts) ? x.parts.filter((p) => methods.some((m) => m.name === p.method)).map((p) => ({ key: p.key || crypto.randomUUID(), method: p.method, amount: String(p.amount ?? '') })) : []);
+    setInsKey(x.insKey ?? ''); setMemberNo(x.memberNo ?? '');
+    setUsePts(0); setVoucher(null); // points and vouchers are taken when the sale is charged, never held
+    setSaleId(crypto.randomUUID());
+  };
+  const changeHeld = async (out: string[], add: HeldSnap[], first = false) => {
+    try { await call('changeHeld', mode, out, add as unknown as Record<string, unknown>[] as never, first); return true; } catch (e) { toast('danger', 'The held sales could not be saved: ' + (e as Error).message); return false; }
+  };
+  const holdSale = async () => {
+    if (s.training) return toast('info', 'Training mode: sales are not held. Turn training off to hold a real sale.');
+    if (!lines.length) return toast('info', 'Nothing to hold: the sale is empty');
+    const snap = snapshot();
+    if (!(await changeHeld([], [snap]))) return;
+    loadSale({}); focusSearch();
+    toast('info', 'Sale on hold. Tap it above the sale to carry on.', { label: 'Print a slip', run: () => setSlip({ ...snap, code: slipCode(snap.id) as string }) });
+  };
+  const resumeSale = async (id: string) => {
+    const x = held.find((h) => h.id === id);
+    if (!x) return;
+    if (!(await changeHeld([id], lines.length ? [snapshot()] : []))) return;
+    loadSale(x); focusSearch();
+  };
+  const openSlip = async (code: string) => {
+    const d = await call('slip', code).catch(() => null);
+    if (!d || String(d['mode'] || 'retail') !== mode) return toast('warn', d ? `Slip ${code} is a ${String(d['mode'])} sale: open it on the ${String(d['mode'])} till` : `No sale on hold here has the slip ${code} (already paid, or held at another branch?)`);
+    if (!(await changeHeld([d.id], lines.length ? [snapshot()] : []))) return;
+    loadSale(d['data'] as HeldSnap); focusSearch();
+    toast('ok', `Slip ${code} opened: ${d['userName'] ? `held by ${String(d['userName'])}, ` : ''}check the items and charge it`);
+  };
+  const heldLabel = (h: HeldSnap) => {
+    const c = customers.find((x) => x.id === h.customerId);
+    return c ? c.name.split(/\s+/)[0]! : h.cart[0]?.name.split(/\s+/).slice(0, 2).join(' ') || 'Sale';
+  };
+  const heldTotal = (h: HeldSnap) => h.cart.reduce((a, l) => a + l.price * l.qty, 0) - (Number(h.discount) || 0);
+  const discardHeld = async (h: HeldSnap) => {
+    if (!(await ask({ title: 'Discard this held sale?', message: `${h.cart.length} item(s) · ${fmt(heldTotal(h))}`, confirmText: 'Discard', danger: true }))) return;
+    await call('discardHeld', h.id, heldLabel(h), fmt(heldTotal(h))).catch((e: Error) => toast('danger', e.message));
   };
 
   const noteMissed = (what: { productId: string | null; name: string }) => {
@@ -170,7 +233,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
       const pct = Number(m[1]); if (!(pct > 0 && pct < 100)) return 'A discount is between 1 and 99%';
       setDiscount(String(Math.round((subtotal * pct) / 100 * 10 ** d) / 10 ** d)); return null;
     }
-    if (t === 'hold') return 'Held sales are not built in the new app yet';
+    if (t === 'hold') { void holdSale(); return null; }
     if (t === 'pay' || t === 'checkout' || t === 'charge') { void checkout(); return null; }
     return 'Not a command. Try +qty 2, -qty 2, qty 2 5, void 2, disc 2 10, disc 10, hold or pay';
   };
@@ -185,6 +248,8 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     if (!till) return void toast('info', 'The medicines are still loading: scan again in a moment');
     const text = find;
     if (text.startsWith('/')) { const err = runCommand(text.slice(1)); if (err) toast('warn', err); else setFind(''); return; }
+    const slipQ = asSlipCode(text) as string;
+    if (slipQ) { setFind(''); void openSlip(slipQ); return; }
     const g = parseGs1(text) as { gtin: string; expiry?: string; batch?: string } | null;
     if (g) { setFind(''); void scanPack(g); return; }
     const exact = products.find((p) => p.barcode && p.barcode === text.trim());
@@ -280,6 +345,7 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
     const on = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'F9' || (e.key === 'Enter' && e.ctrlKey)) { e.preventDefault(); void checkout(); }
+      if (e.altKey && (e.key === 'h' || e.key === 'H')) { e.preventDefault(); void holdSale(); }
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
@@ -312,6 +378,16 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
               {till && !results.length && <li className="muted pad">No medicine matches “{find}”. <button className="ghost sm" onClick={() => { noteMissed({ productId: null, name: find.trim() }); setFind(''); }}>Customer asked for it: note it</button></li>}
             </ul>
           )}
+          <div className="sale-tabs" role="group" aria-label="Sales">
+            <button aria-current="true" className="sale-tab on"><ShoppingCart size={13} aria-hidden />{lines.length ? `Now · ${fmt(total)}` : 'New sale'}</button>
+            {held.map((h) => (
+              <span key={h.id} className="sale-tab-wrap">
+                <button className="sale-tab" title="Carry on with this sale" onClick={() => void resumeSale(h.id)}><PauseCircle size={13} aria-hidden />{heldLabel(h)} · {fmt(heldTotal(h))}</button>
+                <button className="sale-tab-x" aria-label={`Discard held sale ${heldLabel(h)}`} title="Discard this held sale" onClick={() => void discardHeld(h)}><X size={11} /></button>
+              </span>
+            ))}
+            <button className="sale-tab add" disabled={!lines.length} title="Put this sale on hold and start another (Alt+H)" onClick={() => void holdSale()}><Plus size={13} aria-hidden />Hold &amp; new</button>
+          </div>
           <table className="tbl cart">
             <caption className="sr">Basket</caption>
             <thead><tr><th>#</th><th>Medicine</th><th className="num">Price</th><th>Quantity</th><th className="num">Amount</th><th><span className="sr">Remove</span></th></tr></thead>
@@ -438,6 +514,20 @@ export function POS({ wholesale = false }: { wholesale?: boolean }) {
             </div>
             <div className="row-end"><button type="button" className="ghost" onClick={() => setCdForm(null)}>Cancel</button><button className="primary">Record &amp; continue</button></div>
           </form>
+        </Dialog>
+      )}
+      {slip && (
+        <Dialog title={`Sales slip ${slip.code}`} onClose={() => setSlip(null)}>
+          <p className="muted small">The customer takes this slip to any counter at this branch. Typing or scanning {slip.code} in the till's search opens the sale there to charge it. Nothing is charged and no stock is taken until then.</p>
+          <div className="receipt sale-slip" id="receipt">
+            <b>{String(till?.settings['name'] ?? '')}</b>
+            <div className="slip-code">{slip.code}</div>
+            <div className="small">Pay at any counter · {dateTimeText(slip.at)}</div>
+            <table className="tbl compact"><tbody>{slip.cart.map((l) => <tr key={l.id}><td>{l.name}</td><td className="num">× {l.qty}</td><td className="num">{fmt(l.price * l.qty)}</td></tr>)}</tbody></table>
+            <div className="row between"><b>Total</b><b>{fmt(heldTotal(slip))}</b></div>
+            <div className="small">Not a receipt · prepared by {s.user.name}</div>
+          </div>
+          <div className="row-end no-print"><button className="ghost" onClick={() => setSlip(null)}>Close</button><button className="primary" onClick={() => print()}><Printer size={16} aria-hidden /> Print slip</button></div>
         </Dialog>
       )}
       {askNode}

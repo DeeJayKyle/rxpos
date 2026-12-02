@@ -91,7 +91,7 @@ check(/^R-SUN-01-\d{6} recorded/.test(sold), `F9 records the sale with a till re
 await d.waitForSelector('#receipt');
 check((await d.textContent('#receipt')).includes('Amoxicillin 500mg'), 'the receipt lists the medicines');
 await d.screenshot({ path: `${out}/03-pos-receipt.png` });
-await d.getByRole('button', { name: 'New sale' }).click();
+await d.locator('dialog[open]').getByRole('button', { name: 'New sale' }).click();
 check((await d.$$('.cart tbody tr td.muted')).length === 1, 'the basket is empty again');
 await d.fill('.search input', 'loperamide');
 await d.waitForSelector('.results button');
@@ -138,6 +138,20 @@ check((await d.textContent('[aria-label="Split payment"]')).includes('500 still 
 await d.fill('[aria-label="Part 1: amount"]', '2000');
 check((await d.textContent('[aria-label="Split payment"]')).includes('Change: UGX 500'), 'cash over the rest gives change');
 await d.screenshot({ path: `${out}/02d-pos-split.png` });
+// hold the sale (a synced draft, as today), print its slip, and open it again by typing the slip code
+await d.getByRole('button', { name: 'Hold & new' }).click();
+await d.locator('.toast').filter({ hasText: 'Sale on hold' }).getByRole('button', { name: 'Print a slip' }).click();
+const code = (await d.textContent('.slip-code')).trim();
+check(/^S-[2-9A-HJ-NP-Z]{6}$/.test(code), `a held sale prints a slip with its code (${code})`);
+await d.screenshot({ path: `${out}/02e-pos-slip.png` });
+await d.getByRole('button', { name: 'Close', exact: true }).last().click();
+await d.waitForSelector('.sale-tab-wrap');
+check((await d.$$('.cart tbody tr td.muted')).length === 1 && (await d.textContent('.sale-tab-wrap')).includes('Paracetamol 500mg'), 'the held sale waits in its tab and the basket is free');
+await d.fill('.search input', code.toLowerCase());
+await d.press('.search input', 'Enter');
+await d.waitForSelector('input[aria-label="Quantity of Paracetamol 500mg"]');
+await d.waitForSelector('.sale-tab-wrap', { state: 'detached', timeout: 5000 }).catch(() => {});
+check((await d.inputValue('input[aria-label="Quantity of Paracetamol 500mg"]')) === '20' && !(await d.$('.sale-tab-wrap')), 'typing the slip code opens the held sale, as it was');
 await d.getByRole('button', { name: 'Remove Paracetamol 500mg' }).click();
 await d.locator('.methods label', { hasText: 'Cash' }).click();
 // the sale is still there after closing and opening the app (OPFS)
@@ -241,7 +255,7 @@ await d.waitForSelector('.results button');
 await d.press('.search input', 'Enter');
 await d.keyboard.press('F9');
 const practice = (await toast(d, /recorded/)).split(' ')[0];
-await d.getByRole('button', { name: 'New sale' }).click();
+await d.locator('dialog[open]').getByRole('button', { name: 'New sale' }).click();
 await d.screenshot({ path: `${out}/22-training.png` });
 await d.getByRole('button', { name: 'Stop training' }).click();
 await d.waitForSelector('.training', { state: 'detached' });

@@ -21,6 +21,8 @@ import { listRecords, putRecord } from '../src/data/records.ts';
 import { recordSale, SaleRefused, type SaleCtx, type SaleInput } from '../src/data/sale.ts';
 import { balanceOf, receiveStock, saveParty, saveProduct } from '../src/data/ops.ts';
 import { roleOf, api as API, type Env } from '../src/app/api.ts';
+// @ts-ignore
+import { slipCode } from '../../src/drafts.js';
 import { toMicro, type Minor } from '../src/domain/money.ts';
 import { BUILT_IN_ROLES } from '../src/domain/permissions.ts';
 
@@ -210,4 +212,25 @@ test('loyalty: points earned and spent, a voucher used once, all as src/loyalty.
   assert.match(refusal(() => recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 2), voucherCode: 'V-ABC234' }))).message, /^Voucher V-ABC234 was already used \(R-MAI-02-\d{6}\)\. Remove it/);
   // more points than the client has is refused
   refusal(() => recordSale(db, ctx('manager', { settings }), sale({ lines: paraLine(para.id, 40), ...who, usePoints: 500 })));
+});
+
+test("held sales are today's drafts (src/drafts.js): saved, listed for their owner, found by slip, discarded with a tombstone", async () => {
+  const { db, para } = fresh();
+  db.run("INSERT INTO records (t, id, data, updated_at) VALUES ('users', 'u1', ?, '')", JSON.stringify({ id: 'u1', name: 'Fictional Cashier', role: 'cashier' }));
+  db.run("INSERT INTO records (t, id, data, updated_at) VALUES ('users', 'u2', ?, '')", JSON.stringify({ id: 'u2', name: 'Other Cashier', role: 'cashier' }));
+  const env = (u: string) => ({ db, session: { userId: u, branchId: 'main', till: 2, demo: true }, today: () => '2026-12-02', now: () => T0, uid: randomUUID }) as unknown as Env;
+  const snap = { id: 'h1', at: T0, cart: [{ id: para.id, name: 'Paracetamol 500mg', price: 500, cost: 200, qty: 4, max: 100, rx: false, controlled: false }], customerId: 'walk-in', discount: '', payment: 'Cash', tendered: '' };
+  API.changeHeld(env('u1'), 'retail', [], [snap]);
+  const d = listRecords(db, 'drafts')[0]!;
+  assert.deepEqual([d['kind'], d['mode'], d['userId'], d['title'], d['count'], d['total']], ['sale', 'retail', 'u1', 'Paracetamol 500mg', 1, 2000]);
+  assert.deepEqual(await decide({ t: 'drafts', id: d.id, rec: d }, null, 'cashier', canOf('cashier')), { ok: true });
+  assert.equal(API.held(env('u1'), 'retail').length, 1);
+  assert.equal(API.held(env('u2'), 'retail').length, 0, "a cashier sees only their own held sales");
+  assert.equal(API.held(env('u1'), 'wholesale').length, 0);
+  const code = slipCode('h1');
+  assert.equal(API.slip(env('u2'), code.toLowerCase())?.id, 'h1', 'a slip opens at any counter of the branch');
+  API.discardHeld(env('u1'), 'h1', 'Paracetamol', 'UGX 2,000');
+  assert.equal(listRecords(db, 'drafts').length, 0);
+  assert.equal(db.get<{ n: number }>("SELECT COUNT(*) n FROM outbox WHERE t = 'drafts' AND deleted = 1")?.n, 1);
+  assert.equal(listRecords(db, 'audit').find((a) => a['action'] === 'Draft discarded')!['details'], 'Held sale "Paracetamol" (1 items, UGX 2,000)');
 });
