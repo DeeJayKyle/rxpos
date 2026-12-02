@@ -10,6 +10,7 @@
 import { transaction, type Sql } from '../data/sql.ts';
 import { toMicro } from '../domain/money.ts';
 import { APPEND_ONLY } from '../data/schema.ts';
+import { openText, sealText } from '../data/seal.ts';
 
 export const MAX_OPS = 400;
 
@@ -49,7 +50,7 @@ export function nextBatch(db: Sql): OutboxRow[] {
 function toChange(db: Sql, r: OutboxRow): Change {
   if (r.deleted) return { t: r.t, id: r.id, deleted: true, at: r.at, op: r.op };
   const row = db.get<{ data: string }>('SELECT data FROM records WHERE t = ? AND id = ?', r.t, r.id);
-  return { t: r.t, id: r.id, rec: row ? (JSON.parse(row.data) as Record<string, unknown>) : null, at: r.at, op: r.op };
+  return { t: r.t, id: r.id, rec: row ? (JSON.parse(openText(db, row.data)) as Record<string, unknown>) : null, at: r.at, op: r.op };
 }
 
 /** Store one record that came from the cloud (no outbox op: it is already there) */
@@ -63,7 +64,7 @@ function applyRemote(db: Sql, c: Change): boolean {
     return true;
   }
   const rec: Record<string, unknown> = { ...c.rec, id: c.id };
-  const data = JSON.stringify(rec);
+  const data = sealText(db, JSON.stringify(rec));
   const at = String(rec['updatedAt'] ?? c.at);
   if (appendOnly) {
     db.run('INSERT OR IGNORE INTO records (t, id, data, updated_at) VALUES (?, ?, ?, ?)', c.t, c.id, data, at);

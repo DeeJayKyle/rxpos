@@ -4,6 +4,7 @@
 import type { Sql } from './sql.ts';
 import type { Micro } from '../domain/money.ts';
 import { APPEND_ONLY } from './schema.ts';
+import { openText, sealText } from './seal.ts';
 
 export type Rec = { id: string; updatedAt?: string } & Record<string, unknown>;
 
@@ -15,17 +16,17 @@ export interface WriteCtx {
 
 export function getRecord<T extends Rec = Rec>(db: Sql, t: string, id: string): T | undefined {
   const row = db.get<{ data: string }>('SELECT data FROM records WHERE t = ? AND id = ?', t, id);
-  return row ? (JSON.parse(row.data) as T) : undefined;
+  return row ? (JSON.parse(openText(db, row.data)) as T) : undefined;
 }
 
 export function listRecords<T extends Rec = Rec>(db: Sql, t: string): T[] {
-  return db.all<{ data: string }>('SELECT data FROM records WHERE t = ?', t).map((r) => JSON.parse(r.data) as T);
+  return db.all<{ data: string }>('SELECT data FROM records WHERE t = ?', t).map((r) => JSON.parse(openText(db, r.data)) as T);
 }
 
 /** Insert or replace a record and queue it for the cloud */
 export function putRecord(db: Sql, w: WriteCtx, t: string, rec: Rec): Rec {
   const stored = { ...rec, updatedAt: w.at };
-  const data = JSON.stringify(stored);
+  const data = sealText(db, JSON.stringify(stored));
   if ((APPEND_ONLY as readonly string[]).includes(t)) {
     db.run('INSERT INTO records (t, id, data, updated_at) VALUES (?, ?, ?, ?)', t, rec.id, data, w.at);
   } else {

@@ -123,3 +123,28 @@ forever instead of saying so. Query errors are now logged, so the browser check'
 
 Not yet tested: search speed on the 51k-record set (A1), crash injection during a sale (A3), two devices returning
 the same sale offline (A15), training mode, backup and restore, the Windows and Android builds.
+
+## 2 Dec 2026: training mode, backups, migration rehearsal, encryption at rest, more pages
+
+| Run | Result |
+|---|---|
+| `npm test` | **69 of 69 pass** |
+| `npm run typecheck` | clean |
+| `npm run test:browser` (60 checks) | **all pass** |
+
+- **Training mode** opens a separate practice database (its own file), wiped when training stops. Browser check: a
+  sale made in training is not in the pharmacy's sales afterwards (same count before and after).
+- **Backups**: the whole pharmacy in the live app's own backup format, sealed with a passphrase (AES-GCM-256,
+  PBKDF2-SHA-256 310,000 rounds). Nothing readable in the file; a wrong passphrase is refused. Restore goes only onto
+  an empty device, in one transaction, and checks itself; an incomplete file stores nothing.
+- **Migration rehearsal** (synthetic): a live-format backup of 50,306 records (2,000 medicines, 22,000 sales,
+  24,000 movements, insurance claims, prescriptions) restored in 0.8 s; every table kept, including ones the new app
+  does not show yet; stock per batch equal to the live sum of movements to the micro-unit; insured sales keep their
+  insurance; two bad rows named in the report, not hidden.
+- **Encryption at rest**: see ADR-0002. Reading is cached per key by sealed text, so pages stay fast (demo made and
+  opened in 1.8 s in Chromium).
+- **More pages**: Medicine List with add and edit, Quick Edit, Reorder & Dead Stock, Debtors and Creditors with
+  payments (more than is owed is refused), Settings. Browser-checked with axe.
+
+Not yet tested: Windows and Android builds and their key guards, a test cloud wired into the app, search speed on
+the 51k set in the browser, crash injection during a sale, two devices returning one sale offline.

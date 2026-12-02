@@ -220,7 +220,7 @@ export const api = {
     return listRecords(env.db, 'customers').filter((x) => x.id !== 'walk-in' && !x['deleted']).map((x) => {
       const mine = sales.filter((s) => s['customerId'] === x.id);
       return { id: x.id, name: String(x['name']), phone: String(x['phone'] ?? ''), allergies: String(x['allergies'] ?? ''),
-        spent: mine.reduce((a, s) => a + num(s['total']), 0), owed: mine.reduce((a, s) => a + num(s['total']) - num(s['paid']), 0), visits: mine.filter(isSale).length,
+        spent: mine.reduce((a, s) => a + num(s['total']), 0), owed: ops.balanceOf(env.db, 'customer', x.id, num(settingsOf(env.db)['decimals'])) / 10 ** num(settingsOf(env.db)['decimals']), visits: mine.filter(isSale).length,
         last: mine.map((s) => String(s['date'])).sort().at(-1) ?? '' };
     }).sort((a, b) => a.name.localeCompare(b.name));
   },
@@ -230,7 +230,7 @@ export const api = {
     return listRecords(env.db, 'suppliers').filter((x) => !x['deleted']).map((x) => {
       const mine = purchases.filter((p) => p['supplierId'] === x.id);
       return { id: x.id, name: String(x['name']), phone: String(x['phone'] ?? ''), deliveries: mine.length,
-        bought: mine.reduce((a, p) => a + num(p['total']), 0), owed: mine.reduce((a, p) => a + num(p['total']) - num(p['paid']), 0) };
+        bought: mine.reduce((a, p) => a + num(p['total']), 0), owed: ops.balanceOf(env.db, 'supplier', x.id, num(settingsOf(env.db)['decimals'])) / 10 ** num(settingsOf(env.db)['decimals']) };
     }).sort((a, b) => a.name.localeCompare(b.name));
   },
   purchases(env: Env) {
@@ -296,6 +296,22 @@ export const api = {
   addExpense: (env: Env, e: Parameters<typeof ops.addExpense>[2]) => ops.addExpense(env.db, ctxOf(env), e),
   saveProduct: (env: Env, p: ops.ProductInput) => ops.saveProduct(env.db, ctxOf(env), p),
   saveParty: (env: Env, t: 'customers' | 'suppliers', p: Parameters<typeof ops.saveParty>[3]) => ops.saveParty(env.db, ctxOf(env), t, p),
+  reorder(env: Env, coverDays = 30) {
+    const c = ctxOf(env);
+    const since = new Date(Date.parse(c.today + 'T00:00:00Z') - 30 * 864e5).toISOString();
+    const sold = new Map<string, number>();
+    for (const r of env.db.all<{ product_id: string; q: number }>("SELECT product_id, -SUM(qty_micro) AS q FROM stock_ledger WHERE branch_id = ? AND type = 'Sale' AND at >= ? GROUP BY product_id", c.branchId, since)) sold.set(r.product_id, Number(r.q) / 1e6);
+    const lastSale = new Map(env.db.all<{ product_id: string; at: string }>("SELECT product_id, MAX(at) AS at FROM stock_ledger WHERE branch_id = ? AND type = 'Sale' GROUP BY product_id", c.branchId).map((r) => [r.product_id, r.at]));
+    return api.inventory(env).map((p) => {
+      const perDay = (sold.get(p.id) ?? 0) / 30;
+      const daysLeft = perDay > 0 ? Math.floor(Math.max(0, p.stock) / perDay) : null;
+      const suggest = Math.max(0, Math.ceil(perDay * coverDays - Math.max(0, p.stock)));
+      return { id: p.id, name: p.name, stock: p.stock, reorder: p.reorder, perDay: Math.round(perDay * 10) / 10, daysLeft, suggest, cost: p.cost, lastSale: lastSale.get(p.id) ?? '' };
+    });
+  },
+  settings(env: Env) { ctxOf(env); return settingsOf(env.db); },
+  recordPayment: (env: Env, p: Parameters<typeof ops.recordPayment>[2]) => ops.recordPayment(env.db, ctxOf(env), p),
+  saveSettings: (env: Env, s: Parameters<typeof ops.saveSettings>[2]) => ops.saveSettings(env.db, ctxOf(env), s),
   /** The whole pharmacy, sealed with a passphrase: the file's text and its name */
   async backup(env: Env, passphrase: string) {
     const c = ctxOf(env);
@@ -317,4 +333,4 @@ export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['recordPayment', 'saveSettings', 'backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];

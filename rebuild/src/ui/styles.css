@@ -272,3 +272,8 @@ a { color: var(--primary-text, var(--primary)); }
   #receipt { position: absolute; left: 0; top: 0; width: 80mm; border: 0; }
   .no-print { display: none; }
 }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.check-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.check-row input { min-height: 0; width: 18px; height: 18px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }

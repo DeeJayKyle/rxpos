@@ -13,6 +13,7 @@ import { Dashboard } from './pages/Dashboard.tsx';
 import { POS } from './pages/POS.tsx';
 import { Sales } from './pages/Sales.tsx';
 import { AddStock, Expiry, Inventory, StockCard, StockCount } from './pages/Stock.tsx';
+import { Balances, Medicines, QuickEdit, Reorder, Settings } from './pages/Extra.tsx';
 import { Audit, Customers, Device, Expenses, Purchases, Reports, Shifts, Suppliers } from './pages/More.tsx';
 
 const useHashPath = () => {
@@ -105,7 +106,13 @@ function Shell({ session, durable, theme, onSession, onOut, onReset }: { session
     case '/pos': page = <POS key="retail" />; break;
     case '/pos/wholesale': page = <POS key="wholesale" wholesale />; break;
     case '/sales': page = <Sales {...(params.get('id') ? { openId: params.get('id')! } : {})} />; break;
-    case '/inventory': case '/medicines': page = <Inventory go={go} />; break;
+    case '/inventory': page = <Inventory go={go} />; break;
+    case '/medicines': page = <Medicines />; break;
+    case '/quick-edit': page = <QuickEdit />; break;
+    case '/reorder': page = <Reorder />; break;
+    case '/debtors': page = <Balances key="c" kind="customer" />; break;
+    case '/creditors': page = <Balances key="s" kind="supplier" />; break;
+    case '/settings': page = <Settings />; break;
     case '/stock-card': page = <StockCard go={go} {...(params.get('id') ? { id: params.get('id')! } : {})} />; break;
     case '/add-stock': page = <AddStock />; break;
     case '/expiry': page = <Expiry />; break;

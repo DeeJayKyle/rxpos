@@ -4,6 +4,8 @@
 /// <reference lib="webworker" />
 import { openWasmSqlite } from '../data/wasm-sqlite.ts';
 import { migrate } from '../data/schema.ts';
+import { browserGuard, deviceKey } from '../data/devicekey.ts';
+import { makeCodec, useCodec } from '../data/seal.ts';
 import type { Sql } from '../data/sql.ts';
 import { api, COMMANDS, type Env, type Method } from './api.ts';
 import { DEMO_NOW, DEMO_TODAY, DEMO_STAFF, isDemo, seedDemo } from './demo.ts';
@@ -25,6 +27,8 @@ async function boot(mode: 'demo' | 'training'): Promise<{ durable: boolean; demo
   if (mode === 'training') { opened.drop(); opened = await openWasmSqlite(file); }
   db = opened.db; durable = opened.durable; drop = opened.drop; training = mode === 'training';
   migrate(db);
+  // every record is sealed with this device's key before anything is read or written
+  useCodec(db, makeCodec(await deviceKey(db, await browserGuard())));
   if (!isDemo(db)) seedDemo(db);
   // the demo runs on its own fixed day; time moves on a second per action so the order of events is kept
   let tick = 0;

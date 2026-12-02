@@ -16,6 +16,7 @@ import { transaction, type Sql } from './sql.ts';
 import { listRecords, type Rec } from './records.ts';
 import { migrate, SCHEMA_VERSION } from './schema.ts';
 import { toMicro } from '../domain/money.ts';
+import { sealText } from './seal.ts';
 
 export const BACKUP_FORMAT = 'rxpos-backup';
 
@@ -59,7 +60,7 @@ export function restoreBackup(db: Sql, file: BackupFile): RestoreReport {
 
   transaction(db, () => {
     const put = (t: string, r: Rec) => {
-      db.run('INSERT INTO records (t, id, data, updated_at) VALUES (?, ?, ?, ?)', t, r.id, JSON.stringify(r), String(r.updatedAt ?? r['date'] ?? ''));
+      db.run('INSERT INTO records (t, id, data, updated_at) VALUES (?, ?, ?, ?)', t, r.id, sealText(db, JSON.stringify(r)), String(r.updatedAt ?? r['date'] ?? ''));
       counts[t] = (counts[t] ?? 0) + 1;
     };
     if (file.settings && typeof file.settings === 'object') put('settings', { ...(file.settings as Rec), id: 'main' });

@@ -317,3 +317,48 @@ export function addExpense(db: Sql, ctx: Ctx, e: { date: string; category: strin
     return rec;
   });
 }
+
+// ---------------------------------------------------------------- debts, settings
+
+/** What a client owes (credit sales less what they paid, less payments) or what the pharmacy owes a supplier */
+export function balanceOf(db: Sql, kind: 'customer' | 'supplier', partyId: string, decimals: number): Minor {
+  let owed = 0;
+  if (kind === 'customer') {
+    for (const s of listRecords(db, 'sales')) if (s['customerId'] === partyId && s['status'] !== 'refunded' && !s['deleted']) owed += minor(s['total'], decimals) - minor(s['paid'] ?? s['total'], decimals);
+  } else {
+    for (const p of listRecords(db, 'purchases')) if (p['supplierId'] === partyId && !p['deleted']) owed += minor(p['total'], decimals) - minor(p['paid'] ?? p['total'], decimals);
+  }
+  for (const p of listRecords(db, 'payments')) if (p['kind'] === kind && p['partyId'] === partyId && !p['deleted']) owed -= minor(p['amount'], decimals);
+  return owed as Minor;
+}
+
+/** A client paying off what they owe, or the pharmacy paying a supplier (the live app's `payments` record) */
+export function recordPayment(db: Sql, ctx: Ctx, p: { kind: 'customer' | 'supplier'; partyId: string; amount: Minor; method: 'Cash' | 'Mobile Money' | 'Bank' | 'Card'; date: string; note?: string }): Rec {
+  need(ctx, 'finance', p.kind === 'customer' ? 'customers' : 'suppliers');
+  if (!(p.amount > 0)) throw new Refused('A payment is more than 0.');
+  return transaction(db, () => {
+    const owed = balanceOf(db, p.kind, p.partyId, ctx.decimals);
+    if (p.amount > owed) throw new Refused(`Only ${toMajorText(Math.max(0, owed) as Minor, ctx.decimals)} is owed: check the amount.`);
+    const party = getRecord(db, p.kind === 'customer' ? 'customers' : 'suppliers', p.partyId);
+    const w = writer(ctx);
+    const rec = putRecord(db, w, 'payments', { id: ctx.uid(), date: p.date, amount: major(p.amount, ctx.decimals), method: p.method, bankId: p.method === 'Cash' ? 'cash-drawer' : '', note: p.note ?? '', kind: p.kind, partyId: p.partyId, by: ctx.user.name, branchId: ctx.branchId });
+    audit(db, w, ctx, p.kind === 'customer' ? 'Payment received' : 'Supplier paid', `${String(party?.['name'] ?? p.partyId)}: ${toMajorText(p.amount, ctx.decimals)} (${p.method})`);
+    return rec;
+  });
+}
+
+export const SETTINGS_FIELDS = ['name', 'address', 'phone', 'license', 'tin', 'receiptFooter', 'taxRate', 'taxInclusive', 'expiryWarnDays'] as const;
+/** The pharmacy's details and receipt text (settings.manage). Other settings are kept as they are. */
+export function saveSettings(db: Sql, ctx: Ctx, changes: Partial<Record<(typeof SETTINGS_FIELDS)[number], string | number | boolean>>): Rec {
+  need(ctx, 'settings.manage');
+  if (changes.name !== undefined && !String(changes.name).trim()) throw new Refused('The pharmacy needs a name.');
+  if (changes.taxRate !== undefined && !(Number(changes.taxRate) >= 0 && Number(changes.taxRate) <= 100)) throw new Refused('VAT is between 0 and 100 %.');
+  return transaction(db, () => {
+    const old = getRecord(db, 'settings', 'main') ?? { id: 'main' };
+    const pick = Object.fromEntries(Object.entries(changes).filter(([k]) => (SETTINGS_FIELDS as readonly string[]).includes(k)));
+    const w = writer(ctx);
+    const rec = putRecord(db, w, 'settings', { ...old, ...pick, id: 'main' });
+    audit(db, w, ctx, 'Settings changed', Object.keys(pick).join(', '));
+    return rec;
+  });
+}

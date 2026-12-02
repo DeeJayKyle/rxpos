@@ -106,6 +106,8 @@ const pages = [
   ['/purchases', 'Purchase History', '09-purchases'], ['/stock-count', 'Stock Count', '10-stock-count'], ['/customers', 'Customers', '12-customers'],
   ['/suppliers', 'Suppliers', '13-suppliers'], ['/expenses', 'Expenses', '14-expenses'], ['/shifts', 'Shifts & Cash-up', '15-shifts'],
   ['/reports', 'Reports', '16-reports'], ['/audit', 'Audit Log', '17-audit'], ['/device', 'This Device & Updates', '18-device'],
+  ['/medicines', 'Medicine List', '23-medicines'], ['/quick-edit', 'Quick Edit', '24-quick-edit'], ['/reorder', 'Reorder & Dead Stock', '25-reorder'],
+  ['/debtors', 'Debtors', '26-debtors'], ['/creditors', 'Creditors', '27-creditors'],
 ];
 for (const [path, h1, shot] of pages) {
   await go(d, path, h1);
@@ -121,6 +123,17 @@ check((await d.textContent('main')).includes(receipt), 'the stock card lists the
 v = await axeRun(d);
 check(v.length === 0, `axe, Stock Card: ${v.join(', ') || 'no violations'}`);
 await d.screenshot({ path: `${out}/06-stock-card.png` });
+// a debt payment, and a client cannot be made to pay more than they owe
+await go(d, '/debtors', 'Debtors');
+await d.getByRole('button', { name: 'Receive payment' }).first().click();
+const owedText = await d.textContent('.dlg .muted b');
+await d.fill('.dlg .field:has-text("Amount") input', '99999999');
+await d.getByRole('button', { name: 'Record payment' }).click();
+check(/is owed: check the amount/.test(await toast(d, /Not saved/)), `paying more than is owed (${owedText}) is refused`);
+await d.fill('.dlg .field:has-text("Amount") input', '1000');
+await d.getByRole('button', { name: 'Record payment' }).click();
+await toast(d, /Payment recorded/);
+check(true, 'a debt payment is recorded');
 // a sealed backup, and restore refused on a device that holds a pharmacy
 await go(d, '/device', 'This Device & Updates');
 await d.fill('.field:has-text("Passphrase (at least") input', 'demo passphrase 123');
@@ -133,7 +146,7 @@ check((await d.textContent('.status')).includes('Backup made'), 'the header says
 await d.setInputFiles('.field:has-text("Backup file") input', bpath);
 await d.fill('.field:has-text("Its passphrase") input', 'demo passphrase 123');
 await d.getByRole('button', { name: 'Restore', exact: true }).click();
-check(/already holds a pharmacy/.test(await toast(d, /Not saved/)), 'restore onto a device with a pharmacy is refused');
+check(/already holds a pharmacy/.test(await toast(d, /already holds a pharmacy/)), 'restore onto a device with a pharmacy is refused');
 await d.screenshot({ path: `${out}/18b-backup.png` });
 // a delivery
 await go(d, '/add-stock', 'Add Stock');

@@ -6,7 +6,7 @@
 import type { Sql } from '../data/sql.ts';
 import { transaction } from '../data/sql.ts';
 import { migrate } from '../data/schema.ts';
-import { getRecord, putRecord, type WriteCtx } from '../data/records.ts';
+import { getRecord, listRecords, putRecord, type WriteCtx } from '../data/records.ts';
 import { recordSale, type SaleCtx, type SaleLine, type PaymentMethod } from '../data/sale.ts';
 import * as ops from '../data/ops.ts';
 import { BUILT_IN_ROLES } from '../domain/permissions.ts';
@@ -178,9 +178,9 @@ export function seedDemo(db: Sql, seed = 7): void {
 
     // a damaged item, a counted shelf, a return, and today's open shift for the cashier
     const para = products[0]!;
-    const paraBatch = db.get<{ id: string }>("SELECT id FROM records WHERE t = 'batches' AND json_extract(data, '$.productId') = ? ORDER BY json_extract(data, '$.expiry') LIMIT 1", para.id)!.id;
+    const paraBatch = listRecords(db, 'batches').filter((b) => b['productId'] === para.id).sort((a, b) => String(a['expiry']).localeCompare(String(b['expiry'])))[0]!.id;
     ops.adjustStock(db, ctxAt(manager, `${addDays(DEMO_TODAY, -6)}T10:00:00.000Z`), { productId: para.id, batchId: paraBatch, qty: toMicro(-20), reason: 'Damaged', note: 'Wet carton' });
-    const someSale = db.get<{ id: string }>("SELECT id FROM records WHERE t = 'sales' AND json_extract(data, '$.payment') = 'Cash' AND substr(json_extract(data, '$.date'), 1, 10) = ? LIMIT 1", addDays(DEMO_TODAY, -1))!;
+    const someSale = listRecords(db, 'sales').filter((s) => s['payment'] === 'Cash' && String(s['date']).slice(0, 10) === addDays(DEMO_TODAY, -1)).sort((a, b) => a.id.localeCompare(b.id))[0]!;
     ops.returnSale(db, ctxAt(DEMO_STAFF[2], `${DEMO_TODAY}T08:15:00.000Z`), someSale.id, [{ line: 0, qty: toMicro(1) }], 'Client brought back an unopened pack');
     ops.openShift(db, ctxAt(DEMO_STAFF[4], `${DEMO_TODAY}T06:55:00.000Z`), 50000 as Minor);
   });

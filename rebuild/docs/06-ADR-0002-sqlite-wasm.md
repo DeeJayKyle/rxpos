@@ -18,6 +18,11 @@ and `test/adapters.test.ts` runs the same sale on both.
 - One code path for every business action on every platform; the screen never waits on storage.
 - The CSP allows `'wasm-unsafe-eval'` and `worker-src 'self'`.
 - Where OPFS is missing the app opens in memory and says "Not kept: memory only" in the header.
-- **Open:** encryption at rest. OPFS files are private to the app but not encrypted. Before any real pharmacy's data
-  is stored, sensitive fields need sealing with a key kept by the platform (Windows DPAPI, Android Keystore). This
-  blocks a release; it does not block building on synthetic data.
+- **Encryption at rest (added 2 Dec 2026, owner approved the library):** every record's contents are sealed with
+  AES-256-GCM (@noble/ciphers 1.3.0, synchronous, so inside the action's transaction) under a random per-device key
+  (src/data/seal.ts). The key is stored only wrapped (src/data/devicekey.ts): today by a non-extractable browser key
+  in IndexedDB, as the live app does. Readable in the file: table names, random ids, the stock ledger's product ids
+  and quantities, the outbox. Tested: no name, medicine, price or patient detail is in the database file; another
+  key or a changed record is refused; a lost key never starts a fresh pharmacy.
+- **Still open, blocks a release:** wrapping the key with Windows DPAPI (Electron safeStorage) and the Android
+  Keystore, which come with the Windows and Android builds.
