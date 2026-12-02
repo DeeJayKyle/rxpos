@@ -57,6 +57,19 @@ const MIGRATIONS: readonly string[] = [
   CREATE TRIGGER records_append_only_delete BEFORE DELETE ON records WHEN old.t IN (${appendOnlyList})
     BEGIN SELECT RAISE(ABORT, 'append-only table'); END;
   `,
+  // 2: changes the cloud refused (kept for a person to review, never dropped: sync protocol 2 refusedKeys)
+  `
+  CREATE TABLE sync_rejected (
+    op TEXT PRIMARY KEY,
+    txn TEXT NOT NULL,
+    t TEXT NOT NULL,
+    id TEXT NOT NULL,
+    deleted INTEGER NOT NULL DEFAULT 0,
+    data TEXT,
+    at TEXT NOT NULL,
+    refused_at TEXT NOT NULL
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

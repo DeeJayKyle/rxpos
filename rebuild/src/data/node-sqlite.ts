@@ -10,8 +10,9 @@ export function openNodeSqlite(path = ':memory:'): Sql {
   return {
     exec: (sql) => db.exec(sql),
     run: (sql, ...p: SqlValue[]) => ({ changes: Number(db.prepare(sql).run(...p).changes) }),
-    get: <T>(sql: string, ...p: SqlValue[]) => db.prepare(sql).get(...p) as T | undefined,
-    all: <T>(sql: string, ...p: SqlValue[]) => db.prepare(sql).all(...p) as T[],
+    // rows as plain objects (node:sqlite returns null-prototype ones)
+    get: <T>(sql: string, ...p: SqlValue[]) => { const r = db.prepare(sql).get(...p); return (r ? { ...r } : undefined) as T | undefined; },
+    all: <T>(sql: string, ...p: SqlValue[]) => db.prepare(sql).all(...p).map((r) => ({ ...r })) as T[],
     close: () => db.close(),
   };
 }
