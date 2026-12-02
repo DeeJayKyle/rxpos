@@ -72,7 +72,7 @@ self.onmessage = async (e: MessageEvent<Request>) => {
       if (!env) throw new Error('The database is not open yet.');
       const fn = api[method as Method] as (env: Env, ...a: unknown[]) => unknown;
       if (typeof fn !== 'function') throw new Error(`Unknown request: ${method}`);
-      result = fn(env, ...args);
+      result = await fn(env, ...args);
     }
     reply({ id, ok: true, result });
     if ((COMMANDS as readonly string[]).includes(method) || ['signIn', 'switchBranch', 'resetDemo', 'setTraining'].includes(method)) reply({ id: 0, changed: true });

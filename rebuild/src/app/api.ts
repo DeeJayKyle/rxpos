@@ -12,6 +12,8 @@ import * as ops from '../data/ops.ts';
 import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
 import { daysBetween, expiryLevel } from '../domain/stock.ts';
 import { rateBp, type Micro, type Minor } from '../domain/money.ts';
+import { makeBackup, openBackup, restoreBackup, sealBackup } from '../data/backup.ts';
+import { can } from '../domain/permissions.ts';
 
 export interface Session { userId: string; branchId: string; till: number; demo: boolean; training?: boolean }
 
@@ -294,13 +296,25 @@ export const api = {
   addExpense: (env: Env, e: Parameters<typeof ops.addExpense>[2]) => ops.addExpense(env.db, ctxOf(env), e),
   saveProduct: (env: Env, p: ops.ProductInput) => ops.saveProduct(env.db, ctxOf(env), p),
   saveParty: (env: Env, t: 'customers' | 'suppliers', p: Parameters<typeof ops.saveParty>[3]) => ops.saveParty(env.db, ctxOf(env), t, p),
+  /** The whole pharmacy, sealed with a passphrase: the file's text and its name */
+  async backup(env: Env, passphrase: string) {
+    const c = ctxOf(env);
+    if (!can(c.user.role, 'reports') && !can(c.user.role, 'settings.manage')) throw new ops.Refused(`${c.user.name} may not take a copy of the whole pharmacy.`);
+    const sealed = await sealBackup(makeBackup(env.db, c.now), passphrase);
+    env.db.run("INSERT INTO kv (key, value) VALUES ('backup:last', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", c.now);
+    return { name: `rxpos-backup-${c.today}.rxbackup`, text: JSON.stringify(sealed) };
+  },
+  /** Restore a backup file onto this device: only an empty one (restoreBackup refuses otherwise) */
+  async restore(env: Env, text: string, passphrase?: string) {
+    return restoreBackup(env.db, await openBackup(text, passphrase));
+  },
 };
 
 export type Api = typeof api;
 export type Method = keyof Api;
 /** What a method returns to the screen */
-export type Result<M extends Method> = ReturnType<Api[M]>;
+export type Result<M extends Method> = Awaited<ReturnType<Api[M]>>;
 /** A method's arguments after the environment */
 export type Args<M extends Method> = Api[M] extends (env: Env, ...a: infer A) => unknown ? A : never;
 /** Commands change data: the worker tells every screen to read again after one */
-export const COMMANDS: readonly Method[] = ['sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];
+export const COMMANDS: readonly Method[] = ['backup', 'restore', 'sell', 'receive', 'adjust', 'count', 'returnSale', 'openShift', 'closeShift', 'addExpense', 'saveProduct', 'saveParty'];

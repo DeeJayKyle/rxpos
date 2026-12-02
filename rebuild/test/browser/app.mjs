@@ -121,6 +121,20 @@ check((await d.textContent('main')).includes(receipt), 'the stock card lists the
 v = await axeRun(d);
 check(v.length === 0, `axe, Stock Card: ${v.join(', ') || 'no violations'}`);
 await d.screenshot({ path: `${out}/06-stock-card.png` });
+// a sealed backup, and restore refused on a device that holds a pharmacy
+await go(d, '/device', 'This Device & Updates');
+await d.fill('.field:has-text("Passphrase (at least") input', 'demo passphrase 123');
+const [dl] = await Promise.all([d.waitForEvent('download'), d.getByRole('button', { name: 'Download a sealed backup' }).click()]);
+const { readFileSync: rf } = await import('node:fs');
+const bpath = await dl.path();
+const btext = rf(bpath, 'utf8');
+check(btext.includes('rxpos-backup-sealed') && !btext.includes('Paracetamol'), `the backup file (${dl.suggestedFilename()}, ${Math.round(btext.length / 1024)} kB) is sealed`);
+check((await d.textContent('.status')).includes('Backup made'), 'the header says a backup was made');
+await d.setInputFiles('.field:has-text("Backup file") input', bpath);
+await d.fill('.field:has-text("Its passphrase") input', 'demo passphrase 123');
+await d.getByRole('button', { name: 'Restore', exact: true }).click();
+check(/already holds a pharmacy/.test(await toast(d, /Not saved/)), 'restore onto a device with a pharmacy is refused');
+await d.screenshot({ path: `${out}/18b-backup.png` });
 // a delivery
 await go(d, '/add-stock', 'Add Stock');
 await d.selectOption('main .field:has-text("Supplier") select', { index: 1 });

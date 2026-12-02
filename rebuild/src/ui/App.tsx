@@ -161,7 +161,8 @@ function Shell({ session, durable, theme, onSession, onOut, onReset }: { session
             {session.demo
               ? <span className="chip info"><CloudOff size={15} aria-hidden /> Demo · not connected{st?.waiting ? ` · ${st.waiting} unsent` : ''}</span>
               : <span className="chip warn"><CloudOff size={15} aria-hidden /> Offline · {st?.waiting ?? 0} waiting</span>}
-            <span className={'chip ' + (durable ? 'plain' : 'warn') + ' hide-sm'}><HardDriveDownload size={15} aria-hidden /> {durable ? 'Saved on this device' : 'Not kept: memory only'}</span>
+            {!durable && <span className="chip warn"><HardDriveDownload size={15} aria-hidden /> Not kept: memory only</span>}
+            <span className={'chip hide-sm ' + (st?.lastBackup ? 'plain' : 'warn')}><HardDriveDownload size={15} aria-hidden /> {st?.lastBackup ? 'Backup made' : 'No backup yet'}</span>
             <span className="chip plain"><CircleUser size={15} aria-hidden /> {session.user.name} · {session.user.roleName}</span>
             <button className="icon-btn" onClick={() => theme.setMode(theme.mode === 'light' ? 'dark' : 'light')} aria-label={theme.mode === 'light' ? 'Dark mode' : 'Light mode'}>
               {theme.mode === 'light' ? <Moon size={18} /> : <Sun size={18} />}

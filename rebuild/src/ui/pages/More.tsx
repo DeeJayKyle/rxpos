@@ -248,6 +248,7 @@ export function Device({ durable, onReset }: { durable: boolean; onReset: () => 
         <table className="tbl compact"><thead><tr><th>What</th><th>Record</th><th>Made</th><th>Refused</th></tr></thead>
           <tbody>{refused.map((r) => <tr key={r.op}><td>{r.t}{r.deleted ? ' (delete)' : ''}</td><td>{r.id}</td><td>{dateTimeText(r.at)}</td><td>{dateTimeText(r.refused_at)}</td></tr>)}</tbody></table>
       ) : <p className="muted">None.</p>}
+      <BackupPanel lastBackup={st?.lastBackup ?? null} />
       {s.demo && (
         <>
           <h3>Demo pharmacy</h3>
@@ -255,6 +256,50 @@ export function Device({ durable, onReset }: { durable: boolean; onReset: () => 
           <button className="ghost" onClick={onReset}>Start the demo again</button>
         </>
       )}
+    </>
+  );
+}
+
+function BackupPanel({ lastBackup }: { lastBackup: string | null }) {
+  const can = useCan();
+  const [phrase, setPhrase] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [rphrase, setRphrase] = useState('');
+  const { run, busy } = useAction();
+  const download = async () => {
+    const r = await run(() => call('backup', phrase), () => 'Backup made: keep the file and its passphrase apart');
+    if (!r) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([r.text], { type: 'application/json' }));
+    a.download = r.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setPhrase('');
+  };
+  const restore = async () => {
+    if (!file) return;
+    const text = await file.text();
+    await run(() => call('restore', text, rphrase || undefined), (r) => `Restored ${r.records} records`);
+  };
+  return (
+    <>
+      <h3>Backup</h3>
+      <div className="panel form narrow">
+        <p className="muted">{lastBackup ? `Last backup from this device: ${dateTimeText(lastBackup)}.` : 'No backup made on this device yet.'} The file holds the whole pharmacy and is sealed with your passphrase: without it nobody can read the file, including you.</p>
+        {can('reports', 'settings.manage') ? (
+          <>
+            <label className="field"><span>Passphrase (at least 10 characters)</span><input type="password" autoComplete="new-password" value={phrase} onChange={(e) => setPhrase(e.target.value)} /></label>
+            <button className="primary" disabled={busy || phrase.length < 10} onClick={() => void download()}>Download a sealed backup</button>
+          </>
+        ) : <p>Ask a manager to take a backup.</p>}
+      </div>
+      <h3>Restore</h3>
+      <div className="panel form narrow">
+        <p className="muted">A backup is restored only onto an empty device, so two pharmacies are never mixed. A backup from the current RxPOS app can be read too.</p>
+        <label className="field"><span>Backup file</span><input type="file" accept=".rxbackup,.json,application/json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
+        <label className="field"><span>Its passphrase (if it is sealed)</span><input type="password" autoComplete="off" value={rphrase} onChange={(e) => setRphrase(e.target.value)} /></label>
+        <button className="ghost" disabled={busy || !file} onClick={() => void restore()}>Restore</button>
+      </div>
     </>
   );
 }
