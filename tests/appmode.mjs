@@ -29,6 +29,7 @@ export async function asDesktopApp(page, base) {
   if (process.env.RXPOS_ENGINE) {
     page.on('pageerror', (e) => console.error('page error:', e.message));
     page.on('console', (m) => m.type() === 'error' && console.error('page console:', m.text().slice(0, 400)));
+    page.on('load', () => setTimeout(() => page.evaluate(() => document.body?.innerText.replace(/\s+/g, ' ').slice(0, 300)).then((t) => console.error('page shows (2.5 s after load):', t), () => {}), 2500));
   }
   await page.setRequestInterception(true);
   if (process.env.APPMODE_DEBUG) {
