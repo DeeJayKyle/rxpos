@@ -1,0 +1,127 @@
+/* Clinic: the look of the rebuild's screens (the owner's choice, 3 Dec 2026): a dark, flat menu with small uppercase
+   group names and a teal pill for the open page, a plain white top bar, white cards with thin borders on the theme's
+   page colour, big teal page titles, tables with a quiet tinted heading, and one solid teal figure card on the
+   dashboard. Every page, tab, menu and feature stays as it is; only how surfaces look changes. Colours come from the
+   theme (light and dark), so contrast is the theme's own. Loaded last; screen only (receipts print as before).
+   It overrides the glossy, two-colour and gradient layers, hence the !important on the properties they set. */
+@media screen {
+  :root[data-surface='clinic'] {
+    --r-card: 16px; --radius: 16px;
+    --clinic-side: color-mix(in srgb, var(--sidebar) 40%, #061616);
+    --clinic-side-2: color-mix(in srgb, var(--sidebar) 30%, #071a1a);
+    --clinic-head: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  }
+  :root[data-surface='clinic'][data-theme='dark'] { --clinic-side: color-mix(in srgb, var(--sidebar) 75%, #000); --clinic-side-2: color-mix(in srgb, var(--sidebar) 88%, #000); --clinic-head: color-mix(in srgb, var(--primary) 9%, var(--surface)); }
+  :root[data-surface='clinic'] body { background: var(--bg) !important; background-image: none !important; }
+
+  /* ---- the menu: dark and flat, plain rows, a teal pill for the open page, F-keys as outlined chips ---- */
+  :root[data-surface='clinic'] .sidebar {
+    background: linear-gradient(180deg, var(--clinic-side) 0%, var(--clinic-side-2) 100%) !important;
+    box-shadow: none !important; border-right: 0 !important; color: #fff;
+  }
+  :root[data-surface='clinic'] .sidebar :is(.brand, .store-name, .nav-title, nav a, .side-status, .icon-btn, .rail-btn) { color: #fff !important; }
+  :root[data-surface='clinic'] .sidebar .nav-group { margin-bottom: 4px; border: 0 !important; background: none !important; }
+  :root[data-surface='clinic'] .sidebar .nav-title {
+    font-size: 11px !important; font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase;
+    opacity: 1 !important; margin: 12px 0 2px !important; padding: 4px 8px !important; background: none !important; border: 0 !important; box-shadow: none !important;
+  }
+  :root[data-surface='clinic'] .sidebar .nav-title .nav-chev { opacity: .55; }
+  :root[data-surface='clinic'] .sidebar .nav-add { color: #fff !important; opacity: .55; }
+  :root[data-surface='clinic'] .sidebar nav a {
+    background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 8px !important;
+    min-height: 36px; padding: 7px 10px !important; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, .92) !important;
+  }
+  :root[data-surface='clinic'] .sidebar nav a svg { color: rgba(255, 255, 255, .75) !important; }
+  :root[data-surface='clinic'] .sidebar nav a:hover { background: rgba(255, 255, 255, .10) !important; padding-left: 10px !important; }
+  :root[data-surface='clinic'] .sidebar nav a.active { background: var(--pill, var(--primary-solid, var(--primary))) !important; color: var(--pill-on, #fff) !important; font-weight: 650; }
+  :root[data-surface='clinic'] .sidebar nav a.active svg { color: var(--pill-on, #fff) !important; }
+  :root[data-surface='clinic'] .sidebar nav a.active::before { display: none; }
+  :root[data-surface='clinic'] .sidebar nav a kbd {
+    display: inline-block; margin-left: auto; font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px;
+    border-radius: 4px; border: 1px solid currentColor; opacity: .85; background: none; color: inherit;
+  }
+  :root[data-surface='clinic'] .sidebar .count { background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
+  :root[data-surface='clinic'] .sidebar nav a.active .count { background: rgba(0, 0, 0, .18) !important; }
+  :root[data-surface='clinic'] .side-status { background: rgba(255, 255, 255, .06) !important; border-color: rgba(255, 255, 255, .1) !important; color: #fff !important; }
+
+  /* ---- the top bar: plain, the card colour, a thin line under it; status as rounded chips ---- */
+  :root[data-surface='clinic'] .topbar {
+    background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border-bottom: 1px solid var(--border) !important; box-shadow: none !important;
+  }
+  :root[data-surface='clinic'] .topbar .search-trigger { background: var(--surface-2); border: 1px solid var(--border-strong); box-shadow: none; border-radius: 10px; }
+  :root[data-surface='clinic'] .topbar :is(.pill, .account-btn) { background: var(--surface) !important; border: 1px solid var(--border-strong) !important; box-shadow: none !important; color: var(--text) !important; font-weight: 600; }
+  :root[data-surface='clinic'] .topbar .icon-btn { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border-strong) !important; background: var(--surface) !important; box-shadow: none !important; }
+
+  /* ---- page titles: big and teal, with a quiet line under them ---- */
+  :root[data-surface='clinic'] .page-head h1 { font-size: 26px !important; font-weight: 700; color: var(--primary-text) !important; letter-spacing: -.01em; margin: 0 0 4px; }
+  :root[data-surface='clinic'] .page-head .sub, :root[data-surface='clinic'] .page-head .sub .muted { color: var(--muted) !important; font-size: 15px; }
+
+  /* the dashboard's greeting: a plain page title, no banner */
+  :root[data-surface='clinic'] .welcome {
+    background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; min-height: 0 !important; border-radius: 0 !important;
+  }
+  :root[data-surface='clinic'] .welcome::before, :root[data-surface='clinic'] .welcome::after { display: none !important; }
+  :root[data-surface='clinic'] .welcome :is(h1) { color: var(--primary-text) !important; text-shadow: none !important; }
+  :root[data-surface='clinic'] .welcome :is(.sub, .sub .muted, .date-pill, .welcome-store) { color: var(--muted) !important; text-shadow: none !important; background: none !important; border-color: var(--border) !important; }
+  :root[data-surface='clinic'] .welcome .btn.primary { background: var(--primary-solid, var(--primary)) !important; color: var(--on-accent, #fff) !important; box-shadow: none !important; }
+
+  /* ---- cards: white, a thin border, 16px corners, no gloss ---- */
+  :root[data-surface='clinic'] :is(.card:not(.kpis .stat), .stat:not(.kpis .stat), .chart-card), :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat {
+    background: var(--surface) !important; background-image: none !important; border: 1px solid var(--border) !important;
+    border-radius: 16px !important; box-shadow: none !important; color: var(--text);
+  }
+  :root[data-surface='clinic'] .card::before { display: none !important; }
+  :root[data-surface='clinic'] :is(.card-head, .card > h3) { background: none !important; }
+  :root[data-surface='clinic'] .card:hover, :root[data-surface='clinic'] .stat.link:hover { transform: none !important; box-shadow: 0 2px 10px -6px rgba(0, 0, 0, .18) !important; }
+
+  /* the dashboard's figure cards: plain, with the first (today's sales) as the one solid teal card */
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat :is(small, .stat-sub, .stat-sub.muted) { color: var(--muted) !important; text-shadow: none !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat strong { color: var(--text) !important; text-shadow: none !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat .stat-icon { background: var(--primary-soft, var(--surface-2)) !important; color: var(--primary-text) !important; box-shadow: none !important; border: 0 !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat .stat-ring .ring-track { stroke: var(--border) !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat .stat-ring .ring-arc { stroke: var(--primary) !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat .stat-ring b { color: var(--text) !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat .spark polyline { stroke: var(--primary) !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat .spark polygon { fill: color-mix(in srgb, var(--primary) 14%, transparent) !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat:nth-child(1), :root[data-surface='clinic'] .bento-hero {
+    background: linear-gradient(135deg, var(--hero-a, color-mix(in srgb, var(--primary) 55%, #062a2a)), var(--hero-b, var(--primary))) !important;
+    border: 0 !important; color: #fff !important;
+  }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat:nth-child(1) :is(small, strong, .stat-sub, .stat-sub.muted, .delta, b) { color: #fff !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat:nth-child(1) .stat-icon { background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat:nth-child(1) .spark polyline { stroke: #fff !important; }
+  :root[data-surface='clinic']:not([data-colour='vivid']) .stats.kpis .stat:nth-child(1) .spark polygon { fill: rgba(255, 255, 255, .16) !important; }
+  :root[data-surface='clinic'] .stats.alerts .stat { border-left-width: 1px !important; background: var(--surface) !important; }
+  :root[data-surface='clinic'] .stats.alerts .stat strong { color: var(--warn) !important; }
+  :root[data-surface='clinic'] .stats.alerts .stat.red strong { color: var(--danger) !important; }
+  :root[data-surface='clinic'] .stats.alerts .stat.ok strong { color: var(--ok) !important; }
+
+  /* ---- tables: inside a white card, a quiet tinted heading in small capitals, thin row lines, no stripes ---- */
+  :root[data-surface='clinic'] .table-wrap { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 14px !important; box-shadow: none !important; }
+  :root[data-surface='clinic'] table:not(.lines):not(.keys) th {
+    background: var(--clinic-head) !important; color: var(--muted) !important; font-size: 12px !important; font-weight: 600 !important;
+    text-transform: uppercase; letter-spacing: .04em; border-top: 0 !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important;
+  }
+  :root[data-surface='clinic'] .card > table th { background: none !important; }
+  :root[data-surface='clinic'] table th .th-cur { color: var(--muted) !important; opacity: 1 !important; }
+  :root[data-surface='clinic'] table:not(.lines):not(.keys) td { border-bottom: 1px solid var(--border) !important; border-left: 0 !important; box-shadow: none !important; }
+  :root[data-surface='clinic'] table:not(.lines):not(.keys) tbody tr { background: none !important; box-shadow: none !important; }
+  :root[data-surface='clinic'] table:not(.lines):not(.keys) tbody tr:not(.sel):not(.selected):hover { background: color-mix(in srgb, var(--primary) 5%, transparent) !important; }
+  :root[data-surface='clinic'] table:not(.lines):not(.keys) tbody tr :is(td:first-child, th:first-child) { border-left: 0 !important; box-shadow: none !important; }
+  :root[data-surface='clinic'] table:not(.lines):not(.keys) tbody tr::before { display: none !important; }
+
+  /* ---- segmented filters and tabs: the open one solid teal ---- */
+  :root[data-surface='clinic'] :is(.seg, .tabs, .range-presets) { background: var(--surface) !important; border: 1px solid var(--border-strong) !important; box-shadow: none !important; border-radius: 10px !important; }
+  :root[data-surface='clinic'] :is(.seg, .range-presets) button { color: var(--text) !important; background: none !important; box-shadow: none !important; }
+  :root[data-surface='clinic'] :is(.seg, .range-presets) button.on {
+    background: var(--primary-solid, var(--primary)) !important; color: var(--on-accent, #fff) !important; box-shadow: none !important;
+  }
+
+  /* ---- buttons and fields: solid teal primary, plain outlined others ---- */
+  :root[data-surface='clinic'] .btn { border-radius: 10px; box-shadow: none !important; }
+  :root[data-surface='clinic'] .btn.primary { background: var(--primary-solid, var(--primary)) !important; background-image: none !important; color: var(--on-accent, #fff) !important; border-color: transparent !important; }
+  :root[data-surface='clinic'] .btn.ghost { background: var(--surface) !important; border: 1px solid var(--border-strong) !important; color: var(--text) !important; }
+  :root[data-surface='clinic'] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { border-radius: 8px; border: 1px solid var(--border-strong); box-shadow: none; }
+  :root[data-surface='clinic'] .badge { border-radius: 999px; }
+}

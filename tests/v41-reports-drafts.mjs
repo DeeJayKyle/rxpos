@@ -93,7 +93,8 @@ await A.evaluate(() => { window.print = () => { window.__printed = (window.__pri
 const vivid = await A.evaluate(() => ({ attr: document.documentElement.dataset.colour, bg: getComputedStyle(document.querySelector('.stat.teal')).backgroundImage, color: getComputedStyle(document.querySelector('.stat.teal strong')).color }));
 check('…and is kept after a restart', vivid.attr === 'vivid');
 // 1.15.0 (the owner's choice): in Calm, the standard, the figure cards take the theme's glossy style (styles/glossy.css)
-check('Calm is the standard look: the figure cards in the theme\'s glossy style, not Vivid\'s tiles', /radial-gradient/.test(calm) && /linear-gradient/.test(calm), calm);
+// 1.37.0 (the owner's choice): in the Clinic look, the standard, today's sales is the one solid teal card (styles/clinic.css)
+check('Calm is the standard look: today\'s sales as Clinic\'s one solid teal card, not Vivid\'s tiles', /^linear-gradient/.test(calm) && !/radial-gradient/.test(calm), calm);
 check('Vivid fills the toned tiles with their colour and white text', vivid.attr === 'vivid' && /linear-gradient/.test(vivid.bg) && !/radial-gradient/.test(vivid.bg) && vivid.color === 'rgb(255, 255, 255)', JSON.stringify(vivid));
 check('tiles carry their meaning: expenses orange, profit violet', await A.evaluate(() => [...document.querySelectorAll('.stat')].some((s) => /expenses/i.test(s.innerText) && s.classList.contains('orange')) && [...document.querySelectorAll('.stat')].some((s) => /Gross profit/i.test(s.innerText) && s.classList.contains('violet'))));
 await wait(2500); await A.screenshot({ path: `${out}/dashboard-vivid.png`, fullPage: true });

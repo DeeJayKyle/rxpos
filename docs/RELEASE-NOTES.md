@@ -1,5 +1,14 @@
 # RxPOS release notes
 
+## RxPOS 1.38.0 · December 2026 (the Clinic look)
+
+- **A new look, the same app**: a dark, flat menu with small group names and a teal pill for the open page, a plain
+  white top bar, white cards with thin borders, big teal page titles, quiet table headings and one solid teal card
+  for today's sales. Every page, tab, menu, shortcut and feature is where it was; it works in light and dark themes
+  and on phones.
+- **Your choice stays yours**: Clinic is the look on every device that has not picked one. The previous look (Flat)
+  and the other styles are still in *This Device & Updates → Look*.
+
 ## RxPOS 1.37.0 · December 2026 (a new website home, sign-in and owner console)
 
 - **A new home page at rxposug.com**, built for speed on ordinary phones (Astro, `website/`): midnight navy, RxPOS teal
@@ -12,6 +21,7 @@
   (`rxposug.com/<pharmacy>`) and the Windows app's updates are unchanged.
 - **The sign-in page and the owner console** have the website's look, in fixed colours an app theme can't change, and
   the sign-in form comes first on a phone. How signing in works is unchanged.
+
 ## RxPOS 1.36.0 · December 2026 (TypeScript inside, nothing changes on screen)
 
 - **The same app, now built with TypeScript**: the screens, the pharmacy rules, the cloud and the Windows app's shell

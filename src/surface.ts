@@ -3,6 +3,8 @@
 // styles.css; the colour tokens and text colours stay the theme's, so contrast is preserved across every palette and
 // in light and dark. (See the four styles below.)
 export const STYLES = [
+  // 1.37.0 (the owner's choice): the look of the rebuild's screens, the default on every device that has not picked a style
+  { id: 'clinic', name: 'Clinic', hint: 'Dark flat menu, white top bar, plain white cards, big teal page titles' },
   { id: 'flat', name: 'Flat', hint: 'The standard clean look' },
   { id: 'glass', name: 'Glassmorphism', hint: 'Frosted, translucent panels' },
   { id: 'clay', name: 'Claymorphism', hint: 'Soft, puffy, rounded' },
@@ -24,5 +26,5 @@ export function applyStyle(id: any) {
 }
 
 const KEY = 'rxpos-surface-style';
-export const savedStyle = () => { try { return styleById(localStorage.getItem(KEY)).id; } catch { return 'flat'; } };
+export const savedStyle = () => { try { return styleById(localStorage.getItem(KEY)).id; } catch { return 'clinic'; } };
 export const saveStyle = (id: any) => { try { localStorage.setItem(KEY, styleById(id).id); } catch { /* storage blocked */ } };

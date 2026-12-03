@@ -2,8 +2,10 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.37.0',
+  version: '1.38.0',
   items: [
+    { text: 'A new, calmer look: a dark menu, white cards and big teal page titles. All your pages and tabs are where they were', to: '/device' },
+    { text: 'Prefer the old look? Choose Flat in This Device & Updates → Look', to: '/device' },
     { text: 'A new look for the sign-in page, in the colours of the new rxposug.com', to: '/' },
   ],
 };
