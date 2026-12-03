@@ -1,6 +1,6 @@
-const { app, BrowserWindow, Menu, shell, Tray, nativeImage, ipcMain } = require('electron');
-const path = require('path');
-const { pathToFileURL } = require('url');
+const { app, BrowserWindow, Menu, shell, Tray, nativeImage, ipcMain } = require('electron') as typeof import('electron');
+const path = require('path') as typeof import('path');
+const { pathToFileURL } = require('url') as typeof import('url');
 
 // Keep using the data folder from before the rename (PharmaPOS → RxPOS) so offline data, sign-ins and settings carry over
 app.setPath('userData', path.join(app.getPath('appData'), 'PharmaPOS'));
@@ -22,16 +22,16 @@ if (HUB_MODE) {
 } else {
   if (!app.requestSingleInstanceLock()) app.quit();
 
-  let win = null;
-  const updater = require('./updater.cjs');
+  let win: InstanceType<typeof BrowserWindow> | null = null;
+  const updater = require('./updater.cjs') as { register(): void; attach(w: InstanceType<typeof BrowserWindow>): void };
   // Remember the window's size, position and maximised state between runs
-  const fs = require('fs');
+  const fs = require('fs') as typeof import('fs');
   const stateFile = path.join(app.getPath('userData'), 'window-state.json');
   const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
   // 2026-11-26 (on-device data security, src/vault.ts): the key that encrypts the pharmacy on this PC is itself kept
   // with Windows' own protection (DPAPI, through safeStorage), tied to this Windows account, so a copy of the data
   // folder can't be opened on another PC or by another account. null: not available here (the page keeps its own key).
-  const { safeStorage } = require('electron');
+  const { safeStorage } = require('electron') as typeof import('electron');
   ipcMain.handle('rxpos:protect', (_e, s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(String(s)).toString('base64') : null));
   ipcMain.handle('rxpos:unprotect', (_e, s) => safeStorage.decryptString(Buffer.from(String(s), 'base64')));
   function createWindow() {
@@ -50,13 +50,13 @@ if (HUB_MODE) {
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs') },
     });
     if (st.maximized) win.maximize();
-    win.once('ready-to-show', () => win.show());
-    const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() })); } catch {} };
+    win.once('ready-to-show', () => win!.show());
+    const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...win!.getNormalBounds(), maximized: win!.isMaximized() })); } catch {} };
     win.on('query-session-end', () => { quitting = true; }); // Windows shutting down or signing out: really close
     win.on('close', (e) => {
       save();
       // "Keep running in the tray" (This device): closing hides the window so messages and calls still arrive
-      if (keepInTray && !quitting) { e.preventDefault(); win.hide(); showTray(); }
+      if (keepInTray && !quitting) { e.preventDefault(); win!.hide(); showTray(); }
     });
     updater.attach(win);
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
@@ -87,7 +87,7 @@ if (HUB_MODE) {
   app.on('second-instance', () => showWindow());
 
   // ---------- tray, taskbar badge and notifications (src/badges.ts) ----------
-  let tray = null, keepInTray = false, quitting = false, unread = 0;
+  let tray: InstanceType<typeof Tray> | null = null, keepInTray = false, quitting = false, unread = 0;
   app.on('before-quit', () => { quitting = true; });
   function showWindow() {
     if (!win) return;
@@ -122,13 +122,13 @@ if (HUB_MODE) {
     Menu.buildFromTemplate([
       // Refresh = sync now and update the page in place (src/refresh.tsx); Reload app restarts the page
       { label: 'File', submenu: [
-        { label: 'Refresh', accelerator: 'F5', click: (_i, w) => w?.webContents.executeJavaScript("window.dispatchEvent(new Event('rxpos-refresh'))").catch(() => {}) },
-        { label: 'Refresh', accelerator: 'CmdOrCtrl+R', visible: false, acceleratorWorksWhenHidden: true, click: (_i, w) => w?.webContents.executeJavaScript("window.dispatchEvent(new Event('rxpos-refresh'))").catch(() => {}) },
-        { label: 'Reload app', accelerator: 'CmdOrCtrl+Shift+R', click: (_i, w) => w?.webContents.reloadIgnoringCache() },
+        { label: 'Refresh', accelerator: 'F5', click: (_i, w: any) => w?.webContents.executeJavaScript("window.dispatchEvent(new Event('rxpos-refresh'))").catch(() => {}) },
+        { label: 'Refresh', accelerator: 'CmdOrCtrl+R', visible: false, acceleratorWorksWhenHidden: true, click: (_i, w: any) => w?.webContents.executeJavaScript("window.dispatchEvent(new Event('rxpos-refresh'))").catch(() => {}) },
+        { label: 'Reload app', accelerator: 'CmdOrCtrl+Shift+R', click: (_i, w: any) => w?.webContents.reloadIgnoringCache() },
         { type: 'separator' }, { role: 'quit' },
       ] },
       // DevTools only in development, never in a packaged production build (1.7)
-      { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' }])] },
+      { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' as const }])] },
     ])
   );
 

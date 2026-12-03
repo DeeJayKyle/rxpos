@@ -2,11 +2,11 @@
 //   windows: a printer Windows knows (USB, or Bluetooth paired as a COM port), through the spooler in RAW mode
 //   network: a network thermal printer on its raw port (9100), over TCP
 // The page only hands over bytes and the printer's name or address; nothing it sends is run as a command.
-const net = require('net');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { execFile } = require('child_process');
+const net = require('net') as typeof import('net');
+const fs = require('fs') as typeof import('fs');
+const os = require('os') as typeof import('os');
+const path = require('path') as typeof import('path');
+const { execFile } = require('child_process') as typeof import('child_process');
 
 const MAX = 512 * 1024; // a receipt is a few KB
 
@@ -43,11 +43,11 @@ public class RxposRaw {
 [RxposRaw]::Send($env:RXPOS_PRINTER, [IO.File]::ReadAllBytes($env:RXPOS_FILE))
 `;
 
-function sendWindows(name, bytes) {
-  return new Promise((resolve, reject) => {
+function sendWindows(name: string, bytes: Buffer): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const file = path.join(os.tmpdir(), `rxpos-receipt-${process.pid}-${Date.now()}.bin`);
     fs.writeFileSync(file, bytes);
-    const done = (err) => { fs.rm(file, { force: true }, () => {}); err ? reject(err) : resolve(); };
+    const done = (err: Error | null) => { fs.rm(file, { force: true }, () => {}); err ? reject(err) : resolve(); };
     const env = { ...process.env, RXPOS_PRINTER: name, RXPOS_FILE: file };
     if (process.platform === 'win32') {
       const encoded = Buffer.from(RAW_PS, 'utf16le').toString('base64');
@@ -61,26 +61,29 @@ function sendWindows(name, bytes) {
   });
 }
 
-function sendNetwork(host, port, bytes) {
-  return new Promise((resolve, reject) => {
+function sendNetwork(host: string, port: unknown, bytes: Buffer): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const sock = net.createConnection({ host, port: Number(port) || 9100 });
     let settled = false;
-    const end = (err) => { if (settled) return; settled = true; sock.destroy(); err ? reject(err) : resolve(); };
+    const end = (err?: Error) => { if (settled) return; settled = true; sock.destroy(); err ? reject(err) : resolve(); };
     sock.setTimeout(6000, () => end(new Error(`No answer from the printer at ${host}`)));
-    sock.on('error', (e) => end(new Error(e.code === 'ECONNREFUSED' ? `The printer at ${host} refused the connection: check the port` : `Can't reach the printer at ${host}`)));
+    sock.on('error', (e: NodeJS.ErrnoException) => end(new Error(e.code === 'ECONNREFUSED' ? `The printer at ${host} refused the connection: check the port` : `Can't reach the printer at ${host}`)));
     sock.on('connect', () => sock.end(bytes, () => setTimeout(() => end(), 200)));
   });
 }
 
-const validHost = (h) => typeof h === 'string' && /^[A-Za-z0-9.-]{1,253}$/.test(h);
+const validHost = (h: unknown): h is string => typeof h === 'string' && /^[A-Za-z0-9.-]{1,253}$/.test(h);
 
 /** The ipcMain handlers: rxpos:printers lists Windows printers, rxpos:print-raw prints */
-function register(ipcMain, getWin) {
+/** What the page sends to print (src/printer.ts): ESC/POS bytes in base64, and where to send them */
+type PrintJob = { data?: string; mode?: string; host?: unknown; port?: unknown; name?: unknown };
+
+function register(ipcMain: typeof import('electron').ipcMain, getWin: () => InstanceType<typeof import('electron').BrowserWindow> | null) {
   ipcMain.handle('rxpos:printers', async () => {
     const list = (await getWin()?.webContents.getPrintersAsync().catch(() => [])) || [];
-    return list.map((p) => ({ id: p.name, name: p.displayName || p.name, isDefault: !!p.isDefault }));
+    return list.map((p: any) => ({ id: p.name, name: p.displayName || p.name, isDefault: !!p.isDefault }));
   });
-  ipcMain.handle('rxpos:print-raw', async (_e, job) => {
+  ipcMain.handle('rxpos:print-raw', async (_e, job: PrintJob) => {
     try {
       const bytes = Buffer.from(String(job?.data || ''), 'base64');
       if (!bytes.length || bytes.length > MAX) throw new Error('Nothing to print');
@@ -92,7 +95,7 @@ function register(ipcMain, getWin) {
         await sendWindows(job.name, bytes);
       } else throw new Error('This app prints to a Windows or network printer');
       return { ok: true };
-    } catch (e) {
+    } catch (e: any) {
       return { ok: false, error: e.message };
     }
   });

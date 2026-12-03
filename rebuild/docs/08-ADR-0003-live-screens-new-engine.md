@@ -101,7 +101,9 @@ the engine builds. The pure pharmacy rules that still sat in big files moved int
 (tax, tenders, FEFO, credit, loyalty, packs, money). The engine swap (`rebuild/engine/vite.config.mjs`) now replaces
 `src/storage.ts` and `src/snapshot.worker.ts`. The cloud (`worker/`, 33 files) was then converted the same way
 (each file strips to the same JavaScript as before), checked strict by `tsconfig.worker.json`; wrangler, the hub build
-and the tests run the `.ts` files directly.
+and the tests run the `.ts` files directly. The Windows shell (`electron/`, 4 files) followed: its TypeScript
+(`electron/*.cts`) is stripped into the same `.cjs` files at build time (scripts/build-electron.mjs, also run by
+`stage-shell.mjs`), with every character outside the types kept in place, so the stage-shell patches still apply.
 
 Typing notes for whoever continues it: the sale money fields are `any` (they hold numbers or typed text, as before), a
 few loose values are `any` where the old code relied on JavaScript's looseness, and Add Stock passes an extra argument

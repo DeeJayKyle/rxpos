@@ -12,13 +12,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "electron": "electron .",
+    "electron": "node scripts/build-electron.mjs && electron .",
     "electron:dev": "vite build && electron .",
     "dist:win": "vite build && electron-builder --win --publish never",
     "hub": "node server/hub.mjs",
     "test": "node tests/run-all.mjs",
     "bench": "node tests/run-all.mjs bench",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json && tsc -p tsconfig.ts.json && tsc -p tsconfig.worker.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json && tsc -p tsconfig.ts.json && tsc -p tsconfig.worker.json && tsc -p tsconfig.electron.json",
     "backup": "node tools/backup.mjs",
     "restore": "node tools/restore.mjs",
     "lint": "eslint . --max-warnings 0"
@@ -76,6 +76,7 @@
       "!dist/updates/**",
       "!dist/videos/**",
       "electron/**/*",
+      "!electron/*.cts",
       "server/**/*",
       "build/icon.png",
       "package.json"

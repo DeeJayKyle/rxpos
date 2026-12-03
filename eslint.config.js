@@ -11,7 +11,7 @@ const unused = ['error', { args: 'after-used', argsIgnorePattern: '^_', caughtEr
 const base = { 'no-unused-vars': unused, 'no-empty': ['error', { allowEmptyCatch: true }] };
 
 export default [
-  { ignores: ['dist/**', 'release/**', 'android/**', 'archive/**', 'node_modules/**', 'tests/.state/**', 'tests/.output/**', '.output/**', 'server/hub-core.mjs', 'hub-data/**', '.harness*/**', 'site/**', 'out/**'] },
+  { ignores: ['dist/**', 'release/**', 'android/**', 'archive/**', 'node_modules/**', 'tests/.state/**', 'tests/.output/**', '.output/**', 'server/hub-core.mjs', 'electron/*.cjs', 'rebuild/app-shell/**', 'rebuild/dist-app/**', 'rebuild/dist/**', 'rebuild/node_modules/**', 'rebuild/shots/**', 'hub-data/**', '.harness*/**', 'site/**', 'out/**'] },
   js.configs.recommended,
   {
     // the app (browser, Electron renderer, Android WebView)
@@ -69,6 +69,25 @@ export default [
     files: ['server/**/*.{js,mjs}', 'tests/**/*.mjs', 'scripts/**/*.mjs', 'tools/**/*.{js,mjs}', 'relay/**/*.mjs', 'worker/test-harness.mjs', '*.js', '*.mjs'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
     rules: base,
+  },
+  {
+    // the rebuild's engine (ADR-0003): its build scripts run in Node, its two swapped files in the page and a worker
+    files: ['rebuild/engine/*.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
+    rules: base,
+  },
+  {
+    files: ['rebuild/engine/storage.js', 'rebuild/engine/snapshot.worker.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.worker } },
+    rules: base,
+  },
+  {
+    // the Windows shell in TypeScript (electron/*.cts, CommonJS); the .cjs Electron loads are built from it
+    files: ['electron/*.cts'],
+    languageOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'commonjs', globals: { ...globals.node } },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    // TypeScript checks names and redeclarations itself (each .cts file is its own module)
+    rules: { ...base, 'no-undef': 'off', 'no-redeclare': 'off', 'no-unused-vars': 'off', '@typescript-eslint/no-unused-vars': unused },
   },
   {
     // the Windows shell and other CommonJS files

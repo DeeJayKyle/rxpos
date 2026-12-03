@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildElectron } from '../../scripts/build-electron.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
@@ -28,7 +29,8 @@ export function stage() {
   if (!fs.existsSync(path.join(here, '../dist-app/index.html'))) throw new Error('Build the app first: npx vite build --config engine/vite.config.mjs');
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(path.join(out, 'electron'), { recursive: true });
-  for (const f of fs.readdirSync(path.join(root, 'electron'))) {
+  buildElectron(); // the shell's JavaScript (electron/*.cjs) from its TypeScript (electron/*.cts): only the .cjs files ship
+  for (const f of fs.readdirSync(path.join(root, 'electron')).filter((n) => n.endsWith('.cjs'))) {
     let text = fs.readFileSync(path.join(root, 'electron', f), 'utf8');
     for (const [from, to] of PATCHES[f] ?? []) {
       const n = text.split(from).length - 1;
