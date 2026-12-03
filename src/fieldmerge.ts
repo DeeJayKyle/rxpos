@@ -17,18 +17,22 @@
 export const FIELD_TABLES = new Set(['products', 'customers', 'suppliers', 'batches']);
 const META = new Set(['id', 'updatedAt', '_f']);
 
-const keysOf = (r) => Object.keys(r || {}).filter((k) => !META.has(k));
+/** A master-data record with its field times (`_f`: field → ISO time) */
+type Fielded = { id?: string; updatedAt?: string; _f?: Record<string, string>; [field: string]: any };
+type Maybe = Fielded | null | undefined;
+
+const keysOf = (r: Maybe): string[] => Object.keys(r || {}).filter((k) => !META.has(k));
 /** When this record's field k last changed ('' = unknown) */
-export function fieldTime(r, at, k) {
+export function fieldTime(r: Maybe, at: string | null | undefined, k: string): string {
   const own = r?._f?.[k];
   if (own) return own;
   return r && Object.prototype.hasOwnProperty.call(r, k) ? at || r.updatedAt || '' : '';
 }
-const sameValue = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const sameValue = (a: unknown, b: unknown): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Rebuild `_f` for a record: only fields older than its `updatedAt`, and removals */
-function compact(rec, times, updatedAt) {
-  const f = {};
+function compact(rec: Fielded, times: Record<string, string>, updatedAt: string): Record<string, string> {
+  const f: Record<string, string> = {};
   for (const [k, t] of Object.entries(times)) {
     if (!t) continue;
     const present = Object.prototype.hasOwnProperty.call(rec, k);
@@ -41,13 +45,13 @@ function compact(rec, times, updatedAt) {
  * Merge two copies of a record. a: the existing copy (stored in the cloud, or this device's), aAt its time;
  * b: the incoming one, bAt its time. Returns the merged record, with `updatedAt` = the newest field time and `_f`.
  */
-export function mergeFields(a, aAt, b, bAt) {
-  const out = { id: b?.id ?? a?.id };
-  const times = {};
+export function mergeFields(a: Maybe, aAt: string | null | undefined, b: Maybe, bAt: string | null | undefined): Fielded {
+  const out: Fielded = { id: b?.id ?? a?.id };
+  const times: Record<string, string> = {};
   for (const k of new Set([...keysOf(a), ...keysOf(b), ...Object.keys(a?._f || {}), ...Object.keys(b?._f || {})])) {
     const ta = fieldTime(a, aAt, k), tb = fieldTime(b, bAt, k);
     const src = tb > ta ? b : a;
-    if (Object.prototype.hasOwnProperty.call(src || {}, k)) out[k] = src[k];
+    if (Object.prototype.hasOwnProperty.call(src || {}, k)) out[k] = src![k];
     times[k] = tb > ta ? tb : ta;
   }
   const updatedAt = [aAt || a?.updatedAt || '', bAt || b?.updatedAt || '', ...Object.values(times)].reduce((m, t) => (t > m ? t : m), '');
@@ -62,16 +66,16 @@ export function mergeFields(a, aAt, b, bAt) {
  * A device saving `next` over `prev` (its own earlier copy) at time `now`: the fields that changed get `now`, the
  * others keep their times, a removed field keeps its removal time. Returns the record to store, with `_f`.
  */
-export function stampFields(prev, next, now) {
-  if (!prev) { const out = { ...next, updatedAt: now }; delete out._f; return out; }
-  const times = {};
+export function stampFields(prev: Maybe, next: Fielded, now: string): Fielded {
+  if (!prev) { const out: Fielded = { ...next, updatedAt: now }; delete out._f; return out; }
+  const times: Record<string, string> = {};
   const prevAt = prev.updatedAt || '';
   for (const k of new Set([...keysOf(prev), ...keysOf(next), ...Object.keys(prev._f || {})])) {
     const had = Object.prototype.hasOwnProperty.call(prev, k), has = Object.prototype.hasOwnProperty.call(next, k);
     if (had !== has || (has && !sameValue(prev[k], next[k]))) times[k] = now;
     else times[k] = fieldTime(prev, prevAt, k);
   }
-  const out = { ...next, updatedAt: now };
+  const out: Fielded = { ...next, updatedAt: now };
   delete out._f;
   const f = compact(out, times, now);
   if (Object.keys(f).length) out._f = f;
@@ -79,13 +83,13 @@ export function stampFields(prev, next, now) {
 }
 
 /** Field times can't be later than the record's own (the cloud clamps a device clock that runs ahead) */
-export function clampFields(rec, at) {
+export function clampFields<T extends Maybe>(rec: T, at: string): T {
   if (!rec?._f) return rec;
-  const f = {};
+  const f: Record<string, string> = {};
   for (const [k, t] of Object.entries(rec._f)) f[k] = t > at ? at : t;
   return { ...rec, _f: f };
 }
 
-const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+const canon = (v: any): any => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
 /** The same record, whatever the order of its keys */
-export const sameRecord = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+export const sameRecord = (a: unknown, b: unknown): boolean => JSON.stringify(canon(a)) === JSON.stringify(canon(b));

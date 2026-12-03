@@ -12,29 +12,33 @@ export const LOCKED_TABLES = new Set(['sales', 'expenses', 'payments', 'bankTx',
 /** Movements with their own document: flagged through that document, not one by one */
 export const DOCUMENT_MOVES = new Set(['Sale', 'Sale edit', 'Refund', 'Purchase', 'Purchase edit', 'Supplier return', 'Transfer in', 'Transfer out']);
 
-import { totalByMethod } from './tenders.js';
+import { totalByMethod } from './tenders.ts';
 import { dayCash } from './cashmoves.js';
+import type { Db, DayOf, Sale } from './types.ts';
+
+type Dated = { date?: unknown; branchId?: string | null; [field: string]: any } | null | undefined;
+type DayCloseRec = { day?: string; branchId?: string | null; open?: boolean; [field: string]: any };
 
 const MAIN = 'main';
-export const closeId = (branchId, day) => `${branchId || MAIN}:${day}`;
+export const closeId = (branchId: string | null | undefined, day: string): string => `${branchId || MAIN}:${day}`;
 
 /** The set of closed `${branch}:${day}` keys from the dayCloses records (a reopened day is open again) */
-export const closedSet = (closes) => new Set((closes || []).filter((c) => c && c.day && !c.open).map((c) => closeId(c.branchId, c.day)));
+export const closedSet = (closes: (DayCloseRec | null | undefined)[] | null | undefined): Set<string> => new Set((closes || []).filter((c): c is DayCloseRec => !!(c && c.day && !c.open)).map((c) => closeId(c.branchId, c.day!)));
 
 /**
  * The day a record belongs to: its `date` (an ISO time or a plain YYYY-MM-DD). dayOf turns a time into a local day
  * (the device's own on a device, Uganda time in the cloud). Null when the record has no date.
  */
-export function recordDay(rec, dayOf) {
+export function recordDay(rec: Dated, dayOf: DayOf): string | null {
   const d = rec?.date;
   if (!d) return null;
   return /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d) : dayOf(d);
 }
 
 /** Is this record in a closed day? */
-export const inClosedDay = (rec, closed, dayOf) => {
+export const inClosedDay = (rec: Dated, closed: Set<string>, dayOf: DayOf): boolean => {
   const day = recordDay(rec, dayOf);
-  return !!day && closed.has(closeId(rec.branchId, day));
+  return !!day && closed.has(closeId(rec!.branchId, day));
 };
 
 /**
@@ -42,12 +46,12 @@ export const inClosedDay = (rec, closed, dayOf) => {
  * refunds, returns of part of a sale (src/returns.js, negative, on their own day), expenses, and the day's cash in and
  * out of the drawers (src/cashmoves.js: `cash.net` is what the drawers should hold on top of their floats)
  */
-export function daySnapshot(db, branchId, day, dayOf) {
-  const at = (r) => (r.branchId || MAIN) === (branchId || MAIN) && recordDay(r, dayOf) === day;
-  const all = (db.sales || []).filter(at);
+export function daySnapshot(db: Db, branchId: string | null | undefined, day: string, dayOf: DayOf) {
+  const at = (r: NonNullable<Dated>): boolean => (r.branchId || MAIN) === (branchId || MAIN) && recordDay(r, dayOf) === day;
+  const all: Sale[] = (db.sales || []).filter(at);
   const sales = all.filter((s) => !s.returnOf), returns = all.filter((s) => s.returnOf);
   const done = [...sales.filter((s) => s.status !== 'refunded'), ...returns];
-  const byPayment = {};
+  const byPayment: Record<string, number> = {};
   for (const s of done) for (const [k, v] of totalByMethod(s)) byPayment[k || 'Other'] = (byPayment[k || 'Other'] || 0) + (Number(v) || 0);
   return {
     sales: sales.length - sales.filter((s) => s.status === 'refunded').length,
@@ -55,7 +59,7 @@ export function daySnapshot(db, branchId, day, dayOf) {
     byPayment,
     refunded: sales.filter((s) => s.status === 'refunded').length,
     ...(returns.length ? { returns: returns.length } : {}),
-    expenses: (db.expenses || []).filter(at).reduce((a, e) => a + (Number(e.amount) || 0), 0),
+    expenses: (db.expenses || []).filter(at).reduce((a: number, e: { amount?: unknown }) => a + (Number(e.amount) || 0), 0),
     cash: dayCash(db, branchId, day, dayOf),
   };
 }

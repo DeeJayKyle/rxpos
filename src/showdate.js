@@ -2,7 +2,7 @@
 // computer's own locale order: a Windows PC set to US English used to show 2 November as 11/2/2026 (1.14.0).
 import { deviceSettings } from './device.js';
 import { formatDate } from './dateformat.js';
-import { localDate, dayOf } from './dates.js';
+import { localDate, dayOf } from './dates.ts';
 
 const fmt = () => deviceSettings().dateFormat || 'dmy';
 /** The locale for dates written with a month name (19 Nov 2026 or Nov 19, 2026), in the chosen order */

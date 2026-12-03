@@ -1,15 +1,19 @@
 // First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8).
-import { daysUntil } from './dates.js';
+import { daysUntil } from './dates.ts';
+import type { Batch, Num } from './types.ts';
+
+/** A part of a quantity taken from one batch (batchId null: stock not tracked by batch) */
+export type Take = { batchId: string | null; qty: number; batch: string | undefined; expiry?: string | undefined };
 
 /**
  * Split `qty` across batches (already sorted by expiry) and return [{batchId, qty, batch, expiry}].
  * Expired batches are skipped unless allowExpired. Stock not yet recorded is booked against the next SELLABLE
  * batch — never an expired or arbitrary one; if none is sellable it is booked untracked (batchId null).
  */
-export function allocate(batches, qty, { allowExpired = false } = {}) {
-  const out = [];
+export function allocate(batches: Batch[], qty: number, { allowExpired = false }: { allowExpired?: boolean } = {}): Take[] {
+  const out: Take[] = [];
   let left = qty;
-  const ok = (b) => allowExpired || !b.expiry || daysUntil(b.expiry) >= 0;
+  const ok = (b: Batch): boolean => allowExpired || !b.expiry || daysUntil(b.expiry) >= 0;
   for (const b of batches) {
     if (left <= 0) break;
     if (b.qty <= 0 || !ok(b)) continue;
@@ -25,7 +29,7 @@ export function allocate(batches, qty, { allowExpired = false } = {}) {
 }
 
 /** step 21: a scanned pack's batch first (when it is there), the others after in their order */
-export const preferFirst = (batches, batchId) => (batchId ? [...batches.filter((b) => b.id === batchId), ...batches.filter((b) => b.id !== batchId)] : batches);
+export const preferFirst = (batches: Batch[], batchId: string | null | undefined): Batch[] => (batchId ? [...batches.filter((b) => b.id === batchId), ...batches.filter((b) => b.id !== batchId)] : batches);
 
 /**
  * Stock to REMOVE from a medicine (adjustment "Remove"), starting with the chosen batch: never more than a batch holds, so
@@ -33,13 +37,13 @@ export const preferFirst = (batches, batchId) => (batchId ? [...batches.filter((
  * other batches, earliest expiry first. Returns [{batchId, qty}] (qty > 0, to take out; batchId null for stock recorded
  * without a batch). Throws when the medicine doesn't have that much stock in total.
  */
-export function removalSplit(batches, chosenId, qty) {
+export function removalSplit(batches: Batch[], chosenId: string | null | undefined, qty: Num): Take[] {
   const want = Number(qty) || 0;
   const stocked = batches.filter((b) => b.qty > 0);
   const total = stocked.reduce((a, b) => a + b.qty, 0);
   if (want > total + 1e-9) throw new Error(`Only ${Math.round(total * 100) / 100} in stock: you can't remove ${want}.`);
   const order = [...stocked.filter((b) => b.id === chosenId), ...stocked.filter((b) => b.id !== chosenId)];
-  const out = [];
+  const out: Take[] = [];
   let left = want;
   for (const b of order) {
     if (left <= 0) break;
@@ -54,7 +58,7 @@ export function removalSplit(batches, chosenId, qty) {
  * The traffic light of an expiry date (2026-11-13): 'ok' more than 6 months away (green), 'soon' 3–6 months (amber),
  * 'short' under 3 months (amber, stronger), 'expired' (red: blocked from sale), '' when there is no date.
  */
-export function expiryLevel(expiry, today) {
+export function expiryLevel(expiry: string | null | undefined, today?: string): '' | 'ok' | 'soon' | 'short' | 'expired' {
   if (!expiry) return '';
   const d = today === undefined ? daysUntil(expiry) : Math.round((Date.parse(expiry) - Date.parse(today)) / 864e5);
   if (!Number.isFinite(d)) return '';

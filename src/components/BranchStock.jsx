@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { formatQty } from '../money.js';
+import { formatQty } from '../money.ts';
 
 /** [{ id, name, qty, here }] for every branch, this one first */
 export function branchStocks(stockIndex, branches, productId, here) {

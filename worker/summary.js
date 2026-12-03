@@ -4,8 +4,8 @@
 // WhatsApp share button. Sent through Brevo (BREVO_API_KEY), like password emails.
 
 import { tryAgain } from './nightly.js';
-import { sumBreakdowns } from '../src/tax.js';
-import { totalByMethod } from '../src/tenders.js';
+import { sumBreakdowns } from '../src/tax.ts';
+import { totalByMethod } from '../src/tenders.ts';
 import { catalogCost } from './dailystock.js';
 
 const EAT = 3 * 3600e3; // Uganda is UTC+3 all year
@@ -37,9 +37,9 @@ export function summarise({ sales: all, refunds = all.filter((s) => s.status ===
   const total = gross - refundValue;
   const cost = sum(sales, costOf) - sum(refunds, costOf) + sum(rets, costOf);
   const tax = sum(sales, (s) => s.tax) - sum(refunds, (s) => s.tax) + sum(rets, (s) => s.tax);
-  // VAT by category (src/tax.js), after the refunds and returns made in the period
+  // VAT by category (src/tax.ts), after the refunds and returns made in the period
   const vat = sumBreakdowns([...sales.map((s) => [s, 1]), ...refunds.map((s) => [s, -1]), ...rets.map((s) => [s, 1])]).filter((r) => r.net || r.tax);
-  // takings by payment (a split sale under each of its parts, src/tenders.js) and by branch, after the refunds
+  // takings by payment (a split sale under each of its parts, src/tenders.ts) and by branch, after the refunds
   const lists = [[sales, 1], [refunds, -1], [rets, 1]];
   const byPay = {}, byBranch = {};
   for (const [list, sign] of lists) for (const s of list) {

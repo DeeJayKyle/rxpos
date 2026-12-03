@@ -12,8 +12,8 @@
 // controlled stay append-only (worker/index.js INSERT_ONLY). The temperature log, the document counters and the old
 // controlled register have their own rules below (1 Dec 2026 audit).
 
-import { DOC_KINDS } from '../src/docnumbers.js';
-import { isUseOnly, voucherView } from '../src/loyalty.js';
+import { DOC_KINDS } from '../src/docnumbers.ts';
+import { isUseOnly, voucherView } from '../src/loyalty.ts';
 
 const SELL = ['pos.sell', 'pos.wholesale'];
 
@@ -62,7 +62,7 @@ export const MOVEMENT_RULES = {
   'Expired write-off': ['stock.adjust'],
   'Stock count': ['stock.adjust'],
   Adjustment: ['stock.adjust'], // the Adjust stock dialog in both apps
-  'Unit change': ['stock.adjust'], // Selling units → Change unit of issue (src/packs.js): stock re-counted in a smaller unit
+  'Unit change': ['stock.adjust'], // Selling units → Change unit of issue (src/packs.ts): stock re-counted in a smaller unit
   'Supplier return': ['stock.receive', 'stock.adjust'],
   'Transfer in': ['transfers'],
   'Transfer out': ['transfers'],
@@ -138,9 +138,9 @@ export function moneyView(s) {
     // Nov 2026: a split sale's tenders, and what a return gives back (only on those, so every other view is as it was)
     ...(Array.isArray(s?.payments) && s.payments.length ? [s.payments.map((p) => [String(p?.method ?? ''), num(p?.amount), String(p?.bankId ?? '')])] : []),
     ...(s?.returnOf ? [['return', String(s.returnOf)]] : []),
-    // 2026-11-29: loyalty points and a voucher taken off the sale (src/loyalty.js), and the points it earned
+    // 2026-11-29: loyalty points and a voucher taken off the sale (src/loyalty.ts), and the points it earned
     ...(s?.rewards || s?.pointsEarned ? [['rewards', num(s?.rewards?.points), num(s?.rewards?.pointsValue), String(s?.rewards?.voucherId ?? ''), num(s?.rewards?.voucherValue), num(s?.pointsEarned)]] : []),
-    // VAT per item (src/tax.js): each line's VAT category and the rate (only on sales made with it, so older ones keep
+    // VAT per item (src/tax.ts): each line's VAT category and the rate (only on sales made with it, so older ones keep
     // the view they had)
     ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i) => String(i?.taxCategory ?? ''))]] : []),
   ]);
@@ -193,7 +193,7 @@ export async function decide(ch, old, role, can) {
   }
   if (t === 'dayCloses') {
     // step 18: closing a day needs "Close the day"; reopening one (or removing a close) needs an administrator
-    // 2026-11-17 audit: any truthy `open` reopens the day (src/dayclose.js closedSet), and moving a close to another day
+    // 2026-11-17 audit: any truthy `open` reopens the day (src/dayclose.ts closedSet), and moving a close to another day
     // or branch reopens the original one, so both need an administrator too (open: 1 used to get through)
     const moved = old && ((old.day ?? '') !== (rec?.day ?? '') || (old.branchId || 'main') !== (rec?.branchId || 'main'));
     if (deleted || rec?.open || moved) return role === 'admin' ? { ok: true } : { ok: false, need: 'admin' };
@@ -227,7 +227,7 @@ export async function decide(ch, old, role, can) {
     return { ok: false, need: 'proformas' };
   }
   if (t === 'vouchers') {
-    // 2026-11-29 (src/loyalty.js): issuing, changing and cancelling a voucher is "Loyalty vouchers"; the till may only
+    // 2026-11-29 (src/loyalty.ts): issuing, changing and cancelling a voucher is "Loyalty vouchers"; the till may only
     // mark an unused one used by its sale (a seller could otherwise make a voucher of any value and spend it)
     if (await can('vouchers')) return { ok: true };
     if (!deleted && isUseOnly(old, rec) && (await anyOf(can, SELL))) return { ok: true };
@@ -243,7 +243,7 @@ export async function decide(ch, old, role, can) {
     return (await can('inventory.edit')) ? { ok: true } : { ok: false, need: 'inventory.edit' };
   }
   if (t === 'counters') {
-    // 1 Dec 2026 audit: a till's document counters (src/docnumbers.js) only ever go up, so no device can make a
+    // 1 Dec 2026 audit: a till's document counters (src/docnumbers.ts) only ever go up, so no device can make a
     // receipt or invoice number repeat (EFRIS). Not even an administrator: the pharmacy key may repair one.
     if (deleted) return { ok: false, need: 'the pharmacy key' };
     return countersOnlyUp(old, rec) ? { ok: true } : { ok: false, need: 'counters that only go up' };

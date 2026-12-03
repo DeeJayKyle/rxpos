@@ -2,7 +2,7 @@
 // away because a medicine was out of stock (or never stocked) leaves no trace. The till notes it in one tap
 // (`missedSales`, synced like every table), and Reorder shows that lost demand beside the sales figures. A person adds
 // each note; nothing is ordered from it automatically.
-import { uid } from './ids.js';
+import { uid } from './ids.ts';
 
 const now = () => new Date().toISOString();
 

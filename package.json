@@ -18,7 +18,7 @@
     "hub": "node server/hub.mjs",
     "test": "node tests/run-all.mjs",
     "bench": "node tests/run-all.mjs bench",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json && tsc -p tsconfig.ts.json",
     "backup": "node tools/backup.mjs",
     "restore": "node tools/restore.mjs",
     "lint": "eslint . --max-warnings 0"
@@ -49,6 +49,8 @@
     "@capacitor/cli": "6.2.2",
     "@eslint/js": "10.0.1",
     "@libsql/client": "0.18.0",
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react": "4.3.1",
     "axe-core": "4.14.0",
     "electron": "43.8.6",
@@ -59,6 +61,7 @@
     "puppeteer-core": "25.12.0",
     "rxpos-printer": "file:plugins/rxpos-printer",
     "typescript": "5.6.3",
+    "typescript-eslint": "8.73.0",
     "vite": "5.4.8",
     "wrangler": "4.142.0"
   },

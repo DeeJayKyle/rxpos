@@ -3,7 +3,9 @@
 // page's figure (store.jsx customerBalance): unpaid credit sales, not refunded, less their payments.
 
 /** { limit, owed, adds } when (owed + what this sale puts on credit) is over the limit; null otherwise or no limit */
-export function overLimit({ limit, owed, total, tendered }) {
+import type { Num } from './types.ts';
+
+export function overLimit({ limit, owed, total, tendered }: { limit?: Num; owed?: Num; total?: Num; tendered?: Num }): { limit: number; owed: number; adds: number } | null {
   const lim = Number(limit) || 0;
   if (!(lim > 0)) return null;
   const t = Number(total) || 0;

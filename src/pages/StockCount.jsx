@@ -10,7 +10,7 @@ import { ChevronDown } from 'lucide-react';
 import { showDate, showDateTime, dateLocale } from '../showdate.js';
 import { DateInput } from '../fields.jsx';
 import { countDiff, lotKey, CORRECTIONS, packSlip, packText, scanStep } from '../stockcount.js';
-import { mainPack } from '../packs.js';
+import { mainPack } from '../packs.ts';
 import { useManagerApproval, useApprovalBox } from '../components/ManagerApproval.jsx';
 import { lossLimit, needsApproval } from '../stockcontrol.js';
 

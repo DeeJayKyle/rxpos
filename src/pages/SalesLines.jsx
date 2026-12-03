@@ -2,11 +2,11 @@
 // Filters combine and apply as they change. Amount is the line after its share of the sale's discount; profit is that
 // amount less the cost saved with the sale (the cost at the moment it was sold, not today's).
 import { useMemo, useRef, useState } from 'react';
-import { payLabel } from '../tenders.js';
+import { payLabel } from '../tenders.ts';
 import { useNavigate } from 'react-router-dom';
 import { Banknote, TrendingUp, Package, AlertTriangle, Download, Printer } from 'lucide-react';
 import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.jsx';
-import { formatQty } from '../money.js';
+import { formatQty } from '../money.ts';
 import { Stat, PdfButton, PayChip, ExportMenu } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
 import { dateLocale } from '../showdate.js';

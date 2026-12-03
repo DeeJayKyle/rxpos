@@ -10,7 +10,7 @@
 //  2. A count typed in boxes (3) instead of tablets (300) set the stock to 3. packSlip notices a figure that is the
 //     system quantity in packs and offers the units.
 //  3. Scan & count added ONE tablet for each box scanned. scanStep is the units one scan counts.
-import { mainPack, packsOf } from './packs.js';
+import { mainPack, packsOf } from './packs.ts';
 
 /** Movements that SET stock to what someone counted (not real stock coming or going) */
 export const CORRECTIONS = new Set(['Stock count', 'Inventory edit']);

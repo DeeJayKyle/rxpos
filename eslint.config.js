@@ -4,6 +4,7 @@
 import js from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
 const unused = ['error', { args: 'after-used', argsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true, varsIgnorePattern: '^_' }];
 // an empty catch is a deliberate "best effort, carry on" here (with a comment saying why); other empty blocks are not
@@ -24,6 +25,27 @@ export default [
     plugins: { 'react-hooks': reactHooks },
     rules: {
       ...base,
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+    },
+  },
+  {
+    // the app in TypeScript (3 Dec 2026): the same rules as its JavaScript, read by the TypeScript parser
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: {
+      parser: tseslint.parser,
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      globals: { ...globals.browser },
+    },
+    plugins: { 'react-hooks': reactHooks, '@typescript-eslint': tseslint.plugin },
+    rules: {
+      ...base,
+      // TypeScript checks names and types itself (npm run typecheck); the TS-aware rule replaces the JS one
+      'no-undef': 'off',
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': unused,
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
     },

@@ -9,7 +9,7 @@ import { toast, ask } from '../feedback.jsx';
 import { whatsappLink } from '../cloud.js';
 import { computeReorderLevels, applyReorderLevels, reorderSettings } from '../reorder.js';
 import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../poPlan.js';
-import { mainPack } from '../packs.js';
+import { mainPack } from '../packs.ts';
 import { unitsUsed } from '../kits.js';
 import { showDate, showDateTime } from '../showdate.js';
 import { isApprover } from '../stockcontrol.js';

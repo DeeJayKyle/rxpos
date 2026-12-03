@@ -2,8 +2,8 @@
 // straight to the printer by src/printer.js: no print dialog, and the cash drawer opens through the printer's drawer port.
 // Pure: no browser, no store, so the same bytes are tested in Node (tests/unit-escpos.mjs).
 import { kitContents } from './kits.js';
-import { rewardLines, pointsLine } from './loyalty.js';
-import { isSplit } from './tenders.js';
+import { rewardLines, pointsLine } from './loyalty.ts';
+import { isSplit } from './tenders.ts';
 import { fiscalText } from './efris.js';
 
 const ESC = 0x1b, GS = 0x1d, LF = 0x0a;

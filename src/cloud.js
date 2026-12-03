@@ -77,7 +77,7 @@ export const pharmacyInfo = (url, slug) => call({ url: cleanUrl(url) }, '/api/ph
 export const calendarLink = (cfg, renew = false) => call(cfg, '/api/calendar-link', { method: renew ? 'POST' : 'GET', body: renew ? {} : undefined, timeout: 8000, personal: true });
 /** Initials only, no medicines, for refills in the calendar feed (2026-11 audit) */
 export const calendarPrivacy = (cfg, on) => call(cfg, '/api/calendar-link', { method: 'POST', body: { private: !!on }, timeout: 8000, personal: true });
-/** step 7: this device's till number in its pharmacy (src/docnumbers.js) */
+/** step 7: this device's till number in its pharmacy (src/docnumbers.ts) */
 // 2026-11 audit: end this sign-in in the cloud (the web version signing out), or every other one of this person
 export const cloudLogout = (cfg) => call(cfg, '/api/logout', { method: 'POST', body: {}, timeout: 5000 });
 export const endOtherSessions = (cfg) => call(cfg, '/api/sessions/others', { method: 'POST', body: {}, timeout: 15000, personal: true });

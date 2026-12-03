@@ -1,6 +1,6 @@
 import { DateRange } from '../forms.jsx';
 import { useState, useMemo } from 'react';
-import { closedSet, inClosedDay } from '../dayclose.js';
+import { closedSet, inClosedDay } from '../dayclose.ts';
 import { CrudPage, Modal, RecordForm, PdfButton } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
 import { useStore, today, dayOf, uid, put, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.jsx';

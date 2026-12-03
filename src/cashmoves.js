@@ -1,13 +1,13 @@
 // Cash in the till drawer (Nov 2026 audit item 7). What a drawer should hold at cash-up was the float plus cash sales
 // less cash refunds; cash that came in or went out for anything else made an honest drawer look over or short. Now:
 //
-//   expected = float + cash taken on sales (each sale's cash part, src/tenders.js) − cash given back (refunds and
+//   expected = float + cash taken on sales (each sale's cash part, src/tenders.ts) − cash given back (refunds and
 //              returns) + debts paid in cash + cash paid in − cash paid out (expenses, suppliers, loans paid from
 //              "Cash at hand", and the till's own pay-outs)
 //
 // A pay-in or pay-out at the till is a `cashMoves` record: { id, date (ISO time), branchId, shiftId, user, kind: 'in' |
 // 'out', amount (> 0), reason, note }. It moves the "Cash at hand" account (src/balances.js), like the rest.
-import { cashOf } from './tenders.js';
+import { cashOf } from './tenders.ts';
 
 export const CASH_ACCOUNT = 'cash-drawer'; // finance.js CASH
 export const PAY_IN_REASONS = ['Float top-up', 'Change brought in', 'Owner put cash in', 'Other'];

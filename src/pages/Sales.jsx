@@ -1,6 +1,6 @@
-import { rewardLines, pointsLine, rewardOf } from '../loyalty.js';
+import { rewardLines, pointsLine, rewardOf } from '../loyalty.ts';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { closedSet, inClosedDay } from '../dayclose.js';
+import { closedSet, inClosedDay } from '../dayclose.ts';
 import { useLocation } from 'react-router-dom';
 import { Download, Printer, Undo2, Eye, Pencil, Trash2, Plus, History, FileText, PauseCircle, SlidersHorizontal, Ellipsis } from 'lucide-react';
 import { useStore, uid, dayOf, downloadFile, toCSV, put, move, now, audit, allocate, MAIN_BRANCH, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
@@ -13,12 +13,12 @@ import { DateRange } from '../forms.jsx';
 import { toast } from '../feedback.jsx';
 import { Barcode } from '../barcode.jsx';
 import { stockParts, kitContents } from '../kits.js';
-import { unitScaleAt, unitChangedSince } from '../packs.js';
+import { unitScaleAt, unitChangedSince } from '../packs.ts';
 import RefundSheet, { REFUND_APPROVE_ABOVE } from '../components/RefundSheet.jsx';
 import { useManagerApproval } from '../components/ManagerApproval.jsx';
-import { cartSubtotal, lineTotal, taxOf, round } from '../money.js';
-import { receiptVatRows, lineMark, showsVat, saleTax, categoryOf } from '../tax.js';
-import { isSplit, payLabel, paidWith } from '../tenders.js';
+import { cartSubtotal, lineTotal, taxOf, round } from '../money.ts';
+import { receiptVatRows, lineMark, showsVat, saleTax, categoryOf } from '../tax.ts';
+import { isSplit, payLabel, paidWith } from '../tenders.ts';
 import { returnsOf, planReturn, returnRecord, fullyReturned } from '../returns.js';
 // step 22: what the client still owes on a sale (an insurer's share is billed to the insurer); shown on the receipt
 // even after a refund, as before
@@ -314,7 +314,7 @@ export default function Sales() {
         put(d, 'sales', { ...cur, status: 'refunded', refundedBy: user.name, refundedAt: now(), ...(why ? { refundReason: String(why).slice(0, 240) } : {}), ...(approvedBy ? { refundApprovedBy: approvedBy } : {}) });
         for (const i of cur.items) {
           // a kit line returns each of its medicines to the batches they came from (src/kits.js)
-          // a medicine whose unit of issue changed since the sale goes back in its new unit (src/packs.js)
+          // a medicine whose unit of issue changed since the sale goes back in its new unit (src/packs.ts)
           for (const a of stockParts(i)) move(d, { productId: a.productId, qty: a.qty * unitScaleAt(d.products.find((x) => x.id === a.productId), cur.date), type: 'Refund', ref: cur.number, user: user.name, batchId: a.batchId, branchId: cur.branchId || MAIN_BRANCH });
         }
         audit(d, user, 'Refund', `${cur.number} · ${fmt(cur.total)}${why ? ' · ' + why : ''}${approvedBy ? ' · approved by ' + approvedBy : ''}`, cur.branchId || MAIN_BRANCH);
@@ -444,17 +444,17 @@ export default function Sales() {
 function SaleEditor({ sale, onClose }) {
   const { db, products, fmt, update, user, batchesOf } = useStore();
   const methods = db.settings.paymentMethods?.length ? db.settings.paymentMethods : DEFAULT_PAYMENT_METHODS;
-  // loyalty points and a voucher the sale took (src/loyalty.js) stay off it when it is corrected
+  // loyalty points and a voucher the sale took (src/loyalty.ts) stay off it when it is corrected
   const reward = rewardOf(sale);
   const rate = sale.tax > 0 && sale.subtotal - (sale.discount || 0) - reward > 0 ? sale.tax / (sale.subtotal - (sale.discount || 0) - reward) : 0;
   const [f, setF] = useState(() => ({ customerId: sale.customerId || 'walk-in', payment: sale.payment, discount: sale.discount || 0, paid: sale.paid ?? sale.total, reason: '', items: sale.items.map((i) => ({ ...i })) }));
   const [q, setQ] = useState('');
   const br = sale.branchId || MAIN_BRANCH;
-  // the same money rules as the till (src/money.js): each line rounds to the currency's precision, tax rounds once
+  // the same money rules as the till (src/money.ts): each line rounds to the currency's precision, tax rounds once
   const money = Number(db.settings.decimals ?? 0);
   const subtotal = cartSubtotal(f.items, money);
   const disc = Math.max(0, Math.min(round(Number(f.discount) || 0, money), subtotal));
-  // a sale made with per-item VAT (src/tax.js) is re-taxed line by line at the rate it was sold at; an older sale
+  // a sale made with per-item VAT (src/tax.ts) is re-taxed line by line at the rate it was sold at; an older sale
   // keeps its one rate, worked out from what it charged
   const perItem = Array.isArray(sale.taxBreakdown);
   const vat = perItem ? saleTax(f.items.map((i) => ({ ...i, taxCategory: i.taxCategory || categoryOf(products.find((p) => p.id === i.id), db.settings) })), { discount: disc + Math.min(reward, subtotal - disc), standardRate: sale.taxRate, decimals: money }) : null;

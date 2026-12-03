@@ -13,8 +13,8 @@
 // ENTRY, not of each record, keeps every balance exact: an old sale refunded today has its sale entry before W and
 // its refund entry after.
 import { clientOwes, insurerShare } from './insurance.js';
-import { tendersOf } from './tenders.js';
-import { pointsEntries } from './loyalty.js';
+import { tendersOf } from './tenders.ts';
+import { pointsEntries } from './loyalty.ts';
 
 export const CASH = 'cash-drawer'; // finance.js CASH
 const n = (x) => Number(x) || 0;
@@ -39,9 +39,9 @@ export function entriesOf(t, r) {
       if (r.customerId != null && r.customerId !== '') { const owes = clientOwes(r); if (owes) out.push({ kind: 'customer', key: r.customerId, date: r.date || '', amount: owes }); }
       const share = r.insurance?.insurerId ? insurerShare(r) : 0;
       if (share) out.push({ kind: 'insurer', key: r.insurance.insurerId, date: r.date || '', amount: share });
-      out.push(...pointsEntries(r)); // a client's loyalty points (src/loyalty.js)
+      out.push(...pointsEntries(r)); // a client's loyalty points (src/loyalty.ts)
       if (!r.imported) {
-        // each tender into its own account (a split sale, src/tenders.js); a return (negative) takes money back out
+        // each tender into its own account (a split sale, src/tenders.ts); a return (negative) takes money back out
         const paid = r.paid ?? r.total;
         if (paid > 0 || r.returnOf) for (const t of tendersOf(r)) money(t.bankId, r.date || '', t.amount);
         if (r.status === 'refunded' && paid > 0) for (const t of tendersOf(r)) money(t.bankId, r.refundedAt || r.date || '', -t.amount);

@@ -2,8 +2,8 @@
 // before, and the stock health score with what drives it. The owner's choice (2026-11-15): one clean dashboard, from
 // the dashboard references: period chips, four figures with ↑ / ↓, one sales chart, a stock health gauge, the top
 // medicines and the latest sales. Everything else is a widget that can be switched back on (Edit widgets).
-import { localDate, dayOf } from './dates.js';
-import { daysUntil } from './dates.js';
+import { localDate, dayOf } from './dates.ts';
+import { daysUntil } from './dates.ts';
 
 /** The period chips: Today, the last month (30 days), 6 months, 12 months and the year so far */
 export const PERIODS = [['today', 'Today'], ['1m', '1M'], ['6m', '6M'], ['12m', '12M'], ['ytd', 'YTD']];

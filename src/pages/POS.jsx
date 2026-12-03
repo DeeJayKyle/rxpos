@@ -1,4 +1,4 @@
-import { packPrice, startPack, soldLoose } from '../packs.js';
+import { packPrice, startPack, soldLoose } from '../packs.ts';
 import { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.jsx';
@@ -7,11 +7,11 @@ import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.jsx';
 import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, Loader2, CheckCircle2, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, MessageCircle, MessageSquareText, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.jsx';
 import { missedNote } from '../missed.js';
-import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.js';
+import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
 import { useStore, useSyncState, uid, now, daysUntil, put, del, move, allocate, audit, normalizePhone, customerBalance, customerPoints, today, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
-import { overLimit } from '../credit.js';
+import { overLimit } from '../credit.ts';
 import { parseGs1, findByGtin } from '../gs1.js';
-import { preferFirst, expiryLevel } from '../fefo.js';
+import { preferFirst, expiryLevel } from '../fefo.ts';
 import ClinicalSafetyPill, { SafetyBadge } from '../components/ClinicalSafetyPill.jsx';
 import { safetyCheck } from '../clinical.js';
 import { FefoPill } from '../components/FefoPill.jsx';
@@ -22,9 +22,9 @@ import { maxDiscountOf } from '../access.js';
 import { draftsFor, saleDraft, slipCode, asSlipCode, draftBySlip } from '../drafts.js';
 import { keepsData } from '../webpolicy.js';
 import { CASH } from '../finance.js';
-import { SPLIT, settleSplit } from '../tenders.js';
-import { cartSubtotal, round, formatQty } from '../money.js';
-import { saleTax, categoryOf, breakdownLabel } from '../tax.js';
+import { SPLIT, settleSplit } from '../tenders.ts';
+import { cartSubtotal, round, formatQty } from '../money.ts';
+import { saleTax, categoryOf, breakdownLabel } from '../tax.ts';
 import { searchProducts, searchKey } from '../search.js';
 import { Modal, SearchBox, ReceiptPdfButton, PageTip } from '../ui.jsx';
 import { MoneyInput, MedThumb } from '../forms.jsx';
@@ -110,7 +110,7 @@ export default function POS({ mode = 'retail' }) {
   useEffect(() => { if (!cart.length && picked.size) setPicked(new Set()); }, [cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const [customerId, setCustomerId] = useState('walk-in');
   const [discount, setDiscount] = useState(0);
-  // 2026-11-29 (src/loyalty.js): points the client spends on this sale, and a voucher taken off it
+  // 2026-11-29 (src/loyalty.ts): points the client spends on this sale, and a voucher taken off it
   const [usePts, setUsePts] = useState(0);
   const [voucher, setVoucher] = useState(null);
   useEffect(() => { setUsePts(0); setVoucher((v) => (v?.customerId && v.customerId !== customerId ? null : v)); }, [customerId]);
@@ -178,7 +178,7 @@ export default function POS({ mode = 'retail' }) {
   const momoMethod = methods.find((m) => m.type === 'momo')?.name || '';
   const ptype = payment === SPLIT ? 'split' : methods.find((m) => m.name === payment)?.type || 'other';
   const [tendered, setTendered] = useState('');
-  // Nov 2026 audit item 5: one sale paid several ways (src/tenders.js): the parts as typed, while "Split" is chosen
+  // Nov 2026 audit item 5: one sale paid several ways (src/tenders.ts): the parts as typed, while "Split" is chosen
   const [parts, setParts] = useState([]);
   const typeOf = (name) => methods.find((m) => m.name === name)?.type || 'other';
   const bankOf = (type) => (type === 'cash' || type === 'credit' ? CASH : db.settings.nonCashBankId || CASH);
@@ -452,16 +452,16 @@ export default function POS({ mode = 'retail' }) {
     setLine(l.id, { pack: { name: k.name, size, price: pp }, price: pp / size, qty: size });
   };
   // Integer-shilling money math (1.5): each line rounds, then they sum, so a pack-split price can't leave a floating
-  // tail on the stored total. VAT per line by each medicine's tax category (src/tax.js): exempt, zero-rated or standard.
+  // tail on the stored total. VAT per line by each medicine's tax category (src/tax.ts): exempt, zero-rated or standard.
   const money = Number(db.settings.decimals ?? 0);
   const subtotal = cartSubtotal(cart, money);
   const disc = Math.max(0, Math.min(round(Number(discount) || 0, money), subtotal)); // a negative discount would raise the total
-  // loyalty points and a voucher (src/loyalty.js) come off before tax, like a discount, kept apart from it
+  // loyalty points and a voucher (src/loyalty.ts) come off before tax, like a discount, kept apart from it
   const loyalty = loyaltyOf(db.settings);
   const isMember = !!customerId && customerId !== 'walk-in';
   const ptsBalance = useMemo(() => (isMember && loyalty.on ? customerPoints(db, customerId) : 0), [customerId, db.sales, db._window, loyalty.on]); // eslint-disable-line react-hooks/exhaustive-deps
   const rew = applyRewards({ amount: subtotal - disc, points: Math.min(usePts, ptsBalance), voucher, cfg: loyalty, decimals: money });
-  // VAT per item (src/tax.js): the rewards are shared over the lines with the discount
+  // VAT per item (src/tax.ts): the rewards are shared over the lines with the discount
   const vat = useMemo(() => {
     const byId = new Map(products.map((p) => [p.id, p]));
     return saleTax(cart.map((l) => ({ ...l, taxCategory: categoryOf(byId.get(l.id), db.settings) })), { discount: disc + rew.total, standardRate: db.settings.taxRate, decimals: money });
@@ -758,7 +758,7 @@ export default function POS({ mode = 'retail' }) {
       id: uid(), number: '', date: now(), type: mode, branchId, // numbered in the commit below (step 7)
       items, subtotal, discount: disc, tax, taxRate: Number(db.settings.taxRate) || 0, taxBreakdown: vat.breakdown, total, payment, paid,
       tendered: ptype === 'cash' ? Number(tendered) || due : ptype === 'split' ? settled.tendered : paid,
-      // a split sale: each part into its own account (src/tenders.js); the sale's own account is its first part's
+      // a split sale: each part into its own account (src/tenders.ts); the sale's own account is its first part's
       ...(ptype === 'split' ? { payments: settled.payments, bankId: settled.payments.find((p) => p.bankId)?.bankId || CASH }
         : { bankId: ptype === 'cash' || credit ? CASH : db.settings.nonCashBankId || CASH }),
       customerId, customerName: customer?.name || 'Walk-in Customer', cashier: user.name, status: 'completed', ...(location.state?.proforma?.id ? { proformaId: location.state.proforma.id } : {}), ...(cart.some(isCd) && cdRef.current ? { controlled: cdRef.current } : {}), ...(cart.some((l) => l.allowExpired) ? { expiredOverride: true } : {}),
@@ -1271,7 +1271,7 @@ export default function POS({ mode = 'retail' }) {
           <div className="row between gap"><span className="muted">Subtotal <b className="num">{fmt(subtotal)}</b></span>
             <span className="row gap"><span className="muted">Discount</span><MoneyInput inputRef={discRef} aria-label="Discount" className="small-input" value={discount} onChange={(v) => setDiscount(v)} disabled={!can('pos.discount')} title={can('pos.discount') ? undefined : 'Giving discounts needs the "Give discounts" permission'} /></span></div>
           {layout !== 'classic' && disc > 0 && <div className="row between promo-row"><span className="muted">Promos / member discount</span><span className="num">− {fmt(disc)}</span></div>}
-          {/* 2026-11-29: loyalty points and vouchers (src/loyalty.js) */}
+          {/* 2026-11-29: loyalty points and vouchers (src/loyalty.ts) */}
           {rew.points > 0 && <div className="row between reward-row"><span className="muted">Loyalty points ({rew.points.toLocaleString()}) <button type="button" className="link-btn" onClick={() => setUsePts(0)} aria-label="Remove the points">remove</button></span><span className="num">− {fmt(rew.pointsValue)}</span></div>}
           {voucher && <div className="row between reward-row"><span className="muted">Voucher {voucher.code} <button type="button" className="link-btn" onClick={() => setVoucher(null)} aria-label="Remove the voucher">remove</button></span><span className="num">− {fmt(rew.voucherValue)}</span></div>}
           {cart.length > 0 && ((isMember && loyalty.on && (canRedeem > 0 || rew.points > 0)) || hasVouchers) && (

@@ -41,12 +41,12 @@ import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-setti
 import { DEFAULT_ROLES, upgradeRole } from '../src/access.js';
 import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView, priceChangeNeed, explainedBy } from './policy.js';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.js';
-import { loyaltyOf } from '../src/loyalty.js';
+import { loyaltyOf } from '../src/loyalty.ts';
 import { CORRECTION_TYPES } from '../src/stockcontrol.js';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.js';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.js';
-import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.js';
-import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.js';
+import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.ts';
+import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.ts';
 import { localDay, catalogCost } from './dailystock.js';
 import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.js';
 import { dmHidden, prefsRefused } from './policy.js';
@@ -191,7 +191,7 @@ function ensureSchema(db) {
     if (!have.has('snapshot_bounds')) ddl.push('CREATE TABLE snapshot_bounds (tenant TEXT PRIMARY KEY, v TEXT NOT NULL)'); // faster sync stage 3 (worker/snapshot.js)
     if (!have.has('login_fail')) ddl.push('CREATE TABLE login_fail (email TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL DEFAULT 0)');
     // step 6: wrong passwords per account across every address (worker/throttle.js), a slowdown rather than a lock
-    // step 7: each device's till number in its pharmacy, for document numbers like R-NTD-03-000412 (src/docnumbers.js)
+    // step 7: each device's till number in its pharmacy, for document numbers like R-NTD-03-000412 (src/docnumbers.ts)
     if (!have.has('tills')) ddl.push('CREATE TABLE tills (tenant TEXT NOT NULL, device TEXT NOT NULL, n INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (tenant, device))');
     // step 15: each pharmacy's record count, cached (a COUNT(*) read every one of its rows on every push)
     if (!have.has('tenant_counts')) ddl.push('CREATE TABLE tenant_counts (tenant TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)');
@@ -894,7 +894,7 @@ async function sync(env, body, who, ctx) {
       for (const r of results || []) { try { current.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: treated as new */ } }
     }
   }
-  // step 14 (src/fieldmerge.js): medicines, clients, suppliers and batches merge field by field with what is stored
+  // step 14 (src/fieldmerge.ts): medicines, clients, suppliers and batches merge field by field with what is stored
   const stored = new Map();
   {
     const keys = [...new Set(changes.filter((c) => c && FIELD_TABLES.has(c.t) && c.id != null && !c.deleted).map((c) => c.t + '|' + c.id))];
@@ -903,7 +903,7 @@ async function sync(env, body, who, ctx) {
       for (const r of results || []) { try { stored.set(r.k, { rec: JSON.parse(r.rec), at: r.at }); } catch { /* unreadable: replaced */ } }
     }
   }
-  // step 18 (src/dayclose.js): this pharmacy's closed days, and the stored copies of the records a push changes in them
+  // step 18 (src/dayclose.ts): this pharmacy's closed days, and the stored copies of the records a push changes in them
   let closed = null;
   const lockedOld = new Map();
   const dayFlags = []; // records kept but flagged: new in a closed day, or a refund of a closed day's sale
@@ -1088,7 +1088,7 @@ async function sync(env, body, who, ctx) {
       }
       for (const x of toCheck.values()) if (x.returnOf && returned.has(String(x.returnOf))) returned.get(String(x.returnOf)).others.push(x);
     }
-    // 2026-11-29 (src/loyalty.js): the vouchers these sales took (this push, else the cloud) and the loyalty rates
+    // 2026-11-29 (src/loyalty.ts): the vouchers these sales took (this push, else the cloud) and the loyalty rates
     const vIds = [...new Set([...toCheck.values()].map((x) => x.rewards?.voucherId).filter(Boolean).map(String))];
     const vouchers = new Map(vIds.filter((x) => current.has('vouchers|' + x)).map((x) => [x, current.get('vouchers|' + x)]));
     for (const x of vIds.filter((v) => !vouchers.has(v))) vouchers.set(x, (await existingRec(db, tenant, 'vouchers', x).catch(() => null)) ?? null);

@@ -11,7 +11,7 @@ import { toast } from '../feedback.jsx';
 import ShelfMap from '../components/ShelfMap.jsx';
 import { searchProducts } from '../search.js';
 import { drugClassOf, groupMedicines, shelfOf, UNCLASSIFIED } from '../drugclass.js';
-import { formatQty } from '../money.js';
+import { formatQty } from '../money.ts';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.jsx';
 
 export default function Shelves() {

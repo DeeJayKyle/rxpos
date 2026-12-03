@@ -8,15 +8,15 @@ import { endWebSession, isLeaving, keepsData } from './webpolicy.js';
 import { connectLive, disconnectLive, onLive } from './live.js';
 import { DEFAULT_CLOUD, tillNumber, cloudLogout } from './cloud.js';
 import { registerSession, endRenewal } from './session.js';
-import { nextNumber } from './docnumbers.js';
+import { nextNumber } from './docnumbers.ts';
 import { clientOwes } from './insurance.js';
 import { windowSums } from './balances.js';
-import { pointsEntries } from './loyalty.js';
+import { pointsEntries } from './loyalty.ts';
 import { pruneOf } from './historywindow.js';
 import { createStockIndexer } from './stockindex.js';
-import { FIELD_TABLES, stampFields, mergeFields, sameRecord } from './fieldmerge.js';
+import { FIELD_TABLES, stampFields, mergeFields, sameRecord } from './fieldmerge.ts';
 import { setUnsent } from './update.js';
-import { formatMoney, shortMoney } from './money.js';
+import { formatMoney, shortMoney } from './money.ts';
 import { pharmacyDefaults, overrideKey, readOverrides, writeOverrides, editOverrides, settingsEqual, PHARMACY_FIELDS } from './pharmacy-settings.js';
 import { isKit, kitView } from './kits.js';
 
@@ -34,15 +34,15 @@ export const TABLES = [
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs', 'catalogHidden', 'quizResults',
   'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', // sale checks written by the cloud (worker/anomalies.js); only roles with the audit log receive them
-  'dayCloses', // step 18: closed days per branch (src/dayclose.js)
-  'counters', // step 7: each till's document counts (src/docnumbers.js), saved with the documents they number
+  'dayCloses', // step 18: closed days per branch (src/dayclose.ts)
+  'counters', // step 7: each till's document counts (src/docnumbers.ts), saved with the documents they number
   'insurers', // step 22: insurers and their schemes (src/insurance.js)
   // step 26 (from the Flutter app): Payroll & HR (the cloud sends them only to roles with Payroll) and report emails
   'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
   'notes', // 2026-11-14: Notes & SOP pages (src/notes.js)
   'cashMoves', // Nov 2026 audit item 7: cash paid into or out of the till during a shift (src/cashmoves.js)
   'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.js)
-  'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.js)
+  'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.ts)
   'prefs', // 2026-11-26: each person's table and tab layouts, on every device they sign in on (src/layoutsync.jsx)
   'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.js, src/efris.js)
 ];
@@ -81,13 +81,13 @@ function snapshotOffThread(key) {
 }
 
 // id helper lives in ids.js (pure, unit-tested); imported for use here and re-exported so existing imports work.
-import { uid } from './ids.js';
+import { uid } from './ids.ts';
 import { snapshotWorkerMain } from './snapshot.worker.js';
 export { uid };
 export const now = () => new Date().toISOString();
 // Date helpers live in dates.js (pure, unit-tested); imported for use here and re-exported so existing imports from
 // store.jsx keep working.
-import { localDate, today, dayOf, monthOf, daysUntil, daysSince } from './dates.js';
+import { localDate, today, dayOf, monthOf, daysUntil, daysSince } from './dates.ts';
 import { deviceSettings, onDevice } from './device.js';
 export { localDate, today, dayOf, monthOf, daysUntil, daysSince };
 
@@ -243,7 +243,7 @@ export function audit(d, user, action, details = '', branchId = MAIN_BRANCH) {
   put(d, 'audit', { id: uid(), date: now(), user: user?.name || user || '', action, details, branchId });
 }
 // FEFO allocation lives in fefo.js (pure, unit-tested); re-exported so existing imports from store.jsx keep working.
-export { allocate } from './fefo.js';
+export { allocate } from './fefo.ts';
 
 // Fixed ids so the same defaults created on two devices merge instead of duplicating
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Infusions', 'Creams', 'Ointments', 'Gels', 'Drops', 'Eye Drops', 'Ear Drops', 'Inhalers', 'Sachets', 'Suppositories', 'Pessaries', 'Lotions', 'Powders', 'Devices', 'Surgicals', 'Cosmetics', 'Supplements', 'Sundries', 'Others'];
@@ -830,7 +830,7 @@ export function StoreProvider({ children }) {
   }, [effectiveSettings, amountStyle, fmt]);
 
   const branch = db?.branches.find((b) => b.id === branchId) || db?.branches[0];
-  // step 7: document numbers (src/docnumbers.js). Called inside update(): the count is saved with the document.
+  // step 7: document numbers (src/docnumbers.ts). Called inside update(): the count is saved with the document.
   const numberFor = useCallback((d, kind) => nextNumber(d, put, kind, { till: cfgRef.current?.till, branch: d.branches?.find((b) => b.id === branchId) || branch }), [branchId, branch]);
   // a till number from the cloud once this device is signed in to one (the same device always gets the same number)
   useEffect(() => {
@@ -920,7 +920,7 @@ export function customerBalance(db, id) {
   const paid = db.payments.filter((p) => p.kind === 'customer' && p.partyId === id).reduce((a, p) => a + p.amount, 0);
   return credit - paid;
 }
-/** A client's loyalty points: earned minus spent on their sales (src/loyalty.js, src/balances.js) */
+/** A client's loyalty points: earned minus spent on their sales (src/loyalty.ts, src/balances.js) */
 export function customerPoints(db, id) {
   const w = windowSums(db);
   if (w) return w.points.get(id) || 0;

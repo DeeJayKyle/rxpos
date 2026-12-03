@@ -1,7 +1,7 @@
 // Inventory value (pure, so it can be unit-tested): what stock is worth at cost. Re-exported from store.jsx, so
 // `import { batchValue, stockValue } from './store.jsx'` keeps working. The Daily stock sheet (worker/dailystock.js)
 // uses the same rule, so its stock values match the app's.
-import { daysUntil } from './dates.js';
+import { daysUntil } from './dates.ts';
 
 /** Stock value of one medicine: its physical stock × the medicine's current cost, so changing the cost changes the value at
  * once (a batch's own cost is used only if the medicine has none); expired stock kept apart */

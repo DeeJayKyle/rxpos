@@ -1,14 +1,14 @@
 // Split payments, returns of part of a sale and the cash a drawer should hold (Nov 2026 audit items 5, 6 and 7):
-// src/tenders.js, src/returns.js, src/cashmoves.js, and how the balances, the ledger, the day close, the cloud's
+// src/tenders.ts, src/returns.js, src/cashmoves.js, and how the balances, the ledger, the day close, the cloud's
 // write policy, sale checks and report figures read them.   node unit-split-returns.mjs
-import { settleSplit, tendersOf, cashOf, byMethod, totalByMethod, payLabel, paidWith } from '../src/tenders.js';
+import { settleSplit, tendersOf, cashOf, byMethod, totalByMethod, payLabel, paidWith } from '../src/tenders.ts';
 import { planReturn, returnRecord, returnable, returnFindings, fullyReturned } from '../src/returns.js';
 import { shiftCash, dayCash } from '../src/cashmoves.js';
 import { entriesOf, sumEntries } from '../src/balances.js';
 import { ledger } from '../src/finance.js';
 import { clientOwes, insurerShare } from '../src/insurance.js';
 import { stockParts } from '../src/kits.js';
-import { daySnapshot } from '../src/dayclose.js';
+import { daySnapshot } from '../src/dayclose.ts';
 import { decide, moneyView } from '../worker/policy.js';
 import { saleFindings, stockFindings } from '../worker/anomalies.js';
 import { summarise } from '../worker/summary.js';

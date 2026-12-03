@@ -6,8 +6,8 @@ import { clientOwes, insurerShare } from '../insurance.js';
 import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen } from 'lucide-react';
 import { DataTable } from '../datatable.jsx';
 import { useStore, uid, now, put, audit, MAIN_BRANCH, today, dayOf } from '../store.jsx';
-import { closeId, daySnapshot } from '../dayclose.js';
-import { byMethod } from '../tenders.js';
+import { closeId, daySnapshot } from '../dayclose.ts';
+import { byMethod } from '../tenders.ts';
 import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS } from '../cashmoves.js';
 import { Modal, Stat, Empty, Tabs } from '../ui.jsx';
 import { toast, ask, askText } from '../feedback.jsx';
@@ -265,7 +265,7 @@ export default function Shifts() {
   );
 }
 
-// Step 18 (src/dayclose.js): close a day for this branch. After that its sales, expenses, payments and stock can't be
+// Step 18 (src/dayclose.ts): close a day for this branch. After that its sales, expenses, payments and stock can't be
 // changed or deleted from any device (the cloud refuses it); a refund, or something recorded late, is flagged in
 // "Sales to check". The close keeps the day's totals as they were. Reopening needs an administrator and a reason.
 function DayClose() {

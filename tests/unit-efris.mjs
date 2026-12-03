@@ -28,7 +28,7 @@ await ok('a sale from before per-item VAT: its VAT shared over the lines, adding
   assert.ok(lines.every((l) => l.category === 'standard' && l.rate === 0.18));
   assert.equal(saleLines({ ...old, tax: 0, total: 4500 })[0].category, 'exempt');
 });
-await ok('per-item VAT (src/tax.js): each line keeps its own category and VAT', () => {
+await ok('per-item VAT (src/tax.ts): each line keeps its own category and VAT', () => {
   const lines = saleLines(perLine);
   assert.deepEqual(lines.map((l) => l.category), ['exempt', 'standard']);
   assert.deepEqual(lines.map((l) => l.tax), [0, 486]);
@@ -240,7 +240,7 @@ await ok('the queue: sales since EFRIS was switched on, failed ones again after 
   assert.equal(stop.length, 1);
 });
 
-// ----- split payments and returns of part of a sale (src/tenders.js, src/returns.js) ------------------------------------
+// ----- split payments and returns of part of a sale (src/tenders.ts, src/returns.js) ------------------------------------
 await ok('a split sale: one payment row per way it was paid, credit last', () => {
   const inv = invoiceFromSale({ ...old, payment: 'Split', paid: 4310, payments: [{ method: 'Cash', type: 'cash', amount: 2000 }, { method: 'MTN MoMo', type: 'momo', amount: 2310 }, { method: 'Credit', type: 'credit', amount: 1000 }] }, ctx);
   assert.deepEqual(inv.payWay.map((p) => [p.paymentMode, p.paymentAmount]), [['102', '2000.00'], ['105', '2310.00'], ['101', '1000.00']]);

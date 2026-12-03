@@ -10,13 +10,13 @@
 // Field names and codes follow URA's "Interface Design for System-to-System" (T109, T110, T111) as published by URA
 // and used by the open SDKs; the sandbox (efristest.ura.go.ug) is the place to confirm them before going live.
 //
-// Tax: since the VAT-per-item change (src/tax.js) each sale line carries taxCategory ('standard' | 'zero' | 'exempt')
+// Tax: since the VAT-per-item change (src/tax.ts) each sale line carries taxCategory ('standard' | 'zero' | 'exempt')
 // and tax (that line's VAT, after its share of the discount); prices are VAT-exclusive, so a line's gross is its net
 // plus its VAT. A sale from before has neither: its VAT (sale.tax) is shared over the lines as standard-rated, or the
 // lines are exempt when it had none.
 
-import { tendersOf } from './tenders.js';
-import { rewardOf } from './loyalty.js';
+import { tendersOf } from './tenders.ts';
+import { rewardOf } from './loyalty.ts';
 
 export const EFRIS_TAX = {
   standard: { code: '01', name: 'Standard' },
@@ -59,9 +59,9 @@ export function eatTime(when = new Date()) {
 export function saleLines(sale, { standardRate } = {}) {
   const items = Array.isArray(sale?.items) ? sale.items : [];
   if (!items.length) throw new Error('The sale has no lines');
-  const gross0 = items.map((i) => Math.max(0, num(i.qty) * num(i.price) - num(i.discount))); // a line's own discount, as src/money.js lineTotal
+  const gross0 = items.map((i) => Math.max(0, num(i.qty) * num(i.price) - num(i.discount))); // a line's own discount, as src/money.ts lineTotal
   const subtotal = gross0.reduce((a, b) => a + b, 0);
-  const disc = Math.min(num(sale.discount) + rewardOf(sale), subtotal); // loyalty points and a voucher come off like the discount (src/loyalty.js)
+  const disc = Math.min(num(sale.discount) + rewardOf(sale), subtotal); // loyalty points and a voucher come off like the discount (src/loyalty.ts)
   const perLine = items.every((i) => i.taxCategory && Number.isFinite(Number(i.tax)));
   const rate = num(standardRate ?? sale.taxRate);
   let left = disc;
@@ -131,7 +131,7 @@ export function invoiceFromSale(sale, ctx) {
   const taxDetails = [...byCat.values()].map((g) => ({ taxCategoryCode: g.taxCategoryCode, netAmount: two(g.net), taxRate: g.taxRate, taxAmount: two(g.tax), grossAmount: two(g.gross), taxRateName: g.taxRateName }));
   const gross = lines.reduce((a, l) => a + l.gross, 0), tax = lines.reduce((a, l) => a + l.tax, 0);
   // what was paid at the till, what an insurer owes and what is left on credit
-  // one row per way it was paid (a split sale has several, src/tenders.js); what an insurer owes or is left on credit
+  // one row per way it was paid (a split sale has several, src/tenders.ts); what an insurer owes or is left on credit
   // is "credit"
   const insurer = num(sale.insurance?.share);
   const taken = new Map();

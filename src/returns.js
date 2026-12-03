@@ -13,10 +13,10 @@
 //  - money is the returned share of the sale, worked out on everything returned so far, so that returning the rest
 //    later brings the sale back to exactly zero: the insurer's share comes off what it is billed, the client's share
 //    first cancels what they still owe on the sale, and only the rest is paid back, the way the sale was paid.
-import { tendersOf, isSplit, SPLIT } from './tenders.js';
-import { round } from './money.js';
-import { rewardOf } from './loyalty.js';
-import { saleTax, TAX_CATEGORIES } from './tax.js';
+import { tendersOf, isSplit, SPLIT } from './tenders.ts';
+import { round } from './money.ts';
+import { rewardOf } from './loyalty.ts';
+import { saleTax, TAX_CATEGORIES } from './tax.ts';
 
 const num = (v) => Number(v) || 0;
 const EPS = 1e-9;
@@ -109,13 +109,13 @@ export function planReturn(sale, returns, picks, decimals = 0) {
   const before = value((n) => done.get(n) || 0);
   const after = value((n) => (done.get(n) || 0) + (want.get(n) || 0));
   const full = items.every((i, n) => (done.get(n) || 0) + (want.get(n) || 0) >= num(i.qty) - EPS);
-  // loyalty points and a voucher (src/loyalty.js) came off like a discount: a return gives back its share net of them
+  // loyalty points and a voucher (src/loyalty.ts) came off like a discount: a return gives back its share net of them
   const subtotal = num(sale.subtotal), discount = num(sale.discount) + rewardOf(sale), tax = num(sale.tax), total = num(sale.total);
   const share = sale.insurance ? Math.max(0, num(sale.insurance.share)) : 0;
   const paid = num(sale.paid ?? sale.total);
   const owedOnSale = Math.max(0, total - paid - share);
   const tenders = tendersOf(sale);
-  // VAT per item (src/tax.js): a sale made with it gives back each returned line's own VAT, by category, so an
+  // VAT per item (src/tax.ts): a sale made with it gives back each returned line's own VAT, by category, so an
   // exempt medicine returned takes no VAT off and a standard-rated one takes off exactly its own
   const perItem = Array.isArray(sale?.taxBreakdown) && sale.taxBreakdown.length > 0;
   const vatLines = perItem ? saleTax(items, { discount, standardRate: sale.taxRate, decimals }).lines : null;

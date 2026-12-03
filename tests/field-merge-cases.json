@@ -1,5 +1,5 @@
 {
-  "_about": "Field-by-field merge (workplan step 14). Run by tests/unit-fieldmerge.mjs (src/fieldmerge.js) and rxpos_flutter/test/sync/field_merge_test.dart (lib/core/sync/field_merge.dart), so both apps merge the same way.",
+  "_about": "Field-by-field merge (workplan step 14). Run by tests/unit-fieldmerge.mjs (src/fieldmerge.ts) and rxpos_flutter/test/sync/field_merge_test.dart (lib/core/sync/field_merge.dart), so both apps merge the same way.",
   "merge": [
     {
       "name": "two devices edit different fields: both survive",

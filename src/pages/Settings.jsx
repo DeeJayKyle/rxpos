@@ -7,7 +7,7 @@ import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, Monito
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.jsx';
 import { ask, toast } from '../feedback.jsx';
 import { Help, HELP, smallPicture } from '../forms.jsx';
-import { categoryOf, categoryOptions } from '../tax.js';
+import { categoryOf, categoryOptions } from '../tax.ts';
 import { pharmacyLogo } from '../logo.jsx';
 import { uploadAttachment } from '../attach.jsx';
 import { cloudConfig, daySummary, dailyStockLink, efrisStatus, efrisTest } from '../cloud.js';

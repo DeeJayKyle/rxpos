@@ -2,7 +2,7 @@
 // bullets, toggles, callouts, quotes, dividers), nested under each other, with an emoji icon and a cover colour.
 // Synced like any other record (table `notes`); the Flutter app keeps every record type, so it gets them too.
 // Pure helpers here (tests/unit-notes.mjs); the editor is src/pages/Notes.jsx.
-import { uid } from './ids.js';
+import { uid } from './ids.ts';
 
 /** Block types, in the order the "/" menu lists them: [type, name, what it is, words that find it] */
 export const BLOCKS = [

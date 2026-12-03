@@ -1,13 +1,13 @@
-// Loyalty points and vouchers (29 Nov 2026, src/loyalty.js): earning, spending, the balance from sales (also on a
+// Loyalty points and vouchers (29 Nov 2026, src/loyalty.ts): earning, spending, the balance from sales (also on a
 // device keeping recent history), refunds, voucher codes and states, the cloud's write rule and its sale checks.
 //   node tests/unit-loyalty.mjs
-import { loyaltyOf, pointsFor, maxRedeem, applyRewards, pointsEntries, voucherCode, normCode, voucherState, checkVoucher, isUseOnly, rewardFindings, rewardLines, pointsLine, rewardOf } from '../src/loyalty.js';
+import { loyaltyOf, pointsFor, maxRedeem, applyRewards, pointsEntries, voucherCode, normCode, voucherState, checkVoucher, isUseOnly, rewardFindings, rewardLines, pointsLine, rewardOf } from '../src/loyalty.ts';
 import { sumEntries, broughtForward } from '../src/balances.js';
 import { decide, moneyView } from '../worker/policy.js';
 import { saleFindings } from '../worker/anomalies.js';
 import { DEFAULT_ROLES } from '../src/access.js';
 import { planReturn } from '../src/returns.js';
-import { saleTax } from '../src/tax.js';
+import { saleTax } from '../src/tax.ts';
 import { saleLines as efrisLines } from '../src/efris.js';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };

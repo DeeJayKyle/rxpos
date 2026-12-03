@@ -1,7 +1,7 @@
 // Rules of the cloud's /api/sync loop (worker/index.js sync) that need nothing but the change itself: taken out of
 // the loop (1 Dec 2026 audit) so each can be read and tested on its own. Checked strictly (tsconfig.strict.json).
-import { LOCKED_TABLES, DOCUMENT_MOVES, inClosedDay } from '../src/dayclose.js';
-import { sameRecord } from '../src/fieldmerge.js';
+import { LOCKED_TABLES, DOCUMENT_MOVES, inClosedDay } from '../src/dayclose.ts';
+import { sameRecord } from '../src/fieldmerge.ts';
 import { isRefundOnly } from './policy.js';
 
 /** 1.3 how far ahead of server time a device's clock may be before it is clamped */
@@ -25,7 +25,7 @@ export function storedAt(at, now = Date.now()) {
  * till that sold offline and reconnects later), is kept and flagged for the owner.
  * @param {{ t: string, deleted?: boolean, rec?: any }} ch the change
  * @param {any} old the stored record (null/undefined when there is none)
- * @param {any} closed the pharmacy's closed days (src/dayclose.js closedSet); falsy when none are closed
+ * @param {any} closed the pharmacy's closed days (src/dayclose.ts closedSet); falsy when none are closed
  * @param {(r: any) => string} localDay a record's day in the pharmacy's time
  * @returns {'refuse' | 'closed-refund' | 'late' | null} refuse it, accept it and flag it, or nothing to do
  */

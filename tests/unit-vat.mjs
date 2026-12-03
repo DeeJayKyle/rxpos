@@ -1,6 +1,6 @@
 // VAT per item (2026-11 audit): tax categories, line-by-line VAT, the discount shared before tax, the breakdown on
 // receipts and in reports, and the cloud's sale check and money view.   node tests/unit-vat.mjs
-import { TAX_CATEGORIES, categoryOf, rateOf, saleTax, shareDiscount, breakdownOf, sumBreakdowns, receiptVatRows, lineMark, showsVat } from '../src/tax.js';
+import { TAX_CATEGORIES, categoryOf, rateOf, saleTax, shareDiscount, breakdownOf, sumBreakdowns, receiptVatRows, lineMark, showsVat } from '../src/tax.ts';
 import { summarise } from '../worker/summary.js';
 import { saleFindings } from '../worker/anomalies.js';
 import { moneyView } from '../worker/policy.js';

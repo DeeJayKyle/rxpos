@@ -1,9 +1,9 @@
-// Loyalty points and vouchers (29 Nov 2026, src/loyalty.js): the pharmacy's points rules (Settings & payment
+// Loyalty points and vouchers (29 Nov 2026, src/loyalty.ts): the pharmacy's points rules (Settings & payment
 // methods) and its vouchers (Loyalty vouchers). The till takes both off a sale; this page sets them up.
 import { useMemo, useState } from 'react';
 import { Gift, Ticket, Copy, Ban, Plus } from 'lucide-react';
 import { useStore, put, audit, uid, now, today, customerPoints } from '../store.jsx';
-import { loyaltyOf, voucherCode, voucherState, LOYALTY_DEFAULTS } from '../loyalty.js';
+import { loyaltyOf, voucherCode, voucherState, LOYALTY_DEFAULTS } from '../loyalty.ts';
 import { MoneyInput } from '../forms.jsx';
 import { DateInput } from '../fields.jsx';
 import { toast, ask } from '../feedback.jsx';

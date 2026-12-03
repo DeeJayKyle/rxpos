@@ -1,11 +1,11 @@
 import { DateRange } from '../forms.jsx';
-import { totalByMethod } from '../tenders.js';
+import { totalByMethod } from '../tenders.ts';
 import { useState, useRef, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import SalesLines from './SalesLines.jsx';
 import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt, Percent, Undo2 } from 'lucide-react';
 import { PageTip } from '../ui.jsx';
-import { formatQty } from '../money.js';
+import { formatQty } from '../money.ts';
 import { DataTable } from '../datatable.jsx';
 import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH, customerBalance, supplierBalance } from '../store.jsx';
 import { ledger, accountBalances, loanBalance } from '../finance.js';
@@ -16,8 +16,8 @@ import { Stat, Tabs, BarChart, PdfButton } from '../ui.jsx';
 import { useOlderHistory, olderNote } from '../history.js';
 import { reportSummary } from '../reportSummary.js';
 import { showDate } from '../showdate.js';
-import { unitScaleAt } from '../packs.js';
-import { sumBreakdowns, breakdownLabel } from '../tax.js';
+import { unitScaleAt } from '../packs.ts';
+import { sumBreakdowns, breakdownLabel } from '../tax.ts';
 import { shrinkage, costLookup, reasonLabel, CORRECTION_TYPES, SHRINK_TARGET } from '../stockcontrol.js';
 
 const sumBy = (arr, key, val) => {
@@ -75,7 +75,7 @@ export default function Reports() {
   const expenses = db.expenses.filter(inRange);
   const revenue = sales.reduce((a, s) => a + s.total - s.tax, 0);
   const tax = sales.reduce((a, s) => a + s.tax, 0);
-  // VAT by category (src/tax.js): the taxable value and VAT of each category, for the VAT return (and EFRIS later)
+  // VAT by category (src/tax.ts): the taxable value and VAT of each category, for the VAT return (and EFRIS later)
   const vatRows = sumBreakdowns(sales.map((s) => [s]));
   const vatTable = (
     <div style={{ overflowX: 'auto' }}><table className="vat-table" data-testid="vat-breakdown">
@@ -99,7 +99,7 @@ export default function Reports() {
   }
 
   const byProduct = {};
-  // quantities from before a medicine's unit of issue changed are counted in its unit of today (src/packs.js)
+  // quantities from before a medicine's unit of issue changed are counted in its unit of today (src/packs.ts)
   const unitNow = (i, s) => i.qty * (i.kit ? 1 : unitScaleAt(productsById.get(i.id), s.date));
   sales.forEach((s) => s.items.forEach((i) => {
     byProduct[i.name] ??= { product: i.name, qty: 0, revenue: 0, cost: 0 };

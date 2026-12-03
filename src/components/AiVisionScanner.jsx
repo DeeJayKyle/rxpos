@@ -9,7 +9,7 @@ import { useStore, daysUntil } from '../store.jsx';
 import { aiVision } from '../cloud.js';
 import { invoicePages, rankProducts, learnedNames } from '../invoiceScan.js';
 import { matchMedicine } from '../pages/Scan.jsx';
-import { expiryLevel } from '../fefo.js';
+import { expiryLevel } from '../fefo.ts';
 import { FefoPill } from './FefoPill.jsx';
 import { DateInput, MedicinePicker } from '../fields.jsx';
 

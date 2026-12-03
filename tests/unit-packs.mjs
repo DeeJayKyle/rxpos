@@ -1,6 +1,6 @@
-// Packs (src/packs.js): which pack a line starts with, and its price
+// Packs (src/packs.ts): which pack a line starts with, and its price
 import assert from 'node:assert/strict';
-import { mainPack, receiveInPacks, sellInPacks, packPrice, startPack, soldLoose, unitPresets, unitChange, unitScaleAt, unitChangedSince } from '../src/packs.js';
+import { mainPack, receiveInPacks, sellInPacks, packPrice, startPack, soldLoose, unitPresets, unitChange, unitScaleAt, unitChangedSince } from '../src/packs.ts';
 import { dailyStock } from '../worker/dailystock.js';
 import { decide } from '../worker/policy.js';
 let passed = 0;

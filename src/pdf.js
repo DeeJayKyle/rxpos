@@ -1,13 +1,13 @@
 // PDF downloads: receipts and reports. jsPDF + jspdf-autotable (MIT), loaded only when someone asks for a PDF.
 // Web / Windows: the file downloads. Android: it is saved and the share sheet opens (WhatsApp, Drive, Files…).
 import { isAndroid } from './platform.js';
-import { rewardLines, pointsLine } from './loyalty.js';
-import { isSplit, payLabel } from './tenders.js';
+import { rewardLines, pointsLine } from './loyalty.ts';
+import { isSplit, payLabel } from './tenders.ts';
 import { downloadFile, localDate } from './store.jsx';
 import { kitContents } from './kits.js';
 import { pharmacyLogo } from './logo.jsx';
 import { showDateTime } from './showdate.js';
-import { receiptVatRows, lineMark } from './tax.js';
+import { receiptVatRows, lineMark } from './tax.ts';
 import qrcode from 'qrcode-generator';
 import { fiscalText } from './efris.js';
 
@@ -62,7 +62,7 @@ export async function receiptPdf(sale, { db, fmt }) {
     ...receiptVatRows(sale, (n) => money(fmt, n)),
     ['TOTAL', money(fmt, sale.total), true],
     ...(!isProforma && sale.returnOf ? [[`Return of ${sale.returnOfNumber || ''}`, ''], [`Paid back (${payLabel(sale) || 'Cash'})`, money(fmt, -(sale.paid ?? sale.total))]] : []),
-    // a split sale (src/tenders.js): each part, and the change from the cash
+    // a split sale (src/tenders.ts): each part, and the change from the cash
     ...(!isProforma && !sale.returnOf && isSplit(sale) ? [...sale.payments.map((p) => [p.type === 'credit' ? 'On credit' : `Paid (${p.method})`, money(fmt, p.amount)]), ...(sale.tendered > sale.paid ? [['Change', money(fmt, sale.tendered - sale.paid)]] : [])] : []),
     ...(!isProforma && !sale.returnOf && !isSplit(sale) ? [[`Paid (${sale.payment || 'Cash'})`, money(fmt, sale.payment === 'Cash' ? sale.tendered ?? sale.total : sale.paid ?? sale.total)]] : []),
     ...(!isProforma && !sale.returnOf && sale.payment === 'Cash' && sale.tendered > sale.total ? [['Change', money(fmt, sale.tendered - sale.total)]] : []),

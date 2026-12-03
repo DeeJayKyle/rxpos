@@ -10,7 +10,7 @@ import { today, useStore } from '../store.jsx';
 import { oversold, soldByText } from '../oversold.js';
 import { isApprover, shrinkage, weeklyBuySell, deliveryGap, deliveryGapDays, orderDue, costLookup, reasonLabel, SHRINK_TARGET } from '../stockcontrol.js';
 import { showDate } from '../showdate.js';
-import { formatQty } from '../money.js';
+import { formatQty } from '../money.ts';
 
 const EXPIRY_CHECK_DAYS = 30; // a month with expired stock in hand and nothing written off or returned: remind
 const OVERSOLD_DAYS = 14; // a batch sold below zero in the last two weeks (src/oversold.js): ask for a count

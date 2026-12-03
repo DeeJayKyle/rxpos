@@ -1,7 +1,7 @@
 // What the AI copilot is told when the owner asks about stock (POST /api/ai/copilot mode "ask"): facts worked out on
 // this device from the pharmacy's own records, so the answer can't invent numbers. Medicine names, batches, dates and
 // quantities only: no customers, staff or money received.
-import { daysUntil } from '../dates.js';
+import { daysUntil } from '../dates.ts';
 
 export function ownerFacts({ db, products, batchesOf }) {
   const value = (qty, cost) => Math.round((Number(qty) || 0) * (Number(cost) || 0));

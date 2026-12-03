@@ -3,7 +3,7 @@
 // rxpos_flutter/lib/features/inventory/presentation/expiry_calendar.dart.
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatQty } from '../money.js';
+import { formatQty } from '../money.ts';
 import { dateLocale } from '../showdate.js';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

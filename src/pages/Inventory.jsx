@@ -4,9 +4,9 @@ import { Download, Barcode as BarcodeIcon, SlidersHorizontal, Save, Undo2, Penci
 import { CrudPage, Tabs, Modal, SearchBox, Empty, PdfButton, FilterChips, ExportMenu, useSort } from '../ui.jsx';
 import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, MAIN_BRANCH, putMany, now } from '../store.jsx';
 import { ask, askText, toast } from '../feedback.jsx';
-import { formatQty } from '../money.js';
-import { TAX_CATEGORIES, taxCategory, categoryOf, categoryOptions } from '../tax.js';
-import { removalSplit } from '../fefo.js';
+import { formatQty } from '../money.ts';
+import { TAX_CATEGORIES, taxCategory, categoryOf, categoryOptions } from '../tax.ts';
+import { removalSplit } from '../fefo.ts';
 import { newInternalBarcode } from '../barcode.jsx';
 import { useHoverCard, useListControls } from '../listcontrols.jsx';
 import { HELP } from '../forms.jsx';
@@ -21,7 +21,7 @@ import { dateLocale } from '../showdate.js';
 import { DateInput } from '../fields.jsx';
 import NameCheck from '../components/NameCheck.jsx';
 import { usePageMenu } from '../pagemenu.js';
-import { packsOf, soldLoose, unitPresets, unitChange } from '../packs.js';
+import { packsOf, soldLoose, unitPresets, unitChange } from '../packs.ts';
 import { packSlip, packText, lotChange } from '../stockcount.js';
 import { useManagerApproval, useApprovalBox, ReasonFields } from '../components/ManagerApproval.jsx';
 import { lossLimit, lossOf, needsApproval, reasonReady, reasonNote, adjustmentBurst, BURST_ADJUSTMENTS } from '../stockcontrol.js';
@@ -92,7 +92,7 @@ export function MedicineList() {
     await update((d) => { const byId = new Map(d.products.map((x) => [x.id, x])); putMany(d, 'products', rows.map((p) => ({ ...byId.get(p.id) || p, [key]: val }))); audit(d, user, 'Medicines changed', `${label} set to "${val}" for ${rows.length}: ${rows.slice(0, 5).map((p) => p.name).join(', ')}${rows.length > 5 ? '…' : ''}`, branchId); });
     toast(`${label} saved for ${rows.length}`); done();
   };
-  // VAT per item (src/tax.js): the ticked medicines put in one tax category, after a yes
+  // VAT per item (src/tax.ts): the ticked medicines put in one tax category, after a yes
   const bulkTax = (cat) => async (rows, done) => {
     const label = taxCategory(cat).label;
     if (!(await ask({ title: `${label} for ${rows.length} medicine${rows.length > 1 ? 's' : ''}?`, message: cat === 'standard' ? `VAT at ${s.taxRate || 0}% is added to these at the till.` : 'No VAT is added to these at the till.', confirmText: 'Save' }))) return;
@@ -853,7 +853,7 @@ export function PacksEditor({ product, onClose }) {
  * Change the unit of issue (the unit stock is counted in), e.g. from Box to Tablet with 1 box = 100 tablets. Unlike
  * picking another "Stock unit" in the medicine form (a rename only), this converts: every batch in every branch gets
  * a "Unit change" movement, prices and cost are divided, the reorder level and pack sizes multiplied, the old unit is
- * kept as a pack at its old price, and the change is recorded so earlier sales count in the new unit (src/packs.js).
+ * kept as a pack at its old price, and the change is recorded so earlier sales count in the new unit (src/packs.ts).
  * Needs Adjust stock (and Medicines); written to the audit log.
  */
 export function UnitChange({ product, onClose }) {

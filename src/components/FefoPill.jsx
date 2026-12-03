@@ -1,4 +1,4 @@
-// The FEFO expiry traffic light (src/fefo.js expiryLevel): green more than 6 months away, amber 3–6 months,
+// The FEFO expiry traffic light (src/fefo.ts expiryLevel): green more than 6 months away, amber 3–6 months,
 // stronger amber under 3 months, red when expired (blocked from sale).
 const TEXT = { ok: 'Exp', soon: 'Exp', short: 'Exp', expired: 'Expired' };
 const shortDate = (iso) => { const [y, m] = String(iso).split('-'); return m && y ? `${m}/${y.slice(2)}` : iso; };

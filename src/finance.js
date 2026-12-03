@@ -1,7 +1,7 @@
 // Money ledger derived from the records: every inflow/outflow with the account it hit.
 // Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default.
 import { windowSums } from './balances.js';
-import { tendersOf } from './tenders.js';
+import { tendersOf } from './tenders.ts';
 
 export const CASH = 'cash-drawer';
 
@@ -11,7 +11,7 @@ export function ledger(db) {
   for (const s of db.sales) {
     if (s.imported) continue; // history copied from the old system: its money was handled there
     const paid = s.paid ?? s.total;
-    // each tender into its own account (a split sale, src/tenders.js)
+    // each tender into its own account (a split sale, src/tenders.ts)
     if (s.returnOf) { for (const t of tendersOf(s)) e.push({ date: s.date, desc: `Return ${s.number} of ${s.returnOfNumber || 'a sale'}${tendersOf(s).length > 1 ? ` (${t.method})` : ''}`, in: 0, out: -t.amount, account: acct(t.bankId), kind: 'Refunds' }); continue; }
     if (paid > 0) for (const t of tendersOf(s)) e.push({ date: s.date, desc: `Sale ${s.number}${s.customerName ? ' – ' + s.customerName : ''}${tendersOf(s).length > 1 ? ` (${t.method})` : ''}`, in: t.amount, out: 0, account: acct(t.bankId), kind: 'Sales' });
     if (s.status === 'refunded' && paid > 0) for (const t of tendersOf(s)) e.push({ date: s.refundedAt || s.date, desc: `Refund ${s.number}`, in: 0, out: t.amount, account: acct(t.bankId), kind: 'Refunds' });

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { totalByMethod } from '../tenders.js';
+import { totalByMethod } from '../tenders.ts';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Trophy, Star, BarChart3, Users, Receipt, Coins } from 'lucide-react';
 import { useStore, MAIN_BRANCH } from '../store.jsx';
 import { Stat, BarChart, Empty, PdfButton } from '../ui.jsx';
 import { popup } from '../notify.jsx';
-import { dayOf } from '../dates.js';
+import { dayOf } from '../dates.ts';
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Monday of the week containing `date`, shifted by `weeks` */
