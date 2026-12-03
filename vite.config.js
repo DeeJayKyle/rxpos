@@ -4,16 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildInfo, writeReleaseFiles } from './scripts/release-files.mjs';
 import { buildHub } from './scripts/build-hub.mjs';
+import { buildElectron } from './scripts/build-electron.mjs';
 
 const info = buildInfo();
 const { version } = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
 
-// After a production build: version.json + the update archive, so every device can update itself (src/update.js)
+// After a production build: version.json + the update archive, so every device can update itself (src/update.ts)
 const releaseFiles = () => ({
   name: 'rxpos-release-files',
   apply: 'build',
   async closeBundle() {
     const m = writeReleaseFiles(path.resolve('dist'), info, version); console.log(`RxPOS ${m.label} · build ${m.build} · ${m.files.length} files`);
+    buildElectron(); // the Windows shell's JavaScript (electron/*.cjs) from its TypeScript (electron/*.cts)
     await buildHub(); // the self-hosted hub's copy of the cloud code (server/hub-core.mjs), shipped in the Windows app and RxPOS-Hub.zip
   },
 });

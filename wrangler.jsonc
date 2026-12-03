@@ -1,4 +1,4 @@
-// Cloudflare Workers config: web app (dist/) + sync API (worker/index.js) + D1 database.
+// Cloudflare Workers config: web app (dist/) + sync API (worker/index.ts) + D1 database.
 // Deploy: connect this GitHub repo in Cloudflare → Workers & Pages → Create → Import a repository.
 //   Build command: npm ci && npm run build      Deploy command: npx wrangler deploy
 // Then add the secret SYNC_KEY (Settings → Variables and Secrets). The D1 database is created automatically.
@@ -7,7 +7,7 @@
   // Internal Cloudflare names kept from before the rename (never shown; renaming would need every secret re-entered).
   // Everyone reaches it as api.rxposug.com / rxposug.com.
   "name": "pharmapos",
-  "main": "worker/main.js",
+  "main": "worker/main.ts",
   "compatibility_date": "2026-09-01",
   "assets": {
     "directory": "./dist",
@@ -22,13 +22,13 @@
   // Only our own domain: api.rxposug.com (the free workers.dev address and preview URLs are switched off)
   "workers_dev": false,
   "preview_urls": false,
-  // Every 5 minutes: uptime watch (worker/uptime.js). Mondays 06:00 UTC: keep the Brevo API key active (worker/index.js → scheduled).
-  // Daily 18:00 UTC (21:00 in Uganda): owner summary emails (worker/summary.js)
+  // Every 5 minutes: uptime watch (worker/uptime.ts). Mondays 06:00 UTC: keep the Brevo API key active (worker/index.ts → scheduled).
+  // Daily 18:00 UTC (21:00 in Uganda): owner summary emails (worker/summary.ts)
   "triggers": { "crons": ["*/5 * * * *", "0 6 * * 1", "0 18 * * *"] },
   "routes": [{ "pattern": "api.rxposug.com", "custom_domain": true }],
   // Cloudflare Workers AI (open models) for prescription reading and drug quizzes
   "ai": { "binding": "AI" },
-  // Live connection per pharmacy: instant sync notifications and call set-up (worker/live.js)
+  // Live connection per pharmacy: instant sync notifications and call set-up (worker/live.ts)
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "TenantHub" }] },
   "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["TenantHub"] }],
   // Update files of the new (Flutter) apps, served read-only at /api/app/<file> (too big for the website's 25 MB limit)

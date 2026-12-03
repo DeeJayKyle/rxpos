@@ -1,8 +1,8 @@
-// The app's side of renewable sign-ins (src/session.js), with a pretend cloud: a pass close to running out is renewed
+// The app's side of renewable sign-ins (src/session.ts), with a pretend cloud: a pass close to running out is renewed
 // once (two calls at the same moment share the renewal), saved with the device's link, kept as it is offline, and an
 // ended sign-in drops its key so the next call says "sign in again".
 //   node unit-session-client.mjs
-import { freshCfg, passExpiry, registerSession, resetSessionForTests } from '../src/session.js';
+import { freshCfg, passExpiry, registerSession, resetSessionForTests } from '../src/session.ts';
 
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' && !ok ? '  ' + String(x) : ''}`); };

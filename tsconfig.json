@@ -11,7 +11,8 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["ES2022", "DOM"],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true
   },
-  "files": ["src/contracts.d.ts", "src/storage.js"]
+  "files": ["src/contracts.d.ts", "src/storage.ts"]
 }

@@ -1,8 +1,8 @@
-// Menu counts and notifications highlight only while new (src/seen.js): opening the page / the bell marks them read.
+// Menu counts and notifications highlight only while new (src/seen.ts): opening the page / the bell marks them read.
 import assert from 'node:assert/strict';
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
-const { unreadCount, markCounts, settleCounts, alertUnread, markAlerts, seenMap, NAV_SEEN, BELL_SEEN } = await import('../src/seen.js');
+const { unreadCount, markCounts, settleCounts, alertUnread, markAlerts, seenMap, NAV_SEEN, BELL_SEEN } = await import('../src/seen.ts');
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 

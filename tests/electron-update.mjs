@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import http from 'node:http';
 import puppeteer from 'puppeteer-core';
+import { buildElectron } from '../scripts/build-electron.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const S = path.join(root, 'tests', '.state', 'electron-update'); // (arguments from run-all.mjs are not needed)
 fs.rmSync(S, { recursive: true, force: true }); fs.mkdirSync(S + '/home', { recursive: true });
@@ -34,6 +35,8 @@ const srv = http.createServer((req, res) => {
   if (/(^|\/)_[^/]*$/.test(p) || !file.startsWith(srvRoot) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(srvRoot, 'index.html');
   res.writeHead(200); res.end(fs.readFileSync(file));
 }).listen(8799);
+// the shell Electron loads (electron/*.cjs) from its TypeScript: the engine's build (rebuild/engine) doesn't make it
+buildElectron();
 const electron = path.join(root, 'node_modules', 'electron', 'dist', process.platform === 'win32' ? 'electron.exe' : 'electron');
 // Electron 43 no longer downloads its binary on npm install (its install-electron step does): fetch it when missing
 if (!fs.existsSync(electron)) {

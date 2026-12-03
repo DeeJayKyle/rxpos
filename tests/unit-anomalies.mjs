@@ -1,7 +1,7 @@
-// Sale checks on the cloud (workplan step 3, worker/anomalies.js): what is flagged for the owner, and what is not.
+// Sale checks on the cloud (workplan step 3, worker/anomalies.ts): what is flagged for the owner, and what is not.
 //   node unit-anomalies.mjs
-import { saleFindings, fingerprint, stockFindings } from '../worker/anomalies.js';
-import { moneyView } from '../worker/policy.js';
+import { saleFindings, fingerprint, stockFindings } from '../worker/anomalies.ts';
+import { moneyView } from '../worker/policy.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 
@@ -46,8 +46,8 @@ check('a refunded sale is not re-checked', (await kinds(sale({ status: 'refunded
 check('the same money gives the same fingerprint (a re-send keeps "checked")', fingerprint(moneyView(sale())) === fingerprint(moneyView({ ...sale(), receiptSent: true })));
 check('different money gives a new fingerprint', fingerprint(moneyView(sale())) !== fingerprint(moneyView(sale({ total: 1 }))));
 
-// step 8: credit limits (src/credit.js, and the cloud's finding)
-const { overLimit } = await import('../src/credit.js');
+// step 8: credit limits (src/credit.ts, and the cloud's finding)
+const { overLimit } = await import('../src/credit.ts');
 check('within the limit: nothing', overLimit({ limit: 1000, owed: 500, total: 400, tendered: 0 }) === null);
 check('over it: limit, owed and what this sale adds', JSON.stringify(overLimit({ limit: 1000, owed: 800, total: 500, tendered: 100 })) === JSON.stringify({ limit: 1000, owed: 800, adds: 400 }));
 check('paid in full now: nothing goes on credit', overLimit({ limit: 1000, owed: 5000, total: 500, tendered: 500 }) === null);
@@ -74,7 +74,7 @@ const cut = sale({ items: [{ id: 'p1', name: 'Amox', qty: 2, price: 800 }], subt
 const cutF = await saleFindings(cut, products, (p) => p === 'pos.price_edit', { maxDiscount: 10 });
 check('a price cut by a role with "Change prices" counts towards its discount limit', cutF.map((f) => f.kind).join(',') === 'discount-limit' && /of which 400 by prices below the list price/.test(cutF[0].detail), cutF[0]?.detail);
 check('…and is not flagged without a limit', (await saleFindings(cut, products, (p) => p === 'pos.price_edit', { maxDiscount: null })).length === 0);
-const { maxDiscountOf } = await import('../src/access.js');
+const { maxDiscountOf } = await import('../src/access.ts');
 const roleDb = { roles: [{ id: 'cashier', permissions: ['pos.sell'], maxDiscount: 10 }, { id: 'stock', permissions: [], maxDiscount: '' }] };
 check('a role\'s limit from Users & roles; none set = no limit; admins never limited', maxDiscountOf(roleDb, 'cashier') === 10 && maxDiscountOf(roleDb, 'stock') === null && maxDiscountOf(roleDb, 'pharmacist') === null && maxDiscountOf({ roles: [{ id: 'admin', maxDiscount: 1 }] }, 'admin') === null);
 

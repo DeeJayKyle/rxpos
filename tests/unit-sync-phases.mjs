@@ -1,4 +1,4 @@
-// Faster sync, stage 2 (src/sync.js, docs/SYNC-SPEED-PLAN.md): a full download asks for the core first, then the
+// Faster sync, stage 2 (src/sync.ts, docs/SYNC-SPEED-PLAN.md): a full download asks for the core first, then the
 // history, then what changed since the core ended. The app hears when the core is in; a cut-off download resumes in
 // the phase it was in; a cloud without phases still gives everything. Fictional data only; a fake cloud that splits
 // like the worker (HISTORY_SQL: here, sales marked old are history).   node unit-sync-phases.mjs
@@ -18,9 +18,9 @@ globalThis.window = { addEventListener: noop, removeEventListener: noop, localSt
 globalThis.document = { visibilityState: 'visible', addEventListener: noop, removeEventListener: noop };
 globalThis.location = { protocol: 'https:', origin: 'https://rxposug.com', pathname: '/', hash: '' };
 
-// src/sync.js imports store.jsx (JSX): bundle it for node first
+// src/sync.ts imports store.jsx (JSX): bundle it for node first
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = await build({ entryPoints: [path.join(root, 'src/sync.js')], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
+const out = await build({ entryPoints: [path.join(root, 'src/sync.ts')], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-sync-')), 'sync.mjs');
 fs.writeFileSync(file, out.outputFiles[0].text);
 const { createSync, FULL_PULL, windowStart, historyMonthsOf } = await import(pathToFileURL(file).href);

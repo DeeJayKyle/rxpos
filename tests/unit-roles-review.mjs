@@ -1,11 +1,11 @@
 // Roles review (30 Nov 2026): the new switches, how a role saved before then reads them, who approves, and the cloud's
-// check on cost and price changes (src/access.js, src/stockcontrol.js, worker/policy.js).
+// check on cost and price changes (src/access.ts, src/stockcontrol.ts, worker/policy.ts).
 //   node unit-roles-review.mjs
 import assert from 'node:assert/strict';
-import { DEFAULT_ROLES, ALL_PERMISSIONS, NEW_PERMISSIONS, upgradeRole, permissionsOf, rolesOf, canApprove } from '../src/access.js';
-import { isApprover, needsApproval } from '../src/stockcontrol.js';
-import { priceChangeNeed, explainedBy } from '../worker/policy.js';
-import { homeFor } from '../src/landing.js';
+import { DEFAULT_ROLES, ALL_PERMISSIONS, NEW_PERMISSIONS, upgradeRole, permissionsOf, rolesOf, canApprove } from '../src/access.ts';
+import { isApprover, needsApproval } from '../src/stockcontrol.ts';
+import { priceChangeNeed, explainedBy } from '../worker/policy.ts';
+import { homeFor } from '../src/landing.ts';
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed++; console.log('PASS ', name); };
 const role = (id) => DEFAULT_ROLES.find((r) => r.id === id);

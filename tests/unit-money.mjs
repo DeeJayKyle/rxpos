@@ -1,6 +1,6 @@
 // Money math (review Phase 1.5): integer-UGX rounding, per-line totals, tax, pack splitting, locale formatting.
 //   node unit-money.mjs
-import { round, lineTotal, cartSubtotal, taxOf, unitPrice, formatMoney, formatQty, shortMoney } from '../src/money.js';
+import { round, lineTotal, cartSubtotal, taxOf, unitPrice, formatMoney, formatQty, shortMoney } from '../src/money.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

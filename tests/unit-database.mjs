@@ -2,7 +2,7 @@
 // without waiting for I/O (or credentials) owned by the first invocation.
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { withDatabase, databaseFetch } from '../worker/database.js';
+import { withDatabase, databaseFetch } from '../worker/database.ts';
 
 const context = new AsyncLocalStorage();
 const originalFetch = globalThis.fetch;

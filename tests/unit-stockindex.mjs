@@ -1,6 +1,6 @@
-// Stock balances (workplan step 13, src/stockindex.js): after a change only new movements are added, and the result
+// Stock balances (workplan step 13, src/stockindex.ts): after a change only new movements are added, and the result
 // is always exactly what a full count gives.   node unit-stockindex.mjs
-import { createStockIndexer, countAll } from '../src/stockindex.js';
+import { createStockIndexer, countAll } from '../src/stockindex.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 const eq = (a, b) => ['batch', 'product', 'total'].every((k) => {

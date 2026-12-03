@@ -1,4 +1,4 @@
-// Private crash reports (src/crash.js → /api/errors → owner console): an error on a device reaches the owner,
+// Private crash reports (src/crash.ts → /api/errors → owner console): an error on a device reaches the owner,
 // without personal data, grouped and counted; only the owner can read them.
 //   node v20-crash.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';

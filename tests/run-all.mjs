@@ -32,6 +32,7 @@ const SUITES = [
   ['AI copilot and vision routes, mocked Workers AI (unit)', 'unit-ai-routes.mjs', []],
   ['date formats (unit)', 'unit-dateformat.mjs', []],
   ['packs (unit)', 'unit-packs.mjs', []],
+  ['pharmacy rules moved out of the screens: prices, alerts, invoice lines (unit)', 'unit-pharmacyrules.mjs', []],
   ['hover tips on every control (unit)', 'unit-hovertips.mjs', []],
   ['cost check: why each cost price changed (unit)', 'unit-cost-check.mjs', []],
   ['stock audit: counts, packs, receiving, returns (unit)', 'unit-stock-audit.mjs', []],
@@ -234,7 +235,10 @@ fs.rmSync(state, { recursive: true, force: true });
 const bin = (p) => path.join(root, 'node_modules', p);
 console.log(HUB ? 'Building the app and starting a local hub (server/hub.mjs)…' : 'Building the app and starting a local cloud…');
 // RXPOS_NO_MINIFY=1: readable function names in CPU profiles (tests/perf-speed.mjs RXPOS_PERF_PROFILE)
-const build = spawn(process.execPath, [bin('vite/bin/vite.js'), 'build', ...(process.env.RXPOS_NO_MINIFY ? ['--minify', 'false'] : [])], { cwd: root });
+// RXPOS_ENGINE=1: the same app built with the rebuild's storage engine underneath (rebuild/engine: SQLite instead of
+// IndexedDB; every screen, rule and the sync unchanged), so every suite checks it too. Needs `npm ci` in rebuild/.
+const engineArgs = process.env.RXPOS_ENGINE ? ['--config', 'rebuild/engine/vite.config.mjs', '--outDir', path.join(root, 'dist'), '--emptyOutDir'] : [];
+const build = spawn(process.execPath, [bin('vite/bin/vite.js'), 'build', ...engineArgs, ...(process.env.RXPOS_NO_MINIFY ? ['--minify', 'false'] : [])], { cwd: root });
 let buildOut = '';
 build.stdout.on('data', (d) => { buildOut += d; });
 build.stderr.on('data', (d) => { buildOut += d; });
@@ -254,7 +258,7 @@ const cloud = HUB
   : spawn(process.execPath, [bin('wrangler/bin/wrangler.js'), 'dev', ...cfgArgs, '--port', '8790', '--persist-to', state, '--var', 'DB_BACKEND:', '--var', 'SYNC_KEY:local-test-sync-key-0123456789abcdef',
   '--var', `OWNER_KEY:${OWNER}`, '--var', `PUBLIC_URL:${BASE}`,
   // a throw-away local cloud: its made-up pharmacies are written by the tests without the owner's approval header
-  // (worker/ownerlaw.js); a real cloud never sets TEST_CLOUD
+  // (worker/ownerlaw.ts); a real cloud never sets TEST_CLOUD
   '--var', 'TEST_CLOUD:1',
   // faster sync stage 3: small ready-made chunks so the tests cut a small pharmacy into several (the benchmark: the real size)
   '--var', `SNAPSHOT_CHUNK:${process.argv[2] === 'bench' ? 20000 : 40}`,
@@ -320,7 +324,7 @@ for (const [label, file, extra] of chosen) {
   results.push({ label, passed, failed: out.code && !failed ? 1 : failed });
   console.log(`${failed || out.code ? '✗' : '✓'} ${label.padEnd(20)} ${passed} passed, ${failed} failed  (${Math.round((Date.now() - t0) / 1000)} s)`);
   // a suite that stopped before its own summary: the end of what it printed, so the reason is in the CI log
-  if (!m) console.log(out.buf.trim().split('\n').slice(-15).map((l) => '    | ' + l.slice(0, 220)).join('\n'));
+  if (!m) console.log(out.buf.trim().split('\n').slice(process.env.RXPOS_ENGINE ? -80 : -15).map((l) => '    | ' + l.slice(0, 220)).join('\n'));
   for (const line of out.buf.split('\n').filter((l) => /^(FAIL|Error|\s+at |[A-Za-z]*Error:)/.test(l) && !skipped.some((x) => l.slice(6).startsWith(x.replace(/ \(needs .*\)$/, '')))).slice(0, 12)) console.log('    ' + line.slice(0, 220));
   for (const x of skipped) console.log('    SKIP  ' + x);
 }

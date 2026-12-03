@@ -26,8 +26,8 @@ jobs:
       - run: npm ci
       - name: Point the app at this runner instead of rxposug.com
         run: |
-          sed -i "s#export const DEFAULT_CLOUD = 'https://rxposug.com';#export const DEFAULT_CLOUD = 'http://localhost:8080';#" src/cloud.js
-          grep -n "DEFAULT_CLOUD =" src/cloud.js
+          sed -i "s#export const DEFAULT_CLOUD = 'https://rxposug.com';#export const DEFAULT_CLOUD = 'http://localhost:8080';#" src/cloud.ts
+          grep -n "DEFAULT_CLOUD =" src/cloud.ts
       - name: Newer build (served by the runner)
         run: |
           npm run build

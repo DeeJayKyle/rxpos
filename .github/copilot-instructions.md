@@ -9,7 +9,7 @@ The owner's standing rule (20 Nov 2026), above every other rule here, for every 
 2. Before any such change, **stop and ask the owner**: say exactly what would change (which pharmacy, tables, records,
    how many) and why, and wait for a clear yes. A yes for one change is not a yes for the next.
 3. Only after that yes may a request carry `X-Owner-Approved: yes` (or a tool run with `OWNER_APPROVED=yes`). The cloud
-   refuses direct writes without it (HTTP 428) and publishes this law at `/ai-policy.txt` (worker/ownerlaw.js).
+   refuses direct writes without it (HTTP 428) and publishes this law at `/ai-policy.txt` (worker/ownerlaw.ts).
 4. Reading data to answer a question is allowed. Tests write only to their own throw-away local cloud (`TEST_CLOUD`).
 5. In the apps, AI only suggests (medicine names, invoice matches, shifts from past sales): a person approves each
    change before it is saved. Never add an AI feature that writes without that approval.

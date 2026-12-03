@@ -1,7 +1,7 @@
-// Device storage change detection (src/storage.js diff): every kind of change in one update becomes the right puts,
+// Device storage change detection (src/storage.ts diff): every kind of change in one update becomes the right puts,
 // deletes and outbox entries. 1.7 found that removing one record and adding another in the same table in one update
 // (resuming one held sale while holding another) lost the removal.   node unit-diff.mjs
-import { diff } from '../src/storage.js';
+import { diff } from '../src/storage.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 const opts = { tables: ['drafts'], local: true };

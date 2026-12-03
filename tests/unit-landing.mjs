@@ -1,7 +1,7 @@
-// Role-based landing and the phone's bottom bar (src/landing.js).
+// Role-based landing and the phone's bottom bar (src/landing.ts).
 import assert from 'node:assert/strict';
-import { homeFor, bottomTabs, chosenTabs } from '../src/landing.js';
-import { DEFAULT_ROLES } from '../src/access.js';
+import { homeFor, bottomTabs, chosenTabs } from '../src/landing.ts';
+import { DEFAULT_ROLES } from '../src/access.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const canOf = (id) => { const r = DEFAULT_ROLES.find((x) => x.id === id); return (p) => r.permissions.includes(p); };

@@ -1,5 +1,5 @@
 {
- "about": "src/balances.js entriesOf: the entries each record makes (faster sync, stage 4). Made by tests/unit-balances.mjs --write.",
+ "about": "src/balances.ts entriesOf: the entries each record makes (faster sync, stage 4). Made by tests/unit-balances.mjs --write.",
  "cases": [
   {
    "t": "movements",

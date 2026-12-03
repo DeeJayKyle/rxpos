@@ -1,5 +1,5 @@
-// Unit test: refill and reminder rules (src/rxrules.js, review 0.8).
-import { refillsLeft, canRecordRefill, reminderActive } from '../src/rxrules.js';
+// Unit test: refill and reminder rules (src/rxrules.ts, review 0.8).
+import { refillsLeft, canRecordRefill, reminderActive } from '../src/rxrules.ts';
 let pass = 0, fail = 0;
 const check = (n, ok) => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}`); };
 check('0 refills allowed means no refill can be recorded (was unlimited)', canRecordRefill({ refillsAllowed: 0 }) === false);

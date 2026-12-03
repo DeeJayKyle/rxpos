@@ -1,5 +1,5 @@
-// Sign-in slowdown per account (workplan step 6, worker/throttle.js).   node unit-throttle.mjs
-import { waitFor, afterFail, waitText, WINDOW_MS } from '../worker/throttle.js';
+// Sign-in slowdown per account (workplan step 6, worker/throttle.ts).   node unit-throttle.mjs
+import { waitFor, afterFail, waitText, WINDOW_MS } from '../worker/throttle.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

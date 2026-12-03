@@ -1,7 +1,7 @@
-// GS1 pack codes (workplan step 21, src/gs1.js), against the cases shared with the Flutter app (tests/gs1-cases.json).
+// GS1 pack codes (workplan step 21, src/gs1.ts), against the cases shared with the Flutter app (tests/gs1-cases.json).
 //   node unit-gs1.mjs
 import fs from 'node:fs';
-import { parseGs1, sameGtin, findByGtin, gtinValid, gs1Date } from '../src/gs1.js';
+import { parseGs1, sameGtin, findByGtin, gtinValid, gs1Date } from '../src/gs1.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 const cases = JSON.parse(fs.readFileSync(new URL('./gs1-cases.json', import.meta.url), 'utf8'));

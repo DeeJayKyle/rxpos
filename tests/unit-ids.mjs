@@ -1,6 +1,6 @@
 // Record ids (review Phase 2.5): collision-resistant and unique.
 //   node unit-ids.mjs
-import { uid } from '../src/ids.js';
+import { uid } from '../src/ids.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 

@@ -1,6 +1,6 @@
 // Run a test page as the RxPOS Windows app instead of the web version. The web version is online only and keeps
 // nothing on the computer; only the Windows and Android apps work offline, so tests of offline sign-in, the quick PIN
-// and "Remember me" drive the app. The page gets the Electron user agent (src/platform.js → isElectron), and the
+// and "Remember me" drive the app. The page gets the Electron user agent (src/platform.ts → isElectron), and the
 // app's requests to its cloud (rxposug.com, api.rxposug.com) are answered by the local test cloud instead, so no test ever
 // reaches the live service. Nothing in the app itself has a test switch.
 const CLOUD = /^https:\/\/(?:www\.|api\.)?rxposug\.com/; // the app's cloud addresses (sign-in on the site, sync on api.)
@@ -18,6 +18,21 @@ export async function asDesktopApp(page, base) {
   const ua = await page.browser().userAgent();
   await page.setUserAgent(ua.replace('HeadlessChrome', 'Chrome') + ' RxPOS Electron/43.0.0');
   await page.setBypassCSP(true); // the real app loads from disk with its own policy, not the web page's
+  // the rebuild's storage engine (RXPOS_ENGINE=1, rebuild/engine) keeps the pharmacy in a data worker: note it when the
+  // app starts it, so tests/devicedata.mjs can read what the device keeps there. Nothing else changes for the app.
+  await page.evaluateOnNewDocument(() => {
+    const W = window.Worker;
+    window.__rxposEngine = [];
+    window.Worker = class extends W { constructor(u, o) { super(u, o); if (/db\.worker/.test(String(u))) window.__rxposEngine.push(this); } };
+  });
+  // the engine build's own errors go to the suite's output (shown when a suite fails), so a failure on CI says why
+  if (process.env.RXPOS_ENGINE) {
+    page.on('pageerror', (e) => console.error('page error:', e.message));
+    page.on('console', (m) => m.type() === 'error' && console.error('page console:', m.text().slice(0, 400)));
+    page.on('response', (r) => r.status() >= 400 && console.error('page request failed:', r.status(), r.url().slice(0, 200)));
+    page.on('requestfailed', (r) => console.error('page request failed:', r.failure()?.errorText, r.url().slice(0, 200)));
+    page.on('load', () => setTimeout(() => page.evaluate(() => document.body?.innerText.replace(/\s+/g, ' ').slice(0, 300)).then((t) => console.error('page shows (0.8 s after load):', t), () => {}), 800));
+  }
   await page.setRequestInterception(true);
   if (process.env.APPMODE_DEBUG) {
     page.on('requestfailed', (r) => /rxposug/.test(r.url()) && console.log('appmode failed:', r.method(), r.url(), r.failure()?.errorText));

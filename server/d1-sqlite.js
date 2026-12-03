@@ -1,7 +1,7 @@
 // Makes Node's built-in SQLite (node:sqlite, Node 22.13+) look like Cloudflare D1, so the RxPOS cloud code
-// (worker/index.js) runs unchanged on a self-hosted hub (server/hub.mjs). Only the parts of the D1 API the cloud uses:
+// (worker/index.ts) runs unchanged on a self-hosted hub (server/hub.mjs). Only the parts of the D1 API the cloud uses:
 // prepare(sql).bind(...).first(col?) / all() / run(), and batch(statements) as ONE transaction (D1 batches are atomic:
-// a sale and its stock movements land together or not at all). Same idea as worker/libsql-d1.js for Turso.
+// a sale and its stock movements land together or not at all). Same idea as worker/libsql-d1.ts for Turso.
 import { DatabaseSync } from 'node:sqlite';
 
 // node:sqlite takes numbers, strings, null, bigints and bytes; D1 also takes booleans (as 1/0) and undefined (null)

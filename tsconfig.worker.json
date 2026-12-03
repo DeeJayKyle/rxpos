@@ -1,0 +1,11 @@
+{
+  // The cloud in TypeScript (3 Dec 2026): every .ts file in worker/ checked fully strict, with the web-worker library
+  // (Cloudflare Workers) instead of the browser's. Cloudflare's own extras are in worker/cloudflare.d.ts.
+  // `npm run typecheck` runs it after the app's check.
+  "extends": "./tsconfig.ts.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "WebWorker"],
+    "types": []
+  },
+  "include": ["worker/**/*.ts"]
+}

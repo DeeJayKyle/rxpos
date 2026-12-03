@@ -1,7 +1,7 @@
-// Insurance co-pay split and balances (workplan step 22, src/insurance.js), against the cases shared with the Flutter
+// Insurance co-pay split and balances (workplan step 22, src/insurance.ts), against the cases shared with the Flutter
 // app (tests/insurance-cases.json).   node unit-insurance.mjs
 import fs from 'node:fs';
-import { copayOf, insurerBalance, clientOwes, schemeChoices } from '../src/insurance.js';
+import { copayOf, insurerBalance, clientOwes, schemeChoices } from '../src/insurance.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 const cases = JSON.parse(fs.readFileSync(new URL('./insurance-cases.json', import.meta.url), 'utf8'));

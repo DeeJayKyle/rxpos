@@ -20,7 +20,7 @@ const cursor = r.cursor;
 const epoch0 = r.epoch;
 check('sync returns a database epoch', epoch0 !== undefined, JSON.stringify({ epoch0, cursor }));
 
-// a restore reinserts an old row with a LOW sequence number (as worker/backup.js does)
+// a restore reinserts an old row with a LOW sequence number (as worker/backup.ts does)
 const restore = await api('/api/owner/restore', { confirm: 'RESTORE', part: 'records', rows: [
   { tenant: tid, k: 'customers|old', t: 'customers', id: 'old', rec: JSON.stringify({ id: 'old', name: 'Restored' }), deleted: 0, at: '2026-01-01T00:00:00.000Z', seq: 1, origin: null },
 ] }, ownerKey);

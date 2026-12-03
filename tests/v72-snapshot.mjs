@@ -1,4 +1,4 @@
-// Faster sync, stage 3 (worker/snapshot.js): ready-made compressed chunks of a full download. The chunks, then the
+// Faster sync, stage 3 (worker/snapshot.ts): ready-made compressed chunks of a full download. The chunks, then the
 // pages after the last one, give exactly the pharmacy (the newest copy of each record), even when records changed
 // after a chunk was built; a chunk is built once and then served as stored; only the pharmacy's own boundaries are
 // accepted; phases and windows split the chunks like sync does. The local test cloud cuts chunks of 40 records

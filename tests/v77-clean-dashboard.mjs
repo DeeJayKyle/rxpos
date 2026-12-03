@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME } from './chrome.mjs';
-import { WHATS_NEW } from '../src/whatsnew.js';
+import { WHATS_NEW } from '../src/whatsnew.ts';
 const [base, ownerKey, out = '.output/v77'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

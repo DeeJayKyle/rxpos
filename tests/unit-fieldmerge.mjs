@@ -1,7 +1,7 @@
-// Field-by-field merge (workplan step 14, src/fieldmerge.js), against the cases shared with the Flutter app
+// Field-by-field merge (workplan step 14, src/fieldmerge.ts), against the cases shared with the Flutter app
 // (tests/field-merge-cases.json), plus a few properties.   node unit-fieldmerge.mjs
 import fs from 'node:fs';
-import { mergeFields, stampFields, clampFields } from '../src/fieldmerge.js';
+import { mergeFields, stampFields, clampFields } from '../src/fieldmerge.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 // key order does not matter

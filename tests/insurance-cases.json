@@ -1,5 +1,5 @@
 {
-  "_about": "Insurance co-pay split (workplan step 22). Run by tests/unit-insurance.mjs (src/insurance.js) and rxpos_flutter/test/rules/insurance_test.dart (lib/core/rules/insurance.dart).",
+  "_about": "Insurance co-pay split (workplan step 22). Run by tests/unit-insurance.mjs (src/insurance.ts) and rxpos_flutter/test/rules/insurance_test.dart (lib/core/rules/insurance.dart).",
   "copay": [
     { "name": "10% co-pay", "scheme": { "copayPct": 10 }, "total": 25000, "decimals": 0, "expect": { "copay": 2500, "insurer": 22500 } },
     { "name": "a fixed fee is more than the percentage", "scheme": { "copayPct": 10, "copayFixed": 5000 }, "total": 25000, "decimals": 0, "expect": { "copay": 5000, "insurer": 20000 } },

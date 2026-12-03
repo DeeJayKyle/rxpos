@@ -1,8 +1,8 @@
-// The live clinical safety check (src/clinical.js) and the FEFO expiry traffic light (src/fefo.js expiryLevel).
+// The live clinical safety check (src/clinical.ts) and the FEFO expiry traffic light (src/fefo.ts expiryLevel).
 // Fictional customers and medicines.   node unit-clinical.mjs
 import assert from 'node:assert/strict';
-import { safetyCheck } from '../src/clinical.js';
-import { expiryLevel } from '../src/fefo.js';
+import { safetyCheck } from '../src/clinical.ts';
+import { expiryLevel } from '../src/fefo.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const P = (id, name, generic) => ({ id, name, generic });

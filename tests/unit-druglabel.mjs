@@ -1,6 +1,6 @@
-// Drug label lookup (src/druglabel.js) with a fake network and storage: one request, best match, caching,
+// Drug label lookup (src/druglabel.ts) with a fake network and storage: one request, best match, caching,
 // shared requests, retries, timeouts handled, misses remembered.   node unit-druglabel.mjs
-import { createDrugLookup, labelUrl, pickBest, lookupKeys, FRESH_MS, MISS_MS } from '../src/druglabel.js';
+import { createDrugLookup, labelUrl, pickBest, lookupKeys, FRESH_MS, MISS_MS } from '../src/druglabel.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

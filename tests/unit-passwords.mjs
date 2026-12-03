@@ -1,7 +1,7 @@
-// Cloud password hashing (workplan step 5, worker/passwords.js): rounds from PBKDF2_ITER, a safe fallback, re-hash on
+// Cloud password hashing (workplan step 5, worker/passwords.ts): rounds from PBKDF2_ITER, a safe fallback, re-hash on
 // sign-in, legacy hashes upgraded, constant-time checks.   node unit-passwords.mjs
 import nodeCrypto from 'node:crypto';
-import { targetIter, verify, hashNew, upgrade, weaker, sameHex, FLOOR } from '../worker/passwords.js';
+import { targetIter, verify, hashNew, upgrade, weaker, sameHex, FLOOR } from '../worker/passwords.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

@@ -1,7 +1,7 @@
-// Payroll & HR rules (step 26, src/payroll.js), against the cases shared with the Flutter app (tests/payroll-cases.json).
+// Payroll & HR rules (step 26, src/payroll.ts), against the cases shared with the Flutter app (tests/payroll-cases.json).
 //   node unit-payroll.mjs
 import fs from 'node:fs';
-import { payeUganda, payLine, payrollTotals } from '../src/payroll.js';
+import { payeUganda, payLine, payrollTotals } from '../src/payroll.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 const c = JSON.parse(fs.readFileSync(new URL('./payroll-cases.json', import.meta.url), 'utf8'));

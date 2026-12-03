@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pharmacyDefaults, pharmacyChanged, editOverrides, overrideKey, readOverrides, writeOverrides, settingsEqual, validatePharmacyDefaults } from '../src/pharmacy-settings.js';
+import { pharmacyDefaults, pharmacyChanged, editOverrides, overrideKey, readOverrides, writeOverrides, settingsEqual, validatePharmacyDefaults } from '../src/pharmacy-settings.ts';
 const values = new Map();
 globalThis.localStorage = { getItem:k=>values.get(k)||null, setItem:(k,v)=>values.set(k,v), removeItem:k=>values.delete(k) };
 const shared = { ...pharmacyDefaults(), name:'Owner Pharmacy', phone:'0700000000', taxRate:18 };

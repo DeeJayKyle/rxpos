@@ -1,6 +1,6 @@
 name: Send a test alert email
 
-# Manually send ONE test email through the live uptime monitor (worker/uptime.js, uptimeCheck test mode) to confirm
+# Manually send ONE test email through the live uptime monitor (worker/uptime.ts, uptimeCheck test mode) to confirm
 # owner alerts actually reach the inbox. It uses the existing OWNER_KEY secret and sends to ALERT_EMAIL (or the owner
 # console email) through the same Brevo sender used for every other alert. It changes no data — it only asks the
 # monitor to send its built-in test message. Run it from Actions → Send a test alert email → Run workflow.

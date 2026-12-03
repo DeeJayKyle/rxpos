@@ -33,7 +33,7 @@ await owner('/tenants/' + tid, { features: { catalog: false } });
 
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });
 const p = await (await b.createBrowserContext()).newPage();
-// a test robot sees the shift questions only when it asks for them (src/shiftstart.js)
+// a test robot sees the shift questions only when it asks for them (src/shiftstart.ts)
 await p.evaluateOnNewDocument(() => { try { sessionStorage.setItem('rxpos-shift-questions', '1'); } catch { /* */ } });
 await p.setViewport({ width: 1366, height: 900 });
 await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(700);

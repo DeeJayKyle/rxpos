@@ -1,11 +1,11 @@
-// The history window's keep rule (src/historywindow.js keeps): which records a device keeping recent history holds.
+// The history window's keep rule (src/historywindow.ts keeps): which records a device keeping recent history holds.
 // Writes / checks the shared case file tests/window-cases.json that the Flutter app checks too
 // (rxpos_flutter/test/rules/history_window_test.dart), so both apps keep exactly the same records.
 //   node unit-historywindow.mjs [--write]
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { keeps, isOpenItem, WINDOWED, pruneOf } from '../src/historywindow.js';
+import { keeps, isOpenItem, WINDOWED, pruneOf } from '../src/historywindow.ts';
 
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
@@ -20,7 +20,7 @@ check('an old movement is not kept', !keeps('movements', { id: 'm', productId: '
 check('medicines are always kept whole', keeps('products', { id: 'p', name: 'x', updatedAt: '2020-01-01' }, W) && !WINDOWED.has('products'));
 check('no window: everything is kept', keeps('sales', { id: 's', total: 5, paid: 5, date: '2020-01-01' }, ''));
 
-// what a device drops when its window moves forward (src/store.jsx pruneWindow)
+// what a device drops when its window moves forward (src/store.tsx pruneWindow)
 {
   const db = { sales: [{ id: 'old', total: 5, paid: 5, date: '2025-03-01' }, { id: 'edited', total: 5, paid: 5, date: '2025-03-01' }, { id: 'new', total: 5, paid: 5, date: '2026-03-01' }],
     movements: [{ id: 'm', productId: 'p', qty: 1, date: '2026-02-01' }], products: [{ id: 'p', updatedAt: '2020-01-01' }] };
@@ -51,7 +51,7 @@ const extra = [
   { t: 'customers', rec: { id: 'w-customer', name: 'x', createdAt: '2020-01-01' } },
 ];
 const windows = ['2025-06-01', '2026-01-01', '2026-10-01'];
-const cases = { about: 'src/historywindow.js keeps(t, rec, W): whether a device with window start W holds the record (faster sync, stage 4). Made by tests/unit-historywindow.mjs --write.', windows,
+const cases = { about: 'src/historywindow.ts keeps(t, rec, W): whether a device with window start W holds the record (faster sync, stage 4). Made by tests/unit-historywindow.mjs --write.', windows,
   cases: [...balance, ...extra].map(({ t, rec }) => ({ t, rec, keeps: windows.map((w) => keeps(t, rec, w)) })) };
 if (process.argv.includes('--write')) fs.writeFileSync(file, JSON.stringify(cases, null, 1) + '\n');
 const kept = JSON.parse(fs.readFileSync(file, 'utf8'));

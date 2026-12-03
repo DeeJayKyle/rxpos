@@ -1,6 +1,6 @@
-// Scheduled email reports (worker/reports.js): node v54-scheduled-reports.mjs <base> <ownerKey>
+// Scheduled email reports (worker/reports.ts): node v54-scheduled-reports.mjs <base> <ownerKey>
 // Fictional data only. The local cloud has no email account, so a send says so; the workbook is checked by building it here.
-import { xlsx, reportSheets, periodFor, periodToDate } from '../worker/reports.js';
+import { xlsx, reportSheets, periodFor, periodToDate } from '../worker/reports.ts';
 const [base, ownerKey] = process.argv.slice(2);
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x ? '  ' + x : ''}`); };

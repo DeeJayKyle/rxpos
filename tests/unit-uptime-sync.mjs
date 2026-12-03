@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { uptimeCheck } from '../worker/uptime.js';
+import { uptimeCheck } from '../worker/uptime.ts';
 const originalFetch = globalThis.fetch;
 let tenant = 'active-pharmacy';
 const env = {

@@ -1,6 +1,6 @@
-// Purchase order planning (src/poPlan.js): quantities, pack rounding, wording, grouping by the chosen supplier
+// Purchase order planning (src/poPlan.ts): quantities, pack rounding, wording, grouping by the chosen supplier
 import assert from 'node:assert/strict';
-import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../src/poPlan.js';
+import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../src/poPlan.ts';
 let passed = 0;
 const ok = (n, fn) => { fn(); passed++; console.log('PASS ', n); };
 

@@ -1,9 +1,9 @@
-// Cloud reports count a refund on the day it happens, not on its sale's day (worker/summary.js, worker/reports.js,
-// worker/dailystock.js), the way Finance and Shifts already do. Fictional pharmacy; Uganda is UTC+3.
+// Cloud reports count a refund on the day it happens, not on its sale's day (worker/summary.ts, worker/reports.ts,
+// worker/dailystock.ts), the way Finance and Shifts already do. Fictional pharmacy; Uganda is UTC+3.
 import assert from 'node:assert/strict';
-import { summarise, summaryText, refundedOn } from '../worker/summary.js';
-import { reportSheets } from '../worker/reports.js';
-import { dailyStock } from '../worker/dailystock.js';
+import { summarise, summaryText, refundedOn } from '../worker/summary.ts';
+import { reportSheets } from '../worker/reports.ts';
+import { dailyStock } from '../worker/dailystock.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const money = (v) => `UGX ${Math.round(v).toLocaleString('en-US')}`;

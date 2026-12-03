@@ -1,4 +1,4 @@
-// After `vite build`: write what devices need to update themselves from rxposug.com (see src/update.js and
+// After `vite build`: write what devices need to update themselves from rxposug.com (see src/update.ts and
 // electron/updater.cjs):
 //   dist/version.json          { version, build, label, commit, files: [{ path, size, sha256 }], zip, zipSha256, shell }
 //   dist/updates/web-<build>.zip   every app file in one archive (the Android updater installs it)

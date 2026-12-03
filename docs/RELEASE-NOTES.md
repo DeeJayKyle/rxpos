@@ -1,6 +1,6 @@
 # RxPOS release notes
 
-## RxPOS 1.36.0 · December 2026 (a new website home, sign-in and owner console)
+## RxPOS 1.37.0 · December 2026 (a new website home, sign-in and owner console)
 
 - **A new home page at rxposug.com**, built for speed on ordinary phones (Astro, `website/`): midnight navy, RxPOS teal
   and a soft aqua glow; the RxPOS dashboard and till drawn with sample data, with a live offline badge and expiry alert;
@@ -12,6 +12,15 @@
   (`rxposug.com/<pharmacy>`) and the Windows app's updates are unchanged.
 - **The sign-in page and the owner console** have the website's look, in fixed colours an app theme can't change, and
   the sign-in form comes first on a phone. How signing in works is unchanged.
+## RxPOS 1.36.0 · December 2026 (TypeScript inside, nothing changes on screen)
+
+- **The same app, now built with TypeScript**: the screens, the pharmacy rules, the cloud and the Windows app's shell
+  were converted file by file. Each file still runs exactly the code it ran before (checked line by line), so sales,
+  stock, money, sync and printing work as in 1.35.0. The gain is for future updates: the computer now checks every
+  change against the shape of the data before it ships, catching mistakes that used to need a test or a pharmacist.
+- **Pharmacy rules in one place**: prices from cost and markup, low-stock and expiry alerts, client and supplier
+  balances and Add Stock's invoice lines now live in their own tested modules instead of inside the screens.
+- Releases are unchanged: Windows and Android update themselves, the web version updates on the next visit.
 
 ## RxPOS 1.35.0 · December 2026 (audit fixes: safer records, evening emails that always arrive)
 

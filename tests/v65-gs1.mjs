@@ -1,4 +1,4 @@
-// Step 21: GS1 pack codes (src/gs1.js). At the till a scanned pack sells from its own batch first and an expired pack is
+// Step 21: GS1 pack codes (src/gs1.ts). At the till a scanned pack sells from its own batch first and an expired pack is
 // refused; at Add Stock a pack fills the medicine, batch and expiry, and an unknown product number starts a new
 // medicine with them filled. Fictional data only.   node v65-gs1.mjs <base> <ownerKey>
 import puppeteer from 'puppeteer-core';
