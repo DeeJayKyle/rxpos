@@ -2,9 +2,10 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.36.0',
+  version: '1.37.0',
   items: [
-    { text: 'Behind the scenes: RxPOS is now built with TypeScript. Everything works as before', to: '/device' },
+    { text: 'A new, calmer look: a dark menu, white cards and big teal page titles. All your pages and tabs are where they were', to: '/device' },
+    { text: 'Prefer the old look? Choose Flat in This Device & Updates → Look', to: '/device' },
   ],
 };
 
