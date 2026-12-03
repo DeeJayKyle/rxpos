@@ -43,7 +43,7 @@ jobs:
         run: npm run typecheck
       - name: App builds
         run: npm run build
-      - name: Website builds (website/: type check, build, no inline script left)
+      - name: "Website builds (website/ - type check, build, no inline script left)"
         run: npm ci --prefix website && npm run build --prefix website
 
   # Every suite against a local cloud in headless Chrome (full-tests.yml). Releases and deploys wait for it.
