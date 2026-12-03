@@ -2,7 +2,7 @@
 //   reorder level = average daily sales over the period × (supplier lead time + safety days)
 // Only medicines that sold in the period are changed. Runs weekly (Settings → Receipts & stock) or on demand (Reorder page).
 import { useEffect } from 'react';
-import { useStore, putMany, whenQuiet, audit, now, MAIN_BRANCH, BASE_AT } from './store.jsx';
+import { useStore, putMany, whenQuiet, audit, now, MAIN_BRANCH, BASE_AT } from './store.tsx';
 import { unitsUsed } from './kits.ts';
 
 export const reorderSettings = (s: Record<string, any> = {}) => ({

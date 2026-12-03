@@ -239,7 +239,7 @@ BACKUP_PASSPHRASE=… node tools/restore.mjs rxpos-backup-2026-10-15.rxbak --ver
 When `rxposug.com` (or another domain) is bought in the same Cloudflare account: Pages → rxpos → Custom domains → add
 `rxposug.com` and `www.rxposug.com`; Worker → Settings → Domains → add `api.rxposug.com`. Then set `PUBLIC_URL` in
 `wrangler.jsonc` and `DEFAULT_CLOUD` in `src/cloud.ts` to the new address, add it to the Google sign-in origins and the
-GitHub OAuth callback, deploy and release (devices set up on an old address move to the new one by themselves on their next start: src/store.jsx).
+GitHub OAuth callback, deploy and release (devices set up on an old address move to the new one by themselves on their next start: src/store.tsx).
 Renewal is yearly: turn on auto-renew in Cloudflare → Domain Registration.
 
 ## 9b. Email
@@ -288,7 +288,7 @@ Setup, once per merchant account:
 * The live line is pinged every 20 s; no answer within 15 s → it is replaced. Coming back to the app, the window
   getting focus or the internet returning reconnects and pulls straight away. Without a live line the app checks
   every 5 s while open, every 60 s in the background.
-* Refresh by hand (`src/refresh.jsx`): **Android** pull down from the top of a page; **Windows** F5 / Ctrl+R or
+* Refresh by hand (`src/refresh.tsx`): **Android** pull down from the top of a page; **Windows** F5 / Ctrl+R or
   File → Refresh (sync in place), Ctrl+Shift+R reloads the app; **web** the browser's own refresh. The clock pill in
   the top bar also syncs when clicked.
 

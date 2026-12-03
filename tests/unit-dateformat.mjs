@@ -29,7 +29,7 @@ ok('no screen formats a date in the computer\'s own locale or with the browser\'
   for (const f of walk(new URL('../src', import.meta.url).pathname)) {
     const src = fs.readFileSync(f, 'utf8');
     if (/toLocaleDateString\((?!dateLocale\(\))/.test(src) || /new Date\([^;]*?\)\.toLocaleString\(\)/.test(src)) bad.push(f + ': locale date');
-    if (!f.endsWith('fields.jsx') && /<input[^>]*type="date"/.test(src)) bad.push(f + ': native date box');
+    if (!f.endsWith('fields.tsx') && /<input[^>]*type="date"/.test(src)) bad.push(f + ': native date box');
   }
   assert.deepEqual(bad, []);
 });

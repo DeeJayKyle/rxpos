@@ -20,7 +20,7 @@ check('an old movement is not kept', !keeps('movements', { id: 'm', productId: '
 check('medicines are always kept whole', keeps('products', { id: 'p', name: 'x', updatedAt: '2020-01-01' }, W) && !WINDOWED.has('products'));
 check('no window: everything is kept', keeps('sales', { id: 's', total: 5, paid: 5, date: '2020-01-01' }, ''));
 
-// what a device drops when its window moves forward (src/store.jsx pruneWindow)
+// what a device drops when its window moves forward (src/store.tsx pruneWindow)
 {
   const db = { sales: [{ id: 'old', total: 5, paid: 5, date: '2025-03-01' }, { id: 'edited', total: 5, paid: 5, date: '2025-03-01' }, { id: 'new', total: 5, paid: 5, date: '2026-03-01' }],
     movements: [{ id: 'm', productId: 'p', qty: 1, date: '2026-02-01' }], products: [{ id: 'p', updatedAt: '2020-01-01' }] };

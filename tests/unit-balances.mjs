@@ -13,7 +13,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // store.jsx is JSX: bundle what is needed for node
 const entry = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-bal-')), 'entry.js');
 fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'src/balances.ts'))};
-export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.jsx'))};
+export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.tsx'))};
 export { accountBalances, loanBalance } from ${JSON.stringify(path.join(root, 'src/finance.ts'))};
 export { insurerBalance } from ${JSON.stringify(path.join(root, 'src/insurance.ts'))};
 export { createStockIndexer } from ${JSON.stringify(path.join(root, 'src/stockindex.ts'))};`);

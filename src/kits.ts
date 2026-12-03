@@ -9,7 +9,7 @@
 //   and one "Sale" movement per component batch, so stock stays the sum of movements and offline sync is unchanged.
 // Pure (no React): used by the web app, the cloud's sale checks (worker/anomalies.js) and the unit tests.
 
-/** lucide icon names a kit can show at the till (src/components/KitIcon.jsx draws them) */
+/** lucide icon names a kit can show at the till (src/components/KitIcon.tsx draws them) */
 export const KIT_ICONS = ['test-tube', 'syringe', 'bandage', 'baby', 'heart-pulse', 'pill', 'package', 'stethoscope', 'droplet', 'shield-plus'];
 /** kit colours (700-level: white text reads on every one; tests/unit-kits.mjs checks it) */
 export const KIT_COLORS = ['#be185d', '#6d28d9', '#1d4ed8', '#0e7490', '#0f766e', '#15803d', '#b45309', '#c2410c', '#b91c1c', '#4338ca'];

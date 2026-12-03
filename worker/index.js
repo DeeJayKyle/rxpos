@@ -358,7 +358,7 @@ const CATALOG_COL = Object.fromEntries(CATALOG.columns.map((c, i) => [c, i]));
 function catalogProduct(id) {
   const row = /^cat-\d+$/.test(String(id)) ? CATALOG.rows[Number(String(id).slice(4)) - 1] : null;
   if (!row) return null;
-  // as the apps build it (src/store.jsx baseProduct)
+  // as the apps build it (src/store.tsx baseProduct)
   const price = row[CATALOG_COL.price], wholesale = row[CATALOG_COL.wholesale] || price;
   return { price, wholesale, cost: row[CATALOG_COL.cost] || Math.round(wholesale * 0.8) };
 }
@@ -714,7 +714,7 @@ async function takeHourly(env, k, cap, units = 1) {
   return !!r && units <= cap;
 }
 
-// The website's "Talk to us" form (27 Nov 2026, src/pages/Welcome.jsx): a pharmacy asking about RxPOS. It is emailed to
+// The website's "Talk to us" form (27 Nov 2026, src/pages/Welcome.tsx): a pharmacy asking about RxPOS. It is emailed to
 // the owner (worker/email.js alertRecipient) and stored nowhere else; it touches no pharmacy's data. At most 5 a hour
 // from one address and 30 a hour in all, so the form can't be used to flood the owner's inbox.
 export const CONTACT_PER_IP = 5, CONTACT_ALL = 30;

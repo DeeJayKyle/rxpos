@@ -166,7 +166,7 @@ await focusBody(); await key('g', 'k');
 check('…and works at once', (await hash()) === '#/customers', await hash());
 await focusBody(); await key('g', 'c');
 check('…the old key no longer does', (await hash()) === '#/customers');
-// the F-key legend under the till (src/components/FKeyBar.jsx)
+// the F-key legend under the till (src/components/FKeyBar.tsx)
 await focusBody(); await key('F2'); await wait(800);
 const bar = await p.evaluate(() => document.querySelector('.fkey-bar')?.innerText || '');
 check('the till shows its function keys (F8 and F9 are on the search box and Charge, not repeated)', /F7\s*Inventory/.test(bar) && /F10\s*Proforma/.test(bar) && !/F9\s*Charge/.test(bar), bar.replace(/\n/g, ' '));

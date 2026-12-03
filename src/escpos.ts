@@ -87,7 +87,7 @@ const billed = (s: any) => (s.insurance ? Math.max(0, Number(s.insurance.share) 
 const unpaid = (s: any) => s.total - (s.paid ?? s.total) - billed(s);
 
 /**
- * The receipt as ESC/POS bytes: the same lines as the screen receipt (src/pages/Sales.jsx Receipt).
+ * The receipt as ESC/POS bytes: the same lines as the screen receipt (src/pages/Sales.tsx Receipt).
  * opts: settings (the pharmacy's), branchName, address, fmt (money), when (the date and time, already formatted),
  * paper (58 / 80), kick (open the drawer: false, or the pin 2 / 5), cut (default true)
  */

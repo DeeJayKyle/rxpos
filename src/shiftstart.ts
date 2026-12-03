@@ -1,5 +1,5 @@
 // Starting a shift and finding one's open shift: the Shifts page and the questions on signing in and out (App.jsx).
-import { uid, now, put, audit, MAIN_BRANCH } from './store.jsx';
+import { uid, now, put, audit, MAIN_BRANCH } from './store.tsx';
 
 /** Start a shift for this person at this branch with an opening float (the Shifts page and the sign-in question) */
 export function startShift(update: (arg0: (d: any) => void) => void, user: any, branchId: string | undefined, float: any, fmt: (arg0: number) => any) {

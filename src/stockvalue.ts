@@ -1,5 +1,5 @@
 // Inventory value (pure, so it can be unit-tested): what stock is worth at cost. Re-exported from store.jsx, so
-// `import { batchValue, stockValue } from './store.jsx'` keeps working. The Daily stock sheet (worker/dailystock.js)
+// `import { batchValue, stockValue } from './store.tsx'` keeps working. The Daily stock sheet (worker/dailystock.js)
 // uses the same rule, so its stock values match the app's.
 import { daysUntil } from './dates.ts';
 

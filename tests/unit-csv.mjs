@@ -1,4 +1,4 @@
-// toCSV (src/store.jsx): a cell that starts with = + - @, a tab or a carriage return must never open as a formula in a
+// toCSV (src/store.tsx): a cell that starts with = + - @, a tab or a carriage return must never open as a formula in a
 // spreadsheet (CSV injection), the same rule as worker/reports.js. Numbers stay numbers.   node unit-csv.mjs
 import { build } from 'esbuild';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PA
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // store.jsx is JSX: bundle what is needed for node
 const entry = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-csv-')), 'entry.js');
-fs.writeFileSync(entry, `export { toCSV } from ${JSON.stringify(path.join(root, 'src/store.jsx'))};`);
+fs.writeFileSync(entry, `export { toCSV } from ${JSON.stringify(path.join(root, 'src/store.tsx'))};`);
 const out = await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
 const file = entry.replace(/entry\.js$/, 'b.mjs');
 fs.writeFileSync(file, out.outputFiles[0].text);

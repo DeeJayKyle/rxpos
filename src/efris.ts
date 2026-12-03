@@ -318,7 +318,7 @@ export function creditsToDo(db: any, { now = Date.now() }: Record<string, any> =
 }
 
 /**
- * One pass of the queue (src/efrisqueue.jsx): up to 10 sales, then credit notes. api: { efrisSale, efrisRefund,
+ * One pass of the queue (src/efrisqueue.tsx): up to 10 sales, then credit notes. api: { efrisSale, efrisRefund,
  * efrisCredit } (src/cloud.ts). Stops at the first sign that the cloud or URA cannot be reached; the next pass tries
  * again. Returns how many fiscal records changed.
  */

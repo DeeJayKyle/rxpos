@@ -19,7 +19,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-wcheck-'));
 const entry = path.join(dir, 'entry.js');
 fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'src/balances.ts'))};
 export { keeps, WINDOWED } from ${JSON.stringify(path.join(root, 'src/historywindow.ts'))};
-export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.jsx'))};
+export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.tsx'))};
 export { accountBalances, loanBalance } from ${JSON.stringify(path.join(root, 'src/finance.ts'))};
 export { insurerBalance } from ${JSON.stringify(path.join(root, 'src/insurance.ts'))};
 export { createStockIndexer } from ${JSON.stringify(path.join(root, 'src/stockindex.ts'))};`);

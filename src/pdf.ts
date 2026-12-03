@@ -3,9 +3,9 @@
 import { isAndroid } from './platform.ts';
 import { rewardLines, pointsLine } from './loyalty.ts';
 import { isSplit, payLabel } from './tenders.ts';
-import { downloadFile, localDate } from './store.jsx';
+import { downloadFile, localDate } from './store.tsx';
 import { kitContents } from './kits.ts';
-import { pharmacyLogo } from './logo.jsx';
+import { pharmacyLogo } from './logo.tsx';
 import { showDateTime } from './showdate.ts';
 import { receiptVatRows, lineMark } from './tax.ts';
 import qrcode from 'qrcode-generator';

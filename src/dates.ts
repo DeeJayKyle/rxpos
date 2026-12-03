@@ -1,6 +1,6 @@
 // Date helpers, in this device's local time (Uganda is UTC+3, so UTC dates would roll over at 3 am).
 // Pure and dependency-free so they can be unit-tested on their own (review Phase 1.8). Re-exported from store.jsx,
-// so existing `import { daysUntil, today, ... } from './store.jsx'` keeps working.
+// so existing `import { daysUntil, today, ... } from './store.tsx'` keeps working.
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 /** YYYY-MM-DD of a moment in this device's local time */
 export const localDate = (d: Date | string | number = new Date()): string => { const x = new Date(d); return `${x.getFullYear()}-${pad2(x.getMonth() + 1)}-${pad2(x.getDate())}`; };

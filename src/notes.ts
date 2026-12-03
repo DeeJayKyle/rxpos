@@ -1,7 +1,7 @@
 // Notes & SOP pages (2026-11-14, the owner's "add Notion UI features"): pages made of blocks (headings, text, to-dos,
 // bullets, toggles, callouts, quotes, dividers), nested under each other, with an emoji icon and a cover colour.
 // Synced like any other record (table `notes`); the Flutter app keeps every record type, so it gets them too.
-// Pure helpers here (tests/unit-notes.mjs); the editor is src/pages/Notes.jsx.
+// Pure helpers here (tests/unit-notes.mjs); the editor is src/pages/Notes.tsx.
 import { uid } from './ids.ts';
 
 /** Block types, in the order the "/" menu lists them: [type, name, what it is, words that find it] */

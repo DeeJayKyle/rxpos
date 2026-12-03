@@ -45,7 +45,7 @@ export const TABLE_RULES = {
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.ts)
   fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.js), never by a device
   // 1 Dec 2026 audit: the old `controlled` register table. The register is built from sales and stock movements
-  // (src/pages/Controlled.jsx), which are checked; no app writes this table, so a staff device may not add to it
+  // (src/pages/Controlled.tsx), which are checked; no app writes this table, so a staff device may not add to it
   // (an entry could never be removed from the legal register). The pharmacy key (import tools) still can.
   controlled: { write: [], delete: [] },
 };
@@ -71,7 +71,7 @@ export const MOVEMENT_RULES = {
 /** Tables whose decision depends on the stored record: worker/index.js fetches it only for these */
 export const NEEDS_OLD = new Set(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters']);
 
-// 2026-11 audit: every table the apps sync (src/store.jsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
+// 2026-11 audit: every table the apps sync (src/store.tsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was
 // stored and sent to every device before). The pharmacy key (owner console, import tools) is not limited by this.
 export const KNOWN_TABLES = new Set([
@@ -163,7 +163,7 @@ const pfView = (p) => JSON.stringify([num(p?.subtotal), num(p?.discount), num(p?
 export const isConversionOnly = (old, rec) => !!old && !!rec && rec.status === 'Converted' && pfView(old) === pfView(rec);
 
 // 2026-11 audit: stock changes a sale or a refund makes. A "Sale" movement takes stock out (negative quantity), a
-// "Refund" puts it back (positive), in both apps (src/pages/POS.jsx, Sales.jsx; rxpos_flutter cart.dart, refund.dart).
+// "Refund" puts it back (positive), in both apps (src/pages/POS.tsx, Sales.jsx; rxpos_flutter cart.dart, refund.dart).
 // Anything else under those types was a way for anyone who sells to add or remove stock with no sale behind it.
 const SIGN = { Sale: -1, Refund: 1 };
 export const movementSignOk = (rec) => !SIGN[rec?.type] || Math.sign(Number(rec?.qty) || 0) === SIGN[rec.type];
@@ -236,7 +236,7 @@ export async function decide(ch, old, role, can) {
   }
   if (t === 'tempLogs') {
     // 1 Dec 2026 audit: the cold-chain log must hold for an inspection. Anyone may add a reading (the automatic
-    // weather reading is saved by whoever's device is open, src/engage.jsx), but a reading is never rewritten, except
+    // weather reading is saved by whoever's device is open, src/engage.tsx), but a reading is never rewritten, except
     // an automatic one by another automatic one (two devices saving the same hour); removing one needs "Edit inventory".
     if (deleted) return (await can('inventory.edit')) ? { ok: true } : { ok: false, need: 'inventory.edit' };
     if (!old || readingView(old) === readingView(rec) || (old.auto && rec?.auto && s(old.place) === 'Outside' && s(rec.place) === 'Outside')) return { ok: true };
@@ -260,7 +260,7 @@ export async function decide(ch, old, role, can) {
 const DM_TABLES = new Set(['messages', 'chatReads', 'chatPins', 'chatMarks']);
 export function dmHidden(t, recText, uid) {
   if (!uid) return false;
-  // 2026-11-26: a person's own table layouts (prefs "u:<uid>", src/layoutsync.jsx) reach that person only
+  // 2026-11-26: a person's own table layouts (prefs "u:<uid>", src/layoutsync.tsx) reach that person only
   if (t === 'prefs') { try { return String(JSON.parse(recText || 'null')?.userId || '') !== String(uid); } catch { return true; } }
   if (!DM_TABLES.has(t)) return false;
   let conv;

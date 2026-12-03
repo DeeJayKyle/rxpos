@@ -16,7 +16,7 @@
 // devices never overwrite each other's; stock is the sum of movements. Records that are edited (a medicine's price,
 // settings) follow last writer wins by change time, with the cloud clamping clocks that run ahead (docs/ARCHITECTURE.md).
 import { freshCfg, renewable } from './session.ts';
-import { TABLES, now, isUntouchedBase, BASE_AT } from './store.jsx';
+import { TABLES, now, isUntouchedBase, BASE_AT } from './store.tsx';
 import { liveUp } from './live.ts';
 import { LIVE_CLOUD, OWN_SITES } from './cloud.ts';
 import { WINDOWED, recordDate } from './historywindow.ts';
