@@ -1,7 +1,7 @@
 // What Add Stock shows before a delivery is received (src/deliverychecks.ts): the summary and the things worth a
 // second look. The same cases are in rxpos_flutter/test/features/delivery_checks_test.dart. Fictional data.
 import assert from 'node:assert/strict';
-import { deliveryReview, invoiceKey, sameInvoice, mostReceived } from '../src/deliverychecks.ts';
+import { deliveryReview, invoiceKey, sameInvoice, mostReceived, packSizeInName, guessPackSize, packCostSlips, farFrom } from '../src/deliverychecks.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const show = { money: (n) => 'UGX ' + Math.round(n).toLocaleString('en-US'), date: (d) => d };
@@ -49,5 +49,37 @@ ok('limits: just inside them is not asked about', () => {
     { productId: 'amx', name: 'A', qty: 19, cost: 151, price: 500, expiry: '' }, // 19 units: too few to ask about
   ] }, show);
   assert.deepEqual(r.warnings, []);
+});
+// A pack's price on a line received in single units (the shape of a real delivery on 3 Dec 2026; fictional names)
+ok('units in a pack read from a name', () => {
+  assert.equal(packSizeInName('Losartan-H Tabs 30s'), 30);
+  assert.equal(packSizeInName("Paracetamol 100's"), 100);
+  assert.equal(packSizeInName('Furosemide 40mg tabs 10x10'), 100);
+  assert.equal(packSizeInName('Aspirin-75 tabs'), 0);
+  assert.equal(packSizeInName('Amoxicillin 500mg'), 0);
+  assert.equal(packSizeInName('Syrup 5x5ml'), 0, 'a dose, not a pack');
+});
+ok('the pack a price fits: the name first, then common sizes; none when the price is plausibly one unit', () => {
+  assert.equal(guessPackSize({ cost: 11500, lastCost: 400, names: ['Losartan-H Tabs 30s'] }), 30);
+  assert.equal(guessPackSize({ cost: 42000, lastCost: 1300, names: ['Amlodipine-H'] }), 30);
+  assert.equal(guessPackSize({ cost: 5000, lastCost: 240, names: ['Fever tabs'] }), 20);
+  assert.equal(guessPackSize({ cost: 10000, lastCost: 100, sizes: [5, 10], names: ['Aspirin-75'] }), 100, 'its strip of 10 is still 10 times off: a box of 100');
+  assert.equal(guessPackSize({ cost: 1000, lastCost: 100, sizes: [5, 10] }), 10, 'its own strip');
+  assert.equal(guessPackSize({ cost: 150, lastCost: 100 }), 0, 'a price rise, not a pack');
+  assert.equal(guessPackSize({ cost: 13000, lastCost: 12500 }), 0);
+  assert.equal(guessPackSize({ cost: 5000, lastCost: 0 }), 0, 'no last cost: nothing to compare');
+  assert.equal(farFrom(1000, 100), true); assert.equal(farFrom(150, 100), false);
+});
+ok('a unit cost above the retail price and far from the last cost is refused until received by the pack or repriced', () => {
+  const meds = new Map([['los', { name: 'Losartan-H Tabs 30s', unit: 'Tablet', cost: 400, price: 600 }], ['asp', { name: 'Aspirin-75', unit: 'Unit', cost: 100, price: 200, packs: [{ name: 'Strip', size: 10 }] }], ['syr', { name: 'Cough Syrup', unit: 'Bottle', cost: 3500, price: 5000 }]]);
+  const slips = packCostSlips([
+    { productId: 'los', name: 'Losartan-H Tabs 30s', cost: 11500, price: 600 }, // 5 boxes typed as 5 tablets
+    { productId: 'asp', name: 'Aspirin-75', cost: 1000, price: 200 }, // a box of 100 taken as a strip of 10
+    { productId: 'syr', name: 'Cough Syrup', cost: 3800, price: 5000 }, // a real price rise
+    { productId: 'los', name: 'Losartan-H Tabs 30s', cost: 383.33, price: 600 }, // received as 5 boxes of 30: fine
+    { productId: null, name: 'New one', cost: 9000, price: 100 }, // a new medicine: no last cost to compare
+  ], meds);
+  assert.deepEqual(slips.map((x) => [x.name, x.size, x.unit]), [['Losartan-H Tabs 30s', 30, 'tablet'], ['Aspirin-75', 10, 'unit']]);
+  assert.deepEqual(packCostSlips([{ productId: 'los', cost: 11500, price: 12000 }], meds), [], 'the retail price raised above the cost: a real rise is allowed');
 });
 console.log(`\n${passed} passed, 0 failed`);

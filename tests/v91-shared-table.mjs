@@ -100,11 +100,12 @@ await A.keyboard.down('Control'); await A.keyboard.down('Shift'); await A.keyboa
 await wait(300);
 const t1 = await tabsOf(A);
 check('Ctrl + Shift + → moves a tab one place right', t1[0] === t0[1] && t1[1] === t0[0], t1.join(' | '));
+// right-click until the menu opens: on a slow machine a click can land before the tab bar is ready (just after a reload)
+const rightClickMenu = async (pg, x, y) => { for (let k = 0; k < 8; k++) { await pg.mouse.click(x, y, { button: 'right' }); if (await pg.waitForSelector('.ctx-menu', { timeout: 1500 }).then(() => true, () => false)) return; } await pg.waitForSelector('.ctx-menu', { timeout: 1000 }); };
 // right-click a tab that is not open: Hide
 const deadTab = await A.evaluateHandle(() => [...document.querySelectorAll('.tabs [role=tab]')].find((x) => /Dead stock/.test(x.textContent) && x.getAttribute('aria-selected') !== 'true'));
 const box = await deadTab.boundingBox();
-await A.mouse.click(box.x + 10, box.y + 5, { button: 'right' });
-await A.waitForSelector('.ctx-menu', { timeout: 5000 });
+await rightClickMenu(A, box.x + 10, box.y + 5);
 check('right-click a tab: move and hide choices', await A.evaluate(() => /Move left/.test(document.querySelector('.ctx-menu').innerText) && /Hide Dead stock/.test(document.querySelector('.ctx-menu').innerText)));
 await A.evaluate(() => [...document.querySelectorAll('.ctx-menu button')].find((x) => /^Hide/.test(x.textContent.trim()))?.click());
 await wait(300);
@@ -115,14 +116,12 @@ const t2 = await tabsOf(A);
 check('…both kept after a reload', t2.join() === t1.filter((x) => !/Dead stock/.test(x)).join(), t2.join(' | '));
 // the hidden tab comes back from the same menu
 const fh = await (await A.$('.tabs [role=tab]')).boundingBox();
-await A.mouse.click(fh.x + 10, fh.y + 5, { button: 'right' });
-await A.waitForSelector('.ctx-menu', { timeout: 5000 });
+await rightClickMenu(A, fh.x + 10, fh.y + 5);
 await A.evaluate(() => [...document.querySelectorAll('.ctx-menu button')].find((x) => /Show hidden tabs \(1\)/.test(x.textContent))?.click());
 await wait(300);
 const t3 = await tabsOf(A);
 check('…"Show hidden tabs" brings it back in its place', t3.join() === t1.join(), t3.join(' | '));
-await A.mouse.click(fh.x + 10, fh.y + 5, { button: 'right' });
-await A.waitForSelector('.ctx-menu', { timeout: 5000 });
+await rightClickMenu(A, fh.x + 10, fh.y + 5);
 await A.evaluate(() => [...document.querySelectorAll('.ctx-menu button')].find((x) => /^Hide/.test(x.textContent.trim()) && !x.disabled)?.click());
 await wait(300);
 await A.screenshot({ path: path.join(out, 'tabs.png') });
@@ -141,8 +140,7 @@ check('…and the same tabs', (await tabsOf(B)).join() === t2.join(), (await tab
 // "Standard order" on one device puts everything back
 const first = await B.$('.tabs [role=tab]');
 const fb = await first.boundingBox();
-await B.mouse.click(fb.x + 10, fb.y + 5, { button: 'right' });
-await B.waitForSelector('.ctx-menu', { timeout: 5000 });
+await rightClickMenu(B, fb.x + 10, fb.y + 5);
 await B.evaluate(() => [...document.querySelectorAll('.ctx-menu button')].find((x) => /Standard order/.test(x.textContent))?.click());
 await wait(300);
 check('"Standard order" brings the tabs back as they were', (await tabsOf(B)).join() === t0.join(), (await tabsOf(B)).join(' | '));

@@ -1,5 +1,16 @@
 # RxPOS release notes
 
+## RxPOS 1.39.0 · December 2026 (stock received by the box, sales costed by batch)
+
+- **A box's price is never one tablet's cost**: a scanned invoice line priced for a box, for a medicine with no Box
+  yet, now comes in as boxes (the size read from the name, e.g. "30s" or "10x10", or the nearest usual size) and is
+  marked to check the pack size. Add Stock refuses a line whose cost a unit is above its retail price and at least
+  twice its last cost, and says to set *Received as* to the box (or raise the price first if the cost really rose).
+- **Each sale is costed from the batch it was sold from**: every batch keeps its own delivery's cost, so a new
+  delivery at a new price no longer reprices older stock sold after it.
+- **Correcting a delivery corrects the medicine's cost**: editing the cost on a medicine's latest delivery now sets
+  the medicine's cost too (before, only the batch changed), with an entry in the audit log.
+
 ## RxPOS 1.38.0 · December 2026 (the Clinic look)
 
 - **A new look, the same app**: a dark, flat menu with small group names and a teal pill for the open page, a plain

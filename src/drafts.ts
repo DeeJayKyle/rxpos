@@ -55,7 +55,7 @@ export function deliveryDraft(form: any, { id, user, branchId, supplierName, tot
 export const needsCheck = (l: any) => !!l.read && !l.read.ok && (!l.productId || !!l.read.check?.length || !!l.read.unclear);
 export const toCheck = (lines: any) => lines.filter(needsCheck).length;
 /** "quantity (other reading 24), batch (MTZO931)": what to check on a scanned line, in plain words */
-const FIELD: Record<string, any> = { qty: 'quantity', unitCost: 'cost', batch: 'batch', expiry: 'expiry', name: 'medicine name' };
+const FIELD: Record<string, any> = { qty: 'quantity', unitCost: 'cost', batch: 'batch', expiry: 'expiry', name: 'medicine name', pack: 'pack size' };
 export function checkText(read: any) {
   if (!read?.check?.length) return read?.unclear ? 'hard to read' : '';
   return read.check.map((f: any) => FIELD[f] + (read.alt && read.alt[f] != null && read.alt[f] !== '' ? ` (other reading: ${read.alt[f]})` : '')).join(', ');
