@@ -106,6 +106,18 @@ export function deliveriesSince({ products = [], batches = [], movements = [], p
     const c = n(B.get(m.batchId)?.cost) || n(P.get(m.productId)?.cost);
     const x = by.get(k) || { n: 0, qty: 0, value: 0 }; x.n++; x.qty += n(m.qty); x.value += n(m.qty) * c; by.set(k, x);
   }
+  // receiving movements by the delivery they name: one per line, or something received twice / from elsewhere
+  const refs = new Map();
+  for (const m of movements) {
+    if (ugDay(m.date) < since || !/^Purchase/.test(m.type)) continue;
+    const k = `${m.type} ${m.ref || '—'}`;
+    const x = refs.get(k) || { n: 0, qty: 0, first: m.date, last: m.date, users: new Set() }; x.n++; x.qty += n(m.qty); x.last = m.date > x.last ? m.date : x.last; x.first = m.date < x.first ? m.date : x.first; x.users.add(m.user); refs.set(k, x);
+  }
+  L.push(`\nReceiving movements since ${since}, by the delivery they name:`);
+  for (const [k, x] of [...refs].sort((a, b) => String(a[1].first).localeCompare(String(b[1].first)))) {
+    const pu = purchases.find((q) => k.endsWith(' ' + (q.invoice || q.number)) || k.endsWith(' ' + q.number));
+    L.push(`  ${k.padEnd(34)} ${String(x.n).padStart(4)} moves ${String(r2(x.qty)).padStart(7)} units  ${ug(x.first)}–${ug(x.last).slice(11)} by ${[...x.users].join(', ')}${pu ? `  → ${pu.number} (${pu.items?.length} lines, ${pu.items?.reduce((a, i) => a + n(i.qty), 0)} units)` : '  → no delivery with this number'}`);
+  }
   L.push(`\nStock movements since ${since} (branch | type: moves, units, value at cost):`);
   for (const [k, x] of [...by].sort()) L.push(`  ${k.padEnd(34)} ${String(x.n).padStart(5)}  ${String(r2(x.qty)).padStart(9)}  ${String(Math.round(x.value)).padStart(12)}`);
   return L;
