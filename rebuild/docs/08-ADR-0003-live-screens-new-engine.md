@@ -80,7 +80,8 @@ The rebuild's own screens and TypeScript domain (`rebuild/src/ui`, `src/app`, `s
 the copied rules, its own Electron shell and Vite app) were removed on 2 Dec 2026, once the engine build had passed
 every live suite (CI, all 8 groups) and the Windows and Android builds. What stays is the engine and the parts of the
 data layer it uses (`src/data`: sql, seal, devicekey, the two SQLite adapters), with their tests. The brief's
-"TypeScript throughout" and "UI separated from rules" are dropped for the screens: they would make it a different app.
+"TypeScript throughout" and "UI separated from rules" were dropped for the screens then: they would make it a different
+app. Both have since been done in the live app itself (next section), so the rebuild gets them by being the live app.
 
 ## Checked on real devices
 
@@ -88,6 +89,21 @@ The owner ran the CI test builds of run 46992290704 (Windows installer and porta
 PC and phone on 3 Dec 2026 and found nothing that behaves differently from the live app, including: a sale kept after
 closing and reopening the app, an offline sale reaching the cloud once back online, receipt printing, the cash drawer,
 barcode scanning (scanner and camera), the daily undo copy, and the data kept after a Windows restart.
+
+## TypeScript and the rules, in the live app (3 Dec 2026)
+
+The owner asked to keep the chosen stack (React + TypeScript, Electron, Capacitor, the web version, a sync service with
+tested backups). The live app (`src/`) was converted from JavaScript to strict TypeScript file by file, with no change
+in behaviour: each of the 198 converted files, with its types stripped, is the same JavaScript as before (compared
+token by token against the last JavaScript version). Every unit suite and the full suite passed on both the live and
+the engine builds. The pure pharmacy rules that still sat in big files moved into typed modules with their own tests
+(`src/pharmacyrules.ts` from store.tsx, `src/purchaselines.ts` from Add Stock); the rest were already separate
+(tax, tenders, FEFO, credit, loyalty, packs, money). The engine swap (`rebuild/engine/vite.config.mjs`) now replaces
+`src/storage.ts` and `src/snapshot.worker.ts`. The cloud (`worker/`) stays JavaScript.
+
+Typing notes for whoever continues it: the sale money fields are `any` (they hold numbers or typed text, as before), a
+few loose values are `any` where the old code relied on JavaScript's looseness, and Add Stock passes an extra argument
+to `editLine` and `lineFor` that they never read (marked with a commented `@ts-expect-error`, kept as it was).
 
 ## Open
 

@@ -47,7 +47,7 @@ Never put a secret in the code, a commit, a chat or a screenshot.
 ## 2. The code
 
 ```
-src/            the app (React): pages/, store.jsx (data + sync), sync.js, live.js, pdf.js, invoiceScan.js …
+src/            the app (React + TypeScript): pages/, store.tsx (data + sync), pharmacyrules.ts, sync.ts, live.ts …
 worker/         the cloud (Cloudflare Worker): index.js (API), live.js (live connection), owner-auth.js, backup.js
 functions/      Cloudflare Pages: /api on rxposug.com → the Worker; _middleware.js sends rxpos.pages.dev to rxposug.com
 electron/       the Windows app shell          server/  the self-hosted Hub
@@ -55,8 +55,12 @@ tests/          automated tests (npm test)     tools/   backup.mjs, restore.mjs,
 .github/workflows/  build.yml (apps + releases), backup.yml (nightly backup), restore-drill.yml (weekly restore check)
 ```
 
-Plain JavaScript: React + Vite for the app, Cloudflare Workers for the cloud. Any JavaScript developer can work on it,
-as can open-source AI coding tools (Aider, Cline, OpenCode) or Claude.
+React + TypeScript + Vite for the app (`src/`, strict TypeScript: `.ts` for rules, `.tsx` for screens), plain
+JavaScript for the cloud (Cloudflare Workers, `worker/`). Any JavaScript or TypeScript developer can work on it, as can
+open-source AI coding tools (Aider, Cline, OpenCode) or Claude. The pharmacy's pure rules (prices, stock alerts,
+balances, tax, tenders, FEFO, packs, invoice lines…) live in their own `.ts` modules with unit tests; the screens
+only call them. Node 22 runs the `.ts` files directly in the tests (types only: no `enum`, no `namespace`, and
+`import type` for types).
 
 ## 3. Setting up a PC to work on it
 
@@ -72,6 +76,7 @@ as can open-source AI coding tools (Aider, Cline, OpenCode) or Claude.
 3. **Run the tests: `npm test`** (about 6 minutes). It starts a throw-away local cloud, runs every suite (200+ checks:
    sign-in, sync rules, sales, stock, PDFs, invoice scan, backups…) and stops it. `npm test -- v17` runs one suite.
    Everything must pass before going live. Add a check for every new feature (see `tests/v17.mjs` for examples).
+   Also `npm run typecheck` (strict TypeScript) and `npx eslint src worker tests`; CI runs both.
 4. Commit, push, merge into `main`.
 
 ## 5. Going live
