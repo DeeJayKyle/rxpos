@@ -85,3 +85,57 @@ export function deliveryReview(d: any, show: any) {
   ];
   return { summary, warnings };
 }
+
+// ---------- A pack's cost taken as one unit's (JBM, GRN-MAI-04-000013, 3 Dec 2026) ----------
+// A scanned invoice said "Losacar-H Tabs 30s, 5 @ 11,500": the medicine had no Box yet, so the line went in as 5 TABLETS
+// at 11,500 a tablet. Stock rose by 5 instead of 150, the medicine's cost became 11,500 a tablet against a 600 retail
+// price, and every sale after it showed a loss. Stock is always kept in single units and the cost is per single unit,
+// so a line priced per pack must say the pack and how many units are in it.
+
+/** Common pack sizes, tried when neither the medicine nor its name gives one */
+const COMMON_PACKS = [10, 12, 14, 20, 24, 28, 30, 50, 60, 100, 200, 500, 1000];
+/** Units in a pack from a name: "Losacar-H Tabs 30s" → 30, "Furosemide 40mg 10x10" → 100, "Panadol 100's" → 100; else 0 */
+export function packSizeInName(name: unknown): number {
+  const s = String(name || '').toLowerCase();
+  const x = s.match(/\b(\d{1,3})\s*[x×]\s*(\d{1,3})\b(?!\s*(?:mg|ml|g|mcg|iu|%))/);
+  if (x) { const v = Number(x[1]) * Number(x[2]); if (v >= 2 && v <= 1000) return v; }
+  const ss = s.match(/\b(\d{1,4})\s*'?s\b/);
+  if (ss) { const v = Number(ss[1]); if (v >= 2 && v <= 1000) return v; }
+  return 0;
+}
+/** Is a cost a unit far (COST_JUMP times or more) from the medicine's last cost a unit? */
+export const farFrom = (cost: number, last: number): boolean => cost > 0 && last > 0 && (cost >= last * COST_JUMP || cost * COST_JUMP <= last);
+/**
+ * The pack size that puts an invoice price nearest the medicine's last cost a unit, when the price as one unit's cost is
+ * COST_JUMP or more times the last cost. Sizes tried: the medicine's packs, the size in its names, then common sizes.
+ * The guess is kept only within 1.5 times the last cost; 0 = no guess (the price is plausibly one unit's).
+ */
+export function guessPackSize({ cost, lastCost, sizes = [], names = [] }: { cost: number; lastCost: number; sizes?: number[]; names?: unknown[] }): number {
+  const c = Number(cost) || 0, last = Number(lastCost) || 0;
+  if (!(c > 0 && last > 0) || c < last * COST_JUMP) return 0;
+  const off = (z: number) => Math.abs(Math.log(c / z / last));
+  const named = names.map(packSizeInName).filter((z) => z > 1);
+  const tiers = [[...sizes.map(Number).filter((z) => z > 1), ...named], COMMON_PACKS];
+  for (const tier of tiers) {
+    const best = tier.reduce((b, z) => (!b || off(z) < off(b) ? z : b), 0);
+    if (best && off(best) <= Math.log(1.5)) return best;
+  }
+  return 0;
+}
+/**
+ * Lines that can't be received as they are: a medicine already in the list whose new cost a unit is COST_JUMP or more
+ * times its last cost AND above its retail price a unit — every sale would show a loss. The usual cause is a pack's
+ * price on a line received in single units. → [{ name, cost, last, price, unit, size }] (size: the pack size it fits, or 0)
+ */
+export function packCostSlips(lines: any[], products: Map<any, any>): any[] {
+  const out = [];
+  for (const l of lines || []) {
+    const p = l.productId ? products.get(l.productId) : null;
+    if (!p) continue;
+    const cost = Number(l.cost) || 0, last = Number(p.cost) || 0, price = Number(l.price) || Number(p.price) || 0;
+    if (!(cost >= last * COST_JUMP && last > 0 && price > 0 && cost > price)) continue;
+    const size = guessPackSize({ cost, lastCost: last, sizes: (p.packs || []).map((k: any) => Number(k.size)), names: [p.name, l.invoiceName] });
+    out.push({ name: l.name || p.name, cost, last, price, unit: String(p.unit || 'unit').toLowerCase(), size });
+  }
+  return out;
+}

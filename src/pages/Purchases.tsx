@@ -29,7 +29,7 @@ import { deliveryDraft, draftsFor, isOld, toCheck, checkText, needsCheck } from 
 import DraftsList, { useDraftCount } from './Drafts.tsx';
 import { Link, useNavigate } from 'react-router-dom';
 import InvoiceView from '../components/InvoiceView.tsx';
-import { deliveryReview } from '../deliverychecks.ts';
+import { deliveryReview, packCostSlips, guessPackSize, farFrom } from '../deliverychecks.ts';
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
@@ -123,9 +123,20 @@ export function AddStock() {
       const cost = it.unitCost || (it.lineTotal && qty ? it.lineTotal / qty : 0);
       // packs or single units? whichever makes the invoice's price nearest the medicine's known cost per unit
       const size = p && cost > 0 && p.cost > 0 ? [1, ...packsOf(p).map((k) => Number(k.size))].reduce((b, z) => (Math.abs(Math.log(cost / z / p.cost)) < Math.abs(Math.log(cost / b / p.cost)) ? z : b), 1) : 0;
-      const k = size > 1 ? packsOf(p).find((x) => Number(x.size) === size) : null;
+      let k: any = size > 1 ? packsOf(p).find((x) => Number(x.size) === size) : null;
+      // still far from the medicine's cost a unit (it has no pack that fits, e.g. "Losacar-H Tabs 30s, 5 @ 11,500" with no
+      // Box yet): the price is a pack's. The pack size is guessed from the names or common sizes and the line is marked
+      // to check, so a box's price never goes in as one tablet's (JBM, 3 Dec 2026)
+      const guess = p && cost > 0 && p.cost > 0 && farFrom(cost / (size || 1), p.cost) ? guessPackSize({ cost, lastCost: p.cost, sizes: packsOf(p).map((x) => Number(x.size)), names: [p.name, it.name] }) : 0;
+      let packExtra: Record<string, any> = size ? (k ? { recvPack: k.name, recvSize: size } : { recvPack: '', recvSize: 1 }) : {};
+      if (guess > 1) {
+        k = packsOf(p).find((x) => Number(x.size) === guess) || null;
+        const taken = packsOf(p).some((x) => x.name.toLowerCase() === 'box');
+        packExtra = k ? { recvPack: k.name, recvSize: guess } : { newPack: true, recvPack: taken ? `Box of ${guess}` : 'Box', recvSize: guess };
+        base.read = { ...base.read, check: [...new Set([...(base.read.check || []), 'pack'])], note: [base.read.note, `priced as a pack of ${guess}? check how many are in one pack`].filter(Boolean).join(' · ') };
+      }
       // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
-      const l = p ? lineFor(p, { ...base, ...(size ? (k ? { recvPack: k.name, recvSize: size } : { recvPack: '', recvSize: 1 }) : {}) }, markup) : { ...blankLine(), ...base, name: it.name || '' };
+      const l = p ? lineFor(p, { ...base, ...packExtra }, markup) : { ...blankLine(), ...base, name: it.name || '' };
       // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
       return it.lineTotal && !it.unitCost ? editLine(l, { total: String(it.lineTotal) }, priceAt(markup)) : editLine(l, { cost: numOrBlank(cost) }, priceAt(markup));
     });
@@ -425,6 +436,13 @@ export function AddStock() {
       if (!name) return toast(`${nameOf(l)}: give the pack a name (e.g. Box)`, 'warn');
       const same = packsOf(products.find((x: any) => x.id === l.productId)).find((k) => k.name.toLowerCase() === name.toLowerCase());
       if (same && Number(same.size) !== size) return toast(`${nameOf(l)} already has a ${same.name} of ${same.size}. Choose it, or call the new pack something else (e.g. "${same.name} of ${size}")`, 'warn');
+    }
+    // a pack's cost on a line received in single units: the medicine would cost more a unit than it sells for, and every
+    // sale would show a loss (JBM, GRN-MAI-04-000013). Received by the pack, or with the retail price raised, it goes in.
+    const slips = packCostSlips(lines.map((l: any) => ({ productId: l.productId === NEW ? null : l.productId, name: nameOf(l), invoiceName: l.read?.name, cost: baseCost(l), price: Number(l.price) || 0 })), new Map<any, any>(products.map((p: any) => [p.id, p])));
+    if (slips.length) {
+      const x = slips[0];
+      return toast(`${x.name}: ${fmt(x.cost)} a ${x.unit} is more than its retail price of ${fmt(x.price)} a ${x.unit} (last cost ${fmt(x.last)}). If ${fmt(x.cost)} is the price of a box or pack, set “Received as” under the quantity to the pack${x.size ? ` (it looks like a pack of ${x.size})` : ''} and type the number of packs. If the cost really went up, raise the retail price first. Nothing was received.`, 'error');
     }
     const noExpiry = lines.find((l: any) => !l.expiry);
     if (noExpiry) return toast(`Enter the expiry date for ${nameOf(noExpiry)} (needed for first-expiry-first-out)`, 'warn');
@@ -956,6 +974,7 @@ function PurchaseEditor({ purchase, onClose }: any) {
       const cur = d.purchases.find((x: any) => x.id === purchase.id);
       if (!cur || (cur.updatedAt || '') !== (purchase.updatedAt || '')) { stale = true; return; }
       const items = [];
+      const costFixes: string[] = [];
       const mv = (productId: any, qty: any, batchId: any, note?: any) => move(d, { productId, qty, type: 'Purchase edit', ref: purchase.number, ...(note ? { note } : {}), user: user.name, batchId, branchId: br });
       for (const { o, i, out } of plan()) {
         const old = findBatch(d, o);
@@ -971,6 +990,12 @@ function PurchaseEditor({ purchase, onClose }: any) {
           mv(o.productId, qty - o.qty, batchId);
         }
         if (batchId && cost !== o.cost) { const b = d.batches.find((x: any) => x.id === batchId); if (b) put(d, 'batches', { ...b, cost }); }
+        // a corrected cost on the medicine's latest delivery is its cost too (as receiving sets it): before, the batch was
+        // corrected but the medicine kept the wrong cost, so sales went on showing a loss (JBM, 3 Dec 2026)
+        if (cost > 0 && Math.abs(cost - (Number(o.cost) || 0)) > 1e-9 && !d.purchases.some((x: any) => x.id !== purchase.id && String(x.date) > String(f.date) && (x.items || []).some((it: any) => it.productId === o.productId))) {
+          const p = d.products.find((x: any) => x.id === o.productId);
+          if (p && Math.abs((Number(p.cost) || 0) - cost) > 1e-9) { put(d, 'products', { ...p, cost }); costFixes.push(`${p.name}: ${fmt(p.cost || 0)} → ${fmt(cost)} a ${String(p.unit || 'unit').toLowerCase()}`); }
+        }
         const { key, orig, removed, hue: _h, total: _t, by: _b, ...rest } = i;
         items.push(repack({ ...rest, qty, cost, batchId }, qty)); // "received as 5 Boxes" follows the new quantity
       }
@@ -991,6 +1016,7 @@ function PurchaseEditor({ purchase, onClose }: any) {
       if (removedN) changes.push(`${removedN} line${removedN > 1 ? 's' : ''} removed`);
       if (addedN) changes.push(`${addedN} added`);
       if (swapped) changes.push(`${swapped} medicine${swapped > 1 ? 's' : ''} corrected`);
+      if (costFixes.length) audit(d, user, 'Cost changed', `${costFixes.join('; ')} (on editing ${purchase.number})`.slice(0, 1000), br);
       audit(d, user, 'Purchase edited', `${purchase.number}: ${fmt(purchase.total)} → ${fmt(newTotal)}${changes.length ? ', ' + changes.join(', ') : ''} (${f.reason.trim()})`, br);
     }); } catch (err: any) { return toast(`${purchase.number} was NOT changed: ${err.message}`, 'error'); }
     if (stale) { onClose(); return toast(`${purchase.number} was changed since it was opened; nothing was saved. Open it again to edit it.`, 'warn'); }

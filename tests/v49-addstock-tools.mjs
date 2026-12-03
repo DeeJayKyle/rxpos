@@ -213,6 +213,24 @@ await setIn('input[aria-label="Invoice total"]', '9999'); await wait(200);
 await p.screenshot({ path: path.join(out, 'invoice-details.png') });
 check('…"Go back and fix" receives nothing', (((await stock()).ex.purchases || []).length) === before && await p.evaluate(() => document.querySelectorAll('table.stock-lines tbody tr').length === 1));
 
+// 10. a pack's price on a line received in single units (a real delivery, 3 Dec 2026): refused before anything moves
+await setIn('table.stock-lines tbody tr:first-child input[aria-label="Line total"]', '40000'); await wait(200);
+await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /^Receive stock/.test(x.textContent.trim()))?.click()); await wait(800);
+const slip = await p.evaluate(() => [...document.querySelectorAll('.toast')].map((x) => x.innerText).join(' / '));
+check('a tube costing more than it sells for is refused, saying to receive it by the pack', /Beta Cream 15g: UGX 40,000 a tube is more than its retail price of UGX 5,000/.test(slip) && /Received as/.test(slip) && /Nothing was received/.test(slip), slip.slice(0, 300));
+check('…and nothing was received', (((await stock()).ex.purchases || []).length) === before);
+await p.screenshot({ path: path.join(out, 'pack-price-refused.png') });
+
+// 11. a corrected cost on the latest delivery becomes the medicine's cost (the batch alone was corrected before)
+await p.evaluate(() => { location.hash = '#/purchases'; }); await wait(1500);
+await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /^Edit$/.test(x.textContent.trim()))?.click()); await wait(800);
+await p.evaluate(() => { const r = [...document.querySelectorAll('.modal tbody tr')].find((x) => /Beta/.test(x.querySelector('.med-pick input')?.value || '')); const i = r.querySelector('input[aria-label="Line total"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '8000'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+await p.evaluate(() => { const i = [...document.querySelectorAll('.modal input')].find((x) => /audit/i.test(x.closest('label')?.innerText || '')); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'Invoice says 4,000 a tube'); i.dispatchEvent(new Event('input', { bubbles: true })); });
+await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /Save changes/.test(x.textContent))?.click()); await wait(1200);
+st = await (async () => { for (let k = 0; k < 20; k++) { const r = await stock(); if ((r.ex.products || []).find((x) => x.id === 'tl-beta')?.cost === 4000) return r; await wait(500); } return stock(); })();
+check('editing the delivery\'s cost sets the medicine\'s cost too', (st.ex.products || []).find((x) => x.id === 'tl-beta')?.cost === 4000, JSON.stringify((st.ex.products || []).find((x) => x.id === 'tl-beta')));
+check('…said in the audit log', (st.ex.audit || []).some((a) => a.action === 'Cost changed' && /Beta Cream 15g: UGX 3,500 → UGX 4,000 a tube \(on editing GRN/.test(a.details)));
+
 await b.close();
 await owner('/tenants/' + tid + '/delete', { confirm: T.tenant.slug });
 console.log(`\n${pass} passed, ${fail} failed`);
