@@ -8,6 +8,7 @@ import { Pencil, Trash2, ScanText, Camera, FileUp, Loader2, AlertTriangle, Check
 import { DateInput, MedicinePicker, useDateFormat } from '../fields.tsx';
 import { DATE_FORMATS } from '../dateformat.ts';
 import { mainPack, packsOf, receiveInPacks } from '../packs.ts';
+import { mixedCost } from '../fefo.ts';
 import { packText, repack } from '../stockcount.ts';
 import { deviceSettings, setDevice } from '../device.ts';
 import { isWeb } from '../platform.ts';
@@ -492,6 +493,9 @@ export function AddStock() {
         if (!p) return;
         const cost = baseCost(l);
         const b = addBatch(d, { productId: p.id, batch: l.batch, expiry: l.expiry, cost });
+        const onHand = d.movements.reduce((a: number, m: any) => a + (m.batchId === b.id ? Number(m.qty) || 0 : 0), 0); // before this delivery's units go in
+        // the same batch received again at another price: its cost becomes the mix of what is still in it and this delivery
+        if (Number(b.cost) !== cost && cost > 0) put(d, 'batches', { ...b, cost: mixedCost(onHand, b.cost, purchase.items[n].qty, cost) });
         purchase.items[n].batchId = b.id;
         move(d, { productId: p.id, qty: purchase.items[n].qty, type: 'Purchase', ref: purchase.invoice || purchase.number, user: user.name, batchId: b.id, branchId });
         const price = Number(l.price) || p.price;

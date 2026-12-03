@@ -1,7 +1,7 @@
 // FEFO stock allocation (review Phase 1.6/1.8), including the fix that leftover stock is never booked against an
 // expired or arbitrary batch.
 //   node unit-fefo.mjs
-import { allocate, removalSplit, allocCost } from '../src/fefo.ts';
+import { allocate, removalSplit, allocCost, mixedCost } from '../src/fefo.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + JSON.stringify(x) : ''}`); };
 const PAST = '2020-01-01', SOON = '2030-01-01', LATER = '2031-01-01';
@@ -51,6 +51,11 @@ check('1.6 leftover is booked against the sellable batch, totals preserved', boo
   check('a line from two batches costs their mix', allocCost([{ batchId: 'old', qty: 4 }, { batchId: 'new', qty: 6 }], (b) => cost[b], 400) === 374);
   check('a batch with no cost, or stock from before batches, counts at the medicine\'s cost', allocCost([{ batchId: 'none', qty: 1 }, { batchId: null, qty: 1 }], (b) => cost[b], 400) === 400);
   check('nothing taken: the medicine\'s cost', allocCost([], () => 0, 400) === 400);
+}
+{ // the same batch received again at another price
+  check('20 more at 800 into 100 left at 500: 550 a unit', mixedCost(100, 500, 20, 800) === 550);
+  check('none left of it: the new cost', mixedCost(0, 500, 20, 800) === 800 && mixedCost(-3, 500, 20, 800) === 800);
+  check('no new cost given: unchanged', mixedCost(100, 500, 20, 0) === 500);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

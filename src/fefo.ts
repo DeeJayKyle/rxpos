@@ -80,3 +80,15 @@ export function allocCost(alloc: { batchId: string | null; qty: Num }[], costOf:
   }
   return q > 0 ? Math.round((v / q) * 10000) / 10000 : fb;
 }
+
+/**
+ * A batch's cost a unit after more of the same batch (same number and expiry) is received at another price: the units
+ * still in it at their cost and the new units at theirs (the owner's rule, 3 Dec 2026: cost comes from what was paid for
+ * the stock). Before, the new units took the old cost. onHand below 0 counts as 0.
+ */
+export function mixedCost(onHand: Num, oldCost: Num, qty: Num, cost: Num): number {
+  const h = Math.max(0, Number(onHand) || 0), q = Number(qty) || 0, o = Number(oldCost) || 0, c = Number(cost) || 0;
+  if (!(q > 0) || !(c > 0)) return o;
+  if (!(o > 0) || h === 0) return c;
+  return Math.round(((h * o + q * c) / (h + q)) * 10000) / 10000;
+}
