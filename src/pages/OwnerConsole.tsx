@@ -340,7 +340,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
                 ['Airtel Money', [['AIRTEL_CLIENT_ID', 'Client ID'], ['AIRTEL_CLIENT_SECRET', 'Client secret'], ['AIRTEL_ENV', 'Environment: uat or production']]],
                 ["SMS (Africa's Talking)", [['AT_USERNAME', 'Username'], ['AT_API_KEY', 'API key'], ['AT_SENDER_ID', 'Sender ID (optional)']]],
                 ['URA EFRIS (fiscal receipts)', [['EFRIS_TIN', 'TIN'], ['EFRIS_DEVICE_NO', 'EFRIS device number'], ['EFRIS_PRIVATE_KEY', 'Private key (PEM text of the key registered on the EFRIS portal)'], ['EFRIS_ENV', 'Environment: test or production'],
-                  ['EFRIS_LEGAL_NAME', 'Legal name as registered with URA (optional)'], ['EFRIS_BRN', 'Business registration no. (optional)'], ['EFRIS_UNIT', 'Default unit of measure code (optional)'], ['EFRIS_CATEGORY', 'Default commodity category code (optional)'], ['EFRIS_URL', 'Other address, e.g. an Offline Mode Enabler (optional)']]]].map(([title, fields]) => (
+                  ['EFRIS_LEGAL_NAME', 'Legal name as registered with URA (optional)'], ['EFRIS_BRN', 'Business registration no. (optional)'], ['EFRIS_UNIT', 'Default unit of measure code (optional)'], ['EFRIS_CATEGORY', 'Default commodity category code (optional)'], ['EFRIS_URL', 'Other address, e.g. an Offline Mode Enabler (optional)']]]].map(([title, fields]: any) => (
                 <div key={title}><h3><Smartphone size={16} />{title}</h3><div className="form-grid">
                   {fields.map(([k, l]: any) => <label key={k} className={'field' + (k === 'EFRIS_PRIVATE_KEY' ? ' full' : '')}><span>{l}</span>{k === 'EFRIS_PRIVATE_KEY' ? <textarea rows={4} autoComplete="off" spellCheck={false} placeholder="-----BEGIN PRIVATE KEY----- … (left empty: kept as it is)" value={secrets[k] ?? ''} onChange={(e) => setSecrets({ ...secrets, [k]: e.target.value })} /> : /KEY|SECRET/.test(k) ? <PasswordInput autoComplete="off" value={secrets[k] ?? ''} onChange={(e: any) => setSecrets({ ...secrets, [k]: e.target.value })} /> : <input type="text" autoComplete="off" value={secrets[k] ?? ''} onChange={(e) => setSecrets({ ...secrets, [k]: e.target.value })} />}</label>)}
                 </div></div>
@@ -404,7 +404,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
         <Modal title={branchEdit.id ? `Edit ${branchEdit.name}` : 'Add branch'} onClose={() => setBranchEdit(null)}>
           <form onSubmit={saveBranch}>
             <div className="form-grid">
-              {[['name', 'Branch name', true], ['code', 'Code on receipts (e.g. NTD; empty = from the name)'], ['address', 'Address / town'], ['phone', 'Phone'], ['manager', 'Manager']].map(([k, l, req]) => (
+              {[['name', 'Branch name', true], ['code', 'Code on receipts (e.g. NTD; empty = from the name)'], ['address', 'Address / town'], ['phone', 'Phone'], ['manager', 'Manager']].map(([k, l, req]: any) => (
                 <label key={k} className="field"><span>{l}</span><input required={!!req} value={branchEdit[k] || ''} onChange={(e) => setBranchEdit({ ...branchEdit, [k]: e.target.value })} /></label>))}
             </div>
             <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setBranchEdit(null)}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
@@ -531,7 +531,7 @@ function OwnerSignIn({ url, onSignedIn }: any) {
   const [cfg, setCfg] = useState<any>(null);
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<any>('');
   const googleRef = useRef<any>(null);
 
   useEffect(() => {

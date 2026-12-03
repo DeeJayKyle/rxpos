@@ -34,8 +34,8 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
   const since = new Date(Date.now() - EXPIRY_CHECK_DAYS * 864e5).toISOString();
   const expiryDue = exp.expired > 0 && !db.movements.some((m: any) => (m.type === 'Expired write-off' || m.type === 'Supplier return') && String(m.date) >= since && (m.branchId || 'main') === branchId);
   const max = Math.max(1, ...weeks.flatMap((w) => [w.bought, w.sold]));
-  const reasons = Object.entries(sh.byReason).filter(([, v]) => v < 0).sort((a: any, b: any) => a[1] - b[1]).slice(0, 3);
-  const people = Object.entries(sh.byPerson).filter(([, v]) => v < 0).sort((a: any, b: any) => a[1] - b[1]).slice(0, 3);
+  const reasons = Object.entries<any>(sh.byReason).filter(([, v]) => v < 0).sort((a: any, b: any) => a[1] - b[1]).slice(0, 3);
+  const people = Object.entries<any>(sh.byPerson).filter(([, v]) => v < 0).sort((a: any, b: any) => a[1] - b[1]).slice(0, 3);
   const bought8 = weeks.reduce((a, w) => a + w.bought, 0), sold8 = weeks.reduce((a, w) => a + w.sold, 0);
   const high = sh.pct != null && sh.pct > SHRINK_TARGET;
   return (

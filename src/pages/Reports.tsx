@@ -437,6 +437,7 @@ function ConsumptionReport({ sales, from, to }: any) {
   const { products, fmt } = useStore();
   const [showIdle, setShowIdle] = useState(false);
   const byId = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
+  // @ts-expect-error: a Date minus a Date is the milliseconds between them (plain JS)
   const periodDays = Math.max(1, Math.round((new Date(to) - new Date(from)) / 864e5) + 1);
 
   const { rows, totalValue, idle } = useMemo(() => {

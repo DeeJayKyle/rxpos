@@ -17,7 +17,7 @@ function occurs(e: any, day: any) {
   if (day < e.date) return false;
   if (e.until && day > e.until) return false;
   if (!e.repeat || e.repeat === 'none') return day === e.date;
-  const a = new Date(e.date + 'T00:00'), b = new Date(day + 'T00:00');
+  const a: any = new Date(e.date + 'T00:00'), b: any = new Date(day + 'T00:00');
   if (e.repeat === 'daily') return true;
   if (e.repeat === 'weekly') return Math.round((b - a) / 864e5) % 7 === 0;
   if (e.repeat === 'monthly') return a.getDate() === b.getDate();

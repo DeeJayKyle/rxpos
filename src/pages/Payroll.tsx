@@ -39,7 +39,7 @@ export default function Payroll() {
   const att = (id: any, date = day) => attendance.find((a: any) => a.employeeId === id && a.date === date);
   const mark = (e: any, status: any, overtimeHours?: any) => update((d: any) => put(d, 'attendance', { id: `${e.id}-${day}`, employeeId: e.id, date: day, status, overtimeHours: overtimeHours ?? Number(att(e.id)?.overtimeHours || 0), note: '', by: user.name }));
   const everyonePresent = () => update((d: any) => { for (const e of active) if (!att(e.id)) put(d, 'attendance', { id: `${e.id}-${day}`, employeeId: e.id, date: day, status: 'present', overtimeHours: 0, note: '', by: user.name }); });
-  const monthCount = (id: any, ...kinds) => attendance.filter((a: any) => a.employeeId === id && String(a.date).startsWith(day.slice(0, 7)) && kinds.includes(a.status)).length;
+  const monthCount = (id: any, ...kinds: any[]) => attendance.filter((a: any) => a.employeeId === id && String(a.date).startsWith(day.slice(0, 7)) && kinds.includes(a.status)).length;
   // ---- advances ----
   const giveAdvance = async (v: any) => {
     const e = staff.find((x) => x.id === v.employeeId), amount = Number(v.amount) || 0;

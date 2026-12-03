@@ -180,7 +180,7 @@ export function lastBatchOf(batches: any, productId: any) {
  * delivery (an expiry that has passed is not used). Returns { batch, expiry, used: ['batch', 'expiry'] }; `used` must be
  * checked by the person (the line stays marked).
  */
-export function fillFromLast({ batch, expiry, check = [] }: any, last: any, today: number) {
+export function fillFromLast({ batch, expiry, check = [] }: any, last: any, today: any) {
   const used = [];
   const weak = (f: string, v: any) => !v || check.includes(f);
   if (last && weak('batch', batch) && last.batch) { batch = last.batch; used.push('batch'); }

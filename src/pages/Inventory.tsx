@@ -87,7 +87,7 @@ export function MedicineList() {
   const bulkField = (key: any, label: any) => async (rows: any, done: any) => {
     const v = await askText({ title: `${label} for ${rows.length} medicine${rows.length > 1 ? 's' : ''}`, message: `The same ${label.toLowerCase()} for all the ticked medicines.`, confirmText: 'Save' });
     if (v === null || v === undefined) return;
-    const val = key === 'reorder' ? Number(v) : String(v).trim();
+    const val: any = key === 'reorder' ? Number(v) : String(v).trim();
     if (key === 'reorder' && !(val >= 0)) return toast('A reorder level is 0 or more', 'warn');
     await update((d: any) => { const byId = new Map<any, any>(d.products.map((x: any) => [x.id, x])); putMany(d, 'products', rows.map((p: any) => ({ ...byId.get(p.id) || p, [key]: val }))); audit(d, user, 'Medicines changed', `${label} set to "${val}" for ${rows.length}: ${rows.slice(0, 5).map((p: any) => p.name).join(', ')}${rows.length > 5 ? '…' : ''}`, branchId); });
     toast(`${label} saved for ${rows.length}`); done();
@@ -340,7 +340,7 @@ export function StockLevels() {
               <tr key={p.id} {...rp} className={[rp.className, open?.id === p.id && wide ? 'row-open' : ''].filter(Boolean).join(' ')} onClick={(e: any) => { rp.onClick(e); if (!e.target.closest('button, a, input, select, label, .cell-editable')) setOpen(p); }} style={{ cursor: 'pointer' }}>
                 <td className="tick" onClick={(e) => e.stopPropagation()}><input {...lc.tickProps(p, i)} /></td>
                 <td className="row-title"><strong>{p.name}</strong><br /><small className="muted">{p.form}</small><StockStatus p={p} warn={warn} /></td>
-                {colsK.shown.filter((id) => id !== 'name').map((id: any) => c[id])}
+                {colsK.shown.filter((id) => id !== 'name').map((id: any) => c[id as keyof typeof c])}
                 {(can('inventory.edit') || can('prices.edit')) && <td className="actions">{can('inventory.edit') && <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button>}{can('medicines.manage') && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={(e) => { e.stopPropagation(); setUnitsFor(p); }}><Boxes size={14} />Units</button>}</td>}
               </tr>
             ); })(r))}
@@ -490,7 +490,7 @@ export function QuickEdit() {
     if (count > 50 && !(await ask({ title: `Save ${count} changes?`, message: 'Prices, costs and reorder levels of these medicines change on every device.', effects: [`${count} medicines changed`], confirmText: 'Save' }))) return;
     update((d: any) => {
       const changes = [], costs = [];
-      for (const [id, patch] of Object.entries(edits)) {
+      for (const [id, patch] of Object.entries<any>(edits)) {
         const p = d.products.find((x: any) => x.id === id);
         if (!p) continue;
         const clean = { ...patch };
@@ -788,7 +788,7 @@ export function PacksEditor({ product, onClose }: any) {
   const [changing, setChanging] = useState(false);
   const unit = product.unit || 'Unit';
   const set = (n: any, patch: any) => setRows((r: any) => r.map((x: any, i: any) => (i === n ? { ...x, ...patch } : x)));
-  const presets = unitPresets({ packs: rows });
+  const presets = unitPresets({ packs: rows } as any);
   const addPreset = (k: any) => setRows((r: any) => (r.some((x: any) => x.name.trim().toLowerCase() === k.name.toLowerCase()) ? r : [...r, { name: k.name, size: k.size, price: '', wholesale: '' }]));
   const save = (e: any) => {
     e.preventDefault();

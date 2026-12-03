@@ -65,7 +65,7 @@ export function CameraScanner({ title = 'Scan a barcode', onCode, onClose, conti
         stream.current = s;
         video.current.srcObject = s;
         await video.current.play().catch(() => {});
-        const track = s.getVideoTracks()[0];
+        const track: any = s.getVideoTracks()[0];
         if (track?.getCapabilities?.().torch) setTorch(false);
         setState('scanning');
         const tick = async () => {

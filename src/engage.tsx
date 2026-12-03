@@ -62,7 +62,7 @@ export function shareText(p: any, settings: any, fmt: any) {
     `${settings.phone ? ` Call or WhatsApp ${settings.phone}.` : ''} Ask our pharmacist for advice. Get well soon!`;
 }
 
-function useIdle(ms: any, enabled: any) {
+function useIdle(ms: any, enabled: any): [boolean, () => void] {
   const [idle, setIdle] = useState(false);
   const idleRef = useRef(false);
   const armRef = useRef(() => {});
@@ -393,7 +393,7 @@ export function HourlyReminder() {
   useEffect(() => {
     let t: any;
     const arm = () => {
-      const now = new Date(), next = new Date(now);
+      const now: any = new Date(), next: any = new Date(now);
       next.setMinutes(0, 0, 0); next.setHours(now.getHours() + 1);
       t = setTimeout(fire, next - now + 800);
     };

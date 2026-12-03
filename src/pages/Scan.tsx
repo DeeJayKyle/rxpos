@@ -47,7 +47,7 @@ export function matchMedicine(rx: any, products: any) {
 export default function Scan() {
   const { products, fmt, update, user, branchId, syncCfg } = useStore();
   const navigate = useNavigate();
-  const [photo, setPhoto] = useState('');
+  const [photo, setPhoto] = useState<any>('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [pick, setPick] = useState<any>({});

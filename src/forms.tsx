@@ -169,7 +169,7 @@ export function DateRange({ from = '', to = '', onChange, allowAll = true, label
   const shown = hit ? hit[1] : cur === 'all' ? 'All dates' : `${from ? formatDate(from, fmt) : '…'} – ${to ? formatDate(to, fmt) : '…'}`;
   const pick = (k: any) => {
     if (k === 'all') onChange({ from: '', to: '' });
-    else { const p = presets.find(([x]) => x === k); onChange({ from: p[2], to: p[3] }); }
+    else { const p = presets.find(([x]) => x === k); onChange({ from: p![2], to: p![3] }); }
     setOpen(false);
   };
   return (

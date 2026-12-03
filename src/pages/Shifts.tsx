@@ -195,7 +195,7 @@ export default function Shifts() {
       )}
       {closing?.mode === 'close' && (() => {
         const counted = NOTES.reduce((a, n) => a + n * (Number(closing.counts[n]) || 0), 0) + (Number(closing.counts.coins) || 0);
-        const diff = counted - live.expectedCash;
+        const diff = counted - live!.expectedCash;
         const shown = !blind || (closing.revealed && seeCash); // blind: the expected cash appears only once the count is in
         return (
           <Modal title="Close shift – count the cash" onClose={() => setClosing(null)} wide>
@@ -207,7 +207,7 @@ export default function Shifts() {
               <label className="field"><span>Other coins (total)</span><input type="number" min="0" disabled={blind && closing.revealed} value={closing.counts.coins || ''} onChange={(e) => setClosing({ ...closing, counts: { ...closing.counts, coins: e.target.value } })} /></label>
             </div>
             <div className="totals mt-3">
-              {shown && <div className="row between"><span className="muted">Expected cash</span><span className="num">{fmt(live.expectedCash)}</span></div>}
+              {shown && <div className="row between"><span className="muted">Expected cash</span><span className="num">{fmt(live!.expectedCash)}</span></div>}
               <div className="row between"><span className="muted">Counted</span><span className="num">{fmt(counted)}</span></div>
               {shown && <div className={'row between grand ' + (diff < 0 ? 'text-danger' : diff > 0 ? 'text-warn' : 'text-ok')}><span>{diff === 0 ? 'Balanced' : diff > 0 ? 'Over' : 'Short'}</span><span className="num">{fmt(Math.abs(diff))}</span></div>}
               {!shown && <small className="muted">{seeCash ? 'Blind cash-up: enter what you counted, then see what the drawer should hold. The count can\'t be changed after that.' : 'Enter what you counted. A manager sees whether the drawer balances.'}</small>}

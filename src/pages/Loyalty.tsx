@@ -16,8 +16,8 @@ const STATE_LABEL = { active: 'Active', used: 'Used', expired: 'Expired', cancel
 export default function Loyalty() {
   const { db, update, saveSettings, user, branchId, can, fmt } = useStore();
   const cfg = loyaltyOf(db.settings);
-  const [rules, setRules] = useState({ on: cfg.on, spend: cfg.spend, worth: cfg.worth, minRedeem: cfg.minRedeem });
-  const [form, setForm] = useState({ value: '', expiry: plusDays(90), customerId: '', note: '', count: 1 });
+  const [rules, setRules] = useState<any>({ on: cfg.on, spend: cfg.spend, worth: cfg.worth, minRedeem: cfg.minRedeem });
+  const [form, setForm] = useState<any>({ value: '', expiry: plusDays(90), customerId: '', note: '', count: 1 });
   const [show, setShow] = useState('active');
   const day = today();
   const vouchers = useMemo(() => (db.vouchers || []).filter((v: any) => !v.deleted).sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), [db.vouchers]);
@@ -53,7 +53,7 @@ export default function Loyalty() {
         audit(d, user, 'Vouchers issued', `${made.length} × ${fmt(value)}${form.expiry ? `, until ${form.expiry}` : ''}: ${made.join(', ')}`, branchId);
       });
       toast(made.length === 1 ? `Voucher ${made[0]} issued` : `${made.length} vouchers issued`, 'success');
-      setForm((f) => ({ ...f, value: '', note: '', count: 1 }));
+      setForm((f: any) => ({ ...f, value: '', note: '', count: 1 }));
       setShow('active');
     } catch (err: any) { toast('The vouchers were not saved: ' + err.message, 'error'); }
   };

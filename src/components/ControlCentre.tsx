@@ -10,7 +10,7 @@ import { useFocusTrap } from '../focustrap.ts';
 const ICONS: Record<string, any> = { sheets: Rows3, island: MessageSquareDot, home: LayoutGrid, tiling: Columns2 };
 
 /** The behaviours as live state (this tab and others) */
-export function useBehaviour() {
+export function useBehaviour(): any {
   const [b, setB] = useState(savedBehaviour);
   useEffect(() => onBehaviour(setB), []);
   return b;

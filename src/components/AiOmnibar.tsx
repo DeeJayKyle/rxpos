@@ -58,7 +58,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     // "/" first: commands only (Notion's slash menu), then the pages
     const slash = q.startsWith('/');
     const s = (slash ? q.slice(1) : q).trim().toLowerCase();
-    const has = (...v) => v.join(' ').toLowerCase().includes(s);
+    const has = (...v: any[]) => v.join(' ').toLowerCase().includes(s);
     if (slash) return [
       ...commands.filter((c: any) => !s || has(c.label, c.words || '')).map((c: any) => ({ section: 'Commands', ...c })),
       ...pages.filter((p: any) => s && has(p.label)).slice(0, 6).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })),

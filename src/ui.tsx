@@ -42,7 +42,7 @@ export function Modal({ title, onClose, children, wide, size }: any) {
   // D7: the cursor in the first field, not on the close button (an autoFocus field keeps it)
   useEffect(() => {
     const t = setTimeout(() => {
-      const el = ref.current, at = document.activeElement;
+      const el = ref.current, at: any = document.activeElement;
       if (!el || (el.contains(at) && at.matches('input, select, textarea'))) return;
       const first = [...el.querySelectorAll('input:not([type=hidden]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])')].find((x) => x.offsetParent !== null && !x.closest('[data-no-autofocus]'));
       first?.focus();
@@ -395,7 +395,7 @@ export function Stat({ label, value, full, sub, tone, icon: Icon, delta, to, sta
   const short = full && full !== value;
   const d = delta != null && isFinite(delta) ? `${delta >= 0 ? '▲ +' : '▼ −'}${Math.abs(Math.round(delta))}%` : '';
   return (
-    <div className={'card stat ' + (tone || '') + (to ? ' link' : '') + (/\balert\b/.test(tone || '') && Number(value) > 0 ? ' flagged' : '')} onClick={go} role={to ? 'link' : undefined} tabIndex={to ? 0 : undefined} onKeyDown={to ? (e) => e.key === 'Enter' && go() : undefined} title={hint}>
+    <div className={'card stat ' + (tone || '') + (to ? ' link' : '') + (/\balert\b/.test(tone || '') && Number(value) > 0 ? ' flagged' : '')} onClick={go} role={to ? 'link' : undefined} tabIndex={to ? 0 : undefined} onKeyDown={to ? (e) => e.key === 'Enter' && go!() : undefined} title={hint}>
       {Icon && <span className="stat-icon"><Icon size={20} /></span>}
       <small>{label}</small>
       <strong title={short ? full : undefined} aria-label={short ? full : undefined} data-full={short ? full : undefined}>{short ? value : <CountUp value={value} />}</strong>
@@ -467,7 +467,7 @@ export const compact = (n: any) => {
   return a >= 1e9 ? (n / 1e9).toFixed(a >= 1e10 ? 0 : 1) + 'B' : a >= 1e6 ? (n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
 };
 /** A rounded axis top so grid lines fall on tidy numbers */
-const niceMax = (v: any): number => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= v); };
+const niceMax = (v: any): number => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= v)!; };
 
 /** Chart frame: y-axis values on recessive grid lines, the plot, first / last x labels, an empty state */
 function ChartFrame({ max, height, empty, first, last, children }: any) {
@@ -702,6 +702,7 @@ export function useProgressive(total: any, first = 60, step = 80) {
     if (total <= n) return;
     // a few rows at a time: drawing hundreds of rows at once is one long freeze the browser can't interrupt
     const go = () => startTransition(() => setN((x) => Math.min(total, x + step)));
+    // @ts-expect-error: older browsers lack requestIdleCallback, so the check is real
     if (window.requestIdleCallback) { const id = requestIdleCallback(go, { timeout: 300 }); return () => cancelIdleCallback(id); }
     const id = setTimeout(go, 50); return () => clearTimeout(id);
   }, [total, n, step]);

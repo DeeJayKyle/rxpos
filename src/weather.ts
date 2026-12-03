@@ -10,7 +10,7 @@ const CACHE = 'rxpos-weather';
 const PLACE = 'rxpos-place';
 
 /** WMO weather code → label and icon */
-export function describe(code: number) {
+export function describe(code: number): [string, any] {
   if (code === 0) return ['Clear sky', Sun];
   if (code <= 2) return ['Partly cloudy', CloudSun];
   if (code === 3) return ['Overcast', Cloud];

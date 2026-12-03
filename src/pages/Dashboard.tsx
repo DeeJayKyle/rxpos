@@ -97,7 +97,7 @@ function PlainHome() {
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const links: any[] = [['/pos', 'Sell', ShoppingCart, ['pos.sell']], ['/sales', 'My receipts today', ReceiptText, ['pos.sell', 'sales.view']], ['/inventory', 'Stock', Pill, ['inventory.view']],
     ['/customers', 'Customers', Users, ['customers']], ['/prescriptions', 'Prescriptions', ClipboardList, ['prescriptions']], ['/shifts', 'My shift', Clock, ['shifts']]]
-    .filter(([, , , perms]) => perms.some((x: any) => can(x)));
+    .filter(([, , , perms]: any) => perms.some((x: any) => can(x)));
   return (
     <div className="page dash-page plain-home">
       <section className="page-head welcome" aria-label="Welcome">

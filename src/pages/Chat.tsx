@@ -37,6 +37,7 @@ export function unreadCount(db: any, user: any) {
 
 const dayLabel = (iso: any) => {
   const d = new Date(iso), t = new Date(); t.setHours(0, 0, 0, 0);
+  // @ts-expect-error: a Date minus a Date is the milliseconds between them (plain JS)
   const diff = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
   if (diff === 0) return 'Today';
   if (diff === 1) return 'Yesterday';
@@ -118,7 +119,7 @@ export default function Chat() {
   const seenBy = (m: any) => readers.filter((r: any) => r.at >= m.date);
   const lastOf = (c: any) => db.messages.filter((m: any) => m.conv === c).reduce((a: any, m: any) => (!a || m.date > a.date ? m : a), null);
 
-  const typingNow = Object.entries(typing[conv] || {}).filter(([, until]) => until > Date.now()).map(([n]) => n.split(' ')[0]);
+  const typingNow = Object.entries<any>(typing[conv] || {}).filter(([, until]) => until > Date.now()).map(([n]) => n.split(' ')[0]);
   const sayTyping = () => { if (conv.startsWith('client:') || Date.now() - lastTyped.current < 3000) return; lastTyped.current = Date.now(); liveSend({ type: 'typing', conv }); };
   const log = (msg: any, c = conv) => { const r = { id: uid(), date: now(), fromId: user.id, fromName: user.name, conv: c, branchId, ...msg }; update((d: any) => { put(d, 'messages', r); }); setTimeout(syncNow, 300); return r; };
   const quote = (m: any) => (m ? { id: m.id, fromName: m.fromId === user.id ? 'You' : m.fromName, text: messagePreview(m).slice(0, 140) } : undefined);

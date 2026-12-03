@@ -20,7 +20,7 @@ export function tipTopic(text: any) {
   const t = String(text).toLowerCase();
   for (const [re, topic] of [[/mosquito|malaria|net\b/, 'net'], [/wash|hands|soap|hygiene|toilet/, 'hands'], [/water|ors|diarrh|drink|hydrat/, 'water'],
     [/blood pressure|heart|salt|stroke|smok|alcohol/, 'heart'], [/fruit|vegetable|eat|food|sugar|diet/, 'food'], [/active|walk|exercise|minutes|weight/, 'walk'],
-    [/sleep|rest|mental|stress/, 'sleep'], [/vaccin|immunis|hiv|test|condom|screen/, 'shield'], [/child|baby|breast|pregnan|mother/, 'baby']]) if (re.test(t)) return topic;
+    [/sleep|rest|mental|stress/, 'sleep'], [/vaccin|immunis|hiv|test|condom|screen/, 'shield'], [/child|baby|breast|pregnan|mother/, 'baby']] as any[]) if (re.test(t)) return topic;
   return 'medicine';
 }
 /** The picture subject of a medicine: its therapeutic area */

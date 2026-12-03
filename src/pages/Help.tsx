@@ -15,7 +15,7 @@ const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE) ||
 export default function Help() {
   const { db, user } = useStore();
   const [support, setSupport] = useState(readCache);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState<any>('');
   const [open, setOpen] = useState<any>(null);
   useEffect(() => {
     let live = true;

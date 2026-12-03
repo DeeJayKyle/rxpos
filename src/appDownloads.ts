@@ -15,7 +15,7 @@ export function deviceOf(ua = '') {
 }
 
 /** The two downloads: direct links to the newest release's files */
-export function downloadLinks(releases = RELEASES_PAGE) {
+export function downloadLinks(releases = RELEASES_PAGE): any {
   const one = (file: string, name: string) => ({ name, url: `${releases}/download/${file}`, direct: true });
   return { windows: one(WINDOWS_FILE, 'Windows'), android: one(ANDROID_FILE, 'Android') };
 }

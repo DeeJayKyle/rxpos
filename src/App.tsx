@@ -310,7 +310,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
                 onClick={() => (id === 'system' ? setMode('system') : pickBase(id))}><Icon size={14} />{label}</button>
             ))}
           </div>
-          {THEME_GROUPS.map((g) => [g, shownList.filter((t) => t.group === g)]).filter(([, ts]) => ts.length).map(([g, ts]) => (
+          {THEME_GROUPS.map((g): any[] => [g, shownList.filter((t) => t.group === g)]).filter(([, ts]) => ts.length).map(([g, ts]) => (
           <div key={g} className="theme-group" role="group" aria-label={g}>
             <div className="bell-sub">{g}</div>
             {ts.map((t: any) => (
@@ -744,7 +744,7 @@ function Shell() {
   // the web version keeps nothing, so it asks before letting it go
   const { db: dbNow } = useStore();
   const { pending: unsent } = useSyncState();
-  const signOut = async (keepShift = false) => {
+  const signOut = async (keepShift: any = false) => {
     // the owner's rule (2026-11-20): someone who started a shift is asked whether to end it; ending it counts the cash
     // on the Shifts page first, then signs them out (Shifts.jsx sends rxpos:signout)
     const shiftOpen = openShiftOf(dbNow, user, branchId);

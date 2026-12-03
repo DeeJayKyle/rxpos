@@ -37,7 +37,7 @@ const NEW = '__new__'; // a line for a medicine that is not in the list yet
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Creams', 'Ointments', 'Drops', 'Sachets', 'Devices', 'Surgicals', 'Others'];
 const round2 = (n: any) => Math.round(n * 100) / 100;
 /** What a new medicine is sold by, from its formulation (it is received by the box and sold by these) */
-const unitForForm = (form: any) => ({ Tablets: 'Tablet', Capsules: 'Capsule', Sachets: 'Sachet', Syrups: 'Bottle', Suspensions: 'Bottle', Injectables: 'Vial', Drops: 'Bottle', Creams: 'Tube', Ointments: 'Tube' })[form] || 'Unit';
+const unitForForm = (form: any) => ({ Tablets: 'Tablet', Capsules: 'Capsule', Sachets: 'Sachet', Syrups: 'Bottle', Suspensions: 'Bottle', Injectables: 'Vial', Drops: 'Bottle', Creams: 'Tube', Ointments: 'Tube' })[form as 'Tablets'] || 'Unit';
 const NEW_PACK = '__pack__'; // "New pack size…" in Received as
 const numOrBlank = (n: any) => (n === '' || n == null || !Number.isFinite(Number(n)) ? '' : String(round2(Number(n))));
 /** Unit cost exactly as entered: a line typed as a total keeps total ÷ qty unrounded, so qty × cost = the invoice total */
@@ -627,7 +627,7 @@ export function AddStock() {
       {/* G1: the invoice beside the form on a wide screen, the line being edited outlined on it */}
       <div className={'addstock-split' + (split ? ' on' : '')}>
       {split && <InvoiceView pages={scanned.pages} active={form.lines.find((l: any) => l.key === activeLine)} />}
-      <form className="card invoice-sheet" onSubmit={save} onFocus={(e) => { const k = e.target.closest?.('tr[data-line]')?.dataset.line; if (k) setActiveLine(k); }}>
+      <form className="card invoice-sheet" onSubmit={save} onFocus={(e) => { const k = e.target.closest?.<HTMLElement>('tr[data-line]')?.dataset.line; if (k) setActiveLine(k); }}>
         {(() => {
           const open = headOpen ?? !form.supplierId;
           const sup = db.suppliers.find((x: any) => x.id === form.supplierId);

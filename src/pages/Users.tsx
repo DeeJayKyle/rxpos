@@ -64,7 +64,7 @@ export default function Users() {
   // roles review (30 Nov 2026, the owner's rule): every switch is available to every role, and only an administrator
   // turns them on or off (the cloud refuses a role change from anyone else)
   const rolesAdmin = user.role === 'admin';
-  const defaultsFor = (r: any) => DEFAULT_ROLES.find((x) => x.id === r.id);
+  const defaultsFor = (r: any): any => DEFAULT_ROLES.find((x) => x.id === r.id);
   const sameList = (a: any, b: any) => a.length === b.length && a.every((k: any) => b.includes(k));
   const resetRole = (r: any) => update((d: any) => { put(d, 'roles', { ...defaultsFor(r), permsVersion: PERMS_VERSION }); audit(d, user, 'Role reset to default', r.name, branchId); });
   const saveRole = (e: any) => {
