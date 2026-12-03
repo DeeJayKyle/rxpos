@@ -46,6 +46,15 @@ export function trace({ products = [], batches = [], movements = [], sales = [],
       if (al.length) L.push(`      audit: \n        ${al.map((e) => `${ug(e.date)} ${e.action} (${e.user}): ${String(e.details).slice(0, 200)}`).join('\n        ')}`);
     }
   }
+  // every medicine whose cost of one unit is above its retail price: each sale of it shows a loss (a pack's cost taken
+  // as one unit's is the usual cause), with its last delivery line
+  const loss = products.filter((p) => n(p.cost) > 0 && n(p.price) > 0 && n(p.cost) > n(p.price));
+  L.push(`\n${loss.length} medicines cost more a unit than they sell for:`);
+  for (const p of loss) {
+    const lastBuy = purchases.filter((pu) => (pu.items || []).some((i) => i.productId === p.id)).sort((a, b) => String(at(b)).localeCompare(String(at(a))))[0];
+    const li = lastBuy?.items.find((i) => i.productId === p.id);
+    L.push(`  ${p.name}: cost ${r2(n(p.cost))} a ${p.unit || 'unit'}, retail ${p.price}, packs ${(p.packs || []).map((k) => k.name + '/' + k.size).join(' ') || '-'}; last delivery ${lastBuy ? `${lastBuy.number} ${lastBuy.date} qty ${li.qty} @ ${r2(n(li.cost))}${li.pack ? ' (' + li.pack.count + ' ' + li.pack.name + ' of ' + li.pack.size + ')' : ''}${lastBuy.scanned ? ' scanned' : ''}` : '-'}`);
+  }
   return L;
 }
 
