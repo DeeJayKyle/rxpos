@@ -1,8 +1,8 @@
-// Inventory value (src/stockvalue.js): physical stock × the medicine's CURRENT cost, so editing a medicine's cost changes
+// Inventory value (src/stockvalue.ts): physical stock × the medicine's CURRENT cost, so editing a medicine's cost changes
 // the value at once, whatever each batch was bought at. A batch's own cost is used only if the medicine has none, and
 // expired stock is kept apart.
 import assert from 'node:assert/strict';
-import { batchValue, stockValue } from '../src/stockvalue.js';
+import { batchValue, stockValue } from '../src/stockvalue.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 

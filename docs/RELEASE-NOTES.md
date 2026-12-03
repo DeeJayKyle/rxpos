@@ -1,5 +1,15 @@
 # RxPOS release notes
 
+## RxPOS 1.36.0 · December 2026 (TypeScript inside, nothing changes on screen)
+
+- **The same app, now built with TypeScript**: the screens, the pharmacy rules, the cloud and the Windows app's shell
+  were converted file by file. Each file still runs exactly the code it ran before (checked line by line), so sales,
+  stock, money, sync and printing work as in 1.35.0. The gain is for future updates: the computer now checks every
+  change against the shape of the data before it ships, catching mistakes that used to need a test or a pharmacist.
+- **Pharmacy rules in one place**: prices from cost and markup, low-stock and expiry alerts, client and supplier
+  balances and Add Stock's invoice lines now live in their own tested modules instead of inside the screens.
+- Releases are unchanged: Windows and Android update themselves, the web version updates on the next visit.
+
 ## RxPOS 1.35.0 · December 2026 (audit fixes: safer records, evening emails that always arrive)
 
 - **Receipt numbers can never go back**: a till's document counters only go up in the cloud, whoever sends them, so no

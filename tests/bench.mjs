@@ -137,7 +137,7 @@ for (const size of only) {
   const thrice = async (hash, ready) => { const a = []; for (let i = 0; i < 3; i++) a.push(await screen(hash, ready)); return median(a); };
   r.inventoryMs = await thrice('#/inventory', () => document.querySelectorAll('.page tbody tr').length > 10);
   r.reportsMs = await thrice('#/reports', () => document.querySelectorAll('.page .stat').length >= 4);
-  r.dashboardMs = await thrice('#/', () => document.querySelectorAll('.page .stat').length >= 4 && !!document.querySelector('.trend-svg')); // the dashboard charts (src/charts.jsx)
+  r.dashboardMs = await thrice('#/', () => document.querySelectorAll('.page .stat').length >= 4 && !!document.querySelector('.trend-svg')); // the dashboard charts (src/charts.tsx)
 
   log(size, 'screens', JSON.stringify(r));
   // 8. 20 sales offline, then reconnect: time until everything is in the cloud

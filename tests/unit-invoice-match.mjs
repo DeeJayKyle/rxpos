@@ -1,9 +1,9 @@
-// Matching invoice lines (printed or handwritten) to the pharmacy's medicines (src/invoiceMatch.js) and cleaning up
-// a photo of an invoice before it is read (src/pageenhance.js). Fictional medicines and suppliers.
+// Matching invoice lines (printed or handwritten) to the pharmacy's medicines (src/invoiceMatch.ts) and cleaning up
+// a photo of an invoice before it is read (src/pageenhance.ts). Fictional medicines and suppliers.
 import assert from 'node:assert/strict';
-import { nameWords, strengthsOf, wordLike, rankProducts, matchProduct, matchSupplier, learnedNames, lastBatchOf, fillFromLast } from '../src/invoiceMatch.js';
-import { enhancePixels } from '../src/pageenhance.js';
-import { normDate, oldDeliveryDays } from '../src/invoicedates.js';
+import { nameWords, strengthsOf, wordLike, rankProducts, matchProduct, matchSupplier, learnedNames, lastBatchOf, fillFromLast } from '../src/invoiceMatch.ts';
+import { enhancePixels } from '../src/pageenhance.ts';
+import { normDate, oldDeliveryDays } from '../src/invoicedates.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 

@@ -1,4 +1,4 @@
-// Mobile Money payments kept in the cloud (worker/payments.js, 2026-11-26): a payment the customer approved after the
+// Mobile Money payments kept in the cloud (worker/payments.ts, 2026-11-26): a payment the customer approved after the
 // till closed is still found (network callback or the 5-minute reconciliation), shown to the pharmacy's tills, and
 // linked to exactly one sale. Runs the real cloud code in this process on a throw-away local database, with MTN and
 // Airtel played by a fake network (no real money, no real network).
@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import worker from '../worker/index.js';
-import { d1FromLibsql } from '../worker/libsql-d1.js';
+import worker from '../worker/index.ts';
+import { d1FromLibsql } from '../worker/libsql-d1.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let pass = 0, fail = 0;

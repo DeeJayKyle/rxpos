@@ -1,7 +1,7 @@
-// Receipts straight to the thermal printer (src/escpos.js): the ESC/POS bytes, the drawer kick, line widths
+// Receipts straight to the thermal printer (src/escpos.ts): the ESC/POS bytes, the drawer kick, line widths
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { receiptBytes, testPageBytes, drawerKick, columnsFor, ascii, wrap, twoCols, toBase64 } from '../src/escpos.js';
+import { receiptBytes, testPageBytes, drawerKick, columnsFor, ascii, wrap, twoCols, toBase64 } from '../src/escpos.ts';
 let passed = 0;
 const ok = (n, fn) => { fn(); passed++; console.log('PASS ', n); };
 const has = (bytes, seq) => { const b = [...bytes]; for (let i = 0; i <= b.length - seq.length; i++) if (seq.every((x, j) => b[i + j] === x)) return i; return -1; };
@@ -91,16 +91,16 @@ ok('base64 for the Windows and Android bridges', () => {
   assert.deepEqual([...Buffer.from(toBase64(b), 'base64')], [...b]);
 });
 ok('the Windows app: the page reaches the printer only through the two printer calls', () => {
-  const pre = fs.readFileSync(new URL('../electron/preload.cjs', import.meta.url), 'utf8');
+  const pre = fs.readFileSync(new URL('../electron/preload.cts', import.meta.url), 'utf8');
   assert.ok(pre.includes("invoke('rxpos:print-raw'") && pre.includes("invoke('rxpos:printers'"));
-  const main = fs.readFileSync(new URL('../electron/main.cjs', import.meta.url), 'utf8');
+  const main = fs.readFileSync(new URL('../electron/main.cts', import.meta.url), 'utf8');
   assert.ok(main.includes("require('./printer.cjs').register(ipcMain"));
 });
 
 // a network printer: a local TCP server stands in for the printer on port 9100
 const net = await import('node:net');
 const { createRequire } = await import('node:module');
-const { sendNetwork } = createRequire(import.meta.url)('../electron/printer.cjs');
+const { sendNetwork } = createRequire(import.meta.url)('../electron/printer.cts');
 const got = [];
 const server = net.createServer((s) => s.on('data', (d) => got.push(...d)));
 await new Promise((r) => server.listen(0, '127.0.0.1', r));

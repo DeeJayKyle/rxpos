@@ -5,9 +5,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "strict": true, "noImplicitAny": false },
   "files": [
-    "src/contracts.d.ts",
-    "src/money.js", "src/tax.js", "src/tenders.js", "src/fefo.js", "src/credit.js", "src/packs.js",
-    "src/docnumbers.js", "src/dayclose.js", "src/fieldmerge.js", "src/ids.js", "src/dates.js", "src/loyalty.js",
-    "worker/policy.js", "worker/syncrules.js", "worker/nightly.js", "worker/throttle.js", "worker/passwords.js"
+    "src/contracts.d.ts"
+    // the app (src/) and the cloud (worker/) are TypeScript now, checked fully strict by tsconfig.ts.json
   ]
 }

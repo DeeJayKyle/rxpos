@@ -1,5 +1,5 @@
-// Unit test: attachment links must resolve to http(s) only (src/safeurl.js, security review 0.4).
-import { safeFileUrl } from '../src/safeurl.js';
+// Unit test: attachment links must resolve to http(s) only (src/safeurl.ts, security review 0.4).
+import { safeFileUrl } from '../src/safeurl.ts';
 let pass = 0, fail = 0;
 const check = (n, ok) => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}`); };
 const base = 'https://rxposug.com';

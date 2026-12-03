@@ -1,6 +1,6 @@
 // Which addresses are on a local network (2026-11 audit, hub over plain HTTP). It lives in server/ because the
 // Windows app ships server/** for its hub; the apps import it from here too. Used by the hub (server/hub.mjs) to
-// refuse plain-HTTP requests that come from the internet, and by the apps (src/cloud.js, src/sync.js) to refuse to send
+// refuse plain-HTTP requests that come from the internet, and by the apps (src/cloud.ts, src/sync.ts) to refuse to send
 // a password or a sign-in pass over plain HTTP to an address on the internet. A shop's own network (192.168.x.x,
 // 10.x.x.x, 172.16–31.x.x), this computer, link-local and VPN ranges such as Tailscale (100.64/10) count as local.
 

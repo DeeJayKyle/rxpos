@@ -1,4 +1,4 @@
-// Loyalty points and vouchers (29 Nov 2026, src/loyalty.js) in the app against the local cloud: a client spends their
+// Loyalty points and vouchers (29 Nov 2026, src/loyalty.ts) in the app against the local cloud: a client spends their
 // points and a voucher at the till, the receipt shows what they earned, the cloud keeps the sale, marks the voucher
 // used and finds nothing wrong; a used voucher is refused; vouchers are issued on Loyalty & Vouchers; a cashier's
 // device can't make a voucher. Fictional data only.   node v97-loyalty.mjs <base> <ownerKey>

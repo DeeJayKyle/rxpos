@@ -1,7 +1,7 @@
 // FEFO stock allocation (review Phase 1.6/1.8), including the fix that leftover stock is never booked against an
 // expired or arbitrary batch.
 //   node unit-fefo.mjs
-import { allocate, removalSplit } from '../src/fefo.js';
+import { allocate, removalSplit } from '../src/fefo.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + JSON.stringify(x) : ''}`); };
 const PAST = '2020-01-01', SOON = '2030-01-01', LATER = '2031-01-01';

@@ -1,7 +1,7 @@
-// What's new (UI batch 3, B8): the app's list (src/whatsnew.js) is for this release, and the card shows once after an
+// What's new (UI batch 3, B8): the app's list (src/whatsnew.ts) is for this release, and the card shows once after an
 // update only. (The Flutter app it was once compared with is archived: archive/README.md.)
 import fs from 'node:fs';
-import { WHATS_NEW, whatsNewDue } from '../src/whatsnew.js';
+import { WHATS_NEW, whatsNewDue } from '../src/whatsnew.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));

@@ -1,4 +1,4 @@
-// A first download that is cut off (src/sync.js): the pages that arrived stay on the device and the next run carries on
+// A first download that is cut off (src/sync.ts): the pages that arrived stay on the device and the next run carries on
 // from the last one, still asking for everything (all: true), instead of starting again from the beginning. On a slow
 // connection a large pharmacy's first download otherwise never finishes. Only a finished download counts as done.
 // Fictional data only; a fake cloud that pages like the worker.   node unit-sync-resume.mjs
@@ -18,9 +18,9 @@ globalThis.window = { addEventListener: noop, removeEventListener: noop, localSt
 globalThis.document = { visibilityState: 'visible', addEventListener: noop, removeEventListener: noop };
 globalThis.location = { protocol: 'https:', origin: 'https://rxposug.com', pathname: '/', hash: '' };
 
-// src/sync.js imports store.jsx (JSX): bundle it for node first
+// src/sync.ts imports store.jsx (JSX): bundle it for node first
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = await build({ entryPoints: [path.join(root, 'src/sync.js')], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
+const out = await build({ entryPoints: [path.join(root, 'src/sync.ts')], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-sync-')), 'sync.mjs');
 fs.writeFileSync(file, out.outputFiles[0].text);
 const { createSync, FULL_PULL } = await import(pathToFileURL(file).href);

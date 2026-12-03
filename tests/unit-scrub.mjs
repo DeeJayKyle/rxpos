@@ -1,6 +1,6 @@
-// Unit test: crash reports never carry phone numbers or emails (src/crash.js scrub, review 0.8).
-import { scrub } from '../src/crash.js';
-import { scrubText, scrubPage } from '../worker/crashscrub.js';
+// Unit test: crash reports never carry phone numbers or emails (src/crash.ts scrub, review 0.8).
+import { scrub } from '../src/crash.ts';
+import { scrubText, scrubPage } from '../worker/crashscrub.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, got) => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${ok ? '' : '  got: ' + got}`); };
 const s = (x) => scrub(x, 500);

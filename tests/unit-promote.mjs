@@ -1,5 +1,5 @@
-// Unit test: the idle shop window never features rx or controlled medicines (src/promote.js, review 0.8).
-import { isFeaturable } from '../src/promote.js';
+// Unit test: the idle shop window never features rx or controlled medicines (src/promote.ts, review 0.8).
+import { isFeaturable } from '../src/promote.ts';
 let pass = 0, fail = 0;
 const check = (n, ok) => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}`); };
 check('an ordinary in-stock product is featurable', isFeaturable({ stock: 5, price: 1000 }) === true);

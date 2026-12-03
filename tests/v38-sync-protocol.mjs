@@ -1,4 +1,4 @@
-// Sync protocol 2 on the cloud (worker/index.js): op ids are applied once, protocol 1 clients keep working, refused
+// Sync protocol 2 on the cloud (worker/index.ts): op ids are applied once, protocol 1 clients keep working, refused
 // changes are reported by key, malformed requests are refused, the cursor is server-issued.
 //   node v38-sync-protocol.mjs <base> <ownerKey>
 const [base, ownerKey] = process.argv.slice(2);

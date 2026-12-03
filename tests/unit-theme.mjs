@@ -1,5 +1,5 @@
-// Light / Dark / Follow system picks a palette within what the owner allows (src/themes.js → paletteFor).
-import { THEMES, THEME_GROUPS, RETIRED, themeById, paletteFor, allowedThemes, themeVars, ACCENTS, withAccent, contrast } from '../src/themes.js';
+// Light / Dark / Follow system picks a palette within what the owner allows (src/themes.ts → paletteFor).
+import { THEMES, THEME_GROUPS, RETIRED, themeById, paletteFor, allowedThemes, themeVars, ACCENTS, withAccent, contrast } from '../src/themes.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 
@@ -21,7 +21,7 @@ check('the Dark family is all dark themes', THEMES.filter((t) => t.group === 'Da
 { const near = []; for (const g of THEME_GROUPS) { const ts = THEMES.filter((t) => t.group === g); for (const a of ts) for (const b of ts) if (a.id < b.id && a.base === b.base && contrast(a.c.primary, b.c.primary) < 1.06 && contrast(a.c.bg, b.c.bg) < 1.06 && contrast(a.c.sidebar, b.c.sidebar) < 1.06) near.push(a.id + '~' + b.id); }
   check('no near-duplicates within a group', near.length === 0, near.join(', ')); }
 {
-  const { setBrandColor } = await import('../src/themes.js');
+  const { setBrandColor } = await import('../src/themes.ts');
   setBrandColor('#7c3aed');
   const ok = themeVars(themeById('brand'))['--primary'] === '#7c3aed' && themeById('brand-dark').c.primary === '#7c3aed';
   setBrandColor('not a colour');
@@ -84,7 +84,7 @@ check('every theme: the open page\'s pill stands out from the menu (3:1) and its
 check('every menu reads (its text on the menu colour ≥ 4.5:1)', THEMES.every((t) => contrast(t.c.sidebarText || '#aab6ca', t.c.sidebar) >= 4.5));
 // 1.17.0 (the owner's choice): every light theme has a dark twin of its own colours; Dark goes to it, Light comes back
 {
-  const { THEME_TWINS, twinFor } = await import('../src/themes.js');
+  const { THEME_TWINS, twinFor } = await import('../src/themes.ts');
   check('a dark twin for every light theme, each dark, in its theme\'s set and not in the list', THEME_TWINS.length === THEMES.filter((t) => t.base === 'light').length && THEME_TWINS.every((t) => t.base === 'dark' && THEMES.find((x) => x.id === t.twinOf)?.group === t.group && !THEMES.includes(t)));
   check('Dark keeps the theme (Brand colour → its twin), Light comes back; a dark theme has no twin', twinFor('brand', 'dark') === 'brand-dark' && twinFor('brand-dark', 'light') === 'brand' && twinFor('navy-teal', 'light') === '');
   check('a twin keeps its theme\'s brand colour', themeVars(themeById('brand-dark'))['--primary'] === themeVars(themeById('brand'))['--primary']);
@@ -99,7 +99,7 @@ check('every menu reads (its text on the menu colour ≥ 4.5:1)', THEMES.every((
 }
 // 1.17.0 gradients: every preset's words read at AA on both ends of its gradient (the menu and the banner)
 {
-  const { GRADIENT_PRESETS, presetColours } = await import('../src/gradients.js');
+  const { GRADIENT_PRESETS, presetColours } = await import('../src/gradients.ts');
   const bad = GRADIENT_PRESETS.filter(([id]) => { const c = presetColours(id); return contrast(c.on, c.a) < 4.5 || contrast(c.on, c.b) < 4.5; }).map(([id]) => id);
   check('the six gradient presets, each readable at AA on both ends', GRADIENT_PRESETS.length === 6 && bad.length === 0, bad.join(', '));
 }

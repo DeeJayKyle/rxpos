@@ -1,6 +1,6 @@
-// Hover tips on every control (src/hovertips.js).
+// Hover tips on every control (src/hovertips.ts).
 import assert from 'node:assert/strict';
-import { tipFor, guideKey, GUIDE } from '../src/hovertips.js';
+import { tipFor, guideKey, GUIDE } from '../src/hovertips.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 

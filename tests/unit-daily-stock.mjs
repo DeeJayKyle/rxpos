@@ -1,8 +1,8 @@
-// Daily stock sheet figures (worker/dailystock.js), fictional pharmacy: each day reconciles (Opening + Purchases −
+// Daily stock sheet figures (worker/dailystock.ts), fictional pharmacy: each day reconciles (Opening + Purchases −
 // Cost of stock sold − Other = Closing), Uganda days, expired stock left out like the app's Inventory value, a sale
 // sent late lands on its own day, a refund counts on its own day, labels match the pharmacy's sheet ("Thur 22nd Oct").
 import assert from 'node:assert/strict';
-import { dailyStock, dayLabel, localDay, toCsv } from '../worker/dailystock.js';
+import { dailyStock, dayLabel, localDay, toCsv } from '../worker/dailystock.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 

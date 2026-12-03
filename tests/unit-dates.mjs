@@ -1,6 +1,6 @@
 // Local-time date helpers (review Phase 1.8).
 //   node unit-dates.mjs
-import { localDate, today, dayOf, monthOf, daysUntil, daysSince } from '../src/dates.js';
+import { localDate, today, dayOf, monthOf, daysUntil, daysSince } from '../src/dates.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 

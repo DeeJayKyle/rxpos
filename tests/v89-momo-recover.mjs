@@ -1,4 +1,4 @@
-// A Mobile Money payment received after the till closed (2026-11-26, worker/payments.js): the till shows it, a person
+// A Mobile Money payment received after the till closed (2026-11-26, worker/payments.ts): the till shows it, a person
 // loads its saved basket and records the sale against it without asking the phone again, or marks it handled with a
 // note. The cloud's /api/pay/open and /api/pay/link are played here (the local cloud has no MTN keys); their own rules
 // are checked in unit-pay-callbacks.mjs.   node v89-momo-recover.mjs <base> <ownerKey> <outDir>

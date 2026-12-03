@@ -62,7 +62,7 @@ jobs:
           fetch-depth: 0 # the classic app's build number is its last change (scripts/release-files.mjs)
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 20
+          node-version: 22 # scripts/build-electron.mjs strips types with Node 22.13+
           cache: npm
       - run: npm ci
       # Code signing (MAINTENANCE.md "Signing the Windows app"): with neither option configured, the build is unsigned.
@@ -165,7 +165,7 @@ jobs:
           fetch-depth: 0 # the classic app's build number is its last change (scripts/release-files.mjs)
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 20
+          node-version: 22 # scripts/build-electron.mjs strips types with Node 22.13+
           cache: npm
       - run: npm ci
       - run: npm run build
@@ -208,7 +208,7 @@ jobs:
           fetch-depth: 0 # the classic app's build number is its last change (scripts/release-files.mjs)
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 20
+          node-version: 22 # scripts/build-electron.mjs strips types with Node 22.13+
           cache: npm
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
@@ -264,7 +264,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(RxPOSNative.class); // tells the app whether this build has Firebase (src/callpush.js)
+                  registerPlugin(RxPOSNative.class); // tells the app whether this build has Firebase (src/callpush.ts)
                   super.onCreate(savedInstanceState);
                   WebSettings s = getBridge().getWebView().getSettings();
                   s.setSupportZoom(true);            // pinch to zoom
@@ -277,7 +277,7 @@ jobs:
           JAVA
           cat $A
           # RxPOSNative: whether this build carries Firebase. Asking Firebase for a push token in a build without it
-          # crashes the app, so src/callpush.js asks this first (older builds lack the plugin and answer "no")
+          # crashes the app, so src/callpush.ts asks this first (older builds lack the plugin and answer "no")
           cat > $(dirname $A)/RxPOSNative.java <<JAVA
           package $PKG;
 

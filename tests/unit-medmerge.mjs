@@ -1,9 +1,9 @@
-// The same item under different names (src/medmerge.js): found, never across strengths or forms; merged only after a
+// The same item under different names (src/medmerge.ts): found, never across strengths or forms; merged only after a
 // person approves (components/NameCheck.jsx). Fictional medicines.
 import assert from 'node:assert/strict';
-import { sameItem, mergeGroups, mergedRecord, formOf } from '../src/medmerge.js';
-import { searchProducts } from '../src/search.js';
-import { matchProduct } from '../src/invoiceMatch.js';
+import { sameItem, mergeGroups, mergedRecord, formOf } from '../src/medmerge.ts';
+import { searchProducts } from '../src/search.ts';
+import { matchProduct } from '../src/invoiceMatch.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const P = [

@@ -1,4 +1,4 @@
-// Brought-forward figures kept and updated incrementally (worker/window.js balancesAt with R2) must equal the figures
+// Brought-forward figures kept and updated incrementally (worker/window.ts balancesAt with R2) must equal the figures
 // added up from scratch (no R2) after every kind of change: new records, edits of old records (including a date moved
 // across the window start), deletions, refunds, and a restore (new epoch). Real SQLite through the hub's D1 adapter.
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { d1FromSqlite } from '../server/d1-sqlite.js';
-import { balancesAt, pruneWindows } from '../worker/window.js';
+import { balancesAt, pruneWindows } from '../worker/window.ts';
 
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };

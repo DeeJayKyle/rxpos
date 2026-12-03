@@ -1,6 +1,6 @@
 # RxPOS maintenance handbook
 
-> **The owner's law (2026-11-20):** no AI agent or script changes a pharmacy's data in the cloud without the owner's approval. See CLAUDE.md and AGENTS.md; the cloud enforces it (worker/ownerlaw.js, `X-Owner-Approved`, `/ai-policy.txt`).
+> **The owner's law (2026-11-20):** no AI agent or script changes a pharmacy's data in the cloud without the owner's approval. See CLAUDE.md and AGENTS.md; the cloud enforces it (worker/ownerlaw.ts, `X-Owner-Approved`, `/ai-policy.txt`).
 
 Everything needed to keep RxPOS running, change it and recover it, without depending on any one person or tool.
 RxPOS itself needs nothing but the accounts below: apps, sync and the cloud keep working on their own.
@@ -26,7 +26,7 @@ Keep every login in a password manager (e.g. Bitwarden, free and open source): G
 | `BACKUP_KEY` (added in the November 2026 audit) | The nightly backup only: it can download backups and record the heartbeat, nothing else in the owner console. Make one with 32+ random characters | Worker secret `BACKUP_KEY` and GitHub secret `BACKUP_KEY`. Until both are set, backups keep using `OWNER_KEY` |
 | Backup passphrase | Opening the nightly backups | `Documents/RxPOS-Data/RxPOS-BACKUP-PASSPHRASE.txt`, GitHub secret `BACKUP_PASSPHRASE` |
 | `TOKEN_SECRET` | Signing every sign-in pass (at least 32 random characters; required since 1.7). Changing it signs every device out once | Worker secret only (Cloudflare → pharmapos → Settings → Variables and Secrets). Check: `https://api.rxposug.com/api/health` shows `"signing": true` and `"tokenSecret": "dedicated"` (`"sync-key"` means TOKEN_SECRET is missing and the main pharmacy's sync key signs every pass: set TOKEN_SECRET) |
-| `ANTHROPIC_API_KEY` (optional) | High-accuracy reading of invoices and prescriptions (printed, scanned and handwritten) by Claude (`worker/claude-reader.js`). Without it the open models on Workers AI read as before. Set it with `npx wrangler secret put ANTHROPIC_API_KEY` (a key from console.anthropic.com; it is billed per page read). The owner console → pharmacy → Features → "High-accuracy reading (Claude)" switches it off for one pharmacy; pages read this way are sent to Anthropic | Worker secret only |
+| `ANTHROPIC_API_KEY` (optional) | High-accuracy reading of invoices and prescriptions (printed, scanned and handwritten) by Claude (`worker/claude-reader.ts`). Without it the open models on Workers AI read as before. Set it with `npx wrangler secret put ANTHROPIC_API_KEY` (a key from console.anthropic.com; it is billed per page read). The owner console → pharmacy → Features → "High-accuracy reading (Claude)" switches it off for one pharmacy; pages read this way are sent to Anthropic | Worker secret only |
 | `FILES_QUOTA_MB`, `AI_PER_HOUR` (optional settings, not secret) | Shared-file storage per pharmacy (default 2048 MB) and AI calls per pharmacy per hour (default 400), both added in the November 2026 audit | Worker variables |
 | `PBKDF2_ITER` (optional setting, not secret) | Password hashing rounds for new and upgraded passwords (default and minimum 100000). A correct sign-in re-hashes a weaker password to this. Raise it in steps (e.g. 200000, then 600000) and watch Cloudflare → pharmapos → Logs for "PBKDF2 at … rounds was refused" or CPU-limit errors: a refused value falls back to 100000 instead of locking anyone out, but costs CPU on each sign-in until lowered. On the free Workers plan, keep 100000 | Worker variable (Cloudflare → pharmapos → Settings → Variables and Secrets) |
 | `TURSO_URL`, `TURSO_AUTH_TOKEN` | The Worker reaching the database | Worker secrets only (make a new token at app.turso.tech if needed) |
@@ -37,7 +37,7 @@ Keep every login in a password manager (e.g. Bitwarden, free and open source): G
 | Owner password, Google client ID, GitHub OAuth app | Owner console sign-in | Owner console → Account (stored in the database) |
 | `BREVO_API_KEY` | Password-reset emails from no-reply@rxposug.com (Brevo free plan, 300/day; account herbjay8@gmail.com) | Worker secret. Brevo disables keys unused for 90 days: a weekly Worker cron (Mondays) keeps it active. If emails stop, make a new key in Brevo → SMTP & API and replace the secret |
 | `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` (calls) | The call relay (Cloudflare Realtime TURN, free allowance) that in-app calls need on mobile data (MTN, Airtel) and strict networks. Without it calls connect only on the same Wi-Fi or open networks. Cloudflare dashboard → Realtime → TURN Server → Create; `npx wrangler secret put TURN_KEY_ID` and `TURN_KEY_API_TOKEN`. Check: `https://api.rxposug.com/api/health` shows `"calls": {"relay": true, …}` | Worker secrets |
-| `FCM_SERVICE_ACCOUNT` (calls) | Rings a colleague's Android phone when the RxPOS app is closed or asleep (Firebase Cloud Messaging, free; worker/callpush.js). The whole service-account JSON from Firebase console → Project settings → Service accounts → Generate new private key; `npx wrangler secret put FCM_SERVICE_ACCOUNT` and paste it. Check: `/api/health` shows `"calls": {…, "push": true}` | Worker secret |
+| `FCM_SERVICE_ACCOUNT` (calls) | Rings a colleague's Android phone when the RxPOS app is closed or asleep (Firebase Cloud Messaging, free; worker/callpush.ts). The whole service-account JSON from Firebase console → Project settings → Service accounts → Generate new private key; `npx wrangler secret put FCM_SERVICE_ACCOUNT` and paste it. Check: `/api/health` shows `"calls": {…, "push": true}` | Worker secret |
 | `GOOGLE_SERVICES_JSON` (calls) | The Android build's Firebase file (Firebase console → Project settings → Your apps → Android app `io.github.rxpos` → google-services.json), pasted whole. Builds without it work but can't ring while the app is closed; phones need the new APK once | GitHub secret |
 | MoMo / Airtel / Africa's Talking keys | Payments and SMS per pharmacy | Owner console → pharmacy → Payments & SMS |
 | `PAY_CALLBACK_BASE` (optional setting, not secret) | Where MTN sends its payment callbacks, e.g. `https://api.rxposug.com`. Unset: no callback address is sent and the 5-minute reconciliation finds every payment instead (§9c) | Worker variable |
@@ -47,7 +47,7 @@ Never put a secret in the code, a commit, a chat or a screenshot.
 ## 2. The code
 
 ```
-src/            the app (React): pages/, store.jsx (data + sync), sync.js, live.js, pdf.js, invoiceScan.js …
+src/            the app (React + TypeScript): pages/, store.tsx (data + sync), pharmacyrules.ts, sync.ts, live.ts …
 worker/         the cloud (Cloudflare Worker): index.js (API), live.js (live connection), owner-auth.js, backup.js
 functions/      Cloudflare Pages: /api on rxposug.com → the Worker; _middleware.js sends rxpos.pages.dev to rxposug.com
 electron/       the Windows app shell          server/  the self-hosted Hub
@@ -55,8 +55,15 @@ tests/          automated tests (npm test)     tools/   backup.mjs, restore.mjs,
 .github/workflows/  build.yml (apps + releases), backup.yml (nightly backup), restore-drill.yml (weekly restore check)
 ```
 
-Plain JavaScript: React + Vite for the app, Cloudflare Workers for the cloud. Any JavaScript developer can work on it,
-as can open-source AI coding tools (Aider, Cline, OpenCode) or Claude.
+React + TypeScript + Vite for the app (`src/`, strict TypeScript: `.ts` for rules, `.tsx` for screens), and strict
+TypeScript for the cloud too (Cloudflare Workers, `worker/`, checked by `tsconfig.worker.json`; Cloudflare's own extras
+are typed in `worker/cloudflare.d.ts`). The Windows shell is TypeScript as well (`electron/*.cts`, checked by
+`tsconfig.electron.json`); `npm run build` strips its types into the `electron/*.cjs` files Electron loads
+(`scripts/build-electron.mjs`), so run a build before `electron .` (`npm run electron` does it for you). Any JavaScript or TypeScript developer can work on it, as can
+open-source AI coding tools (Aider, Cline, OpenCode) or Claude. The pharmacy's pure rules (prices, stock alerts,
+balances, tax, tenders, FEFO, packs, invoice lines…) live in their own `.ts` modules with unit tests; the screens
+only call them. Node 22 runs the `.ts` files directly in the tests (types only: no `enum`, no `namespace`, and
+`import type` for types).
 
 ## 3. Setting up a PC to work on it
 
@@ -72,6 +79,7 @@ as can open-source AI coding tools (Aider, Cline, OpenCode) or Claude.
 3. **Run the tests: `npm test`** (about 6 minutes). It starts a throw-away local cloud, runs every suite (200+ checks:
    sign-in, sync rules, sales, stock, PDFs, invoice scan, backups…) and stops it. `npm test -- v17` runs one suite.
    Everything must pass before going live. Add a check for every new feature (see `tests/v17.mjs` for examples).
+   Also `npm run typecheck` (strict TypeScript) and `npx eslint src worker tests`; CI runs both.
 4. Commit, push, merge into `main`.
 
 ## 5. Going live
@@ -238,8 +246,8 @@ BACKUP_PASSPHRASE=… node tools/restore.mjs rxpos-backup-2026-10-15.rxbak --ver
 
 When `rxposug.com` (or another domain) is bought in the same Cloudflare account: Pages → rxpos → Custom domains → add
 `rxposug.com` and `www.rxposug.com`; Worker → Settings → Domains → add `api.rxposug.com`. Then set `PUBLIC_URL` in
-`wrangler.jsonc` and `DEFAULT_CLOUD` in `src/cloud.js` to the new address, add it to the Google sign-in origins and the
-GitHub OAuth callback, deploy and release (devices set up on an old address move to the new one by themselves on their next start: src/store.jsx).
+`wrangler.jsonc` and `DEFAULT_CLOUD` in `src/cloud.ts` to the new address, add it to the Google sign-in origins and the
+GitHub OAuth callback, deploy and release (devices set up on an old address move to the new one by themselves on their next start: src/store.tsx).
 Renewal is yearly: turn on auto-renew in Cloudflare → Domain Registration.
 
 ## 9b. Email
@@ -247,7 +255,7 @@ Renewal is yearly: turn on auto-renew in Cloudflare → Domain Registration.
 * **Receiving:** Cloudflare Email Routing forwards info@rxposug.com to herbjay8@gmail.com (dashboard → rxposug.com → Email → Email Routing).
 * **Sending (password codes):** Brevo, domain rxposug.com authenticated (DNS: brevo-code TXT, brevo1/brevo2._domainkey CNAMEs, _dmarc TXT; keep them). Sender "RxPOS" <no-reply@rxposug.com> (vars `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` in wrangler.jsonc). Delivery log: Brevo → Transactional → Logs.
 
-## 9c. Mobile Money: callbacks and reconciliation (worker/payments.js)
+## 9c. Mobile Money: callbacks and reconciliation (worker/payments.ts)
 
 Every payment request is kept in the cloud (`pay_requests`) before MTN or Airtel is asked, with the till's basket.
 It is settled three ways: the till's own polling, the network's callback, and a check every 5 minutes (the Worker's
@@ -274,13 +282,13 @@ Setup, once per merchant account:
   Workers AI a daily free allowance. For several busy branches move to Workers Paid (US$5/month).
 * Health: `https://api.rxposug.com/api/health`. Live logs: `npx wrangler tail`.
   Usage: Cloudflare dashboard → Workers → pharmapos → Metrics; Turso → app.turso.tech → Usage.
-* **Uptime monitor** (`worker/uptime.js`, Worker cron every 5 minutes): checks the database and rxposug.com /
+* **Uptime monitor** (`worker/uptime.ts`, Worker cron every 5 minutes): checks the database and rxposug.com /
   www.rxposug.com and emails the owner email (owner console → Account) when something breaks, hourly while it stays
   broken, and when it works again. Test email: `POST /api/owner/uptime-test` with the owner key. State is the
   `uptime` row in `owner_config`. It runs on Cloudflare, so it cannot report a full Cloudflare outage
   (watch https://www.cloudflarestatus.com, or add an outside monitor such as Uptime Kuma on another server).
 
-## 10b. How fast sync works (src/sync.js, src/live.js, worker/live.js)
+## 10b. How fast sync works (src/sync.ts, src/live.ts, worker/live.ts)
 
 * A change is pushed 0.4 s after it is made (never later than 1.5 s after the first of a burst), straight to
   `api.rxposug.com` (the website only forwards /api, so the apps skip it). The Worker writes it and tells the
@@ -288,7 +296,7 @@ Setup, once per merchant account:
 * The live line is pinged every 20 s; no answer within 15 s → it is replaced. Coming back to the app, the window
   getting focus or the internet returning reconnects and pulls straight away. Without a live line the app checks
   every 5 s while open, every 60 s in the background.
-* Refresh by hand (`src/refresh.jsx`): **Android** pull down from the top of a page; **Windows** F5 / Ctrl+R or
+* Refresh by hand (`src/refresh.tsx`): **Android** pull down from the top of a page; **Windows** F5 / Ctrl+R or
   File → Refresh (sync in place), Ctrl+Shift+R reloads the app; **web** the browser's own refresh. The clock pill in
   the top bar also syncs when clicked.
 

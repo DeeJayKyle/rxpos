@@ -1,5 +1,5 @@
 {
- "about": "src/historywindow.js keeps(t, rec, W): whether a device with window start W holds the record (faster sync, stage 4). Made by tests/unit-historywindow.mjs --write.",
+ "about": "src/historywindow.ts keeps(t, rec, W): whether a device with window start W holds the record (faster sync, stage 4). Made by tests/unit-historywindow.mjs --write.",
  "windows": [
   "2025-06-01",
   "2026-01-01",

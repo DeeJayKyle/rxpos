@@ -1,7 +1,7 @@
 // Field-by-field merge in the cloud (workplan step 14): two devices editing different fields of the same medicine both
 // keep their change, each device downloads the merged copy, an older app (no field times) never erases a field it does
 // not know, and a field clock running ahead is capped.   node v61-field-merge.mjs <base> <ownerKey>
-import { stampFields } from '../src/fieldmerge.js';
+import { stampFields } from '../src/fieldmerge.ts';
 const [base, ownerKey] = process.argv.slice(2);
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 220) : ''}`); };

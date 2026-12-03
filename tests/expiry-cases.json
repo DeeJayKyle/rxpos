@@ -1,5 +1,5 @@
 {
-  "_about": "Expiry dates as printed on packs and invoices, read whatever their format. Run by tests/unit-expiry.mjs (src/dateformat.js parseExpiry) and rxpos_flutter/test/features/expiry_test.dart (stock_form.dart parseExpiry). fmt is the device's date format, used only when day and month could be either.",
+  "_about": "Expiry dates as printed on packs and invoices, read whatever their format. Run by tests/unit-expiry.mjs (src/dateformat.ts parseExpiry) and rxpos_flutter/test/features/expiry_test.dart (stock_form.dart parseExpiry). fmt is the device's date format, used only when day and month could be either.",
   "cases": [
     { "in": "06/2028", "fmt": "dmy", "expect": "2028-06-30" },
     { "in": "6/28", "fmt": "dmy", "expect": "2028-06-30" },

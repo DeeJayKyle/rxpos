@@ -1,6 +1,6 @@
-// The 21:00 jobs one pharmacy at a time, with retries (worker/nightly.js, 1 Dec 2026 audit): a refused email is
+// The 21:00 jobs one pharmacy at a time, with retries (worker/nightly.ts, 1 Dec 2026 audit): a refused email is
 // tried again by a later run, a sent one is never sent twice, two runs at once don't both send, tries stop at 3, and
-// the scheduled reports work the same way per report. The whole cloud (worker/index.js) runs in Node on a throw-away
+// the scheduled reports work the same way per report. The whole cloud (worker/index.ts) runs in Node on a throw-away
 // libSQL file; Brevo is a stand-in. Fictional pharmacies only.   node unit-nightly.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,9 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import { nightlyLedger, tryAgain, inCatchUp, MAX_TRIES, BUSY_MS } from '../worker/nightly.js';
-import { dailySummaries } from '../worker/summary.js';
-import { scheduledReports } from '../worker/reports.js';
+import { nightlyLedger, tryAgain, inCatchUp, MAX_TRIES, BUSY_MS } from '../worker/nightly.ts';
+import { dailySummaries } from '../worker/summary.ts';
+import { scheduledReports } from '../worker/reports.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let passed = 0, failed = 0;
@@ -20,8 +20,8 @@ const ok = async (name, fn) => {
 };
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-nightly-'));
-const { d1FromLibsql } = await import('../worker/libsql-d1.js');
-const { default: worker } = await import('../worker/index.js');
+const { d1FromLibsql } = await import('../worker/libsql-d1.ts');
+const { default: worker } = await import('../worker/index.ts');
 const OWNER_KEY = 'local-owner-key-0123456789abcdef';
 const env = {
   DB: d1FromLibsql(createClient({ url: 'file:' + path.join(dir, 'd1.db').replace(/\\/g, '/') })),
@@ -85,7 +85,7 @@ await ok('a later run sends only the pharmacy that had no email', async () => {
   assert.equal(mails.length, 0);
 });
 await ok('two runs at the same moment: only one sends', async () => {
-  const L = (await import('../worker/nightly.js')).nightlyLedger(env.DB, 'summary', '2026-11-30', { now: () => clock });
+  const L = (await import('../worker/nightly.ts')).nightlyLedger(env.DB, 'summary', '2026-11-30', { now: () => clock });
   const [a, b] = await Promise.all([L.start('x'), L.start('x')]);
   assert.equal(Number(a) + Number(b), 1);
 });

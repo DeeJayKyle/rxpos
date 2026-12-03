@@ -7,7 +7,7 @@
 // touching any cloud — the weekly restore drill uses it on the real off-site backup. --restore writes every row
 // back exactly as it was (same ids, same sequence numbers). With --tenant only that pharmacy is put back. Devices
 // pull the restored data on their next sync.
-// The owner's law (worker/ownerlaw.js): this writes pharmacy data, so the cloud refuses it unless the owner approved
+// The owner's law (worker/ownerlaw.ts): this writes pharmacy data, so the cloud refuses it unless the owner approved
 // this run: OWNER_APPROVED=yes is set by the owner (or by an agent ONLY after asking the owner and getting their yes).
 import fs from 'node:fs';
 import zlib from 'node:zlib';

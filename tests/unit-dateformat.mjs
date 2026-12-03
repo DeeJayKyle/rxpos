@@ -1,8 +1,8 @@
-// Typing dates in the pharmacy's chosen format (src/dateformat.js)
+// Typing dates in the pharmacy's chosen format (src/dateformat.ts)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { formatDate, parseDate } from '../src/dateformat.js';
+import { formatDate, parseDate } from '../src/dateformat.ts';
 let passed = 0;
 const ok = (n, fn) => { fn(); passed++; console.log('PASS ', n); };
 ok('shows a stored date in each format', () => { assert.equal(formatDate('2026-11-02', 'dmy'), '02/11/2026'); assert.equal(formatDate('2026-11-02', 'mdy'), '11/02/2026'); assert.equal(formatDate('2026-11-02', 'ymd'), '2026-11-02'); assert.equal(formatDate(''), ''); });
@@ -17,7 +17,7 @@ ok('an empty box is empty', () => assert.equal(parseDate('  ', 'dmy'), ''));
 // 1.14.0: dates are shown in the chosen format everywhere, never in the computer's locale order (a PC in US English
 // showed 2 November as 11/2/2026)
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const { showDate, showDateTime, dateLocale } = await import('../src/showdate.js');
+const { showDate, showDateTime, dateLocale } = await import('../src/showdate.ts');
 ok('shows a date, an ISO time, a Date and milliseconds as DD/MM/YYYY', () => {
   assert.equal(showDate('2026-11-02'), '02/11/2026'); assert.equal(showDate(new Date(2026, 10, 2, 9, 5)), '02/11/2026');
   assert.equal(showDate(new Date(2026, 10, 2, 9, 5).getTime()), '02/11/2026'); assert.equal(showDate(''), ''); assert.equal(showDate(null), '');
@@ -29,7 +29,7 @@ ok('no screen formats a date in the computer\'s own locale or with the browser\'
   for (const f of walk(new URL('../src', import.meta.url).pathname)) {
     const src = fs.readFileSync(f, 'utf8');
     if (/toLocaleDateString\((?!dateLocale\(\))/.test(src) || /new Date\([^;]*?\)\.toLocaleString\(\)/.test(src)) bad.push(f + ': locale date');
-    if (!f.endsWith('fields.jsx') && /<input[^>]*type="date"/.test(src)) bad.push(f + ': native date box');
+    if (!f.endsWith('fields.tsx') && /<input[^>]*type="date"/.test(src)) bad.push(f + ': native date box');
   }
   assert.deepEqual(bad, []);
 });

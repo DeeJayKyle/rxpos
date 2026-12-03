@@ -6,7 +6,7 @@ import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
 import { asDesktopApp, APP_ARGS } from './appmode.mjs';
 import { deviceRecords } from './devicedata.mjs';
-import { stampFields } from '../src/fieldmerge.js';
+import { stampFields } from '../src/fieldmerge.ts';
 const [base, ownerKey] = process.argv.slice(2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;

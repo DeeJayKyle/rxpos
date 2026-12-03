@@ -1,7 +1,7 @@
-// Notes & SOP pages (src/notes.js): the "/" block menu, Markdown shortcuts, the page tree, breadcrumbs, to-do
+// Notes & SOP pages (src/notes.ts): the "/" block menu, Markdown shortcuts, the page tree, breadcrumbs, to-do
 // progress, moving blocks and numbered lists. Fictional pages.
 //   node unit-notes.mjs
-import { slashMatches, shortcut, newPage, block, childrenOf, branchIds, pathTo, progress, moveBlock, numberOf, TEMPLATES, BLOCKS } from '../src/notes.js';
+import { slashMatches, shortcut, newPage, block, childrenOf, branchIds, pathTo, progress, moveBlock, numberOf, TEMPLATES, BLOCKS } from '../src/notes.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + JSON.stringify(x) : ''}`); };
 

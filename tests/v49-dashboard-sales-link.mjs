@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import { CHROME } from './chrome.mjs';
-import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.js';
+import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.ts';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -1,14 +1,14 @@
-// Stock controls, 27 Nov 2026 (src/stockcontrol.js, worker/anomalies.js stockLossFindings, tools/stock-audit.mjs):
+// Stock controls, 27 Nov 2026 (src/stockcontrol.ts, worker/anomalies.ts stockLossFindings, tools/stock-audit.mjs):
 // the stock review found sales moving stock exactly right and the losses in hand changes (counts, adjustments, edits,
 // write-offs). Each test checks one of the controls added for it.
 import assert from 'node:assert/strict';
 import {
   STOCK_REASONS, reasonLabel, reasonNote, reasonReady, lossLimit, lossDayLimit, deliveryGapDays, needsApproval, isApprover, costLookup, lossOf,
   shrinkage, weekStart, weeklyBuySell, deliveryGap, adjustmentBurst, expiryState, orderDue, LOSS_LIMIT, LOSS_DAY_LIMIT,
-} from '../src/stockcontrol.js';
-import { stockLossFindings } from '../worker/anomalies.js';
+} from '../src/stockcontrol.ts';
+import { stockLossFindings } from '../worker/anomalies.ts';
 import { auditTenant, headline, formatReport } from '../tools/stock-audit.mjs';
-import { deliveryReview } from '../src/deliverychecks.js';
+import { deliveryReview } from '../src/deliverychecks.ts';
 
 let passed = 0;
 const ok = async (n, fn) => { await fn(); passed++; console.log('PASS ', n); };

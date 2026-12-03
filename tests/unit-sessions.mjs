@@ -1,4 +1,4 @@
-// Renewable sign-ins (2026-11-26 sign-in audit), against the real cloud code (worker/index.js) in this process on a
+// Renewable sign-ins (2026-11-26 sign-in audit), against the real cloud code (worker/index.ts) in this process on a
 // throw-away local database, synthetic data only: a short pass and a one-use renewal key, ended in the cloud by a
 // sign-out, "sign out everywhere", a new password, a copied key or 14 idle days; apps from before keep working.
 //   node unit-sessions.mjs
@@ -7,9 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import worker from '../worker/index.js';
-import { d1FromLibsql } from '../worker/libsql-d1.js';
-import { passExpiry } from '../src/session.js';
+import worker from '../worker/index.ts';
+import { d1FromLibsql } from '../worker/libsql-d1.ts';
+import { passExpiry } from '../src/session.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let pass = 0, fail = 0;

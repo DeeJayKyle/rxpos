@@ -1,6 +1,6 @@
-// Past sales outside any shift → one shift per person, branch and day (src/shiftsfromsales.js). Fictional people.
+// Past sales outside any shift → one shift per person, branch and day (src/shiftsfromsales.ts). Fictional people.
 import assert from 'node:assert/strict';
-import { shiftsFromSales, rebuiltShift } from '../src/shiftsfromsales.js';
+import { shiftsFromSales, rebuiltShift } from '../src/shiftsfromsales.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 process.env.TZ = 'Africa/Kampala';

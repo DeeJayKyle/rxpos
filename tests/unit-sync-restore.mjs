@@ -1,4 +1,4 @@
-// A cloud restored from an older backup (src/sync.js): changes this device saved after that backup had already left the
+// A cloud restored from an older backup (src/sync.ts): changes this device saved after that backup had already left the
 // outbox, so the restored cloud lost them. After the epoch changes and everything is downloaded again, the device
 // sends everything it holds once more: the lost sale and deletion come back, a newer copy in the cloud is never
 // overwritten, a record deleted and made again goes up alive, an interrupted run still does it, and only once.
@@ -19,9 +19,9 @@ globalThis.window = { addEventListener: noop, removeEventListener: noop, localSt
 globalThis.document = { visibilityState: 'visible', addEventListener: noop, removeEventListener: noop };
 globalThis.location = { protocol: 'https:', origin: 'https://rxposug.com', pathname: '/', hash: '' };
 
-// src/sync.js imports store.jsx (JSX): bundle it for node first
+// src/sync.ts imports store.jsx (JSX): bundle it for node first
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = await build({ entryPoints: [path.join(root, 'src/sync.js')], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
+const out = await build({ entryPoints: [path.join(root, 'src/sync.ts')], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-sync-')), 'sync.mjs');
 fs.writeFileSync(file, out.outputFiles[0].text);
 const { createSync, FULL_PULL } = await import(pathToFileURL(file).href);

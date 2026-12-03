@@ -3,7 +3,7 @@
 //   RXPOS_API=… OWNER_KEY=… [APPLY=yes] node tools/cost-restore.mjs <tenant-slug> <UTC second, e.g. 2026-11-26T16:01:58>
 // The cost before the save is the later of: the cost on the medicine's last sale before it, and its last delivery's cost
 // of one unit before it. A medicine whose cost changed again after that save (a delivery since, say) is left alone.
-// The owner's law (worker/ownerlaw.js): this writes pharmacy data, so the cloud refuses it unless the owner approved
+// The owner's law (worker/ownerlaw.ts): this writes pharmacy data, so the cloud refuses it unless the owner approved
 // this exact list: OWNER_APPROVED=yes is set only after the owner saw the list and said yes.
 import { pathToFileURL } from 'node:url';
 import { fetchAll } from './stock-audit.mjs';

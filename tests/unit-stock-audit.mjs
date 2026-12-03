@@ -1,12 +1,12 @@
-// Stock audit, 26 Nov 2026 (src/stockcount.js, src/deliverychecks.js): each test reproduces a way the stock figures went
+// Stock audit, 26 Nov 2026 (src/stockcount.ts, src/deliverychecks.ts): each test reproduces a way the stock figures went
 // wrong when adding, editing or counting stock, and checks the fix. The ledger is replayed with the app's own counter
-// (src/stockindex.js countAll), so "stock" here is exactly what the app shows.
+// (src/stockindex.ts countAll), so "stock" here is exactly what the app shows.
 import assert from 'node:assert/strict';
-import { countDiff, movedAfter, packSlip, packText, scanStep, repack, lotKey, lotChange } from '../src/stockcount.js';
+import { countDiff, movedAfter, packSlip, packText, scanStep, repack, lotKey, lotChange } from '../src/stockcount.ts';
 import { auditTenant } from '../tools/stock-audit.mjs';
-import { countAll } from '../src/stockindex.js';
-import { deliveryReview } from '../src/deliverychecks.js';
-import { planReturn, returnsOf } from '../src/returns.js';
+import { countAll } from '../src/stockindex.ts';
+import { deliveryReview } from '../src/deliverychecks.ts';
+import { planReturn, returnsOf } from '../src/returns.ts';
 import { packAndDoubles } from '../tools/stock-audit.mjs';
 
 let passed = 0;

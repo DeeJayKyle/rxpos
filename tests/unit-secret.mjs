@@ -1,5 +1,5 @@
-// Unit test: the token signing secret must never "fail open". (worker/secret.js)
-import { tokenSecret, MIN_SECRET_BYTES } from '../worker/secret.js';
+// Unit test: the token signing secret must never "fail open". (worker/secret.ts)
+import { tokenSecret, MIN_SECRET_BYTES } from '../worker/secret.ts';
 let pass = 0, fail = 0;
 const check = (n, ok) => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}`); };
 const throws = (fn) => { try { fn(); return false; } catch { return true; } };

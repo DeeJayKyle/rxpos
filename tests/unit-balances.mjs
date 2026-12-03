@@ -1,4 +1,4 @@
-// src/balances.js (faster sync, stage 4): every balance as a sum of dated entries, exactly the screens' own figures,
+// src/balances.ts (faster sync, stage 4): every balance as a sum of dated entries, exactly the screens' own figures,
 // on generated pharmacies (fictional data only); and brought forward at a window start + the entries from it = the
 // whole. Also writes nothing.   node unit-balances.mjs
 import { build } from 'esbuild';
@@ -12,11 +12,11 @@ const check = (name, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // store.jsx is JSX: bundle what is needed for node
 const entry = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-bal-')), 'entry.js');
-fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'src/balances.js'))};
-export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.jsx'))};
-export { accountBalances, loanBalance } from ${JSON.stringify(path.join(root, 'src/finance.js'))};
-export { insurerBalance } from ${JSON.stringify(path.join(root, 'src/insurance.js'))};
-export { createStockIndexer } from ${JSON.stringify(path.join(root, 'src/stockindex.js'))};`);
+fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'src/balances.ts'))};
+export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.tsx'))};
+export { accountBalances, loanBalance } from ${JSON.stringify(path.join(root, 'src/finance.ts'))};
+export { insurerBalance } from ${JSON.stringify(path.join(root, 'src/insurance.ts'))};
+export { createStockIndexer } from ${JSON.stringify(path.join(root, 'src/stockindex.ts'))};`);
 const out = await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
 const file = entry.replace(/entry\.js$/, 'b.mjs');
 fs.writeFileSync(file, out.outputFiles[0].text);
@@ -123,7 +123,7 @@ records.push({ t: 'sales', rec: { id: 'edge-refund', total: 1000, paid: 1000, da
 records.push({ t: 'sales', rec: { id: 'edge-deleted', total: 5, deleted: true } });
 records.push({ t: 'payments', rec: { id: 'edge-other', kind: 'other', partyId: 'x', amount: 300, date: '2025-01-01' } });
 records.push({ t: 'movements', rec: { id: 'edge-legacy', productId: 'p9', qty: 5, date: '2025-01-01' } });
-const cases = { about: 'src/balances.js entriesOf: the entries each record makes (faster sync, stage 4). Made by tests/unit-balances.mjs --write.', cases: records.map(({ t, rec }) => ({ t, rec, entries: B.entriesOf(t, rec) })) };
+const cases = { about: 'src/balances.ts entriesOf: the entries each record makes (faster sync, stage 4). Made by tests/unit-balances.mjs --write.', cases: records.map(({ t, rec }) => ({ t, rec, entries: B.entriesOf(t, rec) })) };
 if (process.argv.includes('--write')) fs.writeFileSync(casesFile, JSON.stringify(cases, null, 1) + '\n');
 const kept = JSON.parse(fs.readFileSync(casesFile, 'utf8'));
 check('tests/balance-cases.json matches these rules (shared with the Flutter app)', JSON.stringify(kept.cases.map((c) => B.entriesOf(c.t, c.rec))) === JSON.stringify(kept.cases.map((c) => c.entries)), kept.cases.length + ' records');

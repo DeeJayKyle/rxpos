@@ -1,7 +1,7 @@
-// Consistent medicine names (src/medname.js): the house style, and the safety check every AI suggestion must pass
+// Consistent medicine names (src/medname.ts): the house style, and the safety check every AI suggestion must pass
 // before it is even offered; nothing is renamed without a person's approval (components/NameCheck.jsx).
 import assert from 'node:assert/strict';
-import { tidyName, safeRename, nameSuggestions, lookAlikes } from '../src/medname.js';
+import { tidyName, safeRename, nameSuggestions, lookAlikes } from '../src/medname.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 

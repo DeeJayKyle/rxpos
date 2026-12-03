@@ -1,8 +1,8 @@
-// Document numbers (workplan step 7, src/docnumbers.js).   node unit-docnumbers.mjs
-import { nextNumber, branchCode, formatNumber, DOC_KINDS, counterId } from '../src/docnumbers.js';
+// Document numbers (workplan step 7, src/docnumbers.ts).   node unit-docnumbers.mjs
+import { nextNumber, branchCode, formatNumber, DOC_KINDS, counterId } from '../src/docnumbers.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
-// the store's put (src/store.jsx), so the counter lands in d.counters as it would on a device
+// the store's put (src/store.tsx), so the counter lands in d.counters as it would on a device
 const put = (d, t, rec) => { const i = d[t].findIndex((x) => x.id === rec.id); if (i >= 0) d[t][i] = rec; else d[t].unshift(rec); return rec; };
 
 check('a branch with a code uses it', branchCode({ name: 'Ntinda branch', code: 'ntd' }) === 'NTD');

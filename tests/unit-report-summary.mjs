@@ -1,5 +1,5 @@
 // The one-line summary each report opens with (UI batch 3, F9)
-import { reportSummary } from '../src/reportSummary.js';
+import { reportSummary } from '../src/reportSummary.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 const fmt = (n) => 'UGX ' + Math.round(n).toLocaleString('en-US');
