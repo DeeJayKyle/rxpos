@@ -25,8 +25,14 @@ on:
       restore_costs_at:
         description: 'Put back the costs one save changed: its UTC second, e.g. 2026-11-26T16:01:58 (one pharmacy above; empty = none)'
         default: ''
+      repack_delivery:
+        description: 'A delivery whose lines went in as single units at a box price, e.g. GRN-MAI-04-000013 (one pharmacy above; empty = none)'
+        default: ''
+      repack_sizes:
+        description: 'Units in a box per line, ; between: Losacar-H Tabs 30s=30;Ecorin-75 tabs Cardiac Asa=100'
+        default: ''
       restore_apply:
-        description: 'Write the restored costs? (yes only after the owner approved the list / no = dry run)'
+        description: 'Write the restored costs or the repacked delivery? (yes only after the owner approved the list / no = dry run)'
         default: 'no'
 
 permissions:
@@ -72,3 +78,15 @@ jobs:
           ONLY: ${{ inputs.pharmacies }}
           AT: ${{ inputs.restore_costs_at }}
         run: node tools/cost-restore.mjs $ONLY "$AT"
+      - name: Repack a delivery (dry run unless restore_apply is yes)
+        if: ${{ inputs.repack_delivery != '' }}
+        env:
+          RXPOS_API: https://api.rxposug.com
+          OWNER_KEY: ${{ secrets.OWNER_KEY }}
+          APPLY: ${{ inputs.restore_apply }}
+          # the owner's law (worker/ownerlaw.ts): restore_apply = yes is given only after the owner approved the list
+          OWNER_APPROVED: ${{ inputs.restore_apply == 'yes' && 'yes' || 'no' }}
+          ONLY: ${{ inputs.pharmacies }}
+          DELIVERY: ${{ inputs.repack_delivery }}
+          SIZES: ${{ inputs.repack_sizes }}
+        run: IFS=';' read -ra S <<< "$SIZES"; node tools/delivery-repack.mjs $ONLY "$DELIVERY" "${S[@]}"
