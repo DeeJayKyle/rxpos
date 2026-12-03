@@ -1,5 +1,18 @@
 # RxPOS release notes
 
+## RxPOS 1.36.0 · December 2026 (a new website home, sign-in and owner console)
+
+- **A new home page at rxposug.com**, built for speed on ordinary phones (Astro, `website/`): midnight navy, RxPOS teal
+  and a soft aqua glow; the RxPOS dashboard and till drawn with sample data, with a live offline badge and expiry alert;
+  short clips from the real app for sales, stock and reports, and an expiry preview you can try; offline stated
+  plainly (Windows and Android work offline, the web version is online only); the price, WhatsApp, calls and
+  "Book a free demo". No testimonials until real pharmacies agree to be quoted.
+- **The app on the web moves to rxposug.com/?app** (its pages after the # as before). "Sign in" on the website goes
+  there; a reload or an old #/ link goes straight back to the app, and pharmacies' own addresses
+  (`rxposug.com/<pharmacy>`) and the Windows app's updates are unchanged.
+- **The sign-in page and the owner console** have the website's look, in fixed colours an app theme can't change, and
+  the sign-in form comes first on a phone. How signing in works is unchanged.
+
 ## RxPOS 1.35.0 · December 2026 (audit fixes: safer records, evening emails that always arrive)
 
 - **Receipt numbers can never go back**: a till's document counters only go up in the cloud, whoever sends them, so no

@@ -10,7 +10,7 @@ const unused = ['error', { args: 'after-used', argsIgnorePattern: '^_', caughtEr
 const base = { 'no-unused-vars': unused, 'no-empty': ['error', { allowEmptyCatch: true }] };
 
 export default [
-  { ignores: ['dist/**', 'release/**', 'android/**', 'archive/**', 'node_modules/**', 'tests/.state/**', 'tests/.output/**', '.output/**', 'server/hub-core.mjs', 'hub-data/**', '.harness*/**', 'site/**', 'out/**'] },
+  { ignores: ['dist/**', 'release/**', 'android/**', 'archive/**', 'node_modules/**', 'tests/.state/**', 'tests/.output/**', '.output/**', 'server/hub-core.mjs', 'hub-data/**', '.harness*/**', 'site/**', 'out/**', 'website/**'] },
   js.configs.recommended,
   {
     // the app (browser, Electron renderer, Android WebView)

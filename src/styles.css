@@ -3435,3 +3435,56 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .loyalty-row { align-items: center; padding: 2px 0; }
 .loyalty-row .btn.sm { min-height: 28px; }
 .reward-row .link-btn { font-size: 12px; margin-left: 6px; }
+
+
+/* ===== The sign-in page and the owner console in the website's look (3 Dec 2026, the owner's brief: deep midnight
+   navy, RxPOS teal, soft white, a restrained aqua glow; website/src/styles/global.css). Their own fixed colours: an app
+   colour theme left in this browser never changes them. Looks only: nothing here changes how signing in works. ===== */
+.auth-page, .owner, .owner-login {
+  --primary: #0d9488; --primary-2: #14b8a6; --primary-dark: #0f766e; --primary-ink: #0f766e; --primary-text: #0f766e; --primary-soft: #ccfbf1;
+  --accent-grad: linear-gradient(135deg, #14b8a6, #0d9488); --on-accent: #fff; --accent-shadow: rgba(13, 148, 136, .45);
+  --bg: #eef4f6; --bg-grad: none; --surface: #ffffff; --surface-2: #f3f7f9; --text: #0b1628; --muted: #51627a;
+  --border: #dbe4ec; --border-strong: #b8c7d6; --hairline: #e6edf3;
+  font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.auth-page { background: radial-gradient(900px 520px at 12% -10%, rgba(45, 212, 191, .16), transparent 60%), radial-gradient(800px 600px at 100% 110%, rgba(30, 58, 138, .35), transparent 60%), #050b16; }
+.auth-page .auth-bg { background: var(--surface); box-shadow: 0 40px 120px -40px rgba(45, 212, 191, .35), 0 0 0 1px rgba(195, 208, 222, .08); }
+.auth-page .auth-hero { background: radial-gradient(520px 360px at 0% 0%, rgba(45, 212, 191, .28), transparent 65%), radial-gradient(480px 420px at 100% 100%, rgba(125, 249, 255, .10), transparent 60%), linear-gradient(180deg, #0b1830, #081223); color: #c3d0de; padding: 48px 44px; }
+.auth-page .auth-hero .blob, .auth-page .auth-hero .auth-wave { display: none; }
+.auth-page .auth-hero .brand, .auth-page .auth-hero h1 { color: #f6fafb; }
+.auth-page .auth-hero .brand-accent { color: #5eead4; }
+.auth-page .auth-hero h1 { font-size: clamp(36px, 3.6vw, 50px); line-height: 1.04; letter-spacing: -.035em; max-width: 420px; }
+.auth-page .auth-hero h1 em { background: linear-gradient(90deg, #5eead4, #7df9ff 50%, #2dd4bf); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
+.auth-page .auth-hero p { color: #c3d0de; font-size: 16px; line-height: 1.55; max-width: 360px; }
+.auth-page .auth-chips span { background: rgba(255, 255, 255, .05); color: #e2ebf3; border-color: rgba(94, 234, 212, .22); }
+.auth-page .auth-chips svg { color: #5eead4; }
+.auth-page .auth-hero small { color: #8ea2bb; }
+.auth-page .btn.auth-submit { box-shadow: 0 14px 34px -14px rgba(45, 212, 191, .75); }
+@media (max-width: 900px) {
+  .auth-page { background: #050b16; }
+  .auth-page .auth-bg { background: transparent; }
+  .auth-page .auth-side { padding: 20px 16px 32px; align-content: start; }
+  .auth-page .auth-card { background: var(--surface); border-radius: 22px; padding: 24px 20px; box-shadow: 0 30px 80px -30px rgba(45, 212, 191, .4); }
+}
+/* the owner console: a midnight top bar over a soft white page; the sign-in box like the pharmacies' sign-in */
+.owner { background: var(--bg); color: var(--text); }
+.owner .topbar { background: rgba(5, 11, 22, .92); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(195, 208, 222, .1); color: #f6fafb; }
+.owner .topbar .brand, .owner .topbar .text-ink { color: #f6fafb; }
+.owner .topbar .badge { background: rgba(94, 234, 212, .14); color: #5eead4; border-color: transparent; }
+.owner .topbar .btn.ghost { color: #dbe6ef; border-color: rgba(195, 208, 222, .22); background: transparent; }
+.owner .topbar .btn.ghost:hover:not(:disabled) { color: #fff; border-color: rgba(94, 234, 212, .6); background: rgba(94, 234, 212, .08); }
+.owner .page-head h1 { letter-spacing: -.03em; }
+.owner .card { border-radius: 18px; }
+.owner-login { min-height: 100vh; background: radial-gradient(900px 520px at 12% -10%, rgba(45, 212, 191, .16), transparent 60%), radial-gradient(800px 600px at 100% 110%, rgba(30, 58, 138, .35), transparent 60%), #050b16; }
+.owner-login .auth-side { padding: 24px 16px; }
+.owner-login .auth-card { background: var(--surface); border-radius: 24px; box-shadow: 0 40px 120px -40px rgba(45, 212, 191, .45); }
+@media (max-width: 900px) {
+  /* on a phone the sign-in form comes first: the brand panel is a short band with the headline only */
+  .auth-page .auth-hero { padding: 26px 20px 8px; background: transparent; gap: 0; }
+  .auth-page .auth-hero .brand, .auth-page .auth-hero p, .auth-page .auth-chips, .auth-page .auth-hero small { display: none; }
+  .auth-page .auth-hero h1 { font-size: 28px; max-width: none; text-align: center; }
+  /* the owner console's top bar wraps instead of pushing the page sideways */
+  .owner { overflow-x: clip; }
+  .owner .topbar { flex-wrap: wrap; height: auto; min-height: 56px; padding: 10px 12px; gap: 8px; }
+  .owner .topbar .btn.ghost { padding: 0 10px; min-height: 38px; font-size: 13px; }
+}

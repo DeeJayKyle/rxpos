@@ -1,0 +1,227 @@
+---
+// rxposug.com home page (owner's brief, 3 Dec 2026). Every fact comes from src/data/site.ts, where each is checked.
+// No testimonials until real pharmacies agree to be quoted.
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import WhatsAppIcon from '../components/WhatsAppIcon.astro';
+import HeroDevices from '../components/HeroDevices';
+import WorkflowTabs from '../components/WorkflowTabs';
+import { PHONE, TEL, WHATSAPP, PRICE_FROM, PRICE_INCLUDES, CATALOG, LINKS, CLIPS } from '../data/site';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const nav = [['Workflows', '#workflows'], ['Offline', '#offline'], ['Pricing', '#pricing'], ['Guides', LINKS.articles]] as const;
+const platforms = [
+  { icon: 'monitor', name: 'Windows app', offline: true, line: 'Keeps the whole pharmacy on the PC. Sell, receive stock and count with no internet.' },
+  { icon: 'phone', name: 'Android app', offline: true, line: 'The same on a phone or tablet at the counter, in the store or on the move.' },
+  { icon: 'globe', name: 'Web version', offline: false, line: 'Online only. It keeps nothing on the computer, which suits a shared or office computer.' },
+] as const;
+const pillars = [
+  { icon: 'shield', title: 'Controlled drugs, recorded at the counter', line: 'Running balances in the register, ready for an inspection.' },
+  { icon: 'wallet', title: 'MTN MoMo and Airtel Money', line: 'The payment request goes to the customer’s phone from the till.' },
+  { icon: 'building', title: 'Every branch in one place', line: 'Stock per branch, checked transfers and an owner’s view of all branches.' },
+  { icon: 'sparkles', title: 'Suggestions, never surprises', line: 'RxPOS suggests names, invoice matches and reorder levels. A person approves every change.' },
+] as const;
+const steps = [
+  ['Tell us about your pharmacy', 'Branches, counters, and what you use today: books, Excel or another system.'],
+  ['Your medicines, loaded for you', `Start from the ${CATALOG}-item Ugandan catalog or import your own Excel list, with prices, batches and expiry dates.`],
+  ['Start selling the same day', 'Install the app on your counter PCs or Android phones, add your staff with their roles, and sell. Your team is shown how.'],
+] as const;
+---
+<Base title="RxPOS · Pharmacy point of sale for Uganda" description={`The pharmacy POS built for Uganda: sales with MTN MoMo and Airtel Money, stock by batch and expiry, controlled drugs and reports. Windows and Android work offline. From ${PRICE_FROM} a year.`}>
+  <header class="sticky top-0 z-40 border-b border-white/5 bg-ink-950/75 backdrop-blur-xl">
+    <div class="wrap flex h-16 items-center gap-6 md:h-[72px]">
+      <a href="/" class="flex items-center gap-2.5 text-xl font-bold tracking-tight" aria-label="RxPOS home">
+        <img src={base + '/favicon.svg'} alt="" width="32" height="32" />Rx<span class="-ml-2.5 text-teal-300">POS</span>
+      </a>
+      <nav class="ml-6 hidden items-center gap-1 lg:flex" aria-label="Main">
+        {nav.map(([label, href]) => <a href={href} class="rounded-lg px-3.5 py-2 text-[15px] font-medium text-mist transition-colors hover:text-snow">{label}</a>)}
+      </nav>
+      <div class="ml-auto hidden items-center gap-2 sm:flex">
+        <a href={LINKS.signIn} class="btn btn-ghost min-h-11 px-4 text-[15px]"><Icon name="login" size={18} />Sign in</a>
+        <a href={LINKS.demo} class="btn btn-primary min-h-11 px-5 text-[15px]">Book a demo</a>
+      </div>
+      <details class="group relative ml-auto sm:ml-0 lg:hidden">
+        <summary class="grid size-11 cursor-pointer list-none place-items-center rounded-xl border border-white/15 [&::-webkit-details-marker]:hidden" aria-label="Menu"><Icon name="menu" /></summary>
+        <div class="absolute right-0 top-14 w-[min(86vw,320px)] rounded-2xl border border-white/10 bg-ink-900 p-3 shadow-2xl">
+          {nav.map(([label, href]) => <a href={href} class="flex min-h-12 items-center rounded-xl px-4 text-base font-medium text-mist hover:bg-white/5 hover:text-snow">{label}</a>)}
+          <a href={LINKS.signIn} class="flex min-h-12 items-center gap-2 rounded-xl px-4 text-base font-medium text-mist hover:bg-white/5 sm:hidden"><Icon name="login" size={18} />Sign in</a>
+          <a href={LINKS.demo} class="btn btn-primary mt-2 w-full sm:hidden">Book a free demo</a>
+        </div>
+      </details>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="relative overflow-hidden">
+      <div class="glow -left-40 -top-40 size-[520px] bg-teal-500/15" aria-hidden="true"></div>
+      <div class="glow right-[-200px] top-40 size-[620px] bg-[#1e3a8a]/30" aria-hidden="true"></div>
+      <div class="wrap relative grid items-center gap-14 pb-24 pt-12 md:pt-20 lg:grid-cols-[.92fr_1.25fr] lg:gap-12 lg:pb-28 lg:pt-20">
+        <div>
+          <p class="eyebrow">Pharmacy POS · Built for Uganda</p>
+          <h1 class="mt-5 text-[clamp(2.6rem,5.6vw,4.3rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">
+            Your whole pharmacy, <span class="bg-gradient-to-r from-teal-300 via-aqua to-teal-400 bg-clip-text text-transparent">live on one screen.</span>
+          </h1>
+          <p class="mt-6 max-w-[34rem] text-lg leading-relaxed text-mist sm:text-xl">
+            Sell, manage stock by batch and catch expiries before they cost you. The Windows and Android apps keep selling when the internet drops.
+          </p>
+          <div class="mt-9 flex flex-col gap-3 sm:flex-row">
+            <a href={LINKS.demo} class="btn btn-primary">Book a free demo <Icon name="arrow" size={18} /></a>
+            <a href={WHATSAPP} target="_blank" rel="noopener" class="btn btn-wa"><WhatsAppIcon />Chat on WhatsApp</a>
+          </div>
+          <p class="mt-6 text-[15px] text-haze">From <b class="font-semibold text-snow">{PRICE_FROM}</b> a year · setup and training included</p>
+        </div>
+        <div class="pb-6">
+          <HeroDevices client:load />
+          <p class="mt-10 text-center text-xs text-haze lg:text-right">Drawn from the RxPOS dashboard and till, with sample data.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Offline, stated plainly -->
+    <section id="offline" class="scroll-mt-20 border-y border-white/5 bg-ink-900/60">
+      <div class="wrap py-20 md:py-28">
+        <div class="max-w-2xl">
+          <p class="eyebrow">Offline, clearly</p>
+          <h2 class="mt-4 text-[clamp(2rem,4.4vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.03em]">The internet drops. Your counter doesn’t stop.</h2>
+          <p class="mt-5 text-lg leading-relaxed text-mist">Changes go up automatically when the connection comes back, and the top bar always shows where things stand.</p>
+        </div>
+        <ul class="mt-12 grid gap-4 md:grid-cols-3">
+          {platforms.map((p) => (
+            <li class={'card-line rounded-2xl p-6 md:p-7 ' + (p.offline ? '' : 'opacity-90')}>
+              <div class="flex items-center justify-between">
+                <span class="grid size-12 place-items-center rounded-xl bg-white/5 text-teal-300"><Icon name={p.icon} size={24} /></span>
+                {p.offline
+                  ? <span class="inline-flex items-center gap-1.5 rounded-full bg-teal-400/15 px-3 py-1 text-sm font-semibold text-teal-300"><Icon name="check" size={16} />Works offline</span>
+                  : <span class="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-sm font-semibold text-mist"><Icon name="globe" size={15} />Online only</span>}
+              </div>
+              <h3 class="mt-6 text-xl font-semibold">{p.name}</h3>
+              <p class="mt-2 leading-relaxed text-mist">{p.line}</p>
+            </li>
+          ))}
+        </ul>
+        <a href={LINKS.downloads} class="mt-8 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-300 hover:text-teal-400">Devices and downloads <Icon name="arrow" size={18} /></a>
+      </div>
+    </section>
+
+    <!-- Workflows -->
+    <section id="workflows" class="scroll-mt-20">
+      <div class="wrap py-20 md:py-28">
+        <div class="max-w-2xl">
+          <p class="eyebrow">Real workflows</p>
+          <h2 class="mt-4 text-[clamp(2rem,4.4vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.03em]">See the jobs your team does every day.</h2>
+          <p class="mt-5 text-lg leading-relaxed text-mist">Short clips recorded from the real app, and a preview you can try. All with sample data.</p>
+        </div>
+        <div class="mt-12"><WorkflowTabs client:visible clips={CLIPS} /></div>
+      </div>
+    </section>
+
+    <!-- Built for pharmacies -->
+    <section class="relative overflow-hidden border-y border-white/5 bg-ink-900/60">
+      <div class="glow -right-40 top-10 size-[420px] bg-teal-500/10" aria-hidden="true"></div>
+      <div class="wrap relative grid gap-12 py-20 md:py-28 lg:grid-cols-[.8fr_1.2fr]">
+        <div>
+          <p class="eyebrow">Only for pharmacies</p>
+          <h2 class="mt-4 text-[clamp(2rem,4.4vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.03em]">Built in, not added on.</h2>
+          <p class="mt-5 text-lg leading-relaxed text-mist">Batches and expiry, the controlled drugs register, prescriptions, insurance and drug information are part of RxPOS from the start.</p>
+          <a href={LINKS.features} class="mt-8 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-300 hover:text-teal-400">All features <Icon name="arrow" size={18} /></a>
+        </div>
+        <ul class="grid gap-x-10 gap-y-10 sm:grid-cols-2">
+          {pillars.map((p) => (
+            <li>
+              <span class="grid size-12 place-items-center rounded-xl bg-teal-400/10 text-teal-300 ring-1 ring-teal-400/25"><Icon name={p.icon} size={24} /></span>
+              <h3 class="mt-5 text-xl font-semibold">{p.title}</h3>
+              <p class="mt-2 leading-relaxed text-mist">{p.line}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- Getting started -->
+    <section>
+      <div class="wrap py-20 md:py-28">
+        <p class="eyebrow">Getting started</p>
+        <h2 class="mt-4 max-w-2xl text-[clamp(2rem,4.4vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.03em]">Selling on RxPOS the same day.</h2>
+        <ol class="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+          {steps.map(([t, d], i) => (
+            <li class="border-t border-white/10 pt-6">
+              <span class="text-sm font-semibold text-teal-300">Step {i + 1}</span>
+              <h3 class="mt-3 text-xl font-semibold">{t}</h3>
+              <p class="mt-2 leading-relaxed text-mist">{d}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- Pricing and contact -->
+    <section id="pricing" class="scroll-mt-20 pb-24 md:pb-32">
+      <div class="wrap grid gap-6 lg:grid-cols-2">
+        <div class="rounded-3xl bg-snow p-8 text-ink-950 md:p-10">
+          <p class="text-sm font-semibold uppercase tracking-wider text-teal-700">Pricing</p>
+          <p class="mt-4 flex flex-wrap items-baseline gap-x-2"><span class="text-base font-medium text-[#3b5068]">From</span><span class="text-[clamp(2.4rem,5vw,3.4rem)] font-extrabold tracking-[-0.03em]">{PRICE_FROM}</span><span class="text-xl font-semibold text-[#3b5068]">/ year</span></p>
+          <p class="mt-3 text-lg text-[#3b5068]">Depending on how many branches and counters you have. Book a demo and we give you an exact price.</p>
+          <ul class="mt-7 grid gap-3 sm:grid-cols-2">
+            {PRICE_INCLUDES.map((x) => <li class="flex gap-2.5 text-[#1d3048]"><Icon name="check" size={20} class="mt-0.5 shrink-0 text-teal-600" />{x}</li>)}
+          </ul>
+          <a href={LINKS.pricing} class="mt-8 inline-flex min-h-11 items-center gap-2 font-semibold text-teal-700 hover:text-teal-600">Pricing details <Icon name="arrow" size={18} /></a>
+        </div>
+        <div class="relative overflow-hidden rounded-3xl border border-teal-400/20 bg-gradient-to-br from-ink-800 to-ink-900 p-8 md:p-10">
+          <div class="glow -right-24 -top-24 size-72 bg-teal-400/20" aria-hidden="true"></div>
+          <div class="relative">
+            <h2 class="text-[clamp(1.9rem,4vw,2.6rem)] font-bold leading-tight tracking-[-0.03em]">See RxPOS in your own pharmacy.</h2>
+            <p class="mt-4 text-lg leading-relaxed text-mist">We call or WhatsApp you, show you RxPOS with your own medicines and answer your questions.</p>
+            <div class="mt-8 flex flex-col gap-3">
+              <a href={LINKS.demo} class="btn btn-primary w-full"><Icon name="calendar" size={20} />Book a free demo</a>
+              <a href={WHATSAPP} target="_blank" rel="noopener" class="btn btn-wa w-full justify-between">
+                <span class="flex items-center gap-2.5"><WhatsAppIcon />Chat on WhatsApp</span><span class="font-semibold tabular-nums">{PHONE}</span>
+              </a>
+              <a href={'tel:' + TEL} class="btn btn-ghost w-full"><Icon name="call" size={18} />Call {PHONE}</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/5 bg-ink-900/60">
+    <div class="wrap grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div>
+        <a href="/" class="flex items-center gap-2.5 text-xl font-bold"><img src={base + '/favicon.svg'} alt="" width="30" height="30" />Rx<span class="-ml-2.5 text-teal-300">POS</span></a>
+        <p class="mt-4 max-w-xs text-mist">Pharmacy point of sale and stock for Uganda.</p>
+      </div>
+      <div>
+        <p class="font-semibold">Product</p>
+        <ul class="mt-4 space-y-2.5 text-mist">
+          <li><a class="hover:text-snow" href={LINKS.features}>Features</a></li>
+          <li><a class="hover:text-snow" href={LINKS.how}>How it works</a></li>
+          <li><a class="hover:text-snow" href={LINKS.downloads}>Devices and downloads</a></li>
+          <li><a class="hover:text-snow" href={LINKS.pricing}>Pricing</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="font-semibold">Learn</p>
+        <ul class="mt-4 space-y-2.5 text-mist">
+          <li><a class="hover:text-snow" href={LINKS.videos}>How-to videos</a></li>
+          <li><a class="hover:text-snow" href={LINKS.articles}>Blog and guides</a></li>
+          <li><a class="hover:text-snow" href={LINKS.faq}>Questions</a></li>
+          <li><a class="hover:text-snow" href={LINKS.moving}>Moving to RxPOS</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="font-semibold">Contact</p>
+        <ul class="mt-4 space-y-2.5 text-mist">
+          <li><a class="hover:text-snow" href={'tel:' + TEL}>{PHONE}</a></li>
+          <li><a class="hover:text-snow" href={WHATSAPP} target="_blank" rel="noopener">WhatsApp</a></li>
+          <li><a class="hover:text-snow" href={LINKS.demo}>Book a free demo</a></li>
+          <li><a class="hover:text-snow" href={LINKS.signIn}>Sign in</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap flex flex-col gap-2 border-t border-white/5 py-6 text-sm text-haze sm:flex-row sm:justify-between">
+      <p>© {new Date().getFullYear()} RxPOS</p>
+      <p>Your pharmacy’s data stays in the RxPOS app. This website holds none of it.</p>
+    </div>
+  </footer>
+</Base>

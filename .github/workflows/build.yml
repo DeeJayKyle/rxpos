@@ -43,6 +43,8 @@ jobs:
         run: npm run typecheck
       - name: App builds
         run: npm run build
+      - name: Website builds (website/: type check, build, no inline script left)
+        run: npm ci --prefix website && npm run build --prefix website
 
   # Every suite against a local cloud in headless Chrome (full-tests.yml). Releases and deploys wait for it.
   # Code that already passed (e.g. in its pull request) is not tested again; otherwise the groups run side by side.
@@ -428,6 +430,8 @@ jobs:
       - run: npm ci
       - name: Build the app (the website and the Worker serve the same files)
         run: npm run build
+      - name: Build the website's home page (website/ → dist/site, served at rxposug.com/)
+        run: npm ci --prefix website && npm run build --prefix website
       - name: The new apps' update bucket exists (the Worker's APPS binding needs it)
         run: npx wrangler r2 bucket info rxpos-apps > /dev/null 2>&1 || npx wrangler r2 bucket create rxpos-apps
       - name: Deploy the cloud (Worker pharmapos → api.rxposug.com)

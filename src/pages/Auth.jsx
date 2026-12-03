@@ -193,15 +193,15 @@ export default function Auth() {
   return (
     <div className="auth-page">
     <div className="auth-bg">
-      {/* the brand panel (Nov 2026, the owner's references): short, in the theme's own colour, with soft shapes */}
+      {/* the brand panel: the website's look (3 Dec 2026, the owner's brief): midnight navy, RxPOS teal, a soft aqua glow */}
       <section className="auth-hero">
         <span className="blob b1" aria-hidden="true" /><span className="blob b2" aria-hidden="true" /><span className="blob b3" aria-hidden="true" /><span className="blob b4" aria-hidden="true" />
         <svg className="auth-wave" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 220 C 120 120, 220 40, 400 30 L 400 220 Z" /><path d="M0 220 C 140 150, 260 90, 400 80 L 400 220 Z" /></svg>
         <div className="brand"><Logo size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span></div>
         <div className="auth-pitch">
-          <h1>Your pharmacy,<br /><em>in one place.</em></h1>
-          <p>Fast sales, safe stock and clear figures, online or off.</p>
-          <div className="auth-chips"><span><WifiOff size={14} />Works offline</span><span><ShieldCheck size={14} />Batch &amp; expiry</span><span><Zap size={14} />Mobile Money</span><span><MonitorSmartphone size={14} />PC, phone, web</span></div>
+          <h1>Your whole pharmacy, <em>live on one screen.</em></h1>
+          <p>Fast sales, safe stock and clear figures. The Windows and Android apps keep selling offline.</p>
+          <div className="auth-chips"><span><WifiOff size={14} />Offline on Windows &amp; Android</span><span><ShieldCheck size={14} />Batch &amp; expiry</span><span><Zap size={14} />Mobile Money</span><span><MonitorSmartphone size={14} />PC, phone, web</span></div>
         </div>
         <small>© {new Date().getFullYear()} RxPOS</small>
       </section>

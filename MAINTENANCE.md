@@ -50,6 +50,8 @@ Never put a secret in the code, a commit, a chat or a screenshot.
 src/            the app (React): pages/, store.jsx (data + sync), sync.js, live.js, pdf.js, invoiceScan.js …
 worker/         the cloud (Cloudflare Worker): index.js (API), live.js (live connection), owner-auth.js, backup.js
 functions/      Cloudflare Pages: /api on rxposug.com → the Worker; _middleware.js sends rxpos.pages.dev to rxposug.com
+website/        the public home page of rxposug.com (Astro + React + Tailwind; npm run build there → dist/site/, served at / by
+                functions/_middleware.js; the app itself is at rxposug.com/?app). Holds no pharmacy data
 electron/       the Windows app shell          server/  the self-hosted Hub
 tests/          automated tests (npm test)     tools/   backup.mjs, restore.mjs, rxtera/ (copying from Rxtera)
 .github/workflows/  build.yml (apps + releases), backup.yml (nightly backup), restore-drill.yml (weekly restore check)

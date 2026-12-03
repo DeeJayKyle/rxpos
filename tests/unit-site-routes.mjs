@@ -27,14 +27,21 @@ check('its address then serves the classic page', (await page.text()) === 'class
 // the owner's choice (2026-11-22): the website opens the classic app (React), whatever a pharmacy's setting says
 check('the website opens the classic app', WEB_APP === 'classic');
 const site = { ASSETS: { fetch: async (u) => new Response(new URL(u).pathname === '/' ? 'classic' : 'flutter') } };
-const home = await onRequest({ request: new Request('https://rxposug.com/'), next: () => new Response('classic root'), env: site });
-check('the home page is the classic page', (await home.text()) === 'classic root');
+const withSite = { ASSETS: { fetch: async (u) => new Response(new URL(u).pathname === '/site/' ? 'website' : 'classic') } };
+const home = await onRequest({ request: new Request('https://rxposug.com/'), next: () => new Response('classic root'), env: withSite });
+check('the home page is the website (website/, at /site/)', (await home.text()) === 'website');
+const appHome = await onRequest({ request: new Request('https://rxposug.com/?app'), next: () => new Response('classic root'), env: withSite });
+check('rxposug.com/?app is the classic app', (await appHome.text()) === 'classic root');
+const noSite = { ASSETS: { fetch: async () => new Response('missing', { status: 404 }) } };
+const fallback = await onRequest({ request: new Request('https://rxposug.com/'), next: () => new Response('classic root'), env: noSite });
+check('without the website build, the home page is the classic app as before', (await fallback.text()) === 'classic root');
+check('/site/ is never taken for a pharmacy', pharmacyAddress('/site/') === '' && isAppPage('/site/') === false);
 globalThis.fetch = reply(200, { app: 'new' });
 const own = await onRequest({ request: new Request('https://rxposug.com/newpharm'), next: () => new Response('next'), env: site });
 globalThis.fetch = realFetch;
 check("a pharmacy's address serves the classic page, even one set to the new app", (await own.text()) === 'classic');
 const pos = await onRequest({ request: new Request('https://rxposug.com/inventory/x'), next: () => new Response('next'), env: site });
-check("the new app's page addresses go to the home page", pos.status === 302 && pos.headers.get('location') === 'https://rxposug.com/', `${pos.status} ${pos.headers.get('location')}`);
+check("the new app's page addresses go to the app's home", pos.status === 302 && pos.headers.get('location') === 'https://rxposug.com/?app', `${pos.status} ${pos.headers.get('location')}`);
 const files = await onRequest({ request: new Request('https://rxposug.com/app/main.dart.js'), next: () => new Response('next'), env: site });
 check("the new app's files are still served (/app/)", (await files.text()) === 'next');
 // a missing file is a 404 nothing keeps, never the app's page kept for a year in place of a script (1.21.0's deploy)

@@ -1,0 +1,27 @@
+{
+  "name": "rxpos-website",
+  "private": true,
+  "type": "module",
+  "description": "The public RxPOS website (rxposug.com home). Separate from the POS app in ../src: it holds and sends no pharmacy data.",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro check && astro build && node scripts/postbuild.mjs",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/react": "4.4.2",
+    "@fontsource-variable/inter": "^5.2.8",
+    "astro": "5.16.0",
+    "motion": "12.23.24",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.4",
+    "@tailwindcss/vite": "4.1.17",
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3"
+  }
+}

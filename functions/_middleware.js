@@ -19,6 +19,20 @@ export const WEB_APP = 'classic';
 const HOME = 'https://rxposug.com';
 export const OWNER_CONSOLE = '/classic/#/owner';
 const APP = new Set(FLUTTER_ROUTES);
+/** The app's own address (the website is the home page): rxposug.com/?app, its pages after the # as before */
+export const APP_HOME = '/?app';
+
+/**
+ * rxposug.com/ (the owner's brief, 3 Dec 2026): the public website (website/, built into /site/) for a visitor, and
+ * the classic app at /?app. The website sends anyone using the app in that tab (a reload, an old #/ link) straight to
+ * /?app before it draws (website/src/layouts/Base.astro). If the website's page is missing, the app opens as before.
+ */
+async function siteHome(url, env, next) {
+  if (url.searchParams.has('app')) return next();
+  const page = await env.ASSETS.fetch(new URL('/site/', url));
+  if (!page.ok) return next();
+  return new Response(page.body, { status: 200, headers: page.headers });
+}
 
 export async function onRequest({ request, next, env }) {
   const url = new URL(request.url);
@@ -38,8 +52,8 @@ export async function onRequest({ request, next, env }) {
     // the home page is the classic app's own page; a pharmacy's address serves it too (it reads the pharmacy from the
     // address); the new app's page addresses (/pos, /inventory/…) go to the home page, the classic app's pages being
     // after the # (#/pos)
-    if (url.pathname === '/') return next();
-    if (!pharmacyAddress(url.pathname)) return Response.redirect(url.origin + '/', 302);
+    if (url.pathname === '/') return siteHome(url, env, next);
+    if (!pharmacyAddress(url.pathname)) return Response.redirect(url.origin + APP_HOME, 302);
     const page = await env.ASSETS.fetch(new URL('/', url));
     return new Response(page.body, { status: 200, headers: page.headers });
   }
@@ -69,7 +83,7 @@ export function missingFile(path, res) {
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store, no-transform' } });
 
 // Not pharmacy addresses: the site's own folders and names the cloud never gives a pharmacy (worker RESERVED)
-const NOT_PHARMACY = new Set(['api', 'owner', 'assets', 'app', 'classic', 'updates', 'functions', 'index', 'sw', 'manifest', 'favicon', 'admin', 'login', 'www']);
+const NOT_PHARMACY = new Set(['api', 'site', 'owner', 'assets', 'app', 'classic', 'updates', 'functions', 'index', 'sw', 'manifest', 'favicon', 'admin', 'login', 'www']);
 const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
 /** The home page, an address starting with one of the app's pages, or a pharmacy's own address (/<pharmacy>, with or
