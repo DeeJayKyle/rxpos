@@ -8,6 +8,7 @@ import type { Role } from '../domain/permissions.ts';
 import { visibleNav, allNavItems, type NavItem } from './nav.ts';
 import { apply, resolve, PICKABLE, GROUPS, DEFAULT } from './theme.ts';
 import { system, useQuery } from '../app/client.ts';
+import { DEMO_APPROVER_PIN } from '../app/demo-facts.ts';
 import { SessionCtx, ToastHost, Notice, type SessionInfo } from './kit.tsx';
 import { Dashboard } from './pages/Dashboard.tsx';
 import { POS } from './pages/POS.tsx';
@@ -60,7 +61,7 @@ function SignIn({ onIn }: { onIn: (s: SessionInfo) => void }) {
       <div className="card">
         <div className="brand dark"><span className="logo" aria-hidden>Rx</span> RxPOS <small>rebuild preview</small></div>
         <h1>{info?.pharmacy ?? '…'}</h1>
-        <p className="lead">A fictional demo pharmacy: every name, medicine and sale is made up. Choose who you are to see the app as that person.</p>
+        <p className="lead">A fictional demo pharmacy: every name, medicine and sale is made up. Choose who you are to see the app as that person. A manager's PIN in the demo, to approve a large refund: {DEMO_APPROVER_PIN}.</p>
         <ul className="staff">
           {staff?.map((p) => (
             <li key={p.id}><button onClick={() => void go(p.id)}><CircleUser size={22} aria-hidden /><span><b>{p.name}</b><small>{p.roleName}</small></span></button></li>

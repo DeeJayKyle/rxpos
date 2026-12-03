@@ -3,6 +3,7 @@
 // screenshots and tests never change. Everything goes through the real business operations (sale.ts, ops.ts), so the
 // demo is also a long test of them. Nothing here ever reaches a cloud: the demo device has no sign-in token.
 
+import { hasPin, rememberOnlineSignIn, setPin } from '../data/unlock.ts';
 import type { Sql } from '../data/sql.ts';
 import { transaction } from '../data/sql.ts';
 import { migrate } from '../data/schema.ts';
@@ -75,6 +76,19 @@ function rng(seed: number) {
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const addMonths = (d: string, m: number) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCMonth(x.getUTCMonth() + m); return x.toISOString().slice(0, 10); };
+
+/** The demo managers' PIN (shown on the demo's sign-in page): a refund over the limit asks a manager for it */
+export { DEMO_APPROVER_PIN } from './demo-facts.ts';
+import { DEMO_APPROVER_PIN } from './demo-facts.ts';
+/** Give the demo's administrator and manager a PIN on this device, as a real sign-in with the internet would */
+export async function seedDemoApprovals(db: Sql, now: number): Promise<void> {
+  for (const s of DEMO_STAFF.filter((x) => x.role === 'admin' || x.role === 'manager')) {
+    if (hasPin(db, DEMO_TENANT, s.id)) continue;
+    await rememberOnlineSignIn(db, DEMO_TENANT, s.id, `demo-${s.role}-password`, now);
+    await setPin(db, DEMO_TENANT, s.id, DEMO_APPROVER_PIN, now);
+  }
+}
+export const DEMO_TENANT = 'demo';
 
 /** Is this database the demo pharmacy? */
 export const isDemo = (db: Sql) => db.get<{ value: string }>("SELECT value FROM kv WHERE key = 'demo'")?.value === '1';

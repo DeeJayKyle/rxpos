@@ -344,3 +344,13 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
   .print-area, .print-area * { visibility: visible; }
   .dispense-label.print-area { position: absolute; left: 0; top: 0; width: 70mm; border: none; margin: 0; }
 }
+/* the refund sheet (RefundSheet.jsx) */
+.refund-money { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.refund-money .grand { font-size: 16px; font-weight: 700; }
+.refund-approve { border: 1px solid var(--warn); border-radius: 8px; padding: 8px 12px; display: grid; gap: 8px; }
+.refund-approve legend { font-weight: 600; padding: 0 4px; }
+.text-warn { color: var(--warn); } .text-danger { color: var(--danger); }
+.badge-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; background: var(--accent, #0f766e); color: #fff; font-size: 11px; }
+tr.dim td { opacity: .6; }
+.total-row td { font-weight: 700; border-top: 2px solid var(--line, #ddd); }
+.cap { text-transform: capitalize; }

@@ -37,26 +37,26 @@ test('every query answers on the demo, and the figures tie up', () => {
   assert.equal(card.moves[0]!.balance, inv[0]!.stock, 'the stock card balance is the inventory figure');
   assert.equal(card.batches.reduce((a, b) => a + b.qty, 0), inv[0]!.stock);
   const today = api.sales(env, { from: DEMO_TODAY, to: DEMO_TODAY });
-  assert.equal(Math.round(today.reduce((a, s) => a + s.total, 0)), Math.round(dash.today.total));
+  assert.equal(Math.round(today.total ?? 0), Math.round(dash.today.total));
   const rep = api.report(env, '2026-11-01', '2026-11-30');
   assert.ok(rep.receipts > 300 && rep.profit > 0 && rep.expenses > 0);
   assert.equal(rep.byPayment.reduce((a, p) => a + p.amount, 0), rep.total);
-  const sale = api.sale(env, today[0]!.id)!;
-  assert.ok(sale.left.length > 0);
+  const sale = api.sale(env, today.rows[0]!.id)!;
+  assert.ok(sale.canRefund && (sale.sale['items'] as unknown[]).length > 0);
   for (const q of [api.customers, api.suppliers, api.purchases, api.audit, api.refused, api.status, api.staff, api.session] as ((e: Env) => unknown)[]) assert.ok(q(env));
   assert.ok(api.expenses(env, '2026-11').length > 0);
   assert.ok(api.shifts(env).list.length > 0);
   assert.equal(api.expiry(env, 0)[0]!.level, 'expired');
 });
 
-test('commands go through the business rules: a sale, a return, a shift close', () => {
+test('commands go through the business rules: a sale, a return, a shift close', async () => {
   const env = demo('demo-cashier');
   const para = api.inventory(env).find((p) => p.name.startsWith('Paracetamol'))!;
   const r = api.sell(env, { id: 'sale-1', type: 'retail', payment: 'Cash', paid: 1000 as Minor, lines: [{ productId: para.id, name: para.name, price: 100 as Minor, qty: toMicro(10) }] });
   assert.match(String(r.sale['number']), /^R-SUN-01-\d{6}$/);
   assert.equal(api.inventory(env).find((p) => p.id === para.id)!.stock, para.stock - 10);
   assert.equal(api.status(env).waiting, 3, 'sale, movement and counter wait for the cloud');
-  assert.throws(() => api.returnSale(env, 'sale-1', [{ line: 0, qty: 1 }], 'x'), /may not/, 'a cashier cannot return');
+  await assert.rejects(api.returnSale(env, 'sale-1', [{ line: 0, qty: 1 }], 'x'), /may not/, 'a cashier cannot return');
   const shift = api.shifts(env).open!;
   assert.ok(shift.expected >= 50000 + 1000);
   api.closeShift(env, (shift.expected) as Minor);

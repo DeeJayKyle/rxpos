@@ -7,7 +7,8 @@ import { getRecord, listRecords, putMovement, putRecord, stockByBatch, type Rec,
 import { nextNumber, type SaleCtx } from './sale.ts';
 import { add, divRound, toMajorText, toMinor, times, type Micro, type Minor } from '../domain/money.ts';
 // today's rules, unchanged (src/rules/README.md)
-import { returnsOf, returnable, planReturn, returnRecord } from '../rules/returns.js';
+import { returnsOf, returnable, planReturn, returnRecord, fullyReturned } from '../rules/returns.js';
+import { isApprover } from '../rules/stockcontrol.js';
 import { stockParts, isKit, kitView } from '../rules/kits.js';
 import { isTaxCategory } from '../rules/tax.js';
 import { unitScaleAt } from '../rules/packs.js';
@@ -270,23 +271,46 @@ export function previewReturn(db: Sql, ctx: Ctx, saleId: string, picks: readonly
   if (!sale) return { ok: false, error: 'That sale was not found.', whole: false };
   const rets = returnsOfSale(db, sale);
   const open = returnable(sale, rets) as unknown[];
+  // a sale with no lines left to pick (an old record without items) is refunded whole (RefundSheet.jsx refundMoney)
+  const num = (v: unknown) => Number(v) || 0;
+  const insurer = sale['insurance'] ? Math.max(0, num((sale['insurance'] as Rec)['share'])) : 0;
+  const paid = num(sale['paid'] ?? sale['total']);
   const plan = (!rets.length && !open.length
-    ? { ok: true, full: true, items: [], tenders: [], total: Number(sale['total']) || 0 }
-    : planReturn(sale, rets, picks, ctx.decimals)) as { ok: boolean; full?: boolean; error?: string };
+    ? { ok: true, full: true, items: [], tenders: [], total: num(sale['total']), back: paid, insurer, unpaid: Math.max(0, num(sale['total']) - paid - insurer) }
+    : planReturn(sale, rets, picks, ctx.decimals)) as { ok: boolean; full?: boolean; error?: string; back?: number };
   return { ...plan, whole: !rets.length && plan.ok && !!plan.full };
 }
 
-export function returnSale(db: Sql, ctx: Ctx, saleId: string, picks: readonly { line: number; qty: number }[], reason: string, approvedBy?: string): Rec {
+/** Refunds above this need a manager's approval (Settings: refundApproveAbove; 0 turns it off): RefundSheet.jsx */
+export const REFUND_APPROVE_ABOVE = 100000;
+export const refundLimit = (settings: Rec | undefined) => Number(settings?.['refundApproveAbove'] ?? REFUND_APPROVE_ABOVE) || 0;
+/** May this person refund over the limit without another's approval? (src/stockcontrol.js isApprover) */
+export const approverRole = (db: Sql, roleId: string) => !!isApprover({ role: roleId }, { roles: listRecords(db, 'roles') });
+/** Can this sale be refunded or returned (Sales.jsx canRefund, less the permission) */
+export function refundable(db: Sql, sale: Rec): boolean {
+  return sale['status'] !== 'refunded' && !sale['returnOf'] && !sale['imported'] && !fullyReturned(sale, returnsOfSale(db, sale));
+}
+
+/**
+ * A refund or return (Sales.jsx doRefund / doReturn, same records, words and audit). picks null: the whole sale.
+ * approvedBy: the manager whose PIN or password the caller has already checked, when the money back is over the limit.
+ */
+export function returnSale(db: Sql, ctx: Ctx, saleId: string, picks: readonly { line: number; qty: number }[] | null, reason: string, approvedBy?: string): Rec {
   need(ctx, 'sales.refund');
   if (!reason.trim()) throw new Refused('Choose a reason for the refund.');
   const why = reason.trim();
   return transaction(db, () => {
     const w = writer(ctx);
-    const fmt = (v: number) => toMajorText(toMinor(v, ctx.decimals), ctx.decimals);
+    const set = getRecord(db, 'settings', 'main');
+    const fmt = (v: number) => formatMoney(v, { currency: String(set?.['currency'] ?? ''), decimals: ctx.decimals, locale: String(set?.['locale'] || 'en-UG') }) as string;
     const cur = getRecord(db, 'sales', saleId);
     if (!cur || cur['returnOf']) throw new Refused('That sale was not found.');
     if (cur['status'] === 'refunded') throw new Refused(`${String(cur['number'])} was already refunded; nothing was changed`);
+    if (cur['imported']) throw new Refused(`${String(cur['number'])} was copied from ${String(cur['imported'])}: refund it there.`);
     const rets = returnsOfSale(db, cur);
+    // the whole sale asked for, but part of it came back since (another device): nothing is changed
+    if (!picks && rets.length) throw new Refused(`Part of ${String(cur['number'])} was returned in the meantime; nothing was changed. Open it again to return what is left.`);
+    if (!picks) picks = (returnable(cur, rets) as { line: number; left: number }[]).map((x) => ({ line: x.line, qty: x.left }));
     const branch = String(cur['branchId'] || 'main');
     const moveBack = (item: Rec, sign: 1 | -1, ref: string) => {
       for (const a of stockParts(item) as { productId: string; batchId: string | null; qty: number }[]) {
@@ -296,11 +320,13 @@ export function returnSale(db: Sql, ctx: Ctx, saleId: string, picks: readonly { 
     };
     const preview = previewReturn(db, ctx, saleId, picks);
     if (!preview.ok) throw new Refused(String(preview.error ?? 'Nothing to return.'));
+    const limit = refundLimit(set);
+    if (limit > 0 && (Number(preview.back) || 0) > limit && !approverRole(db, ctx.user.role.id) && !approvedBy) throw new Refused(`A manager must approve a refund over ${fmt(limit)}`);
     if (preview.whole) {
       // the whole sale, nothing returned before (Sales.jsx doRefund)
       const rec = putRecord(db, w, 'sales', { ...cur, status: 'refunded', refundedBy: ctx.user.name, refundedAt: ctx.now, refundReason: why.slice(0, 240), ...(approvedBy ? { refundApprovedBy: approvedBy } : {}) });
       for (const i of (cur['items'] as Rec[]) ?? []) moveBack(i, 1, String(cur['number']));
-      audit(db, w, ctx, 'Refund', `${String(cur['number'])} · ${fmt(Number(cur['total']) || 0)} · ${why}${approvedBy ? ' · approved by ' + approvedBy : ''}`, branch);
+      audit(db, w, ctx, 'Refund', `${String(cur['number'])} · ${fmt(Number(cur['total']) || 0)}${why ? ' · ' + why : ''}${approvedBy ? ' · approved by ' + approvedBy : ''}`, branch);
       return rec;
     }
     // part of it: a credit note (Sales.jsx doReturn)

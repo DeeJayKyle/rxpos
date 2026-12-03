@@ -63,7 +63,7 @@ await d.waitForSelector('main h1');
 await d.keyboard.press('F2');
 await d.waitForFunction(() => document.querySelector('main h1')?.textContent === 'POS – Retail');
 check(true, 'F2 opens the retail POS');
-await d.fill('.search input', 'amox');
+await d.fill('.search input', 'amoxicillin');
 await d.waitForSelector('.results button');
 await d.press('.search input', 'Enter');
 await d.fill('.search input', 'paracet');
@@ -302,21 +302,37 @@ const grn = await toast(d, /GRN-/);
 check(/^GRN-SUN-01-\d{6}: 1 lines received/.test(grn), `a delivery is saved with its goods received number (${grn})`);
 // a return of the cashier's sale
 await go(d, '/sales', 'Sales History');
-await d.getByRole('button', { name: receipt }).first().click();
-await d.getByRole('button', { name: 'Return items' }).click();
-await d.fill('input[aria-label="Return how many Paracetamol 500mg"]', '4');
-await d.fill('.dlg .field:has-text("Reason") input', 'Client had some at home');
+await d.locator('main tbody tr').filter({ has: d.locator('td:first-child strong', { hasText: new RegExp('^' + receipt + '$') }) }).getByRole('button', { name: 'View' }).click();
+await d.getByRole('button', { name: 'Refund or return' }).click();
+await d.waitForSelector('.refund-sheet');
+check((await d.textContent('.refund-sheet')).includes('Every item goes back into stock, in the batch it came from.'), 'the refund sheet starts with the whole sale, as today');
+for (const el of await d.$$('.refund-sheet input[type="number"]')) await el.fill('0');
+await d.fill('input[aria-label="Return how many of Paracetamol 500mg"]', '4');
+await d.selectOption('.refund-sheet select', 'Customer returned it');
+await d.fill('.refund-sheet .field:has-text("Note") input', 'Client had some at home');
+const sheet = await d.textContent('.refund-sheet');
+check(sheet.includes('Part of the sale returned') && /Give .* back from the cash drawer\./.test(sheet) && sheet.includes('A credit note is printed for it; the sale stays as it was.'), 'part of a sale: the sheet says what goes back, how, and that a credit note is printed');
+v = await axeRun(d);
+check(v.length === 0, `axe, refund sheet: ${v.join(', ') || 'no violations'}`);
 await d.screenshot({ path: `${out}/11-return.png` });
-await d.getByRole('button', { name: 'Record the return' }).click();
+await d.locator('.refund-sheet').getByRole('button', { name: /^Return and give back/ }).click();
 const cn = await toast(d, /CN-/);
-check(/^CN-SUN-01-\d{6}: returned/.test(cn), `a return makes a credit note (${cn})`);
+check(/^CN-SUN-01-\d{6}: returned and put back into stock/.test(cn), `a return makes a credit note (${cn})`);
+await d.waitForSelector('#receipt');
+check((await d.textContent('#receipt')).includes('RETURN · CREDIT NOTE') && (await d.textContent('#receipt')).includes('Paid back (Cash)'), 'the credit note opens, with the money paid back');
+await d.keyboard.press('Escape');
+await d.locator('main tbody tr').filter({ has: d.locator('td:first-child strong', { hasText: new RegExp('^' + receipt + '$') }) }).getByRole('button', { name: 'View' }).click();
+check((await d.textContent('#receipt')).includes(`Returned ${cn.split(':')[0]}`) && await d.getByRole('button', { name: 'Return more' }).isVisible(), 'the sale lists its return and offers to return more');
+await d.screenshot({ path: `${out}/11b-sale-with-return.png` });
 await d.keyboard.press('Escape');
 await go(d, '/audit', 'Audit Log');
 check((await d.textContent('main')).includes('Client had some at home'), 'the return is in the audit log with its reason');
 
 // ------------------------------------------------------------ training mode: a separate practice pharmacy
 await go(d, '/sales', 'Sales History');
-const before = await d.$$eval('main tbody tr', (r) => r.length);
+// the zinc sales before and after a practice sale of zinc (the search reaches medicine names, as today)
+const zincRows = async () => { await d.fill('main input[type="search"]', 'zinc'); await d.waitForTimeout(500); return d.$$eval('main tbody tr', (r) => r.length); };
+const before = await zincRows();
 await d.getByRole('button', { name: 'Start training mode' }).click();
 await d.waitForSelector('.training');
 check((await d.textContent('.training')).includes('nothing done here reaches real sales'), 'training mode says so on every page');
@@ -331,8 +347,9 @@ await d.screenshot({ path: `${out}/22-training.png` });
 await d.getByRole('button', { name: 'Stop training' }).click();
 await d.waitForSelector('.training', { state: 'detached' });
 await go(d, '/sales', 'Sales History');
-const real = await d.textContent('main');
-const after = await d.$$eval('main tbody tr', (r) => r.length);
+const after = await zincRows();
+await d.fill('main input[type="search"]', receipt); await d.waitForTimeout(500);
+const real = await d.textContent('main tbody');
 check(real.includes(receipt) && after === before, `a training sale (${practice}) is not in the pharmacy's sales (${before} before, ${after} after), the real one (${receipt}) still is`);
 
 // ------------------------------------------------------------ dark theme and phone

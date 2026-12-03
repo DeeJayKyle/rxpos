@@ -47,11 +47,12 @@ interface Entry { pw?: Hash; pin?: Hash & { tries: number }; at: number; twoStep
 
 const te = new TextEncoder();
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const newSalt = () => Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
+// base64 without Node's Buffer, so the same code runs in the app's data worker
+const newSalt = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 
 async function pbkdf2(secret: string, saltB64: string, iter: number): Promise<string> {
   const key = await crypto.subtle.importKey('raw', te.encode(secret), 'PBKDF2', false, ['deriveBits']);
-  const salt = Uint8Array.from(Buffer.from(saltB64, 'base64'));
+  const salt = Uint8Array.from(atob(saltB64), (c) => c.charCodeAt(0));
   return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, key, 256));
 }
 

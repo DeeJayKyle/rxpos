@@ -12,6 +12,7 @@ import { schemeChoices } from '../rules/insurance.js';
 import { packsOf } from '../rules/packs.js';
 import { isKit, kitView, shortText } from '../rules/kits.js';
 import { methodsOf } from '../data/pricing.ts';
+import { isSplit, payLabel, paidWith } from '../rules/tenders.js';
 import type { Sql } from '../data/sql.ts';
 
 /** A kit at the till (src/kits.js kitView): its recipe as it can be sold now */
@@ -24,6 +25,8 @@ export interface KitInfo {
 import { deleteRecord, getRecord, listRecords, pendingOps, putRecord, type Rec } from '../data/records.ts';
 import { transaction } from '../data/sql.ts';
 import { draftsFor, saleDraft, draftBySlip, asSlipCode } from '../rules/drafts.js';
+import { hasPin, unlockWithPassword, unlockWithPin } from '../data/unlock.ts';
+import { closedSet, inClosedDay } from '../rules/dayclose.js';
 import { recordSale, recordProforma, type ProformaInput, type SaleCtx, type SaleInput } from '../data/sale.ts';
 import * as ops from '../data/ops.ts';
 import { BUILT_IN_ROLES, type Role } from '../domain/permissions.ts';
@@ -88,6 +91,8 @@ function stockMap(db: Sql, branchId: string) {
 }
 
 const day = (iso: unknown) => String(iso ?? '').slice(0, 10);
+/** Whose device data this is: the demo's own, until the cloud connection names the pharmacy */
+const tenantOf = (env: Env) => (env.session?.demo ? 'demo' : 'pharmacy');
 const isSale = (s: Rec) => !s['returnOf'] && s['status'] !== 'refunded' && !s['deleted'];
 const isMoney = (s: Rec) => s['status'] !== 'refunded' && !s['deleted']; // sales and credit notes, net
 /** gross profit of a sale or credit note: lines at price less cost, less the sale's discount */
@@ -287,24 +292,70 @@ export const api = {
   },
 
   // ------------------------------------------------------------ sales
-  sales(env: Env, f: { from?: string; to?: string; q?: string } = {}) {
+  /**
+   * Sales History (src/pages/Sales.jsx): without "See all sales" a person sees only their own receipts from today, with no
+   * day total; with it, any branch or all of them. Search covers receipt, client, cashier, payment, type, return number,
+   * Mobile Money reference and medicine names; filters by cashier, payment, client and status, as today.
+   */
+  sales(env: Env, f: { from?: string; to?: string; q?: string; branch?: string; cashier?: string; payment?: string; customer?: string; status?: string } = {}) {
     const c = ctxOf(env);
-    const q = (f.q ?? '').trim().toLowerCase();
-    return listRecords(env.db, 'sales').filter((s) => s['branchId'] === c.branchId && !s['deleted'])
-      .filter((s) => (!f.from || day(s['date']) >= f.from) && (!f.to || day(s['date']) <= f.to))
-      .filter((s) => !q || [s['number'], s['customerName'], s['cashier']].some((v) => String(v ?? '').toLowerCase().includes(q)))
-      .sort((a, b) => String(b['date']).localeCompare(String(a['date'])))
-      .map((s) => ({ id: s.id, number: String(s['number']), date: String(s['date']), customer: String(s['customerName'] ?? ''), cashier: String(s['cashier'] ?? ''),
-        payment: String(s['payment']), total: num(s['total']), paid: num(s['paid']), lines: (s['items'] as unknown[]).length, status: String(s['status'] ?? ''),
-        isReturn: !!s['returnOf'], returnOfNumber: String(s['returnOfNumber'] ?? '') }));
+    const allSales = can(c.user.role, 'sales.view');
+    const all = listRecords(env.db, 'sales').filter((s) => !s['deleted'] && !s['proforma']);
+    const branches = listRecords(env.db, 'branches');
+    const branchName = (id: unknown) => String(branches.find((b) => b.id === String(id || 'main'))?.['name'] ?? '—');
+    const branch = allSales ? (f.branch || 'all') : c.branchId;
+    const mine = (s: Rec) => (s['cashier'] === c.user.name || s['createdBy'] === c.user.name) && day(s['date']) === c.today;
+    const inScope = all.filter((s) => (allSales || mine(s)) && (branch === 'all' || String(s['branchId'] || 'main') === branch) && (!f.from || day(s['date']) >= f.from) && (!f.to || day(s['date']) <= f.to));
+    const uniq = (xs: unknown[]) => [...new Set(xs.filter(Boolean).map(String))].sort();
+    const options = {
+      cashier: uniq(inScope.map((s) => s['cashier'])),
+      payment: uniq(inScope.flatMap((s) => (isSplit(s) ? (s['payments'] as Rec[]).map((p) => p['method']) : [s['payment']]))),
+      customer: uniq(inScope.map((s) => s['customerName'])),
+    };
+    const ql = (f.q ?? '').trim().toLowerCase();
+    const items = (s: Rec) => ((s['items'] as Rec[]) ?? []);
+    const rows = inScope.filter((s) =>
+      (!ql || [s['number'], s['customerName'], s['cashier'], payLabel(s), s['type'], s['returnOfNumber'], (s['momo'] as Rec | undefined)?.['txid'], ...items(s).map((i) => i['name'])].map((v) => String(v ?? '')).join(' ').toLowerCase().includes(ql)) &&
+      (!f.cashier || s['cashier'] === f.cashier) && (!f.payment || paidWith(s, f.payment)) && (!f.customer || s['customerName'] === f.customer) &&
+      (!f.status || (f.status === 'edited' ? ((s['edits'] as unknown[]) ?? []).length > 0 : f.status === 'refunded' ? s['status'] === 'refunded' : s['status'] !== 'refunded')))
+      .sort((a, b) => String(b['date']).localeCompare(String(a['date'])));
+    // returns of part of a sale (negative) are counted in the total: it is net of them; refunded sales are not
+    const valid = rows.filter((s) => s['status'] !== 'refunded');
+    const customers = new Map(listRecords(env.db, 'customers').map((x) => [x.id, x]));
+    const mayRefund = can(c.user.role, 'sales.refund');
+    return {
+      allSales, multiBranch: branches.length > 1, branches: branches.map((b) => ({ id: b.id, name: String(b['name']) })), options,
+      count: valid.filter((s) => !s['returnOf']).length,
+      total: allSales ? valid.reduce((a, s) => a + num(s['total']), 0) : null,
+      rows: rows.map((s) => ({
+        id: s.id, number: String(s['number']), date: String(s['date']), type: String(s['type'] || 'retail'), branch: branchName(s['branchId']),
+        customer: String(s['customerName'] ?? ''), phone: String(customers.get(String(s['customerId']))?.['phone'] ?? ''), cashier: String(s['cashier'] ?? ''),
+        payment: String(payLabel(s)), momoRef: String((s['momo'] as Rec | undefined)?.['txid'] ?? ''), total: num(s['total']), paid: num(s['paid'] ?? s['total']),
+        items: items(s).length, status: String(s['status'] ?? ''), returnOfNumber: s['returnOf'] ? String(s['returnOfNumber'] ?? '') : null,
+        edits: ((s['edits'] as unknown[]) ?? []).length, canRefund: mayRefund && ops.refundable(env.db, s),
+      })),
+    };
   },
   sale(env: Env, id: string) {
-    ctxOf(env);
+    const c = ctxOf(env);
     const s = getRecord(env.db, 'sales', id);
     if (!s) return null;
-    const returns = listRecords(env.db, 'sales').filter((r) => r['returnOf'] === id).map((r) => ({ id: r.id, number: String(r['number']), total: num(r['total']), date: String(r['date']) }));
-    const left = s['returnOf'] ? [] : ops.returnableLines(env.db, id).map((l) => ({ line: l.line, name: String(l.item['name']), sold: l.sold, left: l.left, step: l.step, price: num(l.item['price']) }));
-    return { sale: s, returns, left, settings: settingsOf(env.db) };
+    const all = listRecords(env.db, 'sales');
+    const returns = all.filter((r) => r['returnOf'] === id && !r['deleted']).sort((a, b) => String(a['date']).localeCompare(String(b['date'])));
+    const set = settingsOf(env.db);
+    const me = c.user;
+    // the refund sheet's facts (RefundSheet.jsx): over the limit a manager approves, unless a manager refunds
+    const limit = ops.refundLimit(set);
+    const approvers = listRecords(env.db, 'users').filter((u) => u['active'] !== false && u.id !== me.id && ops.approverRole(env.db, String(u['role']))).map((u) => ({ id: u.id, name: String(u['name']) }));
+    const batchIds = new Set<string>();
+    for (const i of (s['items'] as Rec[]) ?? []) for (const a of [...((i['alloc'] as Rec[]) ?? []), ...(((i['kit'] as Rec)?.['components'] as Rec[]) ?? []).flatMap((x) => (x['alloc'] as Rec[]) ?? [])]) if (a['batchId']) batchIds.add(String(a['batchId']));
+    const batchNames = Object.fromEntries([...batchIds].map((b) => [b, String(getRecord(env.db, 'batches', b)?.['batch'] ?? 'batch')]));
+    return {
+      sale: s, returns, settings: set, batchNames,
+      canRefund: can(me.role, 'sales.refund') && ops.refundable(env.db, s),
+      closedDay: !!inClosedDay(s, closedSet(listRecords(env.db, 'dayCloses')), day),
+      approval: limit > 0 && !ops.approverRole(env.db, me.role.id) ? { limit, approvers } : null,
+    };
   },
 
   // ------------------------------------------------------------ people and money
@@ -434,7 +485,27 @@ export const api = {
   adjust: (env: Env, a: Parameters<typeof ops.adjustStock>[2]) => ops.adjustStock(env.db, ctxOf(env), a),
   count: (env: Env, counts: Parameters<typeof ops.postCount>[2], note?: string) => ops.postCount(env.db, ctxOf(env), counts, note),
   /** picks: [{ line, qty }] in the medicine's stock unit, as today's refund sheet sends them */
-  returnSale: (env: Env, saleId: string, picks: { line: number; qty: number }[], reason: string, approvedBy?: string) => ops.returnSale(env.db, ctxOf(env), saleId, picks, reason, approvedBy),
+  /**
+   * A refund or return (Sales.jsx doRefund / doReturn). Over the limit, someone who isn't a manager names a manager and
+   * types that manager's PIN or password, checked on this device as at sign-in (ManagerApproval.jsx).
+   */
+  async returnSale(env: Env, saleId: string, picks: { line: number; qty: number }[] | null, reason: string, approval?: { userId: string; secret: string }) {
+    const c = ctxOf(env);
+    let by: string | undefined;
+    if (approval) {
+      const u = getRecord(env.db, 'users', approval.userId);
+      const name = String(u?.['name'] ?? 'that manager');
+      if (!u || u['active'] === false || u.id === c.user.id || !ops.approverRole(env.db, String(u['role']))) throw new ops.Refused('Choose the manager and enter their PIN or password.');
+      const tenant = tenantOf(env), at = Date.parse(env.now());
+      const ok = async () => {
+        if (/^\d{4,8}$/.test(approval.secret) && hasPin(env.db, tenant, u.id)) { try { await unlockWithPin(env.db, tenant, u.id, approval.secret, at); return true; } catch { /* then the password */ } }
+        try { await unlockWithPassword(env.db, tenant, u.id, approval.secret, at); return true; } catch { return false; }
+      };
+      if (!(await ok())) throw new ops.Refused(`That PIN or password is not right for ${name}.`);
+      by = name;
+    }
+    return ops.returnSale(env.db, c, saleId, picks, reason, by);
+  },
   previewReturn: (env: Env, saleId: string, picks: { line: number; qty: number }[]) => ops.previewReturn(env.db, ctxOf(env), saleId, picks),
   openShift: (env: Env, float: Minor) => ops.openShift(env.db, ctxOf(env), float),
   closeShift: (env: Env, counted: Minor, note?: string) => ops.closeShift(env.db, ctxOf(env), counted, note),

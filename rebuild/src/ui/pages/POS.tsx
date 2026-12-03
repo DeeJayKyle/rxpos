@@ -14,9 +14,9 @@ import { genericKey } from '../../rules/druglabel.js';
 import { safetyCheck } from '../../rules/clinical.js';
 import { overLimit } from '../../rules/credit.js';
 import { breakdownLabel, receiptVatRows, lineMark } from '../../rules/tax.js';
-import { maxRedeem, checkVoucher } from '../../rules/loyalty.js';
+import { maxRedeem, checkVoucher, rewardLines, pointsLine } from '../../rules/loyalty.js';
 import { slipCode, asSlipCode } from '../../rules/drafts.js';
-import { SPLIT, payLabel } from '../../rules/tenders.js';
+import { SPLIT, isSplit } from '../../rules/tenders.js';
 import { round } from '../../rules/money.js';
 import { priceSale } from '../../data/pricing.ts';
 import { packPrice, startPack, soldLoose } from '../../rules/packs.js';
@@ -808,33 +808,56 @@ export function ReceiptDialog({ id, onClose }: { id: string; onClose: () => void
 }
 
 type Rec = Record<string, unknown>;
-export function Receipt({ sale, settings }: { sale: Rec; settings: Rec }) {
+/** The till receipt (src/pages/Sales.jsx Receipt): the same lines, totals, payment, returns and refund notes as today */
+export function Receipt({ sale, settings, returns = [] }: { sale: Rec; settings: Rec; returns?: readonly Rec[] }) {
   const fmt = useMoney();
   const items = (sale['items'] as { name: string; qty: number; price: number; directions?: Directions; pack?: { name: string; size: number; count: number; price: number }; kit?: unknown; alloc?: { batch?: string; expiry?: string }[] }[]) ?? [];
   const n = (k: string) => Number(sale[k]) || 0;
   const isProforma = !!sale['proforma'] || String(sale['number']).startsWith('PF');
+  // step 22: what the client still owes (an insurer's share is billed to the insurer), shown even after a refund
+  const ins = sale['insurance'] as Rec | undefined;
+  const billed = ins ? Math.max(0, Number(ins['share']) || 0) : 0;
+  const paid = Number(sale['paid'] ?? sale['total']) || 0;
+  const unpaid = n('total') - paid - billed;
+  const ret = !!sale['returnOf'];
+  const split = isSplit(sale) as boolean;
+  const pays = split ? (sale['payments'] as { method: string; amount: number; type?: string }[]) : [];
+  const momo = sale['momo'] as Rec | undefined;
   return (
     <div className="receipt" id="receipt">
-      <div className="c"><b>{String(settings['name'] ?? '')}</b><br />{String(settings['address'] ?? '')}<br />{String(settings['phone'] ?? '')}</div>
+      <div className="c"><b>{String(settings['name'] ?? '')}</b>{!!settings['address'] && <><br />{String(settings['address'])}</>}{!!settings['phone'] && <><br />Tel: {String(settings['phone'])}</>}{!!settings['tin'] && <><br />TIN: {String(settings['tin'])}</>}</div>
       {isProforma && <div className="c tag">PROFORMA INVOICE</div>}
+      {!!sale['training'] && <div className="c tag">TRAINING – NOT A SALE</div>}
       {!!sale['returnOf'] && <div className="c tag">RETURN · CREDIT NOTE<br />Return of {String(sale['returnOfNumber'])}</div>}
       <div className="row between"><span>{String(sale['number'])}</span><span>{dateTimeText(String(sale['date']))}</span></div>
-      <div>{isProforma ? 'Prepared by' : 'Served by'} {String(sale['cashier'] ?? sale['createdBy'])}{sale['customerName'] ? ` · ${String(sale['customerName'])}` : ''}</div>
+      <div>{isProforma ? 'Prepared by' : 'Served by'}: {String(sale['cashier'] ?? sale['createdBy'])}</div>
+      {!!sale['customerName'] && sale['customerName'] !== 'Walk-in Customer' && <div>Customer: {String(sale['customerName'])}</div>}
       <hr />
       {items.map((i, k) => (
         <div key={k} className="ln"><span>{i.name}{lineMark(sale, i) ? ` (${String(lineMark(sale, i))})` : ''}</span><span className="row between"><span>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${q(i.qty)} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0]!.batch ? ` · B/N ${i.alloc[0]!.batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}{i.kit ? <><br /><small className="receipt-kit">KIT · {String(kitContents(i))}</small></> : null}{i.directions ? <><br /><small className="receipt-dir">{[i.directions.dose, i.directions.freq, i.directions.days && `for ${i.directions.days} days`].filter(Boolean).join(' ')}{i.directions.notes?.length ? ` · ${i.directions.notes.join(', ')}` : ''}</small></> : null}</span><span>{fmt(i.qty * i.price)}</span></span></div>
       ))}
       <hr />
       <div className="row between"><span>Subtotal</span><span>{fmt(n('subtotal'))}</span></div>
-      {!!n('discount') && <div className="row between"><span>Discount</span><span>−{fmt(Math.abs(n('discount')))}</span></div>}
+      {n('discount') > 0 && <div className="row between"><span>Discount</span><span>-{fmt(n('discount'))}</span></div>}
+      {(rewardLines(sale) as [string, number][]).map(([l, v]) => <div key={l} className="row between"><span>{l}</span><span>-{fmt(v)}</span></div>)}
       {(receiptVatRows(sale, (v: number) => fmt(v)) as [string, string][]).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
-      <div className="row between tot"><span>Total</span><span>{fmt(n('total'), true)}</span></div>
+      <div className="row between tot"><span>TOTAL</span><span>{fmt(n('total'))}</span></div>
       {!isProforma && <>
-      {!!sale['insurance'] && <div className="row between"><span>{String((sale['insurance'] as Rec)['insurer'])} ({String((sale['insurance'] as Rec)['memberNo'])})</span><span>{fmt(Number((sale['insurance'] as Rec)['share']) || 0)}</span></div>}
-      <div className="row between"><span>{sale['returnOf'] ? 'Paid back' : 'Paid'} ({payLabel(sale) as string})</span><span>{fmt(Math.abs(n('paid')))}</span></div>
-      {Array.isArray(sale['payments']) && (sale['payments'] as { method: string; amount: number }[]).map((p, k) => <div key={k} className="row between small"><span>· {p.method}</span><span>{fmt(p.amount)}</span></div>)}
-      {(sale['payment'] === 'Cash' || Array.isArray(sale['payments'])) && n('tendered') > n('paid') && <div className="row between"><span>Cash given · change</span><span>{fmt(n('tendered'))} · {fmt(n('tendered') - n('paid'))}</span></div>}
-      {n('total') - n('paid') > 0 && <div className="row between"><span>On account</span><span>{fmt(n('total') - n('paid'))}</span></div>}
+      {!!pointsLine(sale) && <div className="row between"><span>{String(pointsLine(sale))}</span></div>}
+      {ret && (split ? pays : [{ method: String(sale['payment']), amount: Number(sale['paid'] ?? sale['total']) || 0, type: '' }]).filter((p) => p.amount && p.type !== 'credit').map((p, k) => <div key={k} className="row between"><span>Paid back ({p.method})</span><span>{fmt(-p.amount)}</span></div>)}
+      {ret && unpaid < -0.005 && <div className="row between"><span>Taken off the balance on credit</span><span>{fmt(-unpaid)}</span></div>}
+      {!ret && split && pays.map((p, k) => <div key={k} className="row between"><span>{p.type === 'credit' ? 'On credit' : `Paid (${p.method})`}</span><span>{fmt(p.amount)}</span></div>)}
+      {!ret && split && n('tendered') > n('paid') && <div className="row between"><span>Change</span><span>{fmt(n('tendered') - n('paid'))}</span></div>}
+      {!ret && !split && <div className="row between"><span>Paid ({String(sale['payment'])})</span><span>{fmt(sale['payment'] === 'Cash' ? n('tendered') : paid)}</span></div>}
+      {!ret && !split && sale['payment'] === 'Cash' && n('tendered') > paid && <div className="row between"><span>Change</span><span>{fmt(n('tendered') - paid)}</span></div>}
+      {!!ins && <div className="row between"><span>{String(ins['insurer'])} ({String(ins['scheme'] ?? '')})</span><span>{fmt(billed)}</span></div>}
+      {!!ins && <div className="small">Member no. {String(ins['memberNo'] ?? '')}</div>}
+      {!split && unpaid > 0.005 && <div className="row between"><span>Balance on credit</span><span>{fmt(unpaid)}</span></div>}
+      {!ret && returns.map((r) => <div key={String(r.id)} className="row between small"><span>Returned {String(r['number'])}{r['date'] ? ` · ${dateText(String(r['date']))}` : ''}</span><span>{fmt(Number(r['total']) || 0)}</span></div>)}
+      {!!momo?.['txid'] && <div className="row between"><span>{momo['provider'] === 'airtel' ? 'Airtel' : 'MoMo'} Ref</span><span>{String(momo['txid'])}</span></div>}
+      {!!momo && <div className="small muted">{momo['confirmed'] ? 'Payment confirmed by the mobile network' : momo['manual'] ? 'Payment recorded by staff (transaction ID from the customer; not confirmed by the network)' : ''}</div>}
+      {sale['status'] === 'refunded' && <div className="c tag">REFUNDED</div>}
+      {sale['status'] === 'refunded' && !!(sale['refundedAt'] || sale['refundReason']) && <div className="c small muted no-print">{[sale['refundedAt'] && `On ${dateTimeText(String(sale['refundedAt']))}`, sale['refundedBy'] && `by ${String(sale['refundedBy'])}`, sale['refundReason']].filter(Boolean).map(String).join(' · ')}</div>}
       </>}
       <hr />
       <div className="c small">{isProforma ? 'Prices valid for 7 days.' : String(settings['receiptFooter'] ?? '')}</div>

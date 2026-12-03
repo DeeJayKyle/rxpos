@@ -8,7 +8,7 @@ import { browserGuard, deviceKey, type KeyGuard } from '../data/devicekey.ts';
 import { makeCodec, useCodec } from '../data/seal.ts';
 import type { Sql } from '../data/sql.ts';
 import { api, COMMANDS, type Env, type Method } from './api.ts';
-import { DEMO_NOW, DEMO_TODAY, DEMO_STAFF, isDemo, seedDemo } from './demo.ts';
+import { DEMO_NOW, DEMO_TODAY, DEMO_STAFF, isDemo, seedDemo, seedDemoApprovals } from './demo.ts';
 import type { GuardAnswer, Request, Reply } from './protocol.ts';
 
 // the platform's key guard: Windows protects the key through the screen's side (DPAPI); elsewhere a browser key
@@ -47,6 +47,7 @@ async function boot(mode: 'demo' | 'training'): Promise<{ durable: boolean; demo
   // every record is sealed with this device's key before anything is read or written
   useCodec(db, makeCodec(await deviceKey(db, await guard())));
   if (!isDemo(db)) seedDemo(db);
+  await seedDemoApprovals(db, Date.parse(DEMO_NOW));
   // the demo runs on its own fixed day; time moves on a second per action so the order of events is kept
   let tick = 0;
   const now = () => new Date(Date.parse(DEMO_NOW) + (tick++) * 1000).toISOString();
