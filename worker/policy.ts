@@ -18,7 +18,7 @@ import { isUseOnly, voucherView, type Voucher } from '../src/loyalty.ts';
 const SELL = ['pos.sell', 'pos.wholesale'];
 
 /** table → permissions for creating/updating (`write`) and deleting (`delete`); any one of the list is enough */
-export const TABLE_RULES = {
+export const TABLE_RULES: Record<string, any> = {
   // roles review (30 Nov 2026): a change to a medicine's cost or selling prices is checked again by priceChangeNeed
   products: { write: ['medicines.manage', 'prices.edit', 'costs.edit', 'stock.receive', 'inventory.edit', 'purchases.edit'], delete: ['medicines.manage'] },
   formulations: { write: ['medicines.manage'], delete: ['medicines.manage'] },
@@ -51,7 +51,7 @@ export const TABLE_RULES = {
 };
 
 /** Stock movement type → who may record it. Any other type needs stock.adjust. */
-export const MOVEMENT_RULES = {
+export const MOVEMENT_RULES: Record<string, any> = {
   Sale: SELL,
   'Sale edit': ['sales.edit'],
   Refund: ['sales.refund'],
@@ -69,12 +69,12 @@ export const MOVEMENT_RULES = {
 };
 
 /** Tables whose decision depends on the stored record: worker/index.ts fetches it only for these */
-export const NEEDS_OLD = new Set(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters']);
+export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters']);
 
 // 2026-11 audit: every table the apps sync (src/store.tsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was
 // stored and sent to every device before). The pharmacy key (owner console, import tools) is not limited by this.
-export const KNOWN_TABLES = new Set([
+export const KNOWN_TABLES = new Set<any>([
   'products', 'formulations', 'customers', 'suppliers', 'sales', 'proformas', 'purchases', 'movements',
   'prescriptions', 'expenses', 'expenseCategories', 'banks', 'bankTx', 'loans', 'payments', 'users',
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
@@ -99,13 +99,13 @@ export const READ_GROUPS = [
   { code: 'a', tables: ['audit'], perms: ['audit'] },
 ];
 /** Tables that only some roles receive */
-export const RESTRICTED_TABLES = new Set(READ_GROUPS.flatMap((g) => g.tables));
+export const RESTRICTED_TABLES = new Set<any>(READ_GROUPS.flatMap((g) => g.tables));
 
 /**
  * What this person may receive. perms: Set of the role's permissions, or 'all' (administrator / pharmacy key).
  * → { key, hidden: Set<table> }. key is 'all' when nothing is hidden (as before), else the hidden groups' codes.
  */
-export function readView(perms: string | Set<any>) {
+export function readView(perms: any) {
   let codes = '';
   if (perms !== 'all') for (const g of READ_GROUPS) if (!g.perms.some((p) => perms.has(p))) codes += g.code;
   return viewOfCodes(codes);
@@ -113,7 +113,7 @@ export function readView(perms: string | Set<any>) {
 /** The view that hides these groups (a key from readView, or a string of group codes) */
 export function viewOfCodes(codes: string) {
   const c = codes === 'all' ? '' : String(codes || '');
-  const hidden = new Set();
+  const hidden = new Set<any>();
   let key = '';
   for (const g of READ_GROUPS) if (c.includes(g.code)) { key += g.code; for (const t of g.tables) hidden.add(t); }
   return { key: key || 'all', hidden };
@@ -132,17 +132,17 @@ export function moneyView(s: any) {
   return JSON.stringify([
     num(s?.subtotal), num(s?.discount), num(s?.tax), num(s?.total), num(s?.paid), String(s?.payment ?? ''),
     String(s?.customerId ?? ''), String(s?.type ?? ''), String(s?.branchId ?? ''),
-    (Array.isArray(s?.items) ? s.items : []).map((i) => [String(i?.id ?? ''), num(i?.qty), num(i?.price)]),
+    (Array.isArray(s?.items) ? s.items : []).map((i: any) => [String(i?.id ?? ''), num(i?.qty), num(i?.price)]),
     // step 22: who is billed what (only on insured sales, so the view of every other sale is as it was)
     ...(s?.insurance ? [[String(s.insurance.insurerId ?? ''), num(s.insurance.share)]] : []),
     // Nov 2026: a split sale's tenders, and what a return gives back (only on those, so every other view is as it was)
-    ...(Array.isArray(s?.payments) && s.payments.length ? [s.payments.map((p) => [String(p?.method ?? ''), num(p?.amount), String(p?.bankId ?? '')])] : []),
+    ...(Array.isArray(s?.payments) && s.payments.length ? [s.payments.map((p: any) => [String(p?.method ?? ''), num(p?.amount), String(p?.bankId ?? '')])] : []),
     ...(s?.returnOf ? [['return', String(s.returnOf)]] : []),
     // 2026-11-29: loyalty points and a voucher taken off the sale (src/loyalty.ts), and the points it earned
     ...(s?.rewards || s?.pointsEarned ? [['rewards', num(s?.rewards?.points), num(s?.rewards?.pointsValue), String(s?.rewards?.voucherId ?? ''), num(s?.rewards?.voucherValue), num(s?.pointsEarned)]] : []),
     // VAT per item (src/tax.ts): each line's VAT category and the rate (only on sales made with it, so older ones keep
     // the view they had)
-    ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i) => String(i?.taxCategory ?? ''))]] : []),
+    ...(Array.isArray(s?.taxBreakdown) ? [[num(s.taxRate), (Array.isArray(s?.items) ? s.items : []).map((i: any) => String(i?.taxCategory ?? ''))]] : []),
   ]);
 }
 // 2026-11 audit: the money view alone let anyone who sells move a sale to another day or shift, renumber it or put
@@ -159,13 +159,13 @@ const unchanged = (old: any, rec: any) => !!old && !!rec && identityView(old) ==
 
 /** Selling a quotation: the till sets status "Converted" and the receipt number; nothing else may change */
 const pfView = (p: any) => JSON.stringify([num(p?.subtotal), num(p?.discount), num(p?.tax), num(p?.total), s(p?.customerId), s(p?.type), s(p?.number), s(p?.date),
-  (Array.isArray(p?.items) ? p.items : []).map((i) => [s(i?.id), num(i?.qty), num(i?.price)])]);
+  (Array.isArray(p?.items) ? p.items : []).map((i: any) => [s(i?.id), num(i?.qty), num(i?.price)])]);
 export const isConversionOnly = (old: any, rec: any) => !!old && !!rec && rec.status === 'Converted' && pfView(old) === pfView(rec);
 
 // 2026-11 audit: stock changes a sale or a refund makes. A "Sale" movement takes stock out (negative quantity), a
 // "Refund" puts it back (positive), in both apps (src/pages/POS.tsx, Sales.jsx; rxpos_flutter cart.dart, refund.dart).
 // Anything else under those types was a way for anyone who sells to add or remove stock with no sale behind it.
-const SIGN = { Sale: -1, Refund: 1 };
+const SIGN: Record<string, any> = { Sale: -1, Refund: 1 };
 export const movementSignOk = (rec: any) => !SIGN[rec?.type] || Math.sign(Number(rec?.qty) || 0) === SIGN[rec.type];
 
 /** A temperature reading's facts: two records with the same view are the same reading */
@@ -257,7 +257,7 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
 
 // 2026-11-17 audit: direct chats ("dm:<uid>:<uid>") were sent to every staff device and only the apps hid them. A row
 // of a chat table in a direct conversation now reaches its two participants only (the pharmacy key sees everything).
-const DM_TABLES = new Set(['messages', 'chatReads', 'chatPins', 'chatMarks']);
+const DM_TABLES = new Set<any>(['messages', 'chatReads', 'chatPins', 'chatMarks']);
 export function dmHidden(t: string, recText: any, uid: string) {
   if (!uid) return false;
   // 2026-11-26: a person's own table layouts (prefs "u:<uid>", src/layoutsync.tsx) reach that person only
@@ -278,10 +278,10 @@ export const prefsRefused = (ch: any, uid: string) => ch.t === 'prefs' && (Strin
 // receive or edit deliveries, or a change of the unit of issue (which divides cost and prices) for whoever may adjust
 // stock. A kit's cost follows its contents, so whoever may build kits may change it.
 /** Movement types that explain a cost or price change in the same push → who may make it */
-export const EXPLAINS_PRICES = { Purchase: ['stock.receive', 'purchases.edit'], 'Purchase edit': ['stock.receive', 'purchases.edit'], 'Unit change': ['stock.adjust'] };
+export const EXPLAINS_PRICES: Record<string, any> = { Purchase: ['stock.receive', 'purchases.edit'], 'Purchase edit': ['stock.receive', 'purchases.edit'], 'Unit change': ['stock.adjust'] };
 /** The permissions a push's documents allow a cost or price change for: changes → Set */
 export function explainedBy(changes: any[]) {
-  const out = new Set();
+  const out = new Set<any>();
   for (const c of changes || []) {
     if (!c || c.deleted) continue;
     if (c.t === 'purchases') { out.add('stock.receive'); out.add('purchases.edit'); }
@@ -289,13 +289,13 @@ export function explainedBy(changes: any[]) {
   }
   return out;
 }
-const packPrices = (r: any) => JSON.stringify((Array.isArray(r?.packs) ? r.packs : []).map((k) => [s(k?.name), num(k?.price), num(k?.wholesale)]));
+const packPrices = (r: any) => JSON.stringify((Array.isArray(r?.packs) ? r.packs : []).map((k: any) => [s(k?.name), num(k?.price), num(k?.wholesale)]));
 /**
  * Does this change to a medicine or batch move its cost or selling prices without the right switch?
  * t: 'products' | 'batches' · before: the stored (or catalog) record · after: what it becomes · can(perm) →
  * boolean | Promise · explained: explainedBy(the push). → null when allowed, else the permission that was missing.
  */
-export async function priceChangeNeed(t: string, before: any, after: any, can: any, explained: Set<any> = new Set()) {
+export async function priceChangeNeed(t: string, before: any, after: any, can: any, explained: Set<any> = new Set<any>()) {
   if (!before || !after || (t !== 'products' && t !== 'batches')) return null;
   const costMoved = num(before.cost) !== num(after.cost);
   const priceMoved = t === 'products' && (num(before.price) !== num(after.price) || num(before.wholesale) !== num(after.wholesale) || packPrices(before) !== packPrices(after));

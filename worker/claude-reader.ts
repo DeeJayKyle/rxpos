@@ -52,7 +52,7 @@ export async function claudeRead(env: any, { prompt, image, text = '', maxTokens
   });
   if (res.stop_reason === 'refusal') throw new Error('Claude did not read this page');
   if (res.stop_reason === 'max_tokens') throw new Error('Claude\'s reading was cut off');
-  const out = (res.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+  const out = (res.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
   if (!out.trim()) throw new Error('Claude returned nothing');
   return out;
 }

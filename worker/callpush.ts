@@ -9,7 +9,7 @@
 const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const te = new TextEncoder();
-const b64url = (bytes: Iterable<number> | ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = (bytes: any) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64urlText = (s: string | undefined) => b64url(te.encode(s));
 
 /** The service account from the secret, or null when push isn't set up (or the secret isn't valid JSON) */
@@ -88,7 +88,7 @@ export async function pushRing(env: any, db: any, { tenant, to, callId, fromName
   if (!results?.length) return 0;
   const bearer = await accessToken(sa, fetchFn);
   let sent = 0;
-  await Promise.all(results.map(async ({ token }) => {
+  await Promise.all(results.map(async ({ token }: any) => {
     const r = await fetchFn(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
       method: 'POST', headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' }, body: JSON.stringify(callMessage(token, { callId, fromName })),
     }).catch(() => null);

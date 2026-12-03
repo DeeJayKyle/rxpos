@@ -6,7 +6,7 @@ import { sendAlert as mail } from './email.ts';
 const SITES = ['https://rxposug.com/', 'https://www.rxposug.com/'];
 const REMIND_MIN = 60; // while still broken, remind once an hour
 
-async function withTimeout(p: any, ms: number | undefined, what: string) {
+async function withTimeout(p: any, ms: any, what: string) {
   let timer;
   try { return await Promise.race([p, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${what}: no answer in ${ms / 1000} s`)), ms); })]); }
   finally { clearTimeout(timer); }
@@ -40,7 +40,7 @@ export async function uptimeCheck(env: any, { now = new Date(), test = false, sy
     catch (e: any) { problems.push(`Website ${u}: ${e.message}`); }
   }
 
-  let state = { down: false, since: null, lastOk: null, lastMail: null };
+  let state: Record<string, any> = { down: false, since: null, lastOk: null, lastMail: null };
   let to = env.ALERT_EMAIL || '';
   if (dbOk) {
     const { results } = await env.DB.prepare("SELECT k, v FROM owner_config WHERE k IN ('uptime', 'email')").all();
@@ -51,7 +51,8 @@ export async function uptimeCheck(env: any, { now = new Date(), test = false, sy
   }
   const iso = now.toISOString();
   const local = new Date(now.getTime() + 3 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') + ' (Uganda time)';
-  const mins = (t: string | number | Date | null) => (t ? Math.round((now - new Date(t)) / 60e3) : null);
+  // @ts-expect-error: a Date minus a Date is the milliseconds between them (plain JS)
+  const mins = (t: any): any => (t ? Math.round((now - new Date(t)) / 60e3) : null);
   let mailed = false;
 
   if (test) {

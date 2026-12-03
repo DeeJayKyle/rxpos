@@ -24,7 +24,7 @@ function expectedUnitPrice(p: any, item: any, wholesale: boolean | undefined, pr
   if (isKit(p)) return products ? kitExpectedPrice(p, products, wholesale) : 0;
   const unit = wholesale ? num(p.wholesale) || num(p.price) : num(p.price);
   if (!item.pack?.name) return unit;
-  const k = (p.packs || []).find((x) => x && x.name === item.pack.name && num(x.size) > 1);
+  const k = (p.packs || []).find((x: any) => x && x.name === item.pack.name && num(x.size) > 1);
   if (!k) return unit;
   return packPrice(k, unit, wholesale) / num(k.size);
 }
@@ -76,7 +76,7 @@ export async function saleFindings(sale: Sale | null | undefined, products: Map<
     const now = sale.payments.filter((p) => p?.type !== 'credit').reduce((a: number, p) => a + num(p?.amount), 0);
     const due = total - Math.max(0, num(sale.insurance?.share));
     if (sale.payments.some((p) => num(p?.amount) < 0) || Math.abs(parts - due) > 1 || Math.abs(now - paid) > 1)
-      out.push({ kind: 'paid', detail: `The payment parts (${sale.payments.map((p) => `${p?.method} ${money(p?.amount)}`).join(', ')}) don't match what was due (${money(due)}) and paid (${money(paid)})`, amount: Math.abs(parts - due) });
+      out.push({ kind: 'paid', detail: `The payment parts (${sale.payments.map((p: any) => `${p?.method} ${money(p?.amount)}`).join(', ')}) don't match what was due (${money(due)}) and paid (${money(paid)})`, amount: Math.abs(parts - due) });
   }
   // step 22: an insured sale: the insurer's share and what the patient paid can't come to more than the sale
   if (sale.insurance) {
@@ -97,7 +97,7 @@ export async function saleFindings(sale: Sale | null | undefined, products: Map<
   // is not re-checked for them, but only when it really is that quotation (2026-11 audit: any proformaId, even a made-up
   // one, used to switch these checks off). ctx.proforma: the stored or pushed proforma, null when the cloud has none,
   // undefined when the caller did not look.
-  const pf = sale.proformaId ? proformaVerdict(sale, ctx.proforma) : null;
+  const pf: any = sale.proformaId ? proformaVerdict(sale, ctx.proforma) : null;
   if (pf?.finding) out.push(pf.finding);
   if (!pf?.trusted) {
     // what the lines were sold below the medicine's list price (a price changed at the till), per line
@@ -125,7 +125,7 @@ export async function saleFindings(sale: Sale | null | undefined, products: Map<
   return out;
 }
 
-const lineKey = (items: any) => (Array.isArray(items) ? items : []).map((i) => [String(i?.id ?? ''), num(i?.qty), Math.round(num(i?.price) * 100)]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
+const lineKey = (items: any) => (Array.isArray(items) ? items : []).map((i) => [String(i?.id ?? ''), num(i?.qty), Math.round(num(i?.price) * 100)]).sort((a: any, b: any) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] - b[1]));
 /**
  * Is this sale the quotation it names? → { trusted, finding? }. Trusted when the proforma exists, was not already sold
  * as another receipt, and the sale has its lines at its prices with no more discount than it gave.
@@ -149,10 +149,10 @@ export function proformaVerdict(sale: any, pf: any) {
  */
 export function stockFindings(ref: any, moves: any[], sale: any) {
   const out = [];
-  const units = (list: any) => { const m = new Map(); for (const x of list) m.set(String(x.productId ?? x.id ?? ''), (m.get(String(x.productId ?? x.id ?? '')) || 0) + Math.abs(num(x.qty))); return m; };
+  const units = (list: any) => { const m = new Map<any, any>(); for (const x of list) m.set(String(x.productId ?? x.id ?? ''), (m.get(String(x.productId ?? x.id ?? '')) || 0) + Math.abs(num(x.qty))); return m; };
   if (!sale) return [{ kind: 'stock', detail: `Stock was ${moves.some((x) => x.type === 'Refund') ? 'returned' : 'taken'} for receipt ${ref}, which the cloud doesn't have`, amount: 0 }];
   // a kit line's stock is its components' (src/kits.ts unitsUsed)
-  const sold = units((Array.isArray(sale.items) ? sale.items : []).flatMap(unitsUsed).map(([id, qty]) => ({ id, qty })));
+  const sold = units((Array.isArray(sale.items) ? sale.items : []).flatMap(unitsUsed).map(([id, qty]: any) => ({ id, qty })));
   const refund = moves.filter((x) => x.type === 'Refund');
   if (refund.length && sale.status !== 'refunded' && !sale.returnOf) out.push({ kind: 'stock', detail: `Stock was returned for ${ref}, but that sale is not refunded`, amount: 0 });
   for (const [type, list] of [['Sale', moves.filter((x) => x.type === 'Sale')], ['Refund', refund]]) {
@@ -178,10 +178,10 @@ export function fingerprint(s: string) {
  * the pharmacy's calendar day. → [{ kind, detail, amount, move?, branchId, day, step? }]. Nothing is refused: the change
  * is the pharmacy's record of its shelf; the owner sees what is worth a look.
  */
-export async function stockLossFindings(moves: any[], { costOf, settings, dayBefore, dayOf, names = new Map() }: any) {
+export async function stockLossFindings(moves: any[], { costOf, settings, dayBefore, dayOf, names = new Map<any, any>() }: any) {
   const line = lossLimit(settings), dayLimit = lossDayLimit(settings);
   const out = [];
-  const perDay = new Map();
+  const perDay = new Map<any, any>();
   for (const m0 of moves) {
     const m = Number.isFinite(Date.parse(m0.date)) ? m0 : { ...m0, date: new Date().toISOString() }; // an undated change counts today
     if (!CORRECTION_TYPES.has(m.type) || !(num(m.qty) < 0)) continue;

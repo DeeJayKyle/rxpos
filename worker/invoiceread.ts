@@ -16,11 +16,11 @@ export const num = (v: unknown) => {
 const text = (v: any, max: number | undefined) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const norm = (s: any) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const words = (s: any) => String(s || '').toLowerCase().match(/[a-z]{3,}|\d+(\.\d+)?/g) || [];
-const similar = (a: any, b: any) => { const w = words(a), h = new Set(words(b)); return w.length ? w.filter((x) => h.has(x)).length / w.length : 0; };
+const similar = (a: any, b: any) => { const w = words(a), h = new Set<any>(words(b)); return w.length ? w.filter((x) => h.has(x)).length / w.length : 0; };
 
 /** The model's JSON → { supplier, invoiceNo, date, total, items } with tidy lines */
 export function clean(parsed: any) {
-  const items = (Array.isArray(parsed?.items) ? parsed.items : []).filter((x) => x && text(x.name, 120)).slice(0, 80).map((x) => ({
+  const items = (Array.isArray(parsed?.items) ? parsed.items : []).filter((x: any) => x && text(x.name, 120)).slice(0, 80).map((x: any) => ({
     name: text(x.name, 120), batch: text(x.batch, 40).toUpperCase().replace(/\s+/g, ''), expiry: normDate(text(x.expiry, 20)) || text(x.expiry, 20), expiryWritten: text(x.expiry, 20),
     qty: num(x.qty), unitCost: num(x.unitCost), lineTotal: num(x.lineTotal),
     unclear: !!x.unclear, note: text(x.note, 120),
@@ -49,11 +49,11 @@ export function arithmetic(items: any[]) {
 
 /** Two independent readings of one page → one reading; fields the readings disagree on are flagged with the other value */
 export function reconcile(a: any, b: any) {
-  if (!b || !b.items?.length) return { ...a, items: a.items.map((it) => ({ ...it, check: it.unclear ? ['name'] : [], readings: 1 })), readings: 1 };
-  const used = new Set();
-  const items = a.items.map((x) => {
+  if (!b || !b.items?.length) return { ...a, items: a.items.map((it: any) => ({ ...it, check: it.unclear ? ['name'] : [], readings: 1 })), readings: 1 };
+  const used = new Set<any>();
+  const items = a.items.map((x: any) => {
     let best = -1, score = 0;
-    b.items.forEach((y, k: unknown) => { if (used.has(k)) return; const s = Math.max(similar(x.name, y.name), similar(y.name, x.name)); if (s > score) { score = s; best = k; } });
+    b.items.forEach((y: any, k: any) => { if (used.has(k)) return; const s = Math.max(similar(x.name, y.name), similar(y.name, x.name)); if (s > score) { score = s; best = k; } });
     if (best < 0 || score < 0.5) return { ...x, check: ['name', 'qty', 'unitCost'], why: ['only one reading found this line'], readings: 1 };
     used.add(best);
     const y = b.items[best], check = [], alt: Record<string, any> = {};

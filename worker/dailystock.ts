@@ -14,8 +14,8 @@ import { unitScaleAt, UNIT_CHANGE } from '../src/packs.ts';
 const EAT = 3 * 3600e3; // Uganda is UTC+3 all year
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat']; // as the pharmacy's sheet writes them
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const PURCHASE = new Set(['Purchase', 'Purchase edit', 'Supplier return']);
-const SOLD = new Set(['Sale', 'Sale edit', 'Refund']);
+const PURCHASE = new Set<any>(['Purchase', 'Purchase edit', 'Supplier return']);
+const SOLD = new Set<any>(['Sale', 'Sale edit', 'Refund']);
 
 /** The local (Uganda) day of an ISO time or a plain YYYY-MM-DD date */
 // 2026-11-17 audit: a record with no date (or one that isn't a date) is '' (before every day) instead of throwing, which
@@ -32,7 +32,7 @@ export function dayLabel(day: string) {
 /** Cost of a medicine the pharmacy never changed: the built-in catalog's, worked out as the app does (store.jsx baseProduct) */
 export function catalogCost(id: string) {
   const m = /^cat-(\d+)$/.exec(id || '');
-  const row = m && catalog.rows[Number(m[1]) - 1];
+  const row: any = m && catalog.rows[Number(m[1]) - 1];
   if (!row) return 0;
   const [, , , price, wholesale, cost] = row;
   return cost || Math.round((wholesale || price) * 0.8);
@@ -42,17 +42,17 @@ export function catalogCost(id: string) {
  * Pure (also used by the tests): rows from `from` to `to` (YYYY-MM-DD, Uganda days) out of the pharmacy's movements,
  * batches, products (only stored ones are needed), sales and expenses of those days.
  */
-export function dailyStock({ movements, batches, products, sales, expenses, from, to }) {
-  const P = new Map(products.map((p) => [p.id, p]));
-  const B = new Map(batches.map((b) => [b.id, b]));
-  const productCost = (id: unknown) => (P.has(id) ? Number(P.get(id).cost) || 0 : catalogCost(id));
+export function dailyStock({ movements, batches, products, sales, expenses, from, to }: any) {
+  const P = new Map<any, any>(products.map((p: any) => [p.id, p]));
+  const B = new Map<any, any>(batches.map((b: any) => [b.id, b]));
+  const productCost = (id: any) => (P.has(id) ? Number(P.get(id).cost) || 0 : catalogCost(id));
   // one lot per batch (or a medicine's stock from before batches), with its cost and expiry
-  const lots = new Map();
+  const lots = new Map<any, any>();
   const lotOf = (m: any) => {
     const k = (m.branchId || 'main') + '|' + (m.batchId || 'lb-' + m.productId);
     let l = lots.get(k);
     if (!l) {
-      const b = m.batchId ? B.get(m.batchId) : null;
+      const b: any = m.batchId ? B.get(m.batchId) : null;
       const gone = m.batchId ? !b : false; // the app shows no batch for it, so it is in no total
       l = { qty: 0, cost: productCost(m.productId) || (b && Number(b.cost)) || 0, expiry: (b ? b.expiry : P.get(m.productId)?.expiry) || '', gone };
       lots.set(k, l);
@@ -66,14 +66,14 @@ export function dailyStock({ movements, batches, products, sales, expenses, from
   };
   // a medicine whose unit of issue changed (src/packs.ts): its earlier movements count in today's unit, valued at today's
   // cost, and the Unit change movements themselves are then already counted (stock value is unchanged by them)
-  const moves = movements.filter((m) => m.type !== UNIT_CHANGE).map((m) => { const f = unitScaleAt(P.get(m.productId), m.date); return { ...m, qty: f === 1 ? m.qty : (Number(m.qty) || 0) * f, day: localDay(m.date) }; }).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const moves = movements.filter((m: any) => m.type !== UNIT_CHANGE).map((m: any) => { const f = unitScaleAt(P.get(m.productId), m.date); return { ...m, qty: f === 1 ? m.qty : (Number(m.qty) || 0) * f, day: localDay(m.date) }; }).sort((a: any, b: any) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   let i = 0;
   const apply = (until: string | number) => { while (i < moves.length && moves[i].day <= until) { const m = moves[i++]; lotOf(m).qty += Number(m.qty) || 0; } };
   // stock before the first day
   const before = new Date(Date.parse(from + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
   apply(before);
   let opening = valueAt(before);
-  const salesBy = new Map(), expBy = new Map();
+  const salesBy = new Map<any, any>(), expBy = new Map<any, any>();
   // a sale counts on its own day; a refund takes its money off the day of the refund (Nov 2026), the same day its
   // Refund movement puts the stock back, so each day's Profit matches its Cost of stock sold
   for (const s of sales) {
@@ -114,6 +114,6 @@ export async function dailyStockFor(db: any, tenant: any, { days = 62, today = l
   // the period's sales, and earlier sales refunded in the period (their refund lands on a day of the sheet)
   const sales = db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND (json_extract(rec, '$.date') >= ?2 OR json_extract(rec, '$.refundedAt') >= ?2)").bind(tenant, startIso).all();
   const [mv, bt, pr, sl, ex] = await Promise.all([all('movements'), all('batches'), all('products'), sales, since('expenses', 'date', from)]);
-  const parse = (r: any) => (r.results || []).map((x) => { try { return JSON.parse(x.rec); } catch { return null; } }).filter(Boolean);
+  const parse = (r: any) => (r.results || []).map((x: any) => { try { return JSON.parse(x.rec); } catch { return null; } }).filter(Boolean);
   return dailyStock({ movements: parse(mv), batches: parse(bt), products: parse(pr), sales: parse(sl), expenses: parse(ex), from, to: today });
 }

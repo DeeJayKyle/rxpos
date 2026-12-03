@@ -81,7 +81,7 @@ export const markUsed = (env: any, tenant: any, uid: any, step: number) => env.D
  *   POST /api/2fa/reset {uid}  → { ok }                         administrators: a staff member lost their phone
  * The person's user record carries `twoFactor: true/false` so devices know a code is needed (no secret in it).
  */
-export async function twoStepRoutes(env: any, req: RequestInit | undefined, path: string, body: any, who: any, { json, roleCan, existingRec, serverWriteMany, audit }: any) {
+export async function twoStepRoutes(env: any, req: any, path: string, body: any, who: any, { json, roleCan, existingRec, serverWriteMany, audit }: any) {
   if (!who.uid) return json({ error: 'Sign in with your own account to use two-step sign-in' }, 403);
   const db = env.DB, tenant = who.tenant;
   const flag = async (uid: string, on: boolean) => {
@@ -126,7 +126,7 @@ export async function twoStepRoutes(env: any, req: RequestInit | undefined, path
   }
   if (path === '/api/2fa/users' || path === '/api/2fa/reset') {
     if (!(await roleCan(env, tenant, who.role, 'users.manage'))) return json({ error: 'Only administrators' }, 403);
-    if (path === '/api/2fa/users') return json({ enabled: (await db.prepare('SELECT uid FROM twofa WHERE tenant = ?1 AND enabled = 1').bind(tenant).all()).results.map((r) => r.uid) });
+    if (path === '/api/2fa/users') return json({ enabled: (await db.prepare('SELECT uid FROM twofa WHERE tenant = ?1 AND enabled = 1').bind(tenant).all()).results.map((r: any) => r.uid) });
     if (req.method !== 'POST' || !body?.uid) return json({ error: 'Bad request' }, 400);
     const uid = String(body.uid);
     const target = await existingRec(db, tenant, 'users', uid);

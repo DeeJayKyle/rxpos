@@ -92,11 +92,11 @@ export async function snapshotChunk(env: any, body: any, who: any, { json, epoch
 export async function pruneSnapshots(env: any, epochOf: any) {
   if (!env.APPS) return 0;
   const epoch = await epochOf(env.DB);
-  const keep = new Set([0, 1, 2].map((d) => new Date(Date.now() - (3 + d) * 864e5).toISOString().slice(0, 10)).concat(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)));
+  const keep = new Set<any>([0, 1, 2].map((d) => new Date(Date.now() - (3 + d) * 864e5).toISOString().slice(0, 10)).concat(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)));
   let cursor, removed = 0;
   do {
-    const page = await env.APPS.list({ prefix: 'snapshots/', cursor, limit: 1000 });
-    const gone = page.objects.map((o) => o.key).filter((k) => {
+    const page: any = await env.APPS.list({ prefix: 'snapshots/', cursor, limit: 1000 });
+    const gone = page.objects.map((o: any) => o.key).filter((k: any) => {
       const [, , ep, file] = k.split('/');
       const day = (file || '').split('-').slice(1, 4).join('-');
       return ep !== String(epoch) || (!file.startsWith('all-') && !keep.has(day));

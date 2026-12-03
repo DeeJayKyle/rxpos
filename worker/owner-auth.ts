@@ -9,7 +9,7 @@
 import { verify, hashNew, upgrade, FLOOR } from './passwords.ts';
 
 const te = new TextEncoder();
-const b64url = (buf: Iterable<number> | ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = (buf: any) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
 const SESSION_HOURS = 12;
 const MAX_FAILS = 5, LOCK_MINUTES = 15;
@@ -40,7 +40,7 @@ export async function isOwner(env: any, bearer: string, safeEqual: any) {
 // ---------- settings ----------
 export async function getConfig(db: any) {
   const { results } = await db.prepare('SELECT k, v FROM owner_config').all();
-  return Object.fromEntries(results.map((r) => [r.k, r.v]));
+  return Object.fromEntries(results.map((r: any) => [r.k, r.v]));
 }
 const setConfig = (db: any, entries: any) => db.batch(Object.entries(entries).map(([k, v]) => (v == null || v === ''
   ? db.prepare('DELETE FROM owner_config WHERE k = ?1').bind(k)
@@ -121,7 +121,7 @@ export async function verifyGoogle(credential: any, clientId: any) {
     const r = await fetch('https://www.googleapis.com/oauth2/v3/certs');
     googleKeys = { keys: (await r.json()).keys, exp: Date.now() + 3600e3 };
   }
-  const jwk = googleKeys.keys.find((k) => k.kid === header.kid);
+  const jwk = googleKeys.keys.find((k: any) => k.kid === header.kid);
   if (!jwk) throw new Error('Google sign-in failed (unknown key).');
   const k = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, fromB64url(s), te.encode(h + '.' + p)))) throw new Error('Google sign-in failed (bad signature).');
@@ -133,7 +133,7 @@ export async function verifyGoogle(credential: any, clientId: any) {
 
 // ---------- routes ----------
 /** Public: /api/owner-auth/* (sign in, recovery). */
-export async function ownerAuthRoutes(env: any, req: RequestInit | undefined, url: URL, body: any, { json, safeEqual }: any) {
+export async function ownerAuthRoutes(env: any, req: any, url: URL, body: any, { json, safeEqual }: any) {
   const db = env.DB;
   const path = url.pathname.replace('/api/owner-auth', '');
   const publicUrl = (env.PUBLIC_URL || url.origin).replace(/\/+$/, '');

@@ -32,13 +32,13 @@ export async function backup(env: any, url: any, json: any) {
     const after = Number(url.searchParams.get('after')) || 0;
     const { results } = await db.prepare('SELECT tenant, k, t, id, rec, deleted, at, seq, origin FROM records WHERE seq > ?1 ORDER BY seq LIMIT ?2').bind(after, RECORDS_PAGE).all();
     // built by hand so stored JSON isn't parsed and re-serialised (keeps CPU low)
-    const rows = results.map((r) => `{"tenant":${JSON.stringify(r.tenant)},"k":${JSON.stringify(r.k)},"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"rec":${r.rec == null ? 'null' : JSON.stringify(r.rec)},"deleted":${r.deleted ? 1 : 0},"at":${JSON.stringify(r.at)},"seq":${Number(r.seq)},"origin":${JSON.stringify(r.origin ?? null)}}`);
+    const rows = results.map((r: any) => `{"tenant":${JSON.stringify(r.tenant)},"k":${JSON.stringify(r.k)},"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"rec":${r.rec == null ? 'null' : JSON.stringify(r.rec)},"deleted":${r.deleted ? 1 : 0},"at":${JSON.stringify(r.at)},"seq":${Number(r.seq)},"origin":${JSON.stringify(r.origin ?? null)}}`);
     return json(`{"rows":[${rows.join(',')}],"last":${results.length ? Number(results.at(-1).seq) : after},"done":${results.length < RECORDS_PAGE}}`);
   }
   if (part === 'chunks') {
     const after = Number(url.searchParams.get('after')) || 0;
     const { results } = await db.prepare('SELECT rowid AS r, tenant, id, n, data FROM file_chunks WHERE rowid > ?1 ORDER BY rowid LIMIT ?2').bind(after, CHUNKS_PAGE).all();
-    return json({ rows: results.map((x) => ({ tenant: x.tenant, id: x.id, n: x.n, data: b64(x.data) })), last: results.length ? Number(results.at(-1).r) : after, done: results.length < CHUNKS_PAGE });
+    return json({ rows: results.map((x: any) => ({ tenant: x.tenant, id: x.id, n: x.n, data: b64(x.data) })), last: results.length ? Number(results.at(-1).r) : after, done: results.length < CHUNKS_PAGE });
   }
   return json({ error: 'Unknown part' }, 400);
 }
@@ -50,18 +50,18 @@ export async function restore(env: any, body: any, json: any) {
   if (rows.length > 1000) return json({ error: 'Send at most 1000 rows at a time.' }, 413);
   let stmts;
   if (body.part === 'tenants') {
-    stmts = rows.map((t) => db.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
+    stmts = rows.map((t: any) => db.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
       .bind(t.id, t.name, t.key_hash ?? null, t.features ?? '{}', t.status ?? 'active', t.secrets ?? '{}', t.notes ?? null, t.created_at ?? new Date().toISOString(), t.slug ?? null, t.branding ?? null, t.plan ?? null));
   } else if (body.part === 'ownerConfig') {
-    stmts = rows.map((r) => db.prepare('INSERT OR REPLACE INTO owner_config (k, v) VALUES (?1, ?2)').bind(r.k, r.v));
+    stmts = rows.map((r: any) => db.prepare('INSERT OR REPLACE INTO owner_config (k, v) VALUES (?1, ?2)').bind(r.k, r.v));
   } else if (body.part === 'records') {
-    stmts = rows.map((r) => db.prepare('INSERT OR REPLACE INTO records (tenant, k, t, id, rec, deleted, at, seq, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+    stmts = rows.map((r: any) => db.prepare('INSERT OR REPLACE INTO records (tenant, k, t, id, rec, deleted, at, seq, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
       .bind(r.tenant, r.k, r.t, r.id, r.rec ?? null, r.deleted ? 1 : 0, r.at, r.seq, r.origin ?? null));
   } else if (body.part === 'files') {
-    stmts = rows.map((f) => db.prepare('INSERT OR REPLACE INTO files (tenant, id, name, type, size, chunks, by_uid, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
+    stmts = rows.map((f: any) => db.prepare('INSERT OR REPLACE INTO files (tenant, id, name, type, size, chunks, by_uid, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
       .bind(f.tenant, f.id, f.name ?? null, f.type ?? null, f.size ?? 0, f.chunks ?? 1, f.by_uid ?? null, f.at ?? Date.now()));
   } else if (body.part === 'chunks') {
-    stmts = rows.map((c) => db.prepare('INSERT OR REPLACE INTO file_chunks (tenant, id, n, data) VALUES (?1, ?2, ?3, ?4)').bind(c.tenant, c.id, c.n, unb64(c.data)));
+    stmts = rows.map((c: any) => db.prepare('INSERT OR REPLACE INTO file_chunks (tenant, id, n, data) VALUES (?1, ?2, ?3, ?4)').bind(c.tenant, c.id, c.n, unb64(c.data)));
   } else return json({ error: 'Unknown part' }, 400);
   for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
   // 1.4 restored rows carry their old seq, below device cursors, so devices would never pull them. Bump the database

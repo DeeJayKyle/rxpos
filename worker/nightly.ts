@@ -38,4 +38,4 @@ export function nightlyLedger(db: any, job: string, day: string, { now = () => D
 }
 
 /** Worth trying again: it failed and nothing reached anyone (a partly sent email is not re-sent) */
-export const tryAgain = ({ error, sent = 0, smsSent = 0, thrown = false }) => thrown || (!!error && !sent && !smsSent && /^Brevo|SMS|fetch|network|timed? ?out/i.test(String(error)));
+export const tryAgain = ({ error, sent = 0, smsSent = 0, thrown = false }: any) => thrown || (!!error && !sent && !smsSent && /^Brevo|SMS|fetch|network|timed? ?out/i.test(String(error)));

@@ -31,9 +31,9 @@ export const efrisUrl = (env: any) => env.EFRIS_URL || (env.EFRIS_ENV === 'produ
 
 // ----- bytes ---------------------------------------------------------------------------------------------------------
 const enc = new TextEncoder(), dec = new TextDecoder();
-export const b64 = (bytes: Iterable<number> | ArrayBuffer) => { let s = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+export const b64 = (bytes: any) => { let s = ''; const u = new Uint8Array(bytes); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 export const unb64 = (text: string) => Uint8Array.from(atob(String(text).replace(/\s+/g, '')), (c) => c.charCodeAt(0));
-const unb64url = (t: string | undefined) => unb64(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (t.length % 4)) % 4));
+const unb64url = (t: any) => unb64(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (t.length % 4)) % 4));
 
 // ----- the private key -----------------------------------------------------------------------------------------------
 // PKCS#8 ("BEGIN PRIVATE KEY") as `openssl pkcs12 -in key.p12 -nocerts -nodes` gives it, or PKCS#1 ("BEGIN RSA
@@ -47,7 +47,7 @@ export function pemToPkcs8(pem: any) {
   const algo = [0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]; // rsaEncryption, NULL
   return der(0x30, [0x02, 0x01, 0x00, ...algo, ...der(0x04, body)]);
 }
-const keys = new Map(); // tenant → { pem, sign, n, d }
+const keys = new Map<any, any>(); // tenant → { pem, sign, n, d }
 async function privateKey(env: any) {
   const id = env.__tenant || 'main';
   const have = keys.get(id);
@@ -84,7 +84,7 @@ export async function rsaDecrypt(env: any, bytes: Uint8Array) {
 // dropped). Decrypting: CBC decryption of the whole text gives each block XOR the block before, so XOR that back; one
 // extra block (the encryption of a full padding block XOR the last block) makes CBC's own padding check pass.
 const ZERO = new Uint8Array(16);
-const aesKey = (raw: BufferSource, use: string) => crypto.subtle.importKey('raw', raw, 'AES-CBC', false, [use]);
+const aesKey = (raw: BufferSource, use: any) => crypto.subtle.importKey('raw', raw, 'AES-CBC', false, [use]);
 async function ecbBlocks(raw: any, blocks: Uint8Array) {
   const k = await aesKey(raw, 'encrypt');
   const out = new Uint8Array(blocks.length);
@@ -96,7 +96,7 @@ export async function aesEncrypt(raw: any, text: string | undefined) {
   const padded = new Uint8Array(data.length + pad); padded.set(data); padded.fill(pad, data.length);
   return b64(await ecbBlocks(raw, padded));
 }
-export async function aesDecrypt(raw: any, cipher: ArrayLike<number>) {
+export async function aesDecrypt(raw: any, cipher: any) {
   if (!cipher.length || cipher.length % 16) throw new EfrisError('EFRIS sent an answer that could not be read (length)', 'reply');
   const last = cipher.subarray(cipher.length - 16), fake = new Uint8Array(16);
   for (let i = 0; i < 16; i++) fake[i] = 16 ^ last[i];
@@ -111,6 +111,8 @@ export async function aesDecrypt(raw: any, cipher: ArrayLike<number>) {
 
 // ----- the envelope --------------------------------------------------------------------------------------------------
 export class EfrisError extends Error {
+  declare kind: string;
+  declare code: string;
   constructor(message: string | undefined, kind = 'refused', code = '') { super(message); this.kind = kind; this.code = code; }
 }
 /** URA's numbers for "this receipt number was already sent" (then the receipt already exists and is looked up) */
@@ -158,7 +160,7 @@ function check(res: any, what: string) {
   throw new EfrisError(`EFRIS refused the ${what}: ${msg}${code ? ` (code ${code})` : ''}`, code === '99' || code === '28' ? 'network' : 'refused', code);
 }
 
-const symKeys = new Map(); // tenant → { raw, at, pem }
+const symKeys = new Map<any, any>(); // tenant → { raw, at, pem }
 const KEY_HOURS = 20; // URA's key is good for a day; fetched again well before
 async function symmetricKey(env: any, fetcher: any, fresh = false) {
   const id = env.__tenant || 'main';
@@ -250,8 +252,8 @@ export async function efrisRoutes(env: any, path: string, body: any, who: any, p
     if (!settings.efrisOn) return json({ error: 'URA EFRIS is switched off in Settings.' }, 400);
     if (sale.training || !sale.number) return json({ error: 'Not a real sale.' }, 400);
     if (sale.returnOf) return json({ error: 'A return is a credit note (/api/efris/refund).' }, 400);
-    const ids = [...new Set((sale.items || []).map((i) => String(i.id)))];
-    const products = new Map((await recs(env, tenant, 'products', ids)).map((p) => [String(p.id), p]));
+    const ids = [...new Set<any>((sale.items || []).map((i: any) => String(i.id)))];
+    const products = new Map<any, any>((await recs(env, tenant, 'products', ids)).map((p: any) => [String(p.id), p]));
     const customer = sale.customerId ? await rec(env, tenant, 'customers', sale.customerId) : null;
     const attempts = (have?.attempts || 0) + 1;
     let invoice;
@@ -293,7 +295,7 @@ export async function efrisRoutes(env: any, path: string, body: any, who: any, p
         let app;
         if (part) {
           const { results } = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.returnOf') = ?2").bind(tenant, String(sale.returnOf)).all();
-          const earlier = results.map(parse).filter((r) => r && r.id !== id && String(r.date || '') <= String(sale.date || ''));
+          const earlier = results.map(parse).filter((r: any) => r && r.id !== id && String(r.date || '') <= String(sale.date || ''));
           app = creditNoteFromReturn(orig, sale, earlier, { by: sale.cashier, at: sale.date });
         } else app = creditNoteFromInvoice(have, { reason: sale.refundReason, by: sale.refundedBy, at: sale.refundedAt, number: sale.number });
         const content = await efrisCall(penv, 'T110', app, { fetcher, operator: part ? sale.cashier : sale.refundedBy, what: 'credit note' });
@@ -319,7 +321,7 @@ export async function efrisRoutes(env: any, path: string, body: any, who: any, p
 /** T106 finds a receipt by our number, T108 gives its details (FDN, verification code, QR) */
 async function findInvoice(env: any, number: any, fetcher: any) {
   const list = await efrisCall(env, 'T106', { referenceNo: String(number), pageNo: '1', pageSize: '10' }, { fetcher, what: 'receipt look-up' });
-  const row = (list?.records || []).find((r) => String(r.referenceNo) === String(number)) || list?.records?.[0];
+  const row = (list?.records || []).find((r: any) => String(r.referenceNo) === String(number)) || list?.records?.[0];
   if (!row?.invoiceNo) throw new EfrisError('EFRIS says this receipt was sent before but could not find it', 'refused');
   return efrisCall(env, 'T108', { invoiceNo: row.invoiceNo }, { fetcher, what: 'receipt details' });
 }

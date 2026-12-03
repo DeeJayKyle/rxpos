@@ -15,8 +15,8 @@ export const validWindow = (w: string) => typeof w === 'string' && /^\d{4}-\d{2}
 
 /** One record's entries dated before W, summed per balance, compactly: [kind, key, amount] (stock: ['stock', key, amount,
  * branch, product]). Empty when it adds nothing before W. */
-function before(t: string, rec: any, W: number) {
-  const m = new Map();
+function before(t: string, rec: any, W: any) {
+  const m = new Map<any, any>();
   for (const e of entriesOf(t, rec)) {
     if (!(String(e.date) < W)) continue;
     const k = e.kind === 'stock' ? `stock|${e.key}|${e.product}` : `${e.kind}|${e.key}`;
@@ -33,7 +33,7 @@ function before(t: string, rec: any, W: number) {
  * adds its new one, and drops a deleted record. So the figures stay exactly the sum over all records, without reading
  * the whole pharmacy each time. A restore changes the epoch, so it starts afresh. A hub (no R2) adds up from the start.
  */
-export async function balancesAt(env: any, tenant: any, W: string, { epochOf }: any) {
+export async function balancesAt(env: any, tenant: any, W: any, { epochOf }: any) {
   const db = env.DB;
   const asOf = Number((await db.prepare('SELECT MAX(seq) m FROM records WHERE tenant = ?1').bind(tenant).first())?.m || 0);
   const key = `windows/${tenant}/${await epochOf(db)}/${W.replace(/[^0-9TZ.:-]/g, '')}.v2.json`;
@@ -62,8 +62,8 @@ export async function balancesAt(env: any, tenant: any, W: string, { epochOf }: 
     after = results[results.length - 1].seq;
   }
   // the figures: the sum of every record's share
-  const stock = new Map(), sums = Object.fromEntries(KINDS.map((k) => [k, new Map()]));
-  for (const list of Object.values(shares)) {
+  const stock = new Map<any, any>(), sums = Object.fromEntries(KINDS.map((k) => [k, new Map<any, any>()]));
+  for (const list of Object.values<any>(shares)) {
     for (const [kind, k, amount, branch, product] of list) {
       if (kind === 'stock') {
         const sk = k + '|' + product, x = stock.get(sk);
@@ -85,11 +85,11 @@ export async function pruneWindows(env: any, epochOf: any) {
   const old = Date.now() - 40 * 864e5;
   let cursor, removed = 0;
   do {
-    const page = await env.APPS.list({ prefix: 'windows/', cursor, limit: 1000 });
-    const gone = page.objects.filter((o) => {
+    const page: any = await env.APPS.list({ prefix: 'windows/', cursor, limit: 1000 });
+    const gone = page.objects.filter((o: any) => {
       const [, , ep, file] = o.key.split('/');
       return ep !== epoch || !String(file || '').endsWith('.v2.json') || (o.uploaded && new Date(o.uploaded).getTime() < old);
-    }).map((o) => o.key);
+    }).map((o: any) => o.key);
     if (gone.length) { await env.APPS.delete(gone); removed += gone.length; }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);

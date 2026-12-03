@@ -55,8 +55,9 @@ tests/          automated tests (npm test)     tools/   backup.mjs, restore.mjs,
 .github/workflows/  build.yml (apps + releases), backup.yml (nightly backup), restore-drill.yml (weekly restore check)
 ```
 
-React + TypeScript + Vite for the app (`src/`, strict TypeScript: `.ts` for rules, `.tsx` for screens), plain
-JavaScript for the cloud (Cloudflare Workers, `worker/`). Any JavaScript or TypeScript developer can work on it, as can
+React + TypeScript + Vite for the app (`src/`, strict TypeScript: `.ts` for rules, `.tsx` for screens), and strict
+TypeScript for the cloud too (Cloudflare Workers, `worker/`, checked by `tsconfig.worker.json`; Cloudflare's own extras
+are typed in `worker/cloudflare.d.ts`). Any JavaScript or TypeScript developer can work on it, as can
 open-source AI coding tools (Aider, Cline, OpenCode) or Claude. The pharmacy's pure rules (prices, stock alerts,
 balances, tax, tenders, FEFO, packs, invoice lines…) live in their own `.ts` modules with unit tests; the screens
 only call them. Node 22 runs the `.ts` files directly in the tests (types only: no `enum`, no `namespace`, and

@@ -9,7 +9,7 @@
 export const FLOOR = 100000;
 const MAX = 2_000_000;
 const te = new TextEncoder();
-const hex = (buf: ArrayBuffer | Iterable<number>) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (buf: any) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /** Rounds for new hashes: PBKDF2_ITER when it is a number ≥ 100,000 (at most 2,000,000), else 100,000 */
 export function targetIter(env: any) {

@@ -18,7 +18,7 @@
     "hub": "node server/hub.mjs",
     "test": "node tests/run-all.mjs",
     "bench": "node tests/run-all.mjs bench",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json && tsc -p tsconfig.ts.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.strict.json && tsc -p tsconfig.ts.json && tsc -p tsconfig.worker.json",
     "backup": "node tools/backup.mjs",
     "restore": "node tools/restore.mjs",
     "lint": "eslint . --max-warnings 0"

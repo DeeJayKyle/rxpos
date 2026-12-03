@@ -25,7 +25,7 @@ export async function watchdog(env: any, { now = new Date(), mailer = sendAlert 
   const to = await alertRecipient(env);
   if (!to) return { skipped: 'no alert email set' };
   const nowMs = now.getTime();
-  const out = { to: to.replace(/^(.{2}).*(@.*)$/, '$1***$2') };
+  const out: Record<string, any> = { to: to.replace(/^(.{2}).*(@.*)$/, '$1***$2') };
 
   // 1) new device crash reports since the last watermark
   const er = await cfgGet(env, 'alert_errors', { since: new Date(nowMs - 3600e3).toISOString(), lastMail: null });
@@ -33,7 +33,7 @@ export async function watchdog(env: any, { now = new Date(), mailer = sendAlert 
     'SELECT message, platform, kind, count, last_at FROM client_errors WHERE last_at > ?1 ORDER BY last_at DESC LIMIT 50'
   ).bind(er.since).all();
   if (results.length && (!er.lastMail || nowMs - Date.parse(er.lastMail) >= ERROR_GAP_MIN * 60000)) {
-    const lines = results.slice(0, 10).map((r) => `- [${r.platform || '?'}] ${String(r.message || '').slice(0, 140)} (seen ${r.count}×)`);
+    const lines = results.slice(0, 10).map((r: any) => `- [${r.platform || '?'}] ${String(r.message || '').slice(0, 140)} (seen ${r.count}×)`);
     out.errorsMailed = await mailer(env, to, `RxPOS: ${results.length} new device error${results.length > 1 ? 's' : ''} reported`,
       `New error reports from devices since ${er.since}:\n\n${lines.join('\n')}${results.length > 10 ? `\n…and ${results.length - 10} more.` : ''}\n\nOpen the owner console → the pharmacy → Device errors to see details. Patient and sales data are scrubbed from these reports.`);
     // 2026-11-17 audit: only a mail that went out moves the watermark (a failed mail used to lose those reports)

@@ -59,7 +59,7 @@ import { safeRename } from '../src/medname.ts';
 import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments } from './payments.ts';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
-const DEFAULT_ROLE_PERMS = Object.fromEntries(DEFAULT_ROLES.map((r) => [r.id, new Set(r.permissions)]));
+const DEFAULT_ROLE_PERMS = Object.fromEntries(DEFAULT_ROLES.map((r) => [r.id, new Set<any>(r.permissions)]));
 
 const PAGE = 2500; // records per sync reply for apps that don't ask (before the faster sync, SYNC-SPEED-PLAN.md)
 // Faster sync, stage 2 (docs/SYNC-SPEED-PLAN.md): what a full download may leave for after the core. The core is
@@ -84,17 +84,17 @@ const REFRESH_IDLE_DAYS = 14;
 const REFRESH_MAX_DAYS = 30;
 const MAIN = 'main';
 // Tables only some roles may change; the server enforces it whatever a device sends
-const GUARDED = { users: 'users.manage', roles: 'users.manage', settings: 'settings.manage',
+const GUARDED: Record<string, any> = { users: 'users.manage', roles: 'users.manage', settings: 'settings.manage',
   employees: 'payroll', attendance: 'payroll', salaryAdvances: 'payroll', payrolls: 'payroll', reportSchedules: 'settings.manage' };
 // Salaries and staff records: only people who may run the payroll download them (others never get the rows)
-const PAYROLL_TABLES = new Set(['employees', 'attendance', 'salaryAdvances', 'payrolls']);
+const PAYROLL_TABLES = new Set<any>(['employees', 'attendance', 'salaryAdvances', 'payrolls']);
 // Only the RxPOS owner (owner console) may change these: the licence/features and the pharmacy's branches
-const SERVER_ONLY = new Set(['license', 'branches']);
+const SERVER_ONLY = new Set<any>(['license', 'branches']);
 // Append-only tables (1.1): the server accepts new rows but never an update or a delete, so an audit trail, a stock
 // movement or a controlled-drug entry cannot be rewritten or erased from a device. Corrections are new rows (a
 // reversing movement, a fresh audit line). `tempLogs` and `sales` stay editable — the app has a Delete-reading
 // button and an "Edit past sales" permission, so forcing them append-only would break shipped features.
-const INSERT_ONLY = new Set(['audit', 'movements', 'controlled']);
+const INSERT_ONLY = new Set<any>(['audit', 'movements', 'controlled']);
 const MAX_REC_BYTES = 256 * 1024; // one record's JSON (file chunks are stored elsewhere); rejects absurd payloads
 const MAX_TENANT_RECORDS = 2_000_000; // a safety ceiling per pharmacy so one device can't fill the database
 // step 15: the ceiling is checked against a cached count: a push adds its new records to it, a real COUNT(*) runs at
@@ -152,7 +152,7 @@ async function adminChangeRefused(db: any, tenant: any, ch: any, who: any) {
 }
 
 // keyed by the database (or, for Turso, whose client is made per request, by its URL: db.schemaKey)
-const schemaReady = new Map();
+const schemaReady = new Map<any, any>();
 /**
  * Create whatever tables/indexes are missing. It only reads when everything exists, so it costs no D1 writes
  * (the free plan allows 100,000 row writes a day, and every index multiplies the cost of each record write).
@@ -161,7 +161,7 @@ function ensureSchema(db: any) {
   const key = db.schemaKey || db;
   if (!schemaReady.has(key)) schemaReady.set(key, (async () => {
     const { results } = await db.prepare("SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index')").all();
-    const have = new Map(results.map((r) => [r.name, r.sql || '']));
+    const have = new Map<any, any>(results.map((r: any) => [r.name, r.sql || '']));
     const ddl = [];
     if (!have.has('records')) ddl.push(`CREATE TABLE records (tenant TEXT NOT NULL, k TEXT NOT NULL, t TEXT NOT NULL, id TEXT NOT NULL, rec TEXT,
       deleted INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, seq INTEGER NOT NULL, origin TEXT, PRIMARY KEY (tenant, k))`);
@@ -253,9 +253,9 @@ async function appFile(env: any, name: string, method: string) {
 
 // ---------- crypto helpers ----------
 const te = new TextEncoder();
-const b64url = (buf: ArrayBuffer | Iterable<number>) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64url = (buf: any) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
-const hex = (buf: ArrayBuffer | Iterable<number>) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (buf: any) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const sha256 = async (s: string | undefined) => hex(await crypto.subtle.digest('SHA-256', te.encode(s)));
 const randomKey = (n = 28) => b64url(crypto.getRandomValues(new Uint8Array(32))).replace(/[-_]/g, '').slice(0, n);
 const safeEqual = (a: string, b: string) => { const x = te.encode(String(a)), y = te.encode(String(b)); return x.byteLength === y.byteLength && crypto.subtle.timingSafeEqual(x, y); };
@@ -302,7 +302,7 @@ const DEFAULT_FEATURES = { catalog: true, branches: true, wholesale: true, profo
 /** Which web app a pharmacy uses: always the React app ('classic'), the owner's decision (25 Nov 2026: the Flutter app is
  *  retired, archive/README.md). A browser still on the old Flutter web app is sent to it at sign-in. A stored
  *  features.newApp is no longer read. */
-const webAppOf = () => 'classic';
+const webAppOf: (tenant?: any) => string = () => 'classic';
 
 /** The original single-pharmacy deployment becomes tenant "main", keyed by the SYNC_KEY secret. */
 let mainChecked = false; // once per Worker instance; writes only if the main pharmacy's sync key changed
@@ -319,7 +319,7 @@ const tenantById = (env: any, id: string) => env.DB.prepare('SELECT * FROM tenan
 const tenantByCode = (env: any, code: string) => env.DB.prepare('SELECT * FROM tenants WHERE slug = ?1 OR id = ?1 ORDER BY slug = ?1 DESC LIMIT 1').bind(code).first();
 const slugify = (s: string) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
-const RESERVED = new Set(['api', 'owner', 'assets', 'index', 'sw', 'manifest', 'favicon', 'admin', 'login', 'app', 'www']);
+const RESERVED = new Set<any>(['api', 'owner', 'assets', 'index', 'sw', 'manifest', 'favicon', 'admin', 'login', 'app', 'www']);
 
 /** → { tenant, role, name, uid } for a valid pharmacy sync key or staff token; null otherwise */
 async function authenticate(req: Request, env: any) {
@@ -356,7 +356,7 @@ async function authenticate(req: Request, env: any) {
 /** A built-in catalog medicine this pharmacy never stored: its cost and prices as the catalog has them */
 const CATALOG_COL = Object.fromEntries(CATALOG.columns.map((c, i) => [c, i]));
 function catalogProduct(id: string) {
-  const row = /^cat-\d+$/.test(String(id)) ? CATALOG.rows[Number(String(id).slice(4)) - 1] : null;
+  const row: any = /^cat-\d+$/.test(String(id)) ? CATALOG.rows[Number(String(id).slice(4)) - 1] : null;
   if (!row) return null;
   // as the apps build it (src/store.tsx baseProduct)
   const price = row[CATALOG_COL.price], wholesale = row[CATALOG_COL.wholesale] || price;
@@ -369,8 +369,8 @@ async function permsOf(env: any, tenant: any, role: string) {
   const r = await env.DB.prepare('SELECT rec FROM records WHERE tenant = ?1 AND k = ?2 AND deleted = 0').bind(tenant, 'roles|' + role).first();
   let rec;
   try { rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); } catch { rec = null; }
-  if (Array.isArray(rec?.permissions)) return new Set(rec.permissions);
-  return DEFAULT_ROLE_PERMS[role] || new Set();
+  if (Array.isArray(rec?.permissions)) return new Set<any>(rec.permissions);
+  return DEFAULT_ROLE_PERMS[role] || new Set<any>();
 }
 /** 2026-11 audit: which tables this person receives (worker/policy.ts READ_GROUPS); the pharmacy key gets everything */
 const viewFor = async (env: any, who: any) => readView(who.viaKey ? 'all' : await permsOf(env, who.tenant, who.role));
@@ -390,13 +390,13 @@ async function deviceView(env: any, who: any, deviceId: any, mine: any) {
   }
   const { results } = await db.prepare('SELECT uid, view, at FROM device_views WHERE tenant = ?1 AND device = ?2').bind(who.tenant, dev).all();
   const rows = results || [];
-  const own = rows.find((r) => r.uid === who.uid);
+  const own = rows.find((r: any) => r.uid === who.uid);
   // written when it changes, and at most once a day otherwise (a sync every 10 s must not cost a write each time)
   if (!own || own.view !== mine.key || now - own.at > 864e5) {
     await db.prepare('INSERT INTO device_views (tenant, device, uid, view, at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(tenant, device, uid) DO UPDATE SET view = ?4, at = ?5')
-      .bind(who.tenant, dev, who.uid, mine.key, now).run().catch((e) => console.warn('device view not saved', e.message));
+      .bind(who.tenant, dev, who.uid, mine.key, now).run().catch((e: any) => console.warn('device view not saved', e.message));
   }
-  const recent = rows.filter((r) => r.uid !== who.uid && now - r.at < DEVICE_VIEW_DAYS * 864e5).map((r) => r.view);
+  const recent = rows.filter((r: any) => r.uid !== who.uid && now - r.at < DEVICE_VIEW_DAYS * 864e5).map((r: any) => r.view);
   const v = widestView([mine.key, ...recent]);
   if (now - viewsSince < DEVICE_VIEW_DAYS * 864e5) {
     const at = await db.prepare('SELECT at FROM tills WHERE tenant = ?1 AND device = ?2').bind(who.tenant, dev).first('at');
@@ -419,7 +419,7 @@ export function sessionOk(rec: any, p: any, sig: string | undefined) {
   // a renewable sign-in (sid) counts from when the password was typed, whatever pass of it this is
   const kept = !!rec.sessionKeep && (rec.sessionKeep === sig || (!!p.sid && rec.sessionKeep === 'sid:' + p.sid));
   if (rec.sessionsFrom && (p.sid && p.from ? Number(p.from) : issuedAt(p)) < Number(rec.sessionsFrom) && !kept) return false;
-  if (Array.isArray(rec.revoked) && rec.revoked.some((x) => x && (x.s === sig || (!!p.sid && x.sid === p.sid)))) return false;
+  if (Array.isArray(rec.revoked) && rec.revoked.some((x: any) => x && (x.s === sig || (!!p.sid && x.sid === p.sid)))) return false;
   return true;
 }
 /** What stays when a person ends their other sign-ins: this sign-in (renewable) or this pass (an old long one) */
@@ -446,13 +446,13 @@ async function renewSignIn(env: any, req: any, body: any) {
   const refresh = String(body.refresh || '');
   if (!refresh) {
     const got = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-    const who = got.startsWith('u.') ? await authenticate(req, env) : null;
+    const who: any = got.startsWith('u.') ? await authenticate(req, env) : null;
     if (!who?.uid || who.sid) return json({ error: 'Sign in again.' }, 401);
     const u = await existingRec(env.DB, who.tenant, 'users', who.uid);
     if (!u) return json({ error: 'Sign in again.' }, 401);
     const p = await readToken(env, got).catch(() => null);
     const out = await startSignIn(env, u, who.tenant, issuedAt(p));
-    const live = (Array.isArray(u.revoked) ? u.revoked : []).filter((x) => x && x.exp > now).slice(-199);
+    const live = (Array.isArray(u.revoked) ? u.revoked : []).filter((x: any) => x && x.exp > now).slice(-199);
     await serverWrite(env, who.tenant, 'users', who.uid, { ...u, revoked: [...live, { s: who.sig, exp: Number(p?.exp) || now + TOKEN_DAYS * 864e5 }] });
     return json(out);
   }
@@ -492,10 +492,10 @@ async function renewSignIn(env: any, req: any, body: any) {
 const endSessions = (keep = '') => ({ sessionsFrom: Date.now(), sessionKeep: keep || undefined, revoked: [] });
 /** End renewable sign-ins in the sign_ins table too (their renewal keys stop at once), all of a person's but `keepSid` */
 const endSignIns = (env: any, tenant: any, uid: any, keepSid = '') => env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE tenant = ?1 AND uid = ?2 AND sid != ?3').bind(tenant, uid, keepSid).run()
-  .catch((e) => console.warn('sign-ins not ended', e.message));
+  .catch((e: any) => console.warn('sign-ins not ended', e.message));
 /** 2026-11-17 audit: end these people's open live connections (calls, change pushes); never fails the caller */
 const closeLive = (env: any, tenant: any, uids: any) => (env.HUB && uids.length ? env.HUB.get(env.HUB.idFromName(tenant)).fetch('https://hub/close', { method: 'POST', body: JSON.stringify({ uids }), signal: AbortSignal.timeout(5000) })
-  .catch((e) => console.warn('closing live connections failed', e.message)) : null);
+  .catch((e: any) => console.warn('closing live connections failed', e.message)) : null);
 
 /** Has this person any one of these permissions? (one read of the role) */
 const anyPerm = async (env: any, who: any, list: any[]) => { if (who.viaKey) return true; const p = await permsOf(env, who.tenant, who.role); return p === 'all' || list.some((x: any) => p.has(x)); };
@@ -557,7 +557,7 @@ async function findUsers(env: any, ident: string, tenant: string) {
     ? env.DB.prepare("SELECT tenant, rec FROM records WHERE t = 'users' AND deleted = 0 AND tenant = ?1").bind(tenant)
     : env.DB.prepare("SELECT tenant, rec FROM records WHERE t = 'users' AND deleted = 0");
   const { results } = await q.all();
-  return results.map((r) => ({ tenant: r.tenant, u: JSON.parse(r.rec) })).filter((x) => userMatches(x.u, ident));
+  return results.map((r: any) => ({ tenant: r.tenant, u: JSON.parse(r.rec) })).filter((x: any) => userMatches(x.u, ident));
 }
 
 async function pickUser(env: any, body: any) {
@@ -843,7 +843,7 @@ async function sync(env: any, body: any, who: any, ctx: any) {
     const clip = (v: any, n: number | undefined) => String(v ?? '').slice(0, n);
     await db.prepare('INSERT INTO device_builds (tenant, device, build, version, platform, who, last_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT(tenant, device) DO UPDATE SET build = ?3, version = ?4, platform = ?5, who = ?6, last_at = ?7 WHERE device_builds.build IS NOT ?3 OR device_builds.who IS NOT ?6 OR device_builds.last_at < ?8')
       .bind(tenant, clip(deviceId, 80), Math.floor(Number(client.build)) || 0, clip(client.version, 20), clip(client.platform, 30), clip(who.name, 80), new Date().toISOString(), new Date(Date.now() - 3600e3).toISOString()) // at most once an hour per device
-      .run().catch((e) => console.warn('device version not kept', e.message));
+      .run().catch((e: any) => console.warn('device version not kept', e.message));
   }
 
   // Last writer wins per record; every accepted write gets the next sequence number.
@@ -867,7 +867,7 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   // protocol 2: changes carry op ids; ops this pharmacy already applied are skipped (a repeat after a lost reply).
   // The ids are recorded in the same transaction as the records, so "applied" and "remembered" can't come apart.
   const ops = changes.map((c) => (c && typeof c.op === 'string' && c.op.length <= 64 ? c.op : null)).filter(Boolean);
-  const seen = new Set();
+  const seen = new Set<any>();
   if (ops.length) {
     const { results } = await db.prepare('SELECT op FROM sync_ops WHERE tenant = ?1 AND op IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(ops)).all();
     for (const r of results || []) seen.add(r.op);
@@ -876,28 +876,28 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   const nowIso = new Date().toISOString();
   const refuse = (ch: any) => { refused++; refusedKeys.push(ch.t + '|' + ch.id); };
   let explained = null; // roles review (30 Nov 2026): what this push's deliveries and unit changes allow (worker/policy.ts)
-  const ledger = new Set(); // positions of the op-ledger inserts in the batch (not counted as applied records)
+  const ledger = new Set<any>(); // positions of the op-ledger inserts in the batch (not counted as applied records)
   let tenantCount = null; // counted once, only if we actually insert new rows (quota guard)
   let tenantAdded = 0, countExact = false; // step 15: rows this push may add, and whether the count was taken exactly
   // step 2 write policy (worker/policy.ts): the stored sales, purchases and payments this push touches, read in one
   // query; `current` then follows this request's own accepted changes, so a create and a refund of the same sale in
   // one push are judged in order
   // the role's permissions, read once for the whole request (each check used to read the role record again)
-  let permSet = who.viaKey ? 'all' : null;
+  let permSet: any = who.viaKey ? 'all' : null;
   const can = async (perm: string) => { permSet ??= await permsOf(env, tenant, who.role); return permSet === 'all' || permSet.has(perm); };
-  const current = new Map();
-  const toCheck = new Map(); // sale key → the accepted record, for the step 3 checks
+  const current = new Map<any, any>();
+  const toCheck = new Map<any, any>(); // sale key → the accepted record, for the step 3 checks
   if (!who.viaKey) {
-    const keys = [...new Set(changes.filter((c) => c && NEEDS_OLD.has(c.t) && c.id != null).map((c) => c.t + '|' + c.id))];
+    const keys = [...new Set<any>(changes.filter((c) => c && NEEDS_OLD.has(c.t) && c.id != null).map((c) => c.t + '|' + c.id))];
     if (keys.length) {
       const { results } = await db.prepare('SELECT k, rec FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(keys)).all();
       for (const r of results || []) { try { current.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: treated as new */ } }
     }
   }
   // step 14 (src/fieldmerge.ts): medicines, clients, suppliers and batches merge field by field with what is stored
-  const stored = new Map();
+  const stored = new Map<any, any>();
   {
-    const keys = [...new Set(changes.filter((c) => c && FIELD_TABLES.has(c.t) && c.id != null && !c.deleted).map((c) => c.t + '|' + c.id))];
+    const keys = [...new Set<any>(changes.filter((c) => c && FIELD_TABLES.has(c.t) && c.id != null && !c.deleted).map((c) => c.t + '|' + c.id))];
     if (keys.length) {
       const { results } = await db.prepare('SELECT k, rec, at FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(keys)).all();
       for (const r of results || []) { try { stored.set(r.k, { rec: JSON.parse(r.rec), at: r.at }); } catch { /* unreadable: replaced */ } }
@@ -905,14 +905,14 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   }
   // step 18 (src/dayclose.ts): this pharmacy's closed days, and the stored copies of the records a push changes in them
   let closed = null;
-  const lockedOld = new Map();
+  const lockedOld = new Map<any, any>();
   const dayFlags = []; // records kept but flagged: new in a closed day, or a refund of a closed day's sale
   if (!who.viaKey && changes.some((c) => c && LOCKED_TABLES.has(c.t))) {
     const { results } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'dayCloses' AND deleted = 0").bind(tenant).all();
-    const set = closedSet((results || []).map((r) => { try { return JSON.parse(r.rec); } catch { return null; } }));
+    const set = closedSet((results || []).map((r: any) => { try { return JSON.parse(r.rec); } catch { return null; } }));
     if (set.size) {
       closed = set;
-      const keys = [...new Set(changes.filter((c) => c && LOCKED_TABLES.has(c.t) && c.t !== 'movements' && c.id != null).map((c) => c.t + '|' + c.id))];
+      const keys = [...new Set<any>(changes.filter((c) => c && LOCKED_TABLES.has(c.t) && c.t !== 'movements' && c.id != null).map((c) => c.t + '|' + c.id))];
       if (keys.length) {
         const { results: olds } = await db.prepare('SELECT k, rec FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(keys)).all();
         for (const r of olds || []) { try { lockedOld.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable */ } }
@@ -926,11 +926,11 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   const upserts = []; // { i: position in stmts, k, t, id, at, rec, deleted }
   const stale = []; // { k, t, id, rec, deleted, stored? }
   // 2026-11 audit: the stock a sale or refund moves, and quotations made at the till, checked after the loop
-  const moves = new Map(); // receipt number → [movement]
+  const moves = new Map<any, any>(); // receipt number → [movement]
   const liveEnd = []; // 2026-11-17 audit: people whose open live connections end (disabled, removed, new password)
-  const saleByNumber = new Map(); // receipt number → sale pushed in this request
+  const saleByNumber = new Map<any, any>(); // receipt number → sale pushed in this request
   const lossMoves = []; // stock review (27 Nov 2026): hand changes that took stock off, checked after the loop
-  const pfCheck = new Map(); // proforma key → a new quotation pushed by someone without the Proformas permission
+  const pfCheck = new Map<any, any>(); // proforma key → a new quotation pushed by someone without the Proformas permission
   const upsertMerged = db.prepare(
     `INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
      ON CONFLICT(tenant, k) DO UPDATE SET rec = excluded.rec, deleted = 0, at = excluded.at, origin = excluded.origin, seq = excluded.seq`);
@@ -1044,12 +1044,12 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   if (toCheckAll.length) {
     // a kit line also needs its components (their prices make the kit's price, src/kits.ts); a kit's own record lists
     // them, so they are fetched in a second step below
-    const ids = [...new Set(toCheckAll.flatMap((r) => (Array.isArray(r.items) ? r.items : []).flatMap((i) => [String(i?.id ?? ''), ...(Array.isArray(i?.kit?.components) ? i.kit.components.map((c) => String(c?.id ?? '')) : [])])))].filter(Boolean);
-    const products = new Map();
+    const ids = [...new Set<any>(toCheckAll.flatMap((r) => (Array.isArray(r.items) ? r.items : []).flatMap((i: any) => [String(i?.id ?? ''), ...(Array.isArray(i?.kit?.components) ? i.kit.components.map((c: any) => String(c?.id ?? '')) : [])])))].filter(Boolean);
+    const products = new Map<any, any>();
     if (ids.length) {
       const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'products' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(ids)).all();
       for (const r of results || []) { try { products.set(r.id, JSON.parse(r.rec)); } catch { /* skip */ } }
-      const more = [...new Set([...products.values()].flatMap((p) => (Array.isArray(p?.kit?.items) ? p.kit.items.map((x) => String(x?.productId ?? '')) : [])))].filter((x) => x && !products.has(x));
+      const more = [...new Set<any>([...products.values()].flatMap((p) => (Array.isArray(p?.kit?.items) ? p.kit.items.map((x: any) => String(x?.productId ?? '')) : [])))].filter((x) => x && !products.has(x));
       if (more.length) {
         const { results: r2 } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'products' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(more)).all();
         for (const r of r2 || []) { try { products.set(r.id, JSON.parse(r.rec)); } catch { /* skip */ } }
@@ -1069,16 +1069,16 @@ async function sync(env: any, body: any, who: any, ctx: any) {
       maxDiscount = v === '' || v == null || !(Number(v) >= 0) ? null : Number(v);
     }
     // the quotations these sales say they are: from this push, else the cloud (null when it has none)
-    const pfIds = [...new Set([...toCheck.values()].map((x) => x.proformaId).filter(Boolean).map(String))];
-    const pfs = new Map(pfIds.filter((x) => current.has('proformas|' + x)).map((x) => [x, current.get('proformas|' + x)]));
+    const pfIds = [...new Set<any>([...toCheck.values()].map((x) => x.proformaId).filter(Boolean).map(String))];
+    const pfs = new Map<any, any>(pfIds.filter((x) => current.has('proformas|' + x)).map((x) => [x, current.get('proformas|' + x)]));
     const missing = pfIds.filter((x) => !pfs.has(x));
     if (missing.length) {
       const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'proformas' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(missing)).all();
       for (const r of results || []) { try { pfs.set(r.id, JSON.parse(r.rec)); } catch { /* unreadable */ } }
     }
     // Nov 2026 (src/returns.ts): each return of part of a sale, with that sale and its other returns (cloud + this push)
-    const retOf = [...new Set([...toCheck.values()].filter((x) => x.returnOf).map((x) => String(x.returnOf)))];
-    const returned = new Map(retOf.map((id) => [id, { sale: current.get('sales|' + id) ?? null, others: [] }]));
+    const retOf = [...new Set<any>([...toCheck.values()].filter((x) => x.returnOf).map((x) => String(x.returnOf)))];
+    const returned = new Map<any, any>(retOf.map((id) => [id, { sale: current.get('sales|' + id) ?? null, others: [] }]));
     if (retOf.length) {
       const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND (id IN (SELECT value FROM json_each(?2)) OR json_extract(rec, '$.returnOf') IN (SELECT value FROM json_each(?2)))").bind(tenant, JSON.stringify(retOf)).all();
       for (const r of results || []) {
@@ -1089,8 +1089,8 @@ async function sync(env: any, body: any, who: any, ctx: any) {
       for (const x of toCheck.values()) if (x.returnOf && returned.has(String(x.returnOf))) returned.get(String(x.returnOf)).others.push(x);
     }
     // 2026-11-29 (src/loyalty.ts): the vouchers these sales took (this push, else the cloud) and the loyalty rates
-    const vIds = [...new Set([...toCheck.values()].map((x) => x.rewards?.voucherId).filter(Boolean).map(String))];
-    const vouchers = new Map(vIds.filter((x) => current.has('vouchers|' + x)).map((x) => [x, current.get('vouchers|' + x)]));
+    const vIds = [...new Set<any>([...toCheck.values()].map((x) => x.rewards?.voucherId).filter(Boolean).map(String))];
+    const vouchers = new Map<any, any>(vIds.filter((x) => current.has('vouchers|' + x)).map((x) => [x, current.get('vouchers|' + x)]));
     for (const x of vIds.filter((v) => !vouchers.has(v))) vouchers.set(x, (await existingRec(db, tenant, 'vouchers', x).catch(() => null)) ?? null);
     const loyaltyCfg = [...toCheck.values()].some((x) => x.rewards) ? loyaltyOf(await existingRec(db, tenant, 'settings', 'settings').catch(() => null)) : null;
     for (const sale of toCheck.values()) {
@@ -1126,19 +1126,19 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   // 2026-11 audit: the stock each sale and refund in this push moved, against that sale (worker/anomalies.ts)
   if (moves.size) {
     const want = [...moves.keys()].filter((ref) => !saleByNumber.has(ref));
-    const found = new Map(saleByNumber);
+    const found = new Map<any, any>(saleByNumber);
     if (want.length) {
       const { results } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.number') IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(want)).all();
       for (const r of results || []) { try { const x = JSON.parse(r.rec); found.set(String(x.number), x); } catch { /* unreadable */ } }
     }
     // 2026-11-17 audit: count the movements already stored for each receipt too, so extra stock taken against a real
     // sale in a later push is caught (the check used to see one push at a time)
-    const pushed = new Set([...moves.values()].flat().map((m) => String(m.id)));
+    const pushed = new Set<any>([...moves.values()].flat().map((m) => String(m.id)));
     const { results: before } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.type') IN ('Sale', 'Refund') AND json_extract(rec, '$.ref') IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify([...moves.keys()])).all();
     for (const r of before || []) { try { const x = JSON.parse(r.rec); if (!pushed.has(String(x.id)) && moves.has(String(x.ref))) moves.get(String(x.ref)).unshift(x); } catch { /* unreadable */ } }
     for (const [ref, list] of moves) {
       const sale = found.get(ref) || null;
-      const fp = fingerprint(list.map((m) => m.id).sort().join(','));
+      const fp = fingerprint(list.map((m: any) => m.id).sort().join(','));
       stockFindings(ref, list, sale).forEach((f, n) => finding({ id: `stock:${ref}~${n}~${fp}`, saleId: sale?.id || ref, saleNumber: ref, saleDate: sale?.date || list[0]?.date || '', branchId: list[0]?.branchId || '', table: 'movements',
         cashier: sale?.cashier || list[0]?.user || '', pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso }));
     }
@@ -1147,17 +1147,17 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   // id follows the movement (or the day and how many limits its total has passed), so a re-sent push adds nothing.
   if (lossMoves.length) {
     const fetchRecs = async (table: string, ids: any) => {
-      const m = new Map();
+      const m = new Map<any, any>();
       if (!ids.length) return m;
       const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = ?2 AND deleted = 0 AND id IN (SELECT value FROM json_each(?3))").bind(tenant, table, JSON.stringify(ids)).all();
       for (const r of results || []) { try { m.set(r.id, JSON.parse(r.rec)); } catch { /* unreadable */ } }
       return m;
     };
-    const prods = await fetchRecs('products', [...new Set(lossMoves.map((m) => String(m.productId)))]);
-    const lots = await fetchRecs('batches', [...new Set(lossMoves.map((m) => m.batchId).filter(Boolean).map(String))]);
+    const prods = await fetchRecs('products', [...new Set<any>(lossMoves.map((m) => String(m.productId)))]);
+    const lots = await fetchRecs('batches', [...new Set<any>(lossMoves.map((m) => m.batchId).filter(Boolean).map(String))]);
     const settingsRec = await existingRec(db, tenant, 'settings', 'settings').catch(() => null);
     const costOf = (m: any) => Number(lots.get(String(m.batchId))?.cost) || Number(prods.get(String(m.productId))?.cost) || catalogCost(String(m.productId));
-    const names = new Map([...prods].map(([id, p]) => [id, p?.name || id]));
+    const names = new Map<any, any>([...prods].map(([id, p]) => [id, p?.name || id]));
     for (const id of lossMoves.map((m) => String(m.productId))) if (!names.has(id) && /^cat-(\d+)$/.test(id)) names.set(id, CATALOG.rows[Number(id.slice(4)) - 1]?.[0] || id);
     const pushedIds = JSON.stringify(lossMoves.map((m) => String(m.id)));
     const dayBefore = async (branchId: any, day: string) => {
@@ -1166,10 +1166,10 @@ async function sync(env: any, body: any, who: any, ctx: any) {
       const { results } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3 AND json_extract(rec, '$.qty') < 0 AND json_extract(rec, '$.type') IN ('Adjustment', 'Inventory edit', 'Stock count', 'Expired write-off') AND id NOT IN (SELECT value FROM json_each(?4))").bind(tenant, start, end, pushedIds).all();
       const before = [];
       for (const r of results || []) { try { const x = JSON.parse(r.rec); if ((x.branchId || 'main') === branchId) before.push(x); } catch { /* unreadable */ } }
-      const more = await fetchRecs('batches', [...new Set(before.map((x) => x.batchId).filter((b) => b && !lots.has(String(b))).map(String))]);
-      const morep = await fetchRecs('products', [...new Set(before.map((x) => String(x.productId)).filter((p) => !prods.has(p)))]);
+      const more = await fetchRecs('batches', [...new Set<any>(before.map((x) => x.batchId).filter((b) => b && !lots.has(String(b))).map(String))]);
+      const morep = await fetchRecs('products', [...new Set<any>(before.map((x) => String(x.productId)).filter((p) => !prods.has(p)))]);
       const cost = (x: any) => Number((lots.get(String(x.batchId)) || more.get(String(x.batchId)))?.cost) || Number((prods.get(String(x.productId)) || morep.get(String(x.productId)))?.cost) || catalogCost(String(x.productId));
-      return before.reduce((a, x) => a - Number(x.qty) * cost(x), 0);
+      return before.reduce((a, x: any) => a - Number(x.qty) * cost(x), 0);
     };
     const found = await stockLossFindings(lossMoves, { costOf, settings: settingsRec || {}, dayBefore, dayOf: localDay, names });
     for (const f of found) {
@@ -1179,7 +1179,7 @@ async function sync(env: any, body: any, who: any, ctx: any) {
     }
   }
   // step 18: the closed-day findings, next to the records, for whoever may read the audit log (as the sale checks)
-  const LABEL = { sales: 'Sale', expenses: 'Expense', payments: 'Payment', bankTx: 'Bank transaction', purchases: 'Delivery', supplierReturns: 'Return to supplier', movements: 'Stock change' };
+  const LABEL: Record<string, any> = { sales: 'Sale', expenses: 'Expense', payments: 'Payment', bankTx: 'Bank transaction', purchases: 'Delivery', supplierReturns: 'Return to supplier', movements: 'Stock change' };
   for (const f of dayFlags) {
     const r = f.rec, day = recordDay(r, localDay);
     const what = `${LABEL[f.t] || f.t}${r.number ? ' ' + r.number : ''}${f.t === 'movements' && r.type ? ` (${r.type})` : ''}`;
@@ -1198,19 +1198,19 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   let applied = 0;
   if (stmts.length) {
     const res = await db.batch(stmts);
-    res.forEach((r, i: unknown) => { if (!ledger.has(i)) applied += r.meta?.changes || 0; });
+    res.forEach((r: any, i: unknown) => { if (!ledger.has(i)) applied += r.meta?.changes || 0; });
     for (const u of upserts) if (!(res[u.i]?.meta?.changes > 0)) stale.push(u); // the cloud kept its own copy
   }
   // 2026-11 audit: answer each change the cloud did not take with its own copy, and keep the version that lost
   const staleKeys = [];
   const staleRows = [];
   if (stale.length) {
-    const { results } = await db.prepare('SELECT k, t, id, rec, deleted, at, seq FROM records WHERE tenant = ?1 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify([...new Set(stale.map((x) => x.k))])).all();
-    const byK = new Map((results || []).map((r) => [r.k, r]));
+    const { results } = await db.prepare('SELECT k, t, id, rec, deleted, at, seq FROM records WHERE tenant = ?1 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify([...new Set<any>(stale.map((x) => x.k))])).all();
+    const byK = new Map<any, any>((results || []).map((r: any) => [r.k, r]));
     const bare = (r: any) => { if (!r || typeof r !== 'object') return r ?? null; const { updatedAt: _u, _f, ...x } = r; return x; };
     const lost = [];
-    for (const x of stale) {
-      const row = byK.get(x.k);
+    for (const x of stale as any[]) {
+      const row: any = byK.get(x.k);
       // only when the cloud's copy is newer: the same time is a repeat of what it already has, not a conflict
       if (!row || (x.at && !(row.at > x.at))) continue;
       staleKeys.push(x.k);
@@ -1220,7 +1220,7 @@ async function sync(env: any, body: any, who: any, ctx: any) {
       const same = !!row.deleted === !!x.deleted && sameRecord(bare(theirs), bare(x.rec ? { ...x.rec, id: x.id } : null));
       if (same || who.viaKey) continue;
       const fp = fingerprint(JSON.stringify(x.rec ?? null));
-      const label = { sales: 'Sale', expenses: 'Expense', payments: 'Payment', bankTx: 'Bank transaction', purchases: 'Delivery', products: 'Medicine', customers: 'Client', suppliers: 'Supplier', batches: 'Batch' }[x.t] || x.t;
+      const label = { sales: 'Sale', expenses: 'Expense', payments: 'Payment', bankTx: 'Bank transaction', purchases: 'Delivery', products: 'Medicine', customers: 'Client', suppliers: 'Supplier', batches: 'Batch' }[x.t as 'sales'] || x.t;
       const what = `${label}${x.rec?.number ? ' ' + x.rec.number : x.rec?.name ? ' ' + x.rec.name : ''}`;
       const aid = `${x.t}:${x.id}~stale~${fp}`;
       lost.push(insertOnly.bind(tenant, 'anomalies|' + aid, 'anomalies', aid, JSON.stringify({
@@ -1229,14 +1229,14 @@ async function sync(env: any, body: any, who: any, ctx: any) {
         amount: 0, lost: JSON.stringify(x.deleted ? { deleted: true } : x.rec ?? null).slice(0, 20000), reviewed: false, createdAt: nowIso, updatedAt: nowIso,
       }), nowIso, 'server'));
     }
-    if (lost.length) await db.batch(lost).catch((e) => console.warn('stale findings not saved', e.message));
+    if (lost.length) await db.batch(lost).catch((e: any) => console.warn('stale findings not saved', e.message));
   }
   // keep the op ledger small: ops older than 60 days can't be repeats any more (devices retry within minutes or days)
   if (ops.length && Math.random() < 0.01) await db.prepare('DELETE FROM sync_ops WHERE tenant = ?1 AND at < ?2').bind(tenant, new Date(Date.now() - 60 * 864e5).toISOString()).run().catch(() => {});
   // Tell the pharmacy's other devices to pull, while this reply is being prepared (not one after the other)
   if (applied && liveEnd.length) await closeLive(env, tenant, liveEnd);
   if (applied && env.HUB) {
-    const notified = env.HUB.get(env.HUB.idFromName(tenant)).fetch('https://hub/notify', { method: 'POST', body: JSON.stringify({ from: deviceId }), signal: AbortSignal.timeout(5000) }).catch((e) => console.warn('sync notification failed', e.message));
+    const notified = env.HUB.get(env.HUB.idFromName(tenant)).fetch('https://hub/notify', { method: 'POST', body: JSON.stringify({ from: deviceId }), signal: AbortSignal.timeout(5000) }).catch((e: any) => console.warn('sync notification failed', e.message));
     ctx?.waitUntil(notified);
   }
 
@@ -1265,9 +1265,9 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   const W = all === true ? windowOf(body) : null; // stage 4: a full download for a device keeping recent history
   const hides = view.hidden.size > 0;
   const uid = who.viaKey ? '' : who.uid;
-  const shown = page.filter((r) => !(hides && view.hidden.has(r.t)) && !(W && !keepsRow(r, W)) && !dmHidden(r.t, r.rec, uid));
+  const shown = page.filter((r: any) => !(hides && view.hidden.has(r.t)) && !(W && !keepsRow(r, W)) && !dmHidden(r.t, r.rec, uid));
   // the cloud's copies of the changes it did not take, after the page (a device applies the newer copy of a record)
-  const back = staleRows.filter((r) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid));
+  const back = staleRows.filter((r: any) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid));
   // Build the response by hand so records stored as JSON text are not parsed and re-serialised (keeps CPU low)
   const items = [...shown, ...back].map(itemJson);
   return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()}}`);
@@ -1290,8 +1290,8 @@ async function olderHistory(env: any, body: any, who: any) {
     .bind(who.tenant, t, after, from, to).all();
   const more = (results || []).length > PAGE_H;
   const rows = more ? results.slice(0, PAGE_H) : results || [];
-  const mine = rows.filter((r) => !dmHidden(t, r.rec, who.viaKey ? '' : who.uid)); // 2026-11-17 audit: direct chats
-  return json(`{"records":[${mine.map((r) => stripUserSecrets(t, r.rec)).join(',')}],"more":${more},"after":${rows.length ? rows[rows.length - 1].seq : after}}`);
+  const mine = rows.filter((r: any) => !dmHidden(t, r.rec, who.viaKey ? '' : who.uid)); // 2026-11-17 audit: direct chats
+  return json(`{"records":[${mine.map((r: any) => stripUserSecrets(t, r.rec)).join(',')}],"more":${more},"after":${rows.length ? rows[rows.length - 1].seq : after}}`);
 }
 
 // ---------- Mobile Money (per pharmacy) ----------
@@ -1396,7 +1396,7 @@ const airtel = {
     return { status: s === 'TS' ? 'SUCCESSFUL' : s === 'TF' || s === 'TE' ? 'FAILED' : 'PENDING', reason: j.data?.transaction?.message || '', txid: j.data?.transaction?.airtel_money_id || '' };
   },
 };
-const PROVIDERS = { mtn, airtel };
+const PROVIDERS: Record<string, any> = { mtn, airtel };
 // what worker/payments.ts needs from here: the networks, each pharmacy's keys, and signing for MTN's callback address
 const payDeps = (env: any) => ({
   PROVIDERS,
@@ -1419,7 +1419,7 @@ async function sendSms(env: any, { to, message }: any) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) return json({ error: 'SMS provider error: ' + (j.SMSMessageData?.Message || r.status) }, 502);
   const recipients = j.SMSMessageData?.Recipients || [];
-  return json({ sent: recipients.filter((x) => /success/i.test(x.status)).length, recipients: recipients.map((x) => ({ number: x.number, status: x.status, cost: x.cost })) });
+  return json({ sent: recipients.filter((x: any) => /success/i.test(x.status)).length, recipients: recipients.map((x: any) => ({ number: x.number, status: x.status, cost: x.cost })) });
 }
 
 /** The evening summary's SMS (worker/summary.ts): through each pharmacy's own Africa's Talking keys, counted in its hourly cap */
@@ -1446,7 +1446,7 @@ const ownerSmsSender = (env: any) => async (phone: any, message: any) => {
 const SECRET_FIELDS = ['MTN_SUBSCRIPTION_KEY', 'MTN_API_USER', 'MTN_API_KEY', 'MTN_ENV', 'MTN_TARGET', 'AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_ENV', 'AT_USERNAME', 'AT_API_KEY', 'AT_SENDER_ID', ...EFRIS_FIELDS];
 const KEEP_ON_RESET = "('products','formulations','expenseCategories','license','roles','branches','users','settings')";
 const TABLE_RE = /^[A-Za-z]{2,30}$/;
-const publicUser = ({ hash, salt, algo, iter, ...u }) => u;
+const publicUser = ({ hash, salt, algo, iter, ...u }: any) => u;
 
 async function passwordFields(env: any, pw: any) {
   if (String(pw).length < 8) throw httpError(400, 'Use a password of at least 8 characters.');
@@ -1466,7 +1466,7 @@ async function serverWriteMany(env: any, tenant: any, items: any) {
   const stmt = db.prepare(`INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'server', (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
     ON CONFLICT(tenant, k) DO UPDATE SET rec = excluded.rec, deleted = excluded.deleted, at = excluded.at, origin = 'server', seq = excluded.seq`);
   const now = new Date().toISOString();
-  const stmts = items.map(({ t, id, rec, deleted }) => {
+  const stmts = items.map(({ t, id, rec, deleted }: any) => {
     const at = now;
     return stmt.bind(tenant, t + '|' + id, t, String(id), deleted ? null : JSON.stringify({ ...rec, id: String(id), updatedAt: at }), deleted ? 1 : 0, at);
   });
@@ -1476,7 +1476,7 @@ async function serverWriteMany(env: any, tenant: any, items: any) {
 
 async function tenantUsers(env: any, tenant: any) {
   const { results } = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'users' AND deleted = 0").bind(tenant).all();
-  return results.map((r) => JSON.parse(r.rec)).filter(Boolean);
+  return results.map((r: any) => JSON.parse(r.rec)).filter(Boolean);
 }
 
 async function owner(env: any, req: any, url: URL, body: any) {
@@ -1545,7 +1545,7 @@ async function owner(env: any, req: any, url: URL, body: any) {
     const t = await tenantById(env, slug);
     await writeLicense(env, t);
     const branches = [{ id: 'main', name: String(body.mainBranch || 'Main branch').slice(0, 60), address: String(body.address || '').slice(0, 120) },
-      ...(Array.isArray(body.branches) ? body.branches : []).filter((b) => b?.name).slice(0, 20).map((b, i: string) => ({ id: 'br-' + slugify(b.name).slice(0, 20) + '-' + i, name: String(b.name).slice(0, 60), address: String(b.address || '').slice(0, 120) }))];
+      ...(Array.isArray(body.branches) ? body.branches : []).filter((b: any) => b?.name).slice(0, 20).map((b: any, i: string) => ({ id: 'br-' + slugify(b.name).slice(0, 20) + '-' + i, name: String(b.name).slice(0, 60), address: String(b.address || '').slice(0, 120) }))];
     const adminId = 'u-' + randomKey(10);
     await serverWriteMany(env, slug, [
       ...branches.map((b) => ({ t: 'branches', id: b.id, rec: b })),
@@ -1574,7 +1574,7 @@ async function owner(env: any, req: any, url: URL, body: any) {
   if (sub === 'errors' && req.method === 'POST' && body?.diagnose) {
     if (!env.AI) return json({ error: 'AI is not set up on this cloud.' }, 503);
     const { results } = await db.prepare('SELECT message, stack, page, build, platform, kind, count, devices, last_at FROM client_errors WHERE tenant = ?1 ORDER BY last_at DESC LIMIT 20').bind(t.id).all();
-    const reportedErrors = results.map((e) => ({ message: e.message, where: String(e.stack || '').split('\n').slice(0, 2).join(' | '), page: e.page, build: e.build, platform: e.platform, kind: e.kind, count: e.count, devices: e.devices, lastSeen: e.last_at }));
+    const reportedErrors = results.map((e: any) => ({ message: e.message, where: String(e.stack || '').split('\n').slice(0, 2).join(' | '), page: e.page, build: e.build, platform: e.platform, kind: e.kind, count: e.count, devices: e.devices, lastSeen: e.last_at }));
     return (await aiRoutes(env, '/api/ai/copilot', { mode: 'diagnose', telemetry: { reportedErrors } }, async () => true, json));
   }
   if (sub === 'errors' && req.method === 'POST' && body?.clear) {
@@ -1590,7 +1590,7 @@ async function owner(env: any, req: any, url: URL, body: any) {
     const { results: tables } = await db.prepare('SELECT t, COUNT(*) n FROM records WHERE tenant = ?1 AND deleted = 0 GROUP BY t ORDER BY t').bind(t.id).all();
     const settings = await existingRec(db, t.id, 'settings', 'settings');
     const { results: bankRows } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'banks' AND deleted = 0").bind(t.id).all();
-    return json({ tenant: await view(t), users, branches: br.map((r) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r) => JSON.parse(r.rec)) });
+    return json({ tenant: await view(t), users, branches: br.map((r: any) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r: any) => JSON.parse(r.rec)) });
   }
   if (!sub && req.method === 'POST') {
     let pharmacySettings;
@@ -1642,15 +1642,15 @@ async function owner(env: any, req: any, url: URL, body: any) {
     // its chat attachments go too (personal data must not outlive the pharmacy)
     await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM files WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1').bind(t.id)]).catch(() => {});
     // 2026-11 audit: everything else kept per pharmacy goes too (two-step secrets, devices, crash reports, calls…)
-    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e) => console.warn('pharmacy clean-up incomplete', e.message));
+    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e: any) => console.warn('pharmacy clean-up incomplete', e.message));
     // 2026-11-17 audit: its ready-made downloads and brought-forward figures in R2 too. They were keyed by the pharmacy's
     // address, so a new pharmacy given the same address was served the deleted one's balances.
     if (env.APPS) {
       for (const prefix of [`windows/${t.id}/`, `snapshots/${t.id}/`]) {
         let cursor;
         do {
-          const page = await env.APPS.list({ prefix, cursor, limit: 1000 });
-          if (page.objects.length) await env.APPS.delete(page.objects.map((o) => o.key));
+          const page: any = await env.APPS.list({ prefix, cursor, limit: 1000 });
+          if (page.objects.length) await env.APPS.delete(page.objects.map((o: any) => o.key));
           cursor = page.truncated ? page.cursor : undefined;
         } while (cursor);
       }
@@ -1693,8 +1693,8 @@ async function owner(env: any, req: any, url: URL, body: any) {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid email.' }, 400);
     const users = await tenantUsers(env, t.id);
     const id = String(u.id || 'u-' + randomKey(10));
-    if (users.some((x) => x.email === email && x.id !== id)) return json({ error: 'Another user at this pharmacy has that email.' }, 409);
-    const old = users.find((x) => x.id === id) || {};
+    if (users.some((x: any) => x.email === email && x.id !== id)) return json({ error: 'Another user at this pharmacy has that email.' }, 409);
+    const old = users.find((x: any) => x.id === id) || {};
     if (!old.id && !u.password) return json({ error: 'Set a password for the new user.' }, 400);
     const rec = { ...old, name: String(u.name || old.name || '').slice(0, 80), email, phone: String(u.phone ?? old.phone ?? ''), role: String(u.role || old.role || 'cashier'),
       branchId: u.branchId ?? old.branchId ?? '', disabled: !!u.disabled, ...(u.password ? { ...(await passwordFields(env, u.password)), mustChangePassword: !!u.mustChange, ...endSessions() } : {}) };
@@ -1704,7 +1704,7 @@ async function owner(env: any, req: any, url: URL, body: any) {
   }
   // 2026-11 audit: the way back in for an administrator who lost the phone with their authenticator app
   if (sub === 'users' && parts[4] === 'reset-2fa' && req.method === 'POST') {
-    const u = (await tenantUsers(env, t.id)).find((x) => x.id === parts[3]);
+    const u = (await tenantUsers(env, t.id)).find((x: any) => x.id === parts[3]);
     if (!u) return json({ error: 'No such user.' }, 404);
     await db.prepare('DELETE FROM twofa WHERE tenant = ?1 AND uid = ?2').bind(t.id, u.id).run();
     await serverWriteMany(env, t.id, [{ t: 'users', id: u.id, rec: { ...u, twoFactor: false } },
@@ -1744,15 +1744,15 @@ async function owner(env: any, req: any, url: URL, body: any) {
     const args = q ? [t.id, table, '%' + q + '%'] : [t.id, table];
     const total = await db.prepare(`SELECT COUNT(*) n FROM records WHERE ${where}`).bind(...args).first('n');
     const { results } = await db.prepare(`SELECT id, at, rec FROM records WHERE ${where} ORDER BY at DESC LIMIT 50 OFFSET ${offset}`).bind(...args).all();
-    const rows = results.map((r) => `{"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"rec":${r.rec ?? 'null'}}`);
+    const rows = results.map((r: any) => `{"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"rec":${r.rec ?? 'null'}}`);
     return json(`{"total":${total || 0},"rows":[${rows.join(',')}]}`);
   }
   if (sub === 'records' && req.method === 'POST') {
-    const items = (Array.isArray(body.records) ? body.records : [body]).filter((x) => x && TABLE_RE.test(x.t || '') && x.id != null && x.t !== 'license');
+    const items = (Array.isArray(body.records) ? body.records : [body]).filter((x: any) => x && TABLE_RE.test(x.t || '') && x.id != null && x.t !== 'license');
     if (!items.length) return json({ error: 'Nothing to save.' }, 400);
     if (items.length > 500) return json({ error: 'Send at most 500 records at a time.' }, 413);
     for (const x of items) if (x.t === 'users' && x.rec?.password) { Object.assign(x.rec, await passwordFields(env, x.rec.password), endSessions()); delete x.rec.password; }
-    const n = await serverWriteMany(env, t.id, items.map((x) => ({ t: x.t, id: x.id, rec: x.rec || {}, deleted: !!x.deleted })));
+    const n = await serverWriteMany(env, t.id, items.map((x: any) => ({ t: x.t, id: x.id, rec: x.rec || {}, deleted: !!x.deleted })));
     return json({ ok: true, written: n });
   }
   if (sub === 'export' && req.method === 'GET') {
@@ -1780,13 +1780,13 @@ async function moveToTurso(env: any, req: any, body: any) {
   if (req.method === 'GET') return json({ d1: await count(src), turso: await count(dst), using: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
   if (body.step === 'tenants') {
     const { results } = await src.prepare('SELECT * FROM tenants').all();
-    await dst.batch(results.map((t) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
+    await dst.batch(results.map((t: any) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
       .bind(t.id, t.name, t.key_hash, t.features, t.status, t.secrets, t.notes, t.created_at, t.slug, t.branding ?? null, t.plan ?? null)));
     return json({ copied: results.length, done: true });
   }
   const after = Number(body.after) || 0;
   const { results } = await src.prepare('SELECT tenant, k, t, id, rec, deleted, at, seq, origin FROM records WHERE seq > ?1 ORDER BY seq LIMIT 500').bind(after).all();
-  if (results.length) await dst.batch(results.map((r) => dst.prepare('INSERT OR REPLACE INTO records (tenant, k, t, id, rec, deleted, at, seq, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+  if (results.length) await dst.batch(results.map((r: any) => dst.prepare('INSERT OR REPLACE INTO records (tenant, k, t, id, rec, deleted, at, seq, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
     .bind(r.tenant, r.k, r.t, r.id, r.rec, r.deleted, r.at, r.seq, r.origin)));
   return json({ copied: results.length, last: results.at(-1)?.seq ?? after, done: results.length < 500 });
 }
@@ -1795,7 +1795,7 @@ async function moveToTurso(env: any, req: any, body: any) {
 // Stored in the pharmacy's own database in pieces of up to 700 KB; links are signed so only people given the link can open them.
 const MAX_FILE = 15 * 1024 * 1024;
 // Images are restricted to raster formats and never SVG: an SVG served inline on the app origin is a stored-XSS vector.
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const IMAGE_TYPES = new Set<any>(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const FILE_TYPES = /^(image\/(png|jpeg|webp|gif)$|video\/|audio\/|application\/pdf$|text\/csv$|application\/vnd\.ms-excel$|application\/vnd\.openxmlformats-officedocument\.(spreadsheetml|wordprocessingml|presentationml)\.|application\/msword$|application\/vnd\.oasis\.opendocument\.)/;
 /** The first bytes really are the image type they claim (so a .png that is actually SVG/HTML is rejected). */
 function imageMagicOk(type: string, b: Uint8Array | number[]) {
@@ -1893,7 +1893,7 @@ async function downloadFile(env: any, tenant: string, id: string, sig: string) {
   const meta = await env.DB.prepare('SELECT name, type, size, chunks FROM files WHERE tenant = ?1 AND id = ?2').bind(tenant, id).first();
   if (!meta) return json({ error: 'Not found' }, 404);
   const { results } = await env.DB.prepare('SELECT data FROM file_chunks WHERE tenant = ?1 AND id = ?2 ORDER BY n').bind(tenant, id).all();
-  const parts = results.map((r) => new Uint8Array(r.data));
+  const parts = results.map((r: any) => new Uint8Array(r.data));
   const out = new Uint8Array(parts.reduce((a: any, p: any) => a + p.length, 0));
   let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   const safeName = String(meta.name).replace(/[^\w. -]+/g, '_');
@@ -1921,7 +1921,7 @@ async function cloudflareTurn(env: any) {
   });
   if (!r.ok) throw new Error('TURN ' + r.status);
   const j = await r.json();
-  const servers = [].concat(j.iceServers || []).filter((x) => x.username); // keep the relay entries; STUN is added above
+  const servers = [].concat(j.iceServers || []).filter((x: any) => x.username); // keep the relay entries; STUN is added above
   turnCache = { servers, until: Date.now() + 6 * 3600e3 };
   return servers;
 }
@@ -1939,7 +1939,7 @@ async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx: any) 
     return (await saveToken(db, who, body?.token, body?.platform)) ? json({ ok: true }) : json({ error: 'Bad push token' }, 400);
   }
   if (url.pathname.endsWith('/config')) {
-    const ice = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+    const ice: any[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
     // A relay (TURN) is what makes calls work between phones on mobile data and strict office networks.
     // Cloudflare's own TURN service (free allowance): secrets TURN_KEY_ID + TURN_KEY_API_TOKEN. Or any TURN server: TURN_URLS etc.
     const relay = await cloudflareTurn(env).catch(() => null);
@@ -1968,7 +1968,7 @@ async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx: any) 
     .bind(who.tenant, who.uid, since, Date.now() - 120000).all();
   if (Math.random() < 0.02) await db.prepare('DELETE FROM rtc WHERE at < ?1').bind(Date.now() - 600000).run();
   const last = since || (await db.prepare('SELECT MAX(id) m FROM rtc').first('m')) || 0;
-  return json({ messages: results.map((r) => ({ ...r, data: r.data ? JSON.parse(r.data) : null })), last: results.at(-1)?.id ?? last });
+  return json({ messages: results.map((r: any) => ({ ...r, data: r.data ? JSON.parse(r.data) : null })), last: results.at(-1)?.id ?? last });
 }
 
 // ---------- AI (Cloudflare Workers AI, open models): prescription reading & drug quizzes ----------
@@ -2005,7 +2005,7 @@ async function ai(env: any, path: string, body: any, who: any) {
       // 1 Dec 2026 audit: an answer with no JSON in it is a clear "try again" (502), not a crash (500)
       try { parsed = firstJson(out.response); } catch { return json({ error: 'The AI answer could not be read. Try again.' }, 502); }
     }
-    parsed.medicines = (Array.isArray(parsed.medicines) ? parsed.medicines : []).filter((x) => x && x.name).slice(0, 15);
+    parsed.medicines = (Array.isArray(parsed.medicines) ? parsed.medicines : []).filter((x: any) => x && x.name).slice(0, 15);
     return json({ ...parsed, model });
   }
   if (path === '/api/ai/invoice') {
@@ -2034,8 +2034,8 @@ async function ai(env: any, path: string, body: any, who: any) {
     // consistent medicine names (the owner's request, 2026-11-20): SUGGESTIONS only, never saved here; the app shows
     // each one for a person to tick and approve (components/NameCheck.jsx). A suggestion that changes a number
     // (strength, pack) or turns the name into another medicine is dropped (src/medname.ts safeRename).
-    const items = (Array.isArray(body.items) ? body.items : []).filter((x) => x && x.id && x.name).slice(0, 60)
-      .map((x) => ({ id: String(x.id).slice(0, 60), name: String(x.name).slice(0, 120), generic: String(x.generic || '').slice(0, 120), form: String(x.form || '').slice(0, 40) }));
+    const items = (Array.isArray(body.items) ? body.items : []).filter((x: any) => x && x.id && x.name).slice(0, 60)
+      .map((x: any) => ({ id: String(x.id).slice(0, 60), name: String(x.name).slice(0, 120), generic: String(x.generic || '').slice(0, 120), form: String(x.form || '').slice(0, 40) }));
     if (!items.length) return json({ suggestions: [] });
     const prompt = 'You tidy the medicine list of a pharmacy in Uganda so every name follows one consistent style: "Brand or generic name, strength, form, pack", ' +
       'e.g. "Paracetamol 500mg Tablets", "Amoxil 250mg/5ml Suspension 100ml", "Coartem 80/480 Tablets 6x30". Rules: Title Case words (keep short codes like DS, SR, ORS, AL in capitals); ' +
@@ -2043,11 +2043,11 @@ async function ai(env: any, path: string, body: any, who: any) {
       'NEVER change, add or remove a number, a strength or the medicine itself; never merge two items. If a name is already fine, leave it out. ' +
       'Reply with ONLY a JSON array, no other text: [{"id":"","name":"the suggested name","why":"a few words"}].\n' + JSON.stringify(items);
     const out = await runAi(env, TEXT, { messages: [{ role: 'user', content: prompt }], max_tokens: 2500, temperature: 0.1 });
-    const byId = new Map(items.map((x) => [x.id, x]));
+    const byId = new Map<any, any>(items.map((x: any) => [x.id, x]));
     let list;
     try { list = firstJson(out.response ?? out, '['); } catch { list = []; }
     const suggestions = (Array.isArray(list) ? list : []).map((x) => ({ id: String(x?.id || ''), name: String(x?.name || '').replace(/\s+/g, ' ').trim().slice(0, 120), why: String(x?.why || '').slice(0, 120) }))
-      .filter((x) => byId.has(x.id) && safeRename(byId.get(x.id).name, x.name));
+      .filter((x: any) => byId.has(x.id) && safeRename(byId.get(x.id).name, x.name));
     return json({ suggestions, model: TEXT });
   }
   if (path === '/api/ai/quiz') {
@@ -2059,12 +2059,12 @@ async function ai(env: any, path: string, body: any, who: any) {
       'Reply with ONLY a JSON array, no other text: [{"q":"question","options":["A","B","C","D"],"answer":0,"explain":"one short sentence why"}]. "answer" is the index (0-3) of the correct option. Each question has exactly 4 options and only one correct answer.';
     const out = await runAi(env, TEXT, { messages: [{ role: 'system', content: 'You are a careful clinical pharmacist and educator.' }, { role: 'user', content: prompt }], max_tokens: 2200, temperature: 0.4 });
     let qs; try { qs = firstJson(out.response, '['); } catch { qs = []; } // no JSON in the answer: the 502 below
-    qs = qs.filter((x) => x && x.q && Array.isArray(x.options) && x.options.length === 4 && x.answer >= 0 && x.answer < 4).slice(0, n);
+    qs = qs.filter((x: any) => x && x.q && Array.isArray(x.options) && x.options.length === 4 && x.answer >= 0 && x.answer < 4).slice(0, n);
     if (!qs.length) return json({ error: 'The AI did not produce a usable quiz. Try again.' }, 502);
     return json({ questions: qs, model: TEXT });
   }
   // the copilot (till commands, owner questions, device diagnosis) and vision (invoice / prescription) routes
-  const r = await aiRoutes(env, path, body, (perm) => (who.viaKey ? true : roleCan(env, who.tenant, who.role, perm)), json, { claude: claudeOn(env, lic) });
+  const r = await aiRoutes(env, path, body, (perm: any) => (who.viaKey ? true : roleCan(env, who.tenant, who.role, perm)), json, { claude: claudeOn(env, lic) });
   if (r) return r;
   // the idle screen's AI cards and pictures (any signed-in person: the screen shows on every till)
   const idle = await idleRoutes(env, path, body, json);
@@ -2082,7 +2082,7 @@ async function healthAlerts() {
   let r;
   try { r = await fetch('https://www.who.int/api/news/diseaseoutbreaknews?sf_culture=en&$orderby=PublicationDateAndTime%20desc&$top=12&$select=Title,PublicationDateAndTime,UrlName', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); } catch { r = null; }
   if (!r?.ok) return json({ error: 'WHO alerts are unavailable right now', items: [] }, 502);
-  const items = ((await r.json()).value || []).map((x) => ({ title: x.Title, date: String(x.PublicationDateAndTime).slice(0, 10), url: 'https://www.who.int/emergencies/disease-outbreak-news/item/' + x.UrlName, near: NEAR.test(x.Title) }));
+  const items = ((await r.json()).value || []).map((x: any) => ({ title: x.Title, date: String(x.PublicationDateAndTime).slice(0, 10), url: 'https://www.who.int/emergencies/disease-outbreak-news/item/' + x.UrlName, near: NEAR.test(x.Title) }));
   const res = new Response(JSON.stringify({ source: 'World Health Organization – Disease Outbreak News', items }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=10800', ...cors } });
   if (cache) await cache.put(key, res.clone()).catch(() => {});
   return res;
@@ -2100,12 +2100,12 @@ const addDays = (date: string | number | Date, n: number) => new Date(new Date(d
 async function calendarFeed(env: any, tenant: string) {
   const db = env.DB;
   const t = await tenantById(env, tenant);
-  const rows = async (table: string) => (await db.prepare('SELECT rec FROM records WHERE tenant = ?1 AND t = ?2 AND deleted = 0').bind(tenant, table).all()).results.map((r) => JSON.parse(r.rec)).filter(Boolean);
+  const rows = async (table: string) => (await db.prepare('SELECT rec FROM records WHERE tenant = ?1 AND t = ?2 AND deleted = 0').bind(tenant, table).all()).results.map((r: any) => JSON.parse(r.rec)).filter(Boolean);
   const today = new Date().toISOString().slice(0, 10);
   const horizon = addDays(today, 365);
   const ev = [];
   for (const e of await rows('events')) if (e.date) ev.push({ uid: 'ev-' + e.id, date: e.date, time: e.time, end: e.endTime, title: e.title, notes: e.notes, repeat: ['daily', 'weekly', 'monthly', 'yearly'].includes(e.repeat) ? e.repeat : '' });
-  const customers = new Map((await rows('customers')).map((c) => [c.id, c.name]));
+  const customers = new Map<any, any>((await rows('customers')).map((c: any) => [c.id, c.name]));
   // 2026-11 audit: a pharmacy can choose initials and no medicines in the feed (it lives in phones' calendars)
   const privateFeed = !!JSON.parse(t?.secrets || '{}').calendarPrivate;
   const initials = (n: unknown) => String(n || '').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + '.').join(' ') || 'patient';
@@ -2117,11 +2117,11 @@ async function calendarFeed(env: any, tenant: string) {
   }
   // Expiring stock (only batches that still have stock)
   const { results: stock } = await db.prepare("SELECT json_extract(rec, '$.batchId') b, SUM(json_extract(rec, '$.qty')) q FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 GROUP BY b HAVING q > 0").bind(tenant).all();
-  const inStock = new Map(stock.map((s) => [s.b, s.q]));
-  const batches = (await rows('batches')).filter((b) => b.expiry && b.expiry <= addDays(today, 180) && b.expiry >= addDays(today, -7) && inStock.get(b.id) > 0);
+  const inStock = new Map<any, any>(stock.map((s: any) => [s.b, s.q]));
+  const batches = (await rows('batches')).filter((b: any) => b.expiry && b.expiry <= addDays(today, 180) && b.expiry >= addDays(today, -7) && inStock.get(b.id) > 0);
   if (batches.length) {
-    const ids = [...new Set(batches.map((b) => b.productId))];
-    const names = new Map();
+    const ids = [...new Set<any>(batches.map((b: any) => b.productId))];
+    const names = new Map<any, any>();
     for (let i = 0; i < ids.length; i += 90) {
       const chunk = ids.slice(i, i + 90);
       const { results } = await db.prepare(`SELECT id, json_extract(rec, '$.name') name FROM records WHERE tenant = ?1 AND t = 'products' AND id IN (${chunk.map((_, j) => '?' + (j + 2)).join(',')})`).bind(tenant, ...chunk).all();
@@ -2183,7 +2183,7 @@ export default {
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
       ctx.waitUntil(eveningEmails(env, event));
       // renewal reminders for pharmacies whose plan is due or overdue, by email and SMS, and the owner's list (worker/plans.ts)
-      ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
+      ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x: any) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
       return;
     }
     if (event.cron !== '0 6 * * 1') {
@@ -2200,7 +2200,7 @@ export default {
     }
     if (env.BREVO_API_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_API_KEY, Accept: 'application/json' } }).then((r) => console.log('brevo keep-alive', r.status)).catch((e) => console.log('brevo keep-alive failed', e.message)));
   },
-  async fetch(req: RequestInit | undefined, rawEnv: any, ctx: any) {
+  async fetch(req: any, rawEnv: any, ctx: any) {
     const url = new URL(req.url);
     const path = url.pathname;
     if (!path.startsWith('/api/')) return rawEnv.ASSETS.fetch(req);
@@ -2270,7 +2270,7 @@ export default {
         if (!env.HUB) return json({ error: 'Live connection not available' }, 503);
         // Prefer a short-lived ticket (1.2); fall back to the bearer token for devices on an older build.
         const ticket = url.searchParams.get('ticket');
-        let who = null;
+        let who: any = null;
         if (ticket) {
           const p = await readTicket(env, ticket).catch(() => null);
           // 2026-11-17 audit: the person must still exist, be enabled and not signed out since (authenticate's checks)
@@ -2304,7 +2304,7 @@ export default {
       if (path.startsWith('/api/owner/')) return await owner(env, req, url, body);
       if (path.startsWith('/api/owner-auth/')) return await ownerAuthRoutes(env, req, url, body || {}, { json, safeEqual });
 
-      const who = await authenticate(req, env);
+      const who: any = await authenticate(req, env);
       if (!who) return json({ error: 'Not signed in (wrong sync key or expired sign-in)' }, 401);
       const penv = providerEnv(env, who.tenantRow);
 
@@ -2316,7 +2316,7 @@ export default {
       if (path === '/api/balances' && req.method === 'POST') {
         const W = windowOf(body);
         if (!W) return json({ error: 'window must be a date' }, 400);
-        const bf = await balancesAt(env, who.tenant, W, { epochOf });
+        const bf: any = await balancesAt(env, who.tenant, W, { epochOf });
         // 2026-11 audit: a role that doesn't receive the books doesn't get their brought-forward totals either
         // (an older app names no device: it gets them as before, so a shared till's figures stay whole)
         // 2026-11-17 audit: with no device named, the caller's own role view (it used to be the full view)
@@ -2346,7 +2346,7 @@ export default {
         }
         let next;
         if (path === '/api/logout') {
-          const live = (Array.isArray(u.revoked) ? u.revoked : []).filter((x) => x && x.exp > Date.now()).slice(-199);
+          const live = (Array.isArray(u.revoked) ? u.revoked : []).filter((x: any) => x && x.exp > Date.now()).slice(-199);
           next = { ...u, revoked: [...live, { s: who.sig, ...(who.sid ? { sid: who.sid } : {}), exp: Date.now() + (who.sid ? ACCESS_MINUTES * 60000 : TOKEN_DAYS * 864e5) }] };
           if (who.sid) await env.DB.prepare('UPDATE sign_ins SET revoked = 1 WHERE sid = ?1').bind(who.sid).run();
         } else {
@@ -2378,7 +2378,7 @@ export default {
         const seen = env.DB.prepare('INSERT OR IGNORE INTO client_error_devices (tenant, k, dev) VALUES (?1, ?2, ?3)');
         const count = env.DB.prepare('UPDATE client_errors SET devices = (SELECT COUNT(*) FROM client_error_devices WHERE tenant = ?1 AND k = ?2) WHERE tenant = ?1 AND k = ?2');
         const s = (v: any, n: number | undefined) => String(v ?? '').slice(0, n);
-        const stmts = list.filter((e) => e && e.key && e.message).flatMap((e) => [up.bind(who.tenant, s(e.key, 40), scrubText(e.message, 300), scrubText(e.stack, 3000), scrubPage(e.page), Number(e.build) || 0, s(e.platform, 40), s(e.kind, 20), new Date().toISOString()),
+        const stmts = list.filter((e: any) => e && e.key && e.message).flatMap((e: any) => [up.bind(who.tenant, s(e.key, 40), scrubText(e.message, 300), scrubText(e.stack, 3000), scrubPage(e.page), Number(e.build) || 0, s(e.platform, 40), s(e.kind, 20), new Date().toISOString()),
           seen.bind(who.tenant, s(e.key, 40), dev), count.bind(who.tenant, s(e.key, 40))]);
         if (stmts.length) await env.DB.batch(stmts);
         // keep the 300 most recent kinds of error per pharmacy
@@ -2458,7 +2458,7 @@ export default {
       }
       if (path === '/api/pay/status') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403); // 1.9
-        const p = PROVIDERS[url.searchParams.get('provider')];
+        const p = PROVIDERS[url.searchParams.get('provider')!];
         const ref = url.searchParams.get('ref');
         if (!p || !ref) return json({ error: 'provider and ref required' }, 400);
         const row = await getRow(env.DB, who.tenant, url.searchParams.get('provider'), ref);
@@ -2481,7 +2481,7 @@ export default {
       }
       // URA EFRIS fiscal receipts and credit notes (worker/efris.ts)
       if (path.startsWith('/api/efris/') && (req.method === 'POST' || path === '/api/efris/status')) {
-        return await efrisRoutes(env, path, body || {}, who, penv, { json, write: serverWriteMany, can: (perm) => (who.viaKey ? true : roleCan(env, who.tenant, who.role, perm)) });
+        return await efrisRoutes(env, path, body || {}, who, penv, { json, write: serverWriteMany, can: (perm: any) => (who.viaKey ? true : roleCan(env, who.tenant, who.role, perm)) });
       }
       if (path === '/api/sms' && req.method === 'POST') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'reminders'))) return json({ error: 'You are not allowed to send messages.' }, 403); // 1.9

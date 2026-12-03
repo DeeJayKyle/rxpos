@@ -50,7 +50,7 @@ export async function planReminders(env: any, { now = new Date(), dry = false, s
       let emailed = false, texted = 0, error = '';
       if (!dry) {
         if (plan.contactEmail) emailed = await sendAlert(env, plan.contactEmail, `${t.name}: RxPOS renewal ${plan.paidUntil}`, message);
-        if (plan.contactPhone && sms) { const r = await sms(plan.contactPhone, message).catch((e) => ({ sent: 0, error: e.message })); texted = r.sent || 0; error = r.error || ''; }
+        if (plan.contactPhone && sms) { const r = await sms(plan.contactPhone, message).catch((e: any) => ({ sent: 0, error: e.message })); texted = r.sent || 0; error = r.error || ''; }
       }
       out.push({ tenant: t.id, name: t.name, ...planState(plan, day), paidUntil: plan.paidUntil, emailed, texted, error, message });
     } catch (e: any) { out.push({ tenant: t.id, error: e.message }); }
@@ -58,7 +58,7 @@ export async function planReminders(env: any, { now = new Date(), dry = false, s
   // the owner's own list, so no renewal is missed even when a pharmacy has no contact details
   if (!dry && out.length) {
     const to = await alertRecipient(env);
-    const lines = out.filter((r) => r.paidUntil).map((r) => `• ${r.name}: paid until ${r.paidUntil} (${r.daysLeft >= 0 ? `${r.daysLeft} days left` : `${-r.daysLeft} days overdue`})${r.emailed || r.texted ? ' · reminded' : ' · no contact details: please call them'}`);
+    const lines = out.filter((r: any) => r.paidUntil).map((r: any) => `• ${r.name}: paid until ${r.paidUntil} (${r.daysLeft >= 0 ? `${r.daysLeft} days left` : `${-r.daysLeft} days overdue`})${r.emailed || r.texted ? ' · reminded' : ' · no contact details: please call them'}`);
     if (to && lines.length) await sendAlert(env, to, `RxPOS renewals: ${lines.length} pharmacy${lines.length === 1 ? '' : ' pharmacies'} to follow up`, ['Renewals due or overdue today:', '', ...lines].join('\n'));
   }
   return out;

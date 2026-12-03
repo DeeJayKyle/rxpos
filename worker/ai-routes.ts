@@ -17,7 +17,7 @@ export const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 export const FALLBACK_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 
 /** The pages a command may open (the app's routes; anything else is refused) */
-export const NAV_ROUTES = {
+export const NAV_ROUTES: Record<string, any> = {
   '/pos': 'Till (retail)', '/pos/wholesale': 'Till (wholesale)', '/add-stock': 'Add Stock', '/sales': 'Sales History',
   '/inventory': 'Inventory', '/': 'Dashboard', '/customers': 'Customers', '/suppliers': 'Suppliers', '/medicines': 'Medicine List',
   '/purchases': 'Purchase History', '/expiry': 'Expiring / Expired', '/shifts': 'Shifts & Cash-up', '/expenses': 'Expenses',
@@ -73,7 +73,7 @@ export function isoExpiry(v: any) {
   if (m) return valid(+m[1], +m[2], +m[3]);
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s); // day first, the Ugandan way
   if (m) return valid(+m[3], +m[2], +m[1]);
-  const monthEnd = (y: number, mo: number | undefined) => valid(y, mo, new Date(Date.UTC(y, mo, 0)).getUTCDate());
+  const monthEnd = (y: number, mo: any) => valid(y, mo, new Date(Date.UTC(y, mo, 0)).getUTCDate());
   m = /^(\d{1,2})[/.-](\d{4})$/.exec(s); // 06/2028
   if (m) return monthEnd(+m[2], +m[1]);
   m = /^(\d{4})[/.-](\d{1,2})$/.exec(s); // 2028-06
@@ -83,7 +83,7 @@ export function isoExpiry(v: any) {
   if (m) { const mo = months.indexOf(m[1].toLowerCase()) + 1; if (mo) return monthEnd(+m[2], mo); }
   return '';
 }
-function valid(y: number, m: number, d: number | undefined) {
+function valid(y: number, m: number, d: any) {
   if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1) return '';
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCMonth() === m - 1 ? t.toISOString().slice(0, 10) : '';
@@ -97,12 +97,12 @@ export const scrubText = (s: string, n = 400) => String(s ?? '')
   .replace(/\d[\d\s-]{7,}\d/g, '[n]')
   .replace(/\b\d{6,}\b/g, '[n]')
   .slice(0, n);
-export function scrubTelemetry(v: unknown, depth = 0) {
+export function scrubTelemetry(v: unknown, depth = 0): any {
   if (depth > 4) return null;
   if (v == null || typeof v === 'boolean') return v ?? null;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (typeof v === 'string') return scrubText(v);
-  if (Array.isArray(v)) return v.slice(0, 20).map((x) => scrubTelemetry(x, depth + 1));
+  if (Array.isArray(v)) return v.slice(0, 20).map((x: any) => scrubTelemetry(x, depth + 1));
   if (typeof v === 'object') {
     const out: Record<string, any> = {};
     for (const [k, x] of Object.entries(v).slice(0, 40)) {
@@ -118,7 +118,7 @@ export function scrubTelemetry(v: unknown, depth = 0) {
 export function cleanCommand(raw: any) {
   const a = String(raw?.action || '').toUpperCase();
   if (a === 'ADD_ITEMS') {
-    const items = (Array.isArray(raw.items) ? raw.items : []).map((x) => ({ name: str(x?.name), qty: int(x?.qty, 1, 1000, 1), unit: unitOf(x?.unit) })).filter((x) => x.name).slice(0, 20);
+    const items = (Array.isArray(raw.items) ? raw.items : []).map((x: any) => ({ name: str(x?.name), qty: int(x?.qty, 1, 1000, 1), unit: unitOf(x?.unit) })).filter((x: any) => x.name).slice(0, 20);
     if (items.length) return { action: 'ADD_ITEMS', items };
   }
   if (a === 'NAVIGATE') {
@@ -130,27 +130,27 @@ export function cleanCommand(raw: any) {
 export function cleanAnswer(raw: any) {
   return {
     answer: str(raw?.answer, 1500),
-    reorder: (Array.isArray(raw?.reorder) ? raw.reorder : []).map((x) => ({ name: str(x?.name), qty: int(x?.qty, 1, 100000, 1) })).filter((x) => x.name).slice(0, 30),
+    reorder: (Array.isArray(raw?.reorder) ? raw.reorder : []).map((x: any) => ({ name: str(x?.name), qty: int(x?.qty, 1, 100000, 1) })).filter((x: any) => x.name).slice(0, 30),
   };
 }
 export function cleanDiagnosis(raw: any) {
   return {
     summary: str(raw?.summary, 600),
     causes: (Array.isArray(raw?.causes) ? raw.causes : []).map((x: any) => str(x, 240)).filter(Boolean).slice(0, 5),
-    actions: [...new Set((Array.isArray(raw?.actions) ? raw.actions : []).map(String).filter((x: string) => REPAIRS.includes(x)))],
+    actions: [...new Set<any>((Array.isArray(raw?.actions) ? raw.actions : []).map(String).filter((x: string) => REPAIRS.includes(x)))],
   };
 }
 export function cleanInvoiceLines(raw: any) {
   const list = Array.isArray(raw) ? raw : Array.isArray(raw?.lines) ? raw.lines : Array.isArray(raw?.items) ? raw.items : [];
-  return list.map((x) => ({
+  return list.map((x: any) => ({
     name: str(x?.name, 120), batch: str(x?.batch, 40), expiry: isoExpiry(x?.expiry),
     boxes: int(x?.boxes, 0, 100000, 0), unitsPerBox: int(x?.unitsPerBox, 1, 10000, 1), unitCostUGX: money(x?.unitCostUGX),
-  })).filter((x) => x.name).slice(0, 80);
+  })).filter((x: any) => x.name).slice(0, 80);
 }
 export function cleanPrescription(raw: any) {
   return {
     patient: str(raw?.patient), prescriber: str(raw?.prescriber),
-    items: (Array.isArray(raw?.items) ? raw.items : Array.isArray(raw?.medicines) ? raw.medicines : []).map((x) => ({ name: str(x?.name, 120), qty: int(x?.qty ?? x?.quantity, 1, 1000, 1), unit: unitOf(x?.unit) })).filter((x) => x.name).slice(0, 20),
+    items: (Array.isArray(raw?.items) ? raw.items : Array.isArray(raw?.medicines) ? raw.medicines : []).map((x: any) => ({ name: str(x?.name, 120), qty: int(x?.qty ?? x?.quantity, 1, 1000, 1), unit: unitOf(x?.unit) })).filter((x: any) => x.name).slice(0, 20),
   };
 }
 
@@ -241,7 +241,7 @@ export async function aiRoutes(env: any, path: string, body: any, can: any, json
 // short, general wording. Pictures are illustrations of a health topic, never of a product, packaging or brand.
 export const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 /** subject → what the illustration shows (a fixed list: nothing else can be drawn) */
-export const IDLE_SUBJECTS = {
+export const IDLE_SUBJECTS: Record<string, any> = {
   'Anti-infectives': 'a calm shield of light protecting a healthy family',
   'Antimalarials': 'a family resting safely under a mosquito net at dusk',
   'Anti-TB': 'healthy lungs breathing fresh morning air',
@@ -274,7 +274,7 @@ export const IDLE_SUBJECTS = {
   'tip:baby': 'a mother holding a baby, soft warm light',
   'tip:medicine': 'a pharmacist kindly explaining to a customer',
 };
-const TONES = { teal: 'teal and mint', amber: 'warm amber and peach', violet: 'soft violet and lilac', green: 'fresh green', sky: 'sky blue', black: 'deep teal on black' };
+const TONES: Record<string, any> = { teal: 'teal and mint', amber: 'warm amber and peach', violet: 'soft violet and lilac', green: 'fresh green', sky: 'sky blue', black: 'deep teal on black' };
 // wording a pharmacy's shop window must never use (medicine advertising rules: no cure claims, no guarantees)
 const NOT_ALLOWED = /\b(cure[sd]?|guarantee[sd]?|miracle|100\s?%|instant(ly)?|no side effects|best|cheapest|free)\b/i;
 const safeLine = (s: any, n: number | undefined) => { const t = str(s, n); return NOT_ALLOWED.test(t) ? '' : t; };
@@ -287,22 +287,22 @@ const CARDS_PROMPT = 'You write a pharmacy\'s customer-facing shop window in Uga
   'Reply with ONLY JSON: {"cards":[{"id":"","headline":"","line":"","why":"short reason for the pharmacist"}],"tips":[{"text":"","topic":"' + TIP_TOPICS.join('|') + '"}]}';
 
 export function cleanIdleCards(raw: any, ids: Iterable<unknown> | null | undefined) {
-  const allowed = new Set(ids);
-  const seen = new Set();
-  const cards = (Array.isArray(raw?.cards) ? raw.cards : []).map((c) => ({ id: String(c?.id ?? ''), headline: safeLine(c?.headline, 60), line: safeLine(c?.line, 160), why: str(c?.why, 80) }))
-    .filter((c) => allowed.has(c.id) && c.headline && c.line && !seen.has(c.id) && seen.add(c.id)).slice(0, 12);
-  const tips = (Array.isArray(raw?.tips) ? raw.tips : []).map((t) => ({ text: safeLine(t?.text, 160), topic: TIP_TOPICS.includes(t?.topic) ? t.topic : 'medicine' })).filter((t) => t.text).slice(0, 4);
+  const allowed = new Set<any>(ids);
+  const seen = new Set<any>();
+  const cards = (Array.isArray(raw?.cards) ? raw.cards : []).map((c: any) => ({ id: String(c?.id ?? ''), headline: safeLine(c?.headline, 60), line: safeLine(c?.line, 160), why: str(c?.why, 80) }))
+    .filter((c: any) => allowed.has(c.id) && c.headline && c.line && !seen.has(c.id) && seen.add(c.id)).slice(0, 12);
+  const tips = (Array.isArray(raw?.tips) ? raw.tips : []).map((t: any) => ({ text: safeLine(t?.text, 160), topic: TIP_TOPICS.includes(t?.topic) ? t.topic : 'medicine' })).filter((t: any) => t.text).slice(0, 4);
   return { cards, tips };
 }
 
 export async function idleRoutes(env: any, path: string, body: any, json: any) {
   if (path === '/api/ai/idle-cards') {
     const list = (Array.isArray(body?.candidates) ? body.candidates : []).slice(0, 40)
-      .map((c) => ({ id: str(c?.id, 64), name: str(c?.name), generic: str(c?.generic), form: str(c?.form, 30), area: str(c?.area, 40), kind: str(c?.kind, 10), note: str(c?.note, 60) })).filter((c) => c.id && c.name);
+      .map((c: any) => ({ id: str(c?.id, 64), name: str(c?.name), generic: str(c?.generic), form: str(c?.form, 30), area: str(c?.area, 40), kind: str(c?.kind, 10), note: str(c?.note, 60) })).filter((c: any) => c.id && c.name);
     if (!list.length) return json({ cards: [], tips: [] });
     const month = int(body?.month, 1, 12, new Date().getUTCMonth() + 1);
     const { out, model } = await runWithFallback(env, COPILOT_MODEL, { messages: [{ role: 'system', content: CARDS_PROMPT }, { role: 'user', content: `Month: ${month}\nCandidates: ${JSON.stringify(list)}` }], max_tokens: 1800, temperature: 0.5 });
-    return json({ ...cleanIdleCards(firstJson(out.response ?? out), list.map((c) => c.id)), model });
+    return json({ ...cleanIdleCards(firstJson(out.response ?? out), list.map((c: any) => c.id)), model });
   }
   if (path === '/api/ai/idle-image') {
     const subject = String(body?.subject || '');
