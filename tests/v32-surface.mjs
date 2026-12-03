@@ -32,7 +32,16 @@ await setVal(p, 'input[type=password]', 'stella-pass-12');
 await clickSignIn(p);
 await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1200);
 
-check('default surface style is flat', (await surfaceAttr(p)) === 'flat' || (await surfaceAttr(p)) === null, String(await surfaceAttr(p)));
+// 1.37.0: Clinic (the rebuild's look) is the default on a device that has not picked a style
+const sideBg = (p) => p.evaluate(() => getComputedStyle(document.querySelector('.sidebar')).backgroundImage);
+check('default surface style is Clinic', (await surfaceAttr(p)) === 'clinic', String(await surfaceAttr(p)));
+check('Clinic: the top bar is plain (no blur)', await p.evaluate(() => { const t = getComputedStyle(document.querySelector('.topbar')); return t.backdropFilter === 'none' || t.backdropFilter === ''; }));
+const clinicSide = await sideBg(p);
+await openMenu(p); await wait(250);
+check('Flat: option exists and is selectable', await pickStyle(p, 'Flat')); await wait(400);
+check('Flat: sets data-surface="flat"', (await surfaceAttr(p)) === 'flat', String(await surfaceAttr(p)));
+await p.evaluate(() => { location.hash = '#/'; }); await wait(700);
+check('Clinic and Flat look different (the menu)', (await sideBg(p)) !== clinicSide, clinicSide);
 const flatShadow = await pillShadow(p);
 
 for (const [name, id] of STYLES) {
