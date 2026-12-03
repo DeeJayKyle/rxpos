@@ -3446,6 +3446,8 @@ table.sell-first td:nth-child(3) { width: 22%; }
   --bg: #eef4f6; --bg-grad: none; --surface: #ffffff; --surface-2: #f3f7f9; --text: #0b1628; --muted: #51627a;
   --border: #dbe4ec; --border-strong: #b8c7d6; --hairline: #e6edf3;
   font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+  /* the text colour itself, not only the variable: a dark app theme gives the page light text otherwise */
+  color: var(--text); color-scheme: light;
 }
 .auth-page { background: radial-gradient(900px 520px at 12% -10%, rgba(45, 212, 191, .16), transparent 60%), radial-gradient(800px 600px at 100% 110%, rgba(30, 58, 138, .35), transparent 60%), #050b16; }
 .auth-page .auth-bg { background: var(--surface); box-shadow: 0 40px 120px -40px rgba(45, 212, 191, .35), 0 0 0 1px rgba(195, 208, 222, .08); }
