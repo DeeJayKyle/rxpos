@@ -5,7 +5,7 @@
 //
 //  • a reason picked from a list for every adjustment and inventory edit (reports show losses by reason and person)
 //  • a manager's approval for a loss over the pharmacy's limit (as refunds over a limit already need one)
-//  • the cloud flags a loss over the limit, and a day's losses over the day limit, for the owner (worker/anomalies.js)
+//  • the cloud flags a loss over the limit, and a day's losses over the day limit, for the owner (worker/anomalies.ts)
 //  • shrinkage (losses ÷ cost of sales), deliveries against cost of sales, and nudges for a missing delivery, the
 //    weekly order and stock takes entered as many adjustments
 

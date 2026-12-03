@@ -1,8 +1,8 @@
 // Packs (src/packs.ts): which pack a line starts with, and its price
 import assert from 'node:assert/strict';
 import { mainPack, receiveInPacks, sellInPacks, packPrice, startPack, soldLoose, unitPresets, unitChange, unitScaleAt, unitChangedSince } from '../src/packs.ts';
-import { dailyStock } from '../worker/dailystock.js';
-import { decide } from '../worker/policy.js';
+import { dailyStock } from '../worker/dailystock.ts';
+import { decide } from '../worker/policy.ts';
 let passed = 0;
 const ok = (n, fn) => { fn(); passed++; console.log('PASS ', n); };
 const p = { packs: [{ name: 'Strip', size: 10, price: 1200 }, { name: 'Box', size: 100, price: 11000, wholesale: 9000 }, { name: '', size: 5 }, { name: 'Single', size: 1 }] };

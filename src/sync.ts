@@ -86,7 +86,7 @@ async function post(url: any, key: string, body: any) {
 
 /**
  * Faster sync, stage 3 (docs/SYNC-SPEED-PLAN.md): a full download's ready-made chunks, kept compressed by the cloud
- * (worker/snapshot.js). The list of chunks for a phase, or null when the cloud has none (a hub, an older cloud, or
+ * (worker/snapshot.ts). The list of chunks for a phase, or null when the cloud has none (a hub, an older cloud, or
  * any problem): the download then pages as before.
  */
 async function snapshotList(url: any, key: string, body: any) {

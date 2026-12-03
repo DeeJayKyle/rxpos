@@ -1,6 +1,6 @@
-// The rules taken out of the cloud's sync loop (worker/syncrules.js, 1 Dec 2026 audit): the device clock clamp and
+// The rules taken out of the cloud's sync loop (worker/syncrules.ts, 1 Dec 2026 audit): the device clock clamp and
 // the closed-day decision. Fictional records only.   node unit-syncrules.mjs
-import { storedAt, closedDayVerdict, CLOCK_SKEW_MS } from '../worker/syncrules.js';
+import { storedAt, closedDayVerdict, CLOCK_SKEW_MS } from '../worker/syncrules.ts';
 import { closedSet } from '../src/dayclose.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };

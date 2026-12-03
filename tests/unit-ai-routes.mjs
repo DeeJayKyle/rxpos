@@ -1,8 +1,8 @@
-// The AI copilot and vision routes (worker/ai-routes.js) with a mocked Workers AI (env.AI): no Cloudflare account,
+// The AI copilot and vision routes (worker/ai-routes.ts) with a mocked Workers AI (env.AI): no Cloudflare account,
 // no network. Two parts:
 //   1. the module: answers cleaned to a strict shape whatever a model writes, permissions per mode, input limits,
 //      telemetry scrubbed before it reaches a model, the fallback model when the first one fails;
-//   2. through the whole cloud (worker/index.js in Node on a throw-away libSQL file, as worker/test-harness.mjs does):
+//   2. through the whole cloud (worker/index.ts in Node on a throw-away libSQL file, as worker/test-harness.mjs does):
 //      sign-in required, 503 when the cloud has no AI (a self-hosted hub), 403 when the owner switched AI off.
 // Fictional pharmacy and medicines only.   node unit-ai-routes.mjs
 import assert from 'node:assert/strict';
@@ -11,8 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import { CLAUDE_MODEL, claudeOn, textLayer } from '../worker/claude-reader.js';
-import { aiRoutes, idleRoutes, cleanIdleCards, IDLE_SUBJECTS, IMAGE_MODEL, cleanCommand, cleanInvoiceLines, cleanPrescription, cleanDiagnosis, scrubTelemetry, isoExpiry, COPILOT_MODEL, VISION_MODEL, FALLBACK_MODEL } from '../worker/ai-routes.js';
+import { CLAUDE_MODEL, claudeOn, textLayer } from '../worker/claude-reader.ts';
+import { aiRoutes, idleRoutes, cleanIdleCards, IDLE_SUBJECTS, IMAGE_MODEL, cleanCommand, cleanInvoiceLines, cleanPrescription, cleanDiagnosis, scrubTelemetry, isoExpiry, COPILOT_MODEL, VISION_MODEL, FALLBACK_MODEL } from '../worker/ai-routes.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let passed = 0, failed = 0;
@@ -216,8 +216,8 @@ await ok('cleanIdleCards caps the cards and the tips', () => {
 
 // ---------------- 2. through the whole cloud ----------------
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-ai-'));
-const { d1FromLibsql } = await import('../worker/libsql-d1.js');
-const { default: worker } = await import('../worker/index.js');
+const { d1FromLibsql } = await import('../worker/libsql-d1.ts');
+const { default: worker } = await import('../worker/index.ts');
 const OWNER_KEY = 'local-owner-key-0123456789abcdef';
 const baseEnv = {
   DB: d1FromLibsql(createClient({ url: 'file:' + path.join(dir, 'd1.db').replace(/\\/g, '/') })),

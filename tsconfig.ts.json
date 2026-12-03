@@ -1,6 +1,6 @@
 {
   // The app in TypeScript (3 Dec 2026, owner's choice: React + TypeScript for the screens and the pharmacy rules).
-  // Every .ts / .tsx file in src/ is checked fully strict. `npm run typecheck` runs it after the JS checks.
+  // Every .ts / .tsx file in src/ (the app) and worker/ (the cloud) is checked fully strict. `npm run typecheck` runs it after the JS checks.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -20,5 +20,5 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "worker/**/*.ts"]
 }

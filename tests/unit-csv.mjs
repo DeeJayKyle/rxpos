@@ -1,5 +1,5 @@
 // toCSV (src/store.tsx): a cell that starts with = + - @, a tab or a carriage return must never open as a formula in a
-// spreadsheet (CSV injection), the same rule as worker/reports.js. Numbers stay numbers.   node unit-csv.mjs
+// spreadsheet (CSV injection), the same rule as worker/reports.ts. Numbers stay numbers.   node unit-csv.mjs
 import { build } from 'esbuild';
 import fs from 'node:fs';
 import os from 'node:os';

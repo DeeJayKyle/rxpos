@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { fetchAll } from './stock-audit.mjs';
 import { d1FromSqlite } from '../server/d1-sqlite.js';
-import { balancesAt } from '../worker/window.js';
+import { balancesAt } from '../worker/window.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-wcheck-'));
@@ -32,7 +32,7 @@ const windowStart = (m, now = new Date()) => new Date(Date.UTC(now.getUTCFullYea
 const close = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.01;
 const TABLES = ['products', 'batches', 'movements', 'sales', 'purchases', 'supplierReturns', 'expenses', 'payments', 'loans', 'bankTx', 'customers', 'suppliers', 'insurers', 'banks', 'transfers'];
 
-/** The cloud's own brought-forward figures (worker/window.js balancesAt, as /api/balances answers), computed on the
+/** The cloud's own brought-forward figures (worker/window.ts balancesAt, as /api/balances answers), computed on the
  * pharmacy's real records loaded into a temporary SQLite database run as D1 (the hub's adapter). */
 export async function cloudBroughtForward(rows, tenant, W) {
   const file = path.join(dir, `cloud-${tenant}.db`);

@@ -1,10 +1,10 @@
-// Plans and renewals (src/plan.ts, worker/plans.js), the balance sheet and cash flow (src/statements.ts), the evening
-// SMS (worker/summary.js) and Get help (src/helpfaq.ts), from the UgaPOS / POSCream review (29 Nov 2026). Fictional data.
+// Plans and renewals (src/plan.ts, worker/plans.ts), the balance sheet and cash flow (src/statements.ts), the evening
+// SMS (worker/summary.ts) and Get help (src/helpfaq.ts), from the UgaPOS / POSCream review (29 Nov 2026). Fictional data.
 import assert from 'node:assert/strict';
 import { cleanPlan, planState, reminderDue, planLine, reminderText, daysBetween } from '../src/plan.ts';
-import { cleanSupport, planReminders } from '../worker/plans.js';
+import { cleanSupport, planReminders } from '../worker/plans.ts';
 import { balanceSheet, cashFlow } from '../src/statements.ts';
-import { summarySms, summaryPhones } from '../worker/summary.js';
+import { summarySms, summaryPhones } from '../worker/summary.ts';
 import { FAQ, searchFaq, supportMessage, intlPhone } from '../src/helpfaq.ts';
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed++; console.log('PASS ', name); };

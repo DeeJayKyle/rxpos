@@ -66,7 +66,7 @@ export const resetPassword = (url: any, body: any) => call({ url: cleanUrl(url) 
 export const googleClient = (url: any) => call({ url: cleanUrl(url) }, '/api/google-client', { timeout: 10000 });
 export const resetWithGoogle = (url: any, body: any) => call({ url: cleanUrl(url) }, '/api/password/google', { method: 'POST', body, timeout: 30000 });
 // Owner console (RxPOS vendor): the owner key is sent as the bearer token
-// the owner's console: the owner, signed in and clicking, is the approval the owner's law asks for (worker/ownerlaw.js)
+// the owner's console: the owner, signed in and clicking, is the approval the owner's law asks for (worker/ownerlaw.ts)
 export const ownerApi = (url: any, ownerKey: any, path: string, body?: any) => call({ url: cleanUrl(url), key: ownerKey }, '/api/owner' + path, { method: body ? 'POST' : 'GET', body, timeout: 60000, headers: body ? { 'X-Owner-Approved': 'yes' } : undefined });
 // Owner sign-in (password / master key, Google, GitHub)
 export const ownerAuthConfig = (url: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/config', { timeout: 15000 });
@@ -93,13 +93,13 @@ export const aiQuiz = (cfg: any, drugs: any, count = 8) => call(cfg, '/api/ai/qu
 export const cloudConfig = (cfg: any) => call(cfg, '/api/config', { timeout: 8000 });
 export const payRequest = (cfg: any, body: any) => call(cfg, '/api/pay/request', { method: 'POST', body, timeout: 30000 });
 export const payStatus = (cfg: any, provider: any, ref: string | number | boolean) => call(cfg, `/api/pay/status?provider=${provider}&ref=${encodeURIComponent(ref)}`);
-// URA EFRIS (worker/efris.js): fiscalise a sale the cloud has, apply for / check a refunded sale's credit note, test the keys
+// URA EFRIS (worker/efris.ts): fiscalise a sale the cloud has, apply for / check a refunded sale's credit note, test the keys
 export const efrisSale = (cfg: any, id: any) => call(cfg, '/api/efris/sale', { method: 'POST', body: { id }, timeout: 45000 });
 export const efrisRefund = (cfg: any, id: any) => call(cfg, '/api/efris/refund', { method: 'POST', body: { id }, timeout: 45000 });
 export const efrisCredit = (cfg: any, id: any) => call(cfg, '/api/efris/credit', { method: 'POST', body: { id }, timeout: 45000 });
 export const efrisStatus = (cfg: any) => call(cfg, '/api/efris/status', { timeout: 10000 });
 export const efrisTest = (cfg: any) => call(cfg, '/api/efris/test', { method: 'POST', body: {}, timeout: 45000 });
-// 2026-11-26 (worker/payments.js): payments received and not recorded as a sale, on any till of this pharmacy; and
+// 2026-11-26 (worker/payments.ts): payments received and not recorded as a sale, on any till of this pharmacy; and
 // linking a payment to its sale ({ saleId, saleNumber }) or marking it handled ({ note }). One payment, one sale (409).
 export const payOpen = (cfg: any) => call(cfg, '/api/pay/open', { timeout: 20000 });
 export const payLink = (cfg: any, body: any) => call(cfg, '/api/pay/link', { method: 'POST', body, timeout: 20000 });
@@ -115,16 +115,16 @@ export function guessNetwork(msisdn: any) {
 /** WhatsApp click-to-chat link (works on phone and desktop, no API needed) */
 export const whatsappLink = (phone: any, text: string | number | boolean) => `https://wa.me/${String(phone).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 
-/** Today's owner summary (worker/summary.js): preview, or email it now to the addresses in Settings */
-// step 26: a scheduled report email, previewed (what would be sent) or sent now (worker/reports.js)
+/** Today's owner summary (worker/summary.ts): preview, or email it now to the addresses in Settings */
+// step 26: a scheduled report email, previewed (what would be sent) or sent now (worker/reports.ts)
 export const reportSend = (cfg: any, id: string | number | boolean, send = false) => call(cfg, '/api/reports/send' + (send ? '' : '?id=' + encodeURIComponent(id)), { method: send ? 'POST' : 'GET', body: send ? { id } : undefined, personal: send, timeout: 60000 });
 export const daySummary = (cfg: any, send = false) => call(cfg, '/api/summary', { method: send ? 'POST' : 'GET', body: send ? {} : undefined, personal: send });
 
-/** Two-step sign-in for the signed-in person (worker/twostep.js) */
+/** Two-step sign-in for the signed-in person (worker/twostep.ts) */
 export const twoStep = (cfg: any, path = '', body?: any) => call(cfg, '/api/2fa' + path, { method: body ? 'POST' : 'GET', body, personal: true });
 // AI copilot (till commands, owner questions, device diagnosis) and vision (invoice / prescription photo → strict JSON)
 export const aiCopilot = (cfg: any, body: any) => call(cfg, '/api/ai/copilot', { method: 'POST', body, timeout: 60000 });
 export const aiVision = (cfg: any, mode: any, image: any, text: any) => call(cfg, '/api/ai/vision', { method: 'POST', body: { mode, image, ...(text ? { text } : {}) }, timeout: 120000 });
-// The idle screen: today's AI-picked cards and wording, and a topic illustration (worker/ai-routes.js idleRoutes)
+// The idle screen: today's AI-picked cards and wording, and a topic illustration (worker/ai-routes.ts idleRoutes)
 export const aiIdleCards = (cfg: any, body: any) => call(cfg, '/api/ai/idle-cards', { method: 'POST', body, timeout: 60000 });
 export const aiIdleImage = (cfg: any, subject: any, tone: any) => call(cfg, '/api/ai/idle-image', { method: 'POST', body: { subject, tone }, timeout: 60000 });

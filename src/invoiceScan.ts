@@ -1,5 +1,5 @@
 // Scanning a supplier invoice into Add Stock: photo or PDF → pages as images → two AI models read each page
-// independently in the cloud and are cross-checked (worker/invoiceread.js) → lines matched to this pharmacy's medicines
+// independently in the cloud and are cross-checked (worker/invoiceread.ts) → lines matched to this pharmacy's medicines
 // → a delivery draft that waits for a person to check it. Nothing reaches stock until "Receive stock".
 import { aiInvoice } from './cloud.ts';
 import { enhancePixels } from './pageenhance.ts';

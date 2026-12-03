@@ -1,8 +1,8 @@
-// The owner's law (worker/ownerlaw.js): direct writes to a pharmacy's data through the owner API need the owner's
+// The owner's law (worker/ownerlaw.ts): direct writes to a pharmacy's data through the owner API need the owner's
 // approval header; reading and the apps' own sync are untouched.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { OWNER_LAW, writesData, ownerApproved } from '../worker/ownerlaw.js';
+import { OWNER_LAW, writesData, ownerApproved } from '../worker/ownerlaw.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const req = (h = {}) => new Request('https://x/api/owner/tenants/a/records', { method: 'POST', headers: h });

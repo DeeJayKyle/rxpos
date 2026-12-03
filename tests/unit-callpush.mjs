@@ -1,7 +1,7 @@
-// In-app calls reaching a phone whose app is closed (worker/callpush.js): Firebase push for a ring, with a mocked
+// In-app calls reaching a phone whose app is closed (worker/callpush.ts): Firebase push for a ring, with a mocked
 // Google (no network, no Firebase account). Two parts:
 //   1. the module: the service-account secret, a JWT Google can verify, the FCM message, gone tokens removed;
-//   2. through the whole cloud (worker/index.js in Node on a throw-away libSQL file): a phone registers, a ring pushes
+//   2. through the whole cloud (worker/index.ts in Node on a throw-away libSQL file): a phone registers, a ring pushes
 //      it and tells the caller so, /api/rtc/config and /api/health say whether the relay and push are set up.
 // Fictional pharmacy only.   node unit-callpush.mjs
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import { serviceAccount, googleJwt, callMessage, pushRing, _resetPushCache } from '../worker/callpush.js';
+import { serviceAccount, googleJwt, callMessage, pushRing, _resetPushCache } from '../worker/callpush.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let passed = 0, failed = 0;
@@ -83,8 +83,8 @@ await ok('pushRing: nothing is sent without the secret or without a registered p
 
 // ---------------- 2. through the whole cloud ----------------
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-callpush-'));
-const { d1FromLibsql } = await import('../worker/libsql-d1.js');
-const { default: worker } = await import('../worker/index.js');
+const { d1FromLibsql } = await import('../worker/libsql-d1.ts');
+const { default: worker } = await import('../worker/index.ts');
 const OWNER_KEY = 'local-owner-key-0123456789abcdef';
 const baseEnv = {
   DB: d1FromLibsql(createClient({ url: 'file:' + path.join(dir, 'd1.db').replace(/\\/g, '/') })),

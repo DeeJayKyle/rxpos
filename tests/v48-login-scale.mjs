@@ -1,5 +1,5 @@
 // Main-page sign-in (no pharmacy chosen) looks a user up across every tenant. That lookup must stay cheap as the
-// records table grows — it is backed by the partial index records_users (worker/index.js ensureSchema). This checks
+// records table grows — it is backed by the partial index records_users (worker/index.ts ensureSchema). This checks
 // the cross-tenant login path still works: an email at several pharmacies is offered the choices once the password is
 // right (and nothing is revealed when it is wrong), and a unique email signs straight in — with lots of non-user
 // records present so the path is not trivially small.

@@ -8,7 +8,7 @@
 // device, also one keeping recent history. A refund takes the earned points back and gives the spent ones back.
 //
 // Vouchers (table `vouchers`): a code worth a fixed amount off one sale, until its expiry date. Issued and cancelled by
-// someone with "Loyalty vouchers"; the till marks one used by the sale that took it (worker/policy.js lets a seller do
+// someone with "Loyalty vouchers"; the till marks one used by the sale that took it (worker/policy.ts lets a seller do
 // only that). A voucher is used once: whatever is left of its value when a sale is smaller is not kept.
 //
 // A sale's rewards come off before tax, like a discount, but are kept apart from the discount (`rewards`), so the
@@ -120,7 +120,7 @@ export function applyRewards({ amount, points = 0, voucher = null, cfg, decimals
 }
 
 /**
- * The cloud's check of a sale's rewards (worker/anomalies.js): the voucher it names exists, was not cancelled, used by
+ * The cloud's check of a sale's rewards (worker/anomalies.ts): the voucher it names exists, was not cancelled, used by
  * another sale or past its expiry, and is worth what came off; the points came off at no more than the pharmacy's
  * rate. ctx: { voucher (the stored record, null when unknown, undefined when not looked up), cfg (loyaltyOf) }.
  * → [{ kind: 'reward', detail, amount }]

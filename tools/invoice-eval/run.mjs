@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { INVOICES, STYLES, html } from './invoices.mjs';
 import { CURRENT, CANDIDATE } from './prompts.mjs';
-import { clean, finish } from '../../worker/invoiceread.js';
+import { clean, finish } from '../../worker/invoiceread.ts';
 
 const ACC = process.env.CLOUDFLARE_ACCOUNT_ID, TOKEN = process.env.CLOUDFLARE_API_TOKEN;
 // through the temporary eval worker (its AI binding) when given, else the Workers AI REST API
@@ -110,7 +110,7 @@ for (const r of rows) {
   }
 }
 for (const [k, g] of Object.entries(groups).sort()) console.log(k.padEnd(70), `${Math.round((100 * g.right) / g.of)}%`.padStart(5), `silent errors ${g.silent}`, g.errors ? `failed calls ${g.errors}` : '');
-// 5. the two models cross-checked, as the cloud does it (worker/invoiceread.js): fields right, wrong lines that slipped
+// 5. the two models cross-checked, as the cloud does it (worker/invoiceread.ts): fields right, wrong lines that slipped
 // through without a flag (silent), and right lines flagged anyway (extra checking for the person)
 if (MODELS.length >= 2) {
   console.log('\nCROSS-CHECKED (' + MODELS.slice(0, 2).map((m) => m.split('/').pop()).join(' + ') + ')');

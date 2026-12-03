@@ -30,7 +30,7 @@ export const TABLES = [
   'prescriptions', 'expenses', 'expenseCategories', 'banks', 'bankTx', 'loans', 'payments', 'users',
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs', 'catalogHidden', 'quizResults',
   'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
-  'anomalies', // sale checks written by the cloud (worker/anomalies.js); only roles with the audit log receive them
+  'anomalies', // sale checks written by the cloud (worker/anomalies.ts); only roles with the audit log receive them
   'dayCloses', // step 18: closed days per branch (src/dayclose.ts)
   'counters', // step 7: each till's document counts (src/docnumbers.ts), saved with the documents they number
   'insurers', // step 22: insurers and their schemes (src/insurance.ts)
@@ -41,7 +41,7 @@ export const TABLES = [
   'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.ts)
   'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.ts)
   'prefs', // 2026-11-26: each person's table and tab layouts, on every device they sign in on (src/layoutsync.tsx)
-  'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.js, src/efris.ts)
+  'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.ts, src/efris.ts)
 ];
 // What is persisted on the device, one IndexedDB key per part
 const PARTS = [...TABLES, 'settings', '_tomb'];

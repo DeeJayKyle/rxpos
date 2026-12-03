@@ -15,7 +15,7 @@ const read = () => { try { return JSON.parse(localStorage.getItem(CARDS_KEY) as 
 const write = (v: any) => { try { localStorage.setItem(CARDS_KEY, JSON.stringify(v)); } catch { /* storage blocked */ } };
 const memoryImages = new Map(); // the web version keeps nothing on the computer: pictures only for this visit
 
-/** The picture subject of a health tip (worker/ai-routes.js IDLE_SUBJECTS 'tip:…') */
+/** The picture subject of a health tip (worker/ai-routes.ts IDLE_SUBJECTS 'tip:…') */
 export function tipTopic(text: any) {
   const t = String(text).toLowerCase();
   for (const [re, topic] of [[/mosquito|malaria|net\b/, 'net'], [/wash|hands|soap|hygiene|toilet/, 'hands'], [/water|ors|diarrh|drink|hydrat/, 'water'],

@@ -5,8 +5,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "strict": true, "noImplicitAny": false },
   "files": [
-    "src/contracts.d.ts",
-    // the app's own modules are TypeScript now, checked fully strict by tsconfig.ts.json
-    "worker/policy.js", "worker/syncrules.js", "worker/nightly.js", "worker/throttle.js", "worker/passwords.js"
+    "src/contracts.d.ts"
+    // the app (src/) and the cloud (worker/) are TypeScript now, checked fully strict by tsconfig.ts.json
   ]
 }

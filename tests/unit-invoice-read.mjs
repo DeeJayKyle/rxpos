@@ -1,7 +1,7 @@
-// Reading an invoice page (worker/invoiceread.js), fictional lines: numbers as written on invoices, two readings
+// Reading an invoice page (worker/invoiceread.ts), fictional lines: numbers as written on invoices, two readings
 // cross-checked (agreement = confident, disagreement = flagged with the other value), qty × cost = line total.
 import assert from 'node:assert/strict';
-import { num, clean, reconcile, arithmetic, finish } from '../worker/invoiceread.js';
+import { num, clean, reconcile, arithmetic, finish } from '../worker/invoiceread.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const line = (o) => ({ name: 'Amoxicillin 500mg Capsules 10x10', batch: 'AMX2405', expiry: '2028-06-30', qty: 10, unitCost: 18500, lineTotal: 185000, unclear: false, note: '', ...o });

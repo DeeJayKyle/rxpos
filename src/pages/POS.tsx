@@ -826,7 +826,7 @@ export default function POS({ mode = 'retail' }) {
   };
 
   // ---- 2026-11-26: Mobile Money received but not recorded (the till closed after the customer approved) ----
-  // The cloud keeps every request (worker/payments.js). Every 2 minutes the till asks for payments received with no
+  // The cloud keeps every request (worker/payments.ts). Every 2 minutes the till asks for payments received with no
   // sale: one this device already saved is linked to its sale; the rest are shown, and a person records the sale from
   // the saved basket or marks the payment handled. One payment, one sale: the cloud refuses a second link.
   const [unrec, setUnrec] = useState<any>([]);
@@ -910,7 +910,7 @@ export default function POS({ mode = 'retail' }) {
     try {
       const reference = 'PP' + Date.now().toString(36).toUpperCase();
       // the basket goes with the request: if this till closes after the customer approves, the cloud still has the
-      // payment and any till of the pharmacy can record this sale from it (worker/payments.js)
+      // payment and any till of the pharmacy can record this sale from it (worker/payments.ts)
       const { ref } = await payRequest(syncCfg, { provider: momo.network, phone, amount: due, reference, note: `${db.settings.name} payment`, basket: { ...snapshot(), branchId, mode }, deviceId: syncCfg.deviceId });
       setMomo((m: any) => ({ ...m, ref }));
       for (let i = 0; i < 45 && run === pollRef.current; i++) {

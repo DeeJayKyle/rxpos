@@ -1,4 +1,4 @@
-// Two-step sign-in (worker/twostep.js, Auth.jsx, twostep.jsx): set up, sign in with a code in the browser, no
+// Two-step sign-in (worker/twostep.ts, Auth.jsx, twostep.jsx): set up, sign in with a code in the browser, no
 // replay, wrong codes lock, the secret never reaches devices, administrators can reset it.
 //   node v19-twostep.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';

@@ -1,13 +1,13 @@
-// URA EFRIS fiscal receipts (src/efris.ts, worker/efris.js): what a sale and a refund become, the encryption and
+// URA EFRIS fiscal receipts (src/efris.ts, worker/efris.ts): what a sale and a refund become, the encryption and
 // signature checked against Node's own crypto, and the cloud's routes against a pretend URA that decrypts, checks the
 // signature and answers as EFRIS does. Nothing reaches URA.
 import assert from 'node:assert/strict';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import { d1FromLibsql } from '../worker/libsql-d1.js';
+import { d1FromLibsql } from '../worker/libsql-d1.ts';
 import { saleLines, invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditStatus, paymentMode, creditReason, eatTime, unfiscalised, creditsToDo, fiscalText, runEfrisQueue, creditNoteFromReturn } from '../src/efris.ts';
-import { aesEncrypt, aesDecrypt, signContent, rsaDecrypt, pemToPkcs8, unb64, efrisRoutes, efrisUrl, EFRIS_URLS } from '../worker/efris.js';
-import { decide } from '../worker/policy.js';
+import { aesEncrypt, aesDecrypt, signContent, rsaDecrypt, pemToPkcs8, unb64, efrisRoutes, efrisUrl, EFRIS_URLS } from '../worker/efris.ts';
+import { decide } from '../worker/policy.ts';
 import { receiptBytes } from '../src/escpos.ts';
 
 let passed = 0;

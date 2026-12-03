@@ -53,9 +53,16 @@ export default [
   {
     // the cloud (Cloudflare Worker, also run by the hub in Node) and Cloudflare Pages functions
     files: ['worker/**/*.js', 'functions/**/*.js'],
-    // WebSocketPair and the auto-response pair are Cloudflare's own (worker/live.js)
+    // WebSocketPair and the auto-response pair are Cloudflare's own (worker/live.ts)
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.worker, ...globals.serviceworker, WebSocketPair: 'readonly', WebSocketRequestResponsePair: 'readonly' } },
     rules: base,
+  },
+  {
+    // the cloud in TypeScript (3 Dec 2026): the same rules, read by the TypeScript parser
+    files: ['worker/**/*.ts'],
+    languageOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.worker, ...globals.serviceworker } },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: { ...base, 'no-undef': 'off', 'no-unused-vars': 'off', '@typescript-eslint/no-unused-vars': unused },
   },
   {
     // Node: the hub, tests, scripts, tools, build config

@@ -3,8 +3,8 @@
 //   node tests/unit-loyalty.mjs
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, pointsEntries, voucherCode, normCode, voucherState, checkVoucher, isUseOnly, rewardFindings, rewardLines, pointsLine, rewardOf } from '../src/loyalty.ts';
 import { sumEntries, broughtForward } from '../src/balances.ts';
-import { decide, moneyView } from '../worker/policy.js';
-import { saleFindings } from '../worker/anomalies.js';
+import { decide, moneyView } from '../worker/policy.ts';
+import { saleFindings } from '../worker/anomalies.ts';
 import { DEFAULT_ROLES } from '../src/access.ts';
 import { planReturn } from '../src/returns.ts';
 import { saleTax } from '../src/tax.ts';

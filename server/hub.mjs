@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // RxPOS Hub: keeps every RxPOS device (desktop apps and browsers) in sync on a pharmacy's own PC or server, and serves
-// the web app. Since 1.x (workplan step 16) it runs the SAME code as the RxPOS cloud (worker/index.js) over SQLite
+// the web app. Since 1.x (workplan step 16) it runs the SAME code as the RxPOS cloud (worker/index.ts) over SQLite
 // built into Node, so a hub applies every rule the cloud does: permissions per table, append-only stock movements,
 // field-by-field merge, sale checks, the sign-in slowdown, document numbers… Before, it was a separate, simpler copy.
 //
@@ -50,7 +50,7 @@ if (KEY.length < 12) {
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 // The cloud code, bundled into one file for the Windows app and the hub download (scripts/build-hub.mjs), or straight
 // from worker/ in a source checkout
-const corePath = fs.existsSync(path.join(here, 'hub-core.mjs')) ? path.join(here, 'hub-core.mjs') : path.join(here, '..', 'worker', 'index.js');
+const corePath = fs.existsSync(path.join(here, 'hub-core.mjs')) ? path.join(here, 'hub-core.mjs') : path.join(here, '..', 'worker', 'index.ts');
 const { default: cloud, pruneSignInTables, pruneUploads } = await import(pathToFileURL(corePath).href);
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -93,9 +93,9 @@ const env = {
   TOKEN_SECRET: tokenSecretFile(),
   ...(process.env.RXPOS_OWNER_KEY ? { OWNER_KEY: process.env.RXPOS_OWNER_KEY } : {}),
   ...(process.env.PBKDF2_ITER ? { PBKDF2_ITER: process.env.PBKDF2_ITER } : {}),
-  ...(process.env.RXPOS_TEST_CLOUD === '1' ? { TEST_CLOUD: '1' } : {}), // tests/run-all.mjs only (worker/ownerlaw.js)
+  ...(process.env.RXPOS_TEST_CLOUD === '1' ? { TEST_CLOUD: '1' } : {}), // tests/run-all.mjs only (worker/ownerlaw.ts)
   ...(process.env.PUBLIC_URL ? { PUBLIC_URL: process.env.PUBLIC_URL } : {}),
-  // URA EFRIS for the hub's own pharmacy (worker/efris.js): EFRIS_TIN, EFRIS_DEVICE_NO, EFRIS_ENV, EFRIS_URL (e.g. URA's
+  // URA EFRIS for the hub's own pharmacy (worker/efris.ts): EFRIS_TIN, EFRIS_DEVICE_NO, EFRIS_ENV, EFRIS_URL (e.g. URA's
   // Offline Mode Enabler on this PC) and the private key, EFRIS_PRIVATE_KEY (PEM text) or EFRIS_PRIVATE_KEY_FILE (a path)
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^EFRIS_[A-Z_]+$/.test(k) && k !== 'EFRIS_PRIVATE_KEY_FILE')),
   ...(process.env.EFRIS_PRIVATE_KEY_FILE ? { EFRIS_PRIVATE_KEY: fs.readFileSync(process.env.EFRIS_PRIVATE_KEY_FILE, 'utf8') } : {}),

@@ -1,7 +1,7 @@
 // Each person's table and tab layouts on every device they sign in on (the owner's choice, 2026-11-26). A device keeps
 // its layout in localStorage (src/device.ts: columns, sorts, tabs); this copies it to the person's own synced record
 // prefs "u:<user id>" and takes theirs from it. The newest layout wins (layoutAt). The cloud lets a staff device write
-// only its own person's record and sends that record to that person only (worker/policy.js prefsRefused, dmHidden).
+// only its own person's record and sends that record to that person only (worker/policy.ts prefsRefused, dmHidden).
 import { useEffect, useRef } from 'react';
 import { deviceSettings, onDevice, setDevice } from './device.ts';
 import { useStore, put } from './store.tsx';

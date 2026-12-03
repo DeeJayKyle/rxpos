@@ -3,10 +3,10 @@
 //   node tests/unit-shop-window.mjs
 import { oversold, soldByText } from '../src/oversold.ts';
 import { missedNote, lostDemand, unstockedAsks } from '../src/missed.ts';
-import { contactText, CONTACT_PER_IP } from '../worker/index.js';
-import { KNOWN_TABLES, TABLE_RULES } from '../worker/policy.js';
+import { contactText, CONTACT_PER_IP } from '../worker/index.ts';
+import { KNOWN_TABLES, TABLE_RULES } from '../worker/policy.ts';
 import { slipCode, asSlipCode, draftBySlip } from '../src/drafts.ts';
-import { morningText } from '../worker/summary.js';
+import { morningText } from '../worker/summary.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 

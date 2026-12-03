@@ -258,7 +258,7 @@ const cloud = HUB
   : spawn(process.execPath, [bin('wrangler/bin/wrangler.js'), 'dev', ...cfgArgs, '--port', '8790', '--persist-to', state, '--var', 'DB_BACKEND:', '--var', 'SYNC_KEY:local-test-sync-key-0123456789abcdef',
   '--var', `OWNER_KEY:${OWNER}`, '--var', `PUBLIC_URL:${BASE}`,
   // a throw-away local cloud: its made-up pharmacies are written by the tests without the owner's approval header
-  // (worker/ownerlaw.js); a real cloud never sets TEST_CLOUD
+  // (worker/ownerlaw.ts); a real cloud never sets TEST_CLOUD
   '--var', 'TEST_CLOUD:1',
   // faster sync stage 3: small ready-made chunks so the tests cut a small pharmacy into several (the benchmark: the real size)
   '--var', `SNAPSHOT_CHUNK:${process.argv[2] === 'bench' ? 20000 : 40}`,

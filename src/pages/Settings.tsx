@@ -431,7 +431,7 @@ function DailySummary({ s, setS, onSave }: any) {
   );
 }
 
-/** Settings → Data & backup: the private link a Google Sheet reads every day's stock figures from (worker/dailystock.js) */
+/** Settings → Data & backup: the private link a Google Sheet reads every day's stock figures from (worker/dailystock.ts) */
 function DailyStockSheet({ syncCfg }: any) {
   const [link, setLink] = useState<any>(undefined); // undefined: loading · null: none yet · string
   const [busy, setBusy] = useState(false);
@@ -461,7 +461,7 @@ function DailyStockSheet({ syncCfg }: any) {
 }
 
 /**
- * Settings → Receipts: URA EFRIS fiscal receipts (src/efris.ts, worker/efris.js). The TIN, device number and key are
+ * Settings → Receipts: URA EFRIS fiscal receipts (src/efris.ts, worker/efris.ts). The TIN, device number and key are
  * kept in the cloud only (Owner console); here the pharmacy switches it on and tests the connection.
  */
 function EfrisSettings() {

@@ -3,7 +3,7 @@
 // bar"): the top bar has the logo, Product and Learn drop-down menus, Pricing, search, Sign in and "Book a free demo"
 // (on a phone, a ☰ menu slides in with every page), and the home address is a short dashboard (a welcome card, figures, tiles, the latest guides, the price, questions).
 // Every longer section has its own page at #/learn/<page>: features, how it works, pricing, questions and the
-// "Book a free demo" form that emails the owner (worker/index.js contactRequest), plus the pages in Learn.jsx.
+// "Book a free demo" form that emails the owner (worker/index.ts contactRequest), plus the pages in Learn.jsx.
 // The site has its own fixed colours (styles.css .front-page), so an app colour theme left in this browser never
 // changes it. Shown on the web only, at the site's home address, to someone not signed in;
 // "Sign in" opens the usual sign-in (#/sign-in). A pharmacy's own address (rxposug.com/<pharmacy>) and the apps go

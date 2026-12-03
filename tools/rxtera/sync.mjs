@@ -4,7 +4,7 @@
 //   reads   <data-folder>/*.json (a path, or a name under %LOCALAPPDATA%/Temp/rxm) saved by receiver.cjs — see README.md
 //   writes  the RxPOS cloud (RXPOS_API) through the owner API. Owner key: OWNER_KEY, or Documents/RxPOS-Data/RxPOS-OWNER-KEY.txt
 // Optional files (used when present): saleheads, creditnotes, purchaselines, purchaseheads, debitnotes, extra, stockcount-N (Rxtera's logo is never copied)
-// The owner's law (worker/ownerlaw.js): this writes pharmacy data, so the cloud refuses it unless the owner approved
+// The owner's law (worker/ownerlaw.ts): this writes pharmacy data, so the cloud refuses it unless the owner approved
 // this run: OWNER_APPROVED=yes is set by the owner (or by an agent ONLY after asking the owner and getting their yes).
 import fs from 'fs';
 import os from 'os';

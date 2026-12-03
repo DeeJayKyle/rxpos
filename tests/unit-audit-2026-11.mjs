@@ -1,16 +1,16 @@
 // Regression checks for the November 2026 audit (docs/AUDIT-2026-11-16.md): each finding, reproduced against the real
-// cloud code (worker/index.js) running in this process on a throw-away local database, with synthetic data only.
+// cloud code (worker/index.ts) running in this process on a throw-away local database, with synthetic data only.
 //   node unit-audit-2026-11.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import worker from '../worker/index.js';
-import { d1FromLibsql } from '../worker/libsql-d1.js';
-import { totpAt, newRecoveryCodes } from '../worker/twostep.js';
-import { tokenSecret } from '../worker/secret.js';
-import { readView, widestView, legacyView } from '../worker/policy.js';
+import worker from '../worker/index.ts';
+import { d1FromLibsql } from '../worker/libsql-d1.ts';
+import { totpAt, newRecoveryCodes } from '../worker/twostep.ts';
+import { tokenSecret } from '../worker/secret.ts';
+import { readView, widestView, legacyView } from '../worker/policy.ts';
 import { isLocalAddress, plainHttpToInternet } from '../server/netaddr.js';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));

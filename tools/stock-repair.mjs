@@ -8,11 +8,11 @@
 //     stock-out it should have made is recorded, from the batches the receipt itself chose (its "alloc").
 // Reports (no automatic fix, they need a decision): receipts made in RxPOS since stock tracking began whose stock was
 // not taken out, and duplicated stock changes. Prints stock figures only, never customer details.
-// The owner's law (worker/ownerlaw.js): this writes pharmacy data, so the cloud refuses it unless the owner approved
+// The owner's law (worker/ownerlaw.ts): this writes pharmacy data, so the cloud refuses it unless the owner approved
 // this run: OWNER_APPROVED=yes is set by the owner (or by an agent ONLY after asking the owner and getting their yes).
 import { pathToFileURL } from 'node:url';
 import { fetchAll, inputFor, ugDay } from './stock-audit.mjs';
-import { catalogCost } from '../worker/dailystock.js';
+import { catalogCost } from '../worker/dailystock.ts';
 
 /** Pure plan for one pharmacy: correcting movements to bring negative batches back to zero from the medicine's other batches. */
 export function planRepairs({ products = [], batches = [], movements = [], sales = [] }, { now = new Date().toISOString() } = {}) {

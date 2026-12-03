@@ -1,4 +1,4 @@
-// Faster sync, stage 4 (docs/SYNC-HISTORY-WINDOW.md) on the cloud: brought-forward figures (worker/window.js) are
+// Faster sync, stage 4 (docs/SYNC-HISTORY-WINDOW.md) on the cloud: brought-forward figures (worker/window.ts) are
 // exactly the app's own rules (src/balances.ts) for the entries before the window; a full download with a window
 // sends what a device keeps (src/historywindow.ts: recent records, records with an entry since, open items) and
 // leaves the rest in the cloud; /api/history gives the older records of a table for a page, with the role rules of

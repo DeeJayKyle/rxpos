@@ -621,7 +621,7 @@ function PlanCard({ t, busy, onSave }: any) {
   );
 }
 
-/** The support phone, email and hours every pharmacy sees in Get help and in renewal reminders (worker/plans.js) */
+/** The support phone, email and hours every pharmacy sees in Get help and in renewal reminders (worker/plans.ts) */
 function SupportDetails({ api, onClose }: any) {
   const [s, setS] = useState<any>(null);
   const [busy, setBusy] = useState(false);

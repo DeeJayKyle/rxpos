@@ -1,4 +1,4 @@
-// Dates as written on invoices → YYYY-MM-DD, used by the app and the cloud (worker/invoiceread.js). The AI copies
+// Dates as written on invoices → YYYY-MM-DD, used by the app and the cloud (worker/invoiceread.ts). The AI copies
 // expiry and invoice dates exactly as written; this turns them into dates (a month alone: the 30th, the 28th in February).
 const MONTHS: Record<string, any> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 // an expiry written as a month and year (06/2028, Jun-28) is taken as the 30th of that month, the 28th in February

@@ -1,6 +1,6 @@
 // URA EFRIS: the queue that gets every sale its fiscal receipt and every refunded, fiscalised sale its credit note.
 //
-// A sale is fiscalised by the cloud from its own copy (worker/efris.js), so a sale made offline waits here until its
+// A sale is fiscalised by the cloud from its own copy (worker/efris.ts), so a sale made offline waits here until its
 // till has synced, then gets its FDN; the cloud saves the fiscal record and every device downloads it. Any device used
 // by someone who sells runs the queue; the cloud answers a sale it has already fiscalised with the same receipt, and
 // URA refuses the same receipt number twice, so two tills working the same queue never make two fiscal receipts.

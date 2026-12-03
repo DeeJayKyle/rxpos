@@ -7,7 +7,7 @@
 // - Earliest expiry, Rx and controlled flags come from the components.
 // - Selling: one sale line for the kit, `items[i].kit = { components: [{ id, name, qty, cost, alloc }], services }`,
 //   and one "Sale" movement per component batch, so stock stays the sum of movements and offline sync is unchanged.
-// Pure (no React): used by the web app, the cloud's sale checks (worker/anomalies.js) and the unit tests.
+// Pure (no React): used by the web app, the cloud's sale checks (worker/anomalies.ts) and the unit tests.
 
 /** lucide icon names a kit can show at the till (src/components/KitIcon.tsx draws them) */
 export const KIT_ICONS = ['test-tube', 'syringe', 'bandage', 'baby', 'heart-pulse', 'pill', 'package', 'stethoscope', 'droplet', 'shield-plus'];

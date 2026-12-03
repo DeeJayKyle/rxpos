@@ -518,7 +518,7 @@ function EditWidgets({ layout, onClose }: any) {
   );
 }
 
-// Step 3: what the cloud found when it re-checked a sale (worker/anomalies.js). Only roles with the audit log receive
+// Step 3: what the cloud found when it re-checked a sale (worker/anomalies.ts). Only roles with the audit log receive
 // these records; the sale itself was kept as it was sold. "Checked" keeps the finding, marked, in the audit trail.
 const CHECK_KINDS: Record<string, any> = { proforma: 'Proforma doesn’t match', stock: 'Stock doesn’t match the sale', stale: 'Older change not applied', totals: 'Totals don’t add up', discount: 'Discount without permission', price: 'Sold below price', paid: 'Paid more than the total', invalid: 'Invalid amounts', credit: 'Over credit limit', late: 'Recorded after the day was closed', 'discount-limit': 'Discount above the role\'s limit', 'closed-refund': 'Refund from a closed day', insurance: 'Insurance split doesn’t add up', 'stock-loss': 'Big stock loss by hand', 'stock-loss-day': 'Day\'s stock losses over the limit' };
 function SaleChecks() {

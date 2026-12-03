@@ -1,14 +1,14 @@
 // Regression checks for the 17 November 2026 audit (security records in the audit run): each finding, reproduced
-// against the real cloud code (worker/index.js) running in this process on a throw-away local database, synthetic data.
+// against the real cloud code (worker/index.ts) running in this process on a throw-away local database, synthetic data.
 //   node tests/unit-audit-2026-11-17.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
-import worker from '../worker/index.js';
-import { d1FromLibsql } from '../worker/libsql-d1.js';
-import { decide, dmHidden } from '../worker/policy.js';
+import worker from '../worker/index.ts';
+import { d1FromLibsql } from '../worker/libsql-d1.ts';
+import { decide, dmHidden } from '../worker/policy.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let pass = 0, fail = 0;

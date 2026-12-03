@@ -46,7 +46,7 @@ export function toCSV(rows: Record<string, unknown>[]): string {
   if (!rows.length) return '';
   const cols = Object.keys(rows[0]);
   // never a formula: text starting with = + - @, a tab or a carriage return is opened by a spreadsheet as a formula
-  // (CSV injection), so it gets a leading ' like worker/reports.js does. Numbers (a refund's -500) stay numbers.
+  // (CSV injection), so it gets a leading ' like worker/reports.ts does. Numbers (a refund's -500) stay numbers.
   const safe = (v: any) => (typeof v !== 'number' && /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : String(v ?? ''));
   const esc = (v: any) => `"${safe(v).replace(/"/g, '""')}"`;
   return [cols.join(','), ...rows.map((r: any) => cols.map((c) => esc(r[c])).join(','))].join('\n');

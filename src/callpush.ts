@@ -1,4 +1,4 @@
-// Incoming calls on Android phones whose RxPOS app is closed or asleep (worker/callpush.js sends the push).
+// Incoming calls on Android phones whose RxPOS app is closed or asleep (worker/callpush.ts sends the push).
 // The phone registers with Firebase and gives the cloud its token; a ring then shows "Incoming call" from Android
 // itself, and tapping it opens RxPOS, which fetches the waiting call at once (CallManager's onWake).
 // Only on an Android app built with Firebase (GitHub secret GOOGLE_SERVICES_JSON): the build's small RxPOSNative

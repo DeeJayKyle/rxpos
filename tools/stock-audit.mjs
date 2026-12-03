@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import catalog from '../src/data/catalog.json' with { type: 'json' };
-import { catalogCost } from '../worker/dailystock.js';
+import { catalogCost } from '../worker/dailystock.ts';
 import { stockParts } from '../src/kits.ts';
 import { CORRECTION_TYPES, shrinkage, reasonLabel } from '../src/stockcontrol.ts';
 

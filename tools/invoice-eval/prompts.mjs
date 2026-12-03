@@ -5,4 +5,4 @@ export const CURRENT = 'You are helping a pharmacy in Uganda enter a supplier in
   '"name" is the product as written including strength and pack (e.g. "Amoxicillin 500mg caps 10x10"). "qty" is the quantity supplied, "unitCost" the price per unit/pack before the line total, "lineTotal" the amount for that line; plain numbers without commas or currency. ' +
   'Include every product line once; skip subtotal, tax, discount and total rows. Set "unclear": true for any line you could not read with confidence. Leave unknown fields empty or 0.';
 
-export { INVOICE_PROMPT as CANDIDATE } from '../../worker/invoiceprompt.js';
+export { INVOICE_PROMPT as CANDIDATE } from '../../worker/invoiceprompt.ts';

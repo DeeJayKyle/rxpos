@@ -1,4 +1,4 @@
-// RxPOS 1.6 data contracts: device storage (src/storage.ts), the sync protocol (src/sync.ts ↔ worker/index.js
+// RxPOS 1.6 data contracts: device storage (src/storage.ts), the sync protocol (src/sync.ts ↔ worker/index.ts
 // /api/sync) and business operations. Checked with `npm run typecheck` (TypeScript, JSDoc in the .js modules).
 
 /** Every stored record: an id and the time it was last changed (ISO, device clock; the cloud clamps it) */

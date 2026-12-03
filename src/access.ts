@@ -110,7 +110,7 @@ export const PERMS_VERSION = 3;
  * it could do and no pharmacy's data has to change, the new switches are read from what the role already had: a
  * built-in role gets its new default for them; a pharmacy's own role keeps what it had (everyone saw the Dashboard and
  * the expected cash; "Add/edit medicines" covered prices and costs; nobody but managers approved). Saving the role in
- * the editor stores the switches as ticked (permsVersion 2). The cloud reads roles the same way (worker/index.js).
+ * the editor stores the switches as ticked (permsVersion 2). The cloud reads roles the same way (worker/index.ts).
  */
 export function upgradeRole(rec: any) {
   if (!rec || !Array.isArray(rec.permissions) || Number(rec.permsVersion) >= PERMS_VERSION) return rec;
@@ -141,7 +141,7 @@ export function rolesOf(db: any) {
 
 /**
  * Step 20: the largest sale discount (in % of the sale) this role may give, or null for no limit. Set per role in
- * Users & roles; administrators are never limited. The till refuses more and the cloud flags it (worker/anomalies.js).
+ * Users & roles; administrators are never limited. The till refuses more and the cloud flags it (worker/anomalies.ts).
  */
 export function maxDiscountOf(db: any, role: string) {
   if (role === 'admin') return null;

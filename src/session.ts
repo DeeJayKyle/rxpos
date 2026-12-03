@@ -1,5 +1,5 @@
 // Renewable sign-ins (2026-11-26 sign-in audit). The cloud gives this device a short pass (15 minutes) and a renewal
-// key (worker/index.js renewSignIn). Before a call, a pass about to run out is renewed: the device gets a new pass and
+// key (worker/index.ts renewSignIn). Before a call, a pass about to run out is renewed: the device gets a new pass and
 // the next renewal key (each key works once). A sign-out, a new password or "sign out everywhere" ends the key in the
 // cloud at once, and a key unused for 14 days (or 30 days after the password) expires: the person signs in again.
 // Work on the till never waits for this: offline, the device keeps selling and the renewal happens when it is back.

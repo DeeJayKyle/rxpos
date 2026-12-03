@@ -1,4 +1,4 @@
-// One live WebSocket per device to the pharmacy's cloud hub (see worker/live.js).
+// One live WebSocket per device to the pharmacy's cloud hub (see worker/live.ts).
 // Brings instant "something changed, pull now" notices and call set-up messages. If it drops, RxPOS falls back to
 // regular syncing and polling, and reconnects in the background.
 // Phones and sleeping PCs often leave a socket that looks open but is dead, so it is pinged every 20 s and replaced if

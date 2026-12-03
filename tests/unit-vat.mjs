@@ -1,9 +1,9 @@
 // VAT per item (2026-11 audit): tax categories, line-by-line VAT, the discount shared before tax, the breakdown on
 // receipts and in reports, and the cloud's sale check and money view.   node tests/unit-vat.mjs
 import { TAX_CATEGORIES, categoryOf, rateOf, saleTax, shareDiscount, breakdownOf, sumBreakdowns, receiptVatRows, lineMark, showsVat } from '../src/tax.ts';
-import { summarise } from '../worker/summary.js';
-import { saleFindings } from '../worker/anomalies.js';
-import { moneyView } from '../worker/policy.js';
+import { summarise } from '../worker/summary.ts';
+import { saleFindings } from '../worker/anomalies.ts';
+import { moneyView } from '../worker/policy.ts';
 import { planReturn, returnRecord } from '../src/returns.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };

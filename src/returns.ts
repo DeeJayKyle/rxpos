@@ -205,7 +205,7 @@ export function returnRecord(sale: Sale, plan: any, { reason = '', approvedBy = 
 }
 
 /**
- * The cloud's check of a return (worker/anomalies.js): against the sale it returns and that sale's other returns.
+ * The cloud's check of a return (worker/anomalies.ts): against the sale it returns and that sale's other returns.
  * → [{ kind, detail, amount }]. Nothing is refused (as for every sale check): an owner looks at what is listed.
  */
 export function returnFindings(ret: any, sale: any, others: any[] = []) {

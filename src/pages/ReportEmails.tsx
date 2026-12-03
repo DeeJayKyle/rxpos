@@ -1,6 +1,6 @@
 // Scheduled report emails (Settings → Alerts & storage), copied from the Flutter app (step 26; its
 // features/settings/presentation/report_schedules.dart, the same records): each schedule emails an Excel workbook at
-// 9 pm every evening, on Sundays for the week, or on the last day of the month, built by the cloud (worker/reports.js).
+// 9 pm every evening, on Sundays for the week, or on the last day of the month, built by the cloud (worker/reports.ts).
 // A schedule can be previewed or sent at once. Only people who manage settings change them (the cloud checks too).
 import { useState } from 'react';
 import { MailPlus, Plus } from 'lucide-react';

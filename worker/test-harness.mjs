@@ -5,8 +5,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createClient } from '@libsql/client';
-import worker from './index.js';
-import { d1FromLibsql } from './libsql-d1.js';
+import worker from './index.ts';
+import { d1FromLibsql } from './libsql-d1.ts';
 import nodeCrypto from 'node:crypto';
 
 // Cloudflare-only API used by the Worker

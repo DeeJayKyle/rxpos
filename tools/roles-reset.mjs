@@ -1,6 +1,6 @@
 // Roles at each pharmacy, and a reset of the built-in roles to the defaults of the roles review (30 Nov 2026).
 //   RXPOS_API=https://api.rxposug.com OWNER_KEY=… node tools/roles-reset.mjs [tenant-slug…]
-// Reading only, unless APPLY=yes. The owner's law (CLAUDE.md, worker/ownerlaw.js): APPLY=yes and OWNER_APPROVED=yes
+// Reading only, unless APPLY=yes. The owner's law (CLAUDE.md, worker/ownerlaw.ts): APPLY=yes and OWNER_APPROVED=yes
 // are set only after the owner saw this exact list and said yes. A reset writes, for each built-in role a pharmacy
 // saved (Manager, Pharmacist, Dispenser, Cashier), the 1.32.0 default: its name, its switches, no discount limit.
 // Built-in roles the pharmacy never saved already follow the defaults and are not written. The pharmacy's own roles

@@ -1,7 +1,7 @@
-// Sale checks on the cloud (workplan step 3, worker/anomalies.js): what is flagged for the owner, and what is not.
+// Sale checks on the cloud (workplan step 3, worker/anomalies.ts): what is flagged for the owner, and what is not.
 //   node unit-anomalies.mjs
-import { saleFindings, fingerprint, stockFindings } from '../worker/anomalies.js';
-import { moneyView } from '../worker/policy.js';
+import { saleFindings, fingerprint, stockFindings } from '../worker/anomalies.ts';
+import { moneyView } from '../worker/policy.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

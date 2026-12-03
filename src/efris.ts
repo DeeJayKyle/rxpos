@@ -1,6 +1,6 @@
 // URA EFRIS (Electronic Fiscal Receipting and Invoicing System): what a sale or a refund is in EFRIS's own words.
 //
-// Pure functions shared by the app (the receipt, the queue that fiscalises sales) and the cloud (worker/efris.js,
+// Pure functions shared by the app (the receipt, the queue that fiscalises sales) and the cloud (worker/efris.ts,
 // which signs, encrypts and sends them to URA). Nothing here talks to the network.
 //
 //   invoiceFromSale(sale, ctx)      → the T109 "billing upload" content for one sale

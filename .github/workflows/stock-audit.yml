@@ -61,7 +61,7 @@ jobs:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
           APPLY: ${{ inputs.restore_apply }}
-          # the owner's law (worker/ownerlaw.js): restore_apply = yes is given only after the owner approved the list
+          # the owner's law (worker/ownerlaw.ts): restore_apply = yes is given only after the owner approved the list
           OWNER_APPROVED: ${{ inputs.restore_apply == 'yes' && 'yes' || 'no' }}
           ONLY: ${{ inputs.pharmacies }}
           AT: ${{ inputs.restore_costs_at }}

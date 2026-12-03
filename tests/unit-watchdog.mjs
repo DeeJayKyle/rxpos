@@ -1,6 +1,6 @@
-// System watchdog (worker/watchdog.js): emails the owner on new device crash reports and on a stalled nightly backup.
+// System watchdog (worker/watchdog.ts): emails the owner on new device crash reports and on a stalled nightly backup.
 //   node unit-watchdog.mjs
-import { watchdog } from '../worker/watchdog.js';
+import { watchdog } from '../worker/watchdog.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

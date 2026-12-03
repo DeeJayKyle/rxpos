@@ -5,7 +5,7 @@
 //   - refunding a sale from a closed day is allowed (customers bring things back) and flagged;
 //   - reopening a day needs an administrator and a reason, and is audited.
 // A close also keeps a frozen copy of the day's totals, so the closed figures stay on record whatever happens later.
-// Used by the React app, the cloud (worker/index.js) and, in Dart, rxpos_flutter/lib/core/rules/day_close.dart.
+// Used by the React app, the cloud (worker/index.ts) and, in Dart, rxpos_flutter/lib/core/rules/day_close.dart.
 
 /** Records a closed day protects. A stock movement that belongs to a document (a sale, a delivery…) follows it. */
 export const LOCKED_TABLES = new Set(['sales', 'expenses', 'payments', 'bankTx', 'purchases', 'supplierReturns', 'movements', 'cashMoves']);

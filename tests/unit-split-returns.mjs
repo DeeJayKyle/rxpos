@@ -9,9 +9,9 @@ import { ledger } from '../src/finance.ts';
 import { clientOwes, insurerShare } from '../src/insurance.ts';
 import { stockParts } from '../src/kits.ts';
 import { daySnapshot } from '../src/dayclose.ts';
-import { decide, moneyView } from '../worker/policy.js';
-import { saleFindings, stockFindings } from '../worker/anomalies.js';
-import { summarise } from '../worker/summary.js';
+import { decide, moneyView } from '../worker/policy.ts';
+import { saleFindings, stockFindings } from '../worker/anomalies.ts';
+import { summarise } from '../worker/summary.ts';
 
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
