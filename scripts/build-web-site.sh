@@ -14,7 +14,7 @@ rm -rf "$out"
 mkdir -p "$out/classic" "$out/app"
 cp -r "$dist"/. "$out"/
 # the classic copy without the installed apps' update archives (large, and only needed at the root)
-(cd "$dist" && tar cf - --exclude=./updates --exclude=./_headers .) | (cd "$out/classic" && tar xf -)
+(cd "$dist" && tar cf - --exclude=./updates --exclude=./_headers --exclude=./site .) | (cd "$out/classic" && tar xf -)
 cp -r "$app"/. "$out/app"/
 # the app's page loads its files from /app/
 sed -i -e 's#src="flutter_bootstrap.js"#src="/app/flutter_bootstrap.js"#' -e 's#href="icons/#href="/app/icons/#g' -e 's#src="icons/#src="/app/icons/#g' \

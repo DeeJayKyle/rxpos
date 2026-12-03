@@ -16,7 +16,7 @@ import { planState, planLine } from './plan.ts';
 import { askText, ask, toast } from './feedback.tsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.tsx';
-import Welcome, { showsWelcome } from './pages/Welcome.tsx';
+import Welcome, { showsWelcome, siteHomeIsWebsite } from './pages/Welcome.tsx';
 import { BrandLogo, pharmacyLogo, setFileBase } from './logo.tsx';
 import { unreadCount } from './pages/Chat.tsx';
 import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatcher, WeatherLogger } from './engage.tsx';
@@ -1057,7 +1057,10 @@ function Gate() {
   // tests/v85-look.mjs: the error page on purpose (only with this tab's test flag set)
   if (location.pathname === '/__crash' && sessionStorage.getItem('rxpos-test-crash') === '1') throw new Error('A test crash');
   if (location.pathname === '/owner' && isWeb) return <Suspense fallback={<PageSkeleton />}><OwnerConsole /></Suspense>;
-  // the public front page of rxposug.com for someone not signed in (src/pages/Welcome.tsx); Sign in opens the sign-in
+  // the public front page of rxposug.com for someone not signed in (src/pages/Welcome.tsx); Sign in opens the sign-in.
+  // Its home is the website (website/, served at rxposug.com/ since 3 Dec 2026): the app at rxposug.com/?app sends a
+  // visitor on its home (#/) there; the other site pages (#/learn/…) stay here.
+  if (!user && location.pathname === '/' && siteHomeIsWebsite()) { window.location.replace('/'); return null; }
   if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} />;
   return user ? <Shell /> : <Auth />;
 }

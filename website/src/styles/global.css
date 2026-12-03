@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* The website's own fixed palette (owner's brief, 3 Dec 2026): deep midnight navy, RxPOS teal, soft white and a
+   restrained aqua glow. No app colour theme reaches this page. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-ink-950: #050b16;
+  --color-ink-900: #081223;
+  --color-ink-850: #0b1830;
+  --color-ink-800: #10203b;
+  --color-ink-700: #1a2d4d;
+  --color-ink-600: #2a4064;
+  --color-teal-300: #5eead4;
+  --color-teal-400: #2dd4bf;
+  --color-teal-500: #14b8a6;
+  --color-teal-600: #0d9488;
+  --color-teal-700: #0f766e;
+  --color-aqua: #7df9ff;
+  --color-snow: #f6fafb;
+  --color-mist: #c3d0de;
+  --color-haze: #8ea2bb;
+  --color-amber-400: #fbbf24;
+  --color-wa: #25d366;
+  --color-wa-dark: #128c4b;
+}
+
+@layer base {
+  html { background: var(--color-ink-950); color-scheme: dark; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-ink-950); color: var(--color-snow); font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+  ::selection { background: rgb(45 212 191 / .35); }
+  :focus-visible { outline: 2px solid var(--color-teal-300); outline-offset: 3px; border-radius: 10px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; } }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 20px; }
+  @media (min-width: 768px) { .wrap { padding-inline: 32px; } }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-teal-300); }
+  .eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--color-teal-400); box-shadow: 0 0 12px var(--color-teal-400); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 0 24px; border-radius: 14px; font-weight: 650; font-size: 16px; transition: transform .15s ease, background-color .15s ease, box-shadow .2s ease; white-space: nowrap; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary { background: var(--color-teal-400); color: var(--color-ink-950); box-shadow: 0 8px 30px -8px rgb(45 212 191 / .55); }
+  .btn-primary:hover { background: var(--color-teal-300); }
+  .btn-wa { background: var(--color-wa-dark); color: #fff; }
+  .btn-wa:hover { background: #0f7a41; }
+  .btn-ghost { border: 1px solid rgb(195 208 222 / .22); color: var(--color-snow); }
+  .btn-ghost:hover { border-color: rgb(94 234 212 / .6); background: rgb(94 234 212 / .06); }
+  /* the hero's devices rise in once, drawn by CSS so they show before any script runs */
+  .rise { animation: rise .8s cubic-bezier(.2, .7, .2, 1) both; }
+  .rise-late { animation-delay: .25s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+  .glow { position: absolute; pointer-events: none; border-radius: 9999px; filter: blur(80px); }
+  .card-line { border: 1px solid rgb(195 208 222 / .12); background: linear-gradient(180deg, rgb(16 32 59 / .7), rgb(8 18 35 / .7)); }
+}

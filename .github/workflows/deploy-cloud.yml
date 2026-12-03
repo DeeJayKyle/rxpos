@@ -39,6 +39,8 @@ jobs:
         run: for f in tests/unit-*.mjs; do node "$f" || exit 1; done
       - run: npm run typecheck
       - run: npm run build
+      - name: Build the website's home page (website/ → dist/site, served at rxposug.com/)
+        run: npm ci --prefix website && npm run build --prefix website
       - name: Check deployment credentials
         run: test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID"
       - name: The new apps' update bucket exists (the Worker's APPS binding needs it)

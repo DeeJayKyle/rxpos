@@ -1,0 +1,42 @@
+---
+import '@fontsource-variable/inter/wght.css';
+import '../styles/global.css';
+interface Props { title: string; description: string }
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<!doctype html>
+<html lang="en-UG">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Someone using the RxPOS app in this tab (a reload, or an old #/ link) goes back to the app, before anything is drawn.
+         The app lives at /?app (functions/_middleware.js); this page holds no pharmacy data. -->
+    <script is:inline>
+      (function () {
+        try {
+          var h = location.hash, inApp = false;
+          try { inApp = !!sessionStorage.getItem('pharmapos-session'); } catch (e) {}
+          var bounced = 0; try { bounced = +sessionStorage.getItem('rxpos-site-bounce') || 0; } catch (e) {}
+          if (((h && h !== '#' && h !== '#/') || inApp) && Date.now() - bounced > 5000) {
+            try { sessionStorage.setItem('rxpos-site-bounce', String(Date.now())); } catch (e) {}
+            location.replace('/?app' + (h || '#/'));
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href="https://rxposug.com/" />
+    <meta name="theme-color" content="#050b16" />
+    <link rel="icon" href={base + '/favicon.svg'} type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content="https://rxposug.com/" />
+  </head>
+  <body class="min-h-dvh overflow-x-clip">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-snow focus:px-4 focus:py-2 focus:text-ink-950">Skip to content</a>
+    <slot />
+  </body>
+</html>

@@ -17,6 +17,11 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
+# The website's files (website/, the home page): their names carry a content hash too
+/site/_astro/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
 # The RxPOS app (Flutter). Its files keep their names from one version to the next, so the browser checks each time
 # (cheap: an unchanged file comes back "not modified"); the app's update check reads app/version.json.
 /app/*
