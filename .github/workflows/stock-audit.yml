@@ -49,6 +49,12 @@ jobs:
           ONLY: ${{ inputs.pharmacies }}
           MAIL: ${{ github.event_name == 'schedule' && '--mail' || (inputs.mail && '--mail' || '') }}
         run: node tools/stock-audit.mjs $ONLY --days "${DAYS:-30}" $MAIL
+      - name: Latest deliveries traced (read-only)
+        env:
+          RXPOS_API: https://api.rxposug.com
+          OWNER_KEY: ${{ secrets.OWNER_KEY }}
+          ONLY: ${{ inputs.pharmacies }}
+        run: node tools/purchase-trace.mjs $ONLY --last 4
       - name: Cost prices (when and why each changed)
         env:
           RXPOS_API: https://api.rxposug.com
