@@ -9,9 +9,6 @@ import { connectLive, disconnectLive, onLive } from './live.ts';
 import { DEFAULT_CLOUD, tillNumber, cloudLogout } from './cloud.ts';
 import { registerSession, endRenewal } from './session.ts';
 import { nextNumber } from './docnumbers.ts';
-import { clientOwes } from './insurance.ts';
-import { windowSums } from './balances.ts';
-import { pointsEntries } from './loyalty.ts';
 import { pruneOf } from './historywindow.ts';
 import { createStockIndexer } from './stockindex.ts';
 import { FIELD_TABLES, stampFields, mergeFields, sameRecord } from './fieldmerge.ts';
@@ -91,39 +88,10 @@ import { localDate, today, dayOf, monthOf, daysUntil, daysSince } from './dates.
 import { deviceSettings, onDevice } from './device.ts';
 export { localDate, today, dayOf, monthOf, daysUntil, daysSince };
 
-// ---------- pricing ----------
-/** Selling price from a cost and a markup (%), rounded to the nearest unit or up to the pharmacy's price step (e.g. 50) */
-export function markupPrice(cost: any, markup: any, step = 0) {
-  const raw = (Number(cost) || 0) * (1 + (Number(markup) || 0) / 100);
-  if (!(raw > 0)) return 0;
-  const st = Number(step) || 0;
-  return st > 1 ? Math.ceil(raw / st) * st : Math.round(raw);
-}
-
-// ---------- stock alerts: only medicines actually in stock count ----------
-/** Low stock: in stock, but at or below its reorder level (never-stocked medicines are not "low") */
-export const isLowStock = (p: any) => p.stock > 0 && p.reorder > 0 && p.stock <= p.reorder;
-/** Every batch with stock left that expires within `warn` days (soon) or has expired (expired) */
-export function expiryBatches(products: any, batchesOf: any, warn: any) {
-  const soon = [], expired = [];
-  for (const p of products) {
-    if (!(p.stock > 0)) continue;
-    for (const b of batchesOf(p.id)) {
-      if (!(b.qty > 0) || !b.expiry) continue;
-      const days = daysUntil(b.expiry);
-      if (days < 0) expired.push({ ...b, p, days });
-      else if (days <= warn) soon.push({ ...b, p, days });
-    }
-  }
-  const byExpiry = (a: any, b: any) => a.expiry.localeCompare(b.expiry);
-  return { soon: soon.sort(byExpiry), expired: expired.sort(byExpiry) };
-}
 export { batchValue, stockValue } from './stockvalue.ts';
-/** Number of different medicines with stock expiring soon / already expired */
-export const expiryCounts = (products: any, batchesOf: any, warn: any) => {
-  const { soon, expired } = expiryBatches(products, batchesOf, warn);
-  return { soon: new Set<any>(soon.map((b) => b.p.id)).size, expired: new Set<any>(expired.map((b) => b.p.id)).size, soonBatches: soon, expiredBatches: expired };
-};
+// Pricing, stock alerts, balances, supplier prices, CSV and phone rules live in pharmacyrules.ts (pure, typed,
+// unit-tested); re-exported so existing imports from store.tsx keep working.
+export { markupPrice, isLowStock, expiryBatches, expiryCounts, toCSV, supplierPrices, customerBalance, customerPoints, supplierBalance, normalizePhone, fillTemplate } from './pharmacyrules.ts';
 
 // ---------- passwords ----------
 const hex = (buf: any) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -883,69 +851,3 @@ export function downloadFile(name: any, content: any, type = 'text/plain') {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-
-export function toCSV(rows: any) {
-  if (!rows.length) return '';
-  const cols = Object.keys(rows[0]);
-  // never a formula: text starting with = + - @, a tab or a carriage return is opened by a spreadsheet as a formula
-  // (CSV injection), so it gets a leading ' like worker/reports.js does. Numbers (a refund's -500) stay numbers.
-  const safe = (v: any) => (typeof v !== 'number' && /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : String(v ?? ''));
-  const esc = (v: any) => `"${safe(v).replace(/"/g, '""')}"`;
-  return [cols.join(','), ...rows.map((r: any) => cols.map((c) => esc(r[c])).join(','))].join('\n');
-}
-
-/** What each supplier last charged for each medicine: productId → [{ supplierId, supplierName, cost, date }], cheapest first */
-export function supplierPrices(purchases: any) {
-  const m = new Map<any, any>();
-  for (const p of purchases) {
-    if (!p.supplierId) continue;
-    for (const i of p.items || []) {
-      if (!(i.cost > 0)) continue;
-      let per = m.get(i.productId);
-      if (!per) m.set(i.productId, (per = new Map<any, any>()));
-      const cur = per.get(p.supplierId);
-      if (!cur || String(p.date) >= String(cur.date)) per.set(p.supplierId, { supplierId: p.supplierId, supplierName: p.supplierName, cost: i.cost, date: p.date });
-    }
-  }
-  const out = new Map<any, any>();
-  for (const [k, per] of m) out.set(k, [...per.values()].sort((a, b) => a.cost - b.cost));
-  return out;
-}
-
-/** Amount a customer owes: credit sales minus payments received. */
-export function customerBalance(db: any, id: any) {
-  const w = windowSums(db); // stage 4: a device keeping recent history (src/balances.ts)
-  if (w) return w.customer.get(id) || 0;
-  const credit = db.sales.filter((s: any) => s.customerId === id).reduce((a: any, s: any) => a + clientOwes(s), 0); // an insurer's share is not the client's debt (step 22)
-  const paid = db.payments.filter((p: any) => p.kind === 'customer' && p.partyId === id).reduce((a: any, p: any) => a + p.amount, 0);
-  return credit - paid;
-}
-/** A client's loyalty points: earned minus spent on their sales (src/loyalty.ts, src/balances.ts) */
-export function customerPoints(db: any, id: any) {
-  const w = windowSums(db);
-  if (w) return w.points.get(id) || 0;
-  let n = 0;
-  for (const s of db.sales) if (s.customerId === id) for (const e of pointsEntries(s)) n += e.amount;
-  return n;
-}
-/** Amount we owe a supplier: purchases minus amounts paid on them, later payments and credit notes for returns. */
-export function supplierBalance(db: any, id: any) {
-  const w = windowSums(db);
-  if (w) return w.supplier.get(id) || 0;
-  const owed = db.purchases.filter((p: any) => p.supplierId === id).reduce((a: any, p: any) => a + (p.total - (p.paid ?? p.total)), 0);
-  const paid = db.payments.filter((p: any) => p.kind === 'supplier' && p.partyId === id).reduce((a: any, p: any) => a + p.amount, 0);
-  const credits = (db.supplierReturns || []).filter((r: any) => r.supplierId === id && r.settle === 'credit').reduce((a: any, r: any) => a + (r.total || 0), 0);
-  return owed - paid - credits;
-}
-
-/** Normalise a Ugandan (or international) phone number to 2567XXXXXXXX form. */
-export function normalizePhone(phone: any, country = '256') {
-  let p = String(phone || '').replace(/[^\d+]/g, '');
-  if (p.startsWith('+')) p = p.slice(1);
-  if (p.startsWith('00')) p = p.slice(2);
-  if (p.startsWith('0')) p = country + p.slice(1);
-  if (p.length === 9) p = country + p;
-  return p;
-}
-/** Fill {placeholders} in a message template. */
-export const fillTemplate = (tpl: any, vars: any) => String(tpl || '').replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));

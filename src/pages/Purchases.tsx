@@ -32,42 +32,11 @@ import InvoiceView from '../components/InvoiceView.tsx';
 import { deliveryReview } from '../deliverychecks.ts';
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
+import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
 
 const NEW = '__new__'; // a line for a medicine that is not in the list yet
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Creams', 'Ointments', 'Drops', 'Sachets', 'Devices', 'Surgicals', 'Others'];
-const round2 = (n: any) => Math.round(n * 100) / 100;
-/** What a new medicine is sold by, from its formulation (it is received by the box and sold by these) */
-const unitForForm = (form: any) => ({ Tablets: 'Tablet', Capsules: 'Capsule', Sachets: 'Sachet', Syrups: 'Bottle', Suspensions: 'Bottle', Injectables: 'Vial', Drops: 'Bottle', Creams: 'Tube', Ointments: 'Tube' })[form as 'Tablets'] || 'Unit';
 const NEW_PACK = '__pack__'; // "New pack size…" in Received as
-const numOrBlank = (n: any) => (n === '' || n == null || !Number.isFinite(Number(n)) ? '' : String(round2(Number(n))));
-/** Unit cost exactly as entered: a line typed as a total keeps total ÷ qty unrounded, so qty × cost = the invoice total */
-const unitCost = (l: any) => (l.by === 'total' && l.total !== '' && Number(l.qty) > 0 ? Number(l.total) / Number(l.qty) : Number(l.cost) || 0);
-/** Cost of one selling unit: a line received by the box divides the box cost by the units in a box */
-const baseCost = (l: any) => unitCost(l) / (Number(l.recvSize) || 1);
-const lineTotal = (l: any) => (l.by === 'total' && l.total !== '' ? Number(l.total) || 0 : (Number(l.qty) || 0) * (Number(l.cost) || 0));
-
-/**
- * Apply an edit to a line. The person types the line total; the unit cost is worked out from it (total ÷ quantity) and
- * can't be typed (the owner's choice, 2026-11-13). A line started from a medicine's last cost keeps that cost as the
- * quantity changes until a total is typed. The retail price is never set by the app: a medicine already in the list
- * keeps its price until the person types a new one, and a new medicine has none until typed ("Use" applies the
- * cost + markup price only when tapped).
- */
-function editLine(l: any, patch: any) {
-  const n = { ...l, ...patch };
-  const qty = Number(n.qty) || 0;
-  if ('total' in patch) { n.by = 'total'; n.cost = patch.total !== '' && qty > 0 ? numOrBlank(Number(patch.total) / qty) : ''; }
-  else if ('cost' in patch) { n.by = 'unit'; n.total = patch.cost !== '' ? numOrBlank(Number(patch.cost) * qty) : ''; }
-  else if ('qty' in patch) {
-    if (n.by === 'total' && n.total !== '') n.cost = qty > 0 ? numOrBlank(Number(n.total) / qty) : '';
-    else if (n.cost !== '') n.total = numOrBlank(Number(n.cost) * qty);
-  }
-  const priced = Number(n.basePrice) > 0; // a medicine already in the list, with its price
-  // "undo": back to today's price (a new medicine: no price until one is typed)
-  if ('price' in patch && patch.price === '' && priced) n.price = String(Number(n.basePrice));
-  n.derived = false;
-  return n;
-}
 
 // Add Stock's columns: their order can be changed (drag a heading, or its arrows) and is kept on this device
 const COL_LABEL: Record<string, any> = { medicine: 'Medicine', qty: 'Qty', cost: 'Unit cost (worked out)', total: 'Line total', price: 'New retail price', batch: 'Batch', expiry: 'Expiry' };
