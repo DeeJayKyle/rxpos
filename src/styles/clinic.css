@@ -39,7 +39,7 @@
   :root[data-surface='clinic'] .shell .sidebar nav a.active::before { display: none; }
   :root[data-surface='clinic'] .shell .sidebar nav a kbd {
     display: inline-block; margin-left: auto; font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px;
-    border-radius: 4px; border: 1px solid currentColor; opacity: .85; background: none; color: inherit;
+    border-radius: 4px; border: 1px solid currentColor; opacity: 1; background: none; color: inherit;
   }
   :root[data-surface='clinic'] .shell .sidebar .count { background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
   :root[data-surface='clinic'] .shell .sidebar nav a.active .count { background: rgba(0, 0, 0, .18) !important; }
