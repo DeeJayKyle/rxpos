@@ -2,13 +2,15 @@
 // Each named line becomes `count` boxes of `size` units: its quantity is count × size, its cost a unit is the line's
 // total ÷ that quantity (the line total and the delivery total stay), the batch and the medicine get that cost and a Box
 // pack, the missing units go into the same batch as a "Purchase edit" movement, and sale lines since the delivery that
-// carry the wrong cost get the right one. Dry run by default; APPLY=yes writes.
+// carry the wrong cost get the cost of the batches they were sold from (each batch at its own delivery's cost; older
+// batches are never changed). Dry run by default; APPLY=yes writes.
 //   RXPOS_API=… OWNER_KEY=… [APPLY=yes OWNER_APPROVED=yes] node tools/delivery-repack.mjs <tenant-slug> <delivery number> "Name=30" "Other=100" …
 // The owner's law (worker/ownerlaw.ts): this writes pharmacy data, so the cloud refuses it unless the owner approved this
 // exact list: OWNER_APPROVED=yes is set only after the owner saw it and said yes. It prints medicines, quantities, costs
 // and receipt numbers only.
 import { pathToFileURL } from 'node:url';
 import { fetchAll } from './stock-audit.mjs';
+import { allocCost } from '../src/fefo.ts';
 
 const n = (x) => Number(x) || 0;
 const r2 = (x) => Math.round(x * 100) / 100;
@@ -50,11 +52,14 @@ export function planRepack(live, number, sizes, { now = new Date().toISOString()
     } else l.medicine = p ? `left at ${r2(n(p.cost))} (changed since)` : 'not found';
   }
   const since = pu.createdAt || pu.updatedAt || pu.date;
+  // each batch's cost a unit: its own delivery's, with this delivery's corrected batches at their new cost
+  const newCost = new Map(lines.map((l) => [l.batchId, l.cost]));
+  const costOf = (bid) => (newCost.has(bid) ? newCost.get(bid) : live.batches.find((b) => b.id === bid)?.cost);
   const salesFixed = [];
   for (const s of live.sales) {
     if (String(s.date) < String(since) || s.refund || s.type === 'refund') continue;
     let touched = false;
-    const its = (s.items || []).map((i) => { const f = fixed.get(i.id); if (f && Math.abs(n(i.cost) - f.wrong) < 0.005) { touched = true; return { ...i, cost: f.cost }; } return i; });
+    const its = (s.items || []).map((i) => { const f = fixed.get(i.id); if (f && Math.abs(n(i.cost) - f.wrong) < 0.005) { touched = true; return { ...i, cost: allocCost(i.alloc || [], costOf, f.cost) }; } return i; });
     if (touched) { records.push({ t: 'sales', id: s.id, rec: strip({ ...s, items: its }) }); salesFixed.push(s.number); }
   }
   return { purchase: pu, lines, records, salesFixed };

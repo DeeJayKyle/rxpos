@@ -11,7 +11,7 @@ import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherSta
 import { useStore, useSyncState, uid, now, daysUntil, put, del, move, allocate, audit, normalizePhone, customerBalance, customerPoints, today, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { overLimit } from '../credit.ts';
 import { parseGs1, findByGtin } from '../gs1.ts';
-import { preferFirst, expiryLevel } from '../fefo.ts';
+import { preferFirst, expiryLevel, allocCost } from '../fefo.ts';
 import ClinicalSafetyPill, { SafetyBadge } from '../components/ClinicalSafetyPill.tsx';
 import { safetyCheck } from '../clinical.ts';
 import { FefoPill } from '../components/FefoPill.tsx';
@@ -738,6 +738,7 @@ export default function POS({ mode = 'retail' }) {
     // Split each line across batches, earliest expiry first. What one line takes from a batch is not offered to the next
     // (a kit and a plain line, or two kits, may share a medicine).
     const used = new Map<any, any>();
+    const batchCostById = new Map<any, any>(db.batches.map((b: any) => [b.id, b.cost]));
     const take = (pid: any, qty: any, opts: any, prefer?: any) => {
       const list = preferFirst(batchesOf(pid), prefer).map((b) => ({ ...b, qty: b.qty - (used.get(b.id) || 0) }));
       const alloc = allocate(list, qty, opts).map(({ batchId, qty: q, batch, expiry }) => ({ batchId, qty: q, batch, expiry }));
@@ -753,7 +754,7 @@ export default function POS({ mode = 'retail' }) {
       id, name, price: Number(price), cost, qty, ...(directions ? { directions } : {}), ...(controlled ? { controlled: true } : {}),
       ...(pack ? { pack: { name: pack.name, size: pack.size, count: qty / pack.size, price: Number(price) * pack.size } } : {}),
       alloc: take(id, qty, { allowExpired }, preferBatch),
-    }) }));
+    }) })).map((i: any) => (i.kit ? i : { ...i, cost: allocCost(i.alloc, (bid) => batchCostById.get(bid), i.cost) })); // each batch at its own delivery's cost
     const sale: Record<string, any> = {
       id: uid(), number: '', date: now(), type: mode, branchId, // numbered in the commit below (step 7)
       items, subtotal, discount: disc, tax, taxRate: Number(db.settings.taxRate) || 0, taxBreakdown: vat.breakdown, total, payment, paid,

@@ -1,7 +1,7 @@
 // FEFO stock allocation (review Phase 1.6/1.8), including the fix that leftover stock is never booked against an
 // expired or arbitrary batch.
 //   node unit-fefo.mjs
-import { allocate, removalSplit } from '../src/fefo.ts';
+import { allocate, removalSplit, allocCost } from '../src/fefo.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + JSON.stringify(x) : ''}`); };
 const PAST = '2020-01-01', SOON = '2030-01-01', LATER = '2031-01-01';
@@ -44,6 +44,13 @@ check('1.6 leftover is booked against the sellable batch, totals preserved', boo
   check('removing more than the medicine has is refused', /Only 753 in stock/.test(err), err);
   const r4 = removalSplit([{ id: 'lb-p1', legacy: true, qty: 5 }], 'lb-p1', 2);
   check('stock recorded without a batch is removed without one', r4[0].batchId === null && r4[0].qty === 2, JSON.stringify(r4));
+}
+{ // a sale's cost: each batch at its own delivery's cost (the owner's rule, 3 Dec 2026)
+  const cost = { old: 360, new: 383.3333, none: 0 };
+  check('a line from one batch costs that batch\'s cost', allocCost([{ batchId: 'old', qty: 30 }], (b) => cost[b], 11500) === 360);
+  check('a line from two batches costs their mix', allocCost([{ batchId: 'old', qty: 4 }, { batchId: 'new', qty: 6 }], (b) => cost[b], 400) === 374);
+  check('a batch with no cost, or stock from before batches, counts at the medicine\'s cost', allocCost([{ batchId: 'none', qty: 1 }, { batchId: null, qty: 1 }], (b) => cost[b], 400) === 400);
+  check('nothing taken: the medicine\'s cost', allocCost([], () => 0, 400) === 400);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

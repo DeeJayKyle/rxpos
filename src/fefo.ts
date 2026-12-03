@@ -64,3 +64,19 @@ export function expiryLevel(expiry: string | null | undefined, today?: string): 
   if (!Number.isFinite(d)) return '';
   return d < 0 ? 'expired' : d < 91 ? 'short' : d <= 183 ? 'soon' : 'ok';
 }
+
+/**
+ * The cost a unit of what a sale line took, from the batches it took it from: each batch keeps the cost of the delivery
+ * it came in (the owner's rule, 3 Dec 2026: purchase prices change between deliveries, so a sale's cost is the cost of
+ * the stock actually sold, not the latest delivery's). A batch with no cost (stock from before batches) counts at the
+ * medicine's cost. costOf: batchId → cost a unit (0/undefined when unknown).
+ */
+export function allocCost(alloc: { batchId: string | null; qty: Num }[], costOf: (batchId: string | null) => Num | undefined, fallback: Num): number {
+  const fb = Number(fallback) || 0;
+  let q = 0, v = 0;
+  for (const a of alloc || []) {
+    const qty = Number(a.qty) || 0, c = Number(costOf(a.batchId)) || 0;
+    q += qty; v += qty * (c > 0 ? c : fb);
+  }
+  return q > 0 ? Math.round((v / q) * 10000) / 10000 : fb;
+}
