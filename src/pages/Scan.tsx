@@ -14,7 +14,7 @@ export function shrinkPhoto(src: any, max = 1280) {
       const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
       resolve(c.toDataURL('image/jpeg', 0.82));
     };
     img.onerror = () => reject(new Error('That file is not a photo'));
@@ -39,7 +39,7 @@ export function matchMedicine(rx: any, products: any) {
   const scored = products.map((p: any) => ({ p, s: score(p) })).filter((x: any) => x.s >= 0.99).sort((a: any, b: any) => b.s - a.s || b.p.stock - a.p.stock);
   const inStock = scored.filter((x: any) => x.p.stock > 0).map((x: any) => x.p).slice(0, 4);
   // alternatives: same generic name (word match on the generic), in stock
-  const generics = new Set(scored.map((x: any) => words(x.p.generic)[0]).filter(Boolean));
+  const generics = new Set<any>(scored.map((x: any) => words(x.p.generic)[0]).filter(Boolean));
   const alternatives = inStock.length ? [] : products.filter((p: any) => p.stock > 0 && generics.size && [...generics].some((g) => String(p.generic || '').toLowerCase().includes(g))).slice(0, 4);
   return { inStock, alternatives, none: !inStock.length && !alternatives.length, known: scored.length > 0 };
 }
@@ -65,7 +65,7 @@ export default function Scan() {
   };
   const snap = async () => {
     const v = videoRef.current, c = document.createElement('canvas');
-    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d')!.drawImage(v, 0, 0);
     stopCamera();
     showPhoto(c.toDataURL('image/jpeg', 0.92));
   };
@@ -114,9 +114,9 @@ export default function Scan() {
               <ScanText size={48} />
               <p className="muted">Lay the prescription flat in good light and fill the frame.</p>
               <div className="row gap wrap">
-                <label className="btn primary big"><Camera size={18} />Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => e.target.files[0] && fromFile(e.target.files[0])} /></label>
-                {navigator.mediaDevices?.getUserMedia && <button className="btn ghost" onClick={openCamera}><Camera size={16} />Use this computer's camera</button>}
-                <label className="btn ghost"><ImageUp size={16} />Choose a picture<input type="file" accept="image/*" hidden onChange={(e) => e.target.files[0] && fromFile(e.target.files[0])} /></label>
+                <label className="btn primary big"><Camera size={18} />Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => e.target.files![0] && fromFile(e.target.files![0])} /></label>
+                {navigator.mediaDevices?.getUserMedia as any && <button className="btn ghost" onClick={openCamera}><Camera size={16} />Use this computer's camera</button>}
+                <label className="btn ghost"><ImageUp size={16} />Choose a picture<input type="file" accept="image/*" hidden onChange={(e) => e.target.files![0] && fromFile(e.target.files![0])} /></label>
               </div>
             </div>
           )}

@@ -8,7 +8,7 @@ import { cloudLogin, cloudLogout } from '../cloud.ts';
 import { isApprover, STOCK_REASONS } from '../stockcontrol.ts';
 
 /** → (limit) => null (no approval needed: no limit, or a manager is signed in) | { limit, approvers, verify(id, secret) } */
-export function useManagerApproval() {
+export function useManagerApproval(): (limit: any) => any {
   const { db, user, syncCfg } = useStore();
   return useCallback((limit: any) => {
     if (!(Number(limit) > 0) || isApprover(user, db)) return null;

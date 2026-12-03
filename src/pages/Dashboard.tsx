@@ -32,7 +32,7 @@ const chartDays = (period: any) => {
   if (period === '1m') return 30;
   if (period === '6m') return 182;
   if (period === '12m') return 365;
-  if (period === 'ytd') { const n = new Date(), j = new Date(n.getFullYear(), 0, 1); return Math.max(7, Math.round((n - j) / 864e5) + 1); }
+  if (period === 'ytd') { const n: any = new Date(), j: any = new Date(n.getFullYear(), 0, 1); return Math.max(7, Math.round((n - j) / 864e5) + 1); }
   return 7;
 };
 const WIDGETS = [
@@ -59,7 +59,7 @@ const WIDGETS = [
 const HOME_SIZES: Record<string, any> = { stockctl: 'l', sellfirst: 'm', figures: 'l', bento: 'l', chart: 'l', health: 'm', top: 'm', recent: 'm', busy: 'l', checks: 'l', alerts: 'l', promote: 'm', weather: 'm', totals: 'l', monthly: 'm' };
 const HOME_ON = ['clock', 'w-sales', 'w-low', 'w-expiry', 'chart', 'health', 'top', 'recent'];
 // 30 Nov 2026 (the owner): the cards about sales and money show only with "Sales and money on the Dashboard"
-const SALES_CARDS = new Set(['figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'w-sales']);
+const SALES_CARDS = new Set<any>(['figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'w-sales']);
 const HOME_WIDGETS = [
   { id: 'clock', name: 'Clock', size: 's' },
   { id: 'w-sales', name: "Today's sales", size: 's' },
@@ -72,7 +72,7 @@ export function dashLayout(d = deviceSettings()) {
   const saved = d.dash || {};
   const ids = WIDGETS.map((w) => w.id);
   const order = [...(saved.order || []).filter((id: any) => ids.includes(id)), ...ids.filter((id) => !(saved.order || []).includes(id))];
-  const shown = new Set(saved.shown || WIDGETS.filter((w) => w.on).map((w) => w.id));
+  const shown = new Set<any>(saved.shown || WIDGETS.filter((w) => w.on).map((w) => w.id));
   // a card added in a later version (not in the saved order yet) shows when it is on by default (stock review, 27 Nov 2026)
   if (saved.shown && saved.order) for (const w of WIDGETS) if (w.on && !saved.order.includes(w.id)) shown.add(w.id);
   // sizes: each card's width in the 12-column grid, changed by dragging its edge or from its menu (2026-11-20)
@@ -95,7 +95,7 @@ function PlainHome() {
   const { user, can } = useStore();
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const links = [['/pos', 'Sell', ShoppingCart, ['pos.sell']], ['/sales', 'My receipts today', ReceiptText, ['pos.sell', 'sales.view']], ['/inventory', 'Stock', Pill, ['inventory.view']],
+  const links: any[] = [['/pos', 'Sell', ShoppingCart, ['pos.sell']], ['/sales', 'My receipts today', ReceiptText, ['pos.sell', 'sales.view']], ['/inventory', 'Stock', Pill, ['inventory.view']],
     ['/customers', 'Customers', Users, ['customers']], ['/prescriptions', 'Prescriptions', ClipboardList, ['prescriptions']], ['/shifts', 'My shift', Clock, ['shifts']]]
     .filter(([, , , perms]) => perms.some((x: any) => can(x)));
   return (
@@ -309,7 +309,7 @@ function FullDashboard() {
     .filter(([, , , perm]) => can(perm)).map(([to, label, Icon]) => ({ to, label, Icon }));
   if (!money) for (const id of SALES_CARDS) cards[id] = () => null;
   // without sales and money, the stock alert tiles stand in for the figures unless this device chose its cards
-  const shown = money || deviceSettings().dash?.shown ? layout.shown : new Set([...layout.shown, 'alerts']);
+  const shown = money || deviceSettings().dash?.shown ? layout.shown : new Set<any>([...layout.shown, 'alerts']);
   const myLayout = money ? layout : { ...layout, shown, order: layout.order.filter((id) => !SALES_CARDS.has(id)) };
   const homeCatalogue = money ? HOME_WIDGETS : HOME_WIDGETS.filter((w) => !SALES_CARDS.has(w.id));
   const spans = Object.fromEntries(WIDGETS.map((w) => [w.id, w.span]));
@@ -426,7 +426,7 @@ function RecentSales({ sales, branchId, fmt }: any) {
   );
 }
 
-const SIZES = [[4, 'Small (a third)'], [6, 'Half'], [8, 'Large (two thirds)'], [12, 'Full width']];
+const SIZES: any[] = [[4, 'Small (a third)'], [6, 'Half'], [8, 'Large (two thirds)'], [12, 'Full width']];
 /**
  * The dashboard's cards (the owner's request, 2026-11-20): each card is moved by dragging its grip onto another card,
  * resized by dragging its right edge (it snaps to the 12-column grid), and has a menu (right-click or a long press)
@@ -448,7 +448,7 @@ function DashGrid({ layout, spans, cards, onEdit }: any) {
   };
   const step = (id: any, d: any) => { const i = ids.indexOf(id), j = i + d; if (j < 0 || j >= ids.length) return; moveBefore(id, d < 0 ? ids[j] : ids[j + 1]); };
   const setSize = (id: any, span: any) => saveDash({ sizes: { ...layout.sizes, [id]: span } });
-  const hide = (id: any) => { const sh = new Set(layout.shown); sh.delete(id); saveDash({ shown: [...sh] }); };
+  const hide = (id: any) => { const sh = new Set<any>(layout.shown); sh.delete(id); saveDash({ shown: [...sh] }); };
   // resizing: the right edge follows the pointer; the width snaps to whole columns (at least a quarter of the row)
   const startResize = (e: any, id: any) => {
     e.preventDefault(); e.stopPropagation();
@@ -479,9 +479,9 @@ function DashGrid({ layout, spans, cards, onEdit }: any) {
           <div key={id} className={'dash-cell span-' + spanOf(id) + (drag === id ? ' is-dragged' : '') + (over === id && drag !== id ? ' drop-before' : '') + (live?.id === id ? ' resizing' : '')} data-widget={id} style={{ '--i': n++ }}
             onDragOver={(e) => { if (!drag) return; e.preventDefault(); e.stopPropagation(); setOver(id); }}
             onDrop={(e) => { e.preventDefault(); e.stopPropagation(); moveBefore(drag, id); setDrag(null); setOver(null); }}
-            onContextMenu={(e) => { if (e.target.closest('input, textarea, select')) return; cardMenu(e, id, name); }}>
+            onContextMenu={(e: any) => { if (e.target.closest('input, textarea, select')) return; cardMenu(e, id, name); }}>
             <button type="button" className="dash-grip" draggable title={`Drag to move ${name}`} aria-label={`Move ${name}: drag, or use its menu`}
-              onDragStart={(e) => { setDrag(id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); e.dataTransfer.setDragImage(e.currentTarget.parentElement, 20, 20); }}
+              onDragStart={(e: any) => { setDrag(id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); e.dataTransfer.setDragImage(e.currentTarget.parentElement, 20, 20); }}
               onDragEnd={() => { setDrag(null); setOver(null); }} onClick={(e) => cardMenu(e, id, name)}><GripVertical size={14} /></button>
             {el}
             <span className="dash-resize" role="separator" aria-orientation="vertical" aria-label={`Resize ${name}`} title="Drag to make it wider or narrower" onPointerDown={(e) => startResize(e, id)} />
@@ -497,12 +497,12 @@ function DashGrid({ layout, spans, cards, onEdit }: any) {
 /** Edit widgets: show or hide each card and move it up or down; kept on this device */
 function EditWidgets({ layout, onClose }: any) {
   const move = (i: any, d: any) => { const o = [...layout.order]; [o[i], o[i + d]] = [o[i + d], o[i]]; saveDash({ order: o }); };
-  const toggle = (id: any) => { const s = new Set(layout.shown); s.has(id) ? s.delete(id) : s.add(id); saveDash({ shown: [...s] }); };
+  const toggle = (id: any) => { const s = new Set<any>(layout.shown); s.has(id) ? s.delete(id) : s.add(id); saveDash({ shown: [...s] }); };
   return (
     <Modal title="Edit widgets" onClose={onClose} size="sm">
       <p className="muted small">Choose the cards on your dashboard and their order. Only this device changes.</p>
       <ul className="widget-list">
-        {layout.order.map((id: any, i: any) => { const w = WIDGETS.find((x) => x.id === id); return (
+        {layout.order.map((id: any, i: any) => { const w = WIDGETS.find((x) => x.id === id)!; return (
           <li key={id}>
             <label className="field check"><input type="checkbox" checked={layout.shown.has(id)} onChange={() => toggle(id)} /><span>{w.name}</span></label>
             <button type="button" className="icon-btn sm" aria-label={`Move ${w.name} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={15} /></button>

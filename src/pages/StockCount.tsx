@@ -52,7 +52,7 @@ function useLive(items: any, open = true) {
     if (!open) return null; // a posted count shows what was counted against the system then (its own posting is in stock now)
     let first = null;
     for (const it of items || []) for (const l of it.lines || []) if (l.at && (!first || l.at < first)) first = l.at;
-    const later = new Map();
+    const later = new Map<any, any>();
     if (first) for (const m of db.movements) {
       if (String(m.date || '') <= first || CORRECTIONS.has(m.type)) continue;
       const k = lotKey(m.branchId, m.productId, m.batchId);
@@ -144,10 +144,10 @@ function CountList({ onOpen }: any) {
 function NewCount({ onClose, onStarted }: any) {
   const { db, products, batchesOf, update, user, branchId, fmt, numberFor } = useStore();
   const stocked = useMemo(() => products.filter((p: any) => p.stock !== 0), [products]);
-  const shelves = useMemo(() => [...new Set(stocked.map((p: any) => (p.shelf || '').trim()).filter(Boolean))].sort(), [stocked]);
-  const forms = useMemo(() => [...new Set(stocked.map((p: any) => p.form).filter(Boolean))].sort(), [stocked]);
+  const shelves = useMemo(() => [...new Set<any>(stocked.map((p: any) => (p.shelf || '').trim()).filter(Boolean))].sort(), [stocked]);
+  const forms = useMemo(() => [...new Set<any>(stocked.map((p: any) => p.form).filter(Boolean))].sort(), [stocked]);
   const warn = db.settings.expiryWarnDays || 90;
-  const [f, setF] = useState({ name: `Stock count ${new Date().toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`, scope: 'all', shelf: shelves[0] || '', form: forms[0] || '', size: 20, blind: true });
+  const [f, setF] = useState<any>({ name: `Stock count ${new Date().toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`, scope: 'all', shelf: shelves[0] || '', form: forms[0] || '', size: 20, blind: true });
   const value = (p: any) => batchesOf(p.id).reduce((a: any, b: any) => a + Math.max(0, b.qty) * (b.cost || p.cost || 0), 0);
   const pickList = () => {
     switch (f.scope) {
@@ -161,7 +161,7 @@ function NewCount({ onClose, onStarted }: any) {
     }
   };
   const list = pickList();
-  const label = { all: 'All medicines in stock', shelf: `Shelf ${f.shelf}`, form: f.form, expiring: `Expiring within ${warn} days`, value: `Top ${f.size} by value`, random: `Spot check of ${f.size}`, empty: 'Scan as you go' }[f.scope];
+  const label = { all: 'All medicines in stock', shelf: `Shelf ${f.shelf}`, form: f.form, expiring: `Expiring within ${warn} days`, value: `Top ${f.size} by value`, random: `Spot check of ${f.size}`, empty: 'Scan as you go' }[f.scope as 'all'];
   const start = (e: any) => {
     e.preventDefault();
     if (f.scope !== 'empty' && !list.length) return toast('Nothing to count in that choice', 'warn');
@@ -171,7 +171,7 @@ function NewCount({ onClose, onStarted }: any) {
     update((d: any) => { rec.number = numberFor(d, 'SC'); put(d, 'stockCounts', rec); audit(d, user, 'Stock count started', `${rec.name} (${label}, ${rec.productIds.length} items)`, branchId); });
     onStarted(rec.id);
   };
-  const opt = (k: any, title: any, sub: any, extra: any) => (
+  const opt = (k: any, title: any, sub: any, extra?: any) => (
     <label className={'scope-opt' + (f.scope === k ? ' on' : '')}>
       <input type="radio" name="scope" checked={f.scope === k} onChange={() => setF({ ...f, scope: k })} />
       <span className="grow"><strong>{title}</strong><small className="muted">{sub}</small>{f.scope === k && extra}</span>
@@ -220,13 +220,13 @@ function CountSheet({ count, onBack }: any) {
   const searchRef = useRef<any>(null);
   const sheetRef = useRef<any>(null);
   const blind = count.blind && !reveal && !readOnly;
-  const productById = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const productById = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
   const items = useMemo(() => db.countItems.filter((i: any) => i.countId === count.id), [db.countItems, count.id]);
   const live = useLive(items, count.status === 'open');
-  const itemBy = useMemo(() => new Map(items.map((i: any) => [i.productId, i])), [items]);
-  const ids = useMemo(() => { const s = new Set(count.productIds || []); const extra = items.map((i: any) => i.productId).filter((id: any) => !s.has(id)); return [...(count.productIds || []), ...extra]; }, [count.productIds, items]);
+  const itemBy = useMemo(() => new Map<any, any>(items.map((i: any) => [i.productId, i])), [items]);
+  const ids = useMemo(() => { const s = new Set<any>(count.productIds || []); const extra = items.map((i: any) => i.productId).filter((id: any) => !s.has(id)); return [...(count.productIds || []), ...extra]; }, [count.productIds, items]);
   const all = useMemo(() => ids.map((id) => productById.get(id)).filter(Boolean), [ids, productById]);
-  const shelves = useMemo(() => [...new Set(all.map((p) => (p.shelf || '').trim()).filter(Boolean))].sort(), [all]);
+  const shelves = useMemo(() => [...new Set<any>(all.map((p) => (p.shelf || '').trim()).filter(Boolean))].sort(), [all]);
   const hasDiff = (p: any) => linesWithDiff(itemBy.get(p.id), p, live).some((l: any) => l.diff !== 0);
   const ql = q.trim().toLowerCase();
   const rows = all.filter((p) => (!shelf || (p.shelf || '').trim() === shelf) && (!ql || `${p.name} ${p.generic || ''} ${p.barcode || ''}`.toLowerCase().includes(ql)) &&
@@ -246,7 +246,7 @@ function CountSheet({ count, onBack }: any) {
     });
   };
   const focusNext = (el: any) => {
-    const all = [...document.querySelectorAll('[data-count-input]')];
+    const all = [...document.querySelectorAll<any>('[data-count-input]')];
     const i = all.indexOf(el);
     const next = all[i + 1];
     if (next) { next.focus(); next.select?.(); } else searchRef.current?.focus();
@@ -258,7 +258,7 @@ function CountSheet({ count, onBack }: any) {
     if (!code) return;
     if (!ids.includes(code.id)) addToCount(code);
     setTab('all'); setQ(code.barcode && code.barcode.toLowerCase() === ql ? code.name : q);
-    setTimeout(() => { const el = document.querySelector(`[data-count-row="${code.id}"] [data-count-input]`); el?.focus(); el?.select?.(); el?.scrollIntoView({ block: 'center' }); }, 60);
+    setTimeout(() => { const el = document.querySelector<any>(`[data-count-row="${code.id}"] [data-count-input]`); el?.focus(); el?.select?.(); el?.scrollIntoView({ block: 'center' }); }, 60);
   };
   /** One more pack of this medicine, on its earliest-expiry batch (scan-to-count). Stock is in single units (tablets),
    *  so a scan adds the units of the medicine's largest pack (the box the barcode is on): it added ONE tablet per box
@@ -286,7 +286,7 @@ function CountSheet({ count, onBack }: any) {
     if (!ids.includes(p.id)) addToCount(p);
     if (tally) return tallyOne(p);
     setCam(null); setTab('all'); setQ(p.name);
-    setTimeout(() => { const el = document.querySelector(`[data-count-row="${p.id}"] [data-count-input]`); el?.focus(); el?.select?.(); el?.scrollIntoView({ block: 'center' }); }, 120);
+    setTimeout(() => { const el = document.querySelector<any>(`[data-count-row="${p.id}"] [data-count-input]`); el?.focus(); el?.select?.(); el?.scrollIntoView({ block: 'center' }); }, 120);
     return p.name;
   };
   const addToCount = (p: any) => {
@@ -339,7 +339,7 @@ function CountSheet({ count, onBack }: any) {
           <input ref={searchRef} autoFocus className="search big" placeholder="Scan a barcode or type a medicine name, then Enter" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey} />
           {q && <button className="icon-btn" aria-label="Clear search" onClick={() => { setQ(''); searchRef.current?.focus(); }}>×</button>}
           <CameraButton className="btn ghost cam-btn" label="Scan to find an item" onClick={() => setCam('find')} />
-          {navigator.mediaDevices?.getUserMedia && <button type="button" className="btn ghost cam-count" title="Scan & count: each scan counts one pack" onClick={() => setCam('count')}><ScanLine size={16} />Scan &amp; count</button>}
+          {navigator.mediaDevices?.getUserMedia as any && <button type="button" className="btn ghost cam-count" title="Scan & count: each scan counts one pack" onClick={() => setCam('count')}><ScanLine size={16} />Scan &amp; count</button>}
         </div>
       )}
       {cam && <CameraScanner title={tally ? 'Scan & count: each scan counts one pack' : 'Scan to find an item'} onClose={() => setCam(null)} onCode={onCameraCode} continuous={tally}
@@ -488,11 +488,11 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }: any) {
   const [zero, setZero] = useState(false);
   const [busy, setBusy] = useState(false);
   const ref = useRef<any>(null);
-  const byId = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const byId = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
   const live = useLive(items);
   const diffRows = items.flatMap((it: any) => linesWithDiff(it, byId.get(it.productId), live).filter((l: any) => l.diff !== 0).map((l: any) => ({ ...l, p: byId.get(it.productId), by: it.by })))
     .filter((r: any) => r.p).sort((a: any, b: any) => a.value - b.value);
-  const counted = new Set(items.map((i: any) => i.productId));
+  const counted = new Set<any>(items.map((i: any) => i.productId));
   const uncounted = all.filter((p: any) => !counted.has(p.id));
   const zeroable = uncounted.flatMap((p: any) => batchesOf(p.id).filter((b: any) => b.qty > 0).map((b: any) => ({ p, b, value: -b.qty * (b.cost || p.cost || 0) })));
   const zeroRows = zero ? zeroable : [];

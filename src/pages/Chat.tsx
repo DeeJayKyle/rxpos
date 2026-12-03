@@ -11,8 +11,8 @@ import { dateLocale } from '../showdate.ts';
 
 const READ_KEY = 'rxpos-chat-read';
 const HIDDEN_KEY = 'rxpos-chat-hidden'; // "Delete for me": only this device stops showing it
-const getRead = () => { try { return JSON.parse(localStorage.getItem(READ_KEY)) || {}; } catch { return {}; } };
-const getHidden = () => { try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_KEY)) || []); } catch { return new Set(); } };
+const getRead = () => { try { return JSON.parse(localStorage.getItem(READ_KEY) as string) || {}; } catch { return {}; } };
+const getHidden = () => { try { return new Set<any>(JSON.parse(localStorage.getItem(HIDDEN_KEY) as string) || []); } catch { return new Set<any>(); } };
 export const dmId = (a: any, b: any) => 'dm:' + [a, b].sort().join(':');
 const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
 const EDIT_HOURS = 24, UNSEND_HOURS = 48;
@@ -81,7 +81,7 @@ export default function Chat() {
   useEffect(() => { setReplyTo(null); setEditing(null); setFind(null); setStarredOnly(false); }, [conv]);
 
   const marks = useMemo(() => {
-    const by = new Map();
+    const by = new Map<any, any>();
     for (const k of db.chatMarks || []) { if (!by.has(k.msgId)) by.set(k.msgId, []); by.get(k.msgId).push(k); }
     return by;
   }, [db.chatMarks]);
@@ -170,7 +170,7 @@ export default function Chat() {
     else put(d, 'chatPins', { id, conv: m.conv, msgId: m.id, by: user.name, at: now() });
   });
   const copy = async (m: any) => { try { await navigator.clipboard.writeText(m.text || messagePreview(m)); toast('Copied', 'info'); } catch { toast('Copying is blocked on this device', 'warn'); } };
-  const removeForMe = (m: any) => { const h = new Set(getHidden()); h.add(m.id); try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...h])); } catch {} setHidden(h); };
+  const removeForMe = (m: any) => { const h = new Set<any>(getHidden()); h.add(m.id); try { localStorage.setItem(HIDDEN_KEY, JSON.stringify([...h])); } catch {} setHidden(h); };
   const remove = async (m: any) => {
     const mine = m.fromId === user.id && !m.call;
     if (mine && age(m) < UNSEND_HOURS && !m.deleted) {
@@ -200,7 +200,7 @@ export default function Chat() {
 
   const title = conv === 'team' ? 'General' : peer ? peer.name : client?.name || 'Direct message';
   const subtitle = conv === 'team' ? staff.length ? `${staff.length + 1} people · the whole team sees this` : 'Just you so far · add colleagues under Users & Roles' : peer ? (peer.role || 'Colleague') : client ? (client.phone || client.whatsapp || 'No phone number saved') : '';
-  const avatar = (name: any, small: any) => <span className={'chat-avatar' + (small ? ' sm' : '')}>{String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>;
+  const avatar = (name: any, small?: any) => <span className={'chat-avatar' + (small ? ' sm' : '')}>{String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>;
   const convRow = ({ id, name, icon, extra }: any) => {
     const last = lastOf(id), n = unread(id);
     return (
@@ -269,7 +269,7 @@ export default function Chat() {
               }
               const ms = marks.get(m.id) || [];
               const reacts = ms.filter((k: any) => k.emoji);
-              const groups = [...new Set(reacts.map((k: any) => k.emoji))];
+              const groups = [...new Set<any>(reacts.map((k: any) => k.emoji))];
               const seen = mine && !client ? seenBy(m) : [];
               const allSeen = conv === 'team' ? seen.length && seen.length >= staff.length : seen.length > 0;
               return [sep, (
@@ -321,7 +321,7 @@ export default function Chat() {
               ) : (
                 <form className="chat-compose row gap" onSubmit={sendTeam}>
                   {!editing && <label className="icon-btn" title="Attach a photo, PDF, video, audio or spreadsheet (up to 15 MB)"><Paperclip size={18} />
-                    <input type="file" hidden multiple accept={ATTACH_ACCEPT} onChange={(e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) sendFiles(fs); }} /></label>}
+                    <input type="file" hidden multiple accept={ATTACH_ACCEPT} onChange={(e: any) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) sendFiles(fs); }} /></label>}
                   <textarea ref={inputRef} rows={1} className="grow chat-input" placeholder={editing ? 'Edit your message' : peer ? `Message ${peer.name.split(' ')[0]}` : 'Message the team'} value={text}
                     onChange={(e) => { setText(e.target.value); sayTyping(); e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendTeam(e); } if (e.key === 'Escape') { setReplyTo(null); if (editing) { setEditing(null); setText(''); } } }}

@@ -34,9 +34,9 @@ export function groupedRows(list: any, order: any, folded: any) {
 }
 
 /** The folded groups of one list, and a toggle */
-export function useFolded() {
-  const [folded, setFolded] = useState(() => new Set());
-  return [folded, (g: any) => setFolded((f) => { const n = new Set(f); n.has(g) ? n.delete(g) : n.add(g); return n; })];
+export function useFolded(): [any, (key: any) => void] {
+  const [folded, setFolded] = useState(() => new Set<any>());
+  return [folded, (g: any) => setFolded((f) => { const n = new Set<any>(f); n.has(g) ? n.delete(g) : n.add(g); return n; })];
 }
 
 /** A group heading row in a table: tap to fold */

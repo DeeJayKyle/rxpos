@@ -7,8 +7,8 @@ import { daysUntil } from './dates.ts';
 
 /** The period chips: Today, the last month (30 days), 6 months, 12 months and the year so far */
 export const PERIODS = [['today', 'Today'], ['1m', '1M'], ['6m', '6M'], ['12m', '12M'], ['ytd', 'YTD']];
-export const PERIOD_WORDS = { today: 'today', '1m': 'last 30 days', '6m': 'last 6 months', '12m': 'last 12 months', ytd: 'this year' };
-export const VS_WORDS = { today: 'vs yesterday', '1m': 'vs the 30 days before', '6m': 'vs the 6 months before', '12m': 'vs the 12 months before', ytd: 'vs the same days last year' };
+export const PERIOD_WORDS: Record<string, any> = { today: 'today', '1m': 'last 30 days', '6m': 'last 6 months', '12m': 'last 12 months', ytd: 'this year' };
+export const VS_WORDS: Record<string, any> = { today: 'vs yesterday', '1m': 'vs the 30 days before', '6m': 'vs the 6 months before', '12m': 'vs the 12 months before', ytd: 'vs the same days last year' };
 
 const addDays = (d: string | number | Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const addMonths = (d: string | number | Date, n: number) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; };
@@ -50,7 +50,7 @@ export const change = (cur: number, prev: number) => (prev > 0 ? ((cur - prev) /
 /**
  * The period's figures and their change against the period before: { cur, prev, delta: { total, gp, exp, n }, range }
  */
-export function periodFigures(byDay: any, period: any, now: Date | undefined) {
+export function periodFigures(byDay: any, period: any, now?: Date | undefined) {
   const range = periodRange(period, now);
   const cur = sumDays(byDay, range.from, range.to), prev = sumDays(byDay, range.prevFrom, range.prevTo);
   return { range, cur, prev, delta: { total: change(cur.total, prev.total), gp: change(cur.gp, prev.gp), exp: change(cur.exp, prev.exp), n: change(cur.n, prev.n) } };

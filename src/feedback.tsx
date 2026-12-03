@@ -5,7 +5,7 @@ import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 import { PasswordInput } from './password.tsx';
 import { useFocusTrap } from './focustrap.ts';
 
-let listener = null;
+let listener: any = null;
 let seq = 0;
 const emit = (ev: any) => listener?.(ev);
 
@@ -35,12 +35,12 @@ export function SyncMark() {
 /** await ask({ title, message, effects, confirmText, cancelText, danger, focusCancel }) → true/false. effects: what
  *  will happen, as a list (D10). focusCancel: Cancel has the
  *  focus (as with danger), so an Enter typed or scanned by habit does not confirm. */
-export function ask(opts: any) {
+export function ask(opts: any): Promise<any> {
   return new Promise((resolve) => emit({ type: 'dialog', item: { ...(typeof opts === 'string' ? { message: opts } : opts), id: ++seq, resolve } }));
 }
 
 /** await askText({ title, message, type: 'password', minLength }) → string or null */
-export function askText(opts: any) {
+export function askText(opts: any): Promise<any> {
   return new Promise((resolve) => emit({ type: 'dialog', item: { ...opts, input: true, id: ++seq, resolve } }));
 }
 
@@ -54,7 +54,7 @@ function Toast({ t, onClose }: any) {
   const paused = useRef(false);
   useEffect(() => {
     if (sticky) return undefined;
-    let id;
+    let id: any;
     const arm = () => { id = setTimeout(() => { if (paused.current) arm(); else onClose(); }, t.action ? 6000 : 3500); };
     arm();
     return () => clearTimeout(id);

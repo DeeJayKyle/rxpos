@@ -5,7 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { notifyOS } from './badges.ts';
 
-let listener = null;
+let listener: any = null;
 export function popup(p: any) { listener?.({ ...p, at: Date.now() }); if (p.sound) playSound(p.sound); }
 export function closePopup(id: any) { listener?.({ id, close: true }); }
 
@@ -13,21 +13,21 @@ export function closePopup(id: any) { listener?.({ id, close: true }); }
 // Each tone: [frequency Hz, start s, length s, wave]
 const TONES: Record<string, any> = {
   duo: { name: 'Two-note', notes: [[1046.5, 0, .12], [1318.5, .1, .25]] },
-  pop: { name: 'Pop', notes: [[620, 0, .07, 'triangle'], [930, .05, .12, 'triangle']] },
-  marimba: { name: 'Marimba', notes: [[784, 0, .35, 'triangle'], [988, .12, .35, 'triangle'], [1175, .24, .5, 'triangle']] },
+  pop: { name: 'Pop', notes: [[620, 0, .07, 'triangle'], [930, .05, .12, 'triangle']] as any[] },
+  marimba: { name: 'Marimba', notes: [[784, 0, .35, 'triangle'], [988, .12, .35, 'triangle'], [1175, .24, .5, 'triangle']] as any[] },
   bell: { name: 'Bell', notes: [[1318.5, 0, 1.2], [2637, 0, .5], [1975.5, .02, .8]] },
   chime: { name: 'Soft chime', notes: [[880, 0, .9], [1318.5, .18, .9]] },
   drop: { name: 'Water drop', notes: [[1400, 0, .08], [900, .05, .18]] },
   alert: { name: 'Alert', notes: [[880, 0, .25], [660, .22, .35]] },
-  pulse: { name: 'Pulse', notes: [[523.3, 0, .1, 'square'], [523.3, .16, .1, 'square'], [523.3, .32, .1, 'square']] },
+  pulse: { name: 'Pulse', notes: [[523.3, 0, .1, 'square'], [523.3, .16, .1, 'square'], [523.3, .32, .1, 'square']] as any[] },
   report: { name: 'Fanfare', notes: [[523.3, 0, .2], [659.3, .15, .2], [784, .3, .4]] },
   ring: { name: 'Classic ring', notes: [[740, 0, .35], [880, .38, .35], [740, 1.2, .35], [880, 1.58, .35]] },
   trill: { name: 'Old phone', notes: Array.from({ length: 12 }, (_, i) => [i % 2 ? 1200 : 960, i * .07, .06, 'square']) },
   ringback: { name: 'Ringback', notes: [[425, 0, 1], [440, 0, 1]] },
-  harp: { name: 'Harp', notes: [[523.3, 0, .6, 'triangle'], [659.3, .08, .6, 'triangle'], [784, .16, .6, 'triangle'], [1046.5, .24, .8, 'triangle']] },
+  harp: { name: 'Harp', notes: [[523.3, 0, .6, 'triangle'], [659.3, .08, .6, 'triangle'], [784, .16, .6, 'triangle'], [1046.5, .24, .8, 'triangle']] as any[] },
 };
 /** What each kind of notice plays unless this device chose otherwise */
-export const SOUND_KINDS = [
+export const SOUND_KINDS: any[] = [
   ['message', 'New message', 'duo'],
   ['alert', 'Stock & storage alerts', 'alert'],
   ['chime', 'Hourly reminder & greetings', 'chime'],
@@ -39,7 +39,7 @@ const DEFAULT_TONE = Object.fromEntries(SOUND_KINDS.map(([k, , t]) => [k, t]));
 
 const devSound = () => { try { const d = JSON.parse(localStorage.getItem('rxpos-device') || '{}'); return { sounds: d.sounds || {}, volume: d.volume ?? 0.7 }; } catch { return { sounds: {}, volume: 0.7 }; } };
 let ctx = null;
-const custom = new Map(); // kind → decoded AudioBuffer of the device's own file
+const custom = new Map<any, any>(); // kind → decoded AudioBuffer of the device's own file
 const audio = () => { ctx ??= new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; };
 
 /** Use a sound file (mp3, wav, ogg, m4a…) for one kind of notice on this device; null goes back to a built-in tone */
@@ -95,10 +95,10 @@ export const soundsOn = () => { try { return localStorage.getItem('rxpos-sound')
 export const setSounds = (on: any) => { try { localStorage.setItem('rxpos-sound', on ? 'on' : 'off'); } catch {} };
 
 /** Also show a system notification when RxPOS is in the background (if the user allowed it) */
-export function systemNotify(title: any, body: any, opts: any) { notifyOS(title, body, opts); }
+export function systemNotify(title: any, body: any, opts?: any) { notifyOS(title, body, opts); }
 
-const ROUTINE = new Set(['weekly', 'hour', 'greet']);
-const DASH_ONLY = new Set(['alerts', 'weekly', 'hour', 'greet']);
+const ROUTINE = new Set<any>(['weekly', 'hour', 'greet']);
+const DASH_ONLY = new Set<any>(['alerts', 'weekly', 'hour', 'greet']);
 export function PopupHost() {
   const [items, setItems] = useState<any>([]);
   const navigate = useNavigate();

@@ -15,7 +15,7 @@ const ALL = '';
 
 /** Every sold line in the period (refunded sales left out), with its share of the sale's discount */
 export function saleLines(sales: any, products: any) {
-  const byId = new Map(products.map((p: any) => [p.id, p]));
+  const byId = new Map<any, any>(products.map((p: any) => [p.id, p]));
   const out: any[] = [];
   for (const s of sales) {
     const gross = s.items.reduce((a: any, i: any) => a + i.qty * i.price, 0);
@@ -41,7 +41,7 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
 
   const sales = useMemo(() => db.sales.filter((s: any) => s.status !== 'refunded' && dayOf(s.date) >= from && dayOf(s.date) <= to && (branch === 'all' || (s.branchId || MAIN_BRANCH) === branch)), [db.sales, from, to, branch]);
   const lines = useMemo(() => saleLines(sales, products), [sales, products]);
-  const opts = (k: any) => [...new Set(lines.map((l) => l[k]).filter(Boolean))].sort();
+  const opts = (k: any) => [...new Set<any>(lines.map((l) => l[k]).filter(Boolean))].sort();
   const med = f.medicine.trim().toLowerCase();
   const rows = lines.filter((l) => (!f.cashier || l.cashier === f.cashier) && (!f.type || l.type === f.type) && (!f.payment || l.payment === f.payment)
     && (!f.customer || l.customer === f.customer) && (!med || `${l.name} ${l.generic}`.toLowerCase().includes(med)));
@@ -49,7 +49,7 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
   const s = { rows: [...rows].sort((a, b) => String(b.date).localeCompare(String(a.date))) };
   const sum = rows.reduce((a, l) => ({ qty: a.qty + l.qty, amount: a.amount + l.amount, profit: a.profit + l.profit }), { qty: 0, amount: 0, profit: 0 });
   const losses = rows.filter((l) => l.profit < 0 && l.cost > 0).length;
-  const receipts = new Set(rows.map((l) => l.saleId)).size;
+  const receipts = new Set<any>(rows.map((l) => l.saleId)).size;
   const pct = (x: any, of: any) => (of ? Math.round((x / of) * 100) + '%' : '—');
   const when = (d: any) => new Date(d).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
   const title = `Sales lines from ${from} to ${to}`;
@@ -77,7 +77,7 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
       <div className="stats kpis">
         <Stat label="Amount" value={fmt(sum.amount)} sub={`${rows.length.toLocaleString()} lines · ${receipts.toLocaleString()} receipts`} tone="teal" icon={Banknote} />
         {money && <Stat label="Profit" value={fmt(sum.profit)} sub={`${pct(sum.profit, sum.amount)} margin`} tone="violet" icon={TrendingUp} />}
-        <Stat label="Quantity sold" value={formatQty(sum.qty)} sub={`${new Set(rows.map((l) => l.name)).size} medicines`} tone="blue" icon={Package} />
+        <Stat label="Quantity sold" value={formatQty(sum.qty)} sub={`${new Set<any>(rows.map((l) => l.name)).size} medicines`} tone="blue" icon={Package} />
         {money && <Stat label="Sold below cost" value={losses} sub={losses ? 'lines with a loss: check the price' : 'no line sold at a loss'} tone={losses ? 'red' : 'green'} icon={AlertTriangle} />}
       </div>
       <div className="report-title">{title}{filtersText && <small className="muted"> · {filtersText}</small>}</div>

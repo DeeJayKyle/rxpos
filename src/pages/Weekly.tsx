@@ -28,15 +28,15 @@ export function weeklyStats(db: any, start: any, branch = 'all') {
   const n = (list: any) => list.filter((x: any) => !x.returnOf).length; // a return of part of a sale is not a sale (src/returns.ts)
   const profit = (list: any) => list.reduce((a: any, x: any) => a + x.items.reduce((b: any, i: any) => b + i.qty * (i.price - (i.cost || 0)), 0) - (x.discount || 0), 0);
   const byDay = DAY.map((label, i) => { const d = iso(new Date(start.getTime() + i * 864e5)); const pd = iso(new Date(start.getTime() + (i - 7) * 864e5)); return { label, values: [sum(cur.filter((x: any) => dayOf(x.date) === d)), sum(prev.filter((x: any) => dayOf(x.date) === pd))] }; });
-  const items = (list: any) => { const m = new Map(); for (const x of list) for (const i of x.items) { const r = m.get(i.id) || { id: i.id, name: i.name, qty: 0, amount: 0 }; r.qty += i.qty; r.amount += i.qty * i.price; m.set(i.id, r); } return m; };
+  const items = (list: any) => { const m = new Map<any, any>(); for (const x of list) for (const i of x.items) { const r = m.get(i.id) || { id: i.id, name: i.name, qty: 0, amount: 0 }; r.qty += i.qty; r.amount += i.qty * i.price; m.set(i.id, r); } return m; };
   const ci = items(cur), pi = items(prev);
   const top = [...ci.values()].sort((a, b) => b.amount - a.amount).slice(0, 8);
   const risers = [...ci.values()].map((r) => ({ ...r, before: pi.get(r.id)?.amount || 0 })).filter((r) => r.amount >= 1000).map((r) => ({ ...r, growth: pct(r.amount, r.before) }))
     .sort((a, b) => b.growth - a.growth).slice(0, 4);
   const fallers = [...pi.values()].map((r) => ({ ...r, now: ci.get(r.id)?.amount || 0 })).map((r) => ({ ...r, growth: pct(r.now, r.amount) })).filter((r) => r.growth < -30).sort((a, b) => a.growth - b.growth).slice(0, 4);
-  const staff = new Map();
+  const staff = new Map<any, any>();
   for (const x of cur) { const k = x.cashier || x.createdBy || '—'; const r = staff.get(k) || { name: k, n: 0, amount: 0 }; if (!x.returnOf) r.n++; r.amount += x.total; staff.set(k, r); }
-  const pay = new Map();
+  const pay = new Map<any, any>();
   for (const x of cur) for (const [m, v] of totalByMethod(x)) pay.set(m || 'Cash', (pay.get(m || 'Cash') || 0) + v); // a split sale under each method
   const best = byDay.reduce((a, d) => (d.values[0] > a.values[0] ? d : a), byDay[0]);
   return {

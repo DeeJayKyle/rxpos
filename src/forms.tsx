@@ -101,8 +101,8 @@ export async function smallPicture(file: any, max = 256) {
   const k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.82));
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  const blob: any = await new Promise((r) => c.toBlob(r, 'image/webp', 0.82));
   const type = blob?.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
   const out = type === 'image/webp' ? blob : await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
   return new File([out], 'medicine.' + (type === 'image/webp' ? 'webp' : 'jpg'), { type });

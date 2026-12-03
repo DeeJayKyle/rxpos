@@ -4,7 +4,7 @@
 import { Table2, KanbanSquare, LayoutGrid, Ellipsis } from 'lucide-react';
 import { deviceSettings, setDevice } from '../device.ts';
 
-export const VIEW_KINDS = [['table', 'Table', Table2], ['board', 'Board', KanbanSquare], ['gallery', 'Gallery', LayoutGrid]];
+export const VIEW_KINDS: any[] = [['table', 'Table', Table2], ['board', 'Board', KanbanSquare], ['gallery', 'Gallery', LayoutGrid]];
 const CAP = 120; // cards drawn per column / gallery (search narrows the rest)
 
 export const savedView = (key: any) => deviceSettings().views?.[key] || 'table';
@@ -40,7 +40,7 @@ function Card({ r, card, onOpen, onMenu }: any) {
 /** Columns of cards, one per group. board: { groups: [[key, label, tone]], of: (r) → key } */
 export function BoardView({ rows, board, card, onOpen, onMenu }: any) {
   const cols = board.groups.map(([key, label, tone]: any) => ({ key, label, tone, items: [] }));
-  const byKey = new Map(cols.map((c: any) => [c.key, c]));
+  const byKey = new Map<any, any>(cols.map((c: any) => [c.key, c]));
   for (const r of rows) byKey.get(board.of(r))?.items.push(r);
   return (
     <div className="dv-board">

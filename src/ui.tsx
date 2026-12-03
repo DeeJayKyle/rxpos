@@ -334,7 +334,7 @@ export function CountUp({ value, ms = 700 }: any) {
     const start = isFinite(from.current) ? from.current : target;
     if (start === target || still()) { from.current = target; setShown(target); return; }
     const dur = from.current === 0 ? ms : Math.min(ms, 450);
-    let raf, t0;
+    let raf: any, t0;
     const step = (t: any) => {
       t0 ??= t; const k = Math.min(1, (t - t0) / dur);
       const v = k < 1 ? start + (target - start) * (1 - (1 - k) ** 3) : target;
@@ -467,7 +467,7 @@ export const compact = (n: any) => {
   return a >= 1e9 ? (n / 1e9).toFixed(a >= 1e10 ? 0 : 1) + 'B' : a >= 1e6 ? (n / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
 };
 /** A rounded axis top so grid lines fall on tidy numbers */
-const niceMax = (v: any) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= v); };
+const niceMax = (v: any): number => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 2.5, 5, 10].map((m) => m * p).find((x) => x >= v); };
 
 /** Chart frame: y-axis values on recessive grid lines, the plot, first / last x labels, an empty state */
 function ChartFrame({ max, height, empty, first, last, children }: any) {
@@ -652,7 +652,7 @@ export function usePages(rows: any, initial = 25) {
 }
 export function Pager({ p, sizes = [25, 50, 100] }: any) {
   if (p.total <= sizes[0]) return null;
-  const nums = [...new Set([1, p.page - 1, p.page, p.page + 1, p.pages])].filter((n) => n >= 1 && n <= p.pages).sort((a, b) => a - b);
+  const nums = [...new Set<any>([1, p.page - 1, p.page, p.page + 1, p.pages])].filter((n) => n >= 1 && n <= p.pages).sort((a, b) => a - b);
   return (
     <div className="pager no-print">
       <label className="muted small">Show <select value={p.size} onChange={(e) => p.setSize(Number(e.target.value))}>{sizes.map((n: any) => <option key={n}>{n}</option>)}</select> per page · {((p.page - 1) * p.size + 1).toLocaleString()}–{Math.min(p.page * p.size, p.total).toLocaleString()} of {p.total.toLocaleString()}</label>

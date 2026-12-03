@@ -17,7 +17,7 @@ import { LABEL } from '../update.ts';
 import { scrub } from '../crash.ts';
 import { ask, toast } from '../feedback.tsx';
 
-const read = (k: any, d: any) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const read = (k: any, d: any) => { try { return JSON.parse(localStorage.getItem(k) as string) ?? d; } catch { return d; } };
 
 /** This device's health, for the AI (no personal data) */
 export async function deviceTelemetry({ pending, syncStatus, syncCfg, products }: Record<string, any> = {}) {

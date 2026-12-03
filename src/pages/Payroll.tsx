@@ -37,7 +37,7 @@ export default function Payroll() {
   };
   // ---- attendance ----
   const att = (id: any, date = day) => attendance.find((a: any) => a.employeeId === id && a.date === date);
-  const mark = (e: any, status: any, overtimeHours: any) => update((d: any) => put(d, 'attendance', { id: `${e.id}-${day}`, employeeId: e.id, date: day, status, overtimeHours: overtimeHours ?? Number(att(e.id)?.overtimeHours || 0), note: '', by: user.name }));
+  const mark = (e: any, status: any, overtimeHours?: any) => update((d: any) => put(d, 'attendance', { id: `${e.id}-${day}`, employeeId: e.id, date: day, status, overtimeHours: overtimeHours ?? Number(att(e.id)?.overtimeHours || 0), note: '', by: user.name }));
   const everyonePresent = () => update((d: any) => { for (const e of active) if (!att(e.id)) put(d, 'attendance', { id: `${e.id}-${day}`, employeeId: e.id, date: day, status: 'present', overtimeHours: 0, note: '', by: user.name }); });
   const monthCount = (id: any, ...kinds) => attendance.filter((a: any) => a.employeeId === id && String(a.date).startsWith(day.slice(0, 7)) && kinds.includes(a.status)).length;
   // ---- advances ----
@@ -75,7 +75,7 @@ export default function Payroll() {
       const expense = (description: any, amount: any, payee: any) => put(d, 'expenses', { id: uid(), date: v.date, categoryId: cat.id, description, amount, method: v.method || 'Cash', bankId: v.bankId || CASH, payee, recordedBy: user.name });
       const payE = expense(`Salaries ${month} (${lines.length} staff)`, t.net, 'Staff');
       const taxE = t.statutory > 0 ? expense(`PAYE & NSSF ${month}`, t.statutory, 'URA / NSSF') : null;
-      const ids = new Set(lines.flatMap((l: any) => l.advanceIds || []));
+      const ids = new Set<any>(lines.flatMap((l: any) => l.advanceIds || []));
       for (const a of d.salaryAdvances) if (ids.has(a.id)) put(d, 'salaryAdvances', { ...a, payrollId: run.id });
       put(d, 'payrolls', { ...run, status: 'paid', paidAt: now(), paidOn: v.date, paidBy: user.name, bankId: v.bankId || CASH, method: v.method || 'Cash', expenseIds: [payE.id, ...(taxE ? [taxE.id] : [])] });
       audit(d, user, 'Payroll paid', `${month}: net ${t.net}, PAYE & NSSF ${t.statutory}`, branchId);

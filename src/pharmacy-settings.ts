@@ -1,6 +1,6 @@
 // Shared pharmacy defaults belong to the Owner console. Device overrides never
 // enter the synced settings record, backup, or outbox.
-export const PHARMACY_FIELDS = [
+export const PHARMACY_FIELDS: [string, string, string][] = [
   ['name', 'Pharmacy name (shown on receipts)', 'text', 'My Pharmacy'],
   ['phone', 'Phone', 'text', ''], ['address', 'Address', 'text', ''],
   ['license', 'NDA licence / registration no.', 'text', ''], ['tin', 'TIN', 'text', ''],

@@ -124,7 +124,7 @@ export function createDrugLookup({ fetchFn = (...a: [any, any?]) => fetch(...a),
   }
 
   /** Ask the network (sharing a request already on its way), and remember the answer */
-  function refresh(key: string, signal: any) {
+  function refresh(key: string, signal?: any) {
     if (inflight.has(key)) return inflight.get(key);
     const p = fromNetwork(key, signal).then((info) => {
       if (info) { mem.set(key, { info }); Promise.resolve(set?.('drug:' + key, info)).catch(() => {}); }

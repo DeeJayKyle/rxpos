@@ -36,7 +36,7 @@ export function savedBehaviour() {
 
 const listeners = new Set<(b: any) => void>();
 /** Be told when this device's behaviour changes (from Control Centre, This device, another tab) */
-export function onBehaviour(fn: any) { listeners.add(fn); return () => listeners.delete(fn); }
+export function onBehaviour(fn: any): () => void { listeners.add(fn); return () => listeners.delete(fn); }
 
 /** The switches as data attributes on <html> (CSS does the look) */
 export function applyBehaviour(b: Record<string, any> = savedBehaviour()) {

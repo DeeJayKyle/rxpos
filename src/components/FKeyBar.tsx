@@ -10,7 +10,7 @@ export const fkeysShown = () => deviceSettings().fkeys !== false;
 export const showFkeys = (on: any) => setDevice({ fkeys: !!on });
 
 /** The keys, in the order of the keyboard. go: a page (navigate); run: an action on the till. */
-export function fkeyItems({ can = () => true, features = {}, wholesale = false }) {
+export function fkeyItems({ can = () => true, features = {}, wholesale = false }: { can?: (perm: string) => any; features?: Record<string, any>; wholesale?: boolean }) {
   const page = (id: any, label: any, ok = true) => (ok ? { key: keyOf(id), label, go: id.slice(3) } : null);
   return [
     page('go:/pos', 'Retail', wholesale),

@@ -61,7 +61,7 @@ export function BusyHours({ sales, branchId, from, words }: any) {
 export function setupSteps(db: any, products = db.products || []) {
   const s = db.settings || {};
   const pm = JSON.stringify((s.paymentMethods || []).map((m: any) => [m.id, m.name, m.type, m.number || '', m.off ? 1 : 0]));
-  const pmDefault = JSON.stringify(DEFAULT_PAYMENT_METHODS.map((m) => [m.id, m.name, m.type, m.number || '', m.off ? 1 : 0]));
+  const pmDefault = JSON.stringify(DEFAULT_PAYMENT_METHODS.map((m: any) => [m.id, m.name, m.type, m.number || '', m.off ? 1 : 0]));
   return [
     { id: 'medicines', label: 'Add your medicines', done: (db.products || []).length > 0, to: '/medicines', state: { create: true } },
     { id: 'stock', label: 'Add stock', done: products.some((p: any) => p.stock > 0), to: '/add-stock' },

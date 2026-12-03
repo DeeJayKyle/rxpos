@@ -14,7 +14,7 @@ let ws: any = null, cfgKey = '', retry = 0, timer: any = null, pinger: any = nul
 /** WebSockets go straight to the Worker (the Pages site only forwards normal requests) */
 const liveBase = (url: any) => (OWN_SITES.includes(String(url).replace(/\/+$/, '')) ? LIVE_CLOUD : url).replace(/^http/, 'ws');
 
-export const onLive = (fn: any) => { listeners.add(fn); return () => listeners.delete(fn); };
+export const onLive = (fn: any): (() => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const liveUp = () => ws?.readyState === 1 && Date.now() - lastHeard < PING_EVERY + DEAD_AFTER;
 export function liveSend(obj: any) {
   if (!liveUp()) return false;

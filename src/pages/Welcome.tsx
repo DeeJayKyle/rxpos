@@ -36,7 +36,7 @@ export function showsWelcome(loc = typeof location === 'undefined' ? null : loca
 }
 
 /** The site's pages, as the phone menu and the footer group them: [page, label, icon, one line for menus and tiles] */
-export const NAV = [
+export const NAV: any[] = [
   ['Overview', [['', 'Home', LayoutDashboard, 'RxPOS at a glance']]],
   ['Product', [
     ['features', 'Features', Sparkles, 'Till, stock and expiry, controlled drugs, reports'],
@@ -57,11 +57,11 @@ export const NAV = [
 ];
 const PAGES = NAV.flatMap(([, items]) => items);
 /** The top bar's drop-down menus; Pricing sits beside them as a plain link */
-const MENUS = [['Product', ['features', 'how-it-works', 'downloads', 'demo']], ['Learn', ['videos', 'articles', 'guide', 'faq', 'moving']]];
+const MENUS: any[] = [['Product', ['features', 'how-it-works', 'downloads', 'demo']], ['Learn', ['videos', 'articles', 'guide', 'faq', 'moving']]];
 const href = (k: any) => (k ? '#/learn/' + k : '#/');
 const pageOf = (k: any) => PAGES.find((x) => x[0] === k);
 
-export const FEATURES = [
+export const FEATURES: any[] = [
   [CalendarClock, 'First to expire, first to sell', 'Every delivery is a batch with its own expiry. The till sells the oldest batch first, blocks expired stock unless the pharmacist confirms why, and the dashboard lists what to sell first.'],
   [ShieldCheck, 'Controlled drugs, recorded at the counter', 'Patient, prescriber and prescription are written in the register as part of the sale, with running balances, ready for an inspection.'],
   [Smartphone, 'MTN MoMo and Airtel Money', 'Send the payment request to the customer\'s phone from the till. Cash, card, bank, insurance, credit and split payments too.'],
@@ -85,7 +85,7 @@ const PRICE_INCLUDES = ['Windows, Android and web apps', 'Your medicines loaded 
 /** Quotes from real RxPOS pharmacies, added only with their permission: [quote, who, where]. None yet, so the section stays hidden. */
 const QUOTES: any[] = [];
 
-export const FAQ = [
+export const FAQ: any[] = [
   ['Does it work without the internet?', 'Yes, in the Windows and Android apps. They keep the pharmacy on the device and keep selling, receiving stock and counting offline; changes go up automatically when the connection returns. The web version is online only and keeps nothing on the computer, which suits a shared or office computer.'],
   ['Is RxPOS only for pharmacies?', 'Yes. Batches and expiry, the controlled drugs register, prescriptions, refill reminders, insurance and drug information are built in rather than added on.'],
   ['Does RxPOS make us NDA compliant?', 'It keeps the records an inspection looks at (purchases with batch and expiry, sales and dispensing, the controlled drugs register, write-offs and transfers) as part of normal work. Meeting the rules is still the licence holder\'s job.'],

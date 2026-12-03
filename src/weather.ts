@@ -90,7 +90,7 @@ export async function refreshWeather(settings: Record<string, any> = {}, force =
   })();
   return running;
 }
-export function useWeather(settings: any) {
+export function useWeather(settings: any): [any, () => Promise<void>] {
   const [s, set] = useState(state);
   useEffect(() => {
     subs.add(set);

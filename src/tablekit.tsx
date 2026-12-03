@@ -43,7 +43,7 @@ export function useLoadMore(rows: any, { step = 100, resetKey }: Record<string, 
  *  column is always shown, first). Returns { shown: [ids], has(id), button, width(id), setWidth, moveTo, drag }.
  *  Phase 1 of the shared table (the owner's request, 2026-11-26): every list's columns move the way Add Stock's do
  *  (drag a heading, or its arrows) and are resized by dragging a heading's right edge; see ColTh. */
-export function useColumns(key: any, defs: any, legacyHidden: any) {
+export function useColumns(key: any, defs: any, legacyHidden?: any) {
   // legacyHidden: the columns this device had hidden before they could be ordered (kept)
   const read = () => deviceSettings().columns?.[key] || (legacyHidden?.length ? { hidden: legacyHidden } : {});
   const [saved, setSaved] = useState(read);
@@ -54,7 +54,7 @@ export function useColumns(key: any, defs: any, legacyHidden: any) {
   const order = [...(saved.order || []).filter((id: any) => ids.includes(id)), ...ids.filter((id: any) => !(saved.order || []).includes(id))];
   const fixed = defs.filter((d: any) => d.fixed).map((d: any) => d.id);
   const movable = order.filter((id) => !fixed.includes(id));
-  const hidden = new Set(saved.hidden || []);
+  const hidden = new Set<any>(saved.hidden || []);
   const shown = [...fixed, ...movable.filter((id) => !hidden.has(id))];
   const [open, setOpen] = useState(false);
   const [dragId, setDragId] = useState<any>(null);
@@ -76,7 +76,7 @@ export function useColumns(key: any, defs: any, legacyHidden: any) {
     o.splice(at < 0 ? o.length : at + (from < to ? 1 : 0), 0, id);
     save({ ...saved, order: [...fixed, ...o] });
   };
-  const toggle = (id: any) => { const h = new Set(hidden); h.has(id) ? h.delete(id) : h.add(id); save({ ...saved, hidden: [...h] }); };
+  const toggle = (id: any) => { const h = new Set<any>(hidden); h.has(id) ? h.delete(id) : h.add(id); save({ ...saved, hidden: [...h] }); };
   const widths = saved.widths || {};
   const width = (id: any) => (Number(widths[id]) > 0 ? Number(widths[id]) : undefined);
   /** a column's width in px (blank: as wide as its content); live: shown but not kept yet (while dragging the edge) */
@@ -152,7 +152,7 @@ export function ColTh({ cols, id, children, sort, k, className = '', style, titl
     <th ref={ref} data-col={id} className={['col-move', sort && k ? 'sortable' : '', cols.dragId === id ? 'dragging' : '', w ? 'col-sized' : '', className].filter(Boolean).join(' ')}
       style={{ ...style, ...sized }} aria-sort={sort && k ? (on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none') : undefined}
       draggable={!fixed} title={title || (fixed ? undefined : 'Drag to move this column; drag its right edge to resize it')}
-      onDragStart={fixed ? undefined : (e) => { if (e.target.closest?.('.col-resize')) { e.preventDefault(); return; } cols.setDragId(id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id); } catch { /* old browsers */ } }}
+      onDragStart={fixed ? undefined : (e: any) => { if (e.target.closest?.('.col-resize')) { e.preventDefault(); return; } cols.setDragId(id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', id); } catch { /* old browsers */ } }}
       onDragEnd={() => cols.setDragId(null)}
       onDragOver={(e) => { if (cols.dragId && cols.dragId !== id) e.preventDefault(); }}
       onDrop={(e) => { e.preventDefault(); if (cols.dragId) cols.moveTo(cols.dragId, id); cols.setDragId(null); }}>
@@ -224,7 +224,7 @@ export function DetailsPane({ title, onClose, children, wide }: any) {
   const close = useRef(onClose); close.current = onClose;
   useEffect(() => {
     if (!wide) return undefined;
-    const esc = (e: any) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.modal-bg, .ctx-menu, .col-chooser')) { e.preventDefault(); close.current(); } };
+    const esc = (e: any) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector<any>('.modal-bg, .ctx-menu, .col-chooser')) { e.preventDefault(); close.current(); } };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [wide]);
@@ -260,7 +260,7 @@ export function useTabOrder(id: any, keys: any, active: any) {
   const saved = useMemo(() => deviceSettings().tabs?.[id] || {}, [id, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (v: any) => { setDevice({ tabs: { ...(deviceSettings().tabs || {}), [id]: v } }); setTick((t) => t + 1); };
   const order = [...(saved.order || []).filter((k: any) => keys.includes(k)), ...keys.filter((k: any) => !(saved.order || []).includes(k))];
-  const hidden = new Set((saved.hidden || []).filter((k: any) => keys.includes(k) && k !== active));
+  const hidden = new Set<any>((saved.hidden || []).filter((k: any) => keys.includes(k) && k !== active));
   const shown = order.filter((k) => !hidden.has(k));
   const [drag, setDrag] = useState<any>(null);
   const [over, setOver] = useState<any>(null);
@@ -277,7 +277,7 @@ export function useTabOrder(id: any, keys: any, active: any) {
   const menuFor = (k: any, label: any) => [
     { label: 'Move left', disabled: shown.indexOf(k) <= 0, run: () => step(k, -1) },
     { label: 'Move right', disabled: shown.indexOf(k) >= shown.length - 1, run: () => step(k, 1) },
-    { label: `Hide ${label}`, disabled: k === active || shown.length < 2, run: () => save({ ...saved, hidden: [...new Set([...(saved.hidden || []), k])] }) },
+    { label: `Hide ${label}`, disabled: k === active || shown.length < 2, run: () => save({ ...saved, hidden: [...new Set<any>([...(saved.hidden || []), k])] }) },
     hidden.size ? { label: `Show hidden tabs (${hidden.size})`, run: () => save({ ...saved, hidden: [] }) } : null,
     { label: 'Standard order', disabled: !changed, run: () => save({}) },
   ];

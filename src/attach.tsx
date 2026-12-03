@@ -9,12 +9,12 @@ export const MAX_FILE = 15 * 1024 * 1024;
 const PIECE = 600 * 1024;
 const TYPES: Record<string, any> = { csv: 'text/csv', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', ods: 'application/vnd.oasis.opendocument.spreadsheet',
   doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf' };
-const typeOf = (f: any) => (f.type || TYPES[String(f.name || '').split('.').pop().toLowerCase()] || 'application/octet-stream').split(';')[0];
+const typeOf = (f: any) => (f.type || TYPES[String(f.name || '').split('.').pop()!.toLowerCase()] || 'application/octet-stream').split(';')[0];
 export const fileSize = (n: any) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 const b64 = (bytes: any) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 /** Upload a File/Blob to the pharmacy's cloud → { path, name, type, size } */
-export async function uploadAttachment(cfg: any, file: any, name = file.name, onProgress: any) {
+export async function uploadAttachment(cfg: any, file: any, name = file.name, onProgress?: any) {
   if (!cfg?.url || !cfg?.key) throw new Error('Sharing files needs the internet and your sign-in.');
   if (!navigator.onLine) throw new Error('You are offline. Files can be sent when the internet is back.');
   if (file.size > MAX_FILE) throw new Error(`${name} is ${fileSize(file.size)}. Files can be up to 15 MB.`);
@@ -56,7 +56,7 @@ export function VoiceRecorder({ onSend, onCancel }: any) {
   const [blob, setBlob] = useState<any>(null);
   const recRef = useRef<any>(null), chunksRef = useRef<any>([]), streamRef = useRef<any>(null), startRef = useRef(0);
   useEffect(() => {
-    let t;
+    let t: any;
     (async () => {
       try {
         streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });

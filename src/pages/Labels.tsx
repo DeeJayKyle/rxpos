@@ -17,13 +17,13 @@ export default function Labels() {
   const [q, setQ] = useState('');
   const [items, setItems] = useState<any>([]);
   const [size, setSize] = useState('50x30');
-  const [show, setShow] = useState({ price: true, expiry: true, pharmacy: true });
+  const [show, setShow] = useState<any>({ price: true, expiry: true, pharmacy: true });
   const ql = q.toLowerCase();
   const matches = q ? all.filter((p) => `${p.name} ${p.generic} ${p.barcode}`.toLowerCase().includes(ql)).slice(0, 10) : [];
 
   const add = (p: any, qty = 1) => {
     if (!p.barcode) {
-      const code = newInternalBarcode(new Set(db.products.map((x: any) => x.barcode)));
+      const code = newInternalBarcode(new Set<any>(db.products.map((x: any) => x.barcode)));
       update((d: any) => { put(d, 'products', { ...d.products.find((x: any) => x.id === p.id), barcode: code }); });
       // (a kit's barcode lives on its own record too: the view is rebuilt from it)
       p = { ...p, barcode: code };

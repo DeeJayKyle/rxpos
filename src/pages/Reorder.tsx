@@ -40,7 +40,7 @@ export default function Reorder() {
   // Sales velocity per product at this branch, and last sale date
   const velocity = useMemo(() => {
     const since = Date.now() - window_ * 864e5;
-    const sold = new Map(), lastSale = new Map();
+    const sold = new Map<any, any>(), lastSale = new Map<any, any>();
     for (const sale of db.sales) {
       if (sale.status === 'refunded' || (sale.branchId || MAIN_BRANCH) !== branchId) continue;
       const t = new Date(sale.date).getTime();
@@ -58,7 +58,7 @@ export default function Reorder() {
 
   // Last supplier & cost for each product (from purchases)
   const lastBuy = useMemo(() => {
-    const m = new Map();
+    const m = new Map<any, any>();
     for (const p of [...db.purchases].sort((a, b) => String(a.date).localeCompare(String(b.date))))
       for (const i of p.items) m.set(i.productId, { supplierId: p.supplierId, supplierName: p.supplierName, cost: i.cost, date: p.date });
     return m;

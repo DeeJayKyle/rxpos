@@ -10,12 +10,12 @@ import { dateLocale } from './showdate.ts';
 
 const dayKey = (offset: any) => { const d = new Date(); d.setDate(d.getDate() - offset); return localDate(d); };
 /** A round axis maximum (0, 1, 2, 2.5, 5 × 10ⁿ above the largest value) */
-const niceMax = (v: any) => {
+const niceMax = (v: any): number => {
   if (v <= 0) return 1;
   const p = 10 ** Math.floor(Math.log10(v));
-  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v);
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((m) => m >= v)!;
 };
-const dateLabel = (k: any, opt = { day: 'numeric', month: 'short' }) => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), opt);
+const dateLabel = (k: any, opt: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), opt);
 
 /**
  * Daily sales for the last 7, 30 or 90 days. byDay: { 'YYYY-MM-DD': { total } }. onDay(key) opens that day's sales.
@@ -174,7 +174,7 @@ export function ChartExport({ svg, name, rows }: any) {
     img.onload = () => {
       const c = document.createElement('canvas');
       c.width = box.width * scale; c.height = box.height * scale;
-      const g = c.getContext('2d');
+      const g = c.getContext('2d')!;
       g.fillStyle = getComputedStyle(src.closest('.card') || document.body).backgroundColor || '#fff';
       g.fillRect(0, 0, c.width, c.height);
       g.drawImage(img, 0, 0, c.width, c.height);

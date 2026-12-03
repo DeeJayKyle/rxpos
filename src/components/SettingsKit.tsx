@@ -45,7 +45,7 @@ export function useFindSetting(ready = true) {
   useEffect(() => {
     if (!find || !ready) return;
     const t = setTimeout(() => {
-      const el = [...document.querySelectorAll('.page h3, .page .field > span, .page .settings-row strong')].find((x) => x.textContent.toLowerCase().includes(find.toLowerCase()));
+      const el = [...document.querySelectorAll<any>('.page h3, .page .field > span, .page .settings-row strong')].find((x) => x.textContent.toLowerCase().includes(find.toLowerCase()));
       const box = el?.closest('.field, .card, section') || el;
       if (!box) return;
       box.closest('details')?.setAttribute('open', '');
@@ -58,7 +58,7 @@ export function useFindSetting(ready = true) {
 }
 
 /** Search box over every setting */
-export function SettingsSearch({ can = () => true }) {
+export function SettingsSearch({ can = () => true }: { can?: (perm: string) => any }) {
   const [q, setQ] = useState('');
   const navigate = useNavigate();
   const hits = useMemo(() => {

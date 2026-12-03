@@ -75,7 +75,7 @@ export function Receipt({ sale }: any) {
       {receiptVatRows(sale, fmt).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{v}</span></div>)}
       <div className="row between grand"><span>TOTAL</span><span>{fmt(sale.total)}</span></div>
       {!isProforma && pointsLine(sale) && <div className="row between receipt-points"><span>{pointsLine(sale)}</span></div>}
-      {!isProforma && sale.returnOf && (isSplit(sale) ? sale.payments : [{ method: sale.payment, amount: sale.paid ?? sale.total }]).filter((p) => p.amount && p.type !== 'credit').map((p, k) => <div key={k} className="row between"><span>Paid back ({p.method})</span><span>{fmt(-p.amount)}</span></div>)}
+      {!isProforma && sale.returnOf && (isSplit(sale) ? sale.payments : [{ method: sale.payment, amount: sale.paid ?? sale.total }]).filter((p: any) => p.amount && p.type !== 'credit').map((p, k) => <div key={k} className="row between"><span>Paid back ({p.method})</span><span>{fmt(-p.amount)}</span></div>)}
       {!isProforma && sale.returnOf && unpaid(sale) < -0.005 && <div className="row between"><span>Taken off the balance on credit</span><span>{fmt(-unpaid(sale))}</span></div>}
       {!isProforma && !sale.returnOf && isSplit(sale) && sale.payments.map((p, k) => <div key={k} className="row between"><span>{p.type === 'credit' ? 'On credit' : `Paid (${p.method})`}</span><span>{fmt(p.amount)}</span></div>)}
       {!isProforma && !sale.returnOf && isSplit(sale) && sale.tendered > sale.paid && <div className="row between"><span>Change</span><span>{fmt(sale.tendered - sale.paid)}</span></div>}
@@ -185,7 +185,7 @@ export function SaleInvoice({ sale }: any) {
 }
 
 /** Print a receipt or an invoice straight from a list row: render it off screen, print, then remove it */
-export function usePrintSale() {
+export function usePrintSale(): [any, (sale: any, kind: string) => void] {
   const [job, setJob] = useState<any>(null);
   useEffect(() => {
     if (!job) return;
@@ -236,7 +236,7 @@ export default function Sales() {
   const allSales = can('sales.view');
   const mine = (s: any) => (s.cashier === user.name || s.createdBy === user.name) && dayOf(s.date) === dayOf(now());
   const inScope = db.sales.filter((s: any) => (allSales || mine(s)) && (branch === 'all' || (s.branchId || MAIN_BRANCH) === branch) && (!from || dayOf(s.date) >= from) && (!to || dayOf(s.date) <= to));
-  const opts = (k: any) => (k === 'payment' ? [...new Set(inScope.flatMap((s: any) => (isSplit(s) ? s.payments.map((p) => p.method) : [s.payment])).filter(Boolean))].sort() : [...new Set(inScope.map((s: any) => s[k]).filter(Boolean))].sort());
+  const opts = (k: any) => (k === 'payment' ? [...new Set<any>(inScope.flatMap((s: any) => (isSplit(s) ? s.payments.map((p) => p.method) : [s.payment])).filter(Boolean))].sort() : [...new Set<any>(inScope.map((s: any) => s[k]).filter(Boolean))].sort());
   const rows = inScope.filter((s: any) =>
     (!q || [s.number, s.customerName, s.cashier, payLabel(s), s.type, s.returnOfNumber, s.momo?.txid, ...s.items.map((i: any) => i.name)].join(' ').toLowerCase().includes(ql)) &&
     (!f.cashier || s.cashier === f.cashier) && (!f.payment || paidWith(s, f.payment)) && (!f.customer || s.customerName === f.customer) &&
@@ -280,12 +280,12 @@ export default function Sales() {
   // Nov 2026 audit item 6 (src/returns.ts): part of a sale comes back. A credit note of its own: the lines and money
   // given back (negative), stock back into the batches it came from; the sale itself is not changed.
   const doReturn = async (sale: any, why: any, approvedBy: any, picks: any) => {
-    let ret = null, err = '';
+    let ret: any = null, err = '';
     try {
       await update((d: any) => {
         const cur = d.sales.find((x: any) => x.id === sale.id);
         if (!cur || cur.status === 'refunded') { err = `${sale.number} was already refunded; nothing was changed`; return; }
-        const plan = planReturn(cur, returnsOf(cur, d.sales), picks, Number(d.settings.decimals ?? 0));
+        const plan: any = planReturn(cur, returnsOf(cur, d.sales), picks, Number(d.settings.decimals ?? 0));
         if (!plan.ok) { err = plan.error; return; }
         const branch = cur.branchId || MAIN_BRANCH;
         ret = { id: uid(), number: numberFor(d, 'CN'), date: now(), branchId: branch, cashier: user.name, ...returnRecord(cur, plan, { reason: why, approvedBy }) };
@@ -389,7 +389,7 @@ export default function Sales() {
           <thead><tr><th className="tick"><input {...lc.allProps} /></th>{colsK.shown.map((id) => ({
             number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">Receipt</ColTh>, date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, branch: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="branch">Branch</ColTh>,
             customer: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="customer">Customer</ColTh>, phone: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="phone">Phone</ColTh>, payment: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="payment">Payment</ColTh>,
-            status: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="status">Status</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total{cur && <small className="th-cur"> ({cur})</small>}</ColTh>, cashier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="cashier">Cashier</ColTh> }[id]))}<th /></tr></thead>
+            status: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="status">Status</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total{cur && <small className="th-cur"> ({cur})</small>}</ColTh>, cashier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="cashier">Cashier</ColTh> }[id as 'number']))}<th /></tr></thead>
           <tbody>
             {page.rows.map((s: any, i: any) => { const rp = lc.rowProps(s, i, saleMenu); const cell: Record<string, any> = {
               number: <td key="number" className="row-title"><strong>{s.number}</strong> <small className="muted cap">{s.type || 'retail'}</small></td>,
@@ -488,7 +488,7 @@ function SaleEditor({ sale, onClose }: any) {
       // a part returned since (a return is a record of its own: the sale's updatedAt doesn't change) is stale too, or the
       // stock it gave back would be given back again when a line is reduced (stock audit, 26 Nov 2026)
       if (!cur || cur.status === 'refunded' || (cur.updatedAt || '') !== (sale.updatedAt || '') || returnsOf(cur, d.sales).length) { stale = true; return; }
-      const old = new Map(sale.items.map((i: any) => [i.id, i]));
+      const old = new Map<any, any>(sale.items.map((i: any) => [i.id, i]));
       const items = [];
       for (const it of f.items) {
         const o = old.get(it.id);
@@ -518,7 +518,7 @@ function SaleEditor({ sale, onClose }: any) {
         for (const a of stockParts(o)) move(d, { productId: a.productId, qty: a.qty, type: 'Sale edit', ref: sale.number, user: user.name, batchId: a.batchId, branchId: br });
       }
       const paid = ptype === 'credit' ? Math.min(Number(f.paid) || 0, total) : total;
-      if (vat) { const byId = new Map(f.items.map((i: any, k: any) => [i.id, vat.lines[k]])); for (const i of items) Object.assign(i, { taxCategory: byId.get(i.id)?.taxCategory, tax: byId.get(i.id)?.tax || 0 }); }
+      if (vat) { const byId = new Map<any, any>(f.items.map((i: any, k: any) => [i.id, vat.lines[k]])); for (const i of items) Object.assign(i, { taxCategory: byId.get(i.id)?.taxCategory, tax: byId.get(i.id)?.tax || 0 }); }
       put(d, 'sales', { ...sale, items, subtotal, discount: disc, tax, ...(vat ? { taxBreakdown: vat.breakdown } : {}), total, payment: f.payment, paid, tendered: ptype === 'cash' ? Math.max(sale.tendered || 0, total) : paid,
         customerId: f.customerId, customerName: customer?.name || 'Walk-in Customer', editedBy: user.name, editedAt: now(),
         edits: [...(sale.edits || []), { at: now(), by: user.name, role: user.role, reason: f.reason.trim(), recordOnly, before: saleSnapshot(sale), after: saleSnapshot({ items, total, payment: f.payment, discount: disc, customerName: customer?.name || 'Walk-in Customer', paid }) }] });
@@ -533,7 +533,7 @@ function SaleEditor({ sale, onClose }: any) {
       <form onSubmit={save} className="stack">
         <div className="form-grid">
           <label className="field"><span>Customer</span><select value={f.customerId} onChange={(e) => setF({ ...f, customerId: e.target.value })}>{db.customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label className="field"><span>Payment</span><select value={f.payment} onChange={(e) => setF({ ...f, payment: e.target.value })}>{[...new Set([...methods.map((m: any) => m.name), sale.payment])].map((m) => <option key={m}>{m}</option>)}</select></label>
+          <label className="field"><span>Payment</span><select value={f.payment} onChange={(e) => setF({ ...f, payment: e.target.value })}>{[...new Set<any>([...methods.map((m: any) => m.name), sale.payment])].map((m) => <option key={m}>{m}</option>)}</select></label>
         </div>
         <table className="lines">
           <thead><tr><th>Medicine</th><th>Qty</th><th>Unit price</th><th className="num">Line total</th><th /></tr></thead>

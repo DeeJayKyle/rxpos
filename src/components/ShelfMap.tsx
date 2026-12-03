@@ -4,13 +4,13 @@
 
 /** codes → { rows: [[letter, [{ code, col } | null …]]], other: [code], cols } */
 export function shelfGrid(codes: any) {
-  const at = new Map(), other = [];
+  const at = new Map<any, any>(), other = [];
   let cols = 0;
   for (const code of codes) {
     const m = /^\s*([A-Za-z]{1,2})\s*[-\s.]?\s*(\d{1,2})\s*$/.exec(code);
     if (!m) { other.push(code); continue; }
     const r = m[1].toUpperCase(), c = Number(m[2]);
-    if (!at.has(r)) at.set(r, new Map());
+    if (!at.has(r)) at.set(r, new Map<any, any>());
     at.get(r).set(c, code);
     cols = Math.max(cols, c);
   }

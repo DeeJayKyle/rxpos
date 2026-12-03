@@ -28,7 +28,7 @@ export function DrugInfoPanel({ name, generic, compact }: any) {
   // names to try, best first (generic, then brand); a name RxPOS can't simplify is tried as typed
   const keys = useMemo(() => { const k = lookupKeys(name, generic); const raw = String(generic || name || '').trim().toLowerCase(); return k.length ? k : raw.length >= 2 ? [raw] : []; }, [name, generic]);
   const key = keys[0] || '';
-  const [state, setState] = useState(() => { const info = keys.map(lookup.peek).find(Boolean); return info ? { info } : { loading: true }; });
+  const [state, setState] = useState<any>(() => { const info = keys.map(lookup.peek).find(Boolean); return info ? { info } : { loading: true }; });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let live = true;

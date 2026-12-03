@@ -43,7 +43,7 @@ export default function Loyalty() {
     const count = Math.min(50, Math.max(1, Math.floor(Number(form.count) || 1)));
     if (!(value > 0)) return toast('Enter what the voucher is worth', 'warn');
     if (form.expiry && form.expiry < day) return toast('The expiry date is in the past', 'warn');
-    const taken = new Set(vouchers.map((v: any) => v.code));
+    const taken = new Set<any>(vouchers.map((v: any) => v.code));
     const made: any[] = [];
     while (made.length < count) { const code = voucherCode(); if (!taken.has(code)) { taken.add(code); made.push(code); } }
     const at = now();

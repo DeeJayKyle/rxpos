@@ -51,7 +51,7 @@ export default function RefreshHost({ refresh }: any) {
   // Pull-to-refresh: only in the Android app and on touch screens, starting from the very top of the page
   useEffect(() => {
     if (!isAndroid && !(isTouch && isElectron)) return;
-    let startY = null, dist = 0, active = false;
+    let startY: any = null, dist = 0, active = false;
     const atTop = () => (document.scrollingElement || document.documentElement).scrollTop <= 0;
     const blocked = (el: any) => el?.closest?.('input, textarea, select, .modal, .drawer-open .sidebar, [data-no-pull]');
     const onStart = (e: any) => {

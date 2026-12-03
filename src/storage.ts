@@ -265,7 +265,7 @@ export const resetStorageForTests = () => { current = undefined; };
  * @param {{ tables: string[], local: boolean, skip?: (r:any) => boolean, noOp?: (r:any) => boolean, txn?: string, now?: () => string }} o
  * @returns {Commit}
  */
-export function diff(prev: Record<string, any>, next: Record<string, any>, { tables, local, skip = () => false, noOp = () => false, txn = '', now = () => new Date().toISOString() }: any): Commit {
+export function diff(prev: Record<string, any> | null, next: Record<string, any>, { tables, local, skip = () => false, noOp = () => false, txn = '', now = () => new Date().toISOString() }: any): Commit {
   /** @type {Commit} */
   const c: Commit = { puts: [], dels: [], ops: [] };
   const tombAt = new Map((next._tomb || []).slice(-2000).map((/** @type {any} */ x: any) => [x.t + '|' + x.id, x.at]));

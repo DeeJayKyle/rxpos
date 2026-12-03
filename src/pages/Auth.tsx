@@ -26,7 +26,7 @@ export default function Auth() {
   const { db, setUser, syncCfg, linkPharmacy } = useStore();
   const url = cloudUrl();
   const slug = pharmacySlugFromUrl();
-  const [pharmacy, setPharmacy] = useState(() => (syncCfg.tenant && (!slug || slug === syncCfg.slug) ? { name: syncCfg.pharmacy || db.settings.name, slug: syncCfg.slug, logo: pharmacyLogo(db) } : null));
+  const [pharmacy, setPharmacy] = useState<any>(() => (syncCfg.tenant && (!slug || slug === syncCfg.slug) ? { name: syncCfg.pharmacy || db.settings.name, slug: syncCfg.slug, logo: pharmacyLogo(db) } : null));
   const [form, setForm] = useState(() => ({ email: (() => { try { return localStorage.getItem(LAST_EMAIL) || ''; } catch { return ''; } })(), password: '', code: slug || '', otp: '', newPassword: '' }));
   const [needCode, setNeedCode] = useState(false);
   const [remember, setRemember] = useState(() => { try { return localStorage.getItem(REMEMBER_CHOICE) === '1'; } catch { return false; } });
@@ -44,7 +44,7 @@ export default function Auth() {
   };
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState(() => (location.hash.startsWith('#/forgot') ? { stage: 'ask' } : null)); // { stage: 'ask' | 'code', channel, hint }
+  const [forgot, setForgot] = useState<any>(() => (location.hash.startsWith('#/forgot') ? { stage: 'ask' } : null)); // { stage: 'ask' | 'code', channel, hint }
   const [pinMode, setPinMode] = useState(false); // entering a quick device PIN instead of the password
   const [pin, setPin] = useState('');
   const set = (k: any) => (e: any) => setForm({ ...form, [k]: e.target.value });
@@ -257,7 +257,7 @@ export default function Auth() {
               {recent.length > 0 && !picked && (
                 <div className="recent-staff" role="group" aria-label="Recent staff on this device">
                   {recent.map((u: any) => (
-                    <button key={u.id} type="button" className="staff-avatar" onClick={() => { setPicked(u); setForm((f) => ({ ...f, email: u.email || u.username || '' })); setError(''); if (isNative && hasPin(syncCfg.tenant, u.id)) setPinMode(true); else setTimeout(() => document.querySelector('.auth-card input[type=password]')?.focus(), 0); }}>
+                    <button key={u.id} type="button" className="staff-avatar" onClick={() => { setPicked(u); setForm((f) => ({ ...f, email: u.email || u.username || '' })); setError(''); if (isNative && hasPin(syncCfg.tenant, u.id)) setPinMode(true); else setTimeout(() => document.querySelector<any>('.auth-card input[type=password]')?.focus(), 0); }}>
                       <span className="avatar" aria-hidden="true">{initialsOf(u.name)}</span><small>{u.name.split(' ')[0]}</small>
                     </button>
                   ))}

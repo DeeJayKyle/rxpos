@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, X, Flashlight, Loader2 } from 'lucide-react';
 import { Modal } from './ui.tsx';
 
-const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix'];
+const FORMATS: any[] = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix'];
 let detectorPromise = null;
 async function makeDetector() {
   if ('BarcodeDetector' in window) {

@@ -66,7 +66,7 @@ export default function Calendar() {
   // Things RxPOS knows are coming: refills due and stock expiring
   const auto = useMemo(() => {
     const out = [];
-    const names = new Map(db.customers.map((c: any) => [c.id, c.name]));
+    const names = new Map<any, any>(db.customers.map((c: any) => [c.id, c.name]));
     for (const p of db.prescriptions) {
       if (p.status !== 'Dispensed' || !p.refillDays) continue;
       const due = addDays(p.dispensedOn || p.date, Number(p.refillDays));

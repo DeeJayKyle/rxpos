@@ -12,7 +12,7 @@ export default function Branches() {
   const month = today().slice(0, 7);
 
   const stats = useMemo(() => {
-    const reorder = new Map(db.products.map((p: any) => [p.id, p.reorder || 0]));
+    const reorder = new Map<any, any>(db.products.map((p: any) => [p.id, p.reorder || 0]));
     return db.branches.map((b: any) => {
       let stockValue = 0, expired = 0, low = 0;
       for (const p of db.products) {
@@ -78,7 +78,7 @@ export function Transfers() {
       const have = products.find((p: any) => p.id === l.productId)?.stock || 0;
       if (Number(l.qty) > have) return toast(`Only ${have} ${l.name} in stock`, 'error');
     }
-    const t = { id: uid(), number: '', date: now(), fromId: branchId, toId: creating.toId, status: 'In transit', sentBy: user.name, note: creating.note, items: [] };
+    const t: any = { id: uid(), number: '', date: now(), fromId: branchId, toId: creating.toId, status: 'In transit', sentBy: user.name, note: creating.note, items: [] };
     update((d: any) => {
       t.number = numberFor(d, 'TR'); // step 7: counted with the transfer
       for (const l of lines) {
@@ -95,7 +95,7 @@ export function Transfers() {
   };
 
   const receive = async (t: any) => {
-    const received = await new Promise((resolve) => setReceiving({ t, qty: Object.fromEntries(t.items.map((i: any, n: any) => [n, i.qty])), resolve }));
+    const received: any = await new Promise((resolve) => setReceiving({ t, qty: Object.fromEntries(t.items.map((i: any, n: any) => [n, i.qty])), resolve }));
     if (!received) return;
     // received once only (stock audit, 26 Nov 2026): a second press, or a second device at this branch receiving the
     // same transfer, put the stock in twice. The transfer as it is now decides.

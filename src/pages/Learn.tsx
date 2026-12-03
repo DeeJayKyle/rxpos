@@ -9,7 +9,7 @@ import { ArrowRight, Check, Monitor, Smartphone, Globe, Download, Info, ScanBarc
 import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
 
 
-const FEATURE_GROUPS = [
+const FEATURE_GROUPS: any[] = [
   ['At the counter', ['Retail (F2) and wholesale (F3) tills with barcode and phone-camera scanning, and full keyboard control', 'MTN MoMo and Airtel Money requests the customer approves on their phone; cash, card, bank, insurance with co-pay, credit and split payments', 'Sales on hold (Alt+H), and a printed slip with a code that any counter of the branch can open and charge', 'Sell by the tablet, strip or box, with stock kept in single units', 'Directions labels, clinical safety checks, allergies on the customer, in-stock alternatives with the same active ingredient', '58 or 80 mm receipts with a barcode, A4 invoices, proformas (F10), refunds back into the same batches', '"Customer asked: note it" when a medicine is out of stock or not stocked']],
   ['Stock and expiry', ['Every delivery is a batch with its own expiry; sales take the earliest expiry first', 'Expired stock is blocked unless the pharmacist gives a reason', 'Stock counts: full, by shelf, by formulation, expiring, highest value, random spot checks, blind counts, several people at once', 'Losses need a reason, and above your limit a manager\'s approval; shrinkage on the dashboard', 'Batch recall lookup, a stock card per batch, write-offs and returns to the supplier', 'A batch sold below zero by two devices offline is flagged for a count']],
   ['Buying', ['Reorder suggestions from real sales and from customers turned away', 'Supplier price comparison: order from the cheapest or the last supplier', 'Requests from branch staff that a manager approves before they become orders', 'Purchase orders printed or sent by WhatsApp, received straight into Add Stock', 'Read a supplier invoice from a photo; you check and approve each line', 'A 9,700-item Ugandan medicine catalog, and Excel or CSV import']],
@@ -19,7 +19,7 @@ const FEATURE_GROUPS = [
   ['Devices', ['Windows and Android apps that keep the whole pharmacy on the device and work offline', 'A web version for any browser that keeps nothing on the computer', 'Changes go up within seconds; the sync status is always in sight', 'Automatic updates that go back by themselves if a new version fails to start']],
 ];
 
-const GUIDE = [
+const GUIDE: any[] = [
   ['Signing in', ['Open the RxPOS app, or your pharmacy\'s own address on the web (rxposug.com/your-pharmacy).', 'Type your email or username and password. On the apps, tap your name and use your quick PIN next time.', 'The first sign-in on a device needs the internet: it downloads the pharmacy. After that the apps work offline.']],
   ['Making a sale', ['Press F2 for the retail till (F3 for wholesale). Scan a barcode or type part of a name and press Enter.', 'Pick the client with Alt+C if the sale is for someone you know; their allergies and insurance come with them.', 'Choose how they pay (Alt+1 to 9), type what was handed over for cash, and press F9 to charge. The receipt prints if Settings says so.', 'For MTN MoMo or Airtel Money, confirm the phone number: the customer approves on their phone and the till waits.']],
   ['Holding a sale, and sales slips', ['Serving someone else? Alt+H puts the sale on hold; tap its tab above the sale to carry on.', 'Choose "Print a slip" to give the customer a slip with a code like S-7K3Q9P. At any counter of the branch, type or scan that code in the search box: the sale opens there to charge.']],
@@ -32,7 +32,7 @@ const GUIDE = [
 ];
 
 /** [slug, title, lead, sections, topic] */
-export const ARTICLES = [
+export const ARTICLES: any[] = [
   ['nda-inspection-checklist', 'Getting ready for an NDA inspection: a pharmacy checklist', 'What an inspector usually asks to see, and a routine that keeps it ready every day rather than the night before.', [
     ['Know what your licence allows', 'A pharmacy run by a registered pharmacist and a drug shop are licensed for different ranges of medicines. Stock only what your licence covers: no record will fix a product that should not be on the shelf.'],
     ['Purchases with batch and expiry', 'For every delivery: the supplier, the invoice, each medicine with its batch number, expiry date and quantity. Record it when the delivery arrives, before the stock reaches the shelf. In RxPOS this is Add Stock, and every batch keeps its expiry from then on.'],

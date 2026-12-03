@@ -2,7 +2,7 @@
 import { forwardRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
-export const PasswordInput = forwardRef(function PasswordInput({ className = '', ...props }, ref) {
+export const PasswordInput = forwardRef<any, any>(function PasswordInput({ className = '', ...props }, ref) {
   const [show, setShow] = useState(false);
   return (
     <span className={'pw-wrap ' + className}>

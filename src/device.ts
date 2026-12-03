@@ -18,7 +18,7 @@ export function setDevice(patch: any) {
   applyDevice();
   listeners.forEach((f) => f(cache));
 }
-export const onDevice = (fn: any) => { listeners.add(fn); return () => listeners.delete(fn); };
+export const onDevice = (fn: any): (() => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /** Layout widths for the view switch. Desktop view lays the page out like a PC screen; pinch or double-tap to read. */
 const VIEWPORT: Record<string, any> = {

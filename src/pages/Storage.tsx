@@ -7,7 +7,7 @@ import { toast, ask } from '../feedback.tsx';
 import { useWeather, describe, storageLimits, storageAdvice } from '../weather.ts';
 import { showDateTime, dateLocale } from '../showdate.ts';
 
-const PLACES = [['Room', Warehouse], ['Fridge', Snowflake], ['Store', Warehouse], ['Outside', SunIcon]];
+const PLACES: any[] = [['Room', Warehouse], ['Fridge', Snowflake], ['Store', Warehouse], ['Outside', SunIcon]];
 
 /** Weather card used on the dashboard and on this page */
 export function WeatherCard({ compact }: any) {

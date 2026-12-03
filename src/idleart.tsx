@@ -115,7 +115,7 @@ function Bandage() {
   );
 }
 
-const FORMS = [[/inject|infusion|vaccine|vial|ampoule/, Syringe], [/syrup|suspension|drop|lotion|liquid|mixture|elixir/, Bottle], [/cream|ointment|gel|cosmetic/, Tube],
+const FORMS: any[] = [[/inject|infusion|vaccine|vial|ampoule/, Syringe], [/syrup|suspension|drop|lotion|liquid|mixture|elixir/, Bottle], [/cream|ointment|gel|cosmetic/, Tube],
   [/inhal|spray|puff/, Inhaler], [/capsule/, Capsules], [/sachet|powder|ors|granule/, Sachet], [/surgical|device|sundr|bandage|gauze|plaster/, Bandage]];
 
 /** Picture of a medicine from its form (or its own photo when the pharmacy added one) */
@@ -138,7 +138,7 @@ function Shield() { return <g><Shadow /><path d="M110 30 l62 22 v48 q0 56 -62 82
 function Baby() { return <g><Shadow /><circle cx="110" cy="96" r="50" fill={W} /><circle cx="92" cy="96" r="5" fill={INK} /><circle cx="128" cy="96" r="5" fill={INK} /><path d="M98 116 q12 10 24 0" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round" /><path d="M104 46 q8 -14 18 -4" stroke={W} strokeWidth="6" fill="none" strokeLinecap="round" /><circle cx="80" cy="110" r="7" fill="currentColor" opacity=".35" /><circle cx="140" cy="110" r="7" fill="currentColor" opacity=".35" /><rect x="70" y="150" width="80" height="34" rx="16" fill={S} /></g>; }
 function Pills() { return <Bottle />; }
 
-const TOPICS = [[/mosquito|malaria|net\b/, Net], [/wash|hands|soap|hygiene|toilet/, Hands], [/water|ors|diarrh|drink|hydrat/, Water], [/blood pressure|heart|salt|stroke|smok|alcohol/, Heart],
+const TOPICS: any[] = [[/mosquito|malaria|net\b/, Net], [/wash|hands|soap|hygiene|toilet/, Hands], [/water|ors|diarrh|drink|hydrat/, Water], [/blood pressure|heart|salt|stroke|smok|alcohol/, Heart],
   [/fruit|vegetable|eat|food|sugar|diet/, Fruit], [/active|walk|exercise|minutes|weight/, Walk], [/sleep|rest|mental|stress/, Moon], [/vaccin|immunis|hiv|test|condom|screen/, Shield],
   [/child|baby|breast|pregnan|mother/, Baby]];
 export function TipArt({ text, size = 220 }: any) {

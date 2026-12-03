@@ -208,7 +208,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
     } catch (e: any) { toast(e.message, 'error'); }
   };
   useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const doing = async (fn: any, ok: any) => { setBusy(true); try { await fn(); if (ok) toast(ok); await load(); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } };
+  const doing = async (fn: any, ok?: any) => { setBusy(true); try { await fn(); if (ok) toast(ok); await load(); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } };
 
   if (!d) return <div className="owner"><OwnerBar /><div className="page"><div className="skeleton" /></div></div>;
   const t = d.tenant;
@@ -221,7 +221,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
   const deleteUser = async (u: any) => (await ask({ title: `Delete ${u.name}?`, message: 'They can no longer sign in on any device.', danger: true, confirmText: 'Delete' })) && doing(() => api(`/tenants/${t.id}/users/${encodeURIComponent(u.id)}/delete`, {}), 'User deleted');
   const saveBranch = (e: any) => { e.preventDefault(); doing(async () => { await api(`/tenants/${t.id}/branches`, { branch: branchEdit }); setBranchEdit(null); }, 'Branch saved'); };
   const deletePharmacy = async () => {
-    const typed = await askText({ title: `Delete ${t.name} for ever?`, message: `Its web address, staff accounts, branches and all its data are removed from the cloud. Devices signed in to it stop syncing. Type "${t.slug}" to confirm.`, confirmText: 'Delete pharmacy' });
+    const typed: any = await askText({ title: `Delete ${t.name} for ever?`, message: `Its web address, staff accounts, branches and all its data are removed from the cloud. Devices signed in to it stop syncing. Type "${t.slug}" to confirm.`, confirmText: 'Delete pharmacy' });
     if (!typed) return;
     setBusy(true);
     try { const j = await api(`/tenants/${t.id}/delete`, { confirm: typed.trim() }); toast(`${t.name} deleted (${j.deleted.toLocaleString()} records)`); onBack(); }
@@ -372,7 +372,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
               <div><strong>Reset data</strong><p className="muted small">Erases sales, stock, customers, suppliers, finance, prescriptions, messages and logs on every device. Staff accounts, branches, settings and (optionally) medicines are kept. Download a backup first (Data tab).</p></div>
               <button className="btn ghost" onClick={async () => {
                 const keepMedicines = await ask({ title: 'Keep the medicine list?', message: 'Keep medicines and prices (stock goes to zero)? Choose Cancel to erase medicines too.', confirmText: 'Keep medicines' });
-                const typed = await askText({ title: `Type "${t.slug}" to erase ${t.name}'s data`, confirmText: 'Erase data' });
+                const typed: any = await askText({ title: `Type "${t.slug}" to erase ${t.name}'s data`, confirmText: 'Erase data' });
                 if (typed) doing(async () => { const j = await api(`/tenants/${t.id}/reset`, { confirm: typed.trim(), keepMedicines }); toast(`${j.cleared} records erased`); });
               }}><Eraser size={16} />Reset data</button>
             </div>
@@ -391,7 +391,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
               <label className="field"><span>Full name</span><input required value={userEdit.name} onChange={(e) => setUserEdit({ ...userEdit, name: e.target.value })} /></label>
               <label className="field"><span>Email</span><input type="email" required value={userEdit.email} onChange={(e) => setUserEdit({ ...userEdit, email: e.target.value })} /></label>
               <label className="field"><span>Phone / WhatsApp</span><input value={userEdit.phone || ''} onChange={(e) => setUserEdit({ ...userEdit, phone: e.target.value })} /></label>
-              <label className="field"><span>Role</span><select value={userEdit.role} onChange={(e) => setUserEdit({ ...userEdit, role: e.target.value })}>{[...new Set([...roles, userEdit.role])].map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+              <label className="field"><span>Role</span><select value={userEdit.role} onChange={(e) => setUserEdit({ ...userEdit, role: e.target.value })}>{[...new Set<any>([...roles, userEdit.role])].map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
               {d.branches.length > 1 && <label className="field"><span>Home branch</span><select value={userEdit.branchId || ''} onChange={(e) => setUserEdit({ ...userEdit, branchId: e.target.value })}><option value="">Any branch</option>{d.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
               {userEdit._new && <label className="field"><span>Temporary password</span><input required minLength={8} value={userEdit.password} onChange={(e) => setUserEdit({ ...userEdit, password: e.target.value })} /></label>}
             </div>
@@ -430,7 +430,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
   };
   useEffect(() => { load(); }, [table, offset]); // eslint-disable-line react-hooks/exhaustive-deps
   const cols = useMemo(() => {
-    const keys = new Map();
+    const keys = new Map<any, any>();
     for (const r of res?.rows || []) for (const k of Object.keys(r.rec || {})) if (!['id', 'updatedAt', 'hash', 'salt', 'algo', 'iter', 'items', 'alloc'].includes(k)) keys.set(k, (keys.get(k) || 0) + 1);
     return [...keys.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k);
   }, [res]);
@@ -475,14 +475,14 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
         <div className="row between gap">
           <div className="row gap">
             <select value={table} onChange={(e) => { setTable(e.target.value); setOffset(0); setQ(''); }}>
-              {[...new Set([...tables.map((x: any) => x.t), 'products', 'customers', 'suppliers', 'sales', 'users', 'settings'])].sort().map((x) => <option key={x} value={x}>{x} ({tables.find((y: any) => y.t === x)?.n || 0})</option>)}
+              {[...new Set<any>([...tables.map((x: any) => x.t), 'products', 'customers', 'suppliers', 'sales', 'users', 'settings'])].sort().map((x) => <option key={x} value={x}>{x} ({tables.find((y: any) => y.t === x)?.n || 0})</option>)}
             </select>
             <form className="row gap" onSubmit={(e) => { e.preventDefault(); setOffset(0); load(); }}><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn ghost"><Search size={16} /></button></form>
           </div>
           <div className="row gap">
             <button className="btn ghost" onClick={() => setEdit({ id: '', text: '{\n  \n}' })}><Plus size={16} />New record</button>
             <button className="btn ghost" onClick={exportAll}><Download size={16} />Export all</button>
-            <label className="btn ghost"><Upload size={16} />Import<input type="file" accept=".json" hidden onChange={(e) => e.target.files[0] && importFile(e.target.files[0])} /></label>
+            <label className="btn ghost"><Upload size={16} />Import<input type="file" accept=".json" hidden onChange={(e) => e.target.files![0] && importFile(e.target.files![0])} /></label>
           </div>
         </div>
         {progress && <div className="notice">{progress}</div>}
@@ -697,7 +697,7 @@ function OwnerAccount({ api, onClose }: any) {
 
       <form className="stack" onSubmit={(e) => {
         e.preventDefault();
-        const body = { githubLogin: links.githubLogin, githubClientId: links.githubClientId };
+        const body: Record<string, any> = { githubLogin: links.githubLogin, githubClientId: links.githubClientId };
         if (links.githubClientSecret) body.githubClientSecret = links.githubClientSecret;
         save(body, 'GitHub sign-in saved').then((ok) => ok && setLinks((l: any) => ({ ...l, githubClientSecret: '' })));
       }}>
@@ -719,7 +719,7 @@ function OwnerAccount({ api, onClose }: any) {
 }
 
 /** Make an uploaded logo small (max 256 px PNG) so it loads fast everywhere */
-function shrinkImage(file: any) {
+function shrinkImage(file: any): Promise<any> {
   return new Promise((resolve, reject) => {
     if (file.type === 'image/svg+xml' && file.size < 120000) { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(file); return; }
     const img = new Image();
@@ -727,7 +727,7 @@ function shrinkImage(file: any) {
       const k = Math.min(1, 256 / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
       resolve(c.toDataURL('image/png'));
       URL.revokeObjectURL(img.src);
     };
@@ -740,10 +740,10 @@ function shrinkImage(file: any) {
 function BrandingTab({ t, onSave, busy }: any) {
   const b = t.branding || {};
   const [logo, setLogo] = useState(b.logo || '');
-  const [themes, setThemes] = useState(() => new Set(b.themes?.length ? b.themes.map(currentThemeId) : THEMES.map((x) => x.id)));
+  const [themes, setThemes] = useState(() => new Set<any>(b.themes?.length ? b.themes.map(currentThemeId) : THEMES.map((x) => x.id)));
   const [def, setDef] = useState(currentThemeId(b.defaultTheme || ''));
   const pick = async (file: any) => { try { const d = await shrinkImage(file); if (d.length > 200000) throw new Error('That logo is too large even after resizing. Use a simpler image.'); setLogo(d); } catch (e: any) { toast(e.message, 'error'); } };
-  const toggle = (id: any) => { const n = new Set(themes); n.has(id) ? n.delete(id) : n.add(id); setThemes(n); };
+  const toggle = (id: any) => { const n = new Set<any>(themes); n.has(id) ? n.delete(id) : n.add(id); setThemes(n); };
   const all = themes.size === THEMES.length;
   return (
     <div className="stack">
@@ -754,7 +754,7 @@ function BrandingTab({ t, onSave, busy }: any) {
           <div className="stack">
             <p className="muted small">Shown on the pharmacy's sign-in page, the app menu and printed receipts. PNG, JPG or SVG; square works best.</p>
             <div className="row gap">
-              <label className="btn ghost"><Upload size={16} />Choose image<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => e.target.files[0] && pick(e.target.files[0])} /></label>
+              <label className="btn ghost"><Upload size={16} />Choose image<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => e.target.files![0] && pick(e.target.files![0])} /></label>
               {logo && <button className="btn ghost" onClick={() => setLogo('')}><Trash2 size={16} />Use the RxPOS logo</button>}
             </div>
           </div>
@@ -763,7 +763,7 @@ function BrandingTab({ t, onSave, busy }: any) {
       </div>
       <div className="card">
         <div className="row between"><h3>Themes this pharmacy can use</h3>
-          <button className="btn sm ghost" onClick={() => setThemes(all ? new Set(['mint-teal', 'navy-teal', 'high-contrast']) : new Set(THEMES.map((x) => x.id)))}>{all ? 'Choose a few' : 'Allow all'}</button></div>
+          <button className="btn sm ghost" onClick={() => setThemes(all ? new Set<any>(['mint-teal', 'navy-teal', 'high-contrast']) : new Set<any>(THEMES.map((x) => x.id)))}>{all ? 'Choose a few' : 'Allow all'}</button></div>
         <p className="muted small">Staff pick from these with the palette button. Allow at least 3. {themes.size} of {THEMES.length} allowed.</p>
         <div className="theme-grid">
           {THEMES.map((x) => (
@@ -823,7 +823,7 @@ function DeviceErrors({ t, api }: any) {
   const [open, setOpen] = useState<any>(null);
   const load = () => api('/tenants/' + t.id + '/errors').then((r: any) => setList(r.errors || [])).catch((e: any) => { toast(e.message, 'error'); setList([]); });
   useEffect(() => { load(); }, [t.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clear = async (k: any) => { await api('/tenants/' + t.id + '/errors', { clear: true, ...(k ? { k } : {}) }); load(); };
+  const clear = async (k?: any) => { await api('/tenants/' + t.id + '/errors', { clear: true, ...(k ? { k } : {}) }); load(); };
   if (!list) return <div className="card"><div className="skeleton" /></div>;
   return (
     <>

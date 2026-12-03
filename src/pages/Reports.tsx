@@ -88,7 +88,7 @@ export default function Reports() {
   );
   const cogs = sales.reduce((a: any, s: any) => a + s.items.reduce((b: any, i: any) => b + (i.cost || 0) * i.qty, 0), 0);
   const expTotal = expenses.reduce((a: any, e: any) => a + e.amount, 0);
-  const productsById = new Map(products.map((p: any) => [p.id, p]));
+  const productsById = new Map<any, any>(products.map((p: any) => [p.id, p]));
   const writeOffs = db.movements.filter((m: any) => inRange(m) && m.type === 'Expired write-off')
     .reduce((a: any, m: any) => { const p = productsById.get(m.productId); return a + -m.qty * unitScaleAt(p, m.date) * (p?.cost || 0); }, 0);
 
@@ -197,7 +197,7 @@ export default function Reports() {
             <div className="card"><h3>By staff</h3>{(() => {
               // 27 Nov 2026 (from the SmarterPOS review): sales, number of sales and, when set in Settings, commission per person
               const pct = Number(db.settings.commissionPct) || 0;
-              const count = new Map(); for (const x of sales) count.set(x.cashier, (count.get(x.cashier) || 0) + 1);
+              const count = new Map<any, any>(); for (const x of sales) count.set(x.cashier, (count.get(x.cashier) || 0) + 1);
               const rows = sumBy(sales, (x: any) => x.cashier, (x: any) => x.total);
               return (<><table className="by-staff"><thead><tr><th>Staff</th><th className="num">Sales</th><th className="num">Amount</th>{pct > 0 && <th className="num">Commission {pct}%</th>}</tr></thead><tbody>
                 {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{count.get(k) || 0}</td><td className="num">{fmt(v)}</td>{pct > 0 && <td className="num">{fmt(Math.round(v * pct) / 100)}</td>}</tr>)}
@@ -371,9 +371,9 @@ function ProfitReport({ sales }: any) {
   const { db, products, fmt } = useStore();
   const [by, setBy] = useState('product');
   const target = Number(db.settings.minMargin ?? 20);
-  const byId = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const byId = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
   const rows = useMemo(() => {
-    const m = new Map();
+    const m = new Map<any, any>();
     for (const s of sales) for (const i of s.items) {
       const p = byId.get(i.id);
       const key = by === 'product' ? i.id || i.name : i.kit ? 'Kits' : (p?.category || p?.form || 'Other'); // a kit's profit is from its medicines' costs
@@ -436,11 +436,11 @@ function ProfitReport({ sales }: any) {
 function ConsumptionReport({ sales, from, to }: any) {
   const { products, fmt } = useStore();
   const [showIdle, setShowIdle] = useState(false);
-  const byId = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const byId = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
   const periodDays = Math.max(1, Math.round((new Date(to) - new Date(from)) / 864e5) + 1);
 
   const { rows, totalValue, idle } = useMemo(() => {
-    const m = new Map();
+    const m = new Map<any, any>();
     // a kit's medicines are consumed one by one (src/kits.ts): they count here; the kit's takings stay on the medicines' rows as 0
     for (const s of sales) for (const i of s.items.flatMap((x: any) => (x.kit ? (x.kit.components || []).map((c: any) => ({ id: c.id, name: c.name, qty: c.qty, price: 0, cost: c.cost })) : [x]))) {
       const p = byId.get(i.id);
@@ -458,7 +458,7 @@ function ConsumptionReport({ sales, from, to }: any) {
     // An item belongs to A/B by where it starts, so the single biggest item is always A even if it alone passes 80%.
     for (const r of list) { const before = (cum / total) * 100; cum += r.value; r.cumPct = (cum / total) * 100; r.cls = before < 80 ? 'A' : before < 95 ? 'B' : 'C'; }
     // medicines in stock that sold nothing this period
-    const sold = new Set(list.map((r) => r.id));
+    const sold = new Set<any>(list.map((r) => r.id));
     const idleRows = products.filter((p: any) => p.stock > 0 && !sold.has(p.id)).map((p: any) => ({ id: p.id, name: p.name, form: p.form || '', stock: p.stock, value: p.stock * (p.cost || 0) })).sort((a: any, b: any) => b.value - a.value);
     return { rows: list, totalValue: list.reduce((a, r) => a + r.value, 0), idle: idleRows };
   }, [sales, byId, products, periodDays]);
@@ -533,10 +533,10 @@ function LossReport({ db, from, to, branch, fmt }: any) {
   const range = { from: new Date(from + 'T00:00:00').toISOString(), to: new Date(toEnd + 'T00:00:00').toISOString() };
   const br = branch === 'all' ? null : branch;
   const sh = useMemo(() => shrinkage(db.movements, { ...range, costOf, branchId: br }), [db.movements, range.from, range.to, costOf, br]); // eslint-disable-line react-hooks/exhaustive-deps
-  const names = useMemo(() => new Map(db.products.map((p: any) => [p.id, p.name])), [db.products]);
+  const names = useMemo(() => new Map<any, any>(db.products.map((p: any) => [p.id, p.name])), [db.products]);
   const rows = useMemo(() => db.movements.filter((m: any) => CORRECTION_TYPES.has(m.type) && m.date >= range.from && m.date < range.to && (!br || (m.branchId || MAIN_BRANCH) === br))
     .map((m: any) => ({ ...m, medicine: names.get(m.productId) || m.productId, value: Number(m.qty) * costOf(m), why: m.type === 'Expired write-off' ? 'Expired' : m.type === 'Stock count' ? 'Count correction' : m.reason ? reasonLabel(m.reason) : 'No reason given' })), [db.movements, range.from, range.to, br, names, costOf]);  
-  const list = (o: any) => Object.entries(o).sort((a, b) => a[1] - b[1]);
+  const list = (o: any) => Object.entries(o).sort((a: any, b: any) => a[1] - b[1]);
   return (
     <>
       <div className="stats">

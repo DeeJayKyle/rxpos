@@ -53,13 +53,13 @@ export default function NameCheck({ onClose }: any) {
   const ticked = rows.filter((x) => x.on && safeRename(x.from, x.to));
   const askAi = async () => {
     if (!navigator.onLine) return toast('The AI needs the internet.', 'warn');
-    const done = new Set(rows.map((x) => x.id));
+    const done = new Set<any>(rows.map((x) => x.id));
     const next = products.slice(aiFrom).filter((p: any) => !done.has(p.id)).slice(0, 60);
     if (!next.length) return toast('The AI has looked at every medicine.');
     setBusy(`The AI is reading ${next.length} names…`);
     try {
       const r = await aiNames(syncCfg, next.map((p: any) => ({ id: p.id, name: p.name, generic: p.generic, form: p.form })));
-      const byId = new Map(products.map((p: any) => [p.id, p]));
+      const byId = new Map<any, any>(products.map((p: any) => [p.id, p]));
       const add = (r.suggestions || []).filter((x: any) => byId.has(x.id) && !done.has(x.id)).map((x: any) => ({ id: x.id, from: byId.get(x.id).name, to: x.name, why: x.why || 'AI suggestion', by: 'ai', on: false }));
       setRows((list) => [...list, ...add]);
       setAiFrom(products.indexOf(next.at(-1)) + 1);

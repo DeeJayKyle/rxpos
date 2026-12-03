@@ -14,17 +14,17 @@ const LIST_KEYS = ['list:down', 'list:up', 'list:first', 'list:last', 'list:open
  */
 export function useListControls({ rows, onOpen, onEdit, onDelete, onNew, searchRef, onClearSearch, enabled = true }: any) {
   const [active, setActive] = useState(-1);
-  const [ticked, setTicked] = useState(() => new Set());
+  const [ticked, setTicked] = useState(() => new Set<any>());
   const last = useRef(-1);
   const ids = useMemo(() => rows.map((r: any) => r.id), [rows]);
   // ticks that are no longer shown (filtered away, deleted) drop off
-  useEffect(() => { setTicked((t) => { const keep = new Set([...t].filter((id) => ids.includes(id))); return keep.size === t.size ? t : keep; }); }, [ids]);
+  useEffect(() => { setTicked((t) => { const keep = new Set<any>([...t].filter((id) => ids.includes(id))); return keep.size === t.size ? t : keep; }); }, [ids]);
   useEffect(() => { if (active >= rows.length) setActive(rows.length - 1); }, [rows.length, active]);
-  const toggle = useCallback((i: any, shift: any) => {
+  const toggle = useCallback((i: any, shift?: any) => {
     // the row ticked before, read now: the update below may run later, after last.current has moved on to i
     const prev = last.current;
     setTicked((t) => {
-      const n = new Set(t);
+      const n = new Set<any>(t);
       if (shift && prev >= 0) {
         const on = !t.has(ids[i]);
         const [a, b] = [Math.min(prev, i), Math.max(prev, i)];
@@ -34,8 +34,8 @@ export function useListControls({ rows, onOpen, onEdit, onDelete, onNew, searchR
     });
     last.current = i;
   }, [ids]);
-  const tickAll = useCallback(() => setTicked((t) => (t.size === ids.length ? new Set() : new Set(ids))), [ids]);
-  const clear = useCallback(() => setTicked(new Set()), []);
+  const tickAll = useCallback(() => setTicked((t) => (t.size === ids.length ? new Set<any>() : new Set<any>(ids))), [ids]);
+  const clear = useCallback(() => setTicked(new Set<any>()), []);
   const tickedRows = useMemo(() => rows.filter((r: any) => ticked.has(r.id)), [rows, ticked]);
 
   const api = useRef<any>({});
@@ -44,7 +44,7 @@ export function useListControls({ rows, onOpen, onEdit, onDelete, onNew, searchR
     if (!enabled) return undefined;
     const match = keyMatcher(LIST_KEYS);
     const onKey = (e: any) => {
-      if (document.querySelector('.modal-bg, .ctx-menu')) return;
+      if (document.querySelector<any>('.modal-bg, .ctx-menu')) return;
       const x = api.current;
       if (typing(e)) {
         // in the list's own search box: ↓ goes to the rows, Esc clears it
@@ -75,11 +75,11 @@ export function useListControls({ rows, onOpen, onEdit, onDelete, onNew, searchR
     return () => window.removeEventListener('keydown', onKey);
   }, [enabled]);
   // the highlighted row stays in view
-  useLayoutEffect(() => { if (active >= 0) document.querySelector('tr.row-active')?.scrollIntoView({ block: 'nearest' }); }, [active]);
+  useLayoutEffect(() => { if (active >= 0) document.querySelector<any>('tr.row-active')?.scrollIntoView({ block: 'nearest' }); }, [active]);
 
   /** props for row i: a click highlights and opens it (1.16.0, the owner's clean-up: no View button needed), double-click
    *  opens it too, the menu on right-click (menu(e, row)) */
-  const rowProps = (r: any, i: any, menu: any) => ({
+  const rowProps = (r: any, i: any, menu?: any) => ({
     className: [i === active ? 'row-active' : '', ticked.has(r.id) ? 'row-ticked' : ''].filter(Boolean).join(' '),
     onClick: (e: any) => { if (e.target.closest('button, a, input, select, label, textarea')) return; setActive(i); if ((onOpen || onEdit) && !window.getSelection?.()?.toString()) (onOpen || onEdit)(r); },
     onDoubleClick: (e: any) => { if (!e.target.closest('button, a, input, select') && (onOpen || onEdit)) { window.getSelection?.()?.removeAllRanges(); (onOpen || onEdit)(r); } },
@@ -109,9 +109,9 @@ export function useContextMenu() {
       }
     };
     window.addEventListener('mousedown', off, true); window.addEventListener('keydown', key, true); window.addEventListener('blur', close); window.addEventListener('resize', close);
-    document.querySelector('main.content')?.addEventListener('scroll', close, { passive: true });
+    document.querySelector<any>('main.content')?.addEventListener('scroll', close, { passive: true });
     setTimeout(() => ref.current?.querySelector('button')?.focus(), 0);
-    return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', key, true); window.removeEventListener('blur', close); window.removeEventListener('resize', close); document.querySelector('main.content')?.removeEventListener('scroll', close); };
+    return () => { window.removeEventListener('mousedown', off, true); window.removeEventListener('keydown', key, true); window.removeEventListener('blur', close); window.removeEventListener('resize', close); document.querySelector<any>('main.content')?.removeEventListener('scroll', close); };
   }, [at, close]);
   const open = useCallback((e: any, items: any) => {
     const list = items.filter(Boolean);

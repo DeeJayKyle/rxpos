@@ -5,7 +5,7 @@
 import { deviceSettings, setDevice } from './device.ts';
 
 /** [id, label, group, default key] */
-export const ACTIONS = [
+export const ACTIONS: any[] = [
   ['go:/pos', 'Till (retail)', 'Pages', 'F2'],
   ['go:/pos/wholesale', 'Till (wholesale)', 'Pages', 'F3'],
   ['go:/add-stock', 'Add Stock', 'Pages', 'F4'],

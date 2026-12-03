@@ -26,7 +26,7 @@ export function useInsights() {
     const warn = db.settings.expiryWarnDays || 90;
     // The idle screen faces customers, so never feature prescription-only or controlled medicines.
     const inStock = products.filter(isFeaturable);
-    const lastSold = new Map();
+    const lastSold = new Map<any, any>();
     let oldest = today();
     for (const s of db.sales) {
       if (s.status === 'refunded') continue;
@@ -68,7 +68,7 @@ function useIdle(ms: any, enabled: any) {
   const armRef = useRef(() => {});
   useEffect(() => {
     if (!enabled) { idleRef.current = false; setIdle(false); return; }
-    let t;
+    let t: any;
     const arm = () => {
       clearTimeout(t);
       t = setTimeout(() => { if (document.visibilityState === 'visible' && !document.body.dataset.saleOpen) { idleRef.current = true; setIdle(true); } else arm(); }, ms);
@@ -102,14 +102,14 @@ export function Spotlight() {
   // the medicines the screen may show (customer-safe only), mixed: what the AI picks from
   const candidates = useMemo(() => {
     const lists = [ins.shortExpiry, ins.highMargin, ins.slow, ins.highValue];
-    const items = [], seen = new Set();
+    const items = [], seen = new Set<any>();
     for (let i = 0; i < 10; i++) for (const l of lists) if (l[i] && !seen.has(l[i].p.id)) { seen.add(l[i].p.id); items.push({ ...l[i], id: l[i].p.id }); }
     return items;
   }, [ins]);
   const ai = useIdleAi(candidates, { active: idle });
   const slides = useMemo(() => {
     // the AI's picks for today first (with its wording), then the rest; a health tip after every third medicine
-    const byId = new Map(candidates.map((x) => [x.id, x]));
+    const byId = new Map<any, any>(candidates.map((x) => [x.id, x]));
     const picked = ai.order.map((id: any) => byId.get(id)).filter(Boolean).map((x: any) => ({ ...x, ai: ai.cards.get(x.id) }));
     const items = [...picked, ...candidates.filter((x) => !ai.cards.has(x.id))];
     const start = Math.floor(Date.now() / 864e5) * 3;
@@ -352,7 +352,7 @@ export function WeatherLogger() {
   const [{ data, place }] = useWeather(db.settings);
   useEffect(() => {
     if (!data || features.weather === false) return;
-    const have = new Set(db.tempLogs.map((r: any) => r.id));
+    const have = new Set<any>(db.tempLogs.map((r: any) => r.id));
     const add = sixHourReadings(data).map((r) => ({ id: `wx-${branchId}-${r.time.slice(0, 13)}`, ...r }))
       .filter((r) => !have.has(r.id));
     if (!add.length) return;
@@ -363,7 +363,7 @@ export function WeatherLogger() {
 
 // ---------- hourly reminder, room/fridge readings (06, 12, 18), daily greetings (08, 14, 16) ----------
 const GREET_SLOTS: Record<string, any> = { 8: 'morning', 14: 'afternoon', 16: 'afternoon' };
-let healthAlertCache = null;
+let healthAlertCache: any = null;
 async function whoAlerts(cfg: any) {
   if (healthAlertCache && Date.now() - healthAlertCache.at < 3 * 3600e3) return healthAlertCache.items;
   try {
@@ -391,7 +391,7 @@ export function HourlyReminder() {
   const quietFrom = db.settings.quietFrom, quietTo = db.settings.quietTo;
 
   useEffect(() => {
-    let t;
+    let t: any;
     const arm = () => {
       const now = new Date(), next = new Date(now);
       next.setMinutes(0, 0, 0); next.setHours(now.getHours() + 1);

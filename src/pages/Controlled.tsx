@@ -26,8 +26,8 @@ function Register() {
   const list = useMemo(() => products.filter((p: any) => p.controlled).sort((a: any, b: any) => a.name.localeCompare(b.name)), [products]);
   const [id, setId] = useState(list[0]?.id || '');
   const p = list.find((x: any) => x.id === id);
-  const saleBy = useMemo(() => new Map(db.sales.map((s: any) => [s.number, s])), [db.sales]);
-  const batchName = useMemo(() => new Map(db.batches.map((b: any) => [b.id, b.batch])), [db.batches]);
+  const saleBy = useMemo(() => new Map<any, any>(db.sales.map((s: any) => [s.number, s])), [db.sales]);
+  const batchName = useMemo(() => new Map<any, any>(db.batches.map((b: any) => [b.id, b.batch])), [db.batches]);
   const lines = useMemo(() => {
     let bal = 0;
     return db.movements.filter((m: any) => m.productId === id && (m.branchId || MAIN_BRANCH) === branchId)
@@ -69,9 +69,9 @@ function Recall() {
   const [q, setQ] = useState('');
   const ref = useRef<any>(null);
   const code = q.trim().toLowerCase();
-  const name = useMemo(() => new Map(products.map((p: any) => [p.id, p.name])), [products]);
+  const name = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p.name])), [products]);
   const batches = useMemo(() => (code.length < 2 ? [] : db.batches.filter((b: any) => String(b.batch || '').toLowerCase() === code)), [db.batches, code]);
-  const ids = new Set(batches.map((b: any) => b.id));
+  const ids = new Set<any>(batches.map((b: any) => b.id));
   const sold = useMemo(() => db.sales.filter((s: any) => s.status !== 'refunded').flatMap((s: any) => s.items.flatMap((i: any) => (i.kit ? (i.kit.components || []).flatMap((c: any) => c.alloc || []) : i.alloc || []).filter((a: any) => ids.has(a.batchId)) // a kit's medicines too
     .map((a: any) => ({ s, i, qty: a.qty, phone: db.customers.find((c: any) => c.id === s.customerId)?.phone || s.controlled?.idNo || '' })))), [db.sales, db.customers, code]); // eslint-disable-line react-hooks/exhaustive-deps
   return (

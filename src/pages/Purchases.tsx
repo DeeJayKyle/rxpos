@@ -133,7 +133,7 @@ export function AddStock() {
     if (!x.read || !productId || productId === NEW) return x;
     const f = fillFromLast({ batch: x.batch, expiry: x.expiry, check: x.read.check || [] }, lastBatchOf(db.batches, productId), today());
     if (!f.used.length) return x;
-    const check = [...new Set([...(x.read.check || []), ...f.used])];
+    const check = [...new Set<any>([...(x.read.check || []), ...f.used])];
     return { ...x, batch: f.batch, expiry: f.expiry, read: { ...x.read, check, fromLast: f.used, note: [x.read.note, `${f.used.join(' and ')} from the last delivery: check against the pack`].filter(Boolean).join(' · ') } };
   };
   // What was read off an invoice → Add Stock lines (medicines matched, costs and prices worked out) and a summary
@@ -155,7 +155,9 @@ export function AddStock() {
       // packs or single units? whichever makes the invoice's price nearest the medicine's known cost per unit
       const size = p && cost > 0 && p.cost > 0 ? [1, ...packsOf(p).map((k) => Number(k.size))].reduce((b, z) => (Math.abs(Math.log(cost / z / p.cost)) < Math.abs(Math.log(cost / b / p.cost)) ? z : b), 1) : 0;
       const k = size > 1 ? packsOf(p).find((x) => Number(x.size) === size) : null;
+      // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
       const l = p ? lineFor(p, { ...base, ...(size ? (k ? { recvPack: k.name, recvSize: size } : { recvPack: '', recvSize: 1 }) : {}) }, markup) : { ...blankLine(), ...base, name: it.name || '' };
+      // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
       return it.lineTotal && !it.unitCost ? editLine(l, { total: String(it.lineTotal) }, priceAt(markup)) : editLine(l, { cost: numOrBlank(cost) }, priceAt(markup));
     });
     const summary = { supplier: r.supplier, supplierMatched: !!sup, invoiceNo: r.invoiceNo, total: r.total, linesTotal: r.linesTotal || 0, totalMatches: r.totalMatches !== false,
@@ -212,14 +214,14 @@ export function AddStock() {
   // Pre-filled from a purchase order (Reorder → Receive), else an unfinished delivery left on this device
   const restoredDraft = useRef(false);
   const pendingDraft = useRef<any>(null); // a draft whose medicines haven't arrived yet (the web version downloads afresh after a reload)
-  const [form, setForm] = useState(() => {
+  const [form, setForm] = useState<any>(() => {
     // a saved delivery draft being continued (Purchase History → Drafts → Continue)
     const dr = location.state?.draftId && (db.drafts || []).find((x: any) => x.id === location.state.draftId);
     if (dr) return { ...blank(), ...dr.data, draftId: dr.id, draftStartedAt: dr.startedAt, lines: dr.data.lines?.length ? dr.data.lines.map((l: any) => ({ ...l, key: l.key || uid() })) : [blankLine()] };
     const po = location.state?.po;
     if (po) return { ...blank(), supplierId: po.supplierId || '', poId: po.id, lines: po.items.map((i: any) => { const p = products.find((x: any) => x.id === i.productId); return p ? lineFor(p, { qty: i.qty, recvPack: '', recvSize: 1, ...(i.cost ? { cost: numOrBlank(i.cost), total: numOrBlank(i.cost * i.qty) } : {}) }) : null; }).filter(Boolean) };
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey));
+      const d = JSON.parse(localStorage.getItem(draftKey) as string);
       const known = (l: any) => l.productId === NEW || products.some((p: any) => p.id === l.productId);
       const lines = (d?.lines || []).filter(known);
       // the web version starts empty and downloads the pharmacy: wait until the draft's medicines are there
@@ -265,7 +267,7 @@ export function AddStock() {
   const [focusLine, setFocusLine] = useState<any>(null);
   const [activeLine, setActiveLine] = useState<any>(null); // G1: the line being edited, outlined on the invoice
   const [headOpen, setHeadOpen] = useState<any>(null); // 2: the invoice details folded to one line once a supplier is chosen (null: automatic)
-  const [moreOpen, setMoreOpen] = useState(() => new Set()); // 4: on a phone, the lines whose batch, expiry and price are shown
+  const [moreOpen, setMoreOpen] = useState(() => new Set<any>()); // 4: on a phone, the lines whose batch, expiry and price are shown
   // G2: an order checked by scanning each pack ({ counts, extra }, null until started) and the last scan's message
   const [dcheck, setDcheck] = useState<any>(null);
   const [dmsg, setDmsg] = useState('');
@@ -314,6 +316,7 @@ export function AddStock() {
     setRenaming(null); toast(`Renamed to ${name}`);
   };
   const prices = useMemo(() => supplierPrices(db.purchases), [db.purchases]);
+  // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
   const setLine = (key: any, patch: any) => setForm((f: any) => ({ ...f, lines: f.lines.map((l: any) => (l.key === key ? editLine(l, patch, priceAt(f.markup)) : l)) }));
   const replaceLine = (key: any, line: any) => setForm((f: any) => ({ ...f, lines: f.lines.map((l: any) => (l.key === key ? { ...line, key } : l)) }));
   // the markup only changes the suggested price ("Use …"); no price changes by itself
@@ -325,7 +328,7 @@ export function AddStock() {
   const matches = useMemo(() => (ql ? searchProducts(products, q).slice(0, 12) : []), [ql, products]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hi, setHi] = useState(0); // the highlighted match (↑ ↓, Enter adds it)
   useEffect(() => setHi(0), [ql]);
-  useEffect(() => { document.querySelector('.search-row .picker-list.drop .hi')?.scrollIntoView({ block: 'nearest' }); }, [hi]);
+  useEffect(() => { document.querySelector<any>('.search-row .picker-list.drop .hi')?.scrollIntoView({ block: 'nearest' }); }, [hi]);
   const exactName = ql && products.some((p: any) => p.name.trim().toLowerCase() === ql);
 
   const placeLine = (line: any) => {
@@ -336,7 +339,7 @@ export function AddStock() {
     return empty?.key || line.key;
   };
   // 5: what was done last time with this supplier: the pack this medicine came in, and the markup used
-  const lastFrom = (supplierId: any, productId: any) => {
+  const lastFrom = (supplierId: any, productId?: any) => {
     for (const pu of db.purchases) { // newest first
       if (!supplierId || pu.supplierId !== supplierId) continue;
       const it = productId ? (pu.items || []).find((x: any) => x.productId === productId) : null;
@@ -349,6 +352,7 @@ export function AddStock() {
     // the cost then per pack too (the medicine's cost is per single unit)
     return k && Number(k.size) > 1 && (p.packs || []).some((x: any) => x.name === k.name && Number(x.size) === Number(k.size)) ? { recvPack: k.name, recvSize: Number(k.size), ...(p.cost ? { cost: numOrBlank(p.cost * Number(k.size)) } : {}) } : {};
   };
+  // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
   const pick = (p: any) => placeLine(lineFor(p, habitPack(p), form.markup));
   usePageMenu([
     { label: 'Scan invoice', Icon: ScanText, run: () => setScanOpen(true) },
@@ -365,6 +369,7 @@ export function AddStock() {
   // starts a new medicine with them filled in
   const receivePack = (g: any) => {
     const p = findByGtin(products, g.gtin);
+    // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
     if (p) { placeLine(lineFor(p, { batch: g.batch, expiry: g.expiry }, form.markup)); return p; }
     const key = placeLine({ ...blankLine(), productId: NEW, name: '', barcode: g.gtin, batch: g.batch, expiry: g.expiry });
     setTimeout(() => nameRefs.current[key]?.focus(), 30);
@@ -387,7 +392,9 @@ export function AddStock() {
     const p = products.find((x: any) => x.id === id);
     if (!p) return replaceLine(l.key, { ...l, productId: '' });
     // a scanned line keeps the cost read off the invoice
+    // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
     const next = lineFor(p, withLast({ qty: l.qty, batch: l.batch, expiry: l.expiry, read: l.read }, p.id), form.markup);
+    // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
     replaceLine(l.key, l.read && (l.cost !== '' || l.total !== '') ? editLine(next, l.by === 'total' ? { total: l.total } : { cost: l.cost }, priceFor) : next);
   };
   const discard = () => { setForm(blank()); setScanned(null); setChecked(false); setRestored(false); try { localStorage.removeItem(draftKey); } catch { /* ignore */ } };
@@ -432,7 +439,7 @@ export function AddStock() {
       if (effects.length && !(await ask({ title: 'Not everything matches the scan', message: 'Receive the quantities on the lines as they are? You can still change them first.', effects, confirmText: 'Receive stock' }))) return;
     }
     // new medicines: a name that isn't already in the list (the same new name on two lines is one medicine)
-    const freshIds = new Map();
+    const freshIds = new Map<any, any>();
     for (const l of lines.filter((x: any) => x.productId === NEW)) {
       const name = l.name.trim().replace(/\s+/g, ' ');
       if (name.length < 2) return toast('Type the name of the new medicine', 'warn');
@@ -458,7 +465,7 @@ export function AddStock() {
     // anything worth a second look (the date, the same invoice again, the invoice total, costs, quantities, expiry, price)
     const review = deliveryReview({
       lines: lines.map((l: any) => ({ productId: l.productId === NEW ? null : l.productId, name: nameOf(l), qty: Number(l.qty) * (Number(l.recvSize) || 1), cost: baseCost(l), price: Number(l.price) || 0, expiry: l.expiry })),
-      products: new Map(products.map((p: any) => [p.id, p])), purchases: db.purchases, supplierId: form.supplierId, supplierName: db.suppliers.find((x: any) => x.id === form.supplierId)?.name || '',
+      products: new Map<any, any>(products.map((p: any) => [p.id, p])), purchases: db.purchases, supplierId: form.supplierId, supplierName: db.suppliers.find((x: any) => x.id === form.supplierId)?.name || '',
       invoice: form.invoice, date: form.date || today(), today: today(), total, invoiceTotal: form.invoiceTotal, dateRead: !!form.dateRead,
     }, { money: fmt, date: showDate });
     const n = review.warnings.length;
@@ -480,7 +487,7 @@ export function AddStock() {
     try { await update((d: any) => {
       purchase.number = numberFor(d, 'GRN'); // step 7: counted with the delivery
       if (form.draftId && d.drafts.some((x: any) => x.id === form.draftId)) del(d, 'drafts', form.draftId); // the draft is done: it became this delivery
-      const used = new Set(d.products.map((x: any) => x.barcode).filter(Boolean));
+      const used = new Set<any>(d.products.map((x: any) => x.barcode).filter(Boolean));
       for (const l of lines) {
         if (l.productId !== NEW) continue;
         const id = idOf(l);
@@ -708,7 +715,7 @@ export function AddStock() {
                       })()}
                       {needsCheck(l) && l.productId && <button type="button" className="btn sm ghost line-checked" onClick={() => replaceLine(l.key, { ...l, read: { ...l.read, ok: true } })} title="I compared this line with the invoice">✓ Checked</button>}
                       {l.read?.ok && <small className="muted"> · checked</small>}
-                      {l.productId && <button type="button" className="link-btn small more-toggle" aria-expanded={moreOpen.has(l.key)} onClick={() => setMoreOpen((m) => { const n = new Set(m); n.has(l.key) ? n.delete(l.key) : n.add(l.key); return n; })}>{moreOpen.has(l.key) ? 'Fewer details' : 'Batch, expiry, price…'}</button>}
+                      {l.productId && <button type="button" className="link-btn small more-toggle" aria-expanded={moreOpen.has(l.key)} onClick={() => setMoreOpen((m) => { const n = new Set<any>(m); n.has(l.key) ? n.delete(l.key) : n.add(l.key); return n; })}>{moreOpen.has(l.key) ? 'Fewer details' : 'Batch, expiry, price…'}</button>}
                     </td>
                     ),
                     qty: (
@@ -840,7 +847,7 @@ export default function Purchases() {
   const [q, setQ] = useState('');
   const [pf, setPf] = useState({ from: '', to: '', supplier: '' });
   const payType = (p: any) => { const paid = p.paid ?? p.total; return paid <= 0 ? 'Credit' : (db.banks.find((b: any) => b.id === p.bankId)?.name || 'Cash') + (paid < p.total ? ' + credit' : ''); };
-  const suppliers = [...new Set(db.purchases.map((p: any) => p.supplierName).filter(Boolean))].sort();
+  const suppliers = [...new Set<any>(db.purchases.map((p: any) => p.supplierName).filter(Boolean))].sort();
   const rows = db.purchases.filter((p: any) => (!q || [p.supplierName, p.invoice, p.number, p.notes, p.receivedBy].join(' ').toLowerCase().includes(q.toLowerCase()))
     && (!pf.from || p.date >= pf.from) && (!pf.to || p.date <= pf.to) && (!pf.supplier || p.supplierName === pf.supplier));
   const sorted = useSort(rows, { date: (p: any) => p.date + (p.number || ''), number: (p: any) => p.number || '', supplier: (p: any) => p.supplierName || '', invoice: (p: any) => p.invoice || '', total: (p: any) => p.total, by: (p: any) => p.receivedBy || '', pay: (p: any) => payType(p), items: (p: any) => p.items.length, notes: (p: any) => p.notes || '', unpaid: (p: any) => Math.max(0, (p.total || 0) - (p.paid ?? p.total)) }, 'date', -1, 'purchases');
@@ -873,7 +880,7 @@ export default function Purchases() {
       {tab === 'history' && <div className="card table-wrap" ref={histRef}>
         <table>
           <thead><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
-            invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id]))}<th /></tr></thead>
+            invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th /></tr></thead>
           <tbody>
             {page.rows.map((p: any, i: any) => { const c: Record<string, any> = {
               date: <td key="date">{p.date}</td>, number: <td key="number">{p.number}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
@@ -980,7 +987,7 @@ function PurchaseEditor({ purchase, onClose }: any) {
       const cur = d.purchases.find((x: any) => x.id === purchase.id);
       if (!cur || (cur.updatedAt || '') !== (purchase.updatedAt || '')) { stale = true; return; }
       const items = [];
-      const mv = (productId: any, qty: any, batchId: any, note: any) => move(d, { productId, qty, type: 'Purchase edit', ref: purchase.number, ...(note ? { note } : {}), user: user.name, batchId, branchId: br });
+      const mv = (productId: any, qty: any, batchId: any, note?: any) => move(d, { productId, qty, type: 'Purchase edit', ref: purchase.number, ...(note ? { note } : {}), user: user.name, batchId, branchId: br });
       for (const { o, i, out } of plan()) {
         const old = findBatch(d, o);
         if (out) { if (old) mv(o.productId, -o.qty, old.id, i && !i.removed && Number(i.qty) > 0 ? 'medicine corrected' : 'line removed'); continue; }
@@ -1050,7 +1057,7 @@ function PurchaseEditor({ purchase, onClose }: any) {
                   cost: <td key="cost" data-label="Unit cost" className="num col-cost">{/* worked out from the line total (total ÷ quantity): not typed, as in Add Stock */}
                   {i.removed ? <span className="muted">removed</span> : <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{costOf(i) > 0 ? fmt(costOf(i)) : '—'}</output>}</td>,
                   total: <td key="total" data-label="Line total" className="col-total"><input type="number" min="0" step="any" inputMode="decimal" placeholder="Total amount" className={i.by === 'total' ? 'typed' : ''} value={i.total} disabled={i.removed} onChange={(e) => setItem(i.key, { total: e.target.value })} aria-label="Line total" /></td>,
-                }[k]))}
+                }[k as 'medicine']))}
                 <td className="line-x">{i.removed
                   ? <button type="button" className="btn sm ghost nowrap" onClick={() => setItem(i.key, { removed: false })}><RotateCcw size={13} />Undo</button>
                   : <button type="button" className="icon-btn" title="Remove this line" aria-label="Remove line" onClick={() => (i.orig == null ? setF((x) => ({ ...x, items: x.items.filter((y: any) => y.key !== i.key) })) : setItem(i.key, { removed: true }))}><Trash2 size={15} /></button>}</td>
@@ -1083,7 +1090,7 @@ function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
       const pdfs = files.filter((f: any) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)), photos = files.filter((f: any) => !pdfs.includes(f));
       const next = [...invoices];
       // a PDF is one invoice; photos chosen together are the pages of one invoice (added to the open one, if any)
-      for (const f of pdfs) { const r = await invoicePages(f); next.push({ id: uid(), pages: r.pages, texts: r.texts || [], note: r.total > r.pages.length ? `Only the first ${r.pages.length} of ${r.total} pages will be read.` : '' }); }
+      for (const f of pdfs) { const r: any = await invoicePages(f); next.push({ id: uid(), pages: r.pages, texts: r.texts || [], note: r.total > r.pages.length ? `Only the first ${r.pages.length} of ${r.total} pages will be read.` : '' }); }
       if (photos.length) {
         const pages = []; for (const f of photos) pages.push(...(await invoicePages(f)).pages);
         if (!asNew && next[cur] && !pdfs.length) next[cur] = { ...next[cur], pages: [...next[cur].pages, ...pages] };
@@ -1169,7 +1176,7 @@ function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
 function SupplierPrices({ q }: any) {
   const { db, fmt } = useStore();
   const ref = useRef<any>(null);
-  const names = useMemo(() => new Map(db.products.map((p: any) => [p.id, p.name])), [db.products]);
+  const names = useMemo(() => new Map<any, any>(db.products.map((p: any) => [p.id, p.name])), [db.products]);
   const rows = useMemo(() => [...supplierPrices(db.purchases)].filter(([, list]) => list.length > 1)
     .map(([pid, list]) => ({ pid, name: names.get(pid) || '—', list, gap: list[list.length - 1].cost - list[0].cost, pct: Math.round(((list[list.length - 1].cost - list[0].cost) / list[0].cost) * 100) }))
     .filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))

@@ -74,7 +74,7 @@ export function preparePage(src: any) {
 const readAsDataUrl = (file: Blob) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(new Error('That file could not be opened')); r.readAsDataURL(file); });
 
 /** A chosen file (photo or PDF) → page images ready to read, and for a digital PDF each page's own text (`texts`) */
-export async function invoicePages(file: any) {
+export async function invoicePages(file: any): Promise<any> {
   if (!file) return { pages: [], total: 0 };
   if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) return pdfPages(file);
   if (!/^image\//.test(file.type)) throw new Error('Choose a photo (JPG / PNG) or a PDF of the invoice');

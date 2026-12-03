@@ -11,7 +11,7 @@ import { aiIdleCards, aiIdleImage } from '../cloud.ts';
 
 const CARDS_KEY = 'rxpos-idle-ai';
 const today = () => new Date().toISOString().slice(0, 10);
-const read = () => { try { return JSON.parse(localStorage.getItem(CARDS_KEY)) || null; } catch { return null; } };
+const read = () => { try { return JSON.parse(localStorage.getItem(CARDS_KEY) as string) || null; } catch { return null; } };
 const write = (v: any) => { try { localStorage.setItem(CARDS_KEY, JSON.stringify(v)); } catch { /* storage blocked */ } };
 const memoryImages = new Map(); // the web version keeps nothing on the computer: pictures only for this visit
 

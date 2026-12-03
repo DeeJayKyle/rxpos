@@ -20,7 +20,7 @@ let state = { status: 'current', latest: null, error: '', percent: 0 }; // statu
 const listeners = new Set<any>();
 const set = (patch: any) => { state = { ...state, ...patch }; listeners.forEach((f) => f(state)); };
 export const updateState = () => state;
-export function onUpdate(fn: any) { listeners.add(fn); fn(state); return () => listeners.delete(fn); }
+export function onUpdate(fn: any): () => void { listeners.add(fn); fn(state); return () => listeners.delete(fn); }
 
 let capgo = null, bundleId: null = null;
 // Run fn with the Capgo plugin. Never return the plugin itself from an async function or a .then(): Capacitor's plugin

@@ -61,10 +61,10 @@ export default function POS({ mode = 'retail' }) {
   const printReceiptNow = useReceiptPrinter();
   // Kits (1.10.0, src/kits.ts): sold at the till next to the medicines; their stock is what their components make
   const catalog = useMemo(() => [...kits.filter((k: any) => k.active !== false), ...products], [kits, products]);
-  const prodById = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const prodById = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
   const sellable = (pid: any) => batchesOf(pid).reduce((a: any, b: any) => a + (b.qty > 0 && (!b.expiry || daysUntil(b.expiry) >= 0) ? b.qty : 0), 0);
   /** a kit as it would be sold now, with this sale's swaps */
-  const kitNow = (k: any, swaps: any) => kitView(k, prodById, { stockOf: sellable, swaps });
+  const kitNow = (k: any, swaps?: any) => kitView(k, prodById, { stockOf: sellable, swaps });
   const [swapFor, setSwapFor] = useState<any>(null); // { lineId | kit, from } a kit component being swapped for this sale
   const { pending } = useSyncState();
   const [momo, setMomo] = useState<any>(null);
@@ -84,22 +84,22 @@ export default function POS({ mode = 'retail' }) {
   const [view, setView] = useState('instock'); // '' (all) | 'instock' | 'fav'
   const favKey = `rxpos-pos-favs:${syncCfg.tenant || 'device'}`;
   const multiBranch = db.branches.length > 1 && features.branches !== false; // G4
-  const [favs, setFavs] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem(favKey)) || []); } catch { return new Set(); } });
-  const toggleFav = (id: any) => setFavs((f) => { const n = new Set(f); n.has(id) ? n.delete(id) : n.add(id); try { localStorage.setItem(favKey, JSON.stringify([...n])); } catch { /* storage blocked */ } return n; });
+  const [favs, setFavs] = useState(() => { try { return new Set<any>(JSON.parse(localStorage.getItem(favKey) as string) || []); } catch { return new Set<any>(); } });
+  const toggleFav = (id: any) => setFavs((f) => { const n = new Set<any>(f); n.has(id) ? n.delete(id) : n.add(id); try { localStorage.setItem(favKey, JSON.stringify([...n])); } catch { /* storage blocked */ } return n; });
   const [cart, setCart] = useState<any>([]);
   // training mode (2026-11-18): practise on the real till; a training sale is never saved (no sale, stock, money, audit
   // or sync), only kept on this device as practice
   const [training, setTraining] = useState(() => { try { return sessionStorage.getItem('rxpos-training') === '1'; } catch { return false; } });
   useEffect(() => { try { if (training) sessionStorage.setItem('rxpos-training', '1'); else sessionStorage.removeItem('rxpos-training'); } catch { /* blocked */ } }, [training]);
   const cartNow = useRef(cart); cartNow.current = cart; // the lines as they are now, for Undo
-  const [picked, setPicked] = useState(() => new Set()); // lines ticked on the current sale
-  const togglePick = (id: any) => setPicked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const [picked, setPicked] = useState(() => new Set<any>()); // lines ticked on the current sale
+  const togglePick = (id: any) => setPicked((s) => { const n = new Set<any>(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   // removed at once, with Undo for a few seconds (2026-11-18: undo instead of confirm); the lines go back where they were
   const removeLines = (ids: any, { quiet = false }: Record<string, any> = {}) => {
-    const drop = new Set(ids);
+    const drop = new Set<any>(ids);
     const gone = cartNow.current.map((l: any, i: any) => [i, l]).filter(([, l]: any) => drop.has(l.id));
     if (!gone.length) return;
-    setCart((c: any) => c.filter((l: any) => !drop.has(l.id))); setPicked((s) => new Set([...s].filter((id) => !drop.has(id))));
+    setCart((c: any) => c.filter((l: any) => !drop.has(l.id))); setPicked((s) => new Set<any>([...s].filter((id) => !drop.has(id))));
     if (quiet) return;
     toast(gone.length === 1 ? `Removed ${gone[0][1].name}` : `Removed ${gone.length} items`, 'info', { action: { label: 'Undo', run: () => setCart((c: any) => {
       const out = c.filter((l: any) => !drop.has(l.id));
@@ -107,9 +107,9 @@ export default function POS({ mode = 'retail' }) {
       return out;
     }) } });
   };
-  useEffect(() => { if (!cart.length && picked.size) setPicked(new Set()); }, [cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!cart.length && picked.size) setPicked(new Set<any>()); }, [cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const [customerId, setCustomerId] = useState('walk-in');
-  const [discount, setDiscount] = useState(0);
+  const [discount, setDiscount] = useState<any>(0);
   // 2026-11-29 (src/loyalty.ts): points the client spends on this sale, and a voucher taken off it
   const [usePts, setUsePts] = useState(0);
   const [voucher, setVoucher] = useState<any>(null);
@@ -217,7 +217,7 @@ export default function POS({ mode = 'retail' }) {
   useEffect(() => {
     if (location.state?.proforma) return;
     try {
-      const saved = JSON.parse(localStorage.getItem(holdKey));
+      const saved = JSON.parse(localStorage.getItem(holdKey) as string);
       // sales held on this device before 1.7 (or held in this tab and not yet sent when it reloaded) become drafts
       if (saved?.held?.length) changeHeld([], saved.held).then(() => localStorage.setItem(holdKey, JSON.stringify({ current: saved.current || null })), () => {});
       const resume = location.state?.resumeDraft && (db.drafts || []).find((x: any) => x.id === location.state.resumeDraft);
@@ -252,9 +252,9 @@ export default function POS({ mode = 'retail' }) {
     setDiscount(pf.discount || 0);
   }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const categories = useMemo(() => [...new Set(products.map((p: any) => p.category).filter(Boolean))].sort().slice(0, 14), [products]);
+  const categories = useMemo(() => [...new Set<any>(products.map((p: any) => p.category).filter(Boolean))].sort().slice(0, 14), [products]);
   // one folded search string per medicine, rebuilt only when the medicine list changes (src/search.ts)
-  const keys = useMemo(() => new Map(catalog.map((p) => [p.id, searchKey(p)])), [catalog]);
+  const keys = useMemo(() => new Map<any, any>(catalog.map((p) => [p.id, searchKey(p)])), [catalog]);
   // the search box shows each key at once; the matching medicines follow a moment later without holding up typing
   const dq = useDeferredValue(q);
   const resultsFor = (query: any) => {
@@ -432,7 +432,7 @@ export default function POS({ mode = 'retail' }) {
   const setQty = (id: any, qty: any) => setCart((c: any) => c.map((l: any) => (l.id === id ? { ...l, qty: Math.max(1, Math.min(Number(qty) || 1, l.max)) } : l)));
   // Packs (strip, box…): stock and line.qty stay in the medicine's smallest unit; a pack line counts whole packs
   // each medicine's packs, looked up by id (a search through every medicine per tile made the grid slow)
-  const packsById = useMemo(() => { const m = new Map(); for (const p of products) if (p.packs?.length) m.set(p.id, p.packs.filter((k: any) => k.name && Number(k.size) > 1)); return m; }, [products]);
+  const packsById = useMemo(() => { const m = new Map<any, any>(); for (const p of products) if (p.packs?.length) m.set(p.id, p.packs.filter((k: any) => k.name && Number(k.size) > 1)); return m; }, [products]);
   const packsOf = (id: any) => packsById.get(id) || NO_PACKS;
   const looseOf = (id: any) => { const p = products.find((x: any) => x.id === id); return !p || !packsOf(id).length || soldLoose(p); }; // single units offered?
   const stepOf = (l: any) => l.pack?.size || 1;
@@ -463,7 +463,7 @@ export default function POS({ mode = 'retail' }) {
   const rew = applyRewards({ amount: subtotal - disc, points: Math.min(usePts, ptsBalance), voucher, cfg: loyalty, decimals: money });
   // VAT per item (src/tax.ts): the rewards are shared over the lines with the discount
   const vat = useMemo(() => {
-    const byId = new Map(products.map((p: any) => [p.id, p]));
+    const byId = new Map<any, any>(products.map((p: any) => [p.id, p]));
     return saleTax(cart.map((l: any) => ({ ...l, taxCategory: categoryOf(byId.get(l.id), db.settings) })), { discount: disc + rew.total, standardRate: db.settings.taxRate, decimals: money });
   }, [cart, products, disc, rew.total, db.settings, money]);
   const tax = vat.tax;
@@ -480,17 +480,17 @@ export default function POS({ mode = 'retail' }) {
   const askVoucher = async () => {
     const code = await askText({ title: 'Voucher', message: 'Type or scan the voucher code.', confirmText: 'Use voucher', minLength: 3 });
     if (!code) return;
-    const r = checkVoucher(db.vouchers || [], code, today());
+    const r: any = checkVoucher(db.vouchers || [], code, today());
     if (!r.ok) return toast(r.error, 'error');
     if (r.voucher.customerId && r.voucher.customerId !== customerId) return toast(`Voucher ${r.voucher.code} is for ${db.customers.find((c: any) => c.id === r.voucher.customerId)?.name || 'another client'}: choose that client first`, 'warn');
     setVoucher(r.voucher);
     toast(`Voucher ${r.voucher.code}: ${fmt(Math.min(Number(r.voucher.value) || 0, subtotal - disc))} off`, 'success');
   };
   const change = (Number(tendered) || 0) - due;
-  const settled = ptype === 'split' ? settleSplit(parts.map((p: any) => ({ ...p, type: typeOf(p.method), bankId: bankOf(typeOf(p.method)) })), due, money, fmt) : null;
+  const settled: any = ptype === 'split' ? settleSplit(parts.map((p: any) => ({ ...p, type: typeOf(p.method), bankId: bankOf(typeOf(p.method)) })), due, money, fmt) : null;
   const partsGiven = parts.reduce((a: any, p: any) => a + (Number(p.amount) || 0), 0);
   // the customer display (a second window facing the client): the sale as it is now, sent over a BroadcastChannel
-  const displayRef = useRef({ ch: null, last: null });
+  const displayRef = useRef<any>({ ch: null, last: null });
   useEffect(() => {
     let ch = null;
     const box = displayRef.current;
@@ -526,7 +526,7 @@ export default function POS({ mode = 'retail' }) {
     cdRef.current = null; rxRef.current = null; safetyRef.current = null; recoverRef.current = null;
     // stock may have moved while the sale was on hold: each line's limit is today's stock
     setCart((x.cart || []).map((l: any) => { const p = catalog.find((y) => y.id === l.id); return p ? { ...l, max: p.stock, qty: Math.min(l.qty, Math.max(1, p.stock)) } : l; })); setCustomerId(x.customerId || 'walk-in'); setDiscount(x.discount || 0);
-    setPayment(methods.some((m: any) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? x.payment : methods[0]?.name || 'Cash'); setTendered(x.tendered || ''); setPicked(new Set()); setCursor(-1);
+    setPayment(methods.some((m: any) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? x.payment : methods[0]?.name || 'Cash'); setTendered(x.tendered || ''); setPicked(new Set<any>()); setCursor(-1);
     setParts(x.payment === SPLIT && Array.isArray(x.parts) ? x.parts.filter((p: any) => methods.some((m: any) => m.name === p.method)) : []);
     setInsKey(x.insKey || ''); setMemberNo(x.memberNo || '');
     setUsePts(0); setVoucher(null); // points and vouchers are taken when the sale is charged, never held
@@ -612,9 +612,9 @@ export default function POS({ mode = 'retail' }) {
   const [omni, setOmni] = useState(false);
   // a line that was just added or changed pulses briefly
   const [pulse, setPulse] = useState<any>({});
-  const lastCart = useRef(new Map());
+  const lastCart = useRef(new Map<any, any>());
   useEffect(() => {
-    const before = lastCart.current, now2 = new Map(cart.map((l: any) => [l.id, `${l.qty}|${l.price}|${l.pack?.name || ''}`]));
+    const before = lastCart.current, now2 = new Map<any, any>(cart.map((l: any) => [l.id, `${l.qty}|${l.price}|${l.pack?.name || ''}`]));
     const changed = [...now2].filter(([id, v]) => before.get(id) !== v).map(([id]) => id);
     lastCart.current = now2;
     if (!changed.length) return undefined; // (only Advanced UI and the Midnight Pro theme show the pulse)
@@ -650,8 +650,8 @@ export default function POS({ mode = 'retail' }) {
 
   /** a kit line's medicines and the other lines together must be in stock: the first one short, in words ('' = fine) */
   const basketShort = () => {
-    const kitIds = new Set(cart.filter((l: any) => l.kit).flatMap((l: any) => l.kit.components.map((c: any) => c.productId)));
-    const expiredOk = new Set(cart.filter((l: any) => !l.kit && l.allowExpired).map((l: any) => l.id));
+    const kitIds = new Set<any>(cart.filter((l: any) => l.kit).flatMap((l: any) => l.kit.components.map((c: any) => c.productId)));
+    const expiredOk = new Set<any>(cart.filter((l: any) => !l.kit && l.allowExpired).map((l: any) => l.id));
     for (const [pid, need] of basketDemand(cart)) {
       if (!kitIds.has(pid) || expiredOk.has(pid)) continue;
       const have = sellable(pid);
@@ -731,14 +731,14 @@ export default function POS({ mode = 'retail' }) {
     setTimeout(tick, 350);
   };
   // Returns true once the sale is saved, false when it was not (the basket is then kept)
-  const finalize = async (extra: Record<string, any> = {}) => {
+  const finalize = async (extra: Record<string, any> = {}): Promise<any> => {
     if (saving.current) return false;
     const credit = ptype === 'credit';
     const paid = ptype === 'split' ? settled.paid : credit ? Math.min(Number(tendered) || 0, due) : due;
     // Split each line across batches, earliest expiry first. What one line takes from a batch is not offered to the next
     // (a kit and a plain line, or two kits, may share a medicine).
-    const used = new Map();
-    const take = (pid: any, qty: any, opts: any, prefer: any) => {
+    const used = new Map<any, any>();
+    const take = (pid: any, qty: any, opts: any, prefer?: any) => {
       const list = preferFirst(batchesOf(pid), prefer).map((b) => ({ ...b, qty: b.qty - (used.get(b.id) || 0) }));
       const alloc = allocate(list, qty, opts).map(({ batchId, qty: q, batch, expiry }) => ({ batchId, qty: q, batch, expiry }));
       for (const a of alloc) if (a.batchId) used.set(a.batchId, (used.get(a.batchId) || 0) + a.qty);
@@ -759,7 +759,7 @@ export default function POS({ mode = 'retail' }) {
       items, subtotal, discount: disc, tax, taxRate: Number(db.settings.taxRate) || 0, taxBreakdown: vat.breakdown, total, payment, paid,
       tendered: ptype === 'cash' ? Number(tendered) || due : ptype === 'split' ? settled.tendered : paid,
       // a split sale: each part into its own account (src/tenders.ts); the sale's own account is its first part's
-      ...(ptype === 'split' ? { payments: settled.payments, bankId: settled.payments.find((p) => p.bankId)?.bankId || CASH }
+      ...(ptype === 'split' ? { payments: settled.payments, bankId: settled.payments.find((p: any) => p.bankId)?.bankId || CASH }
         : { bankId: ptype === 'cash' || credit ? CASH : db.settings.nonCashBankId || CASH }),
       customerId, customerName: customer?.name || 'Walk-in Customer', cashier: user.name, status: 'completed', ...(location.state?.proforma?.id ? { proformaId: location.state.proforma.id } : {}), ...(cart.some(isCd) && cdRef.current ? { controlled: cdRef.current } : {}), ...(cart.some((l: any) => l.allowExpired) ? { expiredOverride: true } : {}),
       ...(split ? { insurance: { insurerId: insured.insurer.id, insurer: insured.insurer.name, schemeId: insured.scheme.id, scheme: insured.scheme.name, memberNo: memberNo.trim(), share: split.insurer } } : {}), ...extra,
@@ -833,7 +833,7 @@ export default function POS({ mode = 'retail' }) {
   const [unrecOpen, setUnrecOpen] = useState(false);
   const recoverRef = useRef<any>(null); // the received payment the loaded basket is being recorded against
   const linksKey = `rxpos-pay-links:${syncCfg.tenant || 'device'}`;
-  const queuedLinks = () => { try { return JSON.parse(localStorage.getItem(linksKey)) || []; } catch { return []; } };
+  const queuedLinks = () => { try { return JSON.parse(localStorage.getItem(linksKey) as string) || []; } catch { return []; } };
   const saveLinks = (list: any) => { try { localStorage.setItem(linksKey, JSON.stringify(list.slice(-50))); } catch { /* storage blocked */ } };
   /** Tell the cloud which sale records a payment; kept on this device and sent again if the cloud can't be reached */
   const linkPayment = (l: any) => payLink(syncCfg, l).catch((e) => {
@@ -989,7 +989,7 @@ export default function POS({ mode = 'retail' }) {
   useEffect(() => {
     if (!useAdvancedLayout) return undefined;
     const onK = (e: any) => {
-      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || document.querySelector('.modal-bg')) return;
+      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || document.querySelector<any>('.modal-bg')) return;
       e.preventDefault(); e.stopImmediatePropagation(); setOmni(true);
     };
     window.addEventListener('keydown', onK, true);
@@ -1172,10 +1172,10 @@ export default function POS({ mode = 'retail' }) {
           <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} /></h3>
           {cart.length > 0 && (
             <div className="row gap cart-tools">
-              {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set(cart.map((l: any) => l.id)) : new Set())} /><span>All</span></label>}
+              {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set<any>(cart.map((l: any) => l.id)) : new Set<any>())} /><span>All</span></label>}
               {picked.size > 0
                 ? <button className="btn sm danger" onClick={() => removeLines([...picked])}><Trash2 size={14} />Remove {picked.size === 1 ? 'item' : `${picked.size} items`}</button>
-                : <button className="btn sm ghost" onClick={() => { const was = cart; setCart([]); setPicked(new Set()); toast(`Sale cleared · ${was.length} line${was.length === 1 ? '' : 's'}`, 'info', { action: { label: 'Undo', run: () => setCart(was) } }); }}><Trash2 size={14} />Clear all</button>}
+                : <button className="btn sm ghost" onClick={() => { const was = cart; setCart([]); setPicked(new Set<any>()); toast(`Sale cleared · ${was.length} line${was.length === 1 ? '' : 's'}`, 'info', { action: { label: 'Undo', run: () => setCart(was) } }); }}><Trash2 size={14} />Clear all</button>}
             </div>
           )}
         </div>
@@ -1428,7 +1428,7 @@ export default function POS({ mode = 'retail' }) {
         const k = swapFor.kit || kits.find((x: any) => x.id === swapFor.lineId);
         const from = prodById.get(swapFor.from);
         const g = genericKey(from?.generic || from?.name || '');
-        const used = new Set((k ? kitNow(k).components : []).map((c: any) => c.productId));
+        const used = new Set<any>((k ? kitNow(k).components : []).map((c: any) => c.productId));
         const alike = products.filter((x: any) => x.id !== swapFor.from && !used.has(x.id) && sellable(x.id) > 0);
         const same = g ? alike.filter((x: any) => genericKey(x.generic || x.name) === g) : [];
         // then medicines sharing a word of its name (Blood Lancets → Safety Lancets), most words in common first

@@ -156,7 +156,7 @@ export default function Shifts() {
       {can('day.close') && <DayClose />}
       {isOwner && missing.length > 0 && (
         <div className="notice info-notice row between gap wrap" data-testid="shift-backfill">
-          <span>{missing.reduce((a, g) => a + g.sales, 0)} past sale{missing.length === 1 && missing[0].sales === 1 ? ' was' : 's were'} made outside any shift ({missing.length} day{missing.length === 1 ? '' : 's'} of work by {new Set(missing.map((g) => g.user)).size} {new Set(missing.map((g) => g.user)).size === 1 ? 'person' : 'people'}). Nothing changes until you approve.</span>
+          <span>{missing.reduce((a, g) => a + g.sales, 0)} past sale{missing.length === 1 && missing[0].sales === 1 ? ' was' : 's were'} made outside any shift ({missing.length} day{missing.length === 1 ? '' : 's'} of work by {new Set<any>(missing.map((g) => g.user)).size} {new Set<any>(missing.map((g) => g.user)).size === 1 ? 'person' : 'people'}). Nothing changes until you approve.</span>
           <button type="button" className="btn sm" onClick={() => setBackfill(missing)}>Review and turn into shifts</button>
         </div>
       )}
@@ -271,7 +271,7 @@ export default function Shifts() {
 function DayClose() {
   const { db, update, user, fmt, branchId } = useStore();
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - i); return dayOf(d.toISOString()); });
-  const closes = new Map((db.dayCloses || []).filter((c: any) => (c.branchId || MAIN_BRANCH) === branchId).map((c: any) => [c.day, c]));
+  const closes = new Map<any, any>((db.dayCloses || []).filter((c: any) => (c.branchId || MAIN_BRANCH) === branchId).map((c: any) => [c.day, c]));
   const close = async (day: any) => {
     const snap = daySnapshot(db, branchId, day, dayOf);
     if (!(await ask({ title: `Close ${day}?`, message: `${snap.sales} sale${snap.sales === 1 ? '' : 's'}, ${fmt(snap.total)}${snap.expenses ? `, expenses ${fmt(snap.expenses)}` : ''}. Cash in the drawers on top of the floats: ${fmt(snap.cash.net)} (cash sales ${fmt(snap.cash.sales)}${snap.cash.refunds + snap.cash.returns ? `, refunds ${fmt(snap.cash.refunds + snap.cash.returns)}` : ''}${snap.cash.debts ? `, debts paid ${fmt(snap.cash.debts)}` : ''}${snap.cash.paidIn ? `, paid in ${fmt(snap.cash.paidIn)}` : ''}${snap.cash.paidOut + snap.cash.spent ? `, paid out ${fmt(snap.cash.paidOut + snap.cash.spent)}` : ''}). After closing, this day's sales, expenses, payments and stock can't be changed on any device. Anything recorded for it later is shown to the owner.`, confirmText: 'Close the day' }))) return;

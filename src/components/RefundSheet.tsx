@@ -53,7 +53,7 @@ export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, bat
   const [take, setTake] = useState(() => Object.fromEntries(open.map((x: any) => [x.line, x.left / x.step])));
   const picks = open.map((x: any) => ({ line: x.line, qty: (Number(take[x.line]) || 0) * x.step })).filter((p: any) => p.qty > 0);
   // a sale with no lines left to pick (an old record without items) is refunded whole, as before
-  const plan = !returns.length && !open.length ? { ok: true, full: true, items: [], tenders: [], total: num(sale.total), ...refundMoney(sale) } : planReturn(sale, returns, picks, decimals);
+  const plan: any = !returns.length && !open.length ? { ok: true, full: true, items: [], tenders: [], total: num(sale.total), ...refundMoney(sale) } : planReturn(sale, returns, picks, decimals);
   const whole = !returns.length && plan.ok && plan.full; // everything, and nothing returned before: the whole sale is refunded
   const batchNo = (id: any) => (id ? batches.find((b: any) => b.id === id)?.batch || 'batch' : 'no batch');
   const { back, insurer, unpaid } = plan.ok ? plan : { back: 0, insurer: 0, unpaid: 0 };
@@ -75,7 +75,7 @@ export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, bat
     } finally { setBusy(false); }
   };
   const unitWord = (x: any) => (x.item.kit ? 'kit' : x.item.pack ? String(x.item.pack.name).toLowerCase() : '');
-  const planned = new Map(plan.ok ? plan.items.map((i: any) => [i.line, i]) : []);
+  const planned = new Map<any, any>(plan.ok ? plan.items.map((i: any) => [i.line, i]) : []);
   return (
     <Modal title={`Refund ${sale.number}`} onClose={onCancel} wide>
       <form className="stack refund-sheet" onSubmit={go}>

@@ -71,9 +71,17 @@ declare global {
   interface Window {
     Capacitor?: { isNativePlatform?: () => boolean; [k: string]: unknown };
     rxposShell?: any; // electron/preload.cjs: protect, unprotect, printRaw, check, … (each returns a promise)
+    google?: any; // Google sign-in script (the owner console)
+    webkitAudioContext?: typeof AudioContext; // older Safari
+    BarcodeDetector?: any; // the camera barcode reader (not in every browser)
   }
   // Build facts, set by vite.config.js (define)
   const __RXPOS_BUILD__: number;
   const __RXPOS_LABEL__: string;
   const __RXPOS_VERSION__: string;
+}
+
+// CSS custom properties in style={{ '--accent': … }} (the screens set their own variables)
+declare module 'react' {
+  interface CSSProperties { [variable: `--${string}`]: string | number | undefined }
 }

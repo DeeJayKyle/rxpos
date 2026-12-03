@@ -93,7 +93,7 @@ export default function Users() {
         <div><h1>Users & Roles</h1><div className="sub">Each person signs in with their own account. Roles decide what they can see and do.</div></div>
         {tab === 'users'
           ? <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', email: '', username: '', phone: '', whatsapp: '', role: 'cashier', branchId, password: '' })}><UserPlus size={16} />Add user</button>
-          : rolesAdmin && <button className="btn primary" onClick={() => setRoleEdit({ _new: true, name: '', permissions: new Set(['pos.sell', 'sales.view', 'shifts', 'customers', 'chat']) })}><Plus size={16} />New role</button>}
+          : rolesAdmin && <button className="btn primary" onClick={() => setRoleEdit({ _new: true, name: '', permissions: new Set<any>(['pos.sell', 'sales.view', 'shifts', 'customers', 'chat']) })}><Plus size={16} />New role</button>}
       </div>
       <Tabs tabs={[['users', `Users (${db.users.length})`], ['roles', `Roles & permissions (${allRoles.length})`]]} value={tab} onChange={setTab} />
 
@@ -121,7 +121,7 @@ export default function Users() {
 
       {tab === 'roles' && (
         <div className="branch-grid">
-          {allRoles.map((r) => (
+          {allRoles.map((r: any) => (
             <div key={r.id} className="card branch-card">
               <div className="row between"><h3><ShieldCheck size={18} />{r.name}</h3>{r.builtIn && <span className="badge">built-in</span>}</div>
               <p className="muted small">{r.id === 'admin' ? 'Everything, always.' : `${r.permissions.length} permissions${r.maxDiscount != null && r.maxDiscount !== '' ? ` · discounts up to ${r.maxDiscount}%` : ''}`} · {db.users.filter((u: any) => u.role === r.id).length} user(s)</p>
@@ -130,8 +130,8 @@ export default function Users() {
               )}
               {!rolesAdmin && <p className="muted small">Only an administrator changes roles.</p>}
               {rolesAdmin && <div className="row gap">
-                {r.id !== 'admin' && <button className="btn sm ghost" onClick={() => setRoleEdit({ ...r, permissions: new Set(r.permissions) })}>Edit permissions</button>}
-                <button className="btn sm ghost" title="Copy as a new role" onClick={() => setRoleEdit({ _new: true, name: r.name + ' (copy)', permissions: new Set(r.permissions) })}><Copy size={14} /></button>
+                {r.id !== 'admin' && <button className="btn sm ghost" onClick={() => setRoleEdit({ ...r, permissions: new Set<any>(r.permissions) })}>Edit permissions</button>}
+                <button className="btn sm ghost" title="Copy as a new role" onClick={() => setRoleEdit({ _new: true, name: r.name + ' (copy)', permissions: new Set<any>(r.permissions) })}><Copy size={14} /></button>
                 {!r.builtIn && <button className="btn sm danger" onClick={() => deleteRole(r)}><Trash2 size={14} /></button>}
                 {r.builtIn && r.id !== 'admin' && db.roles.some((x: any) => x.id === r.id) && (
                   <button className="btn sm ghost" onClick={() => resetRole(r)}>Reset to default</button>
@@ -174,10 +174,10 @@ export default function Users() {
               {PERMISSIONS.map(([group, list]) => (
                 <div key={group} className="perm-group">
                   <div className="row between"><strong>{group}</strong>
-                    <button type="button" className="btn sm ghost" onClick={() => { const all = list.every(([k]) => roleEdit.permissions.has(k)); const s = new Set(roleEdit.permissions); list.forEach(([k]) => (all ? s.delete(k) : s.add(k))); setRoleEdit({ ...roleEdit, permissions: s }); }}>{list.every(([k]) => roleEdit.permissions.has(k)) ? 'None' : 'All'}</button>
+                    <button type="button" className="btn sm ghost" onClick={() => { const all = list.every(([k]) => roleEdit.permissions.has(k)); const s = new Set<any>(roleEdit.permissions); list.forEach(([k]) => (all ? s.delete(k) : s.add(k))); setRoleEdit({ ...roleEdit, permissions: s }); }}>{list.every(([k]) => roleEdit.permissions.has(k)) ? 'None' : 'All'}</button>
                   </div>
                   {list.map(([k, label]) => (
-                    <label key={k} className="field check"><input type="checkbox" checked={roleEdit.permissions.has(k)} onChange={(e) => { const s = new Set(roleEdit.permissions); e.target.checked ? s.add(k) : s.delete(k); setRoleEdit({ ...roleEdit, permissions: s }); }} /><span>{label}</span></label>
+                    <label key={k} className="field check"><input type="checkbox" checked={roleEdit.permissions.has(k)} onChange={(e) => { const s = new Set<any>(roleEdit.permissions); e.target.checked ? s.add(k) : s.delete(k); setRoleEdit({ ...roleEdit, permissions: s }); }} /><span>{label}</span></label>
                   ))}
                 </div>
               ))}

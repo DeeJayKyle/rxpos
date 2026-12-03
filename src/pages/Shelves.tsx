@@ -20,7 +20,7 @@ export default function Shelves() {
   const [q, setQ] = useState('');
   const [shelf, setShelf] = useState('');
   const [all, setAll] = useState(false);
-  const [picked, setPicked] = useState(() => new Set());
+  const [picked, setPicked] = useState(() => new Set<any>());
   const [folded, toggleFold] = useFolded();
   const [order, setOrder] = useMedicineOrder();
   const [ask, setAsk] = useState<any>(null); // { ps, what }
@@ -29,7 +29,7 @@ export default function Shelves() {
 
   // the pharmacy's own medicines and any with stock (the standard catalogue's 9,000+ others only when asked)
   const mine = useMemo(() => products.filter((p: any) => all || !isUntouchedBase(p) || p.stock > 0 || shelfOf(p)), [products, all]);
-  const shelves = useMemo(() => { const m = new Map(); for (const p of mine) { const s = shelfOf(p); if (s) m.set(s, (m.get(s) || 0) + 1); } return m; }, [mine]);
+  const shelves = useMemo(() => { const m = new Map<any, any>(); for (const p of mine) { const s = shelfOf(p); if (s) m.set(s, (m.get(s) || 0) + 1); } return m; }, [mine]);
   const names = [...shelves.keys()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   const unshelved = mine.filter((p: any) => !shelfOf(p)).length;
   let list = q.trim() ? searchProducts(mine, q) : mine;
@@ -42,14 +42,14 @@ export default function Shelves() {
   const save = async (ps: any, to: any, what = '') => {
     const s = to.trim();
     const change = ps.filter((p: any) => shelfOf(p) !== s);
-    if (!change.length) { setPicked(new Set()); return; }
+    if (!change.length) { setPicked(new Set<any>()); return; }
     await update((d: any) => {
-      const byId = new Map(d.products.map((x: any) => [x.id, x]));
+      const byId = new Map<any, any>(d.products.map((x: any) => [x.id, x]));
       putMany(d, 'products', change.map((p: any) => ({ ...(byId.get(p.id) || p), shelf: s })));
       const who = what || (change.length <= 5 ? change.map((p: any) => p.name).join(', ') : `${change.length} medicines`);
       audit(d, user, 'Shelf assigned', s ? `${who} → shelf ${s}` : `${who}: taken off their shelf`, branchId);
     });
-    setPicked(new Set());
+    setPicked(new Set<any>());
     toast(s ? `${change.length} put on shelf ${s}` : `${change.length} taken off their shelf`);
   };
   const exportList = () => downloadFile('shelves.csv', toCSV(groupMedicines(list, 'shelf').flatMap(([g, ps]) => ps.map((p: any) => ({ shelf: g, medicine: p.name, generic: p.generic || '', form: p.form || '', class: drugClassOf(p).cls, inStock: p.stock })))), 'text/csv');
@@ -77,7 +77,7 @@ export default function Shelves() {
           <strong>{tickedList.length} ticked</strong>
           <button className="btn sm primary" onClick={() => { setName(''); setAsk({ ps: tickedList }); }}><Archive size={14} />Put on a shelf…</button>
           <button className="btn sm" onClick={() => save(tickedList, '')}>Take off the shelf</button>
-          <button className="btn sm ghost" onClick={() => setPicked(new Set())}>Untick all</button>
+          <button className="btn sm ghost" onClick={() => setPicked(new Set<any>())}>Untick all</button>
         </div>
       ) : <p className="muted small">Tick medicines, or use the shelf button on a group, to put them on a shelf.</p>)}
       <div className="card table-wrap">
@@ -87,7 +87,7 @@ export default function Shelves() {
             {rows.map((r: any) => r.heading !== undefined ? (
               <GroupHeadingRow key={'g:' + r.heading} row={r} colSpan={edit ? 5 : 4} onToggle={() => toggleFold(r.heading)}>
                 {edit && <span className="row gap">
-                  <button type="button" className="btn sm ghost" title={`Tick all in ${r.heading}`} onClick={() => setPicked((s) => new Set([...s, ...r.members.map((p: any) => p.id)]))}><CheckCheck size={14} />Tick all</button>
+                  <button type="button" className="btn sm ghost" title={`Tick all in ${r.heading}`} onClick={() => setPicked((s) => new Set<any>([...s, ...r.members.map((p: any) => p.id)]))}><CheckCheck size={14} />Tick all</button>
                   {by !== 'shelf' && <button type="button" className="btn sm" title={`Put all of ${r.heading} on a shelf`} onClick={() => { setName(''); setAsk({ ps: r.members, what: r.heading }); }}><Archive size={14} />Shelf all</button>}
                 </span>}
               </GroupHeadingRow>
@@ -95,7 +95,7 @@ export default function Shelves() {
               const p = r.p, c = drugClassOf(p), sh = shelfOf(p);
               return (
                 <tr key={p.id} className={picked.has(p.id) ? 'row-ticked' : ''}>
-                  {edit && <td className="tick"><input type="checkbox" aria-label={`Tick ${p.name}`} checked={picked.has(p.id)} onChange={(e) => setPicked((s) => { const n = new Set(s); e.target.checked ? n.add(p.id) : n.delete(p.id); return n; })} /></td>}
+                  {edit && <td className="tick"><input type="checkbox" aria-label={`Tick ${p.name}`} checked={picked.has(p.id)} onChange={(e) => setPicked((s) => { const n = new Set<any>(s); e.target.checked ? n.add(p.id) : n.delete(p.id); return n; })} /></td>}
                   <td>{p.name}</td>
                   <td className="muted">{[p.form, c.cls !== UNCLASSIFIED && c.cls, c.area].filter(Boolean).join(' · ')}</td>
                   <td>{sh ? <span className="badge"><Archive size={11} /> {sh}</span> : <span className="muted">—</span>}</td>

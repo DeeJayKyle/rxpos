@@ -20,12 +20,12 @@ export function useDateFormat() {
  */
 export function DateInput({ value, onChange, min, max, monthYear = false, ...rest }: any) {
   const fmt = useDateFormat();
-  const [text, setText] = useState(formatDate(value, fmt));
+  const [text, setText] = useState<any>(formatDate(value, fmt));
   const [bad, setBad] = useState(false);
   const pickerRef = useRef<any>(null);
   useEffect(() => { setText(formatDate(value, fmt)); setBad(false); }, [value, fmt]);
   // an expiry (monthYear) is read whatever its format: 06/2028, JUN 2028, 30/06/2028, 062028… (dateformat.js parseExpiry)
-  const read = (t: any) => (monthYear ? parseExpiry(t, fmt) : parseDate(t, fmt));
+  const read = (t: any): any => (monthYear ? parseExpiry(t, fmt) : parseDate(t, fmt));
   const commit = () => {
     const iso = read(text);
     if (iso === null || (iso && ((min && iso < min) || (max && iso > max)))) { setBad(true); return; }
@@ -78,7 +78,7 @@ export function MedicinePicker({ products, value, onPick, placeholder = 'Search 
     for (const p of found) ((p.stock > 0 || p.totalStock > 0) ? inStock : rest).push(p);
     return [...inStock, ...rest].slice(0, 60);
   }, [open, q, products, az]);
-  const rows = [...list.map((p) => ({ p })), ...(onNew ? [{ add: true }] : [])];
+  const rows: any[] = [...list.map((p) => ({ p })), ...(onNew ? [{ add: true }] : [])];
   useEffect(() => setHi(0), [q]);
   // drops down from the line's own box; where there's more room above (a line near the bottom of a phone's screen),
   // it opens upwards instead, and it is never wider or taller than the screen

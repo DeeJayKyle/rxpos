@@ -10,7 +10,7 @@ export const seesAllDrafts = (user: any) => !!user && user.role !== 'cashier';
 
 export const isMine = (d: any, user: any) => !!user && d.userId === user.id;
 export const ageHours = (d: any, at = Date.now()) => (at - Date.parse(d.startedAt || d.updatedAt || 0)) / 36e5;
-export const isOld = (d: any, at: number | undefined) => ageHours(d, at) >= (OLD_DRAFT_HOURS[d.kind] || 24);
+export const isOld = (d: any, at?: number | undefined) => ageHours(d, at) >= (OLD_DRAFT_HOURS[d.kind] || 24);
 export function ageText(d: any, at = Date.now()) {
   const m = Math.max(0, Math.round((at - Date.parse(d.startedAt || d.updatedAt || 0)) / 6e4));
   if (m < 1) return 'just now';

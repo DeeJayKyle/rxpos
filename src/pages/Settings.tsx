@@ -22,7 +22,7 @@ import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.ts';
 export default function Settings() {
   const { syncStatus } = useSyncState();
   const { db, update, saveSettings, user, syncCfg, syncNow, branchId, setBranchId, can, features, sharedSettings, pharmacyOverrides, resetPharmacyOverrides } = useStore();
-  const location = useLocation();
+  const location: any = useLocation();
   const navigate = useNavigate();
   const wide = () => typeof innerWidth === 'number' && innerWidth >= 900;
   // phones open on the list of settings; a PC shows the list beside the first section
@@ -80,7 +80,7 @@ export default function Settings() {
     await update((d: any) => audit(d, user, 'Settings restored to defaults', '', branchId));
     toast('Default settings restored');
   };
-  const groups = [
+  const groups: any[] = [
     ['Pharmacy', [['general', 'Pharmacy', 'Name, contacts, tax and markups', Store], ['payments', 'Payment methods', 'Cash, mobile money, card and insurance at the till', CreditCard]]],
     ['Selling & stock', [['receipts', 'Receipts & stock', 'Printing, packs, expiry warnings and reordering', PrinterIcon]]],
     ['Alerts & messages', [['messages', 'Messages & recovery', 'Reminder texts, password recovery, client details', MessageSquareText], ['alerts', 'Alerts & storage', 'Daily summary, report emails, reminders, weather, storage limits', BellRing]]],
@@ -508,7 +508,7 @@ const DATA_LISTS = [['products', 'Medicines'], ['batches', 'Batches'], ['movemen
 export const flatRow = (r: any) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [k, v && typeof v === 'object' ? JSON.stringify(v) : v]));
 function YourData() {
   const { db, products } = useStore();
-  const stockOf = new Map(products.map((p: any) => [p.id, p.stock]));
+  const stockOf = new Map<any, any>(products.map((p: any) => [p.id, p.stock]));
   const rowsOf = (t: any) => (db[t] || []).map((r: any) => flatRow(t === 'products' ? { ...r, stockHere: stockOf.get(r.id) ?? '' } : r));
   return (
     <div className="card your-data">

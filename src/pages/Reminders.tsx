@@ -22,8 +22,8 @@ export default function Reminders() {
   useEffect(() => { if (syncCfg.url) cloudConfig(syncCfg).then((c) => setSmsReady(!!c.sms)).catch(() => {}); }, [syncCfg]);
 
   const refills = useMemo(() => {
-    const out = new Map();
-    const chronic = new Map(db.products.filter((p: any) => p.chronic).map((p: any) => [p.id, p]));
+    const out = new Map<any, any>();
+    const chronic = new Map<any, any>(db.products.filter((p: any) => p.chronic).map((p: any) => [p.id, p]));
     // 1) prescriptions with a refill interval
     for (const r of db.prescriptions) {
       if (!reminderActive(r)) continue;
@@ -31,7 +31,7 @@ export default function Reminders() {
       out.set(r.customerId + '|rx' + r.id, { customerId: r.customerId, medicine: (r.medications || '').split('\n')[0].slice(0, 60), due });
     }
     // 2) chronic medicines bought by registered customers (last purchase + refill interval)
-    const last = new Map();
+    const last = new Map<any, any>();
     for (const sale of db.sales) {
       if (sale.status === 'refunded' || !sale.customerId || sale.customerId === 'walk-in') continue;
       for (const i of sale.items) {

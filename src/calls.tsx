@@ -53,14 +53,14 @@ async function signal(cfg: any, body: any) {
   }
   return httpSignal(cfg, body);
 }
-const lastSent = new Map(); // in case the other device isn't on the live line: resend over HTTP
+const lastSent = new Map<any, any>(); // in case the other device isn't on the live line: resend over HTTP
 async function httpSignal(cfg: any, body: any) {
   const r = await fetch(cfg.url + '/api/rtc', { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await freshCfg(cfg)).key }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Call service unavailable');
   return j;
 }
-const gathered = (pc: any) => new Promise((resolve) => {
+const gathered = (pc: any) => new Promise((resolve: any) => {
   if (pc.iceGatheringState === 'complete') return resolve();
   const done = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); resolve(); } };
   pc.addEventListener('icegatheringstatechange', done);
@@ -82,7 +82,7 @@ export function CallManager() {
   const [, tick] = useState(0);
   const pcRef = useRef<any>(null), streamRef = useRef<any>(null), audioRef = useRef<any>(null), sinceRef = useRef(0), callRef = useRef<any>(null), ringRef = useRef<any>(null), iceRef = useRef<any>(null), acceptRef = useRef(false);
   const pendingIce = useRef<any>([]), dropRef = useRef<any>(null), wakeRef = useRef<any>(null), noAnswerRef = useRef<any>(null), connectRef = useRef<any>(null);
-  const doneIds = useRef(new Set()); // calls already over: a late copy of their ring (live line and HTTP both carry it) never rings again
+  const doneIds = useRef(new Set<any>()); // calls already over: a late copy of their ring (live line and HTTP both carry it) never rings again
   callRef.current = call;
   const can = !!(syncCfg?.url && syncCfg?.key?.startsWith('u.'));
 
@@ -219,7 +219,7 @@ export function CallManager() {
   // a call push arrives: a ring sent while this phone was asleep waits in the cloud for 2 minutes
   useEffect(() => {
     if (!can) return;
-    let stop = false, t, busy = false;
+    let stop = false, t: any, busy = false;
     const fetchWaiting = async () => {
       if (busy) return; busy = true;
       try {
@@ -313,7 +313,7 @@ export function CallManager() {
   useEffect(() => { if (call?.status !== 'live') return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [call?.status]);
 
   const secs = call?.startedAt ? Math.floor((Date.now() - call.startedAt) / 1000) : 0;
-  const label = call && ({ calling: 'Ringing…', ringing: 'Incoming call', connecting: 'Connecting…', live: call.weak ? 'Reconnecting…' : fmtSecs(secs), ended: secs ? `Call ended · ${fmtSecs(secs)}` : 'Call ended', declined: 'Busy right now', busy: 'On another call', 'no answer': 'No answer', missed: 'Missed call', failed: 'Call failed' }[call.status] || call.status);
+  const label = call && ({ calling: 'Ringing…', ringing: 'Incoming call', connecting: 'Connecting…', live: call.weak ? 'Reconnecting…' : fmtSecs(secs), ended: secs ? `Call ended · ${fmtSecs(secs)}` : 'Call ended', declined: 'Busy right now', busy: 'On another call', 'no answer': 'No answer', missed: 'Missed call', failed: 'Call failed' }[call.status as 'calling'] || call.status);
   const peerRec = call ? db.users?.find((u: any) => u.id === call.peer.id) : null;
   const peerPhone = peerRec?.phone || peerRec?.whatsapp || '';
   const peerWa = normalizePhone(peerRec?.whatsapp || peerRec?.phone || '');

@@ -7,7 +7,7 @@ import { X } from 'lucide-react';
 const seenKey = (id: any, user: any) => `rxpos-tour:${id}:${user || ''}`;
 export const tourSeen = (id: any, user: any) => { try { return !!localStorage.getItem(seenKey(id, user)); } catch { return true; } };
 // which pages' tips had been seen before this visit (a tip marks itself seen as it shows, so this is read once, at load)
-const tipsSeenBefore = new Set((() => { try { return Object.keys(localStorage).filter((k) => k.startsWith('rxpos-tip:')).map((k) => k.slice(10)); } catch { return []; } })());
+const tipsSeenBefore = new Set<any>((() => { try { return Object.keys(localStorage).filter((k) => k.startsWith('rxpos-tip:')).map((k) => k.slice(10)); } catch { return []; } })());
 /** true when this device already showed the page's tip before this visit: its people know the page */
 export const knewPage = (id: any) => tipsSeenBefore.has(id);
 
@@ -17,12 +17,12 @@ export default function Tour({ id, user, steps, skipIf = false }: any) {
   const [box, setBox] = useState<any>(null);
   const [, setMounted] = useState(0);
   useEffect(() => { const t = setTimeout(() => setMounted(1), 250); return () => clearTimeout(t); }, []); // the page's parts exist now
-  const shown = steps.filter((s: any) => document.querySelector(s.sel));
+  const shown = steps.filter((s: any) => document.querySelector<any>(s.sel));
   const step = shown[i];
   const close = () => { try { localStorage.setItem(seenKey(id, user), '1'); } catch { /* blocked */ } setOn(false); };
   useLayoutEffect(() => {
     if (!on || !step) return undefined;
-    const el = document.querySelector(step.sel);
+    const el = document.querySelector<any>(step.sel);
     if (!el) return undefined;
     el.classList.add('tour-lit');
     const place = () => setBox(el.getBoundingClientRect());

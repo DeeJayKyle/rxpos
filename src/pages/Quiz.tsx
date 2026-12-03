@@ -12,8 +12,8 @@ const genericOf = (p: any) => String(p.generic || '').trim();
 function offlineQuiz(stock: any, all: any, n = 8) {
   const withGeneric = stock.filter((p: any) => genericOf(p) && genericOf(p).toLowerCase() !== p.name.toLowerCase());
   const pool = shuffle(withGeneric).slice(0, n);
-  const otherGenerics = [...new Set(all.map(genericOf).filter(Boolean))];
-  const otherForms = [...new Set(all.map((p: any) => p.form).filter(Boolean))];
+  const otherGenerics = [...new Set<any>(all.map(genericOf).filter(Boolean))];
+  const otherForms = [...new Set<any>(all.map((p: any) => p.form).filter(Boolean))];
   return pool.map((p, i) => {
     const kind = i % 3;
     if (kind === 1 && p.form) {
@@ -41,7 +41,7 @@ export default function Quiz() {
     try {
       let questions, source = 'Your medicine list';
       if (useAi) {
-        const drugs = [...new Set(shuffle(base).map(genericOf).filter((g) => g && g.length > 3))].slice(0, 8);
+        const drugs = [...new Set<any>(shuffle(base).map(genericOf).filter((g) => g && g.length > 3))].slice(0, 8);
         const j = await aiQuiz(syncCfg, drugs, 8);
         questions = j.questions; source = 'AI (Mistral) about medicines in your stock';
       } else questions = offlineQuiz(base, products, 8);
@@ -59,7 +59,7 @@ export default function Quiz() {
   };
   const month = today().slice(0, 7);
   const board = useMemo(() => {
-    const m = new Map();
+    const m = new Map<any, any>();
     for (const r of db.quizResults.filter((x: any) => dayOf(x.date).slice(0, 7) === month)) { const e = m.get(r.userId) || { name: r.userName, score: 0, total: 0, n: 0 }; e.score += r.score; e.total += r.total; e.n++; m.set(r.userId, e); }
     return [...m.values()].sort((a, b) => b.score / b.total - a.score / a.total || b.n - a.n);
   }, [db.quizResults, month]);

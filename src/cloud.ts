@@ -60,14 +60,14 @@ async function send(cfg: { url: any; key: string; }, path: any, { method, body, 
 }
 
 /** Sign in to the cloud with a staff account → { token, user } */
-export const cloudLogin = (url: any, email: any, password: any, tenant: any, otp: any) => call({ url: cleanUrl(url) }, '/api/login', { method: 'POST', body: { email, password, tenant: tenant || undefined, otp: otp || undefined, session: SESSION_VERSION } });
+export const cloudLogin = (url: any, email: any, password: any, tenant: any, otp?: any) => call({ url: cleanUrl(url) }, '/api/login', { method: 'POST', body: { email, password, tenant: tenant || undefined, otp: otp || undefined, session: SESSION_VERSION } });
 export const forgotPassword = (url: any, body: any) => call({ url: cleanUrl(url) }, '/api/password/forgot', { method: 'POST', body });
 export const resetPassword = (url: any, body: any) => call({ url: cleanUrl(url) }, '/api/password/reset', { method: 'POST', body });
 export const googleClient = (url: any) => call({ url: cleanUrl(url) }, '/api/google-client', { timeout: 10000 });
 export const resetWithGoogle = (url: any, body: any) => call({ url: cleanUrl(url) }, '/api/password/google', { method: 'POST', body, timeout: 30000 });
 // Owner console (RxPOS vendor): the owner key is sent as the bearer token
 // the owner's console: the owner, signed in and clicking, is the approval the owner's law asks for (worker/ownerlaw.js)
-export const ownerApi = (url: any, ownerKey: any, path: string, body: any) => call({ url: cleanUrl(url), key: ownerKey }, '/api/owner' + path, { method: body ? 'POST' : 'GET', body, timeout: 60000, headers: body ? { 'X-Owner-Approved': 'yes' } : undefined });
+export const ownerApi = (url: any, ownerKey: any, path: string, body?: any) => call({ url: cleanUrl(url), key: ownerKey }, '/api/owner' + path, { method: body ? 'POST' : 'GET', body, timeout: 60000, headers: body ? { 'X-Owner-Approved': 'yes' } : undefined });
 // Owner sign-in (password / master key, Google, GitHub)
 export const ownerAuthConfig = (url: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/config', { timeout: 15000 });
 export const ownerLogin = (url: any, password: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/login', { method: 'POST', body: { password }, timeout: 30000 });
@@ -86,7 +86,7 @@ export const tillNumber = (cfg: any) => call(cfg, '/api/till', { method: 'POST',
 /** The pharmacy's daily stock sheet link for a Google Sheet (=IMPORTDATA); renew = a new link, the old one stops */
 export const dailyStockLink = (cfg: any, renew = false) => call(cfg, '/api/daily-stock-link', { method: renew ? 'POST' : 'GET', body: renew ? {} : undefined, timeout: 15000, personal: true });
 // AI (Cloudflare Workers AI): read a prescription photo; make a drug quiz
-export const aiPrescription = (cfg: any, image: any, text: any) => call(cfg, '/api/ai/prescription', { method: 'POST', body: { image, ...(text ? { text } : {}) }, timeout: 90000 });
+export const aiPrescription = (cfg: any, image: any, text?: any) => call(cfg, '/api/ai/prescription', { method: 'POST', body: { image, ...(text ? { text } : {}) }, timeout: 90000 });
 export const aiInvoice = (cfg: any, image: any, text?: any) => call(cfg, '/api/ai/invoice', { method: 'POST', body: { image, ...(text ? { text } : {}) }, timeout: 120000 });
 export const aiNames = (cfg: any, items: any) => call(cfg, '/api/ai/names', { method: 'POST', body: { items }, timeout: 90000 });
 export const aiQuiz = (cfg: any, drugs: any, count = 8) => call(cfg, '/api/ai/quiz', { method: 'POST', body: { drugs, count }, timeout: 90000 });
@@ -121,7 +121,7 @@ export const reportSend = (cfg: any, id: string | number | boolean, send = false
 export const daySummary = (cfg: any, send = false) => call(cfg, '/api/summary', { method: send ? 'POST' : 'GET', body: send ? {} : undefined, personal: send });
 
 /** Two-step sign-in for the signed-in person (worker/twostep.js) */
-export const twoStep = (cfg: any, path = '', body: any) => call(cfg, '/api/2fa' + path, { method: body ? 'POST' : 'GET', body, personal: true });
+export const twoStep = (cfg: any, path = '', body?: any) => call(cfg, '/api/2fa' + path, { method: body ? 'POST' : 'GET', body, personal: true });
 // AI copilot (till commands, owner questions, device diagnosis) and vision (invoice / prescription photo → strict JSON)
 export const aiCopilot = (cfg: any, body: any) => call(cfg, '/api/ai/copilot', { method: 'POST', body, timeout: 60000 });
 export const aiVision = (cfg: any, mode: any, image: any, text: any) => call(cfg, '/api/ai/vision', { method: 'POST', body: { mode, image, ...(text ? { text } : {}) }, timeout: 120000 });

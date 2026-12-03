@@ -12,7 +12,7 @@ import { ChevronLeft } from 'lucide-react';
 
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'; // iOS navigation curve
 const EDGE = 24; // px from the left edge where a swipe-back may start
-let pending = null; // how the next route change was asked for: 'tab', 'back' or 'swipe' (and when)
+let pending: any = null; // how the next route change was asked for: 'tab', 'back' or 'swipe' (and when)
 
 /** Say how the next navigation was started (the bottom tabs cross-fade; Back always slides from the left) */
 export const markNav = (kind: any) => { pending = kind && { kind, at: Date.now() }; };
@@ -44,7 +44,7 @@ export function BackButton() {
 
 // the page's running glide (kept here: asking the browser for an element's animations forces a style recalculation
 // of the new page right when it is being drawn, which made page changes slower)
-let running = null;
+let running: any = null;
 function stopMotion(el: any) {
   if (!el) return;
   if (running) { const a = running; running = null; a.cancel(); }
@@ -113,9 +113,9 @@ export function useEdgeSwipeBack(ref: any) {
   const live = useRef({ goBack, pathname });
   live.current = { goBack, pathname };
   useEffect(() => {
-    let s = null; // the gesture in progress
+    let s: any = null; // the gesture in progress
     const canGoBack = () => live.current.pathname !== '/' || historyIdx() > 0;
-    const blocked = (t: any) => !!(document.querySelector('.modal-bg, .shell.drawer-open, .palette-bg') ||
+    const blocked = (t: any) => !!(document.querySelector<any>('.modal-bg, .shell.drawer-open, .palette-bg') ||
       t?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"], [data-no-swipe], .sidebar') ||
       String(window.getSelection?.() || '').length);
     const onStart = (e: any) => {
@@ -197,7 +197,7 @@ export function useKeyboardFit() {
       clearTimeout(timer);
       timer = setTimeout(() => {
         update();
-        const el = document.activeElement;
+        const el = document.activeElement!;
         if (!field(el)) return;
         const r = el.getBoundingClientRect(), bottom = vh();
         if (r.bottom > bottom - 12 || r.top < 0) el.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
@@ -229,7 +229,7 @@ export function useDockMagnify(ref: any) {
     const bar = ref.current;
     if (!bar) return undefined;
     const RANGE = 120; // px from the mouse at which an icon stops growing
-    let frame = 0, x = null, rest = null; // rest: each item's centre before anything grew (taken as the mouse comes in)
+    let frame = 0, x: any = null, rest: any = null; // rest: each item's centre before anything grew (taken as the mouse comes in)
     const items = () => bar.querySelectorAll(':scope > a, :scope > button');
     const on = (e: any) => e.pointerType === 'mouse' && window.innerWidth > 900 && !reduced();
     const paint = () => {

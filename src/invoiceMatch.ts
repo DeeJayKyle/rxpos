@@ -145,7 +145,7 @@ export function rankProducts(name: any, products: any, opts: Record<string, any>
 }
 
 /** Best medicine for a name read off an invoice, only when it is safe to choose (null otherwise) */
-export function matchProduct(name: any, products: any, opts: any) {
+export function matchProduct(name: any, products: any, opts?: any) {
   const [best] = rankProducts(name, products, opts);
   return best?.sure ? best.p : null;
 }

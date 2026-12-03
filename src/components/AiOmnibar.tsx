@@ -102,7 +102,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
     else if (e.key === 'Enter' && results[active]) pick(results[active]);
   };
-  let lastSection = null;
+  let lastSection: any = null;
   return (
     <div className="modal-bg palette-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="palette ai-omnibar" onKeyDown={onKey} role="dialog" aria-modal="true" aria-label="Search and AI commands">

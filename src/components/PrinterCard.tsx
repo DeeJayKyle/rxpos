@@ -20,7 +20,7 @@ const HELP: Record<string, any> = {
 
 export default function PrinterCard() {
   const { db, update, user, branchId } = useStore();
-  const [p, setP] = useState(printerSettings);
+  const [p, setP] = useState<any>(printerSettings);
   useEffect(() => onDevice(() => setP(printerSettings())), []);
   const [found, setFound] = useState<any>(null);
   const [busy, setBusy] = useState('');
@@ -37,7 +37,7 @@ export default function PrinterCard() {
     try { await fn(); toast(done, 'success'); } catch (e: any) { toast(`${e.message || 'The printer did not answer'}`, 'error'); }
     setBusy('');
   };
-  const field = { windows: 'name', bluetooth: 'address', usb: 'usb' }[p.mode];
+  const field = { windows: 'name', bluetooth: 'address', usb: 'usb' }[p.mode as 'windows'];
   const current = field ? p[field] : '';
   const list = found || [];
   return (

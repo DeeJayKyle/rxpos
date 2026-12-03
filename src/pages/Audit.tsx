@@ -18,8 +18,8 @@ export default function Audit() {
   const [action, setAction] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const users = useMemo(() => [...new Set(db.audit.map((a: any) => a.user).filter(Boolean))].sort(), [db.audit]);
-  const actions = useMemo(() => [...new Set(db.audit.map((a: any) => a.action))].sort(), [db.audit]);
+  const users = useMemo(() => [...new Set<any>(db.audit.map((a: any) => a.user).filter(Boolean))].sort(), [db.audit]);
+  const actions = useMemo(() => [...new Set<any>(db.audit.map((a: any) => a.action))].sort(), [db.audit]);
   const branch = (id: any) => db.branches.find((b: any) => b.id === (id || MAIN_BRANCH))?.name || '';
   const ql = q.toLowerCase();
   const rows = db.audit.filter((a: any) => (!who || a.user === who) && (!action || a.action === action) && (!kind || auditKind(a) === kind) && (!from || dayOf(a.date) >= from) && (!to || dayOf(a.date) <= to) &&

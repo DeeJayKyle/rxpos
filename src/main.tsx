@@ -73,10 +73,10 @@ applyLevel(savedLevel());
 applyGradient();
 applyBehaviour();
 
-class ErrorBoundary extends React.Component {
-  state = { error: null };
+class ErrorBoundary extends React.Component<any, any> {
+  override state: any = { error: null };
   static getDerivedStateFromError(error: any) { return { error }; }
-  componentDidCatch(error: any, info: any) { console.error(error, info); reportError(error, { kind: 'crash', componentStack: info?.componentStack }); document.getElementById('splash')?.remove(); /* never hide the recovery screen */ }
+  override componentDidCatch(error: any, info: any) { console.error(error, info); reportError(error, { kind: 'crash', componentStack: info?.componentStack }); document.getElementById('splash')?.remove(); /* never hide the recovery screen */ }
   async exportData() {
     // Last-resort rescue: download whatever is stored on this device
     const data: Record<string, any> = {};
@@ -86,7 +86,7 @@ class ErrorBoundary extends React.Component {
     a.download = 'rxpos-rescue.json';
     a.click();
   }
-  render() {
+  override render() {
     if (!this.state.error) return this.props.children;
     // E10: said plainly, with the three ways on: try again, the dashboard, send the report (the crash report already
     // went when it happened; Send report sends it again with the page it happened on)
@@ -114,7 +114,7 @@ class ErrorBoundary extends React.Component {
 
 // the customer display (a second window facing the client, opened from the till): it only listens to the till
 const customerDisplay = typeof location !== 'undefined' && location.hash.startsWith('#/display');
-ReactDOM.createRoot(document.getElementById('root')).render(
+ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
       {customerDisplay ? <CustomerDisplay /> : <>

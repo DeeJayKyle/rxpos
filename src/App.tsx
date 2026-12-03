@@ -56,9 +56,9 @@ const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 
 // Pages load on demand so the app opens fast, even on low-end PCs and phones; once it is open and idle every page's
 // code is loaded in the background (one at a time), so opening a page for the first time is as quick as the second
-const loaders = new Set();
+const loaders = new Set<any>();
 const page = (loader: any, name = 'default') => { loaders.add(loader); return lazy(() => loader().then((m: any) => ({ default: m[name] }))); };
-const whenIdle = (fn: any) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 200));
+const whenIdle = (fn: any) => (window.requestIdleCallback as unknown ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 200));
 let preloaded = false;
 function preloadPages() {
   if (preloaded) return;
@@ -119,7 +119,7 @@ const TAB_ICONS: Record<string, any> = { '/': LayoutDashboard, '/inventory': Box
 // overlap share one menu entry and show as tabs at the top of the page (HUBS); every page keeps its own address, keys
 // and Ctrl+K entry, so nothing was taken away, only moved.
 const NAV = [
-  { items: [['/', 'Dashboard', LayoutDashboard, null, null, <P.Dashboard />]] },
+  { items: [['/', 'Dashboard', LayoutDashboard, null, null, <P.Dashboard />]] as any[] },
   { group: 'Sell', items: [
     ['/pos', 'POS – Retail', ShoppingCart, 'F2', null, <P.POS mode="retail" />, 'pos.sell'],
     ['/pos/wholesale', 'POS – Wholesale', PackageOpen, 'F3', null, <P.POS mode="wholesale" key="w" />, 'pos.wholesale', 'wholesale'],
@@ -129,7 +129,7 @@ const NAV = [
     ['/scan', 'Scan Prescription', ScanText, null, null, <P.Scan />, ['prescriptions', 'pos.sell'], 'ai'], // 1.22.0: moved off the till
     ['/drug-info', 'Drug Information', BookMarked, null, null, <P.DrugInfo />, null, 'drugInfo'],
     ['/quiz', 'Drug Quiz', GraduationCap, null, null, <P.Quiz />, null, 'drugInfo'],
-  ] },
+  ] as any[] },
   { group: 'Stock', items: [
     ['/inventory', 'Inventory', Boxes, 'F7', 'low', <P.StockLevels />, 'inventory.view'],
     ['/medicines', 'Medicine List', Pill, null, null, <P.MedicineList />, 'inventory.view'],
@@ -150,7 +150,7 @@ const NAV = [
     ['/storage', 'Weather & Storage', Thermometer, null, null, <P.Storage />, 'inventory.view', 'weather'],
     ['/branches', 'All Branches', Building2, null, null, <P.Branches />, 'branches.view', 'branches'],
     ['/transfers', 'Stock Transfers', Send, null, 'transfers', <P.Transfers />, 'transfers', 'branches'],
-  ] },
+  ] as any[] },
   { group: 'People', items: [
     ['/customers', 'Customers', Users, null, null, <P.Customers />, 'customers'],
     ['/suppliers', 'Suppliers', Truck, null, null, <P.Suppliers />, 'suppliers'],
@@ -161,7 +161,7 @@ const NAV = [
     ['/reminders', 'Reminders', BellRing, null, null, <P.Reminders />, 'reminders', 'reminders'],
     ['/notes', 'Notes & SOPs', NotebookPen, null, null, <P.Notes />, null, 'notes'],
     ['/calendar', 'Calendar', CalendarDays, null, null, <P.Calendar />, null, 'calendar'],
-  ] },
+  ] as any[] },
   { group: 'Money', items: [
     ['/expenses', 'Expenses', Wallet, null, null, <P.Expenses />, 'finance', 'finance'],
     ['/expense-categories', 'Expense Categories', Tags, null, null, <P.ExpenseCategories />, 'finance', 'finance'],
@@ -172,24 +172,24 @@ const NAV = [
     ['/creditors', 'Creditors', ArrowUpRight, null, null, <P.Creditors />, 'finance', 'finance'],
     ['/cash-book', 'Cash Book', BookOpen, null, null, <P.CashBook />, 'finance', 'finance'],
     ['/payroll', 'Payroll & HR', BadgeCheck, null, null, <P.Payroll />, 'payroll', 'finance'],
-  ] },
+  ] as any[] },
   { group: 'Reports', items: [
     ['/reports', 'Reports', BarChart3, null, null, <P.Reports />, ['reports', 'reports.lines'], 'reports'],
     ['/sales', 'Sales History', ReceiptText, 'F6', null, <P.Sales />, ['sales.view', 'pos.sell', 'pos.wholesale']], // without sales.view: own receipts from today
     ['/weekly', 'Weekly Summary', CalendarRange, null, null, <P.Weekly />, 'reports', 'reports'],
     ['/audit', 'Audit Log', ShieldCheck, null, null, <P.Audit />, 'audit'],
-  ] },
+  ] as any[] },
   { group: 'Settings', items: [
     ['/settings', 'Settings', SettingsIcon, null, null, <P.Settings />, 'settings.manage'],
     ['/users', 'Users & Roles', UserCog, null, null, <P.Users />, 'users.manage'],
     ['/device', 'This Device & Updates', MonitorSmartphone, null, 'update', <P.Device />],
     ['/help', 'Get help', LifeBuoy, null, null, <P.Help />],
-  ] },
+  ] as any[] },
 ];
 
 /** Pages that share one menu entry and show as tabs on one page: [menu name, icon, pages]. The entry opens the first
  *  page this person may use; the tabs show only the pages they may use. */
-export const HUBS = [
+export const HUBS: any[] = [
   ['Prescriptions', ClipboardPlus, ['/prescriptions', '/scan']],
   ['Drug Information', BookMarked, ['/drug-info', '/quiz']],
   ['Medicines', Pill, ['/inventory', '/medicines', '/quick-edit', '/stock-card', '/formulations']],
@@ -288,7 +288,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
   const shownList = list.filter((t) => !t.twinOf);
   const isOn = (t: any) => t.id === theme || t.id + '-dark' === theme;
   const pick = (t: any) => current?.base === 'dark' && twinFor(t.id, 'dark') ? twinFor(t.id, 'dark') : t.id;
-  const MODES = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', MonitorSmartphone]];
+  const MODES: any[] = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', MonitorSmartphone]];
   const activeMode = mode === 'system' ? 'system' : current?.base;
   // a theme is previewed while the pointer is on it; closing the menu puts the chosen one back
   useEffect(() => { if (!open) applyTheme(theme); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -462,7 +462,7 @@ function ClockPill() {
 /** ? on any page: the keys as they are on this device, and what the mouse does */
 function KeysHelp({ onClose, pages }: any) {
   const navigate = useNavigate();
-  const allowed = new Set(pages.map((p: any) => 'go:' + p.to));
+  const allowed = new Set<any>(pages.map((p: any) => 'go:' + p.to));
   const groups = ['Pages', 'Anywhere', 'Lists'];
   return (
     <Modal title="Keyboard and mouse" onClose={onClose} wide>
@@ -541,7 +541,7 @@ function Shell() {
   // Menu groups: someone who never folded the menu starts with only Sales open (plus the page they are on), so
   // ~45 pages don't all compete for attention; their own choices are remembered after that
   const [collapsed, setCollapsed] = useState(() => {
-    try { const saved = JSON.parse(localStorage.getItem('pharmapos-nav')); if (saved) return saved; } catch { /* first visit */ }
+    try { const saved = JSON.parse(localStorage.getItem('pharmapos-nav') as string); if (saved) return saved; } catch { /* first visit */ }
     return Object.fromEntries(NAV.filter((g) => g.group && g.group !== 'Sell').map((g) => [g.group, true]));
   });
 
@@ -569,7 +569,7 @@ function Shell() {
   // menu counts already seen on this device (src/seen.ts): opening a page marks its count read, so it stops
   // highlighting and its folded group closes again; a higher count shows again (the owner's request, 2026-11-20)
   const [navSeen, setNavSeen] = useState(() => seenMap(NAV_SEEN));
-  const counts = useMemo(() => ({
+  const counts = useMemo<Record<string, any>>(() => ({
     update: updReady ? 1 : 0,
     expiry: (() => { const c = expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90); return c.soon + c.expired; })(),
     low: products.filter(isLowStock).length,
@@ -638,7 +638,7 @@ function Shell() {
     const match = keyMatcher(ids);
     const onKey = (e: any) => {
       // 1.10 don't fire global navigation/command shortcuts while a dialog or modal is open
-      if (document.querySelector('.modal-bg')) return;
+      if (document.querySelector<any>('.modal-bg')) return;
       const c = e.key;
       // a plain letter, digit or ? while typing in a box is the box's (F-keys and Ctrl/Alt combinations still work)
       if (typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && c.length === 1) return;
@@ -646,7 +646,7 @@ function Shell() {
       if (!id) return;
       const onTill = window.location.hash.startsWith('#/pos');
       if (onTill && (id === 'help' || id === 'back' || id === 'forward')) return; // the till has its own ? sheet, and Alt+←/→ switch held sales
-      if (id === 'palette' && document.querySelector('.pos.lay-adv')) return; // the Advanced till keeps Ctrl+K for its command bar
+      if (id === 'palette' && document.querySelector<any>('.pos.lay-adv')) return; // the Advanced till keeps Ctrl+K for its command bar
       e.preventDefault();
       e.stopImmediatePropagation(); // G then E is Expenses, not also "edit the row" in a list
       if (id.startsWith('go:')) navigate(id.slice(3));
@@ -667,7 +667,7 @@ function Shell() {
   useEffect(() => {
     const recent = [here, ...(deviceSettings().navRecent || []).filter((x: any) => x !== here)].slice(0, 6);
     setDevice({ navRecent: recent });
-    const box = document.querySelector('main.content');
+    const box = document.querySelector<any>('main.content');
     const y = scrolls.current[here] || 0;
     const t = setTimeout(() => { if (box) box.scrollTop = y; }, 60);
     const save = () => { if (box) scrolls.current[here] = box.scrollTop; };

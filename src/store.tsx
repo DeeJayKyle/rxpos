@@ -122,7 +122,7 @@ export { batchValue, stockValue } from './stockvalue.ts';
 /** Number of different medicines with stock expiring soon / already expired */
 export const expiryCounts = (products: any, batchesOf: any, warn: any) => {
   const { soon, expired } = expiryBatches(products, batchesOf, warn);
-  return { soon: new Set(soon.map((b) => b.p.id)).size, expired: new Set(expired.map((b) => b.p.id)).size, soonBatches: soon, expiredBatches: expired };
+  return { soon: new Set<any>(soon.map((b) => b.p.id)).size, expired: new Set<any>(expired.map((b) => b.p.id)).size, soonBatches: soon, expiredBatches: expired };
 };
 
 // ---------- passwords ----------
@@ -159,7 +159,7 @@ export function put(d: any, table: any, rec: any) {
 /** Many records into one table in a single pass (put() searches the table for each record: slow for thousands) */
 export function putMany(d: any, table: any, recs: any) {
   const at = now();
-  const index = new Map(d[table].map((x: any, i: any) => [x.id, i]));
+  const index = new Map<any, any>(d[table].map((x: any, i: any) => [x.id, i]));
   const added: any[] = [];
   const out = recs.map((rec: any) => {
     let r = { ...rec, id: rec.id || uid(), updatedAt: at };
@@ -185,7 +185,7 @@ export const BASE_AT = '2000-01-01T00:00:00.000Z';
 export const isBaseId = (id: any) => /^cat-\d+$/.test(String(id));
 /** Untouched catalog items never leave the device */
 export const isUntouchedBase = (r: any) => r._base && r.updatedAt === BASE_AT;
-let catalog = null;
+let catalog: any = null;
 export async function loadCatalog() {
   if (!catalog) catalog = (await import('./data/catalog.json')).default;
   return catalog;
@@ -198,9 +198,9 @@ const baseProduct = ([name, generic, form, price, wholesale, cost, barcode, unit
 export function withCatalog(d: any, cat = catalog) {
   if (!cat || !d) return d;
   const on = d.license?.[0]?.features?.catalog !== false;
-  const hidden = new Set((d.catalogHidden || []).map((h: any) => h.id));
+  const hidden = new Set<any>((d.catalogHidden || []).map((h: any) => h.id));
   const keep = d.products.filter((p: any) => !(isUntouchedBase(p) && (!on || hidden.has(p.id))));
-  const have = new Set(keep.map((p: any) => p.id));
+  const have = new Set<any>(keep.map((p: any) => p.id));
   const add: any[] = [];
   if (on) cat.rows.forEach((r: any, i: any) => { const id = 'cat-' + (i + 1); if (!have.has(id) && !hidden.has(id)) add.push(baseProduct(r, i)); });
   if (!add.length && keep.length === d.products.length) return d;
@@ -212,7 +212,7 @@ export function withCatalog(d: any, cat = catalog) {
  * (walk-in customer, cash drawer, main branch). keepMedicines also keeps products, formulations and expense categories.
  */
 export function eraseData(d: any, { keepMedicines = true, keepUserId }: Record<string, any> = {}) {
-  const keepTables = new Set(['license', 'roles', ...(keepMedicines ? ['products', 'formulations', 'expenseCategories'] : [])]);
+  const keepTables = new Set<any>(['license', 'roles', ...(keepMedicines ? ['products', 'formulations', 'expenseCategories'] : [])]);
   const keepIds: Record<string, any> = { customers: 'walk-in', banks: 'cash-drawer', branches: MAIN_BRANCH, users: keepUserId };
   let n = 0;
   for (const t of TABLES) {
@@ -249,7 +249,7 @@ export { allocate } from './fefo.ts';
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Infusions', 'Creams', 'Ointments', 'Gels', 'Drops', 'Eye Drops', 'Ear Drops', 'Inhalers', 'Sachets', 'Suppositories', 'Pessaries', 'Lotions', 'Powders', 'Devices', 'Surgicals', 'Cosmetics', 'Supplements', 'Sundries', 'Others'];
 const EXPENSE_CATS = ['Rent', 'Salaries', 'Electricity', 'Water', 'Transport', 'Airtime & Internet', 'Licenses & Fees', 'Repairs', 'Stationery', 'Other'];
 
-export const DEFAULT_PAYMENT_METHODS = [
+export const DEFAULT_PAYMENT_METHODS: any[] = [
   { id: 'cash', name: 'Cash', type: 'cash' },
   { id: 'momo', name: 'Mobile Money', type: 'momo' },
   { id: 'card', name: 'Card', type: 'other' },
@@ -273,7 +273,7 @@ export function defaultSettings() {
 
 function blankDb() {
   const t0 = '2000-01-01T00:00:00.000Z';
-  const d = Object.fromEntries(TABLES.map((t) => [t, []]));
+  const d: Record<string, any> = Object.fromEntries(TABLES.map((t) => [t, []]));
   d.formulations = FORMS.map((name) => ({ id: 'form-' + name.toLowerCase().replace(/\W+/g, '-'), name, updatedAt: t0 }));
   d.expenseCategories = EXPENSE_CATS.map((name) => ({ id: 'expcat-' + name.toLowerCase().replace(/\W+/g, '-'), name, updatedAt: t0 }));
   d.customers = [{ id: 'walk-in', name: 'Walk-in Customer', phone: '', updatedAt: t0 }];
@@ -285,7 +285,7 @@ function blankDb() {
   return d;
 }
 
-const SAMPLE = [
+const SAMPLE: any[] = [
   ['Paracetamol 500mg', 'Paracetamol', 'Analgesic', 'Tablets', 30, 50, 100, 1200, 200, 400],
   ['Amoxicillin 500mg', 'Amoxicillin', 'Antibiotic', 'Capsules', 120, 180, 250, 600, 100, 200, true],
   ['Ibuprofen 400mg', 'Ibuprofen', 'NSAID', 'Tablets', 40, 70, 100, 800, 150, 25],
@@ -314,13 +314,13 @@ export function addSampleData(d: any, user: any, branchId = MAIN_BRANCH) {
  */
 function undoChange(cur: any, prev: any, d: any, c: any) {
   const next = { ...cur };
-  const touched = new Map();
-  for (const { t, rec } of c.puts || []) (touched.get(t) || touched.set(t, new Set()).get(t)).add(String(rec.id));
-  for (const { t, id } of c.dels || []) (touched.get(t) || touched.set(t, new Set()).get(t)).add(String(id));
+  const touched = new Map<any, any>();
+  for (const { t, rec } of c.puts || []) (touched.get(t) || touched.set(t, new Set<any>()).get(t)).add(String(rec.id));
+  for (const { t, id } of c.dels || []) (touched.get(t) || touched.set(t, new Set<any>()).get(t)).add(String(id));
   for (const [t, ids] of touched) {
-    const pick = (list: any) => new Map((list || []).filter((r: any) => ids.has(String(r.id))).map((r: any) => [String(r.id), r]));
+    const pick = (list: any) => new Map<any, any>((list || []).filter((r: any) => ids.has(String(r.id))).map((r: any) => [String(r.id), r]));
     const was = pick(prev[t]), mine = pick(d[t]), now = pick(cur[t]);
-    const revert = new Set([...ids].filter((id) => (mine.has(id) ? now.get(id) === mine.get(id) : !now.has(id))));
+    const revert = new Set<any>([...ids].filter((id) => (mine.has(id) ? now.get(id) === mine.get(id) : !now.has(id))));
     if (!revert.size) continue;
     const list = (cur[t] || []).flatMap((r: any) => (revert.has(String(r.id)) ? (was.has(String(r.id)) ? [was.get(String(r.id))] : []) : [r]));
     for (const id of revert) if (!now.has(id) && was.has(id)) list.unshift(was.get(id)); // removed by the failed change
@@ -350,7 +350,7 @@ export function mergeRemote(db: any, changes: any) {
       continue;
     }
     if (!d[ch.t]) continue;
-    index[ch.t] ??= new Map(d[ch.t].map((r: any, i: any) => [r.id, i]));
+    index[ch.t] ??= new Map<any, any>(d[ch.t].map((r: any, i: any) => [r.id, i]));
     const i = index[ch.t].get(ch.id);
     const local = i !== undefined ? d[ch.t][i] : null;
     // step 14: a medicine, client, supplier or batch held here merges field by field (the newer value of each wins)
@@ -361,7 +361,7 @@ export function mergeRemote(db: any, changes: any) {
     }
     if (local && local.updatedAt >= ch.at) continue;
     if (!local && !ch.deleted) {
-      gone ??= new Map(d._tomb.map((x: any) => [x.t + '|' + x.id, x.at]));
+      gone ??= new Map<any, any>(d._tomb.map((x: any) => [x.t + '|' + x.id, x.at]));
       if (gone.get(ch.t + '|' + ch.id) >= ch.at) continue;
     }
     if (ch.deleted) {
@@ -371,7 +371,7 @@ export function mergeRemote(db: any, changes: any) {
   }
   // newest first, like local inserts (only the lists that received something: re-sorting 40,000 sales on every
   // small sync made phones lag)
-  const touched = new Set(changes.map((c: any) => c.t));
+  const touched = new Set<any>(changes.map((c: any) => c.t));
   ['sales', 'purchases', 'expenses', 'payments', 'bankTx', 'proformas', 'prescriptions', 'transfers', 'audit', 'purchaseOrders', 'stockCounts', 'supplierReturns', 'cashMoves'].forEach((t) => {
     if (touched.has(t)) d[t].sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
   });
@@ -458,7 +458,7 @@ if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', '
 /** Resolves once nobody has touched the app for [quietMs], the app is on screen and the browser is idle */
 export async function whenQuiet(quietMs = 30000) {
   while (Date.now() - lastInput < quietMs || document.visibilityState !== 'visible') await new Promise((r) => setTimeout(r, 5000));
-  await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 30000 }) : setTimeout(r, 1)));
+  await new Promise((r) => (window.requestIdleCallback as unknown ? requestIdleCallback(r, { timeout: 30000 }) : setTimeout(r, 1)));
 }
 
 export function StoreProvider({ children }: any) {
@@ -477,9 +477,9 @@ export function StoreProvider({ children }: any) {
   const [syncStatus, setSyncStatus] = useState({ state: 'off' });
   const [user, setUserState] = useState(() => {
     try {
-      const s = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+      const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) as string);
       if (s) return s;
-      const r = JSON.parse(localStorage.getItem(REMEMBER_KEY));
+      const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) as string);
       if (r?.user && r.until > Date.now()) return r.user; // 1.31: no lock screen (the owner's choice), straight in
       localStorage.removeItem(REMEMBER_KEY);
     } catch { /* storage blocked */ }
@@ -696,7 +696,7 @@ export function StoreProvider({ children }: any) {
       // only: no outbox entries and no tombstones, so nothing is deleted in the cloud and a longer window brings them back
       // A record with a change still waiting to be sent stays until it has gone (src/historywindow.ts pruneOf).
       pruneWindow: async (W: any) => {
-        const waiting = new Set((await storage().outbox().catch(() => [])).map((e: any) => e.t + '|' + e.id));
+        const waiting = new Set<any>((await storage().outbox().catch(() => [])).map((e: any) => e.t + '|' + e.id));
         const prev = dbRef.current;
         const { tables, dels } = pruneOf(prev, W, waiting);
         const next = { ...prev, ...tables };
@@ -730,7 +730,7 @@ export function StoreProvider({ children }: any) {
   useEffect(() => {
     if (!syncCfg?.key?.startsWith('u.') || !user) { disconnectLive(); return; }
     connectLive(syncCfg);
-    let t;
+    let t: any;
     const off = onLive((m: any) => { if (m.type === 'changed' || m.type === 'open') { clearTimeout(t); t = setTimeout(() => syncRef.current?.run(), 30); } });
     return () => { off(); clearTimeout(t); };
   }, [syncCfg?.url, syncCfg?.key, syncCfg?.deviceId, !!user]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -777,12 +777,12 @@ export function StoreProvider({ children }: any) {
   const stockIndex = useMemo(() => stockIndexer.current(db?.movements, win), [db?.movements, win]); // stage 4: a window starts from brought-forward stock
 
   const batchMeta = useMemo(() => {
-    const m = new Map();
+    const m = new Map<any, any>();
     for (const b of db?.batches || []) { if (!m.has(b.productId)) m.set(b.productId, []); m.get(b.productId).push(b); }
     return m;
   }, [db?.batches]);
 
-  const productById = useMemo(() => new Map((db?.products || []).map((p: any) => [p.id, p])), [db?.products]);
+  const productById = useMemo(() => new Map<any, any>((db?.products || []).map((p: any) => [p.id, p])), [db?.products]);
 
   /** Batches of a product at a branch with their quantities, earliest expiry first (FEFO order). */
   const batchesOf = useCallback((pid: any, br = branchId) => {
@@ -809,7 +809,7 @@ export function StoreProvider({ children }: any) {
   const kits = useMemo(() => {
     const recs = (db?.products || []).filter(isKit);
     if (!recs.length) return [];
-    const byId = new Map(products.map((p: any) => [p.id, p]));
+    const byId = new Map<any, any>(products.map((p: any) => [p.id, p]));
     const sellable = (pid: any) => batchesOf(pid).reduce((a: any, b: any) => a + (b.qty > 0 && (!b.expiry || daysUntil(b.expiry) >= 0) ? b.qty : 0), 0);
     return recs.map((k: any) => kitView(k, byId, { stockOf: sellable })).sort((a: any, b: any) => a.name.localeCompare(b.name));
   }, [db?.products, products, batchesOf]);
@@ -842,13 +842,13 @@ export function StoreProvider({ children }: any) {
     return () => { gone = true; clearInterval(again); };
   }, [user, syncCfg?.url, syncCfg?.key, syncCfg?.till, syncCfg?.deviceId]); // eslint-disable-line react-hooks/exhaustive-deps
   const features = useMemo(() => (db ? featureSet(db) : {}), [db?.license, db?.settings]); // eslint-disable-line react-hooks/exhaustive-deps
-  const perms = useMemo(() => (db && user ? permissionsOf(db, user.role) : new Set()), [db?.roles, user]); // eslint-disable-line react-hooks/exhaustive-deps
+  const perms = useMemo(() => (db && user ? permissionsOf(db, user.role) : new Set<any>()), [db?.roles, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const can = useCallback((p: any) => perms.has(p), [perms]);
 
   // Today's figures start again at local midnight, even on a screen that stays open overnight
   const [day, setDay] = useState(today);
   useEffect(() => {
-    const n = new Date(); const next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 2);
+    const n: any = new Date(); const next: any = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 0, 0, 2);
     const t = setTimeout(() => setDay(today()), next - n);
     return () => clearTimeout(t);
   }, [day]);
@@ -896,18 +896,18 @@ export function toCSV(rows: any) {
 
 /** What each supplier last charged for each medicine: productId → [{ supplierId, supplierName, cost, date }], cheapest first */
 export function supplierPrices(purchases: any) {
-  const m = new Map();
+  const m = new Map<any, any>();
   for (const p of purchases) {
     if (!p.supplierId) continue;
     for (const i of p.items || []) {
       if (!(i.cost > 0)) continue;
       let per = m.get(i.productId);
-      if (!per) m.set(i.productId, (per = new Map()));
+      if (!per) m.set(i.productId, (per = new Map<any, any>()));
       const cur = per.get(p.supplierId);
       if (!cur || String(p.date) >= String(cur.date)) per.set(p.supplierId, { supplierId: p.supplierId, supplierName: p.supplierName, cost: i.cost, date: p.date });
     }
   }
-  const out = new Map();
+  const out = new Map<any, any>();
   for (const [k, per] of m) out.set(k, [...per.values()].sort((a, b) => a.cost - b.cost));
   return out;
 }

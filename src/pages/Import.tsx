@@ -7,7 +7,7 @@ import { toast, ask } from '../feedback.tsx';
 import { newInternalBarcode } from '../barcode.tsx';
 
 // Columns RxPOS understands, with the header names people commonly use for them
-const TARGETS = [
+const TARGETS: any[] = [
   ['name', 'Medicine / trade name', /^(name|item|product|medicine|drug|trade ?name|brand|description|item ?name)/i, true],
   ['generic', 'Generic name', /generic|inn|active/i],
   ['form', 'Formulation', /form|dosage|type/i],
@@ -53,7 +53,7 @@ function toDate(v: any) {
   m = s.match(/^(\d{1,2})[/.-](\d{2,4})$/); // mm/yyyy → last day of month
   if (m) { const y = m[2].length === 2 ? '20' + m[2] : m[2]; return new Date(Date.UTC(+y, +m[1], 0)).toISOString().slice(0, 10); }
   const d = new Date(s);
-  return isNaN(d) ? '' : d.toISOString().slice(0, 10);
+  return isNaN(d as any) ? '' : d.toISOString().slice(0, 10);
 }
 
 export default function Import() {
@@ -69,14 +69,14 @@ export default function Import() {
   const importCatalog = async () => {
     setBusy(true);
     try {
-      const { default: cat } = await import('../data/catalog.json');
-      const have = new Set(db.products.map((p: any) => p.name.trim().toLowerCase()));
+      const { default: cat }: any = await import('../data/catalog.json');
+      const have = new Set<any>(db.products.map((p: any) => p.name.trim().toLowerCase()));
       // Catalog items have fixed ids (cat-1, cat-2…) like the cloud copy, so the catalog can never be added twice
-      const ids = new Set(db.products.map((p: any) => p.id));
-      const fresh = cat.rows.map((r, i) => [...r, 'cat-' + (i + 1)]).filter((r) => !ids.has(r[8]) && !have.has(r[0].toLowerCase()));
+      const ids = new Set<any>(db.products.map((p: any) => p.id));
+      const fresh = cat.rows.map((r: any, i: any) => [...r, 'cat-' + (i + 1)]).filter((r: any) => !ids.has(r[8]) && !have.has(r[0].toLowerCase()));
       if (!(await ask({ title: `Add ${fresh.length.toLocaleString()} medicines?`, message: `${(cat.rows.length - fresh.length).toLocaleString()} are already in your list and will be skipped. Prices come from a typical Ugandan price list. Review them in Quick Edit. No stock is added.`, confirmText: 'Add medicines' }))) return;
-      const forms = new Set(db.formulations.map((f: any) => f.name));
-      const used = new Set(db.products.map((p: any) => p.barcode).filter(Boolean));
+      const forms = new Set<any>(db.formulations.map((f: any) => f.name));
+      const used = new Set<any>(db.products.map((p: any) => p.barcode).filter(Boolean));
       update((d: any) => {
         for (const f of cat.forms) if (!forms.has(f)) put(d, 'formulations', { id: 'form-' + f.toLowerCase().replace(/\W+/g, '-'), name: f });
         for (const [name, generic, form, price, wholesale, cost, barcode, unit, id] of fresh) {
@@ -96,7 +96,7 @@ export default function Import() {
   // ---------- Excel / CSV ----------
   const onFile = async (file: any) => {
     setResult(null);
-    let rows;
+    let rows: any;
     try {
       if (/\.xlsx$/i.test(file.name)) {
         const { default: readXlsxFile } = await import('read-excel-file/browser');
@@ -108,9 +108,9 @@ export default function Import() {
       return toast('Could not read that file: ' + e.message, 'error');
     }
     // the header row is the first row with at least 2 text cells
-    const h = rows.findIndex((r) => r.filter((c: any) => typeof c === 'string' && c.trim()).length >= 2);
+    const h = rows.findIndex((r: any) => r.filter((c: any) => typeof c === 'string' && c.trim()).length >= 2);
     const headers = rows[h].map((c: any, i: any) => String(c ?? `Column ${i + 1}`).trim());
-    const data = rows.slice(h + 1).filter((r) => r.some((c: any) => c !== null && String(c).trim()));
+    const data = rows.slice(h + 1).filter((r: any) => r.some((c: any) => c !== null && String(c).trim()));
     const auto: Record<string, any> = {};
     for (const [key, , re] of TARGETS) {
       const i = headers.findIndex((hd: any, idx: any) => re.test(hd) && !Object.values(auto).includes(idx));
@@ -129,14 +129,14 @@ export default function Import() {
     // stock review (27 Nov 2026): stock already expired is not loaded as sellable opening stock without a word
     const gone = recs.filter((r: any) => toNumber(r.stock) > 0 && expiryState(toDate(r.expiry), today()) === 'expired');
     if (gone.length && !(await ask({ title: `${gone.length} row${gone.length === 1 ? ' is' : 's are'} already expired`, message: `${gone.slice(0, 5).map((r: any) => `${String(r.name).trim()} (${toDate(r.expiry)})`).join(', ')}${gone.length > 5 ? ` and ${gone.length - 5} more` : ''}. Their medicines are imported, but their stock is left out: expired stock can't be sold, and it would only have to be written off. Go back to fix the dates instead?`, confirmText: 'Import without their stock', cancelText: 'Go back' }))) return;
-    const skipStock = new Set(gone);
+    const skipStock = new Set<any>(gone);
     const s = db.settings;
     let added = 0, updated = 0, skipped = 0, stocked = 0;
     update((d: any) => {
-      const byCode = new Map(d.products.filter((p: any) => p.barcode).map((p: any) => [String(p.barcode), p]));
-      const byName = new Map(d.products.map((p: any) => [p.name.trim().toLowerCase(), p]));
-      const used = new Set(byCode.keys());
-      const forms = new Set(d.formulations.map((f: any) => f.name.toLowerCase()));
+      const byCode = new Map<any, any>(d.products.filter((p: any) => p.barcode).map((p: any) => [String(p.barcode), p]));
+      const byName = new Map<any, any>(d.products.map((p: any) => [p.name.trim().toLowerCase(), p]));
+      const used = new Set<any>(byCode.keys());
+      const forms = new Set<any>(d.formulations.map((f: any) => f.name.toLowerCase()));
       for (const r of recs) {
         const name = String(r.name).trim();
         const code = r.barcode != null && String(r.barcode).trim() ? String(r.barcode).trim() : '';
@@ -200,7 +200,7 @@ export default function Import() {
           <FileSpreadsheet size={44} />
           <strong>Drop your Excel (.xlsx) or CSV file here, or click to choose</strong>
           <span className="muted">Any column order works. You’ll match the columns next.</span>
-          <input type="file" hidden accept=".xlsx,.csv,.txt" onChange={(e) => e.target.files[0] && onFile(e.target.files[0])} />
+          <input type="file" hidden accept=".xlsx,.csv,.txt" onChange={(e) => e.target.files![0] && onFile(e.target.files![0])} />
           <button type="button" className="btn sm ghost" onClick={(e) => { e.preventDefault(); template(); }}><Download size={14} />Download a template</button>
         </label>
       )}

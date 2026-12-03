@@ -30,7 +30,7 @@ export default function Kits() {
   // kit sales over the chosen days (step 5): kits sold, takings and profit from the components' costs
   const sold = useMemo(() => {
     const since = new Date(Date.now() - days * 864e5).toISOString();
-    const m = new Map();
+    const m = new Map<any, any>();
     for (const s of db.sales) {
       if (s.status === 'refunded' || String(s.date) < since) continue;
       for (const i of s.items) {
@@ -147,7 +147,7 @@ function KitEditor({ draft, onClose }: any) {
   const [f, setF] = useState(draft);
   const set = (patch: any) => setF((x: any) => ({ ...x, ...patch }));
   const setItem = (key: any, patch: any) => setF((x: any) => ({ ...x, items: x.items.map((i: any) => (i.key === key ? { ...i, ...patch } : i)) }));
-  const byId = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const byId = useMemo(() => new Map<any, any>(products.map((p: any) => [p.id, p])), [products]);
   const rec = (x: any) => ({ kit: { items: x.items.map(({ key: _k, looking: _l, ...i }: any) => (i.service ? { service: true, name: String(i.name || '').trim(), price: Number(i.price) || 0, cost: Number(i.cost) || 0 } : { productId: i.productId, qty: Number(i.qty) || 0 })),
     icon: x.icon, color: x.color, warning: x.warning.trim(), ack: !!x.ack && !!x.warning.trim(), price: Number(x.price) || 0, wholesale: Number(x.wholesale) || 0 } });
   const sellable = (pid: any) => batchesOf(pid).reduce((a: any, b: any) => a + (b.qty > 0 ? b.qty : 0), 0);
@@ -162,13 +162,13 @@ function KitEditor({ draft, onClose }: any) {
     if (stock.some((i: any) => !(Number(i.qty) > 0))) return toast('Every medicine needs a quantity of at least 1', 'warn');
     if (f.items.some((i: any) => i.service && !String(i.name || '').trim())) return toast('Name every service line (e.g. Testing fee)', 'warn');
     if (!stock.length && !f.items.some((i: any) => i.service)) return toast('A kit needs at least one medicine', 'warn');
-    if (new Set(stock.map((i: any) => i.productId)).size < stock.length) return toast('A medicine is on two lines: put the whole quantity on one line', 'warn');
+    if (new Set<any>(stock.map((i: any) => i.productId)).size < stock.length) return toast('A medicine is on two lines: put the whole quantity on one line', 'warn');
     if (db.products.some((p: any) => p.id !== f.id && p.name.trim().toLowerCase() === name.toLowerCase())) return toast(`There is already a medicine or kit called ${name}`, 'warn');
     if (f.barcode && db.products.some((p: any) => p.id !== f.id && p.barcode === f.barcode.trim())) return toast(`The barcode ${f.barcode} is already used`, 'warn');
     if (v.price < v.cost && !(await ask({ title: 'Below cost', message: `The kit's price ${fmt(v.price)} is less than what its medicines cost (${fmt(v.cost)}). Save it anyway?`, confirmText: 'Save' }))) return;
     const id = f.id || uid();
     const old = db.products.find((p: any) => p.id === id);
-    const barcode = f.barcode.trim() || old?.barcode || newInternalBarcode(new Set(db.products.map((p: any) => p.barcode)));
+    const barcode = f.barcode.trim() || old?.barcode || newInternalBarcode(new Set<any>(db.products.map((p: any) => p.barcode)));
     await update((d: any) => {
       const cur = d.products.find((p: any) => p.id === id) || {};
       // price, cost and wholesale are kept on the record too (as worked out now) for anything that reads a product plainly

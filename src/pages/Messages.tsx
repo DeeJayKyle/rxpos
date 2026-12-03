@@ -27,8 +27,8 @@ export default function Messages() {
   const [edit, setEdit] = useState<any>(null);
   useEffect(() => { if (syncCfg.url) cloudConfig(syncCfg).then((c) => setSmsReady(!!c.sms)).catch(() => {}); }, [syncCfg]);
 
-  const chronicIds = useMemo(() => new Set(db.products.filter((p: any) => p.chronic).map((p: any) => p.id)), [db.products]);
-  const chronicBuyers = useMemo(() => new Set(db.sales.filter((x: any) => x.items.some((i: any) => chronicIds.has(i.id))).map((x: any) => x.customerId)), [db.sales, chronicIds]);
+  const chronicIds = useMemo(() => new Set<any>(db.products.filter((p: any) => p.chronic).map((p: any) => p.id)), [db.products]);
+  const chronicBuyers = useMemo(() => new Set<any>(db.sales.filter((x: any) => x.items.some((i: any) => chronicIds.has(i.id))).map((x: any) => x.customerId)), [db.sales, chronicIds]);
   const withPhone = db.customers.filter((c: any) => c.id !== 'walk-in' && normalizePhone(c.whatsapp || c.phone || '').length >= 12);
   const groups: Record<string, any> = {
     all: ['All clients with a phone', withPhone],

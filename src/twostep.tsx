@@ -11,7 +11,7 @@ const Qr = ({ text }: any) => <QrCode text={text} label="QR code to scan with th
 
 export function TwoStepModal({ onClose }: any) {
   const { syncCfg, user } = useStore();
-  const [state, setState] = useState({ stage: 'loading' }); // loading | off | setup | on | error
+  const [state, setState] = useState<any>({ stage: 'loading' }); // loading | off | setup | on | error
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { twoStep(syncCfg).then((r) => setState({ stage: r.enabled ? 'on' : 'off', left: r.recoveryLeft })).catch((e) => setState({ stage: 'error', error: e.message })); }, []); // eslint-disable-line react-hooks/exhaustive-deps

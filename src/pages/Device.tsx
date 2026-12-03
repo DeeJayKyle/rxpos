@@ -176,7 +176,7 @@ export default function Device() {
 }
 
 export function Updates() {
-  const [u, setU] = useState({ status: 'current' });
+  const [u, setU] = useState<any>({ status: 'current' });
   const [busy, setBusy] = useState(false);
   useEffect(() => onUpdate(setU), []);
   const go = async () => {
@@ -188,7 +188,7 @@ export function Updates() {
     else if (r.status === 'error') toast(r.error || 'Could not reach the update server. Check the internet and try again.', 'error');
   };
   const working = busy || u.status === 'checking' || u.status === 'downloading';
-  const line = { checking: 'Looking for a newer version…', downloading: `Downloading the new version…${u.percent ? ` ${u.percent}%` : ''}`, ready: `Version ${u.latest?.label || ''} is downloaded and ready`, shell: 'The newest version needs a fresh installer', error: u.error, current: u.latest ? 'You have the latest version' : 'Updates install by themselves when the app is quiet' }[u.status];
+  const line = { checking: 'Looking for a newer version…', downloading: `Downloading the new version…${u.percent ? ` ${u.percent}%` : ''}`, ready: `Version ${u.latest?.label || ''} is downloaded and ready`, shell: 'The newest version needs a fresh installer', error: u.error, current: u.latest ? 'You have the latest version' : 'Updates install by themselves when the app is quiet' }[u.status as 'checking'];
   return (
     <section className="card update-card">
       <h3><RefreshCw size={18} />App version</h3>
@@ -211,14 +211,14 @@ export function Updates() {
 function Sounds({ d }: any) {
   const [on, setOn] = useState(soundsOn);
   const file = useRef<any>(null);
-  const [forKind, setForKind] = useState('');
+  const [forKind, setForKind] = useState<any>('');
   const choose = (kind: any, tone: any) => {
     if (tone === 'custom') { setForKind(kind); file.current.click(); return; }
     setDevice({ sounds: { ...d.sounds, [kind]: tone } });
     if (tone !== 'off') playSound(kind, { tone });
   };
   const picked = async (e: any) => {
-    const f = e.target.files[0]; e.target.value = '';
+    const f = e.target.files![0]; e.target.value = '';
     if (!f) return;
     try { await setCustomSound(forKind, f); setDevice({ sounds: { ...d.sounds, [forKind]: 'custom' }, names: { ...(d.names || {}), [forKind]: f.name } }); playSound(forKind); toast(`"${f.name}" will play for ${SOUND_KINDS.find((k) => k[0] === forKind)[1].toLowerCase()}`, 'success'); }
     catch (err: any) { toast(err.message || 'That file could not be played. Try an MP3 or WAV.', 'error'); }
@@ -370,7 +370,7 @@ function KeyboardCard({ d }: any) {
   useEffect(() => { if (location.state?.tab === 'keyboard') setTimeout(() => ref.current?.scrollIntoView({ block: 'start' }), 100); }, [location.state]);
   useEffect(() => {
     if (!rec) return undefined;
-    let first = '', timer;
+    let first = '', timer: any;
     const done = (k: any) => { clearTimeout(timer); setKey(rec, k); setRec(null); toast(`${ACTIONS.find(([id]) => id === rec)[1]}: ${showKey(k)}`); };
     const onKey = (e: any) => {
       const c = comboOf(e);
@@ -385,7 +385,7 @@ function KeyboardCard({ d }: any) {
     window.addEventListener('keydown', onKey, true);
     return () => { clearTimeout(timer); window.removeEventListener('keydown', onKey, true); };
   }, [rec]);
-  const groups = [...new Set(ACTIONS.map(([, , g]) => g))];
+  const groups = [...new Set<any>(ACTIONS.map(([, , g]) => g))];
   return (
     <section className="card keyboard-card" ref={ref} id="keyboard">
       <h3><Keyboard size={18} />Keyboard</h3>
