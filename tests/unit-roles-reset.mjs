@@ -1,7 +1,7 @@
 // The roles list and reset (tools/roles-reset.mjs): what a reset changes, and that the pharmacy's own roles stay.
 import assert from 'node:assert/strict';
 import { planRolesReset, formatPlan } from '../tools/roles-reset.mjs';
-import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.js';
+import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const row = (t, id, rec, deleted = 0) => ({ t, id, rec: JSON.stringify(rec), deleted });

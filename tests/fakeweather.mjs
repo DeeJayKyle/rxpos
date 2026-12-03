@@ -1,7 +1,7 @@
 // A stand-in for Open-Meteo (the weather service) in the browser tests (1 Dec 2026 audit). The weather checks used
 // the real service, so they failed on any machine without that internet access and CI could only skip them: the
 // weather card and the 6-hourly outside log were never really tested. The page now gets the same JSON shape
-// Open-Meteo sends (src/weather.js fetchWeather, searchPlaces), every time.
+// Open-Meteo sends (src/weather.ts fetchWeather, searchPlaces), every time.
 //   import { fakeWeather } from './fakeweather.mjs';  await fakeWeather(page);   (before the page loads)
 
 const pad = (n) => String(n).padStart(2, '0');

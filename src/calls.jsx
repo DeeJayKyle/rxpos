@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Phone, PhoneOff, PhoneIncoming, Mic, MicOff, MessageCircle, Wifi } from 'lucide-react';
 import { useStore, uid, normalizePhone, put } from './store.jsx';
-import { liveSend, liveUp, onLive } from './live.js';
-import { whatsappLink } from './cloud.js';
+import { liveSend, liveUp, onLive } from './live.ts';
+import { whatsappLink } from './cloud.ts';
 import { playSound } from './notify.jsx';
-import { notifyOS } from './badges.js';
+import { notifyOS } from './badges.ts';
 import { toast } from './feedback.jsx';
-import { setupCallPush } from './callpush.js';
-import { freshCfg } from './session.js';
+import { setupCallPush } from './callpush.ts';
+import { freshCfg } from './session.ts';
 
 /** Start a call to a colleague from anywhere: startCall({ id, name }) */
 export const startCall = (peer) => window.dispatchEvent(new CustomEvent('rxpos-call', { detail: peer }));

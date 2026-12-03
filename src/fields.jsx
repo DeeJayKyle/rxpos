@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Plus, Search } from 'lucide-react';
-import { deviceSettings, onDevice } from './device.js';
-import { formatDate, parseDate, parseExpiry, datePlaceholder } from './dateformat.js';
-import { searchProducts } from './search.js';
+import { deviceSettings, onDevice } from './device.ts';
+import { formatDate, parseDate, parseExpiry, datePlaceholder } from './dateformat.ts';
+import { searchProducts } from './search.ts';
 
 /** The date format this device uses (re-renders when it changes) */
 export function useDateFormat() {

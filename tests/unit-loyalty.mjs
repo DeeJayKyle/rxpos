@@ -2,13 +2,13 @@
 // device keeping recent history), refunds, voucher codes and states, the cloud's write rule and its sale checks.
 //   node tests/unit-loyalty.mjs
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, pointsEntries, voucherCode, normCode, voucherState, checkVoucher, isUseOnly, rewardFindings, rewardLines, pointsLine, rewardOf } from '../src/loyalty.ts';
-import { sumEntries, broughtForward } from '../src/balances.js';
+import { sumEntries, broughtForward } from '../src/balances.ts';
 import { decide, moneyView } from '../worker/policy.js';
 import { saleFindings } from '../worker/anomalies.js';
-import { DEFAULT_ROLES } from '../src/access.js';
-import { planReturn } from '../src/returns.js';
+import { DEFAULT_ROLES } from '../src/access.ts';
+import { planReturn } from '../src/returns.ts';
 import { saleTax } from '../src/tax.ts';
-import { saleLines as efrisLines } from '../src/efris.js';
+import { saleLines as efrisLines } from '../src/efris.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

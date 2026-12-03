@@ -3,8 +3,8 @@
 // headings fold away. Used by Inventory, Stock Count and Shelves.
 import { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { MEDICINE_ORDERS, groupMedicines } from './drugclass.js';
-import { deviceSettings, setDevice, onDevice } from './device.js';
+import { MEDICINE_ORDERS, groupMedicines } from './drugclass.ts';
+import { deviceSettings, setDevice, onDevice } from './device.ts';
 
 /** The order chosen on this device ('name' until one is chosen), and a setter */
 export function useMedicineOrder() {

@@ -13,8 +13,8 @@ import { ArrowRight, CalendarClock, ShieldCheck, Smartphone, WifiOff, ClipboardC
   LayoutDashboard, ListChecks, MonitorSmartphone, Tag, CalendarCheck, PlayCircle, Newspaper, BookOpen, HelpCircle, ArrowLeftRight, Search, Menu, ChevronDown, Headphones } from 'lucide-react';
 import { Logo } from '../logo.jsx';
 import Learn, { ARTICLES, VIDEOS } from './Learn.jsx';
-import { cloudUrl } from '../cloud.js';
-import { isWeb, pharmacySlugFromUrl } from '../platform.js';
+import { cloudUrl } from '../cloud.ts';
+import { isWeb, pharmacySlugFromUrl } from '../platform.ts';
 import tillShot from '../assets/site/react-till.webp';
 import dashShot from '../assets/site/react-dashboard.webp';
 import phoneShot from '../assets/site/phone-inventory.webp';

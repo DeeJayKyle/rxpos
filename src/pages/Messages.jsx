@@ -3,7 +3,7 @@ import { MessageCircle, MessageSquareText, Plus, Trash2, Save, ChevronRight, Use
 import { useStore, fillTemplate, normalizePhone, put, uid, now, audit, customerBalance, today } from '../store.jsx';
 import { Empty, Tabs } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { cloudConfig, sendSms, whatsappLink } from '../cloud.js';
+import { cloudConfig, sendSms, whatsappLink } from '../cloud.ts';
 import { greetingMessage } from '../engage.jsx';
 
 const STARTERS = [

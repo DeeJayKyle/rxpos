@@ -4,8 +4,8 @@ import { closedSet, inClosedDay } from '../dayclose.ts';
 import { CrudPage, Modal, RecordForm, PdfButton } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
 import { useStore, today, dayOf, uid, put, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.jsx';
-import { CASH, ledger, accountBalances, loanBalance } from '../finance.js';
-import { showDate } from '../showdate.js';
+import { CASH, ledger, accountBalances, loanBalance } from '../finance.ts';
+import { showDate } from '../showdate.ts';
 
 const METHODS = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque', 'Card'];
 const bankOptions = (db) => db.banks.map((b) => ({ value: b.id, label: b.name }));

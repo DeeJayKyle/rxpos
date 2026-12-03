@@ -9,7 +9,7 @@
 // Same rules in the Flutter app: rxpos_flutter/lib/core/rules/doc_numbers.dart.
 
 /** The kinds: receipts, proformas, deliveries, purchase orders, transfers, stock counts, returns to supplier, and
- * credit notes (a client returning part of a sale, src/returns.js) */
+ * credit notes (a client returning part of a sale, src/returns.ts) */
 import type { Db, Num } from './types.ts';
 
 type Branch = { code?: string; name?: string; [field: string]: any } | null | undefined;

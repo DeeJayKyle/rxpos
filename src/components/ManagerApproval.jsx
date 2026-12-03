@@ -3,9 +3,9 @@
 // approver's name is kept on the record and in the audit log.
 import { useCallback, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { hasPin, verifyPin, verifyOffline } from '../offline.js';
-import { cloudLogin, cloudLogout } from '../cloud.js';
-import { isApprover, STOCK_REASONS } from '../stockcontrol.js';
+import { hasPin, verifyPin, verifyOffline } from '../offline.ts';
+import { cloudLogin, cloudLogout } from '../cloud.ts';
+import { isApprover, STOCK_REASONS } from '../stockcontrol.ts';
 
 /** → (limit) => null (no approval needed: no limit, or a manager is signed in) | { limit, approvers, verify(id, secret) } */
 export function useManagerApproval() {
@@ -57,7 +57,7 @@ export function useApprovalBox(approval, needed) {
   return { needed: on, blocked: on && !approval.approvers.length, check, fields };
 }
 
-/** Why stock was changed by hand: a reason from the list (src/stockcontrol.js), and a note ("Other" needs one) */
+/** Why stock was changed by hand: a reason from the list (src/stockcontrol.ts), and a note ("Other" needs one) */
 export function ReasonFields({ reason, note, onChange, codes = STOCK_REASONS }) {
   return (
     <div className="form-grid">

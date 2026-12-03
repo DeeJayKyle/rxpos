@@ -1,28 +1,28 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, startTransition } from 'react';
-import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.js';
-import { createSync, collectChanges } from './sync.js';
-import { storage, diff, storageError, STORAGE_VERSION, openBuckets } from './storage.js';
-import { featureSet, permissionsOf } from './access.js';
-import { platformName } from './platform.js';
-import { endWebSession, isLeaving, keepsData } from './webpolicy.js';
-import { connectLive, disconnectLive, onLive } from './live.js';
-import { DEFAULT_CLOUD, tillNumber, cloudLogout } from './cloud.js';
-import { registerSession, endRenewal } from './session.js';
+import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
+import { createSync, collectChanges } from './sync.ts';
+import { storage, diff, storageError, STORAGE_VERSION, openBuckets } from './storage.ts';
+import { featureSet, permissionsOf } from './access.ts';
+import { platformName } from './platform.ts';
+import { endWebSession, isLeaving, keepsData } from './webpolicy.ts';
+import { connectLive, disconnectLive, onLive } from './live.ts';
+import { DEFAULT_CLOUD, tillNumber, cloudLogout } from './cloud.ts';
+import { registerSession, endRenewal } from './session.ts';
 import { nextNumber } from './docnumbers.ts';
-import { clientOwes } from './insurance.js';
-import { windowSums } from './balances.js';
+import { clientOwes } from './insurance.ts';
+import { windowSums } from './balances.ts';
 import { pointsEntries } from './loyalty.ts';
-import { pruneOf } from './historywindow.js';
-import { createStockIndexer } from './stockindex.js';
+import { pruneOf } from './historywindow.ts';
+import { createStockIndexer } from './stockindex.ts';
 import { FIELD_TABLES, stampFields, mergeFields, sameRecord } from './fieldmerge.ts';
-import { setUnsent } from './update.js';
+import { setUnsent } from './update.ts';
 import { formatMoney, shortMoney } from './money.ts';
-import { pharmacyDefaults, overrideKey, readOverrides, writeOverrides, editOverrides, settingsEqual, PHARMACY_FIELDS } from './pharmacy-settings.js';
-import { isKit, kitView } from './kits.js';
+import { pharmacyDefaults, overrideKey, readOverrides, writeOverrides, editOverrides, settingsEqual, PHARMACY_FIELDS } from './pharmacy-settings.ts';
+import { isKit, kitView } from './kits.ts';
 
 const SESSION_KEY = 'pharmapos-session';
 // "Remember me": the sign-in survives closing the app on this device for 7 days (otherwise it ends with the session).
-// 2026-11-26 (sign-in audit): it was 30 days; the cloud sign-in behind it renews itself (src/session.js). 1.31 (the
+// 2026-11-26 (sign-in audit): it was 30 days; the cloud sign-in behind it renews itself (src/session.ts). 1.31 (the
 // owner's choice): there is no lock screen any more, so it reopens straight in as that person
 const REMEMBER_KEY = 'rxpos-remember';
 const REMEMBER_DAYS = 7;
@@ -36,15 +36,15 @@ export const TABLES = [
   'anomalies', // sale checks written by the cloud (worker/anomalies.js); only roles with the audit log receive them
   'dayCloses', // step 18: closed days per branch (src/dayclose.ts)
   'counters', // step 7: each till's document counts (src/docnumbers.ts), saved with the documents they number
-  'insurers', // step 22: insurers and their schemes (src/insurance.js)
+  'insurers', // step 22: insurers and their schemes (src/insurance.ts)
   // step 26 (from the Flutter app): Payroll & HR (the cloud sends them only to roles with Payroll) and report emails
   'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', // 2026-11-14: Notes & SOP pages (src/notes.js)
-  'cashMoves', // Nov 2026 audit item 7: cash paid into or out of the till during a shift (src/cashmoves.js)
-  'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.js)
+  'notes', // 2026-11-14: Notes & SOP pages (src/notes.ts)
+  'cashMoves', // Nov 2026 audit item 7: cash paid into or out of the till during a shift (src/cashmoves.ts)
+  'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.ts)
   'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.ts)
   'prefs', // 2026-11-26: each person's table and tab layouts, on every device they sign in on (src/layoutsync.jsx)
-  'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.js, src/efris.js)
+  'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.js, src/efris.ts)
 ];
 // What is persisted on the device, one IndexedDB key per part
 const PARTS = [...TABLES, 'settings', '_tomb'];
@@ -59,7 +59,7 @@ export async function loadSnapshot(date) {
   const s = await idbGet('snap:' + date);
   if (s?.v !== 2) return s;
   const tables = {};
-  for (const { t, rs } of await openBuckets(s.rows)) { const list = (tables[t] ??= []); for (const r of rs) list.push(r); } // sealed buckets (src/vault.js)
+  for (const { t, rs } of await openBuckets(s.rows)) { const list = (tables[t] ??= []); for (const r of rs) list.push(r); } // sealed buckets (src/vault.ts)
   return fromRecords({ tables, settings: s.settings, tomb: s.tomb });
 }
 
@@ -82,13 +82,13 @@ function snapshotOffThread(key) {
 
 // id helper lives in ids.js (pure, unit-tested); imported for use here and re-exported so existing imports work.
 import { uid } from './ids.ts';
-import { snapshotWorkerMain } from './snapshot.worker.js';
+import { snapshotWorkerMain } from './snapshot.worker.ts';
 export { uid };
 export const now = () => new Date().toISOString();
 // Date helpers live in dates.js (pure, unit-tested); imported for use here and re-exported so existing imports from
 // store.jsx keep working.
 import { localDate, today, dayOf, monthOf, daysUntil, daysSince } from './dates.ts';
-import { deviceSettings, onDevice } from './device.js';
+import { deviceSettings, onDevice } from './device.ts';
 export { localDate, today, dayOf, monthOf, daysUntil, daysSince };
 
 // ---------- pricing ----------
@@ -118,7 +118,7 @@ export function expiryBatches(products, batchesOf, warn) {
   const byExpiry = (a, b) => a.expiry.localeCompare(b.expiry);
   return { soon: soon.sort(byExpiry), expired: expired.sort(byExpiry) };
 }
-export { batchValue, stockValue } from './stockvalue.js';
+export { batchValue, stockValue } from './stockvalue.ts';
 /** Number of different medicines with stock expiring soon / already expired */
 export const expiryCounts = (products, batchesOf, warn) => {
   const { soon, expired } = expiryBatches(products, batchesOf, warn);
@@ -228,7 +228,7 @@ export function eraseData(d, { keepMedicines = true, keepUserId } = {}) {
 }
 /** Record a stock movement. Stock is always the sum of movements, so devices that worked offline merge safely. */
 export function move(d, { productId, qty, type, ref = '', note = '', user = '', batchId = null, branchId = MAIN_BRANCH, reason, approvedBy }) {
-  // stock review (27 Nov 2026): a hand change keeps its reason code and the manager who approved it (src/stockcontrol.js)
+  // stock review (27 Nov 2026): a hand change keeps its reason code and the manager who approved it (src/stockcontrol.ts)
   return put(d, 'movements', { id: uid(), productId, qty: Number(qty), type, ref, note, user, batchId, branchId, date: now(), ...(reason ? { reason: String(reason) } : {}), ...(approvedBy ? { approvedBy: String(approvedBy) } : {}) });
 }
 /** Create a batch (lot) for a product; reuses an existing batch with the same number and expiry. */
@@ -378,7 +378,7 @@ export function mergeRemote(db, changes) {
   return d;
 }
 
-// ---------- device storage helpers (src/storage.js holds the contract) ----------
+// ---------- device storage helpers (src/storage.ts holds the contract) ----------
 /** Built-in catalog medicines nobody changed are rebuilt from the app on every start: never stored */
 const skipRecord = (r) => isUntouchedBase(r);
 /** Built-in defaults nobody changed (walk-in customer, cash drawer…) are stored but every device already has them */
@@ -471,7 +471,7 @@ export function StoreProvider({ children }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the shared settings matter here, not every record change
   const effectiveSettings = useMemo(() => db ? { ...db.settings, ...pharmacyOverrides } : null, [db?.settings, pharmacyOverrides]);
   // stage 4 of the faster sync: a device keeping recent history carries the cloud's brought-forward figures with the
-  // records (src/balances.js windowSums, src/stockindex.js); without a window there are none and nothing changes
+  // records (src/balances.ts windowSums, src/stockindex.ts); without a window there are none and nothing changes
   const win = syncCfg?.window && syncCfg?.balances?.W === syncCfg.window ? syncCfg.balances : null;
   const viewDb = useMemo(() => db ? { ...db, settings: effectiveSettings, ...(win ? { _window: win } : {}) } : null, [db, effectiveSettings, win]);
   const [syncStatus, setSyncStatus] = useState({ state: 'off' });
@@ -506,7 +506,7 @@ export function StoreProvider({ children }) {
         return d;
       };
       try {
-        await sealKvAtRest({ only: 'sync' }).catch(console.error); // the sign-in, sealed before anything reads it (src/vault.js)
+        await sealKvAtRest({ only: 'sync' }).catch(console.error); // the sign-in, sealed before anything reads it (src/vault.ts)
         cfg = await idbGet('sync');
         const rec = await storage().load(); // seals records still stored as plain text (storage.js)
         if (rec) loaded = fill(fromRecords(rec));
@@ -576,7 +576,7 @@ export function StoreProvider({ children }) {
     // the caller is told too (a sign-in must not report it is linked when the link was not saved)
     return idbSet('sync', cfg).catch((e) => { console.error(e); const err = storageError(e); setStorageIssue(err.message); throw err; });
   }, []);
-  // renewable sign-ins (src/session.js): a renewed pass is saved with the device's link
+  // renewable sign-ins (src/session.ts): a renewed pass is saved with the device's link
   useEffect(() => { registerSession({ get: () => cfgRef.current, save: saveSyncCfg }); return () => registerSession(null); }, [saveSyncCfg]);
 
   // Every local change is pushed to the cloud almost at once (0.4 s, so a burst of edits goes up together; never
@@ -694,7 +694,7 @@ export function StoreProvider({ children }) {
       },
       // stage 4: a shorter window (or the window moving on at a new month) drops the older records from THIS device
       // only: no outbox entries and no tombstones, so nothing is deleted in the cloud and a longer window brings them back
-      // A record with a change still waiting to be sent stays until it has gone (src/historywindow.js pruneOf).
+      // A record with a change still waiting to be sent stays until it has gone (src/historywindow.ts pruneOf).
       pruneWindow: async (W) => {
         const waiting = new Set((await storage().outbox().catch(() => [])).map((e) => e.t + '|' + e.id));
         const prev = dbRef.current;
@@ -771,7 +771,7 @@ export function StoreProvider({ children }) {
   }, [saveSyncCfg, persist, setState]);
 
   // ---------- derived stock: per branch, per batch ----------
-  // step 13 (src/stockindex.js): running balances; after a change only the new movements are added
+  // step 13 (src/stockindex.ts): running balances; after a change only the new movements are added
   const stockIndexer = useRef(null);
   stockIndexer.current ??= createStockIndexer({ onMismatch: () => console.warn('Stock balances re-counted: the running totals differed from the full count') });
   const stockIndex = useMemo(() => stockIndexer.current(db?.movements, win), [db?.movements, win]); // stage 4: a window starts from brought-forward stock
@@ -794,7 +794,7 @@ export function StoreProvider({ children }) {
   }, [batchMeta, stockIndex, productById, branchId]);
 
   // Products as seen from this device's branch: stock here, and the next batch to sell (earliest expiry with stock)
-  // Kits (1.10.0, src/kits.js) are products records with a `kit` recipe and no stock of their own: they are kept out of
+  // Kits (1.10.0, src/kits.ts) are products records with a `kit` recipe and no stock of their own: they are kept out of
   // `products` (so Inventory, Add Stock, stock counts, reorder, stock value and expiry lists never see them) and shown
   // as `kits`, each with how many can be made from its components' sellable stock, its live cost and price.
   const products = useMemo(() => (db?.products || []).filter((p) => !isKit(p)).map((p) => {
@@ -914,13 +914,13 @@ export function supplierPrices(purchases) {
 
 /** Amount a customer owes: credit sales minus payments received. */
 export function customerBalance(db, id) {
-  const w = windowSums(db); // stage 4: a device keeping recent history (src/balances.js)
+  const w = windowSums(db); // stage 4: a device keeping recent history (src/balances.ts)
   if (w) return w.customer.get(id) || 0;
   const credit = db.sales.filter((s) => s.customerId === id).reduce((a, s) => a + clientOwes(s), 0); // an insurer's share is not the client's debt (step 22)
   const paid = db.payments.filter((p) => p.kind === 'customer' && p.partyId === id).reduce((a, p) => a + p.amount, 0);
   return credit - paid;
 }
-/** A client's loyalty points: earned minus spent on their sales (src/loyalty.ts, src/balances.js) */
+/** A client's loyalty points: earned minus spent on their sales (src/loyalty.ts, src/balances.ts) */
 export function customerPoints(db, id) {
   const w = windowSums(db);
   if (w) return w.points.get(id) || 0;

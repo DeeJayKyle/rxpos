@@ -3,8 +3,8 @@ import { ChevronLeft, ChevronRight, Plus, CalendarPlus, Copy, Download, Repeat, 
 import { useStore, today, uid, put, del, audit, downloadFile } from '../store.jsx';
 import { Modal, Empty } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { calendarLink, calendarPrivacy } from '../cloud.js';
-import { dateLocale } from '../showdate.js';
+import { calendarLink, calendarPrivacy } from '../cloud.ts';
+import { dateLocale } from '../showdate.ts';
 import { DateInput } from '../fields.jsx';
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

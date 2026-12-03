@@ -1,4 +1,4 @@
-// G4 (1.13): a medicine's stock in each branch, from the balances every device keeps per branch (src/stockindex.js),
+// G4 (1.13): a medicine's stock in each branch, from the balances every device keeps per branch (src/stockindex.ts),
 // shown on the medicine (Medicine List hover card) and on an out-of-stock till tile.
 import { useEffect, useRef, useState } from 'react';
 import { Building2 } from 'lucide-react';

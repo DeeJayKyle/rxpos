@@ -1,8 +1,8 @@
-// The live clinical safety pill above the till's cart (src/clinical.js): green when nothing is found, amber for a
+// The live clinical safety pill above the till's cart (src/clinical.ts): green when nothing is found, amber for a
 // caution, red for a major allergy or interaction; tap to see each finding. A prompt for the pharmacist, never a block.
 import { useMemo, useState } from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX, ShieldQuestion, ChevronDown } from 'lucide-react';
-import { safetyCheck } from '../clinical.js';
+import { safetyCheck } from '../clinical.ts';
 
 const useCheck = (cart, products, customer) => useMemo(() => safetyCheck(cart, products, customer && customer.id !== 'walk-in' ? customer : null), [cart, products, customer]);
 

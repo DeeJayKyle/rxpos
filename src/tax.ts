@@ -21,7 +21,7 @@ export const TAX_CATEGORIES: TaxCategory[] = [
   { id: 'exempt', label: 'Exempt', short: 'E', efris: '03' },
 ];
 const BY_ID: Record<string, TaxCategory> = Object.fromEntries(TAX_CATEGORIES.map((c) => [c.id, c]));
-export const isTaxCategory = (id: unknown): id is string => typeof id === 'string' && Object.hasOwn(BY_ID, id);
+export const isTaxCategory = (id: unknown): id is string => Object.hasOwn(BY_ID, id as PropertyKey);
 export const taxCategory = (id: string): TaxCategory | null => BY_ID[id] || null;
 
 /** The VAT rate (%) a category carries, given the pharmacy's standard rate */
@@ -100,7 +100,7 @@ export function sumBreakdowns(entries: Iterable<[Sale | null | undefined, number
     t.net += sign * (Number(r.net) || 0); t.tax += sign * (Number(r.tax) || 0);
     rows.set(key, t);
   }
-  return [...TAX_CATEGORIES.map((c) => rows.get(c.id)).filter((r): r is VatRow => !!r), ...(rows.has('') ? [rows.get('')!] : [])];
+  return [...TAX_CATEGORIES.map((c) => rows.get(c.id)).filter(Boolean) as VatRow[], ...(rows.has('') ? [rows.get('')!] : [])];
 }
 
 /** One row's words: "VAT 18% (standard)", "Zero-rated", "Exempt", "Not classified (before per-item VAT)" */
@@ -114,7 +114,7 @@ export const lineMark = (sale: Sale | null | undefined, item: SaleLine | null | 
 export function receiptVatRows(sale: Sale | null | undefined, fmt: (n: Num) => string): [string, string][] {
   if (!showsVat(sale)) return Number(sale?.tax) > 0 ? [['Tax', fmt(sale!.tax)]] : [];
   return [
-    ...sale!.taxBreakdown!.map((r): [string, string] => [`${BY_ID[r.category ?? '']?.short || ''} ${breakdownLabel(r)} on ${fmt(r.net)}`.trim(), fmt(r.tax)]),
+    ...sale!.taxBreakdown!.map((r): [string, string] => [`${BY_ID[r.category as string]?.short || ''} ${breakdownLabel(r)} on ${fmt(r.net)}`.trim(), fmt(r.tax)]),
     ['Total VAT', fmt(sale!.tax)],
   ];
 }

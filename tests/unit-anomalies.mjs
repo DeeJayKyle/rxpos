@@ -74,7 +74,7 @@ const cut = sale({ items: [{ id: 'p1', name: 'Amox', qty: 2, price: 800 }], subt
 const cutF = await saleFindings(cut, products, (p) => p === 'pos.price_edit', { maxDiscount: 10 });
 check('a price cut by a role with "Change prices" counts towards its discount limit', cutF.map((f) => f.kind).join(',') === 'discount-limit' && /of which 400 by prices below the list price/.test(cutF[0].detail), cutF[0]?.detail);
 check('…and is not flagged without a limit', (await saleFindings(cut, products, (p) => p === 'pos.price_edit', { maxDiscount: null })).length === 0);
-const { maxDiscountOf } = await import('../src/access.js');
+const { maxDiscountOf } = await import('../src/access.ts');
 const roleDb = { roles: [{ id: 'cashier', permissions: ['pos.sell'], maxDiscount: 10 }, { id: 'stock', permissions: [], maxDiscount: '' }] };
 check('a role\'s limit from Users & roles; none set = no limit; admins never limited', maxDiscountOf(roleDb, 'cashier') === 10 && maxDiscountOf(roleDb, 'stock') === null && maxDiscountOf(roleDb, 'pharmacist') === null && maxDiscountOf({ roles: [{ id: 'admin', maxDiscount: 1 }] }, 'admin') === null);
 

@@ -57,8 +57,8 @@ await p.evaluate(async ({ legacy, cfg, user }) => {
 
 await p.goto(base + '/' + slug + '#/sales', { waitUntil: 'networkidle2' }); await wait(2500);
 const st = { version: await deviceKv(p, 'storage-version'), counts: await deviceKv(p, 'migrated-v1-counts'), outbox: await deviceOutbox(p) };
-st.records = await deviceRecords(p); st.legacySales = await deviceKv(p, 't:sales'); // sealed since 2026-11-26 (src/vault.js)
-const recs = (st.records || []).flatMap((x) => x.rs.map((r) => x.t + '|' + r.id)); // buckets (src/storage.js)
+st.records = await deviceRecords(p); st.legacySales = await deviceKv(p, 't:sales'); // sealed since 2026-11-26 (src/vault.ts)
+const recs = (st.records || []).flatMap((x) => x.rs.map((r) => x.t + '|' + r.id)); // buckets (src/storage.ts)
 check('every 1.5 record is in the 1.6 record store', ['products|lg1', 'sales|sale-unsent', 'sales|sale-sent', 'movements|mv-unsent', 'users|' + login.user.id].every((k) => recs.includes(k)), recs.join(','));
 check('the storage version is 2', st.version === 2, st.version);
 check('the 1.5 copy is kept for recovery', Array.isArray(st.legacySales) && st.legacySales.length === 2);
@@ -81,7 +81,7 @@ check('after a restart the device opens from the new store', await until(p, () =
 const ob = await deviceOutboxCount(p);
 check('…and nothing is queued twice', ob === 0, ob);
 
-// 2026-11-26: the pharmacy is sealed on the device (src/vault.js): no record and no copy is stored as plain text
+// 2026-11-26: the pharmacy is sealed on the device (src/vault.ts): no record and no copy is stored as plain text
 const raw = await deviceRaw(p);
 check('every stored record bucket is sealed', raw.records.length > 0 && raw.records.every((x) => x.__enc === 1 && !x.rs), raw.records.length);
 check('…and no sale number can be read from the stored records', !raw.records.some((x) => /RUNSENT1|RSENT01/.test(JSON.stringify(x))));

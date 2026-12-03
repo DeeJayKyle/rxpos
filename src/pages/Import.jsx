@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FileSpreadsheet, Library, Upload, CheckCircle2, Download } from 'lucide-react';
 import { useStore, put, move, addBatch, audit, uid, downloadFile, toCSV, today } from '../store.jsx';
-import { expiryState } from '../stockcontrol.js';
+import { expiryState } from '../stockcontrol.ts';
 import { Tabs, Empty } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
 import { newInternalBarcode } from '../barcode.jsx';

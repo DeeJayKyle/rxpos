@@ -3,9 +3,9 @@
 // Everything here is per device (it changes nothing for the pharmacy) and is also in the theme menu or This device.
 import { useEffect, useRef, useState } from 'react';
 import { Moon, Sun, Rows3, MessageSquareDot, LayoutGrid, Columns2, PanelLeftClose, RefreshCw, Blend, X, SlidersHorizontal } from 'lucide-react';
-import { BEHAVIOURS, savedBehaviour, saveBehaviour, onBehaviour } from '../behaviour.js';
-import { GRADIENT_BACKGROUNDS, savedGradient, saveGradient, applyGradient } from '../gradients.js';
-import { useFocusTrap } from '../focustrap.js';
+import { BEHAVIOURS, savedBehaviour, saveBehaviour, onBehaviour } from '../behaviour.ts';
+import { GRADIENT_BACKGROUNDS, savedGradient, saveGradient, applyGradient } from '../gradients.ts';
+import { useFocusTrap } from '../focustrap.ts';
 
 const ICONS = { sheets: Rows3, island: MessageSquareDot, home: LayoutGrid, tiling: Columns2 };
 

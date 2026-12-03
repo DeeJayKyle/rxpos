@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { notifyOS } from './badges.js';
+import { notifyOS } from './badges.ts';
 
 let listener = null;
 export function popup(p) { listener?.({ ...p, at: Date.now() }); if (p.sound) playSound(p.sound); }
@@ -44,7 +44,7 @@ const audio = () => { ctx ??= new (window.AudioContext || window.webkitAudioCont
 
 /** Use a sound file (mp3, wav, ogg, m4a…) for one kind of notice on this device; null goes back to a built-in tone */
 export async function setCustomSound(kind, file) {
-  const { idbSet } = await import('./idb.js');
+  const { idbSet } = await import('./idb.ts');
   if (!file) { custom.delete(kind); await idbSet('sound:' + kind, null); return; }
   if (file.size > 1.5e6) throw new Error('Choose a sound under 1.5 MB (a short clip works best)');
   const buf = await file.arrayBuffer();
@@ -53,7 +53,7 @@ export async function setCustomSound(kind, file) {
 }
 async function loadCustom(kind) {
   if (custom.has(kind)) return custom.get(kind);
-  const { idbGet } = await import('./idb.js');
+  const { idbGet } = await import('./idb.ts');
   const rec = await idbGet('sound:' + kind).catch(() => null);
   if (!rec?.data) return null;
   const b = await audio().decodeAudioData(rec.data.slice(0));

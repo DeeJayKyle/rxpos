@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
 import { asDesktopApp, APP_ARGS } from './appmode.mjs';
 import { deviceRecords, deviceKv, deviceRaw } from './devicedata.mjs';
-import { passExpiry } from '../src/session.js';
+import { passExpiry } from '../src/session.ts';
 const [base, ownerKey] = process.argv.slice(2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
@@ -24,7 +24,7 @@ const login = await fetch(base + '/api/login', { method: 'POST', headers: { 'Con
 check('the 1.22 device holds a long pass', passExpiry(login.token) - Date.now() > 29 * 864e5);
 const cursor = (await fetch(base + '/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + login.token }, body: JSON.stringify({ deviceId: 'sealed-dev', since: 0, changes: [] }) }).then((r) => r.json())).cursor;
 
-// the device as 1.22 left it: plain record buckets (src/storage.js bucketOf), a client not sent yet in the outbox
+// the device as 1.22 left it: plain record buckets (src/storage.ts bucketOf), a client not sent yet in the outbox
 const bucketOf = (tb, id) => { let h = 2166136261; const s = String(id); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return tb + '|#' + ((h >>> 0) % 64).toString(16); };
 const at = new Date().toISOString();
 const recs = [

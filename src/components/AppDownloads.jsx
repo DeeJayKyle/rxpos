@@ -1,8 +1,8 @@
-// Web sign-in: continue in the browser, or download the RxPOS Windows / Android app (src/appDownloads.js).
+// Web sign-in: continue in the browser, or download the RxPOS Windows / Android app (src/appDownloads.ts).
 // The browser version needs the internet the whole time and keeps nothing on the computer; the apps keep the
 // pharmacy on the device and keep selling offline. Same account and data either way.
 import { Download, Globe, Monitor, Smartphone, WifiOff, Info } from 'lucide-react';
-import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.js';
+import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
 
 export default function AppDownloads() {
   const links = downloadLinks();

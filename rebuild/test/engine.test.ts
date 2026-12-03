@@ -1,4 +1,4 @@
-// The engine (engine/core.ts) against the live app's own storage (src/storage.js, its memory back end, which has the
+// The engine (engine/core.ts) against the live app's own storage (src/storage.ts, its memory back end, which has the
 // same contract as its IndexedDB one): the same commits give the same loaded pharmacy, outbox, counts and refusals.
 // Then what only the engine adds: everything sealed with the device key, and a failed commit leaves nothing.
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import { openNodeSqlite } from '../src/data/node-sqlite.ts';
 import { makeCodec, useCodec } from '../src/data/seal.ts';
 import { engine } from '../engine/core.ts';
 // @ts-ignore the live app's module, imported read-only
-import { storage, resetStorageForTests, diff } from '../../src/storage.js';
+import { storage, resetStorageForTests, diff } from '../../src/storage.ts';
 
 const sealed = () => { const db = openNodeSqlite(); useCodec(db, makeCodec(crypto.getRandomValues(new Uint8Array(32)))); return db; };
 const strip = (x: unknown) => x === undefined ? null : JSON.parse(JSON.stringify(x, (k, v) => (k === 'at' && typeof v === 'string' && v.length === 24 ? '<at>' : v)));

@@ -2,7 +2,7 @@
 // by a field: stock status, customer type, payment…) or a gallery (cards). The choice is kept per page on this
 // device. Each card has the row's ⋯ menu (the same as the table's right-click menu) and opens like a table row.
 import { Table2, KanbanSquare, LayoutGrid, Ellipsis } from 'lucide-react';
-import { deviceSettings, setDevice } from '../device.js';
+import { deviceSettings, setDevice } from '../device.ts';
 
 export const VIEW_KINDS = [['table', 'Table', Table2], ['board', 'Board', KanbanSquare], ['gallery', 'Gallery', LayoutGrid]];
 const CAP = 120; // cards drawn per column / gallery (search narrows the rest)

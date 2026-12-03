@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, Plus, RefreshCw, KeyRound, PauseCircle, PlayCircle, Eraser, Copy, Smartphone, LogOut, Building2, ArrowLeft, Users,
   Trash2, Download, Upload, Globe, Pencil, Search, ShieldAlert, MessageCircle, ExternalLink, Wand2, Eye, UserCog, Mail, LockKeyhole, CalendarClock, LifeBuoy } from 'lucide-react';
-import { PLAN_PERIODS, cleanPlan, planState, planLine } from '../plan.js';
-import { FEATURES, DEFAULT_FEATURES, DEFAULT_ROLES } from '../access.js';
-import { ownerApi, cleanUrl, cloudUrl, whatsappLink, ownerAuthConfig, ownerLogin, ownerGoogleLogin } from '../cloud.js';
+import { PLAN_PERIODS, cleanPlan, planState, planLine } from '../plan.ts';
+import { FEATURES, DEFAULT_FEATURES, DEFAULT_ROLES } from '../access.ts';
+import { ownerApi, cleanUrl, cloudUrl, whatsappLink, ownerAuthConfig, ownerLogin, ownerGoogleLogin } from '../cloud.ts';
 import { Modal, Empty, Stat, Tabs } from '../ui.jsx';
 import { toast, ask, askText } from '../feedback.jsx';
 import { Logo } from '../logo.jsx';
 import { downloadFile, today } from '../store.jsx';
-import { isWeb } from '../platform.js';
-import { THEMES, currentThemeId } from '../themes.js';
-import { PHARMACY_FIELDS, pharmacyDefaults } from '../pharmacy-settings.js';
+import { isWeb } from '../platform.ts';
+import { THEMES, currentThemeId } from '../themes.ts';
+import { PHARMACY_FIELDS, pharmacyDefaults } from '../pharmacy-settings.ts';
 import { PasswordInput } from '../password.jsx';
 import { DateInput } from '../fields.jsx';
 import AiSystemDoctor from '../components/AiSystemDoctor.jsx';
-import { showDate, showDateTime, dateLocale } from '../showdate.js';
+import { showDate, showDateTime, dateLocale } from '../showdate.ts';
 
 const KEY = 'rxpos-owner-key';
 /** GitHub mark (brand icons are not in lucide) */
@@ -589,7 +589,7 @@ function OwnerSignIn({ url, onSignedIn }) {
 }
 
 /** Owner account: own password, and Google / GitHub accounts that can sign in (recovery) */
-/** A pharmacy's plan and paid-until date (src/plan.js). Reminders go out by email and SMS from 30 days before; nothing is
+/** A pharmacy's plan and paid-until date (src/plan.ts). Reminders go out by email and SMS from 30 days before; nothing is
  *  ever locked when a plan runs out. */
 function PlanCard({ t, busy, onSave }) {
   const [p, setP] = useState(() => cleanPlan(t.plan || {}));
@@ -817,7 +817,7 @@ function DeviceVersions({ t, api }) {
   );
 }
 
-/** Errors reported by this pharmacy's devices (src/crash.js), the same error grouped with how often and where */
+/** Errors reported by this pharmacy's devices (src/crash.ts), the same error grouped with how often and where */
 function DeviceErrors({ t, api }) {
   const [list, setList] = useState(null);
   const [open, setOpen] = useState(null);

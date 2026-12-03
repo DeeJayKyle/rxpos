@@ -1,4 +1,4 @@
-import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.js';
+import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.ts';
 import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
@@ -10,14 +10,14 @@ import { Help, HELP, smallPicture } from '../forms.jsx';
 import { categoryOf, categoryOptions } from '../tax.ts';
 import { pharmacyLogo } from '../logo.jsx';
 import { uploadAttachment } from '../attach.jsx';
-import { cloudConfig, daySummary, dailyStockLink, efrisStatus, efrisTest } from '../cloud.js';
-import { searchPlaces, DEFAULT_PLACE, storageLimits } from '../weather.js';
-import { isWeb, platformName } from '../platform.js';
-import { pharmacyDefaults, validatePharmacyDefaults } from '../pharmacy-settings.js';
+import { cloudConfig, daySummary, dailyStockLink, efrisStatus, efrisTest } from '../cloud.ts';
+import { searchPlaces, DEFAULT_PLACE, storageLimits } from '../weather.ts';
+import { isWeb, platformName } from '../platform.ts';
+import { pharmacyDefaults, validatePharmacyDefaults } from '../pharmacy-settings.ts';
 import { Updates } from './Device.jsx';
 import ReportEmails from './ReportEmails.jsx';
-import { showDateTime } from '../showdate.js';
-import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.js';
+import { showDateTime } from '../showdate.ts';
+import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.ts';
 
 export default function Settings() {
   const { syncStatus } = useSyncState();
@@ -187,7 +187,7 @@ export default function Settings() {
             <label className="field check"><input type="checkbox" checked={!!s.blindCashUp} onChange={(e) => setS({ ...s, blindCashUp: e.target.checked })} /><span>Blind cash-up: staff count the cash before they see what the drawer should hold<Help text={HELP.blind} /></span></label>
             <label className="field"><span>Refunds above this need a manager (0 = never)<Help text={HELP.refundApprove} /></span>
               <input type="number" min="0" step="1000" value={s.refundApproveAbove ?? 100000} onChange={(e) => setS({ ...s, refundApproveAbove: Math.max(0, Number(e.target.value) || 0) })} /></label>
-            {/* stock review (27 Nov 2026, src/stockcontrol.js) */}
+            {/* stock review (27 Nov 2026, src/stockcontrol.ts) */}
             <h4 className="full">Stock controls</h4>
             <label className="field"><span>One stock change losing more than this needs a manager, and the owner is told (0 = never)</span>
               <input type="number" min="0" step="1000" value={s.stockLossLimit ?? LOSS_LIMIT} onChange={(e) => setS({ ...s, stockLossLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
@@ -388,7 +388,7 @@ export default function Settings() {
   );
 }
 
-/** Which build this device runs, and its self-update (src/update.js) */
+/** Which build this device runs, and its self-update (src/update.ts) */
 /** Daily owner summary: emailed every evening at 21:00 to the addresses here; preview, send now or share on WhatsApp */
 function DailySummary({ s, setS, onSave }) {
   const { syncCfg, can } = useStore();
@@ -461,7 +461,7 @@ function DailyStockSheet({ syncCfg }) {
 }
 
 /**
- * Settings → Receipts: URA EFRIS fiscal receipts (src/efris.js, worker/efris.js). The TIN, device number and key are
+ * Settings → Receipts: URA EFRIS fiscal receipts (src/efris.ts, worker/efris.js). The TIN, device number and key are
  * kept in the cloud only (Owner console); here the pharmacy switches it on and tests the connection.
  */
 function EfrisSettings() {

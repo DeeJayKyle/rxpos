@@ -1,9 +1,9 @@
 import { Repeat } from 'lucide-react';
 import { CrudPage } from '../ui.jsx';
-import { canRecordRefill } from '../rxrules.js';
+import { canRecordRefill } from '../rxrules.ts';
 import { useStore, today, audit } from '../store.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { showDate } from '../showdate.js';
+import { showDate } from '../showdate.ts';
 
 const addDays = (date, n) => new Date(new Date(date).getTime() + n * 864e5).toISOString().slice(0, 10);
 

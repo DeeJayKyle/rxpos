@@ -1,11 +1,11 @@
-// From the SmarterPOS review (27 Nov 2026): batches sold below zero by two offline devices (src/oversold.js), the
-// "asked for, we had none" notes behind Reorder (src/missed.js), and the website's contact form (worker contactText).
+// From the SmarterPOS review (27 Nov 2026): batches sold below zero by two offline devices (src/oversold.ts), the
+// "asked for, we had none" notes behind Reorder (src/missed.ts), and the website's contact form (worker contactText).
 //   node tests/unit-shop-window.mjs
-import { oversold, soldByText } from '../src/oversold.js';
-import { missedNote, lostDemand, unstockedAsks } from '../src/missed.js';
+import { oversold, soldByText } from '../src/oversold.ts';
+import { missedNote, lostDemand, unstockedAsks } from '../src/missed.ts';
 import { contactText, CONTACT_PER_IP } from '../worker/index.js';
 import { KNOWN_TABLES, TABLE_RULES } from '../worker/policy.js';
-import { slipCode, asSlipCode, draftBySlip } from '../src/drafts.js';
+import { slipCode, asSlipCode, draftBySlip } from '../src/drafts.ts';
 import { morningText } from '../worker/summary.js';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };

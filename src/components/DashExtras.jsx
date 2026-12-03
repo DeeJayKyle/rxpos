@@ -5,8 +5,8 @@ import { useMemo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Circle, Sparkles, X, ArrowRight, ListChecks } from 'lucide-react';
 import { MAIN_BRANCH, localDate, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
-import { deviceSettings, setDevice } from '../device.js';
-import { WHATS_NEW, whatsNewDue } from '../whatsnew.js';
+import { deviceSettings, setDevice } from '../device.ts';
+import { WHATS_NEW, whatsNewDue } from '../whatsnew.ts';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

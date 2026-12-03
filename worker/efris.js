@@ -1,4 +1,4 @@
-// URA EFRIS, the cloud's side: signs, encrypts and sends to URA what src/efris.js builds, and keeps each sale's fiscal
+// URA EFRIS, the cloud's side: signs, encrypts and sends to URA what src/efris.ts builds, and keeps each sale's fiscal
 // receipt in the synced table `fiscal` (one record per sale, id = the sale's id), which only the cloud writes.
 //
 // Why the cloud: the pharmacy's EFRIS private key never sits on a till, every till (Windows, Android, web) gets the
@@ -19,7 +19,7 @@
 // content is that JSON, AES-ECB encrypted (PKCS#7), base64, and signed SHA1withRSA with our private key.
 // Everything here uses WebCrypto only, so it runs in Cloudflare Workers and in Node (the hub) alike.
 
-import { invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditNoteFromReturn, creditStatus, eatTime } from '../src/efris.js';
+import { invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditNoteFromReturn, creditStatus, eatTime } from '../src/efris.ts';
 
 export const EFRIS_FIELDS = ['EFRIS_TIN', 'EFRIS_DEVICE_NO', 'EFRIS_PRIVATE_KEY', 'EFRIS_ENV', 'EFRIS_URL', 'EFRIS_LEGAL_NAME', 'EFRIS_BRN', 'EFRIS_UNIT', 'EFRIS_CATEGORY'];
 export const EFRIS_URLS = {
@@ -279,7 +279,7 @@ export async function efrisRoutes(env, path, body, who, penv, { json, can, write
   if (path === '/api/efris/refund' || path === '/api/efris/credit') {
     if (!(await can('sales.refund'))) return json({ error: 'You are not allowed to refund.' }, 403);
     const now = new Date().toISOString();
-    // a return of part of a sale (src/returns.js) is its own credit note on the sale's receipt, kept under its own id;
+    // a return of part of a sale (src/returns.ts) is its own credit note on the sale's receipt, kept under its own id;
     // a whole refund is the credit note of the sale's own fiscal record
     const part = !!sale.returnOf;
     const orig = part ? await rec(env, tenant, 'fiscal', String(sale.returnOf)) : have;

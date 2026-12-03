@@ -3,7 +3,7 @@ import { GraduationCap, Sparkles, CheckCircle2, XCircle, Trophy, RotateCcw, Load
 import { useStore, uid, now, put, today, dayOf } from '../store.jsx';
 import { Empty } from '../ui.jsx';
 import { toast } from '../feedback.jsx';
-import { aiQuiz } from '../cloud.js';
+import { aiQuiz } from '../cloud.ts';
 
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const genericOf = (p) => String(p.generic || '').trim();

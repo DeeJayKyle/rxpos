@@ -1,4 +1,4 @@
-// Insurers and their schemes (workplan step 22, src/insurance.js): what each scheme's patient pays at the till, what each
+// Insurers and their schemes (workplan step 22, src/insurance.ts): what each scheme's patient pays at the till, what each
 // insurer owes for the sales billed to it, and its payments. Same screen in Flutter: features/insurance.
 import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
@@ -6,8 +6,8 @@ import { Modal } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
 import { useStore, uid, put, audit } from '../store.jsx';
 import { toast } from '../feedback.jsx';
-import { insurerBalance, insurerShare } from '../insurance.js';
-import { windowSums } from '../balances.js';
+import { insurerBalance, insurerShare } from '../insurance.ts';
+import { windowSums } from '../balances.ts';
 import { PaymentModal } from './Finance.jsx';
 
 const blankScheme = () => ({ id: uid(), name: '', copayPct: 10, copayFixed: 0, limit: 0 });

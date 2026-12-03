@@ -1,4 +1,4 @@
-// Add Stock asks for a review before receiving (src/deliverychecks.js): tests that receive a delivery confirm it here.
+// Add Stock asks for a review before receiving (src/deliverychecks.ts): tests that receive a delivery confirm it here.
 // Returns the dialog's text ('' when none came up within ~5 s), after pressing its confirm button.
 export async function confirmReview(page) {
   for (let k = 0; k < 35; k++) {

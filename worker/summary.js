@@ -31,7 +31,7 @@ export const REFUNDS_SQL = "SELECT rec FROM records WHERE tenant = ?1 AND t = 's
 export function summarise({ sales: all, refunds = all.filter((s) => s.status === 'refunded'), expenses, branches = [], lowStock = [], expiring = [] }) {
   const sum = (a, f) => a.reduce((x, y) => x + (Number(f(y)) || 0), 0);
   const costOf = (s) => sum(s.items || [], (i) => (i.cost || 0) * i.qty);
-  // Nov 2026: a return of part of a sale (src/returns.js) is a refund made on its own day; its figures are negative
+  // Nov 2026: a return of part of a sale (src/returns.ts) is a refund made on its own day; its figures are negative
   const sales = all.filter((s) => !s.returnOf), rets = all.filter((s) => s.returnOf);
   const gross = sum(sales, (s) => s.total), refundValue = sum(refunds, (s) => s.total) - sum(rets, (s) => s.total);
   const total = gross - refundValue;

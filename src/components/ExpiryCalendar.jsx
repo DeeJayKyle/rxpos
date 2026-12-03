@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatQty } from '../money.ts';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const pad = (n) => String(n).padStart(2, '0');

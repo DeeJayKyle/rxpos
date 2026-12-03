@@ -4,10 +4,10 @@
 // own picks, the WHO health tips and the drawn pictures as before.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store.jsx';
-import { idbGet, idbSet } from '../idb.js';
-import { keepsData } from '../webpolicy.js';
-import { drugClassOf } from '../drugclass.js';
-import { aiIdleCards, aiIdleImage } from '../cloud.js';
+import { idbGet, idbSet } from '../idb.ts';
+import { keepsData } from '../webpolicy.ts';
+import { drugClassOf } from '../drugclass.ts';
+import { aiIdleCards, aiIdleImage } from '../cloud.ts';
 
 const CARDS_KEY = 'rxpos-idle-ai';
 const today = () => new Date().toISOString().slice(0, 10);

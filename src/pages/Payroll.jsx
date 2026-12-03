@@ -1,5 +1,5 @@
 // Payroll & HR (step 26, copied from the Flutter app's features/payroll: the same records, tables and rules in
-// src/payroll.js): the staff on the payroll (who may or may not use the app), their daily attendance and leave, salary
+// src/payroll.ts): the staff on the payroll (who may or may not use the app), their daily attendance and leave, salary
 // advances, and monthly payroll runs with Uganda PAYE and NSSF. Paying a run, or giving an advance, records ordinary
 // expenses (category "Salaries"), so the cash book, the reports and the profit include them. Needs the Payroll
 // permission (the cloud sends these tables to no one else).
@@ -9,8 +9,8 @@ import { Modal, RecordForm, Tabs } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
 import { useStore, uid, put, audit, today, now, downloadFile, toCSV } from '../store.jsx';
 import { toast } from '../feedback.jsx';
-import { CASH } from '../finance.js';
-import { ATTENDANCE_KINDS, SALARIES_CATEGORY, payLine, payrollTotals } from '../payroll.js';
+import { CASH } from '../finance.ts';
+import { ATTENDANCE_KINDS, SALARIES_CATEGORY, payLine, payrollTotals } from '../payroll.ts';
 import { DateInput } from '../fields.jsx';
 
 const METHODS = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque'];

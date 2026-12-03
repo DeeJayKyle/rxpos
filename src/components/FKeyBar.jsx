@@ -3,8 +3,8 @@
 // Keyboard), so a changed key shows as it is now. Each key can be clicked. "Hide" keeps it hidden on this device; the
 // shortcuts sheet (?) turns it back on.
 import { X } from 'lucide-react';
-import { keyOf, showKey } from '../keymap.js';
-import { deviceSettings, setDevice } from '../device.js';
+import { keyOf, showKey } from '../keymap.ts';
+import { deviceSettings, setDevice } from '../device.ts';
 
 export const fkeysShown = () => deviceSettings().fkeys !== false;
 export const showFkeys = (on) => setDevice({ fkeys: !!on });

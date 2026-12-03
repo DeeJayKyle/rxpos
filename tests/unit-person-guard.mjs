@@ -1,7 +1,7 @@
-// Audit P2-7, option 1 (src/cloud.js): a device holding another person's sign-in token still syncs, but a call that acts
+// Audit P2-7, option 1 (src/cloud.ts): a device holding another person's sign-in token still syncs, but a call that acts
 // as a person (two-step sign-in, sessions, links, sending reports) asks the person signed in to confirm first.
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true, userAgent: 'node' }, configurable: true });
-const { borrowedToken, setPersonGuard, twoStep, endOtherSessions, cloudConfig, daySummary } = await import('../src/cloud.js');
+const { borrowedToken, setPersonGuard, twoStep, endOtherSessions, cloudConfig, daySummary } = await import('../src/cloud.ts');
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 const sent = [];

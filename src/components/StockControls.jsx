@@ -1,4 +1,4 @@
-// Dashboard cards from the stock review (27 Nov 2026, src/stockcontrol.js):
+// Dashboard cards from the stock review (27 Nov 2026, src/stockcontrol.ts):
 //  • Stock controls: this month's shrinkage (hand losses ÷ cost of sales) by reason and person, deliveries against the
 //    cost of sales for the last 8 weeks, and the reminders that need someone: no delivery recorded for a while, the
 //    weekly order, the monthly expiry check
@@ -7,13 +7,13 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldAlert, Truck, ClipboardList, CalendarClock, ArrowRight, PackageX } from 'lucide-react';
 import { today, useStore } from '../store.jsx';
-import { oversold, soldByText } from '../oversold.js';
-import { isApprover, shrinkage, weeklyBuySell, deliveryGap, deliveryGapDays, orderDue, costLookup, reasonLabel, SHRINK_TARGET } from '../stockcontrol.js';
-import { showDate } from '../showdate.js';
+import { oversold, soldByText } from '../oversold.ts';
+import { isApprover, shrinkage, weeklyBuySell, deliveryGap, deliveryGapDays, orderDue, costLookup, reasonLabel, SHRINK_TARGET } from '../stockcontrol.ts';
+import { showDate } from '../showdate.ts';
 import { formatQty } from '../money.ts';
 
 const EXPIRY_CHECK_DAYS = 30; // a month with expired stock in hand and nothing written off or returned: remind
-const OVERSOLD_DAYS = 14; // a batch sold below zero in the last two weeks (src/oversold.js): ask for a count
+const OVERSOLD_DAYS = 14; // a batch sold below zero in the last two weeks (src/oversold.ts): ask for a count
 
 export function StockControlsCard({ db, branchId, fmt, exp, lowCount }) {
   const day = today();

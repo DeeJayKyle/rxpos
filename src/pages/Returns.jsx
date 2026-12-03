@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Undo2, Plus, X, FileDown } from 'lucide-react';
 import { DataTable } from '../datatable.jsx';
 import { useStore, uid, now, today, put, move, audit, downloadFile, toCSV, daysUntil } from '../store.jsx';
-import { CASH } from '../finance.js';
+import { CASH } from '../finance.ts';
 import { Modal, Empty, PdfButton, SearchBox } from '../ui.jsx';
 import { toast } from '../feedback.jsx';
 import { DateInput } from '../fields.jsx';

@@ -9,8 +9,8 @@ import { useLoadMore } from '../tablekit.jsx';
 import { useStore, putMany, audit, isUntouchedBase, downloadFile, toCSV } from '../store.jsx';
 import { toast } from '../feedback.jsx';
 import ShelfMap from '../components/ShelfMap.jsx';
-import { searchProducts } from '../search.js';
-import { drugClassOf, groupMedicines, shelfOf, UNCLASSIFIED } from '../drugclass.js';
+import { searchProducts } from '../search.ts';
+import { drugClassOf, groupMedicines, shelfOf, UNCLASSIFIED } from '../drugclass.ts';
 import { formatQty } from '../money.ts';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.jsx';
 

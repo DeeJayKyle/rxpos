@@ -237,7 +237,7 @@ export async function aiRoutes(env, path, body, can, json, opts = {}) {
 //                            → { cards: [{ id, headline, line, why }], tips: [{ text, topic }] }
 //   POST /api/ai/idle-image  { subject, tone } → { image: 'data:image/jpeg;base64,…', subject }
 // The candidates are worked out on the device and are only medicines that may be shown to customers (never
-// prescription-only or controlled: src/promote.js isFeaturable); the AI can only pick among them and only writes
+// prescription-only or controlled: src/promote.ts isFeaturable); the AI can only pick among them and only writes
 // short, general wording. Pictures are illustrations of a health topic, never of a product, packaging or brand.
 export const IMAGE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 /** subject → what the illustration shows (a fixed list: nothing else can be drawn) */

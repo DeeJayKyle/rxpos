@@ -1,18 +1,18 @@
 import { useState, useRef, useEffect, useMemo, cloneElement } from 'react';
-import { searchProducts } from '../search.js';
-import { showDate } from '../showdate.js';
-import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.js';
-import { parseGs1, findByGtin } from '../gs1.js';
+import { searchProducts } from '../search.ts';
+import { showDate } from '../showdate.ts';
+import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.ts';
+import { parseGs1, findByGtin } from '../gs1.ts';
 import { useLocation } from 'react-router-dom';
 import { Pencil, Trash2, ScanText, Camera, FileUp, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Sparkles, PauseCircle, Tags, Save } from 'lucide-react';
 import { DateInput, MedicinePicker, useDateFormat } from '../fields.jsx';
-import { DATE_FORMATS } from '../dateformat.js';
+import { DATE_FORMATS } from '../dateformat.ts';
 import { mainPack, packsOf, receiveInPacks } from '../packs.ts';
-import { packText, repack } from '../stockcount.js';
-import { deviceSettings, setDevice } from '../device.js';
-import { isWeb } from '../platform.js';
+import { packText, repack } from '../stockcount.ts';
+import { deviceSettings, setDevice } from '../device.ts';
+import { isWeb } from '../platform.ts';
 import { useStore, useSyncState, uid, today, now, put, del, move, addBatch, audit, downloadFile, toCSV, markupPrice, daysUntil, supplierPrices, MAIN_BRANCH } from '../store.jsx';
-import { CASH } from '../finance.js';
+import { CASH } from '../finance.ts';
 import { round } from '../money.ts';
 import { Modal, PdfButton, Empty, PageTip, useSort, SubViews, WhoChanged, ExportMenu } from '../ui.jsx';
 import { useLoadMore, useColumns, ColTh, useWide } from '../tablekit.jsx';
@@ -20,18 +20,18 @@ import { DateRange } from '../forms.jsx';
 import { useListControls } from '../listcontrols.jsx';
 import { ask, toast } from '../feedback.jsx';
 import { newInternalBarcode } from '../barcode.jsx';
-import { invoicePages, readInvoice, rankProducts, learnedNames, matchSupplier, normDate, pageBlob, lastBatchOf, fillFromLast } from '../invoiceScan.js';
+import { invoicePages, readInvoice, rankProducts, learnedNames, matchSupplier, normDate, pageBlob, lastBatchOf, fillFromLast } from '../invoiceScan.ts';
 import { uploadAttachment } from '../attach.jsx';
-import { safeFileUrl } from '../safeurl.js';
+import { safeFileUrl } from '../safeurl.ts';
 import { CameraButton, CameraScanner } from '../camscan.jsx';
 import AiVisionScanner from '../components/AiVisionScanner.jsx';
-import { deliveryDraft, draftsFor, isOld, toCheck, checkText, needsCheck } from '../drafts.js';
+import { deliveryDraft, draftsFor, isOld, toCheck, checkText, needsCheck } from '../drafts.ts';
 import DraftsList, { useDraftCount } from './Drafts.jsx';
 import { Link, useNavigate } from 'react-router-dom';
 import InvoiceView from '../components/InvoiceView.jsx';
-import { deliveryReview } from '../deliverychecks.js';
-import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.js';
-import { usePageMenu } from '../pagemenu.js';
+import { deliveryReview } from '../deliverychecks.ts';
+import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
+import { usePageMenu } from '../pagemenu.ts';
 
 const NEW = '__new__'; // a line for a medicine that is not in the list yet
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Creams', 'Ointments', 'Drops', 'Sachets', 'Devices', 'Surgicals', 'Others'];
@@ -361,7 +361,7 @@ export function AddStock() {
     const key = placeLine({ ...blankLine(), productId: NEW, name: name.trim(), ...(barcode ? { barcode } : {}) });
     setTimeout(() => nameRefs.current[key]?.focus(), 30);
   };
-  // step 21 (src/gs1.js): a pack's 2D code gives the medicine, its batch and expiry at once; an unknown product number
+  // step 21 (src/gs1.ts): a pack's 2D code gives the medicine, its batch and expiry at once; an unknown product number
   // starts a new medicine with them filled in
   const receivePack = (g) => {
     const p = findByGtin(products, g.gtin);
@@ -454,7 +454,7 @@ export function AddStock() {
     if (noExpiry) return toast(`Enter the expiry date for ${nameOf(noExpiry)} (needed for first-expiry-first-out)`, 'warn');
     const expired = lines.find((l) => daysUntil(l.expiry) < 0);
     if (expired) return toast(`${nameOf(expired)}: the expiry date ${expired.expiry} has already passed. Check the date on the pack.`, 'error');
-    // the review before receiving (src/deliverychecks.js, the owner's request 2026-11-22): what is about to go in, and
+    // the review before receiving (src/deliverychecks.ts, the owner's request 2026-11-22): what is about to go in, and
     // anything worth a second look (the date, the same invoice again, the invoice total, costs, quantities, expiry, price)
     const review = deliveryReview({
       lines: lines.map((l) => ({ productId: l.productId === NEW ? null : l.productId, name: nameOf(l), qty: Number(l.qty) * (Number(l.recvSize) || 1), cost: baseCost(l), price: Number(l.price) || 0, expiry: l.expiry })),

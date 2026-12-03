@@ -238,7 +238,7 @@ BACKUP_PASSPHRASE=… node tools/restore.mjs rxpos-backup-2026-10-15.rxbak --ver
 
 When `rxposug.com` (or another domain) is bought in the same Cloudflare account: Pages → rxpos → Custom domains → add
 `rxposug.com` and `www.rxposug.com`; Worker → Settings → Domains → add `api.rxposug.com`. Then set `PUBLIC_URL` in
-`wrangler.jsonc` and `DEFAULT_CLOUD` in `src/cloud.js` to the new address, add it to the Google sign-in origins and the
+`wrangler.jsonc` and `DEFAULT_CLOUD` in `src/cloud.ts` to the new address, add it to the Google sign-in origins and the
 GitHub OAuth callback, deploy and release (devices set up on an old address move to the new one by themselves on their next start: src/store.jsx).
 Renewal is yearly: turn on auto-renew in Cloudflare → Domain Registration.
 
@@ -280,7 +280,7 @@ Setup, once per merchant account:
   `uptime` row in `owner_config`. It runs on Cloudflare, so it cannot report a full Cloudflare outage
   (watch https://www.cloudflarestatus.com, or add an outside monitor such as Uptime Kuma on another server).
 
-## 10b. How fast sync works (src/sync.js, src/live.js, worker/live.js)
+## 10b. How fast sync works (src/sync.ts, src/live.ts, worker/live.js)
 
 * A change is pushed 0.4 s after it is made (never later than 1.5 s after the first of a burst), straight to
   `api.rxposug.com` (the website only forwards /api, so the apps skip it). The Worker writes it and tells the

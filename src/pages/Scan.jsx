@@ -4,7 +4,7 @@ import { Camera, ImageUp, ScanText, ShoppingCart, ClipboardPlus, CheckCircle2, A
 import { useStore, uid, today, put, audit } from '../store.jsx';
 import { Empty } from '../ui.jsx';
 import { toast } from '../feedback.jsx';
-import { aiPrescription } from '../cloud.js';
+import { aiPrescription } from '../cloud.ts';
 
 /** Shrink a photo to ≤1280 px JPEG so it uploads fast on mobile data */
 export function shrinkPhoto(src, max = 1280) {

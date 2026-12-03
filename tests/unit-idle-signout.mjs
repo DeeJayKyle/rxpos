@@ -1,6 +1,6 @@
-// The idle sign-out (src/idlesignout.js): off unless the pharmacy picked a time, and never over a sale or a dialog.
+// The idle sign-out (src/idlesignout.ts): off unless the pharmacy picked a time, and never over a sale or a dialog.
 //   node unit-idle-signout.mjs
-import { idleSignOutMinutes, shouldSignOut, busyNow } from '../src/idlesignout.js';
+import { idleSignOutMinutes, shouldSignOut, busyNow } from '../src/idlesignout.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' && !ok ? '  ' + String(x) : ''}`); };
 check('off when nothing is chosen', idleSignOutMinutes({}) === 0 && idleSignOutMinutes(null) === 0);

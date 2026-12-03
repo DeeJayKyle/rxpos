@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookMarked, ExternalLink, Printer, WifiOff, Search, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { idbGet, idbSet } from '../idb.js';
+import { idbGet, idbSet } from '../idb.ts';
 import { Empty } from '../ui.jsx';
-import { createDrugLookup, genericKey, lookupKeys } from '../druglabel.js';
-import { searchProducts } from '../search.js';
-import { showDate } from '../showdate.js';
+import { createDrugLookup, genericKey, lookupKeys } from '../druglabel.ts';
+import { searchProducts } from '../search.ts';
+import { showDate } from '../showdate.ts';
 
 // Dispensing information: from the U.S. FDA drug label database (openFDA, public domain), kept on the device for
-// offline use (src/druglabel.js does the fast, cached, retried lookup), plus links to clinical references (Medscape,
+// offline use (src/druglabel.ts does the fast, cached, retried lookup), plus links to clinical references (Medscape,
 // BNF, Drugs.com, …) that can't be copied into the app.
 export { genericKey }; // used by the POS for substitutes
 const lookup = createDrugLookup({ get: idbGet, set: idbSet });

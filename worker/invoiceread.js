@@ -2,7 +2,7 @@
 //   clean(parsed)         the model's answer → tidy lines (plain numbers, trimmed text)
 //   reconcile(a, b)       two independent readings of the same page → one, each line marked with what to check
 //   arithmetic(lines)     qty × unit cost = line total, else flag; fill the one missing value when the other two agree
-import { normDate } from '../src/invoicedates.js';
+import { normDate } from '../src/invoicedates.ts';
 // A line's `check` lists the fields a person must look at ("qty", "unitCost", "batch", "expiry", "name"), with the
 // other reading in `alt`; `unclear` is true when anything needs checking (what older apps understand).
 

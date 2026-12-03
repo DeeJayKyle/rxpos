@@ -1,14 +1,14 @@
 // Notes & SOPs: Notion-like pages for the pharmacy's procedures, checklists, handovers and meeting notes.
 // Blocks are edited in place; "/" opens the block menu, Markdown shortcuts ("# ", "[] ", "- ", "1. ", "> ") change a
 // block's type, the grip drags a block, and the ⋯ menu turns it into another type, copies, moves or deletes it.
-// Pages nest under each other and can be starred (per person, on this device). Helpers and templates: src/notes.js.
+// Pages nest under each other and can be starred (per person, on this device). Helpers and templates: src/notes.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { NotebookPen, GripVertical, Star, FilePlus, LayoutTemplate, Copy, Trash2, ChevronRight, Ellipsis, Plus, Search, ArrowUp, ArrowDown, CornerDownRight, Repeat2 } from 'lucide-react';
 import { useStore, put, del, audit, now } from '../store.jsx';
-import { deviceSettings, setDevice } from '../device.js';
+import { deviceSettings, setDevice } from '../device.ts';
 import { toast, ask } from '../feedback.jsx';
-import { BLOCKS, BLOCK_NAME, COVERS, TEMPLATES, block, slashMatches, shortcut, newPage, childrenOf, branchIds, pathTo, pageText, progress, moveBlock, numberOf } from '../notes.js';
+import { BLOCKS, BLOCK_NAME, COVERS, TEMPLATES, block, slashMatches, shortcut, newPage, childrenOf, branchIds, pathTo, pageText, progress, moveBlock, numberOf } from '../notes.ts';
 
 const ICONS = ['📄', '📋', '✅', '💊', '❄️', '🌅', '🔁', '🗓️', '⚠️', '📦', '💰', '🧾', '🩺', '🧪', '📞', '⭐', '📌', '🧹'];
 const LAST = 'rxpos-notes-last';

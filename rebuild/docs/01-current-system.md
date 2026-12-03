@@ -20,7 +20,7 @@ and the disagreement is listed in section 9.
 
 ## 2. Storage and sync
 
-- **Device:** IndexedDB `pharmapos` v2 (`src/idb.js`, `src/storage.js`): `kv`, `records` in 64 hashed buckets per
+- **Device:** IndexedDB `pharmapos` v2 (`src/idb.ts`, `src/storage.ts`): `kv`, `records` in 64 hashed buckets per
   table, `outbox`. Every bucket is sealed with AES-GCM-256 (`src/vault.js`, 26 Nov 2026); the key is wrapped by
   Windows DPAPI via Electron `safeStorage`, or is a non-extractable WebCrypto key elsewhere. Android backups off.
 - **One commit = one IndexedDB transaction** (records, settings, tombstones, outbox entries). "Sale complete" shows

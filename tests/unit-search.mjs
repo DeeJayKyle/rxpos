@@ -1,5 +1,5 @@
 // POS medicine search: brand, generic, strength, barcode; spelling variants; ranking.   node unit-search.mjs
-import { fold, searchProducts } from '../src/search.js';
+import { fold, searchProducts } from '../src/search.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 

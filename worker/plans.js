@@ -1,10 +1,10 @@
 // Plans and renewals (29 Nov 2026, from the UgaPOS / POSCream review): the owner keeps each pharmacy's plan and
 // paid-until date in the owner console (tenants.plan); the pharmacy sees it in its licence record; and every evening the
-// cloud reminds the pharmacies whose renewal is near or past (src/plan.js says which days), by email and SMS, and sends
+// cloud reminds the pharmacies whose renewal is near or past (src/plan.ts says which days), by email and SMS, and sends
 // the owner one list of them. Reminders never lock, stop or hide anything. The support details (owner_config 'support')
 // are what the reminders and the app's Get help sheet show.
 
-import { cleanPlan, reminderDue, reminderText, planState } from '../src/plan.js';
+import { cleanPlan, reminderDue, reminderText, planState } from '../src/plan.ts';
 import { sendAlert, alertRecipient } from './email.js';
 import { eatDay } from './summary.js';
 

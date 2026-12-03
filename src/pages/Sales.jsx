@@ -4,7 +4,7 @@ import { closedSet, inClosedDay } from '../dayclose.ts';
 import { useLocation } from 'react-router-dom';
 import { Download, Printer, Undo2, Eye, Pencil, Trash2, Plus, History, FileText, PauseCircle, SlidersHorizontal, Ellipsis } from 'lucide-react';
 import { useStore, uid, dayOf, downloadFile, toCSV, put, move, now, audit, allocate, MAIN_BRANCH, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
-import { useOlderHistory, olderNote } from '../history.js';
+import { useOlderHistory, olderNote } from '../history.ts';
 import { ViewSwitch, BoardView, GalleryView, savedView, saveView } from '../components/DataViews.jsx';
 import { saleStatus } from '../components/BentoDashboard.jsx';
 import { Modal, SearchBox, Empty, PdfButton, ReceiptPdfButton, PayChip, useSort, SubViews, WhoChanged, ExportMenu, moneyCell } from '../ui.jsx';
@@ -12,14 +12,14 @@ import { useLoadMore, useColumns, ColTh, BulkBar, useSwipe, useWide, DetailsPane
 import { DateRange } from '../forms.jsx';
 import { toast } from '../feedback.jsx';
 import { Barcode } from '../barcode.jsx';
-import { stockParts, kitContents } from '../kits.js';
+import { stockParts, kitContents } from '../kits.ts';
 import { unitScaleAt, unitChangedSince } from '../packs.ts';
 import RefundSheet, { REFUND_APPROVE_ABOVE } from '../components/RefundSheet.jsx';
 import { useManagerApproval } from '../components/ManagerApproval.jsx';
 import { cartSubtotal, lineTotal, taxOf, round } from '../money.ts';
 import { receiptVatRows, lineMark, showsVat, saleTax, categoryOf } from '../tax.ts';
 import { isSplit, payLabel, paidWith } from '../tenders.ts';
-import { returnsOf, planReturn, returnRecord, fullyReturned } from '../returns.js';
+import { returnsOf, planReturn, returnRecord, fullyReturned } from '../returns.ts';
 // step 22: what the client still owes on a sale (an insurer's share is billed to the insurer); shown on the receipt
 // even after a refund, as before
 const billed = (s) => (s.insurance ? Math.max(0, Number(s.insurance.share) || 0) : 0);
@@ -29,10 +29,10 @@ import { useListControls, useContextMenu } from '../listcontrols.jsx';
 import { Copy } from 'lucide-react';
 import { pharmacyLogo } from '../logo.jsx';
 import { Qr } from '../qr.jsx';
-import { efrisOn, fiscalText } from '../efris.js';
+import { efrisOn, fiscalText } from '../efris.ts';
 import { kickEfris } from '../efrisqueue.jsx';
-import { showDateTime, dateLocale } from '../showdate.js';
-import { printReceipt, isDirect } from '../printer.js';
+import { showDateTime, dateLocale } from '../showdate.ts';
+import { printReceipt, isDirect } from '../printer.ts';
 
 /** Thermal-printer friendly receipt (58 mm or 80 mm, set in Settings). */
 export function Receipt({ sale }) {
@@ -96,7 +96,7 @@ export function Receipt({ sale }) {
   );
 }
 
-/** The sale's URA EFRIS fiscal receipt (src/efris.js): FDN, verification code and QR, or that it is still to come */
+/** The sale's URA EFRIS fiscal receipt (src/efris.ts): FDN, verification code and QR, or that it is still to come */
 export const fiscalOf = (db, sale) => (db.fiscal || []).find((f) => f.id === sale?.id) || null;
 export function FiscalBlock({ sale }) {
   const { db } = useStore();
@@ -209,7 +209,7 @@ export default function Sales() {
   const [from, setFrom] = useState(location.state?.from || '');
   const [to, setTo] = useState(location.state?.to || '');
   // stage 4 of the faster sync: a 'From' date before this device's window brings those sales from the cloud
-  // (src/history.js); with no 'From' date the list is what this device holds
+  // (src/history.ts); with no 'From' date the list is what this device holds
   const older = useOlderHistory(localDb, syncCfg, from || localDb?._window?.W || '', ['sales']);
   const db = older.db;
   const closed = useMemo(() => closedSet(db.dayCloses), [db.dayCloses]);
@@ -277,7 +277,7 @@ export default function Sales() {
   // this device, as at sign-in); the approver is kept on the sale and in the audit log
   const approvalWith = useManagerApproval();
   const approvalFor = () => approvalWith(Number(localDb.settings.refundApproveAbove ?? REFUND_APPROVE_ABOVE) || 0); // the sheet asks only when this refund gives back more than the limit
-  // Nov 2026 audit item 6 (src/returns.js): part of a sale comes back. A credit note of its own: the lines and money
+  // Nov 2026 audit item 6 (src/returns.ts): part of a sale comes back. A credit note of its own: the lines and money
   // given back (negative), stock back into the batches it came from; the sale itself is not changed.
   const doReturn = async (sale, why, approvedBy, picks) => {
     let ret = null, err = '';
@@ -313,7 +313,7 @@ export default function Sales() {
         if (returnsOf(cur, d.sales).length) { partly = true; return; }
         put(d, 'sales', { ...cur, status: 'refunded', refundedBy: user.name, refundedAt: now(), ...(why ? { refundReason: String(why).slice(0, 240) } : {}), ...(approvedBy ? { refundApprovedBy: approvedBy } : {}) });
         for (const i of cur.items) {
-          // a kit line returns each of its medicines to the batches they came from (src/kits.js)
+          // a kit line returns each of its medicines to the batches they came from (src/kits.ts)
           // a medicine whose unit of issue changed since the sale goes back in its new unit (src/packs.ts)
           for (const a of stockParts(i)) move(d, { productId: a.productId, qty: a.qty * unitScaleAt(d.products.find((x) => x.id === a.productId), cur.date), type: 'Refund', ref: cur.number, user: user.name, batchId: a.batchId, branchId: cur.branchId || MAIN_BRANCH });
         }

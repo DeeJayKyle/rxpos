@@ -4,7 +4,7 @@ import { TAX_CATEGORIES, categoryOf, rateOf, saleTax, shareDiscount, breakdownOf
 import { summarise } from '../worker/summary.js';
 import { saleFindings } from '../worker/anomalies.js';
 import { moneyView } from '../worker/policy.js';
-import { planReturn, returnRecord } from '../src/returns.js';
+import { planReturn, returnRecord } from '../src/returns.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 const J = JSON.stringify;

@@ -3,11 +3,11 @@ import { Hash, MessageCircle, MessageSquareText, Send, User as UserIcon, Users a
 import { useStore, uid, now, put, del, normalizePhone } from '../store.jsx';
 import { Tabs, Empty, Modal } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { sendSms, whatsappLink, cloudConfig } from '../cloud.js';
+import { sendSms, whatsappLink, cloudConfig } from '../cloud.ts';
 import { CallMenu, startCall } from '../calls.jsx';
-import { liveUp, liveSend, onLive } from '../live.js';
+import { liveUp, liveSend, onLive } from '../live.ts';
 import { uploadAttachment, Attachment, VoiceRecorder, ATTACH_ACCEPT } from '../attach.jsx';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 
 const READ_KEY = 'rxpos-chat-read';
 const HIDDEN_KEY = 'rxpos-chat-hidden'; // "Delete for me": only this device stops showing it

@@ -3,17 +3,17 @@ import { useEffect, useMemo, useRef, useState, useId, startTransition } from 're
 import { useLocation } from 'react-router-dom';
 import { X, Search, Download, Plus, Pencil, Trash2, Inbox, Lightbulb, FileDown, Loader2, Copy, CheckSquare, Ellipsis, ChevronLeft, HelpCircle, ChevronDown } from 'lucide-react';
 import { ViewSwitch, BoardView, GalleryView, savedView, saveView } from './components/DataViews.jsx';
-import { pagePdf, receiptPdf } from './pdf.js';
+import { pagePdf, receiptPdf } from './pdf.ts';
 import { useStore, uid, downloadFile, toCSV, del as del1 } from './store.jsx';
 import { useListControls, useContextMenu } from './listcontrols.jsx';
-import { keyOf, showKey } from './keymap.js';
-import { deviceSettings, setDevice } from './device.js';
-import { useSheetDrag } from './sheet.js';
+import { keyOf, showKey } from './keymap.ts';
+import { deviceSettings, setDevice } from './device.ts';
+import { useSheetDrag } from './sheet.ts';
 import { ask, toast } from './feedback.jsx';
-import { useFocusTrap } from './focustrap.js';
+import { useFocusTrap } from './focustrap.ts';
 import { useLoadMore, useColumns, ColTh, useTabOrder, BulkBar, useSwipe, useWide, DetailsPane } from './tablekit.jsx';
 import { MoneyInput, PhoneInput, checkField, PhotoField } from './forms.jsx';
-import { lastChangeOf, ago } from './auditText.js';
+import { lastChangeOf, ago } from './auditText.ts';
 import { DateInput } from './fields.jsx';
 
 /** D7: in a pop-up's form, Enter moves to the next field (the last one sends the form) and Ctrl+Enter sends it at once;
@@ -34,7 +34,7 @@ export function enterNext(e) {
 /** A pop-up. size: sm 420 · md 640 · lg 960 px (UI batch 3, D9; `wide` is lg). On phones it rises as a sheet with its
  *  main button fixed at the bottom (D8); it opens with the cursor in its first field (D7). */
 export function Modal({ title, onClose, children, wide, size }) {
-  // focus kept inside, Escape closes only the top dialog, focus goes back on close (src/focustrap.js)
+  // focus kept inside, Escape closes only the top dialog, focus goes back on close (src/focustrap.ts)
   const ref = useRef(null);
   const titleId = useId();
   useFocusTrap(ref, onClose);

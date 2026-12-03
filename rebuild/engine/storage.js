@@ -1,15 +1,15 @@
 // @ts-check
-// Stands in for the live app's src/storage.js in the rebuild's build (engine/vite.config.mjs swaps it in). Everything
+// Stands in for the live app's src/storage.ts in the rebuild's build (engine/vite.config.mjs swaps it in). Everything
 // is the live module's own (diff, uuid, storageError, openBuckets, STORAGE_VERSION, the web version's memory storage),
 // except where the pharmacy is kept on a device: SQLite in the engine's data worker instead of IndexedDB.
 import * as live from 'live-storage';
 import wasmUrl from '@sqlite.org/sqlite-wasm/sqlite3.wasm?url';
-import { memoryOnly, conn } from '../../src/idb.js';
-import { deviceKey as vaultKey } from '../../src/vault.js';
-import { isAndroid } from '../../src/platform.js';
-import { DEFAULT_CLOUD } from '../../src/cloud.js';
+import { memoryOnly, conn } from '../../src/idb.ts';
+import { deviceKey as vaultKey } from '../../src/vault.ts';
+import { isAndroid } from '../../src/platform.ts';
+import { DEFAULT_CLOUD } from '../../src/cloud.ts';
 
-// Updates (src/update.js, unchanged): the Android app asks the cloud for the newest build and installs it. The newest
+// Updates (src/update.ts, unchanged): the Android app asks the cloud for the newest build and installs it. The newest
 // live build would replace this app with the live one, which keeps the pharmacy in IndexedDB, not in the engine. So
 // that one question is answered from this build's own version.json: the app runs every step of its update check as
 // the live app does and finds itself current. (Windows: the live updater reads its own version.json the same way,
@@ -76,7 +76,7 @@ function sqliteStorage() {
     if (rejected.length) await idb.clearRejected();
   };
   // the daily undo copy: store.jsx's worker (engine/snapshot.worker.js) asks for it; the data worker makes it with the
-  // live device key (src/vault.js), so the copy is sealed and read back exactly as the live app's
+  // live device key (src/vault.ts), so the copy is sealed and read back exactly as the live app's
   const copies = typeof BroadcastChannel === 'function' ? new BroadcastChannel('rxpos-engine-daily-copy') : null;
   if (copies) copies.onmessage = async ({ data }) => {
     if (!data?.key || 'ok' in data) return;

@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { markNav } from '../mobilenav.jsx';
-import { useFocusTrap } from '../focustrap.js';
+import { useFocusTrap } from '../focustrap.ts';
 
 function AppIcon({ to, label, Icon, badge, onPick, big }) {
   return (

@@ -8,7 +8,7 @@ globalThis.localStorage = {
   setItem: (k, v) => store.set(k, String(v)),
   removeItem: (k) => store.delete(k),
 };
-const { rememberOffline, verifyOffline, hasOffline, forgetOffline, adoptSyncedHash, setPin, hasPin, clearPin, verifyPin } = await import('../src/offline.js');
+const { rememberOffline, verifyOffline, hasOffline, forgetOffline, adoptSyncedHash, setPin, hasPin, clearPin, verifyPin } = await import('../src/offline.ts');
 
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x).slice(0, 120) : ''}`); };

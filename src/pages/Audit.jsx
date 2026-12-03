@@ -1,12 +1,12 @@
 import { DateRange } from '../forms.jsx';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { auditSentence, auditKind, AUDIT_KINDS } from '../auditText.js';
+import { auditSentence, auditKind, AUDIT_KINDS } from '../auditText.ts';
 import { Download, ShieldCheck } from 'lucide-react';
 import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.jsx';
 import { SearchBox, Empty } from '../ui.jsx';
 import { useLoadMore } from '../tablekit.jsx';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 
 /** Who did what, when and where. Entries sync from every device and cannot be edited in the app. */
 export default function Audit() {

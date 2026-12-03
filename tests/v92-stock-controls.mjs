@@ -4,7 +4,7 @@
 // version to the owner console. Fictional data only.   node v92-stock-controls.mjs <base> <ownerKey>
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
-import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.js';
+import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.ts';
 const [base, ownerKey] = process.argv.slice(2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;

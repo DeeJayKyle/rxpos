@@ -7,7 +7,7 @@ import { makeCodec, useCodec } from '../src/data/seal.ts';
 import { engine, migrateEngine, type Engine } from './core.ts';
 import { dailyCopy } from './dailycopy.ts';
 
-// The key's guard, as in the live app (src/vault.js): on Windows the key is kept with Windows' protection (DPAPI, the
+// The key's guard, as in the live app (src/vault.ts): on Windows the key is kept with Windows' protection (DPAPI, the
 // live shell's rxposShell.protect, reached through the page: a worker cannot see it); where that is not available
 // (protect answers null) or elsewhere, the browser's own non-extractable key store.
 let shell = false;

@@ -1,8 +1,8 @@
 // Attachments for team messages: upload (in pieces), show (photo, video, audio, PDF, spreadsheet…) and record voice notes.
 import { useEffect, useRef, useState } from 'react';
 import { FileText, FileSpreadsheet, FileVideo, FileAudio, File as FileIcon, Download, Mic, Square, Send, X, Trash2 } from 'lucide-react';
-import { safeFileUrl } from './safeurl.js';
-import { freshCfg } from './session.js';
+import { safeFileUrl } from './safeurl.ts';
+import { freshCfg } from './session.ts';
 
 export const ATTACH_ACCEPT = 'image/*,video/*,audio/*,application/pdf,.csv,.xls,.xlsx,.ods,.doc,.docx,.ppt,.pptx';
 export const MAX_FILE = 15 * 1024 * 1024;

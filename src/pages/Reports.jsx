@@ -8,17 +8,17 @@ import { PageTip } from '../ui.jsx';
 import { formatQty } from '../money.ts';
 import { DataTable } from '../datatable.jsx';
 import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH, customerBalance, supplierBalance } from '../store.jsx';
-import { ledger, accountBalances, loanBalance } from '../finance.js';
-import { insurerBalance } from '../insurance.js';
-import { windowSums } from '../balances.js';
-import { balanceSheet, cashFlow } from '../statements.js';
+import { ledger, accountBalances, loanBalance } from '../finance.ts';
+import { insurerBalance } from '../insurance.ts';
+import { windowSums } from '../balances.ts';
+import { balanceSheet, cashFlow } from '../statements.ts';
 import { Stat, Tabs, BarChart, PdfButton } from '../ui.jsx';
-import { useOlderHistory, olderNote } from '../history.js';
-import { reportSummary } from '../reportSummary.js';
-import { showDate } from '../showdate.js';
+import { useOlderHistory, olderNote } from '../history.ts';
+import { reportSummary } from '../reportSummary.ts';
+import { showDate } from '../showdate.ts';
 import { unitScaleAt } from '../packs.ts';
 import { sumBreakdowns, breakdownLabel } from '../tax.ts';
-import { shrinkage, costLookup, reasonLabel, CORRECTION_TYPES, SHRINK_TARGET } from '../stockcontrol.js';
+import { shrinkage, costLookup, reasonLabel, CORRECTION_TYPES, SHRINK_TARGET } from '../stockcontrol.ts';
 
 const sumBy = (arr, key, val) => {
   const m = {};
@@ -58,7 +58,7 @@ export default function Reports() {
   const TAB_NAMES = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
   const [from, setFrom] = useState(location.state?.from || today().slice(0, 8) + '01');
   const [to, setTo] = useState(location.state?.to || today());
-  // stage 4 of the faster sync: dates before this device's window come from the cloud (src/history.js)
+  // stage 4 of the faster sync: dates before this device's window come from the cloud (src/history.ts)
   const older = useOlderHistory(localDb, syncCfg, from, ['sales', 'purchases', 'expenses', 'movements']);
   const db = older.db;
   const [branch, setBranch] = useState('all');
@@ -67,7 +67,7 @@ export default function Reports() {
 
   const sales = db.sales.filter((s) => s.status !== 'refunded' && inRange(s));
   const refunds = db.sales.filter((s) => s.status === 'refunded' && inRange(s));
-  // Nov 2026: returns of part of a sale (src/returns.js) are in `sales` with negative figures, so every sum is net of them
+  // Nov 2026: returns of part of a sale (src/returns.ts) are in `sales` with negative figures, so every sum is net of them
   const receipts = sales.filter((s) => !s.returnOf).length;
   const rets = sales.filter((s) => s.returnOf);
   const payParts = sales.flatMap((s) => totalByMethod(s).map(([m, v]) => ({ m, v }))); // a split sale under each method
@@ -303,7 +303,7 @@ export default function Reports() {
   );
 }
 
-/** Balance sheet as at today (src/statements.js): cash and banks, stock at cost, who owes us, whom we owe */
+/** Balance sheet as at today (src/statements.ts): cash and banks, stock at cost, who owes us, whom we owe */
 function BalanceSheet() {
   const { db, products, batchesOf, fmt } = useStore();
   const bs = useMemo(() => {
@@ -338,7 +338,7 @@ function BalanceSheet() {
   );
 }
 
-/** Cash flow statement for the chosen dates (src/statements.js) */
+/** Cash flow statement for the chosen dates (src/statements.ts) */
 function CashFlow({ from, to }) {
   const { db, fmt } = useStore();
   const cf = useMemo(() => {
@@ -441,7 +441,7 @@ function ConsumptionReport({ sales, from, to }) {
 
   const { rows, totalValue, idle } = useMemo(() => {
     const m = new Map();
-    // a kit's medicines are consumed one by one (src/kits.js): they count here; the kit's takings stay on the medicines' rows as 0
+    // a kit's medicines are consumed one by one (src/kits.ts): they count here; the kit's takings stay on the medicines' rows as 0
     for (const s of sales) for (const i of s.items.flatMap((x) => (x.kit ? (x.kit.components || []).map((c) => ({ id: c.id, name: c.name, qty: c.qty, price: 0, cost: c.cost })) : [x]))) {
       const p = byId.get(i.id);
       const key = i.id || i.name;

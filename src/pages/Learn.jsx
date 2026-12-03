@@ -6,7 +6,7 @@
 // articles as a blog with guides (#/learn/articles), each with a topic and reading time. The side bar and menus that
 // lead here are in Welcome.jsx (NAV); "features" is shown at the foot of Welcome's Features page.
 import { ArrowRight, Check, Monitor, Smartphone, Globe, Download, Info, ScanBarcode, Printer, Camera, PlayCircle } from 'lucide-react';
-import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.js';
+import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
 
 
 const FEATURE_GROUPS = [

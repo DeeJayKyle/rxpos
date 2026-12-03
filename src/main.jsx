@@ -1,5 +1,5 @@
-import { startWebPolicy } from './webpolicy.js';
-import { startHoverTips } from './hovertips.js';
+import { startWebPolicy } from './webpolicy.ts';
+import { startHoverTips } from './hovertips.ts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/inter';
@@ -7,7 +7,7 @@ import App from './App.jsx';
 import CustomerDisplay from './components/CustomerDisplay.jsx';
 import { StoreProvider } from './store.jsx';
 import { FeedbackHost } from './feedback.jsx';
-import { idbGet, idbKeys } from './idb.js';
+import { idbGet, idbKeys } from './idb.ts';
 import './styles.css';
 import './styles/rxpos-nextgen.css';
 import './styles/themes-ref.css';
@@ -29,12 +29,12 @@ import './styles/gradients.css';
 import './styles/behaviour.css'; // last: the 1.17.0 gradient choices, then the 1.18.0 behaviours
 import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tables (last)
 import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers
-import { applyTheme, startupTheme, savedAccent } from './themes.js';
-import { applyStyle, savedStyle } from './surface.js';
-import { applyBehaviour } from './behaviour.js';
-import { applyLevel, savedLevel } from './vivid.js';
-import { applyGradient } from './gradients.js';
-import { isAndroid, isNative, isTouch } from './platform.js';
+import { applyTheme, startupTheme, savedAccent } from './themes.ts';
+import { applyStyle, savedStyle } from './surface.ts';
+import { applyBehaviour } from './behaviour.ts';
+import { applyLevel, savedLevel } from './vivid.ts';
+import { applyGradient } from './gradients.ts';
+import { isAndroid, isNative, isTouch } from './platform.ts';
 // E4: a touch screen gets bigger targets (src/styles/forms.css :root[data-touch])
 if (isTouch) document.documentElement.dataset.touch = '';
 // E8: the opening screen shows this pharmacy's logo and name once this device has seen them (kept by the app below)
@@ -48,13 +48,13 @@ try {
     el.appendChild(box);
   }
 } catch { /* storage blocked: the RxPOS mark alone */ }
-import { startUpdates } from './update.js';
-import { startDevice } from './device.js';
-import { startCrashReports, reportError, flush } from './crash.js';
+import { startUpdates } from './update.ts';
+import { startDevice } from './device.ts';
+import { startCrashReports, reportError, flush } from './crash.ts';
 
-// The web version is online only and keeps nothing on the computer (src/webpolicy.js); runs before anything reads storage
+// The web version is online only and keeps nothing on the computer (src/webpolicy.ts); runs before anything reads storage
 startWebPolicy();
-startHoverTips(); // every control says what it does on mouse hover (src/hovertips.js)
+startHoverTips(); // every control says what it does on mouse hover (src/hovertips.ts)
 
 // Pharmacy web addresses are /<pharmacy> with no trailing slash; drop a stray one for a clean URL.
 // (Kept here rather than as an inline <script> in index.html so the web Content-Security-Policy can forbid inline scripts.)
@@ -131,10 +131,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 // Windows and Android updaters keep it instead of rolling back
 if (!customerDisplay) {
   startUpdates();
-  startDevice(); // this device's layout, text size, rotation and tray (src/device.js)
-  startCrashReports(); // private error reports to the pharmacy's own cloud (src/crash.js)
+  startDevice(); // this device's layout, text size, rotation and tray (src/device.ts)
+  startCrashReports(); // private error reports to the pharmacy's own cloud (src/crash.ts)
 }
 
 // The Windows and Android apps keep the pharmacy for offline work: ask the system not to evict it when space is low.
-// (The web version is online only: no offline service worker, nothing stored; see src/webpolicy.js.)
+// (The web version is online only: no offline service worker, nothing stored; see src/webpolicy.ts.)
 if (isNative) navigator.storage?.persist?.().catch(() => {});

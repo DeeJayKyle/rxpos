@@ -7,14 +7,14 @@ import { MessageCircle,
   BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
   Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, SlidersHorizontal, Gift,
 } from 'lucide-react';
-import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.js';
-import { endRenewal } from './session.js';
+import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.ts';
+import { endRenewal } from './session.ts';
 import { useTabOrder } from './tablekit.jsx';
 import { LayoutSync } from './layoutsync.jsx';
 import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts, localDate } from './store.jsx';
-import { planState, planLine } from './plan.js';
+import { planState, planLine } from './plan.ts';
 import { askText, ask, toast } from './feedback.jsx';
-import { hasPin, setPin, clearPin, verifyOffline } from './offline.js';
+import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.jsx';
 import Welcome, { showsWelcome } from './pages/Welcome.jsx';
 import { BrandLogo, pharmacyLogo, setFileBase } from './logo.jsx';
@@ -23,35 +23,35 @@ import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatch
 import { PopupHost } from './notify.jsx';
 import { CallManager } from './calls.jsx';
 import { WeeklyPopup } from './pages/Weekly.jsx';
-import { AutoReorder } from './reorder.js';
+import { AutoReorder } from './reorder.ts';
 import { EfrisQueue } from './efrisqueue.jsx';
-import { isWeb, isNative } from './platform.js';
-import { keepsData } from './webpolicy.js';
-import { liveUp, onLive } from './live.js';
+import { isWeb, isNative } from './platform.ts';
+import { keepsData } from './webpolicy.ts';
+import { liveUp, onLive } from './live.ts';
 import RefreshHost from './refresh.jsx';
-import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.js';
-import { applyTheme, saveTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.js';
-import { applyStyle, savedStyle, saveStyle } from './surface.js';
+import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.ts';
+import { applyTheme, saveTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
+import { applyStyle, savedStyle, saveStyle } from './surface.ts';
 import { TwoStepModal } from './twostep.jsx';
-import { startShift, openShiftOf, shiftQuestions } from './shiftstart.js';
-import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu.js';
+import { startShift, openShiftOf, shiftQuestions } from './shiftstart.ts';
+import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu.ts';
 import { useContextMenu } from './listcontrols.jsx';
-import { seenMap, unreadCount as newCount, markCounts, settleCounts, NAV_SEEN } from './seen.js';
-import { setCrashCloud } from './crash.js';
-import { homeFor, chosenTabs } from './landing.js';
-import { setBadge } from './badges.js';
-import { ACTIONS, keyOf, keyMatcher, showKey, typing } from './keymap.js';
-import { deviceSettings, setDevice, onDevice } from './device.js';
+import { seenMap, unreadCount as newCount, markCounts, settleCounts, NAV_SEEN } from './seen.ts';
+import { setCrashCloud } from './crash.ts';
+import { homeFor, chosenTabs } from './landing.ts';
+import { setBadge } from './badges.ts';
+import { ACTIONS, keyOf, keyMatcher, showKey, typing } from './keymap.ts';
+import { deviceSettings, setDevice, onDevice } from './device.ts';
 import { Modal, PageSkeleton } from './ui.jsx';
 import { MegaMenu, TopNav } from './components/NavMenus.jsx';
 import { ControlCentre, useBehaviour } from './components/ControlCentre.jsx';
 import { AppLibrary } from './components/AppLibrary.jsx';
-import { saveBehaviour } from './behaviour.js';
-import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.js';
+import { saveBehaviour } from './behaviour.ts';
+import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.ts';
 import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit, useDockMagnify } from './mobilenav.jsx';
 import AiOmnibar from './components/AiOmnibar.jsx';
-import { warmSearchKeys } from './search.js';
-import { dateLocale } from './showdate.js';
+import { warmSearchKeys } from './search.ts';
+import { dateLocale } from './showdate.ts';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.jsx'));
 
 // Pages load on demand so the app opens fast, even on low-end PCs and phones; once it is open and idle every page's
@@ -332,7 +332,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }) {
 
 /** F4 (UI batch 3): a slim banner under the top bar while offline ("Offline · 3 changes waiting to send"), which turns
  *  green ("All sent") for 3 s once the internet is back and everything has gone */
-/** The RxPOS plan's renewal, for those who manage the pharmacy (src/plan.js): from 30 days before the paid-until date.
+/** The RxPOS plan's renewal, for those who manage the pharmacy (src/plan.ts): from 30 days before the paid-until date.
  *  It only reminds; nothing is locked. "Later" hides it until tomorrow on this device. */
 function PlanNotice() {
   const { db, can } = useStore();
@@ -495,7 +495,7 @@ function KeysHelp({ onClose, pages }) {
 function Shell() {
   const { db, products, user, setUser, branchId, branch, update, syncNow, syncCfg, saveSyncCfg, fmt } = useStore();
   // Audit P2-7, option 1: before a call that acts as a person in the cloud, someone who signed in with a PIN or offline
-  // password on a device holding another person's token confirms with their own password (src/cloud.js personGuard).
+  // password on a device holding another person's token confirms with their own password (src/cloud.ts personGuard).
   // The device then keeps their token; syncing and selling never wait for this.
   const guardRef = useRef({});
   guardRef.current = { user, syncCfg, saveSyncCfg, users: db.users };
@@ -555,7 +555,7 @@ function Shell() {
   const [barPick, setBarPick] = useState(() => deviceSettings().bottomBar || null);
   useEffect(() => onDevice((d) => setBarPick(d.bottomBar || null)), []);
   const tabs = chosenTabs(barPick, can, (to) => pages.some((x) => x.to === to));
-  // role-based landing (src/landing.js): once per sign-in in this tab, from the dashboard to the role's own page
+  // role-based landing (src/landing.ts): once per sign-in in this tab, from the dashboard to the role's own page
   useEffect(() => {
     if (!user?.id) return;
     let seen = null; try { seen = sessionStorage.getItem('rxpos-landed'); } catch { /* storage blocked */ }
@@ -566,7 +566,7 @@ function Shell() {
   }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [updReady, setUpdReady] = useState(false);
   useEffect(() => onUpdate((u) => setUpdReady(u.status === 'ready')), []);
-  // menu counts already seen on this device (src/seen.js): opening a page marks its count read, so it stops
+  // menu counts already seen on this device (src/seen.ts): opening a page marks its count read, so it stops
   // highlighting and its folded group closes again; a higher count shows again (the owner's request, 2026-11-20)
   const [navSeen, setNavSeen] = useState(() => seenMap(NAV_SEEN));
   const counts = useMemo(() => ({
@@ -578,7 +578,7 @@ function Shell() {
     chat: unreadCount(db, user),
   }), [products, kits, batchesOf, db.settings.expiryWarnDays, db.transfers, db.messages, branchId, user, day, updReady]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setBadge(counts.chat + counts.transfers), [counts.chat, counts.transfers]); // the number on the app / taskbar icon
-  // the page open now: its menu count is read; counts that fell are lowered so the next rise shows (src/seen.js)
+  // the page open now: its menu count is read; counts that fell are lowered so the next rise shows (src/seen.ts)
   const countsNow = JSON.stringify(counts);
   useEffect(() => {
     const here = NAV.flatMap((g) => g.items).find(([to, , , , badge]) => badge && to === location.pathname);
@@ -593,14 +593,14 @@ function Shell() {
   useDockMagnify(dockRef);
   useEdgeSwipeBack(contentRef);
   useKeyboardFit();
-  // the keyboard map (src/keymap.js): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
+  // the keyboard map (src/keymap.ts): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
   const [help, setHelp] = useState(false);
   const [nav, setNav] = useState(() => ({ pins: deviceSettings().navPins || [], recent: deviceSettings().navRecent || [] }));
   // the navigation style chosen in This device → Navigation: the sidebar (default) or the top pill navbar (wide screens)
   const [navStyle, setNavStyle] = useState(() => deviceSettings().navStyle || 'sidebar');
   useEffect(() => onDevice((d) => { setNav({ pins: d.navPins || [], recent: d.navRecent || [] }); setNavStyle(d.navStyle || 'sidebar'); }), []);
   const [mega, setMega] = useState(false); // every page as a bento sheet (phones: More; top navbar: All)
-  // 1.18.0 (the owner's choice): Control Centre, the App Library and tiling (src/behaviour.js); 1.31 (the owner's
+  // 1.18.0 (the owner's choice): Control Centre, the App Library and tiling (src/behaviour.ts); 1.31 (the owner's
   // choice): no lock screen any more
   const behaviour = useBehaviour();
   const [library, setLibrary] = useState(false);
@@ -614,7 +614,7 @@ function Shell() {
   };
   useEffect(() => setMega(false), [location.pathname]);
   // options on every page (the owner's request, 2026-11-20): a right-click, or a long press on a phone or tablet,
-  // opens what this page can do (its own options, src/pagemenu.js) and what every page can do. A row, card or field
+  // opens what this page can do (its own options, src/pagemenu.ts) and what every page can do. A row, card or field
   // with its own menu keeps it; typing boxes keep the browser's (copy, paste).
   const pageMenu = useContextMenu();
   useEffect(() => longPressToContextMenu(document), []);
@@ -771,7 +771,7 @@ function Shell() {
   const signOutRef = useRef(signOut);
   signOutRef.current = signOut;
   useEffect(() => { const after = () => signOutRef.current(true); window.addEventListener('rxpos:signout', after); return () => window.removeEventListener('rxpos:signout', after); }, []);
-  // 1.31 (the owner's choice): a shared till signs itself out after the pharmacy's idle time (src/idlesignout.js; Off
+  // 1.31 (the owner's choice): a shared till signs itself out after the pharmacy's idle time (src/idlesignout.ts; Off
   // unless set in Settings → Alerts & storage). A full sign-out, no lock screen: the shift stays open, held sales stay
   // saved, and the web version stays signed in rather than lose changes the cloud has not got yet
   useIdleSignOut(idleSignOutMinutes(dbNow.settings), async () => {
@@ -910,7 +910,7 @@ function Shell() {
       </div>
       {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till until the mouse reaches the bottom edge */}
       <nav className={'bottom-nav' + (here.startsWith('/pos') ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
-        {/* the pages this role may open (src/landing.js) */}
+        {/* the pages this role may open (src/landing.ts) */}
         {tabs.left.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}
         {tabs.sell && <NavLink to="/pos" className="fab" onClick={() => markNav('tab')}><span className="fab-icon"><ShoppingCart size={22} /></span><span>Sell</span></NavLink>}
         {tabs.right.map(([to, label]) => <NavLink key={to} to={to} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}

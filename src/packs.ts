@@ -28,7 +28,7 @@ export const soldLoose = (p: Med): boolean => p?.loose !== false;
 /** The pack a new till line starts on (null = a single stock unit), and only one the stock can fill */
 export function startPack(p: Med, settings: Settings | null | undefined, wholesale?: boolean): Pack | null {
   const list = packsOf(p);
-  const fits = (k: Pack | null | undefined): boolean => !!k && Number(k.size) <= (Number(p?.stock) || 0);
+  const fits = (k: Pack | null | undefined): unknown => k && Number(k.size) <= (Number(p?.stock) || 0);
   let k: Pack | null | undefined;
   if (p?.sellAs !== undefined && p?.sellAs !== null) k = p!.sellAs ? list.find((x) => x.name === p.sellAs) || null : null;
   else k = sellInPacks(settings, wholesale) ? mainPack(p) : null;
@@ -88,7 +88,7 @@ export function unitChange(p: Product, { to, factor, lots = [], batches = [], at
     ...p, unit: name, price: money(p.price), wholesale: money(p.wholesale),
     cost: Number(p.cost) > 0 ? Math.round((Number(p.cost) / f) * 10000) / 10000 : p.cost, // kept to 4 places: × stock is the value
     reorder: Number(p.reorder) > 0 ? Number(p.reorder) * f : p.reorder,
-    packs: packs.sort((a, b) => Number(a.size) - Number(b.size)),
+    packs: packs.sort((a: any, b: any) => a.size - b.size),
     ...(sellAs !== undefined ? { sellAs } : {}),
     unitChanges: [...(p.unitChanges || []), { at, from, to: name, factor: f, by }],
   };

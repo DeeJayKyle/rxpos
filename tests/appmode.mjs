@@ -1,6 +1,6 @@
 // Run a test page as the RxPOS Windows app instead of the web version. The web version is online only and keeps
 // nothing on the computer; only the Windows and Android apps work offline, so tests of offline sign-in, the quick PIN
-// and "Remember me" drive the app. The page gets the Electron user agent (src/platform.js → isElectron), and the
+// and "Remember me" drive the app. The page gets the Electron user agent (src/platform.ts → isElectron), and the
 // app's requests to its cloud (rxposug.com, api.rxposug.com) are answered by the local test cloud instead, so no test ever
 // reaches the live service. Nothing in the app itself has a test switch.
 const CLOUD = /^https:\/\/(?:www\.|api\.)?rxposug\.com/; // the app's cloud addresses (sign-in on the site, sync on api.)

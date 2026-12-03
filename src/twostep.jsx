@@ -5,7 +5,7 @@ import { Qr as QrCode } from './qr.jsx';
 import { Modal } from './ui.jsx';
 import { useStore } from './store.jsx';
 import { toast } from './feedback.jsx';
-import { twoStep } from './cloud.js';
+import { twoStep } from './cloud.ts';
 
 const Qr = ({ text }) => <QrCode text={text} label="QR code to scan with the authenticator app" />;
 

@@ -1,4 +1,4 @@
-// Kits (1.10.0, src/kits.js): build a kit from medicines in stock (and service lines such as a testing fee) and sell
+// Kits (1.10.0, src/kits.ts): build a kit from medicines in stock (and service lines such as a testing fee) and sell
 // it at the till as one item. A kit is a recipe: it has no stock of its own; each sale takes its medicines from their
 // own batches. Its cost is the live sum of what it holds, its price the sum of their retail prices unless a fixed
 // price is set. Each kit has an icon, a colour and a warning (that the cashier may have to tick before charging), so
@@ -13,7 +13,7 @@ import { Modal, Empty, PageTip } from '../ui.jsx';
 import { MedicinePicker } from '../fields.jsx';
 import { ask, toast } from '../feedback.jsx';
 import { newInternalBarcode } from '../barcode.jsx';
-import { KIT_ICONS, KIT_COLORS, KIT_TEMPLATES, kitView, shortText, matchTemplate } from '../kits.js';
+import { KIT_ICONS, KIT_COLORS, KIT_TEMPLATES, kitView, shortText, matchTemplate } from '../kits.ts';
 import KitIcon, { KitGlyph } from '../components/KitIcon.jsx';
 
 const blankKit = () => ({ id: '', name: '', barcode: '', active: true, icon: 'test-tube', color: KIT_COLORS[0], warning: '', ack: false, price: '', wholesale: '',

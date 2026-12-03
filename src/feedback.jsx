@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 import { PasswordInput } from './password.jsx';
-import { useFocusTrap } from './focustrap.js';
+import { useFocusTrap } from './focustrap.ts';
 
 let listener = null;
 let seq = 0;

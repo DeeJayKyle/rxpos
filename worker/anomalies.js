@@ -9,17 +9,17 @@
 import { lineTotal } from '../src/money.ts';
 import { packPrice } from '../src/packs.ts';
 import { overLimit } from '../src/credit.ts';
-import { isKit, kitExpectedPrice, unitsUsed } from '../src/kits.js';
-import { returnFindings } from '../src/returns.js';
+import { isKit, kitExpectedPrice, unitsUsed } from '../src/kits.ts';
+import { returnFindings } from '../src/returns.ts';
 import { rewardOf, rewardFindings } from '../src/loyalty.ts';
-import { CORRECTION_TYPES, lossLimit, lossDayLimit } from '../src/stockcontrol.js';
+import { CORRECTION_TYPES, lossLimit, lossDayLimit } from '../src/stockcontrol.ts';
 
 const num = (v) => Number(v) || 0;
 const money = (n) => Math.round(num(n)).toLocaleString('en-US');
 
 /** Price a line should have had: the medicine's retail or wholesale price, per unit (a pack line per its pack's own price) */
 function expectedUnitPrice(p, item, wholesale, products) {
-  // a kit (1.10.0): its fixed price, else the sum of its components' prices (src/kits.js); 0 = not checked
+  // a kit (1.10.0): its fixed price, else the sum of its components' prices (src/kits.ts); 0 = not checked
   if (isKit(p)) return products ? kitExpectedPrice(p, products, wholesale) : 0;
   const unit = wholesale ? num(p.wholesale) || num(p.price) : num(p.price);
   if (!item.pack?.name) return unit;
@@ -37,7 +37,7 @@ function expectedUnitPrice(p, item, wholesale, products) {
 export async function saleFindings(sale, products, can, ctx = {}) {
   const out = [];
   if (!sale || sale.status === 'refunded') return out; // a refund changes no money (step 2 makes sure of that)
-  // Nov 2026: a return of part of a sale (src/returns.js) is checked against that sale and its other returns.
+  // Nov 2026: a return of part of a sale (src/returns.ts) is checked against that sale and its other returns.
   // ctx.returned: { sale (null when the cloud has none), others: its other returns }; undefined when not looked up
   if (sale.returnOf) return ctx.returned ? returnFindings(sale, ctx.returned.sale, ctx.returned.others) : out;
   const items = Array.isArray(sale.items) ? sale.items : [];
@@ -143,14 +143,14 @@ export function proformaVerdict(sale, pf) {
 /**
  * 2026-11 audit: the stock a sale or a refund moved, against the sale. moves: the "Sale"/"Refund" movements of one
  * push that name this sale (ref = its receipt number). sale: the sale, from this push or the cloud; null if neither has
- * it. → [{ kind, detail, amount }]. A till sends a sale and its stock in one push (src/sync.js groupOutbox keeps them
+ * it. → [{ kind, detail, amount }]. A till sends a sale and its stock in one push (src/sync.ts groupOutbox keeps them
  * together), so anything else is worth a look; nothing is refused (an older till may still be catching up).
  */
 export function stockFindings(ref, moves, sale) {
   const out = [];
   const units = (list) => { const m = new Map(); for (const x of list) m.set(String(x.productId ?? x.id ?? ''), (m.get(String(x.productId ?? x.id ?? '')) || 0) + Math.abs(num(x.qty))); return m; };
   if (!sale) return [{ kind: 'stock', detail: `Stock was ${moves.some((x) => x.type === 'Refund') ? 'returned' : 'taken'} for receipt ${ref}, which the cloud doesn't have`, amount: 0 }];
-  // a kit line's stock is its components' (src/kits.js unitsUsed)
+  // a kit line's stock is its components' (src/kits.ts unitsUsed)
   const sold = units((Array.isArray(sale.items) ? sale.items : []).flatMap(unitsUsed).map(([id, qty]) => ({ id, qty })));
   const refund = moves.filter((x) => x.type === 'Refund');
   if (refund.length && sale.status !== 'refunded' && !sale.returnOf) out.push({ kind: 'stock', detail: `Stock was returned for ${ref}, but that sale is not refunded`, amount: 0 });

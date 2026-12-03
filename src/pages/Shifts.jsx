@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { shiftsFromSales, rebuiltShift } from '../shiftsfromsales.js';
-import { startShift, openShiftOf } from '../shiftstart.js';
-import { clientOwes, insurerShare } from '../insurance.js';
+import { shiftsFromSales, rebuiltShift } from '../shiftsfromsales.ts';
+import { startShift, openShiftOf } from '../shiftstart.ts';
+import { clientOwes, insurerShare } from '../insurance.ts';
 import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen } from 'lucide-react';
 import { DataTable } from '../datatable.jsx';
 import { useStore, uid, now, put, audit, MAIN_BRANCH, today, dayOf } from '../store.jsx';
 import { closeId, daySnapshot } from '../dayclose.ts';
 import { byMethod } from '../tenders.ts';
-import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS } from '../cashmoves.js';
+import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS } from '../cashmoves.ts';
 import { Modal, Stat, Empty, Tabs } from '../ui.jsx';
 import { toast, ask, askText } from '../feedback.jsx';
-import { showDateTime, dateLocale } from '../showdate.js';
-import { usePageMenu } from '../pagemenu.js';
+import { showDateTime, dateLocale } from '../showdate.ts';
+import { usePageMenu } from '../pagemenu.ts';
 
 const NOTES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
 
@@ -22,11 +22,11 @@ export function shiftSummary(db, shift) {
   const inShift = (x) => x.date >= shift.openedAt && x.date <= end && (x.branchId || MAIN_BRANCH) === (shift.branchId || MAIN_BRANCH) && (x.cashier === shift.user || x.refundedBy === shift.user);
   const all = db.sales.filter((s) => s.cashier === shift.user && inShift(s));
   const sales = all.filter((s) => !s.returnOf);
-  const returns = all.filter((s) => s.returnOf); // Nov 2026: returns of part of a sale (src/returns.js), negative
+  const returns = all.filter((s) => s.returnOf); // Nov 2026: returns of part of a sale (src/returns.ts), negative
   const valid = sales.filter((s) => s.status !== 'refunded');
   const refunds = db.sales.filter((s) => s.status === 'refunded' && s.refundedBy === shift.user && s.refundedAt >= shift.openedAt && s.refundedAt <= end);
   const insured = [...valid, ...returns].reduce((a, s) => a + insurerShare(s), 0);
-  // Nov 2026 audit item 7 (src/cashmoves.js): cash in and out of the drawer for anything, not only sales
+  // Nov 2026 audit item 7 (src/cashmoves.ts): cash in and out of the drawer for anything, not only sales
   const cash = shiftCash(db, shift, end, dayOf);
   return {
     count: valid.length, total: valid.reduce((a, s) => a + s.total, 0), byMethod: byMethod([...valid, ...returns]), // a split sale under each method
@@ -68,7 +68,7 @@ export default function Shifts() {
     toast('Shift started');
   };
 
-  // Nov 2026 audit item 7: cash paid into or out of the drawer during the shift (src/cashmoves.js)
+  // Nov 2026 audit item 7: cash paid into or out of the drawer during the shift (src/cashmoves.ts)
   const saveCashMove = async (e) => {
     e.preventDefault();
     const m = cashMove, amount = Number(m.amount) || 0;

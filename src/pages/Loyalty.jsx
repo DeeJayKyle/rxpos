@@ -8,7 +8,7 @@ import { MoneyInput } from '../forms.jsx';
 import { DateInput } from '../fields.jsx';
 import { toast, ask } from '../feedback.jsx';
 import { Empty, FilterChips } from '../ui.jsx';
-import { showDate } from '../showdate.js';
+import { showDate } from '../showdate.ts';
 
 const plusDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 const STATE_LABEL = { active: 'Active', used: 'Used', expired: 'Expired', cancelled: 'Cancelled' };

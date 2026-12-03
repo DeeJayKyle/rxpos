@@ -1,12 +1,12 @@
 // This device → Receipt printer: print receipts straight to a thermal printer (ESC/POS) and open the cash drawer,
-// or keep the print dialog. A setting of this till only (src/printer.js).
+// or keep the print dialog. A setting of this till only (src/printer.ts).
 import { useEffect, useState } from 'react';
 import { Printer, RefreshCw, Archive } from 'lucide-react';
 import { useStore, audit } from '../store.jsx';
 import { toast } from '../feedback.jsx';
-import { onDevice } from '../device.js';
-import { printerModes, printerSettings, setPrinter, listPrinters, testPrint, openDrawer } from '../printer.js';
-import { isAndroid, isElectron } from '../platform.js';
+import { onDevice } from '../device.ts';
+import { printerModes, printerSettings, setPrinter, listPrinters, testPrint, openDrawer } from '../printer.ts';
+import { isAndroid, isElectron } from '../platform.ts';
 
 const HELP = {
   dialog: isElectron || isAndroid

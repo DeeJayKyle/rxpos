@@ -8,7 +8,7 @@ import { buildHub } from './scripts/build-hub.mjs';
 const info = buildInfo();
 const { version } = JSON.parse(fs.readFileSync('./package.json', 'utf8'));
 
-// After a production build: version.json + the update archive, so every device can update itself (src/update.js)
+// After a production build: version.json + the update archive, so every device can update itself (src/update.ts)
 const releaseFiles = () => ({
   name: 'rxpos-release-files',
   apply: 'build',

@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { localDate, MAIN_BRANCH, today } from '../store.jsx';
 import { featuredAction } from './NavMenus.jsx';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 
 const keyFor = (offset) => { const d = new Date(); d.setDate(d.getDate() - offset); return localDate(d); };
 const shortDay = (k) => new Date(k + 'T12:00').toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric' });

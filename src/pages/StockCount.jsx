@@ -7,12 +7,12 @@ import { ask, toast } from '../feedback.jsx';
 import { CameraButton, CameraScanner } from '../camscan.jsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded } from '../medgroups.jsx';
 import { ChevronDown } from 'lucide-react';
-import { showDate, showDateTime, dateLocale } from '../showdate.js';
+import { showDate, showDateTime, dateLocale } from '../showdate.ts';
 import { DateInput } from '../fields.jsx';
-import { countDiff, lotKey, CORRECTIONS, packSlip, packText, scanStep } from '../stockcount.js';
+import { countDiff, lotKey, CORRECTIONS, packSlip, packText, scanStep } from '../stockcount.ts';
 import { mainPack } from '../packs.ts';
 import { useManagerApproval, useApprovalBox } from '../components/ManagerApproval.jsx';
-import { lossLimit, needsApproval } from '../stockcontrol.js';
+import { lossLimit, needsApproval } from '../stockcontrol.ts';
 
 /*
  * Stock take: count what is physically on the shelves and make RxPOS match it.
@@ -21,7 +21,7 @@ import { lossLimit, needsApproval } from '../stockcontrol.js';
  * counted, so several people can count different shelves at the same time on different devices without overwriting
  * each other. Each counted batch keeps the system quantity at the moment it was counted; posting books the difference
  * (counted − system then) as a "Stock count" movement. Sales made while the count is going on are therefore not lost.
- * Stock audit (26 Nov 2026, src/stockcount.js): each counted batch also keeps WHEN it was counted (`at`), and the
+ * Stock audit (26 Nov 2026, src/stockcount.ts): each counted batch also keeps WHEN it was counted (`at`), and the
  * difference is worked out from the ledger as it is when shown and posted: counted + what really moved on that batch
  * since − its stock now. A sale made on another till before the count but synced after it is no longer taken off
  * twice, and a batch corrected by another count (or an inventory edit) in the meantime is not corrected twice.
@@ -43,7 +43,7 @@ function linesWithDiff(item, p, live) {
 }
 
 /**
- * For counted lines with a time: { current, after } of their batch at this branch (src/stockcount.js countDiff). The
+ * For counted lines with a time: { current, after } of their batch at this branch (src/stockcount.ts countDiff). The
  * real stock changes after the earliest counted time are grouped by batch once, so a full stock take stays quick.
  */
 function useLive(items, open = true) {
@@ -400,7 +400,7 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext, live }) {
       // a batch counted now records the system quantity now; one already counted with the same figure keeps what it had then
       const keep = before && !before.skipped && !skipped && Number(before.qty) === qty;
       const sysAt = keep ? before.sys : l.sysNow;
-      // when it was counted (src/stockcount.js countDiff); a figure kept from an older count without a time keeps none
+      // when it was counted (src/stockcount.ts countDiff); a figure kept from an older count without a time keeps none
       const at = keep ? before.at : skipped ? undefined : now();
       return { key: l.key, batchId: l.batchId || null, batch: l.batch, expiry: l.expiry, cost: l.cost, sys: sysAt, qty, ...(at ? { at } : {}), ...(skipped ? { skipped: true } : {}), ...(l.found ? { found: true } : {}) };
     });
@@ -499,7 +499,7 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }) {
   const zeroValue = zeroRows.reduce((a, r) => a + r.value, 0);
   const allowed = can('stock.adjust');
   // stock review (27 Nov 2026): lines over the pharmacy's limit are recounted before posting, and a count that takes
-  // off more than the limit needs a manager's approval when someone else posts it (src/stockcontrol.js)
+  // off more than the limit needs a manager's approval when someone else posts it (src/stockcontrol.ts)
   const limit = lossLimit(db.settings);
   const big = limit > 0 ? diffRows.filter((r) => Math.abs(r.value) > limit) : [];
   const [recounted, setRecounted] = useState(false);

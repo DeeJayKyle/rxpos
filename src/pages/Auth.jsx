@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Zap, WifiOff, MonitorSmartphone, ShieldCheck, Mail, Lock, MessageSquareText, MessageCircle, ArrowLeft, ArrowRight, Crown, Building2, LogIn } from 'lucide-react';
 import { useStore, verifyPassword, normalizePhone } from '../store.jsx';
-import { rememberOffline, verifyOffline, hasPin, verifyPin } from '../offline.js';
-import { rememberStaff, recentStaff } from '../offline.js';
+import { rememberOffline, verifyOffline, hasPin, verifyPin } from '../offline.ts';
+import { rememberStaff, recentStaff } from '../offline.ts';
 import { Logo, BrandLogo, pharmacyLogo } from '../logo.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { cloudLogin, cloudUrl, forgotPassword, resetPassword, whatsappLink, pharmacyInfo, googleClient, resetWithGoogle, DEFAULT_CLOUD } from '../cloud.js';
-import { isWeb, isNative, pharmacySlugFromUrl } from '../platform.js';
+import { cloudLogin, cloudUrl, forgotPassword, resetPassword, whatsappLink, pharmacyInfo, googleClient, resetWithGoogle, DEFAULT_CLOUD } from '../cloud.ts';
+import { isWeb, isNative, pharmacySlugFromUrl } from '../platform.ts';
 import { PasswordInput } from '../password.jsx';
 import AppDownloads from '../components/AppDownloads.jsx';
 

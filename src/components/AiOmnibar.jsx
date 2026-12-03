@@ -13,8 +13,8 @@ const keepSearch = (q) => { const t = q.trim(); if (t.length < 2 || t.startsWith
 // the actions offered first: what a pharmacy does most
 const SUGGESTED = ['New sale', 'Receive stock', 'Add a customer', 'Add an expense'];
 import { useStore, useSyncState } from '../store.jsx';
-import { aiCopilot } from '../cloud.js';
-import { searchProducts } from '../search.js';
+import { aiCopilot } from '../cloud.ts';
+import { searchProducts } from '../search.ts';
 import { stageForTill } from './aiStage.js';
 import { ownerFacts } from './aiFacts.js';
 import { deviceTelemetry } from './AiSystemDoctor.jsx';

@@ -9,7 +9,7 @@ import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
 import worker from '../worker/index.js';
 import { d1FromLibsql } from '../worker/libsql-d1.js';
-import { passExpiry } from '../src/session.js';
+import { passExpiry } from '../src/session.ts';
 
 crypto.subtle.timingSafeEqual ??= (a, b) => nodeCrypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 let pass = 0, fail = 0;

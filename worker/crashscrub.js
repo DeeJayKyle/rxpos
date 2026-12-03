@@ -1,4 +1,4 @@
-// Crash reports (src/crash.js, Flutter crash_reports.dart) are scrubbed on the device; the cloud scrubs them again
+// Crash reports (src/crash.ts, Flutter crash_reports.dart) are scrubbed on the device; the cloud scrubs them again
 // (audit 2026-11-17, 2nd pass), so a device on an older build, or a hand-made request, cannot store an email address,
 // a phone number or other long numbers in the owner console, and a page never carries its query (receipt numbers, ids).
 export const scrubText = (s, n) => String(s ?? '')

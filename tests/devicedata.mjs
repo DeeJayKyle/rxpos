@@ -1,5 +1,5 @@
 // Reading what an app keeps on the device, for tests (2026-11-26: records, copies and the sign-in are sealed with the
-// device's key, src/vault.js). Runs inside the page: it opens IndexedDB and unseals with the key stored there (a
+// device's key, src/vault.ts). Runs inside the page: it opens IndexedDB and unseals with the key stored there (a
 // browser test has no Windows protection, so the key is a plain WebCrypto key in the kv store).
 //   await deviceRecords(p)        → [{ t, rs: [record, …] }, …] every record bucket, opened
 //   await deviceKv(p, 'sync')     → the kv value, opened

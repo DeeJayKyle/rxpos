@@ -1,14 +1,14 @@
-// Tidy names (the owner's request, 2026-11-20): consistent medicine names, suggested by the house style (src/medname.js)
+// Tidy names (the owner's request, 2026-11-20): consistent medicine names, suggested by the house style (src/medname.ts)
 // and, on request, by AI (POST /api/ai/names). NOTHING is renamed until a person ticks the suggestions they agree
 // with (none is ticked at first), may correct them, and approves; every rename is audited.
 import { useState } from 'react';
 import { Sparkles, Loader2, Wand2 } from 'lucide-react';
 import { Modal } from '../ui.jsx';
 import { useStore, put, audit, del, move, addBatch } from '../store.jsx';
-import { mergeGroups, mergedRecord } from '../medmerge.js';
+import { mergeGroups, mergedRecord } from '../medmerge.ts';
 import { ask, toast } from '../feedback.jsx';
-import { aiNames } from '../cloud.js';
-import { nameSuggestions, safeRename } from '../medname.js';
+import { aiNames } from '../cloud.ts';
+import { nameSuggestions, safeRename } from '../medname.ts';
 
 export default function NameCheck({ onClose }) {
   const { db, update, user, branchId, syncCfg, features, products: live, batchesOf, can } = useStore();
@@ -16,7 +16,7 @@ export default function NameCheck({ onClose }) {
   const [rows, setRows] = useState(() => nameSuggestions(products).map((x) => ({ ...x, by: 'style', on: false })));
   const [busy, setBusy] = useState('');
   const [aiFrom, setAiFrom] = useState(0); // the next medicines the AI looks at (60 at a time)
-  // the same item under different names: merged only after a person approves each group (src/medmerge.js)
+  // the same item under different names: merged only after a person approves each group (src/medmerge.ts)
   const canMerge = can('medicines.manage') && can('stock.adjust');
   const [groups, setGroups] = useState(() => mergeGroups(live).map((g) => ({ ...g, on: false })));
   const setGroup = (i, patch) => setGroups((list) => list.map((g, k) => (k === i ? { ...g, ...patch } : g)));

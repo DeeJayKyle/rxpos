@@ -8,10 +8,10 @@ The live app (`src/`, `worker/`, `electron/`) is not changed by this work.
 
 - Every screen, rule, the store and the sync are the live app's own files (`../src`), built unchanged.
 - Two live files are swapped at build time (`engine/vite.config.mjs`):
-  - `src/storage.js` → `engine/storage.js`: on the apps, the pharmacy is kept in SQLite in a data worker
+  - `src/storage.ts` → `engine/storage.js`: on the apps, the pharmacy is kept in SQLite in a data worker
     (`engine/db.worker.ts`, `engine/core.ts`), every value sealed with the device key (`src/data/seal.ts`,
     `src/data/devicekey.ts`). The web version keeps nothing, as live.
-  - `src/snapshot.worker.js` → `engine/snapshot.worker.js`: the daily undo copy, made by that data worker
+  - `src/snapshot.worker.ts` → `engine/snapshot.worker.js`: the daily undo copy, made by that data worker
     (`engine/dailycopy.ts`) in the live format.
 - The Windows app is the live Electron shell around this build (`engine/stage-shell.mjs`), the Android app the live
   Capacitor steps (`engine/stage-android.mjs`), each with only its identity changed (`io.github.rxpos.next`).

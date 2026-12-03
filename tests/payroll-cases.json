@@ -1,5 +1,5 @@
 {
-  "_about": "Payroll & HR (step 26). Run by tests/unit-payroll.mjs (src/payroll.js) and rxpos_flutter/test/features/payroll_cases_test.dart (features/payroll/domain/payroll.dart). Uganda PAYE bands as of 2026; NSSF 5% / 10%.",
+  "_about": "Payroll & HR (step 26). Run by tests/unit-payroll.mjs (src/payroll.ts) and rxpos_flutter/test/features/payroll_cases_test.dart (features/payroll/domain/payroll.dart). Uganda PAYE bands as of 2026; NSSF 5% / 10%.",
   "paye": [[200000, 0], [235000, 0], [300000, 6500], [335000, 10000], [400000, 23000], [410000, 25000], [800000, 142000], [12000000, 3702000]],
   "lines": [
     { "name": "basic only, PAYE and NSSF",

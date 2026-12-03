@@ -6,41 +6,41 @@ import Tour, { knewPage } from '../components/Tour.jsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.jsx';
 import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, Loader2, CheckCircle2, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, MessageCircle, MessageSquareText, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.jsx';
-import { missedNote } from '../missed.js';
+import { missedNote } from '../missed.ts';
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
 import { useStore, useSyncState, uid, now, daysUntil, put, del, move, allocate, audit, normalizePhone, customerBalance, customerPoints, today, DEFAULT_PAYMENT_METHODS } from '../store.jsx';
 import { overLimit } from '../credit.ts';
-import { parseGs1, findByGtin } from '../gs1.js';
+import { parseGs1, findByGtin } from '../gs1.ts';
 import { preferFirst, expiryLevel } from '../fefo.ts';
 import ClinicalSafetyPill, { SafetyBadge } from '../components/ClinicalSafetyPill.jsx';
-import { safetyCheck } from '../clinical.js';
+import { safetyCheck } from '../clinical.ts';
 import { FefoPill } from '../components/FefoPill.jsx';
 import { takeStaged, onStaged } from '../components/aiStage.js';
-import { matchProduct } from '../invoiceScan.js';
-import { copayOf, schemeChoices } from '../insurance.js';
-import { maxDiscountOf } from '../access.js';
-import { draftsFor, saleDraft, slipCode, asSlipCode, draftBySlip } from '../drafts.js';
-import { keepsData } from '../webpolicy.js';
-import { CASH } from '../finance.js';
+import { matchProduct } from '../invoiceScan.ts';
+import { copayOf, schemeChoices } from '../insurance.ts';
+import { maxDiscountOf } from '../access.ts';
+import { draftsFor, saleDraft, slipCode, asSlipCode, draftBySlip } from '../drafts.ts';
+import { keepsData } from '../webpolicy.ts';
+import { CASH } from '../finance.ts';
 import { SPLIT, settleSplit } from '../tenders.ts';
 import { cartSubtotal, round, formatQty } from '../money.ts';
 import { saleTax, categoryOf, breakdownLabel } from '../tax.ts';
-import { searchProducts, searchKey } from '../search.js';
+import { searchProducts, searchKey } from '../search.ts';
 import { Modal, SearchBox, ReceiptPdfButton, PageTip } from '../ui.jsx';
 import { MoneyInput, MedThumb } from '../forms.jsx';
 import { toast, ask, askText } from '../feedback.jsx';
-import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig, whatsappLink, sendSms } from '../cloud.js';
+import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig, whatsappLink, sendSms } from '../cloud.ts';
 import { Receipt, receiptText, useReceiptPrinter, fiscalOf } from './Sales.jsx';
-import { openDrawer } from '../printer.js';
-import { efrisOn } from '../efris.js';
+import { openDrawer } from '../printer.ts';
+import { efrisOn } from '../efris.ts';
 import { kickEfris } from '../efrisqueue.jsx';
 import { CameraButton, CameraScanner } from '../camscan.jsx';
-import { deviceSettings, setDevice, onDevice } from '../device.js';
-import { kitView, basketDemand, shortText, stockParts } from '../kits.js';
+import { deviceSettings, setDevice, onDevice } from '../device.ts';
+import { kitView, basketDemand, shortText, stockParts } from '../kits.ts';
 import KitIcon from '../components/KitIcon.jsx';
 import { pharmacyLogo } from '../logo.jsx';
 import { BranchStockButton } from '../components/BranchStock.jsx';
-import { showDate, showDateTime } from '../showdate.js';
+import { showDate, showDateTime } from '../showdate.ts';
 
 // Receipt numbers must be unique across synced devices, so they are time-based rather than sequential
 
@@ -59,7 +59,7 @@ const AZ = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 export default function POS({ mode = 'retail' }) {
   const { db, products, kits, update, user, fmt, batchesOf, branchId, syncCfg, features, can, numberFor } = useStore();
   const printReceiptNow = useReceiptPrinter();
-  // Kits (1.10.0, src/kits.js): sold at the till next to the medicines; their stock is what their components make
+  // Kits (1.10.0, src/kits.ts): sold at the till next to the medicines; their stock is what their components make
   const catalog = useMemo(() => [...kits.filter((k) => k.active !== false), ...products], [kits, products]);
   const prodById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const sellable = (pid) => batchesOf(pid).reduce((a, b) => a + (b.qty > 0 && (!b.expiry || daysUntil(b.expiry) >= 0) ? b.qty : 0), 0);
@@ -115,7 +115,7 @@ export default function POS({ mode = 'retail' }) {
   const [voucher, setVoucher] = useState(null);
   useEffect(() => { setUsePts(0); setVoucher((v) => (v?.customerId && v.customerId !== customerId ? null : v)); }, [customerId]);
   // The sale being rung up is kept on this device so a reload loses nothing. Sales on hold (one per waiting customer)
-  // are synced drafts (src/drafts.js): they belong to the person who held them and follow them to another device.
+  // are synced drafts (src/drafts.ts): they belong to the person who held them and follow them to another device.
   const holdKey = `rxpos-pos:${syncCfg.tenant || 'device'}:${branchId}:${mode}`;
   const heldDrafts = draftsFor(db, { user, branchId, kind: 'sale', mode });
   const held = heldDrafts.map((d) => d.data);
@@ -253,7 +253,7 @@ export default function POS({ mode = 'retail' }) {
   }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter(Boolean))].sort().slice(0, 14), [products]);
-  // one folded search string per medicine, rebuilt only when the medicine list changes (src/search.js)
+  // one folded search string per medicine, rebuilt only when the medicine list changes (src/search.ts)
   const keys = useMemo(() => new Map(catalog.map((p) => [p.id, searchKey(p)])), [catalog]);
   // the search box shows each key at once; the matching medicines follow a moment later without holding up typing
   const dq = useDeferredValue(q);
@@ -315,7 +315,7 @@ export default function POS({ mode = 'retail' }) {
     if (to !== from) toast(`${prodById.get(to)?.name} instead of ${prodById.get(from)?.name} in this ${k.name}`, 'info');
   };
 
-  // "asked for, we had none" (src/missed.js): one tap notes the lost sale for Reorder
+  // "asked for, we had none" (src/missed.ts): one tap notes the lost sale for Reorder
   const noteMissed = (what) => {
     try {
       const rec = missedNote({ ...what, user: user.name, branchId });
@@ -419,7 +419,7 @@ export default function POS({ mode = 'retail' }) {
     take();
     return onStaged(take);
   }, []);
-  // step 21 (src/gs1.js): a scanned pack's 2D code names the medicine and its batch; that batch is sold from first.
+  // step 21 (src/gs1.ts): a scanned pack's 2D code names the medicine and its batch; that batch is sold from first.
   // An expired pack is refused at once. Returns the medicine, or null when the scan names none of this pharmacy's.
   const scanPack = (g) => {
     const p = findByGtin(products, g.gtin);
@@ -468,7 +468,7 @@ export default function POS({ mode = 'retail' }) {
   }, [cart, products, disc, rew.total, db.settings, money]);
   const tax = vat.tax;
   const total = round(subtotal - disc - rew.total + tax, money);
-  // step 22 (src/insurance.js): an insured sale is split; the patient pays the co-pay now, the insurer owes the rest
+  // step 22 (src/insurance.ts): an insured sale is split; the patient pays the co-pay now, the insurer owes the rest
   const schemes = useMemo(() => schemeChoices(db.insurers), [db.insurers]);
   const insured = schemes.find((x) => x.key === insKey) || null;
   const split = insured ? copayOf(insured.scheme, total, money) : null;
@@ -686,7 +686,7 @@ export default function POS({ mode = 'retail' }) {
     }
     // Cancel has the focus: an Enter from a barcode scanner must not confirm a prescription nobody checked
     if (cart.some(isRx) && !cart.some(isCd) && !(await ask({ title: 'Prescription-only medicine', message: 'Confirm that a valid prescription has been checked for the Rx items in this sale.', confirmText: 'Prescription verified', focusCancel: true }))) return;
-    // clinical safety (src/clinical.js): a major allergy or interaction is charged only once the pharmacist has
+    // clinical safety (src/clinical.ts): a major allergy or interaction is charged only once the pharmacist has
     // acknowledged it with a reason, which goes in the audit log (as for expired stock)
     const safety = safetyCheck(cart, products, customer && customer.id !== 'walk-in' ? customer : null);
     if (safety.level === 'major') {
@@ -745,7 +745,7 @@ export default function POS({ mode = 'retail' }) {
       return alloc;
     };
     const items = cart.map((l, k) => ({ ...l, controlled: isCd(l), taxCategory: vat.lines[k].taxCategory, tax: vat.lines[k].tax })).map(({ id, name, price, cost, qty, allowExpired, directions, controlled, pack, preferBatch, kit, acked, taxCategory, tax: lineTax }) => ({ taxCategory, tax: lineTax, ...(kit ? {
-      // a kit: one line on the receipt; its medicines leave stock from their own batches (src/kits.js)
+      // a kit: one line on the receipt; its medicines leave stock from their own batches (src/kits.ts)
       id, name, price: Number(price), cost, qty, ...(controlled ? { controlled: true } : {}), alloc: [],
       kit: { icon: kit.icon, color: kit.color, ...(kit.ack ? { warning: kit.warning, acked: !!acked } : {}), services: kit.services || [],
         components: kit.components.map((c) => ({ id: c.productId, name: c.name, per: c.qty, qty: c.qty * qty, cost: c.cost, ...(c.swappedFrom ? { swappedFrom: c.swappedFrom, swappedFromName: c.swappedFromName } : {}), alloc: take(c.productId, c.qty * qty, {}) })) },

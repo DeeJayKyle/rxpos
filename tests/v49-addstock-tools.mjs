@@ -98,7 +98,7 @@ check('"New supplier" adds the supplier and chooses it', await p.evaluate(() => 
 // receive: 10 Alpha + 1 Alphamol at their costs
 await p.evaluate(() => { const i = document.querySelector('table.stock-lines tbody tr:nth-child(2) input[aria-label="Quantity"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '4'); i.dispatchEvent(new Event('input', { bubbles: true })); });
 await wait(200);
-// 1.10.0: colourful lines and columns (src/linecolors.js)
+// 1.10.0: colourful lines and columns (src/linecolors.ts)
 const colours = () => p.evaluate(() => {
   const rows = [...document.querySelectorAll('table.stock-lines tbody tr')];
   return { rows: rows.map((r) => getComputedStyle(r).getPropertyValue('--line').trim()), stripe: rows.map((r) => getComputedStyle(r.querySelector('td')).boxShadow),

@@ -1,4 +1,4 @@
-// Direct receipt printing for the Windows app (src/printer.js): ESC/POS bytes sent raw to a printer, no print dialog.
+// Direct receipt printing for the Windows app (src/printer.ts): ESC/POS bytes sent raw to a printer, no print dialog.
 //   windows: a printer Windows knows (USB, or Bluetooth paired as a COM port), through the spooler in RAW mode
 //   network: a network thermal printer on its raw port (9100), over TCP
 // The page only hands over bytes and the printer's name or address; nothing it sends is run as a command.

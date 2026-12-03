@@ -5,7 +5,7 @@ import { useStore } from '../store.jsx';
 import { Modal, ReceiptPdfButton } from '../ui.jsx';
 import { Receipt, useReceiptPrinter } from './Sales.jsx';
 import { ask } from '../feedback.jsx';
-import { showDate } from '../showdate.js';
+import { showDate } from '../showdate.ts';
 
 export default function Proformas() {
   const { db, remove, fmt } = useStore();

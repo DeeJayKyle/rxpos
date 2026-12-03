@@ -13,7 +13,7 @@ export const LOCKED_TABLES = new Set(['sales', 'expenses', 'payments', 'bankTx',
 export const DOCUMENT_MOVES = new Set(['Sale', 'Sale edit', 'Refund', 'Purchase', 'Purchase edit', 'Supplier return', 'Transfer in', 'Transfer out']);
 
 import { totalByMethod } from './tenders.ts';
-import { dayCash } from './cashmoves.js';
+import { dayCash } from './cashmoves.ts';
 import type { Db, DayOf, Sale } from './types.ts';
 
 type Dated = { date?: unknown; branchId?: string | null; [field: string]: any } | null | undefined;
@@ -23,7 +23,7 @@ const MAIN = 'main';
 export const closeId = (branchId: string | null | undefined, day: string): string => `${branchId || MAIN}:${day}`;
 
 /** The set of closed `${branch}:${day}` keys from the dayCloses records (a reopened day is open again) */
-export const closedSet = (closes: (DayCloseRec | null | undefined)[] | null | undefined): Set<string> => new Set((closes || []).filter((c): c is DayCloseRec => !!(c && c.day && !c.open)).map((c) => closeId(c.branchId, c.day!)));
+export const closedSet = (closes: (DayCloseRec | null | undefined)[] | null | undefined): Set<string> => new Set((closes || []).filter((c) => c && c.day && !c.open).map((c) => closeId(c!.branchId, c!.day!)));
 
 /**
  * The day a record belongs to: its `date` (an ISO time or a plain YYYY-MM-DD). dayOf turns a time into a local day
@@ -43,8 +43,8 @@ export const inClosedDay = (rec: Dated, closed: Set<string>, dayOf: DayOf): bool
 
 /**
  * The day's totals at closing, kept on the close record: sales, by payment method (a split sale under each part),
- * refunds, returns of part of a sale (src/returns.js, negative, on their own day), expenses, and the day's cash in and
- * out of the drawers (src/cashmoves.js: `cash.net` is what the drawers should hold on top of their floats)
+ * refunds, returns of part of a sale (src/returns.ts, negative, on their own day), expenses, and the day's cash in and
+ * out of the drawers (src/cashmoves.ts: `cash.net` is what the drawers should hold on top of their floats)
  */
 export function daySnapshot(db: Db, branchId: string | null | undefined, day: string, dayOf: DayOf) {
   const at = (r: NonNullable<Dated>): boolean => (r.branchId || MAIN) === (branchId || MAIN) && recordDay(r, dayOf) === day;

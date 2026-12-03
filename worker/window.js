@@ -1,11 +1,11 @@
 // Faster sync, stage 4 (docs/SYNC-HISTORY-WINDOW.md): brought-forward figures for a device keeping recent history.
 //
 // POST /api/balances { window: W } → { W, asOf, stock: [{ branch, batch, product, qty }], customer: { id: amount },
-// supplier, insurer, account, loan }: every balance entry dated before W (src/balances.js entriesOf, the same rules
+// supplier, insurer, account, loan }: every balance entry dated before W (src/balances.ts entriesOf, the same rules
 // the apps use), added up from all of the pharmacy's records up to sequence number asOf. The device adds the entries
 // dated from W of the records it holds, so each balance is exactly the whole-history figure. Kept in R2 per pharmacy,
 // epoch, W and asOf (many devices, one computation); a hub computes it each time.
-import { ENTRY_TABLES, entriesOf } from '../src/balances.js';
+import { ENTRY_TABLES, entriesOf } from '../src/balances.ts';
 
 const PAGE = 5000;
 const KINDS = ['customer', 'supplier', 'insurer', 'account', 'loan', 'points']; // points: loyalty (src/loyalty.ts)

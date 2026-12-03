@@ -1,14 +1,14 @@
-// The Drafts tab of Sales History (held sales) and Purchase History (unfinished deliveries), 1.7 (src/drafts.js).
+// The Drafts tab of Sales History (held sales) and Purchase History (unfinished deliveries), 1.7 (src/drafts.ts).
 // Everyone sees their own; supervisors can switch to every open draft at the branch, see who started it and how long
 // ago, and take it over or discard it (a discard asks first and goes in the audit log).
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play, Eye, Trash2, PauseCircle, PackageOpen, ScanText, AlertTriangle } from 'lucide-react';
-import { safeFileUrl } from '../safeurl.js';
+import { safeFileUrl } from '../safeurl.ts';
 import { useStore, del, audit } from '../store.jsx';
 import { Modal } from '../ui.jsx';
 import { ask, toast } from '../feedback.jsx';
-import { draftsFor, seesAllDrafts, ageText, isOld, isMine, toCheck, checkText } from '../drafts.js';
+import { draftsFor, seesAllDrafts, ageText, isOld, isMine, toCheck, checkText } from '../drafts.ts';
 
 export function useDraftCount(kind) {
   const { db, user, branchId } = useStore();

@@ -9,7 +9,7 @@ import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.jsx'
 import { formatQty } from '../money.ts';
 import { Stat, PdfButton, PayChip, ExportMenu } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 
 const ALL = '';
 

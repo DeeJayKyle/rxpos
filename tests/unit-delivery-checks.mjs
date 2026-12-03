@@ -1,7 +1,7 @@
-// What Add Stock shows before a delivery is received (src/deliverychecks.js): the summary and the things worth a
+// What Add Stock shows before a delivery is received (src/deliverychecks.ts): the summary and the things worth a
 // second look. The same cases are in rxpos_flutter/test/features/delivery_checks_test.dart. Fictional data.
 import assert from 'node:assert/strict';
-import { deliveryReview, invoiceKey, sameInvoice, mostReceived } from '../src/deliverychecks.js';
+import { deliveryReview, invoiceKey, sameInvoice, mostReceived } from '../src/deliverychecks.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const show = { money: (n) => 'UGX ' + Math.round(n).toLocaleString('en-US'), date: (d) => d };

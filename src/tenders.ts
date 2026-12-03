@@ -7,7 +7,7 @@
 // takes no money and has no account. `paid` is the sum of the other parts, so every older reader of `paid` stays right.
 // A cash part keeps only what stayed in the drawer: the change is already taken off (`tendered` keeps what was given).
 //
-// A return of part of a sale (src/returns.js) is a sale record with negative amounts and `returnOf`: the same helpers
+// A return of part of a sale (src/returns.ts) is a sale record with negative amounts and `returnOf`: the same helpers
 // give its tenders as negative amounts (money going back).
 
 import type { Num, Payment, Sale } from './types.ts';
@@ -21,7 +21,7 @@ const CREDIT_NAME = /^credit$/i;
 const CASH_NAME = /^cash$/i;
 
 export const isSplit = (s: Sale | null | undefined): s is Sale & { payments: Payment[] } => Array.isArray(s?.payments) && s!.payments!.length > 0;
-/** A return of part of a sale (src/returns.js) */
+/** A return of part of a sale (src/returns.ts) */
 export const isReturn = (s: Sale | null | undefined): boolean => !!s?.returnOf;
 
 /**
@@ -32,7 +32,7 @@ export function tendersOf(s: Sale | null | undefined): Tender[] {
   if (!s) return [];
   if (isSplit(s)) {
     return s.payments.filter((p) => p && p.type !== 'credit' && num(p.amount))
-      .map((p) => ({ method: String(p.method || 'Other'), type: p.type || (CASH_NAME.test(String(p.method)) ? 'cash' : 'other'), amount: num(p.amount), bankId: p.bankId ?? s.bankId }));
+      .map((p) => ({ method: String(p.method || 'Other'), type: p.type || (CASH_NAME.test(p.method as string) ? 'cash' : 'other'), amount: num(p.amount), bankId: p.bankId ?? s.bankId }));
   }
   const paid = num(s.paid ?? s.total);
   if (!paid) return [];

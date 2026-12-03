@@ -9,10 +9,10 @@ everything in the React app". Asked how, the owner chose **live screens, new eng
 
 - Every screen, rule, the store and the sync are the live React app's own files (`../src`), built unchanged. Nothing
   is copied, so nothing can drift: a change to the live app is in the rebuild at its next build.
-- Two files are swapped at build time. `src/storage.js` → `engine/storage.js` keeps the live module's own `diff`,
+- Two files are swapped at build time. `src/storage.ts` → `engine/storage.js` keeps the live module's own `diff`,
   `uuid`, `storageError`, `openBuckets`, `STORAGE_VERSION` and its memory storage (the web version), and replaces only
   where the Windows and Android apps keep the pharmacy: SQLite in WebAssembly in a data worker (`engine/db.worker.ts`,
-  ADR-0002), every value sealed with the device key, one SQL transaction per commit (`engine/core.ts`). `src/snapshot.worker.js` → `engine/snapshot.worker.js`: the daily
+  ADR-0002), every value sealed with the device key, one SQL transaction per commit (`engine/core.ts`). `src/snapshot.worker.ts` → `engine/snapshot.worker.js`: the daily
   undo copy, made by that data worker (below).
 - Build: `npx vite build --config rebuild/engine/vite.config.mjs` (the live `vite.config.js` plus the swap) →
   `rebuild/dist-app`.
@@ -62,7 +62,7 @@ suite v90 (an old version's plain records, an unsent client reaching the cloud a
 
 ## The daily undo copy
 
-Live, store.jsx starts a worker (src/snapshot.worker.js) that reads the records from IndexedDB and writes the day's
+Live, store.jsx starts a worker (src/snapshot.worker.ts) that reads the records from IndexedDB and writes the day's
 copy, off the main thread. In the engine build that worker (engine/snapshot.worker.js, the second swapped file) asks
 the engine's data worker to make it (engine/dailycopy.ts): the same key (`snap:<day>` in IndexedDB), the same format
 (record buckets as the live storage keeps them, each sealed with the live device key, src/vault.js), the newest seven

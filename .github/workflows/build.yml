@@ -264,7 +264,7 @@ jobs:
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(RxPOSNative.class); // tells the app whether this build has Firebase (src/callpush.js)
+                  registerPlugin(RxPOSNative.class); // tells the app whether this build has Firebase (src/callpush.ts)
                   super.onCreate(savedInstanceState);
                   WebSettings s = getBridge().getWebView().getSettings();
                   s.setSupportZoom(true);            // pinch to zoom
@@ -277,7 +277,7 @@ jobs:
           JAVA
           cat $A
           # RxPOSNative: whether this build carries Firebase. Asking Firebase for a push token in a build without it
-          # crashes the app, so src/callpush.js asks this first (older builds lack the plugin and answer "no")
+          # crashes the app, so src/callpush.ts asks this first (older builds lack the plugin and answer "no")
           cat > $(dirname $A)/RxPOSNative.java <<JAVA
           package $PKG;
 

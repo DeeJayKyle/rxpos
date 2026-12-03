@@ -5,7 +5,7 @@
 // A refresh pushes this device's changes and pulls everyone else's straight away; the page updates in place.
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { isAndroid, isElectron, isTouch } from './platform.js';
+import { isAndroid, isElectron, isTouch } from './platform.ts';
 import { toast } from './feedback.jsx';
 
 const PULL_MAX = 110; // px the indicator can travel

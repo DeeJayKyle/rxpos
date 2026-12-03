@@ -6,10 +6,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { HelpCircle, Check, CalendarDays, ChevronDown } from 'lucide-react';
 import { normalizePhone } from './store.jsx';
-import { safeFileUrl } from './safeurl.js';
+import { safeFileUrl } from './safeurl.ts';
 import { uploadAttachment } from './attach.jsx';
 import { DateInput, useDateFormat } from './fields.jsx';
-import { formatDate } from './dateformat.js';
+import { formatDate } from './dateformat.ts';
 
 /** 1234567.5 → "1,234,567.5" while typing (the decimals typed are kept as typed) */
 export function groupDigits(text) {

@@ -1,4 +1,4 @@
-import { LOGO_SVG } from './logomark.js';
+import { LOGO_SVG } from './logomark.ts';
 
 export { LOGO_SVG };
 

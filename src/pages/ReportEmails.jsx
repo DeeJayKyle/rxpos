@@ -7,7 +7,7 @@ import { MailPlus, Plus } from 'lucide-react';
 import { Modal } from '../ui.jsx';
 import { useStore, uid, put, del, audit } from '../store.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { reportSend } from '../cloud.js';
+import { reportSend } from '../cloud.ts';
 
 export const REPORT_KINDS = [['summary', 'Summary (sales, profit, expenses, net)'], ['sales', 'Every sale'], ['items', 'Sales by medicine'], ['expenses', 'Expenses'], ['stock', 'Expiring and low stock']];
 export const REPORT_FREQUENCIES = [['daily', 'Every evening (that day)'], ['weekly', 'Sundays (the last 7 days)'], ['monthly', 'Last day of the month (the month)']];

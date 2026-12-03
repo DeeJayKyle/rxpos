@@ -28,7 +28,7 @@ if (HUB_MODE) {
   const fs = require('fs');
   const stateFile = path.join(app.getPath('userData'), 'window-state.json');
   const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
-  // 2026-11-26 (on-device data security, src/vault.js): the key that encrypts the pharmacy on this PC is itself kept
+  // 2026-11-26 (on-device data security, src/vault.ts): the key that encrypts the pharmacy on this PC is itself kept
   // with Windows' own protection (DPAPI, through safeStorage), tied to this Windows account, so a copy of the data
   // folder can't be opened on another PC or by another account. null: not available here (the page keeps its own key).
   const { safeStorage } = require('electron');
@@ -86,7 +86,7 @@ if (HUB_MODE) {
 
   app.on('second-instance', () => showWindow());
 
-  // ---------- tray, taskbar badge and notifications (src/badges.js) ----------
+  // ---------- tray, taskbar badge and notifications (src/badges.ts) ----------
   let tray = null, keepInTray = false, quitting = false, unread = 0;
   app.on('before-quit', () => { quitting = true; });
   function showWindow() {
@@ -115,7 +115,7 @@ if (HUB_MODE) {
   });
   ipcMain.on('rxpos:attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
   ipcMain.on('rxpos:show', showWindow);
-  // receipts straight to the thermal printer, and the cash drawer (src/printer.js, electron/printer.cjs)
+  // receipts straight to the thermal printer, and the cash drawer (src/printer.ts, electron/printer.cjs)
   require('./printer.cjs').register(ipcMain, () => win);
 
   Menu.setApplicationMenu(

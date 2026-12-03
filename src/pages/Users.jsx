@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { UserPlus, ShieldCheck, KeyRound, Trash2, Plus, Copy, LogOut } from 'lucide-react';
 import { DataTable } from '../datatable.jsx';
 import { useStore, makePassword, uid, put, del, audit, normalizePhone } from '../store.jsx';
-import { PERMISSIONS, rolesOf, DEFAULT_ROLES, PERMS_VERSION } from '../access.js';
+import { PERMISSIONS, rolesOf, DEFAULT_ROLES, PERMS_VERSION } from '../access.ts';
 import { Modal, Tabs } from '../ui.jsx';
 import { ask, askText, toast } from '../feedback.jsx';
-import { twoStep, endSessionsOf } from '../cloud.js';
+import { twoStep, endSessionsOf } from '../cloud.ts';
 import { PasswordInput } from '../password.jsx';
 
 /** Staff accounts and roles. Every person signs in with their own email; roles decide what they can do. */

@@ -17,17 +17,17 @@ import { balancesAt } from '../worker/window.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-wcheck-'));
 const entry = path.join(dir, 'entry.js');
-fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'src/balances.js'))};
-export { keeps, WINDOWED } from ${JSON.stringify(path.join(root, 'src/historywindow.js'))};
+fs.writeFileSync(entry, `export * from ${JSON.stringify(path.join(root, 'src/balances.ts'))};
+export { keeps, WINDOWED } from ${JSON.stringify(path.join(root, 'src/historywindow.ts'))};
 export { customerBalance, supplierBalance } from ${JSON.stringify(path.join(root, 'src/store.jsx'))};
-export { accountBalances, loanBalance } from ${JSON.stringify(path.join(root, 'src/finance.js'))};
-export { insurerBalance } from ${JSON.stringify(path.join(root, 'src/insurance.js'))};
-export { createStockIndexer } from ${JSON.stringify(path.join(root, 'src/stockindex.js'))};`);
+export { accountBalances, loanBalance } from ${JSON.stringify(path.join(root, 'src/finance.ts'))};
+export { insurerBalance } from ${JSON.stringify(path.join(root, 'src/insurance.ts'))};
+export { createStockIndexer } from ${JSON.stringify(path.join(root, 'src/stockindex.ts'))};`);
 const out = await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', write: false, loader: { '.js': 'jsx' }, jsx: 'automatic', define: { 'import.meta.env.DEV': 'false' }, logLevel: 'error' });
 fs.writeFileSync(path.join(dir, 'b.mjs'), out.outputFiles[0].text);
 const B = await import(pathToFileURL(path.join(dir, 'b.mjs')).href);
 
-// the same as windowStart in src/sync.js: the first day of the month `m` months back
+// the same as windowStart in src/sync.ts: the first day of the month `m` months back
 const windowStart = (m, now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - m, 1)).toISOString().slice(0, 10);
 const close = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.01;
 const TABLES = ['products', 'batches', 'movements', 'sales', 'purchases', 'supplierReturns', 'expenses', 'payments', 'loans', 'bankTx', 'customers', 'suppliers', 'insurers', 'banks', 'transfers'];

@@ -142,7 +142,7 @@ export function reportSheets({ kinds, sales, refunds = sales.filter((s) => s.sta
     ] });
   }
   if (want.has('sales')) {
-    const rets = sales.filter((s) => s.returnOf); // Nov 2026: returns of part of a sale (src/returns.js), listed with the refunds
+    const rets = sales.filter((s) => s.returnOf); // Nov 2026: returns of part of a sale (src/returns.ts), listed with the refunds
     out.push({ name: 'Sales', rows: sales.filter((s) => !s.returnOf).sort((a, b) => String(a.date).localeCompare(String(b.date))).map((s) => ({
       date: eatClock(s.date), number: s.number || '', customer: s.customerName || '', cashier: s.cashier || '', branch: branch(s.branchId),
       payment: payLabel(s) || 'Cash', items: (s.items || []).length, discount: n(s.discount), total: n(s.total), paid: n(s.paid ?? s.total), status: s.status || 'completed',

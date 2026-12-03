@@ -3,7 +3,7 @@ import { ShieldAlert, Search } from 'lucide-react';
 import { useStore, MAIN_BRANCH, downloadFile, toCSV } from '../store.jsx';
 import { Tabs, Empty, PdfButton, SearchBox } from '../ui.jsx';
 import { DataTable } from '../datatable.jsx';
-import { showDate, dateLocale } from '../showdate.js';
+import { showDate, dateLocale } from '../showdate.ts';
 
 /**
  * Controlled drugs register: every movement of each controlled medicine at this branch with a running balance, and

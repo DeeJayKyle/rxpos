@@ -9,12 +9,12 @@
 import { useState } from 'react';
 import { Stethoscope, Loader2, HardDrive, RefreshCcw, Wifi, RotateCw, Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useStore, useSyncState } from '../store.jsx';
-import { aiCopilot } from '../cloud.js';
-import { idbKeys, idbDel } from '../idb.js';
-import { keepsData } from '../webpolicy.js';
-import { platformName } from '../platform.js';
-import { LABEL } from '../update.js';
-import { scrub } from '../crash.js';
+import { aiCopilot } from '../cloud.ts';
+import { idbKeys, idbDel } from '../idb.ts';
+import { keepsData } from '../webpolicy.ts';
+import { platformName } from '../platform.ts';
+import { LABEL } from '../update.ts';
+import { scrub } from '../crash.ts';
 import { ask, toast } from '../feedback.jsx';
 
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };

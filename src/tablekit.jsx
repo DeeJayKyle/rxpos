@@ -9,7 +9,7 @@
 //   HealthBar     C9: a thin bar of stock against the reorder level (2 × reorder = full)
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Columns3, ArrowUp, ArrowDown, X, GripVertical, ChevronLeft, ChevronRight } from 'lucide-react';
-import { deviceSettings, setDevice } from './device.js';
+import { deviceSettings, setDevice } from './device.ts';
 import { Modal } from './ui.jsx';
 import { useContextMenu } from './listcontrols.jsx';
 

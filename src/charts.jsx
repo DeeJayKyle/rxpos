@@ -1,12 +1,12 @@
 // Dashboard charts (1.7). Plain SVG, no chart library. Daily sales since 1.15.0: bars of money with the number of
-// sales as a line over them (the owner's reference). One colour per meaning (src/vivid.js): money in teal, purchases
+// sales as a line over them (the owner's reference). One colour per meaning (src/vivid.ts): money in teal, purchases
 // orange, expenses red, gross profit violet. The value axis always starts at 0, days carry real dates, and today is
 // drawn as "so far" (a dashed end), so an unfinished day never looks like a collapse.
 import { useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { localDate, downloadFile, toCSV } from './store.jsx';
 import { compact } from './ui.jsx';
-import { dateLocale } from './showdate.js';
+import { dateLocale } from './showdate.ts';
 
 const dayKey = (offset) => { const d = new Date(); d.setDate(d.getDate() - offset); return localDate(d); };
 /** A round axis maximum (0, 1, 2, 2.5, 5 × 10ⁿ above the largest value) */

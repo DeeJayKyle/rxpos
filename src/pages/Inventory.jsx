@@ -11,20 +11,20 @@ import { newInternalBarcode } from '../barcode.jsx';
 import { useHoverCard, useListControls } from '../listcontrols.jsx';
 import { HELP } from '../forms.jsx';
 import ExpiryCalendar from '../components/ExpiryCalendar.jsx';
-import { deviceSettings, setDevice } from '../device.js';
+import { deviceSettings, setDevice } from '../device.ts';
 import { useLoadMore, useColumns, ColTh, BulkBar, useWide, DetailsPane, HealthBar } from '../tablekit.jsx';
 import { DataTable } from '../datatable.jsx';
 import { ProductArt } from '../idleart.jsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.jsx';
 import { BranchStockList } from '../components/BranchStock.jsx';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 import { DateInput } from '../fields.jsx';
 import NameCheck from '../components/NameCheck.jsx';
-import { usePageMenu } from '../pagemenu.js';
+import { usePageMenu } from '../pagemenu.ts';
 import { packsOf, soldLoose, unitPresets, unitChange } from '../packs.ts';
-import { packSlip, packText, lotChange } from '../stockcount.js';
+import { packSlip, packText, lotChange } from '../stockcount.ts';
 import { useManagerApproval, useApprovalBox, ReasonFields } from '../components/ManagerApproval.jsx';
-import { lossLimit, lossOf, needsApproval, reasonReady, reasonNote, adjustmentBurst, BURST_ADJUSTMENTS } from '../stockcontrol.js';
+import { lossLimit, lossOf, needsApproval, reasonReady, reasonNote, adjustmentBurst, BURST_ADJUSTMENTS } from '../stockcontrol.ts';
 
 const expiryClass = (expiry, warn) => {
   if (!expiry) return '';
@@ -572,7 +572,7 @@ export function StockCard() {
 
   const unitName = String(p?.unit || 'unit').toLowerCase();
   const saving = useRef(false); // a second tap on Save while it is being saved must not record it twice
-  // stock review (27 Nov 2026, src/stockcontrol.js): a reason from a list, a manager's approval for a loss over the
+  // stock review (27 Nov 2026, src/stockcontrol.ts): a reason from a list, a manager's approval for a loss over the
   // pharmacy's limit, and a nudge to Stock Count when a stock take is being typed in as many adjustments
   const adjB = adjust ? batches.find((x) => x.id === adjust.batchId) : null;
   const adjDiff = !adjust ? 0 : adjust.mode === 'count' ? Number(adjust.counted) - (adjB?.qty || 0) : (Number(adjust.qty) || 0) * (adjust.mode === 'remove' ? -1 : 1);

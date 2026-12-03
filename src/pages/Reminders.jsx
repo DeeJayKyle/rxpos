@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, MessageSquareText, Send, BellRing } from 'lucide-react';
 import { DataTable } from '../datatable.jsx';
 import { useStore, customerBalance, fillTemplate, normalizePhone, put, audit, daysUntil, now } from '../store.jsx';
-import { reminderActive } from '../rxrules.js';
+import { reminderActive } from '../rxrules.ts';
 import { Tabs } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { cloudConfig, sendSms, whatsappLink } from '../cloud.js';
-import { showDate } from '../showdate.js';
+import { cloudConfig, sendSms, whatsappLink } from '../cloud.ts';
+import { showDate } from '../showdate.ts';
 
 const addDays = (date, n) => new Date(new Date(date).getTime() + n * 864e5).toISOString().slice(0, 10);
 

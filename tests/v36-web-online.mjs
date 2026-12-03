@@ -1,4 +1,4 @@
-// The web version is online only and keeps nothing on the computer (src/webpolicy.js); the Windows and Android apps
+// The web version is online only and keeps nothing on the computer (src/webpolicy.ts); the Windows and Android apps
 // keep working offline (tests/appmode.mjs). Checks: no service worker or caches, no on-device database, only
 // appearance preferences in localStorage, pages never cached, the session lasts for this tab only (a reload stays
 // signed in and downloads afresh; a new tab or sign-out starts clean), offline blocks work with the reason, and

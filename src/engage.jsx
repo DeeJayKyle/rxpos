@@ -7,15 +7,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Bell, CalendarClock, PackageX, Repeat, CalendarDays, Thermometer, X, Share2, ChevronRight, ChevronLeft, Clock, TrendingUp, Hourglass, Gem, Timer, ThermometerSun, CloudRain, MessagesSquare, HeartPulse, Users, PhoneMissed, Play, Pause } from 'lucide-react';
 import { useStore, daysUntil, daysSince, today, dayOf, put, isLowStock, expiryCounts } from './store.jsx';
-import { whatsappLink } from './cloud.js';
-import { storageLimits, useWeather, sixHourReadings } from './weather.js';
+import { whatsappLink } from './cloud.ts';
+import { storageLimits, useWeather, sixHourReadings } from './weather.ts';
 import { popup, systemNotify, soundsOn, setSounds } from './notify.jsx';
 import { tipFor, HEALTH_TIPS } from './data/health-tips.js';
-import { isFeaturable } from './promote.js';
+import { isFeaturable } from './promote.ts';
 import { ProductArt, TipArt } from './idleart.jsx';
 import { useIdleAi, productSubject, tipTopic } from './components/idleAi.js';
 import { messagePreview } from './pages/Chat.jsx';
-import { seenMap, alertUnread, markAlerts, BELL_SEEN } from './seen.js';
+import { seenMap, alertUnread, markAlerts, BELL_SEEN } from './seen.ts';
 
 const addDays = (date, n) => new Date(new Date(date).getTime() + n * 864e5).toISOString().slice(0, 10); // plain dates: UTC arithmetic is exact
 

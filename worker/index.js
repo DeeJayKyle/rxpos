@@ -25,7 +25,7 @@ import { uptimeCheck } from './uptime.js';
 import { watchdog } from './watchdog.js';
 import { dailySummaries, morningLowStock, eatDay } from './summary.js';
 import { planReminders, planOf, readSupport, saveSupport } from './plans.js';
-import { cleanPlan } from '../src/plan.js';
+import { cleanPlan } from '../src/plan.ts';
 import { scheduledReports } from './reports.js';
 import { NIGHTLY_DDL, nightlyLedger, inCatchUp } from './nightly.js';
 import { storedAt, closedDayVerdict } from './syncrules.js';
@@ -37,12 +37,12 @@ import { CLAUDE_MODEL, claudeOn, claudeRead, textLayer, withTextLayer } from './
 import { twoStepDdl, twoStepOf, totpCheck, markUsed, twoStepRoutes, looksLikeRecovery, useRecoveryCode } from './twostep.js';
 import { tokenSecret, purposeLabel } from './secret.js';
 import { serviceAccount, pushRing, saveToken, dropToken } from './callpush.js';
-import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-settings.js';
-import { DEFAULT_ROLES, upgradeRole } from '../src/access.js';
+import { pharmacyChanged, validatePharmacyDefaults } from '../src/pharmacy-settings.ts';
+import { DEFAULT_ROLES, upgradeRole } from '../src/access.ts';
 import { decide, NEEDS_OLD, moneyView, readView, widestView, legacyView, priceChangeNeed, explainedBy } from './policy.js';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.js';
 import { loyaltyOf } from '../src/loyalty.ts';
-import { CORRECTION_TYPES } from '../src/stockcontrol.js';
+import { CORRECTION_TYPES } from '../src/stockcontrol.ts';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.js';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.js';
 import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.ts';
@@ -51,11 +51,11 @@ import { localDay, catalogCost } from './dailystock.js';
 import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.js';
 import { dmHidden, prefsRefused } from './policy.js';
 import { balancesAt, validWindow, pruneWindows } from './window.js';
-import { keeps as keepsInWindow, WINDOWED } from '../src/historywindow.js';
+import { keeps as keepsInWindow, WINDOWED } from '../src/historywindow.ts';
 import { efrisRoutes, efrisReady, EFRIS_FIELDS } from './efris.js';
 import { OWNER_LAW, writesData, ownerApproved } from './ownerlaw.js';
 import { sendAlert, alertRecipient } from './email.js';
-import { safeRename } from '../src/medname.js';
+import { safeRename } from '../src/medname.ts';
 import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments } from './payments.js';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
@@ -117,7 +117,7 @@ const existingRec = async (db, tenant, t, id) => {
 
 // Password secrets live only on the server (0.2). Devices receive user records without them, so a lost device — or a
 // copy of its stored data — no longer exposes every staff member's password hash. A device still verifies its own
-// users offline with a device-bound verifier it keeps locally (src/offline.js), never with these synced fields.
+// users offline with a device-bound verifier it keeps locally (src/offline.ts), never with these synced fields.
 // sessionsFrom / sessionKeep / revoked (2026-11 audit): which sign-ins still count; kept on the server like the hash
 const USER_SECRETS = ['hash', 'salt', 'algo', 'iter', 'sessionsFrom', 'sessionKeep', 'revoked'];
 // Strip the secrets from a stored record's JSON before it is sent to a device (users only; everything else untouched).
@@ -181,7 +181,7 @@ function ensureSchema(db) {
       if (!/\bplan\b/.test(have.get('tenants'))) ddl.push('ALTER TABLE tenants ADD COLUMN plan TEXT'); // the plan and paid-until date, set by the owner (worker/plans.js)
     }
     if (!have.has('tenants_slug')) ddl.push('CREATE UNIQUE INDEX tenants_slug ON tenants(slug)');
-    if (!have.has('client_errors')) ddl.push('CREATE TABLE client_errors (tenant TEXT NOT NULL, k TEXT NOT NULL, message TEXT, stack TEXT, page TEXT, build INTEGER, platform TEXT, kind TEXT, count INTEGER NOT NULL DEFAULT 1, devices INTEGER NOT NULL DEFAULT 1, first_at TEXT, last_at TEXT, PRIMARY KEY (tenant, k))'); // crash reports from devices (src/crash.js)
+    if (!have.has('client_errors')) ddl.push('CREATE TABLE client_errors (tenant TEXT NOT NULL, k TEXT NOT NULL, message TEXT, stack TEXT, page TEXT, build INTEGER, platform TEXT, kind TEXT, count INTEGER NOT NULL DEFAULT 1, devices INTEGER NOT NULL DEFAULT 1, first_at TEXT, last_at TEXT, PRIMARY KEY (tenant, k))'); // crash reports from devices (src/crash.ts)
     // 2026-11-17 audit P2-10: which devices (by sign-in pass, hashed) reported each error, so "devices" counts devices, not reports
     if (!have.has('client_error_devices')) ddl.push('CREATE TABLE client_error_devices (tenant TEXT NOT NULL, k TEXT NOT NULL, dev TEXT NOT NULL, PRIMARY KEY (tenant, k, dev))');
     if (!have.has('twofa')) ddl.push(twoStepDdl); // two-step sign-in secrets (worker/twostep.js), never synced
@@ -379,7 +379,7 @@ const viewFor = async (env, who) => readView(who.viaKey ? 'all' : await permsOf(
 // till keeps what its manager needs offline while a cashier's own phone only gets the cashier's tables. Devices the
 // cloud already served before this rule (they registered a till number before it began) keep the old view for 30
 // days, so no record they already expected stops arriving at once.
-const DEVICE_VIEW_DAYS = 30; // src/offline.js OFFLINE_DAYS
+const DEVICE_VIEW_DAYS = 30; // src/offline.ts OFFLINE_DAYS
 let viewsSince = null; // when this rule began on this database (owner_config 'views_since'), read once per instance
 async function deviceView(env, who, deviceId, mine) {
   if (who.viaKey || !who.uid || !deviceId) return mine;
@@ -504,7 +504,7 @@ const anyPerm = async (env, who, list) => { if (who.viaKey) return true; const p
 async function roleCan(env, tenant, role, perm) {
   if (role === 'admin') return true;
   const r = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND id = ?2 AND deleted = 0").bind(tenant, role).first();
-  const rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); // a role saved before 30 Nov 2026 reads its new switches (src/access.js)
+  const rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); // a role saved before 30 Nov 2026 reads its new switches (src/access.ts)
   // A stored (customised) role wins; otherwise fall back to the built-in role's permissions.
   if (rec?.permissions) return rec.permissions.includes(perm);
   return DEFAULT_ROLE_PERMS[role]?.has(perm) || false;
@@ -820,7 +820,7 @@ const viewOf = (env) => async (who, deviceId) => {
   const v = await deviceView(env, who, deviceId, await viewFor(env, who));
   return { ...v, hideHr: v.hidden.has('payrolls'), hideChecks: v.hidden.has('anomalies'), payroll: PAYROLL_TABLES };
 };
-/** Stage 4: does a device with window start W keep this stored row? (src/historywindow.js; a deleted record: yes) */
+/** Stage 4: does a device with window start W keep this stored row? (src/historywindow.ts; a deleted record: yes) */
 const keepsRow = (r, W) => {
   if (r.deleted || !WINDOWED.has(r.t)) return true;
   try { return keepsInWindow(r.t, JSON.parse(r.rec), W); } catch { return true; }
@@ -1042,7 +1042,7 @@ async function sync(env, body, who, ctx) {
   const toCheckAll = [...toCheck.values(), ...pfCheck.values()];
   const finding = (rec) => { stmts.push(insertOnly.bind(tenant, 'anomalies|' + rec.id, 'anomalies', rec.id, JSON.stringify(rec), nowIso, 'server')); ledger.add(stmts.length - 1); }; // not one of the device's own changes
   if (toCheckAll.length) {
-    // a kit line also needs its components (their prices make the kit's price, src/kits.js); a kit's own record lists
+    // a kit line also needs its components (their prices make the kit's price, src/kits.ts); a kit's own record lists
     // them, so they are fetched in a second step below
     const ids = [...new Set(toCheckAll.flatMap((r) => (Array.isArray(r.items) ? r.items : []).flatMap((i) => [String(i?.id ?? ''), ...(Array.isArray(i?.kit?.components) ? i.kit.components.map((c) => String(c?.id ?? '')) : [])])))].filter(Boolean);
     const products = new Map();
@@ -1076,7 +1076,7 @@ async function sync(env, body, who, ctx) {
       const { results } = await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'proformas' AND deleted = 0 AND id IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(missing)).all();
       for (const r of results || []) { try { pfs.set(r.id, JSON.parse(r.rec)); } catch { /* unreadable */ } }
     }
-    // Nov 2026 (src/returns.js): each return of part of a sale, with that sale and its other returns (cloud + this push)
+    // Nov 2026 (src/returns.ts): each return of part of a sale, with that sale and its other returns (cloud + this push)
     const retOf = [...new Set([...toCheck.values()].filter((x) => x.returnOf).map((x) => String(x.returnOf)))];
     const returned = new Map(retOf.map((id) => [id, { sale: current.get('sales|' + id) ?? null, others: [] }]));
     if (retOf.length) {
@@ -1260,7 +1260,7 @@ async function sync(env, body, who, ctx) {
   const page = more ? results.slice(0, limit) : results;
   const cursor = more ? page[page.length - 1].seq : Math.max(maxSeq || 0, Number(since) || 0);
   // 2026-11 audit: each role receives only the tables its screens use (worker/policy.js READ_GROUPS); `view` tells
-  // the device which, so it downloads everything again when the person's role is given more (src/sync.js)
+  // the device which, so it downloads everything again when the person's role is given more (src/sync.ts)
   const view = await deviceView(env, who, deviceId, readView(who.viaKey ? 'all' : (permSet ??= await permsOf(env, tenant, who.role))));
   const W = all === true ? windowOf(body) : null; // stage 4: a full download for a device keeping recent history
   const hides = view.hidden.size > 0;
@@ -1275,7 +1275,7 @@ async function sync(env, body, who, ctx) {
 
 /**
  * POST /api/history { t, from, to, after }: the records of one table dated in [from, to), paged, for a page on a device
- * keeping recent history (stage 4, src/history.js). Same role rules as sync: payroll and sale checks stay hidden.
+ * keeping recent history (stage 4, src/history.ts). Same role rules as sync: payroll and sale checks stay hidden.
  */
 async function olderHistory(env, body, who) {
   const t = String(body?.t || '');
@@ -2033,7 +2033,7 @@ async function ai(env, path, body, who) {
   if (path === '/api/ai/names') {
     // consistent medicine names (the owner's request, 2026-11-20): SUGGESTIONS only, never saved here; the app shows
     // each one for a person to tick and approve (components/NameCheck.jsx). A suggestion that changes a number
-    // (strength, pack) or turns the name into another medicine is dropped (src/medname.js safeRename).
+    // (strength, pack) or turns the name into another medicine is dropped (src/medname.ts safeRename).
     const items = (Array.isArray(body.items) ? body.items : []).filter((x) => x && x.id && x.name).slice(0, 60)
       .map((x) => ({ id: String(x.id).slice(0, 60), name: String(x.name).slice(0, 120), generic: String(x.generic || '').slice(0, 120), form: String(x.form || '').slice(0, 40) }));
     if (!items.length) return json({ suggestions: [] });
@@ -2208,7 +2208,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     // the owner's law for AI agents and scripts, published where an agent looks (worker/ownerlaw.js)
     if ((path === '/ai-policy.txt' || path === '/.well-known/ai-policy.txt') && req.method === 'GET') return new Response(OWNER_LAW, { headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
-    // Public: the current app build, for devices updating themselves (src/update.js); needs no database
+    // Public: the current app build, for devices updating themselves (src/update.ts); needs no database
     if (path === '/api/version') {
       const r = await rawEnv.ASSETS.fetch(new URL('/version.json', url));
       return r.ok ? json(await r.text()) : json({ error: 'No version information' }, 404);
@@ -2368,7 +2368,7 @@ export default {
         return json({ till: await env.DB.prepare('SELECT n FROM tills WHERE tenant = ?1 AND device = ?2').bind(who.tenant, device).first('n') });
       }
       if (path === '/api/config') return json({ tenant: who.tenant, slug: who.tenantRow.slug || who.tenant, pharmacy: who.tenantRow.name, mtn: mtn.enabled(penv), airtel: airtel.enabled(penv), sms: !!(penv.AT_USERNAME && penv.AT_API_KEY), email: !!(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL), mtnEnv: penv.MTN_ENV || 'sandbox', airtelEnv: penv.AIRTEL_ENV || 'uat', role: who.role });
-      // Crash reports from this pharmacy's devices (src/crash.js): the same error is one row with a count
+      // Crash reports from this pharmacy's devices (src/crash.ts): the same error is one row with a count
       if (path === '/api/errors' && req.method === 'POST') {
         const list = Array.isArray(body?.errors) ? body.errors.slice(0, 20) : [];
         const up = env.DB.prepare(`INSERT INTO client_errors (tenant, k, message, stack, page, build, platform, kind, first_at, last_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)

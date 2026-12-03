@@ -4,8 +4,8 @@ import { DataTable } from '../datatable.jsx';
 import { useStore, uid, put, del, audit, now, today, dayOf } from '../store.jsx';
 import { Modal, Stat } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { useWeather, describe, storageLimits, storageAdvice } from '../weather.js';
-import { showDateTime, dateLocale } from '../showdate.js';
+import { useWeather, describe, storageLimits, storageAdvice } from '../weather.ts';
+import { showDateTime, dateLocale } from '../showdate.ts';
 
 const PLACES = [['Room', Warehouse], ['Fridge', Snowflake], ['Store', Warehouse], ['Outside', SunIcon]];
 

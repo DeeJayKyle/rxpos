@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, ChevronLeft, ChevronRight, Check, Scaling } from 'lucide-react';
-import { deviceSettings, setDevice, onDevice } from '../device.js';
-import { dateLocale } from '../showdate.js';
+import { deviceSettings, setDevice, onDevice } from '../device.ts';
+import { dateLocale } from '../showdate.ts';
 
 export const SIZES = ['s', 'm', 'l'];
 const SIZE_NAMES = { s: 'Small', m: 'Medium', l: 'Large' };

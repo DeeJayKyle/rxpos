@@ -4,7 +4,7 @@ import { DataTable } from '../datatable.jsx';
 import { useStore, today, dayOf, uid, now, put, move, audit, allocate, batchValue, MAIN_BRANCH } from '../store.jsx';
 import { Modal, Tabs, Empty, SearchBox, Stat } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { dateLocale } from '../showdate.js';
+import { dateLocale } from '../showdate.ts';
 
 /** Every branch side by side. Branches themselves are added and removed by the RxPOS owner (owner console). */
 export default function Branches() {

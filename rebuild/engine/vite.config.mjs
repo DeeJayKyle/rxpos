@@ -1,5 +1,5 @@
 // The rebuild app: the live React app (../src, every screen, rule and the sync, unchanged) built with the engine
-// underneath. The only differences: src/storage.js and src/snapshot.worker.js, swapped for engine/storage.js (SQLite in a
+// underneath. The only differences: src/storage.ts and src/snapshot.worker.ts, swapped for engine/storage.js (SQLite in a
 // data worker) and engine/snapshot.worker.js (the daily copy, made by that worker).
 //   cd rebuild && npx vite build --config engine/vite.config.mjs   → rebuild/dist-app
 import { defineConfig, mergeConfig } from 'vite';
@@ -9,10 +9,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const liveStorage = path.join(root, 'src/storage.js');
+const liveStorage = path.join(root, 'src/storage.ts');
 const shim = path.join(here, 'storage.js');
 // the two live files the engine stands in for: where the pharmacy is kept, and the worker that copies it each day
-const swaps = new Map([[liveStorage, shim], [path.join(root, 'src/snapshot.worker.js'), path.join(here, 'snapshot.worker.js')]]);
+const swaps = new Map([[liveStorage, shim], [path.join(root, 'src/snapshot.worker.ts'), path.join(here, 'snapshot.worker.js')]]);
 
 const swap = () => ({
   name: 'rxpos-engine-swap',

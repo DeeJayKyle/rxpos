@@ -41,8 +41,8 @@ export const TABLE_RULES = {
   bankTx: { write: ['finance'], delete: ['finance'] },
   loans: { write: ['finance'], delete: ['finance'] },
   anomalies: { write: ['audit'], delete: ['audit'] }, // step 3 sale findings: marking one checked
-  cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.js)
-  missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.js)
+  cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.ts)
+  missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.ts)
   fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.js), never by a device
   // 1 Dec 2026 audit: the old `controlled` register table. The register is built from sales and stock movements
   // (src/pages/Controlled.jsx), which are checked; no app writes this table, so a staff device may not add to it
@@ -150,7 +150,7 @@ export function moneyView(s) {
 // someone with sales.edit may change them. (moneyView itself is unchanged: it also names the sale checks.)
 const s = (v) => String(v ?? '');
 // 2026-11-17 audit: bankId added: it decides which account (cash drawer, bank, mobile money) the takings are booked to
-// (src/finance.js), so a seller re-sending a sale must not move them. isRefundOnly uses the same view.
+// (src/finance.ts), so a seller re-sending a sale must not move them. isRefundOnly uses the same view.
 export const identityView = (r) => moneyView(r) + JSON.stringify([s(r?.date), s(r?.number), s(r?.cashier), s(r?.createdBy), s(r?.proformaId), s(r?.shiftId), s(r?.bankId)]);
 /** A refund changes only the status (to refunded) and who/when; the money stays exactly as it was */
 export const isRefundOnly = (old, rec) => !!old && !!rec && old.status !== 'refunded' && rec.status === 'refunded' && identityView(old) === identityView(rec);
@@ -183,7 +183,7 @@ export async function decide(ch, old, role, can) {
   const { t, rec, deleted } = ch;
   if (t === 'sales') {
     if (deleted) return role === 'admin' ? { ok: true } : { ok: false, need: 'admin' }; // owner's choice: admins only
-    // Nov 2026: a return of part of a sale (src/returns.js) is a refund: it needs "Refund sales" (or "Edit sales")
+    // Nov 2026: a return of part of a sale (src/returns.ts) is a refund: it needs "Refund sales" (or "Edit sales")
     if (!old && rec?.returnOf) return (await anyOf(can, ['sales.refund', 'sales.edit'])) ? { ok: true } : { ok: false, need: 'sales.refund' };
     if (!old) return (await anyOf(can, SELL)) ? { ok: true } : { ok: false, need: SELL.join('|') };
     if (await can('sales.edit')) return { ok: true };

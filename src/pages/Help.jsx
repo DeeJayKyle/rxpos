@@ -5,9 +5,9 @@
 import { useEffect, useState } from 'react';
 import { LifeBuoy, MessageCircle, Phone, Mail, MonitorUp, BookOpen, Search } from 'lucide-react';
 import { useStore } from '../store.jsx';
-import { DEFAULT_CLOUD, cloudUrl, cleanUrl } from '../cloud.js';
-import { VERSION } from '../update.js';
-import { FAQ, searchFaq, supportMessage, intlPhone } from '../helpfaq.js';
+import { DEFAULT_CLOUD, cloudUrl, cleanUrl } from '../cloud.ts';
+import { VERSION } from '../update.ts';
+import { FAQ, searchFaq, supportMessage, intlPhone } from '../helpfaq.ts';
 
 const CACHE = 'rxpos.support';
 const readCache = () => { try { return JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch { return null; } };

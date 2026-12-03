@@ -1,4 +1,4 @@
-// RxPOS 1.6 data contracts: device storage (src/storage.js), the sync protocol (src/sync.js ↔ worker/index.js
+// RxPOS 1.6 data contracts: device storage (src/storage.ts), the sync protocol (src/sync.ts ↔ worker/index.js
 // /api/sync) and business operations. Checked with `npm run typecheck` (TypeScript, JSDoc in the .js modules).
 
 /** Every stored record: an id and the time it was last changed (ISO, device clock; the cloud clamps it) */
@@ -70,6 +70,10 @@ export interface SyncStatus {
 declare global {
   interface Window {
     Capacitor?: { isNativePlatform?: () => boolean; [k: string]: unknown };
-    rxposShell?: Record<string, (...a: unknown[]) => unknown>;
+    rxposShell?: any; // electron/preload.cjs: protect, unprotect, printRaw, check, … (each returns a promise)
   }
+  // Build facts, set by vite.config.js (define)
+  const __RXPOS_BUILD__: number;
+  const __RXPOS_LABEL__: string;
+  const __RXPOS_VERSION__: string;
 }

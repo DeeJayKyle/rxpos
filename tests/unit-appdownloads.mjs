@@ -1,6 +1,6 @@
-// Web sign-in: download links for the apps (src/appDownloads.js)
+// Web sign-in: download links for the apps (src/appDownloads.ts)
 import assert from 'node:assert/strict';
-import { deviceOf, downloadLinks, RELEASES_PAGE } from '../src/appDownloads.js';
+import { deviceOf, downloadLinks, RELEASES_PAGE } from '../src/appDownloads.ts';
 let passed = 0;
 const ok = (n, fn) => { fn(); passed++; console.log('PASS ', n); };
 

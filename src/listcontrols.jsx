@@ -2,9 +2,9 @@
 // highlighted row, Enter opens it, E edits, Delete deletes (the ticked rows, or the highlighted one), N adds, / searches,
 // Space ticks, Ctrl+A ticks all shown, Esc unticks and clears the search; a click highlights a row, a double-click
 // opens it, Shift+click on a tick box ticks the rows in between, and a right-click shows what can be done with it. The
-// keys come from the keyboard map (src/keymap.js), so they can be changed per device.
+// keys come from the keyboard map (src/keymap.ts), so they can be changed per device.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { keyMatcher, keyOf, showKey, typing } from './keymap.js';
+import { keyMatcher, keyOf, showKey, typing } from './keymap.ts';
 
 const LIST_KEYS = ['list:down', 'list:up', 'list:first', 'list:last', 'list:open', 'list:edit', 'list:delete', 'list:new', 'list:search', 'list:tick', 'list:all', 'list:clear'];
 

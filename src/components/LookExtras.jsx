@@ -1,11 +1,11 @@
 // This device → Look (1.22.0, the owner's clean-up): the colour level, gradient and surface style, moved here from the
 // theme menu so that menu has only Light / Dark / System and the four themes. Everything here is for this device only.
 import { Fragment, useState } from 'react';
-import { STYLES, applyStyle, savedStyle, saveStyle } from '../surface.js';
-import { LEVELS, applyLevel, savedLevel, saveLevel } from '../vivid.js';
-import { GRADIENT_BACKGROUNDS, GRADIENT_PRESETS, savedGradient, saveGradient, applyGradient } from '../gradients.js';
+import { STYLES, applyStyle, savedStyle, saveStyle } from '../surface.ts';
+import { LEVELS, applyLevel, savedLevel, saveLevel } from '../vivid.ts';
+import { GRADIENT_BACKGROUNDS, GRADIENT_PRESETS, savedGradient, saveGradient, applyGradient } from '../gradients.ts';
 
-/** Gradients on this device (1.17.0, src/gradients.js): the page background, the accents and a preset for the menu */
+/** Gradients on this device (1.17.0, src/gradients.ts): the page background, the accents and a preset for the menu */
 export function GradientChoice() {
   const [g, setG] = useState(savedGradient);
   const set = (patch) => { const next = { ...g, ...patch }; setG(next); applyGradient(next); saveGradient(next); };
@@ -30,7 +30,7 @@ export function GradientChoice() {
 }
 
 
-/** The device's colour level: Calm (standard) or Vivid (src/vivid.js) */
+/** The device's colour level: Calm (standard) or Vivid (src/vivid.ts) */
 export function ColourLevel() {
   const [level, setLevel] = useState(savedLevel);
   const pick = (id) => { applyLevel(id); saveLevel(id); setLevel(id); };
@@ -42,7 +42,7 @@ export function ColourLevel() {
   ));
 }
 
-/** The device's surface style (src/surface.js) */
+/** The device's surface style (src/surface.ts) */
 export function SurfaceStyle() {
   const [style, setStyle] = useState(savedStyle);
   const pick = (id) => { applyStyle(id); saveStyle(id); setStyle(id); };

@@ -1,15 +1,15 @@
-// The live app's storage contract (src/storage.js: load, commit, outbox, count, recordCount, ack, reject, rejected,
+// The live app's storage contract (src/storage.ts: load, commit, outbox, count, recordCount, ack, reject, rejected,
 // clearRejected), kept in SQLite instead of IndexedDB. The live screens, store and sync run unchanged on top of it
 // (owner's decision, 2 Dec 2026: the rebuild is the live app exactly, with the new engine underneath).
 //
 // One SQLite transaction per commit: records, deletions, settings, tombstones, device kv and the outbox entries that
-// send the change, all or nothing (the guarantee src/storage.js gives with one IndexedDB transaction). Every value is
+// send the change, all or nothing (the guarantee src/storage.ts gives with one IndexedDB transaction). Every value is
 // sealed with the device key (src/data/seal.ts) before it is written.
 
 import { transaction, type Sql } from '../src/data/sql.ts';
 import { openText, sealText } from '../src/data/seal.ts';
 
-export const STORAGE_VERSION = 2; // src/storage.js
+export const STORAGE_VERSION = 2; // src/storage.ts
 const KV_SETTINGS = 's2:settings';
 const KV_TOMB = 's2:_tomb';
 const KV_REJECTED = 'sync-rejected';

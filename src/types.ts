@@ -17,9 +17,13 @@ export type SaleLine = { price?: Num; qty?: Num; discount?: Num; taxCategory?: s
 /** One tender of a split payment */
 export type Payment = { method?: string; type?: string; amount?: Num; bankId?: string | null; ref?: string; [field: string]: any };
 
-/** A sale as stored (a return of part of a sale is a sale with negative amounts and returnOf) */
+/**
+ * A sale as stored (a return of part of a sale is a sale with negative amounts and returnOf). Amounts are numbers, but
+ * older records and imports may hold them as text: the rules read them with Number(), and `any` keeps the receipt and
+ * report code that compares them directly exactly as it was.
+ */
 export type Sale = {
-  id?: string; total?: Num; subtotal?: Num; discount?: Num; tax?: Num; taxRate?: Num; paid?: Num;
+  id?: string; total?: any; subtotal?: any; discount?: any; tax?: any; taxRate?: any; paid?: any; tendered?: any;
   payment?: string; payments?: Payment[]; bankId?: string | null; returnOf?: string;
   items?: SaleLine[]; taxBreakdown?: VatRow[]; insurance?: { insurer?: string; [field: string]: any } | null;
   [field: string]: any;

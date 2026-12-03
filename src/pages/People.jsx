@@ -1,7 +1,7 @@
 import { Phone, MessageCircle } from 'lucide-react';
 import { CrudPage } from '../ui.jsx';
 import { HELP } from '../forms.jsx';
-import { whatsappLink } from '../cloud.js';
+import { whatsappLink } from '../cloud.ts';
 import { CallMenu } from '../calls.jsx';
 import { useStore, customerBalance, supplierBalance, normalizePhone } from '../store.jsx';
 

@@ -4,7 +4,7 @@
 // spend them at the till, each point worth `worth` shillings off the sale, from `minRedeem` points up. The owner turns it
 // off or sets the rates in Settings → Loyalty & vouchers (settings.loyalty). A client's points are never stored as a
 // running figure (two tills offline would overwrite each other): each sale carries what it earned (`pointsEarned`) and
-// spent (`rewards.points`), and the balance is their sum (src/balances.js, kind 'points'), so it is exact on every
+// spent (`rewards.points`), and the balance is their sum (src/balances.ts, kind 'points'), so it is exact on every
 // device, also one keeping recent history. A refund takes the earned points back and gives the spent ones back.
 //
 // Vouchers (table `vouchers`): a code worth a fixed amount off one sale, until its expiry date. Issued and cancelled by

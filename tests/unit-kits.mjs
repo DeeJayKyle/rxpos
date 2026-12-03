@@ -1,8 +1,8 @@
-// Kits (1.10.0, src/kits.js): can make N, live cost and price, fixed price, expiry / Rx / CD from the components,
+// Kits (1.10.0, src/kits.ts): can make N, live cost and price, fixed price, expiry / Rx / CD from the components,
 // services, swaps, the basket's stock demand, the stock a sale line moved, the cloud's expected kit price, templates.
 //   node unit-kits.mjs
-import { kitView, kitParts, canMake, withSwaps, shortText, basketDemand, stockParts, kitExpectedPrice, matchTemplate, KIT_TEMPLATES, KIT_COLORS, isKit, kitActive } from '../src/kits.js';
-import { contrast } from '../src/themes.js';
+import { kitView, kitParts, canMake, withSwaps, shortText, basketDemand, stockParts, kitExpectedPrice, matchTemplate, KIT_TEMPLATES, KIT_COLORS, isKit, kitActive } from '../src/kits.ts';
+import { contrast } from '../src/themes.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + JSON.stringify(x) : ''}`); };
 

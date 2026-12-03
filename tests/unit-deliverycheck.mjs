@@ -1,5 +1,5 @@
-// G2: checking a delivery by scanning each pack (src/deliverycheck.js)
-import { emptyCheck, scanInto, checkSummary, productForCode } from '../src/deliverycheck.js';
+// G2: checking a delivery by scanning each pack (src/deliverycheck.ts)
+import { emptyCheck, scanInto, checkSummary, productForCode } from '../src/deliverycheck.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 const products = [{ id: 'a', name: 'Calmex 500mg', barcode: '7010001' }, { id: 'b', name: 'Zinco Syrup', barcode: '07012345678908' }, { id: 'c', name: 'Not ordered', barcode: '555' }];

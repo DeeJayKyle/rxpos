@@ -2,13 +2,13 @@
 // and the batch its stock goes back to (a kit: each of its medicines), how much money goes back and how (cash from the
 // drawer, Mobile Money sent by hand, a debt cancelled, the insurer's share), whether the sale is in a closed day, and
 // it asks why (kept on the sale and in the audit log). It replaced a one-line "Refund R123?" question.
-// Nov 2026: it also returns PART of a sale: a quantity per line (whole packs and kits), money worked out by src/returns.js.
+// Nov 2026: it also returns PART of a sale: a quantity per line (whole packs and kits), money worked out by src/returns.ts.
 import { useState } from 'react';
 import { Undo2, AlertTriangle, PackageCheck } from 'lucide-react';
 import { Modal } from '../ui.jsx';
-import { stockParts } from '../kits.js';
-import { returnable, planReturn } from '../returns.js';
-import { dateLocale } from '../showdate.js';
+import { stockParts } from '../kits.ts';
+import { returnable, planReturn } from '../returns.ts';
+import { dateLocale } from '../showdate.ts';
 
 export const REFUND_REASONS = ['Customer returned it', 'Wrong medicine or strength', 'Wrong price or quantity', 'Side effect or reaction', 'Sold twice by mistake', 'Other'];
 
@@ -37,7 +37,7 @@ export function howBack(tenders, fmt) {
 
 /** Refunds above this need a manager's approval (Settings: refundApproveAbove; 0 turns it off) unless a manager refunds */
 export const REFUND_APPROVE_ABOVE = 100000;
-export { isApprover } from '../stockcontrol.js';
+export { isApprover } from '../stockcontrol.ts';
 
 export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, batches = [], closedDay = false, onCancel, onConfirm, approval = null }) {
   // approval: { limit, approvers: [{ id, name }], verify(userId, secret) → Promise<boolean> } when a manager must approve
@@ -48,7 +48,7 @@ export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, bat
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  // Nov 2026 audit item 6 (src/returns.js): how much of each line goes back, in whole packs / kits; all of it at first
+  // Nov 2026 audit item 6 (src/returns.ts): how much of each line goes back, in whole packs / kits; all of it at first
   const open = returnable(sale, returns);
   const [take, setTake] = useState(() => Object.fromEntries(open.map((x) => [x.line, x.left / x.step])));
   const picks = open.map((x) => ({ line: x.line, qty: (Number(take[x.line]) || 0) * x.step })).filter((p) => p.qty > 0);

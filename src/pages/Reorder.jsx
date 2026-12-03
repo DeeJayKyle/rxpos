@@ -2,17 +2,17 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ShoppingBag, PackageX, ClipboardList, MessageCircle, Printer, PackageCheck, Download, Wand2 } from 'lucide-react';
 import { DataTable } from '../datatable.jsx';
-import { lostDemand, unstockedAsks } from '../missed.js';
+import { lostDemand, unstockedAsks } from '../missed.ts';
 import { useStore, daysSince, uid, now, put, del, audit, downloadFile, toCSV, normalizePhone, supplierPrices, MAIN_BRANCH } from '../store.jsx';
 import { Tabs, Empty, Modal, Stat, StatusPill } from '../ui.jsx';
 import { toast, ask } from '../feedback.jsx';
-import { whatsappLink } from '../cloud.js';
-import { computeReorderLevels, applyReorderLevels, reorderSettings } from '../reorder.js';
-import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../poPlan.js';
+import { whatsappLink } from '../cloud.ts';
+import { computeReorderLevels, applyReorderLevels, reorderSettings } from '../reorder.ts';
+import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../poPlan.ts';
 import { mainPack } from '../packs.ts';
-import { unitsUsed } from '../kits.js';
-import { showDate, showDateTime } from '../showdate.js';
-import { isApprover } from '../stockcontrol.js';
+import { unitsUsed } from '../kits.ts';
+import { showDate, showDateTime } from '../showdate.ts';
+import { isApprover } from '../stockcontrol.ts';
 
 /** '3 boxes of 10' */
 const packCount = (q, pk) => { const n = Math.ceil(q / pk.size), w = pk.name.toLowerCase(); return `${n} ${n === 1 ? w : /(s|x|ch|sh)$/.test(w) ? w + 'es' : w + 's'} of ${pk.size}`; };
@@ -44,14 +44,14 @@ export default function Reorder() {
     for (const sale of db.sales) {
       if (sale.status === 'refunded' || (sale.branchId || MAIN_BRANCH) !== branchId) continue;
       const t = new Date(sale.date).getTime();
-      for (const [id, qty] of sale.items.flatMap(unitsUsed)) { // a kit counts the medicines it used (src/kits.js)
+      for (const [id, qty] of sale.items.flatMap(unitsUsed)) { // a kit counts the medicines it used (src/kits.ts)
         if (t >= since) sold.set(id, (sold.get(id) || 0) + qty);
         if (!lastSale.has(id) || lastSale.get(id) < sale.date) lastSale.set(id, sale.date);
       }
     }
     return { sold, lastSale };
   }, [db.sales, branchId, window_]);
-  // "asked for, we had none" notes from the till (src/missed.js): lost demand counts with the sales
+  // "asked for, we had none" notes from the till (src/missed.ts): lost demand counts with the sales
   const askedSince = new Date(Date.now() - window_ * 864e5).toISOString();
   const asked = useMemo(() => lostDemand(db.missedSales, { since: askedSince, branchId }), [db.missedSales, branchId, window_]); // eslint-disable-line react-hooks/exhaustive-deps
   const unstocked = useMemo(() => unstockedAsks(db.missedSales, { since: askedSince, branchId }), [db.missedSales, branchId, window_]); // eslint-disable-line react-hooks/exhaustive-deps

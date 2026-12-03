@@ -6,8 +6,8 @@
 // URA refuses the same receipt number twice, so two tills working the same queue never make two fiscal receipts.
 import { useEffect, useRef } from 'react';
 import { useStore } from './store.jsx';
-import { efrisSale, efrisRefund, efrisCredit } from './cloud.js';
-import { efrisOn, runEfrisQueue } from './efris.js';
+import { efrisSale, efrisRefund, efrisCredit } from './cloud.ts';
+import { efrisOn, runEfrisQueue } from './efris.ts';
 
 export const EFRIS_KICK = 'rxpos-efris-kick';
 /** Ask the queue to run now (after a sale or a refund) */

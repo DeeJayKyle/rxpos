@@ -1,33 +1,33 @@
 // "This device": what each person can set for the phone, tablet or PC in front of them. Nothing here is shared.
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CalendarDays, PanelLeft, PanelTop, Rows3, SlidersHorizontal, LayoutGrid, LayoutDashboard, Palette } from 'lucide-react';
-import { DATE_FORMATS } from '../dateformat.js';
+import { DATE_FORMATS } from '../dateformat.ts';
 import { RefreshCw, Download, MonitorSmartphone, Smartphone, Monitor, ZoomIn, RotateCw, Volume2, Upload, Play, BellRing, CheckCircle2, AlertTriangle, PanelBottom } from 'lucide-react';
-import { LABEL, onUpdate, updateNow } from '../update.js';
-import { platformName, isElectron, isAndroid } from '../platform.js';
-import { deviceSettings, setDevice, onDevice, canSwitchView, canRotate, hasTray } from '../device.js';
+import { LABEL, onUpdate, updateNow } from '../update.ts';
+import { platformName, isElectron, isAndroid } from '../platform.ts';
+import { deviceSettings, setDevice, onDevice, canSwitchView, canRotate, hasTray } from '../device.ts';
 import { SOUND_KINDS, TONE_CHOICES, playSound, setCustomSound, soundsOn, setSounds } from '../notify.jsx';
-import { askNotifyPermission, notifyPermission } from '../badges.js';
+import { askNotifyPermission, notifyPermission } from '../badges.ts';
 import { toast, ask } from '../feedback.jsx';
 import { useStore, useSyncState, restoreLegacyCopy } from '../store.jsx';
-import { storage } from '../storage.js';
-import { historyMonthsOf } from '../sync.js';
-import { idbGet } from '../idb.js';
-import { isWeb } from '../platform.js';
-import { keepsData, reloadForMode } from '../webpolicy.js';
-import { hasOffline, hasPin, OFFLINE_DAYS } from '../offline.js';
+import { storage } from '../storage.ts';
+import { historyMonthsOf } from '../sync.ts';
+import { idbGet } from '../idb.ts';
+import { isWeb } from '../platform.ts';
+import { keepsData, reloadForMode } from '../webpolicy.ts';
+import { hasOffline, hasPin, OFFLINE_DAYS } from '../offline.ts';
 import { Database, WifiOff, Undo2, Keyboard } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
-import { ACTIONS, keyOf, isDefault, setKey, resetKeys, showKey, comboOf } from '../keymap.js';
+import { ACTIONS, keyOf, isDefault, setKey, resetKeys, showKey, comboOf } from '../keymap.ts';
 import AiSystemDoctor from '../components/AiSystemDoctor.jsx';
 import PrinterCard from '../components/PrinterCard.jsx';
-import { EXTRAS, saveBehaviour } from '../behaviour.js';
+import { EXTRAS, saveBehaviour } from '../behaviour.ts';
 import { ColourLevel, GradientChoice, SurfaceStyle } from '../components/LookExtras.jsx';
 import { useBehaviour } from '../components/ControlCentre.jsx';
 import { SettingsSearch, SettingsGroup, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.jsx';
 import { MousePointerClick, BadgeCheck, RotateCcw, Eraser, KeyRound, LockKeyhole, ShieldCheck, LogOut } from 'lucide-react';
-import { BAR_CHOICES } from '../landing.js';
-import { showDateTime } from '../showdate.js';
+import { BAR_CHOICES } from '../landing.ts';
+import { showDateTime } from '../showdate.ts';
 
 const account = (action) => window.dispatchEvent(new CustomEvent('rxpos:account', { detail: action }));
 
@@ -268,7 +268,7 @@ function Notices({ d }) {
 /**
  * Where this device's work stands: what is waiting for the cloud, changes the cloud refused (kept here for review,
  * never dropped), storage use, whether the Windows/Android app is ready to work offline, and recovery after the 1.6
- * storage upgrade. The web version is online only and keeps nothing on the computer (src/webpolicy.js).
+ * storage upgrade. The web version is online only and keeps nothing on the computer (src/webpolicy.ts).
  */
 function SyncStorage() {
   const { syncCfg, saveSyncCfg, syncNow, user, db, pullAll } = useStore();
@@ -360,7 +360,7 @@ function SyncStorage() {
 }
 
 /**
- * The keyboard map for this device (src/keymap.js): every shortcut, the key it has now, and Change / Default. A key
+ * The keyboard map for this device (src/keymap.ts): every shortcut, the key it has now, and Change / Default. A key
  * another action uses moves to the new one. A letter pressed and then another within a moment is a two-key sequence.
  */
 function KeyboardCard({ d }) {

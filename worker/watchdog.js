@@ -1,6 +1,6 @@
 // System watchdog: emails the RxPOS owner when something goes wrong beyond plain uptime (worker/uptime.js already
 // covers the database, the websites and cloud sync). This adds the two other ways the whole system "goes wrong":
-//   1. Device crash reports arriving (src/crash.js → client_errors) — a short digest, at most once every 30 minutes.
+//   1. Device crash reports arriving (src/crash.ts → client_errors) — a short digest, at most once every 30 minutes.
 //   2. The nightly cloud backup stopping — if no success heartbeat for over 26 hours.
 // Runs on the same 5-minute cron as uptime (worker/index.js → scheduled). Emails go out through the shared Brevo
 // path (worker/email.js), to ALERT_EMAIL or the owner's email in owner_config. State lives in owner_config so

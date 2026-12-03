@@ -1,14 +1,14 @@
-// URA EFRIS fiscal receipts (src/efris.js, worker/efris.js): what a sale and a refund become, the encryption and
+// URA EFRIS fiscal receipts (src/efris.ts, worker/efris.js): what a sale and a refund become, the encryption and
 // signature checked against Node's own crypto, and the cloud's routes against a pretend URA that decrypts, checks the
 // signature and answers as EFRIS does. Nothing reaches URA.
 import assert from 'node:assert/strict';
 import nodeCrypto from 'node:crypto';
 import { createClient } from '@libsql/client';
 import { d1FromLibsql } from '../worker/libsql-d1.js';
-import { saleLines, invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditStatus, paymentMode, creditReason, eatTime, unfiscalised, creditsToDo, fiscalText, runEfrisQueue, creditNoteFromReturn } from '../src/efris.js';
+import { saleLines, invoiceFromSale, fiscalFromT109, keptOfInvoice, creditNoteFromInvoice, creditStatus, paymentMode, creditReason, eatTime, unfiscalised, creditsToDo, fiscalText, runEfrisQueue, creditNoteFromReturn } from '../src/efris.ts';
 import { aesEncrypt, aesDecrypt, signContent, rsaDecrypt, pemToPkcs8, unb64, efrisRoutes, efrisUrl, EFRIS_URLS } from '../worker/efris.js';
 import { decide } from '../worker/policy.js';
-import { receiptBytes } from '../src/escpos.js';
+import { receiptBytes } from '../src/escpos.ts';
 
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed++; console.log('PASS ', name); };
@@ -240,7 +240,7 @@ await ok('the queue: sales since EFRIS was switched on, failed ones again after 
   assert.equal(stop.length, 1);
 });
 
-// ----- split payments and returns of part of a sale (src/tenders.ts, src/returns.js) ------------------------------------
+// ----- split payments and returns of part of a sale (src/tenders.ts, src/returns.ts) ------------------------------------
 await ok('a split sale: one payment row per way it was paid, credit last', () => {
   const inv = invoiceFromSale({ ...old, payment: 'Split', paid: 4310, payments: [{ method: 'Cash', type: 'cash', amount: 2000 }, { method: 'MTN MoMo', type: 'momo', amount: 2310 }, { method: 'Credit', type: 'credit', amount: 1000 }] }, ctx);
   assert.deepEqual(inv.payWay.map((p) => [p.paymentMode, p.paymentAmount]), [['102', '2000.00'], ['105', '2310.00'], ['101', '1000.00']]);

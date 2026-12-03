@@ -7,7 +7,7 @@
 // are listed and never changed. Each reset is said in the pharmacy's audit log.
 import { pathToFileURL } from 'node:url';
 import { fetchAll } from './stock-audit.mjs';
-import { DEFAULT_ROLES, PERMS_VERSION, upgradeRole } from '../src/access.js';
+import { DEFAULT_ROLES, PERMS_VERSION, upgradeRole } from '../src/access.ts';
 
 const parse = (r) => { try { return typeof r.rec === 'string' ? JSON.parse(r.rec) : r.rec; } catch { return null; } };
 

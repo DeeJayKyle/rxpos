@@ -1,7 +1,7 @@
 // The device's database key (seal.ts): 32 random bytes made on first use, stored in the database only WRAPPED by a key
 // the platform guards, so a copied database file cannot be read elsewhere.
 //   browser / Android WebView / Electron renderer today: a non-extractable WebCrypto key kept in IndexedDB (the page
-//     can use it but never read it out), as the live app does (src/vault.js)
+//     can use it but never read it out), as the live app does (src/vault.ts)
 //   Windows app (to come with the Windows build): Windows DPAPI through Electron safeStorage
 //   Android app (to come with the Android build): Android Keystore
 // A key is never replaced while sealed data may exist: a missing or unusable key makes opening fail, and the app says

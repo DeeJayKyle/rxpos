@@ -1,7 +1,7 @@
 // Server write policy (workplan step 2, worker/policy.js): which staff may create, change or delete which records.
 //   node unit-policy.mjs
 import { decide, isRefundOnly, MOVEMENT_RULES } from '../worker/policy.js';
-import { DEFAULT_ROLES } from '../src/access.js';
+import { DEFAULT_ROLES } from '../src/access.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + String(x) : ''}`); };
 
