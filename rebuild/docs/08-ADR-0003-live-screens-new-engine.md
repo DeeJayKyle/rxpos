@@ -82,6 +82,13 @@ every live suite (CI, all 8 groups) and the Windows and Android builds. What sta
 data layer it uses (`src/data`: sql, seal, devicekey, the two SQLite adapters), with their tests. The brief's
 "TypeScript throughout" and "UI separated from rules" are dropped for the screens: they would make it a different app.
 
+## Checked on real devices
+
+The owner ran the CI test builds of run 46992290704 (Windows installer and portable .exe, Android debug .apk) on a real
+PC and phone on 3 Dec 2026 and found nothing that behaves differently from the live app, including: a sale kept after
+closing and reopening the app, an offline sale reaching the cloud once back online, receipt printing, the cash drawer,
+barcode scanning (scanner and camera), the daily undo copy, and the data kept after a Windows restart.
+
 ## Open
 
-- Run the Windows .exe and Android .apk on a real PC and phone (not possible in this environment).
+Nothing. Releasing the rebuild, or moving pharmacies onto it, is a separate decision for the owner.
