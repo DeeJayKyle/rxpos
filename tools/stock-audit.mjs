@@ -207,9 +207,10 @@ export function auditTenant({ products = [], batches = [], movements = [], sales
   const ms = movements.map((m) => ({ ...m, day: ugDay(m.date) })).sort((a, b) => (a.date < b.date ? -1 : 1));
   const from = new Date(Date.parse(today + 'T00:00:00Z') - (days - 1) * 864e5).toISOString().slice(0, 10);
   const saleCostBy = new Map(); // day → cost of goods sold as recorded on the receipts
+  const takingsBy = new Map(); // day → sales less tax (what the Sales Report shows; part returns are negative sales)
   for (const s of sales) {
     if (s.status === 'refunded' || s.proforma) continue;
-    const d = ugDay(s.date); saleCostBy.set(d, (saleCostBy.get(d) || 0) + (s.items || []).reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0));
+    const d = ugDay(s.date); takingsBy.set(d, (takingsBy.get(d) || 0) + (Number(s.total) || 0) - (Number(s.tax) || 0)); saleCostBy.set(d, (saleCostBy.get(d) || 0) + (s.items || []).reduce((a, i) => a + (Number(i.cost) || 0) * (Number(i.qty) || 0), 0));
     noCostBy.set(d, (noCostBy.get(d) || 0) + (s.items || []).filter((i) => !(Number(i.cost) > 0)).reduce((a, i) => a + cost(i.id) * (Number(i.qty) || 0), 0));
   }
   let i = 0;
@@ -232,7 +233,7 @@ export function auditTenant({ products = [], batches = [], movements = [], sales
     const explained = opening + purchasesV - saleMoves + countsV + writeOff + transfers + opening2 + rxSync;
     out.daily.push({ day, opening: r0(opening), closing: r0(closing), drop: r0(opening - closing), receiptCost: r0(saleCostBy.get(day) || 0), saleMoves: r0(saleMoves), purchases: r0(purchasesV),
       counts: r0(countsV), writeOff: r0(writeOff), transfers: r0(transfers), openingStock: r0(opening2), rxSync: r0(rxSync), expiredOrHidden: r0(explained - closing),
-      negativeNow: r0(negValue()), expiredNow: r0(expValue(day)), receiptNoCost: r0(noCostBy.get(day) || 0) });
+      negativeNow: r0(negValue()), expiredNow: r0(expValue(day)), receiptNoCost: r0(noCostBy.get(day) || 0), takings: r0(takingsBy.get(day) || 0) });
     opening = closing;
   }
   return out;
@@ -368,8 +369,8 @@ export function formatReport(title, a) {
   h(`Daily stock value (last ${a.daily.length} days, at today's costs)`);
   L.push('  drop = opening − closing; sales-moves = stock taken out by sales at today\'s cost; receipt-cost = cost saved on the receipts (no-cost = lines saved with none);');
   L.push('  hidden = change explained by batches passing expiry or going negative (both left out of the value); negative/expired = what is left out at day end');
-  L.push('  day          opening     closing      drop  receipt-cost  no-cost  sales-moves  purchases   counts  writeoff  rx-sync  opening   hidden  negative   expired');
-  for (const r of a.daily.filter((d) => d.opening || d.closing)) L.push(`  ${r.day} ${money(r.opening).padStart(11)} ${money(r.closing).padStart(11)} ${money(r.drop).padStart(9)} ${money(r.receiptCost).padStart(13)} ${money(r.receiptNoCost).padStart(8)} ${money(r.saleMoves).padStart(12)} ${money(r.purchases).padStart(10)} ${money(r.counts).padStart(8)} ${money(r.writeOff).padStart(9)} ${money(r.rxSync).padStart(8)} ${money(r.openingStock).padStart(8)} ${money(r.expiredOrHidden).padStart(8)} ${money(r.negativeNow).padStart(9)} ${money(r.expiredNow).padStart(9)}`);
+  L.push('  day          opening     closing      drop  receipt-cost  no-cost  sales-moves  purchases   counts  writeoff  rx-sync  opening   hidden  negative   expired  sales(ex tax)');
+  for (const r of a.daily.filter((d) => d.opening || d.closing)) L.push(`  ${r.day} ${money(r.opening).padStart(11)} ${money(r.closing).padStart(11)} ${money(r.drop).padStart(9)} ${money(r.receiptCost).padStart(13)} ${money(r.receiptNoCost).padStart(8)} ${money(r.saleMoves).padStart(12)} ${money(r.purchases).padStart(10)} ${money(r.counts).padStart(8)} ${money(r.writeOff).padStart(9)} ${money(r.rxSync).padStart(8)} ${money(r.openingStock).padStart(8)} ${money(r.expiredOrHidden).padStart(8)} ${money(r.negativeNow).padStart(9)} ${money(r.expiredNow).padStart(9)} ${money(r.takings || 0).padStart(14)}`);
   return L;
 }
 
