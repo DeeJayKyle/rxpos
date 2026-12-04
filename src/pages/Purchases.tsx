@@ -492,6 +492,8 @@ export function AddStock() {
         if (!p) return;
         const cost = baseCost(l);
         const b = addBatch(d, { productId: p.id, batch: l.batch, expiry: l.expiry, cost });
+        // the same batch received again at another price: the owner's rule (4 Dec 2026) is the latest bought cost
+        if (Number(b.cost) !== cost && cost > 0) put(d, 'batches', { ...b, cost });
         purchase.items[n].batchId = b.id;
         move(d, { productId: p.id, qty: purchase.items[n].qty, type: 'Purchase', ref: purchase.invoice || purchase.number, user: user.name, batchId: b.id, branchId });
         const price = Number(l.price) || p.price;

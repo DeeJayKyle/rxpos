@@ -119,6 +119,8 @@ await A.type('.picker input', 'amoxyl 500mg caps');
 check('the search does not offer to add a name that is already in the list', !(await A.$('.picker-new')));
 let st = await stockOf();
 check('stock: the new medicine is in stock (12) and Amoxyl went up by 20', st['Zyntrafen 200mg'] === 12 && st['Amoxyl 500mg caps'] === 120, JSON.stringify(st));
+const ex18 = await fetch(base + '/api/owner/tenants/' + tid + '/export', { headers: { Authorization: 'Bearer ' + ownerKey } }).then((r) => r.json());
+check('the same batch received again at another price: its cost is the latest bought cost, 40 a unit (800 for 20)', (ex18.batches || []).find((x) => x.id === 'b-amox')?.cost === 40, JSON.stringify((ex18.batches || []).find((x) => x.id === 'b-amox')));
 await go('/medicines');
 const zy = await A.evaluate(() => [...document.querySelectorAll('tbody tr')].find((r) => /Zyntrafen/.test(r.innerText))?.innerText.replace(/\s+/g, ' ') || '');
 check('the new medicine has the typed retail price (3,000), the cost (1,500) and a barcode', /3,000/.test(zy) && /1,500/.test(zy) && /\d{8,}/.test(zy), zy);

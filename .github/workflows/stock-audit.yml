@@ -25,11 +25,17 @@ on:
       restore_costs_at:
         description: 'Put back the costs one save changed: its UTC second, e.g. 2026-11-26T16:01:58 (one pharmacy above; empty = none)'
         default: ''
+      since:
+        description: 'Check every delivery since this day, line by line (YYYY-MM-DD; empty = the latest 4)'
+        default: ''
       repack_delivery:
         description: 'A delivery whose lines went in as single units at a box price, e.g. GRN-MAI-04-000013 (one pharmacy above; empty = none)'
         default: ''
       repack_sizes:
         description: 'Units in a box per line, ; between: Losacar-H Tabs 30s=30;Ecorin-75 tabs Cardiac Asa=100'
+        default: ''
+      owner_fix:
+        description: 'An owner fix for each pharmacy above: redate DELIVERY YYYY-MM-DD | batchcost YYYY-MM-DD [DELIVERY] | expired | reprice (tools/owner-fixes.mjs; empty = none)'
         default: ''
       restore_apply:
         description: 'Write the restored costs or the repacked delivery? (yes only after the owner approved the list / no = dry run)'
@@ -48,6 +54,7 @@ jobs:
         with:
           node-version: 22
       - name: Audit stock
+        if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
@@ -56,12 +63,15 @@ jobs:
           MAIL: ${{ github.event_name == 'schedule' && '--mail' || (inputs.mail && '--mail' || '') }}
         run: node tools/stock-audit.mjs $ONLY --days "${DAYS:-30}" $MAIL
       - name: Latest deliveries traced (read-only)
+        if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
           ONLY: ${{ inputs.pharmacies }}
-        run: node tools/purchase-trace.mjs $ONLY --last 4
+          SINCE: ${{ inputs.since }}
+        run: node tools/purchase-trace.mjs $ONLY ${SINCE:+--since "$SINCE"} --last 4
       - name: Cost prices (when and why each changed)
+        if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
@@ -90,3 +100,14 @@ jobs:
           DELIVERY: ${{ inputs.repack_delivery }}
           SIZES: ${{ inputs.repack_sizes }}
         run: IFS=';' read -ra S <<< "$SIZES"; node tools/delivery-repack.mjs $ONLY "$DELIVERY" "${S[@]}"
+      - name: Owner fix (dry run unless restore_apply is yes)
+        if: ${{ inputs.owner_fix != '' }}
+        env:
+          RXPOS_API: https://api.rxposug.com
+          OWNER_KEY: ${{ secrets.OWNER_KEY }}
+          APPLY: ${{ inputs.restore_apply }}
+          # the owner's law (worker/ownerlaw.ts): restore_apply = yes is given only after the owner approved the list
+          OWNER_APPROVED: ${{ inputs.restore_apply == 'yes' && 'yes' || 'no' }}
+          ONLY: ${{ inputs.pharmacies }}
+          FIX: ${{ inputs.owner_fix }}
+        run: for t in $ONLY; do node tools/owner-fixes.mjs "$t" $FIX; done
