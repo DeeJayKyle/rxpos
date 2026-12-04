@@ -35,7 +35,7 @@ on:
         description: 'Units in a box per line, ; between: Losacar-H Tabs 30s=30;Ecorin-75 tabs Cardiac Asa=100'
         default: ''
       owner_fix:
-        description: 'An owner fix for each pharmacy above: redate DELIVERY YYYY-MM-DD | expired | reprice (tools/owner-fixes.mjs; empty = none)'
+        description: 'An owner fix for each pharmacy above: redate DELIVERY YYYY-MM-DD | batchcost YYYY-MM-DD [DELIVERY] | expired | reprice (tools/owner-fixes.mjs; empty = none)'
         default: ''
       restore_apply:
         description: 'Write the restored costs or the repacked delivery? (yes only after the owner approved the list / no = dry run)'

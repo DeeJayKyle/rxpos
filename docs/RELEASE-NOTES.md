@@ -1,10 +1,10 @@
 # RxPOS release notes
 
-## RxPOS 1.40.0 · December 2026 (one batch, two prices)
+## RxPOS 1.40.0 · December 2026 (a batch takes its latest bought cost)
 
 - **The same batch received again at another price**: when a delivery adds to a batch already on the shelf (same
-  number and expiry) at a different cost, the batch's cost becomes the mix of the units left and the new ones, so
-  sales from it keep a true cost (before, the whole batch took the new price).
+  number and expiry) at a different cost, the batch takes the latest bought cost (before, it kept the older cost, so sales
+  from it were costed at the old price).
 - **Owner tools (cloud, owner-approved only)**: the stock audit shows each day's sales beside the stock
   reconciliation and waits out a busy cloud; a new owner-fixes tool re-dates a delivery received on a later day than
   its draft, writes off expired stock, and reprices medicines that cost more than they sell for. Each is a dry run

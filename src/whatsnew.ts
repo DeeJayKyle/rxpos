@@ -4,7 +4,7 @@
 export const WHATS_NEW = {
   version: '1.40.0',
   items: [
-    { text: 'More of the same batch at a new price: the batch\'s cost becomes the mix of the stock left and the new units, so sales keep a true profit', to: '/add-stock' },
+    { text: 'More of the same batch at a new price: the batch takes the cost you just bought it at', to: '/add-stock' },
     { text: 'Each sale is costed from the batch it was sold from, at that delivery\'s cost price', to: '/reports' },
     { text: 'Boxes are received as boxes: a box price is never taken as the cost of one tablet', to: '/add-stock' },
   ],

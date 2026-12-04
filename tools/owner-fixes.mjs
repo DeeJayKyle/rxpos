@@ -3,6 +3,8 @@
 //                                            Report, cash flow) becomes the day given; stock and costs stay as they are
 //   expired                                  every batch with stock left that has passed its expiry date is written off
 //                                            ("Expired write-off", as Inventory → Expired does), branch by branch
+//   batchcost <YYYY-MM-DD> [delivery]       batches a delivery since that day added to but which kept an older cost take
+//                                            the latest delivery line's cost (the owner's rule, 4 Dec 2026)
 //   reprice                                  every medicine whose cost a unit is above its selling price: when the cost is a
 //                                            pack's (cost ÷ the pack size in its name or unit is near the price) the cost
 //                                            becomes one unit's; otherwise the price becomes cost + the pharmacy's markup
@@ -48,6 +50,23 @@ export function planExpired(live, today, { now = new Date().toISOString(), id = 
   return { lines, records, value: Math.round(value) };
 }
 
+/** Batches that kept an older cost when a delivery since `since` added to them: each takes the cost of the latest
+ *  delivery line that went into it (only `number`'s lines when given). Sales are left as they are. → { lines, records } */
+export function planBatchCost(live, since, number) {
+  const B = new Map(live.batches.map((b) => [b.id, b])), latest = new Map(); // batchId → { pu, line }
+  const at = (pu) => String(pu.createdAt || pu.date || '');
+  for (const pu of [...live.purchases].filter((x) => String(x.date || '').slice(0, 10) >= since).sort((a, b) => at(a).localeCompare(at(b))))
+    for (const i of pu.items || []) if (i.batchId && n(i.cost) > 0) latest.set(i.batchId, { pu, i });
+  const lines = [], records = [];
+  for (const [bid, { pu, i }] of latest) {
+    const b = B.get(bid);
+    if (!b || (number && pu.number !== number) || Math.abs(n(b.cost) - n(i.cost)) < 0.005) continue;
+    lines.push(`${i.name} batch ${b.batch || '-'} (${pu.number}): ${r2(n(b.cost))} → ${r2(n(i.cost))}`);
+    records.push({ t: 'batches', id: b.id, rec: strip({ ...b, cost: n(i.cost) }) });
+  }
+  return { lines, records };
+}
+
 /** Medicines that cost more a unit than they sell for, each corrected one way. → { lines, records } */
 export function planReprice(live, { markup = 50, step = 0 } = {}) {
   const lines = [], records = [];
@@ -71,7 +90,7 @@ export function planReprice(live, { markup = 50, step = 0 } = {}) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const [slug, what, ...args] = process.argv.slice(2);
-  if (!slug || !['redate', 'expired', 'reprice'].includes(what)) { console.error('usage: node tools/owner-fixes.mjs <tenant-slug> <redate NUMBER DAY|expired|reprice>'); process.exit(2); }
+  if (!slug || !['redate', 'expired', 'reprice', 'batchcost'].includes(what)) { console.error('usage: node tools/owner-fixes.mjs <tenant-slug> <redate NUMBER DAY|expired|reprice>'); process.exit(2); }
   const APPLY = process.env.APPLY === 'yes';
   const API = (process.env.RXPOS_API || 'https://api.rxposug.com').replace(/\/+$/, '');
   const data = await fetchAll();
@@ -85,6 +104,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   }
   const set = live.settings.find((s) => s && s.retailMarkup != null) || {};
   const plan = what === 'redate' ? planRedate(live, args[0], args[1])
+    : what === 'batchcost' ? planBatchCost(live, args[0], args[1])
     : what === 'expired' ? planExpired(live, ugDay(new Date().toISOString()))
     : planReprice(live, { markup: set.retailMarkup ?? 50, step: set.priceRound || 0 });
   console.log(`\n### ${t.name} (/${t.slug || t.id}): ${what} — ${APPLY ? 'APPLYING' : 'dry run (nothing written)'}`);
@@ -92,7 +112,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (plan.value != null) console.log(`  total value: ${plan.value}`);
   console.log(`  records to write: ${plan.records.length}`);
   if (APPLY && plan.records.length) {
-    const action = { redate: 'Purchase edited', expired: 'Expired write-off', reprice: 'Price changed' }[what];
+    const action = { redate: 'Purchase edited', batchcost: 'Cost changed', expired: 'Expired write-off', reprice: 'Price changed' }[what];
     plan.records.push({ t: 'audit', id: 'fix-' + Date.now().toString(36), rec: { date: new Date().toISOString(), user: 'RxPOS owner', action, branchId: 'main', details: `On the owner's approval: ${plan.lines.join('; ')}`.slice(0, 2000) } });
     const r = await fetch(`${API}/api/owner/tenants/${t.id}/records`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.OWNER_KEY, ...(process.env.OWNER_APPROVED === 'yes' ? { 'X-Owner-Approved': 'yes' } : {}) }, body: JSON.stringify({ records: plan.records }) });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);

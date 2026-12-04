@@ -1,6 +1,6 @@
 // tools/owner-fixes.mjs: plans for the owner's fixes (fictional data). Pure plans only: nothing is written.
 import assert from 'node:assert/strict';
-import { planRedate, planExpired, planReprice } from '../tools/owner-fixes.mjs';
+import { planRedate, planExpired, planReprice, planBatchCost } from '../tools/owner-fixes.mjs';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 const live = {
@@ -28,5 +28,11 @@ ok('reprice: a pack cost becomes a unit cost, otherwise the price takes the mark
   assert.deepEqual([r.records.find((x) => x.id === 'e').rec.cost, r.records.find((x) => x.id === 'e').rec.price], [1213, 1820]);
   assert.equal(r.records.find((x) => x.id === 'b').rec.cost, 1200);
   assert.equal(r.records.find((x) => x.id === 'c').rec.price, 55500);
+});
+ok('batchcost: a batch kept at an older cost takes the latest delivery line\'s cost', () => {
+  const l2 = { ...live, purchases: [{ id: 'p0', number: 'G0', date: '2026-11-20', items: [{ name: 'Amoxil 500', batchId: 'b2', cost: 70 }] }, { id: 'p1', number: 'G1', date: '2026-12-01', createdAt: '2026-12-01T08:00Z', items: [{ name: 'Amoxil 500', batchId: 'b1', cost: 95 }, { name: 'Amoxil 500', batchId: 'b2', cost: 100 }] }, { id: 'p2', number: 'G2', date: '2026-12-03', createdAt: '2026-12-03T08:00Z', items: [{ name: 'Amoxil 500', batchId: 'b1', cost: 120 }] }] };
+  const r = planBatchCost(l2, '2026-12-01');
+  assert.deepEqual(r.records.map((x) => [x.id, x.rec.cost]), [['b1', 120]]); // b2 is at its December cost already
+  assert.equal(planBatchCost(l2, '2026-12-01', 'G1').records.length, 0); // b1's latest line is G2's
 });
 console.log(`\n${passed} passed, 0 failed`);
