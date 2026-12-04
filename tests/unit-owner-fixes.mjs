@@ -29,4 +29,4 @@ ok('reprice: a pack cost becomes a unit cost, otherwise the price takes the mark
   assert.equal(r.records.find((x) => x.id === 'b').rec.cost, 1200);
   assert.equal(r.records.find((x) => x.id === 'c').rec.price, 55500);
 });
-console.log(`\n${passed} passed`);
+console.log(`\n${passed} passed, 0 failed`);
