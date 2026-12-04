@@ -411,8 +411,8 @@ export async function fetchAll() {
   if (!KEY) throw new Error('Set OWNER_KEY (or use --file)');
   const get = async (q) => {
     for (let n = 0; ; n++) {
-      try { const r = await fetch(`${API}/api/owner/backup?${q}`, { headers: { Authorization: 'Bearer ' + KEY }, signal: AbortSignal.timeout(60000) }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
-      catch (e) { if (n >= 5) throw e; await new Promise((ok) => setTimeout(ok, 2000 * (n + 1))); }
+      try { const r = await fetch(`${API}/api/owner/backup?${q}`, { headers: { Authorization: 'Bearer ' + KEY }, signal: AbortSignal.timeout(60000) }); const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch { throw new Error(`cloud answered ${r.status} with a page, not data`); } if (!r.ok) throw new Error(j.error || r.status); return j; }
+      catch (e) { if (n >= 7) throw e; await new Promise((ok) => setTimeout(ok, 5000 * 2 ** Math.min(n, 4))); } // a busy cloud answers with an HTML error page: wait longer each time
     }
   };
   const meta = await get('part=meta');
