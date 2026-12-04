@@ -56,9 +56,10 @@ export function planReprice(live, { markup = 50, step = 0 } = {}) {
     if (!(cost > 0 && price > 0 && cost > price)) continue;
     const size = packSizeInName(p.name) || n(String(p.unit || '').match(/(\d+)/)?.[1]);
     const unitCost = size > 1 ? cost / size : 0;
-    if (unitCost && unitCost <= price * 1.5) {
-      lines.push(`${p.name}: cost ${r2(cost)} was a pack of ${size}'s → ${r2(unitCost)} a unit (price stays ${price})`);
-      records.push({ t: 'products', id: p.id, rec: strip({ ...p, cost: Math.round(unitCost * 10000) / 10000 }) });
+    if (unitCost && unitCost <= price * 1.5 && unitCost >= price * 0.3) { // a pack's cost: one unit's is near the price
+      const uc = Math.round(unitCost * 10000) / 10000, np = uc > price ? markupPrice(uc, markup, step) : price;
+      lines.push(`${p.name}: cost ${r2(cost)} was a pack of ${size}'s → ${r2(uc)} a unit (price ${np === price ? 'stays ' + price : price + ' → ' + np})`);
+      records.push({ t: 'products', id: p.id, rec: strip({ ...p, cost: uc, price: np }) });
     } else {
       const np = markupPrice(cost, markup, step);
       lines.push(`${p.name}: price ${price} → ${np} (cost ${r2(cost)} + ${markup}%)`);
