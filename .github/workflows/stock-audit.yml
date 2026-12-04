@@ -54,6 +54,7 @@ jobs:
         with:
           node-version: 22
       - name: Audit stock
+        if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
@@ -62,6 +63,7 @@ jobs:
           MAIL: ${{ github.event_name == 'schedule' && '--mail' || (inputs.mail && '--mail' || '') }}
         run: node tools/stock-audit.mjs $ONLY --days "${DAYS:-30}" $MAIL
       - name: Latest deliveries traced (read-only)
+        if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
@@ -69,6 +71,7 @@ jobs:
           SINCE: ${{ inputs.since }}
         run: node tools/purchase-trace.mjs $ONLY ${SINCE:+--since "$SINCE"} --last 4
       - name: Cost prices (when and why each changed)
+        if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
