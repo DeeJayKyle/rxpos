@@ -24,6 +24,7 @@ const SUITES = [
   ['invoice lines matched to medicines, photo clean-up (unit)', 'unit-invoice-match.mjs', []],
   ['the review before a delivery is received (unit)', 'unit-delivery-checks.mjs', []],
   ['a delivery received as single units at a box price, corrected (unit)', 'unit-delivery-repack.mjs', []],
+  ['owner fixes: delivery date, expired write-off, repricing (unit)', 'unit-owner-fixes.mjs', []],
   ['past sales into shifts (unit)', 'unit-shifts-from-sales.mjs', []],
   ['consistent medicine names (unit)', 'unit-medname.mjs', []],
   ['the same item under different names, merged on approval (unit)', 'unit-medmerge.mjs', []],

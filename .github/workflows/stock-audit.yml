@@ -34,6 +34,9 @@ on:
       repack_sizes:
         description: 'Units in a box per line, ; between: Losacar-H Tabs 30s=30;Ecorin-75 tabs Cardiac Asa=100'
         default: ''
+      owner_fix:
+        description: 'An owner fix for each pharmacy above: redate DELIVERY YYYY-MM-DD | expired | reprice (tools/owner-fixes.mjs; empty = none)'
+        default: ''
       restore_apply:
         description: 'Write the restored costs or the repacked delivery? (yes only after the owner approved the list / no = dry run)'
         default: 'no'
@@ -94,3 +97,14 @@ jobs:
           DELIVERY: ${{ inputs.repack_delivery }}
           SIZES: ${{ inputs.repack_sizes }}
         run: IFS=';' read -ra S <<< "$SIZES"; node tools/delivery-repack.mjs $ONLY "$DELIVERY" "${S[@]}"
+      - name: Owner fix (dry run unless restore_apply is yes)
+        if: ${{ inputs.owner_fix != '' }}
+        env:
+          RXPOS_API: https://api.rxposug.com
+          OWNER_KEY: ${{ secrets.OWNER_KEY }}
+          APPLY: ${{ inputs.restore_apply }}
+          # the owner's law (worker/ownerlaw.ts): restore_apply = yes is given only after the owner approved the list
+          OWNER_APPROVED: ${{ inputs.restore_apply == 'yes' && 'yes' || 'no' }}
+          ONLY: ${{ inputs.pharmacies }}
+          FIX: ${{ inputs.owner_fix }}
+        run: for t in $ONLY; do node tools/owner-fixes.mjs "$t" $FIX; done
