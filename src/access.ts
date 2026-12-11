@@ -18,6 +18,7 @@ export const PERMISSIONS: [string, [string, string, ...any[]][]][] = [
     ['shifts', 'Open/close own shift (cash-up)'],
     ['shifts.expected', 'See the cash expected in the drawer (without it: the cash-up is always blind)'],
     ['shifts.all', 'See and close everyone\'s shifts'],
+    ['shifts.edit', 'Edit closed shifts (cash count and note; without it a closed shift and its report are locked)'],
   ]],
   ['Patients & people', [
     ['prescriptions', 'Record & dispense prescriptions'],
@@ -63,7 +64,7 @@ export const DEFAULT_ROLES = [
   { id: 'manager', name: 'Manager', builtIn: true, permissions: ALL_PERMISSIONS.filter((p) => !['settings.manage', 'data.reset'].includes(p)) },
   // 30 Nov 2026: pharmacists count stock (a manager posts it), sell and receive; no cost changes, no editing past
   // sales or purchases, no expected cash
-  { id: 'pharmacist', name: 'Pharmacist', builtIn: true, permissions: ['pos.sell', 'pos.wholesale', 'pos.discount', 'sales.view', 'sales.refund', 'proformas', 'shifts', 'prescriptions', 'customers', 'suppliers', 'reminders', 'chat', 'inventory.view', 'medicines.manage', 'prices.edit', 'stock.receive', 'stock.count', 'transfers', 'reports', 'dashboard', 'dashboard.sales'] },
+  { id: 'pharmacist', name: 'Pharmacist', builtIn: true, permissions: ['pos.sell', 'pos.wholesale', 'pos.discount', 'sales.view', 'sales.refund', 'proformas', 'shifts', 'shifts.edit', 'prescriptions', 'customers', 'suppliers', 'reminders', 'chat', 'inventory.view', 'medicines.manage', 'prices.edit', 'stock.receive', 'stock.count', 'transfers', 'reports', 'dashboard', 'dashboard.sales'] },
   // 30 Nov 2026: no expected cash, only their own receipts from today; the Dashboard without sales or money (the
   // owner, 30 Nov 2026: "show anything except sales related tabs like sales, profit")
   { id: 'dispenser', name: 'Dispenser', builtIn: true, permissions: ['pos.sell', 'shifts', 'prescriptions', 'customers', 'chat', 'inventory.view', 'stock.count', 'dashboard'] },
@@ -103,8 +104,8 @@ export function featureSet(db: any) {
 
 /** The switches added on 30 Nov 2026. A role saved before then never had them. */
 export const NEW_PERMISSIONS = ['dashboard', 'dashboard.sales', 'shifts.expected', 'prices.edit', 'costs.edit', 'approve'];
-/** The permission version a role saved from the role editor carries now (3: "Sales and money on the Dashboard") */
-export const PERMS_VERSION = 3;
+/** The permission version a role saved from the role editor carries now (3: "Sales and money on the Dashboard", 4: "Edit closed shifts") */
+export const PERMS_VERSION = 4;
 /**
  * A role record saved before 30 Nov 2026 lists permissions without the new switches. So that no saved role loses what
  * it could do and no pharmacy's data has to change, the new switches are read from what the role already had: a
@@ -126,8 +127,12 @@ export function upgradeRole(rec: any) {
   // version 3 (30 Nov 2026): the Dashboard's sales and money moved to their own switch. Whoever saw the Dashboard keeps
   // its figures, except a built-in role whose default leaves them out (the dispenser). The built-in dispenser, which had
   // no Dashboard in version 2, gets the Dashboard without them (the owner's request).
-  if (builtIn ? builtIn.permissions.includes('dashboard.sales') && had.has('dashboard') : had.has('dashboard')) had.add('dashboard.sales');
+  if (v < 3 && (builtIn ? builtIn.permissions.includes('dashboard.sales') && had.has('dashboard') : had.has('dashboard'))) had.add('dashboard.sales');
   if (builtIn && v === 2 && rec.id === 'dispenser') had.add('dashboard');
+  // version 4 (11 Dec 2026, the owner: "the dispenser can't edit their shift, only admin and pharmacist"): a closed
+  // shift is changed only with "Edit closed shifts". A built-in role gets its default (managers and pharmacists); a
+  // pharmacy's own role gets it only if it could already see and close everyone's shifts.
+  if (v < 4 && (builtIn ? builtIn.permissions.includes('shifts.edit') : had.has('shifts.all'))) had.add('shifts.edit');
   return { ...rec, permissions: [...had], legacyPerms: v < 2 || undefined };
 }
 

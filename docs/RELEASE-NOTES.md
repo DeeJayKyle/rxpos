@@ -1,5 +1,14 @@
 # RxPOS release notes
 
+## RxPOS 1.41.0 · December 2026 (shift reports after closing)
+
+- **A shift report as each shift closes**: closing a shift opens its report (Z) for whoever closed it, and every closed
+  shift keeps its report under Shifts → Report, to view, print or download as a PDF any day. Someone who may not see
+  the expected cash gets the report without the shift's money, the expected cash or the difference.
+- **Closed shifts are locked**: a new switch, *Edit closed shifts* (on for administrators, managers and pharmacists),
+  is needed to correct a closed shift's cash count or note. Each correction needs a reason and keeps what was there
+  before, on the report and in the audit log. Dispensers and cashiers can't change a closed shift; the cloud refuses it.
+
 ## RxPOS 1.40.0 · December 2026 (a batch takes its latest bought cost)
 
 - **The same batch received again at another price**: when a delivery adds to a batch already on the shelf (same

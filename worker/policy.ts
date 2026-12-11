@@ -69,7 +69,7 @@ export const MOVEMENT_RULES: Record<string, any> = {
 };
 
 /** Tables whose decision depends on the stored record: worker/index.ts fetches it only for these */
-export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters']);
+export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters', 'shifts']);
 
 // 2026-11 audit: every table the apps sync (src/store.tsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was
@@ -248,12 +248,23 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
     if (deleted) return { ok: false, need: 'the pharmacy key' };
     return countersOnlyUp(old, rec) ? { ok: true } : { ok: false, need: 'counters that only go up' };
   }
+  if (t === 'shifts' && old?.closedAt) {
+    // 11 Dec 2026 (the owner: "the dispenser can't edit their shift, only admin and pharmacist"): a closed shift and
+    // the report kept with it change only with "Edit closed shifts" (src/shiftreport.ts); a re-send of it as stored
+    // is fine. Removing a closed shift needs that and "See and close everyone's shifts".
+    if (deleted) return (await can('shifts.all')) && (await can('shifts.edit')) ? { ok: true } : { ok: false, need: 'shifts.all+shifts.edit' };
+    if (shiftView(old) !== shiftView(rec)) return (await can('shifts.edit')) ? { ok: true } : { ok: false, need: 'shifts.edit' };
+  }
   if (!KNOWN_TABLES.has(t)) return { ok: false, need: 'a known table' };
   const rule = Object.hasOwn(TABLE_RULES, t) ? TABLE_RULES[t] : null;
   if (!rule) return { ok: true };
   const perms = deleted ? rule.delete : rule.write;
   return (await anyOf(can, perms)) ? { ok: true } : { ok: false, need: perms.join('|') };
 }
+
+/** What a shift holds: two records with the same view are the same shift (src/pages/Shifts.tsx, src/shiftreport.ts) */
+const SHIFT_FIELDS = ['user', 'userId', 'branchId', 'openedAt', 'closedAt', 'float', 'counts', 'counted', 'expected', 'variance', 'note', 'summary', 'blind', 'rebuilt', 'edits'];
+export const shiftView = (r: any) => JSON.stringify(SHIFT_FIELDS.map((k) => r?.[k] ?? null));
 
 // 2026-11-17 audit: direct chats ("dm:<uid>:<uid>") were sent to every staff device and only the apps hid them. A row
 // of a chat table in a direct conversation now reaches its two participants only (the pharmacy key sees everything).

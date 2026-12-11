@@ -3,18 +3,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { shiftsFromSales, rebuiltShift } from '../shiftsfromsales.ts';
 import { startShift, openShiftOf } from '../shiftstart.ts';
 import { clientOwes, insurerShare } from '../insurance.ts';
-import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen } from 'lucide-react';
+import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen, Download, Pencil } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, now, put, audit, MAIN_BRANCH, today, dayOf } from '../store.tsx';
 import { closeId, daySnapshot } from '../dayclose.ts';
 import { byMethod } from '../tenders.ts';
 import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS } from '../cashmoves.ts';
+import { NOTES, countedOf, cashRows, canEditShift, shiftReportRows, editLines, editedShift } from '../shiftreport.ts';
 import { Modal, Stat, Empty, Tabs } from '../ui.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
 import { showDateTime, dateLocale } from '../showdate.ts';
 import { usePageMenu } from '../pagemenu.ts';
-
-const NOTES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
 
 /** What happened during a shift: sales by payment method, refunds, discounts, expected cash. */
 export function shiftSummary(db: any, shift: any) {
@@ -40,7 +39,8 @@ export default function Shifts() {
   const { db, update, user, fmt, branchId, can } = useStore();
   const [tab, setTab] = useState('mine');
   const [closing, setClosing] = useState<any>(null);
-  const [report, setReport] = useState<any>(null);
+  const [reportId, setReportId] = useState<any>(null); // the shift whose report is open (read from db, so an edit shows)
+  const [editing, setEditing] = useState<any>(null); // { shift, counts, note, reason } while a closed shift is edited
   const [cashMove, setCashMove] = useState<any>(null); // { kind: 'in' | 'out', amount, reason, note } while paying in or out
   const open = openShiftOf(db, user, branchId);
   const location = useLocation(), navigate = useNavigate();
@@ -59,7 +59,36 @@ export default function Shifts() {
   const seeCash = can('shifts.expected') || can('shifts.all');
   const blind = !!db.settings.blindCashUp || !seeCash;
   const hideMoney = blind && !can('shifts.all');
-  const list = db.shifts.filter((s: any) => (tab === 'all' ? true : s.userId === user.id)).sort((a: any, b: any) => b.openedAt.localeCompare(a.openedAt));
+  const seeAll = can('shifts.all') || can('shifts.edit'); // 11 Dec 2026: whoever may edit closed shifts finds everyone's
+  const list = db.shifts.filter((s: any) => (tab === 'all' && seeAll ? true : s.userId === user.id)).sort((a: any, b: any) => b.openedAt.localeCompare(a.openedAt));
+  const report = reportId ? db.shifts.find((s: any) => s.id === reportId) : null;
+  const setReport = (x: any) => setReportId(x?.id ?? null);
+  const downloadReport = async (x: any) => {
+    try {
+      const { pagePdf } = await import('../pdf.ts');
+      const rows = shiftReportRows(x, fmt, seeCash);
+      const notes = [...(x.note ? [`Note: ${x.note}`] : []), ...editLines(x, fmt, seeCash)];
+      await pagePdf(null, { title: 'Shift report (Z)', subtitle: `${x.user} · ${showDateTime(x.openedAt)} – ${showDateTime(x.closedAt)}`, db, file: `shift-report-${x.user}-${String(x.openedAt).slice(0, 10)}`,
+        data: [{ heading: 'Shift', head: ['Line', 'Value'], body: rows.map(([k, v]) => [k, v]), numeric: [1] }, ...(notes.length ? [{ heading: 'Notes', head: ['Note'], body: notes.map((n) => [n]) }] : [])] });
+    } catch (e: any) { toast('The PDF could not be made: ' + e.message, 'error'); }
+  };
+  const saveEdit = async (e: any) => {
+    e.preventDefault();
+    const ed = editing;
+    if (!canEditShift(can, ed.shift)) return toast('Only an administrator, manager or pharmacist can edit a closed shift', 'warn');
+    if (ed.reason.trim().length < 3) return toast('Say why the shift is changed', 'warn');
+    const before = db.shifts.find((s: any) => s.id === ed.shift.id) || ed.shift;
+    let next: any;
+    try { next = editedShift(before, ed, user.name, now()); } catch (err: any) { return toast(err.message, 'warn'); }
+    try {
+      await update((d: any) => {
+        put(d, 'shifts', next);
+        audit(d, user, 'Closed shift edited', `${before.user} ${String(before.openedAt).slice(0, 10)}: counted ${fmt(before.counted || 0)} → ${fmt(next.counted)}${before.note !== next.note ? `, note "${before.note || ''}" → "${next.note}"` : ''} · ${ed.reason.trim()}`, branchId);
+      });
+    } catch (err: any) { return toast('Nothing was changed: ' + err.message, 'error'); }
+    toast('Shift updated', 'success');
+    setEditing(null); setReportId(next.id);
+  };
 
   const openShift = async () => {
     const f = await new Promise((resolve) => setClosing({ mode: 'open', float: '', resolve }));
@@ -84,13 +113,9 @@ export default function Shifts() {
     toast(m.kind === 'out' ? `${fmt(amount)} paid out of the drawer` : `${fmt(amount)} paid into the drawer`);
     setCashMove(null);
   };
-  const cashRows = (c: any) => [
-    ['Opening float', c.float], ['Cash sales', c.sales], ['Cash refunds and returns', -(c.refunds + c.returns)],
-    ['Debts paid in cash', c.debts], ['Paid in', c.paidIn], ['Paid out', -c.paidOut], ['Expenses and payments in cash', -c.spent],
-  ].filter(([, v], i) => i < 2 || v);
 
   const closeShift = (counts: any, note: any) => {
-    const counted = NOTES.reduce((a, n) => a + n * (Number(counts[n]) || 0), 0) + (Number(counts.coins) || 0);
+    const counted = countedOf(counts);
     const summary = shiftSummary(db, open);
     const blindCount = blind; // step 20: counted before the expected cash was shown
     const closed = { ...open, closedAt: now(), counts, counted, expected: summary.expectedCash, variance: counted - summary.expectedCash, note, summary, ...(blindCount ? { blind: true } : {}) };
@@ -100,7 +125,9 @@ export default function Shifts() {
     });
     setClosing(null);
     if (thenSignOut) { navigate('.', { replace: true, state: null }); window.dispatchEvent(new Event('rxpos:signout')); return; }
-    if (seeCash) setReport(closed); else toast('Shift closed');
+    // 11 Dec 2026: the shift's report is made as it closes and opens for whoever closed it (without the money for
+    // someone who may not see the expected cash); it stays under Shifts → Report
+    setReport(closed); toast('Shift closed. Its report is saved under Shifts.');
   };
   // the owner's request (2026-11-20): past sales made outside any shift become their people's shifts, but only once
   // the owner has looked at the list and approved it (the owner's law: no change to the data without their approval)
@@ -169,7 +196,7 @@ export default function Shifts() {
           <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setBackfill(null)}>Not now</button><button type="button" className="btn primary" onClick={approveBackfill}>Approve and create {backfill.length} shift{backfill.length === 1 ? '' : 's'}</button></div>
         </Modal>
       )}
-      {can('shifts.all') && <Tabs tabs={[['mine', 'My shifts'], ['all', 'All staff']]} value={tab} onChange={setTab} />}
+      {seeAll && <Tabs tabs={[['mine', 'My shifts'], ['all', 'All staff']]} value={tab} onChange={setTab} />}
       <DataTable id="shifts" rows={list} sort={['opened', -1]} resetKey={tab} csv="shifts" empty="No shifts yet. Open a shift at the start of the day; closing it counts the cash against the sales." columns={[
         { id: 'user', label: 'Cashier', key: 'user' },
         { id: 'opened', label: 'Opened', sortBy: (x: any) => x.openedAt, render: (x: any) => new Date(x.openedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
@@ -182,7 +209,12 @@ export default function Shifts() {
           tdClass: (x: any) => (x.rebuilt ? 'muted small' : x.variance < 0 ? 'text-danger' : x.variance > 0 ? 'text-warn' : 'text-ok'),
           render: (x: any) => (x.rebuilt ? <span title={x.note}>rebuilt from sales</span> : x.closedAt ? (x.variance === 0 ? 'Balanced' : (x.variance > 0 ? '+' : '') + fmt(x.variance)) : '—') },
         ] : []),
-        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (x: any) => x.closedAt && seeCash && <button className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button> },
+        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (x: any) => x.closedAt && <>
+          <button className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button>
+          {canEditShift(can, x) ? <button className="btn sm ghost" onClick={() => setEditing({ shift: x, counts: { ...(x.counts || {}) }, note: x.note || '', reason: '' })}><Pencil size={14} />Edit</button>
+            : !x.rebuilt && <span className="muted small" title="Only an administrator, manager or pharmacist can edit a closed shift"><Lock size={12} /> Locked</span>}
+          {x.edits?.length ? <small className="muted"> · edited</small> : null}
+        </> },
       ]} />
 
       {closing?.mode === 'open' && (
@@ -194,7 +226,7 @@ export default function Shifts() {
         </Modal>
       )}
       {closing?.mode === 'close' && (() => {
-        const counted = NOTES.reduce((a, n) => a + n * (Number(closing.counts[n]) || 0), 0) + (Number(closing.counts.coins) || 0);
+        const counted = countedOf(closing.counts);
         const diff = counted - live!.expectedCash;
         const shown = !blind || (closing.revealed && seeCash); // blind: the expected cash appears only once the count is in
         return (
@@ -236,31 +268,49 @@ export default function Shifts() {
         </Modal>
       )}
       {report && (
-        <Modal title="Close-of-day report" onClose={() => setReport(null)}>
-          <div className="receipt print-area paper-80">
+        <Modal title="Shift report" onClose={() => setReport(null)}>
+          <div className="receipt print-area paper-80" data-testid="shift-report">
             <div className="center"><strong className="receipt-title">{db.settings.name}</strong><div>SHIFT REPORT (Z)</div><div>{report.user}</div>
               <div>{showDateTime(report.openedAt)} – {new Date(report.closedAt).toLocaleTimeString()}</div></div>
             <div className="receipt-rule" />
-            <div className="row between"><span>Sales ({report.summary.count})</span><span>{fmt(report.summary.total)}</span></div>
-            {Object.entries(report.summary.byMethod).map(([k, v]) => <div key={k} className="row between"><span>  {k}</span><span>{fmt(v)}</span></div>)}
-            <div className="row between"><span>On credit</span><span>{fmt(report.summary.credit)}</span></div>
-            {report.summary.insured > 0 && <div className="row between"><span>Billed to insurers</span><span>{fmt(report.summary.insured)}</span></div>}
-            <div className="row between"><span>Discounts</span><span>{fmt(report.summary.discounts)}</span></div>
-            <div className="row between"><span>Refunds ({report.summary.refunds})</span><span>{fmt(report.summary.refundTotal)}</span></div>
-            <div className="receipt-rule" />
-            {report.summary.cash ? cashRows(report.summary.cash).map(([k, v]) => <div key={k} className="row between"><span>{k}</span><span>{fmt(v)}</span></div>)
-              : <div className="row between"><span>Opening float</span><span>{fmt(report.float)}</span></div>}
-            <div className="row between"><span>Expected cash</span><span>{fmt(report.expected)}</span></div>
-            {report.rebuilt ? <div className="row between"><span>Cash count</span><span>none (rebuilt from sales)</span></div> : <>
-            <div className="row between"><span>Counted cash</span><span>{fmt(report.counted)}</span></div>
-            <div className="row between grand"><span>{report.variance === 0 ? 'BALANCED' : report.variance > 0 ? 'OVER' : 'SHORT'}</span><span>{fmt(Math.abs(report.variance))}</span></div>
-            </>}
+            {shiftReportRows(report, fmt, seeCash).map(([k, v, big], i) => <div key={i} className={'row between' + (big ? ' grand' : '')}><span>{k}</span><span>{v}</span></div>)}
             {report.note && <p>Note: {report.note}</p>}
+            {editLines(report, fmt, seeCash).map((l: string, i: number) => <p key={i} className="small">{l}</p>)}
             <p className="center">Cashier signature ____________<br /><br />Supervisor ____________</p>
           </div>
-          <div className="form-actions no-print"><button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button></div>
+          {!canEditShift(can, report) && !report.rebuilt && <p className="muted small no-print"><Lock size={12} /> This closed shift is locked. Only an administrator, manager or pharmacist can change it.</p>}
+          <div className="form-actions no-print">
+            {canEditShift(can, report) && <button className="btn ghost" onClick={() => setEditing({ shift: report, counts: { ...(report.counts || {}) }, note: report.note || '', reason: '' })}><Pencil size={16} />Edit</button>}
+            <button className="btn ghost" onClick={() => downloadReport(report)}><Download size={16} />Download PDF</button>
+            <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
+          </div>
         </Modal>
       )}
+      {editing && (() => {
+        const counted = countedOf(editing.counts), diff = counted - (editing.shift.expected || 0);
+        return (
+          <Modal title={`Edit ${editing.shift.user}'s closed shift`} onClose={() => setEditing(null)} wide>
+            <form className="stack" onSubmit={saveEdit}>
+              <div className="cash-count">
+                {NOTES.map((n) => (
+                  <label key={n} className="field"><span>{fmt(n)} ×</span>
+                    <input type="number" min="0" inputMode="numeric" value={editing.counts[n] || ''} onChange={(e) => setEditing({ ...editing, counts: { ...editing.counts, [n]: e.target.value } })} /></label>
+                ))}
+                <label className="field"><span>Other coins (total)</span><input type="number" min="0" value={editing.counts.coins || ''} onChange={(e) => setEditing({ ...editing, counts: { ...editing.counts, coins: e.target.value } })} /></label>
+              </div>
+              <div className="totals">
+                {seeCash && <div className="row between"><span className="muted">Expected cash</span><span className="num">{fmt(editing.shift.expected || 0)}</span></div>}
+                <div className="row between"><span className="muted">Counted</span><span className="num">{fmt(counted)}</span></div>
+                {seeCash && <div className={'row between grand ' + (diff < 0 ? 'text-danger' : diff > 0 ? 'text-warn' : 'text-ok')}><span>{diff === 0 ? 'Balanced' : diff > 0 ? 'Over' : 'Short'}</span><span className="num">{fmt(Math.abs(diff))}</span></div>}
+              </div>
+              <label className="field"><span>Note on the shift</span><input value={editing.note} maxLength={300} onChange={(e) => setEditing({ ...editing, note: e.target.value })} /></label>
+              <label className="field"><span>Why are you changing it? (kept on the report and in the audit log)</span><input autoFocus value={editing.reason} minLength={3} maxLength={200} required onChange={(e) => setEditing({ ...editing, reason: e.target.value })} /></label>
+              <small className="muted">The sales and the expected cash stay as they were when the shift closed.</small>
+              <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setEditing(null)}>Cancel</button><button className="btn primary">Save changes</button></div>
+            </form>
+          </Modal>
+        );
+      })()}
     </div>
   );
 }

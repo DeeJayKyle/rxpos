@@ -2,7 +2,7 @@
 // check on cost and price changes (src/access.ts, src/stockcontrol.ts, worker/policy.ts).
 //   node unit-roles-review.mjs
 import assert from 'node:assert/strict';
-import { DEFAULT_ROLES, ALL_PERMISSIONS, NEW_PERMISSIONS, upgradeRole, permissionsOf, rolesOf, canApprove } from '../src/access.ts';
+import { DEFAULT_ROLES, ALL_PERMISSIONS, NEW_PERMISSIONS, PERMS_VERSION, upgradeRole, permissionsOf, rolesOf, canApprove } from '../src/access.ts';
 import { isApprover, needsApproval } from '../src/stockcontrol.ts';
 import { priceChangeNeed, explainedBy } from '../worker/policy.ts';
 import { homeFor } from '../src/landing.ts';
@@ -56,7 +56,7 @@ await ok('a pharmacy\'s own role saved before the review keeps what it could do'
   assert.ok(!upgradeRole({ id: 'till', permissions: ['pos.sell'] }).permissions.includes('costs.edit'));
 });
 await ok('a role saved from the editor now is read exactly as ticked', () => {
-  const rec = { id: 'front-desk', permissions: ['pos.sell'], permsVersion: 3 };
+  const rec = { id: 'front-desk', permissions: ['pos.sell'], permsVersion: PERMS_VERSION };
   assert.equal(upgradeRole(rec), rec);
   assert.deepEqual([...permissionsOf({ roles: [rec] }, 'front-desk')], ['pos.sell']);
 });
