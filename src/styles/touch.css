@@ -20,3 +20,5 @@
 :root[data-touch] .cart-line .qty-step { min-width: 44px; }
 /* the open sale on a phone: the + (new sale) tab stays in view at the end of the sale tabs, which scroll sideways */
 :root[data-touch] .pos-cart.sheet .sale-tabs .sale-tab.add { position: sticky; right: 0; flex: none; background: var(--surface, var(--card, #fff)); }
+/* the till's payment buttons: 14 px on touch screens (12.5 px on a PC, where all six share one row) */
+:root[data-touch] .pos-cart .pay-methods .chip { font-size: 14px; }
