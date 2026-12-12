@@ -11,6 +11,7 @@ import { CORRECTION_TYPES } from '../src/stockcontrol.ts';
 import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.ts';
 import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.ts';
 import { localDay, catalogCost } from './dailystock.ts';
+import { missingStock, missingValue, deliveryRefs } from '../src/deliverystock.ts';
 import { dmHidden, prefsRefused } from './policy.ts';
 import { PAGE, json, deviceView, GUARDED, HISTORY_SQL, INSERT_ONLY, MAX_PAGE, MAX_PUSH, MAX_REC_BYTES, MAX_TENANT_RECORDS, SERVER_ONLY, USER_SECRETS, adminChangeRefused, catalogProduct, closeLive, endSessions, existingRec, itemJson, keepOf, keepsRow, ownProfileEdit, permsOf, recordCount, windowOf } from './index.ts';
 
@@ -112,6 +113,9 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const liveEnd = []; // 2026-11-17 audit: people whose open live connections end (disabled, removed, new password)
   const saleByNumber = new Map<any, any>(); // receipt number → sale pushed in this request
   const lossMoves = []; // stock review (27 Nov 2026): hand changes that took stock off, checked after the loop
+  // a delivery whose stock lines did not come with it (Pharmcare, 11 Dec 2026, src/deliverystock.ts): new deliveries of
+  // this push and the delivery stock lines that came with them, checked after the loop
+  const newDeliveries: any[] = [], deliveryMoves: any[] = [];
   const pfCheck = new Map<any, any>(); // proforma key → a new quotation pushed by someone without the Proformas permission
   const upsertMerged = db.prepare(
     `INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
@@ -214,6 +218,8 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       if (ch.t === 'sales' && rec.number) saleByNumber.set(String(rec.number), rec);
       if (ch.t === 'movements' && (rec.type === 'Sale' || rec.type === 'Refund') && rec.ref) { const r = String(rec.ref); if (!moves.has(r)) moves.set(r, []); moves.get(r).push(rec); }
       if (ch.t === 'movements' && CORRECTION_TYPES.has(rec.type) && Number(rec.qty) < 0) lossMoves.push({ ...rec, id });
+      if (ch.t === 'purchases' && !prior && !rec.imported) newDeliveries.push({ ...rec, id });
+      if (ch.t === 'movements' && (rec.type === 'Purchase' || rec.type === 'Purchase edit')) deliveryMoves.push(rec);
       if (ch.t === 'proformas' && !prior && !(await can('proformas'))) pfCheck.set(k, rec);
     }
     if (typeof ch.op === 'string' && ch.op.length <= 64) { stmts.push(remember.bind(tenant, ch.op, nowIso)); ledger.add(stmts.length - 1); seen.add(ch.op); }
@@ -358,6 +364,24 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       const m = f.move;
       finding({ id: m ? `loss:${m.id}` : `lossday:${f.branchId}:${f.day}~${f.step}`, saleId: m ? m.id : `${f.branchId}:${f.day}`, saleNumber: m ? m.ref || m.type : 'Stock losses', saleDate: m ? m.date || '' : f.day,
         branchId: f.branchId, table: 'movements', cashier: m ? m.user || '' : '', pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso });
+    }
+  }
+  // a new delivery that arrived without (all of) its stock lines: the stock is not in, so the owner hears of it at once
+  // (Findings, and the evening summary) instead of at the weekly stock audit. The delivery itself is kept: refusing it
+  // would only park it on the till. The finding's id follows the delivery, so a re-sent push adds nothing.
+  if (newDeliveries.length) {
+    const refs = [...new Set<string>(newDeliveries.flatMap((p) => [...deliveryRefs(p)]))];
+    const pushedIds = new Set<string>(deliveryMoves.map((m) => String(m.id)));
+    const { results } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.type') IN ('Purchase', 'Purchase edit') AND json_extract(rec, '$.ref') IN (SELECT value FROM json_each(?2))").bind(tenant, JSON.stringify(refs)).all();
+    const all = [...deliveryMoves];
+    for (const r of results || []) { try { const x = JSON.parse(r.rec); if (!pushedIds.has(String(x.id))) all.push(x); } catch { /* unreadable */ } }
+    for (const p of newDeliveries) {
+      const lines = missingStock(p, all);
+      if (!lines.length) continue;
+      const names = lines.slice(0, 5).map((l: any) => l.name).join(', ') + (lines.length > 5 ? ` and ${lines.length - 5} more` : '');
+      finding({ id: `nostock:${p.id}`, saleId: p.id, saleNumber: p.number || 'Delivery', saleDate: p.date || '', branchId: p.branchId || '', table: 'purchases', cashier: p.receivedBy || '', pushedBy: who.name || '',
+        kind: 'delivery-no-stock', detail: `Delivery ${p.number || ''} from ${p.supplierName || 'a supplier'} arrived without the stock of ${lines.length} of its ${(p.items || []).length} lines (${names}). Open it in Purchase History to put the stock back.`,
+        amount: missingValue(lines), reviewed: false, createdAt: nowIso, updatedAt: nowIso });
     }
   }
   // step 18: the closed-day findings, next to the records, for whoever may read the audit log (as the sale checks)

@@ -3,6 +3,7 @@
 // other branches' stock lines don't count, imported deliveries are skipped, and the stock is dated on the delivery's day.
 import assert from 'node:assert/strict';
 import { missingStock, missingValue, restoreTime, deliveryRefs } from '../src/deliverystock.ts';
+import { deliveriesWithoutStock } from '../worker/summary.ts';
 let passed = 0;
 const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
 
@@ -43,5 +44,12 @@ ok("the stock is dated on the delivery's day: noon in Uganda for an earlier day,
   assert.equal(restoreTime('2026-12-11', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-11T09:00:00.000Z');
   assert.equal(restoreTime('2026-12-12', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-12T15:00:00.000Z');
   assert.equal(restoreTime('', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-12T15:00:00.000Z');
+});
+// the evening summary's list (worker/summary.ts), read from a stand-in for the cloud database
+const fakeDb = (purchases, movements) => ({ prepare: (sql) => ({ bind: () => ({ all: async () => ({ results: (sql.includes("t = 'purchases'") ? purchases : sql.includes("t = 'movements'") ? movements : []).map((r) => ({ rec: JSON.stringify(r) })) }) }) }) });
+const later = { ...grn, id: 'g2', number: 'GRN-T-2', date: '2026-12-12', items: [grn.items[0]] };
+const list = await deliveriesWithoutStock(fakeDb([grn, later], [mv('p1', 100, 'Purchase', 'GRN-T-2')]), 't1', '2026-12-12');
+ok('the evening summary lists only the delivery whose stock is not in, with its value', () => {
+  assert.deepEqual(list, [{ number: 'GRN-T-1', supplier: '—', date: '2026-12-11', lines: 2, value: 24000 }]);
 });
 console.log(`\n${passed} passed, 0 failed`);

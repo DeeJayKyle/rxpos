@@ -165,6 +165,7 @@ const SUITES = [
   ['full download repairs a device', 'v44-full-pull.mjs', []],
   ['web shows the pharmacy\'s details', 'v45-web-settings.mjs', []],
   ['daily stock sheet link', 'v46-daily-stock.mjs', []],
+  ['a delivery without its stock is flagged', 'v101-delivery-no-stock.mjs', []],
   ['scan invoices into drafts', 'v47-scan-drafts.mjs', ['.output/v47']],
   ['add stock & edit purchase tools', 'v49-addstock-tools.mjs', ['.output/v49']],
   ['packs: receive boxes, sell tablets or boxes', 'v50-packs.mjs', ['.output/v50']],
