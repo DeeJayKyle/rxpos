@@ -1,6 +1,6 @@
 # RxPOS release notes
 
-## RxPOS 1.42.0 · December 2026 (Android 16, backups on time, restores that stay with one pharmacy)
+## RxPOS 1.42.0 · December 2026 (Android 16, one till and one look, a short menu per role, a daily sheet to trust, faster)
 
 - **Android 16 (Google Play)**: the Android app is built with Capacitor 8 for Android 16 (API 36), which Google Play has
   required for updates since 31 Aug 2026. It needs Android 7.0 or newer (Capacitor 8; it was 6.0). Phones install the
@@ -13,6 +13,26 @@
   hours). Needs the cloud secret `GITHUB_BACKUP_TOKEN` (MAINTENANCE.md); without it the backup runs as before. The
   30-day GitHub copy is now kept only on a night the off-site R2 copy fails.
 - **Faster cloud from Uganda**: Smart Placement runs the cloud next to its database.
+- **One till**: the Standard till on every device, fitting itself to the screen, with Comfortable or Compact (the
+  till's menu, or This device). Classic and Advanced UI are retired; the command bar stays on its button.
+- **One look**: Clinic, in Light, Dark and High contrast. The other looks, colour themes, gradients and colour levels
+  are retired; a device that used one moves to the nearest of the three. 48 KB less style to download.
+- **Easier on touch screens**: buttons, tabs, links and table rows at least 44 px tall on phones and tablets; − and +
+  beside the till's quantity; the quantity box takes digits only and the mouse wheel no longer changes a number.
+  Text at least 14 px (13 px for help lines).
+- **A short menu for each role**: the menu shows the pages the role uses every day (cashier, dispenser, pharmacist,
+  manager, administrator); *All pages* at its foot shows the rest, remembered on the device. Custom roles keep the full
+  menu. Ctrl K still finds every page.
+- **Daily stock sheet**: new columns Cash, Mobile Money, Card & bank, Insurance and On credit. The cloud keeps the
+  built sheet until the pharmacy changes, so most refreshes cost nothing. Settings → Data & backup → *Copy the refresh
+  script* adds a 15-minute refresh, an RxPOS → Refresh now menu and a Last updated cell to the Google Sheet.
+- **Faster**: reports and the daily sheet read by date through an index; a sync's checks read the database at once
+  instead of one after another; a sale copies and saves only the tables it changes (it used to copy all of them), so
+  screens built from other tables don't redo their work; the website asks for its first download as soon as it starts;
+  the website's own pages load only when shown (first download 192 KB instead of 208 KB, compressed), and every build
+  now fails if the first download grows past its limit (scripts/size-budget.mjs).
+- **Code split by job**: the cloud's sync is in `worker/syncpush.ts`; the till's payment window, receipt and command
+  bar are in `src/pages/pos/`.
 
 ## RxPOS 1.41.0 · December 2026 (shift reports after closing)
 

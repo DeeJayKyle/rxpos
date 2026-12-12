@@ -120,6 +120,8 @@ check('a group opens with its pages', await p.evaluate(() => { const g = [...doc
 check('…and the other groups fold (one open at a time)', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick)')].filter((g) => g.querySelector('.nav-title') && g.classList.contains('open')).length === 1));
 // 1.22.0 (the owner's clean-up): six headings; overlapping pages share one entry and open with tabs
 check('six headings: Sell, Stock, People, Money, Reports, Settings', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join() === 'Sell,Stock,People,Money,Reports,Settings'), await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join()));
+// 1.42 (item 6): Kits and Shelves are not everyday pages for an administrator: All pages shows them
+await p.evaluate(() => document.querySelector('.sidebar .nav-all[aria-expanded="false"]')?.click()); await wait(300);
 check('Kits and Shelves sit under Stock; Medicines is one entry', await p.evaluate(() => { const g = [...document.querySelectorAll('.nav-group')].find((x) => /^Stock/.test(x.querySelector('.nav-title')?.textContent.trim() || '')); const names = [...g.querySelectorAll('a .grow')].map((x) => x.textContent); return names.includes('Kits') && names.includes('Shelves') && names.includes('Medicines') && !names.includes('Quick Edit'); }));
 await p.evaluate(() => { location.hash = '#/customers'; }); await wait(900);
 await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('g'); await p.keyboard.press('g'); await wait(500);
@@ -145,20 +147,21 @@ await p.mouse.move(700, 900); await wait(200);
 check('...leaving the menu puts the chosen theme back', await p.evaluate((x) => document.documentElement.dataset.palette === x, before));
 await p.mouse.click(700, 980); await wait(300);
 check('...and closing keeps it', await p.evaluate((x) => document.documentElement.dataset.palette === x, before));
-const compact = () => p.evaluate(() => [...document.querySelectorAll('.toggle-row, label')].find((x) => /Compact tables/.test(x.innerText))?.querySelector('input')?.click());
+const compact = () => p.evaluate(() => [...document.querySelectorAll('.toggle-row, label')].find((x) => /^Compact\b/.test(x.innerText.trim()) && /Shorter rows/.test(x.innerText))?.querySelector('input')?.click());
 await p.evaluate(() => { location.hash = '#/device'; }); await wait(1200);
 await compact(); await wait(300);
-check('This device: Compact tables', await p.evaluate(() => document.documentElement.dataset.density === 'compact'));
+check('This device: Compact', await p.evaluate(() => document.documentElement.dataset.density === 'compact'));
 await p.evaluate(() => { location.hash = '#/sales'; }); await wait(1500);
 const rowH = await p.evaluate(() => Math.round(document.querySelector('table tbody tr')?.getBoundingClientRect().height || 0));
-check('...a sales row is about 36 px', rowH > 0 && rowH <= 44, rowH);
+const tallest = await p.evaluate(() => [...document.querySelector('table tbody tr').children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return (c.dataset.label || '?') + ':' + Math.round(r.getBoundingClientRect().height) + ':' + getComputedStyle(c).paddingTop; }).join(' '));
+check('...a sales row is about 36 px', rowH > 0 && rowH <= 44, rowH + ' ' + tallest); // tallest: each cell's label:content height:padding
 check('Sales History: no "completed" pill on ordinary sales', await p.evaluate(() => ![...document.querySelectorAll('td[data-label=Status] .badge')].some((x) => /completed/i.test(x.innerText))));
 await p.evaluate(() => { location.hash = '#/device'; }); await wait(1000);
 await compact(); await wait(300);
 check('...and off again', await p.evaluate(() => !document.documentElement.dataset.density));
 await p.evaluate(() => { location.hash = '#/'; }); await wait(1200);
 // themes from the references
-for (const [id, side] of [['navy-teal', 'dark'], ['high-contrast', 'dark'], ['brand', 'dark'], ['mint-teal', 'dark']]) {
+for (const [id, side] of [['navy-teal', 'dark'], ['high-contrast', 'dark'], ['mint-teal', 'dark']]) { // 1.42: Brand colour retired
   await p.evaluate((x) => { localStorage.setItem('pharmapos-theme', x); }, id);
   await p.reload({ waitUntil: 'networkidle2' }); await wait(1800);
   const got = await p.evaluate(() => [document.documentElement.dataset.palette, document.documentElement.dataset.sidebar]);

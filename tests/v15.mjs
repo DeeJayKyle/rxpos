@@ -14,7 +14,7 @@ const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76L
 // ----- owner: pharmacy with logo + 3 themes, stock that expires soon, a sale last week -----
 const t = await owner('/tenants', { name: 'Bugolobi Care Pharmacy', admin: { name: 'Bea Admin', email: 'bea@test.rx', password: 'bea-pass-123' } });
 const slug = t.tenant.slug, tid = t.tenant.id;
-let j = await owner('/tenants/' + tid, { branding: { logo: LOGO, themes: ['navy-teal', 'high-contrast', 'brand'], defaultTheme: 'high-contrast' } });
+let j = await owner('/tenants/' + tid, { branding: { logo: LOGO, themes: ['navy-teal', 'high-contrast', 'mint-teal'], defaultTheme: 'high-contrast' } });
 check('owner sets logo and 3 allowed themes', j.tenant?.branding?.logo === LOGO && j.tenant.branding.themes.length === 3, j.error);
 j = await owner('/tenants/' + tid, { branding: { themes: ['high-contrast', 'navy-teal'] } });
 check('fewer than 3 themes refused', !!j.error);
@@ -172,7 +172,7 @@ await O.goto(base + '/#/owner', { waitUntil: 'networkidle2' }); await wait(800);
 await O.type('input[type=password]', ownerKey); await O.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Sign in')).click()); await wait(2000);
 await O.evaluate(() => [...document.querySelectorAll('.tenant-card')].find((c) => c.textContent.includes('Bugolobi')).click()); await wait(1500);
 await O.evaluate(() => [...document.querySelectorAll('.tab')].find((x) => x.textContent.includes('Look')).click()); await wait(500);
-check('owner Look & logo tab lists all 33 themes (1.28.0)', (await O.evaluate(() => document.querySelectorAll('.theme-card').length)) === 33);
+check('owner Look & logo tab lists the 3 themes (1.42: Light, Dark, High contrast)', (await O.evaluate(() => document.querySelectorAll('.theme-card').length)) === 3);
 await O.screenshot({ path: out + '/10-owner-look.png' });
 
 // phone width

@@ -261,3 +261,6 @@ label.check.small { display: inline-flex; align-items: center; gap: 6px; min-hei
 .field.with-icon .input-icon-wrap > input, .field.with-icon .input-icon-wrap .pw-wrap > input { padding-left: 38px; }
 .field.with-icon input { min-height: 46px; }
 .btn.auth-submit { min-height: 50px; font-size: 16px; font-weight: 700; }
+
+/* 1.42 (review item 5): with text at 14 px, names in Compact tables stay on one line, so a row stays one line tall */
+:root[data-density='compact'] table tbody td { white-space: nowrap; }

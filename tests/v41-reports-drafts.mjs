@@ -79,23 +79,19 @@ const stock = async (p, id) => { let n = 0; for (const x of await deviceRecords(
 
 const A = await device('robin@test.rx', 'robin-pass-1234');
 
-// ---- Vivid ----
+// ---- Colour level (1.42, review items 7 and 8: Calm only; Vivid is retired) ----
 await go(A, '#/');
 const calm = await A.evaluate(() => getComputedStyle(document.querySelector('.stat.teal')).backgroundImage);
-// switched on the way a person does it: This device → Look → Colour → Vivid (1.22.0: moved from the theme menu)
 await go(A, '#/device');
-await clickText(A, '.look-card .style-item', /^Vivid/); await wait(500);
-await go(A, '#/');
-const now = await A.evaluate(() => ({ attr: document.documentElement.dataset.colour, bg: getComputedStyle(document.querySelector('.stat.teal')).backgroundImage }));
-check('This device → Look → Colour → Vivid takes effect at once', now.attr === 'vivid' && /linear-gradient/.test(now.bg) && !/radial-gradient/.test(now.bg), JSON.stringify(now));
+check('This device → Look offers no Vivid', await A.evaluate(() => ![...document.querySelectorAll('.look-card .style-item')].some((x) => /^Vivid/.test(x.textContent.trim()))));
+await A.evaluate(() => localStorage.setItem('rxpos-colour', 'vivid'));
 await A.reload({ waitUntil: 'networkidle2' }); await A.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1200);
 await A.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
-const vivid = await A.evaluate(() => ({ attr: document.documentElement.dataset.colour, bg: getComputedStyle(document.querySelector('.stat.teal')).backgroundImage, color: getComputedStyle(document.querySelector('.stat.teal strong')).color }));
-check('…and is kept after a restart', vivid.attr === 'vivid');
-// 1.15.0 (the owner's choice): in Calm, the standard, the figure cards take the theme's glossy style (styles/glossy.css)
-// 1.37.0 (the owner's choice): in the Clinic look, the standard, today's sales is the one solid teal card (styles/clinic.css)
-check('Calm is the standard look: today\'s sales as Clinic\'s one solid teal card, not Vivid\'s tiles', /^linear-gradient/.test(calm) && !/radial-gradient/.test(calm), calm);
-check('Vivid fills the toned tiles with their colour and white text', vivid.attr === 'vivid' && /linear-gradient/.test(vivid.bg) && !/radial-gradient/.test(vivid.bg) && vivid.color === 'rgb(255, 255, 255)', JSON.stringify(vivid));
+await go(A, '#/');
+const after = await A.evaluate(() => ({ attr: document.documentElement.dataset.colour || 'calm', kept: localStorage.getItem('rxpos-colour') }));
+check('a device that kept Vivid opens in Calm, and forgets it', after.attr === 'calm' && after.kept === null, JSON.stringify(after));
+// 1.37.0 (the owner's choice): in the Clinic look, today's sales is the one solid teal card (styles/clinic.css)
+check('today\'s sales is Clinic\'s one solid teal card', /^linear-gradient/.test(calm) && !/radial-gradient/.test(calm), calm);
 check('tiles carry their meaning: expenses orange, profit violet', await A.evaluate(() => [...document.querySelectorAll('.stat')].some((s) => /expenses/i.test(s.innerText) && s.classList.contains('orange')) && [...document.querySelectorAll('.stat')].some((s) => /Gross profit/i.test(s.innerText) && s.classList.contains('violet'))));
 await wait(2500); await A.screenshot({ path: `${out}/dashboard-vivid.png`, fullPage: true });
 

@@ -30,7 +30,7 @@ import { keepsData } from './webpolicy.ts';
 import { liveUp, onLive } from './live.ts';
 import RefreshHost from './refresh.tsx';
 import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.ts';
-import { applyTheme, saveTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
+import { applyTheme, saveTheme, savedTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
 import { applyStyle, savedStyle, saveStyle } from './surface.ts';
 import { TwoStepModal } from './twostep.tsx';
 import { startShift, openShiftOf, shiftQuestions } from './shiftstart.ts';
@@ -261,6 +261,8 @@ function useSurface() {
 
 /** The theme menu (1.22.0, the owner's clean-up): Light / Dark / System and the four themes. The colour level, gradient
  *  and surface style moved to This device → Look (src/components/LookExtras.tsx). */
+// 1.42: with every look allowed, the owner's default look is what a device starts on until someone picks one there
+let ownerDefaultDue = !savedTheme();
 function ThemePicker({ theme, setTheme, mode, setMode }: any) {
   const { db } = useStore();
   const branding = db.license?.[0]?.branding;
@@ -269,6 +271,10 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
   const ref = useRef<any>();
   const current = themeById(theme);
   // Keep within what the owner allows for this pharmacy
+  useEffect(() => {
+    const d = currentThemeId(branding?.defaultTheme || '');
+    if (ownerDefaultDue && d && list.some((t) => t.id === d)) { ownerDefaultDue = false; if (theme !== d) setTheme(d); }
+  }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (list.length && !list.some((t) => t.id === theme)) { const d = currentThemeId(branding?.defaultTheme || ''); setTheme(d && list.some((t) => t.id === d) ? d : list[0].id); } }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
   // Follow system: light or dark with the operating system, live when it changes
   useEffect(() => {
@@ -324,7 +330,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
             ))}
           </div>
           ))}
-          <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Colour, gradient and style<small className="muted"> · This device → Look</small></span></NavLink>
+          <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Look and size<small className="muted"> · This device</small></span></NavLink>
         </div>
       )}
     </div>

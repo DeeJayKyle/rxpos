@@ -69,7 +69,7 @@ export default function Device() {
   useEffect(() => onDevice(setD), []);
   const b = useBehaviour();
   const { can } = useStore();
-  // the theme menu's "Colour, gradient and style" opens this page at the Look card
+  // the theme menu's "Look and size" opens this page at the Look card
   const lookRef = useRef<any>(null);
   const loc = useLocation();
   useEffect(() => { if (loc.state?.tab === 'look') setTimeout(() => lookRef.current?.scrollIntoView({ block: 'start' }), 100); }, [loc.state]);

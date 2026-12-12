@@ -60,15 +60,16 @@ for (const [tag, vp, zoom] of [['android-412', { width: 412, height: 915 }, 130]
     const charge = [...s.querySelectorAll('button')].find((x) => /^Charge/.test(x.textContent.trim()) && x.getClientRects().length);
     const cash = [...s.querySelectorAll('.pay-methods .chip')].find((x) => /Cash/.test(x.textContent));
     const lines = [...s.querySelectorAll('.cart-line')].map((l) => Math.round(l.getBoundingClientRect().height));
-    const wide = [...s.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > W + 1; }).length;
+    const wide = [...s.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > W + 1; }).map((e) => e.tagName.toLowerCase() + '.' + String(e.className).trim().replace(/\s+/g, '.') + ':' + Math.round(e.getBoundingClientRect().right));
     // anything cut off: a clipped box whose content is taller than it (not a list meant to scroll)
     const clipped = [...s.querySelectorAll('.sale-tabs, .cart-head, .cart-tools')].filter((e) => getComputedStyle(e).overflowY !== 'visible' && e.scrollHeight > e.clientHeight + 2).map((e) => e.className);
     return { open: true, sheetTop: Math.round(sr.top), charge: vis(charge), cash: vis(cash), lines, wide, clipped, H };
   });
   check(`${tag}: the open sale starts below the top of the screen`, open.open && open.sheetTop >= 0, JSON.stringify({ top: open.sheetTop }));
   check(`${tag}: Charge is on screen and tappable with the sale open`, !!open.charge?.shown, JSON.stringify(open.charge));
-  check(`${tag}: nothing in the sale is cut off or runs off the side`, open.open && !open.wide && !open.clipped.length, JSON.stringify({ wide: open.wide, clipped: open.clipped }));
-  check(`${tag}: each medicine line is compact (≤ 190 px, even a long two-line name at large text)`, open.lines.length === 3 && open.lines.every((h) => h <= 190), JSON.stringify(open.lines));
+  check(`${tag}: nothing in the sale is cut off or runs off the side`, open.open && !open.wide.length && !open.clipped.length, JSON.stringify({ wide: open.wide, clipped: open.clipped }));
+  // 1.42 (item 4): 44 px tap targets make the open line's Directions and Drug info rows taller: 190 → 210 px
+  check(`${tag}: each medicine line is compact (≤ 210 px, even a long two-line name at large text)`, open.lines.length === 3 && open.lines.every((h) => h <= 210), JSON.stringify(open.lines));
   await P.screenshot({ path: path.join(out, `${tag}-open.png`) });
   // Charge from the open sale takes the payment: the sale completes
   await P.evaluate(() => [...document.querySelectorAll('.pos-cart button')].find((x) => /^Charge/.test(x.textContent.trim()) && x.getClientRects().length)?.click()); await wait(1500);

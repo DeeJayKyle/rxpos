@@ -1,6 +1,6 @@
-// Till layouts (fictional pharmacy): Classic (as it always was), Standard and Advanced UI, chosen per device and kept
-// after a reload; switching keeps the sale. Advanced: three columns, glass totals, Ctrl+K command bar with +qty / void /
-// disc / hold, and a pulse on the line that changed.
+// One till (1.42, review item 3; fictional pharmacy): the Standard till on every device with Comfortable or Compact,
+// kept on the device after a reload; switching keeps the sale. The command bar (its button in the till's menu) takes
+// +qty / qty / void / disc and a medicine's name, and keeps the keyboard inside.
 //   node v52-pos-layouts.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -47,32 +47,23 @@ await p.evaluate(() => { location.hash = '#/pos'; }); await wait(1800);
 
 const addCode = async (code) => { await p.focus('.pos-products input.search'); await p.keyboard.type(code); await p.keyboard.press('Enter'); await wait(350); };
 const lines = () => p.evaluate(() => [...document.querySelectorAll('.cart-line')].map((l) => `${l.querySelector('strong')?.textContent}×${l.querySelector('input[aria-label="Quantity"]')?.value}`).join(', '));
-check('the till offers three layouts: Classic, Standard, Advanced UI (Standard to start)', await p.evaluate(() => { const s = document.querySelector('select[aria-label="Till layout"]'); return !!s && [...s.options].map((o) => o.text).join('|') === 'Classic|Standard|Advanced UI' && s.value === 'standard'; }));
+check('one till: no layout choice, only its size, Comfortable to start', await p.evaluate(() => { const s = document.querySelector('select[aria-label="Till size"]'); return !document.querySelector('select[aria-label="Till layout"]') && !!s && [...s.options].map((o) => o.text).join('|') === 'Comfortable|Compact' && s.value === 'comfortable' && document.querySelector('.pos').classList.contains('lay-std'); }));
 await addCode('7010001'); await addCode('7010002'); await addCode('7020010');
 const sale0 = await lines();
-
-// Classic: the till exactly as before
-await p.select('select[aria-label="Till layout"]', 'classic'); await wait(400);
-check('Classic: no client strip, no key labels or extra total rows; Charge as before', await p.evaluate(() => !document.querySelector('.pos-side') && !document.querySelector('.kbd-sub') && !document.querySelector('.grand-sub') && /^Charge UGX/.test([...document.querySelectorAll('.pos-cart button')].find((x) => /Charge/.test(x.textContent)).textContent.trim()) && getComputedStyle(document.querySelector('.pos')).gridTemplateColumns.split(' ').length === 2));
-check('…and the sale is untouched by the switch', (await lines()) === sale0, await lines());
-
-// Advanced UI
-await p.select('select[aria-label="Till layout"]', 'advanced'); await wait(500);
-const adv = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const a = r('.pos-side'), l = r('.pos-ledger'), y = r('.pos-pay'); const pay = getComputedStyle(document.querySelector('.pos-pay')); return { order: a.right < l.left && l.right < y.left, ratio: Math.round((l.width / y.width) * 10) / 10, glass: /blur/.test(pay.backdropFilter || pay.webkitBackdropFilter || ''), btn: [...document.querySelectorAll('.pos-pay button')].some((x) => /^Process checkout/.test(x.textContent.trim())), nums: [...document.querySelectorAll('.line-num')].map((x) => x.textContent).join() }; });
-check('Advanced: client | sale ledger | glass totals, 25 / 50 / 25', adv.order && adv.ratio >= 1.8 && adv.ratio <= 2.2 && adv.glass, JSON.stringify(adv));
-check('…with "Process checkout" in the totals panel and numbered lines', adv.btn && adv.nums === '1,2,3', adv.nums);
-check('…and the same sale', (await lines()) === sale0, await lines());
-await p.screenshot({ path: path.join(out, 'advanced.png') });
-await p.reload({ waitUntil: 'networkidle2' }); await wait(2000);
-check('the choice is kept on this device after a reload (and the sale too)', await p.evaluate(() => document.querySelector('select[aria-label="Till layout"]').value === 'advanced') && (await lines()) === sale0);
+await p.select('select[aria-label="Till size"]', 'compact'); await wait(400);
+check('Compact: the whole app gets the compact density, and the sale is untouched', await p.evaluate(() => document.documentElement.dataset.density === 'compact') && (await lines()) === sale0, await lines());
+await p.reload({ waitUntil: 'networkidle2' }); await p.waitForSelector('.pos', { timeout: 20000 }); await wait(1500);
+check('…kept on this device after a reload', await p.evaluate(() => document.querySelector('select[aria-label="Till size"]').value === 'compact' && document.documentElement.dataset.density === 'compact'));
+await p.select('select[aria-label="Till size"]', 'comfortable'); await wait(300);
+if (!(await lines()).includes('Calmex')) { await addCode('7010001'); await addCode('7010002'); await addCode('7020010'); }
+await p.screenshot({ path: path.join(out, 'till.png') });
 
 // the command bar
 const cmd = async (t) => { await p.keyboard.type(t); await p.keyboard.press('Enter'); await wait(300); };
-await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control'); await wait(300);
-check('Ctrl+K opens the command bar with the cursor in it', await p.evaluate(() => !!document.querySelector('.omni') && document.activeElement === document.querySelector('.omni input')));
+await p.evaluate(() => document.querySelector('button[aria-label="Command bar"]').click()); await wait(300);
+check('the Command bar button opens it with the cursor in it', await p.evaluate(() => !!document.querySelector('.omni') && document.activeElement === document.querySelector('.omni input')));
 await cmd('+qty 1');
-const pulsed = await p.evaluate(() => /pulse-[ab]/.test(document.querySelector('.cart-line').className));
-check('"+qty 1" adds one to line 1, and the line pulses', /Calmex 500mg Tabs×2/.test(await lines()) && pulsed, await lines());
+check('"+qty 1" adds one to line 1', /Calmex 500mg Tabs×2/.test(await lines()), await lines());
 await cmd('qty 2 3');
 check('"qty 2 3" sets line 2 to 3', /Zinco Syrup 100ml×3/.test(await lines()), await lines());
 await cmd('void 3');
@@ -94,10 +85,9 @@ await p.screenshot({ path: path.join(out, 'omnibar.png') });
 await p.keyboard.press('Escape'); await wait(300);
 check('Esc closes it and the cursor goes back to the medicine search', await p.evaluate(() => !document.querySelector('.omni') && document.activeElement === document.querySelector('.pos-products input')));
 
-// Standard: Ctrl+K is the app-wide search as before
-await p.select('select[aria-label="Till layout"]', 'standard'); await wait(400);
+// Ctrl+K is the app-wide search on the till too
 await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control'); await wait(400);
-check('in Standard, Ctrl+K is still the app-wide search', await p.evaluate(() => !document.querySelector('.omni') && !!document.querySelector('.modal-bg, .palette')));
+check('Ctrl+K is the app-wide search', await p.evaluate(() => !document.querySelector('.omni') && !!document.querySelector('.modal-bg, .palette')));
 
 await b.close();
 await owner('/tenants/' + tid + '/delete', { confirm: T.tenant.slug });
