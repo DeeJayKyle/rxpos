@@ -81,7 +81,7 @@ const A = await device('robin@test.rx', 'robin-pass-1234');
 
 // ---- Colour level (1.42, review items 7 and 8: Calm only; Vivid is retired) ----
 await go(A, '#/');
-const calm = await A.evaluate(() => getComputedStyle(document.querySelector('.stat.teal')).backgroundImage);
+const calm = await A.evaluate(() => { const cs = getComputedStyle(document.querySelector('.stat.teal')); return cs.backgroundImage + ' ' + cs.backgroundColor; });
 await go(A, '#/device');
 check('This device → Look offers no Vivid', await A.evaluate(() => ![...document.querySelectorAll('.look-card .style-item')].some((x) => /^Vivid/.test(x.textContent.trim()))));
 await A.evaluate(() => localStorage.setItem('rxpos-colour', 'vivid'));
@@ -90,8 +90,9 @@ await A.evaluate(() => { window.print = () => { window.__printed = (window.__pri
 await go(A, '#/');
 const after = await A.evaluate(() => ({ attr: document.documentElement.dataset.colour || 'calm', kept: localStorage.getItem('rxpos-colour') }));
 check('a device that kept Vivid opens in Calm, and forgets it', after.attr === 'calm' && after.kept === null, JSON.stringify(after));
-// 1.37.0 (the owner's choice): in the Clinic look, today's sales is the one solid teal card (styles/clinic.css)
-check('today\'s sales is Clinic\'s one solid teal card', /^linear-gradient/.test(calm) && !/radial-gradient/.test(calm), calm);
+// 1.37.0 (the owner's choice): in the Clinic look, today's sales is the one solid teal card (styles/clinic.css); 12 Dec
+// 2026: a flat deep teal, as on the website's dashboard (no gradient)
+check('today\'s sales is Clinic\'s one solid teal card', (() => { const m = calm.match(/^none (?:rgb\(|color\(srgb )([\d.]+),? ([\d.]+),? ([\d.]+)\)$/); if (!m) return false; const [r, g, bl] = m.slice(1).map((x) => (calm.includes('srgb') ? +x * 255 : +x)); return g > r && bl > r && g < 120; })(), calm);
 check('tiles carry their meaning: expenses orange, profit violet', await A.evaluate(() => [...document.querySelectorAll('.stat')].some((s) => /expenses/i.test(s.innerText) && s.classList.contains('orange')) && [...document.querySelectorAll('.stat')].some((s) => /Gross profit/i.test(s.innerText) && s.classList.contains('violet'))));
 await wait(2500); await A.screenshot({ path: `${out}/dashboard-vivid.png`, fullPage: true });
 
