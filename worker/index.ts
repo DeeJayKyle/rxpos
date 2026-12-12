@@ -30,7 +30,7 @@ import { cleanPlan } from '../src/plan.ts';
 import { scheduledReports } from './reports.ts';
 import { NIGHTLY_DDL, nightlyLedger, inCatchUp } from './nightly.ts';
 import { storedAt, closedDayVerdict } from './syncrules.ts';
-import { dailyStockFor, toCsv } from './dailystock.ts';
+import { dailyStockCsv } from './dailystock.ts';
 import { clean as cleanInvoice, finish as finishInvoice } from './invoiceread.ts';
 import { INVOICE_PROMPT } from './invoiceprompt.ts';
 import { aiRoutes, idleRoutes, firstJson, runAi } from './ai-routes.ts';
@@ -174,6 +174,10 @@ function ensureSchema(db: any) {
     // index holds only the handful of user rows, so it stays tiny and only costs a write when a user row changes.
     if (!have.has('records_users')) ddl.push("CREATE INDEX records_users ON records(tenant) WHERE t = 'users'");
     if (have.has('records_type')) ddl.push('DROP INDEX records_type'); // not worth its write cost
+    // Reports, the daily sheet and the day summary pick sales, expenses and stock movements by date. Without these two
+    // expression indexes each of those reads walks every row of that kind the pharmacy ever saved (item 25 of 1.42).
+    if (!have.has('records_date')) ddl.push("CREATE INDEX records_date ON records(tenant, t, json_extract(rec, '$.date'))");
+    if (!have.has('records_refunded')) ddl.push("CREATE INDEX records_refunded ON records(tenant, t, json_extract(rec, '$.refundedAt'))");
     if (!have.has('tenants')) ddl.push(`CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, key_hash TEXT UNIQUE, features TEXT NOT NULL DEFAULT '{}',
       status TEXT NOT NULL DEFAULT 'active', secrets TEXT NOT NULL DEFAULT '{}', notes TEXT, created_at TEXT NOT NULL, slug TEXT, branding TEXT, plan TEXT)`);
     else {
@@ -869,10 +873,6 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   // The ids are recorded in the same transaction as the records, so "applied" and "remembered" can't come apart.
   const ops = changes.map((c) => (c && typeof c.op === 'string' && c.op.length <= 64 ? c.op : null)).filter(Boolean);
   const seen = new Set<any>();
-  if (ops.length) {
-    const { results } = await db.prepare('SELECT op FROM sync_ops WHERE tenant = ?1 AND op IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(ops)).all();
-    for (const r of results || []) seen.add(r.op);
-  }
   const remember = db.prepare('INSERT OR IGNORE INTO sync_ops (tenant, op, at) VALUES (?1, ?2, ?3)');
   const nowIso = new Date().toISOString();
   const refuse = (ch: any) => { refused++; refusedKeys.push(ch.t + '|' + ch.id); };
@@ -888,37 +888,36 @@ async function sync(env: any, body: any, who: any, ctx: any) {
   const can = async (perm: string) => { permSet ??= await permsOf(env, tenant, who.role); return permSet === 'all' || permSet.has(perm); };
   const current = new Map<any, any>();
   const toCheck = new Map<any, any>(); // sale key → the accepted record, for the step 3 checks
-  if (!who.viaKey) {
-    const keys = [...new Set<any>(changes.filter((c) => c && NEEDS_OLD.has(c.t) && c.id != null).map((c) => c.t + '|' + c.id))];
-    if (keys.length) {
-      const { results } = await db.prepare('SELECT k, rec FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(keys)).all();
-      for (const r of results || []) { try { current.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: treated as new */ } }
-    }
-  }
   // step 14 (src/fieldmerge.ts): medicines, clients, suppliers and batches merge field by field with what is stored
   const stored = new Map<any, any>();
-  {
-    const keys = [...new Set<any>(changes.filter((c) => c && FIELD_TABLES.has(c.t) && c.id != null && !c.deleted).map((c) => c.t + '|' + c.id))];
-    if (keys.length) {
-      const { results } = await db.prepare('SELECT k, rec, at FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(keys)).all();
-      for (const r of results || []) { try { stored.set(r.k, { rec: JSON.parse(r.rec), at: r.at }); } catch { /* unreadable: replaced */ } }
-    }
-  }
   // step 18 (src/dayclose.ts): this pharmacy's closed days, and the stored copies of the records a push changes in them
   let closed = null;
   const lockedOld = new Map<any, any>();
   const dayFlags = []; // records kept but flagged: new in a closed day, or a refund of a closed day's sale
-  if (!who.viaKey && changes.some((c) => c && LOCKED_TABLES.has(c.t))) {
-    const { results } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'dayCloses' AND deleted = 0").bind(tenant).all();
-    const set = closedSet((results || []).map((r: any) => { try { return JSON.parse(r.rec); } catch { return null; } }));
-    if (set.size) {
-      closed = set;
-      const keys = [...new Set<any>(changes.filter((c) => c && LOCKED_TABLES.has(c.t) && c.t !== 'movements' && c.id != null).map((c) => c.t + '|' + c.id))];
-      if (keys.length) {
-        const { results: olds } = await db.prepare('SELECT k, rec FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(keys)).all();
-        for (const r of olds || []) { try { lockedOld.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable */ } }
-      }
-    }
+  // 1.42 item 24: the checks above need the applied op ids, the stored copies of three overlapping sets of records and
+  // the closed days. They used to be four or five reads one after another; now the stored copies come in one read and
+  // all of them go to the database at the same time, so a push waits for one round trip instead of several.
+  const keysOf = (pick: (c: any) => boolean) => new Set<string>(changes.filter((c) => c && c.id != null && pick(c)).map((c) => c.t + '|' + c.id));
+  const currentKeys = who.viaKey ? new Set<string>() : keysOf((c) => NEEDS_OLD.has(c.t));
+  const storedKeys = keysOf((c) => FIELD_TABLES.has(c.t) && !c.deleted);
+  const needClosed = !who.viaKey && changes.some((c) => c && LOCKED_TABLES.has(c.t));
+  const lockedKeys = needClosed ? keysOf((c) => LOCKED_TABLES.has(c.t) && c.t !== 'movements') : new Set<string>();
+  const allKeys = [...new Set<string>([...currentKeys, ...storedKeys, ...lockedKeys])];
+  const [opRows, recRows, closeRows] = await Promise.all([
+    ops.length ? db.prepare('SELECT op FROM sync_ops WHERE tenant = ?1 AND op IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(ops)).all() : null,
+    allKeys.length ? db.prepare('SELECT k, rec, at FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(allKeys)).all() : null,
+    needClosed ? db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'dayCloses' AND deleted = 0").bind(tenant).all() : null,
+  ]);
+  for (const r of opRows?.results || []) seen.add(r.op);
+  if (closeRows) {
+    const set = closedSet((closeRows.results || []).map((r: any) => { try { return JSON.parse(r.rec); } catch { return null; } }));
+    if (set.size) closed = set;
+  }
+  for (const r of recRows?.results || []) {
+    // each map gets its own copy: `current` follows this push's accepted changes, the others stay as stored
+    if (currentKeys.has(r.k)) { try { current.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: treated as new */ } }
+    if (storedKeys.has(r.k)) { try { stored.set(r.k, { rec: JSON.parse(r.rec), at: r.at }); } catch { /* unreadable: replaced */ } }
+    if (closed && lockedKeys.has(r.k)) { try { lockedOld.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable */ } }
   }
   // 2026-11 audit: visible conflicts. An edit older than the cloud's copy (a device whose clock is behind) used to be
   // dropped without a word and the device kept showing its own version for good. Each plain write is remembered here
@@ -2263,8 +2262,8 @@ export default {
         const key = t ? JSON.parse(t.secrets || '{}').dailyStockKey : '';
         if (!key || !safeEqual(dm[2], key)) return json({ error: 'Not found' }, 404);
         const days = Math.min(400, Math.max(7, Number(url.searchParams.get('days')) || 62));
-        const rows = await dailyStockFor(env.DB, t.id, { days });
-        return new Response(toCsv(rows), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Content-Type-Options': 'nosniff' } });
+        const { csv, kept } = await dailyStockCsv(env, t.id, days, { epoch: await epochOf(env.DB, t.id) });
+        return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'max-age=300', 'X-Content-Type-Options': 'nosniff', 'X-RxPOS-Kept': kept ? 'yes' : 'no' } });
       }
       const cm = path.match(/^\/api\/calendar\/([a-z0-9-]{1,40})\/([A-Za-z0-9_-]{24})\.ics$/);
       if (cm) {

@@ -1,4 +1,5 @@
 import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.ts';
+import refreshScript from '../sheets/rxpos-refresh.gs?raw';
 import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
@@ -453,6 +454,10 @@ function DailyStockSheet({ syncCfg }: any) {
           <div className="row gap">
             <button type="button" className="btn primary" onClick={() => copy(formula, 'Formula')}><Copy size={16} />Copy formula</button>
             <button type="button" className="btn ghost" disabled={busy} onClick={renew}><RefreshCw size={16} />Make a new link</button>
+          </div>
+          <p className="muted small">Want it fresher than once an hour? Name the tab <b>RxPos</b>, paste the formula into A1, then in the sheet open Extensions → Apps Script, paste the refresh script, Save and run <b>installRefresh</b> once. It refreshes every 15 minutes, adds an RxPOS → Refresh now menu, and shows Last updated beside the figures.</p>
+          <div className="row gap">
+            <button type="button" className="btn ghost" onClick={() => copy(refreshScript, 'Refresh script')}><Copy size={16} />Copy the refresh script</button>
           </div>
         </>
       ) : <button type="button" className="btn primary" disabled={busy} onClick={renew}><Sheet size={16} />Create the link</button>}

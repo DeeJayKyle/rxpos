@@ -140,3 +140,25 @@ export async function dailyStockFor(db: any, tenant: any, { days = 62, today = l
   const parse = (r: any) => (r.results || []).map((x: any) => { try { return JSON.parse(x.rec); } catch { return null; } }).filter(Boolean);
   return dailyStock({ movements: parse(mv), batches: parse(bt), products: parse(pr), sales: parse(sl), expenses: parse(ex), from, to: today });
 }
+
+/**
+ * The sheet's CSV, kept in R2 until anything of the pharmacy changes (1.42 item 26). Google Sheets asks again every
+ * hour or so, and the sheet's own refresh (every 15 minutes) asks more; most of those asks find nothing new, so they get
+ * the kept copy instead of re-reading every movement, batch and sale. The stamp is the pharmacy's newest change (its
+ * highest seq), its restore epoch, the Uganda day (a new day adds a row) and the sheet's columns; any of them moving
+ * rebuilds it. Only a copy of figures the cloud already holds: no pharmacy record is written.
+ */
+export async function dailyStockCsv(env: any, tenant: string, days: number, { epoch = '0', today = localDay(new Date().toISOString()) }: Record<string, any> = {}) {
+  const top: any = await env.DB.prepare('SELECT MAX(seq) AS s FROM records WHERE tenant = ?1').bind(tenant).first();
+  const stamp = [top?.s ?? 0, epoch, today, HEAD.length].join(':');
+  const key = `dailystock/${tenant}/${days}.csv`;
+  if (env.APPS) {
+    try {
+      const kept = await env.APPS.get(key);
+      if (kept && kept.customMetadata?.stamp === stamp) return { csv: await kept.text(), kept: true };
+    } catch { /* rebuild below */ }
+  }
+  const csv = toCsv(await dailyStockFor(env.DB, tenant, { days, today }));
+  if (env.APPS) await env.APPS.put(key, csv, { httpMetadata: { contentType: 'text/csv; charset=utf-8' }, customMetadata: { stamp } }).catch(() => {});
+  return { csv, kept: false };
+}

@@ -203,6 +203,7 @@ reconciles (Opening + Purchases − Cost − Other = Closing) and a day corrects
 An administrator creates the private link in Settings → Data & backup (`/api/daily-stock-link`, key kept in the
 pharmacy's server-only secrets, "Make a new link" replaces it); a Google Sheet reads
 `/api/daily-stock/<pharmacy>/<key>.csv` with `=IMPORTDATA(...)` (last 62 days, `?days=` up to 400).
+The cloud keeps the built CSV in R2 (`dailystock/<pharmacy>/<days>.csv`) until the pharmacy's highest seq, restore epoch or the Uganda day changes. `src/sheets/rxpos-refresh.gs` (Settings → Copy the refresh script) refreshes the sheet every 15 minutes.
 Tests: tests/unit-daily-stock.mjs, tests/v46-daily-stock.mjs.
 
 ## Scan invoices → delivery drafts for review

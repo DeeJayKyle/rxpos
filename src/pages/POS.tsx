@@ -600,15 +600,10 @@ export default function POS({ mode = 'retail' }) {
   // ---- 1.42 (review item 3): one till on every device, the Standard layout fitting itself to the screen. The Classic and
   // Advanced layouts are retired so staff moving between tills see the same screen; the only choice left is the
   // size, Comfortable or Compact (This device's density setting, data-density on <html>) ----
-  const layout = 'standard';
   const useAdvancedLayout = false;
   const [compact, setCompact] = useState(() => !!deviceSettings().compactTables);
   useEffect(() => onDevice((d: any) => setCompact(!!d.compactTables)), []);
   const resizable = !narrow && !useAdvancedLayout; // the panels are sized by dragging in Classic and Standard
-  // the theme (Premium UI changes it without reloading): watched so the key tag follows it at once
-  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || '');
-  useEffect(() => { const o = new MutationObserver(() => setPalette(document.documentElement.dataset.palette || '')); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette'] }); return () => o.disconnect(); }, []);
-  const premium = palette === 'navy-teal'; // Premium UI: the dark RxPOS Navy Teal
   const [omni, setOmni] = useState(false);
   // a line that was just added or changed pulses briefly
   const [pulse, setPulse] = useState<any>({});
@@ -988,9 +983,9 @@ export default function POS({ mode = 'retail' }) {
   // the Flutter app. Midnight Pro used to charge with F5, so a cashier moving between devices could charge by accident.
   return (
     <>
-    <div ref={posRef} className={'pos lay-' + (layout === 'standard' ? 'std' : layout === 'advanced' ? 'adv' : 'classic') + (resizable && sized.w ? ' sized' : '')} style={resizable && sized.w ? { '--pos-sale-w': sized.w + 'px' } : undefined}>
+    <div ref={posRef} className={'pos lay-std' + (resizable && sized.w ? ' sized' : '')} style={resizable && sized.w ? { '--pos-sale-w': sized.w + 'px' } : undefined}>
       {/* wide screens only (CSS): client & loyalty */}
-      {layout !== 'classic' && (
+      {(
       <aside className="pos-side" aria-label="Client">
         {capture !== 'off' && (
           <div className="card pos-client accent-teal">
@@ -1262,7 +1257,7 @@ export default function POS({ mode = 'retail' }) {
           {resizable && <div className="pay-handle" role="separator" aria-orientation="horizontal" aria-label="Drag to make the payment area taller or shorter (double-click: standard size)" title="Drag to size the payment area · double-click: standard size" onPointerDown={dragTo('h')} onDoubleClick={() => resetSize('h')} />}
           <div className="row between gap"><span className="muted">Subtotal <b className="num">{fmt(subtotal)}</b></span>
             <span className="row gap"><span className="muted">Discount</span><MoneyInput inputRef={discRef} aria-label="Discount" className="small-input" value={discount} onChange={(v: any) => setDiscount(v)} disabled={!can('pos.discount')} title={can('pos.discount') ? undefined : 'Giving discounts needs the "Give discounts" permission'} /></span></div>
-          {layout !== 'classic' && disc > 0 && <div className="row between promo-row"><span className="muted">Promos / member discount</span><span className="num">− {fmt(disc)}</span></div>}
+          {disc > 0 && <div className="row between promo-row"><span className="muted">Promos / member discount</span><span className="num">− {fmt(disc)}</span></div>}
           {/* 2026-11-29: loyalty points and vouchers (src/loyalty.ts) */}
           {rew.points > 0 && <div className="row between reward-row"><span className="muted">Loyalty points ({rew.points.toLocaleString()}) <button type="button" className="link-btn" onClick={() => setUsePts(0)} aria-label="Remove the points">remove</button></span><span className="num">− {fmt(rew.pointsValue)}</span></div>}
           {voucher && <div className="row between reward-row"><span className="muted">Voucher {voucher.code} <button type="button" className="link-btn" onClick={() => setVoucher(null)} aria-label="Remove the voucher">remove</button></span><span className="num">− {fmt(rew.voucherValue)}</span></div>}
@@ -1274,7 +1269,7 @@ export default function POS({ mode = 'retail' }) {
             </div>
           )}
           {tax > 0 && <div className="row between" title={vat.breakdown.map((r) => `${breakdownLabel(r)}: ${fmt(r.net)}${r.tax ? ' → VAT ' + fmt(r.tax) : ''}`).join('\n')}><span className="muted">VAT ({db.settings.taxRate}% on {fmt(vat.breakdown.find((r) => r.category === 'standard')?.net || 0)})</span><span className="num">{fmt(tax)}</span></div>}
-          <div className="row between grand"><span>Total{layout !== 'classic' && <small className="grand-sub">Net balance due</small>}</span><span className="num bump" key={total}>{fmt(total)}</span></div>
+          <div className="row between grand"><span>Total{<small className="grand-sub">Net balance due</small>}</span><span className="num bump" key={total}>{fmt(total)}</span></div>
           {schemes.length > 0 && (
             <div className="row gap insure-row">
               <label className="field grow"><span>Insurance</span>
@@ -1324,7 +1319,7 @@ export default function POS({ mode = 'retail' }) {
           <button className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
           <button className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
           {methods.length > 1 && <button type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
-          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={checkout} disabled={!cart.length} title="F9"><span>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}{!touch && (layout !== 'classic' || premium) && <small className="kbd-sub">[F9]</small>}</span></button>
+          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={checkout} disabled={!cart.length} title="F9"><span>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
         </div>
         </div>
       </section>
