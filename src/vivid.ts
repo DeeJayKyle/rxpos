@@ -21,7 +21,8 @@ export const LEVELS = [
   { id: 'vivid', name: 'Vivid', hint: 'Solid colour tiles and buttons' },
 ];
 const KEY = 'rxpos-colour';
-export const savedLevel = () => { try { return localStorage.getItem(KEY) === 'vivid' ? 'vivid' : 'calm'; } catch { return 'calm'; } };
+// 1.42 (review item 7): Vivid is retired; every device is Calm (a saved Vivid is forgotten)
+export const savedLevel = () => { try { localStorage.removeItem(KEY); } catch { /* storage blocked */ } return 'calm'; };
 export const saveLevel = (id: string) => { try { id === 'vivid' ? localStorage.setItem(KEY, 'vivid') : localStorage.removeItem(KEY); } catch { /* storage blocked */ } };
 
 /** Apply the colour level: a data attribute on <html> plus the palette as CSS variables (styles.css does the rest) */

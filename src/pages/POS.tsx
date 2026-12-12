@@ -48,7 +48,6 @@ import { showDate, showDateTime } from '../showdate.ts';
 const LOYAL_VISITS = 5;
 const NO_PACKS: any[] = [];
 // the till's layouts (each device keeps its own choice)
-const POS_LAYOUTS: any[] = [['classic', 'Classic'], ['standard', 'Standard'], ['advanced', 'Advanced UI']];
 
 // "/" in the till's search box: the command bar's commands (runCommand), with what each one does
 const TILL_SLASH = [['pay', 'Charge this sale'], ['hold', 'Put this sale on hold'], ['disc 10', 'Discount the sale by 10%'], ['disc 2 10', 'Line 2: 10% off'],
@@ -598,17 +597,18 @@ export default function POS({ mode = 'retail' }) {
   const focusDiscount = () => { const i = discRef.current; if (i) { i.focus(); i.select(); } };
   const printLast = () => (lastSale ? setDone({ ...lastSale, reprint: true }) : toast('No sale at this branch yet', 'warn'));
   const pickCustomer = (id: any) => { setCustomerId(id); setCustQ(''); focusSearch(); };
-  // ---- the till's layout, chosen per device (This device / the till's Layout box): classic (as it always was),
-  // standard (client strip over the medicines on wide screens) or advanced (three columns, Ctrl+K commands) ----
-  const [layout, setLayoutState] = useState(() => (POS_LAYOUTS.some(([k]) => k === deviceSettings().posLayout) ? deviceSettings().posLayout : 'standard'));
-  useEffect(() => onDevice((d: any) => setLayoutState(POS_LAYOUTS.some(([k]) => k === d.posLayout) ? d.posLayout : 'standard')), []);
-  const useAdvancedLayout = layout === 'advanced';
+  // ---- 1.42 (review item 3): one till on every device, the Standard layout fitting itself to the screen. The Classic and
+  // Advanced layouts are retired so staff moving between tills see the same screen; the only choice left is the
+  // size, Comfortable or Compact (This device's density setting, data-density on <html>) ----
+  const layout = 'standard';
+  const useAdvancedLayout = false;
+  const [compact, setCompact] = useState(() => !!deviceSettings().compactTables);
+  useEffect(() => onDevice((d: any) => setCompact(!!d.compactTables)), []);
   const resizable = !narrow && !useAdvancedLayout; // the panels are sized by dragging in Classic and Standard
   // the theme (Premium UI changes it without reloading): watched so the key tag follows it at once
   const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || '');
   useEffect(() => { const o = new MutationObserver(() => setPalette(document.documentElement.dataset.palette || '')); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette'] }); return () => o.disconnect(); }, []);
   const premium = palette === 'navy-teal'; // Premium UI: the dark RxPOS Navy Teal
-  const setLayout = (k: any) => { setDevice({ posLayout: k }); setLayoutState(k); };
   const [omni, setOmni] = useState(false);
   // a line that was just added or changed pulses briefly
   const [pulse, setPulse] = useState<any>({});
@@ -986,17 +986,6 @@ export default function POS({ mode = 'retail' }) {
   });
   // F9 (or Ctrl+Enter) is the only charge key, on every theme: F5 always means "sync now" (src/refresh.tsx), as in
   // the Flutter app. Midnight Pro used to charge with F5, so a cashier moving between devices could charge by accident.
-  // Advanced: Ctrl+K / Cmd+K opens the till's command bar (instead of the app-wide search, which stays one click away)
-  useEffect(() => {
-    if (!useAdvancedLayout) return undefined;
-    const onK = (e: any) => {
-      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || document.querySelector<any>('.modal-bg')) return;
-      e.preventDefault(); e.stopImmediatePropagation(); setOmni(true);
-    };
-    window.addEventListener('keydown', onK, true);
-    return () => window.removeEventListener('keydown', onK, true);
-  }, [useAdvancedLayout]);
-
   return (
     <>
     <div ref={posRef} className={'pos lay-' + (layout === 'standard' ? 'std' : layout === 'advanced' ? 'adv' : 'classic') + (resizable && sized.w ? ' sized' : '')} style={resizable && sized.w ? { '--pos-sale-w': sized.w + 'px' } : undefined}>
@@ -1043,15 +1032,16 @@ export default function POS({ mode = 'retail' }) {
             <div className={'till-menu' + (training ? ' training' : '')} ref={tillMenuRef}>
               <button type="button" className="icon-btn till-menu-btn" aria-haspopup="menu" aria-expanded={tillMenu} title="Till options" aria-label="Till options" onClick={() => setTillMenu((o) => !o)}><Settings2 size={19} />{training && <span className="dot" aria-hidden="true" />}</button>
               <div className="till-drop" role="menu" hidden={!tillMenu}>
-              <label className="pos-layout" title="How the till is laid out on this device (wide screens)">
+              <label className="pos-layout" title="How much fits on the screen on this device: also This device → Compact">
                 <LayoutGrid size={15} aria-hidden="true" />
-                <select value={layout} onChange={(e) => setLayout(e.target.value)} aria-label="Till layout">
-                  {POS_LAYOUTS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                <select value={compact ? 'compact' : 'comfortable'} onChange={(e) => setDevice({ compactTables: e.target.value === 'compact' })} aria-label="Till size">
+                  <option value="comfortable">Comfortable</option>
+                  <option value="compact">Compact</option>
                 </select>
               </label>
               <button type="button" className="icon-btn pos-display-btn" title="Customer display: a second window or screen facing the client" aria-label="Customer display" onClick={openDisplay}><Monitor size={18} /></button>
               <button type="button" className={'pos-training' + (training ? ' on' : '')} aria-pressed={training} title="Practise on the till: nothing is saved" onClick={() => { setTraining((t) => !t); setTimeout(focusSearch, 0); }}><GraduationCap size={15} aria-hidden="true" />Training</button>
-              {useAdvancedLayout && <button className="icon-btn" title="Command bar (Ctrl+K)" aria-label="Command bar" onClick={() => setOmni(true)}><Command size={18} /></button>}
+              <button className="icon-btn" title="Command bar: type +qty, void, disc or a medicine" aria-label="Command bar" onClick={() => setOmni(true)}><Command size={18} /></button>
               <button className="icon-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setHelp(true)}><Keyboard size={19} /></button>
               </div>
             </div>
