@@ -11,6 +11,7 @@
  "unit-pay-callbacks.mjs":2,
  "unit-uptime-sync.mjs":0,
  "unit-daily-stock.mjs":0,
+ "unit-delivery-stock.mjs":0,
  "unit-refund-day.mjs":0,
  "unit-landing.mjs":0,
  "unit-roles-review.mjs":0,

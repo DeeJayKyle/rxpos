@@ -1,0 +1,47 @@
+// A delivery whose stock never went in (src/deliverystock.ts), fictional pharmacy: the lines with no Purchase stock
+// line are found, a line edited down or two lines of one medicine are judged on their total, other deliveries' and
+// other branches' stock lines don't count, imported deliveries are skipped, and the stock is dated on the delivery's day.
+import assert from 'node:assert/strict';
+import { missingStock, missingValue, restoreTime, deliveryRefs } from '../src/deliverystock.ts';
+let passed = 0;
+const ok = (name, fn) => { fn(); passed++; console.log('PASS ', name); };
+
+const grn = { id: 'g1', number: 'GRN-T-1', invoice: '', branchId: 'main', date: '2026-12-11', items: [
+  { productId: 'p1', name: 'Sample Tabs', qty: 100, cost: 110, batch: 'A1', expiry: '2029-04-30' },
+  { productId: 'p2', name: 'Sample Gel', qty: 5, cost: 2600, batch: 'G1', expiry: '2029-03-30' },
+] };
+const mv = (productId, qty, type, ref, branchId = 'main') => ({ productId, qty, type, ref, branchId });
+
+ok('a delivery with none of its stock lines: every line is missing, at its costs', () => {
+  const m = missingStock(grn, [mv('p1', -4, 'Sale', 'R1')]);
+  assert.deepEqual(m.map((l) => [l.productId, l.qty, l.cost, l.batch, l.expiry, l.n]), [['p1', 100, 110, 'A1', '2029-04-30', 0], ['p2', 5, 2600, 'G1', '2029-03-30', 1]]);
+  assert.equal(missingValue(m), 24000);
+});
+ok('a received delivery has nothing missing (the ref is the invoice, or the GRN without one)', () => {
+  assert.deepEqual(missingStock(grn, [mv('p1', 100, 'Purchase', 'GRN-T-1'), mv('p2', 5, 'Purchase', 'GRN-T-1')]), []);
+  const inv = { ...grn, invoice: '4863' };
+  assert.deepEqual(missingStock(inv, [mv('p1', 100, 'Purchase', '4863'), mv('p2', 5, 'Purchase', 'GRN-T-1')]), []);
+  assert.deepEqual([...deliveryRefs(inv)], ['4863', 'GRN-T-1']);
+});
+ok('an edit counts: a line edited down (and its record saying so) is whole', () => {
+  const edited = { ...grn, items: [{ ...grn.items[0], qty: 80 }, grn.items[1]] };
+  assert.deepEqual(missingStock(edited, [mv('p1', 100, 'Purchase', 'GRN-T-1'), mv('p1', -20, 'Purchase edit', 'GRN-T-1'), mv('p2', 5, 'Purchase', 'GRN-T-1')]), []);
+});
+ok('only part of a line in: the rest is missing; two lines of one medicine share what is in', () => {
+  assert.deepEqual(missingStock(grn, [mv('p1', 60, 'Purchase', 'GRN-T-1'), mv('p2', 5, 'Purchase', 'GRN-T-1')]).map((l) => [l.productId, l.qty]), [['p1', 40]]);
+  const two = { ...grn, items: [grn.items[0], { ...grn.items[0], batch: 'A2', qty: 50 }] };
+  assert.deepEqual(missingStock(two, [mv('p1', 120, 'Purchase', 'GRN-T-1')]).map((l) => [l.batch, l.qty]), [['A2', 30]]);
+});
+ok("another delivery's or another branch's stock lines don't count", () => {
+  assert.equal(missingStock(grn, [mv('p1', 100, 'Purchase', 'GRN-T-2'), mv('p2', 5, 'Purchase', 'GRN-T-1', 'b2')]).length, 2);
+});
+ok('imported deliveries and empty lines are skipped', () => {
+  assert.deepEqual(missingStock({ ...grn, imported: true }, []), []);
+  assert.deepEqual(missingStock({ ...grn, items: [{ productId: 'p1', qty: 0 }, { name: 'no medicine', qty: 3 }] }, []), []);
+});
+ok("the stock is dated on the delivery's day: noon in Uganda for an earlier day, now for today's", () => {
+  assert.equal(restoreTime('2026-12-11', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-11T09:00:00.000Z');
+  assert.equal(restoreTime('2026-12-12', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-12T15:00:00.000Z');
+  assert.equal(restoreTime('', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-12T15:00:00.000Z');
+});
+console.log(`\n${passed} passed`);

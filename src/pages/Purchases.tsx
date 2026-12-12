@@ -33,6 +33,7 @@ import { deliveryReview, packCostSlips, guessPackSize, farFrom } from '../delive
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
+import { missingStock, missingValue, restoreTime } from '../deliverystock.ts';
 
 const NEW = '__new__'; // a line for a medicine that is not in the list yet
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Creams', 'Ointments', 'Drops', 'Sachets', 'Devices', 'Surgicals', 'Others'];
@@ -842,6 +843,8 @@ export default function Purchases() {
   const sorted = useSort(rows, { date: (p: any) => p.date + (p.number || ''), number: (p: any) => p.number || '', supplier: (p: any) => p.supplierName || '', invoice: (p: any) => p.invoice || '', total: (p: any) => p.total, by: (p: any) => p.receivedBy || '', pay: (p: any) => payType(p), items: (p: any) => p.items.length, notes: (p: any) => p.notes || '', unpaid: (p: any) => Math.max(0, (p.total || 0) - (p.paid ?? p.total)) }, 'date', -1, 'purchases');
   // UI batch 3: 100 rows then more (C7), columns (C2), arrow keys / Enter (C6)
   const page = useLoadMore(sorted.rows, { resetKey: [q, pf.from, pf.to, pf.supplier, sorted.by, sorted.dir].join('|') });
+  // deliveries whose stock never went in (src/deliverystock.ts), flagged on their row
+  const short = useMemo(() => new Set<any>(db.purchases.filter((p: any) => missingStock(p, db.movements).length).map((p: any) => p.id)), [db.purchases, db.movements]);
   const histRef = useRef<any>(null);
   const searchRef = useRef<any>(null);
   const lc = useListControls({ rows: page.rows, onOpen: (p: any) => setView(p), onEdit: can('purchases.edit') ? (p: any) => !p.imported && setEditing(p) : null, searchRef, onClearSearch: () => setQ(''), enabled: tab === 'history' });
@@ -872,7 +875,7 @@ export default function Purchases() {
             invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th /></tr></thead>
           <tbody>
             {page.rows.map((p: any, i: any) => { const c: Record<string, any> = {
-              date: <td key="date">{p.date}</td>, number: <td key="number">{p.number}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
+              date: <td key="date">{p.date}</td>, number: <td key="number">{p.number}{short.has(p.id) && <span className="badge danger" title="Some of this delivery's stock never went in. Open it to put the stock back." style={{ marginLeft: 6 }}><AlertTriangle size={12} />No stock</span>}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
               notes: <td key="notes" className="muted notes-cell" title={p.notes || undefined}>{p.notes || '—'}</td>,
               total: <td key="total" className="num"><strong>{fmt(p.total)}</strong></td>, unpaid: <td key="unpaid" className="num">{p.total - (p.paid ?? p.total) > 0 ? <span className="text-warn">{fmt(p.total - p.paid)}</span> : '—'}</td>,
             }; return (
@@ -895,12 +898,62 @@ export default function Purchases() {
           <WhoChanged keyText={view.number} />
           <p className="muted">{view.supplierName} · invoice {view.invoice || '—'} · {view.date} · {payType(view)}</p>
           {view.notes && <p><strong>Notes:</strong> {view.notes}</p>}
+          <MissingStock purchase={view} />
           <table>
             <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Total</th></tr></thead>
             <tbody>{view.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{i.expiry}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.cost)}</td><td className="num">{fmt(i.qty * i.cost)}</td></tr>)}</tbody>
           </table>
         </Modal>
       )}
+    </div>
+  );
+}
+
+/**
+ * A delivery whose stock never went in (src/deliverystock.ts, Pharmcare 11 Dec 2026): says which lines, and puts their
+ * stock in as receiving would have (their batch, a Purchase stock line on the delivery's day, the medicine's cost when
+ * this is its latest delivery), only after the person has seen the lines and said yes. Shown in View and in Edit.
+ */
+function MissingStock({ purchase, onDone }: { purchase: any; onDone?: () => void }) {
+  const { db, fmt, update, user, can } = useStore();
+  const cur = db.purchases.find((x: any) => x.id === purchase.id) || purchase;
+  const lines = missingStock(cur, db.movements);
+  if (!lines.length) return null;
+  const allowed = can('stock.receive') || can('purchases.edit');
+  const putBack = async () => {
+    if (!(await ask({ title: `Put back the stock of ${cur.number}?`, message: `${lines.length} line${lines.length === 1 ? '' : 's'} of this delivery never added their stock. They go in now, dated ${cur.date}, worth ${fmt(missingValue(lines))} at the delivery's costs:`,
+      effects: lines.map((l: any) => `${l.name}: ${l.qty} × ${fmt(l.cost)}, batch ${l.batch || '—'}, expiry ${l.expiry || '—'}`), confirmText: 'Yes, put the stock back', cancelText: 'Not now' }))) return;
+    const at = restoreTime(cur.date, now(), today());
+    const br = cur.branchId || MAIN_BRANCH;
+    try { await update((d: any) => {
+      const p = d.purchases.find((x: any) => x.id === cur.id);
+      if (!p) throw new Error('The delivery is no longer there.');
+      const todo = missingStock(p, d.movements); // as it is now (another device may have put it back already)
+      if (!todo.length) return;
+      const items = [...p.items];
+      const costFixes: string[] = [];
+      for (const l of todo) {
+        const b = addBatch(d, { productId: l.productId, batch: l.batch, expiry: l.expiry, cost: l.cost });
+        if (l.cost > 0 && Number(b.cost) !== l.cost) put(d, 'batches', { ...b, cost: l.cost });
+        put(d, 'movements', { id: uid(), productId: l.productId, qty: l.qty, type: 'Purchase', ref: p.invoice || p.number, note: 'stock put back', user: user.name, batchId: b.id, branchId: br, date: at });
+        items[l.n] = { ...items[l.n], batchId: b.id };
+        // the latest bought cost (the owner's rule, 4 Dec 2026), as receiving sets it: only when no later delivery has the medicine
+        const m = d.products.find((x: any) => x.id === l.productId);
+        const later = d.purchases.some((x: any) => x.id !== p.id && String(x.date) > String(p.date) && (x.items || []).some((it: any) => it.productId === l.productId));
+        if (m && l.cost > 0 && !later && Math.abs((Number(m.cost) || 0) - l.cost) > 1e-9) { put(d, 'products', { ...m, cost: l.cost }); costFixes.push(`${m.name}: ${fmt(m.cost || 0)} → ${fmt(l.cost)}`); }
+      }
+      put(d, 'purchases', { ...p, items });
+      if (costFixes.length) audit(d, user, 'Cost changed', `${costFixes.join('; ')} (stock of ${p.number} put back)`.slice(0, 1000), br);
+      audit(d, user, 'Stock put back', `${p.number} from ${p.supplierName}: ${todo.length} line${todo.length === 1 ? '' : 's'}, ${fmt(missingValue(todo))}, dated ${p.date} (its stock had never gone in)`, br);
+    }); } catch (err: any) { return toast(`The stock of ${cur.number} was NOT put back: ${err.message}`, 'error'); }
+    toast(`The stock of ${cur.number} is in`);
+    onDone?.();
+  };
+  return (
+    <div className="notice warn-notice row gap wrap" role="alert">
+      <AlertTriangle size={16} />
+      <span><strong>{lines.length} line{lines.length === 1 ? '' : 's'} of this delivery never added their stock</strong> ({fmt(missingValue(lines))} at its costs), so {lines.length === 1 ? 'it is' : 'they are'} not in stock, Inventory value or the daily stock sheet.{!allowed && ' Someone who may receive stock can put it back.'}</span>
+      {allowed && <button type="button" className="btn sm primary" onClick={putBack}>Put the stock back</button>}
     </div>
   );
 }
@@ -1027,6 +1080,7 @@ function PurchaseEditor({ purchase, onClose }: any) {
   };
   return (
     <Modal title={`Edit purchase ${purchase.number}`} onClose={onClose} wide>
+      <MissingStock purchase={purchase} onDone={onClose} />
       <form onSubmit={save} className="stack">
         <div className="form-grid">
           <label className="field"><span>Supplier</span><select value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}><option value="">—</option>{[...db.suppliers].sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>

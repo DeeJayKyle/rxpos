@@ -20,6 +20,7 @@ const SUITES = [
   ['Android Back, the Android project, small phones (unit)', 'unit-android-back.mjs', []],
   ['plans, statements, the evening SMS and Get help (unit)', 'unit-plans-statements.mjs', []],
   ['daily stock figures (unit)', 'unit-daily-stock.mjs', []],
+  ['delivery stock that never went in (unit)', 'unit-delivery-stock.mjs', []],
   ['refunds counted on the refund day in cloud reports (unit)', 'unit-refund-day.mjs', []],
   ['role-based landing and bottom bar (unit)', 'unit-landing.mjs', []],
   ['roles review: new switches, saved roles, approvers, cost and price changes (unit)', 'unit-roles-review.mjs', []],
