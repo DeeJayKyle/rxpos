@@ -44,4 +44,4 @@ ok("the stock is dated on the delivery's day: noon in Uganda for an earlier day,
   assert.equal(restoreTime('2026-12-12', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-12T15:00:00.000Z');
   assert.equal(restoreTime('', '2026-12-12T15:00:00.000Z', '2026-12-12'), '2026-12-12T15:00:00.000Z');
 });
-console.log(`\n${passed} passed`);
+console.log(`\n${passed} passed, 0 failed`);
