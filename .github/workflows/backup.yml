@@ -7,14 +7,19 @@ name: Nightly cloud backup
 # success heartbeat the cloud watchdog checks is recorded only after the backup is actually saved.
 # Needs repository secrets BACKUP_KEY (the Worker's backup-only key; OWNER_KEY still works until it is set) and
 # BACKUP_PASSPHRASE. Restore with tools/restore.mjs (see MAINTENANCE.md).
+# 1.42: the cloud starts this run itself at 22:40 UTC (worker/backupstart.ts), because GitHub queued the schedule below by
+# 3 to 19 hours (Nov–Dec 2026). The schedule stays as the fallback and skips itself when that run already happened.
+# The 30-day Actions copy is kept only when the R2 copy failed: anyone signed in to GitHub can download an Actions copy
+# of a public repository, and R2 is private.
 on:
   schedule:
-    # not on the hour: GitHub queues top-of-the-hour schedules behind everyone else's (they ran ~3 hours late)
+    # not on the hour: GitHub queues top-of-the-hour schedules behind everyone else's
     - cron: '41 22 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   backup:
@@ -23,11 +28,23 @@ jobs:
     env:
       RXPOS_API: https://api.rxposug.com
     steps:
+      - name: Skip when the cloud already started tonight's backup
+        id: done
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '-20 hours' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh api "repos/${{ github.repository }}/actions/workflows/backup.yml/runs?event=workflow_dispatch&status=success&created=%3E%3D$since" --jq '.total_count' || echo 0)
+          if [ "${n:-0}" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Tonight's backup already ran (started by the cloud): nothing to do."; fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        if: steps.done.outputs.skip != 'true'
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        if: steps.done.outputs.skip != 'true'
         with:
           node-version: 22
       - name: Download and encrypt
+        if: steps.done.outputs.skip != 'true'
         env:
           # 2026-11 audit: the backup-only key when it is set; the master key only until then
           BACKUP_KEY: ${{ secrets.BACKUP_KEY || secrets.OWNER_KEY }}
@@ -39,6 +56,7 @@ jobs:
       # R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY. The .rxbak is already encrypted, so R2 only ever holds ciphertext.
       - name: Copy the backup off-site to Cloudflare R2 (when configured)
         id: r2
+        if: steps.done.outputs.skip != 'true'
         continue-on-error: true
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -56,6 +74,7 @@ jobs:
           echo "Backup copied off-site to R2 bucket $R2_BUCKET (prefix rxpos/)."
       - name: Keep a 30-day copy on this run
         id: artifact
+        if: steps.done.outputs.skip != 'true' && steps.r2.outcome != 'success'
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -64,13 +83,14 @@ jobs:
           retention-days: 30
           if-no-files-found: error
       - name: Record success, or fail if the backup was saved nowhere
+        if: steps.done.outputs.skip != 'true'
         env:
           BACKUP_KEY: ${{ secrets.BACKUP_KEY || secrets.OWNER_KEY }}
           R2: ${{ steps.r2.outcome }}
           ARTIFACT: ${{ steps.artifact.outcome }}
         run: |
           echo "Off-site (R2): $R2 · Actions artifact: $ARTIFACT"
-          [ "$ARTIFACT" = success ] || echo "::warning::The 30-day Actions copy was not saved (often the GitHub artifact storage quota)."
+          [ "$R2" = success ] || [ "$ARTIFACT" != success ] || echo "::warning::The R2 copy failed, so tonight's backup is kept only as the 30-day Actions copy."
           if [ "$R2" != success ] && [ "$ARTIFACT" != success ]; then
             echo "::error::The backup was made but could not be stored anywhere. Nothing from tonight is saved."
             exit 1

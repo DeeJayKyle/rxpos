@@ -13,6 +13,11 @@ const t = await owner('/tenants', { name: 'Restore Pharmacy', admin: { name: 'Al
 const tid = t.tenant.id, slug = t.tenant.slug;
 const alTok = (await api('/api/login', { email: 'al@test.rx', password: 'al-pass-1234', tenant: slug })).token;
 
+// 1.42: a second pharmacy, so a restore of the first can be seen to leave it alone
+const t2 = await owner('/tenants', { name: 'Other Pharmacy', admin: { name: 'Bo Admin', email: 'bo@test.rx', password: 'bo-pass-1234' } });
+const boTok = (await api('/api/login', { email: 'bo@test.rx', password: 'bo-pass-1234', tenant: t2.tenant.slug })).token;
+const otherEpoch0 = (await sync(boTok, 'devO', 0, [{ t: 'customers', id: 'o1', at: now(), rec: { id: 'o1', name: 'Other' } }])).epoch;
+
 // push two records so the max sequence is well above 1
 let r = await sync(alTok, 'devA', 0, [{ t: 'customers', id: 'c1', at: now(), rec: { id: 'c1', name: 'One' } }]);
 r = await sync(alTok, 'devA', r.cursor, [{ t: 'customers', id: 'c2', at: now(), rec: { id: 'c2', name: 'Two' } }]);
@@ -38,6 +43,19 @@ check('1.4 the epoch changes after a restore', r.epoch !== undefined && r.epoch 
 r = await sync(alTok, 'devB-reset', 0, []);
 check('1.4 re-pulling from the start returns the restored row', (r.changes || []).some((c) => c.id === 'old'));
 
+// 1.42: only the restored pharmacy's epoch changes; another pharmacy's devices don't download everything again
+const other = await sync(boTok, 'devO', 0, []);
+check('1.42 a restore of one pharmacy leaves another pharmacy\'s epoch alone', other.epoch === otherEpoch0, JSON.stringify({ before: otherEpoch0, after: other.epoch }));
+
+// 1.42: an epoch marker in a restored owner settings file is not written back (it would make devices re-pull for nothing)
+const epochNow = (await sync(alTok, 'devB-reset', 0, [])).epoch;
+const cfg = await api('/api/owner/restore', { confirm: 'RESTORE', part: 'ownerConfig', rows: [{ k: 'epoch:' + tid, v: '1' }, { k: 'epoch', v: '1' }] }, ownerKey);
+check('1.42 the owner settings restore is accepted', cfg.ok === true, JSON.stringify(cfg));
+const after = await sync(alTok, 'devB-reset', 0, []);
+const after2 = await sync(boTok, 'devO', 0, []);
+check('1.42 restored epoch markers are skipped', after.epoch === epochNow && after2.epoch === otherEpoch0, JSON.stringify({ epochNow, after: after.epoch, other: after2.epoch }));
+
+await owner('/tenants/' + t2.tenant.id + '/delete', { confirm: t2.tenant.slug });
 await owner('/tenants/' + tid + '/delete', { confirm: slug });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

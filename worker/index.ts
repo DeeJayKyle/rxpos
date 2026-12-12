@@ -19,7 +19,8 @@
 import CATALOG from '../src/data/catalog.json' with { type: 'json' };
 import { withDatabase } from './database.ts';
 import { isOwner, ownerAuthRoutes, ownerAccount, verifyGoogle, getConfig, ownerMainLogin, ownerMainFail } from './owner-auth.ts';
-import { backup, restore } from './backup.ts';
+import { backup, restore, EPOCH_SQL, epochKey } from './backup.ts';
+import { inBackupWindow, startBackup } from './backupstart.ts';
 import { scrubText, scrubPage } from './crashscrub.ts';
 import { uptimeCheck } from './uptime.ts';
 import { watchdog } from './watchdog.ts';
@@ -813,8 +814,8 @@ async function resetWithGoogle(env: any, body: any) {
 // ---------- sync ----------
 /** One record as a sync change, built by hand so stored JSON is not parsed and re-serialised (keeps CPU low) */
 const itemJson = (r: any) => `{"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"deleted":${r.deleted ? 'true' : 'false'},"rec":${stripUserSecrets(r.t, r.rec)}}`;
-/** The pharmacy database's epoch (changes on a restore) */
-const epochOf = async (db: any) => (await db.prepare("SELECT v FROM owner_config WHERE k = 'epoch'").first())?.v || '0';
+/** A pharmacy's restore epoch (changes when its data is restored): its own marker, else the whole cloud's (worker/backup.ts) */
+const epochOf = async (db: any, tenant: any) => (await db.prepare(EPOCH_SQL).bind(epochKey(tenant)).first())?.v || '0';
 /** What a person's role may see in a full download (as in sync): worker/policy.ts READ_GROUPS */
 const viewOf = (env: any) => async (who: any, deviceId: any) => {
   const v = await deviceView(env, who, deviceId, await viewFor(env, who));
@@ -1251,7 +1252,7 @@ async function sync(env: any, body: any, who: any, ctx: any) {
     db.prepare(`SELECT t, id, rec, deleted, at, seq FROM records WHERE tenant = ?1 AND seq > ?2 AND (?5 = 1 OR origin IS NOT ?3)${phase === 'core' ? ` AND NOT (${HISTORY_SQL})` : phase === 'history' ? ` AND (${HISTORY_SQL})` : ''} ORDER BY seq LIMIT ?4`)
       .bind(tenant, Number(since) || 0, deviceId, limit + 1, all === true ? 1 : 0, ...(phase ? [cutoff] : [])),
     db.prepare('SELECT MAX(seq) m FROM records WHERE tenant = ?1').bind(tenant),
-    db.prepare("SELECT v FROM owner_config WHERE k = 'epoch'"), // 1.4 database epoch (changes on a restore)
+    db.prepare(EPOCH_SQL).bind(epochKey(tenant)), // 1.4 restore epoch (1.42: this pharmacy's own, changes only when it is restored)
   ], 'read');
   const results = pageRes.results || [];
   const maxSeq = maxRes.results?.[0]?.m;
@@ -2191,6 +2192,8 @@ export default {
       const at = new Date(event.scheduledTime || Date.now());
       // 18:10–19:55 UTC: the evening emails a pharmacy has not had yet (a run cut short, a refused email; worker/nightly.ts)
       if (inCatchUp(at)) ctx.waitUntil(eveningEmails(env, event));
+      // 22:40–22:59 UTC: start tonight's backup on time instead of waiting for GitHub's queued schedule (worker/backupstart.ts)
+      if (inBackupWindow(at)) ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return startBackup(env, e.DB, { now: at }); })().then((r) => console.log('backup start', JSON.stringify(r))).catch((e) => console.log('backup start failed', e.message)));
       if (at.getUTCHours() === 4 && at.getUTCMinutes() < 5) ctx.waitUntil(morningLowStock(withDatabase(env)).then((r) => console.log('morning lists', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('morning lists failed', e.message)));
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
       ctx.waitUntil(watchdog(withDatabase(env)).then((r) => console.log('watchdog', JSON.stringify(r))).catch((e) => console.log('watchdog failed', e.message)));
