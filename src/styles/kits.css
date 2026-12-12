@@ -2,7 +2,7 @@
    kit), its icon, a KIT badge, what it holds, and its warning. Tints are mixed into the theme's surface so text keeps
    the theme's colour in every theme; white is only used on the full kit colour (700-level, checked in unit-kits). */
 .kit-icon { display: inline-grid; place-items: center; width: 1.9em; height: 1.9em; border-radius: 999px; background: var(--kit); color: #fff; flex: none; }
-.kit-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--kit, #be185d); color: #fff; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; vertical-align: middle; }
+.kit-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--kit, #be185d); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .08em; vertical-align: middle; }
 
 .product.kit-tile {
   background: color-mix(in srgb, var(--kit) 9%, var(--surface));
@@ -20,7 +20,7 @@
 
 .cart-line.kit-line { background: color-mix(in srgb, var(--kit) 7%, var(--surface)); border-left: 4px solid var(--kit); padding-left: 8px; border-radius: 8px; margin: 3px 0; }
 .kit-line-icon { margin-right: 6px; vertical-align: middle; font-size: 12px; }
-.kit-parts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 4px; font-size: 12px; }
+.kit-parts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 4px; font-size: 14px; }
 .kit-part { padding: 1px 7px; border-radius: 6px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--kit) 30%, var(--border)); }
 .kit-part.swapped { border-style: dashed; border-color: var(--warn, #c2410c); }
 .kit-part.service { font-style: italic; }

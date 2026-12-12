@@ -170,6 +170,7 @@ const SUITES = [
   ['append-only tables', 'v29-immutable.mjs', []],
   ['pay & sms gated', 'v30-paysms.mjs', []],
   ['restore epoch', 'v31-restore.mjs', []],
+  ['bigger tap targets and larger text on a phone', 'v100-touch-text.mjs', ['.output/v100']],
   ['restore drill', 'v33-restore-drill.mjs', []],
   ['receipt from settings', 'v47-receipt.mjs', ['.output/v47']],
   ['VAT per item: till, receipt, cloud record and reports', 'v96-vat.mjs', ['.output/v96']],

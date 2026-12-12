@@ -9,7 +9,7 @@
    Layout and readability only: nothing a page can do is removed.
    ========================================================================================================== */
 :root { --radius: 14px; --radius-lg: 18px; --radius-sm: 10px; --ctl: 36px; }
-body { font-size: 13.5px; line-height: 1.45; }
+body { font-size: 14px; line-height: 1.45; }
 
 /* ---- page frame ---- */
 .page { padding: 20px 24px 36px; gap: 14px; max-width: 1400px; }
@@ -23,22 +23,22 @@ h2 { font-size: 17px; letter-spacing: -.015em; }
 .card.link:hover, .stat.link:hover { box-shadow: 0 6px 20px -12px rgba(15, 23, 42, .25); }
 .card-head { margin-bottom: 10px; gap: 8px; }
 .card-head h3 { margin: 0; }
-p.muted, .card > p.small, .card > .muted.small { font-size: 12.5px; line-height: 1.5; margin: 0 0 10px; max-width: 80ch; }
+p.muted, .card > p.small, .card > .muted.small { font-size: 13px; line-height: 1.5; margin: 0 0 10px; max-width: 80ch; }
 .grid2, .grid-2 { gap: 14px; }
 
 /* ---- controls ---- */
-.btn { min-height: var(--ctl); padding: 0 14px; font-size: 13.5px; border-radius: 10px; gap: 6px; }
-.btn.sm { min-height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 8px; }
+.btn { min-height: var(--ctl); padding: 0 14px; font-size: 14px; border-radius: 10px; gap: 6px; }
+.btn.sm { min-height: 30px; padding: 0 10px; font-size: 14px; border-radius: 8px; }
 .btn.big { min-height: 42px; padding: 0 18px; }
 .icon-btn { width: 34px; height: 34px; border-radius: 9px; }
 .icon-btn.sm { width: 28px; height: 28px; }
-input, select, textarea { min-height: var(--ctl); padding: 7px 11px; font-size: 13.5px; border-radius: 10px; }
+input, select, textarea { min-height: var(--ctl); padding: 7px 11px; font-size: 14px; border-radius: 10px; }
 textarea { min-height: 72px; }
 .field { gap: 5px; }
-.field > span { font-size: 12.5px; font-weight: 600; }
+.field > span { font-size: 14px; font-weight: 600; }
 .form-grid { gap: 12px 14px; }
 .form-actions { margin-top: 14px; gap: 8px; }
-.seg button, .tab { min-height: 32px; font-size: 13px; padding: 0 12px; }
+.seg button, .tab { min-height: 32px; font-size: 14px; padding: 0 12px; }
 .tabs { padding: 3px; gap: 2px; }
 
 /* ---- top bar and sidebar ---- */
@@ -46,42 +46,42 @@ textarea { min-height: 72px; }
 .topbar .icon-btn { width: 36px; height: 36px; border-radius: 10px; }
 .search-trigger, .pill { min-height: 36px; }
 .sidebar { padding: 14px 10px 12px; width: 236px; }
-.sidebar nav a { padding: 7px 10px; font-size: 13px; gap: 10px; border-radius: 8px; }
+.sidebar nav a { padding: 7px 10px; font-size: 14px; gap: 10px; border-radius: 8px; }
 .sidebar nav a svg { width: 16px; height: 16px; }
 .nav-title { padding: 10px 10px 3px; }
 .brand { font-size: 16.5px; }
 .store-name { padding-bottom: 10px; }
-.nav-promo { padding: 12px; font-size: 12.5px; }
+.nav-promo { padding: 12px; font-size: 14px; }
 
 /* ---- figures ---- */
 .stats { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .stat { min-height: 0; padding: 14px 16px; gap: 3px; }
 .stat strong { font-size: clamp(19px, 1.8vw, 24px); }
-.stat small { font-size: 10.5px; }
-.stat > .muted.small { font-size: 12px; }
+.stat small { font-size: 13px; }
+.stat > .muted.small { font-size: 13px; }
 .stat .stat-icon { width: 34px; height: 34px; border-radius: 10px; right: 12px; top: 12px; }
 .stat .stat-icon svg { width: 17px; height: 17px; }
 .stat .stat-icon ~ small, .stat .stat-icon ~ strong { padding-right: 42px; }
 
 /* ---- tables ---- */
 th, td { padding: 9px 12px; }
-th { font-size: 10.5px; letter-spacing: .06em; height: 34px; }
-td { font-size: 13px; }
+th { font-size: 13px; letter-spacing: .06em; height: 34px; }
+td { font-size: 14px; }
 tbody tr { transition: background .12s; }
 tbody tr:hover { background: color-mix(in srgb, var(--primary) 4%, transparent); }
-td small, td .small { font-size: 11.5px; }
+td small, td .small { font-size: 13px; }
 .table-wrap { border-radius: var(--radius); }
 .card.table-wrap { padding: 0; overflow: auto; }
 .report-filters { gap: 10px; margin-bottom: 4px; }
-.report-filters label { font-size: 12px; gap: 4px; }
+.report-filters label { font-size: 13px; gap: 4px; }
 
 /* ---- tips, badges, pills ---- */
 .tip-chip { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; height: 26px; padding: 0 10px; border-radius: 99px; border: 1px dashed color-mix(in srgb, var(--primary) 40%, var(--border));
-  background: transparent; color: var(--primary-text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  background: transparent; color: var(--primary-text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .tip-chip:hover { background: var(--primary-soft); }
-.page-tip { padding: 10px 12px; font-size: 12.5px; }
+.page-tip { padding: 10px 12px; font-size: 13px; }
 .badge, .status, .status-pill { font-size: 11px; }
-.empty { padding: 28px 12px; font-size: 13px; }
+.empty { padding: 28px 12px; font-size: 14px; }
 
 /* ---- dialogs ---- */
 .modal { padding: 0 18px 18px; }
@@ -140,7 +140,7 @@ td small, td .small { font-size: 11.5px; }
   table.phone-rows tr:not(.group-head) { padding: 10px 12px; gap: 4px 12px; }
   table.phone-rows td.tick { display: none !important; }
   table.phone-rows td.row-title strong { font-size: 14px; }
-  table.phone-rows td[data-label]::before { font-size: 10px; margin-bottom: 0; }
+  table.phone-rows td[data-label]::before { font-size: 13px; margin-bottom: 0; }
   .page-head .row { gap: 6px; }
 }
 
@@ -163,8 +163,8 @@ td small, td .small { font-size: 11.5px; }
 @media (max-width: 640px) {
   /* tab strips and filter chips wrap onto a second line instead of running off the edge */
   .page > .tabs, .card > .tabs, .filter-chips { flex-wrap: wrap !important; overflow: visible !important; }
-  .page > .tabs .tab, .card > .tabs .tab, .filter-chips button { flex: 1 1 auto; min-height: 32px; padding: 0 10px; font-size: 12.5px; }
-  .seg button { padding: 0 9px; font-size: 12.5px; }
+  .page > .tabs .tab, .card > .tabs .tab, .filter-chips button { flex: 1 1 auto; min-height: 32px; padding: 0 10px; font-size: 14px; }
+  .seg button { padding: 0 9px; font-size: 14px; }
   .chart-tools .seg button { padding: 0 8px; }
   .period-chips { display: flex; width: 100%; }
   .period-chips button { flex: 1; min-width: 0; }
@@ -185,13 +185,13 @@ td small, td .small { font-size: 11.5px; }
 /* tablets: the floating bottom bar never hides the end of a page */
 @media (min-width: 641px) and (max-width: 900px) { .page { padding-bottom: 110px; } }
 /* the till keeps its dense sale lines (at least 7 in view on a 1440 × 900 screen) */
-.cart-line input, .cart-line select { min-height: 24px; padding: 2px 7px; font-size: 12.5px; }
+.cart-line input, .cart-line select { min-height: 24px; padding: 2px 7px; font-size: 14px; }
 .pos .totals input, .pos-cart .totals input { min-height: 30px; padding: 3px 10px; }
 .pos .cart-line { padding: 2px 0; }
 .cart-line .btn, .cart-line .icon-btn { min-height: 28px; }
 .cart-line .icon-btn { width: 28px; height: 28px; }
 .lay-std .pos-cart .cart-line { padding-top: 2px; padding-bottom: 2px; }
-.pos-cart .cart-line input, .pos-cart .cart-line select { min-height: 24px; height: 24px; padding: 1px 6px; font-size: 12px; } /* 24 px: the WCAG 2.2 target size */
+.pos-cart .cart-line input, .pos-cart .cart-line select { min-height: 24px; height: 24px; padding: 1px 6px; font-size: 14px; } /* 24 px: the WCAG 2.2 target size */
 .pos-cart .totals { padding-top: 10px; padding-bottom: 10px; }
 
 /* Reorder: order quantities typed by hand, and the review of orders before they are created (2026-11-15) */
@@ -221,7 +221,7 @@ label.check.small { display: inline-flex; align-items: center; gap: 6px; min-hei
 .app-dl-title { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0; }
 .app-dl-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .app-dl-choice { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; }
-.app-dl-choice strong { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.app-dl-choice strong { display: flex; align-items: center; gap: 6px; font-size: 14px; }
 .app-dl-buttons { gap: 8px; }
 .btn.app-dl { display: flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; }
 .btn.app-dl { justify-content: flex-start; text-align: left; padding-top: 6px; padding-bottom: 6px; }
@@ -241,8 +241,8 @@ label.check.small { display: inline-flex; align-items: center; gap: 6px; min-hei
 .quick-reports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 12px; }
 .quick-report { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 56px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); text-align: left; cursor: pointer; color: var(--text); }
 .quick-report:hover, .quick-report:focus-visible { border-color: var(--primary); }
-.quick-report strong { display: block; font-size: 13.5px; }
-.quick-report small { display: block; font-size: 12px; }
+.quick-report strong { display: block; font-size: 14px; }
+.quick-report small { display: block; font-size: 13px; }
 .quick-report-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary); flex: none; }
 @media (max-width: 900px) { .quick-reports { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .quick-reports { grid-template-columns: 1fr; } }

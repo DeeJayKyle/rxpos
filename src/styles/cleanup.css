@@ -36,7 +36,7 @@
     padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .35); }
   .date-range .range-pop[hidden] { display: none; }
   .range-presets { display: flex; flex-wrap: wrap; gap: 6px; }
-  .range-presets button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .range-presets button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   .range-presets button:hover { border-color: var(--primary); }
   .range-presets button.on { background: var(--accent-grad); color: var(--on-accent); border-color: transparent; }
   .range-custom { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
@@ -121,7 +121,7 @@
 
 /* ---- forms (W): help under the field; the buttons stay in view at the foot of a long form ---- */
 @media screen {
-  .field .field-help { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; font-weight: 400; }
+  .field .field-help { display: block; margin-top: 4px; font-size: 13px; line-height: 1.4; font-weight: 400; }
   .modal form > .form-actions { position: sticky; bottom: 0; z-index: 2; background: var(--surface); padding-top: 10px; margin-top: 8px; border-top: 1px solid var(--border); }
   @media (min-width: 900px) { .modal .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .modal .form-grid > .field.full { grid-column: 1 / -1; } }
 }

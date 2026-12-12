@@ -206,7 +206,7 @@
 }
 @media screen {
   /* A7: training mode, striped so nobody mistakes it for real selling */
-  .pos-training { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--r-ctl, 12px); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .pos-training { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--r-ctl, 12px); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
   .pos-training.on { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
   .training-banner { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 14px; border-radius: var(--r-ctl, 12px); color: var(--warn); border: 1.5px dashed var(--warn);
     background: repeating-linear-gradient(135deg, var(--warn-soft) 0 14px, transparent 14px 28px); }
@@ -236,7 +236,7 @@
 
 /* E1 (UI batch 3): one type scale, five sizes: 28 / 20 / 16 / 14 / 12 (the Flutter app's textTheme maps to the same);
    money always in tabular figures so amounts line up */
-:root { --t-1: 28px; --t-2: 20px; --t-3: 16px; --t-4: 14px; --t-5: 12px; }
+:root { --t-1: 28px; --t-2: 20px; --t-3: 16px; --t-4: 14px; --t-5: 13px; /* 1.42 (review item 5): help text at least 13 px */ }
 :root[data-palette] .page-head h1 { font-size: var(--t-1); }
 :root[data-palette] :is(.card-head h3, .card > h3, .modal-head h3, .details-head h2) { font-size: var(--t-3); }
 :root[data-palette] .page-head .sub, :root[data-palette] :is(small, .small, .muted.small) { font-size: var(--t-5); }

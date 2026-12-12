@@ -15,11 +15,11 @@
 
 /* D1: a field's own message, shown when it is left */
 .field.has-error input, .field.has-error select, .field.has-error textarea, .field.has-error .money-input, .field.has-error .phone-input input { border-color: var(--block, var(--danger)); box-shadow: 0 0 0 1px var(--block, var(--danger)); }
-.field-error { color: var(--block, var(--danger)); font-size: 12px; font-weight: 600; margin-top: 3px; display: block; }
+.field-error { color: var(--block, var(--danger)); font-size: 14px; font-weight: 600; margin-top: 3px; display: block; }
 
 /* D5: amounts with the currency in front */
 .money-input { position: relative; display: flex; align-items: center; }
-.money-input .money-cur { position: absolute; left: 10px; font-size: 12.5px; font-weight: 650; color: var(--muted); pointer-events: none; }
+.money-input .money-cur { position: absolute; left: 10px; font-size: 14px; font-weight: 650; color: var(--muted); pointer-events: none; }
 .money-input input { width: 100%; padding-left: 46px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* D6: phone numbers with a tick once WhatsApp / SMS can reach them */
@@ -32,10 +32,10 @@
 .help-btn { border: 0; background: none; padding: 2px; color: var(--muted); cursor: help; display: inline-grid; place-items: center; border-radius: 50%; min-height: 0 !important; }
 .help-btn:hover, .help-btn:focus-visible { color: var(--primary); }
 .help-pop { position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 90; width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 10px;
-  background: var(--text); color: var(--surface); font-size: 12.5px; font-weight: 500; line-height: 1.4; text-transform: none; letter-spacing: 0; white-space: normal; box-shadow: var(--shadow); }
+  background: var(--text); color: var(--surface); font-size: 13px; font-weight: 500; line-height: 1.4; text-transform: none; letter-spacing: 0; white-space: normal; box-shadow: var(--shadow); }
 
 /* D2: when the draft was last kept */
-.draft-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.draft-saved { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
 .draft-saved::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
 
 /* D4: saved here at once; a dot while it goes to the cloud, a tick when the cloud has it */
@@ -63,7 +63,7 @@
 /* E10: the error page */
 .crash-card { display: grid; gap: 14px; padding: 24px; border-radius: var(--r-card, 18px); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .crash-card h1 { margin: 0; font-size: 22px; }
-.crash-more summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.crash-more summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .crash-more { display: grid; gap: 8px; }
 /* E2: text size presets */
 .text-size-presets button small { opacity: .7; font-weight: 500; }

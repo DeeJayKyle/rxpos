@@ -23,9 +23,9 @@
   .side-status { display: none; }
   :root[data-look='glossy'] .side-status {
     display: flex; align-items: center; gap: 10px; margin: 10px 4px 0; padding: 10px 12px; border-radius: 14px;
-    background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .10); color: #fff; font-size: 13px; line-height: 1.25;
+    background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .10); color: #fff; font-size: 14px; line-height: 1.25;
   }
-  :root[data-look='glossy'] .side-status small { display: block; font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-look='glossy'] .side-status small { display: block; font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   :root[data-look='glossy'] .side-status > span:not(.dot) { min-width: 0; }
   :root[data-look='glossy'] .side-status .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .25); }
   :root[data-look='glossy'] .side-status.off .dot { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, .25); }
@@ -97,7 +97,7 @@
   .stat-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .stat-ring .ring-track { fill: none; stroke: color-mix(in srgb, currentColor 20%, transparent); stroke-width: 5; }
   .stat-ring .ring-arc { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; transition: stroke-dasharray .8s ease; }
-  .stat-ring b { position: relative; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stat-ring b { position: relative; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .stats.kpis .stat:has(.stat-ring) .stat-sub { padding-right: 60px; }
   .stats.kpis .stat .stat-ring { color: var(--primary-text); }
 
@@ -124,7 +124,7 @@
   .trend-count.today { stroke-dasharray: 3 4; }
   .trend-count-dot { fill: var(--surface); stroke: var(--chart-line, var(--m-profit)); stroke-width: 2; }
   .trend-badge rect { fill: var(--chart-line, var(--m-profit)); }
-  .trend-badge text { fill: var(--surface); font-size: 9.5px; font-weight: 800; }
+  .trend-badge text { fill: var(--surface); font-size: 11px; font-weight: 800; }
   .trend-axis.count { fill: var(--chart-line, var(--m-profit)); }
   .trend-key.bar { height: 10px !important; width: 10px; border: 0 !important; border-radius: 3px; background: var(--m-in) !important; }
   .trend-key.count { color: var(--chart-line, var(--m-profit)); }

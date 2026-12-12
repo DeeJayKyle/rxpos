@@ -23,7 +23,7 @@
   :root[data-surface='clinic'] .shell .sidebar :is(.brand, .store-name, .nav-title, nav a, .side-status, .icon-btn, .rail-btn) { color: #fff !important; }
   :root[data-surface='clinic'] .shell .sidebar .nav-group { margin-bottom: 4px; border: 0 !important; background: none !important; }
   :root[data-surface='clinic'] .shell .sidebar .nav-title {
-    font-size: 11px !important; font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase;
+    font-size: 14px !important; font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase;
     opacity: 1 !important; margin: 12px 0 2px !important; padding: 4px 8px !important; background: none !important; border: 0 !important; box-shadow: none !important;
   }
   :root[data-surface='clinic'] .shell .sidebar .nav-title .nav-chev { opacity: .55; }
@@ -101,7 +101,7 @@
   /* ---- tables: inside a white card, a quiet tinted heading in small capitals, thin row lines, no stripes ---- */
   :root[data-surface='clinic'] .shell .table-wrap { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 14px !important; box-shadow: none !important; }
   :root[data-surface='clinic'] .shell table:not(.lines):not(.keys) th {
-    background: var(--clinic-head) !important; color: var(--muted) !important; font-size: 12px !important; font-weight: 600 !important;
+    background: var(--clinic-head) !important; color: var(--muted) !important; font-size: 13px !important; font-weight: 600 !important;
     text-transform: uppercase; letter-spacing: .04em; border-top: 0 !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important;
   }
   :root[data-surface='clinic'] .shell .card > table th { background: none !important; }

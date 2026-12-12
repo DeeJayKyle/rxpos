@@ -1245,9 +1245,10 @@ export default function POS({ mode = 'retail' }) {
                 </div>}
               </div>
               <div className="qty">
-                <button onClick={() => (l.qty > stepOf(l) ? setCount(l, l.qty / stepOf(l) - 1) : removeLines([l.id]))} aria-label="Less">−</button>
-                <input type="number" min="1" value={l.qty / stepOf(l)} onChange={(e) => setCount(l, e.target.value)} aria-label="Quantity" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
-                <button onClick={() => setCount(l, l.qty / stepOf(l) + 1)} aria-label="More">+</button>
+                <button className="qty-step" onClick={() => (l.qty > stepOf(l) ? setCount(l, l.qty / stepOf(l) - 1) : removeLines([l.id]))} aria-label="Less">−</button>
+                {/* 1.42 (review item 4): a number keypad on phones, and no mouse wheel changing it by accident on a PC */}
+                <input type="text" inputMode="numeric" pattern="[0-9]*" value={l.qty / stepOf(l)} onChange={(e) => setCount(l, e.target.value.replace(/\D/g, ''))} aria-label="Quantity" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+                <button className="qty-step" onClick={() => setCount(l, l.qty / stepOf(l) + 1)} aria-label="More">+</button>
               </div>
               <span className="num line-total">{fmt(l.price * l.qty)}</span>
               <button className="icon-btn line-remove" title={`Remove ${l.name}`} aria-label={`Remove ${l.name}`} onClick={() => removeLines([l.id])}><X size={15} /></button>

@@ -19,7 +19,7 @@
 }
 
 .settings-group { display: flex; flex-direction: column; gap: 6px; }
-.settings-group-label { font-size: 12px; font-weight: 650; color: var(--muted); padding: 0 6px; }
+.settings-group-label { font-size: 13px; font-weight: 650; color: var(--muted); padding: 0 6px; }
 .settings-group-label.danger { color: var(--danger); }
 .settings-group-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 4px; display: flex; flex-direction: column; }
 
@@ -34,7 +34,7 @@
 .settings-icon.big { width: 44px; height: 44px; border-radius: 13px; }
 .settings-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .settings-text strong { font-size: 14px; font-weight: 650; }
-.settings-text small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.settings-text small { font-size: 13px; color: var(--muted); line-height: 1.35; }
 .settings-chevron { flex: none; color: var(--muted); }
 .settings-row.toggle { cursor: default; }
 
@@ -52,7 +52,7 @@ input.switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 
 .settings-hits { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; list-style: none; margin: 0; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .35); animation: fade-up .18s ease-out; }
 .settings-hits button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: 10px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
 .settings-hits button:hover, .settings-hits button:focus-visible { background: var(--surface-2); }
-.settings-hits small { color: var(--muted); font-size: 12px; }
+.settings-hits small { color: var(--muted); font-size: 13px; }
 
 /* a setting found by the search flashes */
 .flash { animation: setting-flash 2s ease-out; border-radius: 12px; }
