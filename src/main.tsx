@@ -24,8 +24,6 @@ import './styles/pages-f.css';
 import './styles/duotone.css'; // every page in its theme's two colours
 import './styles/glossy.css'; // the glossy dashboard (every theme since 1.15.0)
 import './styles/cleanup.css'; // the 1.16.0 clean-up
-import './styles/os-styles.css'; // the 1.17.0 Linux and Apple styles and the Terminal theme
-import './styles/gradients.css';
 import './styles/behaviour.css'; // last: the 1.17.0 gradient choices, then the 1.18.0 behaviours
 import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tables (last)
 import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers

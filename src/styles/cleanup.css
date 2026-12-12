@@ -20,7 +20,7 @@
   @media (max-width: 720px) { .bento-dash.slim .bento-grid { grid-template-columns: 1fr; } }
   /* figure cards: each label on one line */
   .stats.kpis .stat small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :root[data-look='glossy']:not([data-colour='vivid']) .stats.kpis .stat small { font-size: 13px; }
+  :root[data-look='glossy'] .stats.kpis .stat small { font-size: 13px; }
   /* the setup checklist folded to one line */
   .setup-card.folded { padding-top: 10px; padding-bottom: 10px; }
   .setup-card.folded .card-head { margin: 0; gap: 12px; flex-wrap: wrap; }

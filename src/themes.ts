@@ -13,7 +13,8 @@ const T = (id: any, name: any, base: any, c: any, inspired = '', group = '', glo
 // contrast, how many colours) so look-alikes sit together; near-duplicates in a group stay retired
 // 1.28.0 (the owner's request, 28 Nov 2026): the colour families back, as they were in 1.17.0 (Blues, Greens & Teals,
 // Purples, Warm, Neutral & Lime, Dark, Multi-colour); the themes added since sit in the family of their colour
-export const THEME_GROUPS = ['Blues', 'Greens & Teals', 'Purples', 'Warm', 'Neutral & Lime', 'Dark', 'Multi-colour'];
+// 1.42 (review item 7): one group, Clinic, in Light, Dark and High contrast
+export const THEME_GROUPS = ['Clinic'];
 
 const hexToRgb = (h: string) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const rgba = (h: string, a: number) => `rgba(${hexToRgb(h).join(', ')}, ${a})`;
@@ -95,9 +96,9 @@ const brandTheme = (c1: string) => duo('brand', 'Brand colour', 'Multi-colour', 
 export const THEMES: any[] = [
   // 1.42 (review item 7, the owner's choice): Clinic in light, dark and high contrast only. The other 29 themes are
   // retired to the closest of these (RETIRED), so a saved choice or an owner's list keeps working.
-  duo('mint-teal', 'Light', 'Greens & Teals', { c1: '#0f8a8a', c2: '#cfe6e6', side: '#0f2222', strong: true, inspired: 'Teal on a near-white page, the RxPOS colour' }),
-  duo('navy-teal', 'Dark', 'Dark', { c1: '#14b8a6', c2: '#0a2233', side: '#0f2a44', base: 'dark', strong: true, inspired: 'Navy and teal, easy on the eyes at night' }),
-  duo('high-contrast', 'High contrast', 'Neutral & Lime', { c1: '#0036a8', c2: '#ffffff', side: '#000000', ink: '#000000', line: '#3a3a3a', strong: true, inspired: 'Black words on white with strong borders: easiest to read in bright light' }),
+  duo('mint-teal', 'Light', 'Clinic', { c1: '#0f8a8a', c2: '#cfe6e6', side: '#0f2222', strong: true, inspired: 'Teal on a near-white page, the RxPOS colour' }),
+  duo('navy-teal', 'Dark', 'Clinic', { c1: '#14b8a6', c2: '#0a2233', side: '#0f2a44', base: 'dark', strong: true, inspired: 'Navy and teal, easy on the eyes at night' }),
+  duo('high-contrast', 'High contrast', 'Clinic', { c1: '#0036a8', c2: '#ffffff', side: '#000000', ink: '#000000', line: '#3a3a3a', strong: true, inspired: 'Black words on white with strong borders: easiest to read in bright light' }),
 ];
 /** Themes retired → Light or Dark (or the theme an older one was merged into), so a saved choice or an owner's list
  *  keeps working */

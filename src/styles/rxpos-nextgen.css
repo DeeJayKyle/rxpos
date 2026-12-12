@@ -12,23 +12,9 @@
   --font-display: 'Plus Jakarta Sans', 'Inter Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
 }
 
-/* ---------- True OLED Dark: pitch-black canvas, raised cards, white hairlines, no glow or shadow ---------- */
-:root[data-theme='dark'][data-palette='oled'] {
-  --shadow-sm: none; --shadow: none; --shadow-lg: 0 0 0 1px rgba(255, 255, 255, .10);
-  --surface-raised: #121722;
-  --bg-grad: none;
-}
-:root[data-palette='oled'] body, :root[data-palette='oled'] .main, :root[data-palette='oled'] .app { background: #000000; }
-:root[data-palette='oled'] .sidebar { background: #000000; border-right: 1px solid rgba(255, 255, 255, .10); }
-:root[data-palette='oled'] .topbar, :root[data-palette='oled'] .bottom-nav { background: rgba(0, 0, 0, .86); border-color: rgba(255, 255, 255, .10); }
-:root[data-palette='oled'] .sidebar .nav-title, :root[data-palette='oled'] .sidebar kbd { opacity: 1; color: #9aa4b2; } /* faded white is too dim on pure black (AA) */
-:root[data-palette='oled'] .modal { background: #0b0e14; border: 1px solid rgba(255, 255, 255, .10); }
+/* ---------- True OLED Dark: pitch-black canvas, raised cards, white hairlines, no glow or shadow ---------- */ /* faded white is too dim on pure black (AA) */
 
 /* ---------- Daylight Clinical: a calm canvas, pure white cards, the faintest shadow ---------- */
-:root[data-theme='light'][data-palette='daylight-clinical'] {
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .04); --shadow: 0 8px 24px -14px rgba(15, 23, 42, .14);
-  --bg-grad: none;
-}
 
 /* ---------- typography-led minimalism ---------- */
 .num, .price, .stat .value, .stat strong, .totals, .sheet-total, .line-total, .cart-line .qty input, .kpis .stat, table td.num, .fefo-pill, .ai-reorder .num { font-variant-numeric: tabular-nums; }
@@ -212,14 +198,6 @@ h1, .page-head h1, .pos-title { font-family: var(--font-display); letter-spacing
 @media (prefers-reduced-motion: reduce) { .mega-bg, .mega-sheet, .top-panel { animation: none; } }
 
 /* Gold Night (dark luxury): black canvas, warm ivory text, champagne-gold accents */
-:root[data-palette='gold-night'] { --accent-grad: linear-gradient(135deg, #e3bd6a, #b8862b); --on-accent: #1a1406; }
-:root[data-palette='gold-night'] .sidebar nav a.active::before, :root[data-palette='gold-night'] .bottom-nav a.active:not(.fab)::after { background: #d4a64a; }
-:root[data-palette='gold-night'] .sidebar nav a.active svg { color: #e3bd6a; }
-:root[data-palette='gold-night'] .card, :root[data-palette='gold-night'] .mega-group { border-color: rgba(212, 166, 74, .16); }
-:root[data-palette='gold-night'] .topbar, :root[data-palette='gold-night'] .bottom-nav { background: rgba(11, 11, 12, .88); border-color: rgba(212, 166, 74, .18); }
-:root[data-palette='gold-night'] .nav-promo, :root[data-palette='gold-night'] .mega-featured { background: linear-gradient(150deg, #2a2112, #120f09); border: 1px solid rgba(212, 166, 74, .35); }
-:root[data-palette='gold-night'] .nav-promo-cta, :root[data-palette='gold-night'] .mega-cta { background: linear-gradient(135deg, #e3bd6a, #b8862b); color: #1a1406; }
-:root[data-palette='gold-night'] h1, :root[data-palette='gold-night'] .wordmark { letter-spacing: -.01em; }
 
 /* ---------- Bento KPI row on the Dashboard (2026-11-14) ---------- */
 .bento-dash { display: grid; gap: 12px; margin-bottom: 16px; }
@@ -262,8 +240,6 @@ h1, .page-head h1, .pos-title { font-family: var(--font-display); letter-spacing
   background: linear-gradient(150deg, color-mix(in srgb, var(--primary) 75%, #0b0e14), color-mix(in srgb, var(--primary2, var(--primary)) 50%, #0b0e14)); }
 .bento-action strong { font-size: 17px; }
 .bento-action small { color: rgba(255, 255, 255, .82); }
-:root[data-palette='gold-night'] .bento-action { background: linear-gradient(150deg, #2a2112, #120f09); border: 1px solid rgba(212, 166, 74, .35); }
-:root[data-palette='gold-night'] .bento-hero { background: radial-gradient(120% 90% at 100% 0%, rgba(212, 166, 74, .28), transparent 60%), linear-gradient(160deg, #17140d, #070707); }
 
 /* ---------- Notes & SOPs (2026-11-14, Notion-like pages) ---------- */
 .notes-page { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 16px; align-items: start; }

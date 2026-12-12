@@ -39,9 +39,8 @@
   /* the till: quick actions, accents and customer tags */
   :root[data-palette] :is(.q-void, :root[data-palette] .q-hold, :root[data-palette] .q-disc, :root[data-palette] .q-receipt, :root[data-palette] .q-proforma, :root[data-palette] .q-keys) { --q: var(--primary-text); color: var(--primary-text); }
   :root[data-palette] .q-void { --q: var(--warn); color: var(--warn); }
-  :root[data-palette] .lay-std .pos-side :is(.accent-teal, .accent-blue), :root[data-palette] .lay-adv .pos-side .accent-teal { border-color: var(--primary); }
+  :root[data-palette] .lay-std .pos-side :is(.accent-teal, .accent-blue) { border-color: var(--primary); }
   :root[data-palette] .lay-std .pos-side .accent-teal h3 svg { color: var(--primary-text); }
-  :root[data-palette] .lay-adv .pos-pay .pay-row .btn.primary { background: var(--accent-grad); color: var(--on-accent); }
   :root[data-palette] .cust-loyal { background: var(--primary-soft); color: var(--primary-ink); }
   :root[data-palette] .cust-credit { background: var(--warn-soft); color: var(--warn); }
   :root[data-palette] .med-pick-row.hi, :root[data-palette] .med-pick-row:hover { border-color: var(--primary); }
