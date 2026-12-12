@@ -23,6 +23,8 @@ const at = (daysAgo) => { const d = new Date(); d.setDate(d.getDate() - daysAgo)
 const exp = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
 const sale = (id, n, daysAgo, pid, name, qty, price, cost, paid) => ({ t: 'sales', id, rec: { number: 'R' + n, date: at(daysAgo), type: 'retail', branchId: 'main', items: [{ id: pid, name, qty, price, cost, alloc: [] }], subtotal: qty * price, discount: 0, tax: 0, total: qty * price, payment: paid === 0 ? 'Credit' : 'Cash', paid: paid ?? qty * price, customerId: 'walk-in', customerName: paid === 0 ? 'Test Clinic One' : 'Walk-in Customer', cashier: 'Dana Admin', status: 'completed' } });
 await owner('/tenants/' + tid + '/records', { records: [
+  // 12 Dec 2026: the menu is one simple list by default; this suite checks the grouped menu (Settings → Menu → headings)
+  { t: 'settings', id: 'settings', rec: { name: 'Clean Dash Pharmacy', menuGroups: true } },
   { t: 'products', id: 'p1', rec: { name: 'Amoxil 500mg Caps', generic: 'Amoxicillin', form: 'Capsules', price: 500, cost: 200, reorder: 5 } },
   { t: 'products', id: 'p2', rec: { name: 'Cipro 500', generic: 'Ciprofloxacin', form: 'Tablets', price: 800, cost: 300, reorder: 50 } },
   { t: 'products', id: 'p3', rec: { name: 'Zinc 20mg', generic: 'Zinc', form: 'Tablets', price: 200, cost: 90, reorder: 5 } },

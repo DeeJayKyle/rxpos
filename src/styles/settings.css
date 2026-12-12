@@ -87,3 +87,8 @@ details.advanced > .form-grid { margin-top: 10px; animation: fade-up .25s ease-o
 @media (max-width: 899px) { .device-top { grid-template-columns: minmax(0, 1fr); } }
 .settings-side > * { flex-shrink: 0; }
 .device-switches { display: grid; gap: 16px; }
+
+/* Settings → Menu (12 Dec 2026): the pages to show, by heading, in columns */
+.menu-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 8px 0; }
+.menu-pick-group { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px 10px; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.menu-pick-group legend { font-weight: 700; font-size: 13px; padding: 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }

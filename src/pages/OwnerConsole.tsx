@@ -9,7 +9,7 @@ import { toast, ask, askText } from '../feedback.tsx';
 import { Logo } from '../logo.tsx';
 import { downloadFile, today } from '../store.tsx';
 import { isWeb } from '../platform.ts';
-import { THEMES, currentThemeId } from '../themes.ts';
+import { THEMES, DEFAULT_THEMES, allowedThemes, currentThemeId } from '../themes.ts';
 import { PHARMACY_FIELDS, pharmacyDefaults } from '../pharmacy-settings.ts';
 import { PasswordInput } from '../password.tsx';
 import { DateInput } from '../fields.tsx';
@@ -740,11 +740,13 @@ function shrinkImage(file: any): Promise<any> {
 function BrandingTab({ t, onSave, busy }: any) {
   const b = t.branding || {};
   const [logo, setLogo] = useState(b.logo || '');
-  const [themes, setThemes] = useState(() => new Set<any>(b.themes?.length ? b.themes.map(currentThemeId) : THEMES.map((x) => x.id)));
+  // 12 Dec 2026: Clinic is what a pharmacy has until the owner turns on more of the themes here (allowedThemes)
+  const [themes, setThemes] = useState(() => new Set<any>(allowedThemes(b).filter((x: any) => !x.twinOf).map((x: any) => x.id)));
   const [def, setDef] = useState(currentThemeId(b.defaultTheme || ''));
   const pick = async (file: any) => { try { const d = await shrinkImage(file); if (d.length > 200000) throw new Error('That logo is too large even after resizing. Use a simpler image.'); setLogo(d); } catch (e: any) { toast(e.message, 'error'); } };
   const toggle = (id: any) => { const n = new Set<any>(themes); n.has(id) ? n.delete(id) : n.add(id); setThemes(n); };
   const all = themes.size === THEMES.length;
+  const onlyDefault = themes.size === DEFAULT_THEMES.length && DEFAULT_THEMES.every((id) => themes.has(id));
   return (
     <div className="stack">
       <div className="card">
@@ -763,8 +765,8 @@ function BrandingTab({ t, onSave, busy }: any) {
       </div>
       <div className="card">
         <div className="row between"><h3>Themes this pharmacy can use</h3>
-          <button className="btn sm ghost" onClick={() => setThemes(all ? new Set<any>(['mint-teal', 'navy-teal', 'high-contrast']) : new Set<any>(THEMES.map((x) => x.id)))}>{all ? 'Choose a few' : 'Allow all'}</button></div>
-        <p className="muted small">Staff pick from these with the palette button. Allow at least 3. {themes.size} of {THEMES.length} allowed.</p>
+          <button className="btn sm ghost" onClick={() => setThemes(all ? new Set<any>(DEFAULT_THEMES) : new Set<any>(THEMES.map((x) => x.id)))}>{all ? 'Only the RxPOS look' : 'Allow all'}</button></div>
+        <p className="muted small">Staff pick from these with the palette button. Every pharmacy has the RxPOS look (Light, Dark and High contrast); tick more themes to offer them too. Allow at least 3. {themes.size} of {THEMES.length} allowed.</p>
         <div className="theme-grid">
           {THEMES.map((x) => (
             <label key={x.id} className={'theme-card' + (themes.has(x.id) ? ' on' : '')}>
@@ -780,7 +782,7 @@ function BrandingTab({ t, onSave, busy }: any) {
           <label className="field"><span>Default theme for new devices</span>
             <select value={def} onChange={(e) => setDef(e.target.value)}><option value="">Device decides (light / dark)</option>{THEMES.filter((x) => themes.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         </div>
-        <div className="form-actions"><button className="btn primary" disabled={busy || themes.size < 3} onClick={() => onSave({ themes: all ? [] : [...themes], defaultTheme: themes.has(def) ? def : '' }, 'Themes saved')}>Save themes</button></div>
+        <div className="form-actions"><button className="btn primary" disabled={busy || themes.size < 3} onClick={() => onSave({ themes: onlyDefault ? [] : [...themes], themesV: 2, defaultTheme: themes.has(def) ? def : '' }, 'Themes saved')}>Save themes</button></div>
       </div>
     </div>
   );
