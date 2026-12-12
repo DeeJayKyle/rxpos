@@ -7,6 +7,9 @@ export const WHATS_NEW = {
     { text: 'The Android app is updated for Android 16, as Google Play requires. Install the new app once from Google Play or rxposug.com; after that it updates itself again', to: '/device' },
     { text: 'Restoring one pharmacy from a backup no longer makes other pharmacies download everything again', to: '/device' },
     { text: 'The nightly cloud backup now starts on time every night', to: '/device' },
+    { text: 'The menu shows the pages your role uses every day; All pages at the foot of the menu shows the rest', to: '/' },
+    { text: 'One till layout everywhere, with Comfortable or Compact, and bigger buttons and text on touch screens', to: '/pos' },
+    { text: 'The daily stock sheet has a column per payment method and can refresh every 15 minutes (Settings, Data & backup)', to: '/settings' },
   ],
 };
 

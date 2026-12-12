@@ -52,3 +52,8 @@ a.style-item { text-decoration: none; color: inherit; }
 
 /* the small group headings in menus (was in gradients.css, retired in 1.42) */
 .bell-sub { padding: 6px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+/* 1.42 (review item 6): "All pages" / "Fewer pages" at the foot of the role's short menu */
+.sidebar .nav-all { width: 100%; margin-top: 6px; opacity: .85; }
+.sidebar .nav-all[aria-expanded='false'] .nav-chev { transform: rotate(-90deg); }
+.shell.rail .sidebar .nav-all { display: none; }

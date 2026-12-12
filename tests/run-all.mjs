@@ -15,6 +15,7 @@ const SUITES = [
   ['secret helper (unit)', 'unit-secret.mjs', []],
   ['the nightly backup started on time by the cloud (unit)', 'unit-backup-start.mjs', []],
   ['reports and the daily sheet read by date through an index (unit)', 'unit-date-index.mjs', []],
+  ['a short menu for each role (unit)', 'unit-short-menu.mjs', []],
   ['Android Back, the Android project, small phones (unit)', 'unit-android-back.mjs', []],
   ['plans, statements, the evening SMS and Get help (unit)', 'unit-plans-statements.mjs', []],
   ['daily stock figures (unit)', 'unit-daily-stock.mjs', []],

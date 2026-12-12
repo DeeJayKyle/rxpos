@@ -38,7 +38,7 @@ import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu
 import { useContextMenu } from './listcontrols.tsx';
 import { seenMap, unreadCount as newCount, markCounts, settleCounts, NAV_SEEN } from './seen.ts';
 import { setCrashCloud } from './crash.ts';
-import { homeFor, chosenTabs } from './landing.ts';
+import { homeFor, chosenTabs, everydayOf, shortMenu } from './landing.ts';
 import { setBadge } from './badges.ts';
 import { ACTIONS, keyOf, keyMatcher, showKey, typing } from './keymap.ts';
 import { deviceSettings, setDevice, onDevice } from './device.ts';
@@ -551,6 +551,9 @@ function Shell() {
   const pages = groups.flatMap((g) => g.items.map(([to, label, Icon, key]) => ({ to, label, Icon, key })));
   // the menu: overlapping pages folded into one entry with tabs (HUBS), the account menu's pages left out
   const menu = menuOf(groups, can);
+  // 1.42 (review item 6): the sidebar shows the role's everyday pages; "All pages" shows the rest (on this device)
+  const [allPages, setAllPages] = useState(() => { try { return localStorage.getItem('rxpos-all-pages') === '1'; } catch { return false; } });
+  const showAllPages = (on: boolean) => { setAllPages(on); try { localStorage.setItem('rxpos-all-pages', on ? '1' : '0'); } catch { /* storage blocked */ } };
   // F8: the four pages this device chose for the phone's bottom bar (This device), else the role's standard bar
   const [barPick, setBarPick] = useState(() => deviceSettings().bottomBar || null);
   useEffect(() => onDevice((d: any) => setBarPick(d.bottomBar || null)), []);
@@ -831,7 +834,8 @@ function Shell() {
               </div>
             );
           })()}
-          {menu.map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
+          {(() => { const cut = shortMenu(menu, allPages ? null : everydayOf(user?.role), here); const fewer = !allPages && !!everydayOf(user?.role); return (<>
+          {cut.menu.map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
             <div key={i} className={'nav-group' + (collapsed[g.group] ? ' collapsed' : ' open')}>
               {g.group && <div className="nav-title-row">
                 <button className="nav-title" aria-expanded={!collapsed[g.group]} onClick={() => toggleGroup(g.group)}>
@@ -849,6 +853,12 @@ function Shell() {
               ); })}
             </div>
           ); })}
+          {(cut.hidden > 0 || !fewer) && everydayOf(user?.role) && (
+            <button type="button" className="nav-title nav-all" aria-expanded={!fewer} onClick={() => showAllPages(fewer)} title={fewer ? 'Show every page in the menu' : 'Show only the pages you use every day'}>
+              <ChevronDown size={13} className="nav-chev" />{fewer ? `All pages (${cut.hidden} more)` : 'Fewer pages'}
+            </button>
+          )}
+          </>); })()}
         </nav>
         <SideStatus />
       </aside>
