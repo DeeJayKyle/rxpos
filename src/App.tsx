@@ -16,7 +16,7 @@ import { planState, planLine } from './plan.ts';
 import { askText, ask, toast } from './feedback.tsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.tsx';
-import Welcome, { showsWelcome, siteHomeIsWebsite } from './pages/Welcome.tsx';
+import { showsWelcome, siteHomeIsWebsite } from './welcomeroute.ts';
 import { BrandLogo, pharmacyLogo, setFileBase } from './logo.tsx';
 import { unreadCount } from './pages/Chat.tsx';
 import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatcher, WeatherLogger } from './engage.tsx';
@@ -45,7 +45,6 @@ import { deviceSettings, setDevice, onDevice } from './device.ts';
 import { Modal, PageSkeleton } from './ui.tsx';
 import { MegaMenu, TopNav } from './components/NavMenus.tsx';
 import { ControlCentre, useBehaviour } from './components/ControlCentre.tsx';
-import { AppLibrary } from './components/AppLibrary.tsx';
 import { saveBehaviour } from './behaviour.ts';
 import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.ts';
 import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useAndroidBack, useKeyboardFit, useDockMagnify } from './mobilenav.tsx';
@@ -53,6 +52,8 @@ import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
+const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
+const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
 
 // Pages load on demand so the app opens fast, even on low-end PCs and phones; once it is open and idle every page's
 // code is loaded in the background (one at a time), so opening a page for the first time is as quick as the second
@@ -958,7 +959,7 @@ function Shell() {
       <UpdateHost />
       <WebOffline />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
-      {library && <AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} />}
+      {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>
   );
 }
@@ -1072,7 +1073,7 @@ function Gate() {
   // Its home is the website (website/, served at rxposug.com/ since 3 Dec 2026): the app at rxposug.com/?app sends a
   // visitor on its home (#/) there; the other site pages (#/learn/…) stay here.
   if (!user && location.pathname === '/' && siteHomeIsWebsite()) { window.location.replace('/'); return null; }
-  if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} />;
+  if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Suspense fallback={null}><Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} /></Suspense>;
   return user ? <Shell /> : <Auth />;
 }
 

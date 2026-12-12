@@ -1,6 +1,7 @@
+import { draftOf, sealDraft } from './draft.ts';
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, startTransition } from 'react';
 import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
-import { createSync, collectChanges } from './sync.ts';
+import { createSync, collectChanges, startCoreEarly } from './sync.ts';
 import { storage, diff, storageError, STORAGE_VERSION, openBuckets } from './storage.ts';
 import { featureSet, permissionsOf } from './access.ts';
 import { platformName } from './platform.ts';
@@ -299,11 +300,8 @@ function undoChange(cur: any, prev: any, d: any, c: any) {
   return next;
 }
 
-function draft(db: any) {
-  const d = { ...db, settings: { ...db.settings }, _tomb: db._tomb.slice() };
-  TABLES.forEach((t) => (d[t] = (db[t] || []).slice()));
-  return d;
-}
+const draft = (db: any) => draftOf(db, PARTS);
+const seal = (d: any, db: any) => sealDraft(d, db, PARTS);
 
 /** Merge records pulled from the hub: last writer (by updatedAt) wins per record. */
 export function mergeRemote(db: any, changes: any) {
@@ -343,7 +341,7 @@ export function mergeRemote(db: any, changes: any) {
   ['sales', 'purchases', 'expenses', 'payments', 'bankTx', 'proformas', 'prescriptions', 'transfers', 'audit', 'purchaseOrders', 'stockCounts', 'supplierReturns', 'cashMoves'].forEach((t) => {
     if (touched.has(t)) d[t].sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
   });
-  return d;
+  return seal(d, db);
 }
 
 // ---------- device storage helpers (src/storage.ts holds the contract) ----------
@@ -497,7 +495,9 @@ export function StoreProvider({ children }: any) {
       // web version: nothing is kept between visits, so the pharmacy is downloaded from the start every time
       // (with a new device id too: the cloud never sends a device its own changes back, and this page holds none of them)
       const fresh = !keepsData() && cfg ? { deviceId: uid(), cursor: 0, pushedAt: '', lastSync: '', epoch: undefined, outboxV2: true } : {};
-      setSyncCfgState({ deviceId: uid(), url: '', key: '', pushedAt: '', cursor: 0, branchId: MAIN_BRANCH, ...(cfg || {}), ...moved, ...fresh });
+      const startCfg = { deviceId: uid(), url: '', key: '', pushedAt: '', cursor: 0, branchId: MAIN_BRANCH, ...(cfg || {}), ...moved, ...fresh };
+      setSyncCfgState(startCfg);
+      if (!keepsData()) startCoreEarly(startCfg); // 1.42 item 27: the website's download starts now (src/sync.ts)
       removeOldTableCopies().catch(console.error);
       // the one-time move to sealed copies (daily copies, backups, old tables): in the background, once
       if (keepsData()) whenQuiet(5000).then(() => sealKvAtRest()).catch(console.error);
@@ -571,6 +571,7 @@ export function StoreProvider({ children }: any) {
     const prev = dbRef.current;
     const d = draft(prev);
     fn(d);
+    seal(d, prev);
     setState(d);
     changedAt.current = Date.now();
     const c = diff(prev, d, { tables: TABLES, local: true, txn: uid(), skip: skipRecord, noOp: noSync });
