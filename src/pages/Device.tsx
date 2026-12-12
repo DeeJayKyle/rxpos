@@ -342,8 +342,8 @@ function SyncStorage() {
             onChange={async (e) => { await saveSyncCfg({ ...syncCfg, historyMonths: Number(e.target.value) }); syncNow(); }}>
             <option value="0">Everything</option>
             <option value="24">The last 24 months</option>
-            <option value="12">The last 12 months (recommended)</option>
-            <option value="6">The last 6 months</option>
+            <option value="12">The last 12 months{historyMonthsOf(null) === 12 ? ' (recommended)' : ''}</option>
+            <option value="6">The last 6 months{historyMonthsOf(null) === 6 ? ' (recommended for this phone)' : ''}</option>
           </select>
           <small className="muted">Older sales, stock movements and payments stay in the cloud and are never deleted. Stock, debts and cash stay exact. Reports and Sales history fetch the older part from the cloud when your dates go back further (that needs the internet). Unpaid sales and purchases always stay on this device.{syncCfg.window ? ` Keeping records from ${syncCfg.window}.` : ''}</small>
         </label>

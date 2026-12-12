@@ -17,4 +17,11 @@ public class RxPOSNative extends Plugin {
         r.put("firebase", id != 0);
         call.resolve(r);
     }
+
+    // Back on the first page: RxPOS goes to the background, as other apps do (src/mobilenav.tsx useAndroidBack)
+    @PluginMethod
+    public void leave(PluginCall call) {
+        getActivity().runOnUiThread(() -> getActivity().moveTaskToBack(true));
+        call.resolve();
+    }
 }

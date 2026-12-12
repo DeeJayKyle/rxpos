@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
+import { isAndroid } from './platform.ts';
 
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'; // iOS navigation curve
 const EDGE = 24; // px from the left edge where a swipe-back may start
@@ -18,7 +19,9 @@ let pending: any = null; // how the next route change was asked for: 'tab', 'bac
 export const markNav = (kind: any) => { pending = kind && { kind, at: Date.now() }; };
 const takeNav = () => { const p = pending; pending = null; return p && Date.now() - p.at < 1500 ? p.kind : null; };
 
-const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 1.42 (review item 8): no page glide on a phone with under 3 GB of memory, where it stuttered; the page simply appears
+const lowMemory = () => { const m = typeof navigator !== 'undefined' ? (navigator as any).deviceMemory : undefined; return typeof m === 'number' && m > 0 && m < 3; };
+const reduced = () => lowMemory() || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const phone = () => window.innerWidth <= 900;
 const historyIdx = () => { const i = window.history.state?.idx; return typeof i === 'number' ? i : 0; };
 
@@ -113,6 +116,8 @@ export function useEdgeSwipeBack(ref: any) {
   const live = useRef({ goBack, pathname });
   live.current = { goBack, pathname };
   useEffect(() => {
+    // 1.42: the Android app uses Android's own Back (gesture or button, useAndroidBack): this edge swipe clashed with it
+    if (isAndroid) return undefined;
     let s: any = null; // the gesture in progress
     const canGoBack = () => live.current.pathname !== '/' || historyIdx() > 0;
     const blocked = (t: any) => !!(document.querySelector<any>('.modal-bg, .shell.drawer-open, .palette-bg') ||
@@ -250,4 +255,36 @@ export function useDockMagnify(ref: any) {
     bar.addEventListener('pointerleave', leave);
     return () => { cancelAnimationFrame(frame); bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerleave', leave); };
   }, [ref]);
+}
+
+/** What Android's Back does next: close the open dialog or menu, else go back a page, else leave the app */
+export function androidBackAction({ dialogOpen, canGoBack }: { dialogOpen: boolean, canGoBack: boolean }) {
+  return dialogOpen ? 'close' : canGoBack ? 'back' : 'leave';
+}
+
+/**
+ * Android's own Back (1.42, review item 8): the gesture from either edge, or the Back button. The app (MainActivity)
+ * sends it here as the window event `rxposback` instead of closing RxPOS. An open dialog, menu or search closes first
+ * (as Escape does), then each Back goes one page back, and on the first page RxPOS goes to the background.
+ */
+export function useAndroidBack() {
+  const goBack = useGoBack();
+  const { pathname } = useLocation();
+  const live = useRef({ goBack, pathname });
+  live.current = { goBack, pathname };
+  useEffect(() => {
+    if (!isAndroid) return undefined;
+    const onBack = () => {
+      const dialogOpen = !!document.querySelector('.modal-bg, .shell.drawer-open, .palette-bg');
+      const what = androidBackAction({ dialogOpen, canGoBack: live.current.pathname !== '/' || historyIdx() > 0 });
+      if (what === 'close') {
+        const drawer = document.querySelector<HTMLElement>('.shell.drawer-open .drawer-bg');
+        if (drawer) drawer.click(); // the open menu closes as when its background is tapped
+        else (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      } else if (what === 'back') live.current.goBack();
+      else import('@capacitor/core').then(({ registerPlugin }) => (registerPlugin('RxPOSNative') as any).leave()).catch(() => {});
+    };
+    window.addEventListener('rxposback', onBack);
+    return () => window.removeEventListener('rxposback', onBack);
+  }, []);
 }

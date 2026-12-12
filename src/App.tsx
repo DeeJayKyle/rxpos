@@ -48,7 +48,7 @@ import { ControlCentre, useBehaviour } from './components/ControlCentre.tsx';
 import { AppLibrary } from './components/AppLibrary.tsx';
 import { saveBehaviour } from './behaviour.ts';
 import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.ts';
-import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit, useDockMagnify } from './mobilenav.tsx';
+import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useAndroidBack, useKeyboardFit, useDockMagnify } from './mobilenav.tsx';
 import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
@@ -592,6 +592,7 @@ function Shell() {
   const dockRef = useRef<any>(null);
   useDockMagnify(dockRef);
   useEdgeSwipeBack(contentRef);
+  useAndroidBack();
   useKeyboardFit();
   // the keyboard map (src/keymap.ts): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
   const [help, setHelp] = useState(false);

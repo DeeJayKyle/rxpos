@@ -20,7 +20,7 @@ import { TABLES, now, isUntouchedBase, BASE_AT } from './store.tsx';
 import { liveUp } from './live.ts';
 import { LIVE_CLOUD, OWN_SITES } from './cloud.ts';
 import { WINDOWED, recordDate } from './historywindow.ts';
-import { isWeb, platformName } from './platform.ts';
+import { isWeb, isAndroid, platformName } from './platform.ts';
 import { BUILD, VERSION } from './update.ts';
 
 /** Which app this is, so the owner console can show the version each device runs (stock review, 27 Nov 2026) */
@@ -120,7 +120,12 @@ export const CHUNKS_AT_ONCE = 6; // chunks downloaded side by side (1.34: 6, so 
 /** How many months of history this device keeps (docs/SYNC-SPEED-PLAN.md, the owner's decisions G and H): what was chosen on
  * This device, else 12 months in the Windows and Android apps and 1 month on the website. 0 = everything (a choice, or
  * the fallback when the cloud or hub has no brought-forward figures). */
-export const historyMonthsOf = (cfg: any) => cfg?.historyMonths ?? (isWeb ? 1 : 12);
+export const historyMonthsOf = (cfg: any, { android = isAndroid, memoryGB = deviceMemoryGB() }: any = {}) =>
+  cfg?.historyMonths ?? (isWeb ? 1 : android && smallPhone(memoryGB) ? 6 : 12);
+/** 1.42 (review item 29): a phone with under 3 GB of memory keeps 6 months by default; still changeable on This device */
+export const smallPhone = (memoryGB: any) => typeof memoryGB === 'number' && memoryGB > 0 && memoryGB < 3;
+/** The device's memory as the browser reports it (Chrome and Android WebView: 0.25 to 8), or undefined */
+export const deviceMemoryGB = () => (typeof navigator !== 'undefined' ? (navigator as any).deviceMemory : undefined);
 
 export function windowStart(months: any, now = new Date()) {
   const m = Number(months) || 0;

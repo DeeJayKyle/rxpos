@@ -14,6 +14,7 @@ const OWNER = 'local-owner-key-0123456789abcdef';
 const SUITES = [
   ['secret helper (unit)', 'unit-secret.mjs', []],
   ['the nightly backup started on time by the cloud (unit)', 'unit-backup-start.mjs', []],
+  ['Android Back, the Android project, small phones (unit)', 'unit-android-back.mjs', []],
   ['plans, statements, the evening SMS and Get help (unit)', 'unit-plans-statements.mjs', []],
   ['daily stock figures (unit)', 'unit-daily-stock.mjs', []],
   ['refunds counted on the refund day in cloud reports (unit)', 'unit-refund-day.mjs', []],
