@@ -870,7 +870,7 @@ tr.row-bad td { color: var(--danger); }
 .line-total { width: 88px; }
 .totals { padding: 8px 12px; gap: 4px; }
 .grand { font-size: 19px; padding-top: 4px; }
-.pos-cart .chip { padding: 5px 11px; font-size: 14px; }
+.pos-cart .chip { padding: 5px 11px; font-size: 12.5px; } /* payment buttons stay 12.5 px (1.42 kept them): the six methods fit on one row beside 14 px text */
 .pos-cart .field span { font-size: 14px; }
 @media (max-width: 1300px) { .pos { grid-template-columns: minmax(0, 1fr) 450px; } }
 @media (max-width: 1100px) { .pos { grid-template-columns: minmax(0, 1fr) 400px; } }
@@ -2184,7 +2184,7 @@ tr.line-removed td { opacity: .55; }
   .lay-std .pos-cart .pay-methods { display: flex; flex-wrap: wrap; padding-bottom: 2px; }
   .lay-std .pos-cart .pay-methods .chip kbd { display: none; }
   .lay-std .pos-cart .pay-methods { gap: 4px; }
-  .lay-std .pos-cart .pay-methods .chip { padding: 4px 9px; font-size: 14px; gap: 5px; }
+  .lay-std .pos-cart .pay-methods .chip { padding: 4px 9px; font-size: 12.5px; gap: 5px; }
   .lay-std .pos-cart .pay-methods .chip { flex: none; }
   .lay-std .pos-cart .tender-row .field { flex-direction: row; align-items: center; gap: 10px; }
   .lay-std .pos-cart .tender-row .field > span { white-space: nowrap; }
