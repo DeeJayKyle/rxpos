@@ -91,7 +91,9 @@ export async function deliveriesWithoutStock(db: any, tenant: any, day: string) 
   const deliveries = await all("SELECT rec FROM records WHERE tenant = ?1 AND t = 'purchases' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2", since);
   if (!deliveries.length) return [];
   const refs = JSON.stringify([...new Set<string>(deliveries.flatMap((p: any) => [...deliveryRefs(p)]))]);
-  const moves = await all("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.type') IN ('Purchase', 'Purchase edit') AND json_extract(rec, '$.ref') IN (SELECT value FROM json_each(?2))", refs);
+  // by date first (the date index, unit-date-index): a delivery's stock lines are dated on or after the day before it
+  const from = new Date(Date.parse(since + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+  const moves = await all("SELECT rec FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.type') IN ('Purchase', 'Purchase edit') AND json_extract(rec, '$.ref') IN (SELECT value FROM json_each(?3))", from, refs);
   return deliveries.map((p: any) => ({ p, lines: missingStock(p, moves) })).filter((x: any) => x.lines.length)
     .map(({ p, lines }: any) => ({ number: p.number || '—', supplier: p.supplierName || '—', date: p.date || '', lines: lines.length, value: missingValue(lines) }))
     .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
