@@ -2,11 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.41.0',
+  version: '1.42.0',
   items: [
-    { text: 'Closing a shift makes its shift report straight away: view, print or download it as a PDF, any day, from Shifts', to: '/shifts' },
-    { text: 'A closed shift is locked: only an administrator, manager or pharmacist can correct its cash count, with a reason kept on the report', to: '/shifts' },
-    { text: 'More of the same batch at a new price: the batch takes the cost you just bought it at', to: '/add-stock' },
+    { text: 'The Android app is updated for Android 16, as Google Play requires. Install the new app once from Google Play or rxposug.com; after that it updates itself again', to: '/device' },
+    { text: 'Restoring one pharmacy from a backup no longer makes other pharmacies download everything again', to: '/device' },
+    { text: 'The nightly cloud backup now starts on time every night', to: '/device' },
   ],
 };
 

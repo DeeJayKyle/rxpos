@@ -2214,7 +2214,12 @@ export default {
     // Public: the current app build, for devices updating themselves (src/update.ts); needs no database
     if (path === '/api/version') {
       const r = await rawEnv.ASSETS.fetch(new URL('/version.json', url));
-      return r.ok ? json(await r.text()) : json({ error: 'No version information' }, 404);
+      if (!r.ok) return json({ error: 'No version information' }, 404);
+      // 1.42: an Android app reads this. A build that needs a newer Android app (androidShell, scripts/release-files.mjs)
+      // is reported as that shell, so an older APK says "needs the new installer" instead of taking a bundle it can't run
+      const text = await r.text();
+      try { const m = JSON.parse(text); if (m && (m.androidShell || 1) > (m.shell || 1)) return json({ ...m, shell: m.androidShell }); } catch { /* not JSON: as it is */ }
+      return json(text);
     }
     // Public: the new (Flutter) apps' update files in the APPS bucket (R2): flutter-windows.json / flutter-android.json
     // ({ build, label, file, size, sha256 }) and the installers they name. Read only; uploaded by flutter-apps.yml.

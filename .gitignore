@@ -7,7 +7,7 @@ hub-data/
 
 .dev.vars
 .wrangler/
-/android/
+# the Android project is kept in android/ (1.42); its own .gitignore leaves out builds and the copied web app
 .harness*
 tests/.state/
 tests/.output/

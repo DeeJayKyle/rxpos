@@ -12,7 +12,10 @@ export const BUILD = typeof __RXPOS_BUILD__ !== 'undefined' ? __RXPOS_BUILD__ : 
 export const LABEL = typeof __RXPOS_LABEL__ !== 'undefined' ? __RXPOS_LABEL__ : '1.0 (development)';
 /** The release number (package.json), as people read it: 1.16.0 */
 export const VERSION = typeof __RXPOS_VERSION__ !== 'undefined' ? __RXPOS_VERSION__ : 'dev';
-const SHELL = 1; // must match the `shell` in version.json that this installer / APK can run (scripts/release-files.mjs)
+// The installer / APK this code runs in: must match `shell` in version.json (scripts/release-files.mjs). The Android app
+// is shell 2 from 1.42 (Capacitor 8, Android 16): /api/version reports `androidShell` to it as `shell`
+const ANDROID_SHELL = 2;
+const SHELL = isAndroid ? ANDROID_SHELL : 1;
 const CHECK_EVERY = 10 * 60e3;
 const DOWNLOAD_LIMIT = 4 * 60e3; // the archive is about 2 MB
 

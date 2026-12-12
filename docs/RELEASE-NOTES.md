@@ -1,5 +1,19 @@
 # RxPOS release notes
 
+## RxPOS 1.42.0 · December 2026 (Android 16, backups on time, restores that stay with one pharmacy)
+
+- **Android 16 (Google Play)**: the Android app is built with Capacitor 8 for Android 16 (API 36), which Google Play has
+  required for updates since 31 Aug 2026. It needs Android 7.0 or newer (Capacitor 8; it was 6.0). Phones install the
+  new app once, from Google Play or rxposug.com; an older Android app shows "needs the new installer" instead of taking
+  an update it can't run. The Android project is now kept in `android/` instead of being recreated and patched in every
+  build. The Windows app and the website are unaffected.
+- **Restores stay with one pharmacy**: restoring a pharmacy from a backup makes only that pharmacy's devices download
+  everything again; other pharmacies carry on as they were (1 Dec 2026 audit).
+- **The nightly backup on time**: the cloud starts the backup at 01:40 Uganda time (GitHub had queued it by 3 to 19
+  hours). Needs the cloud secret `GITHUB_BACKUP_TOKEN` (MAINTENANCE.md); without it the backup runs as before. The
+  30-day GitHub copy is now kept only on a night the off-site R2 copy fails.
+- **Faster cloud from Uganda**: Smart Placement runs the cloud next to its database.
+
 ## RxPOS 1.41.0 · December 2026 (shift reports after closing)
 
 - **A shift report as each shift closes**: closing a shift opens its report (Z) for whoever closed it, and every closed

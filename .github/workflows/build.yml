@@ -215,91 +215,26 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21 # Capacitor 8 (1.42)
           # 1 Dec 2026 audit: 1 Android build in 7 failed on Maven Central's "429 Too Many Requests" while downloading
-          # Gradle's dependencies fresh on every run. They are kept between runs now; the Android project is made in
-          # this job, so the cache follows package-lock.json (the Capacitor versions decide the dependencies).
+          # Gradle's dependencies fresh on every run. They are kept between runs, keyed on the Gradle files and the
+          # Capacitor versions.
           cache: gradle
-          cache-dependency-path: package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            android/**/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
       - run: npm ci
       - run: npm run build
-      - name: Create Android project
+      # 1.42 (review items 15, 16): the Android project lives in android/ (Capacitor 8, Android 16 / API 36), with its
+      # permissions, MainActivity, RxPOSNative, icons and allowBackup="false" saved there once. It used to be recreated
+      # with `cap add` in every build and patched with sed, which broke without warning when a template changed.
+      - name: Copy the web app and plugins into the Android project
         run: |
           rm -rf dist/updates   # the update archive is for devices already installed, not inside the APK
           rm -rf dist/videos    # the website's how-to clips (public/videos): the website serves them, not the app
-          npx cap add android
           npx cap sync android
-          # The self-update plugin asks for WorkManager 2.10, which needs Android API 35 to compile; 2.9 has every
-          # class it uses and builds with Capacitor 6 (compileSdk 34)
-          printf '\nallprojects { configurations.all { resolutionStrategy { force "androidx.work:work-runtime:2.9.1" } } }\n' >> android/build.gradle
-          tail -2 android/build.gradle
-          # …and needs Android 6.0 (API 23) or newer (Capacitor 6 alone allows 5.1)
-          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
-          grep -n minSdkVersion android/variables.gradle
-      - name: Android permissions (camera for prescriptions, microphone for calls & voice notes, location for weather)
-        run: |
-          M=android/app/src/main/AndroidManifest.xml
-          for p in CAMERA RECORD_AUDIO MODIFY_AUDIO_SETTINGS ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS; do
-            grep -q "android.permission.$p\"" $M || sed -i "s#</manifest>#    <uses-permission android:name=\"android.permission.$p\" />\n</manifest>#" $M
-          done
-          grep -q 'android.hardware.camera"' $M || sed -i 's#</manifest>#    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' $M
-          grep uses-permission $M
-          # 2026-11-26 (on-device data security): the pharmacy and its key never leave the phone in a backup
-          sed -i 's/android:allowBackup="true"/android:allowBackup="false"/' $M
-          grep -q 'android:allowBackup="false"' $M || sed -i 's#<application#<application android:allowBackup="false"#' $M
-          grep -n allowBackup $M
-      - name: Screen rotation, pinch zoom and desktop view (This device page)
-        run: |
-          M=android/app/src/main/AndroidManifest.xml
-          # follow the phone's own auto-rotate switch, all four directions; RxPOS can lock it from This device
-          grep -q 'screenOrientation' $M || sed -i 's#<activity#<activity android:screenOrientation="fullUser"#' $M
-          grep -n 'screenOrientation' $M
-          A=$(find android/app/src/main/java -name MainActivity.java)
-          PKG=$(sed -n 's/^package \(.*\);/\1/p' $A)
-          cat > $A <<JAVA
-          package $PKG;
-
-          import android.os.Bundle;
-          import android.webkit.WebSettings;
-          import com.getcapacitor.BridgeActivity;
-
-          public class MainActivity extends BridgeActivity {
-              @Override
-              public void onCreate(Bundle savedInstanceState) {
-                  registerPlugin(RxPOSNative.class); // tells the app whether this build has Firebase (src/callpush.ts)
-                  super.onCreate(savedInstanceState);
-                  WebSettings s = getBridge().getWebView().getSettings();
-                  s.setSupportZoom(true);            // pinch to zoom
-                  s.setBuiltInZoomControls(true);
-                  s.setDisplayZoomControls(false);   // no +/- buttons on screen
-                  s.setUseWideViewPort(true);        // lets "Desktop view" lay the page out at PC width
-                  s.setLoadWithOverviewMode(true);
-              }
-          }
-          JAVA
-          cat $A
-          # RxPOSNative: whether this build carries Firebase. Asking Firebase for a push token in a build without it
-          # crashes the app, so src/callpush.ts asks this first (older builds lack the plugin and answer "no")
-          cat > $(dirname $A)/RxPOSNative.java <<JAVA
-          package $PKG;
-
-          import com.getcapacitor.JSObject;
-          import com.getcapacitor.Plugin;
-          import com.getcapacitor.PluginCall;
-          import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.CapacitorPlugin;
-
-          @CapacitorPlugin(name = "RxPOSNative")
-          public class RxPOSNative extends Plugin {
-              @PluginMethod
-              public void firebase(PluginCall call) {
-                  int id = getContext().getResources().getIdentifier("google_app_id", "string", getContext().getPackageName());
-                  JSObject r = new JSObject();
-                  r.put("firebase", id != 0);
-                  call.resolve(r);
-              }
-          }
-          JAVA
+          grep -n "Sdk" android/variables.gradle
       - name: Firebase for incoming-call notifications (GitHub secret GOOGLE_SERVICES_JSON; optional)
         env:
           GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -308,16 +243,6 @@ jobs:
           printf '%s' "$GS_JSON" > android/app/google-services.json
           node -e "const j=require('./android/app/google-services.json'); if(!j.client?.some(c=>c.client_info?.android_client_info?.package_name==='io.github.rxpos')) { console.error('google-services.json has no Android app io.github.rxpos'); process.exit(1) }"
           grep -n "google-services" android/build.gradle android/app/build.gradle
-      - name: App icon
-        run: |
-          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
-          RES=android/app/src/main/res
-          rm -rf $RES/mipmap-anydpi-v26
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            dir=${d%%:*}; size=${d##*:}
-            convert build/icon.png -resize ${size}x${size} $RES/mipmap-$dir/ic_launcher.png
-            cp $RES/mipmap-$dir/ic_launcher.png $RES/mipmap-$dir/ic_launcher_round.png
-          done
       - name: Version number
         run: |
           VERSION=$(node -p "require('./package.json').version")

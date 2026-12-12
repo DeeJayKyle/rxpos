@@ -227,6 +227,7 @@ const myBuild = await A.evaluate(() => fetch('./version.json').then((r) => r.jso
 check('the site publishes version.json with the build and a file list', myBuild > 1e9, myBuild);
 const apiVer = await fetch(base + '/api/version').then(async (r) => ({ cors: r.headers.get('access-control-allow-origin'), ...(await r.json()) })).catch((e) => ({ error: e.message }));
 check('/api/version answers apps on other addresses (Android) with the same build, CORS allowed', apiVer.build === myBuild && apiVer.cors === '*' && /^updates\/web-\d+\.zip$/.test(apiVer.zip || ''), JSON.stringify({ b: apiVer.build, c: apiVer.cors, z: apiVer.zip, e: apiVer.error }));
+check('1.42 /api/version tells Android apps the bundle needs the Android 16 app (shell 2)', apiVer.shell === 2 && apiVer.androidShell === 2, JSON.stringify({ shell: apiVer.shell, androidShell: apiVer.androidShell }));
 const zipOk = await fetch(base + '/' + apiVer.zip).then((r) => r.ok && r.headers.get('content-length') !== '0').catch(() => false);
 check('the update archive for Android can be downloaded', zipOk);
 await A.setRequestInterception(true);

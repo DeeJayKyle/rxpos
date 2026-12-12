@@ -10,6 +10,9 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { execSync } from 'node:child_process';
 
+/** The Android app (APK) this build's bundle needs; src/update.ts ANDROID_SHELL must match */
+const ANDROID_SHELL = 2;
+
 // What makes up the classic app (and so its update): a commit that changes none of these (e.g. only the new app in
 // rxpos_flutter/, the cloud or the CI) must not make a new classic version, or every installed classic app is
 // offered an update for nothing and the previous update file disappears from the site while devices still ask for it.
@@ -79,7 +82,9 @@ export function writeReleaseFiles(dist, info, version) {
   fs.mkdirSync(path.join(dist, 'updates'), { recursive: true });
   fs.writeFileSync(path.join(dist, zipName), archive);
   // shell: bump when a change needs a new installer / APK (new native permission or plugin); older shells are told so
-  const manifest = { version, build: info.build, label: info.label, commit: info.commit, shell: 1, zip: zipName, zipSha256: sha256(archive), files: files.map(({ data, ...f }) => f) };
+  // androidShell (1.42): the Android app only. 2 = Capacitor 8 / Android 16: a bundle built for it must not reach an
+  // older APK, so /api/version (what Android apps read) reports it as `shell` (worker/index.ts); Windows is unaffected
+  const manifest = { version, build: info.build, label: info.label, commit: info.commit, shell: 1, androidShell: ANDROID_SHELL, zip: zipName, zipSha256: sha256(archive), files: files.map(({ data, ...f }) => f) };
   fs.writeFileSync(path.join(dist, 'version.json'), JSON.stringify(manifest));
   return manifest;
 }
