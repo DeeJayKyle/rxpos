@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift } from 'lucide-react';
+import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift, PanelLeft } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { Help, HELP, smallPicture } from '../forms.tsx';
@@ -19,6 +19,7 @@ import { Updates } from './Device.tsx';
 import ReportEmails from './ReportEmails.tsx';
 import { showDateTime } from '../showdate.ts';
 import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.ts';
+import { MENU_PAGES, ALWAYS_IN_MENU } from '../menupages.ts';
 
 export default function Settings() {
   const { syncStatus } = useSyncState();
@@ -82,7 +83,7 @@ export default function Settings() {
     toast('Default settings restored');
   };
   const groups: any[] = [
-    ['Pharmacy', [['general', 'Pharmacy', 'Name, contacts, tax and markups', Store], ['payments', 'Payment methods', 'Cash, mobile money, card and insurance at the till', CreditCard]]],
+    ['Pharmacy', [['general', 'Pharmacy', 'Name, contacts, tax and markups', Store], ['payments', 'Payment methods', 'Cash, mobile money, card and insurance at the till', CreditCard], ['menu', 'Menu', 'Which pages the side menu shows', PanelLeft]]],
     ['Selling & stock', [['receipts', 'Receipts & stock', 'Printing, packs, expiry warnings and reordering', PrinterIcon]]],
     ['Alerts & messages', [['messages', 'Messages & recovery', 'Reminder texts, password recovery, client details', MessageSquareText], ['alerts', 'Alerts & storage', 'Daily summary, report emails, reminders, weather, storage limits', BellRing]]],
     ['Online & data', [['online', 'Online & Mobile Money', 'Cloud sync, Mobile Money and SMS', Cloud], ['backup', 'Data & backup', 'Updates, backups and the daily stock sheet', DatabaseBackup]]],
@@ -266,6 +267,7 @@ export default function Settings() {
           <div className="form-actions"><button className="btn primary">Save</button></div>
         </form>
       )}
+      {tab === 'menu' && <MenuSettings s={s} setS={setS} onSave={submitSettings} features={features} />}
       {tab === 'alerts' && <DailySummary s={s} setS={setS} onSave={submitSettings} />}
       {tab === 'alerts' && <ReportEmails />}
       {tab === 'alerts' && (
@@ -391,6 +393,31 @@ export default function Settings() {
 
 /** Which build this device runs, and its self-update (src/update.ts) */
 /** Daily owner summary: emailed every evening at 21:00 to the addresses here; preview, send now or share on WhatsApp */
+/** 12 Dec 2026 (the owner's request): the side menu is one simple list; an administrator hides pages from it for every
+ *  device of the pharmacy and can bring back the group headings. Hiding only tidies the menu: who may open a page is
+ *  still set by their role, and Ctrl K and links still open it. */
+function MenuSettings({ s, setS, onSave, features }: any) {
+  const hidden = new Set<string>(Array.isArray(s.hiddenMenu) ? s.hiddenMenu : []);
+  const flip = (to: string) => { const n = new Set(hidden); n.has(to) ? n.delete(to) : n.add(to); setS({ ...s, hiddenMenu: [...n] }); };
+  const groups = MENU_PAGES.map((g) => ({ ...g, items: g.items.filter(([to, , , feat]) => !ALWAYS_IN_MENU.includes(to) && (!feat || features[feat] !== false)) })).filter((g) => g.items.length);
+  return (
+    <form className="card" onSubmit={onSave} data-setting="menu">
+      <h3><PanelLeft size={18} />Side menu</h3>
+      <label className="field check"><input type="checkbox" checked={!!s.menuGroups} onChange={(e) => setS({ ...s, menuGroups: e.target.checked })} /><span>Group the pages under headings (Sell, Stock, People…)</span></label>
+      <p className="muted small">Untick a page to hide it from the menu on every device. Staff still see only the pages their role allows; a hidden page still opens from search (Ctrl K) and links. {hidden.size ? `${hidden.size} hidden.` : 'Nothing hidden.'}</p>
+      <div className="menu-pick">
+        {groups.map((g) => (
+          <fieldset key={g.group} className="menu-pick-group">
+            <legend>{g.group}</legend>
+            {g.items.map(([to, label]) => <label key={to} className="check small"><input type="checkbox" checked={!hidden.has(to)} onChange={() => flip(to)} /><span>{label}</span></label>)}
+          </fieldset>
+        ))}
+      </div>
+      <div className="form-actions">{hidden.size > 0 && <button type="button" className="btn ghost" onClick={() => setS({ ...s, hiddenMenu: [] })}>Show every page</button>}<button className="btn primary">Save</button></div>
+    </form>
+  );
+}
+
 function DailySummary({ s, setS, onSave }: any) {
   const { syncCfg, can } = useStore();
   const [preview, setPreview] = useState<any>(null);

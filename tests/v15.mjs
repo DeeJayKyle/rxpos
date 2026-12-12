@@ -172,7 +172,9 @@ await O.goto(base + '/#/owner', { waitUntil: 'networkidle2' }); await wait(800);
 await O.type('input[type=password]', ownerKey); await O.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Sign in')).click()); await wait(2000);
 await O.evaluate(() => [...document.querySelectorAll('.tenant-card')].find((c) => c.textContent.includes('Bugolobi')).click()); await wait(1500);
 await O.evaluate(() => [...document.querySelectorAll('.tab')].find((x) => x.textContent.includes('Look')).click()); await wait(500);
-check('owner Look & logo tab lists the 3 themes (1.42: Light, Dark, High contrast)', (await O.evaluate(() => document.querySelectorAll('.theme-card').length)) === 3);
+// 12 Dec 2026: every theme is listed again; the default three (Light, Dark, High contrast) ticked, the 30 extras to turn on
+{ const cards = await O.evaluate(() => [...document.querySelectorAll('.theme-card')].map((c) => [c.querySelector('.theme-name').firstChild.textContent, c.querySelector('input').checked]));
+  check('owner Look & logo tab lists every theme, with the RxPOS look ticked and the extras to turn on', cards.length === 33 && JSON.stringify(cards.filter(([, on]) => on).map(([n]) => n).sort()) === JSON.stringify(['Dark', 'High contrast', 'Light']), JSON.stringify(cards.filter(([, on]) => on))); }
 await O.screenshot({ path: out + '/10-owner-look.png' });
 
 // phone width

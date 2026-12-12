@@ -39,6 +39,7 @@ import { useContextMenu } from './listcontrols.tsx';
 import { seenMap, unreadCount as newCount, markCounts, settleCounts, NAV_SEEN } from './seen.ts';
 import { setCrashCloud } from './crash.ts';
 import { homeFor, chosenTabs, everydayOf, shortMenu } from './landing.ts';
+import { MENU_PAGES } from './menupages.ts';
 import { setBadge } from './badges.ts';
 import { ACTIONS, keyOf, keyMatcher, showKey, typing } from './keymap.ts';
 import { deviceSettings, setDevice, onDevice } from './device.ts';
@@ -187,6 +188,8 @@ const NAV = [
     ['/help', 'Get help', LifeBuoy, null, null, <P.Help />],
   ] as any[] },
 ];
+
+MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.items.map(([to, label, , , , , perm, feat]: any) => [to, label, perm, feat]) })));
 
 /** Pages that share one menu entry and show as tabs on one page: [menu name, icon, pages]. The entry opens the first
  *  page this person may use; the tabs show only the pages they may use. */
@@ -558,6 +561,12 @@ function Shell() {
   const pages = groups.flatMap((g) => g.items.map(([to, label, Icon, key]) => ({ to, label, Icon, key })));
   // the menu: overlapping pages folded into one entry with tabs (HUBS), the account menu's pages left out
   const menu = menuOf(groups, can);
+  // 12 Dec 2026 (the owner's choice): a simple menu, one plain list of pages; an administrator hides pages from it for
+  // everyone and can turn the group headings back on (Settings → Menu). Hidden pages still open from Ctrl K and links,
+  // and the page open now always shows.
+  const simpleMenu = !db.settings?.menuGroups;
+  const hiddenMenu = new Set<string>(Array.isArray(db.settings?.hiddenMenu) ? db.settings.hiddenMenu : []);
+  const sideMenu = hiddenMenu.size ? menuOf(groups.map((g) => ({ ...g, items: g.items.filter(([to]: any) => !hiddenMenu.has(to) || to === location.pathname) })).filter((g) => g.items.length), can) : menu;
   // 1.42 (review item 6): the sidebar shows the role's everyday pages; "All pages" shows the rest (on this device)
   const [allPages, setAllPages] = useState(() => { try { return localStorage.getItem('rxpos-all-pages') === '1'; } catch { return false; } });
   const showAllPages = (on: boolean) => { setAllPages(on); try { localStorage.setItem('rxpos-all-pages', on ? '1' : '0'); } catch { /* storage blocked */ } };
@@ -821,7 +830,7 @@ function Shell() {
   }, []);
 
   return (
-    <div className={'shell nav-' + navStyle + (drawer ? ' drawer-open' : '') + (rail ? ' rail' : '') + (here === '/' ? ' on-home' : '')}>
+    <div className={'shell nav-' + navStyle + (simpleMenu ? ' menu-simple' : '') + (drawer ? ' drawer-open' : '') + (rail ? ' rail' : '') + (here === '/' ? ' on-home' : '')}>
       <div className="drawer-bg" onClick={() => setDrawer(false)} />
       <aside className="sidebar">
         <div className="brand"><BrandLogo src={pharmacyLogo(db)} size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span>
@@ -841,9 +850,9 @@ function Shell() {
               </div>
             );
           })()}
-          {(() => { const cut = shortMenu(menu, allPages ? null : everydayOf(user?.role), here); const fewer = !allPages && !!everydayOf(user?.role); return (<>
+          {(() => { const cut = shortMenu(sideMenu, allPages ? null : everydayOf(user?.role), here); const fewer = !allPages && !!everydayOf(user?.role); return (<>
           {cut.menu.map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
-            <div key={i} className={'nav-group' + (collapsed[g.group] ? ' collapsed' : ' open')}>
+            <div key={i} className={'nav-group' + (collapsed[g.group] && !simpleMenu ? ' collapsed' : ' open')}>
               {g.group && <div className="nav-title-row">
                 <button className="nav-title" aria-expanded={!collapsed[g.group]} onClick={() => toggleGroup(g.group)}>
                   <ChevronDown size={13} className="nav-chev" /><span className="nav-name">{g.group}</span>
@@ -852,7 +861,7 @@ function Shell() {
                 {add && <button type="button" className="nav-add" title={add[0]} aria-label={add[0]} onClick={() => navigate(add[1], add[3] ? { state: add[3] } : undefined)}><Plus size={14} /></button>}
               </div>}
               {g.items.map(([to, label, Icon, , badge, , , , hub]: any, n: any) => { const key = keyOf('go:' + to) && showKey(keyOf('go:' + to)); const on = hub ? hub.includes(here) : to === here; return (
-                <NavLink key={to} to={to} end style={{ '--i': n }} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '')} hidden={!rail && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(badge && newCount(counts[badge], navSeen[badge]) > 0)}>
+                <NavLink key={to} to={to} end style={{ '--i': n }} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '')} hidden={!rail && !simpleMenu && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(badge && newCount(counts[badge], navSeen[badge]) > 0)}>
                   <Icon size={17} /><span className="grow">{label}</span>
                   {badge && newCount(counts[badge], navSeen[badge]) > 0 && <span className="count">{counts[badge]}</span>}
                   {key && <kbd>{key}</kbd>}

@@ -1,5 +1,17 @@
 # RxPOS release notes
 
+## RxPOS 1.43.0 · December 2026 (the RxPOS look as standard, a simple menu, more themes as owner options)
+
+- **The RxPOS look**: Light takes the colours of the website's dashboard picture: a flat deep teal menu with outlined
+  rows and a teal pill for the open page, teal on a pale mint page, white cards, figure names in small capitals and one
+  solid deep-teal figure card. A new device starts on it; Dark and High contrast are unchanged.
+- **A simple menu**: one plain list of pages, without group headings or key chips (the keys still work). Settings →
+  Menu lets an administrator hide pages from the menu on every device and turn the group headings back on. Hiding
+  only tidies the menu: roles still decide who opens a page, and search (Ctrl K) and links still open a hidden one.
+- **More themes, chosen by the owner**: the 30 themes retired in 1.42 are back as extras. A pharmacy has Light, Dark
+  and High contrast until the owner ticks more in the owner console (Look & logo). Lists saved before 1.43 keep to the
+  three; the cloud stores `themesV: 2` with lists saved from now on.
+
 ## RxPOS 1.42.0 · December 2026 (Android 16, one till and one look, a short menu per role, a daily sheet to trust, faster)
 
 - **Android 16 (Google Play)**: the Android app is built with Capacitor 8 for Android 16 (API 36), which Google Play has

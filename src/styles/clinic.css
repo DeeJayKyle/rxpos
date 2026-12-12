@@ -8,8 +8,9 @@
 @media screen {
   :root[data-surface='clinic'] .shell {
     --r-card: 16px; --radius: 16px;
-    --clinic-side: color-mix(in srgb, var(--sidebar) 40%, #061616);
-    --clinic-side-2: color-mix(in srgb, var(--sidebar) 30%, #071a1a);
+    /* 12 Dec 2026 (the owner's choice, the website's dashboard): the menu is the theme's own deep colour, flat */
+    --clinic-side: var(--sidebar);
+    --clinic-side-2: var(--sidebar);
     --clinic-head: color-mix(in srgb, var(--primary) 6%, var(--surface));
   }
   :root[data-surface='clinic'][data-theme='dark'] .shell { --clinic-side: color-mix(in srgb, var(--sidebar) 75%, #000); --clinic-side-2: color-mix(in srgb, var(--sidebar) 88%, #000); --clinic-head: color-mix(in srgb, var(--primary) 9%, var(--surface)); }
@@ -32,6 +33,9 @@
     background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 8px !important;
     min-height: 36px; padding: 7px 10px !important; font-size: 14px; font-weight: 500; color: rgba(255, 255, 255, .92) !important;
   }
+  /* 12 Dec 2026 (the website's dashboard): each page a row with a faint outline, the open one a solid teal pill */
+  :root[data-surface='clinic'] .shell .sidebar nav a:not(.active) { border: 1px solid rgba(255, 255, 255, .10) !important; }
+  :root[data-surface='clinic'] .shell.menu-simple .sidebar nav a { margin-bottom: 6px; }
   :root[data-surface='clinic'] .shell .sidebar nav a svg { color: rgba(255, 255, 255, .75) !important; }
   :root[data-surface='clinic'] .shell .sidebar nav a:hover { background: rgba(255, 255, 255, .10) !important; padding-left: 10px !important; }
   :root[data-surface='clinic'] .shell .sidebar nav a.active { background: var(--pill, var(--primary-solid, var(--primary))) !important; color: var(--pill-on, #fff) !important; font-weight: 650; }
@@ -85,7 +89,14 @@
   :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring b { color: var(--text) !important; }
   :root[data-surface='clinic'] .shell .stats.kpis .stat .spark polyline { stroke: var(--primary) !important; }
   :root[data-surface='clinic'] .shell .stats.kpis .stat .spark polygon { fill: color-mix(in srgb, var(--primary) 14%, transparent) !important; }
-  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1), :root[data-surface='clinic'] .shell .bento-hero {
+  /* the figure names in small capitals, as on the website's dashboard */
+  :root[data-surface='clinic'] .shell .stats.kpis .stat small { text-transform: uppercase; letter-spacing: .03em; font-weight: 650; }
+  /* 12 Dec 2026: one solid deep-teal card (the menu's colour with a little teal), no gradient */
+  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1) {
+    background: color-mix(in srgb, var(--primary) 22%, var(--clinic-side)) !important;
+    border: 0 !important; color: #fff !important;
+  }
+  :root[data-surface='clinic'] .shell .bento-hero {
     background: linear-gradient(135deg, var(--hero-a, color-mix(in srgb, var(--primary) 55%, #062a2a)), var(--hero-b, var(--primary))) !important;
     border: 0 !important; color: #fff !important;
   }
@@ -125,4 +136,10 @@
   :root[data-surface='clinic'] .shell .btn.ghost { background: var(--surface) !important; border: 1px solid var(--border-strong) !important; color: var(--text) !important; }
   :root[data-surface='clinic'] .shell :is(input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea) { border-radius: 8px; border: 1px solid var(--border-strong); box-shadow: none; }
   :root[data-surface='clinic'] .shell .badge { border-radius: 999px; }
+
+  /* ---- the simple menu (12 Dec 2026, the owner's choice): one plain list of pages like the website's dashboard, no
+     group headings, quick-add buttons or key chips (the keys still work and show on hover). Settings → Menu turns the
+     headings back on and hides pages. ---- */
+  .shell.menu-simple .sidebar :is(.nav-group:not(.nav-quick) .nav-title-row, nav a kbd) { display: none !important; } /* a person's own Pinned pages keep their heading */
+  .shell.menu-simple .sidebar .nav-group { margin: 0 !important; padding: 0 !important; }
 }

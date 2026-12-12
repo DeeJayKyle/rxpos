@@ -201,6 +201,7 @@ const SUITES = [
   ['tables and lists (UI batch 3, C)', 'v83-tables.mjs', ['.output/v83']],
   ['forms and dialogs (UI batch 3, D)', 'v84-forms.mjs', ['.output/v84']],
   ['look and readability (UI batch 3, E)', 'v85-look.mjs', ['.output/v85-look']],
+  ['the RxPOS look as the default, the simple menu, themes the owner turns on', 'v101-default-look.mjs', ['.output/v101']],
   ['pages (UI batch 3, F)', 'v85-pages.mjs', ['.output/v85']],
   ['buying stock (UI batch 3, G)', 'v86-buying.mjs', ['.output/v86']],
   ['on-device data sealed, sign-in renewed, remembered sign-in reopens', 'v90-device-security.mjs', []],

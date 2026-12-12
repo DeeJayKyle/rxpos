@@ -1,0 +1,5 @@
+// The menu's pages as [heading, [[path, label, permission, feature]…]], filled in by App.tsx from its NAV, so Settings →
+// Menu can list them without importing the app (12 Dec 2026, the owner's request: an administrator hides pages).
+export const MENU_PAGES: { group: string; items: [string, string, any, any][] }[] = [];
+/** Pages an administrator may not hide: Settings (where they are shown again) */
+export const ALWAYS_IN_MENU = ['/settings'];

@@ -1171,6 +1171,8 @@ async function owner(env: any, req: any, url: URL, body: any) {
         branding.themes = list.length ? list : undefined;
       }
       if (b.defaultTheme !== undefined) branding.defaultTheme = String(b.defaultTheme || '') || undefined;
+      // 12 Dec 2026: a list saved since the extra themes came back (src/themes.ts allowedThemes); older lists keep to Clinic
+      if (b.themesV !== undefined) branding.themesV = Number(b.themesV) === 2 ? 2 : undefined;
       branding = JSON.parse(JSON.stringify(branding));
     }
     await db.prepare('UPDATE tenants SET name = ?2, status = ?3, features = ?4, notes = ?5, slug = ?6, branding = ?7, plan = ?8 WHERE id = ?1').bind(t.id, name, status, features, notes, slug, JSON.stringify(branding), plan).run();
