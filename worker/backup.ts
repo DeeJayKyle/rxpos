@@ -6,6 +6,17 @@
 //   POST /api/owner/restore { confirm: 'RESTORE', part, rows } → puts rows back exactly as they were
 
 const RECORDS_PAGE = 1000;
+
+// Restore epochs (1.42, 1 Dec 2026 audit). A device re-pulls everything when its pharmacy's epoch changes. Until 1.42 one
+// epoch ('epoch') served the whole cloud, so restoring one pharmacy made every pharmacy's devices download everything
+// again. Now a restore sets 'epoch:<tenant>' for the pharmacies it touched only. A pharmacy without its own marker keeps
+// the old shared one, so this change itself makes no device re-pull.
+/** The owner_config key of a pharmacy's own restore epoch */
+export const epochKey = (tenant: any) => 'epoch:' + String(tenant ?? '');
+/** A pharmacy's epoch: its own marker if it has one, else the shared one. Bind epochKey(tenant). */
+export const EPOCH_SQL = "SELECT v FROM owner_config WHERE k IN (?1, 'epoch') ORDER BY k = 'epoch' LIMIT 1";
+/** Epoch markers are live state, never restored from a backup (an old value would make devices re-pull for nothing) */
+const isEpochKey = (k: any) => k === 'epoch' || String(k).startsWith('epoch:');
 const CHUNKS_PAGE = 4;
 
 const b64 = (data: Iterable<number>) => {
@@ -53,7 +64,7 @@ export async function restore(env: any, body: any, json: any) {
     stmts = rows.map((t: any) => db.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
       .bind(t.id, t.name, t.key_hash ?? null, t.features ?? '{}', t.status ?? 'active', t.secrets ?? '{}', t.notes ?? null, t.created_at ?? new Date().toISOString(), t.slug ?? null, t.branding ?? null, t.plan ?? null));
   } else if (body.part === 'ownerConfig') {
-    stmts = rows.map((r: any) => db.prepare('INSERT OR REPLACE INTO owner_config (k, v) VALUES (?1, ?2)').bind(r.k, r.v));
+    stmts = rows.filter((r: any) => !isEpochKey(r.k)).map((r: any) => db.prepare('INSERT OR REPLACE INTO owner_config (k, v) VALUES (?1, ?2)').bind(r.k, r.v));
   } else if (body.part === 'records') {
     stmts = rows.map((r: any) => db.prepare('INSERT OR REPLACE INTO records (tenant, k, t, id, rec, deleted, at, seq, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
       .bind(r.tenant, r.k, r.t, r.id, r.rec ?? null, r.deleted ? 1 : 0, r.at, r.seq, r.origin ?? null));
@@ -64,8 +75,12 @@ export async function restore(env: any, body: any, json: any) {
     stmts = rows.map((c: any) => db.prepare('INSERT OR REPLACE INTO file_chunks (tenant, id, n, data) VALUES (?1, ?2, ?3, ?4)').bind(c.tenant, c.id, c.n, unb64(c.data)));
   } else return json({ error: 'Unknown part' }, 400);
   for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
-  // 1.4 restored rows carry their old seq, below device cursors, so devices would never pull them. Bump the database
-  // epoch: every device sees it change on its next sync and re-pulls from the start, then merges (last-writer-wins).
-  await db.prepare("INSERT INTO owner_config (k, v) VALUES ('epoch', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(String(Date.now())).run();
+  // 1.4 restored rows carry their old seq, below device cursors, so devices would never pull them. Bump the epoch of
+  // each pharmacy these rows belong to (1.42: only those): its devices see it change on their next sync and re-pull
+  // from the start, then merge (last-writer-wins). Other pharmacies' devices carry on as they were.
+  const touched = [...new Set(rows.map((r: any) => (body.part === 'tenants' ? r.id : r.tenant)).filter((x: any) => x != null && x !== '').map(String))];
+  const at = String(Date.now());
+  const bumps = touched.map((t) => db.prepare('INSERT INTO owner_config (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(epochKey(t), at));
+  for (let i = 0; i < bumps.length; i += 100) await db.batch(bumps.slice(i, i + 100));
   return json({ ok: true, restored: stmts.length });
 }

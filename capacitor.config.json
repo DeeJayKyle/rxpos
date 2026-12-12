@@ -13,6 +13,10 @@
       "appReadyTimeout": 20000,
       "statsUrl": "",
       "channelUrl": ""
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
     }
   }
 }

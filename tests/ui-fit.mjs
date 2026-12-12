@@ -114,7 +114,12 @@ await P.screenshot({ path: path.join(out, 'phone-pos-docked.png') });
 
 // every page the admin can open (each one in the menu, and the owner console), at both phone sizes: nothing runs off
 // the side, and the top bar has Back on every page but the dashboard
-const routes = await P.evaluate(() => [...new Set([...document.querySelectorAll('.sidebar nav a[href]')].map((a) => a.getAttribute('href').replace(/^#/, '')))]);
+// 1.42 (item 6): the menu starts with the admin's everyday pages; All pages at its foot lists every page
+const menuLinks = () => P.evaluate(() => [...new Set([...document.querySelectorAll('.sidebar nav a[href]')].map((a) => a.getAttribute('href').replace(/^#/, '')))]);
+const everyday = await menuLinks();
+const allBtn = await P.evaluate(() => { const b = document.querySelector('.sidebar .nav-all'); if (!b || b.getAttribute('aria-expanded') !== 'false') return ''; const t = b.textContent; b.click(); return t; });
+check('the admin\'s menu starts short, with All pages at its foot', everyday.length >= 10 && everyday.length < 30 && /All pages \(\d+ more\)/.test(allBtn), everyday.length + ' ' + allBtn);
+const routes = await menuLinks();
 check('the menu lists the admin\'s pages', routes.length >= 30, routes.length);
 const backShown = () => P.evaluate(() => { const b = document.querySelector('.topbar .back-btn'); if (!b) return null; const r = b.getBoundingClientRect(); return r.width >= 40 && r.height >= 40 && r.left >= 0; });
 for (const [tag, vp] of [['phone', { width: 390, height: 844, isMobile: true, hasTouch: true }], ['small-phone', { width: 360, height: 740, isMobile: true, hasTouch: true }]]) {

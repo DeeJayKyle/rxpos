@@ -22,7 +22,6 @@ import { ACTIONS, keyOf, isDefault, setKey, resetKeys, showKey, comboOf } from '
 import AiSystemDoctor from '../components/AiSystemDoctor.tsx';
 import PrinterCard from '../components/PrinterCard.tsx';
 import { EXTRAS, saveBehaviour } from '../behaviour.ts';
-import { ColourLevel, GradientChoice, SurfaceStyle } from '../components/LookExtras.tsx';
 import { useBehaviour } from '../components/ControlCentre.tsx';
 import { SettingsSearch, SettingsGroup, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { MousePointerClick, BadgeCheck, RotateCcw, Eraser, KeyRound, LockKeyhole, ShieldCheck, LogOut } from 'lucide-react';
@@ -70,7 +69,7 @@ export default function Device() {
   useEffect(() => onDevice(setD), []);
   const b = useBehaviour();
   const { can } = useStore();
-  // the theme menu's "Colour, gradient and style" opens this page at the Look card
+  // the theme menu's "Look and size" opens this page at the Look card
   const lookRef = useRef<any>(null);
   const loc = useLocation();
   useEffect(() => { if (loc.state?.tab === 'look') setTimeout(() => lookRef.current?.scrollIntoView({ block: 'start' }), 100); }, [loc.state]);
@@ -87,7 +86,7 @@ export default function Device() {
           <ToggleRow icon={Volume2} label="Sounds" desc="Alert and message sounds on this device" checked={sound} onChange={(v: any) => { setSounds(v); setSound(v); }} />
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
-          <ToggleRow icon={Rows3} label="Compact tables" desc="Shorter table rows: more lines on the screen" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
+          <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}
         <SettingsGroup label="Extras">
@@ -137,13 +136,7 @@ export default function Device() {
         <PrinterCard />
         <section className="card look-card" ref={lookRef}>
           <h3><Palette size={18} />Look</h3>
-          <p className="muted small">The theme is in the top bar. These change how it looks on this device only.</p>
-          <div className="bell-sub">Colour</div>
-          <ColourLevel />
-          <div className="bell-sub">Gradient</div>
-          <GradientChoice />
-          <div className="bell-sub">Style</div>
-          <SurfaceStyle />
+          <p className="muted small">RxPOS has one look, Clinic, in Light, Dark and High contrast: choose with the theme button in the top bar. High contrast is easiest to read in bright light. Compact, under Quick switches, fits more on the screen.</p>
         </section>
         <section className="card">
           <h3><PanelLeft size={18} />Navigation</h3>
@@ -342,8 +335,8 @@ function SyncStorage() {
             onChange={async (e) => { await saveSyncCfg({ ...syncCfg, historyMonths: Number(e.target.value) }); syncNow(); }}>
             <option value="0">Everything</option>
             <option value="24">The last 24 months</option>
-            <option value="12">The last 12 months (recommended)</option>
-            <option value="6">The last 6 months</option>
+            <option value="12">The last 12 months{historyMonthsOf(null) === 12 ? ' (recommended)' : ''}</option>
+            <option value="6">The last 6 months{historyMonthsOf(null) === 6 ? ' (recommended for this phone)' : ''}</option>
           </select>
           <small className="muted">Older sales, stock movements and payments stay in the cloud and are never deleted. Stock, debts and cash stay exact. Reports and Sales history fetch the older part from the cloud when your dates go back further (that needs the internet). Unpaid sales and purchases always stay on this device.{syncCfg.window ? ` Keeping records from ${syncCfg.window}.` : ''}</small>
         </label>

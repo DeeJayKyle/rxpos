@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21 # Capacitor 8 (1.42)
       - run: npm ci
       - name: Point the app at this runner instead of rxposug.com
         run: |
@@ -41,10 +41,7 @@ jobs:
       - name: Android project (as in build.yml, plus plain http to the runner)
         run: |
           rm -rf dist/updates
-          npx cap add android
-          npx cap sync android
-          printf '\nallprojects { configurations.all { resolutionStrategy { force "androidx.work:work-runtime:2.9.1" } } }\n' >> android/build.gradle
-          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
+          npx cap sync android # the project is kept in android/ (1.42)
           sed -i 's#<application#<application android:usesCleartextTraffic="true"#' android/app/src/main/AndroidManifest.xml
           cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon -q
       - name: Serve the newer build on port 8080

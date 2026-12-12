@@ -39,7 +39,7 @@ await until(p, () => /Synced/.test(document.querySelector('.pill.clock .clock-st
 
 // E1: five sizes, money in tabular figures
 const scale = await p.evaluate(() => { const cs = getComputedStyle(document.documentElement); return [1, 2, 3, 4, 5].map((i) => cs.getPropertyValue('--t-' + i).trim()); });
-check('E1 one type scale: 28 / 20 / 16 / 14 / 12', JSON.stringify(scale) === JSON.stringify(['28px', '20px', '16px', '14px', '12px']), JSON.stringify(scale));
+check('E1 one type scale: 28 / 20 / 16 / 14 / 13 (1.42: the smallest step is 13 px)', JSON.stringify(scale) === JSON.stringify(['28px', '20px', '16px', '14px', '13px']), JSON.stringify(scale));
 await p.evaluate(() => { location.hash = '#/sales'; }); await wait(1500);
 check('E1 amounts line up (tabular figures)', await p.evaluate(() => { const c = document.querySelector('td.num'); return !!c && /tabular-nums/.test(getComputedStyle(c).fontVariantNumeric); }));
 

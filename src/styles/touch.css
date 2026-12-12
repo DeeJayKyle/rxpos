@@ -1,0 +1,24 @@
+/* ==========================================================================================================
+   Touch screens (1.42, review item 4): every button, link, field, tab and table row that can be tapped is at least
+   44 px tall, so fewer wrong taps on phones and tablets. :root[data-touch] is set on touch screens (src/main.tsx).
+   Loaded last. tests/v100-touch-text.mjs checks the Dashboard, the till, Inventory and Sales on a phone.
+   ========================================================================================================== */
+:root[data-touch] :is(button, [role=button], [role=tab], [role=menuitem], [role=option], select, textarea,
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),
+  .btn, .btn.sm, .icon-btn, .icon-btn.sm, .hub-tab, .mode-switch a, .sale-tab, .link-btn, .link-btn.small, .help-q, .help-btn,
+  .search-trigger, .account-btn, .chip, .view-chip, .seg button, .tabs button) { min-height: 44px; }
+:root[data-touch] :is(.icon-btn, .icon-btn.sm, .help-q, .help-btn, .search-trigger, .account-btn) { min-width: 44px; }
+:root[data-touch] .help-btn { min-height: 44px !important; }
+/* links that sit on their own (not inside a sentence) take a full-height row */
+:root[data-touch] :is(.date-pill, .card-foot-link, .card-head-link, .setup-steps a, li > a:only-child) {
+  display: inline-flex; align-items: center; min-height: 44px; }
+/* the dashboard's move handle: a finger-sized grip */
+:root[data-touch] .dash-grip { width: 44px; height: 44px; }
+/* table cells edited in place: a finger-sized box */
+:root[data-touch] .cell-editable { display: inline-flex; align-items: center; min-height: 44px; }
+/* the till's line: - and + either side of the quantity */
+:root[data-touch] .cart-line .qty-step { min-width: 44px; }
+/* the open sale on a phone: the + (new sale) tab stays in view at the end of the sale tabs, which scroll sideways */
+:root[data-touch] .pos-cart.sheet .sale-tabs .sale-tab.add { position: sticky; right: 0; flex: none; background: var(--surface, var(--card, #fff)); }
+/* the till's payment buttons: 14 px on touch screens (12.5 px on a PC, where all six share one row) */
+:root[data-touch] .pos-cart .pay-methods .chip { font-size: 14px; }

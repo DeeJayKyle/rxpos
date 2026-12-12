@@ -24,12 +24,11 @@ import './styles/pages-f.css';
 import './styles/duotone.css'; // every page in its theme's two colours
 import './styles/glossy.css'; // the glossy dashboard (every theme since 1.15.0)
 import './styles/cleanup.css'; // the 1.16.0 clean-up
-import './styles/os-styles.css'; // the 1.17.0 Linux and Apple styles and the Terminal theme
-import './styles/gradients.css';
 import './styles/behaviour.css'; // last: the 1.17.0 gradient choices, then the 1.18.0 behaviours
 import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tables (last)
 import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers
 import './styles/clinic.css'; // 1.37: Clinic, the rebuild's look (surface style, the default)
+import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens (last)
 import { applyTheme, startupTheme, savedAccent } from './themes.ts';
 import { applyStyle, savedStyle } from './surface.ts';
 import { applyBehaviour } from './behaviour.ts';
@@ -38,6 +37,9 @@ import { applyGradient } from './gradients.ts';
 import { isAndroid, isNative, isTouch } from './platform.ts';
 // E4: a touch screen gets bigger targets (src/styles/forms.css :root[data-touch])
 if (isTouch) document.documentElement.dataset.touch = '';
+// 1.42 (review item 4): the mouse wheel over a number box being typed in scrolls the page instead of changing the
+// number (a quantity or price changed by accident on a PC)
+document.addEventListener('wheel', (e) => { const t = e.target; if (t instanceof HTMLInputElement && t.type === 'number' && t === document.activeElement) t.blur(); }, { passive: true });
 // E8: the opening screen shows this pharmacy's logo and name once this device has seen them (kept by the app below)
 try {
   const sp = JSON.parse(localStorage.getItem('rxpos-splash') || 'null');

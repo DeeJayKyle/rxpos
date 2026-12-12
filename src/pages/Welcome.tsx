@@ -14,7 +14,6 @@ import { ArrowRight, CalendarClock, ShieldCheck, Smartphone, WifiOff, ClipboardC
 import { Logo } from '../logo.tsx';
 import Learn, { ARTICLES, VIDEOS } from './Learn.tsx';
 import { cloudUrl } from '../cloud.ts';
-import { isWeb, pharmacySlugFromUrl } from '../platform.ts';
 import tillShot from '../assets/site/react-till.webp';
 import dashShot from '../assets/site/react-dashboard.webp';
 import phoneShot from '../assets/site/phone-inventory.webp';
@@ -26,20 +25,7 @@ export const PRICE_FROM = 'UGX 500,000';
 /** Where every "Book a free demo" goes */
 export const DEMO = '#/learn/demo';
 
-/** The website shows on the live site's home address only (tests and other hosts keep opening on sign-in, unless
- *  a test sets this tab's flag) */
-export function showsWelcome(loc = typeof location === 'undefined' ? null : location, flag = () => { try { return sessionStorage.getItem('rxpos-test-welcome') === '1'; } catch { return false; } }) {
-  if (!isWeb || !loc) return false;
-  if (pharmacySlugFromUrl()) return false;
-  const home = /^(www\.)?rxposug\.com$/.test(loc.hostname) || flag();
-  return home && (loc.hash === '' || loc.hash === '#' || loc.hash === '#/' || loc.hash.startsWith('#/learn'));
-}
-
-/** Is the home page the website (website/, at rxposug.com/)? On the live site only, so tests and other hosts keep this
- *  page's own home. */
-export function siteHomeIsWebsite(loc = typeof location === 'undefined' ? null : location) {
-  return !!loc && isWeb && /^(www\.)?rxposug\.com$/.test(loc.hostname) && !pharmacySlugFromUrl();
-}
+export { showsWelcome, siteHomeIsWebsite } from '../welcomeroute.ts';
 
 /** The site's pages, as the phone menu and the footer group them: [page, label, icon, one line for menus and tiles] */
 export const NAV: any[] = [

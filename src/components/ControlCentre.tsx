@@ -2,9 +2,8 @@
 // dark mode, the gradient, the 1.18.0 behaviours, the compact menu, sync, the App Library. 1.31: no lock (the owner's choice).
 // Everything here is per device (it changes nothing for the pharmacy) and is also in the theme menu or This device.
 import { useEffect, useRef, useState } from 'react';
-import { Moon, Sun, Rows3, MessageSquareDot, LayoutGrid, Columns2, PanelLeftClose, RefreshCw, Blend, X, SlidersHorizontal } from 'lucide-react';
+import { Moon, Sun, Rows3, MessageSquareDot, LayoutGrid, Columns2, PanelLeftClose, RefreshCw, X, SlidersHorizontal } from 'lucide-react';
 import { BEHAVIOURS, savedBehaviour, saveBehaviour, onBehaviour } from '../behaviour.ts';
-import { GRADIENT_BACKGROUNDS, savedGradient, saveGradient, applyGradient } from '../gradients.ts';
 import { useFocusTrap } from '../focustrap.ts';
 
 const ICONS: Record<string, any> = { sheets: Rows3, island: MessageSquareDot, home: LayoutGrid, tiling: Columns2 };
@@ -33,13 +32,6 @@ function ControlPanel({ onClose, dark, onDark, rail, onRail, onSync, onLibrary }
   const ref = useRef<any>(null);
   useFocusTrap(ref, onClose);
   const b = useBehaviour();
-  const [g, setG] = useState(savedGradient);
-  const nextGrad = () => {
-    const ids = GRADIENT_BACKGROUNDS.map(([id]) => id);
-    const n = { ...g, background: ids[(ids.indexOf(g.background) + 1) % ids.length] };
-    setG(n); applyGradient(n); saveGradient(n);
-  };
-  const gradName = GRADIENT_BACKGROUNDS.find(([id]) => id === g.background)?.[1] || 'Off';
   const then = (fn: any) => () => { onClose(); fn(); };
   return (
     <div className="cc-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -48,9 +40,6 @@ function ControlPanel({ onClose, dark, onDark, rail, onRail, onSync, onLibrary }
         <div className="cc-grid">
           <button type="button" className={'cc-tile cc-big' + (dark ? ' on' : '')} aria-pressed={dark} onClick={() => onDark(!dark)}>
             {dark ? <Moon size={22} /> : <Sun size={22} />}<span><strong>Dark mode</strong><small>{dark ? 'On' : 'Off'}</small></span>
-          </button>
-          <button type="button" className={'cc-tile cc-big' + (g.background !== 'off' ? ' on' : '')} onClick={nextGrad} aria-label={`Gradient background: ${gradName}`}>
-            <Blend size={22} /><span><strong>Gradient</strong><small>{gradName}</small></span>
           </button>
           {BEHAVIOURS.map(([id, name, hint]) => { const I = ICONS[id]; return (
             <button key={id} type="button" className={'cc-tile' + (b[id] ? ' on' : '')} aria-pressed={!!b[id]} title={hint} data-cc={id} onClick={() => saveBehaviour({ [id]: !b[id] })}>

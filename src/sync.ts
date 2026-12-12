@@ -20,7 +20,7 @@ import { TABLES, now, isUntouchedBase, BASE_AT } from './store.tsx';
 import { liveUp } from './live.ts';
 import { LIVE_CLOUD, OWN_SITES } from './cloud.ts';
 import { WINDOWED, recordDate } from './historywindow.ts';
-import { isWeb, platformName } from './platform.ts';
+import { isWeb, isAndroid, platformName } from './platform.ts';
 import { BUILD, VERSION } from './update.ts';
 
 /** Which app this is, so the owner console can show the version each device runs (stock review, 27 Nov 2026) */
@@ -89,7 +89,24 @@ async function post(url: any, key: string, body: any) {
  * (worker/snapshot.ts). The list of chunks for a phase, or null when the cloud has none (a hub, an older cloud, or
  * any problem): the download then pages as before.
  */
+/**
+ * 1.42 (review item 27): the website asks for the core's chunk list as soon as it knows the sign-in, while the rest of
+ * the app is still starting, instead of after the first sync begins. The sync takes that answer if it asks for exactly
+ * the same thing (same device, phase, cutoff and window); otherwise it is dropped and the sync asks as before.
+ */
+let early: { body: string, p: Promise<any> } | null = null;
+export const coreCutoff = () => new Date(Date.now() - CORE_DAYS * 864e5).toISOString().slice(0, 10) + 'T00:00:00.000Z'; // whole days (stage 3 chunks)
+export function startCoreEarly(c: any) {
+  if (!c?.url || !c?.key || !c?.deviceId) return;
+  const body = { deviceId: c.deviceId, phase: 'core', cutoff: coreCutoff(), ...(c.window ? { window: c.window } : {}) };
+  early = { body: JSON.stringify(body), p: fetchSnapshotList(c.url, c.key, body) };
+}
 async function snapshotList(url: any, key: string, body: any) {
+  if (early && early.body === JSON.stringify(body)) { const p = early.p; early = null; return p; }
+  early = null;
+  return fetchSnapshotList(url, key, body);
+}
+async function fetchSnapshotList(url: any, key: string, body: any) {
   try {
     const res = await fetch(apiBase(url) + '/api/snapshot', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body), signal: AbortSignal.timeout?.(30000) });
     if (!res.ok) return null;
@@ -120,7 +137,12 @@ export const CHUNKS_AT_ONCE = 6; // chunks downloaded side by side (1.34: 6, so 
 /** How many months of history this device keeps (docs/SYNC-SPEED-PLAN.md, the owner's decisions G and H): what was chosen on
  * This device, else 12 months in the Windows and Android apps and 1 month on the website. 0 = everything (a choice, or
  * the fallback when the cloud or hub has no brought-forward figures). */
-export const historyMonthsOf = (cfg: any) => cfg?.historyMonths ?? (isWeb ? 1 : 12);
+export const historyMonthsOf = (cfg: any, { android = isAndroid, memoryGB = deviceMemoryGB() }: any = {}) =>
+  cfg?.historyMonths ?? (isWeb ? 1 : android && smallPhone(memoryGB) ? 6 : 12);
+/** 1.42 (review item 29): a phone with under 3 GB of memory keeps 6 months by default; still changeable on This device */
+export const smallPhone = (memoryGB: any) => typeof memoryGB === 'number' && memoryGB > 0 && memoryGB < 3;
+/** The device's memory as the browser reports it (Chrome and Android WebView: 0.25 to 8), or undefined */
+export const deviceMemoryGB = () => (typeof navigator !== 'undefined' ? (navigator as any).deviceMemory : undefined);
 
 export function windowStart(months: any, now = new Date()) {
   const m = Number(months) || 0;
@@ -250,7 +272,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       // Faster sync, stage 2: a full download comes in phases. First the core (medicines, stock, clients, staff, open
       // debts: the app is usable once it is in), then the history (older cash sales, audit log, messages…), then
       // whatever changed meanwhile, from where the core ended. A cloud without phases sends everything at once.
-      if (full && !c.fullInProgress) await saveCfg({ ...getCfg(), cursor: 0, fullInProgress: true, phase: 'core', coreCursor: 0, cutoff: new Date(Date.now() - CORE_DAYS * 864e5).toISOString().slice(0, 10) + 'T00:00:00.000Z' }); // whole days (stage 3 chunks)
+      if (full && !c.fullInProgress) await saveCfg({ ...getCfg(), cursor: 0, fullInProgress: true, phase: 'core', coreCursor: 0, cutoff: coreCutoff() });
       let phase = full ? getCfg().phase || null : null; // a download begun by an older version carries on without phases
       let cursor = full ? getCfg().cursor || 0 : c.cursor || 0, epoch = c.epoch, i = 0, sent = 0, pulled = 0, refused = 0, stale = 0, clockSkew = 0;
       // Faster sync, stage 1 (docs/SYNC-SPEED-PLAN.md): downloaded pages are applied and saved in batches (FLUSH records

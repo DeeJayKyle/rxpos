@@ -200,7 +200,7 @@ export async function scheduledReports(env: any, { now = new Date(), dry = false
       const kinds = (Array.isArray(s.reports) ? s.reports : []).filter((k: string) => REPORT_KINDS.includes(k));
       const sales = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", p.startIso, p.endIso);
       const refunds = await rows(REFUNDS_SQL, p.startIso, p.endIso);
-      const expenses = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'expenses' AND deleted = 0 AND substr(json_extract(rec, '$.date'), 1, 10) BETWEEN ?2 AND ?3", p.from, p.to);
+      const expenses = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'expenses' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", p.from, p.to + '~');
       const categories = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'expenseCategories' AND deleted = 0");
       const branches = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'branches' AND deleted = 0");
       const att = !kinds.length || kinds.includes('stock') ? await attention(db, t.id, p.to) : undefined;

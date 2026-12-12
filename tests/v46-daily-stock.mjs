@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const [base, ownerKey] = process.argv.slice(2);
 let passed = 0;
 const ok = (n) => { passed++; console.log('PASS ', n); };
-const req = async (path, { body, token, method } = {}) => { const r = await fetch(/^https?:/.test(path) ? path : base + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* csv */ } return { status: r.status, text, json }; };
+const req = async (path, { body, token, method } = {}) => { const r = await fetch(/^https?:/.test(path) ? path : base + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }); const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* csv */ } return { status: r.status, text, json, kept: r.headers.get('X-RxPOS-Kept') }; };
 const owner = (p, body) => req('/api/owner' + p, { body, token: ownerKey });
 
 for (const x of (await owner('/tenants')).json.tenants || []) if (x.name === 'Daily Sheet Sample Pharmacy') await owner('/tenants/' + x.id + '/delete', { confirm: x.slug });
@@ -42,12 +42,20 @@ const local = link.replace('https://api.rxposug.com', base);
 x = await req(local.replace('.csv', '') + '.csv');
 assert.equal(x.status, 200);
 const lines = x.text.trim().split('\n');
-assert.match(lines[0], /^Date,Day,Sales,Opening stock value,Purchases \(stock added at cost\),Closing stock value,Cost of stock sold,Profit,Expenses,Other stock changes,Number of sales$/);
+assert.match(lines[0], /^Date,Day,Sales,Opening stock value,Purchases \(stock added at cost\),Closing stock value,Cost of stock sold,Profit,Expenses,Other stock changes,Number of sales,Cash,Mobile Money,Card & bank,Insurance,On credit$/);
 const last = lines.at(-1).split(','), prev = lines.at(-2).split(',');
 assert.equal(last[0], today);
-assert.deepEqual(last.slice(2), ['2000', '10000', '0', '9200', '800', '1200', '15000', '0', '1']); ok('today: sales, opening, cost of stock sold, profit, expenses, closing');
+assert.deepEqual(last.slice(2, 11), ['2000', '10000', '0', '9200', '800', '1200', '15000', '0', '1']); ok('today: sales, opening, cost of stock sold, profit, expenses, closing');
 assert.equal(prev[5], '10000'); assert.equal(prev[9], '-10000'); ok('yesterday: stock loaded shows as Other, closing 10,000');
 assert.equal(lines.length - 1, 62); ok('62 days by default');
+// 1.42 item 26: asking again with nothing new gets the kept copy; any change of the pharmacy rebuilds it
+assert.equal(x.kept, 'no');
+let y = await req(local);
+assert.equal(y.kept, 'yes'); assert.equal(y.text, x.text); ok('asking again with nothing new gets the kept copy');
+await req('/api/sync', { token: admin, body: { deviceId: 'till-1', since: 0, v: 2, changes: [
+  ch('expenses', { id: 'ds-e2', date: today, amount: 5000, category: 'Water' })] } });
+y = await req(local);
+assert.equal(y.kept, 'no'); assert.equal(y.text.trim().split('\n').at(-1).split(',')[8], '20000'); ok('a new expense rebuilds it with the new figure');
 x = await req(local.replace(/\/[A-Za-z0-9_-]+\.csv$/, '/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.csv'));
 assert.equal(x.status, 404); ok('a wrong key gets nothing');
 x = await req('/api/daily-stock-link', { token: admin, body: {} });

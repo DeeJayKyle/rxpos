@@ -16,7 +16,7 @@ import { planState, planLine } from './plan.ts';
 import { askText, ask, toast } from './feedback.tsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.tsx';
-import Welcome, { showsWelcome, siteHomeIsWebsite } from './pages/Welcome.tsx';
+import { showsWelcome, siteHomeIsWebsite } from './welcomeroute.ts';
 import { BrandLogo, pharmacyLogo, setFileBase } from './logo.tsx';
 import { unreadCount } from './pages/Chat.tsx';
 import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatcher, WeatherLogger } from './engage.tsx';
@@ -30,7 +30,7 @@ import { keepsData } from './webpolicy.ts';
 import { liveUp, onLive } from './live.ts';
 import RefreshHost from './refresh.tsx';
 import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.ts';
-import { applyTheme, saveTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
+import { applyTheme, saveTheme, savedTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
 import { applyStyle, savedStyle, saveStyle } from './surface.ts';
 import { TwoStepModal } from './twostep.tsx';
 import { startShift, openShiftOf, shiftQuestions } from './shiftstart.ts';
@@ -38,21 +38,22 @@ import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu
 import { useContextMenu } from './listcontrols.tsx';
 import { seenMap, unreadCount as newCount, markCounts, settleCounts, NAV_SEEN } from './seen.ts';
 import { setCrashCloud } from './crash.ts';
-import { homeFor, chosenTabs } from './landing.ts';
+import { homeFor, chosenTabs, everydayOf, shortMenu } from './landing.ts';
 import { setBadge } from './badges.ts';
 import { ACTIONS, keyOf, keyMatcher, showKey, typing } from './keymap.ts';
 import { deviceSettings, setDevice, onDevice } from './device.ts';
 import { Modal, PageSkeleton } from './ui.tsx';
 import { MegaMenu, TopNav } from './components/NavMenus.tsx';
 import { ControlCentre, useBehaviour } from './components/ControlCentre.tsx';
-import { AppLibrary } from './components/AppLibrary.tsx';
 import { saveBehaviour } from './behaviour.ts';
 import { useIdleSignOut, idleSignOutMinutes } from './idlesignout.ts';
-import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useKeyboardFit, useDockMagnify } from './mobilenav.tsx';
+import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useAndroidBack, useKeyboardFit, useDockMagnify } from './mobilenav.tsx';
 import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
+const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
+const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
 
 // Pages load on demand so the app opens fast, even on low-end PCs and phones; once it is open and idle every page's
 // code is loaded in the background (one at a time), so opening a page for the first time is as quick as the second
@@ -260,6 +261,8 @@ function useSurface() {
 
 /** The theme menu (1.22.0, the owner's clean-up): Light / Dark / System and the four themes. The colour level, gradient
  *  and surface style moved to This device → Look (src/components/LookExtras.tsx). */
+// 1.42: with every look allowed, the owner's default look is what a device starts on until someone picks one there
+let ownerDefaultDue = !savedTheme();
 function ThemePicker({ theme, setTheme, mode, setMode }: any) {
   const { db } = useStore();
   const branding = db.license?.[0]?.branding;
@@ -268,6 +271,10 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
   const ref = useRef<any>();
   const current = themeById(theme);
   // Keep within what the owner allows for this pharmacy
+  useEffect(() => {
+    const d = currentThemeId(branding?.defaultTheme || '');
+    if (ownerDefaultDue && d && list.some((t) => t.id === d)) { ownerDefaultDue = false; if (theme !== d) setTheme(d); }
+  }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (list.length && !list.some((t) => t.id === theme)) { const d = currentThemeId(branding?.defaultTheme || ''); setTheme(d && list.some((t) => t.id === d) ? d : list[0].id); } }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
   // Follow system: light or dark with the operating system, live when it changes
   useEffect(() => {
@@ -323,7 +330,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
             ))}
           </div>
           ))}
-          <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Colour, gradient and style<small className="muted"> · This device → Look</small></span></NavLink>
+          <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Look and size<small className="muted"> · This device</small></span></NavLink>
         </div>
       )}
     </div>
@@ -551,6 +558,9 @@ function Shell() {
   const pages = groups.flatMap((g) => g.items.map(([to, label, Icon, key]) => ({ to, label, Icon, key })));
   // the menu: overlapping pages folded into one entry with tabs (HUBS), the account menu's pages left out
   const menu = menuOf(groups, can);
+  // 1.42 (review item 6): the sidebar shows the role's everyday pages; "All pages" shows the rest (on this device)
+  const [allPages, setAllPages] = useState(() => { try { return localStorage.getItem('rxpos-all-pages') === '1'; } catch { return false; } });
+  const showAllPages = (on: boolean) => { setAllPages(on); try { localStorage.setItem('rxpos-all-pages', on ? '1' : '0'); } catch { /* storage blocked */ } };
   // F8: the four pages this device chose for the phone's bottom bar (This device), else the role's standard bar
   const [barPick, setBarPick] = useState(() => deviceSettings().bottomBar || null);
   useEffect(() => onDevice((d: any) => setBarPick(d.bottomBar || null)), []);
@@ -592,6 +602,7 @@ function Shell() {
   const dockRef = useRef<any>(null);
   useDockMagnify(dockRef);
   useEdgeSwipeBack(contentRef);
+  useAndroidBack();
   useKeyboardFit();
   // the keyboard map (src/keymap.ts): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
   const [help, setHelp] = useState(false);
@@ -830,7 +841,8 @@ function Shell() {
               </div>
             );
           })()}
-          {menu.map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
+          {(() => { const cut = shortMenu(menu, allPages ? null : everydayOf(user?.role), here); const fewer = !allPages && !!everydayOf(user?.role); return (<>
+          {cut.menu.map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
             <div key={i} className={'nav-group' + (collapsed[g.group] ? ' collapsed' : ' open')}>
               {g.group && <div className="nav-title-row">
                 <button className="nav-title" aria-expanded={!collapsed[g.group]} onClick={() => toggleGroup(g.group)}>
@@ -848,6 +860,12 @@ function Shell() {
               ); })}
             </div>
           ); })}
+          {(cut.hidden > 0 || !fewer) && everydayOf(user?.role) && (
+            <button type="button" className="nav-title nav-all" aria-expanded={!fewer} onClick={() => showAllPages(fewer)} title={fewer ? 'Show every page in the menu' : 'Show only the pages you use every day'}>
+              <ChevronDown size={13} className="nav-chev" />{fewer ? `All pages (${cut.hidden} more)` : 'Fewer pages'}
+            </button>
+          )}
+          </>); })()}
         </nav>
         <SideStatus />
       </aside>
@@ -947,7 +965,7 @@ function Shell() {
       <UpdateHost />
       <WebOffline />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
-      {library && <AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} />}
+      {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>
   );
 }
@@ -1061,7 +1079,7 @@ function Gate() {
   // Its home is the website (website/, served at rxposug.com/ since 3 Dec 2026): the app at rxposug.com/?app sends a
   // visitor on its home (#/) there; the other site pages (#/learn/…) stay here.
   if (!user && location.pathname === '/' && siteHomeIsWebsite()) { window.location.replace('/'); return null; }
-  if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} />;
+  if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Suspense fallback={null}><Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} /></Suspense>;
   return user ? <Shell /> : <Auth />;
 }
 

@@ -43,7 +43,7 @@ export const cutoffDay = (cutoff: any) => (typeof cutoff === 'string' && /^\d{4}
  */
 export async function snapshotList(env: any, body: any, who: any, { json, epochOf }: any) {
   if (!env.APPS) return json({ error: 'No ready-made downloads here' }, 404);
-  const epoch = await epochOf(env.DB);
+  const epoch = await epochOf(env.DB, who.tenant);
   const b = await chunkBounds(env.DB, who.tenant, epoch, chunkOf(env));
   const chunks = [];
   for (let i = 1; i < b.length; i++) chunks.push({ from: b[i - 1], to: b[i] });
@@ -56,7 +56,7 @@ export async function snapshotList(env: any, body: any, who: any, { json, epochO
  */
 export async function snapshotChunk(env: any, body: any, who: any, { json, epochOf, historySql, viewOf, itemJson, windowOf, keepsRow }: any) {
   if (!env.APPS) return json({ error: 'No ready-made downloads here' }, 404);
-  const epoch = await epochOf(env.DB);
+  const epoch = await epochOf(env.DB, who.tenant);
   const from = Number(body?.from), to = Number(body?.to);
   const b = await chunkBounds(env.DB, who.tenant, epoch, chunkOf(env));
   const i = b.indexOf(from);
@@ -91,15 +91,18 @@ export async function snapshotChunk(env: any, body: any, who: any, { json, epoch
 /** Nightly: remove chunks of older restore epochs and of cutoff days more than two days old */
 export async function pruneSnapshots(env: any, epochOf: any) {
   if (!env.APPS) return 0;
-  const epoch = await epochOf(env.DB);
+  const epochs = new Map<string, Promise<any>>(); // each pharmacy's own epoch (1.42), read once per run
+  const epochFor = (tenant: string) => { if (!epochs.has(tenant)) epochs.set(tenant, epochOf(env.DB, tenant)); return epochs.get(tenant); };
   const keep = new Set<any>([0, 1, 2].map((d) => new Date(Date.now() - (3 + d) * 864e5).toISOString().slice(0, 10)).concat(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10)));
   let cursor, removed = 0;
   do {
     const page: any = await env.APPS.list({ prefix: 'snapshots/', cursor, limit: 1000 });
-    const gone = page.objects.map((o: any) => o.key).filter((k: any) => {
+    const keys = page.objects.map((o: any) => o.key);
+    const current = await Promise.all(keys.map((k: any) => epochFor(k.split('/')[1])));
+    const gone = keys.filter((k: any, i: number) => {
       const [, , ep, file] = k.split('/');
       const day = (file || '').split('-').slice(1, 4).join('-');
-      return ep !== String(epoch) || (!file.startsWith('all-') && !keep.has(day));
+      return ep !== String(current[i]) || (!file.startsWith('all-') && !keep.has(day));
     });
     if (gone.length) { await env.APPS.delete(gone); removed += gone.length; }
     cursor = page.truncated ? page.cursor : undefined;

@@ -10,6 +10,7 @@
 // expired, stock loaded at the start. A Google Sheet reads it with =IMPORTDATA(<link>) (Settings → Data & backup).
 import catalog from '../src/data/catalog.json' with { type: 'json' };
 import { unitScaleAt, UNIT_CHANGE } from '../src/packs.ts';
+import { tendersOf } from '../src/tenders.ts';
 
 const EAT = 3 * 3600e3; // Uganda is UTC+3 all year
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thur', 'Fri', 'Sat']; // as the pharmacy's sheet writes them
@@ -82,6 +83,21 @@ export function dailyStock({ movements, batches, products, sales, expenses, from
     if (s.status === 'refunded') { const rd = localDay(s.refundedAt || s.date), x = salesBy.get(rd) || { total: 0, n: 0 }; x.total -= Number(s.total) || 0; salesBy.set(rd, x); }
   }
   for (const e of expenses) { const d = localDay(e.date); expBy.set(d, (expBy.get(d) || 0) + (Number(e.amount) || 0)); }
+  // 1.42 (review item 9): the money taken each day by how it was paid, so the cash can be checked against Mobile Money,
+  // cards and banks, insurers and what was sold on credit. A refund takes its money off the day of the refund.
+  const payBy = new Map<any, any>();
+  const pay = (d: string, k: string, v: number) => { const r = payBy.get(d) || { cash: 0, momo: 0, card: 0, insurance: 0, credit: 0 }; r[k] += v; payBy.set(d, r); };
+  for (const s of sales) {
+    const d = localDay(s.date);
+    const add = (day: string, f: number) => {
+      let taken = 0;
+      for (const t of tendersOf(s)) { pay(day, payKind(t), f * t.amount); taken += t.amount; }
+      const rest = (Number(s.total) || 0) - taken; // not paid now: billed to an insurer, or owed by the client
+      if (Math.abs(rest) > 0.005) pay(day, s.insurance ? 'insurance' : 'credit', f * rest);
+    };
+    add(d, 1);
+    if (s.status === 'refunded') add(localDay(s.refundedAt || s.date), -1);
+  }
   const rows = [];
   for (let day = from; day <= to; day = nextDay(day)) {
     let purchases = 0, sold = 0;
@@ -95,15 +111,22 @@ export function dailyStock({ movements, batches, products, sales, expenses, from
     const s = salesBy.get(day) || { total: 0, n: 0 };
     const r = (x: number) => Math.round(x);
     rows.push({ date: day, day: dayLabel(day), sales: r(s.total), opening: r(opening), purchases: r(purchases), closing: r(closing), cost: r(sold),
-      profit: r(s.total - sold), expenses: r(expBy.get(day) || 0), other: r(opening + purchases - sold - closing), count: s.n });
+      profit: r(s.total - sold), expenses: r(expBy.get(day) || 0), other: r(opening + purchases - sold - closing), count: s.n,
+      ...Object.fromEntries(Object.entries(payBy.get(day) || { cash: 0, momo: 0, card: 0, insurance: 0, credit: 0 }).map(([k, v]) => ['pay_' + k, r(v as number)])) });
     opening = closing;
   }
   return rows;
 }
 
-const HEAD = ['Date', 'Day', 'Sales', 'Opening stock value', 'Purchases (stock added at cost)', 'Closing stock value', 'Cost of stock sold', 'Profit', 'Expenses', 'Other stock changes', 'Number of sales'];
+// 1.42: the payment columns come last, so a sheet that reads the earlier columns by position keeps working
+const HEAD = ['Date', 'Day', 'Sales', 'Opening stock value', 'Purchases (stock added at cost)', 'Closing stock value', 'Cost of stock sold', 'Profit', 'Expenses', 'Other stock changes', 'Number of sales',
+  'Cash', 'Mobile Money', 'Card & bank', 'Insurance', 'On credit'];
 const cell = (v: any) => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
-export const toCsv = (rows: any[]) => [HEAD, ...rows.map((x) => [x.date, x.day, x.sales, x.opening, x.purchases, x.closing, x.cost, x.profit, x.expenses, x.other, x.count])].map((r) => r.map(cell).join(',')).join('\n') + '\n';
+export const toCsv = (rows: any[]) => [HEAD, ...rows.map((x) => [x.date, x.day, x.sales, x.opening, x.purchases, x.closing, x.cost, x.profit, x.expenses, x.other, x.count, x.pay_cash, x.pay_momo, x.pay_card, x.pay_insurance, x.pay_credit])].map((r) => r.map(cell).join(',')).join('\n') + '\n';
+
+/** Which column of the sheet a tender goes in, by the payment method's type and name (Settings → Payment methods) */
+export const payKind = (t: { method: string, type: string }) => (t.type === 'cash' || /^cash$/i.test(t.method) ? 'cash'
+  : t.type === 'momo' || /mobile|momo|mtn|airtel/i.test(t.method) ? 'momo' : /insur/i.test(t.method) ? 'insurance' : 'card');
 
 /** Read one pharmacy's records from the cloud and build the rows for the last `days` days up to today (Uganda) */
 export async function dailyStockFor(db: any, tenant: any, { days = 62, today = localDay(new Date().toISOString()) }: Record<string, any> = {}) {
@@ -116,4 +139,26 @@ export async function dailyStockFor(db: any, tenant: any, { days = 62, today = l
   const [mv, bt, pr, sl, ex] = await Promise.all([all('movements'), all('batches'), all('products'), sales, since('expenses', 'date', from)]);
   const parse = (r: any) => (r.results || []).map((x: any) => { try { return JSON.parse(x.rec); } catch { return null; } }).filter(Boolean);
   return dailyStock({ movements: parse(mv), batches: parse(bt), products: parse(pr), sales: parse(sl), expenses: parse(ex), from, to: today });
+}
+
+/**
+ * The sheet's CSV, kept in R2 until anything of the pharmacy changes (1.42 item 26). Google Sheets asks again every
+ * hour or so, and the sheet's own refresh (every 15 minutes) asks more; most of those asks find nothing new, so they get
+ * the kept copy instead of re-reading every movement, batch and sale. The stamp is the pharmacy's newest change (its
+ * highest seq), its restore epoch, the Uganda day (a new day adds a row) and the sheet's columns; any of them moving
+ * rebuilds it. Only a copy of figures the cloud already holds: no pharmacy record is written.
+ */
+export async function dailyStockCsv(env: any, tenant: string, days: number, { epoch = '0', today = localDay(new Date().toISOString()) }: Record<string, any> = {}) {
+  const top: any = await env.DB.prepare('SELECT MAX(seq) AS s FROM records WHERE tenant = ?1').bind(tenant).first();
+  const stamp = [top?.s ?? 0, epoch, today, HEAD.length].join(':');
+  const key = `dailystock/${tenant}/${days}.csv`;
+  if (env.APPS) {
+    try {
+      const kept = await env.APPS.get(key);
+      if (kept && kept.customMetadata?.stamp === stamp) return { csv: await kept.text(), kept: true };
+    } catch { /* rebuild below */ }
+  }
+  const csv = toCsv(await dailyStockFor(env.DB, tenant, { days, today }));
+  if (env.APPS) await env.APPS.put(key, csv, { httpMetadata: { contentType: 'text/csv; charset=utf-8' }, customMetadata: { stamp } }).catch(() => {});
+  return { csv, kept: false };
 }

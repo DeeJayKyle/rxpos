@@ -18,7 +18,8 @@ export const GRADIENT_PRESETS = [
 
 const KEY = 'rxpos-gradient';
 const DEFAULT = { background: 'off', accents: false, preset: '' };
-export const savedGradient = () => { try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULT }; } };
+// 1.42 (review item 7): gradients are retired; every device has none (a saved choice is forgotten)
+export const savedGradient = () => { try { localStorage.removeItem(KEY); } catch { /* storage blocked */ } return { ...DEFAULT }; };
 export const saveGradient = (g: any) => {
   try { g.background === 'off' && !g.accents && !g.preset ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* storage blocked */ }
 };

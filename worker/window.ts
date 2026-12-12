@@ -36,7 +36,7 @@ function before(t: string, rec: any, W: any) {
 export async function balancesAt(env: any, tenant: any, W: any, { epochOf }: any) {
   const db = env.DB;
   const asOf = Number((await db.prepare('SELECT MAX(seq) m FROM records WHERE tenant = ?1').bind(tenant).first())?.m || 0);
-  const key = `windows/${tenant}/${await epochOf(db)}/${W.replace(/[^0-9TZ.:-]/g, '')}.v2.json`;
+  const key = `windows/${tenant}/${await epochOf(db, tenant)}/${W.replace(/[^0-9TZ.:-]/g, '')}.v2.json`;
   let kept = null;
   if (env.APPS) {
     try { const o = await env.APPS.get(key); if (o) kept = JSON.parse(await o.text()); } catch { kept = null; }
@@ -81,14 +81,16 @@ export async function balancesAt(env: any, tenant: any, W: any, { epochOf }: any
  * used for 40 days (a device that still needs one gets it rebuilt). */
 export async function pruneWindows(env: any, epochOf: any) {
   if (!env.APPS) return 0;
-  const epoch = String(await epochOf(env.DB));
+  const epochs = new Map<string, Promise<any>>(); // each pharmacy's own epoch (1.42), read once per run
+  const epochFor = (tenant: string) => { if (!epochs.has(tenant)) epochs.set(tenant, epochOf(env.DB, tenant)); return epochs.get(tenant); };
   const old = Date.now() - 40 * 864e5;
   let cursor, removed = 0;
   do {
     const page: any = await env.APPS.list({ prefix: 'windows/', cursor, limit: 1000 });
-    const gone = page.objects.filter((o: any) => {
+    const current = await Promise.all(page.objects.map((o: any) => epochFor(o.key.split('/')[1])));
+    const gone = page.objects.filter((o: any, i: number) => {
       const [, , ep, file] = o.key.split('/');
-      return ep !== epoch || !String(file || '').endsWith('.v2.json') || (o.uploaded && new Date(o.uploaded).getTime() < old);
+      return ep !== String(current[i]) || !String(file || '').endsWith('.v2.json') || (o.uploaded && new Date(o.uploaded).getTime() < old);
     }).map((o: any) => o.key);
     if (gone.length) { await env.APPS.delete(gone); removed += gone.length; }
     cursor = page.truncated ? page.cursor : undefined;

@@ -23,7 +23,7 @@
   :root[data-surface='clinic'] .shell .sidebar :is(.brand, .store-name, .nav-title, nav a, .side-status, .icon-btn, .rail-btn) { color: #fff !important; }
   :root[data-surface='clinic'] .shell .sidebar .nav-group { margin-bottom: 4px; border: 0 !important; background: none !important; }
   :root[data-surface='clinic'] .shell .sidebar .nav-title {
-    font-size: 11px !important; font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase;
+    font-size: 14px !important; font-weight: 700 !important; letter-spacing: .08em !important; text-transform: uppercase;
     opacity: 1 !important; margin: 12px 0 2px !important; padding: 4px 8px !important; background: none !important; border: 0 !important; box-shadow: none !important;
   }
   :root[data-surface='clinic'] .shell .sidebar .nav-title .nav-chev { opacity: .55; }
@@ -68,7 +68,7 @@
   :root[data-surface='clinic'] .shell .welcome .btn.primary { background: var(--primary-solid, var(--primary)) !important; color: var(--on-accent, #fff) !important; box-shadow: none !important; }
 
   /* ---- cards: white, a thin border, 16px corners, no gloss ---- */
-  :root[data-surface='clinic'] .shell :is(.card:not(.kpis .stat), .stat:not(.kpis .stat), .chart-card), :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat {
+  :root[data-surface='clinic'] .shell :is(.card:not(.kpis .stat), .stat:not(.kpis .stat), .chart-card), :root[data-surface='clinic'] .shell .stats.kpis .stat {
     background: var(--surface) !important; background-image: none !important; border: 1px solid var(--border) !important;
     border-radius: 16px !important; box-shadow: none !important; color: var(--text);
   }
@@ -77,22 +77,22 @@
   :root[data-surface='clinic'] .shell .card:hover, :root[data-surface='clinic'] .shell .stat.link:hover { transform: none !important; box-shadow: 0 2px 10px -6px rgba(0, 0, 0, .18) !important; }
 
   /* the dashboard's figure cards: plain, with the first (today's sales) as the one solid teal card */
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat :is(small, .stat-sub, .stat-sub.muted) { color: var(--muted) !important; text-shadow: none !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat strong { color: var(--text) !important; text-shadow: none !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat .stat-icon { background: var(--primary-soft, var(--surface-2)) !important; color: var(--primary-text) !important; box-shadow: none !important; border: 0 !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat .stat-ring .ring-track { stroke: var(--border) !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat .stat-ring .ring-arc { stroke: var(--primary) !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat .stat-ring b { color: var(--text) !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat .spark polyline { stroke: var(--primary) !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat .spark polygon { fill: color-mix(in srgb, var(--primary) 14%, transparent) !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat:nth-child(1), :root[data-surface='clinic'] .shell .bento-hero {
+  :root[data-surface='clinic'] .shell .stats.kpis .stat :is(small, .stat-sub, .stat-sub.muted) { color: var(--muted) !important; text-shadow: none !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat strong { color: var(--text) !important; text-shadow: none !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-icon { background: var(--primary-soft, var(--surface-2)) !important; color: var(--primary-text) !important; box-shadow: none !important; border: 0 !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring .ring-track { stroke: var(--border) !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring .ring-arc { stroke: var(--primary) !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring b { color: var(--text) !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat .spark polyline { stroke: var(--primary) !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat .spark polygon { fill: color-mix(in srgb, var(--primary) 14%, transparent) !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1), :root[data-surface='clinic'] .shell .bento-hero {
     background: linear-gradient(135deg, var(--hero-a, color-mix(in srgb, var(--primary) 55%, #062a2a)), var(--hero-b, var(--primary))) !important;
     border: 0 !important; color: #fff !important;
   }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat:nth-child(1) :is(small, strong, .stat-sub, .stat-sub.muted, .delta, b) { color: #fff !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat:nth-child(1) .stat-icon { background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat:nth-child(1) .spark polyline { stroke: #fff !important; }
-  :root[data-surface='clinic']:not([data-colour='vivid']) .shell .stats.kpis .stat:nth-child(1) .spark polygon { fill: rgba(255, 255, 255, .16) !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1) :is(small, strong, .stat-sub, .stat-sub.muted, .delta, b) { color: #fff !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1) .stat-icon { background: rgba(255, 255, 255, .16) !important; color: #fff !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1) .spark polyline { stroke: #fff !important; }
+  :root[data-surface='clinic'] .shell .stats.kpis .stat:nth-child(1) .spark polygon { fill: rgba(255, 255, 255, .16) !important; }
   :root[data-surface='clinic'] .shell .stats.alerts .stat { border-left-width: 1px !important; background: var(--surface) !important; }
   :root[data-surface='clinic'] .shell .stats.alerts .stat strong { color: var(--warn) !important; }
   :root[data-surface='clinic'] .shell .stats.alerts .stat.red strong { color: var(--danger) !important; }
@@ -101,7 +101,7 @@
   /* ---- tables: inside a white card, a quiet tinted heading in small capitals, thin row lines, no stripes ---- */
   :root[data-surface='clinic'] .shell .table-wrap { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: 14px !important; box-shadow: none !important; }
   :root[data-surface='clinic'] .shell table:not(.lines):not(.keys) th {
-    background: var(--clinic-head) !important; color: var(--muted) !important; font-size: 12px !important; font-weight: 600 !important;
+    background: var(--clinic-head) !important; color: var(--muted) !important; font-size: 13px !important; font-weight: 600 !important;
     text-transform: uppercase; letter-spacing: .04em; border-top: 0 !important; border-bottom: 1px solid var(--border) !important; box-shadow: none !important;
   }
   :root[data-surface='clinic'] .shell .card > table th { background: none !important; }

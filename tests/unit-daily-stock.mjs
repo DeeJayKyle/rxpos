@@ -49,6 +49,23 @@ ok('every day reconciles and links to the next', () => rows.forEach((r, i) => {
   if (i) assert.equal(r.opening, rows[i - 1].closing);
 }));
 ok('expenses by day', () => assert.equal(by['2026-10-24'].expenses, 20000));
+ok('1.42 the money taken by how it was paid (a refund takes it back on its day)', () => {
+  assert.equal(by['2026-10-22'].pay_cash, 600);
+  assert.equal(by['2026-10-24'].pay_cash, 400 + 500 + 999 - 999); // the 23rd's 22:30 UTC sale is on the 24th in Kampala
+});
+ok('1.42 Mobile Money, card, insurance and credit each in their own column', () => {
+  const day = '2026-10-22T09:00:00Z';
+  const r = dailyStock({ movements: [], batches: [], products: [], expenses: [], from: '2026-10-22', to: '2026-10-22', sales: [
+    { date: day, total: 1000, paid: 1000, payment: 'Mobile Money', status: 'completed' },
+    { date: day, total: 2000, paid: 2000, payment: 'Card', status: 'completed' },
+    { date: day, total: 3000, paid: 500, payment: 'Cash', insurance: { insurer: 'Jubilee' }, status: 'completed' },
+    { date: day, total: 4000, paid: 0, payment: 'Credit', status: 'completed' },
+    { date: day, total: 5000, payment: 'Split', payments: [{ method: 'Cash', type: 'cash', amount: 1000 }, { method: 'MTN MoMo', type: 'momo', amount: 3000 }, { method: 'Credit', type: 'credit', amount: 1000 }], paid: 4000, status: 'completed' },
+  ] })[0];
+  assert.deepEqual([r.pay_cash, r.pay_momo, r.pay_card, r.pay_insurance, r.pay_credit], [500 + 1000, 1000 + 3000, 2000, 2500, 4000 + 1000]);
+  assert.equal(r.pay_cash + r.pay_momo + r.pay_card + r.pay_insurance + r.pay_credit, r.sales);
+});
+ok('1.42 the payment columns come after the old ones', () => assert.match(toCsv(rows).split('\n')[0], /,Number of sales,Cash,Mobile Money,Card & bank,Insurance,On credit$/));
 ok('a refund puts stock back and lowers the day\'s cost', () => assert.equal(by['2026-10-25'].cost, -100));
 ok('csv for IMPORTDATA', () => { const c = toCsv(rows).split('\n'); assert.match(c[0], /^Date,Day,Sales,Opening stock value,/); assert.equal(c[1].split(',')[1], 'Thur 22nd Oct'); });
 ok('an untouched catalog medicine is valued like the app does it', () => {

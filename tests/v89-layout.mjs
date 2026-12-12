@@ -92,12 +92,13 @@ await p.keyboard.press('Escape'); await wait(500);
 await p.evaluate(() => document.querySelector('button[title="Theme"]').click()); await wait(300);
 const themes = await p.evaluate(() => [...document.querySelectorAll('.theme-menu .theme-item .grow')].map((x) => x.firstChild.textContent.trim()));
 const groups = await p.evaluate(() => [...document.querySelectorAll('.theme-menu .theme-group')].map((g) => g.querySelector('.bell-sub')?.textContent + ':' + g.querySelectorAll('.theme-item').length));
-check('the theme panel groups the themes by colour family (1.28.0, as 1.17.0)', groups.join() === 'Blues:6,Greens & Teals:5,Purples:4,Warm:3,Neutral & Lime:4,Dark:7,Multi-colour:4', groups.join(' | '));
-check('the plain themes are all there (Light, Dark, High contrast, Brand colour), Pharmacy Blue first', ['Light', 'Dark', 'High contrast', 'Brand colour'].every((n) => themes.includes(n)) && themes[0] === 'Pharmacy Blue', themes.join(' | '));
+// 1.42 (items 7, 8): Clinic only, in Light, Dark and High contrast
+check('the theme panel has Clinic in Light, Dark and High contrast', groups.join() === 'Clinic:3', groups.join(' | '));
+check('…Light first', themes.join() === 'Light,Dark,High contrast', themes.join(' | '));
 await p.screenshot({ path: `${out}/themes.png` });
-await clickText(p, '.theme-menu a.style-item', /Colour, gradient and style/); await wait(900);
+await clickText(p, '.theme-menu a.style-item', /Look and size/); await wait(900);
 const look = await p.evaluate(() => ({ at: location.hash, subs: [...document.querySelectorAll('.look-card .bell-sub')].map((x) => x.textContent) }));
-check('…its last line opens This device → Look with Colour, Gradient and Style', look.at === '#/device' && ['Colour', 'Gradient', 'Style'].every((x) => look.subs.includes(x)), JSON.stringify(look));
+check('…its last line opens This device', look.at === '#/device', JSON.stringify(look));
 
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -39,3 +39,36 @@ export function chosenTabs(chosen: any, can: (perm: string) => unknown, has: (pa
   if (!picked.length) return bottomTabs(can, has);
   return { left: picked.slice(0, 2), sell: can('pos.sell') && has('/pos'), right: picked.slice(2, 4) };
 }
+
+/**
+ * 1.42 (review item 6): a short menu for each built-in role, the pages that role uses every day. "All pages" at the
+ * foot of the menu shows the rest (remembered on this device); Ctrl K and the "every page" view always find every
+ * page, and the page open now always shows. A custom role gets the full menu, since we can't know its day.
+ * A page in a shared entry (HUBS) counts if any of its pages is listed.
+ */
+export const EVERYDAY: Record<string, string[]> = {
+  cashier: ['/pos', '/shifts', '/customers', '/sales', '/chat', '/device', '/help'],
+  dispenser: ['/pos', '/prescriptions', '/inventory', '/stock-count', '/customers', '/shifts', '/chat', '/device', '/help'],
+  pharmacist: ['/', '/pos', '/prescriptions', '/inventory', '/add-stock', '/stock-count', '/expiry', '/customers', '/sales', '/shifts', '/chat', '/device', '/help'],
+  manager: ['/', '/pos', '/inventory', '/add-stock', '/purchases', '/stock-count', '/expiry', '/reorder', '/customers', '/suppliers', '/sales', '/reports', '/expenses', '/shifts', '/chat', '/device', '/help'],
+  admin: ['/', '/pos', '/inventory', '/add-stock', '/expiry', '/reorder', '/branches', '/customers', '/suppliers', '/expenses', '/cash-book', '/sales', '/reports', '/weekly', '/audit', '/settings', '/users', '/device', '/help'],
+};
+
+/** The pages of a role's short menu, or null for the full menu */
+export const everydayOf = (role: string | undefined) => (role && EVERYDAY[role] ? new Set(EVERYDAY[role]) : null);
+
+/** The menu groups cut to a role's everyday pages (and the page open now); `hidden`: how many entries were left out */
+export function shortMenu(menu: any[], everyday: Set<string> | null, here: string) {
+  if (!everyday) return { menu, hidden: 0 };
+  let hidden = 0;
+  const out = menu.map((g) => {
+    const items = g.items.filter((it: any) => {
+      const paths: string[] = it[8] || [it[0]];
+      const keep = paths.some((p) => everyday.has(p) || p === here);
+      if (!keep) hidden++;
+      return keep;
+    });
+    return { ...g, items };
+  }).filter((g) => g.items.length);
+  return { menu: out, hidden };
+}

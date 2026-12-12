@@ -121,7 +121,7 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21 # Capacitor 8 (1.42)
       - run: npm ci
       - run: npm ci --ignore-scripts
         working-directory: rebuild
@@ -130,10 +130,9 @@ jobs:
         run: |
           node rebuild/engine/stage-android.mjs
           rm -rf rebuild/dist-app/updates rebuild/dist-app/videos
+          rm -rf android   # the live app's project (1.42); the preview makes its own from the template
           npx cap add android
           npx cap sync android
-          printf '\nallprojects { configurations.all { resolutionStrategy { force "androidx.work:work-runtime:2.9.1" } } }\n' >> android/build.gradle
-          sed -i 's/minSdkVersion = 22/minSdkVersion = 23/' android/variables.gradle
       - name: Permissions, no backups, rotation, zoom and the RxPOSNative plugin (as build.yml)
         run: |
           M=android/app/src/main/AndroidManifest.xml

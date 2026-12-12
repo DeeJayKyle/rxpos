@@ -49,7 +49,7 @@ check('…and the Control Centre button shows', !!(await p.$('.cc-btn')));
 check('everything is off on a new device', !(await attr(p, 'sheets')) && !(await attr(p, 'island')) && !(await attr(p, 'home')) && !(await attr(p, 'tiling')));
 await openCC(p);
 const tiles = await p.evaluate(() => [...document.querySelectorAll('.cc-tile')].map((x) => x.textContent.trim()));
-check('Control Centre has dark mode, gradient, the four behaviours, sync and App Library', ['Dark mode', 'Gradient', 'Sheets & gestures', 'Dynamic Island', 'Home screen', 'Tiling', 'Sync now', 'App Library'].every((w) => tiles.some((x) => x.includes(w))), tiles.join(' | '));
+check('Control Centre has dark mode, the four behaviours, sync and App Library (1.42: no Gradient)', !tiles.some((x) => x.includes('Gradient')) && ['Dark mode', 'Sheets & gestures', 'Dynamic Island', 'Home screen', 'Tiling', 'Sync now', 'App Library'].every((w) => tiles.some((x) => x.includes(w))), tiles.join(' | '));
 check('1.31: no Lock the till and no auto-lock in Control Centre', !tiles.some((x) => /Lock/.test(x)) && !(await p.evaluate(() => /Lock by itself/.test(document.querySelector('.cc-panel')?.textContent || ''))));
 await p.screenshot({ path: `${out}/control-centre.png` });
 await click(p, '.cc-tile.cc-big'); await wait(400);

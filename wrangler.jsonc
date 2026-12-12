@@ -33,5 +33,9 @@
   "migrations": [{ "tag": "v1-live", "new_sqlite_classes": ["TenantHub"] }],
   // Update files of the new (Flutter) apps, served read-only at /api/app/<file> (too big for the website's 25 MB limit)
   "r2_buckets": [{ "binding": "APPS", "bucket_name": "rxpos-apps" }],
+  // Smart Placement (1.42): Cloudflare runs the Worker near the Turso database instead of near each visitor, so a sync
+  // or sign-in from Uganda makes one long trip instead of several. Only /api/* runs the Worker (run_worker_first), so
+  // the website's files are still served from the nearest edge.
+  "placement": { "mode": "smart" },
   "observability": { "enabled": true }
 }

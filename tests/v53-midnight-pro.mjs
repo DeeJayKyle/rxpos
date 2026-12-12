@@ -56,12 +56,9 @@ await p.evaluate(() => { location.hash = '#/pos'; }); await wait(1800);
 await p.focus('.pos-products input.search'); await p.keyboard.type('7010001'); await p.keyboard.press('Enter'); await wait(150);
 await wait(800);
 await p.screenshot({ path: path.join(out, 'pos.png') });
-await p.select('select[aria-label="Till layout"]', 'advanced'); await wait(500);
-await p.screenshot({ path: path.join(out, 'pos-advanced.png') });
 
 // 1.16.0 (the owner's clean-up): no Premium UI switch in the top bar; every theme has the glossy look and Navy Teal is
 // one of them in the theme menu
-await p.select('select[aria-label="Till layout"]', 'standard'); await wait(400);
 const saleNow = () => p.evaluate(() => [...document.querySelectorAll('.cart-line')].map((l) => l.innerText.replace(/\s+/g, ' ')).join(' | ') + ' || ' + document.querySelector('.totals .grand')?.innerText.replace(/\s+/g, ' '));
 check('the top bar has no Premium UI switch', await p.evaluate(() => !document.querySelector('.premium-toggle')));
 check('Charge shows [F9], as on every theme', /\[F9\]/.test(await p.evaluate(() => document.querySelector('.pos-cart .pay-row .btn.primary').innerText)));

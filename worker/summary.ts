@@ -154,7 +154,7 @@ export async function dailySummaries(env: any, { now = new Date(), dry = false, 
     const rows = async (sql: string, ...args: (string | undefined)[]) => (await db.prepare(sql).bind(t.id, ...args).all()).results.map((r: any) => JSON.parse(r.rec || 'null')).filter(Boolean);
     const sales = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", startIso, endIso);
     const refunds = await rows(REFUNDS_SQL, startIso, endIso);
-    const expenses = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'expenses' AND deleted = 0 AND substr(json_extract(rec, '$.date'), 1, 10) = ?2", day);
+    const expenses = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'expenses' AND deleted = 0 AND json_extract(rec, '$.date') >= ?2 AND json_extract(rec, '$.date') < ?3", day, day + '~');
     const branches = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'branches' AND deleted = 0");
     const att = await attention(db, t.id, day);
     const expiring = att.expiring.map((b: any) => `${b.medicine} batch ${b.batch}: ${b.left} left, expires ${b.expiry}`);

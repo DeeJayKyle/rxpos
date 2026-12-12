@@ -4,7 +4,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.tsx';
-import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, Loader2, CheckCircle2, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, MessageCircle, MessageSquareText, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
+import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.tsx';
 import { missedNote } from '../missed.ts';
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
@@ -26,11 +26,11 @@ import { SPLIT, settleSplit } from '../tenders.ts';
 import { cartSubtotal, round, formatQty } from '../money.ts';
 import { saleTax, categoryOf, breakdownLabel } from '../tax.ts';
 import { searchProducts, searchKey } from '../search.ts';
-import { Modal, SearchBox, ReceiptPdfButton, PageTip } from '../ui.tsx';
+import { Modal, SearchBox, PageTip } from '../ui.tsx';
 import { MoneyInput, MedThumb } from '../forms.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
-import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig, whatsappLink, sendSms } from '../cloud.ts';
-import { Receipt, receiptText, useReceiptPrinter, fiscalOf } from './Sales.tsx';
+import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
+import { useReceiptPrinter } from './Sales.tsx';
 import { openDrawer } from '../printer.ts';
 import { efrisOn } from '../efris.ts';
 import { kickEfris } from '../efrisqueue.tsx';
@@ -41,6 +41,9 @@ import KitIcon from '../components/KitIcon.tsx';
 import { pharmacyLogo } from '../logo.tsx';
 import { BranchStockButton } from '../components/BranchStock.tsx';
 import { showDate, showDateTime } from '../showdate.ts';
+import { MomoPay } from './pos/MomoPay.tsx';
+import { SaleDone } from './pos/SaleDone.tsx';
+import { Omnibar } from './pos/CommandBar.tsx';
 
 // Receipt numbers must be unique across synced devices, so they are time-based rather than sequential
 
@@ -48,7 +51,6 @@ import { showDate, showDateTime } from '../showdate.ts';
 const LOYAL_VISITS = 5;
 const NO_PACKS: any[] = [];
 // the till's layouts (each device keeps its own choice)
-const POS_LAYOUTS: any[] = [['classic', 'Classic'], ['standard', 'Standard'], ['advanced', 'Advanced UI']];
 
 // "/" in the till's search box: the command bar's commands (runCommand), with what each one does
 const TILL_SLASH = [['pay', 'Charge this sale'], ['hold', 'Put this sale on hold'], ['disc 10', 'Discount the sale by 10%'], ['disc 2 10', 'Line 2: 10% off'],
@@ -598,17 +600,13 @@ export default function POS({ mode = 'retail' }) {
   const focusDiscount = () => { const i = discRef.current; if (i) { i.focus(); i.select(); } };
   const printLast = () => (lastSale ? setDone({ ...lastSale, reprint: true }) : toast('No sale at this branch yet', 'warn'));
   const pickCustomer = (id: any) => { setCustomerId(id); setCustQ(''); focusSearch(); };
-  // ---- the till's layout, chosen per device (This device / the till's Layout box): classic (as it always was),
-  // standard (client strip over the medicines on wide screens) or advanced (three columns, Ctrl+K commands) ----
-  const [layout, setLayoutState] = useState(() => (POS_LAYOUTS.some(([k]) => k === deviceSettings().posLayout) ? deviceSettings().posLayout : 'standard'));
-  useEffect(() => onDevice((d: any) => setLayoutState(POS_LAYOUTS.some(([k]) => k === d.posLayout) ? d.posLayout : 'standard')), []);
-  const useAdvancedLayout = layout === 'advanced';
+  // ---- 1.42 (review item 3): one till on every device, the Standard layout fitting itself to the screen. The Classic and
+  // Advanced layouts are retired so staff moving between tills see the same screen; the only choice left is the
+  // size, Comfortable or Compact (This device's density setting, data-density on <html>) ----
+  const useAdvancedLayout = false;
+  const [compact, setCompact] = useState(() => !!deviceSettings().compactTables);
+  useEffect(() => onDevice((d: any) => setCompact(!!d.compactTables)), []);
   const resizable = !narrow && !useAdvancedLayout; // the panels are sized by dragging in Classic and Standard
-  // the theme (Premium UI changes it without reloading): watched so the key tag follows it at once
-  const [palette, setPalette] = useState(() => document.documentElement.dataset.palette || '');
-  useEffect(() => { const o = new MutationObserver(() => setPalette(document.documentElement.dataset.palette || '')); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette'] }); return () => o.disconnect(); }, []);
-  const premium = palette === 'navy-teal'; // Premium UI: the dark RxPOS Navy Teal
-  const setLayout = (k: any) => { setDevice({ posLayout: k }); setLayoutState(k); };
   const [omni, setOmni] = useState(false);
   // a line that was just added or changed pulses briefly
   const [pulse, setPulse] = useState<any>({});
@@ -986,22 +984,11 @@ export default function POS({ mode = 'retail' }) {
   });
   // F9 (or Ctrl+Enter) is the only charge key, on every theme: F5 always means "sync now" (src/refresh.tsx), as in
   // the Flutter app. Midnight Pro used to charge with F5, so a cashier moving between devices could charge by accident.
-  // Advanced: Ctrl+K / Cmd+K opens the till's command bar (instead of the app-wide search, which stays one click away)
-  useEffect(() => {
-    if (!useAdvancedLayout) return undefined;
-    const onK = (e: any) => {
-      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || document.querySelector<any>('.modal-bg')) return;
-      e.preventDefault(); e.stopImmediatePropagation(); setOmni(true);
-    };
-    window.addEventListener('keydown', onK, true);
-    return () => window.removeEventListener('keydown', onK, true);
-  }, [useAdvancedLayout]);
-
   return (
     <>
-    <div ref={posRef} className={'pos lay-' + (layout === 'standard' ? 'std' : layout === 'advanced' ? 'adv' : 'classic') + (resizable && sized.w ? ' sized' : '')} style={resizable && sized.w ? { '--pos-sale-w': sized.w + 'px' } : undefined}>
+    <div ref={posRef} className={'pos lay-std' + (resizable && sized.w ? ' sized' : '')} style={resizable && sized.w ? { '--pos-sale-w': sized.w + 'px' } : undefined}>
       {/* wide screens only (CSS): client & loyalty */}
-      {layout !== 'classic' && (
+      {(
       <aside className="pos-side" aria-label="Client">
         {capture !== 'off' && (
           <div className="card pos-client accent-teal">
@@ -1043,15 +1030,16 @@ export default function POS({ mode = 'retail' }) {
             <div className={'till-menu' + (training ? ' training' : '')} ref={tillMenuRef}>
               <button type="button" className="icon-btn till-menu-btn" aria-haspopup="menu" aria-expanded={tillMenu} title="Till options" aria-label="Till options" onClick={() => setTillMenu((o) => !o)}><Settings2 size={19} />{training && <span className="dot" aria-hidden="true" />}</button>
               <div className="till-drop" role="menu" hidden={!tillMenu}>
-              <label className="pos-layout" title="How the till is laid out on this device (wide screens)">
+              <label className="pos-layout" title="How much fits on the screen on this device: also This device → Compact">
                 <LayoutGrid size={15} aria-hidden="true" />
-                <select value={layout} onChange={(e) => setLayout(e.target.value)} aria-label="Till layout">
-                  {POS_LAYOUTS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                <select value={compact ? 'compact' : 'comfortable'} onChange={(e) => setDevice({ compactTables: e.target.value === 'compact' })} aria-label="Till size">
+                  <option value="comfortable">Comfortable</option>
+                  <option value="compact">Compact</option>
                 </select>
               </label>
               <button type="button" className="icon-btn pos-display-btn" title="Customer display: a second window or screen facing the client" aria-label="Customer display" onClick={openDisplay}><Monitor size={18} /></button>
               <button type="button" className={'pos-training' + (training ? ' on' : '')} aria-pressed={training} title="Practise on the till: nothing is saved" onClick={() => { setTraining((t) => !t); setTimeout(focusSearch, 0); }}><GraduationCap size={15} aria-hidden="true" />Training</button>
-              {useAdvancedLayout && <button className="icon-btn" title="Command bar (Ctrl+K)" aria-label="Command bar" onClick={() => setOmni(true)}><Command size={18} /></button>}
+              <button className="icon-btn" title="Command bar: type +qty, void, disc or a medicine" aria-label="Command bar" onClick={() => setOmni(true)}><Command size={18} /></button>
               <button className="icon-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setHelp(true)}><Keyboard size={19} /></button>
               </div>
             </div>
@@ -1255,9 +1243,10 @@ export default function POS({ mode = 'retail' }) {
                 </div>}
               </div>
               <div className="qty">
-                <button onClick={() => (l.qty > stepOf(l) ? setCount(l, l.qty / stepOf(l) - 1) : removeLines([l.id]))} aria-label="Less">−</button>
-                <input type="number" min="1" value={l.qty / stepOf(l)} onChange={(e) => setCount(l, e.target.value)} aria-label="Quantity" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
-                <button onClick={() => setCount(l, l.qty / stepOf(l) + 1)} aria-label="More">+</button>
+                <button className="qty-step" onClick={() => (l.qty > stepOf(l) ? setCount(l, l.qty / stepOf(l) - 1) : removeLines([l.id]))} aria-label="Less">−</button>
+                {/* 1.42 (review item 4): a number keypad on phones, and no mouse wheel changing it by accident on a PC */}
+                <input type="text" inputMode="numeric" pattern="[0-9]*" value={l.qty / stepOf(l)} onChange={(e) => setCount(l, e.target.value.replace(/\D/g, ''))} aria-label="Quantity" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+                <button className="qty-step" onClick={() => setCount(l, l.qty / stepOf(l) + 1)} aria-label="More">+</button>
               </div>
               <span className="num line-total">{fmt(l.price * l.qty)}</span>
               <button className="icon-btn line-remove" title={`Remove ${l.name}`} aria-label={`Remove ${l.name}`} onClick={() => removeLines([l.id])}><X size={15} /></button>
@@ -1271,7 +1260,7 @@ export default function POS({ mode = 'retail' }) {
           {resizable && <div className="pay-handle" role="separator" aria-orientation="horizontal" aria-label="Drag to make the payment area taller or shorter (double-click: standard size)" title="Drag to size the payment area · double-click: standard size" onPointerDown={dragTo('h')} onDoubleClick={() => resetSize('h')} />}
           <div className="row between gap"><span className="muted">Subtotal <b className="num">{fmt(subtotal)}</b></span>
             <span className="row gap"><span className="muted">Discount</span><MoneyInput inputRef={discRef} aria-label="Discount" className="small-input" value={discount} onChange={(v: any) => setDiscount(v)} disabled={!can('pos.discount')} title={can('pos.discount') ? undefined : 'Giving discounts needs the "Give discounts" permission'} /></span></div>
-          {layout !== 'classic' && disc > 0 && <div className="row between promo-row"><span className="muted">Promos / member discount</span><span className="num">− {fmt(disc)}</span></div>}
+          {disc > 0 && <div className="row between promo-row"><span className="muted">Promos / member discount</span><span className="num">− {fmt(disc)}</span></div>}
           {/* 2026-11-29: loyalty points and vouchers (src/loyalty.ts) */}
           {rew.points > 0 && <div className="row between reward-row"><span className="muted">Loyalty points ({rew.points.toLocaleString()}) <button type="button" className="link-btn" onClick={() => setUsePts(0)} aria-label="Remove the points">remove</button></span><span className="num">− {fmt(rew.pointsValue)}</span></div>}
           {voucher && <div className="row between reward-row"><span className="muted">Voucher {voucher.code} <button type="button" className="link-btn" onClick={() => setVoucher(null)} aria-label="Remove the voucher">remove</button></span><span className="num">− {fmt(rew.voucherValue)}</span></div>}
@@ -1283,7 +1272,7 @@ export default function POS({ mode = 'retail' }) {
             </div>
           )}
           {tax > 0 && <div className="row between" title={vat.breakdown.map((r) => `${breakdownLabel(r)}: ${fmt(r.net)}${r.tax ? ' → VAT ' + fmt(r.tax) : ''}`).join('\n')}><span className="muted">VAT ({db.settings.taxRate}% on {fmt(vat.breakdown.find((r) => r.category === 'standard')?.net || 0)})</span><span className="num">{fmt(tax)}</span></div>}
-          <div className="row between grand"><span>Total{layout !== 'classic' && <small className="grand-sub">Net balance due</small>}</span><span className="num bump" key={total}>{fmt(total)}</span></div>
+          <div className="row between grand"><span>Total{<small className="grand-sub">Net balance due</small>}</span><span className="num bump" key={total}>{fmt(total)}</span></div>
           {schemes.length > 0 && (
             <div className="row gap insure-row">
               <label className="field grow"><span>Insurance</span>
@@ -1333,7 +1322,7 @@ export default function POS({ mode = 'retail' }) {
           <button className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
           <button className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
           {methods.length > 1 && <button type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
-          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={checkout} disabled={!cart.length} title="F9"><span>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}{!touch && (layout !== 'classic' || premium) && <small className="kbd-sub">[F9]</small>}</span></button>
+          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={checkout} disabled={!cart.length} title="F9"><span>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
         </div>
         </div>
       </section>
@@ -1355,59 +1344,7 @@ export default function POS({ mode = 'retail' }) {
           ))}
         </Modal>
       )}
-      {momo && (
-        <Modal title={<><Smartphone size={18} /> Mobile Money – {fmt(due)}</>} onClose={async () => {
-          if (momo.stage === 'unsaved' && !(await ask({ title: 'The customer has already paid', message: `Payment ${momo.paid.ref || momo.paid.txid} was received but the sale is not saved. Close without saving it?`, confirmText: 'Close', danger: true }))) return;
-          pollRef.current++; setMomo(null);
-        }}>
-          {momo.stage === 'unsaved' ? (
-            <div className="cart-empty">
-              <AlertTriangle size={40} className="text-danger" aria-hidden="true" />
-              <strong>Payment received, but the sale was not saved</strong>
-              <span className="muted">Reference {momo.paid.ref}{momo.paid.txid ? ` · transaction ${momo.paid.txid}` : ''}. Do not charge the customer again.</span>
-              <button className="btn primary" onClick={async () => { const saved = await finalize({ id: momo.saleId, momo: momo.paid }); if (saved) linkPayment({ provider: momo.paid.provider, ref: momo.paid.ref, saleId: saved.id, saleNumber: saved.number }); }}>Retry saving this sale</button>
-            </div>
-          ) : momo.stage === 'waiting' ? (
-            <div className="cart-empty">
-              <Loader2 size={40} className="spin" />
-              <strong>Waiting for the customer to approve on their phone…</strong>
-              <span className="muted">They should see a prompt to enter their {momo.network === 'airtel' ? 'Airtel Money' : 'MTN MoMo'} PIN.</span>
-              <button className="btn ghost" onClick={() => { pollRef.current++; setMomo((m: any) => ({ ...m, stage: 'enter' })); }}>Cancel</button>
-            </div>
-          ) : momo.stage === 'paid' ? (
-            <div className="cart-empty"><CheckCircle2 size={44} className="text-ok" /><strong>Payment received</strong></div>
-          ) : (
-            <div className="stack">
-              <div className="form-grid">
-                <label className="field"><span>Customer’s mobile money number</span>
-                  <input autoFocus inputMode="tel" placeholder="07XX XXX XXX" value={momo.phone}
-                    onChange={(e) => setMomo({ ...momo, phone: e.target.value, network: guessNetwork(normalizePhone(e.target.value)) })} /></label>
-                <label className="field"><span>Network</span>
-                  <select value={momo.network} onChange={(e) => setMomo({ ...momo, network: e.target.value })}>
-                    <option value="mtn">MTN MoMo</option><option value="airtel">Airtel Money</option>
-                  </select></label>
-              </div>
-              {momo.error && <div className="error">{momo.error}</div>}
-              {payCfg && !payCfg[momo.network] ? (
-                // This network isn't connected on the cloud (e.g. Airtel): go straight to recording the customer's transaction ID
-                <div className="notice info-notice">
-                  {momo.network === 'airtel' ? 'Airtel Money' : 'MTN MoMo'} isn't connected for automatic requests. Ask the customer to pay to your merchant number, then enter the transaction ID from their SMS below.
-                </div>
-              ) : (
-                <button className="btn primary big" onClick={sendMomo} disabled={!syncCfg.url || !navigator.onLine}><Smartphone size={18} />Send payment request to phone</button>
-              )}
-              {!syncCfg.url && <small className="muted">Connect this device to the RxPOS cloud (Settings → Online sync) to send payment requests.</small>}
-              {syncCfg.url && !navigator.onLine && <small className="muted">No internet: payment requests to the phone need it. If the customer pays to your merchant number, enter the transaction ID below; the receipt shows it as recorded by staff, not confirmed by the network.</small>}
-              <div className="divider"><span>or the customer already paid</span></div>
-              <div className="row gap">
-                <input className="grow" placeholder="Transaction ID from the SMS" value={momo.manualRef} onChange={(e) => setMomo({ ...momo, manualRef: e.target.value })} />
-                <button className="btn ghost" disabled={momo.manualRef.trim().length < 4}
-                  onClick={() => finalize({ momo: { provider: momo.network, phone: normalizePhone(momo.phone), txid: momo.manualRef.trim(), manual: true } })}>Record payment</button>
-              </div>
-            </div>
-          )}
-        </Modal>
-      )}
+      {momo && <MomoPay momo={momo} setMomo={setMomo} due={due} fmt={fmt} payCfg={payCfg} syncCfg={syncCfg} pollRef={pollRef} sendMomo={sendMomo} finalize={finalize} linkPayment={linkPayment} />}
 
       {newClient && (
         <Modal title={<><UserPlus size={18} /> New client</>} onClose={() => setNewClient(null)} size="sm">
@@ -1570,133 +1507,8 @@ export default function POS({ mode = 'retail' }) {
       )}
 
       {omni && <Omnibar cart={cart} products={products} onAdd={(p: any) => add(p)} run={runCommand} onClose={() => { setOmni(false); focusSearch(); }} fmt={fmt} />}
-      {done && (
-        <Modal title={done.training ? 'Training sale (not saved)' : done.proforma ? 'Proforma saved' : done.reprint ? 'Last receipt' : 'Sale complete ✓'} onClose={() => { setDone(null); focusSearch(); }}>
-          {/* shown only here, after finalize() has recorded the sale */}
-          {!done.proforma && (
-            <div className="sale-success" aria-hidden="true">
-              <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" /><path d="M15 27l7 7 15-16" /></svg>
-              <strong className="num">{fmt(done.total)}</strong>
-            </div>
-          )}
-          {/* a clear "done" moment (2026-11-18): what happened, and the two next steps, at the top */}
-          {!done.proforma && !done.reprint && (
-            <div className="sale-done-banner no-print" role="status">
-              <CheckCircle2 size={22} aria-hidden="true" />
-              <span className="grow"><strong>{done.training ? 'Practice sale done' : 'Sale complete'}</strong> · {done.training ? 'nothing was saved' : `Receipt ${done.number}`}{done.payment === 'Cash' && done.tendered > done.total ? <> · change <b className="num">{fmt(done.tendered - done.total)}</b></> : done.payment === SPLIT && done.tendered > done.paid ? <> · change <b className="num">{fmt(done.tendered - done.paid)}</b></> : null}</span>
-              <button className="btn primary" onClick={() => printReceiptNow(done)}><Printer size={16} />Print</button>
-              <button className="btn ghost" autoFocus onClick={() => { setDone(null); focusSearch(); }}>New sale</button>
-            </div>
-          )}
-          {!done.proforma && !done.reprint && !done.training && <SaleSaved />}
-          <Receipt sale={done} />
-          {!done.proforma && !done.training && <SendReceipt sale={done} />}
-          <div className="form-actions no-print">
-            {(done.proforma || done.reprint) && <button className="btn ghost" onClick={() => { setDone(null); focusSearch(); }}>New sale</button>}
-            <ReceiptPdfButton sale={done} />
-            {(done.proforma || done.reprint) && <button className="btn primary" onClick={() => printReceiptNow(done)}><Printer size={16} />Print</button>}
-          </div>
-        </Modal>
-      )}
+      {done && <SaleDone done={done} fmt={fmt} onClose={() => { setDone(null); focusSearch(); }} onPrint={printReceiptNow} />}
     </div>
     </>
-  );
-}
-
-
-/** Advanced UI command bar: type a command for a numbered line, or a medicine's name to add it. Keeps the keyboard inside. */
-function Omnibar({ cart, products, onAdd, run, onClose, fmt }: any) {
-  const [text, setText] = useState('');
-  const [msg, setMsg] = useState('');
-  const [hi, setHi] = useState(0);
-  const input = useRef<any>(null), box = useRef<any>(null);
-  useEffect(() => {
-    input.current?.focus();
-    // keep the keyboard inside the bar while it is open (adding a medicine elsewhere moves the cursor away)
-    const keep = (e: any) => { if (box.current && !box.current.contains(e.target)) setTimeout(() => input.current?.focus(), 0); };
-    document.addEventListener('focusin', keep);
-    return () => document.removeEventListener('focusin', keep);
-  }, []);
-  const isCmd = /^([+-]\s?qty|qty|void|disc|hold|pay|checkout|charge)\b/i.test(text.trim());
-  const found = useMemo(() => (!isCmd && text.trim().length >= 2 ? searchProducts(products, text).filter((p: any) => p.stock > 0).slice(0, 6) : []), [text, isCmd, products]);
-  useEffect(() => setHi(0), [text]);
-  const go = () => {
-    if (!isCmd && found[hi]) { onAdd(found[hi]); setText(''); setMsg(`Added ${found[hi].name}`); return; }
-    const err = run(text);
-    if (err) setMsg(err); else { setMsg('Done'); setText(''); }
-  };
-  const key = (e: any) => {
-    if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-    else if (e.key === 'Enter') { e.preventDefault(); go(); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(found.length - 1, h + 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)); }
-    else if (e.key === 'Tab') { // trap the keyboard inside the bar
-      const f = [...box.current.querySelectorAll('input, button')]; const i = f.indexOf(document.activeElement);
-      e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length]?.focus();
-    }
-  };
-  return (
-    <div className="modal-bg omni-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="omni" role="dialog" aria-modal="true" aria-label="Command bar" ref={box} onKeyDown={key}>
-        <div className="omni-input"><Command size={18} aria-hidden="true" />
-          <input ref={input} value={text} onChange={(e) => { setText(e.target.value); setMsg(''); }} placeholder="+qty 2 · void 2 · disc 2 10 · disc 10 · hold · pay · or a medicine" aria-label="Command" />
-          <kbd>Esc</kbd>
-        </div>
-        {found.length > 0 && (
-          <div className="omni-list" role="listbox" aria-label="Medicines">
-            {found.map((p: any, i: any) => <button key={p.id} type="button" role="option" aria-selected={i === hi} className={i === hi ? 'hi' : ''} onMouseDown={(e) => { e.preventDefault(); setHi(i); onAdd(p); setText(''); setMsg(`Added ${p.name}`); }}><span>{p.name}</span><small className="muted">{fmt(p.price)} · {p.stock} in stock</small></button>)}
-          </div>
-        )}
-        {msg && <div className={'omni-msg' + (/^(Done|Added)/.test(msg) ? ' ok' : ' warn')} role="status">{msg}</div>}
-        <div className="omni-lines">
-          {cart.length ? cart.map((l: any, i: any) => <span key={l.id}><b>{i + 1}</b> {l.name} × {l.pack ? `${l.qty / l.pack.size} ${l.pack.name.toLowerCase()}` : l.qty}</span>) : <span className="muted">No lines yet: type a medicine's name to add one.</span>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** After a sale: send the receipt to the customer by WhatsApp (free) or SMS (if set up). */
-function SendReceipt({ sale }: any) {
-  const { db, fmt, syncCfg } = useStore();
-  const saved = db.customers.find((c: any) => c.id === sale.customerId);
-  const [phone, setPhone] = useState(saved?.whatsapp || saved?.phone || '');
-  const [smsReady, setSmsReady] = useState(false);
-  const [sent, setSent] = useState('');
-  useEffect(() => { if (syncCfg?.url && navigator.onLine) cloudConfig(syncCfg).then((c) => setSmsReady(!!c.sms)).catch(() => {}); }, [syncCfg]);
-  const text = receiptText(sale, db.settings, fmt, fiscalOf(db, sale));
-  const wa = normalizePhone(phone);
-  const sms = async () => {
-    try { await sendSms(syncCfg, [wa], text); setSent('sms'); toast('Receipt sent by SMS'); } catch (e: any) { toast(e.message, 'error'); }
-  };
-  return (
-    <div className="send-receipt no-print">
-      <span className="muted small">Send the receipt to the customer</span>
-      <div className="row gap wrap">
-        <input className="grow" inputMode="tel" placeholder="Customer phone e.g. 0772 123 456" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ minWidth: 180 }} />
-        <a className={'btn sm ' + (wa.length >= 12 ? 'primary' : 'ghost disabled-link')} target="_blank" rel="noreferrer"
-          href={wa.length >= 12 ? whatsappLink(wa, text) : undefined} onClick={() => wa.length >= 12 && setSent('wa')}><MessageCircle size={15} />WhatsApp</a>
-        <button type="button" className="btn sm ghost" disabled={!smsReady || wa.length < 12} title={smsReady ? '' : 'SMS is not set up yet (Settings → Online & Mobile Money)'} onClick={sms}><MessageSquareText size={15} />SMS</button>
-      </div>
-      {sent && <span className="text-ok small">{sent === 'sms' ? '✓ Sent by SMS' : '✓ Opened WhatsApp with the receipt'}</span>}
-    </div>
-  );
-}
-
-/** Where the sale is now: saved on this device, waiting to reach the cloud, or synced. Other devices' stock only
- * changes once it has synced, so the till never implies more than it knows. */
-function SaleSaved() {
-  const { syncStatus, pending } = useSyncState();
-  const st = syncStatus?.state;
-  const offline = st === 'offline' || (typeof navigator !== 'undefined' && navigator.onLine === false);
-  const [text, tone] = st === 'off'
-    ? ['Saved on this device. This device does not sync with the cloud.', 'ok']
-    : pending > 0 || st === 'syncing' || offline || st === 'error'
-      ? [`Saved on this device${keepsData() ? '' : ' (in this browser tab)'} · not synced yet${offline ? ' (offline)' : ''}. Other devices see this sale and its stock change once it syncs.`, 'warn']
-      : ['Saved and synced to the cloud.', 'ok'];
-  return (
-    <p className={'sale-saved small ' + tone} role="status" data-testid="sale-saved">
-      {tone === 'ok' ? <CheckCircle2 size={14} aria-hidden="true" /> : <Loader2 size={14} aria-hidden="true" />} {text}
-    </p>
   );
 }
