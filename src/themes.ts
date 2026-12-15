@@ -395,7 +395,7 @@ export function applyTheme(id: any, accentId = '') {
   if (!c.sidebarText) root.style.removeProperty('--sidebar-text');
   if (ACCENTS.some((a) => a.id === accentId)) root.dataset.accent = accentId; else delete root.dataset.accent;
   for (const [k, val] of Object.entries(themeVars(t))) root.style.setProperty(k, val);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? c.sidebar : c.primary);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark || document.documentElement.dataset.ui === 'pro' ? c.sidebar : c.primary);
   // the browser tab's icon in the theme's colours
   const icon = document.querySelector('link[rel="icon"]');
   if (icon) { icon.setAttribute('type', 'image/svg+xml'); icon.setAttribute('href', 'data:image/svg+xml,' + encodeURIComponent(themedLogo(c))); }

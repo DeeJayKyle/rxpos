@@ -249,7 +249,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
           {card && <ViewSwitch value={shownView} onChange={setView} board={!!board} />}
           {shownView === 'table' && colsK.button}
           <ExportMenu><button className="btn ghost" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} />CSV</button></ExportMenu>
-          {!readOnly && <button className="btn primary" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
+          {!readOnly && <button className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
         </div>
       </div>
       <BulkBar count={lc.ticked.size} onClear={lc.clear} actions={[

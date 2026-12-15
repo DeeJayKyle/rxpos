@@ -372,3 +372,17 @@
 .idle-countdown { position: fixed; z-index: 3100; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
   background: var(--sidebar, #142544); color: #fff; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .45); font-size: 14.5px; animation: pro-rise .3s ease both; max-width: calc(100vw - 24px); }
 .idle-countdown strong { font-variant-numeric: tabular-nums; font-size: 17px; }
+
+/* the phone till (from RxPos Pro): the sale's total big, the cart bar in the menu's navy, a landscape phone shows the sale beside the medicines */
+@media (max-width: 900px) {
+  :root[data-ui=pro] .shell .sheet-total { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  :root[data-ui=pro] .shell .sheet-handle .btn.primary { min-height: 48px; padding: 0 24px; font-size: 16px; border-radius: 999px; }
+  :root[data-ui=pro] .shell .cart-bar { background: var(--sidebar, #142544); color: #fff; border-radius: 999px; box-shadow: var(--pro-lift-3); }
+  :root[data-ui=pro] .shell .cart-bar strong { font-size: 19px; }
+  :root[data-ui=pro] .shell .cart-bar-cta { background: var(--primary); color: var(--on-accent, #fff); }
+}
+@media (max-width: 900px) and (orientation: landscape) and (max-height: 520px) {
+  .shell .pos { padding-right: calc(46vw + 12px); padding-bottom: 20px; }
+  .shell .pos-cart.sheet { left: auto; right: 0; top: 61px; bottom: calc(62px + env(safe-area-inset-bottom)); width: 46vw; max-height: none; transform: none; border-radius: 0; z-index: 39; }
+  .shell .pos-cart.sheet .sheet-handle::before, .shell .sheet-bg, .shell .cart-bar { display: none; }
+}
