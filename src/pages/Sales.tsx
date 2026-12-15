@@ -41,7 +41,7 @@ export function Receipt({ sale }: any) {
   const isProforma = sale.proforma || String(sale.number).startsWith('PF');
   const branch = db.branches.find((b: any) => b.id === (sale.branchId || MAIN_BRANCH));
   return (
-    <div className={'receipt print-area paper-' + (s.paperWidth || 80)}>
+    <div className={'receipt print-area paper-' + (s.paperWidth || 80) + ' receipt-' + (s.receiptStyle || 'classic')}>
       <div className="center">
         {pharmacyLogo(db) && <img className="receipt-logo" src={pharmacyLogo(db)} alt="" />}
         <strong className="receipt-title">{s.name}</strong>

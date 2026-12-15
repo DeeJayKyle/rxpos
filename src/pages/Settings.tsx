@@ -205,6 +205,9 @@ export default function Settings() {
                 {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => <option key={d} value={i}>{d}</option>)}
               </select></label>
             {field('receiptFooter', 'Receipt footer message')}
+            <label className="field"><span>Receipt style (the receipt on screen and printed from the browser)</span>
+              <select value={s.receiptStyle || 'classic'} onChange={(e) => setS({ ...s, receiptStyle: e.target.value })}><option value="classic">Classic (typewriter letters)</option><option value="modern">Modern (as RxPos Pro: clean letters, bold total)</option><option value="compact">Compact (smaller, saves paper)</option></select>
+            </label>
             <label className="field"><span>Add Stock receives medicines with packs in</span>
               <select value={s.receiveUnit || 'pack'} onChange={(e) => setS({ ...s, receiveUnit: e.target.value })}><option value="pack">Packs (the largest pack, e.g. boxes)</option><option value="unit">Single units</option></select>
             </label>

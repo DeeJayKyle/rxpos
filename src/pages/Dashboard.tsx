@@ -1,3 +1,4 @@
+import { pharmacyLogo } from '../logo.tsx';
 import { AlertCentre, StaffBoard, WhoIsIn, MomoMatch } from '../components/ProDashCards.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useContextMenu } from '../listcontrols.tsx';
@@ -340,6 +341,7 @@ function FullDashboard() {
   return (
     <div className="page dash-page">
       <section className="page-head welcome" aria-label="Welcome">
+        {pharmacyLogo(db) && <img className="pro-logo" src={pharmacyLogo(db)} alt="" />}
         <div className="welcome-text">
           {/* 1.16.0 (the owner's clean-up): the pharmacy's name is in the menu; today's date is in the line under the greeting */}
           <h1>{greet}, {user.name.split(' ')[0]}</h1>
