@@ -32,7 +32,7 @@ export function saleDraft(snap: any, { user, branchId, mode, customerName, order
   const total = snap.cart.reduce((a: number, l: any) => a + l.price * l.qty, 0) - (Number(snap.discount) || 0);
   return {
     id: snap.id, kind: 'sale', branchId, mode, userId: user.id, userName: user.name, order: order ?? Date.now(), startedAt: snap.at,
-    title: customerName && customerName !== 'Walk-in Customer' ? customerName : snap.cart[0]?.name || 'Sale', count: snap.cart.length, total, data: snap,
+    title: snap.label || (customerName && customerName !== 'Walk-in Customer' ? customerName : snap.cart[0]?.name || 'Sale'), count: snap.cart.length, total, data: snap,
   };
 }
 

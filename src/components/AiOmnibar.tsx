@@ -75,7 +75,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     out.push(...pages.filter((p: any) => !s || has(p.label)).slice(0, s ? 6 : 8).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })));
     if (s) {
       searchProducts(products, q).slice(0, 6).forEach((p: any) =>
-        out.push({ section: 'Medicines', label: p.name, Icon: Pill, hint: `${p.stock} in stock · ${fmt(p.price)}`, go: () => navigate('/stock-card', { state: { productId: p.id } }) }));
+        out.push({ section: 'Medicines', label: p.name, Icon: Pill, hint: `${p.stock} in stock · ${fmt(p.price)}`, dot: p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok', go: () => navigate('/stock-card', { state: { productId: p.id } }) }));
       db.customers.filter((c: any) => has(c.name, c.phone)).slice(0, 4).forEach((c: any) =>
         out.push({ section: 'Customers', label: c.name, Icon: User, hint: c.phone, go: () => navigate('/customers', { state: { q: c.name } }) }));
       if (can('sales.view')) db.sales.filter((x: any) => has(x.number)).slice(0, 4).forEach((x: any) => // roles review: other people's receipts need "See all sales"
@@ -129,7 +129,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
               <div key={r.section + r.label + i}>
                 {head}
                 <button className={'palette-item' + (i === active ? ' active' : '') + (r.section === 'AI' ? ' ai-row' : '')} disabled={r.disabled} onMouseEnter={() => setActive(i)} onClick={() => pick(r)}>
-                  <r.Icon size={17} /><span>{r.label}</span>{r.hint && <small>{r.hint}</small>}{i === active && !r.disabled && <CornerDownLeft size={14} />}
+                  <r.Icon size={17} /><span>{r.dot && <i className={'stock-dot ' + r.dot} title={r.dot === 'out' ? 'Out of stock' : r.dot === 'low' ? 'Low stock' : 'In stock'} />}{r.label}</span>{r.hint && <small>{r.hint}</small>}{i === active && !r.disabled && <CornerDownLeft size={14} />}
                 </button>
               </div>
             );

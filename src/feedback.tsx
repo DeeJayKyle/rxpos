@@ -82,7 +82,7 @@ export function FeedbackHost() {
       if (ev.type === 'toast') {
         setToasts((t: any) => [...t.slice(-3), ev.item]); // each toast dismisses itself (errors/warnings stay; see Toast)
       } else {
-        setValue('');
+        setValue(ev.item?.defaultValue ?? '');
         setDialog(ev.item);
       }
     };
@@ -122,7 +122,7 @@ function Dialog({ dialog, value, setValue, inputRef, tooShort, close }: any) {
             {dialog.effects?.length > 0 && <ul className="dialog-effects">{dialog.effects.filter(Boolean).map((x: any) => <li key={x}>{x}</li>)}</ul>}
             {dialog.input && (dialog.type === 'password'
               ? <PasswordInput ref={inputRef} value={value} onChange={(e: any) => setValue(e.target.value)} placeholder={dialog.placeholder} />
-              : <input ref={inputRef} type={dialog.type || 'text'} value={value} onChange={(e) => setValue(e.target.value)} placeholder={dialog.placeholder} />)}
+              : <input ref={inputRef} type={dialog.type || 'text'} value={value} onChange={(e) => setValue(e.target.value)} placeholder={dialog.placeholder} maxLength={dialog.maxLength} />)}
             {dialog.input && dialog.minLength && <small className="muted">At least {dialog.minLength} characters</small>}
             <div className="form-actions">
               <button type="button" className="btn ghost" autoFocus={cancelFirst} onClick={cancel}>{dialog.cancelText || 'Cancel'}</button>

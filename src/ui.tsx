@@ -321,6 +321,14 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
 // 1.16.0 (the owner's clean-up, less motion): numbers roll up the first time a page shows them in a session, not on
 // every visit; a change after that still glides
 let rolledOnce = false;
+/** A money figure with its currency small and grey before it (RxPos Pro: UGX 11,300); [roll] rolls to new values */
+export function Money({ value, roll = true, ms = 320 }: any) {
+  const str = String(value ?? '');
+  const m = str.match(/^(-?)([A-Za-z]{2,4}\.?)\s?(.*)$/);
+  if (!m) return roll ? <CountUp value={str} ms={ms} /> : <>{str}</>;
+  return <><span className="money-cur">{m[2]}</span>{m[1]}{roll ? <CountUp value={m[3]} ms={ms} /> : m[3]}</>;
+}
+
 export function CountUp({ value, ms = 700 }: any) {
   const str = String(value ?? '');
   const m = str.match(/-?[\d,]*\.?\d+/);
@@ -399,7 +407,7 @@ export function Stat({ label, value, full, sub, tone, icon: Icon, delta, to, sta
     <div className={'card stat ' + (tone || '') + (to ? ' link' : '') + (/\balert\b/.test(tone || '') && Number(value) > 0 ? ' flagged' : '')} onClick={go} role={to ? 'link' : undefined} tabIndex={to ? 0 : undefined} onKeyDown={to ? (e) => e.key === 'Enter' && go!() : undefined} title={hint}>
       {Icon && <span className="stat-icon"><Icon size={20} /></span>}
       <small>{label}</small>
-      <strong title={short ? full : undefined} aria-label={short ? full : undefined} data-full={short ? full : undefined}>{short ? value : <CountUp value={value} />}</strong>
+      <strong title={short ? full : undefined} aria-label={short ? full : undefined} data-full={short ? full : undefined}>{short ? value : <Money value={value} ms={700} />}</strong>
       {spark && <Spark data={spark} />}
       {ring && ring.pct != null && <StatRing {...ring} />}
       {(d || sub) && <span className="muted small stat-sub" title={typeof sub === 'string' ? (d ? d + ' ' : '') + sub : undefined}>

@@ -276,10 +276,10 @@
   /* a new cart line slides in and glows briefly */
   :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line, .cart li, .lines tbody tr) { animation: pro-line-in .34s var(--pro-ease) both; }
   @keyframes pro-line-in { from { opacity: 0; transform: translateX(14px); background: color-mix(in srgb, var(--primary) 14%, transparent); } 60% { background: color-mix(in srgb, var(--primary) 10%, transparent); } to { opacity: 1; transform: none; } }
-  :root[data-ui=pro][data-surface] .shell .leaving { animation: pro-fold .26s var(--pro-ease) forwards !important; overflow: hidden; }
+  :root[data-ui=pro] .leaving { animation: pro-fold .26s var(--pro-ease) forwards !important; overflow: hidden; }
   @keyframes pro-fold { to { opacity: 0; transform: translateX(-12px); max-height: 0; padding-top: 0; padding-bottom: 0; } }
   /* the chosen cart line: a coloured bar on its left */
-  :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line).sel, :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):focus-within { box-shadow: inset 3px 0 0 var(--sidebar) !important; }
+  :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):is(.sel, .cursor), :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):focus-within { box-shadow: inset 3px 0 0 var(--sidebar) !important; }
   /* big money figures: the currency small and grey (.money-cur) */
   .money-cur { font-size: .58em; font-weight: 550; color: var(--muted); margin-right: .25em; letter-spacing: 0; vertical-align: .12em; }
   .stat .money-cur, .kpis .money-cur { color: inherit; opacity: .72; }
@@ -338,6 +338,10 @@
   }
 }
 
+/* Caps Lock (every style) */
+.pw-wrap:has(.caps-warn) { flex-wrap: wrap; }
+.caps-warn { flex-basis: 100%; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--warn, #b45309); }
+
 /* the sign-in page: a soft pattern in the theme's colours, the pharmacy's colour as a band on the box */
 :root[data-ui=pro] .auth-wrap, :root[data-ui=pro] .auth {
   background:
@@ -352,3 +356,8 @@
   :root[data-ui=pro] *, :root[data-ui=pro] *::before, :root[data-ui=pro] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 @media print { .pro-busy { display: none !important; } }
+.pw-wrap:has(.caps-warn) .pw-eye { top: calc(50% - 11px); }
+
+/* a stock dot beside medicines in search (every style): green in stock, amber low, red out */
+.stock-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--ok, #16a34a); }
+.stock-dot.low { background: var(--warn, #d97706); } .stock-dot.out { background: var(--danger, #dc2626); }

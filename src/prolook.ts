@@ -70,3 +70,11 @@ export function staffHue(name: string) {
   return h;
 }
 export const staffColours = (name: string) => { const h = staffHue(name); return { background: `hsl(${h} 70% 92%)`, color: `hsl(${h} 55% 28%)` }; };
+
+/** A soft colour for each medicine form (tablets blue, syrups orange …), for the small dot beside a medicine */
+const FORMS: [RegExp, string][] = [
+  [/tab|caplet/i, '#2563eb'], [/caps/i, '#7c3aed'], [/syr|susp|solution|liquid|mixture|drops?/i, '#ea580c'],
+  [/inj|vial|amp|infus/i, '#dc2626'], [/cream|oint|gel|lotion/i, '#db2777'], [/inhal|spray|nebul/i, '#0891b2'],
+  [/sachet|powder|granul/i, '#ca8a04'], [/pess|supp/i, '#65a30d'],
+];
+export const formColour = (form: string) => FORMS.find(([r]) => r.test(String(form || '')))?.[1] || '';

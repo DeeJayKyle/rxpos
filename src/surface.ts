@@ -31,3 +31,5 @@ export const savedStyle = () => {
   } catch { return STYLES[0].id; }
 };
 export const saveStyle = (id: any) => { try { localStorage.setItem(KEY, styleById(id).id); } catch { /* storage blocked */ } };
+/** Whether this device uses the RxPos Pro style */
+export const proUi = () => typeof document !== 'undefined' && document.documentElement.dataset.ui === 'pro';

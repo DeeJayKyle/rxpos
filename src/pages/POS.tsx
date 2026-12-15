@@ -4,7 +4,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.tsx';
-import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor } from 'lucide-react';
+import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.tsx';
 import { missedNote } from '../missed.ts';
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
@@ -26,9 +26,11 @@ import { SPLIT, settleSplit } from '../tenders.ts';
 import { cartSubtotal, round, formatQty } from '../money.ts';
 import { saleTax, categoryOf, breakdownLabel } from '../tax.ts';
 import { searchProducts, searchKey } from '../search.ts';
-import { Modal, SearchBox, PageTip } from '../ui.tsx';
+import { Modal, SearchBox, PageTip, Money } from '../ui.tsx';
+import { proUi } from '../surface.ts';
 import { MoneyInput, MedThumb } from '../forms.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
+import { formColour } from '../prolook.ts';
 import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
 import { useReceiptPrinter } from './Sales.tsx';
 import { openDrawer } from '../printer.ts';
@@ -57,6 +59,21 @@ const TILL_SLASH = [['pay', 'Charge this sale'], ['hold', 'Put this sale on hold
   ['void 2', 'Remove line 2'], ['qty 2 5', 'Line 2: quantity 5'], ['+qty 2', 'One more of line 2'], ['-qty 2', 'One less of line 2']];
 
 const AZ = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/** RxPos Pro: a removed cart line folds away. A copy of it is laid over where it was and faded out, so the sale itself
+ *  changes at once (nothing waits for the animation). */
+function foldAway(ids: any[]) {
+  if (!proUi() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const id of ids) {
+    const el = document.querySelector(`.cart-line[data-line="${CSS.escape(String(id))}"]`) as HTMLElement | null;
+    if (!el) continue;
+    const r = el.getBoundingClientRect(), ghost = el.cloneNode(true) as HTMLElement;
+    Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '50', pointerEvents: 'none', background: 'var(--surface)' });
+    ghost.classList.add('leaving');
+    document.body.appendChild(ghost);
+    setTimeout(() => ghost.remove(), 320);
+  }
+}
 
 export default function POS({ mode = 'retail' }) {
   const { db, products, kits, update, user, fmt, batchesOf, branchId, syncCfg, features, can, numberFor } = useStore();
@@ -101,6 +118,7 @@ export default function POS({ mode = 'retail' }) {
     const drop = new Set<any>(ids);
     const gone = cartNow.current.map((l: any, i: any) => [i, l]).filter(([, l]: any) => drop.has(l.id));
     if (!gone.length) return;
+    foldAway([...drop]); // RxPos Pro: the line folds away (a picture of it; the sale itself changes at once)
     setCart((c: any) => c.filter((l: any) => !drop.has(l.id))); setPicked((s) => new Set<any>([...s].filter((id) => !drop.has(id))));
     if (quiet) return;
     toast(gone.length === 1 ? `Removed ${gone[0][1].name}` : `Removed ${gone.length} items`, 'info', { action: { label: 'Undo', run: () => setCart((c: any) => {
@@ -565,8 +583,15 @@ export default function POS({ mode = 'retail' }) {
     loadSale(x); focusSearch();
   };
   const heldLabel = (h: any) => {
+    if (h.label) return h.label; // a name given to it (RxPos Pro: "Lady in blue")
     const c = db.customers.find((x: any) => x.id === h.customerId);
     return c && c.id !== 'walk-in' ? c.name.split(/\s+/)[0] : h.cart[0]?.name.split(/\s+/).slice(0, 2).join(' ') || 'Sale';
+  };
+  // RxPos Pro: name a held sale so anyone can find it ("Lady in blue"); double-click its tab or use the pencil
+  const nameHeld = async (h: any) => {
+    const label = await askText({ title: 'Name this held sale', message: 'A short name anyone at the counter will recognise, e.g. "Lady in blue". Leave it empty for the usual name.', defaultValue: h.label || '', maxLength: 40 });
+    if (label == null) return;
+    update((d: any) => { const x = d.drafts.find((r: any) => r.id === h.id); if (x) put(d, 'drafts', { ...x, title: label.trim() || x.title, data: { ...x.data, label: label.trim() || undefined } }); }).catch((e: any) => toast(e.message, 'error'));
   };
   const heldTotal = (h: any) => h.cart.reduce((a: any, l: any) => a + l.price * l.qty, 0) - (Number(h.discount) || 0);
   // Rx / controlled status comes from the medicine as it is now (a line may have been rung up before it was changed)
@@ -1112,8 +1137,8 @@ export default function POS({ mode = 'retail' }) {
             return (
               <div key={p.id} className="product-wrap">
               <button className={'product' + (p.stock <= 0 ? ' disabled' : '') + (i === active && !touch ? ' active' : '')} onClick={() => add(p)} onMouseEnter={() => setActive(i)}>
-                <span className="prod-head"><MedThumb p={p} base={syncCfg?.url} size={30} /><strong>{p.name.replace(/\//g, '/\u200b')}</strong></span>
-                <small className="muted">{[p.generic, p.form].filter(Boolean).join(' · ')}</small>
+                <span className="prod-head"><MedThumb p={p} base={syncCfg?.url} size={30} /><strong><i className={'stock-dot ' + (p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok')} aria-hidden="true" />{p.name.replace(/\//g, '/\u200b')}</strong></span>
+                <small className="muted">{formColour(p.form) && <i className="form-dot" style={{ '--fd': formColour(p.form) } as any} aria-hidden="true" />}{[p.generic, p.form].filter(Boolean).join(' · ')}</small>
                 <div className="row between">
                   <span className="price">{fmt(priceOf(p))}<small className="per-unit"> / {(p.unit || 'unit').toLowerCase()}</small></span>
                 </div>
@@ -1121,7 +1146,7 @@ export default function POS({ mode = 'retail' }) {
                   <span className={'small stock-tag ' + (p.stock <= 0 ? 'text-danger out' : p.stock <= (p.reorder || 0) ? 'text-warn low' : 'muted')}>{p.stock <= 0 ? 'Out of stock' : `${formatQty(p.stock)} left`}</span>
                   {p.controlled ? <span className="clinical-pill cd" title="Controlled drug (NDA register)">CD · NDA</span> : p.rx && <span className="clinical-pill rx" title="Prescription only">Rx only</span>}
                   {p.expiry && p.stock > 0 && <FefoPill level={expiryLevel(p.expiry)} expiry={p.expiry} days={d <= warn ? d : undefined} />}
-                  {packsOf(p.id).length > 0 && <span className="badge pack-badge">{packsOf(p.id).map((k: any) => `1 ${k.name.toLowerCase()} = ${k.size} ${(p.unit || 'unit').toLowerCase()}s`).join(' · ')}</span>}
+                  {packsOf(p.id).length > 0 && <span className="badge pack-badge">{packsOf(p.id).map((k: any) => `1 ${k.name.toLowerCase()} = ${k.size} ${(p.unit || 'unit').toLowerCase()}s · ${fmt(k.price || priceOf(p) * k.size)}`).join(' · ')}</span>}
                 </div>
               </button>
               <button type="button" className={'fav-btn' + (favs.has(p.id) ? ' on' : '')} aria-pressed={favs.has(p.id)} aria-label={(favs.has(p.id) ? 'Remove ' : 'Add ') + p.name + (favs.has(p.id) ? ' from favourites' : ' to favourites')} title={favs.has(p.id) ? 'Favourite' : 'Add to favourites'} onClick={() => toggleFav(p.id)}><Star size={14} /></button>
@@ -1172,9 +1197,10 @@ export default function POS({ mode = 'retail' }) {
           <button aria-current="true" className="sale-tab on"><ShoppingCart size={13} />{cart.length ? `Now · ${fmt(total)}` : 'New sale'}</button>
           {held.map((h: any, i: any) => (
             <span key={h.id} className="sale-tab-wrap">
-              <button className="sale-tab" title={`Carry on with this sale${i === 0 ? ' (Alt+→)' : i === held.length - 1 ? ' (Alt+←)' : ''}`} onClick={() => resumeSale(h.id)}>
+              <button className="sale-tab" title={`Carry on with this sale${i === 0 ? ' (Alt+→)' : i === held.length - 1 ? ' (Alt+←)' : ''} · double-click to name it`} onClick={() => resumeSale(h.id)} onDoubleClick={(e) => { e.preventDefault(); nameHeld(h); }}>
                 <PauseCircle size={13} />{heldLabel(h)} · {fmt(heldTotal(h))}
               </button>
+              <button className="sale-tab-x" aria-label={`Name held sale ${heldLabel(h)}`} title="Name this held sale" onClick={() => nameHeld(h)}><Pencil size={11} /></button>
               <button className="sale-tab-x" aria-label={`Discard held sale ${heldLabel(h)}`} title="Discard this held sale" onClick={async () => { if (await ask({ title: 'Discard this held sale?', message: `${h.cart.length} item(s) · ${fmt(heldTotal(h))}`, confirmText: 'Discard', danger: true })) update((d: any) => { del(d, 'drafts', h.id); audit(d, user, 'Draft discarded', `Held sale "${heldLabel(h)}" (${h.cart.length} items, ${fmt(heldTotal(h))})`, branchId); }).catch((e: any) => toast(e.message, 'error')); }}><X size={11} /></button>
             </span>
           ))}
@@ -1197,6 +1223,7 @@ export default function POS({ mode = 'retail' }) {
               onTouchMove={(e) => setSwipe((w: any) => { if (!w || w.id !== l.id) return w; const dx = e.touches[0].clientX - w.x0, dy = e.touches[0].clientY - w.y0; return Math.abs(dx) > Math.abs(dy) ? { ...w, dx: Math.min(0, dx) } : { ...w, dx: 0 }; })}
               onTouchEnd={() => { if (swipe?.id === l.id && swipe.dx < -90) removeLines([l.id]); setSwipe(null); }}
               style={l.kit ? { '--kit': l.kit.color || '#be185d', ...(swipe?.id === l.id && swipe.dx < 0 ? { transform: `translateX(${swipe.dx}px)`, opacity: Math.max(0.35, 1 + swipe.dx / 220) } : {}) } : swipe?.id === l.id && swipe.dx < 0 ? { transform: `translateX(${swipe.dx}px)`, opacity: Math.max(0.35, 1 + swipe.dx / 220) } : undefined}
+              data-line={l.id}
               className={'cart-line' + (l.kit ? ' kit-line' : '') + (pulse[l.id] ? (pulse[l.id] % 2 ? ' pulse-a' : ' pulse-b') : '') + (picked.has(l.id) ? ' picked' : '') + (cart.length > 1 && lineAt?.id === l.id && cursor >= 0 ? ' cursor' : '')} onClick={() => setCursor(cart.indexOf(l))}>
               {useAdvancedLayout && <span className="line-num" aria-label={`Line ${cart.indexOf(l) + 1}`}>{cart.indexOf(l) + 1}</span>}
               <input type="checkbox" className="line-check" checked={picked.has(l.id)} onChange={() => togglePick(l.id)} aria-label={`Select ${l.name}`} />
@@ -1272,7 +1299,7 @@ export default function POS({ mode = 'retail' }) {
             </div>
           )}
           {tax > 0 && <div className="row between" title={vat.breakdown.map((r) => `${breakdownLabel(r)}: ${fmt(r.net)}${r.tax ? ' → VAT ' + fmt(r.tax) : ''}`).join('\n')}><span className="muted">VAT ({db.settings.taxRate}% on {fmt(vat.breakdown.find((r) => r.category === 'standard')?.net || 0)})</span><span className="num">{fmt(tax)}</span></div>}
-          <div className="row between grand"><span>Total{<small className="grand-sub">Net balance due</small>}</span><span className="num bump" key={total}>{fmt(total)}</span></div>
+          <div className="row between grand"><span>Total{<small className="grand-sub">Net balance due</small>}</span><span className="num">{proUi() ? <Money value={fmt(total)} /> : <span className="bump" key={total}>{fmt(total)}</span>}</span></div>
           {schemes.length > 0 && (
             <div className="row gap insure-row">
               <label className="field grow"><span>Insurance</span>
