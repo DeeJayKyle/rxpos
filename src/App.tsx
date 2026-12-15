@@ -53,6 +53,7 @@ import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
 import { ProLookHost } from './prolookhost.tsx';
+import IdleCountdown from './components/IdleCountdown.tsx';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
 const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
@@ -978,6 +979,7 @@ function Shell() {
       <HistoryLoading />
       <UpdateHost />
       <WebOffline />
+      <IdleCountdown />
       <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}

@@ -361,3 +361,14 @@
 /* a stock dot beside medicines in search (every style): green in stock, amber low, red out */
 .stock-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--ok, #16a34a); }
 .stock-dot.low { background: var(--warn, #d97706); } .stock-dot.out { background: var(--danger, #dc2626); }
+
+/* the sign-in clock (RxPos Pro style only) */
+.auth-clock { display: none; }
+:root[data-ui=pro] .auth-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 4px 0 10px; }
+:root[data-ui=pro] .auth-time { font-size: 46px; font-weight: 300; letter-spacing: -.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+:root[data-ui=pro] .auth-date { font-size: 14px; color: var(--muted); text-align: center; }
+
+/* the idle sign-out's last ten seconds (every style) */
+.idle-countdown { position: fixed; z-index: 3100; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
+  background: var(--sidebar, #142544); color: #fff; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .45); font-size: 14.5px; animation: pro-rise .3s ease both; max-width: calc(100vw - 24px); }
+.idle-countdown strong { font-variant-numeric: tabular-nums; font-size: 17px; }

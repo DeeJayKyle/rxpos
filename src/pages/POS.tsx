@@ -838,6 +838,9 @@ export default function POS({ mode = 'retail' }) {
     // the router's state, not only the browser's: a proforma left in it would be converted again by the next sale
     if (location.state) navigate(location.pathname, { replace: true, state: null });
     setDone(sale);
+    // RxPos Pro: a quiet note when this sale took a medicine down to its reorder level (it is on the reorder list now)
+    const reached = (sale.items || []).map((it: any) => { const p = products.find((x: any) => x.id === it.id); return p && p.reorder > 0 && p.stock > p.reorder && p.stock - it.qty <= p.reorder ? p : null; }).filter(Boolean);
+    if (reached.length && can('stock.receive') && features.reorder !== false) setTimeout(() => toast(`${reached.map((p: any) => p.name).join(', ')} ${reached.length === 1 ? 'is' : 'are'} now at the reorder level: on the reorder list.`, 'warn', { action: { label: 'Open the list', run: () => navigate('/reorder') } }), 600);
     setMomo(null);
     setSheet(false);
     clearSale();
