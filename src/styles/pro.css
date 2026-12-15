@@ -399,3 +399,37 @@
 .mi-trend { display: grid; gap: 2px; color: var(--primary-text, var(--primary)); } .mi-trend small { color: var(--text); }
 .mi-offer { grid-column: 1 / -1; }
 .text-warn { color: var(--warn); } .text-ok { color: var(--ok, #16a34a); }
+
+/* RxPos Pro dashboard cards (every style) */
+.staff-face { display: inline-grid; place-items: center; flex: none; border-radius: 50%; font-size: 12px; font-weight: 700; object-fit: cover; }
+.board-rows, .who-rows, .alert-rows, .momo-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.board-rows li { display: flex; align-items: center; gap: 10px; }
+.board-rows .grow { display: grid; min-width: 0; }
+.board-bar { display: block; height: 6px; margin-top: 4px; border-radius: 6px; background: var(--soft, rgba(0, 0, 0, .05)); overflow: hidden; }
+.board-bar i { display: block; height: 100%; border-radius: 6px; background: var(--primary); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.board-rows li.leader .board-bar i { background: linear-gradient(90deg, #d4a04f, #e8b86d); box-shadow: 0 0 10px rgba(232, 184, 109, .55); }
+.board-rows li.leader strong::after { content: ' ★'; color: #d4a04f; }
+.target-bar { height: 8px; border-radius: 8px; background: var(--soft, rgba(0, 0, 0, .05)); margin: 2px 0 12px; overflow: hidden; }
+.target-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), #e8b86d); transition: width .8s ease; }
+.target-moment .staff-board { animation: target-glow 2.4s ease; }
+@keyframes target-glow { 0%, 100% { box-shadow: var(--pro-lift-1, none); } 30% { box-shadow: 0 0 0 3px #e8b86d, 0 18px 40px -12px rgba(232, 184, 109, .7); } }
+.who-rows li { display: flex; align-items: center; gap: 10px; } .who-rows li > span:last-child { display: grid; }
+.who-face { position: relative; display: inline-flex; }
+.who-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--surface); background: var(--muted); }
+.who-rows li.in .who-dot { background: var(--ok, #16a34a); } .who-rows li.out { opacity: .7; }
+.alert-rows a { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; color: inherit; text-decoration: none; }
+.alert-rows a:hover { background: var(--soft, rgba(0, 0, 0, .04)); }
+.alert-n { min-width: 30px; padding: 2px 8px; border-radius: 99px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.alert-n.danger { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.alert-n.info { background: color-mix(in srgb, var(--primary) 14%, transparent); color: var(--primary-text, var(--primary)); }
+.momo-split { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; }
+.momo-rows li .num { float: right; }
+.pay-dot.ok { background: var(--ok, #16a34a); } .pay-dot.warn { background: var(--warn); } .pay-dot.danger { background: var(--danger); }
+.pay-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+/* payment chips as a dot and the method's name (RxPos Pro) */
+:root[data-ui=pro][data-surface] .shell .pay-chip { background: none !important; border: 0 !important; padding: 0 !important; color: var(--text) !important; font-weight: 550; white-space: nowrap; }
+:root[data-ui=pro][data-surface] .shell .pay-chip::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--muted); }
+:root[data-ui=pro][data-surface] .shell .pay-chip.cash::before { background: #16a34a; }
+:root[data-ui=pro][data-surface] .shell .pay-chip.momo::before { background: #eab308; }
+:root[data-ui=pro][data-surface] .shell .pay-chip.card::before { background: #2563eb; }
+:root[data-ui=pro][data-surface] .shell .pay-chip.credit::before { background: #dc2626; }

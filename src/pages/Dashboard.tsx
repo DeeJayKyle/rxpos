@@ -1,3 +1,4 @@
+import { AlertCentre, StaffBoard, WhoIsIn, MomoMatch } from '../components/ProDashCards.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useContextMenu } from '../listcontrols.tsx';
 import { usePageMenu } from '../pagemenu.ts';
@@ -37,6 +38,11 @@ const chartDays = (period: any) => {
 };
 const WIDGETS = [
   { id: 'figures', name: 'Figures for the period', span: 12, on: true },
+  // 15 Dec 2026, from RxPos Pro: what needs a look, the staff sales board, who is in, Mobile Money to match
+  { id: 'alertcentre', name: 'Needs a look (alert centre)', span: 4, on: true },
+  { id: 'staffboard', name: 'Sales by staff today (with the day\'s target)', span: 4, on: true },
+  { id: 'whosin', name: 'Who is in today', span: 4, on: true },
+  { id: 'momo', name: 'Mobile Money today (to match the statement)', span: 6, on: false },
   // the bento row stays (the owner's request, 2026-11-15: "Maintain the bento UI")
   { id: 'bento', name: 'Sales at a glance (dark card, daily bars, latest receipts, next step)', span: 12, on: true },
   { id: 'chart', name: 'Sales chart', span: 8, on: true },
@@ -59,7 +65,7 @@ const WIDGETS = [
 const HOME_SIZES: Record<string, any> = { stockctl: 'l', sellfirst: 'm', figures: 'l', bento: 'l', chart: 'l', health: 'm', top: 'm', recent: 'm', busy: 'l', checks: 'l', alerts: 'l', promote: 'm', weather: 'm', totals: 'l', monthly: 'm' };
 const HOME_ON = ['clock', 'w-sales', 'w-low', 'w-expiry', 'chart', 'health', 'top', 'recent'];
 // 30 Nov 2026 (the owner): the cards about sales and money show only with "Sales and money on the Dashboard"
-const SALES_CARDS = new Set<any>(['figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'w-sales']);
+const SALES_CARDS = new Set<any>(['staffboard', 'momo', 'figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'w-sales']);
 const HOME_WIDGETS = [
   { id: 'clock', name: 'Clock', size: 's' },
   { id: 'w-sales', name: "Today's sales", size: 's' },
@@ -299,7 +305,19 @@ function FullDashboard() {
     ),
   };
   const td = m.byDay[today()] || { n: 0, total: 0 };
+  const unpaid = can('stock.receive') || can('finance') ? db.purchases.filter((p: any) => (p.branchId || MAIN_BRANCH) === branchId && Math.max(0, (p.total || 0) - (p.paid ?? p.total)) > 0.5).length : 0;
   Object.assign(cards, {
+    alertcentre: () => <AlertCentre items={[
+      ['Expired batches still in stock', exp.expired, '/expiry', 'danger'],
+      ['Expiring soon', exp.soon, '/expiry', 'warn'],
+      can('stock.receive') && ['At or below the reorder level', lowStock.length, '/reorder', 'warn'],
+      ['Sales started over an hour ago, not finished', oldDrafts.length, '/pos', 'warn'],
+      ['Supplier invoices not fully paid', unpaid, '/purchases', 'info'],
+      ['Kits that can be made 3 times or fewer', lowKits.length, '/kits', 'info'],
+    ]} />,
+    staffboard: () => <StaffBoard />,
+    whosin: () => <WhoIsIn />,
+    momo: () => <MomoMatch />,
     clock: () => <ClockWidget />,
     'w-sales': () => <FigureWidget to="/sales" state={{ from: today(), to: today() }} label="Today's sales" value={fmtShort(td.total)} sub={`${td.n} sale${td.n === 1 ? '' : 's'}`} tone="teal" Icon={Banknote} />,
     'w-low': () => <FigureWidget to="/inventory" state={{ filter: 'low' }} label="Low stock" value={lowStock.length} sub="at or below reorder level" tone={lowStock.length ? 'amber' : 'ok'} Icon={PackageX} />,

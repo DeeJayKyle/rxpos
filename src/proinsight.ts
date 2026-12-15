@@ -48,3 +48,37 @@ export function expiryOffer(p: any, batches: any[], soldPerDay: number, days = 6
   if (price >= Number(p.price)) return null;
   return { pct, price, qty: qty - willSell, batch: soon[0].batch, until: soon[0].expiry };
 }
+
+const dayKey = (v: any) => { const d = new Date(v); return isNaN(+d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** Sales by staff for one day (refunds left out), best first, each with its share of the leader's total */
+export function staffBoard(sales: any[], day: string, branchId?: string) {
+  const m = new Map<string, { name: string; total: number; n: number }>();
+  for (const s of sales || []) {
+    if (s.status === 'refunded' || s.returnOf || dayKey(s.date) !== day || (branchId && (s.branchId || 'main') !== branchId)) continue;
+    const k = s.cashier || 'Unknown'; const r = m.get(k) || { name: k, total: 0, n: 0 };
+    r.total += Number(s.total) || 0; r.n++; m.set(k, r);
+  }
+  const rows = [...m.values()].sort((a, b) => b.total - a.total);
+  const top = rows[0]?.total || 0;
+  return rows.map((r, i) => ({ ...r, share: top ? r.total / top : 0, leader: i === 0 && top > 0 }));
+}
+
+export const isMomo = (s: any) => !!s?.momo || (s?.payments || []).some((p: any) => p.type === 'momo' || /momo|mobile|airtel/i.test(p.method || '')) || /momo|mobile|airtel/i.test(s?.payment || '');
+
+/** The day's Mobile Money sales, sorted for matching against the network's statement */
+export function momoCheck(sales: any[], day: string) {
+  const list = (sales || []).filter((s) => s.status !== 'refunded' && dayKey(s.date) === day && isMomo(s));
+  const confirmed = list.filter((s) => s.momo?.confirmed), typed = list.filter((s) => !s.momo?.confirmed && s.momo?.txid), noRef = list.filter((s) => !s.momo?.txid);
+  const sum = (a: any[]) => a.reduce((x, s) => x + (Number(s.total) || 0), 0);
+  return { n: list.length, total: sum(list), confirmed: confirmed.length, typed: typed.length, noRef: noRef.length, toCheck: [...typed, ...noRef] };
+}
+
+/** Who opened a shift today: still in, or gone home */
+export function whoIsIn(shifts: any[], day: string, branchId?: string) {
+  const seen = new Map<string, any>();
+  for (const s of (shifts || []).filter((x) => dayKey(x.openedAt) === day && (!branchId || (x.branchId || 'main') === branchId)).sort((a, b) => String(a.openedAt).localeCompare(String(b.openedAt)))) {
+    seen.set(s.user || '?', { name: s.user || '?', since: s.openedAt, in: !s.closedAt, left: s.closedAt || null });
+  }
+  return [...seen.values()].sort((a, b) => Number(b.in) - Number(a.in) || String(a.since).localeCompare(String(b.since)));
+}
