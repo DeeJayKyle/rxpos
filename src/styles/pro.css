@@ -468,3 +468,10 @@
 :root[data-ui=pro] .cust-display { background: radial-gradient(1100px 700px at 50% 20%, #1d3a66, #142544 55%, #0a1629); color: #f1f5fa; }
 :root[data-ui=pro] .cust-display .num { font-variant-numeric: tabular-nums; }
 :root[data-ui=pro] .cust-display .cd-thanks { color: #e8b86d; }
+
+/* Windows app with the RxPos Pro title bar (This device → Look): the top bar moves the window; the window's own
+   buttons sit at the top right */
+:root[data-frame=pro] body::before { content: ''; position: fixed; top: 0; left: 0; right: 140px; height: 40px; -webkit-app-region: drag; z-index: 0; }
+:root[data-frame=pro] .topbar { -webkit-app-region: drag; padding-right: 150px !important; }
+:root[data-frame=pro] .topbar :is(button, a, input, select, textarea, label, [role=button], [tabindex], .bell, .account) { -webkit-app-region: no-drag; }
+:root[data-frame=pro] :is(.modal, .modal-bg, .toast, .bell-menu) { -webkit-app-region: no-drag; }

@@ -60,6 +60,19 @@ export function ProLookHost({ theme, setTheme, user, settings, allowed }: any) {
   // the sync ring
   useEffect(() => { root.dataset.sync = pending > 0 ? 'waiting' : 'ok'; }, [pending]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Windows app: a sale open and records waiting, on the taskbar and the tray's tip; the Pro title bar when chosen
+  const waitingRef = useRef(0); waitingRef.current = pending;
+  useEffect(() => {
+    const sh = (window as any).rxposShell;
+    if (!sh?.status) return;
+    sh.proFrame?.().then((on: boolean) => { if (on) root.dataset.frame = 'pro'; }).catch(() => {});
+    let last = '';
+    const send = () => { const st = { sale: document.body.dataset.saleOpen === '1', waiting: waitingRef.current }; const k = JSON.stringify(st); if (k !== last) { last = k; sh.status(st); } };
+    send();
+    const id = setInterval(send, 2000);
+    return () => clearInterval(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // menu counts that go up glow once; light / dark fades across
   useEffect(() => {
     const seen = new WeakMap<Element, number>();

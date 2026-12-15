@@ -10,6 +10,10 @@ contextBridge.exposeInMainWorld('rxposShell', {
   setBadge: (n: number, png?: string) => ipcRenderer.send('rxpos:badge', n, png),
   attention: () => ipcRenderer.send('rxpos:attention'),
   show: () => ipcRenderer.send('rxpos:show'),
+  // RxPos Pro: the till's state on the taskbar and tray; the Pro title bar and window glass (from the next start)
+  status: (st: { sale?: boolean; waiting?: number }) => ipcRenderer.send('rxpos:status', st),
+  setProFrame: (on: boolean) => ipcRenderer.send('rxpos:pro-frame', on),
+  proFrame: () => ipcRenderer.invoke('rxpos:pro-frame?'),
   printers: () => ipcRenderer.invoke('rxpos:printers'),
   printRaw: (job: unknown) => ipcRenderer.invoke('rxpos:print-raw', job),
   onUpdateReady: (fn: (info: unknown) => void) => ipcRenderer.on('rxpos:update-ready', (_e, info) => fn(info)),

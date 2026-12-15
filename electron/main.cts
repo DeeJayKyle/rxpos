@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell, Tray, nativeImage, ipcMain } = require('electron') as typeof import('electron');
+const { app, BrowserWindow, Menu, shell, Tray, nativeImage, ipcMain, screen } = require('electron') as typeof import('electron');
 const path = require('path') as typeof import('path');
 const { pathToFileURL } = require('url') as typeof import('url');
 
@@ -40,8 +40,11 @@ if (HUB_MODE) {
       width: st.width || 1366,
       height: st.height || 860,
       x: st.x, y: st.y,
-      minWidth: 1024,
-      minHeight: 680,
+      // 15 Dec 2026 (RxPos Pro): small enough to snap to half a screen beside another app (the pages fit narrow windows)
+      minWidth: 640,
+      minHeight: 560,
+      // RxPos Pro's window glass and title bar, when this PC chose it (This device → Look; it takes effect at the next start)
+      ...(process.platform === 'win32' && st.proFrame ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#142544', symbolColor: '#e8eef6', height: 40 }, backgroundMaterial: 'mica' as const } : {}),
       title: 'RxPOS',
       backgroundColor: '#0b1220',
       autoHideMenuBar: true,
@@ -50,8 +53,11 @@ if (HUB_MODE) {
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs') },
     });
     if (st.maximized) win.maximize();
+    // the zoom this PC last used (Ctrl + / Ctrl − / Ctrl+0, or Ctrl + mouse wheel)
+    win.webContents.on('did-finish-load', () => { if (st.zoom && st.zoom !== 1) win!.webContents.setZoomFactor(Math.min(2, Math.max(.6, st.zoom))); });
+    win.webContents.on('zoom-changed', (_e, dir) => { const z = Math.round(Math.min(2, Math.max(.6, win!.webContents.getZoomFactor() + (dir === 'in' ? .1 : -.1))) * 10) / 10; win!.webContents.setZoomFactor(z); });
     win.once('ready-to-show', () => win!.show());
-    const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...win!.getNormalBounds(), maximized: win!.isMaximized() })); } catch {} };
+    const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), ...win!.getNormalBounds(), maximized: win!.isMaximized(), zoom: win!.webContents.getZoomFactor() })); } catch {} };
     win.on('query-session-end', () => { quitting = true; }); // Windows shutting down or signing out: really close
     win.on('close', (e) => {
       save();
@@ -61,7 +67,14 @@ if (HUB_MODE) {
     updater.attach(win);
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
     // Open web links in the default browser and tel:/mailto:/WhatsApp links in their own apps, never inside the app window
-    win.webContents.setWindowOpenHandler(({ url }) => {
+    win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+      // the customer's screen (the till's Customer display button): its own window, full screen on a second monitor
+      if (url.startsWith('file:') && url.includes('#/display') && frameName === 'rxpos-display') {
+        const ext = screen.getAllDisplays().find((d) => d.id !== screen.getPrimaryDisplay().id);
+        return { action: 'allow', overrideBrowserWindowOptions: { title: 'RxPOS – customer screen', autoHideMenuBar: true, backgroundColor: '#0a1629', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+          ...(ext ? { x: ext.bounds.x, y: ext.bounds.y, width: ext.bounds.width, height: ext.bounds.height, fullscreen: true } : { width: 1024, height: 720 }),
+          webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } } };
+      }
       if (/^(https?|tel|mailto|whatsapp):/.test(url)) shell.openExternal(url);
       return { action: 'deny' };
     });
@@ -84,7 +97,10 @@ if (HUB_MODE) {
     });
   }
 
-  app.on('second-instance', () => showWindow());
+  // the taskbar's jump list (right-click RxPOS): straight to a page; a second start with --open=… goes to that page
+  const openArg = (argv: string[]) => (argv.find((a) => a.startsWith('--open=')) || '').slice(7);
+  const goTo = (route: string) => { if (route && /^\/[a-z-]*$/.test(route)) win?.webContents.executeJavaScript(`location.hash = '#${route}'`).catch(() => {}); };
+  app.on('second-instance', (_e, argv) => { showWindow(); goTo(openArg(argv)); });
 
   // ---------- tray, taskbar badge and notifications (src/badges.ts) ----------
   let tray: InstanceType<typeof Tray> | null = null, keepInTray = false, quitting = false, unread = 0;
@@ -113,6 +129,14 @@ if (HUB_MODE) {
     if (process.platform === 'win32' && win) win.setOverlayIcon(unread && png ? nativeImage.createFromDataURL(png) : null, unread ? `${unread} unread` : '');
     tray?.setToolTip(unread ? `RxPOS · ${unread} unread` : 'RxPOS');
   });
+  // the till's state on the taskbar and in the tray (src/prolookhost.tsx): a sale open, records waiting to go up
+  ipcMain.on('rxpos:status', (_e, st) => {
+    const sale = !!st?.sale, waiting = Number(st?.waiting) || 0;
+    if (win) win.setProgressBar(sale ? 1 : -1, { mode: sale ? 'paused' : 'none' });
+    tray?.setToolTip(['RxPOS', unread ? `${unread} unread` : '', waiting ? `${waiting} waiting to go to the cloud` : 'everything sent', sale ? 'a sale is open' : ''].filter(Boolean).join(' · '));
+  });
+  ipcMain.on('rxpos:pro-frame', (_e, on) => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), proFrame: !!on })); } catch {} });
+  ipcMain.handle('rxpos:pro-frame?', () => !!readState().proFrame);
   ipcMain.on('rxpos:attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
   ipcMain.on('rxpos:show', showWindow);
   // receipts straight to the thermal printer, and the cash drawer (src/printer.ts, electron/printer.cjs)
@@ -136,6 +160,12 @@ if (HUB_MODE) {
   app.whenReady().then(() => {
     updater.register(); // newest downloaded build, served under the installed files' addresses
     createWindow();
+    if (process.platform === 'win32') {
+      const task = (title: string, route: string) => ({ program: process.execPath, arguments: (app.isPackaged ? '' : `"${app.getAppPath()}" `) + `--open=${route}`, iconPath: process.execPath, iconIndex: 0, title, description: title });
+      app.setUserTasks([task('New sale', '/pos'), task('Add stock', '/add-stock'), task('Inventory', '/inventory'), task('Reports', '/reports')]);
+    }
+    const first = openArg(process.argv);
+    if (first) win?.webContents.once('did-finish-load', () => setTimeout(() => goTo(first), 1500));
     app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
   });
   app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());
