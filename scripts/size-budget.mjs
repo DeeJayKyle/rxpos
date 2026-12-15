@@ -3,7 +3,9 @@
 // Raising a limit is a decision: say why in the commit.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-const BUDGET = { js: 215_000, css: 80_000, total: 350_000 }; // bytes, compressed (1.42: 192 KB + 59 KB, 73 KB)
+// 1.44 (15 Dec 2026): styles 80 → 90 KB for the RxPos Pro look (styles/pro.css, about 8 KB compressed), which every
+// page uses from the first screen; the total limit stays at 350 KB
+const BUDGET = { js: 215_000, css: 90_000, total: 350_000 }; // bytes, compressed (1.42: 192 KB + 59 KB, 73 KB)
 const html = fs.readFileSync('dist/index.html', 'utf8');
 const files = [...new Set([...html.matchAll(/(?:src|href)="\.?\/?(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]))];
 const size = { js: 0, css: 0, total: 0 };
