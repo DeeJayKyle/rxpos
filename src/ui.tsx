@@ -326,7 +326,7 @@ export function Money({ value, roll = true, ms = 320 }: any) {
   const str = String(value ?? '');
   const m = str.match(/^(-?)([A-Za-z]{2,4}\.?)\s?(.*)$/);
   if (!m) return roll ? <CountUp value={str} ms={ms} /> : <>{str}</>;
-  return <><span className="money-cur">{m[2]}</span>{m[1]}{roll ? <CountUp value={m[3]} ms={ms} /> : m[3]}</>;
+  return <><span className="money-cur">{m[2]}</span>{' '}{m[1]}{roll ? <CountUp value={m[3]} ms={ms} /> : m[3]}</>;
 }
 
 export function CountUp({ value, ms = 700 }: any) {

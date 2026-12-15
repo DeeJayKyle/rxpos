@@ -39,11 +39,6 @@ const chartDays = (period: any) => {
 };
 const WIDGETS = [
   { id: 'figures', name: 'Figures for the period', span: 12, on: true },
-  // 15 Dec 2026, from RxPos Pro: what needs a look, the staff sales board, who is in, Mobile Money to match
-  { id: 'alertcentre', name: 'Needs a look (alert centre)', span: 4, on: true },
-  { id: 'staffboard', name: 'Sales by staff today (with the day\'s target)', span: 4, on: true },
-  { id: 'whosin', name: 'Who is in today', span: 4, on: true },
-  { id: 'momo', name: 'Mobile Money today (to match the statement)', span: 6, on: false },
   // the bento row stays (the owner's request, 2026-11-15: "Maintain the bento UI")
   { id: 'bento', name: 'Sales at a glance (dark card, daily bars, latest receipts, next step)', span: 12, on: true },
   { id: 'chart', name: 'Sales chart', span: 8, on: true },
@@ -56,6 +51,11 @@ const WIDGETS = [
   // stock review (27 Nov 2026): shrinkage, deliveries against sales, reminders; and the batches to sell first
   { id: 'stockctl', name: 'Stock controls (shrinkage, deliveries, reminders)', span: 8, on: true },
   { id: 'sellfirst', name: 'Sell these first (expiring soonest)', span: 4, on: true },
+  // 15 Dec 2026, from RxPos Pro: what needs a look, the staff sales board, who is in, Mobile Money to match (after the owner's clean layout)
+  { id: 'alertcentre', name: 'Needs a look (alert centre)', span: 4, on: true },
+  { id: 'staffboard', name: 'Sales by staff today (with the day\'s target)', span: 4, on: true },
+  { id: 'whosin', name: 'Who is in today', span: 4, on: true },
+  { id: 'momo', name: 'Mobile Money today (to match the statement)', span: 6, on: false },
   { id: 'alerts', name: 'Stock alert tiles', span: 12, on: false },
   { id: 'promote', name: 'Promote today', span: 6, on: false },
   { id: 'weather', name: 'Weather and storage', span: 6, on: false },

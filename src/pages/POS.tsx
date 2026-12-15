@@ -67,9 +67,11 @@ function foldAway(ids: any[]) {
   for (const id of ids) {
     const el = document.querySelector(`.cart-line[data-line="${CSS.escape(String(id))}"]`) as HTMLElement | null;
     if (!el) continue;
-    const r = el.getBoundingClientRect(), ghost = el.cloneNode(true) as HTMLElement;
-    Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '50', pointerEvents: 'none', background: 'var(--surface)' });
-    ghost.classList.add('leaving');
+    // an empty box the line's size, in the line's place, that folds away (the line itself is gone at once)
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el), ghost = document.createElement('div');
+    Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', zIndex: '50', pointerEvents: 'none',
+      background: cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? 'var(--surface)' : cs.backgroundColor, borderRadius: cs.borderRadius, opacity: '.9' });
+    ghost.className = 'line-ghost leaving'; ghost.setAttribute('aria-hidden', 'true');
     document.body.appendChild(ghost);
     setTimeout(() => ghost.remove(), 320);
   }

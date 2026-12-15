@@ -11,7 +11,7 @@
 // Appearance preferences are kept because they hold no pharmacy or personal data.
 import { isWeb } from './platform.ts';
 
-const PREFS = [/^pharmapos-theme$/, /^rxpos-theme-mode$/, /^rxpos-accent$/, /^rxpos-surface-style$/, /^rxpos-pro-look$/, /^rxpos-pro-once$/, /^rxpos-rail$/, /^pharmapos-nav$/,
+const PREFS = [/^pharmapos-theme$/, /^rxpos-theme-mode$/, /^rxpos-accent$/, /^rxpos-surface-style$/, /^rxpos-pro-look$/, /^rxpos-pro-once$/, /^rxpos-pro-accent$/, /^rxpos-rail$/, /^pharmapos-nav$/,
   /^rxpos-tip:/, /^rxpos-tour:/, /^rxpos-splash$/, /^rxpos-device$/, /^rxpos-sound/, /^rxpos-pos-favs:/, /^rxpos-weekly-/, /^rxpos-announced$/, /^rxpos-colour$/, /^rxpos-gradient$/, /^rxpos-behaviour$/];
 export const isPref = (k: string) => PREFS.some((r) => r.test(String(k)));
 // the browser's own functions, kept before storage is routed below, so these always reach the real localStorage

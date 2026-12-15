@@ -229,6 +229,7 @@ export const DEFAULT_THEMES: string[] = THEMES.filter((t) => !t.extra).map((t) =
 export const allowedThemes = (branding: any) => {
   const listed = branding?.themes?.length ? branding.themes.map(currentThemeId) : [];
   const picked = branding?.themesV >= 2 ? listed : listed.filter((id: string) => DEFAULT_THEMES.includes(id));
+  // 15 Dec 2026: RxPos Pro is in the default set; a list the owner saved stays exactly as saved (they can tick it)
   const ids = picked.length ? picked : DEFAULT_THEMES;
   return [...THEMES.filter((t) => ids.includes(t.id)), ...THEME_TWINS.filter((t) => ids.includes(t.twinOf))];
 };
@@ -325,7 +326,11 @@ function duoVars(c: any, dark: boolean) {
   const [ok, okSoft] = status('#047857', '#34d399', 0.14), [warn, warnSoft] = status('#b45309', '#fbbf24', 0.18), [danger, dangerSoft] = status('#be123c', '#f87171', 0.16);
   // eight table colours, all from the theme: the strong colour, the menu colour and shades between
   // (deep enough for the white numbers on Add Stock's line badges)
-  const hues = [c.primary, c.sidebar, mix(c.primary, '#000000', 0.3), mix(c.sidebar, c.primary, 0.5), mix(c.primary, '#000000', 0.15), mix(c.sidebar, '#000000', 0.2), mix(c.primary, '#000000', 0.45), mix(c.primary, c.sidebar, 0.3)]
+  // a look whose menu is its strong colour (the RxPos Pro looks) takes its chart's second colour (gold) as the second, so columns differ
+  const two = contrast(c.primary, c.sidebar) < 1.3 && c.series?.[1] ? c.series[1] : c.sidebar;
+  const hues = (two === c.sidebar
+    ? [c.primary, c.sidebar, mix(c.primary, '#000000', 0.3), mix(c.sidebar, c.primary, 0.5), mix(c.primary, '#000000', 0.15), mix(c.sidebar, '#000000', 0.2), mix(c.primary, '#000000', 0.45), mix(c.primary, c.sidebar, 0.3)]
+    : [c.primary, two, mix(c.primary, '#000000', 0.3), mix(two, '#000000', 0.35), mix(c.primary, '#ffffff', 0.2), mix(two, '#000000', 0.2), mix(c.primary, '#000000', 0.45), mix(two, '#000000', 0.5)])
     .map((h) => readable(h, ['#ffffff'], '#000000'));
   return {
     '--ok': ok, '--ok-soft': okSoft, '--warn': warn, '--warn-soft': warnSoft, '--danger': danger, '--danger-soft': dangerSoft,
@@ -379,7 +384,8 @@ export function withAccent(t: any, accentId: string) {
   const [primary, primary2] = a[t.base];
   return { ...t, c: { ...t.c, primary, primary2 } };
 }
-const ACCENT_KEY = 'rxpos-accent';
+// 15 Dec 2026: a new key, so an accent saved before accents were retired (17 Nov 2026) stays ignored
+const ACCENT_KEY = 'rxpos-pro-accent';
 export const savedAccent = () => { try { const v = localStorage.getItem(ACCENT_KEY) || ''; return ACCENTS.some((a) => a.id === v) ? v : ''; } catch { return ''; } };
 export const saveAccent = (id: string) => { try { id ? localStorage.setItem(ACCENT_KEY, id) : localStorage.removeItem(ACCENT_KEY); } catch {} };
 

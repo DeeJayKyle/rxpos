@@ -160,7 +160,7 @@ export function DayNotes() {
     if (!user?.id || !can?.('dashboard.sales')) return;
     const y = new Date(Date.now() - 864e5), key = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
     const k = `rxpos-yesterday-${user.id}-${key}`;
-    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch { return; }
     const ys = (db.sales || []).filter((s: any) => s.status !== 'refunded' && !s.returnOf && (s.branchId || 'main') === branchId && dayOf(s.date) === key);
     if (!ys.length) return;
     const t = setTimeout(() => toast(`Yesterday: ${ys.length} sale${ys.length === 1 ? '' : 's'}, ${fmt(ys.reduce((a: any, s: any) => a + (Number(s.total) || 0), 0))}`, 'info'), 1200);

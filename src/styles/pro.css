@@ -30,7 +30,7 @@
   /* ---- the side menu: deep colour with a faint grain, quiet section names, a teal pill with a thin gold edge ---- */
   :root[data-ui=pro][data-surface] .shell .sidebar {
     background-color: var(--sidebar) !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(var(--sidebar), var(--sidebar)) !important;
   }
   :root[data-ui=pro][data-surface] .shell .sidebar .brand .wordmark { display: none; }
   :root[data-ui=pro][data-surface] .shell .sidebar .brand { gap: 10px; }
@@ -281,7 +281,7 @@
   /* the chosen cart line: a coloured bar on its left */
   :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):is(.sel, .cursor), :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):focus-within { box-shadow: inset 3px 0 0 var(--sidebar) !important; }
   /* big money figures: the currency small and grey (.money-cur) */
-  .money-cur { font-size: .58em; font-weight: 550; color: var(--muted); margin-right: .25em; letter-spacing: 0; vertical-align: .12em; }
+  .money-cur { font-size: max(14px, .58em); font-weight: 550; color: var(--muted); letter-spacing: 0; vertical-align: .12em; }
   .stat .money-cur, .kpis .money-cur { color: inherit; opacity: .72; }
 
   /* ---- themed thin scrollbars ---- */
@@ -305,7 +305,7 @@
     :root[data-ui=pro] .shell .topbar :is(.icon-btn, .pill, .account-btn) { border: 0 !important; background: none !important; }
     :root[data-ui=pro] .shell .topbar .pro-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
     :root[data-ui=pro] .shell .topbar .pro-title b { font-size: 17px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    :root[data-ui=pro] .shell .topbar .pro-title small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :root[data-ui=pro] .shell .topbar .pro-title small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     :root[data-ui=pro] .shell .topbar .search-trigger { min-width: 0 !important; width: 40px; padding: 0; justify-content: center; border: 0; background: none; }
     :root[data-ui=pro] .shell .topbar .search-trigger :is(span, kbd) { display: none; }
     :root[data-ui=pro] .shell .topbar .crumbs { display: none !important; }
@@ -340,7 +340,7 @@
 
 /* Caps Lock (every style) */
 .pw-wrap:has(.caps-warn) { flex-wrap: wrap; }
-.caps-warn { flex-basis: 100%; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--warn, #b45309); }
+.caps-warn { flex-basis: 100%; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--warn, #b45309); }
 
 /* the sign-in page: a soft pattern in the theme's colours, the pharmacy's colour as a band on the box */
 :root[data-ui=pro] .auth-wrap, :root[data-ui=pro] .auth {
@@ -375,8 +375,9 @@
 
 /* the phone till (from RxPos Pro): the sale's total big, the cart bar in the menu's navy, a landscape phone shows the sale beside the medicines */
 @media (max-width: 900px) {
-  :root[data-ui=pro] .shell .sheet-total { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
-  :root[data-ui=pro] .shell .sheet-handle .btn.primary { min-height: 48px; padding: 0 24px; font-size: 16px; border-radius: 999px; }
+  :root[data-ui=pro] .shell .sheet-total { font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+  :root[data-ui=pro] .shell .sheet-handle { padding-top: 16px; padding-bottom: 10px; }
+  :root[data-ui=pro] .shell .sheet-handle .btn.primary { min-height: 44px !important; padding: 0 22px; font-size: 16px; border-radius: 999px; }
   :root[data-ui=pro] .shell .cart-bar { background: var(--sidebar, #142544); color: #fff; border-radius: 999px; box-shadow: var(--pro-lift-3); }
   :root[data-ui=pro] .shell .cart-bar strong { font-size: 19px; }
   :root[data-ui=pro] .shell .cart-bar-cta { background: var(--primary); color: var(--on-accent, #fff); }
@@ -475,3 +476,7 @@
 :root[data-frame=pro] .topbar { -webkit-app-region: drag; padding-right: 150px !important; }
 :root[data-frame=pro] .topbar :is(button, a, input, select, textarea, label, [role=button], [tabindex], .bell, .account) { -webkit-app-region: no-drag; }
 :root[data-frame=pro] :is(.modal, .modal-bg, .toast, .bell-menu) { -webkit-app-region: no-drag; }
+/* the 1.18.0 behaviours keep their own shapes over the Pro look: sheets from the bottom, the black Dynamic Island */
+html[data-sheets="on"][data-ui=pro] .modal { border-radius: 22px 22px 0 0 !important; border-bottom: 0 !important; }
+html[data-island="on"][data-ui=pro] .toast { background: #000 !important; color: #fff !important; border: 0 !important; border-radius: 999px !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: island-grow .45s cubic-bezier(.2, .9, .3, 1.15) !important; }
+html[data-island="on"][data-ui=pro] .toast::after { display: none; }

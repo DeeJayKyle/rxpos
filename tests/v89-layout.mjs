@@ -93,8 +93,8 @@ await p.evaluate(() => document.querySelector('button[title="Theme"]').click());
 const themes = await p.evaluate(() => [...document.querySelectorAll('.theme-menu .theme-item .grow')].map((x) => x.firstChild.textContent.trim()));
 const groups = await p.evaluate(() => [...document.querySelectorAll('.theme-menu .theme-group')].map((g) => g.querySelector('.bell-sub')?.textContent + ':' + g.querySelectorAll('.theme-item').length));
 // 1.42 (items 7, 8): Clinic only, in Light, Dark and High contrast
-check('the theme panel has Clinic in Light, Dark and High contrast', groups.join() === 'Clinic:3', groups.join(' | '));
-check('…Light first', themes.join() === 'Light,Dark,High contrast', themes.join(' | '));
+check('the theme panel has Clinic in Light, Dark, High contrast and RxPos Pro (15 Dec 2026)', groups.join() === 'Clinic:4', groups.join(' | '));
+check('…Light first', themes.join() === 'Light,Dark,High contrast,RxPos Pro', themes.join(' | '));
 await p.screenshot({ path: `${out}/themes.png` });
 await clickText(p, '.theme-menu a.style-item', /Look and size/); await wait(900);
 const look = await p.evaluate(() => ({ at: location.hash, subs: [...document.querySelectorAll('.look-card .bell-sub')].map((x) => x.textContent) }));

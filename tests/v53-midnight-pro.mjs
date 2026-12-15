@@ -48,7 +48,7 @@ await p.evaluate(() => { localStorage.setItem('pharmapos-theme', 'light'); }); a
 check('other themes are untouched (no glass on cards, sidebar as before)', !/blur/.test((await css('.card', 'backdropFilter')) || '') && !/blur/.test((await css('.sidebar', 'backdropFilter')) || ''));
 // the premium theme
 await p.evaluate(() => { localStorage.setItem('pharmapos-theme', 'navy-teal'); }); await p.reload({ waitUntil: 'networkidle2' }); await wait(2500);
-check('Navy Teal is the premium theme: the navy page, teal actions, a navy menu', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'navy-teal' && /rgb\(10, 34, 51\)/.test(await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) && (await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())) === '#14b8a6');
+check('Navy Teal is the premium theme: RxPos Pro\'s deep navy page, teal actions, a navy menu', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'navy-teal' && /rgb\(15, 29, 51\)/.test(await p.evaluate(() => getComputedStyle(document.body).backgroundColor)) && (await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())) === '#14b8a6');
 check('stock figures are one list in Stock health', !!(await p.$('.health-card .health-rows')));
 await p.screenshot({ path: path.join(out, 'dashboard.png') });
 // the till
