@@ -386,3 +386,16 @@
   .shell .pos-cart.sheet { left: auto; right: 0; top: 61px; bottom: calc(62px + env(safe-area-inset-bottom)); width: 46vw; max-height: none; transform: none; border-radius: 0; z-index: 39; }
   .shell .pos-cart.sheet .sheet-handle::before, .shell .sheet-bg, .shell .cart-bar { display: none; }
 }
+
+/* medicine insights (Inventory, beside the batches) */
+.med-insight { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 18px; padding: 4px 2px 14px; margin-bottom: 10px; border-bottom: 1px solid var(--border); }
+.med-insight h4 { margin: 0 0 6px; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.med-insight p { margin: 0; }
+.mi-timeline { position: relative; height: 34px; }
+.mi-axis { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--danger) 45%, transparent) 0 8%, color-mix(in srgb, var(--warn) 40%, transparent) 8% 25%, color-mix(in srgb, var(--ok, #16a34a) 30%, transparent) 25%); }
+.mi-now, .mi-end { position: absolute; top: 18px; font-size: 11px; color: var(--muted); } .mi-now { left: 0; } .mi-end { right: 0; }
+.mi-dot { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid var(--surface); background: var(--ok, #16a34a); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.mi-dot.low { background: var(--warn); } .mi-dot.out { background: var(--danger); }
+.mi-trend { display: grid; gap: 2px; color: var(--primary-text, var(--primary)); } .mi-trend small { color: var(--text); }
+.mi-offer { grid-column: 1 / -1; }
+.text-warn { color: var(--warn); } .text-ok { color: var(--ok, #16a34a); }

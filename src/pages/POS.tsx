@@ -1149,6 +1149,7 @@ export default function POS({ mode = 'retail' }) {
                   <span className={'small stock-tag ' + (p.stock <= 0 ? 'text-danger out' : p.stock <= (p.reorder || 0) ? 'text-warn low' : 'muted')}>{p.stock <= 0 ? 'Out of stock' : `${formatQty(p.stock)} left`}</span>
                   {p.controlled ? <span className="clinical-pill cd" title="Controlled drug (NDA register)">CD · NDA</span> : p.rx && <span className="clinical-pill rx" title="Prescription only">Rx only</span>}
                   {p.expiry && p.stock > 0 && <FefoPill level={expiryLevel(p.expiry)} expiry={p.expiry} days={d <= warn ? d : undefined} />}
+                  {p.nearExpiryOffer && p.nearExpiryOffer.until >= today() && <span className="badge warn" title={`Approved by ${p.nearExpiryOffer.by || 'a manager'}: give it as a discount on the line`}>Near-expiry offer {fmt(p.nearExpiryOffer.price)}</span>}
                   {packsOf(p.id).length > 0 && <span className="badge pack-badge">{packsOf(p.id).map((k: any) => `1 ${k.name.toLowerCase()} = ${k.size} ${(p.unit || 'unit').toLowerCase()}s · ${fmt(k.price || priceOf(p) * k.size)}`).join(' · ')}</span>}
                 </div>
               </button>
