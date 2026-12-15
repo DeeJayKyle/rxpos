@@ -1,5 +1,31 @@
 # RxPOS release notes
 
+## RxPOS 1.44.0 · December 2026, test build (the best of RxPos Pro, rebuilt in RxPOS)
+
+RxPos Pro is retired; what the owner chose from it (34 rounds of yes/no) is rebuilt here. Nothing about stock, money or
+the cloud changed: every addition reads the records RxPOS already keeps, and anything that saves needs a person.
+
+- **The RxPos Pro look** (This device → Look → Style; Clinic is one tap away): five Pro looks (RxPos Pro, Cobalt
+  Horizon, Botanical Atelier, Violet Current, Bordeaux Studio), Pro's deep navy Dark, accents, crisp or soft corners,
+  shapes beside colours, a look for each time of day, dark at set hours, a look of the day, a look that follows a
+  person to any till and a look for each role. Navy menu with a gold edge, four colour figure cards, underlined tabs
+  with a gliding line, frosted pop-ups, menus and top bar, soft status pills, lifting cards, a toast time line, thin
+  scrollbars, a sync ring on the avatar, and Pro's navy on A4 papers, receipts (three styles), the calendar, chat and
+  the customer screen.
+- **Till**: name a held sale, Caps Lock warning, stock and form dots, pack prices, a rolling total, lines that fold
+  away, a low-stock note after a sale, near-expiry offers shown beside the medicine.
+- **Phone and tablet**: a floating Add button, a big phone total and navy cart bar, a landscape phone till with the
+  sale beside the medicines, a navy status bar and splash.
+- **Stock**: open a medicine in Inventory for its expiry timeline, margin watch, supplier price trend and a near-expiry
+  price idea that a manager approves (the price itself is never changed).
+- **Dashboard**: Needs a look (alert centre), sales by staff with the gold leader bar and the day's target, who is in
+  today, Mobile Money to match against the statement (off by default), the pharmacy's logo.
+- **People and the day**: staff photos, a ten-second warning before an idle sign-out, the sign-in clock, staff colours,
+  yesterday's takings at sign-in, a closing-time reminder, a purchase order's timeline.
+- **Windows app**: the customer screen opens full screen on a second monitor (it was blocked in the app), a jump list
+  (New sale, Add stock, Inventory, Reports), a window that snaps to half a screen, the zoom remembered, a sale and
+  waiting records shown on the taskbar and the tray, and an optional Pro title bar with window glass.
+
 ## RxPOS 1.43.0 · December 2026 (the RxPOS look as standard, a simple menu, more themes as owner options)
 
 - **The RxPOS look**: Light takes the colours of the website's dashboard picture: a flat deep teal menu with outlined

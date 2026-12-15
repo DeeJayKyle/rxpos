@@ -17,6 +17,10 @@ on:
         type: choice
         options: ['with release', 'now', 'no']
         default: 'with release'
+      prerelease:
+        description: 'A test build (pre-release): not marked latest, so the download links keep giving the current version'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -314,7 +318,8 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: RxPOS ${{ github.event_name == 'workflow_dispatch' && inputs.release || github.ref_name }}
           generate_release_notes: true
-          make_latest: true
+          prerelease: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease }}
+          make_latest: ${{ !(github.event_name == 'workflow_dispatch' && inputs.prerelease) }}
           overwrite_files: true # re-publishing an existing tag (e.g. v1.0.0) replaces its downloads
           files: |
             artifacts/RxPOS-Windows/*.exe

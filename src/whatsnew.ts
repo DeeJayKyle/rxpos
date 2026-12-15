@@ -2,11 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.43.0',
+  version: '1.44.0',
   items: [
-    { text: 'The RxPOS look from our website is now the standard look: a deep teal menu, white cards on a pale mint page', to: '/' },
-    { text: 'The side menu is one simple list. An administrator can hide pages from it, or bring back the group headings (Settings, Menu)', to: '/settings' },
-    { text: 'More colour themes are back as options: your RxPOS provider can turn them on for your pharmacy', to: '/' },
+    { text: 'The RxPos Pro look: a navy menu with a gold edge, four colour figure cards, frosted pop-ups and smooth motion. This device → Look switches back to Clinic', to: '/device' },
+    { text: 'New on the dashboard: what needs a look, sales by staff with the day\'s target, and who is in today', to: '/' },
+    { text: 'Open a medicine in Inventory to see its expiry timeline, margin and supplier price trend', to: '/inventory' },
   ],
 };
 

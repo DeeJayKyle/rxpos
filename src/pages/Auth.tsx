@@ -1,3 +1,4 @@
+import { dateLocale } from '../showdate.ts';
 import { staffColours } from '../prolook.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Zap, WifiOff, MonitorSmartphone, ShieldCheck, Mail, Lock, MessageSquareText, MessageCircle, ArrowLeft, ArrowRight, Crown, Building2, LogIn } from 'lucide-react';
@@ -30,7 +31,7 @@ function AuthClock({ name }: any) {
   return (
     <div className="auth-clock" aria-hidden="true">
       <span className="auth-time">{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
-      <span className="auth-date">{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}{name ? ' · ' + name : ''}</span>
+      <span className="auth-date">{now.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}{name ? ' · ' + name : ''}</span>
     </div>
   );
 }
