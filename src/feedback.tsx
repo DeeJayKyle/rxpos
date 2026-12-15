@@ -60,8 +60,8 @@ function Toast({ t, onClose }: any) {
     return () => clearTimeout(id);
   }, [sticky]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={'toast ' + t.tone} role={sticky ? 'alert' : 'status'} aria-live={sticky ? 'assertive' : 'polite'}
-      tabIndex={0}
+    <div className={'toast ' + t.tone + (sticky ? ' sticky' : '')} role={sticky ? 'alert' : 'status'} aria-live={sticky ? 'assertive' : 'polite'}
+      tabIndex={0} style={{ '--toast-ms': (t.action ? 6000 : 3500) + 'ms' } as any}
       onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }}
       onFocus={() => { paused.current = true; }} onBlur={() => { paused.current = false; }}>
       <Icon size={18} /><span>{t.message}{t.sync && <SyncMark />}</span>

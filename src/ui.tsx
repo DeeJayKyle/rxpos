@@ -354,6 +354,7 @@ export function CountUp({ value, ms = 700 }: any) {
 export function PageSkeleton({ label = 'Loading' }) {
   return (
     <div className="page page-skeleton" role="status" aria-label={label}>
+      <div className="pro-busy" role="presentation" />
       <div className="sk sk-title" /><div className="sk sk-sub" />
       <div className="sk-row">{[0, 1, 2, 3].map((i) => <div key={i} className="sk sk-card" />)}</div>
       <div className="sk sk-table">{Array.from({ length: 7 }, (_, i) => <div key={i} className="sk-line" />)}</div>

@@ -41,7 +41,7 @@ export const lightMenu = (side: any) => lum(side) > 0.22;
 /** [c3] a second accent (the second chart series), [series] chart colours (the Multi-colour set), [pill] the open page's
  *  colour on the menu, [card] / [ink] / [soft] / [line] the palette's own card, text, soft tint and border (19 Nov 2026) */
 const duo = (id: string, name: string, group: string | undefined, opts: any) => {
-  let { c1, c2, side = c1, sideText, base = 'light', inspired = '', glossy = null, c3, series, pill, card, ink, soft, line } = opts;
+  let { c1, c2, side = c1, sideText, base = 'light', inspired = '', glossy = null, c3, series, pill, card, ink, soft, line, page, side2, quiet } = opts;
   const dark = base === 'dark';
   const lightSide = lightMenu(side);
   // a coloured menu with white text: deepened just enough for AA
@@ -53,18 +53,18 @@ const duo = (id: string, name: string, group: string | undefined, opts: any) => 
     c1, c2,
     // 1.16.0 (the owner's clean-up, fewer colours): light themes sit on a near-white page with only a breath of colour 2;
     // the colour is kept for the menu, headings, the main button, status and the figure cards
-    bg: dark ? c2 : mix(c2, '#ffffff', 0.6),
+    bg: page || (dark ? c2 : mix(c2, '#ffffff', 0.6)),
     // dark cards a clearer step above the page, with a hairline (2026-11-18)
     surface: card || (dark ? mix(c2, '#ffffff', 0.08) : '#ffffff'),
     surface2: soft || (dark ? mix(card || mix(c2, '#ffffff', 0.08), '#ffffff', 0.06) : mix(c2, '#ffffff', 0.5)),
     border: line || (dark ? 'rgba(255, 255, 255, 0.14)' : rgba(mix(c1, '#000000', 0.4), 0.12)),
     borderStrong: dark ? 'rgba(255, 255, 255, 0.20)' : rgba(mix(c1, '#000000', 0.4), 0.24),
     text,
-    muted: dark ? mix(text, c2, 0.38) : mix(text, '#ffffff', 0.4),
+    muted: quiet || (dark ? mix(text, c2, 0.38) : mix(text, '#ffffff', 0.4)),
     primary: c1,
     primary2: mix(c1, '#000000', 0.14),
     sidebar: side,
-    sidebar2: mix(side, '#000000', lightSide ? 0.06 : 0.14),
+    sidebar2: side2 || mix(side, '#000000', lightSide ? 0.06 : 0.14),
     sidebarText: sideText || (lightSide ? mix(side, '#000000', 0.78) : lum(side) > 0.03 ? '#ffffff' : undefined),
     // stronger colour (the owner's review, 17 Nov 2026): deeper table row and heading tints
     // table stripes kept light (the owner's review, 17 Nov 2026): a soft wash of the row colour, the headings stronger
@@ -97,13 +97,40 @@ const K: Record<string, any> = { green: '#16a34a', blue: '#2563eb', purple: '#7c
 const kpis = (...ks: string[]) => ({ kpi: ks.map((k) => K[k] || k) });
 const BRAND_DEFAULT = '#16a34a';
 const brandTheme = (c1: string) => duo('brand', 'Brand colour', 'Multi-colour', { c1, c2: mix(c1, '#ffffff', 0.88), side: mix(c1, '#000000', 0.6), strong: true, inspired: 'The pharmacy\'s own colour (Settings → Receipts & stock)' });
+
+// The colour collection (RxPos Pro): [id, name, core colours (strong, accent, gold), light tones, dark tones]; tones are
+// page, card, soft card, border, text, muted, menu, menu 2, menu text.
+const PRO_LOOKS: any[] = [
+  ['pro', 'RxPos Pro', ['#142544', '#14b8a6', '#e8b86d'], ['#f6f8fc', '#ffffff', '#f1f5fa', '#dde5ef', '#142033', '#526177', '#142544', '#1c3153', '#d7e2f2'], ['#0f1d33', '#142544', '#192d4a', '#293b57', '#f1f5fa', '#aab7c9', '#0a1629', '#10203a', '#cad6e7']],
+  ['cobalt-horizon', 'Cobalt Horizon', ['#1d3e8a', '#55b6da', '#f4a36b'], ['#f4f7fc', '#ffffff', '#eef3fa', '#dce5f1', '#142033', '#526177', '#1d3e8a', '#284d9e', '#e2eafa'], ['#102855', '#17366f', '#20417f', '#304f88', '#f2f6fc', '#b5c5e0', '#0b1f47', '#142d60', '#d9e5fa']],
+  ['botanical-atelier', 'Botanical Atelier', ['#164e46', '#a2c9af', '#d58c62'], ['#f4f8f5', '#ffffff', '#edf4ef', '#dce9df', '#14251f', '#52665c', '#164e46', '#20635a', '#dcefe7'], ['#0c302b', '#103d37', '#174b43', '#285b52', '#f0f7f2', '#b7cfc2', '#082822', '#0e3831', '#d5e9de']],
+  ['violet-current', 'Violet Current', ['#382462', '#a69bf0', '#68ddbb'], ['#f7f5fc', '#ffffff', '#f0edfa', '#e3ddf0', '#211a32', '#5b536e', '#382462', '#49347b', '#eae3ff'], ['#20133a', '#2a1a4d', '#382462', '#49356d', '#f5f2fc', '#c2b9d7', '#190f30', '#251741', '#e4ddf5']],
+  ['bordeaux-studio', 'Bordeaux Studio', ['#60283f', '#e8a8b4', '#9dc8d7'], ['#faf5f7', '#ffffff', '#f4edf0', '#ebdde3', '#2c1b23', '#66535b', '#60283f', '#713b53', '#f5e3e8'], ['#351422', '#4b1d30', '#60283f', '#713a52', '#faf1f4', '#d0b5c0', '#2a101c', '#3d1728', '#eedbe3']],
+];
+const proOpts = (f: any, dark: boolean) => {
+  const [id, name, [c1, acc, gold], lt, dk] = f, t = dark ? dk : lt;
+  const [page, card, soft, line, ink, quiet, side, side2, sideText] = t;
+  // light: the strong colour leads (buttons, switches), the accent marks the open page; dark: the accent leads
+  const lead = dark ? readable(acc, [card, page], '#ffffff', 3) : c1;
+  return duo(dark ? id + '-dark' : id, dark ? name + ' (dark)' : name, 'Clinic', {
+    c1: lead, c2: dark ? page : mix(page, c1, 0.08), page, card, soft, line, ink, quiet, side, side2, sideText,
+    pill: readable(acc, [side], '#ffffff', 3), c3: gold, base: dark ? 'dark' : 'light', strong: true,
+    glossy: { kpi: [c1 === lead ? c1 : mix(c1, '#ffffff', 0.25), readable(acc, ['#ffffff'], '#000000', 3), '#be123c', gold], vivid: true },
+    inspired: dark ? 'The dark tones of ' + name : name === 'RxPos Pro' ? 'Deep navy, teal and gold on a cool blue-grey page: the RxPos Pro look' : 'From the RxPos Pro colour collection',
+  });
+};
+const proLight = (f: any) => ({ ...proOpts(f, false), proDark: proOpts(f, true) });
 export const THEMES: any[] = [
   // 1.42 (review item 7, the owner's choice): Clinic in light, dark and high contrast: what every pharmacy has.
   // 12 Dec 2026 (the owner's choice): Light is the look of the RxPOS website's dashboard and till (website/src/components/
   // HeroDevices.tsx): a deep teal menu, teal on a pale mint page, white cards.
   duo('mint-teal', 'Light', 'Clinic', { c1: '#0d7f74', c2: '#bbdcd7', side: '#0b2a2c', strong: true, inspired: 'Teal on a pale mint page, a deep teal menu: the RxPOS look' }),
-  duo('navy-teal', 'Dark', 'Clinic', { c1: '#14b8a6', c2: '#0a2233', side: '#0f2a44', base: 'dark', strong: true, inspired: 'Navy and teal, easy on the eyes at night' }),
+  // 15 Dec 2026 (the owner's choice): Dark in RxPos Pro's deep navy: cards a step lighter, teal for actions
+  duo('navy-teal', 'Dark', 'Clinic', { c1: '#14b8a6', c2: '#0f1d33', page: '#0f1d33', card: '#142544', soft: '#192d4a', line: '#293b57', ink: '#f1f5fa', quiet: '#aab7c9', side: '#0a1629', side2: '#10203a', sideText: '#cad6e7', pill: '#14b8a6', base: 'dark', strong: true, inspired: 'Deep navy and teal, easy on the eyes at night' }),
   duo('high-contrast', 'High contrast', 'Clinic', { c1: '#0036a8', c2: '#ffffff', side: '#000000', ink: '#000000', line: '#3a3a3a', strong: true, inspired: 'Black words on white with strong borders: easiest to read in bright light' }),
+  // 15 Dec 2026 (the owner's choice): the five looks of the colour collection, from RxPos Pro. RxPos Pro (Midnight Luxe)
+  // is in Clinic for every pharmacy; the other four are options. Each has its own dark tones (proDark), not a made-up twin.
+  ...PRO_LOOKS.map((f, i) => (i === 0 ? proLight(f) : { ...proLight(f), extra: true })),
   // 12 Dec 2026 (the owner's request): the 30 themes retired in 1.42 are back as options (extra), shown to a pharmacy's
   // staff only when the owner allows them in the owner console
   // light pages, one strong colour each (the menu shows them by colour family, THEME_GROUPS)
@@ -178,7 +205,7 @@ const darkTwin = (t: any) => {
     inspired: 'The dark twin of ' + t.name,
   });
 };
-export const THEME_TWINS = THEMES.filter((t) => t.base === 'light' && t.args).map((t) => ({ ...darkTwin(t), twinOf: t.id }));
+export const THEME_TWINS = THEMES.filter((t) => t.base === 'light' && t.args).map((t) => ({ ...(t.proDark || darkTwin(t)), twinOf: t.id }));
 const ALL_THEMES = [...THEMES, ...THEME_TWINS];
 /** The Brand colour theme (and its dark twin) in the pharmacy's colour (Settings → Pharmacy → Brand colour) */
 export function setBrandColor(hex: string) {
@@ -336,7 +363,15 @@ function seriesVars(c: any, toward: string) {
 // themeVars() still makes the result readable (AA), as for any palette.
 // Accent presets were retired with the two-colour themes (the owner's choice, 17 Nov 2026: only the 15 themes' own
 // colours); a saved accent is ignored.
-export const ACCENTS: any[] = [];
+// 15 Dec 2026 (the owner's choice, from RxPos Pro): accents are back as a choice on top of any look (This device → Look)
+export const ACCENTS: any[] = [
+  { id: 'teal', name: 'Teal', light: ['#0d9488', '#0f766e'], dark: ['#2dd4bf', '#14b8a6'] },
+  { id: 'blue', name: 'Blue', light: ['#2563eb', '#1d4ed8'], dark: ['#60a5fa', '#3b82f6'] },
+  { id: 'green', name: 'Green', light: ['#16a34a', '#15803d'], dark: ['#4ade80', '#22c55e'] },
+  { id: 'violet', name: 'Violet', light: ['#7c3aed', '#6d28d9'], dark: ['#a78bfa', '#8b5cf6'] },
+  { id: 'rose', name: 'Rose', light: ['#e11d48', '#be123c'], dark: ['#fb7185', '#f43f5e'] },
+  { id: 'gold', name: 'Gold', light: ['#b7791f', '#975a16'], dark: ['#e8b86d', '#d69e2e'] },
+];
 /** A palette with an accent preset applied (or unchanged when there is none) */
 export function withAccent(t: any, accentId: string) {
   const a = ACCENTS.find((x) => x.id === accentId);
@@ -377,7 +412,7 @@ export const saveMode = (m: string) => { try { m === 'system' ? localStorage.set
 export const systemDark = () => typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 /** The palette for a light or dark base among the themes a pharmacy allows: Mint Teal / RxPOS Navy Teal first, then
  *  the owner's default, then the first of that base */
-export const DEFAULT_PALETTE: Record<string, any> = { light: 'mint-teal', dark: 'navy-teal' };
+export const DEFAULT_PALETTE: Record<string, any> = { light: 'pro', dark: 'navy-teal' }; // 15 Dec 2026: a new device starts in RxPos Pro
 export const paletteFor = (base: any, list: any[] = THEMES, preferred?: any) =>
   (list.find((t) => t.id === DEFAULT_PALETTE[base]) || list.find((t) => t.id === currentThemeId(preferred) && t.base === base) || list.find((t) => t.base === base) || list[0] || THEMES[0]).id;
 /** The theme to paint at start-up: the saved palette, or the system's light / dark when following it (or nothing is saved yet) */

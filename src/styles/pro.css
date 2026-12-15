@@ -1,0 +1,354 @@
+/* RxPos Pro (15 Dec 2026, the owner's choice): the look and feel of RxPos Pro on top of Clinic. A surface style:
+   This device → Look → Style switches each device between RxPos Pro and Clinic, so nothing here changes what a page
+   does, only how it looks and moves. Every colour comes from the theme (light and dark). Loaded last; screen only.
+   Motion keeps to the computer's "reduce motion" setting (at the end). :root[data-ui=pro][data-surface] .shell is :root[data-ui=pro][data-surface] .shell */
+@media screen {
+  :root[data-ui=pro] {
+    --pro-r: 14px; --pro-r-sm: 10px; --pro-r-xs: 8px;
+    --pro-gold: var(--hue-gold, #e8b86d);
+    --pro-ink: var(--text);
+    --pro-lift-1: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+    --pro-lift-2: 0 4px 10px -2px rgba(16, 24, 40, .08), 0 2px 4px -2px rgba(16, 24, 40, .05);
+    --pro-lift-3: 0 18px 40px -12px rgba(16, 24, 40, .28), 0 6px 14px -6px rgba(16, 24, 40, .12);
+    --pro-glass: color-mix(in srgb, var(--surface) 82%, transparent);
+    --pro-glass-edge: color-mix(in srgb, var(--surface) 60%, var(--border));
+    --pro-ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  :root[data-ui=pro][data-theme=dark] {
+    --pro-lift-1: 0 1px 2px rgba(0, 0, 0, .3);
+    --pro-lift-2: 0 6px 14px -4px rgba(0, 0, 0, .45);
+    --pro-lift-3: 0 22px 48px -12px rgba(0, 0, 0, .65);
+    --pro-glass: color-mix(in srgb, var(--surface) 78%, transparent);
+  }
+  /* Crisp corners (This device → Look → Corners) */
+  :root[data-ui=pro][data-corners=crisp] { --pro-r: 6px; --pro-r-sm: 5px; --pro-r-xs: 4px; }
+  :root[data-ui=pro][data-corners=crisp] .shell { --r-card: 6px; --radius: 6px; }
+
+  /* evenly spaced digits wherever money and counts line up */
+  :root[data-ui=pro][data-surface] .shell :is(td.num, th.num, .num, .stat strong, .total, .grand, .money) { font-variant-numeric: tabular-nums; }
+
+  /* ---- the side menu: deep colour with a faint grain, quiet section names, a teal pill with a thin gold edge ---- */
+  :root[data-ui=pro][data-surface] .shell .sidebar {
+    background-color: var(--sidebar) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") !important;
+  }
+  :root[data-ui=pro][data-surface] .shell .sidebar .brand .wordmark { display: none; }
+  :root[data-ui=pro][data-surface] .shell .sidebar .brand { gap: 10px; }
+  :root[data-ui=pro][data-surface] .shell .sidebar .store-name { font-weight: 650; font-size: 16px; line-height: 1.25; opacity: 1; }
+  :root[data-ui=pro][data-surface] .shell .sidebar .store-name .store-branch { display: block; font-weight: 450; font-size: 13px; opacity: .62; margin-top: 2px; }
+  :root[data-ui=pro][data-surface] .shell .sidebar .nav-title { font-size: 11.5px !important; letter-spacing: .12em !important; opacity: .55 !important; margin: 16px 0 4px !important; }
+  :root[data-ui=pro][data-surface] .shell .sidebar nav a { border: 0 !important; border-radius: var(--pro-r-sm) !important; color: color-mix(in srgb, var(--sidebar-text, #fff) 88%, transparent) !important; transition: background .18s var(--pro-ease), color .18s; }
+  :root[data-ui=pro][data-surface] .shell .sidebar nav a:not(.active) { border: 0 !important; }
+  :root[data-ui=pro][data-surface] .shell .sidebar nav a svg { transition: transform .2s var(--pro-ease); stroke-width: 1.75; }
+  :root[data-ui=pro][data-surface] .shell .sidebar nav a:hover { background: rgba(255, 255, 255, .07) !important; }
+  :root[data-ui=pro][data-surface] .shell .sidebar nav a:hover svg { transform: translateX(2px); }
+  :root[data-ui=pro][data-surface] .shell .sidebar nav a.active {
+    background: var(--pill, var(--primary)) !important; color: var(--pill-on, #fff) !important;
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pro-gold) 80%, transparent), 0 6px 18px -6px color-mix(in srgb, var(--pill, var(--primary)) 75%, transparent) !important;
+  }
+  /* a count that goes up glows once (App: data-bump) */
+  :root[data-ui=pro][data-surface] .shell .sidebar .count.bump { animation: pro-bump .9s var(--pro-ease); }
+  @keyframes pro-bump { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pill, #14b8a6) 70%, transparent); transform: scale(1); } 30% { transform: scale(1.18); } 100% { box-shadow: 0 0 0 10px transparent; transform: scale(1); } }
+
+  /* the slim menu on the till: icons with small names under them */
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar { width: 84px !important; min-width: 84px !important; padding: 10px 6px !important; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar :is(.store-name, .nav-title-row, .nav-all, .side-status, .rail-btn, nav a kbd, nav a .count) { display: none !important; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar .brand { justify-content: center; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a { flex-direction: column; gap: 3px !important; padding: 7px 2px !important; font-size: 11px !important; text-align: center; justify-content: center; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a .grow { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a svg { width: 20px; height: 20px; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar .nav-group[hidden], :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a[hidden] { display: none !important; }
+
+  /* ---- the top bar: calm, the card colour; on a scrolled page it turns to frosted glass ---- */
+  :root[data-ui=pro][data-surface] .shell .topbar { transition: background .25s, box-shadow .25s, backdrop-filter .25s; }
+  :root[data-ui=pro][data-surface] .shell.scrolled .topbar {
+    background: var(--pro-glass) !important; -webkit-backdrop-filter: saturate(1.6) blur(14px) !important; backdrop-filter: saturate(1.6) blur(14px) !important;
+    box-shadow: 0 1px 0 var(--border), 0 8px 22px -16px rgba(0, 0, 0, .35) !important;
+  }
+  :root[data-ui=pro][data-surface] .shell .topbar :is(.icon-btn, .pill, .account-btn) { border-color: transparent !important; background: transparent !important; }
+  :root[data-ui=pro][data-surface] .shell .topbar :is(.icon-btn, .pill, .account-btn):hover { background: var(--surface-2) !important; }
+  :root[data-ui=pro][data-surface] .shell .topbar .search-trigger { border-radius: 12px; min-width: 260px; transition: min-width .3s var(--pro-ease), box-shadow .2s; }
+  :root[data-ui=pro][data-surface] .shell .topbar .search-trigger:is(:hover, :focus-visible) { min-width: 380px; box-shadow: 0 0 0 4px var(--primary-soft); }
+  /* the round outlined initial; its ring says whether everything is sent (green) or records are waiting (amber) */
+  :root[data-ui=pro][data-surface] .shell .avatar { border-radius: 50% !important; background: transparent !important; color: var(--text) !important; box-shadow: inset 0 0 0 1.5px var(--text) !important; font-weight: 650; }
+  :root[data-ui=pro][data-surface] .shell .account-btn .avatar { box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 2.5px var(--surface), 0 0 0 4.5px var(--pro-sync, transparent) !important; transition: box-shadow .4s; }
+  :root[data-ui=pro][data-sync=ok] { --pro-sync: var(--ok); }
+  :root[data-ui=pro][data-sync=waiting] { --pro-sync: var(--warn); }
+  /* the status dot breathes while records are sending */
+  :root[data-ui=pro][data-sync=waiting] .shell .topbar :is(.dot, .sync-dot, .live-dot) { animation: pro-breathe 1.8s ease-in-out infinite; }
+  @keyframes pro-breathe { 50% { opacity: .35; transform: scale(.8); } }
+
+  /* ---- page titles: quiet, the theme's ink, the main action on the same line ---- */
+  :root[data-ui=pro][data-surface] .shell .page-head h1 { font-size: 23px !important; font-weight: 650 !important; color: var(--text) !important; letter-spacing: -.012em; }
+  :root[data-ui=pro][data-surface] .shell .page-head .sub { font-size: 14px !important; }
+  :root[data-ui=pro][data-surface] .shell .welcome h1 { color: var(--text) !important; font-size: 26px !important; }
+  /* the title shrinks into a slim bar as the page scrolls (App sets .scrolled) */
+  :root[data-ui=pro][data-surface] .shell .content > .page > .page-head:first-child, :root[data-ui=pro][data-surface] .shell .content > .page-head:first-child { transition: padding .25s var(--pro-ease); }
+  :root[data-ui=pro][data-surface] .shell.scrolled .content .page-head h1 { transition: font-size .25s var(--pro-ease); }
+  /* section headings: small spaced capitals; card titles a little heavier */
+  :root[data-ui=pro][data-surface] .shell :is(.wl-kicker, .sub-label, .section-title, legend) { letter-spacing: .08em; }
+  :root[data-ui=pro][data-surface] .shell .card > h3, :root[data-ui=pro][data-surface] .shell .card-head h3 { font-weight: 650 !important; }
+  /* a card heading starts with its icon in a small soft square */
+  :root[data-ui=pro][data-surface] .shell .card > h3 > svg:first-child, :root[data-ui=pro][data-surface] .shell .card-head h3 > svg:first-child {
+    box-sizing: content-box; padding: 6px; border-radius: 8px; background: var(--primary-soft); color: var(--primary-ink, var(--primary-text)); margin-right: 4px; vertical-align: middle;
+  }
+  /* long pages: soft section breaks */
+  :root[data-ui=pro][data-surface] .shell :is(.wl-section, .settings-section) + :is(.wl-section, .settings-section) { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); padding-top: 18px; margin-top: 18px; }
+
+  /* ---- tabs: plain words with a line under the open one; the line glides (App: --tab-x / --tab-w) ---- */
+  :root[data-ui=pro][data-surface] .shell .hub-tabs {
+    position: relative; background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; gap: 4px !important;
+    border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; margin-bottom: 18px !important; width: 100%;
+  }
+  :root[data-ui=pro][data-surface] .shell .hub-tabs .hub-tab { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; color: var(--muted) !important; padding: 10px 12px 11px !important; font-weight: 550; }
+  :root[data-ui=pro][data-surface] .shell .hub-tabs .hub-tab svg { display: none; }
+  :root[data-ui=pro][data-surface] .shell .hub-tabs .hub-tab:hover { color: var(--text) !important; }
+  :root[data-ui=pro][data-surface] .shell .hub-tabs .hub-tab.active { color: var(--text) !important; font-weight: 650; }
+  :root[data-ui=pro][data-surface] .shell .hub-tabs::after {
+    content: ''; position: absolute; left: 0; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--text);
+    width: var(--tab-w, 0); transform: translateX(var(--tab-x, 0)); transition: transform .32s var(--pro-ease), width .32s var(--pro-ease);
+  }
+  /* segmented choices: the open one looks pressed in, like a real switch */
+  :root[data-ui=pro][data-surface] .shell :is(.seg, .range-presets) { border-radius: 999px !important; padding: 3px !important; background: var(--surface-2) !important; border-color: var(--border) !important; }
+  :root[data-ui=pro][data-surface] .shell :is(.seg, .range-presets) button { border-radius: 999px !important; transition: background .2s, color .2s, box-shadow .2s; }
+  :root[data-ui=pro][data-surface] .shell :is(.seg, .range-presets) button.on, :root[data-ui=pro][data-surface] .shell :is(.seg, .range-presets) button[aria-checked=true] {
+    background: color-mix(in srgb, var(--primary) 16%, var(--surface)) !important; color: var(--text) !important;
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, .14), inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent) !important; font-weight: 650;
+  }
+
+  /* ---- cards: soft lift in three depths; a card you work in gets a thin teal edge ---- */
+  :root[data-ui=pro][data-surface] .shell :is(.card:not(.kpis .stat), .stat:not(.kpis .stat), .chart-card) { border-radius: var(--pro-r) !important; box-shadow: var(--pro-lift-1) !important; border-color: color-mix(in srgb, var(--border) 85%, transparent) !important; transition: box-shadow .22s var(--pro-ease), transform .22s var(--pro-ease); }
+  :root[data-ui=pro][data-surface] .shell :is(.card, .stat.link, .chart-card):hover { box-shadow: var(--pro-lift-2) !important; }
+  :root[data-ui=pro][data-surface] .shell :is(.stat.link, .card.link, .bento-tile):hover { transform: translateY(-2px) !important; }
+  :root[data-ui=pro][data-surface] .shell .card:focus-within:not(.no-edge) { box-shadow: inset 3px 0 0 var(--primary), var(--pro-lift-2) !important; }
+  :root[data-ui=pro][data-surface] .shell .table-wrap { border-radius: var(--pro-r) !important; box-shadow: var(--pro-lift-1) !important; }
+
+  /* ---- buttons: the main one solid in the theme's ink, a slight sink when pressed ---- */
+  :root[data-ui=pro][data-surface] .shell .btn { border-radius: var(--pro-r-sm) !important; transition: transform .08s, box-shadow .15s, background .15s, filter .15s !important; }
+  :root[data-ui=pro][data-surface] .shell .btn:active:not(:disabled) { transform: translateY(1px) scale(.985) !important; }
+  :root[data-ui=pro][data-surface] .shell .btn.primary { box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 4px 12px -6px color-mix(in srgb, var(--primary) 70%, transparent) !important; }
+  :root[data-ui=pro][data-surface] .shell .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+  /* switches in the theme's ink */
+  :root[data-ui=pro][data-surface] .shell input.switch:checked { background-color: var(--primary) !important; }
+  /* the keyboard ring: a soft teal halo, never lost */
+  :root[data-ui=pro][data-surface] .shell :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid color-mix(in srgb, var(--pill, var(--primary)) 85%, transparent) !important; outline-offset: 2px !important; box-shadow: 0 0 0 5px color-mix(in srgb, var(--pill, var(--primary)) 22%, transparent) !important; }
+  /* a field with a mistake glows red until fixed; a field that saved itself shows a tick (forms: .saved) */
+  :root[data-ui=pro][data-surface] .shell :is(input, select, textarea):is([aria-invalid=true], .invalid, :user-invalid) { border-color: var(--danger) !important; box-shadow: 0 0 0 4px var(--danger-soft) !important; }
+  :root[data-ui=pro][data-surface] .shell .field.saved { position: relative; }
+  :root[data-ui=pro][data-surface] .shell .field.saved::after { content: '✓'; position: absolute; right: 10px; bottom: 9px; color: var(--ok); font-weight: 800; animation: pro-tick 1.4s ease forwards; pointer-events: none; }
+  @keyframes pro-tick { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.15); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+  /* keycaps */
+  :root[data-ui=pro][data-surface] .shell kbd { border-radius: 5px; border: 1px solid var(--border-strong) !important; border-bottom-width: 2.5px !important; background: var(--surface) !important; color: var(--text) !important; padding: 1px 6px !important; font: 600 11.5px/1.5 inherit; box-shadow: 0 1px 0 rgba(0, 0, 0, .04); }
+  :root[data-ui=pro][data-surface] .shell .sidebar kbd { background: transparent !important; color: inherit !important; border-color: currentColor !important; opacity: .6; }
+
+  /* ---- lists: plain headings, tighter rows, soft dividers that fade at the ends; chosen rows tinted ---- */
+  :root[data-ui=pro][data-surface] .shell table:not(.lines):not(.keys) th {
+    background: transparent !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 13.5px !important; font-weight: 550 !important; color: var(--muted) !important;
+    border-left: 0 !important; border-right: 0 !important;
+  }
+  :root[data-ui=pro][data-surface] .shell table:not(.lines):not(.keys) :is(td, th) { border-left: 0 !important; border-right: 0 !important; }
+  :root[data-ui=pro][data-surface] .shell table:not(.lines):not(.keys) td { padding-top: 9px !important; padding-bottom: 9px !important; border-bottom: 0 !important;
+    background-image: linear-gradient(90deg, transparent, var(--border) 6%, var(--border) 94%, transparent) !important; background-size: 100% 1px !important; background-position: bottom !important; background-repeat: no-repeat !important; }
+  :root[data-ui=pro][data-surface] .shell table:not(.lines):not(.keys) tbody tr:is(.sel, .selected, :has(> td.tick input:checked)) { background: color-mix(in srgb, var(--primary) 9%, transparent) !important; }
+  /* tick boxes only show once you start choosing (hovering the list, or something chosen) */
+  :root[data-ui=pro][data-surface] .shell .table-wrap:not(:hover):not(:has(td.tick input:checked)):not(:focus-within) :is(td.tick, th.tick) input { opacity: 0; }
+  :root[data-ui=pro][data-surface] .shell :is(td.tick, th.tick) input { transition: opacity .15s; }
+  /* the first column stays put when a wide list scrolls sideways */
+  :root[data-ui=pro][data-surface] .shell .table-wrap table:not(.lines):not(.keys) :is(td, th):first-child:not(.tick) { position: sticky; left: 0; z-index: 1; background-color: var(--surface) !important; }
+  :root[data-ui=pro][data-surface] .shell .table-wrap table:not(.lines):not(.keys) :is(td, th).tick + :is(td, th) { position: sticky; left: 34px; z-index: 1; background-color: var(--surface) !important; }
+  /* the totals row stays at the bottom of the screen on long lists */
+  :root[data-ui=pro][data-surface] .shell .table-wrap tfoot :is(td, th), :root[data-ui=pro][data-surface] .shell .table-wrap tr.total-row > * { position: sticky; bottom: 0; z-index: 2; background: color-mix(in srgb, var(--surface-2) 92%, var(--surface)) !important; box-shadow: 0 -1px 0 var(--border); }
+  /* report tables: a dark header row and soft stripes */
+  :root[data-ui=pro][data-surface] .shell .content:is([data-page='/reports'], [data-page='/weekly'], [data-page='/']) table:not(.lines):not(.keys) thead th { background: var(--sidebar) !important; color: var(--sidebar-text, #fff) !important; font-weight: 600 !important; }
+  :root[data-ui=pro][data-surface] .shell .content:is([data-page='/reports'], [data-page='/weekly'], [data-page='/']) table:not(.lines):not(.keys) thead th:first-child { border-top-left-radius: 8px; }
+  :root[data-ui=pro][data-surface] .shell .content:is([data-page='/reports'], [data-page='/weekly'], [data-page='/']) table:not(.lines):not(.keys) thead th:last-child { border-top-right-radius: 8px; }
+  :root[data-ui=pro][data-surface] .shell .content:is([data-page='/reports'], [data-page='/weekly'], [data-page='/']) table:not(.lines):not(.keys) tbody tr:nth-child(odd) { background: color-mix(in srgb, var(--pill, var(--primary)) 7%, transparent) !important; }
+  /* scroll shadows on lists and panels with more to see */
+  :root[data-ui=pro][data-surface] .shell :is(.table-wrap, .picker-list, .modal .popup-body) {
+    background:
+      linear-gradient(var(--surface) 30%, transparent) center top / 100% 28px no-repeat local,
+      linear-gradient(transparent, var(--surface) 70%) center bottom / 100% 28px no-repeat local,
+      radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, .14), transparent) center top / 100% 10px no-repeat scroll,
+      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, .14), transparent) center bottom / 100% 10px no-repeat scroll,
+      var(--surface) !important;
+  }
+
+  /* ---- status pills: one rounded pill with a pale fill and a dot, the same colours everywhere ---- */
+  :root[data-ui=pro][data-surface] .shell .badge { border-radius: 999px !important; padding: 2px 9px 2px 8px !important; font-weight: 600; border: 0 !important; }
+  :root[data-ui=pro][data-surface] .shell .badge:is(.ok, .green, .paid) { background: var(--ok-soft) !important; color: var(--ok) !important; }
+  :root[data-ui=pro][data-surface] .shell .badge:is(.warn, .amber, .low) { background: var(--warn-soft) !important; color: var(--warn) !important; }
+  :root[data-ui=pro][data-surface] .shell .badge:is(.danger, .red, .expired, .error) { background: var(--danger-soft) !important; color: var(--danger) !important; }
+  :root[data-ui=pro][data-surface] .shell .badge:is(.ok, .green, .paid, .warn, .amber, .low, .danger, .red, .expired, .error)::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+  /* colour-blind friendly (This device → Look): shapes beside the colours */
+  :root[data-ui=pro][data-shapes] .shell .badge:is(.ok, .green, .paid)::before { content: '✓'; width: auto; height: auto; background: none; }
+  :root[data-ui=pro][data-shapes] .shell .badge:is(.warn, .amber, .low)::before { content: '▲'; width: auto; height: auto; background: none; font-size: .8em; }
+  :root[data-ui=pro][data-shapes] .shell .badge:is(.danger, .red, .expired, .error)::before { content: '✕'; width: auto; height: auto; background: none; }
+  /* how a sale was paid: a coloured dot (Sales: .pay-dot.cash …) */
+  .pay-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--muted); }
+  .pay-dot.cash { background: #16a34a; } .pay-dot.mobile { background: #eab308; } .pay-dot.card { background: #2563eb; } .pay-dot.credit { background: #dc2626; } .pay-dot.insurance { background: #7c3aed; } .pay-dot.bank { background: #0891b2; }
+  /* the form of a medicine: a small coloured dot (.form-dot[data-form]) */
+  .form-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--fd, var(--muted)); }
+
+  /* ---- the dashboard: a soft colour wash at the top, four solid figure tiles with a "More info" bar ---- */
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] { background:
+    radial-gradient(900px 340px at 8% -60px, color-mix(in srgb, var(--pill, var(--primary)) 16%, transparent), transparent 70%),
+    radial-gradient(700px 300px at 95% -80px, color-mix(in srgb, var(--pro-gold) 14%, transparent), transparent 70%) no-repeat !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat { position: relative; overflow: hidden; border: 0 !important; padding-bottom: 46px !important; color: #fff !important; box-shadow: var(--pro-lift-2) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { background: var(--kpi-1-a, #142544) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { background: var(--kpi-2-a, #14b8a6) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { background: #be123c !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { background: #e8b86d !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: #2b1d05 !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:not(:nth-child(4)) :is(small, strong, .stat-sub, .stat-sub.muted, b) { color: #fff !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .stat-icon { background: rgba(255, 255, 255, .16) !important; color: inherit !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .ring-track { stroke: rgba(255, 255, 255, .25) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .ring-arc { stroke: currentColor !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat::after {
+    content: 'More info  →'; position: absolute; left: 0; right: 0; bottom: 0; padding: 9px 18px; font-size: 13.5px; font-weight: 600;
+    background: rgba(0, 0, 0, .14); color: inherit;
+  }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4)::after { color: #2b1d05; background: rgba(0, 0, 0, .08); }
+  /* the greeting band: the pharmacy's logo; warm in the morning, bright at midday, navy in the evening (App: data-daypart) */
+  :root[data-ui=pro][data-surface] .shell .welcome { padding: 4px 0 !important; }
+  :root[data-ui=pro][data-surface] .shell .welcome .pro-logo { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: var(--surface); box-shadow: var(--pro-lift-1); }
+  :root[data-ui=pro][data-daypart=morning] .shell .content[data-page='/'] { --pro-gold: #f4a36b; }
+  :root[data-ui=pro][data-daypart=evening] .shell .content[data-page='/'] { --pill: #1d3e8a; }
+  /* report figure cards: six equal small cards in a row */
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/reports'] .stats:not(.kpis) { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; gap: 12px !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/reports'] .stats:not(.kpis) .stat { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--border) !important; min-height: 0 !important; padding: 14px 16px !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/reports'] .stats:not(.kpis) .stat :is(strong) { color: var(--text) !important; font-size: 20px !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/reports'] .stats:not(.kpis) .stat :is(small, .stat-sub) { color: var(--muted) !important; text-transform: none !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/reports'] .stats:not(.kpis) .stat .stat-icon { display: none; }
+
+  /* ---- charts: dots on the lines, soft fill under them; at night the lines glow ---- */
+  :root[data-ui=pro][data-surface] .shell svg :is(.line, .chart-line, polyline.series) { stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  :root[data-ui=pro][data-theme=dark] .shell svg :is(.line, .chart-line, polyline, path.line) { filter: drop-shadow(0 0 4px currentColor); }
+  :root[data-ui=pro][data-surface] .shell .chart-legend :is(.key, .swatch, i) { border-radius: 4px; }
+
+  /* ---- pop-ups, menus and side panels: frosted glass over a tinted, blurred page ---- */
+  :root[data-ui=pro][data-surface] .shell ~ .modal-bg, :root[data-ui=pro] .modal-bg { background: color-mix(in srgb, var(--sidebar) 30%, transparent) !important; -webkit-backdrop-filter: blur(6px) saturate(1.1) !important; backdrop-filter: blur(6px) saturate(1.1) !important; }
+  :root[data-ui=pro] .modal {
+    background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(22px) saturate(1.7) !important; backdrop-filter: blur(22px) saturate(1.7) !important;
+    border: 1.2px solid var(--pro-glass-edge) !important; border-radius: 18px !important; box-shadow: var(--pro-lift-3) !important;
+  }
+  :root[data-ui=pro] .modal :is(h2, .modal-title, header h3) { font-size: 21px !important; font-weight: 650 !important; }
+  /* the pop-up's choices: the way out as quiet words, the main action one solid button at the right */
+  :root[data-ui=pro] .modal .form-actions { justify-content: flex-end; gap: 6px; }
+  :root[data-ui=pro] .modal .form-actions .btn.ghost:not(.danger) { background: none !important; border-color: transparent !important; box-shadow: none !important; }
+  :root[data-ui=pro] .modal .form-actions .btn.ghost:not(.danger):hover { background: var(--surface-2) !important; }
+  :root[data-ui=pro] .modal .form-actions .btn.primary { background: var(--primary-solid, var(--primary)) !important; }
+  :root[data-ui=pro] :is(.ctx-menu, .account-drop, .menu-pop, .dropdown, .mega-menu, .notif-panel) {
+    background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+    border: 1px solid var(--pro-glass-edge) !important; box-shadow: var(--pro-lift-3) !important; border-radius: 12px !important;
+  }
+  :root[data-ui=pro] :is(.side-panel, .record-panel, .drawer-panel, .peek) { background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: var(--pro-lift-3) !important; }
+
+  /* ---- notices: rise from the bottom on glass; a thin line shows how long they stay ---- */
+  :root[data-ui=pro] .toast {
+    background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+    border: 1px solid var(--pro-glass-edge) !important; border-left-width: 1px !important; box-shadow: var(--pro-lift-3) !important; border-radius: 14px !important;
+    position: relative; overflow: hidden; animation: pro-rise .42s var(--pro-ease) both !important;
+  }
+  :root[data-ui=pro] .toast::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2.5px; width: 100%; background: var(--ok); transform-origin: left; animation: pro-time var(--toast-ms, 4000ms) linear forwards; }
+  :root[data-ui=pro] .toast.error::after { background: var(--danger); } :root[data-ui=pro] .toast.warn::after { background: var(--warn); } :root[data-ui=pro] .toast.info::after { background: var(--primary); }
+  :root[data-ui=pro] .toast:is(:hover, :focus-within)::after { animation-play-state: paused; }
+  :root[data-ui=pro] .toast.sticky::after { display: none; }
+  @keyframes pro-rise { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes pro-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  /* ---- loading: a thin line across the top of the window; shaped grey blocks shimmer in the page ---- */
+  :root[data-ui=pro] .pro-busy { position: fixed; z-index: 3000; left: 0; right: 0; top: 0; height: 2.5px; overflow: hidden; pointer-events: none; }
+  :root[data-ui=pro] .pro-busy::before { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--pill, var(--primary)), transparent); animation: pro-run 1.1s ease-in-out infinite; }
+  @keyframes pro-run { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+  /* ---- empty pages: a faint pharmacy cross behind the friendly words ---- */
+  :root[data-ui=pro][data-surface] .shell .empty { position: relative; }
+  :root[data-ui=pro][data-surface] .shell .empty::before {
+    content: ''; position: absolute; inset: 0; margin: auto; width: 120px; height: 120px; opacity: .05; pointer-events: none;
+    background: var(--text); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2h6v7h7v6h-7v7H9v-7H2V9h7z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2h6v7h7v6h-7v7H9v-7H2V9h7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  /* the offline strip: calm, not alarming */
+  :root[data-ui=pro][data-surface] .shell ~ .x, :root[data-ui=pro][data-surface] .shell .offline-banner:not(.sending):not(.sent) { background: color-mix(in srgb, var(--warn) 10%, var(--surface)) !important; color: var(--text) !important; border-color: color-mix(in srgb, var(--warn) 30%, transparent) !important; font-weight: 500; }
+
+  /* ---- the till ---- */
+  /* the search box breathes ready while it waits */
+  :root[data-ui=pro][data-surface] .shell .content[data-page^='/pos'] .pos-search:not(:focus-within) { transition: box-shadow .3s; }
+  /* a new cart line slides in and glows briefly */
+  :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line, .cart li, .lines tbody tr) { animation: pro-line-in .34s var(--pro-ease) both; }
+  @keyframes pro-line-in { from { opacity: 0; transform: translateX(14px); background: color-mix(in srgb, var(--primary) 14%, transparent); } 60% { background: color-mix(in srgb, var(--primary) 10%, transparent); } to { opacity: 1; transform: none; } }
+  :root[data-ui=pro][data-surface] .shell .leaving { animation: pro-fold .26s var(--pro-ease) forwards !important; overflow: hidden; }
+  @keyframes pro-fold { to { opacity: 0; transform: translateX(-12px); max-height: 0; padding-top: 0; padding-bottom: 0; } }
+  /* the chosen cart line: a coloured bar on its left */
+  :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line).sel, :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):focus-within { box-shadow: inset 3px 0 0 var(--sidebar) !important; }
+  /* big money figures: the currency small and grey (.money-cur) */
+  .money-cur { font-size: .58em; font-weight: 550; color: var(--muted); margin-right: .25em; letter-spacing: 0; vertical-align: .12em; }
+  .stat .money-cur, .kpis .money-cur { color: inherit; opacity: .72; }
+
+  /* ---- themed thin scrollbars ---- */
+  :root[data-ui=pro] { scrollbar-color: color-mix(in srgb, var(--text) 28%, transparent) transparent; }
+  :root[data-ui=pro] * { scrollbar-width: thin; }
+  :root[data-ui=pro] ::-webkit-scrollbar { width: 9px; height: 9px; }
+  :root[data-ui=pro] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 26%, transparent); border-radius: 9px; border: 2px solid transparent; background-clip: content-box; }
+  :root[data-ui=pro] ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--primary) 60%, transparent); }
+
+  /* ---- smooth expand: sections, details and menu groups unfold instead of snapping ---- */
+  :root[data-ui=pro] { interpolate-size: allow-keywords; }
+  :root[data-ui=pro] details::details-content { transition: height .28s var(--pro-ease), content-visibility .28s allow-discrete; height: 0; overflow: clip; }
+  :root[data-ui=pro] details[open]::details-content { height: auto; }
+
+  /* ---- the light / dark switch fades across (App adds .theme-fade for a moment) ---- */
+  :root.theme-fade, :root.theme-fade * { transition: background-color .28s ease, color .28s ease, border-color .28s ease, fill .28s ease !important; }
+
+  /* ---- phones ---- */
+  @media (max-width: 760px) {
+    /* the top bar: menu, the page's name with the pharmacy under it, then search, the bell and your initial */
+    :root[data-ui=pro] .shell .topbar :is(.icon-btn, .pill, .account-btn) { border: 0 !important; background: none !important; }
+    :root[data-ui=pro] .shell .topbar .pro-title { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    :root[data-ui=pro] .shell .topbar .pro-title b { font-size: 17px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :root[data-ui=pro] .shell .topbar .pro-title small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :root[data-ui=pro] .shell .topbar .search-trigger { min-width: 0 !important; width: 40px; padding: 0; justify-content: center; border: 0; background: none; }
+    :root[data-ui=pro] .shell .topbar .search-trigger :is(span, kbd) { display: none; }
+    :root[data-ui=pro] .shell .topbar .crumbs { display: none !important; }
+    /* finger-sized buttons and rows */
+    :root[data-ui=pro] .shell :is(.btn, button.icon-btn, .seg button, input:not([type=checkbox]):not([type=radio]):not([type=range]), select) { min-height: 48px; }
+    :root[data-ui=pro] .shell table:not(.lines):not(.keys) td { padding-top: 12px !important; padding-bottom: 12px !important; }
+    /* the bottom bar on frosted glass; the open page's icon filled, with a dot under it */
+    :root[data-ui=pro] .bottom-nav { background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(18px) saturate(1.7) !important; backdrop-filter: blur(18px) saturate(1.7) !important; border-top: 1px solid var(--pro-glass-edge) !important; }
+    :root[data-ui=pro] .bottom-nav a.active:not(.fab) { color: var(--text) !important; position: relative; }
+    :root[data-ui=pro] .bottom-nav a.active:not(.fab) svg { fill: color-mix(in srgb, var(--primary) 22%, transparent); }
+    :root[data-ui=pro] .bottom-nav a.active:not(.fab)::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--primary); }
+    /* pop-ups rise from the bottom as sheets */
+    :root[data-ui=pro] .modal-bg { align-items: flex-end !important; }
+    :root[data-ui=pro] .modal { width: 100% !important; max-width: 100% !important; border-radius: 22px 22px 0 0 !important; margin: 0 !important; max-height: 92vh; animation: pro-sheet .34s var(--pro-ease) both !important; }
+    :root[data-ui=pro] .modal .sheet-grab { display: block !important; }
+    @keyframes pro-sheet { from { transform: translateY(100%); } to { transform: none; } }
+    /* a round button for the page's main action, bottom right */
+    :root[data-ui=pro] .shell .page-head .btn.primary.pro-fab { position: fixed; right: 18px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 30; border-radius: 999px !important; min-height: 56px; padding: 0 20px; box-shadow: var(--pro-lift-3) !important; }
+    /* the phone till: a slim total card at the bottom; Hold, Client, Discount … as a row of words */
+    :root[data-ui=pro] .shell .pro-actions { display: flex; overflow-x: auto; gap: 18px; padding: 10px 4px; border-top: 1px solid var(--border); font-weight: 550; }
+    :root[data-ui=pro] .shell .pro-actions button { background: none; border: 0; color: var(--text); white-space: nowrap; min-height: 40px; }
+  }
+  :root:not([data-ui=pro]) :is(.store-branch, .pro-title, .pro-logo), :root:not([data-ui=pro]) .pro-actions, :root[data-ui=pro] .pro-actions-wide { display: none; }
+  @media (min-width: 761px) { :root[data-ui=pro] .shell .pro-actions, :root[data-ui=pro] .shell .topbar .pro-title { display: none; } }
+
+  /* ---- tablets ---- */
+  @media (min-width: 761px) and (max-width: 1180px) and (orientation: portrait) {
+    /* the upright tablet till: results on top, the cart below, both full width */
+    :root[data-ui=pro] .shell .content[data-page^='/pos'] .pos { grid-template-columns: 1fr !important; }
+  }
+}
+
+/* the sign-in page: a soft pattern in the theme's colours, the pharmacy's colour as a band on the box */
+:root[data-ui=pro] .auth-wrap, :root[data-ui=pro] .auth {
+  background:
+    radial-gradient(600px 400px at 0% 0%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%),
+    radial-gradient(600px 400px at 100% 100%, color-mix(in srgb, var(--pill, var(--primary)) 14%, transparent), transparent 70%),
+    var(--bg) !important;
+}
+:root[data-ui=pro] :is(.auth-card, .auth .card) { border-top: 5px solid var(--sidebar) !important; border-radius: 18px !important; box-shadow: var(--pro-lift-3) !important; }
+
+/* less motion when the computer asks for it */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui=pro] *, :root[data-ui=pro] *::before, :root[data-ui=pro] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+@media print { .pro-busy { display: none !important; } }

@@ -52,6 +52,7 @@ import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useAndroidBack, u
 import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
+import { ProLookHost } from './prolookhost.tsx';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
 const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
@@ -835,7 +836,7 @@ function Shell() {
       <aside className="sidebar">
         <div className="brand"><BrandLogo src={pharmacyLogo(db)} size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span>
           <button className="icon-btn rail-btn" onClick={toggleRail} aria-pressed={rail} aria-label={rail ? 'Expand the menu' : 'Collapse the menu to icons'} title={rail ? 'Expand the menu' : 'Collapse the menu to icons'}>{rail ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button></div>
-        <div className="store-name">{db.settings.name}</div>
+        <div className="store-name">{db.settings.name}{branch?.name && <span className="store-branch">{branch.name}{/branch/i.test(branch.name) ? '' : ' branch'}</span>}</div>
         <nav>
           {/* pinned pages (G G, or the pin in the top bar) and the last pages used, on this device */}
           {(() => {
@@ -973,6 +974,7 @@ function Shell() {
       <HistoryLoading />
       <UpdateHost />
       <WebOffline />
+      <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>
