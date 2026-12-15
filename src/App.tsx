@@ -253,6 +253,8 @@ function useTheme(brandColor: any) {
   const [accent, setAccent] = useState(savedAccent);
   useEffect(() => { applyTheme(theme, accent); saveTheme(theme); saveAccent(accent); }, [theme, accent]);
   useEffect(() => saveMode(mode), [mode]);
+  // This device → Look → Accent
+  useEffect(() => { const on = (e: any) => setAccent(e.detail || ''); window.addEventListener('rxpos:accent', on); return () => window.removeEventListener('rxpos:accent', on); }, []);
   return [theme, setTheme, mode, setMode, accent, setAccent];
 }
 
@@ -882,6 +884,8 @@ function Shell() {
       <div className="main">
         <header className="topbar">
           {here === '/' ? <button className="icon-btn menu-btn" aria-label="Menu" onClick={() => setDrawer(true)}><Menu size={20} /></button> : <BackButton />}
+          {/* RxPos Pro on phones: the page's name with the pharmacy under it (styles/pro.css) */}
+          <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}{branch?.name ? ' · ' + branch.name : ''}</small></span>
           <button className="search-trigger" title="Search or ask AI (Ctrl K)" onClick={() => setPalette(true)}><Search size={16} /><span>Search or ask AI…</span><kbd>Ctrl K</kbd></button>
           {(() => {
             const g = groups.find((x) => x.items.some(([t]) => t === here));

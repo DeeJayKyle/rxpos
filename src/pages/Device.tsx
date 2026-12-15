@@ -21,6 +21,7 @@ import { useLocation } from 'react-router-dom';
 import { ACTIONS, keyOf, isDefault, setKey, resetKeys, showKey, comboOf } from '../keymap.ts';
 import AiSystemDoctor from '../components/AiSystemDoctor.tsx';
 import PrinterCard from '../components/PrinterCard.tsx';
+import ProLookCard from '../components/ProLookCard.tsx';
 import { EXTRAS, saveBehaviour } from '../behaviour.ts';
 import { useBehaviour } from '../components/ControlCentre.tsx';
 import { SettingsSearch, SettingsGroup, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
@@ -136,7 +137,8 @@ export default function Device() {
         <PrinterCard />
         <section className="card look-card" ref={lookRef}>
           <h3><Palette size={18} />Look</h3>
-          <p className="muted small">RxPOS has one look, Clinic, in Light, Dark and High contrast: choose with the theme button in the top bar. High contrast is easiest to read in bright light. Compact, under Quick switches, fits more on the screen.</p>
+          <p className="muted small">Choose the colours with the theme button in the top bar (RxPos Pro, Light, Dark, High contrast and any the owner allows); the style below sets how everything looks and moves. High contrast is easiest to read in bright light. Compact, under Quick switches, fits more on the screen.</p>
+          <ProLookCard />
         </section>
         <section className="card">
           <h3><PanelLeft size={18} />Navigation</h3>
