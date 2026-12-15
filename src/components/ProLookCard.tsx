@@ -2,13 +2,24 @@
 // accent on top of any look, shapes beside colours, a look for each time of day, dark at set hours and a look of the
 // day; for each person "keep my look" (it follows them to any till), and for administrators a look for each role.
 import { useEffect, useState } from 'react';
-import { Palette } from 'lucide-react';
+import { Palette, Camera } from 'lucide-react';
 import { useStore, put } from '../store.tsx';
 import { STYLES, savedStyle, saveStyle, applyStyle } from '../surface.ts';
 import { ACCENTS, allowedThemes, savedAccent, savedTheme } from '../themes.ts';
 import { savedLook, saveLook } from '../prolook.ts';
 import { DEFAULT_ROLES } from '../access.ts';
 import { toast } from '../feedback.tsx';
+
+/** A picture made small (96 px square, JPEG) so it travels with the staff record */
+function smallPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const k = Math.min(img.width, img.height);
+      c.getContext('2d')!.drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, 96, 96); URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', .8)); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('bad image')); };
+    img.src = url;
+  });
+}
 
 const Seg = ({ value, onChange, options, label }: any) => (
   <div className="seg" role="radiogroup" aria-label={label}>
@@ -64,7 +75,17 @@ export default function ProLookCard() {
       </div>}
       <label className="field check"><input type="checkbox" checked={p.themeOfDay} disabled={lightLooks.length < 2} onChange={(e) => set({ themeOfDay: e.target.checked })} /><span>A different look each day{lightLooks.length < 2 ? ' (needs more than one look allowed)' : ''}</span></label>
       {me && <label className="field check"><input type="checkbox" checked={!!me.look} onChange={(e) => keepMine(e.target.checked)} /><span>Keep my look: it follows me to any till I sign in to</span></label>}
+      {me && <div className="row gap mt-3 photo-row">
+        {me.photo ? <img className="staff-face" src={me.photo} alt="" width={44} height={44} /> : null}
+        <label className="btn ghost sm"><Camera size={15} />{me.photo ? 'Change my photo' : 'Add my photo'}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const photo = await smallPhoto(f); await update((d: any) => { put(d, 'users', { ...me, photo }); }); toast('Your photo shows beside your name'); } catch { toast('Could not read that picture', 'warn'); } }} /></label>
+        {me.photo && <button type="button" className="btn ghost sm" onClick={() => update((d: any) => { put(d, 'users', { ...me, photo: null }); })}>Remove</button>}
+      </div>}
       {can?.('settings.manage') && <>
+        <p className="small sub-label mt-3">The day (for the whole pharmacy)</p>
+        <div className="row gap wrap">
+          <label className="field"><span>Sales target for a day</span><input type="number" min="0" step="any" defaultValue={db.settings?.salesTarget || ''} onBlur={(e) => saveSettings({ ...db.settings, salesTarget: Number(e.target.value) || 0 })} /></label>
+          <label className="field"><span>Closing time (a reminder 30 minutes before)</span><input type="time" defaultValue={db.settings?.closingTime || ''} onBlur={(e) => saveSettings({ ...db.settings, closingTime: e.target.value })} /></label>
+        </div>
         <p className="small sub-label mt-3"><Palette size={14} /> A look for each role (where nobody has kept their own)</p>
         <div className="row gap wrap">
           {DEFAULT_ROLES.map((r) => <label key={r.id} className="field"><span>{r.name}</span>{themeSelect(roleLook[r.id], (v) => setRole(r.id, v), r.name + ' look', 'No set look')}</label>)}

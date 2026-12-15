@@ -52,7 +52,7 @@ import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useAndroidBack, u
 import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
-import { ProLookHost } from './prolookhost.tsx';
+import { ProLookHost, DayNotes } from './prolookhost.tsx';
 import IdleCountdown from './components/IdleCountdown.tsx';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
@@ -907,10 +907,10 @@ function Shell() {
           {/* the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026) */}
           <div className="account-menu" ref={accountMenuRef}>
             <button className="account-btn" aria-haspopup="menu" aria-expanded={accountOpen} title="My account" onClick={() => setAccountOpen((o) => !o)}>
-              <span className="avatar">{initials}</span><span className="account-who"><strong>{user.name}</strong><small>{user.role}</small></span><ChevronDown size={15} />
+              <span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><span className="account-who"><strong>{user.name}</strong><small>{user.role}</small></span><ChevronDown size={15} />
             </button>
             <div className="account-drop" role="menu" hidden={!accountOpen} onClick={() => setAccountOpen(false)}>
-              <div className="account-drop-head"><span className="avatar">{initials}</span><div><strong>{user.name}</strong><small>{user.role}</small></div></div>
+              <div className="account-drop-head"><span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><div><strong>{user.name}</strong><small>{user.role}</small></div></div>
               <button className="menu-item" role="menuitem" title="Change my password" onClick={() => changePassword(false)}><KeyRound size={16} />Change my password</button>
               {isNative && <button className={'menu-item' + (pinSet ? ' text-ok' : '')} role="menuitem" title={pinSet ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'} onClick={manageDevicePin}><LockKeyhole size={16} />{pinSet ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'}</button>}{/* web: nothing is kept on the computer, so no device PIN */}
               {syncCfg?.key?.startsWith('u.') && <button className={'menu-item' + (me?.twoFactor ? ' text-ok' : '')} role="menuitem" title={me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'} onClick={() => setTwoStepOpen(true)}><ShieldCheck size={16} />{me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'}</button>}
@@ -980,6 +980,7 @@ function Shell() {
       <UpdateHost />
       <WebOffline />
       <IdleCountdown />
+      <DayNotes />
       <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}

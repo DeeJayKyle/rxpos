@@ -272,7 +272,7 @@ export default function Auth() {
                 <div className="recent-staff" role="group" aria-label="Recent staff on this device">
                   {recent.map((u: any) => (
                     <button key={u.id} type="button" className="staff-avatar" onClick={() => { setPicked(u); setForm((f) => ({ ...f, email: u.email || u.username || '' })); setError(''); if (isNative && hasPin(syncCfg.tenant, u.id)) setPinMode(true); else setTimeout(() => document.querySelector<any>('.auth-card input[type=password]')?.focus(), 0); }}>
-                      <span className="avatar" aria-hidden="true" style={staffColours(u.name)}>{initialsOf(u.name)}</span><small>{u.name.split(' ')[0]}</small>
+                      <span className="avatar" aria-hidden="true" style={staffColours(u.name)}>{u.photo ? <img src={u.photo} alt="" /> : initialsOf(u.name)}</span><small>{u.name.split(' ')[0]}</small>
                     </button>
                   ))}
                 </div>

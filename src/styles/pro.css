@@ -433,3 +433,5 @@
 :root[data-ui=pro][data-surface] .shell .pay-chip.momo::before { background: #eab308; }
 :root[data-ui=pro][data-surface] .shell .pay-chip.card::before { background: #2563eb; }
 :root[data-ui=pro][data-surface] .shell .pay-chip.credit::before { background: #dc2626; }
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.photo-row { align-items: center; }

@@ -8,8 +8,9 @@
 //   • the time of day for the dashboard's greeting (data-daypart)
 //   • the look schedule, dark at set hours, the look of the day, and a person's or role's look at sign-in
 import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
-import { useSyncState } from './store.tsx';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useSyncState, useStore, dayOf } from './store.tsx';
+import { toast } from './feedback.tsx';
 import { daypart, darkNow, lookForUser, onLook, savedLook, scheduledTheme, applyLookAttrs } from './prolook.ts';
 import { twinFor, themeById } from './themes.ts';
 
@@ -120,3 +121,37 @@ export function ProLookHost({ theme, setTheme, user, settings, allowed }: any) {
 
 /** A thin line across the top of the window while a page loads (styles/pro.css) */
 export const BusyLine = () => <div className="pro-busy" role="presentation" />;
+
+/** Closing-time reminder (30 minutes before the pharmacy's closing time) and yesterday's takings once a day at sign-in,
+ *  for those who may see the sales (both from RxPos Pro). Only toasts: nothing is saved. */
+export function DayNotes() {
+  const { db, user, can, fmt, branchId } = useStore() as any;
+  const navigate = useNavigate();
+  const closing = db?.settings?.closingTime || '';
+  const nav = useRef(navigate); nav.current = navigate;
+  useEffect(() => {
+    if (!user?.id || !/^\d\d:\d\d$/.test(closing)) return;
+    const tick = () => {
+      const d = new Date(), [h, m] = closing.split(':').map(Number);
+      const left = h * 60 + m - (d.getHours() * 60 + d.getMinutes());
+      const k = 'rxpos-closing-' + d.toDateString();
+      if (left > 30 || left < 0 || sessionStorage.getItem(k)) return;
+      sessionStorage.setItem(k, '1');
+      toast(`Closing at ${closing}: time to count the cash and close the shift`, 'info', { action: { label: 'Close my shift', run: () => nav.current('/shifts', { state: { close: true } }) } });
+    };
+    tick();
+    const id = setInterval(tick, 60_000);
+    return () => clearInterval(id);
+  }, [user?.id, closing]);
+  useEffect(() => {
+    if (!user?.id || !can?.('dashboard.sales')) return;
+    const y = new Date(Date.now() - 864e5), key = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    const k = `rxpos-yesterday-${user.id}-${key}`;
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
+    const ys = (db.sales || []).filter((s: any) => s.status !== 'refunded' && !s.returnOf && (s.branchId || 'main') === branchId && dayOf(s.date) === key);
+    if (!ys.length) return;
+    const t = setTimeout(() => toast(`Yesterday: ${ys.length} sale${ys.length === 1 ? '' : 's'}, ${fmt(ys.reduce((a: any, s: any) => a + (Number(s.total) || 0), 0))}`, 'info'), 1200);
+    return () => clearTimeout(t);
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
