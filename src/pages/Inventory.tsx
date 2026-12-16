@@ -19,6 +19,7 @@ import { ProductArt } from '../idleart.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.tsx';
 import { BranchStockList } from '../components/BranchStock.tsx';
 import { dateLocale } from '../showdate.ts';
+import { expiryByMonth } from '../morning.ts';
 import { DateInput } from '../fields.tsx';
 import NameCheck from '../components/NameCheck.tsx';
 import { usePageMenu } from '../pagemenu.ts';
@@ -368,6 +369,26 @@ export function StockLevels() {
 }
 
 /** Soon expiring / expired — per batch, so a medicine with several deliveries shows each lot separately. */
+/** The next 12 months: what expires in each, at cost; the darker, the more money at risk. A month opens the calendar. */
+function ExpiryMonths({ batches, fmt, onPick }: any) {
+  const months = useMemo(() => expiryByMonth(batches), [batches]);
+  const top = Math.max(1, ...months.map((x) => x.value));
+  if (!months.some((x) => x.batches)) return null;
+  return (
+    <div className="expiry-months" role="list" aria-label="What expires each month, at cost">
+      {months.map((x) => (
+        <button key={x.ym} type="button" role="listitem" className={'expiry-month' + (x.batches ? '' : ' none')} style={{ '--risk': x.value / top } as any} disabled={!x.batches}
+          onClick={() => onPick(x.y, x.m)} title={x.batches ? `${x.batches} batch${x.batches === 1 ? '' : 'es'}, ${fmt(x.value)} at cost: open the calendar` : 'Nothing expires'}>
+          <span className="em-name">{new Date(Date.UTC(x.y, x.m, 1)).toLocaleDateString(dateLocale(), { month: 'short', timeZone: 'UTC' })}{x.m === 0 || x.ym === months[0].ym ? ` ${String(x.y).slice(2)}` : ''}</span>
+          <strong className="em-value">{x.batches ? fmtShortMoney(x.value) : '—'}</strong>
+          <small className="em-n">{x.batches ? `${x.batches} batch${x.batches === 1 ? '' : 'es'}` : ''}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+const fmtShortMoney = (v: number) => (v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v)));
+
 export function Expiry() {
   const { db, products, update, fmt, user, batchesOf, branchId, can } = useStore();
   const navigate = useNavigate();
@@ -381,6 +402,7 @@ export function Expiry() {
   // F1: List | Calendar, kept on this device; the calendar shows every batch in stock with an expiry
   const [view, setViewState] = useState(() => deviceSettings().expiryView || 'list');
   const setView = (v: any) => { setViewState(v); setDevice({ expiryView: v }); };
+  const [calStart, setCalStart] = useState<any>(null); // the month picked on the strip
   const allBatches = useMemo(() => products.filter((p: any) => p.stock > 0).flatMap((p: any) => batchesOf(p.id).filter((b: any) => b.qty > 0 && b.expiry).map((b: any) => ({ ...b, p, days: daysUntil(b.expiry) }))), [products, batchesOf]);
   // stock review (27 Nov 2026): the monthly expiry check writes off every expired batch in one step (or one batch), and
   // a write-off over the pharmacy's limit by someone who isn't a manager needs a manager's approval
@@ -415,11 +437,12 @@ export function Expiry() {
         {can('stock.adjust') && expiredRows.length > 0 && <div className="row gap"><button type="button" className="btn danger" disabled={!!busy} onClick={() => setWriting(expiredRows)} title="The monthly expiry check: every expired batch in stock here">Write off all expired ({expiredRows.length})</button></div>}
       </div>
       {writing && <WriteOffSheet rows={writing} busy={busy === 'all'} onCancel={() => setWriting(null)} onConfirm={doWriteOff} />}
+      <ExpiryMonths batches={allBatches} fmt={fmt} onPick={(y: number, m: number) => { setCalStart([y, m]); setView('calendar'); }} />
       <div className="list-filters">
         {view === 'list' && <FilterChips label="Show" value={tab} onChange={setTab} options={[['soon', `Expiring within ${warn} days`], ['expired', 'Expired']]} />}
         <div className="seg" role="radiogroup" aria-label="View">{[['list', 'List'], ['calendar', 'Calendar']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}</div>
       </div>
-      {view === 'calendar' && <ExpiryCalendar batches={allBatches} warn={warn} onOpen={(b: any) => navigate('/stock-card', { state: { productId: b.p.id } })} />}
+      {view === 'calendar' && <ExpiryCalendar key={calStart ? calStart.join('-') : 'next'} start={calStart} batches={allBatches} warn={warn} onOpen={(b: any) => navigate('/stock-card', { state: { productId: b.p.id } })} />}
       {view === 'list' && <DataTable id="expiry" className="phone-rows" rows={rows} rowKey={(r: any) => r.p.id + r.id} sort={['expiry', 1]} resetKey={tab}
         pdf={{ title: tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`, subtitle: `${rows.length} batches in stock · ${fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost` }}
         empty={tab === 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉'} columns={[

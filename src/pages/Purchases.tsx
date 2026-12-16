@@ -29,7 +29,7 @@ import { deliveryDraft, draftsFor, isOld, toCheck, checkText, needsCheck } from 
 import DraftsList, { useDraftCount } from './Drafts.tsx';
 import { Link, useNavigate } from 'react-router-dom';
 import InvoiceView from '../components/InvoiceView.tsx';
-import { deliveryReview, packCostSlips, guessPackSize, farFrom } from '../deliverychecks.ts';
+import { deliveryReview, packCostSlips, guessPackSize, farFrom, costUp } from '../deliverychecks.ts';
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
@@ -743,6 +743,7 @@ export function AddStock() {
                     <td key="cost" data-label="Unit cost">{/* worked out from the line total (total ÷ quantity): not typed */}
                       <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{unitCost(l) > 0 ? fmt(unitCost(l)) : '—'}</output>
                       {Number(l.recvSize) > 1 && <small className="price-hint muted">per {String(l.recvPack || 'pack').toLowerCase()}</small>}
+                      {p && costUp(cost, Number(p.cost) || 0) > 0 && <small className="price-hint text-warn cost-up" title={`Last time ${fmt(p.cost)} a unit`}>↑ {costUp(cost, Number(p.cost) || 0)}% since last time</small>}
                       {(() => { const best = (prices.get(l.productId) || []).find((o: any) => o.supplierId !== form.supplierId); return best && cost > 0 && best.cost < cost ? <small className="price-hint text-warn" title={`Last bought from ${best.supplierName} on ${best.date}`}>{best.supplierName}: {fmt(best.cost)}</small> : null; })()}
                     </td>
                     ),

@@ -21,9 +21,10 @@ export function monthGrid(year: any, month: any) {
 }
 
 /** batches: [{ id, batch, expiry, qty, days, p }] (every batch in stock with an expiry); onOpen(batch) */
-export default function ExpiryCalendar({ batches, warn, onOpen }: any) {
+export default function ExpiryCalendar({ batches, warn, onOpen, start }: any) {
   const now = new Date();
-  const [ym, setYm] = useState(() => {
+  const [ym, setYm] = useState<[number, number]>(() => {
+    if (start) return start; // a month picked on the expiry strip
     // start on the month of the next batch to expire (or this month)
     const next = batches.filter((b: any) => b.days >= 0).sort((a: any, b: any) => a.expiry.localeCompare(b.expiry))[0];
     return next ? [Number(next.expiry.slice(0, 4)), Number(next.expiry.slice(5, 7)) - 1] : [now.getFullYear(), now.getMonth()];

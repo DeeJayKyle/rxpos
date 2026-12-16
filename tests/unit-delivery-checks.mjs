@@ -11,7 +11,7 @@ const purchases = [
   { id: 'g2', number: 'GRN-8', supplierId: 's2', invoice: '0042', date: '2026-11-12', items: [{ productId: 'pcm', qty: 200 }] },
 ];
 const base = { products, purchases, supplierId: 's1', supplierName: 'Lakeview Medical', invoice: '5667', date: '2026-11-22', today: '2026-11-22', scanned: false,
-  lines: [{ productId: 'pcm', name: 'Paracetamol 500mg', qty: 100, cost: 55, price: 100, expiry: '2028-06-30' }], total: 5500, invoiceTotal: '' };
+  lines: [{ productId: 'pcm', name: 'Paracetamol 500mg', qty: 100, cost: 52, price: 100, expiry: '2028-06-30' }], total: 5200, invoiceTotal: '' };
 
 ok('invoice numbers compared without case, spaces or punctuation', () => {
   assert.equal(invoiceKey(' inv 0042 '), invoiceKey('INV-0042'));
@@ -23,7 +23,11 @@ ok('invoice numbers compared without case, spaces or punctuation', () => {
 ok('a delivery with nothing unusual: the summary only', () => {
   const r = deliveryReview(base, show);
   assert.deepEqual(r.warnings, []);
-  assert.deepEqual(r.summary, ['Lakeview Medical · invoice 5667 · dated 2026-11-22', '1 line, 100 units, total UGX 5,500']);
+  assert.deepEqual(r.summary, ['Lakeview Medical · invoice 5667 · dated 2026-11-22', '1 line, 100 units, total UGX 5,200']);
+});
+ok('a supplier\'s price rise (5% or more, under a slip): by how much, and the margin it leaves', () => {
+  const r = deliveryReview({ ...base, lines: [{ ...base.lines[0], cost: 55 }], total: 5500 }, show);
+  assert.deepEqual(r.warnings, ['Paracetamol 500mg: the cost went up 10%, UGX 50 → UGX 55 a unit. At UGX 100 the margin is 45% (was 50%). Raise the retail price?']);
 });
 ok('each warning', () => {
   const r = deliveryReview({ ...base, date: '2026-11-12', dateRead: true, invoice: 'inv 0042', invoiceTotal: '6000', lines: [
@@ -44,11 +48,12 @@ ok('each warning', () => {
   assert.deepEqual(r.summary.slice(2), ['1 new medicine · 1 retail price changed']);
 });
 ok('limits: just inside them is not asked about', () => {
-  const r = deliveryReview({ ...base, date: '2026-11-19', invoiceTotal: '5500.4', lines: [
+  const r = deliveryReview({ ...base, total: 5500, date: '2026-11-19', invoiceTotal: '5500.4', lines: [
     { productId: 'pcm', name: 'P', qty: 999, cost: 99, price: 100, expiry: '2027-05-21' }, // cost 1.98×, qty < 5×200, 180 days
     { productId: 'amx', name: 'A', qty: 19, cost: 151, price: 500, expiry: '' }, // 19 units: too few to ask about
   ] }, show);
-  assert.deepEqual(r.warnings, []);
+  // 1.98× is not taken for a pack's price; it is said as a price rise (16 Dec 2026), and nothing else is asked
+  assert.deepEqual(r.warnings, ['P: the cost went up 98%, UGX 50 → UGX 99 a unit. At UGX 100 the margin is 1% (was 50%). Raise the retail price?']);
 });
 // A pack's price on a line received in single units (the shape of a real delivery on 3 Dec 2026; fictional names)
 ok('units in a pack read from a name', () => {
