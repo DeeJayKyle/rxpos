@@ -160,6 +160,9 @@ export default function Device() {
           <h3><PanelLeft size={18} />Navigation</h3>
           <p className="muted small">How the pages are listed on wide screens. Phones and tablets always use the floating bar at the bottom, and More opens every page.</p>
           <Choice label="Navigation" value={d.navStyle || 'sidebar'} onChange={(navStyle: any) => setDevice({ navStyle })} options={[['sidebar', 'Sidebar', PanelLeft], ['top', 'Top bar', PanelTop]]} />
+          {/* 1.46: the side menu light or dark, whatever the theme (Theme: as the theme has it) */}
+          <p className="small sub-label mt-3">Side menu colour</p>
+          <Choice label="Side menu colour" value={d.sideTone || 'theme'} onChange={(sideTone: any) => setDevice({ sideTone })} options={[['theme', 'As the theme'], ['light', 'Light'], ['dark', 'Dark']]} />
         </section>
         <section className="card">
           <h3><CalendarDays size={18} />Dates</h3>

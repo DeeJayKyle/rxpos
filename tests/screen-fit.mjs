@@ -124,7 +124,7 @@ for (const [tag, vp] of SIZES) {
   await P.keyboard.press('Escape'); await wait(400);
 }
 
-if (!only) {
+if (!only || only.includes('extras')) {
   await P.setViewport({ width: 1366, height: 768 }); await P.reload({ waitUntil: 'networkidle2' }); await wait(1200);
   // Escape closes an open menu (Sales → Export)
   await P.goto(base + '/' + slug + '#/sales', { waitUntil: 'networkidle2' }); await wait(800);
@@ -151,6 +151,21 @@ if (!only) {
   check('the side menu is widened by dragging its edge, and stays so after a reload', !!h && w1 >= w0 + 50 && Math.abs(w2 - w1) <= 2, `${w0} → ${w1} → ${w2}`);
   await P.evaluate(() => document.querySelector('.side-resize')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))); await wait(300);
   check('…and double-click puts it back', Math.abs((await sideW()) - w0) <= 2, `${await sideW()} vs ${w0}`);
+  // side menu colour (This device): light and dark, whatever the theme; readable either way
+  for (const tone of ['light', 'dark']) {
+    await P.evaluate((t) => { const k = 'rxpos-device'; const d = JSON.parse(localStorage.getItem(k) || '{}'); d.sideTone = t; localStorage.setItem(k, JSON.stringify(d)); }, tone);
+    await P.reload({ waitUntil: 'networkidle2' }); await wait(1200);
+    const look = await P.evaluate(() => {
+      const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); };
+      const side = document.querySelector('.sidebar'), a = [...side.querySelectorAll('nav a:not(.active)')].find((x) => x.getClientRects().length);
+      const bg = lum(getComputedStyle(side).backgroundColor), fg = lum(getComputedStyle(a).color);
+      return { tone: document.documentElement.dataset.side, bg: +bg.toFixed(3), ratio: +((Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05)).toFixed(2) };
+    });
+    check(`side menu colour ${tone}: the menu is ${tone} and its names are readable`, look.tone === tone && (tone === 'light' ? look.bg > .7 : look.bg < .1) && look.ratio >= 4.5, JSON.stringify(look));
+    await P.screenshot({ path: path.join(out, `side-${tone}.png`) });
+  }
+  await P.evaluate(() => { const k = 'rxpos-device'; const d = JSON.parse(localStorage.getItem(k) || '{}'); delete d.sideTone; localStorage.setItem(k, JSON.stringify(d)); });
+  await P.reload({ waitUntil: 'networkidle2' }); await wait(1000);
   // the page's right-click menu offers Open in a new window, and it opens this page in a new tab
   await P.goto(base + '/' + slug + '#/inventory', { waitUntil: 'networkidle2' }); await wait(800);
   await P.evaluate(() => { const m = document.querySelector('main.content'); const r = m.getBoundingClientRect(); m.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width - 40, clientY: r.top + r.height - 40 })); }); await wait(300);

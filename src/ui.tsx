@@ -572,11 +572,11 @@ export function AreaChart({ data, fmt, height = 170, empty = 'No sales in this p
 
 /** "PDF" button: exports what is on screen inside `target` (a ref), or the rows given in `data` */
 export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', className = 'btn ghost tool-btn' }: any) {
-  const { db } = useStore();
+  const { db, branch } = useStore();
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
-    try { const name = await pagePdf(target?.current || null, { title, subtitle, file, db, data: typeof data === 'function' ? data() : data }); toast(`Saved ${name}`); }
+    try { const name = await pagePdf(target?.current || null, { title, subtitle, file, db, branchName: db.branches?.length > 1 ? branch?.name : '', data: typeof data === 'function' ? data() : data }); toast(`Saved ${name}`); }
     catch (e: any) { toast(e.message || 'The PDF could not be made', 'error'); }
     finally { setBusy(false); }
   };

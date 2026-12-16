@@ -34,6 +34,8 @@ export function applyDevice() {
   document.documentElement.dataset.view = s.view;
   // compact tables (2026-11-18): 36 px rows on every table, for long lists on a PC
   if (s.compactTables) document.documentElement.dataset.density = 'compact'; else delete document.documentElement.dataset.density;
+  // 1.46: the side menu light or dark on this device, whatever the theme (styles/sidetone.css)
+  if (s.sideTone === 'light' || s.sideTone === 'dark') document.documentElement.dataset.side = s.sideTone; else delete document.documentElement.dataset.side;
   setZoom(s.zoom);
   if (isAndroid) lockRotation(s.rotation);
   window.rxposShell?.setTray?.(s.tray !== false);
