@@ -1068,6 +1068,13 @@ async function owner(env: any, req: any, url: URL, body: any) {
     const to = await alertRecipient(env);
     return json({ mailed: !!to && (await sendAlert(env, to, subject, text)), to: to ? to.replace(/^(.{2}).*@/, '$1***@') : '' });
   }
+  // 16 Dec 2026: every pharmacy's devices seen in the last 14 days and the build each runs, for "Tills on an older
+  // version" on the owner console's front page (reads only)
+  if (parts[0] === 'devices' && req.method === 'GET') {
+    const since = new Date(Date.now() - 14 * 864e5).toISOString();
+    const { results } = await db.prepare('SELECT d.tenant, t.name, d.device, d.build, d.version, d.platform, d.who, d.last_at FROM device_builds d LEFT JOIN tenants t ON t.id = d.tenant WHERE d.last_at >= ?1 ORDER BY d.last_at DESC LIMIT 1000').bind(since).all();
+    return json({ devices: results || [] });
+  }
   const view = async (t: any) => {
     const s = await db.prepare("SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches, SUM(t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0) anomalies FROM records WHERE tenant = ?1").bind(t.id).first();
     const secrets = JSON.parse(t.secrets || '{}');

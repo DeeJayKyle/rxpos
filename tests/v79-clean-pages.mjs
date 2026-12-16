@@ -48,7 +48,7 @@ for (const [w, h, tag] of [[1440, 900, ''], [390, 844, '-phone']]) {
   await go('#/reports');
   if (!tag) {
     check('Reports: three groups instead of nine tabs', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].map((x) => x.textContent))) === '["Sales","Money","Stock"]');
-    check('…Sales holds its four views', JSON.stringify(await views()) === JSON.stringify(['Sales Report', 'Sales lines', 'Sales by Product', 'Consumption (ABC)']), JSON.stringify(await views()));
+    check('…Sales holds its five views (By staff added in 1.45)', JSON.stringify(await views()) === JSON.stringify(['Sales Report', 'Sales lines', 'Sales by Product', 'By staff', 'Consumption (ABC)']), JSON.stringify(await views()));
   }
   await shot('reports' + tag);
   await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].find((x) => x.textContent === 'Money').click()); await wait(500);

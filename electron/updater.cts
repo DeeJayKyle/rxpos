@@ -63,6 +63,16 @@ function register() {
     if (state.trial) { state.trial = false; save(); cleanup(); }
   });
   ipcMain.handle('rxpos:check', () => check());
+  // This Device → App version: which copy runs (the installed files or a downloaded update) and the builds kept
+  ipcMain.handle('rxpos:update-info', () => ({ running: running(), installed: bundled(), source: active() ? 'downloaded' : 'installed',
+    downloads: (() => { try { return fs.readdirSync(root).filter((n) => /^\d+$/.test(n)).map(Number).sort(); } catch { return []; } })(), bad: state.bad }));
+  // "Repair updates": forget every download and run the installed files (the fix for a till stuck on an old copy)
+  ipcMain.handle('rxpos:update-repair', () => {
+    clearTimeout(readyTimer);
+    state = { active: null, prev: null, trial: false, bad: [] }; save(); cleanup();
+    setTimeout(() => win?.webContents.reload(), 300);
+    return { running: bundled() };
+  });
   ipcMain.on('rxpos:apply', () => win?.webContents.reload());
 }
 

@@ -7,6 +7,7 @@ import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt,
 import { PageTip } from '../ui.tsx';
 import { formatQty } from '../money.ts';
 import { DataTable } from '../datatable.tsx';
+import { staffPerformance } from '../staffperf.ts';
 import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH, customerBalance, supplierBalance } from '../store.tsx';
 import { ledger, accountBalances, loanBalance } from '../finance.ts';
 import { insurerBalance } from '../insurance.ts';
@@ -46,8 +47,8 @@ function Donut({ parts, fmt }: any) {
   );
 }
 
-const REPORT_GROUPS: any[] = [['sales', 'Sales', ['sales', 'lines', 'products', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income', 'balance', 'cashflow']], ['stock', 'Stock', ['stock', 'losses']]];
-const VIEW_NAMES: Record<string, any> = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
+const REPORT_GROUPS: any[] = [['sales', 'Sales', ['sales', 'lines', 'products', 'staff', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income', 'balance', 'cashflow']], ['stock', 'Stock', ['stock', 'losses']]];
+const VIEW_NAMES: Record<string, any> = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', staff: 'By staff', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
 
 export default function Reports() {
   const { db: localDb, syncCfg, products, fmt, batchesOf, can } = useStore();
@@ -228,6 +229,7 @@ export default function Reports() {
       {tab === 'lines' && <SalesLines from={from} to={to} branch={branch} money={full} initial={{ medicine: location.state?.medicine }} db={db} />}
 
       {tab === 'consumption' && <ConsumptionReport sales={sales} from={from} to={to} />}
+      {tab === 'staff' && <StaffReport sales={[...sales, ...refunds]} fmt={fmt} from={from} to={to} />}
 
       {tab === 'purchases' && (
         <>
@@ -559,6 +561,27 @@ function LossReport({ db, from, to, branch, fmt }: any) {
         { id: 'why', label: 'Why', sortBy: (m: any) => m.why, csv: (m: any) => [m.why, m.note].filter(Boolean).join(': '), render: (m: any) => <>{m.why}{m.note && m.note !== m.why ? <><br /><small className="muted">{m.note}</small></> : null}</> },
         { id: 'user', label: 'By', key: 'user' },
         { id: 'approvedBy', label: 'Approved by', sortBy: (m: any) => m.approvedBy || '', render: (m: any) => m.approvedBy || '' },
+      ]} />
+    </>
+  );
+}
+
+/** Reports → Sales → By staff (16 Dec 2026): sales, discounts, refunds and changed sales per person; unusual ones flagged */
+function StaffReport({ sales, fmt, from, to }: any) {
+  const rows = useMemo(() => staffPerformance(sales), [sales]);
+  const flagged = rows.filter((r) => r.flags.length).length;
+  return (
+    <>
+      <p className="muted small">Each person's sales from {from} to {to}. A figure well above the pharmacy's own rate is marked for a look; a manager may have asked for it. Refunded sales count where they were sold.</p>
+      {flagged > 0 && <div className="notice warn-notice" role="status">{flagged} {flagged === 1 ? 'person has' : 'people have'} a figure worth a look.</div>}
+      <DataTable id="report-staff" rows={rows} rowKey={(r: any) => r.name} sort={['total', -1]} empty="No sales in these dates." pdf={{ title: 'Sales by staff', subtitle: `${from} → ${to}` }} columns={[
+        { id: 'name', label: 'Staff', className: 'row-title', render: (r: any) => <strong>{r.name}</strong> },
+        { id: 'n', label: 'Sales', num: true, sortBy: (r: any) => r.n, render: (r: any) => r.n },
+        { id: 'total', label: 'Sold', num: true, sortBy: (r: any) => r.total, render: (r: any) => fmt(r.total) },
+        { id: 'discount', label: 'Discounts', num: true, sortBy: (r: any) => r.discount, render: (r: any) => <>{fmt(r.discount)} <small className="muted">{Math.round(r.discountRate * 100)}%</small></> },
+        { id: 'refunds', label: 'Refunds', num: true, sortBy: (r: any) => r.refunds, render: (r: any) => (r.refunds ? `${r.refunds} · ${fmt(r.refundValue)}` : '—') },
+        { id: 'edited', label: 'Changed after', num: true, sortBy: (r: any) => r.edited, render: (r: any) => r.edited || '—' },
+        { id: 'flags', label: 'Worth a look', csv: (r: any) => r.flags.join('; '), render: (r: any) => (r.flags.length ? <span className="text-warn small">{r.flags.join(' · ')}</span> : <span className="muted small">—</span>) },
       ]} />
     </>
   );

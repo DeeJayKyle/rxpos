@@ -36,16 +36,25 @@ export const SETTINGS_INDEX = [
   ['Navigation', 'Sidebar or top bar', '/device', 'Navigation'], ['Dates', 'Date format', '/device', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
   ['When RxPOS is in the background', 'Desktop notifications, badges', '/device', 'When RxPOS is in the background'], ['Sync & storage', 'What is saved on this device', '/device', 'Sync & storage'],
   ['Keyboard', 'Shortcuts', '/device', 'Keyboard'], ['AI System Doctor', 'Check this device', '/device', 'AI System Doctor'],
+  // 16 Dec 2026: what the list was missing, and the words people search with (theme, dark, contrast, printer…)
+  ['Look', 'Style and colours: RxPos Pro or Clinic; theme, dark mode, high contrast (the palette button)', '/device', 'Look'],
+  ['Amounts', 'Full or short amounts on the dashboard', '/device', 'Amounts'], ['Receipt printer', 'Which printer, test print, cash drawer', '/device', 'Receipt printer'],
+  ['Compact', 'Shorter table rows, a tighter till', '/device', 'Quick switches'], ['Sounds', 'Alert and message sounds on or off', '/device', 'Quick switches'],
+  ['Counts on the app icon', 'Badges for alerts and messages', '/device', 'Quick switches'], ['Repair updates', 'A till stuck on an old version: back to the installed one', '/device', 'App version'],
+  ['Pharmacy logo', 'On receipts and the sign-in page', '/settings', 'general'], ['Side menu', 'Which pages the menu shows', '/settings', 'menu'],
+  ['URA EFRIS fiscal receipts', 'Tax receipts, TIN, device number', '/settings', 'receipts'], ['Idle sign-out', 'Sign out after minutes without use, lock', '/settings', 'alerts'],
+  ['Your data, as spreadsheets', 'Export medicines, sales, customers to Excel / CSV', '/settings', 'backup'],
 ];
 
 /** Scroll to a setting named in location.state.find and flash it */
 export function useFindSetting(ready = true) {
   const location = useLocation();
-  const find = location.state?.find;
+  const find = location.state?.find, section = location.state?.section; // section: where to look when the label is a button
   useEffect(() => {
     if (!find || !ready) return;
     const t = setTimeout(() => {
-      const el = [...document.querySelectorAll<any>('.page h3, .page .field > span, .page .settings-row strong')].find((x) => x.textContent.toLowerCase().includes(find.toLowerCase()));
+      const all = [...document.querySelectorAll<any>('.page h3, .page .field > span, .page .settings-row strong, .page .settings-group-label')];
+      const el = all.find((x) => x.textContent.toLowerCase().includes(find.toLowerCase())) || (section && all.find((x) => x.textContent.toLowerCase().includes(String(section).toLowerCase())));
       const box = el?.closest('.field, .card, section') || el;
       if (!box) return;
       box.closest('details')?.setAttribute('open', '');
@@ -54,7 +63,7 @@ export function useFindSetting(ready = true) {
       setTimeout(() => box.classList.remove('flash'), 2200);
     }, 250);
     return () => clearTimeout(t);
-  }, [find, ready, location.key]);
+  }, [find, section, ready, location.key]);
 }
 
 /** Search box over every setting */
@@ -64,9 +73,11 @@ export function SettingsSearch({ can = () => true }: { can?: (perm: string) => a
   const hits = useMemo(() => {
     const w = q.trim().toLowerCase();
     if (!w) return [];
-    return SETTINGS_INDEX.filter(([l, d, path]) => (path !== '/settings' || can('settings.manage')) && (l + ' ' + d).toLowerCase().includes(w)).slice(0, 8);
+    // every word typed must be there, in any order ("dark theme", "printer receipt")
+    const words = w.split(/\s+/);
+    return SETTINGS_INDEX.filter(([l, d, path]) => (path !== '/settings' || can('settings.manage')) && words.every((x) => (l + ' ' + d).toLowerCase().includes(x))).slice(0, 8);
   }, [q, can]);
-  const go = ([label, , path, sec]: any) => { setQ(''); navigate(path, { state: { tab: path === '/settings' ? sec : undefined, find: sec === 'danger' ? 'Danger zone' : label } }); };
+  const go = ([label, , path, sec]: any) => { setQ(''); navigate(path, { state: { tab: path === '/settings' ? sec : undefined, find: sec === 'danger' ? 'Danger zone' : label, section: path === '/device' ? sec : undefined } }); };
   return (
     <div className="settings-search">
       <Search size={16} aria-hidden="true" />

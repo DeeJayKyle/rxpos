@@ -34,7 +34,7 @@ export const TABLE_RULES: Record<string, any> = {
   suppliers: { write: ['suppliers', 'stock.receive'], delete: ['suppliers'] },
   prescriptions: { write: ['prescriptions'], delete: ['prescriptions'] },
   proformas: { write: ['proformas', ...SELL], delete: ['proformas'] }, // the till marks a proforma "Converted"
-  shifts: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] },
+  shifts: { write: ['shifts', 'shifts.all', ...SELL], delete: ['shifts.all'] }, // 16 Dec 2026: no sale outside a shift, so whoever sells may start one
   expenses: { write: ['finance', 'payroll'], delete: ['finance'] }, // a payroll run books the salaries as expenses
   expenseCategories: { write: ['finance', 'payroll'], delete: ['finance'] },
   banks: { write: ['finance'], delete: ['finance'] },

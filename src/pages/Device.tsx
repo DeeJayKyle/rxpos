@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CalendarDays, PanelLeft, PanelTop, Rows3, SlidersHorizontal, LayoutGrid, LayoutDashboard, Palette } from 'lucide-react';
 import { DATE_FORMATS } from '../dateformat.ts';
-import { RefreshCw, Download, MonitorSmartphone, Smartphone, Monitor, ZoomIn, RotateCw, Volume2, Upload, Play, BellRing, CheckCircle2, AlertTriangle, PanelBottom } from 'lucide-react';
-import { LABEL, onUpdate, updateNow } from '../update.ts';
+import { RefreshCw, Download, MonitorSmartphone, Smartphone, Monitor, ZoomIn, RotateCw, Volume2, Upload, Play, BellRing, CheckCircle2, AlertTriangle, PanelBottom, Wrench, Contrast } from 'lucide-react';
+import { savedTheme } from '../themes.ts';
+import { LABEL, VERSION, BUILD, onUpdate, updateNow } from '../update.ts';
 import { platformName, isElectron, isAndroid } from '../platform.ts';
 import { deviceSettings, setDevice, onDevice, canSwitchView, canRotate, hasTray } from '../device.ts';
 import { SOUND_KINDS, TONE_CHOICES, playSound, setCustomSound, soundsOn, setSounds } from '../notify.tsx';
@@ -75,6 +76,13 @@ export default function Device() {
   const loc = useLocation();
   useEffect(() => { if (loc.state?.tab === 'look') setTimeout(() => lookRef.current?.scrollIntoView({ block: 'start' }), 100); }, [loc.state]);
   const [sound, setSound] = useState(soundsOn);
+  const [hc, setHc] = useState(() => savedTheme() === 'high-contrast');
+  const setHighContrast = (on: boolean) => {
+    const back = (() => { try { return localStorage.getItem('rxpos-theme-before-hc') || ''; } catch { return ''; } })();
+    if (on) { try { localStorage.setItem('rxpos-theme-before-hc', savedTheme()); } catch { /* storage blocked */ } }
+    dispatchEvent(new CustomEvent('rxpos-set-theme', { detail: on ? 'high-contrast' : back && back !== 'high-contrast' ? back : 'pro' }));
+    setHc(on);
+  };
   useFindSetting(true);
   return (
     <div className="page device-page bento-page">
@@ -87,6 +95,7 @@ export default function Device() {
           <ToggleRow icon={Volume2} label="Sounds" desc="Alert and message sounds on this device" checked={sound} onChange={(v: any) => { setSounds(v); setSound(v); }} />
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
+          <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}
@@ -174,11 +183,22 @@ export function Updates() {
   const [u, setU] = useState<any>({ status: 'current' });
   const [busy, setBusy] = useState(false);
   useEffect(() => onUpdate(setU), []);
+  // the Windows app: which copy runs, the installed one or a downloaded update (an older copy must never hide a newer
+  // installation: 1.44.2)
+  const shell = (window as any).rxposShell;
+  const [info, setInfo] = useState<any>(null);
+  useEffect(() => { shell?.updateInfo?.().then(setInfo).catch(() => {}); }, [shell, u.status]);
+  const stale = !!info && BUILD > 0 && info.installed > BUILD; // the files on screen are older than the installed ones
+  const repair = async () => {
+    if (!(await ask({ title: 'Repair updates?', message: 'RxPOS forgets the updates it downloaded and restarts on the version installed on this computer. It then downloads the newest version again. Your pharmacy, open sale and held sales are not touched.', confirmText: 'Repair and restart' }))) return;
+    await shell.repairUpdates();
+  };
+  const when = String(LABEL).replace(/^1\.0 · /, '');
   const go = async () => {
     setBusy(true);
     const r = await updateNow();
     setBusy(false);
-    if (r.status === 'current') toast(`You already have the latest version (${LABEL})`, 'success');
+    if (r.status === 'current') toast(`You already have the latest version (${VERSION === 'dev' ? LABEL : VERSION})`, 'success');
     else if (r.status === 'shell') toast('This version needs the new installer. Ask your RxPOS provider for it.', 'warn');
     else if (r.status === 'error') toast(r.error || 'Could not reach the update server. Check the internet and try again.', 'error');
   };
@@ -190,8 +210,10 @@ export function Updates() {
       <div className="update-hero">
         <span className={'update-orb' + (working ? ' spin' : '') + (u.status === 'ready' ? ' ready' : '')}>{u.status === 'error' || u.status === 'shell' ? <AlertTriangle size={26} /> : u.status === 'current' && u.latest ? <CheckCircle2 size={26} /> : <Download size={26} />}</span>
         <div>
-          <strong>RxPOS {LABEL}</strong>
-          <div className="muted small">{platformName}</div>
+          <strong>RxPOS {VERSION === 'dev' ? LABEL : VERSION}</strong>
+          <div className="muted small">{platformName}{VERSION === 'dev' ? '' : ` · built ${when}`}</div>
+          {info && <div className="muted small update-source">{info.source === 'downloaded' ? `Running a downloaded update (build ${info.running}); installed: build ${info.installed}` : `Running the installed version (build ${info.installed})`}</div>}
+          {stale && <div className="small text-warn" role="alert">An older copy (build {BUILD}) is running instead of the installed build {info.installed}. Press Repair updates.</div>}
           <div className={'small ' + (u.status === 'error' || u.status === 'shell' ? 'text-warn' : 'muted')}>{line}</div>
         </div>
       </div>
@@ -199,6 +221,7 @@ export function Updates() {
         {working ? <><span className="spinner sm" />{u.status === 'downloading' ? 'Downloading…' : 'Checking…'}</> : u.status === 'ready' ? <><RefreshCw size={17} />Restart into the new version</> : <><Download size={17} />Update to the latest version</>}
       </button>
       <p className="muted small">Your open sale, Add Stock drafts and held sales stay put through the update.</p>
+      {shell?.repairUpdates && <button type="button" className={'btn ' + (stale ? 'primary' : 'ghost') + ' update-repair'} onClick={repair}><Wrench size={16} />Repair updates</button>}
     </section>
   );
 }

@@ -5,6 +5,7 @@
 import { oldDeliveryDays } from './invoicedates.ts';
 
 const PRICE_JUMP = 10; // a retail price this many times the unit cost is checked
+export const COST_UP = 0.05; // a cost this much above the last one (but under COST_JUMP times) is a price rise worth saying
 export const COST_JUMP = 2; // a unit cost at least twice, or at most half, the medicine's last cost
 export const BIG_QTY = 5; // a quantity at least 5 times the most received of that medicine before…
 export const BIG_QTY_MIN = 20; // …and at least this many units (small numbers are not worth asking about)
@@ -58,6 +59,11 @@ export function deliveryReview(d: any, show: any) {
     const last = Number(p?.cost) || 0;
     if (p && cost > 0 && last > 0 && (cost >= last * COST_JUMP || cost * COST_JUMP <= last)) {
       warnings.push(`${l.name}: cost ${show.money(cost)} a unit, last time ${show.money(last)} (${cost > last ? (cost / last).toFixed(1) + ' times more' : (last / cost).toFixed(1) + ' times less'}). Is it the price of a whole pack, or the quantity in packs?`);
+    }
+    // 4b. (16 Dec 2026) the supplier's price went up, but not by a slip: say by how much and what it leaves of the margin
+    else if (p && costUp(cost, last)) {
+      const sell = price || Number(p.price) || 0;
+      warnings.push(`${l.name}: the cost went up ${costUp(cost, last)}%, ${show.money(last)} → ${show.money(cost)} a unit.${sell > 0 ? ` At ${show.money(sell)} the margin is ${Math.round((1 - cost / sell) * 100)}% (was ${Math.round((1 - last / sell) * 100)}%). Raise the retail price?` : ''}`);
     }
     // 5. a quantity far above what is usually received
     const most = l.productId ? mostReceived(d.purchases, l.productId) : 0;
@@ -139,3 +145,7 @@ export function packCostSlips(lines: any[], products: Map<any, any>): any[] {
   }
   return out;
 }
+
+/** A supplier's price rise on a line: the % above the medicine's last cost a unit, from COST_UP up to (not including) a
+ *  COST_JUMP slip; 0 otherwise */
+export const costUp = (cost: number, last: number): number => (cost > 0 && last > 0 && cost >= last * (1 + COST_UP) && cost < last * COST_JUMP ? Math.round((cost / last - 1) * 100) : 0);

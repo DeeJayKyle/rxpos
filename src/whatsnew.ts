@@ -2,12 +2,12 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.44.2',
+  version: '1.45.0',
   items: [
-    { text: 'Windows: after installing a new version, the app now always opens the installed one (an older downloaded copy could hide it)', to: '/device' },
-    { text: 'A cleaner sign-in: one box in the Windows and Android apps, an offline notice, and a reset link after wrong passwords', to: '/device' },
-    { text: 'At the till the ways to pay are bigger buttons, and Charge is the largest thing on the panel', to: '/pos' },
-    { text: 'Quicker pop-ups and clearer messages on empty lists', to: '/' },
+    { text: 'No sale outside a shift: Charge asks to start one, and signing out asks to close the shift or hold it for later', to: '/pos' },
+    { text: 'A morning checklist on the dashboard, expiry by month in Medicines, and a warning when a supplier raises a cost', to: '/' },
+    { text: 'Reports → By staff, and the weekly summary ready to send on WhatsApp', to: '/reports' },
+    { text: 'This device shows which version really runs, with Repair updates, plus a High contrast switch', to: '/device' },
   ],
 };
 

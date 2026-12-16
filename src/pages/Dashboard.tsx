@@ -19,6 +19,7 @@ import { BusyHours, SetupChecklist, WhatsNewCard } from '../components/DashExtra
 import { deviceSettings, setDevice, onDevice } from '../device.ts';
 import { PERIODS, PERIOD_WORDS, VS_WORDS, periodFigures, topMedicines, stockHealth } from '../dashboard.ts';
 import { shortText } from '../kits.ts';
+import { outOfStock, tempsMissing, yesterdayOpen } from '../morning.ts';
 import { dateLocale } from '../showdate.ts';
 import { HomeScreen, ClockWidget, FigureWidget } from '../components/HomeScreen.tsx';
 import { useBehaviour } from '../components/ControlCentre.tsx';
@@ -310,6 +311,9 @@ function FullDashboard() {
   Object.assign(cards, {
     alertcentre: () => <AlertCentre items={[
       ['Expired batches still in stock', exp.expired, '/expiry', 'danger'],
+      can('stock.receive') && ['Out of stock (medicines you keep)', outOfStock(products).length, '/reorder', 'danger'],
+      ['Fridge and room temperature not logged today', tempsMissing(db.tempLogs, branchId, today(), dayOf) ? 1 : 0, '/storage', 'warn'],
+      ['Yesterday is not closed', yesterdayOpen(db.dayCloses, db.sales, branchId, dayOf(new Date(Date.now() - 864e5).toISOString()), dayOf) ? 1 : 0, '/shifts', 'warn'],
       ['Expiring soon', exp.soon, '/expiry', 'warn'],
       can('stock.receive') && ['At or below the reorder level', lowStock.length, '/reorder', 'warn'],
       ['Sales started over an hour ago, not finished', oldDrafts.length, '/pos', 'warn'],

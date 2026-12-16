@@ -94,6 +94,8 @@ check('the Stock losses report lists the change with its reason and approver', /
 
 const devs = await owner(`/tenants/${tid}/devices`);
 check('the owner console sees each device\'s app version', Array.isArray(devs.devices) && devs.devices.length >= 2 && devs.devices.every((d) => d.platform && d.last_at), JSON.stringify(devs).slice(0, 300));
+const all = await owner('/devices');
+check('…and across every pharmacy, with the pharmacy\'s name (tills on an older version)', Array.isArray(all.devices) && all.devices.filter((d) => d.tenant === tid).length >= 2 && all.devices.every((d) => 'build' in d && 'name' in d), JSON.stringify(all).slice(0, 300));
 
 // ---- settings switch the approval off ----
 await go(ada, '#/settings');

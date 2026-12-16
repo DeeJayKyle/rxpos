@@ -960,7 +960,7 @@ html.is-android, html.is-android body { overscroll-behavior-y: contain; }
 .stock-lines input.typed { border-color: var(--primary); }
 .new-med { display: grid; gap: 6px; min-width: 210px; }
 .new-med .badge { margin: 0; }
-.price-hint { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+.price-hint, .cost-up { display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; white-space: nowrap; }
 .warn-notice { background: var(--warn-soft); color: var(--warn); display: grid; gap: 8px; }
 .notice svg { vertical-align: -2px; }
 

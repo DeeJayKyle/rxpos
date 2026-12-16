@@ -103,6 +103,7 @@ const SUITES = [
   ['the history window keep rule, shared with the Flutter app (unit)', 'unit-historywindow.mjs', []],
   ['theme choice (unit)', 'unit-theme.mjs', []],
   ['what\'s new, the same in both apps (unit)', 'unit-whatsnew.mjs', []],
+  ['morning checklist, expiry by month, price alerts, staff (unit)', 'unit-morning.mjs', []],
   ['report summary sentences (unit)', 'unit-report-summary.mjs', []],
   ['receipts straight to the thermal printer, cash drawer kick (unit)', 'unit-escpos.mjs', []],
   ['theme contrast', 'contrast-test.mjs', []],
