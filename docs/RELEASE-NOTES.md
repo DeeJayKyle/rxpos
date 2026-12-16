@@ -1,5 +1,23 @@
 # RxPOS release notes
 
+## RxPOS 1.45.0 · December 2026 (no sale outside a shift; a morning checklist; staff and weekly reports; update repair)
+
+- Shifts: a sale is never made outside a shift. Pressing Charge without an open shift asks to start one (with the cash
+  float), and the till shows a "Start shift" notice. A shift is never closed by itself: signing out asks to close it
+  and count the cash, to hold it and continue at the next sign-in, or to stay signed in. When a pharmacy turns the
+  Shifts feature off, sales are not blocked.
+- Morning checklist on the dashboard: medicines you keep that are out of stock, fridge and room temperatures not
+  logged today, and yesterday not closed.
+- Medicines → Expiry: the next 12 months at cost, month by month; a month opens the expiry calendar there.
+- Add Stock: when a supplier's cost goes up 5% or more since the last delivery, the line shows the rise and the review
+  before receiving asks whether to raise the retail price.
+- Reports → By staff: sales, discounts, refunds and edits per person, flagging rates twice the pharmacy's own.
+- Weekly summary: a WhatsApp button sends the week's figures as a message.
+- This device → Updates: the version that really runs and its build date, whether it is the installed or a downloaded
+  copy, and a Repair updates button. The owner console lists tills running an old version.
+- Settings search finds more settings, in any word order. A High contrast switch under This device.
+- One header pattern: a stock count's downloads (count sheet and CSV) sit under the Export menu, like every list.
+
 ## RxPOS 1.44.2 · December 2026 (Windows: the installed version runs; a cleaner sign-in; bigger pay buttons; quicker motion)
 
 - Windows: after installing a newer RxPOS over an older downloaded update, the app said "You have the latest

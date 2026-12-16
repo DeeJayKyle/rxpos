@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { ClipboardCheck, Plus, Minus, ArrowLeft, Check, EyeOff, Eye, ScanLine, Trash2, PackagePlus, Download, CheckCircle2, AlertTriangle, Play, Ban } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, now, today, put, del, move, addBatch, audit, downloadFile, toCSV, daysUntil } from '../store.tsx';
-import { Modal, Tabs, Empty, PdfButton } from '../ui.tsx';
+import { Modal, Tabs, Empty, PdfButton, ExportMenu } from '../ui.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { CameraButton, CameraScanner } from '../camscan.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded } from '../medgroups.tsx';
@@ -318,8 +318,11 @@ function CountSheet({ count, onBack }: any) {
         </div>
         <div className="row gap">
           {count.blind && !readOnly && can('stock.adjust') && <button className="btn ghost" onClick={() => setReveal((r) => !r)}>{reveal ? <><EyeOff size={16} />Hide system qty</> : <><Eye size={16} />Show system qty</>}</button>}
-          <PdfButton data={sheetData} title={count.name} subtitle={`${count.scopeLabel} · ${all.length} items`} label="Count sheet" />
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>
+          {/* one header pattern (1.45): downloads sit under the one Export menu, like Sales and every list */}
+          <ExportMenu>
+            <PdfButton data={sheetData} title={count.name} subtitle={`${count.scopeLabel} · ${all.length} items`} label="Count sheet" />
+            <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>
+          </ExportMenu>
           {!readOnly && <button className="btn ghost" onClick={cancel}><Ban size={16} />Cancel</button>}
           {!readOnly && <button className="btn primary" disabled={!items.length} onClick={() => setReview(true)}><CheckCircle2 size={16} />Review &amp; post</button>}
         </div>
