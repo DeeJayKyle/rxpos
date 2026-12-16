@@ -1,6 +1,25 @@
 # RxPOS release notes
 
-## RxPOS 1.44.0 · December 2026, test build (the best of RxPos Pro, rebuilt in RxPOS)
+## RxPOS 1.44.0 · December 2026 (the best of RxPos Pro, rebuilt in RxPOS, and a page-by-page walk-through)
+
+**The walk-through** (docs/WALKTHROUGH-1.44.md): every page checked on a PC and a phone, fixed and made more compact.
+
+- **Fewer menu entries, related pages as tabs:** Add Stock (Purchase History, Returns), Expiry & Checks (Stock Count,
+  Controlled Drugs, Weather & Storage), Shelves & Labels, Customers (Insurers, Loyalty), Cash & Banks, Debts & Loans,
+  Payroll under Expenses, Kits and Import under Medicines, Audit Log under Reports, Users under Settings. Every page
+  keeps its address, Ctrl K finds it, and each person still sees only what their role allows.
+- **Quieter headers:** Columns, CSV, PDF and Export are icon buttons with a tooltip on every list; a page's "?" sits
+  beside its title; Debtors and Creditors show their total under the title.
+- **More on a phone:** record cards three fields a line, 44 px buttons and tighter rows in the Pro style, tab rows
+  that wrap stay neat, the till tour waits low on the screen, the page name gets the top bar.
+- **Fixes:** Chat's message box no longer under the Dock on a PC; Add Stock's start card on a phone; Payroll's
+  header on a phone; row buttons on touchscreen PCs no longer squeeze the columns.
+- **Tidier pages:** Shifts shows today, yesterday and closed days, older open days behind one line; the weather card
+  is one line when offline; an empty second table is one line; Add Stock shows its two scan buttons once;
+  POS – Wholesale is the till's Retail / Wholesale switch (F3), not a second menu entry.
+- **For developers:** the menu's shared entries in src/hubs.ts, shared sizes as design tokens, and every page
+  photographed on each pull request (Page screenshots workflow).
+
 
 RxPos Pro is retired; what the owner chose from it (34 rounds of yes/no) is rebuilt here. Nothing about stock, money or
 the cloud changed: every addition reads the records RxPOS already keeps, and anything that saves needs a person.

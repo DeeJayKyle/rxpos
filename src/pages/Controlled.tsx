@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from 'react';
-import { ShieldAlert, Search } from 'lucide-react';
+import { ShieldAlert, Search, Download } from 'lucide-react';
 import { useStore, MAIN_BRANCH, downloadFile, toCSV } from '../store.tsx';
 import { Tabs, Empty, PdfButton, SearchBox } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
@@ -42,7 +42,7 @@ function Register() {
         <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Controlled medicine">{list.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         <span className="muted small">{branch?.name} · balance now <strong>{p?.stock ?? 0}</strong></span>
         <span className="grow" />
-        <button className="btn ghost" onClick={csv}>CSV</button>
+        <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={csv}><Download size={16} /><span className="tool-label">CSV</span></button>
       </div>
       {/* the shared table (2026-11-26): every movement, 100 at a time as it scrolls; the PDF has all of them */}
       <DataTable id="controlled-register" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={false} empty="No movements of this medicine at this branch yet"

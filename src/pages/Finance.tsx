@@ -139,8 +139,8 @@ function BalancesPage({ title, kind, parties, balanceOf, note }: any) {
   const history = db.payments.filter((p: any) => p.kind === kind);
   return (
     <div className="page">
-      <div className="page-head"><h1>{title}</h1><span className="muted">Total {fmt(rows.reduce((a: any, r: any) => a + r.bal, 0))}</span></div>
-      <p className="muted">{note}</p>
+      {/* recommendation 10 (1.44 walk-through): the total in the line under the title, as on the other money pages */}
+      <div className="page-head"><div><h1>{title}</h1><div className="sub">Total <strong>{fmt(rows.reduce((a: any, r: any) => a + r.bal, 0))}</strong> · {note}</div></div></div>
       <div className="card table-wrap">
         <DataTable id={'balances-' + kind} wrapClass="dt-inner" rows={rows} sort={['bal', -1]} csv={kind === 'customer' ? 'debtors' : 'creditors'}
           empty={kind === 'customer' ? 'Nobody owes the pharmacy money. Sales on credit show here until they are paid.' : 'The pharmacy owes no supplier. Deliveries on credit show here until they are paid.'} columns={[

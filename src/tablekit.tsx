@@ -91,7 +91,7 @@ export function useColumns(key: any, defs: any, legacyHidden?: any) {
   const changed = !!(saved.order?.length || saved.hidden?.length || Object.keys(widths).length);
   const button = (
     <span className="col-chooser-wrap" ref={wrap}>
-      <button type="button" className="btn ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Choose, order and size the columns shown on this device (or drag a heading, and its right edge)"><Columns3 size={16} />Columns</button>
+      <button type="button" className="btn ghost tool-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Choose, order and size the columns shown on this device (or drag a heading, and its right edge)"><Columns3 size={16} /><span className="tool-label">Columns</span></button>
       {open && (
         <div className="col-chooser" role="group" aria-label="Columns shown">
           {fixed.map((id: any) => <label key={id} className="field check"><input type="checkbox" checked disabled /><span>{label(id)}</span></label>)}

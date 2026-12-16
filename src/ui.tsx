@@ -249,7 +249,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} hint={`Search (${showKey(keyOf('list:search'))})`} />
           {card && <ViewSwitch value={shownView} onChange={setView} board={!!board} />}
           {shownView === 'table' && colsK.button}
-          <ExportMenu><button className="btn ghost" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} />CSV</button></ExportMenu>
+          <ExportMenu><button className="btn ghost tool-btn" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
           {!readOnly && <button className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
         </div>
       </div>
@@ -567,7 +567,7 @@ export function AreaChart({ data, fmt, height = 170, empty = 'No sales in this p
 }
 
 /** "PDF" button: exports what is on screen inside `target` (a ref), or the rows given in `data` */
-export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', className = 'btn ghost' }: any) {
+export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', className = 'btn ghost tool-btn' }: any) {
   const { db } = useStore();
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -576,7 +576,7 @@ export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', 
     catch (e: any) { toast(e.message || 'The PDF could not be made', 'error'); }
     finally { setBusy(false); }
   };
-  return <button type="button" className={className} onClick={go} disabled={busy} title="Download as PDF">{busy ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}{label}</button>;
+  return <button type="button" className={className} onClick={go} disabled={busy} title="Download as PDF">{busy ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}<span className="tool-label">{label}</span></button>;
 }
 
 /** Download a receipt / proforma as a PDF */
@@ -613,7 +613,7 @@ export function ExportMenu({ children, label = 'Export' }: any) {
   }, [open]);
   return (
     <div className="export-menu" ref={box}>
-      <button type="button" className="btn ghost export-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} />{label}<ChevronDown size={14} aria-hidden="true" /></button>
+      <button type="button" className="btn ghost export-btn tool-btn" title="Export: CSV, PDF and more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} /><span className="tool-label">{label}</span><ChevronDown size={14} aria-hidden="true" /></button>
       <div className="export-drop" role="menu" hidden={!open} onClick={() => setOpen(false)}>{children}</div>
     </div>
   );

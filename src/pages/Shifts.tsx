@@ -340,12 +340,17 @@ function DayClose() {
     });
     toast(`${c.day} is open again`);
   };
+  // recommendation 4 (1.44 walk-through): today, yesterday and any closed or reopened day show; older days still open
+  // fold into one line until asked for (each is still closed on its own, after its own check)
+  const [allDays, setAllDays] = useState(false);
+  const older = days.slice(2).filter((day) => !closes.get(day));
+  const shown = allDays ? days : days.filter((day) => !older.includes(day));
   return (
     <div className="card day-close" aria-label="Close the day">
       <h3><Lock size={17} />Close the day</h3>
       <small className="muted">A closed day's sales, expenses, payments and stock can't be changed any more. Refunds and anything recorded late are shown in "Sales to check".</small>
       <table className="compact"><tbody>
-        {days.map((day) => {
+        {shown.map((day) => {
           const c = closes.get(day), shut = c && !c.open;
           return (
             <tr key={day} className={shut ? 'closed-day' : ''}>
@@ -359,6 +364,7 @@ function DayClose() {
             </tr>
           );
         })}
+        {older.length > 0 && <tr className="older-days"><td colSpan={4}><button type="button" className="btn sm ghost" aria-expanded={allDays} onClick={() => setAllDays((x) => !x)}>{allDays ? 'Show fewer days' : `${older.length} earlier day${older.length === 1 ? '' : 's'} not closed: show`}</button></td></tr>}
       </tbody></table>
     </div>
   );

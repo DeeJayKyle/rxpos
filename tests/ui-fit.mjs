@@ -120,7 +120,7 @@ const everyday = await menuLinks();
 const allBtn = await P.evaluate(() => { const b = document.querySelector('.sidebar .nav-all'); if (!b || b.getAttribute('aria-expanded') !== 'false') return ''; const t = b.textContent; b.click(); return t; });
 check('the admin\'s menu starts short, with All pages at its foot', everyday.length >= 10 && everyday.length < 30 && /All pages \(\d+ more\)/.test(allBtn), everyday.length + ' ' + allBtn);
 // 1.44: pages that share a menu entry (HUBS in src/App.tsx) are tabs of that entry's page: they are checked too
-const hubPages = [...fs.readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8').match(/export const HUBS[\s\S]*?\n\];/)[0].matchAll(/'(\/[a-z/-]+)'/g)].map((m) => m[1]);
+const hubPages = (await import('../src/hubs.ts')).HUBS.flatMap((h) => h[2]);
 const menuRoutes = await menuLinks();
 check('the menu lists the admin\'s pages (shared entries folded)', menuRoutes.length >= 20, menuRoutes.length);
 const routes = [...new Set([...menuRoutes, ...hubPages])];

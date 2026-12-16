@@ -313,10 +313,10 @@
     :root[data-ui=pro] .shell .topbar button[aria-label=Theme] { display: none; }
     /* finger-sized buttons and rows */
     /* 1.44 walk-through (more on the screen): 44 px, the app's tap-target standard (v100), and 8 px cell padding */
-    :root[data-ui=pro] .shell :is(.btn, button.icon-btn, .seg button, input:not([type=checkbox]):not([type=radio]):not([type=range]), select) { min-height: 44px; }
-    :root[data-ui=pro] .shell table:not(.lines):not(.keys) td { padding-top: 8px !important; padding-bottom: 8px !important; }
+    :root[data-ui=pro] .shell :is(.btn, button.icon-btn, .seg button, input:not([type=checkbox]):not([type=radio]):not([type=range]), select) { min-height: var(--tap-h); }
+    :root[data-ui=pro] .shell table:not(.lines):not(.keys) td { padding-top: var(--cell-py-phone) !important; padding-bottom: var(--cell-py-phone) !important; }
     /* a tab strip or chip row that wraps onto two lines is a rounded box, not a tall pill */
-    :root[data-ui=pro][data-surface] .shell :is(.page > .tabs, .card > .tabs, .filter-chips) { border-radius: 16px !important; }
+    :root[data-ui=pro][data-surface] .shell :is(.page > .tabs, .card > .tabs, .filter-chips) { border-radius: var(--strip-radius) !important; }
     /* the bottom bar on frosted glass; the open page's icon filled, with a dot under it */
     :root[data-ui=pro] .bottom-nav { background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(18px) saturate(1.7) !important; backdrop-filter: blur(18px) saturate(1.7) !important; border-top: 1px solid var(--pro-glass-edge) !important; }
     :root[data-ui=pro] .bottom-nav a.active:not(.fab) { color: var(--text) !important; position: relative; }

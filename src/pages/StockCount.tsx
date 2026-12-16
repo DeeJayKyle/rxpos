@@ -319,7 +319,7 @@ function CountSheet({ count, onBack }: any) {
         <div className="row gap">
           {count.blind && !readOnly && can('stock.adjust') && <button className="btn ghost" onClick={() => setReveal((r) => !r)}>{reveal ? <><EyeOff size={16} />Hide system qty</> : <><Eye size={16} />Show system qty</>}</button>}
           <PdfButton data={sheetData} title={count.name} subtitle={`${count.scopeLabel} · ${all.length} items`} label="Count sheet" />
-          <button className="btn ghost" onClick={exportCsv}><Download size={16} />CSV</button>
+          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>
           {!readOnly && <button className="btn ghost" onClick={cancel}><Ban size={16} />Cancel</button>}
           {!readOnly && <button className="btn primary" disabled={!items.length} onClick={() => setReview(true)}><CheckCircle2 size={16} />Review &amp; post</button>}
         </div>

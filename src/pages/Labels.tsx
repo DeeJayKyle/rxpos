@@ -71,7 +71,7 @@ export default function Labels() {
               {!items.length && <Empty colSpan={4}>Search above to add medicines</Empty>}
             </tbody>
           </table>
-          <div className="row gap mt-3">
+          <div className="row gap wrap mt-3 label-opts">
             {[['price', 'Show price'], ['expiry', 'Show expiry'], ['pharmacy', 'Show pharmacy name']].map(([k, l]) => (
               <label key={k} className="field check"><input type="checkbox" checked={show[k]} onChange={(e) => setShow({ ...show, [k]: e.target.checked })} /><span>{l}</span></label>
             ))}

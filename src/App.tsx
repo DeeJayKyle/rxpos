@@ -193,26 +193,8 @@ const NAV = [
 
 MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.items.map(([to, label, , , , , perm, feat]: any) => [to, label, perm, feat]) })));
 
-/** Pages that share one menu entry and show as tabs on one page: [menu name, icon, pages]. The entry opens the first
- *  page this person may use; the tabs show only the pages they may use. */
-export const HUBS: any[] = [
-  ['Prescriptions', ClipboardPlus, ['/prescriptions', '/scan']],
-  ['Drug Information', BookMarked, ['/drug-info', '/quiz']],
-  ['Medicines', Pill, ['/inventory', '/medicines', '/quick-edit', '/stock-card', '/formulations', '/kits', '/import']],
-  // 1.44 walk-through (the owner's request, 16 Dec 2026): fewer menu entries, related pages as tabs on one page
-  ['Add Stock', PackagePlus, ['/add-stock', '/purchases', '/returns']],
-  ['Expiry & Checks', CalendarClock, ['/expiry', '/stock-count', '/controlled', '/storage']],
-  ['Shelves & Labels', Archive, ['/shelves', '/labels']],
-  ['Branches', Building2, ['/branches', '/transfers']],
-  ['Customers', Users, ['/customers', '/insurers', '/loyalty']],
-  ['Messages', MessagesSquare, ['/chat', '/messages', '/reminders']],
-  ['Notes & Calendar', NotebookPen, ['/notes', '/calendar']],
-  ['Expenses', Wallet, ['/expenses', '/expense-categories', '/payroll']],
-  ['Cash & Banks', Landmark, ['/cash-book', '/banks', '/bank-tx']],
-  ['Debts & Loans', HandCoins, ['/debtors', '/creditors', '/loans']],
-  ['Reports', BarChart3, ['/reports', '/sales', '/weekly', '/audit']],
-  ['Settings', SettingsIcon, ['/settings', '/users']],
-];
+import { HUBS } from './hubs.ts';
+export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
 const ACCOUNT_ONLY = ['/device'];
@@ -224,6 +206,9 @@ export function menuOf(groups: any, can: any) {
     const items = [];
     for (const it of g.items) {
       if (ACCOUNT_ONLY.includes(it[0]) && !can('settings.manage')) continue;
+      // recommendation 7 (1.44 walk-through): the till has its own Retail / Wholesale switch (and F3), so Wholesale is
+      // not a second menu entry for someone who also has the till
+      if (it[0] === '/pos/wholesale' && g.items.some(([t]: any) => t === '/pos')) continue;
       const hub = hubOf(it[0]);
       if (!hub) { items.push(it); continue; }
       const mine = hub[2].filter((to: any) => g.items.some(([t]: any) => t === to));

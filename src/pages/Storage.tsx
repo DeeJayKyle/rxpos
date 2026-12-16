@@ -21,7 +21,7 @@ export function WeatherCard({ compact }: any) {
   // on the dashboard a card with nothing to show is left out instead of waiting there
   if (compact && !cur && err) return null;
   return (
-    <div className={'card weather' + (compact ? ' compact' : '')}>
+    <div className={'card weather' + (compact ? ' compact' : '') + (!cur && err ? ' offline' : '')}>
       <div className="row between">
         <h3><MapPin size={16} />{place?.name || 'Finding your location…'}{place?.source === 'gps' && <small className="muted"> · GPS</small>}</h3>
         {!compact && <button className="icon-btn" title="Refresh" onClick={load}><RefreshCw size={16} /></button>}
