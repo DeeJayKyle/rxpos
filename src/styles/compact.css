@@ -123,6 +123,11 @@ td small, td .small { font-size: 13px; }
   tbody tr td.actions .row-more { opacity: .55; }
   tbody tr:hover td.actions .row-more { opacity: 1; }
 }
+/* 1.44 walk-through: touchscreen tills (no mouse) show the extra row actions as icons too, so they don't squeeze the
+   other columns (words stay for screen readers and in the tooltip) */
+@media (min-width: 900px) and (hover: none) {
+  tbody tr td.actions > .btn:not(:first-child):has(svg), tbody tr td.actions .row-acts > .btn:not(:first-child):has(svg) { font-size: 0; gap: 0; padding: 4px 9px; }
+}
 /* the menu's bottom card is gone: the account box sits at the bottom */
 .sidebar .user-box { margin-top: auto; }
 

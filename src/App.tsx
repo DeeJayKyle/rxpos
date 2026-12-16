@@ -198,13 +198,20 @@ MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.ite
 export const HUBS: any[] = [
   ['Prescriptions', ClipboardPlus, ['/prescriptions', '/scan']],
   ['Drug Information', BookMarked, ['/drug-info', '/quiz']],
-  ['Medicines', Pill, ['/inventory', '/medicines', '/quick-edit', '/stock-card', '/formulations']],
+  ['Medicines', Pill, ['/inventory', '/medicines', '/quick-edit', '/stock-card', '/formulations', '/kits', '/import']],
+  // 1.44 walk-through (the owner's request, 16 Dec 2026): fewer menu entries, related pages as tabs on one page
+  ['Add Stock', PackagePlus, ['/add-stock', '/purchases', '/returns']],
+  ['Expiry & Checks', CalendarClock, ['/expiry', '/stock-count', '/controlled', '/storage']],
+  ['Shelves & Labels', Archive, ['/shelves', '/labels']],
   ['Branches', Building2, ['/branches', '/transfers']],
+  ['Customers', Users, ['/customers', '/insurers', '/loyalty']],
   ['Messages', MessagesSquare, ['/chat', '/messages', '/reminders']],
   ['Notes & Calendar', NotebookPen, ['/notes', '/calendar']],
-  ['Expenses', Wallet, ['/expenses', '/expense-categories']],
-  ['Banks', Landmark, ['/banks', '/bank-tx']],
-  ['Reports', BarChart3, ['/reports', '/sales', '/weekly']],
+  ['Expenses', Wallet, ['/expenses', '/expense-categories', '/payroll']],
+  ['Cash & Banks', Landmark, ['/cash-book', '/banks', '/bank-tx']],
+  ['Debts & Loans', HandCoins, ['/debtors', '/creditors', '/loans']],
+  ['Reports', BarChart3, ['/reports', '/sales', '/weekly', '/audit']],
+  ['Settings', SettingsIcon, ['/settings', '/users']],
 ];
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
@@ -941,8 +948,8 @@ function Shell() {
           return behaviour.tiling ? <div className="work-tiles">{content}<TilePane groups={groups} here={here} tile={behaviour.tile} /></div> : content;
         })()}
       </div>
-      {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till until the mouse reaches the bottom edge */}
-      <nav className={'bottom-nav' + (here.startsWith('/pos') ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
+      {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till and in Chat (its message box is at the bottom) until the mouse reaches the bottom edge */}
+      <nav className={'bottom-nav' + (here.startsWith('/pos') || here === '/chat' ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
         {/* the pages this role may open (src/landing.ts) */}
         {tabs.left.map(([to, label]: any) => <NavLink key={to} to={to} end={to === '/'} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}
         {tabs.sell && <NavLink to="/pos" className="fab" onClick={() => markNav('tab')}><span className="fab-icon"><ShoppingCart size={22} /></span><span>Sell</span></NavLink>}

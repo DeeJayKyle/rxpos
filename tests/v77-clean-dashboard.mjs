@@ -124,7 +124,8 @@ check('…and the other groups fold (one open at a time)', await p.evaluate(() =
 check('six headings: Sell, Stock, People, Money, Reports, Settings', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join() === 'Sell,Stock,People,Money,Reports,Settings'), await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join()));
 // 1.42 (item 6): Kits and Shelves are not everyday pages for an administrator: All pages shows them
 await p.evaluate(() => document.querySelector('.sidebar .nav-all[aria-expanded="false"]')?.click()); await wait(300);
-check('Kits and Shelves sit under Stock; Medicines is one entry', await p.evaluate(() => { const g = [...document.querySelectorAll('.nav-group')].find((x) => /^Stock/.test(x.querySelector('.nav-title')?.textContent.trim() || '')); const names = [...g.querySelectorAll('a .grow')].map((x) => x.textContent); return names.includes('Kits') && names.includes('Shelves') && names.includes('Medicines') && !names.includes('Quick Edit'); }));
+// 1.44 walk-through: Kits is a tab of Medicines, Shelves shares an entry with Barcode Labels
+check('Shelves & Labels sit under Stock; Medicines is one entry (Kits a tab of it)', await p.evaluate(() => { const g = [...document.querySelectorAll('.nav-group')].find((x) => /^Stock/.test(x.querySelector('.nav-title')?.textContent.trim() || '')); const names = [...g.querySelectorAll('a .grow')].map((x) => x.textContent); return names.includes('Shelves & Labels') && names.includes('Medicines') && !names.includes('Kits') && !names.includes('Quick Edit'); }));
 await p.evaluate(() => { location.hash = '#/customers'; }); await wait(900);
 await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('g'); await p.keyboard.press('g'); await wait(500);
 await p.evaluate(() => { location.hash = '#/'; }); await wait(900);

@@ -93,7 +93,7 @@ export default function Payroll() {
 
       {tab === 'staff' && (
         <div className="card table-wrap">
-          <div className="row between pad"><span className="muted">The people paid by the pharmacy (they need not use the app).</span>
+          <div className="row between pad wrap gap"><span className="muted">The people paid by the pharmacy (they need not use the app).</span>
             <span className="row gap"><button className="btn ghost" onClick={() => downloadFile('staff.csv', toCSV(staff.map(({ updatedAt, ...e }) => e)), 'text/csv')}><Download size={16} />CSV</button>
               <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', jobTitle: '', basicSalary: 0, allowances: 0, overtimeRate: 0, paye: true, nssf: true, active: true, paymentMethod: 'Cash' })}><UserPlus size={16} />Add staff member</button></span></div>
           <DataTable id="staff" wrapClass="dt-inner" rows={staff} csv={false} empty="No staff yet. Add the people the pharmacy pays."
@@ -128,7 +128,7 @@ export default function Payroll() {
 
       {tab === 'advances' && (
         <div className="card table-wrap">
-          <div className="row between pad"><span className="muted">An advance is paid now (an expense) and taken back from the next payroll.</span>
+          <div className="row between pad wrap gap"><span className="muted">An advance is paid now (an expense) and taken back from the next payroll.</span>
             <button className="btn primary" disabled={!active.length} onClick={() => setForm({ kind: 'advance' })}><HandCoins size={16} />Give an advance</button></div>
           <DataTable id="salary-advances" wrapClass="dt-inner" rows={advances} sort={['date', -1]} csv="salary-advances" empty="No advances" columns={[
             { id: 'date', label: 'Date', key: 'date' },

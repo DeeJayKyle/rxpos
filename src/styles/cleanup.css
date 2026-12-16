@@ -4,6 +4,8 @@
   .page-help { position: relative; display: inline-flex; align-self: flex-start; }
   .help-q { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
   .help-q:hover, .help-q[aria-expanded='true'] { color: var(--primary-text); border-color: var(--primary); }
+  .page-help-spot { display: contents; }
+  .page-head h1 .page-help { margin-left: 10px; vertical-align: middle; font-size: 14px; font-weight: 400; letter-spacing: normal; line-height: 1.4; text-transform: none; }
   .page-help .page-tip { position: absolute; z-index: 40; top: 34px; left: 0; width: min(380px, 86vw); box-shadow: var(--shadow-lg, 0 18px 40px -18px rgba(0, 0, 0, .35)); background: var(--surface); border: 1px solid var(--border); }
 }
 

@@ -309,9 +309,14 @@
     :root[data-ui=pro] .shell .topbar .search-trigger { min-width: 0 !important; width: 40px; padding: 0; justify-content: center; border: 0; background: none; }
     :root[data-ui=pro] .shell .topbar .search-trigger :is(span, kbd) { display: none; }
     :root[data-ui=pro] .shell .topbar .crumbs { display: none !important; }
+    /* 1.44 walk-through: on a phone the page's name gets the room; the look is still in This device → Screen */
+    :root[data-ui=pro] .shell .topbar button[aria-label=Theme] { display: none; }
     /* finger-sized buttons and rows */
-    :root[data-ui=pro] .shell :is(.btn, button.icon-btn, .seg button, input:not([type=checkbox]):not([type=radio]):not([type=range]), select) { min-height: 48px; }
-    :root[data-ui=pro] .shell table:not(.lines):not(.keys) td { padding-top: 12px !important; padding-bottom: 12px !important; }
+    /* 1.44 walk-through (more on the screen): 44 px, the app's tap-target standard (v100), and 8 px cell padding */
+    :root[data-ui=pro] .shell :is(.btn, button.icon-btn, .seg button, input:not([type=checkbox]):not([type=radio]):not([type=range]), select) { min-height: 44px; }
+    :root[data-ui=pro] .shell table:not(.lines):not(.keys) td { padding-top: 8px !important; padding-bottom: 8px !important; }
+    /* a tab strip or chip row that wraps onto two lines is a rounded box, not a tall pill */
+    :root[data-ui=pro][data-surface] .shell :is(.page > .tabs, .card > .tabs, .filter-chips) { border-radius: 16px !important; }
     /* the bottom bar on frosted glass; the open page's icon filled, with a dot under it */
     :root[data-ui=pro] .bottom-nav { background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(18px) saturate(1.7) !important; backdrop-filter: blur(18px) saturate(1.7) !important; border-top: 1px solid var(--pro-glass-edge) !important; }
     :root[data-ui=pro] .bottom-nav a.active:not(.fab) { color: var(--text) !important; position: relative; }

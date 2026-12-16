@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, useId, startTransition } from 'react';
 import { useLocation } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { X, Search, Download, Plus, Pencil, Trash2, Inbox, Lightbulb, FileDown, Loader2, Copy, CheckSquare, Ellipsis, ChevronLeft, HelpCircle, ChevronDown } from 'lucide-react';
 import { ViewSwitch, BoardView, GalleryView, savedView, saveView } from './components/DataViews.tsx';
 import { pagePdf, receiptPdf } from './pdf.ts';
@@ -622,7 +623,11 @@ export function ExportMenu({ children, label = 'Export' }: any) {
  *  and opens the tip under it until it is closed */
 export function PageTip({ id, title, children }: any) {
   const [open, setOpen] = useState(false);
-  return (
+  // 1.44 walk-through: the "?" sits beside the page's title instead of taking a line of its own (where the page has one)
+  const spot = useRef<any>(null);
+  const [beside, setBeside] = useState<any>(null);
+  useEffect(() => { setBeside(spot.current?.closest('.page')?.querySelector(':scope > .page-head h1') || null); }, []);
+  const tip = (
     <span className="page-help" data-tip={id}>
       <button type="button" className="help-q" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Help: ${title}`} title={`Help: ${title}`}><HelpCircle size={16} /></button>
       {open && (
@@ -634,6 +639,7 @@ export function PageTip({ id, title, children }: any) {
       )}
     </span>
   );
+  return beside ? createPortal(tip, beside) : <span ref={spot} className="page-help-spot">{tip}</span>;
 }
 
 /** What kind of payment a method name is (for its colour): cash, momo, card, credit or '' (other) */
