@@ -743,7 +743,7 @@ export function AddStock() {
                     <td key="cost" data-label="Unit cost">{/* worked out from the line total (total ÷ quantity): not typed */}
                       <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{unitCost(l) > 0 ? fmt(unitCost(l)) : '—'}</output>
                       {Number(l.recvSize) > 1 && <small className="price-hint muted">per {String(l.recvPack || 'pack').toLowerCase()}</small>}
-                      {p && costUp(cost, Number(p.cost) || 0) > 0 && <small className="price-hint text-warn cost-up" title={`Last time ${fmt(p.cost)} a unit`}>↑ {costUp(cost, Number(p.cost) || 0)}% since last time</small>}
+                      {p && costUp(cost, Number(p.cost) || 0) > 0 && <small className="cost-up text-warn" title={`Last time ${fmt(p.cost)} a unit`}>↑ {costUp(cost, Number(p.cost) || 0)}% since last time</small>}
                       {(() => { const best = (prices.get(l.productId) || []).find((o: any) => o.supplierId !== form.supplierId); return best && cost > 0 && best.cost < cost ? <small className="price-hint text-warn" title={`Last bought from ${best.supplierName} on ${best.date}`}>{best.supplierName}: {fmt(best.cost)}</small> : null; })()}
                     </td>
                     ),
