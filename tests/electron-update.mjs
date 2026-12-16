@@ -85,6 +85,22 @@ try {
   check('…and is rolled back to the last good build automatically', (await mark(p)) === 'UPDATED-MARKER', await mark(p));
   const again = await p.evaluate(() => window.rxposShell.check());
   check('the broken build is not downloaded again', again.status === 'current', JSON.stringify(again));
+  b.disconnect(); stop(el); await wait(2500);
+  // a newer installer over older downloads (1.44.0 on a till that had 1.43.0 and the build before it): the installed
+  // files run, not the older copy kept as a fallback, and the old downloads are removed
+  const web = S + '/home/.config/PharmaPOS/web', inst = JSON.parse(fs.readFileSync(path.join(root, 'dist', 'version.json'))).build;
+  const st = JSON.parse(fs.readFileSync(web + '/state.json'));
+  for (const [n, tag] of [[inst - 50, 'OLD-ACTIVE'], [inst - 60, 'OLD-PREV']]) {
+    fs.cpSync(path.join(root, 'dist'), `${web}/${n}`, { recursive: true });
+    fs.writeFileSync(`${web}/${n}/index.html`, fs.readFileSync(path.join(root, 'dist', 'index.html'), 'utf8').replace('<title>', `<meta name="rxpos-test" content="${tag}" /><title>`));
+  }
+  fs.writeFileSync(web + '/state.json', JSON.stringify({ active: { build: inst - 50, dir: `${web}/${inst - 50}` }, prev: { build: inst - 60, dir: `${web}/${inst - 60}` }, trial: false, bad: st.bad }));
+  el = start(); b = await connect(); p = await page(b); await wait(2500);
+  check('a newer installer over older downloads runs the installed files', (await mark(p)) === 'installed', await mark(p));
+  const left = fs.readdirSync(web).filter((d) => /^\d+$/.test(d));
+  check('…and the older downloads are removed', !left.includes(String(inst - 50)) && !left.includes(String(inst - 60)), left.join(','));
+  const st2 = JSON.parse(fs.readFileSync(web + '/state.json'));
+  check('…and forgotten', !st2.active && !st2.prev, JSON.stringify(st2));
   b.disconnect();
 } catch (e) { console.log('Error:', e.message); fail++; console.log(log.slice(-1500).split('\n').map((l) => 'Error:   ' + l).join('\n')); } // shown by run-all
 stop(el); srv.close();

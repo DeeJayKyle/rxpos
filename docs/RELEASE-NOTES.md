@@ -1,5 +1,12 @@
 # RxPOS release notes
 
+## RxPOS 1.44.2 · December 2026 (Windows: the installed version is the one that runs)
+
+- Windows: after installing a newer RxPOS over an older downloaded update, the app said "You have the latest
+  version" but still showed the older screens, because a fallback copy of an earlier update was looked at before the
+  installed files. A download that is not newer than the installed version is now never used, and such old
+  downloads are removed when the app starts.
+
 ## RxPOS 1.44.0 · December 2026 (the best of RxPos Pro, rebuilt in RxPOS, and a page-by-page walk-through)
 
 **The walk-through** (docs/WALKTHROUGH-1.44.md): every page checked on a PC and a phone, fixed and made more compact.
