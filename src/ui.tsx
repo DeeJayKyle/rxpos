@@ -10,6 +10,7 @@ import { useListControls, useContextMenu } from './listcontrols.tsx';
 import { keyOf, showKey } from './keymap.ts';
 import { deviceSettings, setDevice } from './device.ts';
 import { useSheetDrag } from './sheet.ts';
+import { unsavedGuard } from './screenfit.ts';
 import { ask, toast } from './feedback.tsx';
 import { useFocusTrap } from './focustrap.ts';
 import { useLoadMore, useColumns, ColTh, useTabOrder, BulkBar, useSwipe, useWide, DetailsPane } from './tablekit.tsx';
@@ -38,12 +39,25 @@ export function enterNext(e: any) {
 
 /** A pop-up. size: sm 420 · md 640 · lg 960 px (UI batch 3, D9; `wide` is lg). On phones it rises as a sheet with its
  *  main button fixed at the bottom (D8); it opens with the cursor in its first field (D7). */
-export function Modal({ title, onClose, children, wide, size }: any) {
+export function Modal({ title, onClose, children, wide, size, keepUnsaved }: any) {
   // focus kept inside, Escape closes only the top dialog, focus goes back on close (src/focustrap.ts)
   const ref = useRef<any>(null);
   const titleId = useId();
-  useFocusTrap(ref, onClose);
-  useSheetDrag(ref, onClose); // 1.18.0: with sheets on, drag it down to close
+  // 1.46: a form's typed changes are not lost by a stray Escape, ×, tap outside or drag down: "Leave without saving?"
+  // (only labelled form fields count; search and scan boxes don't; Save closes it the usual way, without asking)
+  const dirty = useRef(false);
+  const asking = useRef(false);
+  const markDirty = (e: any) => { const t = e.target; if (t?.matches?.('input, select, textarea') && t.closest('.field, form') && !t.matches('[type=search], .search, [role=combobox], [data-enter], [data-no-unsaved]')) dirty.current = true; };
+  const tryClose = async () => {
+    if (!dirty.current || keepUnsaved === false || !onClose || !unsavedGuard()) { onClose?.(); return; }
+    if (asking.current) return;
+    asking.current = true;
+    const leave = await ask({ title: 'Leave without saving?', message: 'What you typed here is not saved yet.', confirmText: 'Leave without saving', cancelText: 'Keep editing', danger: true });
+    asking.current = false;
+    if (leave) onClose();
+  };
+  useFocusTrap(ref, tryClose);
+  useSheetDrag(ref, tryClose); // 1.18.0: with sheets on, drag it down to close
   // D7: the cursor in the first field, not on the close button (an autoFocus field keeps it)
   useEffect(() => {
     const t = setTimeout(() => {
@@ -56,12 +70,12 @@ export function Modal({ title, onClose, children, wide, size }: any) {
   }, []);
   const sz = size || (wide ? 'lg' : 'md');
   return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} tabIndex={-1} className={'modal size-' + sz + (sz === 'lg' ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={enterNext}>
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && tryClose()}>
+      <div ref={ref} tabIndex={-1} className={'modal size-' + sz + (sz === 'lg' ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={enterNext} onInput={markDirty} onChange={markDirty}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="modal-head">
           <h3 id={titleId}>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn" onClick={tryClose} aria-label="Close"><X size={18} /></button>
         </div>
         {children}
       </div>
@@ -181,6 +195,9 @@ export function Empty({ children = 'Nothing here yet', colSpan, action, icon: Ic
  * together; the columns shown chosen per device; the search kept while the app is open. `bulk(rows)` adds page actions
  * for the ticked rows ([{ label, run }]); `rowMenu(r)` adds items to a row's menu.
  */
+/** Lists whose single-row delete is "Deleted · Undo" instead of a question (1.46); everything else still asks */
+const UNDO_TABLES = new Set(['formulations', 'expenseCategories']);
+
 export function CrudPage({ title, subtitle, singular, table, fields, columns, blank = {}, extraActions, rowClass, rows: rowsProp, onSave, headExtra, canDelete = true, filter, readOnly = false, rowLocked, bulk, rowMenu, card, board, swipeActions, sideDetails, emptyText, totals, deleteEffects, modalSize }: any) {
   const { db, upsert, remove, update, user } = useStore();
   // F5: an edit says who made it and when (shown as "Edited by …" when the record opens again)
@@ -191,7 +208,9 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
   const setQ = (v: any) => { setQState(v); try { v ? sessionStorage.setItem(qKey, v) : sessionStorage.removeItem(qKey); } catch { /* storage blocked */ } };
   const [editing, setEditing] = useState<any>(null);
   const searchRef = useRef<any>(null);
-  const all = rowsProp || db[table];
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set()); // 1.46: deleted, Undo still possible
+  const all0 = rowsProp || db[table];
+  const all = useMemo(() => (hidden.size ? all0.filter((r: any) => !hidden.has(r.id)) : all0), [all0, hidden]);
   const ql = q.toLowerCase();
   const rows = useMemo(() => all.filter((r: any) => (!filter || filter(r)) && (!q || JSON.stringify(r).toLowerCase().includes(ql))), [all, filter, q, ql]);
   // the shared table (2026-11-26): click a heading to sort by it (a column with a key, or its own sortBy(row)); kept on
@@ -224,6 +243,19 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
     const rs = list.filter(deletable);
     if (!rs.length) return toast(list.length ? 'These rows can\'t be deleted (a closed day, or not allowed)' : 'Nothing to delete', 'warn');
     const one = rs.length === 1;
+    // 1.46: an everyday list (formulations, expense categories): one row goes at once with
+    // "Deleted · Undo"; it is deleted for good (on every device) only when the 6 s are up. Money, stock and
+    // prescriptions, and several rows at once, still ask first.
+    if (one && UNDO_TABLES.has(table) && !deleteEffects?.(rs)?.filter(Boolean).length) {
+      const r = rs[0];
+      setHidden((h: Set<string>) => new Set(h).add(r.id));
+      lc.clear();
+      toast(`${name} deleted`, 'success', {
+        action: { label: 'Undo', run: () => setHidden((h: Set<string>) => { const n = new Set(h); n.delete(r.id); return n; }) },
+        done: () => { remove(table, r.id); setHidden((h: Set<string>) => { const n = new Set(h); n.delete(r.id); return n; }); },
+      });
+      return;
+    }
     if (!(await ask({ title: one ? `Delete this ${name.toLowerCase()}?` : `Delete ${rs.length} ${title.toLowerCase()}?`, message: `${one ? '' : rs.slice(0, 5).map((r: any) => r.name || r.description || r.number || r.id).join(', ') + (rs.length > 5 ? '…' : '') + '. '}This cannot be undone.`,
       // D10: what goes, in counts, beside the red button
       effects: [`${rs.length} ${one ? name.toLowerCase() : title.toLowerCase()} removed on every device`, ...(deleteEffects?.(rs) || [])], confirmText: 'Delete', danger: true }))) return;

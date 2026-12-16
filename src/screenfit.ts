@@ -23,3 +23,10 @@ export function shortLabel(label: string) {
   const words = (first.length <= 14 ? first : label).split(' ').map((w) => SHORT[w] || w);
   return words.join(' ').length <= 16 ? words.join(' ') : words.slice(0, 2).join(' ');
 }
+
+/** "Leave without saving?" on a pop-up form (1.46). Test robots are not asked (their scripts close forms with Escape),
+ *  unless a test turns it on with rxpos-unsaved-guard=1, the same way as the shift questions (src/shiftstart.ts) */
+export function unsavedGuard() {
+  try { if (sessionStorage.getItem('rxpos-unsaved-guard') === '1' || localStorage.getItem('rxpos-unsaved-guard') === '1') return true; } catch { /* blocked */ }
+  return !(typeof navigator !== 'undefined' && navigator.webdriver);
+}

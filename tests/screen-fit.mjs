@@ -36,6 +36,7 @@ meds.forEach(([name, form, price, cost, qty], i) => {
     recs.push({ t: 'movements', id: 'm' + i, rec: { productId: 'p' + i, qty, type: 'Opening stock', batchId: 'b' + i, branchId: 'main', date: iso(60) } });
   }
 });
+recs.push({ t: 'formulations', id: 'fo-undo', rec: { name: 'Nabirye Undo-Test Gel', description: 'made up for the test' } });
 for (let i = 0; i < 12; i++) {
   const [name, , price, cost] = meds[i % 4];
   const total = price * 2;
@@ -166,6 +167,44 @@ if (!only || only.includes('extras')) {
   }
   await P.evaluate(() => { const k = 'rxpos-device'; const d = JSON.parse(localStorage.getItem(k) || '{}'); delete d.sideTone; localStorage.setItem(k, JSON.stringify(d)); });
   await P.reload({ waitUntil: 'networkidle2' }); await wait(1000);
+  // Leave without saving? A pop-up form with typed changes asks before Escape or × throws them away; untouched, it just closes
+  await P.evaluate(() => sessionStorage.setItem('rxpos-unsaved-guard', '1'));
+  await P.goto(base + '/' + slug + '#/medicines', { waitUntil: 'networkidle2' }); await wait(800);
+  const addMed = () => P.evaluate(() => [...document.querySelectorAll('.page button')].find((x) => /Add medicine/i.test(x.textContent))?.click());
+  await addMed(); await wait(600);
+  await P.keyboard.press('Escape'); await wait(400);
+  check('an untouched form closes with Escape without asking', await P.evaluate(() => !document.querySelector('.modal')));
+  await addMed(); await wait(600);
+  await P.type('.modal input', 'Cetirizine 10mg'); await wait(150);
+  await P.keyboard.press('Escape'); await wait(400);
+  const asked = await P.evaluate(() => document.body.innerText.includes('Leave without saving?') && [...document.querySelectorAll('.modal')].some((m) => m.querySelector('input')?.value === 'Cetirizine 10mg'));
+  check('a form with typed changes asks "Leave without saving?" on Escape', asked);
+  await P.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Keep editing')?.click()); await wait(400);
+  check('…Keep editing keeps the form and what was typed', await P.evaluate(() => document.querySelector('.modal input')?.value === 'Cetirizine 10mg' && !document.body.innerText.includes('Leave without saving?')));
+  await P.evaluate(() => document.querySelector('.modal .modal-head .icon-btn')?.click()); await wait(400);
+  await P.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Leave without saving')?.click()); await wait(400);
+  check('…and × then Leave without saving closes it', await P.evaluate(() => !document.querySelector('.modal')));
+  await P.evaluate(() => sessionStorage.removeItem('rxpos-unsaved-guard'));
+  // Deleted · Undo: a formulation (an everyday list) goes at once, Undo brings it back; deleted for good only when the toast is gone
+  await P.goto(base + '/' + slug + '#/formulations', { waitUntil: 'networkidle2' }); await wait(900);
+  const custRow = () => P.evaluate(() => [...document.querySelectorAll('tbody tr')].some((tr) => tr.textContent.includes('Nabirye Undo-Test')));
+  const delCust = () => P.evaluate(() => {
+    const tr = [...document.querySelectorAll('tbody tr')].find((x) => x.textContent.includes('Nabirye Undo-Test')); if (!tr) return false;
+    const r = tr.getBoundingClientRect(); tr.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 10 })); return true;
+  });
+  const pickDelete = () => P.evaluate(() => { const items = [...document.querySelectorAll('.ctx-menu [role=menuitem]')]; const b = items.find((x) => x.textContent.trim().startsWith('Delete')); b?.click(); return b ? true : items.map((x) => x.textContent.trim()).join('|') || 'no menu'; });
+  const seen = await custRow();
+  await delCust(); await wait(250); const picked = await pickDelete(); await wait(300);
+  const goneNow = !(await custRow()), noQuestion = await P.evaluate(() => !document.querySelector('.modal-bg'));
+  const undoBtn = await P.evaluate(() => [...document.querySelectorAll('.toast-action')].some((b) => b.textContent === 'Undo'));
+  check('deleting a formulation takes it off at once, without a question, with Undo', seen && picked === true && goneNow && noQuestion && undoBtn, JSON.stringify({ seen, picked, goneNow, noQuestion, undoBtn }));
+  await P.evaluate(() => [...document.querySelectorAll('.toast-action')].find((b) => b.textContent === 'Undo')?.click()); await wait(300);
+  check('…Undo brings it back', await custRow());
+  await P.reload({ waitUntil: 'networkidle2' }); await wait(1200);
+  check('…and it is still there after a reload (nothing was deleted)', await custRow());
+  await delCust(); await wait(250); await pickDelete(); await wait(7500);
+  await P.reload({ waitUntil: 'networkidle2' }); await wait(1200);
+  check('…without Undo it is deleted for good once the toast is gone', !(await custRow()));
   // the page's right-click menu offers Open in a new window, and it opens this page in a new tab
   await P.goto(base + '/' + slug + '#/inventory', { waitUntil: 'networkidle2' }); await wait(800);
   await P.evaluate(() => { const m = document.querySelector('main.content'); const r = m.getBoundingClientRect(); m.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width - 40, clientY: r.top + r.height - 40 })); }); await wait(300);

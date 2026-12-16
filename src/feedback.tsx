@@ -13,9 +13,12 @@ const emit = (ev: any) => listener?.(ev);
  *  { action: { label: 'Undo', run } } adds a button (and keeps the toast 6 s);
  *  { sync: true }: a save, done on this device at once: a small dot while it goes to the cloud, a tick when the cloud
  *  has it (UI batch 3, D4) */
-export function toast(message: any, tone = 'success', { action, sync }: Record<string, any> = {}) {
-  emit({ type: 'toast', item: { id: ++seq, message, tone, action, sync } });
+export function toast(message: any, tone = 'success', { action, sync, done }: Record<string, any> = {}) {
+  emit({ type: 'toast', item: { id: ++seq, message, tone, action, sync, done } });
 }
+/** 1.46: { done } runs once when a toast with an action goes without its action being used (timed out, dismissed or
+ *  pushed out by newer toasts): "Deleted · Undo" deletes for good only then */
+const finish = (t: any) => { if (t && !t.acted && !t.finished) { t.finished = true; try { t.done?.(); } catch { /* the caller's own */ } } };
 
 /** D4: the cloud's side of a save: a dot while it is on its way, a tick once the cloud has everything */
 export function SyncMark() {
@@ -66,7 +69,7 @@ function Toast({ t, onClose }: any) {
       onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }}
       onFocus={() => { paused.current = true; }} onBlur={() => { paused.current = false; }}>
       <Icon size={18} /><span>{t.message}{t.sync && <SyncMark />}</span>
-      {t.action && <button type="button" className="btn sm toast-action" onClick={() => { t.action.run(); onClose(); }}>{t.action.label}</button>}
+      {t.action && <button type="button" className="btn sm toast-action" onClick={() => { t.acted = true; t.action.run(); onClose(); }}>{t.action.label}</button>}
       <button className="icon-btn" aria-label="Dismiss" onClick={onClose}><X size={16} /></button>
     </div>
   );
@@ -81,7 +84,7 @@ export function FeedbackHost() {
   useEffect(() => {
     listener = (ev: any) => {
       if (ev.type === 'toast') {
-        setToasts((t: any) => [...t.slice(-3), ev.item]); // each toast dismisses itself (errors/warnings stay; see Toast)
+        setToasts((t: any) => { t.slice(0, -3).forEach(finish); return [...t.slice(-3), ev.item]; }); // each toast dismisses itself (errors/warnings stay; see Toast)
       } else {
         setValue(ev.item?.defaultValue ?? '');
         setDialog(ev.item);
@@ -98,7 +101,7 @@ export function FeedbackHost() {
   return (
     <>
       <div className="toasts">
-        {toasts.map((t: any) => <Toast key={t.id} t={t} onClose={() => setToasts((x: any) => x.filter((y: any) => y.id !== t.id))} />)}
+        {toasts.map((t: any) => <Toast key={t.id} t={t} onClose={() => { finish(t); setToasts((x: any) => x.filter((y: any) => y.id !== t.id)); }} />)}
       </div>
       {dialog && <Dialog key={dialog.id} dialog={dialog} value={value} setValue={setValue} inputRef={inputRef} tooShort={tooShort} close={close} />}
     </>
