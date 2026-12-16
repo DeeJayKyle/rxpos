@@ -485,3 +485,33 @@
 html[data-sheets="on"][data-ui=pro] .modal { border-radius: 22px 22px 0 0 !important; border-bottom: 0 !important; }
 html[data-island="on"][data-ui=pro] .toast { background: #000 !important; color: #fff !important; border: 0 !important; border-radius: 999px !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: island-grow .45s cubic-bezier(.2, .9, .3, 1.15) !important; }
 html[data-island="on"][data-ui=pro] .toast::after { display: none; }
+
+/* the sign-in page (16 Dec 2026 fix): no stray dark band or shadow on the borderless PC form, the whole page fits a
+   1366 × 768 screen, the download buttons side by side; on a phone a short headline so the form starts higher */
+:root[data-ui=pro] .auth-page .auth-card { border-top: 0 !important; }
+@media (min-width: 901px) {
+  :root[data-ui=pro] .auth-page .auth-card { box-shadow: none !important; border-radius: 0 !important; }
+  .auth-page .auth-side { padding: 28px 32px; align-content: center; gap: 14px; }
+  .auth-page .auth-card { gap: 12px; padding: 0; }
+  :root[data-ui=pro] .auth-page .auth-clock { margin: 0 0 2px; }
+  :root[data-ui=pro] .auth-page .auth-time { font-size: 34px; }
+  .auth-page .auth-welcome { margin-bottom: 2px; }
+  .auth-page .auth-welcome h2 { font-size: clamp(26px, 2.4vw, 32px); margin-bottom: 4px; }
+  .auth-page .field.with-icon input, .auth-page .auth-card input[type=password], .auth-page .auth-card input[type=text] { min-height: 46px; }
+  .auth-page .btn.auth-submit { min-height: 48px; }
+  .auth-page .app-downloads { padding: 14px 0 0; border-top: 1px solid var(--border) !important; gap: 10px; }
+  .auth-page .app-dl-buttons { display: grid; grid-template-columns: 1fr 1fr; }
+  .auth-page .app-dl-choice { padding: 8px 10px; }
+}
+@media (max-width: 900px) {
+  .auth-page .auth-hero { padding: 16px 16px 4px; }
+  .auth-page .auth-hero h1 { font-size: 18px; }
+  .auth-page .auth-side { padding-top: 10px; }
+  :root[data-ui=pro] .auth-page .auth-time { font-size: 38px; }
+  .auth-page .auth-card > .brand.big { margin-bottom: -4px; }
+}
+@media (min-width: 901px) and (max-height: 820px) {
+  :root[data-ui=pro] .auth-page .auth-clock { display: none; }
+  .auth-page { padding: 12px; }
+  .auth-page .auth-side { padding-top: 18px; padding-bottom: 18px; }
+}

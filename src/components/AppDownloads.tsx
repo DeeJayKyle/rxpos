@@ -1,7 +1,7 @@
 // Web sign-in: continue in the browser, or download the RxPOS Windows / Android app (src/appDownloads.ts).
 // The browser version needs the internet the whole time and keeps nothing on the computer; the apps keep the
 // pharmacy on the device and keep selling offline. Same account and data either way.
-import { Download, Globe, Monitor, Smartphone, WifiOff, Info } from 'lucide-react';
+import { Download, Globe, Monitor, Smartphone, Info } from 'lucide-react';
 import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
 
 export default function AppDownloads() {
@@ -24,11 +24,11 @@ export default function AppDownloads() {
       <div className="app-dl-choices">
         <div className="app-dl-choice">
           <strong><Globe size={15} /> Continue in the browser</strong>
-          <span className="muted small">Nothing to install. Needs the internet the whole time and keeps nothing on this computer. Good for checking reports or a shared computer.</span>
+          <span className="muted small">Nothing to install. Needs the internet the whole time and keeps nothing on this computer.</span>
         </div>
         <div className="app-dl-choice">
-          <strong><WifiOff size={15} /> Download the app</strong>
-          <span className="muted small">For the counter: keeps selling when the internet drops and syncs later, keeps your pharmacy on the device, works with scanners and receipt printers, quick PIN or fingerprint sign-in, and updates itself.</span>
+          <strong><Download size={15} /> Download the app</strong>
+          <span className="muted small">For the counter: keeps selling when the internet drops, works with scanners and printers, and updates itself.</span>
         </div>
       </div>
       {device === 'apple'

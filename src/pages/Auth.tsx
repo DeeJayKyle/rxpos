@@ -222,7 +222,7 @@ export default function Auth() {
       <div className="auth-side">
         <div className="auth-card">
           <div className="brand big"><BrandLogo src={pharmacy?.logo} size={44} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span></div>
-          <AuthClock name={pharmacy?.name} />
+          <AuthClock />
           {choices ? (
             <div className="stack">
               <button type="button" className="btn sm ghost self-start" onClick={() => { setChoices(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
