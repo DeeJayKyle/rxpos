@@ -68,7 +68,7 @@ export default function Labels() {
                   <td><input type="number" min="0" value={i.qty} onChange={(e) => setItems((l: any) => l.map((x: any, j: any) => (j === n ? { ...x, qty: e.target.value } : x)))} /></td>
                   <td><button className="icon-btn" aria-label="Remove this line" title="Remove this line" onClick={() => setItems((l: any) => l.filter((_: any, j: any) => j !== n))}>×</button></td></tr>
               ))}
-              {!items.length && <Empty colSpan={4}>Search above to add medicines</Empty>}
+              {!items.length && <Empty colSpan={4}>Search above to add medicines, then print their labels</Empty>}
             </tbody>
           </table>
           <div className="row gap wrap mt-3 label-opts">

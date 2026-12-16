@@ -130,7 +130,7 @@ export function Transfers() {
       </div>
       {!others.length && <div className="notice">Transfers need a second branch. Ask your RxPOS provider to add one.</div>}
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent']]} value={tab} onChange={setTab} />
-      <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={`No ${tab} transfers`} columns={[
+      <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
         { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy}</small></> },
         { id: 'date', label: 'Date', key: 'date', render: (t: any) => new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
         { id: 'branch', label: tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId) },
@@ -162,7 +162,7 @@ export function Transfers() {
                   <td><input type="number" min="1" value={l.qty} onChange={(e) => setCreating((c: any) => ({ ...c, lines: c.lines.map((x: any, j: any) => (j === i ? { ...x, qty: e.target.value } : x)) }))} /></td>
                   <td><button className="icon-btn" aria-label="Remove this line" title="Remove this line" onClick={() => setCreating((c: any) => ({ ...c, lines: c.lines.filter((_: any, j: any) => j !== i) }))}>×</button></td></tr>
               ))}
-              {!creating.lines.length && <Empty colSpan={4}>Search above to add medicines</Empty>}
+              {!creating.lines.length && <Empty colSpan={4}>Search above to add the medicines to send</Empty>}
             </tbody>
           </table>
           <div className="form-actions"><button className="btn ghost" onClick={() => setCreating(null)}>Cancel</button><button className="btn primary" onClick={send}><Send size={16} />Send stock</button></div>

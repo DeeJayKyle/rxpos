@@ -62,7 +62,10 @@ export default function Auth() {
   const [pinMode, setPinMode] = useState(false); // entering a quick device PIN instead of the password
   const [pin, setPin] = useState('');
   const set = (k: any) => (e: any) => setForm({ ...form, [k]: e.target.value });
-  const run = async (fn: any) => { setError(''); setBusy(true); try { await fn(); } catch (e: any) { setError(e.message); } finally { setBusy(false); } };
+  const [fails, setFails] = useState(0); // wrong passwords in a row: after 3, offer "Forgot password?" plainly
+  const run = async (fn: any) => { setError(''); setBusy(true); try { await fn(); } catch (e: any) { setError(e.message); if (/wrong|incorrect|password/i.test(e.message)) setFails((n) => n + 1); } finally { setBusy(false); } };
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => { const on = () => setOnline(true), off = () => setOnline(false); addEventListener('online', on); addEventListener('offline', off); return () => { removeEventListener('online', on); removeEventListener('offline', off); }; }, []);
 
   // The pharmacy behind this web address (rxposug.com/<pharmacy>)
   useEffect(() => {
@@ -205,13 +208,14 @@ export default function Auth() {
 
   const title = pharmacy?.name ? (slug ? `Sign in to ${pharmacy.name}` : `Sign in · this device: ${pharmacy.name}`) : 'Sign in to your pharmacy';
   return (
-    <div className="auth-page">
+    <div className={'auth-page' + (isNative ? ' auth-native' : '')}>
     <div className="auth-bg">
       {/* the brand panel: the website's look (3 Dec 2026, the owner's brief): midnight navy, RxPOS teal, a soft aqua glow */}
       <section className="auth-hero">
         <span className="blob b1" aria-hidden="true" /><span className="blob b2" aria-hidden="true" /><span className="blob b3" aria-hidden="true" /><span className="blob b4" aria-hidden="true" />
         <svg className="auth-wave" viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true"><path d="M0 220 C 120 120, 220 40, 400 30 L 400 220 Z" /><path d="M0 220 C 140 150, 260 90, 400 80 L 400 220 Z" /></svg>
         <div className="brand"><Logo size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span></div>
+        {pharmacy?.logo && pharmacy?.name && <div className="auth-pharmacy"><BrandLogo src={pharmacy.logo} size={40} /><strong>{pharmacy.name}</strong></div>}
         <div className="auth-pitch">
           <h1>Your whole pharmacy, <em>live on one screen.</em></h1>
           <p>Fast sales, safe stock and clear figures. The Windows and Android apps keep selling offline.</p>
@@ -222,7 +226,7 @@ export default function Auth() {
       <div className="auth-side">
         <div className="auth-card">
           <div className="brand big"><BrandLogo src={pharmacy?.logo} size={44} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span></div>
-          <AuthClock name={pharmacy?.name} />
+          <AuthClock />
           {choices ? (
             <div className="stack">
               <button type="button" className="btn sm ghost self-start" onClick={() => { setChoices(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
@@ -281,17 +285,18 @@ export default function Auth() {
               {picked && <button type="button" className="link-btn small" onClick={() => { setPicked(null); setForm((f) => ({ ...f, email: '', password: '' })); }}>Use another account</button>}
               <div className="auth-welcome"><h2>{picked ? `Welcome back, ${picked.name.split(' ')[0]}` : 'Welcome back'}</h2>
                 {pharmacy?.error ? <div className="error" role="alert">{pharmacy.error}</div> : <p className="muted auth-title"><Building2 size={15} /> {title}</p>}</div>
+              {!online && <div className="notice auth-offline" role="status"><WifiOff size={16} aria-hidden="true" /> {isWeb ? 'You are offline. The web version needs the internet: reconnect, or use the Windows or Android app.' : 'You are offline. You can still sign in on this device with your password or PIN.'}</div>}
               <label className="field with-icon"><span>Email or username</span><span className="input-icon-wrap"><Mail size={16} className="input-icon" aria-hidden="true" /><input type="text" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={form.email} onChange={set('email')} required autoFocus={!form.email} placeholder="you@pharmacy.com or username" /></span></label>
               <label className="field with-icon"><span>Password</span><span className="input-icon-wrap"><Lock size={16} className="input-icon" aria-hidden="true" /><PasswordInput autoComplete="current-password" value={form.password} onChange={set('password')} required autoFocus={!!form.email} placeholder="Your password" /></span></label>
               {(needCode || (isUsername && !slug)) && codeField}
               <div className="row between remember-row">
                 {isNative
                   ? <label className="check small"><input type="checkbox" checked={remember} onChange={(e) => keepChoice(e.target.checked)} /><span>Remember me for 7 days</span></label>
-                  : <span className="muted small web-note">Online only · nothing is kept on this computer</span>}
+                  : <span className="muted small web-note">Online only<span className="web-note-more"> · nothing is kept on this computer</span></span>}
                 <button type="button" className="link-btn small" onClick={() => { setForgot({ stage: 'ask' }); setError(''); }}>Forgot password?</button>
               </div>
               {isNative && remember && <p className="muted small remember-note">Stays signed in on this device. Leave it off on a shared computer.</p>}
-              {error && <div className="error" role="alert">{error}</div>}
+              {error && <div className="error" role="alert">{error}{fails >= 3 && <> <button type="button" className="link-btn" onClick={() => { setForgot({ stage: 'ask' }); setError(''); setFails(0); }}>Reset your password</button></>}</div>}
               <button className="btn primary block auth-submit" disabled={busy}>{busy ? 'Signing in…' : <>Sign in <ArrowRight size={18} /></>}</button>
               {pinUser && <><div className="or-line"><span>or</span></div>
                 <button type="button" className="btn ghost block auth-alt" onClick={() => { setPinMode(true); setError(''); }}><ShieldCheck size={16} />Use the PIN for this device</button></>}

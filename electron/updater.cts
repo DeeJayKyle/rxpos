@@ -29,13 +29,23 @@ const usable = (b: Build | null): any => b && !state.bad.includes(b.build) && fs
 const active = (): Build | null => (usable(state.active) && state.active!.build > bundled() ? state.active : null);
 const running = () => active()?.build || bundled();
 /** Folders to look in for a file, newest first: a chunk of the build still on screen is found even after a switch */
-const sources = () => [active()?.dir, usable(state.prev) ? state.prev!.dir : null, dist].filter(Boolean) as string[];
+// A download no newer than the installed files is never used: after an installer brings a newer build, an older
+// downloaded copy kept as a fallback must not hide the installed one (1.44.0: tills kept showing the 12 Dec build).
+const newer = (b: Build | null): any => usable(b) && b!.build > bundled();
+const sources = () => [active()?.dir, newer(state.prev) ? state.prev!.dir : null, dist].filter(Boolean) as string[];
 const sha256 = (buf: Buffer) => crypto.createHash('sha256').update(buf).digest('hex');
 
 function register() {
   root = path.join(app.getPath('userData'), 'web');
   stateFile = path.join(root, 'state.json');
   state = { ...state, ...(readJson(stateFile) || {}) };
+  // an installer newer than the downloads: forget them and remove their folders, the installed files run
+  const b = bundled();
+  if ((state.active && state.active.build <= b) || (state.prev && state.prev.build <= b)) {
+    if (state.active && state.active.build <= b) { state.active = null; state.trial = false; }
+    if (state.prev && (state.prev.build <= b || !state.active)) state.prev = null;
+    save(); cleanup();
+  }
   const within = (base: string, p: string) => { const r = path.relative(base, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
   protocol.handle('file', (req) => {
     let target = fileURLToPath(req.url);
@@ -124,7 +134,7 @@ function check(): Promise<CheckResult> {
     fs.writeFileSync(path.join(tmp, 'version.json'), JSON.stringify(m));
     fs.rmSync(dir, { recursive: true, force: true });
     fs.renameSync(tmp, dir);
-    state.prev = active() || state.prev; state.active = { build: m.build, dir }; state.trial = true;
+    state.prev = active() || (newer(state.prev) ? state.prev : null); state.active = { build: m.build, dir }; state.trial = true;
     save();
     win?.webContents.send('rxpos:update-ready', { status: 'ready', label: m.label, build: m.build });
     return { status: 'ready', label: m.label, build: m.build };

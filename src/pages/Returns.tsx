@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Undo2, Plus, X, FileDown } from 'lucide-react';
+import { Undo2, Plus, X, Download } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, now, today, put, move, audit, downloadFile, toCSV, daysUntil } from '../store.tsx';
 import { CASH } from '../finance.ts';
@@ -32,7 +32,7 @@ export default function Returns() {
         <div><h1>Returns to Supplier</h1><div className="sub">{db.supplierReturns.length} returns · {fmt(db.supplierReturns.reduce((a: any, r: any) => a + (r.total || 0), 0))} credited or refunded</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} />
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('supplier-returns.csv', toCSV(rows.flatMap((r: any) => r.items.map((i: any) => ({ date: r.date, number: r.number, supplier: r.supplierName, creditNote: r.creditNote, settled: r.settle === 'cash' ? 'Refund' : 'Credit note', medicine: i.name, batch: i.batch, expiry: i.expiry, qty: i.qty, credit: i.credit, reason: i.reason })))), 'text/csv')}><FileDown size={16} /><span className="tool-label">CSV</span></button>
+          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('supplier-returns.csv', toCSV(rows.flatMap((r: any) => r.items.map((i: any) => ({ date: r.date, number: r.number, supplier: r.supplierName, creditNote: r.creditNote, settled: r.settle === 'cash' ? 'Refund' : 'Credit note', medicine: i.name, batch: i.batch, expiry: i.expiry, qty: i.qty, credit: i.credit, reason: i.reason })))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
           <button className="btn primary" onClick={() => setOpen(true)}><Plus size={16} />New return</button>
         </div>
       </div>

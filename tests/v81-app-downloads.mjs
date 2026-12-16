@@ -41,12 +41,15 @@ let l = await links(p);
 check('Windows browser: Windows first and highlighted', l[0].k === 'windows' && l[0].primary && /this device/.test(l[0].text) && /newest release/.test(l[0].text), JSON.stringify(l[0]));
 check('…direct links to the React app\'s installer and Android app in the newest release', l.find((x) => x.k === 'windows').href === 'https://github.com/DeeJayKyle/rxpos/releases/latest/download/RxPOS-Setup.exe' && l.find((x) => x.k === 'android').href === 'https://github.com/DeeJayKyle/rxpos/releases/latest/download/RxPOS-Android.apk', JSON.stringify(l));
 await p.screenshot({ path: path.join(out, 'signin-windows.png') });
+await p.setOfflineMode(true); await p.evaluate(() => dispatchEvent(new Event('offline'))); await wait(300);
+check('offline: the sign-in says so before Sign in is pressed', /You are offline/.test(await p.evaluate(() => document.querySelector('.auth-offline')?.innerText || '')));
 await p.close();
 
 p = await open({ ua: AND, w: 390, h: 844 });
 l = await links(p);
 check('Android phone: Android first and highlighted', l[0].k === 'android' && l[0].primary && !l[1].primary, JSON.stringify(l));
 check('…mentions allowing installs from the browser', /allow installing apps from your browser/.test(await p.evaluate(() => document.querySelector('.app-downloads').innerText)));
+check('…the two explanations fold behind "What\'s the difference?", the download buttons first', await p.evaluate(() => !!document.querySelector('.app-dl-more') && !document.querySelector('.app-dl-choices')));
 check('…fits the phone (no sideways scroll)', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 await p.screenshot({ path: path.join(out, 'signin-android.png'), fullPage: true });
 await p.close();
@@ -57,6 +60,7 @@ await p.close();
 
 p = await open({ ua: WIN, app: true });
 check('the installed Windows app does not show it', await p.evaluate(() => !!document.querySelector('.auth-card') && !document.querySelector('.app-downloads')));
+check('…nor the slogan panel: one centred sign-in box', await p.evaluate(() => getComputedStyle(document.querySelector('.auth-hero')).display === 'none'));
 await p.close();
 
 check('no page errors', !errors.length, errors.join(' | '));
