@@ -2,12 +2,12 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.44.0',
+  version: '1.44.2',
   items: [
-    { text: 'The RxPos Pro look: a navy menu with a gold edge, four colour figure cards, frosted pop-ups and smooth motion. This device → Look switches back to Clinic', to: '/device' },
-    { text: 'New on the dashboard: what needs a look, sales by staff with the day\'s target, and who is in today', to: '/' },
-    { text: 'Open a medicine in Inventory to see its expiry timeline, margin and supplier price trend', to: '/inventory' },
-    { text: 'A tidier menu: related pages are now tabs on one page (Add Stock, Expiry & Checks, Customers, Cash & Banks, Debts & Loans)', to: '/add-stock' },
+    { text: 'Windows: after installing a new version, the app now always opens the installed one (an older downloaded copy could hide it)', to: '/device' },
+    { text: 'A cleaner sign-in: one box in the Windows and Android apps, an offline notice, and a reset link after wrong passwords', to: '/device' },
+    { text: 'At the till the ways to pay are bigger buttons, and Charge is the largest thing on the panel', to: '/pos' },
+    { text: 'Quicker pop-ups and clearer messages on empty lists', to: '/' },
   ],
 };
 

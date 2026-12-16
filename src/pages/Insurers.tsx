@@ -59,7 +59,7 @@ export default function Insurers() {
       </div>
       <div className="card table-wrap">
         <h3 className="pad">Sales billed to {show ? insurers.find((i: any) => i.id === show)?.name : 'insurers'}</h3>
-        <DataTable id="insured-sales" wrapClass="dt-inner" rows={billed} sort={['date', -1]} resetKey={show} csv="insured-sales" empty="No insured sales yet"
+        <DataTable id="insured-sales" wrapClass="dt-inner" rows={billed} sort={['date', -1]} resetKey={show} csv="insured-sales" empty="No insured sales yet. Choose the insurer at the till for an insured client and the sale shows here to bill."
           rowProps={(x: any) => ({ className: x.status === 'refunded' ? 'muted' : undefined })} columns={[
             { id: 'date', label: 'Date', key: 'date', render: (x: any) => String(x.date).slice(0, 10) },
             { id: 'number', label: 'Receipt', key: 'number', render: (x: any) => <>{x.number}{x.status === 'refunded' && <small> · refunded</small>}</> },

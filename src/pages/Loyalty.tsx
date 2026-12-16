@@ -134,7 +134,7 @@ export default function Loyalty() {
                   </tr>
                 );
               })}
-              {!shown.length && <Empty colSpan={7}>{vouchers.length ? 'No vouchers here' : 'No vouchers yet'}</Empty>}
+              {!shown.length && <Empty colSpan={7}>{vouchers.length ? 'No vouchers here' : 'No vouchers yet. Vouchers you create show here until they are used.'}</Empty>}
             </tbody>
           </table>
         </div>

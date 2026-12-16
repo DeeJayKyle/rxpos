@@ -1,11 +1,19 @@
 # RxPOS release notes
 
-## RxPOS 1.44.2 · December 2026 (Windows: the installed version is the one that runs)
+## RxPOS 1.44.2 · December 2026 (Windows: the installed version runs; a cleaner sign-in; bigger pay buttons; quicker motion)
 
 - Windows: after installing a newer RxPOS over an older downloaded update, the app said "You have the latest
   version" but still showed the older screens, because a fallback copy of an earlier update was looked at before the
   installed files. A download that is not newer than the installed version is now never used, and such old
   downloads are removed when the app starts.
+- Sign-in: the RxPos Pro style no longer draws a dark band and shadow over the form; the pharmacy's name shows once;
+  the page fits a 1366 × 768 laptop screen; the Windows and Android download buttons sit side by side.
+- Sign-in in the Windows and Android apps: one centred box, without the slogan panel. On the web the brand panel shows
+  the pharmacy's own logo when it has one. Going offline shows a notice before Sign in is pressed, and after three wrong
+  passwords the error offers "Reset your password". On a phone the browser-or-app explanations fold behind a link.
+- The till: the ways to pay are full-width buttons 42 px tall (they were 36 px chips) and Charge is 56 px tall.
+- Motion: toasts, pop-ups, sheets and menus open in about 0.2 s (up to 0.45 s before); the dashboard's entrance is shorter.
+- Clearer empty lists (transfers, vouchers, insured sales, labels) and the same download icon for every spreadsheet.
 
 ## RxPOS 1.44.0 · December 2026 (the best of RxPos Pro, rebuilt in RxPOS, and a page-by-page walk-through)
 

@@ -88,6 +88,8 @@ await p.goto(base + '/' + slug + '#/pos', { waitUntil: 'networkidle2' }); await 
 const chips = await p.evaluate(() => [...document.querySelectorAll('.pay-methods .chip')].map((c) => [c.textContent.replace(/\d$/, '').trim(), [...c.classList].find((k) => k.startsWith('pay-')), getComputedStyle(c).backgroundColor]));
 check('POS: payment buttons carry their kind (Cash = cash, Mobile Money = momo)', chips.some(([n, k]) => n === 'Cash' && k === 'pay-cash') && chips.some(([n, k]) => n === 'Mobile Money' && k === 'pay-momo'), JSON.stringify(chips));
 check('POS: the chosen payment button is filled with its colour', await p.evaluate(() => { const a = document.querySelector('.pay-methods .chip.active'); return !!a && getComputedStyle(a).backgroundColor !== getComputedStyle(document.querySelector('.pay-methods .chip:not(.active)')).backgroundColor; }));
+check('POS: the ways to pay are full tap targets (42 px or taller)', await p.evaluate(() => [...document.querySelectorAll('.pay-methods .chip')].every((c) => c.getBoundingClientRect().height >= 41.5)));
+check('what pops up takes 0.2 s at most (a toast, a pop-up)', await p.evaluate(() => { const t = document.createElement('div'); t.className = 'toast'; document.body.append(t); const d = parseFloat(getComputedStyle(t).animationDuration); t.remove(); return d > 0 && d <= 0.2; }));
 await p.goto(base + '/' + slug + '#/reports', { waitUntil: 'networkidle2' }); await wait(1200);
 check('Reports: payment donut shows the period total with one segment per method', await p.evaluate(() => /3,000/.test(document.querySelector('.donut-total')?.textContent || '') && document.querySelectorAll('.donut-seg').length === 1));
 await p.screenshot({ path: `${out}/reports-light.png` });

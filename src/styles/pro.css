@@ -247,7 +247,7 @@
   :root[data-ui=pro] .toast {
     background: var(--pro-glass) !important; -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
     border: 1px solid var(--pro-glass-edge) !important; border-left-width: 1px !important; box-shadow: var(--pro-lift-3) !important; border-radius: 14px !important;
-    position: relative; overflow: hidden; animation: pro-rise .42s var(--pro-ease) both !important;
+    position: relative; overflow: hidden; animation: pro-rise .2s var(--pro-ease) both !important;
   }
   :root[data-ui=pro] .toast::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2.5px; width: 100%; background: var(--ok); transform-origin: left; animation: pro-time var(--toast-ms, 4000ms) linear forwards; }
   :root[data-ui=pro] .toast.error::after { background: var(--danger); } :root[data-ui=pro] .toast.warn::after { background: var(--warn); } :root[data-ui=pro] .toast.info::after { background: var(--primary); }
@@ -274,9 +274,9 @@
   /* the search box breathes ready while it waits */
   :root[data-ui=pro][data-surface] .shell .content[data-page^='/pos'] .pos-search:not(:focus-within) { transition: box-shadow .3s; }
   /* a new cart line slides in and glows briefly */
-  :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line, .cart li, .lines tbody tr) { animation: pro-line-in .34s var(--pro-ease) both; }
+  :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line, .cart li, .lines tbody tr) { animation: pro-line-in .2s var(--pro-ease) both; }
   @keyframes pro-line-in { from { opacity: 0; transform: translateX(14px); background: color-mix(in srgb, var(--primary) 14%, transparent); } 60% { background: color-mix(in srgb, var(--primary) 10%, transparent); } to { opacity: 1; transform: none; } }
-  :root[data-ui=pro] .leaving { animation: pro-fold .26s var(--pro-ease) forwards !important; overflow: hidden; }
+  :root[data-ui=pro] .leaving { animation: pro-fold .2s var(--pro-ease) forwards !important; overflow: hidden; }
   @keyframes pro-fold { to { opacity: 0; transform: translateX(-12px); max-height: 0; padding-top: 0; padding-bottom: 0; } }
   /* the chosen cart line: a coloured bar on its left */
   :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):is(.sel, .cursor), :root[data-ui=pro][data-surface] .shell :is(.cart-line, .cart-row, .pos-line):focus-within { box-shadow: inset 3px 0 0 var(--sidebar) !important; }
@@ -324,7 +324,7 @@
     :root[data-ui=pro] .bottom-nav a.active:not(.fab)::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--primary); }
     /* pop-ups rise from the bottom as sheets */
     :root[data-ui=pro] .modal-bg { align-items: flex-end !important; }
-    :root[data-ui=pro] .modal { width: 100% !important; max-width: 100% !important; border-radius: 22px 22px 0 0 !important; margin: 0 !important; max-height: 92vh; animation: pro-sheet .34s var(--pro-ease) both !important; }
+    :root[data-ui=pro] .modal { width: 100% !important; max-width: 100% !important; border-radius: 22px 22px 0 0 !important; margin: 0 !important; max-height: 92vh; animation: pro-sheet .2s var(--pro-ease) both !important; }
     :root[data-ui=pro] .modal .sheet-grab { display: block !important; }
     @keyframes pro-sheet { from { transform: translateY(100%); } to { transform: none; } }
     /* a round button for the page's main action, bottom right */
@@ -375,7 +375,7 @@
 
 /* the idle sign-out's last ten seconds (every style) */
 .idle-countdown { position: fixed; z-index: 3100; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px;
-  background: var(--sidebar, #142544); color: #fff; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .45); font-size: 14.5px; animation: pro-rise .3s ease both; max-width: calc(100vw - 24px); }
+  background: var(--sidebar, #142544); color: #fff; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, .45); font-size: 14.5px; animation: pro-rise .2s ease both; max-width: calc(100vw - 24px); }
 .idle-countdown strong { font-variant-numeric: tabular-nums; font-size: 17px; }
 
 /* the phone till (from RxPos Pro): the sale's total big, the cart bar in the menu's navy, a landscape phone shows the sale beside the medicines */
@@ -483,7 +483,7 @@
 :root[data-frame=pro] :is(.modal, .modal-bg, .toast, .bell-menu) { -webkit-app-region: no-drag; }
 /* the 1.18.0 behaviours keep their own shapes over the Pro look: sheets from the bottom, the black Dynamic Island */
 html[data-sheets="on"][data-ui=pro] .modal { border-radius: 22px 22px 0 0 !important; border-bottom: 0 !important; }
-html[data-island="on"][data-ui=pro] .toast { background: #000 !important; color: #fff !important; border: 0 !important; border-radius: 999px !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: island-grow .45s cubic-bezier(.2, .9, .3, 1.15) !important; }
+html[data-island="on"][data-ui=pro] .toast { background: #000 !important; color: #fff !important; border: 0 !important; border-radius: 999px !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: island-grow .2s cubic-bezier(.2, .9, .3, 1.15) !important; }
 html[data-island="on"][data-ui=pro] .toast::after { display: none; }
 
 /* the sign-in page (16 Dec 2026 fix): no stray dark band or shadow on the borderless PC form, the whole page fits a
@@ -528,3 +528,15 @@ html[data-island="on"][data-ui=pro] .toast::after { display: none; }
 .auth-page.auth-native .auth-side { padding: 32px 36px; }
 .auth-page.auth-native .auth-card > .brand.big { display: flex; justify-content: center; }
 @media (max-width: 900px) { .auth-page.auth-native .auth-side { padding: 20px 16px; } }
+
+/* motion, 16 Dec 2026: what opens or arrives takes about 0.2 s (it was up to 0.45 s, slow on a busy till) */
+.toast, .popup, .hour-card, html[data-island="on"] .toast, html[data-island="on"][data-ui=pro] .toast { animation-duration: .2s !important; }
+.health-rows li, .recent-table tbody tr, .top-list tbody tr { animation-duration: .2s; }
+.trend-series circle, .trend-best, .trend-today-dot { animation-duration: .2s; animation-delay: .3s; }
+@media (max-width: 640px) { .modal:not(.dialog) { animation-duration: .22s; } }
+
+/* the till, 16 Dec 2026: the ways to pay are full-width tap targets (they were 36 px chips) and Charge is the
+   largest thing on the side panel */
+.pos .pay-methods, .pay-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px; }
+.pay-methods .chip { min-height: 42px; justify-content: center; font-size: 15px; }
+.pay-row .btn.primary.big { min-height: 56px; font-size: 18px; }
