@@ -46,14 +46,9 @@ const go = async (hash) => { await p.evaluate((h) => { location.hash = h; }, has
 const setDevice = (patch) => p.evaluate((x) => { const d = JSON.parse(localStorage.getItem('rxpos-device') || '{}'); localStorage.setItem('rxpos-device', JSON.stringify({ ...d, ...x })); }, patch);
 const reload = async () => { await p.reload({ waitUntil: 'networkidle2' }); await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1000); };
 
-// connect early
-check('the cloud\'s address is remembered (the address only)', await p.evaluate(() => /^https?:\/\/[^/]+$/.test(localStorage.getItem('rxpos-cloud-origin') || '') || localStorage.getItem('rxpos-cloud-origin') === null));
-await p.evaluate(() => localStorage.setItem('rxpos-cloud-origin', 'https://cloud.example.test'));
-await reload();
-check('the next start opens the connection early (preconnect)', await p.evaluate(() => !!document.querySelector('link[rel=preconnect][href="https://cloud.example.test"]') && !!document.querySelector('link[rel=dns-prefetch][href="https://cloud.example.test"]')));
-await p.evaluate(() => localStorage.setItem('rxpos-cloud-origin', 'javascript:alert(1)'));
-await reload();
-check('…never for something that is not a secure address', await p.evaluate(() => !document.querySelector('link[rel=preconnect]')));
+// connect early: the Windows and Android apps only (the web version is served by the cloud itself, so it has nothing
+// to open early); the rule is checked in unit-connectearly.mjs
+check('the web version adds no preconnect of its own', await p.evaluate(() => !document.querySelector('link[rel=preconnect]')));
 
 // the speed report
 for (const h of ['#/pos', '#/sales', '#/inventory', '#/expenses', '#/']) await go(h);
@@ -66,8 +61,10 @@ check('…with the slow-connection choice, Automatic by default', await p.evalua
 // slow connection: photos as letters, pages not fetched in the background
 await go('#/pos');
 const photo = () => p.evaluate(() => { const t = [...document.querySelectorAll('.product')].find((x) => /Photo Tabs/.test(x.innerText)); return t ? (t.querySelector('img.med-thumb') ? 'img' : t.querySelector('.med-thumb.initial') ? 'letter' : 'none') : 'no tile'; });
+// (the made-up photo is not on the cloud, so the tile falls back to its letter either way: what counts is the request)
+const asked = () => p.evaluate(() => performance.getEntriesByType('resource').some((e) => /made-up-photo/.test(e.name)));
 await p.evaluate(() => [...document.querySelectorAll('.view-chip')].find((x) => x.textContent.trim() === 'All')?.click()); await wait(300);
-check('normally a medicine with a photo shows it', (await photo()) === 'img', await photo());
+check('normally a medicine\'s photo is fetched', await asked());
 const scripts = () => p.evaluate(() => performance.getEntriesByType('resource').filter((e) => /\.js(\?|$)/.test(e.name)).length);
 await setDevice({ slowNet: 'off' }); await reload(); await wait(9000);
 const fast = await scripts();
@@ -76,7 +73,7 @@ const slow = await scripts();
 check('slow connection: the other pages are not fetched in the background', slow < fast, `${slow} scripts vs ${fast}`);
 await go('#/pos');
 await p.evaluate(() => [...document.querySelectorAll('.view-chip')].find((x) => x.textContent.trim() === 'All')?.click()); await wait(300);
-check('…and the photo shows as its letter', (await photo()) === 'letter', await photo());
+check('…and the photo is not fetched: its letter shows', !(await asked()) && (await photo()) === 'letter', await photo());
 await go('#/sales');
 check('…a page still opens when asked', await until(p, () => /Sales History/.test(document.querySelector('.page h1')?.innerText || ''), 8000));
 check('no page errors', !errors.length, errors.join(' | '));
