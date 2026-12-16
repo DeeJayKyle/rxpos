@@ -1,4 +1,5 @@
-// The owner's rules of 2026-11-20: "Start your shift?" on signing in and "End your shift?" on signing out; past sales
+// The owner's rules of 2026-11-20: "Start your shift?" on signing in and "End your shift?" on signing out (16 Dec 2026:
+// close, hold or stay; never closed by itself; no sale outside a shift); past sales
 // outside any shift turned into shifts only once the owner approves; the till opens on the medicines in stock, A–Z,
 // with no Recent list; Tidy names renames only what a person ticks and approves.
 //   node v88-owner-rules.mjs <base> <ownerKey> <outDir>
@@ -105,15 +106,41 @@ await go(p, '/pos');
 check('…the till shows one Zinc with all the stock, found by its old name', await p.evaluate(() => [...document.querySelectorAll('.product')].filter((x) => /zinc/i.test(x.innerText)).length === 1));
 await p.keyboard.press('Escape'); await wait(300);
 
-// ---- signing out: "End your shift?" ----
+// ---- signing out: close the shift, hold it, or stay (16 Dec 2026: a shift is never closed by itself) ----
 await p.evaluate(() => document.querySelector('button[title="Log out"]').click()); await wait(800);
-check('signing out with a shift open asks "End your shift?"', /End your shift/.test(await dialogTitle(p)), await dialogTitle(p));
-await clickText(p, '.modal.dialog button', /^End shift and count cash$/); await wait(1500);
+check('signing out with a shift open asks: close it, hold it, or stay signed in', /Your shift is still open/.test(await dialogTitle(p)) && await p.evaluate(() => ['Close shift and count cash', 'Hold shift, continue later', 'Stay signed in'].every((t) => [...document.querySelectorAll('.modal.dialog button')].some((b) => b.textContent.trim() === t))), await dialogTitle(p));
+await p.keyboard.press('Escape'); await wait(800);
+check('…Escape stays signed in, the shift still open', await p.evaluate(() => !!document.querySelector('.sidebar') && !document.querySelector('.modal.dialog')) && (await owner('/tenants/' + tid + '/records?t=shifts')).rows.some((r) => !r.rec.closedAt));
+await p.evaluate(() => document.querySelector('button[title="Log out"]').click()); await wait(800);
+await clickText(p, '.modal.dialog button', /^Close shift and count cash$/); await wait(1500);
 check('…yes opens the cash count on Shifts', await p.evaluate(() => location.hash.includes('/shifts') && /count the cash/i.test(document.querySelector('.modal h3, .modal-head')?.textContent || '')));
 await p.evaluate(() => { const i = [...document.querySelectorAll('.cash-count label')].find((l) => /Other coins/.test(l.textContent))?.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '20000'); i.dispatchEvent(new Event('input', { bubbles: true })); });
 await clickText(p, '.modal button', /^Close shift$/); await wait(2500);
 const open = (await owner('/tenants/' + tid + '/records?t=shifts')).rows.map((r) => r.rec).filter((x) => !x.closedAt);
 check('…the shift is closed with the count, then the person is signed out', open.length === 0 && await p.evaluate(() => !!document.querySelector('input[type=password]')), JSON.stringify(open));
+
+// ---- no sale outside a shift (16 Dec 2026) ----
+await setVal(p, 'input[autocomplete=username]', 'ivy88@test.rx'); await setVal(p, 'input[type=password]', 'ivy-pass-12345');
+await p.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim()))?.click());
+await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(3000);
+if (/Start your shift/.test(await dialogTitle(p))) { await p.keyboard.press('Escape'); await wait(500); } // not now
+await go(p, '/pos'); await wait(1000);
+check('the till says the shift has not started', await p.evaluate(() => /Your shift has not started/.test(document.querySelector('.shift-needed')?.textContent || '')));
+const salesBefore = (await owner('/tenants/' + tid + '/records?t=sales')).total;
+await p.evaluate(() => [...document.querySelectorAll('.product')].find((x) => /Atenolol/.test(x.innerText))?.click()); await wait(500);
+await p.evaluate(() => [...document.querySelectorAll('.pos-cart button')].find((x) => /^Charge/.test(x.textContent.trim()))?.click()); await wait(800);
+check('…Charge without a shift asks to start one', /Start your shift to sell/.test(await dialogTitle(p)), await dialogTitle(p));
+await clickText(p, '.modal.dialog button', /^Not now$/); await wait(1500);
+check('…"Not now": nothing is sold', (await owner('/tenants/' + tid + '/records?t=sales')).total === salesBefore && await p.evaluate(() => document.querySelectorAll('.cart-line, .pos-cart tbody tr').length > 0));
+await p.evaluate(() => [...document.querySelectorAll('.pos-cart button')].find((x) => /^Charge/.test(x.textContent.trim()))?.click()); await wait(800);
+await setVal(p, '.modal.dialog input', '5000');
+await clickText(p, '.modal.dialog button', /^Start shift and charge$/); await wait(3000);
+const nowShifts = (await owner('/tenants/' + tid + '/records?t=shifts')).rows.map((r) => r.rec).filter((x) => !x.closedAt);
+check('…started: the shift opens with its float and the sale goes through', nowShifts.length === 1 && nowShifts[0].float === 5000 && (await owner('/tenants/' + tid + '/records?t=sales')).total === salesBefore + 1, JSON.stringify(nowShifts));
+await p.keyboard.press('Escape'); await wait(500);
+await p.evaluate(() => document.querySelector('button[title="Log out"]').click()); await wait(800);
+await clickText(p, '.modal.dialog button', /^Hold shift, continue later$/); await wait(2500);
+check('"Hold shift, continue later": signed out, the shift stays open', await p.evaluate(() => !!document.querySelector('input[type=password]')) && (await owner('/tenants/' + tid + '/records?t=shifts')).rows.some((r) => !r.rec.closedAt));
 
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);

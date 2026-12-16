@@ -4,7 +4,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.tsx';
-import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil } from 'lucide-react';
+import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil, Clock } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.tsx';
 import { missedNote } from '../missed.ts';
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
@@ -30,6 +30,7 @@ import { Modal, SearchBox, PageTip, Money } from '../ui.tsx';
 import { proUi } from '../surface.ts';
 import { MoneyInput, MedThumb } from '../forms.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
+import { startShift, needsShiftToSell } from '../shiftstart.ts';
 import { formColour } from '../prolook.ts';
 import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
 import { useReceiptPrinter } from './Sales.tsx';
@@ -686,6 +687,14 @@ export default function POS({ mode = 'retail' }) {
   };
   const checkout = async () => {
     if (!cart.length) return;
+    // the owner's rule (16 Dec 2026): never a sale outside a shift. No shift open: start one here (with the float), then
+    // the sale goes on; not started, nothing is sold. Training sales are never saved, so they need none.
+    if (!training && needsShiftToSell(db, user, branchId, features)) {
+      const float = await askText({ title: 'Start your shift to sell', message: 'Every sale belongs to a shift, so the cash can be counted at the end. Type the cash already in the drawer (the float), or leave it empty for none.', type: 'number', placeholder: 'Opening float (cash in the drawer)', confirmText: 'Start shift and charge', cancelText: 'Not now', minLength: 0 });
+      if (float == null) return toast('No sale without a shift: start your shift to charge.', 'warn');
+      await startShift(update, user, branchId, float, fmt);
+      toast('Shift started');
+    }
     safetyRef.current = null; // acknowledged again at every checkout, for the basket and client as they are now
     // recommendation 5: a kit whose warning must be given: the cashier ticks it on the line before charging
     const unticked = cart.find((l: any) => l.kit?.ack && !l.acked);
@@ -1188,6 +1197,13 @@ export default function POS({ mode = 'retail' }) {
         )}
         <div className="pos-ledger">
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{spoken}</div>
+        {!training && needsShiftToSell(db, user, branchId, features) && (
+          <div className="notice shift-needed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">Your shift has not started. Sales need a shift.</span>
+            <button type="button" className="btn sm primary" onClick={async () => {
+              const float = await askText({ title: 'Start your shift', message: 'Type the cash already in the drawer (the float), or leave it empty for none.', type: 'number', placeholder: 'Opening float', confirmText: 'Start shift', minLength: 0 });
+              if (float != null) { await startShift(update, user, branchId, float, fmt); toast('Shift started'); }
+            }}>Start shift</button></div>
+        )}
         <div className="cart-head">
           <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} /></h3>
           {cart.length > 0 && (

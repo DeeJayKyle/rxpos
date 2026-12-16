@@ -32,7 +32,8 @@ export function SyncMark() {
   return <span className="sync-mark pending" role="img" aria-label={st === 'offline' ? 'Saved here; it goes to the cloud when the internet is back' : 'Going to the cloud'} title={st === 'offline' ? 'Saved here; it goes to the cloud when the internet is back' : 'Going to the cloud'} />;
 }
 
-/** await ask({ title, message, effects, confirmText, cancelText, danger, focusCancel }) → true/false. effects: what
+/** await ask({ title, message, effects, confirmText, cancelText, altText, danger, focusCancel }) → true/false, or 'alt'
+ *  when altText is given and its button pressed (a third choice). effects: what
  *  will happen, as a list (D10). focusCancel: Cancel has the
  *  focus (as with danger), so an Enter typed or scanned by habit does not confirm. */
 export function ask(opts: any): Promise<any> {
@@ -126,6 +127,7 @@ function Dialog({ dialog, value, setValue, inputRef, tooShort, close }: any) {
             {dialog.input && dialog.minLength && <small className="muted">At least {dialog.minLength} characters</small>}
             <div className="form-actions">
               <button type="button" className="btn ghost" autoFocus={cancelFirst} onClick={cancel}>{dialog.cancelText || 'Cancel'}</button>
+              {dialog.altText && <button type="button" className="btn ghost dialog-alt" onClick={() => close('alt')}>{dialog.altText}</button>}
               <button className={'btn ' + (dialog.danger ? 'danger-solid' : 'primary')} disabled={tooShort} autoFocus={!cancelFirst && !dialog.input}>{dialog.confirmText || 'Confirm'}</button>
             </div>
           </form>

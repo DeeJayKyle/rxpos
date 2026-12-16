@@ -769,9 +769,14 @@ function Shell() {
     // the owner's rule (2026-11-20): someone who started a shift is asked whether to end it; ending it counts the cash
     // on the Shifts page first, then signs them out (Shifts.jsx sends rxpos:signout)
     const shiftOpen = openShiftOf(dbNow, user, branchId);
-    if (keepShift !== true && shiftOpen && shiftQuestions() && (await ask({ title: 'End your shift?', message: `You started a shift at ${new Date(shiftOpen.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Ending it means counting the cash in the drawer now; or sign out and leave it open for later.`, confirmText: 'End shift and count cash', cancelText: 'Sign out, keep it open' }))) {
-      navigate('/shifts', { state: { close: 'signout' } });
-      return;
+    // 16 Dec 2026 (the owner's rule): a shift is never closed by itself. Signing out asks: close it now (count the cash),
+    // hold it and continue later, or stay signed in (Esc or a tap outside stays signed in)
+    if (keepShift !== true && shiftOpen && shiftQuestions()) {
+      const r = await ask({ title: 'Your shift is still open', message: `You started it at ${new Date(shiftOpen.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Close it now and count the cash, or hold it and continue when you sign in again.`,
+        confirmText: 'Close shift and count cash', altText: 'Hold shift, continue later', cancelText: 'Stay signed in' });
+      if (r === true) { navigate('/shifts', { state: { close: 'signout' } }); return; }
+      if (r !== 'alt') return;
+      toast('Your shift is held: it continues when you sign in again.', 'info');
     }
     const mine = (dbNow.drafts || []).filter((d: any) => d.userId === user.id).length;
     const out = await setUser(null, { confirmLoss: (n: any) => ask({ title: `${n} change(s) haven't reached the cloud`, message: 'This browser keeps nothing on the computer, so signing out now loses them. Stay signed in until the internet is back, or sign out anyway.', confirmText: 'Sign out anyway', cancelText: 'Stay signed in', danger: true }) });
@@ -802,7 +807,7 @@ function Shell() {
   // the owner's rule (2026-11-20): on signing in, someone who works shifts and has none open here is asked whether to
   // start one (with the cash already in the drawer); asked once per sign-in
   useEffect(() => {
-    if (!user?.id || !can('shifts') || features.shifts === false || openShiftOf(dbNow, user, branchId) || !shiftQuestions()) return;
+    if (!user?.id || !(can('shifts') || can('pos.sell')) || features.shifts === false || openShiftOf(dbNow, user, branchId) || !shiftQuestions()) return;
     const key = 'rxpos-shift-asked:' + user.id;
     try { if (sessionStorage.getItem(key)) return; } catch { /* blocked: ask anyway */ }
     const t = setTimeout(async () => {
