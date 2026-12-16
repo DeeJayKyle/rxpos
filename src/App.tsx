@@ -246,6 +246,11 @@ function useTheme(brandColor: any) {
   const [accent, setAccent] = useState(savedAccent);
   useEffect(() => { applyTheme(theme, accent); saveTheme(theme); saveAccent(accent); }, [theme, accent]);
   useEffect(() => saveMode(mode), [mode]);
+  // This device → Quick switches → High contrast (16 Dec 2026): on, it remembers the theme to go back to
+  useEffect(() => {
+    const on = (e: any) => { setMode(''); setTheme(e.detail); };
+    addEventListener('rxpos-set-theme', on); return () => removeEventListener('rxpos-set-theme', on);
+  }, []);
   // This device → Look → Accent
   useEffect(() => { const on = (e: any) => setAccent(e.detail || ''); window.addEventListener('rxpos:accent', on); return () => window.removeEventListener('rxpos:accent', on); }, []);
   return [theme, setTheme, mode, setMode, accent, setAccent];

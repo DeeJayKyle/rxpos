@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Banknote, CalendarDays, PanelLeft, PanelTop, Rows3, SlidersHorizontal, LayoutGrid, LayoutDashboard, Palette } from 'lucide-react';
 import { DATE_FORMATS } from '../dateformat.ts';
-import { RefreshCw, Download, MonitorSmartphone, Smartphone, Monitor, ZoomIn, RotateCw, Volume2, Upload, Play, BellRing, CheckCircle2, AlertTriangle, PanelBottom, Wrench } from 'lucide-react';
+import { RefreshCw, Download, MonitorSmartphone, Smartphone, Monitor, ZoomIn, RotateCw, Volume2, Upload, Play, BellRing, CheckCircle2, AlertTriangle, PanelBottom, Wrench, Contrast } from 'lucide-react';
+import { savedTheme } from '../themes.ts';
 import { LABEL, VERSION, BUILD, onUpdate, updateNow } from '../update.ts';
 import { platformName, isElectron, isAndroid } from '../platform.ts';
 import { deviceSettings, setDevice, onDevice, canSwitchView, canRotate, hasTray } from '../device.ts';
@@ -75,6 +76,13 @@ export default function Device() {
   const loc = useLocation();
   useEffect(() => { if (loc.state?.tab === 'look') setTimeout(() => lookRef.current?.scrollIntoView({ block: 'start' }), 100); }, [loc.state]);
   const [sound, setSound] = useState(soundsOn);
+  const [hc, setHc] = useState(() => savedTheme() === 'high-contrast');
+  const setHighContrast = (on: boolean) => {
+    const back = (() => { try { return localStorage.getItem('rxpos-theme-before-hc') || ''; } catch { return ''; } })();
+    if (on) { try { localStorage.setItem('rxpos-theme-before-hc', savedTheme()); } catch { /* storage blocked */ } }
+    dispatchEvent(new CustomEvent('rxpos-set-theme', { detail: on ? 'high-contrast' : back && back !== 'high-contrast' ? back : 'pro' }));
+    setHc(on);
+  };
   useFindSetting(true);
   return (
     <div className="page device-page bento-page">
@@ -87,6 +95,7 @@ export default function Device() {
           <ToggleRow icon={Volume2} label="Sounds" desc="Alert and message sounds on this device" checked={sound} onChange={(v: any) => { setSounds(v); setSound(v); }} />
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
+          <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}
