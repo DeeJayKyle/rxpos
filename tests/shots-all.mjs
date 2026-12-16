@@ -47,6 +47,8 @@ await P.waitForSelector('.sidebar', { timeout: 20000 }); await wait(4000);
 if (process.env.SHOTS_THEME) { await P.evaluate((t) => { localStorage.setItem('pharmapos-theme', t); localStorage.removeItem('rxpos-theme-mode'); }, process.env.SHOTS_THEME); await P.reload({ waitUntil: 'networkidle2' }); await wait(3000); }
 // every page the menu lists (folded groups opened first)
 await P.evaluate(() => document.querySelectorAll('.nav-group.collapsed .nav-title').forEach((x) => x.click())); await wait(400);
+// …and the pages under "All pages" at the menu's foot
+await P.evaluate(() => { const b = document.querySelector('.sidebar .nav-all'); if (b && b.getAttribute('aria-expanded') === 'false') b.click(); }); await wait(300);
 // SHOTS_ROUTES: an exact comma list of pages (pages outside the menu too)
 const hubPages = (await import('../src/hubs.ts')).HUBS.flatMap((h) => h[2]); // pages that are tabs of a menu entry
 const routes = process.env.SHOTS_ROUTES ? process.env.SHOTS_ROUTES.split(',') : [...new Set([...hubPages, ...await P.evaluate(() => [...document.querySelectorAll('.sidebar nav a[href]')].map((a) => a.getAttribute('href').replace(/^#/, '')))])].filter((r) => !filter || filter.split(',').some((f) => (f === '/' ? r === '/' : r.includes(f))));
