@@ -1,12 +1,15 @@
 // Web sign-in: continue in the browser, or download the RxPOS Windows / Android app (src/appDownloads.ts).
 // The browser version needs the internet the whole time and keeps nothing on the computer; the apps keep the
 // pharmacy on the device and keep selling offline. Same account and data either way.
-import { Download, Globe, Monitor, Smartphone, Info } from 'lucide-react';
+import { useState } from 'react';
+import { Download, Globe, Monitor, Smartphone, Info, ChevronDown } from 'lucide-react';
 import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
 
 export default function AppDownloads() {
   const links = downloadLinks();
   const device = deviceOf(typeof navigator === 'undefined' ? '' : navigator.userAgent);
+  // on a phone the two explanations fold behind "What's the difference?" so the download buttons come first
+  const [more, setMore] = useState(() => typeof matchMedia === 'undefined' || !matchMedia('(max-width: 640px)').matches);
   const order = device === 'android' ? ['android', 'windows'] : ['windows', 'android'];
   const btn = (k: any) => {
     const l = links[k], mine = device === k;
@@ -21,7 +24,8 @@ export default function AppDownloads() {
   return (
     <section className="auth-card app-downloads" aria-labelledby="app-dl-title">
       <h2 id="app-dl-title" className="app-dl-title"><Download size={18} /> Browser or app?</h2>
-      <div className="app-dl-choices">
+      {!more && <button type="button" className="link-btn small app-dl-more" onClick={() => setMore(true)}>What's the difference? <ChevronDown size={14} aria-hidden="true" /></button>}
+      {more && <div className="app-dl-choices">
         <div className="app-dl-choice">
           <strong><Globe size={15} /> Continue in the browser</strong>
           <span className="muted small">Nothing to install. Needs the internet the whole time and keeps nothing on this computer.</span>
@@ -30,7 +34,7 @@ export default function AppDownloads() {
           <strong><Download size={15} /> Download the app</strong>
           <span className="muted small">For the counter: keeps selling when the internet drops, works with scanners and printers, and updates itself.</span>
         </div>
-      </div>
+      </div>}
       {device === 'apple'
         ? <p className="small app-dl-note"><Info size={14} aria-hidden="true" /> There is no RxPOS app for iPhone, iPad or Mac yet: use the browser here, or the Windows or Android app on another device.</p>
         : null}

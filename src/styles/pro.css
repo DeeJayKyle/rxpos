@@ -515,3 +515,16 @@ html[data-island="on"][data-ui=pro] .toast::after { display: none; }
   .auth-page { padding: 12px; }
   .auth-page .auth-side { padding-top: 18px; padding-bottom: 18px; }
 }
+/* the sign-in page, round 2: the pharmacy's own logo on the brand panel, an offline notice, and in the Windows /
+   Android app one centred box (no slogan panel: the counter needs the form, not the pitch) */
+.auth-pharmacy { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(94, 234, 212, .2); color: #f6fafb; font-size: 17px; max-width: 360px; }
+.auth-pharmacy .logo-img { border-radius: 10px; object-fit: contain; background: #fff; }
+.auth-offline { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.auth-page .error .link-btn { font-weight: 700; text-decoration: underline; }
+.app-dl-more { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 480px) { .auth-page .web-note-more { display: none; } .auth-page .remember-row { flex-wrap: nowrap; } }
+.auth-page.auth-native .auth-hero { display: none; }
+.auth-page.auth-native .auth-bg { grid-template-columns: 1fr; max-width: 520px; min-height: 0; }
+.auth-page.auth-native .auth-side { padding: 32px 36px; }
+.auth-page.auth-native .auth-card > .brand.big { display: flex; justify-content: center; }
+@media (max-width: 900px) { .auth-page.auth-native .auth-side { padding: 20px 16px; } }
