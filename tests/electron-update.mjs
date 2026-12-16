@@ -101,6 +101,12 @@ try {
   check('…and the older downloads are removed', !left.includes(String(inst - 50)) && !left.includes(String(inst - 60)), left.join(','));
   const st2 = JSON.parse(fs.readFileSync(web + '/state.json'));
   check('…and forgotten', !st2.active && !st2.prev, JSON.stringify(st2));
+  const info = await p.evaluate(() => window.rxposShell.updateInfo());
+  check('This Device can tell which copy runs: the installed one', info.source === 'installed' && info.running === inst && info.installed === inst, JSON.stringify(info));
+  fs.mkdirSync(`${web}/${inst + 5}`, { recursive: true }); // a leftover download
+  await p.evaluate(() => window.rxposShell.repairUpdates()); await wait(2500); p = await page(b);
+  const st3 = JSON.parse(fs.readFileSync(web + '/state.json'));
+  check('"Repair updates" forgets every download and runs the installed files', !st3.active && !st3.prev && !st3.bad.length && !fs.existsSync(`${web}/${inst + 5}`) && (await mark(p)) === 'installed', JSON.stringify(st3));
   b.disconnect();
 } catch (e) { console.log('Error:', e.message); fail++; console.log(log.slice(-1500).split('\n').map((l) => 'Error:   ' + l).join('\n')); } // shown by run-all
 stop(el); srv.close();

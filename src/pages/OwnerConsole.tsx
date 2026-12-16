@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, Plus, RefreshCw, KeyRound, PauseCircle, PlayCircle, Eraser, Copy, Smartphone, LogOut, Building2, ArrowLeft, Users,
-  Trash2, Download, Upload, Globe, Pencil, Search, ShieldAlert, MessageCircle, ExternalLink, Wand2, Eye, UserCog, Mail, LockKeyhole, CalendarClock, LifeBuoy } from 'lucide-react';
+  Trash2, Download, Upload, Globe, Pencil, Search, ShieldAlert, MessageCircle, ExternalLink, Wand2, Eye, UserCog, Mail, LockKeyhole, CalendarClock, LifeBuoy, AlertTriangle } from 'lucide-react';
 import { PLAN_PERIODS, cleanPlan, planState, planLine } from '../plan.ts';
 import { FEATURES, DEFAULT_FEATURES, DEFAULT_ROLES } from '../access.ts';
 import { ownerApi, cleanUrl, cloudUrl, whatsappLink, ownerAuthConfig, ownerLogin, ownerGoogleLogin } from '../cloud.ts';
@@ -100,6 +100,7 @@ export default function OwnerConsole() {
           <Stat label="Staff accounts" value={tenants?.reduce((a: any, t: any) => a + t.stats.users, 0) ?? '…'} icon={Users} />
           <Stat label="Renewals due" value={tenants?.filter((t: any) => ['due', 'grace', 'overdue'].includes(planState(t.plan, today()).state)).length ?? '…'} sub="within 30 days or overdue" icon={CalendarClock} tone="amber" />
         </div>
+        <TillsBehind api={api} />
         <div className="branch-grid">
           {tenants?.map((t: any) => (
             <div key={t.id} className={'card branch-card tenant-card' + (t.status !== 'active' ? ' dim' : '')} onClick={() => setOpen(t.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(t.id)}>
@@ -784,6 +785,34 @@ function BrandingTab({ t, onSave, busy }: any) {
         </div>
         <div className="form-actions"><button className="btn primary" disabled={busy || themes.size < 3} onClick={() => onSave({ themes: onlyDefault ? [] : [...themes], themesV: 2, defaultTheme: themes.has(def) ? def : '' }, 'Themes saved')}>Save themes</button></div>
       </div>
+    </div>
+  );
+}
+
+/** 16 Dec 2026: the tills, across every pharmacy, still on an older build than the newest release (seen in the last 14
+ *  days), so a stuck till is found without a phone call. Hidden when every till is up to date. */
+function TillsBehind({ api }: any) {
+  const [list, setList] = useState<any>(null);
+  const [latest, setLatest] = useState<any>(null);
+  useEffect(() => {
+    api('/devices').then((r: any) => setList(r.devices || [])).catch(() => setList([]));
+    fetch('/version.json').then((r) => (r.ok ? r.json() : null)).then((v) => setLatest(v?.build ? v : null)).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list || !latest) return null;
+  const behind = list.filter((d: any) => Number(d.build) > 0 && Number(d.build) < Number(latest.build));
+  if (!behind.length) return <p className="muted small tills-behind-ok">Every till seen in the last 14 days ({list.length}) runs the newest release, {latest.version || latest.label}.</p>;
+  return (
+    <div className="card table-wrap tills-behind">
+      <h3><AlertTriangle size={18} /> {behind.length} {behind.length === 1 ? 'till is' : 'tills are'} on an older version</h3>
+      <p className="muted small">The newest release is {latest.version || latest.label}. A till that stays behind for a day may need This device → App version → Repair updates.</p>
+      <table>
+        <thead><tr><th>Pharmacy</th><th>Device</th><th>Version</th><th>Type</th><th>Last signed in as</th><th>Last synced</th></tr></thead>
+        <tbody>
+          {behind.map((d: any) => (
+            <tr key={d.tenant + d.device}><td>{d.name || d.tenant}</td><td><code>{String(d.device).slice(0, 12)}</code></td><td>{d.version || '—'} <small className="muted">build {d.build}</small></td><td>{d.platform || '—'}</td><td>{d.who || '—'}</td><td>{showDateTime(d.last_at)}</td></tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

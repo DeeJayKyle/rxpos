@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('rxposShell', {
   ready: () => ipcRenderer.send('rxpos:ready'),
   check: () => ipcRenderer.invoke('rxpos:check'),
   apply: () => ipcRenderer.send('rxpos:apply'),
+  updateInfo: () => ipcRenderer.invoke('rxpos:update-info'),
+  repairUpdates: () => ipcRenderer.invoke('rxpos:update-repair'),
   setTray: (on: boolean) => ipcRenderer.send('rxpos:tray', on),
   setBadge: (n: number, png?: string) => ipcRenderer.send('rxpos:badge', n, png),
   attention: () => ipcRenderer.send('rxpos:attention'),
