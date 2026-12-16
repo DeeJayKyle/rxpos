@@ -50,7 +50,7 @@ export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, s
           {tools}
           {colsK.button}
           {pdf && <PdfButton title={pdf.title} subtitle={pdf.subtitle} file={pdf.file} data={pdfData} />}
-          {csv !== false && <button type="button" className="btn ghost" title="Export these rows as a CSV file" onClick={exportCsv}><Download size={16} />CSV</button>}
+          {csv !== false && <button type="button" className="btn ghost tool-btn" title="Export these rows as a CSV file" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>}
         </div>
       )}
       <div className={wrapClass || undefined} data-table={id}>

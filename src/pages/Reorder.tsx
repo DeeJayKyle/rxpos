@@ -153,7 +153,7 @@ export default function Reorder() {
             <label className="field"><span>Supplier lead time (days)</span><input type="number" min="0" value={lead} onChange={(e) => setLead(e.target.value)} /></label>
             <label className="field"><span>Order enough for (days)</span><input type="number" min="1" value={cover} onChange={(e) => setCover(e.target.value)} /></label>
             <div className="grow" />
-            <button className="btn ghost" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} />CSV</button>
+            <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
             {can('medicines.manage') && <button className="btn ghost" onClick={() => setLevels(computeReorderLevels(db, products, db.settings, branchId))}><Wand2 size={16} />Set reorder levels from sales</button>}
             <button className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
           </div>
@@ -307,6 +307,15 @@ export default function Reorder() {
               </table>
               <p className="num"><strong>Estimated total {fmt(viewPo.items.reduce((a: any, i: any) => a + i.qty * i.cost, 0))}</strong></p>
             </div>
+            {/* the order's timeline (from RxPos Pro): each step with who and when */}
+            <ol className="po-timeline no-print" aria-label="This order's steps">
+              {[['Requested', viewPo.requestedBy ? `${viewPo.requestedBy}` : '', viewPo.createdAt || viewPo.date, !!viewPo.requestedBy],
+                ['Approved', viewPo.approvedBy || '', viewPo.approvedAt, !!viewPo.approvedBy || viewPo.status !== 'Requested'],
+                ['Sent', viewPo.sentBy || '', viewPo.sentAt, viewPo.status === 'Sent' || viewPo.status === 'Received'],
+                ['Received', '', viewPo.receivedAt, viewPo.status === 'Received']].filter((_x: any, i: number) => i > 0 || !!viewPo.requestedBy).map(([k, who, at, done]: any) => (
+                <li key={k} className={done ? 'done' : ''}><i aria-hidden="true" /><strong>{k}</strong><small className="muted">{done ? [who, at ? showDate(String(at).slice(0, 10)) : ''].filter(Boolean).join(' · ') || 'Done' : 'Not yet'}</small></li>
+              ))}
+            </ol>
             <p className="muted small no-print">Status: <StatusPill status={viewPo.status} />{viewPo.requestedBy ? ` · requested by ${viewPo.requestedBy}` : ''}{viewPo.approvedBy ? ` · approved by ${viewPo.approvedBy}` : ''}{viewPo.sentAt ? ` · marked sent ${showDateTime(viewPo.sentAt)}${viewPo.sentBy ? ' by ' + viewPo.sentBy : ''}` : ''}. Printing or opening WhatsApp does not change the status.</p>
             <div className="form-actions no-print">
               {viewPo.status !== 'Received' && <button className="btn danger" onClick={async () => (await ask({ title: 'Delete this purchase order?', danger: true, confirmText: 'Delete' })) && (update((d: any) => del(d, 'purchaseOrders', viewPo.id)), setViewPo(null))}>Delete</button>}

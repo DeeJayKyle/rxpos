@@ -1,3 +1,4 @@
+import MedicineInsight from '../components/MedicineInsight.tsx';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Download, Barcode as BarcodeIcon, SlidersHorizontal, Save, Undo2, Pencil, ScrollText, Boxes, Tag, Wand2, AlertTriangle } from 'lucide-react';
@@ -303,7 +304,8 @@ export function StockLevels() {
     price: <td key="price" data-label="Retail price" className="num">{cellFor(p, 'price', fmt(p.price))}</td>,
     value: <td key="value" data-label="Value (cost)" className="num">{(() => { const v = batchValue(p, batchesOf); return <>{fmt(v.value)}{v.expired > 0 && <><br /><small className="text-danger">+ {fmt(v.expired)} expired</small></>}</>; })()}</td>,
   });
-  const batchesTable = open && (
+  const batchesTable = open && (<>
+    <MedicineInsight p={open} />
     <table>
       <thead><tr><th>Batch</th><th>Expiry</th><th>Received</th><th className="num">Cost</th><th className="num">Qty</th></tr></thead>
       <tbody>
@@ -313,7 +315,7 @@ export function StockLevels() {
         {!batchesOf(open.id).some((b: any) => b.qty) && <Empty colSpan={5} action={can('stock.receive') ? { label: 'Add stock', to: '/add-stock' } : undefined}>No stock of this medicine at this branch. Receive it with Add Stock.</Empty>}
       </tbody>
     </table>
-  );
+  </>);
   return (
     <div className="page">
       <div className="page-head">
@@ -323,7 +325,7 @@ export function StockLevels() {
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} />
           {colsK.button}
           <ExportMenu>
-          <button className="btn ghost" onClick={() => downloadFile('inventory.csv', csvOf(rows), 'text/csv')}><Download size={16} />CSV</button>
+          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('inventory.csv', csvOf(rows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
           <PdfButton target={listRef} title={{ instock: 'Stock in hand', low: 'Low stock', out: 'Out of stock', all: 'All medicines' }[filter as 'instock']} subtitle={`${branch?.name || ''} · ${rows.length} items · ${fmt(total)} at cost · ${fmt(retail)} at retail${sv.expired > 0 ? ` · ${fmt(sv.expired)} expired (not included)` : ''}`} />
           </ExportMenu>
         </div>

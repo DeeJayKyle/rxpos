@@ -1,9 +1,14 @@
+/* recommendation 12 (1.44 walk-through): shared sizes as design tokens, one place to change them. The first step of
+   folding the style layers together; rules that set the same thing move onto these as they are touched. */
+:root { --tap-h: 44px; --cell-py-phone: 8px; --strip-radius: 16px; }
 /* 1.16.0, the owner's clean-up (19 Nov 2026): fewer things competing on each page. Loaded last. Screen only. */
 @media screen {
   /* ---- a page's help: a small "?" whose tip opens under it ---- */
   .page-help { position: relative; display: inline-flex; align-self: flex-start; }
   .help-q { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; }
   .help-q:hover, .help-q[aria-expanded='true'] { color: var(--primary-text); border-color: var(--primary); }
+  .page-help-spot { display: contents; }
+  .page-head h1 .page-help { margin-left: 10px; vertical-align: middle; font-size: 14px; font-weight: 400; letter-spacing: normal; line-height: 1.4; text-transform: none; }
   .page-help .page-tip { position: absolute; z-index: 40; top: 34px; left: 0; width: min(380px, 86vw); box-shadow: var(--shadow-lg, 0 18px 40px -18px rgba(0, 0, 0, .35)); background: var(--surface); border: 1px solid var(--border); }
 }
 
@@ -156,3 +161,24 @@
   .theme-all[hidden] { display: none; }
   .all-themes .flip { transform: rotate(180deg); }
 }
+
+/* 1.44 walk-through (recommendation 1): one quiet toolbar on every list. Columns, CSV, PDF and Export are icon
+   buttons with a tooltip, so a page's header keeps its words for its one main action. The word stays for screen
+   readers. */
+@media screen {
+  .tool-btn .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .btn.tool-btn { gap: 2px; padding-left: 10px; padding-right: 10px; }
+}
+
+/* recommendation 2: a second (or later) table on a page that is empty says so in one line, no picture
+   (Debtors and Creditors' payment history, Insurers' billed sales, Stock Count's history) */
+@media screen {
+  .page .card ~ .card td.empty { padding: 12px !important; }
+  .page .card ~ .card td.empty .empty-art { display: none; }
+  .page .card ~ .card td.empty .cart-empty { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; padding: 0; }
+}
+/* recommendation 5: with the weather service out of reach the card is one short line, not a tall empty box */
+.card.weather.offline { align-self: start; }
+/* recommendation 9: the label options' ticks sit after their words (as everywhere in the app); wider space between
+   options so each tick clearly belongs to its own words */
+.label-opts { gap: 8px 32px; }

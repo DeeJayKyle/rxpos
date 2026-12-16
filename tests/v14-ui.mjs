@@ -58,7 +58,8 @@ let m = await menu(p);
 check('the menu starts short, with All pages at its foot', !m.some((x) => x.startsWith('Weather')) && m.some((x) => x.startsWith('Reports') || x.startsWith('Sales')) && await p.evaluate(() => /All pages/.test(document.querySelector('.sidebar .nav-all')?.textContent || '')), m.length + ' items');
 await p.evaluate(() => document.querySelector('.sidebar .nav-all').click()); await wait(300);
 m = await menu(p);
-check('new menu: Calendar (with Notes, 1.22.0) and Weather & Storage', m.includes('Notes & Calendar') && m.includes('Weather & Storage'), m.length + ' items');
+// 1.44: Weather & Storage is a tab of Expiry & Checks
+check('new menu: Calendar (with Notes, 1.22.0) and Weather & Storage (in Expiry & Checks, 1.44)', m.includes('Notes & Calendar') && m.some((x) => x.startsWith('Expiry & Checks')), m.length + ' items'); // its count badge follows the name
 await p.screenshot({ path: out + '/03-dashboard.png' });
 
 await p.goto(base + '/mukono-health-pharmacy#/settings', { waitUntil: 'networkidle2' }); await wait(800);

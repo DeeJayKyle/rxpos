@@ -128,7 +128,8 @@ await A.screenshot({ path: path.join(out, '1-add-stock.png'), fullPage: true });
 
 // ---------- Stock Count ----------
 await go('/stock-count');
-check('Stock Count page is in the menu and opens', /Stock Count/.test(await A.evaluate(() => document.querySelector('.sidebar').innerText)) && !!(await A.$('.count-steps')));
+// 1.44: Stock Count is a tab of Expiry & Checks
+check('Stock Count page is in the menu (Expiry & Checks) and opens', /Expiry & Checks/.test(await A.evaluate(() => document.querySelector('.sidebar').innerText)) && /Stock Count/.test(await A.evaluate(() => document.querySelector('.hub-tabs')?.innerText || '')) && !!(await A.$('.count-steps')));
 await clickText('.page-head button', /New stock count/); await wait(400);
 await clickText('.modal button', /Start counting/); await wait(1200);
 const prog = await A.evaluate(() => document.querySelector('.count-progress')?.innerText || '');

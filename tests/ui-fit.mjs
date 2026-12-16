@@ -119,8 +119,12 @@ const menuLinks = () => P.evaluate(() => [...new Set([...document.querySelectorA
 const everyday = await menuLinks();
 const allBtn = await P.evaluate(() => { const b = document.querySelector('.sidebar .nav-all'); if (!b || b.getAttribute('aria-expanded') !== 'false') return ''; const t = b.textContent; b.click(); return t; });
 check('the admin\'s menu starts short, with All pages at its foot', everyday.length >= 10 && everyday.length < 30 && /All pages \(\d+ more\)/.test(allBtn), everyday.length + ' ' + allBtn);
-const routes = await menuLinks();
-check('the menu lists the admin\'s pages', routes.length >= 30, routes.length);
+// 1.44: pages that share a menu entry (HUBS in src/App.tsx) are tabs of that entry's page: they are checked too
+const hubPages = (await import('../src/hubs.ts')).HUBS.flatMap((h) => h[2]);
+const menuRoutes = await menuLinks();
+check('the menu lists the admin\'s pages (shared entries folded)', menuRoutes.length >= 20, menuRoutes.length);
+const routes = [...new Set([...menuRoutes, ...hubPages])];
+check('…and with their tabs, every page', routes.length >= 50, routes.length);
 const backShown = () => P.evaluate(() => { const b = document.querySelector('.topbar .back-btn'); if (!b) return null; const r = b.getBoundingClientRect(); return r.width >= 40 && r.height >= 40 && r.left >= 0; });
 for (const [tag, vp] of [['phone', { width: 390, height: 844, isMobile: true, hasTouch: true }], ['small-phone', { width: 360, height: 740, isMobile: true, hasTouch: true }]]) {
   await P.setViewport(vp); await P.reload({ waitUntil: 'networkidle2' }); await wait(1200);

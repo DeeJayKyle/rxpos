@@ -53,9 +53,9 @@ check('Control Centre has dark mode, the four behaviours, sync and App Library (
 check('1.31: no Lock the till and no auto-lock in Control Centre', !tiles.some((x) => /Lock/.test(x)) && !(await p.evaluate(() => /Lock by itself/.test(document.querySelector('.cc-panel')?.textContent || ''))));
 await p.screenshot({ path: `${out}/control-centre.png` });
 await click(p, '.cc-tile.cc-big'); await wait(400);
-check('Dark mode in Control Centre goes to the theme\'s dark twin', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'mint-teal-dark');
+check('Dark mode in Control Centre goes to the theme\'s dark twin', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'pro-dark');
 await click(p, '.cc-tile.cc-big'); await wait(400);
-check('and back to light', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'mint-teal');
+check('and back to light', (await p.evaluate(() => document.documentElement.dataset.palette)) === 'pro');
 for (const id of ['sheets', 'island']) await click(p, `.cc-tile[data-cc="${id}"]`);
 await wait(200);
 check('Sheets and Dynamic Island switch on', (await attr(p, 'sheets')) === 'on' && (await attr(p, 'island')) === 'on');

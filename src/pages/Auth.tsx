@@ -1,3 +1,5 @@
+import { dateLocale } from '../showdate.ts';
+import { staffColours } from '../prolook.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Zap, WifiOff, MonitorSmartphone, ShieldCheck, Mail, Lock, MessageSquareText, MessageCircle, ArrowLeft, ArrowRight, Crown, Building2, LogIn } from 'lucide-react';
 import { useStore, verifyPassword, normalizePhone } from '../store.tsx';
@@ -22,6 +24,18 @@ const networkFailure = (e: any) => e instanceof TypeError || /took too long|No i
  * Sign in. Accounts are created by the RxPOS owner (administrators) and by each pharmacy's administrator (staff).
  * The first sign-in on a device needs the internet and downloads the pharmacy; after that it also works offline.
  */
+/** RxPos Pro: the time, big, and the date, on the sign-in box (so a locked till still shows the time) */
+function AuthClock({ name }: any) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(t); }, []);
+  return (
+    <div className="auth-clock" aria-hidden="true">
+      <span className="auth-time">{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
+      <span className="auth-date">{now.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}{name ? ' · ' + name : ''}</span>
+    </div>
+  );
+}
+
 export default function Auth() {
   const { db, setUser, syncCfg, linkPharmacy } = useStore();
   const url = cloudUrl();
@@ -208,6 +222,7 @@ export default function Auth() {
       <div className="auth-side">
         <div className="auth-card">
           <div className="brand big"><BrandLogo src={pharmacy?.logo} size={44} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span></div>
+          <AuthClock name={pharmacy?.name} />
           {choices ? (
             <div className="stack">
               <button type="button" className="btn sm ghost self-start" onClick={() => { setChoices(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
@@ -258,7 +273,7 @@ export default function Auth() {
                 <div className="recent-staff" role="group" aria-label="Recent staff on this device">
                   {recent.map((u: any) => (
                     <button key={u.id} type="button" className="staff-avatar" onClick={() => { setPicked(u); setForm((f) => ({ ...f, email: u.email || u.username || '' })); setError(''); if (isNative && hasPin(syncCfg.tenant, u.id)) setPinMode(true); else setTimeout(() => document.querySelector<any>('.auth-card input[type=password]')?.focus(), 0); }}>
-                      <span className="avatar" aria-hidden="true">{initialsOf(u.name)}</span><small>{u.name.split(' ')[0]}</small>
+                      <span className="avatar" aria-hidden="true" style={staffColours(u.name)}>{u.photo ? <img src={u.photo} alt="" /> : initialsOf(u.name)}</span><small>{u.name.split(' ')[0]}</small>
                     </button>
                   ))}
                 </div>

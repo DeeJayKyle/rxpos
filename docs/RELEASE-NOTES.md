@@ -1,5 +1,50 @@
 # RxPOS release notes
 
+## RxPOS 1.44.0 · December 2026 (the best of RxPos Pro, rebuilt in RxPOS, and a page-by-page walk-through)
+
+**The walk-through** (docs/WALKTHROUGH-1.44.md): every page checked on a PC and a phone, fixed and made more compact.
+
+- **Fewer menu entries, related pages as tabs:** Add Stock (Purchase History, Returns), Expiry & Checks (Stock Count,
+  Controlled Drugs, Weather & Storage), Shelves & Labels, Customers (Insurers, Loyalty), Cash & Banks, Debts & Loans,
+  Payroll under Expenses, Kits and Import under Medicines, Audit Log under Reports, Users under Settings. Every page
+  keeps its address, Ctrl K finds it, and each person still sees only what their role allows.
+- **Quieter headers:** Columns, CSV, PDF and Export are icon buttons with a tooltip on every list; a page's "?" sits
+  beside its title; Debtors and Creditors show their total under the title.
+- **More on a phone:** record cards three fields a line, 44 px buttons and tighter rows in the Pro style, tab rows
+  that wrap stay neat, the till tour waits low on the screen, the page name gets the top bar.
+- **Fixes:** Chat's message box no longer under the Dock on a PC; Add Stock's start card on a phone; Payroll's
+  header on a phone; row buttons on touchscreen PCs no longer squeeze the columns.
+- **Tidier pages:** Shifts shows today, yesterday and closed days, older open days behind one line; the weather card
+  is one line when offline; an empty second table is one line; Add Stock shows its two scan buttons once;
+  POS – Wholesale is the till's Retail / Wholesale switch (F3), not a second menu entry.
+- **For developers:** the menu's shared entries in src/hubs.ts, shared sizes as design tokens, and every page
+  photographed on each pull request (Page screenshots workflow).
+
+
+RxPos Pro is retired; what the owner chose from it (34 rounds of yes/no) is rebuilt here. Nothing about stock, money or
+the cloud changed: every addition reads the records RxPOS already keeps, and anything that saves needs a person.
+
+- **The RxPos Pro look** (This device → Look → Style; Clinic is one tap away): five Pro looks (RxPos Pro, Cobalt
+  Horizon, Botanical Atelier, Violet Current, Bordeaux Studio), Pro's deep navy Dark, accents, crisp or soft corners,
+  shapes beside colours, a look for each time of day, dark at set hours, a look of the day, a look that follows a
+  person to any till and a look for each role. Navy menu with a gold edge, four colour figure cards, underlined tabs
+  with a gliding line, frosted pop-ups, menus and top bar, soft status pills, lifting cards, a toast time line, thin
+  scrollbars, a sync ring on the avatar, and Pro's navy on A4 papers, receipts (three styles), the calendar, chat and
+  the customer screen.
+- **Till**: name a held sale, Caps Lock warning, stock and form dots, pack prices, a rolling total, lines that fold
+  away, a low-stock note after a sale, near-expiry offers shown beside the medicine.
+- **Phone and tablet**: a floating Add button, a big phone total and navy cart bar, a landscape phone till with the
+  sale beside the medicines, a navy status bar and splash.
+- **Stock**: open a medicine in Inventory for its expiry timeline, margin watch, supplier price trend and a near-expiry
+  price idea that a manager approves (the price itself is never changed).
+- **Dashboard**: Needs a look (alert centre), sales by staff with the gold leader bar and the day's target, who is in
+  today, Mobile Money to match against the statement (off by default), the pharmacy's logo.
+- **People and the day**: staff photos, a ten-second warning before an idle sign-out, the sign-in clock, staff colours,
+  yesterday's takings at sign-in, a closing-time reminder, a purchase order's timeline.
+- **Windows app**: the customer screen opens full screen on a second monitor (it was blocked in the app), a jump list
+  (New sale, Add stock, Inventory, Reports), a window that snaps to half a screen, the zoom remembered, a sale and
+  waiting records shown on the taskbar and the tray, and an optional Pro title bar with window glass.
+
 ## RxPOS 1.43.0 · December 2026 (the RxPOS look as standard, a simple menu, more themes as owner options)
 
 - **The RxPOS look**: Light takes the colours of the website's dashboard picture: a flat deep teal menu with outlined

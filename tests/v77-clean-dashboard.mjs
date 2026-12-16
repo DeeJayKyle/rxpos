@@ -56,7 +56,7 @@ await wait(1500);
 const tiles = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.kpis .stat')].map((s) => [s.querySelector('small').textContent.trim(), s.querySelector('strong').innerText.trim()])));
 const widgets = () => p.evaluate(() => [...document.querySelectorAll('.dash-cell')].map((c) => c.dataset.widget));
 
-check('clean layout: figures, the bento row, chart, health, top medicines, latest sales, busy hours, stock controls, sell these first', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'busy', 'stockctl', 'sellfirst']), JSON.stringify(await widgets()));
+check('clean layout: figures, the bento row, chart, health, top medicines, latest sales, busy hours, stock controls, sell these first, then RxPos Pro\'s needs a look, sales by staff, who is in', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'busy', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard', 'whosin']), JSON.stringify(await widgets()));
 check('header: no repeated search or bell (the top bar\'s show), today\'s date in the greeting\'s line', await p.evaluate(() => !document.querySelector('.dash-search') && !document.querySelector('.dash-bell') && !!document.querySelector('.topbar .search-trigger')?.offsetParent && !!document.querySelector('.topbar > .bell button[aria-label^=Notifications]')?.offsetParent && /\d{4}/.test(document.querySelector('.welcome .sub .date-pill')?.innerText || '')));
 // UI batch 3, B1-B8
 check('B8 what\'s new: shown once after an update', await p.evaluate((v) => (document.querySelector('.whats-new')?.innerText || '').includes(`new in ${v}`) && !!document.querySelector('.whats-new a'), WHATS_NEW.version), await p.evaluate(() => localStorage.getItem('rxpos-device')));
@@ -113,7 +113,7 @@ check('…kept on this device after a reload', w.includes('alerts') && !w.includ
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Edit widgets/.test(x.textContent)).click()); await wait(300);
 await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /standard dashboard/.test(x.textContent)).click()); await wait(300);
 await p.keyboard.press('Escape'); await wait(400);
-check('…and "Back to the standard dashboard" restores the clean layout', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'busy', 'stockctl', 'sellfirst']));
+check('…and "Back to the standard dashboard" restores the clean layout', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'busy', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard', 'whosin']));
 // sidebar groups: a count, a + quick add, opening and closing
 // 1.16.0 (the owner's clean-up): group titles carry alert counts only, no page counts; one group open at a time
 check('sidebar group titles show no page counts', await p.evaluate(() => document.querySelectorAll('.nav-title .nav-count').length === 0 && document.querySelectorAll('.nav-title').length >= 4));
@@ -124,7 +124,8 @@ check('…and the other groups fold (one open at a time)', await p.evaluate(() =
 check('six headings: Sell, Stock, People, Money, Reports, Settings', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join() === 'Sell,Stock,People,Money,Reports,Settings'), await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join()));
 // 1.42 (item 6): Kits and Shelves are not everyday pages for an administrator: All pages shows them
 await p.evaluate(() => document.querySelector('.sidebar .nav-all[aria-expanded="false"]')?.click()); await wait(300);
-check('Kits and Shelves sit under Stock; Medicines is one entry', await p.evaluate(() => { const g = [...document.querySelectorAll('.nav-group')].find((x) => /^Stock/.test(x.querySelector('.nav-title')?.textContent.trim() || '')); const names = [...g.querySelectorAll('a .grow')].map((x) => x.textContent); return names.includes('Kits') && names.includes('Shelves') && names.includes('Medicines') && !names.includes('Quick Edit'); }));
+// 1.44 walk-through: Kits is a tab of Medicines, Shelves shares an entry with Barcode Labels
+check('Shelves & Labels sit under Stock; Medicines is one entry (Kits a tab of it)', await p.evaluate(() => { const g = [...document.querySelectorAll('.nav-group')].find((x) => /^Stock/.test(x.querySelector('.nav-title')?.textContent.trim() || '')); const names = [...g.querySelectorAll('a .grow')].map((x) => x.textContent); return names.includes('Shelves & Labels') && names.includes('Medicines') && !names.includes('Kits') && !names.includes('Quick Edit'); }));
 await p.evaluate(() => { location.hash = '#/customers'; }); await wait(900);
 await p.evaluate(() => document.activeElement?.blur()); await p.keyboard.press('g'); await p.keyboard.press('g'); await wait(500);
 await p.evaluate(() => { location.hash = '#/'; }); await wait(900);

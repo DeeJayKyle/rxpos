@@ -21,6 +21,9 @@ export function busyNow(doc = typeof document === 'undefined' ? null : document)
   return doc.body.dataset?.saleOpen === '1' || !!doc.querySelector?.('.modal-bg, [role="dialog"][aria-modal="true"]');
 }
 
+/** Seconds of warning on screen before an idle sign-out */
+export const COUNTDOWN_S = 10;
+
 /** Whether to sign out now: on, idle for the whole time, and nothing in progress */
 export function shouldSignOut({ minutes, idleMs, busy }: any) {
   return minutes > 0 && idleMs >= minutes * 60000 && !busy;
@@ -33,21 +36,27 @@ export function useIdleSignOut(minutes: any, fire: any) {
   cb.current = fire;
   useEffect(() => {
     if (!minutes) return undefined;
-    let t: number | undefined, last = Date.now(), done = false;
+    let t: number | undefined, last = Date.now(), done = false, counting = false;
     const ms = minutes * 60000;
+    // 15 Dec 2026 (from RxPos Pro): ten seconds' warning first, on screen (IdleCountdown); any touch or key stays signed in
+    const tell = (seconds: number) => window.dispatchEvent(new CustomEvent('rxpos:idle-countdown', { detail: { seconds } }));
     const check = () => {
       if (done) return;
       const idleMs = Date.now() - last;
-      if (shouldSignOut({ minutes, idleMs, busy: busyNow() })) { done = true; cb.current(); return; }
+      if (shouldSignOut({ minutes, idleMs, busy: busyNow() })) {
+        if (!counting) { counting = true; tell(COUNTDOWN_S); clearTimeout(t); t = setTimeout(check, COUNTDOWN_S * 1000); return; }
+        done = true; counting = false; tell(0); cb.current(); return;
+      }
+      if (counting) { counting = false; tell(0); }
       clearTimeout(t);
       t = setTimeout(check, idleMs >= ms ? 60000 : ms - idleMs);
     };
-    const arm = () => { last = Date.now(); clearTimeout(t); t = setTimeout(check, ms); };
+    const arm = () => { last = Date.now(); if (counting) { counting = false; tell(0); } clearTimeout(t); t = setTimeout(check, ms); };
     const wake = () => { if (document.visibilityState === 'visible') check(); };
     const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
     for (const e of evs) window.addEventListener(e, arm, { passive: true, capture: true });
     document.addEventListener('visibilitychange', wake);
     arm();
-    return () => { done = true; clearTimeout(t); document.removeEventListener('visibilitychange', wake); for (const e of evs) window.removeEventListener(e, arm, { capture: true }); };
+    return () => { done = true; if (counting) tell(0); clearTimeout(t); document.removeEventListener('visibilitychange', wake); for (const e of evs) window.removeEventListener(e, arm, { capture: true }); };
   }, [minutes]);
 }

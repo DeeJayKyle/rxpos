@@ -28,7 +28,8 @@ import './styles/behaviour.css'; // last: the 1.17.0 gradient choices, then the 
 import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tables (last)
 import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers
 import './styles/clinic.css'; // 1.37: Clinic, the rebuild's look (surface style, the default)
-import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens (last)
+import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens
+import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (This device → Look), last
 import { applyTheme, startupTheme, savedAccent } from './themes.ts';
 import { applyStyle, savedStyle } from './surface.ts';
 import { applyBehaviour } from './behaviour.ts';

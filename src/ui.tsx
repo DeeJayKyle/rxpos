@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, useId, startTransition } from 'react';
 import { useLocation } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { X, Search, Download, Plus, Pencil, Trash2, Inbox, Lightbulb, FileDown, Loader2, Copy, CheckSquare, Ellipsis, ChevronLeft, HelpCircle, ChevronDown } from 'lucide-react';
 import { ViewSwitch, BoardView, GalleryView, savedView, saveView } from './components/DataViews.tsx';
 import { pagePdf, receiptPdf } from './pdf.ts';
@@ -248,8 +249,8 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} hint={`Search (${showKey(keyOf('list:search'))})`} />
           {card && <ViewSwitch value={shownView} onChange={setView} board={!!board} />}
           {shownView === 'table' && colsK.button}
-          <ExportMenu><button className="btn ghost" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} />CSV</button></ExportMenu>
-          {!readOnly && <button className="btn primary" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
+          <ExportMenu><button className="btn ghost tool-btn" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
+          {!readOnly && <button className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
         </div>
       </div>
       <BulkBar count={lc.ticked.size} onClear={lc.clear} actions={[
@@ -321,6 +322,14 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
 // 1.16.0 (the owner's clean-up, less motion): numbers roll up the first time a page shows them in a session, not on
 // every visit; a change after that still glides
 let rolledOnce = false;
+/** A money figure with its currency small and grey before it (RxPos Pro: UGX 11,300); [roll] rolls to new values */
+export function Money({ value, roll = true, ms = 320 }: any) {
+  const str = String(value ?? '');
+  const m = str.match(/^(-?)([A-Za-z]{2,4}\.?)\s?(.*)$/);
+  if (!m) return roll ? <CountUp value={str} ms={ms} /> : <>{str}</>;
+  return <><span className="money-cur">{m[2]}</span>{' '}{m[1]}{roll ? <CountUp value={m[3]} ms={ms} /> : m[3]}</>;
+}
+
 export function CountUp({ value, ms = 700 }: any) {
   const str = String(value ?? '');
   const m = str.match(/-?[\d,]*\.?\d+/);
@@ -354,6 +363,7 @@ export function CountUp({ value, ms = 700 }: any) {
 export function PageSkeleton({ label = 'Loading' }) {
   return (
     <div className="page page-skeleton" role="status" aria-label={label}>
+      <div className="pro-busy" role="presentation" />
       <div className="sk sk-title" /><div className="sk sk-sub" />
       <div className="sk-row">{[0, 1, 2, 3].map((i) => <div key={i} className="sk sk-card" />)}</div>
       <div className="sk sk-table">{Array.from({ length: 7 }, (_, i) => <div key={i} className="sk-line" />)}</div>
@@ -398,7 +408,7 @@ export function Stat({ label, value, full, sub, tone, icon: Icon, delta, to, sta
     <div className={'card stat ' + (tone || '') + (to ? ' link' : '') + (/\balert\b/.test(tone || '') && Number(value) > 0 ? ' flagged' : '')} onClick={go} role={to ? 'link' : undefined} tabIndex={to ? 0 : undefined} onKeyDown={to ? (e) => e.key === 'Enter' && go!() : undefined} title={hint}>
       {Icon && <span className="stat-icon"><Icon size={20} /></span>}
       <small>{label}</small>
-      <strong title={short ? full : undefined} aria-label={short ? full : undefined} data-full={short ? full : undefined}>{short ? value : <CountUp value={value} />}</strong>
+      <strong title={short ? full : undefined} aria-label={short ? full : undefined} data-full={short ? full : undefined}>{short ? value : <Money value={value} ms={700} />}</strong>
       {spark && <Spark data={spark} />}
       {ring && ring.pct != null && <StatRing {...ring} />}
       {(d || sub) && <span className="muted small stat-sub" title={typeof sub === 'string' ? (d ? d + ' ' : '') + sub : undefined}>
@@ -557,7 +567,7 @@ export function AreaChart({ data, fmt, height = 170, empty = 'No sales in this p
 }
 
 /** "PDF" button: exports what is on screen inside `target` (a ref), or the rows given in `data` */
-export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', className = 'btn ghost' }: any) {
+export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', className = 'btn ghost tool-btn' }: any) {
   const { db } = useStore();
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -566,7 +576,7 @@ export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', 
     catch (e: any) { toast(e.message || 'The PDF could not be made', 'error'); }
     finally { setBusy(false); }
   };
-  return <button type="button" className={className} onClick={go} disabled={busy} title="Download as PDF">{busy ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}{label}</button>;
+  return <button type="button" className={className} onClick={go} disabled={busy} title="Download as PDF">{busy ? <Loader2 size={16} className="spin" /> : <FileDown size={16} />}<span className="tool-label">{label}</span></button>;
 }
 
 /** Download a receipt / proforma as a PDF */
@@ -603,7 +613,7 @@ export function ExportMenu({ children, label = 'Export' }: any) {
   }, [open]);
   return (
     <div className="export-menu" ref={box}>
-      <button type="button" className="btn ghost export-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} />{label}<ChevronDown size={14} aria-hidden="true" /></button>
+      <button type="button" className="btn ghost export-btn tool-btn" title="Export: CSV, PDF and more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} /><span className="tool-label">{label}</span><ChevronDown size={14} aria-hidden="true" /></button>
       <div className="export-drop" role="menu" hidden={!open} onClick={() => setOpen(false)}>{children}</div>
     </div>
   );
@@ -613,7 +623,11 @@ export function ExportMenu({ children, label = 'Export' }: any) {
  *  and opens the tip under it until it is closed */
 export function PageTip({ id, title, children }: any) {
   const [open, setOpen] = useState(false);
-  return (
+  // 1.44 walk-through: the "?" sits beside the page's title instead of taking a line of its own (where the page has one)
+  const spot = useRef<any>(null);
+  const [beside, setBeside] = useState<any>(null);
+  useEffect(() => { setBeside(spot.current?.closest('.page')?.querySelector(':scope > .page-head h1') || null); }, []);
+  const tip = (
     <span className="page-help" data-tip={id}>
       <button type="button" className="help-q" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Help: ${title}`} title={`Help: ${title}`}><HelpCircle size={16} /></button>
       {open && (
@@ -625,6 +639,7 @@ export function PageTip({ id, title, children }: any) {
       )}
     </span>
   );
+  return beside ? createPortal(tip, beside) : <span ref={spot} className="page-help-spot">{tip}</span>;
 }
 
 /** What kind of payment a method name is (for its colour): cash, momo, card, credit or '' (other) */

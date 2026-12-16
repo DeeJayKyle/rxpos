@@ -522,11 +522,13 @@ export function AddStock() {
     searchRef.current?.focus();
   };
 
+  const scanFirst = !scanned && !form.poId && !form.lines.some((l: any) => l.productId);
   return (
     <div className="page">
       <div className="page-head"><div><h1>Add Stock</h1>{draftAt && <div className="sub draft-saved" role="status" title="This delivery is kept on this device while you work; Save as draft keeps it for other devices too">Draft saved {draftAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>}</div><div className="row gap wrap">
-        <button type="button" className="btn primary" onClick={() => setAiScan(true)}><Sparkles size={16} />Scan Invoice with AI</button>
-        <button type="button" className="btn ghost" onClick={() => setScanOpen(true)}><ScanText size={16} />Scan invoice</button>
+        {/* recommendation 8 (1.44 walk-through): while the delivery is empty the start card below has these two */}
+        {!scanFirst && <><button type="button" className="btn primary" onClick={() => setAiScan(true)}><Sparkles size={16} />Scan Invoice with AI</button>
+        <button type="button" className="btn ghost" onClick={() => setScanOpen(true)}><ScanText size={16} />Scan invoice</button></>}
       </div></div>
       {cam && <CameraScanner title="Scan medicines into the delivery" onClose={() => setCam(false)} onCode={(code: any) => {
         const g = parseGs1(code);
@@ -581,7 +583,7 @@ export function AddStock() {
       {aiScan && <AiVisionScanner mode="invoice" onClose={() => setAiScan(false)} onConfirm={applyVision} />}
       {scanOpen && <InvoiceScanner cfg={syncCfg} onClose={() => setScanOpen(false)} onRead={applyScan} onDrafts={saveScanDrafts} />}
       {/* 1 (2026-11-20): start with the supplier's invoice; typing the lines is the other way */}
-      {!scanned && !form.poId && !form.lines.some((l: any) => l.productId) && (
+      {scanFirst && (
         <div className="card scan-first" data-testid="scan-first">
           <div className="grow"><strong><ScanText size={18} /> Start with the supplier's invoice</strong><div className="small">Take a photo or choose a PDF: the lines are read and matched to your medicines for you to check. Or search below to type them.</div></div>
           <div className="row gap wrap">

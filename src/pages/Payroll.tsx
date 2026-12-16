@@ -93,8 +93,8 @@ export default function Payroll() {
 
       {tab === 'staff' && (
         <div className="card table-wrap">
-          <div className="row between pad"><span className="muted">The people paid by the pharmacy (they need not use the app).</span>
-            <span className="row gap"><button className="btn ghost" onClick={() => downloadFile('staff.csv', toCSV(staff.map(({ updatedAt, ...e }) => e)), 'text/csv')}><Download size={16} />CSV</button>
+          <div className="row between pad wrap gap"><span className="muted">The people paid by the pharmacy (they need not use the app).</span>
+            <span className="row gap"><button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('staff.csv', toCSV(staff.map(({ updatedAt, ...e }) => e)), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
               <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', jobTitle: '', basicSalary: 0, allowances: 0, overtimeRate: 0, paye: true, nssf: true, active: true, paymentMethod: 'Cash' })}><UserPlus size={16} />Add staff member</button></span></div>
           <DataTable id="staff" wrapClass="dt-inner" rows={staff} csv={false} empty="No staff yet. Add the people the pharmacy pays."
             rowProps={(e: any) => ({ className: e.active === false ? 'dim' : undefined, onDoubleClick: () => setEdit(e) })} columns={[
@@ -128,7 +128,7 @@ export default function Payroll() {
 
       {tab === 'advances' && (
         <div className="card table-wrap">
-          <div className="row between pad"><span className="muted">An advance is paid now (an expense) and taken back from the next payroll.</span>
+          <div className="row between pad wrap gap"><span className="muted">An advance is paid now (an expense) and taken back from the next payroll.</span>
             <button className="btn primary" disabled={!active.length} onClick={() => setForm({ kind: 'advance' })}><HandCoins size={16} />Give an advance</button></div>
           <DataTable id="salary-advances" wrapClass="dt-inner" rows={advances} sort={['date', -1]} csv="salary-advances" empty="No advances" columns={[
             { id: 'date', label: 'Date', key: 'date' },
@@ -146,7 +146,7 @@ export default function Payroll() {
             <label className="field inline"><span>Month</span><input type="month" aria-label="Payroll month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
             {!paid && <button className="btn primary" disabled={!active.length} onClick={() => setForm({ kind: 'prepare', workingDays: run?.workingDays || 26, deductAbsence: !!run?.deductAbsence })}><Calculator size={16} />{run ? 'Recalculate' : 'Prepare'}</button>}
             {run && !paid && <button className="btn" onClick={() => setForm({ kind: 'pay', date: today(), bankId: CASH, method: 'Cash' })}><CheckCircle2 size={16} />Mark as paid</button>}
-            {run && <button className="btn ghost" onClick={exportRun}><Download size={16} />CSV</button>}
+            {run && <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportRun}><Download size={16} /><span className="tool-label">CSV</span></button>}
             {run && <span className={'badge ' + (paid ? 'ok' : 'warn')}>{paid ? `paid on ${run.paidOn}` : 'draft'}</span>}
           </div>
           {run ? (

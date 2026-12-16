@@ -41,7 +41,7 @@ export function Receipt({ sale }: any) {
   const isProforma = sale.proforma || String(sale.number).startsWith('PF');
   const branch = db.branches.find((b: any) => b.id === (sale.branchId || MAIN_BRANCH));
   return (
-    <div className={'receipt print-area paper-' + (s.paperWidth || 80)}>
+    <div className={'receipt print-area paper-' + (s.paperWidth || 80) + ' receipt-' + (s.receiptStyle || 'classic')}>
       <div className="center">
         {pharmacyLogo(db) && <img className="receipt-logo" src={pharmacyLogo(db)} alt="" />}
         <strong className="receipt-title">{s.name}</strong>
@@ -364,7 +364,7 @@ export default function Sales() {
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           {tab === 'sales' && <button type="button" className={'btn ghost filters-btn' + (activeFilters ? ' on' : '')} aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)}><SlidersHorizontal size={16} />Filters{activeFilters > 0 && <span className="badge-count">{activeFilters}</span>}</button>}
           {allSales && <ExportMenu>
-          <button className="btn ghost" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} />CSV</button>
+          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
           <PdfButton title="Sales history" subtitle={[from || to ? `${from || 'start'} to ${to || 'today'}` : 'All dates', q && `search "${q}"`, onlyEdited && 'edited sales only', `${saleCount} sales · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}`].filter(Boolean).join(' · ')}
             data={() => [{ head: ['Receipt', 'Date', 'Customer', 'Cashier', 'Payment', 'Status', 'Total'], numeric: [6],
               body: rows.map((s: any) => [s.number, new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), s.customerName, s.cashier, payLabel(s), (s.returnOf ? `return of ${s.returnOfNumber}` : s.status) + (s.edits?.length ? ' (edited)' : ''), fmt(s.total)]),

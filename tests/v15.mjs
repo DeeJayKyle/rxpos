@@ -174,7 +174,7 @@ await O.evaluate(() => [...document.querySelectorAll('.tenant-card')].find((c) =
 await O.evaluate(() => [...document.querySelectorAll('.tab')].find((x) => x.textContent.includes('Look')).click()); await wait(500);
 // 12 Dec 2026: every theme is listed again; the default three (Light, Dark, High contrast) ticked, the 30 extras to turn on
 { const cards = await O.evaluate(() => [...document.querySelectorAll('.theme-card')].map((c) => [c.querySelector('.theme-name').firstChild.textContent, c.querySelector('input').checked]));
-  check('owner Look & logo tab lists every theme, with the RxPOS look ticked and the extras to turn on', cards.length === 33 && JSON.stringify(cards.filter(([, on]) => on).map(([n]) => n).sort()) === JSON.stringify(['Dark', 'High contrast', 'Light']), JSON.stringify(cards.filter(([, on]) => on))); }
+  check('owner Look & logo tab lists every theme, with the RxPOS look ticked and the extras to turn on', cards.length === 38 && ['Dark', 'High contrast', 'Light'].every((n) => cards.some(([x, on]) => x === n && on)) && cards.filter(([, on]) => on).every(([n]) => ['Dark', 'High contrast', 'Light', 'RxPos Pro'].includes(n)), JSON.stringify(cards.filter(([, on]) => on))); }
 await O.screenshot({ path: out + '/10-owner-look.png' });
 
 // phone width

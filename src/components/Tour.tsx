@@ -41,7 +41,10 @@ export default function Tour({ id, user, steps, skipIf = false }: any) {
   const w = Math.min(320, innerWidth - 24);
   const left = Math.max(12, Math.min(box.left, innerWidth - w - 12));
   const below = box.bottom + 170 < innerHeight;
-  const style = { width: w, left, ...(below ? { top: box.bottom + 10 } : { bottom: innerHeight - box.top + 10 }) };
+  // recommendation 6 (1.44 walk-through): on a phone, when the part is in the top half, the card waits low on the
+  // screen (above the sale bar) so the part and what is under it stay in view
+  const phoneLow = innerWidth <= 640 && box.bottom < innerHeight * 0.5;
+  const style = phoneLow ? { width: w, left: (innerWidth - w) / 2, bottom: 170 } : { width: w, left, ...(below ? { top: box.bottom + 10 } : { bottom: innerHeight - box.top + 10 }) };
   const last = i === shown.length - 1;
   return (
     <div className="tour-card" role="dialog" aria-modal="false" aria-label={`Tour, step ${i + 1} of ${shown.length}`} style={style}>

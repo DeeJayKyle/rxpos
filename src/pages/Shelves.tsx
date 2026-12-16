@@ -60,7 +60,7 @@ export default function Shelves() {
         <div><h1>Shelves</h1><div className="sub">{names.length} shelves · {unshelved} medicines without a shelf · the shelf shows on the till to find a medicine fast</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} placeholder="Medicine, generic, barcode…" />
-          <button className="btn ghost" onClick={exportList}><Download size={16} />CSV</button>
+          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportList}><Download size={16} /><span className="tool-label">CSV</span></button>
         </div>
       </div>
       {/* F2: the shelves as a picture; tap one for its medicines */}

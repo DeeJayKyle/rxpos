@@ -52,6 +52,8 @@ import { BackButton, markNav, usePageMotion, useEdgeSwipeBack, useAndroidBack, u
 import AiOmnibar from './components/AiOmnibar.tsx';
 import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
+import { ProLookHost, DayNotes } from './prolookhost.tsx';
+import IdleCountdown from './components/IdleCountdown.tsx';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
 const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
@@ -191,19 +193,8 @@ const NAV = [
 
 MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.items.map(([to, label, , , , , perm, feat]: any) => [to, label, perm, feat]) })));
 
-/** Pages that share one menu entry and show as tabs on one page: [menu name, icon, pages]. The entry opens the first
- *  page this person may use; the tabs show only the pages they may use. */
-export const HUBS: any[] = [
-  ['Prescriptions', ClipboardPlus, ['/prescriptions', '/scan']],
-  ['Drug Information', BookMarked, ['/drug-info', '/quiz']],
-  ['Medicines', Pill, ['/inventory', '/medicines', '/quick-edit', '/stock-card', '/formulations']],
-  ['Branches', Building2, ['/branches', '/transfers']],
-  ['Messages', MessagesSquare, ['/chat', '/messages', '/reminders']],
-  ['Notes & Calendar', NotebookPen, ['/notes', '/calendar']],
-  ['Expenses', Wallet, ['/expenses', '/expense-categories']],
-  ['Banks', Landmark, ['/banks', '/bank-tx']],
-  ['Reports', BarChart3, ['/reports', '/sales', '/weekly']],
-];
+import { HUBS } from './hubs.ts';
+export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
 const ACCOUNT_ONLY = ['/device'];
@@ -215,6 +206,9 @@ export function menuOf(groups: any, can: any) {
     const items = [];
     for (const it of g.items) {
       if (ACCOUNT_ONLY.includes(it[0]) && !can('settings.manage')) continue;
+      // recommendation 7 (1.44 walk-through): the till has its own Retail / Wholesale switch (and F3), so Wholesale is
+      // not a second menu entry for someone who also has the till
+      if (it[0] === '/pos/wholesale' && g.items.some(([t]: any) => t === '/pos')) continue;
       const hub = hubOf(it[0]);
       if (!hub) { items.push(it); continue; }
       const mine = hub[2].filter((to: any) => g.items.some(([t]: any) => t === to));
@@ -252,6 +246,8 @@ function useTheme(brandColor: any) {
   const [accent, setAccent] = useState(savedAccent);
   useEffect(() => { applyTheme(theme, accent); saveTheme(theme); saveAccent(accent); }, [theme, accent]);
   useEffect(() => saveMode(mode), [mode]);
+  // This device → Look → Accent
+  useEffect(() => { const on = (e: any) => setAccent(e.detail || ''); window.addEventListener('rxpos:accent', on); return () => window.removeEventListener('rxpos:accent', on); }, []);
   return [theme, setTheme, mode, setMode, accent, setAccent];
 }
 
@@ -835,7 +831,7 @@ function Shell() {
       <aside className="sidebar">
         <div className="brand"><BrandLogo src={pharmacyLogo(db)} size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span>
           <button className="icon-btn rail-btn" onClick={toggleRail} aria-pressed={rail} aria-label={rail ? 'Expand the menu' : 'Collapse the menu to icons'} title={rail ? 'Expand the menu' : 'Collapse the menu to icons'}>{rail ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button></div>
-        <div className="store-name">{db.settings.name}</div>
+        <div className="store-name">{db.settings.name}{branch?.name && <span className="store-branch">{branch.name}{/branch/i.test(branch.name) ? '' : ' branch'}</span>}</div>
         <nav>
           {/* pinned pages (G G, or the pin in the top bar) and the last pages used, on this device */}
           {(() => {
@@ -881,6 +877,8 @@ function Shell() {
       <div className="main">
         <header className="topbar">
           {here === '/' ? <button className="icon-btn menu-btn" aria-label="Menu" onClick={() => setDrawer(true)}><Menu size={20} /></button> : <BackButton />}
+          {/* RxPos Pro on phones: the page's name with the pharmacy under it (styles/pro.css) */}
+          <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}{branch?.name ? ' · ' + branch.name : ''}</small></span>
           <button className="search-trigger" title="Search or ask AI (Ctrl K)" onClick={() => setPalette(true)}><Search size={16} /><span>Search or ask AI…</span><kbd>Ctrl K</kbd></button>
           {(() => {
             const g = groups.find((x) => x.items.some(([t]) => t === here));
@@ -901,10 +899,10 @@ function Shell() {
           {/* the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026) */}
           <div className="account-menu" ref={accountMenuRef}>
             <button className="account-btn" aria-haspopup="menu" aria-expanded={accountOpen} title="My account" onClick={() => setAccountOpen((o) => !o)}>
-              <span className="avatar">{initials}</span><span className="account-who"><strong>{user.name}</strong><small>{user.role}</small></span><ChevronDown size={15} />
+              <span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><span className="account-who"><strong>{user.name}</strong><small>{user.role}</small></span><ChevronDown size={15} />
             </button>
             <div className="account-drop" role="menu" hidden={!accountOpen} onClick={() => setAccountOpen(false)}>
-              <div className="account-drop-head"><span className="avatar">{initials}</span><div><strong>{user.name}</strong><small>{user.role}</small></div></div>
+              <div className="account-drop-head"><span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><div><strong>{user.name}</strong><small>{user.role}</small></div></div>
               <button className="menu-item" role="menuitem" title="Change my password" onClick={() => changePassword(false)}><KeyRound size={16} />Change my password</button>
               {isNative && <button className={'menu-item' + (pinSet ? ' text-ok' : '')} role="menuitem" title={pinSet ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'} onClick={manageDevicePin}><LockKeyhole size={16} />{pinSet ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'}</button>}{/* web: nothing is kept on the computer, so no device PIN */}
               {syncCfg?.key?.startsWith('u.') && <button className={'menu-item' + (me?.twoFactor ? ' text-ok' : '')} role="menuitem" title={me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'} onClick={() => setTwoStepOpen(true)}><ShieldCheck size={16} />{me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'}</button>}
@@ -935,8 +933,8 @@ function Shell() {
           return behaviour.tiling ? <div className="work-tiles">{content}<TilePane groups={groups} here={here} tile={behaviour.tile} /></div> : content;
         })()}
       </div>
-      {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till until the mouse reaches the bottom edge */}
-      <nav className={'bottom-nav' + (here.startsWith('/pos') ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
+      {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till and in Chat (its message box is at the bottom) until the mouse reaches the bottom edge */}
+      <nav className={'bottom-nav' + (here.startsWith('/pos') || here === '/chat' ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
         {/* the pages this role may open (src/landing.ts) */}
         {tabs.left.map(([to, label]: any) => <NavLink key={to} to={to} end={to === '/'} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}
         {tabs.sell && <NavLink to="/pos" className="fab" onClick={() => markNav('tab')}><span className="fab-icon"><ShoppingCart size={22} /></span><span>Sell</span></NavLink>}
@@ -973,6 +971,9 @@ function Shell() {
       <HistoryLoading />
       <UpdateHost />
       <WebOffline />
+      <IdleCountdown />
+      <DayNotes />
+      <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
       {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>

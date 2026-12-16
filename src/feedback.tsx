@@ -60,8 +60,8 @@ function Toast({ t, onClose }: any) {
     return () => clearTimeout(id);
   }, [sticky]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={'toast ' + t.tone} role={sticky ? 'alert' : 'status'} aria-live={sticky ? 'assertive' : 'polite'}
-      tabIndex={0}
+    <div className={'toast ' + t.tone + (sticky ? ' sticky' : '')} role={sticky ? 'alert' : 'status'} aria-live={sticky ? 'assertive' : 'polite'}
+      tabIndex={0} style={{ '--toast-ms': (t.action ? 6000 : 3500) + 'ms' } as any}
       onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }}
       onFocus={() => { paused.current = true; }} onBlur={() => { paused.current = false; }}>
       <Icon size={18} /><span>{t.message}{t.sync && <SyncMark />}</span>
@@ -82,7 +82,7 @@ export function FeedbackHost() {
       if (ev.type === 'toast') {
         setToasts((t: any) => [...t.slice(-3), ev.item]); // each toast dismisses itself (errors/warnings stay; see Toast)
       } else {
-        setValue('');
+        setValue(ev.item?.defaultValue ?? '');
         setDialog(ev.item);
       }
     };
@@ -122,7 +122,7 @@ function Dialog({ dialog, value, setValue, inputRef, tooShort, close }: any) {
             {dialog.effects?.length > 0 && <ul className="dialog-effects">{dialog.effects.filter(Boolean).map((x: any) => <li key={x}>{x}</li>)}</ul>}
             {dialog.input && (dialog.type === 'password'
               ? <PasswordInput ref={inputRef} value={value} onChange={(e: any) => setValue(e.target.value)} placeholder={dialog.placeholder} />
-              : <input ref={inputRef} type={dialog.type || 'text'} value={value} onChange={(e) => setValue(e.target.value)} placeholder={dialog.placeholder} />)}
+              : <input ref={inputRef} type={dialog.type || 'text'} value={value} onChange={(e) => setValue(e.target.value)} placeholder={dialog.placeholder} maxLength={dialog.maxLength} />)}
             {dialog.input && dialog.minLength && <small className="muted">At least {dialog.minLength} characters</small>}
             <div className="form-actions">
               <button type="button" className="btn ghost" autoFocus={cancelFirst} onClick={cancel}>{dialog.cancelText || 'Cancel'}</button>

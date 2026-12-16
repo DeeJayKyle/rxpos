@@ -2698,6 +2698,7 @@ tr.group-head > td { background: var(--surface-2); padding: 6px 10px; }
    outlined, the lines to check marked, and on a phone each line a card with its batch, expiry and price behind a tap */
 .scan-first { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border: 2px dashed color-mix(in srgb, var(--primary) 45%, transparent); background: var(--primary-soft); }
 .scan-first strong { display: flex; align-items: center; gap: 6px; font-size: 16px; }
+.scan-first > .grow { flex: 1 1 260px; } /* 1.44 walk-through: the words keep their width on a phone; the buttons go under them */
 .invoice-summary { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; width: 100%; text-align: left; font: inherit; color: var(--text); background: var(--surface-2, var(--surface)); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; cursor: pointer; }
 .invoice-summary span:not(.link-btn) { color: var(--muted); }
 .invoice-summary .link-btn { margin-left: auto; }

@@ -1,13 +1,18 @@
 // Light / Dark / Follow system picks a palette within what the owner allows (src/themes.ts → paletteFor).
 import { THEMES, THEME_GROUPS, RETIRED, DEFAULT_THEMES, themeById, paletteFor, allowedThemes, themeVars, ACCENTS, withAccent, contrast } from '../src/themes.ts';
 let pass = 0, fail = 0;
+// how far apart two colours' hues are (degrees): blue and green of the same lightness are not near-duplicates
+const hueOf = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };
+const hueGap = (a, b) => { const d = Math.abs(hueOf(a) - hueOf(b)); return Math.min(d, 360 - d); };
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
 
-check('all themes allowed: light → Mint Teal', paletteFor('light') === 'mint-teal');
+// 15 Dec 2026 (the owner's choice, RxPos Pro rebuilt in RxPOS): RxPos Pro is the default Light, Pro's deep navy the Dark
+check('all themes allowed: light → RxPos Pro', paletteFor('light') === 'pro');
 check('all themes allowed: dark → RxPOS Navy Teal', paletteFor('dark') === 'navy-teal');
-check('without the default Light: High contrast', paletteFor('light', THEMES.filter((t) => t.id !== 'mint-teal')) === 'high-contrast');
+check('without RxPos Pro: Clinic Light (Mint Teal)', paletteFor('light', THEMES.filter((t) => t.id !== 'pro')) === 'mint-teal');
+check('without either: High contrast', paletteFor('light', THEMES.filter((t) => t.id !== 'pro' && t.id !== 'mint-teal')) === 'high-contrast');
 // 1.16.0 (the owner's clean-up): light themes on a near-white page with a breath of their soft colour
-check('Navy Teal: the navy page, teal actions; Mint Teal: white cards on a near-white mint page', (() => { const o = themeVars(THEMES.find((t) => t.id === 'navy-teal')), d = themeVars(THEMES.find((t) => t.id === 'mint-teal')); return o['--bg'] === '#0a2233' && o['--primary'] === '#14b8a6' && d['--bg'] === '#e4f1ef' && d['--surface'] === '#ffffff' && d['--primary'] === '#0d7f74'; })());
+check('Navy Teal: Pro\'s deep navy page, teal actions; Mint Teal: white cards on a near-white mint page', (() => { const o = themeVars(THEMES.find((t) => t.id === 'navy-teal')), d = themeVars(THEMES.find((t) => t.id === 'mint-teal')); return o['--bg'] === '#0f1d33' && o['--primary'] === '#14b8a6' && d['--bg'] === '#e4f1ef' && d['--surface'] === '#ffffff' && d['--primary'] === '#0d7f74'; })());
 check('light pages are near white (1.16.0)', THEMES.filter((t) => t.base === 'light').every((t) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(themeVars(t)['--bg'].slice(i, i + 2), 16)); return Math.min(r, g, b) >= 0xd8; }));
 const restricted = allowedThemes({ themes: ['high-contrast', 'tokyo-night'] }); // a retired id counts as its replacement (Dark)
 check('restricted: light falls back to the first allowed light palette', paletteFor('light', restricted) === 'high-contrast');
@@ -18,12 +23,12 @@ check('only light themes allowed: Dark takes a dark twin', /-dark$/.test(palette
 // 12 Dec 2026 (the owner's request): the 30 themes of 1.28.0 back as options the owner turns on; Clinic is the default
 check('an older retired theme opens as the theme it was merged into', themeById('forest-green').id === 'pharmacy-green' && themeById('amber-gold').id === 'pharmacy-amber' && themeById('dark-forest').id === 'pharmacy-night' && themeById('cobalt-amber').id === 'pharmacy-blue' && themeById('terminal').id === 'terminal');
 check('Clinic first, then the colour families', THEME_GROUPS[0] === 'Clinic' && THEME_GROUPS.length === 8 && THEMES.every((t) => THEME_GROUPS.includes(t.group)));
-check('the default: Light, Dark and High contrast, with 30 extra themes', DEFAULT_THEMES.join() === 'mint-teal,navy-teal,high-contrast' && THEMES.filter((t) => t.extra).length === 30 && THEMES.filter((t) => !t.extra).every((t) => t.group === 'Clinic'));
-check('a pharmacy without an owner\'s choice has the default three (and their dark twins)', allowedThemes({}).filter((t) => !t.twinOf).map((t) => t.id).join() === 'mint-teal,navy-teal,high-contrast');
+check('the default: Light, Dark, High contrast and RxPos Pro, with 34 extra themes (30 + the four other Pro looks)', DEFAULT_THEMES.join() === 'mint-teal,navy-teal,high-contrast,pro' && THEMES.filter((t) => t.extra).length === 34 && THEMES.filter((t) => !t.extra).every((t) => t.group === 'Clinic'));
+check('a pharmacy without an owner\'s choice has the default four (and their dark twins)', allowedThemes({}).filter((t) => !t.twinOf).map((t) => t.id).join() === 'mint-teal,navy-teal,high-contrast,pro');
 check('a list saved before the themes came back keeps to the default three', allowedThemes({ themes: ['mint-teal', 'sage', 'pharmacy-blue'] }).filter((t) => !t.twinOf).map((t) => t.id).join() === 'mint-teal');
 check('a list saved in the owner console now (themesV 2) brings its extra themes', allowedThemes({ themes: ['mint-teal', 'navy-teal', 'sage'], themesV: 2 }).filter((t) => !t.twinOf).map((t) => t.id).join() === 'mint-teal,navy-teal,sage');
 check('the Dark family is all dark themes', THEMES.filter((t) => t.group === 'Dark').every((t) => t.base === 'dark'));
-{ const near = []; for (const g of THEME_GROUPS) { const ts = THEMES.filter((t) => t.group === g); for (const a of ts) for (const b of ts) if (a.id < b.id && a.base === b.base && contrast(a.c.primary, b.c.primary) < 1.06 && contrast(a.c.bg, b.c.bg) < 1.06 && contrast(a.c.sidebar, b.c.sidebar) < 1.06) near.push(a.id + '~' + b.id); }
+{ const near = []; for (const g of THEME_GROUPS) { const ts = THEMES.filter((t) => t.group === g); for (const a of ts) for (const b of ts) if (a.id < b.id && a.base === b.base && contrast(a.c.primary, b.c.primary) < 1.06 && contrast(a.c.bg, b.c.bg) < 1.06 && contrast(a.c.sidebar, b.c.sidebar) < 1.06 && hueGap(a.c.primary, b.c.primary) < 30) near.push(a.id + '~' + b.id); }
   check('no near-duplicates within a group', near.length === 0, near.join(', ')); }
 {
   const { setBrandColor } = await import('../src/themes.ts');
@@ -51,8 +56,8 @@ check('the Dark family is all dark themes', THEMES.filter((t) => t.group === 'Da
 check('every retired id resolves to a kept theme (saved preferences keep working)', Object.keys(RETIRED).every((o) => !THEMES.some((t) => t.id === o) && THEMES.some((t) => t.id === themeById(o).id)) && themeById('daylight-clinical').id === 'mint-teal' && themeById('midnight-pro').id === 'navy-teal' && themeById('oled').id === 'navy-teal');
 check('every theme is flat (no page gradient)', THEMES.every((t) => themeVars(t)['--bg-grad'] === 'none'));
 
-// only the 15 themes (the owner's choice, 17 Nov 2026): no accent presets; a saved one changes nothing
-check('no accent presets: only the themes\' own colours', ACCENTS.length === 0 && withAccent(THEMES[0], 'violet') === THEMES[0]);
+// 15 Dec 2026 (RxPos Pro's accent picker, the owner's choice): six accents over any look; none keeps the look's own
+check('six accent presets; none keeps the look\'s own colours; one changes the accent only', ACCENTS.length === 6 && withAccent(THEMES[0], '') === THEMES[0] && withAccent(THEMES[0], 'violet').c.primary !== THEMES[0].c.primary && withAccent(THEMES[0], 'violet').c.bg === THEMES[0].c.bg);
 let worst = Infinity, where = '';
 for (const t of THEMES) { const v = themeVars(t); const [g1, g2] = v['--accent-grad'].match(/#[0-9a-f]{6}/gi);
   for (const [x, y] of [[v['--primary-text'], v['--surface']], [v['--on-accent'], g1], [v['--on-accent'], g2], [v['--muted'], v['--surface']]]) { const r = contrast(x, y); if (r < worst) { worst = r; where = t.id; } } }

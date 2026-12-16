@@ -37,7 +37,8 @@ await setVal(p, 'input[autocomplete=username]', 'lena@test.rx'); await setVal(p,
 await p.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim()))?.click());
 await p.waitForSelector('.sidebar', { timeout: 20000 }); await wait(3000);
 
-check('a new device starts on Mint Teal (system is light)', (await html(p)).palette === 'mint-teal', JSON.stringify(await html(p)));
+// 15 Dec 2026 (the owner's choice): RxPos Pro is the standard Light, and its own dark twin the Dark
+check('a new device starts on RxPos Pro (system is light)', (await html(p)).palette === 'pro', JSON.stringify(await html(p)));
 
 // ---- dashboard on real data ----
 const tiles = await p.evaluate(() => Object.fromEntries([...[...document.querySelectorAll('.stat')].map((s) => [s.querySelector('small')?.textContent.trim(), s.querySelector('strong')?.textContent.trim()]), ...[...document.querySelectorAll('.health-rows a')].map((a) => [a.querySelector('.grow').firstChild.textContent.trim(), a.querySelector('b').textContent.trim()])]));
@@ -55,15 +56,15 @@ await p.screenshot({ path: `${out}/dashboard-light.png` });
 await openMenu(p); await wait(200);
 await pickMode(p, 'Dark'); await wait(300);
 // 1.17.0 (the owner's choice): Dark keeps the theme's colours: Mint Teal's own dark twin, not Navy Teal
-check('Dark switches to the theme\'s dark twin (Mint Teal → Mint Teal dark)', (await html(p)).palette === 'mint-teal-dark' && (await html(p)).theme === 'dark', JSON.stringify(await html(p)));
+check('Dark switches to the theme\'s dark twin (RxPos Pro → RxPos Pro dark)', (await html(p)).palette === 'pro-dark' && (await html(p)).theme === 'dark', JSON.stringify(await html(p)));
 await openMenu(p); await wait(200);
 await pickMode(p, 'System'); await wait(300);
-check('System follows the OS (light)', (await html(p)).palette === 'mint-teal');
+check('System follows the OS (light)', (await html(p)).palette === 'pro');
 check('System mode is remembered', (await p.evaluate(() => localStorage.getItem('rxpos-theme-mode'))) === 'system');
 await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }]); await wait(400);
-check('System switches live when the OS goes dark (to the theme\'s twin)', (await html(p)).palette === 'mint-teal-dark', JSON.stringify(await html(p)));
+check('System switches live when the OS goes dark (to the theme\'s twin)', (await html(p)).palette === 'pro-dark', JSON.stringify(await html(p)));
 await p.reload({ waitUntil: 'networkidle2' }); await wait(1500);
-check('System mode survives a reload (dark OS → the same twin)', (await html(p)).palette === 'mint-teal-dark', JSON.stringify(await html(p)));
+check('System mode survives a reload (dark OS → the same twin)', (await html(p)).palette === 'pro-dark', JSON.stringify(await html(p)));
 await p.screenshot({ path: `${out}/dashboard-dark.png` });
 
 // ---- picking a palette leaves System mode ----
@@ -72,7 +73,7 @@ await p.evaluate(() => [...document.querySelectorAll('.theme-item')].find((x) =>
 check('picking a palette applies it and stops following the system', (await html(p)).palette === 'navy-teal' && (await p.evaluate(() => localStorage.getItem('rxpos-theme-mode'))) === null);
 await openMenu(p); await wait(200);
 await pickMode(p, 'Light'); await wait(300);
-check('Light from a dark palette goes to Mint Teal', (await html(p)).palette === 'mint-teal');
+check('Light from a dark palette goes to RxPos Pro', (await html(p)).palette === 'pro');
 
 // ---- only the 15 themes (17 Nov 2026): no accent presets; an accent saved before is ignored ----
 await openMenu(p); await wait(200);

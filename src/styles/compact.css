@@ -123,6 +123,11 @@ td small, td .small { font-size: 13px; }
   tbody tr td.actions .row-more { opacity: .55; }
   tbody tr:hover td.actions .row-more { opacity: 1; }
 }
+/* 1.44 walk-through: touchscreen tills (no mouse) show the extra row actions as icons too, so they don't squeeze the
+   other columns (words stay for screen readers and in the tooltip) */
+@media (min-width: 900px) and (hover: none) {
+  tbody tr td.actions > .btn:not(:first-child):has(svg), tbody tr td.actions .row-acts > .btn:not(:first-child):has(svg) { font-size: 0; gap: 0; padding: 4px 9px; }
+}
 /* the menu's bottom card is gone: the account box sits at the bottom */
 .sidebar .user-box { margin-top: auto; }
 
@@ -264,3 +269,10 @@ label.check.small { display: inline-flex; align-items: center; gap: 6px; min-hei
 
 /* 1.42 (review item 5): with text at 14 px, names in Compact tables stay on one line, so a row stays one line tall */
 :root[data-density='compact'] table tbody td { white-space: nowrap; }
+
+/* recommendation 3 (1.44 walk-through): phone record cards three fields a line instead of two, so a card is about a
+   third shorter and more records fit on the screen; the name and the buttons keep the full width */
+@media (max-width: 640px) and (min-width: 360px) {
+  table.phone-rows tr:not(.group-head) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; }
+  table.phone-rows tr:not(.group-head) > td { overflow-wrap: anywhere; }
+}

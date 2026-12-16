@@ -149,7 +149,10 @@ export async function pagePdf(root: any, { title, subtitle = '', db, file, lands
   if (subtitle) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90); y += 5; doc.text(subtitle, M, y); doc.setTextColor(0); }
   y += 4;
   const theme: any = { fontSize: 8, cellPadding: 1.6, lineColor: [220, 224, 230], lineWidth: 0.1 };
-  const headStyle: any = { fillColor: [13, 148, 136], textColor: 255, fontStyle: 'bold' };
+  // the RxPos Pro style: navy headings and a gold rule under the pharmacy's name (A4 papers like Pro)
+  const pro = typeof document !== 'undefined' && document.documentElement.dataset.ui === 'pro';
+  const headStyle: any = { fillColor: pro ? [20, 37, 68] : [13, 148, 136], textColor: 255, fontStyle: 'bold' };
+  if (pro) { doc.setDrawColor(232, 184, 109); doc.setLineWidth(0.6); doc.line(M, M + 12, W - M, M + 12); doc.setLineWidth(0.1); }
 
   // summary tiles (label · value · note)
   const stats = [...(root?.querySelectorAll('.stat') || [])].filter((x) => x.offsetParent !== null && !x.closest('.no-pdf'));

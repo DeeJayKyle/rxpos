@@ -47,17 +47,28 @@ await P.waitForSelector('.sidebar', { timeout: 20000 }); await wait(4000);
 if (process.env.SHOTS_THEME) { await P.evaluate((t) => { localStorage.setItem('pharmapos-theme', t); localStorage.removeItem('rxpos-theme-mode'); }, process.env.SHOTS_THEME); await P.reload({ waitUntil: 'networkidle2' }); await wait(3000); }
 // every page the menu lists (folded groups opened first)
 await P.evaluate(() => document.querySelectorAll('.nav-group.collapsed .nav-title').forEach((x) => x.click())); await wait(400);
-const routes = [...new Set(await P.evaluate(() => [...document.querySelectorAll('.sidebar nav a[href]')].map((a) => a.getAttribute('href').replace(/^#/, ''))))].filter((r) => !filter || filter.split(',').some((f) => (f === '/' ? r === '/' : r.includes(f))));
+// …and the pages under "All pages" at the menu's foot
+await P.evaluate(() => { const b = document.querySelector('.sidebar .nav-all'); if (b && b.getAttribute('aria-expanded') === 'false') b.click(); }); await wait(300);
+// SHOTS_ROUTES: an exact comma list of pages (pages outside the menu too)
+const hubPages = (await import('../src/hubs.ts')).HUBS.flatMap((h) => h[2]); // pages that are tabs of a menu entry
+const routes = process.env.SHOTS_ROUTES ? process.env.SHOTS_ROUTES.split(',') : [...new Set([...hubPages, ...await P.evaluate(() => [...document.querySelectorAll('.sidebar nav a[href]')].map((a) => a.getAttribute('href').replace(/^#/, '')))])].filter((r) => !filter || filter.split(',').some((f) => (f === '/' ? r === '/' : r.includes(f))));
 fs.writeFileSync(path.join(out, 'routes.txt'), routes.join('\n'));
 const name = (r) => (r === '/' ? 'dashboard' : r.slice(1).replace(/\//g, '-'));
+const findings = [];
 for (const [w, h, tag] of process.env.SHOTS_PC ? [[1440, 900, 'pc']] : [[1440, 900, 'pc'], [390, 844, 'phone']]) {
   await P.setViewport({ width: w, height: h, isMobile: tag === 'phone', hasTouch: tag === 'phone', deviceScaleFactor: 1 });
+  const probe = {};
   for (const [i, r] of routes.entries()) {
     await P.evaluate((x) => { location.hash = x; }, r); await wait(1300);
     await P.evaluate(() => document.querySelectorAll('.popups button, .popup button').forEach((x) => /close|dismiss|later|×/i.test(x.textContent + x.ariaLabel) && x.click()));
+    // SHOTS_PROBE: a script run on every page, its answers kept in probe-<size>.json (for the design walk-through)
+    if (process.env.SHOTS_PROBE) { probe[r] = await P.evaluate(process.env.SHOTS_PROBE).catch((e) => String(e)); fs.writeFileSync(path.join(out, `probe-${tag}.json`), JSON.stringify(probe, null, 1)); }
+    // SHOTS_STRICT (CI on pull requests): a page wider than the screen fails the run
+    if (process.env.SHOTS_STRICT && await P.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) findings.push(`${tag} ${r}: wider than the screen`);
     await P.screenshot({ path: path.join(out, `${String(i).padStart(2, '0')}-${name(r)}-${tag}.png`), fullPage: tag === 'phone' ? false : false });
   }
 }
 await b.close();
 await owner('/tenants/' + tid + '/delete', { confirm: slug });
+if (findings.length) { console.log(`FAIL  pages that run off the side: ${findings.join(' | ')}\n\n0 passed, 1 failed`); process.exit(1); }
 console.log(`PASS  ${routes.length} pages × 2 screenshots in ${out}\n\n1 passed, 0 failed`);
