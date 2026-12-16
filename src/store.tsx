@@ -1,3 +1,4 @@
+import { reorderAt } from './branchrules.ts';
 import { draftOf, sealDraft } from './draft.ts';
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, startTransition } from 'react';
 import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
@@ -773,7 +774,8 @@ export function StoreProvider({ children }: any) {
       if ((stockIndex.batch.get(branchId + '|' + b.id) || 0) > 0 && (!next || (b.expiry || '9999') < (next.expiry || '9999'))) next = b;
     }
     if (!next && (stockIndex.batch.get(branchId + '|lb-' + p.id) || 0) > 0) next = { batch: p.batch, expiry: p.expiry };
-    return { ...p, stock, totalStock: stockIndex.total.get(p.id) || 0, batch: next?.batch ?? p.batch, expiry: next?.expiry ?? p.expiry };
+    // stock alert level at this branch (1.46, src/branchrules.ts): the branch's own level when it has one
+    return { ...p, stock, totalStock: stockIndex.total.get(p.id) || 0, batch: next?.batch ?? p.batch, expiry: next?.expiry ?? p.expiry, reorder: reorderAt(p, branchId) };
   }), [db?.products, stockIndex, batchMeta, branchId]);
   const kits = useMemo(() => {
     const recs = (db?.products || []).filter(isKit);

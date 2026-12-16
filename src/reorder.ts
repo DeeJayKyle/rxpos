@@ -4,6 +4,7 @@
 import { useEffect } from 'react';
 import { useStore, putMany, whenQuiet, audit, now, MAIN_BRANCH, BASE_AT } from './store.tsx';
 import { unitsUsed } from './kits.ts';
+import { setReorderHere } from './branchrules.ts';
 
 export const reorderSettings = (s: Record<string, any> = {}) => ({
   days: Number(s.autoReorderDays) || 30,
@@ -36,7 +37,7 @@ export function applyReorderLevels(update: (arg0: (d: any) => void) => void, use
   if (!changes.length) return;
   update((d) => {
     const byId = new Map(d.products.map((x: any) => [x.id, x]));
-    putMany(d, 'products', changes.map((c) => byId.get(c.p.id)).map((cur: any, k: any) => cur && { ...cur, reorder: changes[k].level }).filter(Boolean));
+    putMany(d, 'products', changes.map((c) => byId.get(c.p.id)).map((cur: any, k: any) => cur && setReorderHere(cur, branchId || MAIN_BRANCH, changes[k].level)).filter(Boolean));
     d.settings = { ...d.settings, autoReorderAt: now(), updatedAt: now() };
     audit(d, user, auto ? 'Reorder levels updated automatically' : 'Reorder levels updated from sales', `${changes.length} medicines`, branchId);
   });

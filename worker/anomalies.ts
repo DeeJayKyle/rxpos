@@ -7,6 +7,7 @@
 //
 // Pure: the caller passes the stored products the sale refers to and `can(perm)` for the person who pushed it.
 import { lineTotal } from '../src/money.ts';
+import { retailAt } from '../src/branchrules.ts';
 import { packPrice } from '../src/packs.ts';
 import { overLimit } from '../src/credit.ts';
 import { isKit, kitExpectedPrice, unitsUsed } from '../src/kits.ts';
@@ -19,10 +20,11 @@ const num = (v: any) => Number(v) || 0;
 const money = (n: number) => Math.round(num(n)).toLocaleString('en-US');
 
 /** Price a line should have had: the medicine's retail or wholesale price, per unit (a pack line per its pack's own price) */
-function expectedUnitPrice(p: any, item: any, wholesale: boolean | undefined, products: any) {
+function expectedUnitPrice(p: any, item: any, wholesale: boolean | undefined, products: any, branch?: { id: any; settings: any }) {
   // a kit (1.10.0): its fixed price, else the sum of its components' prices (src/kits.ts); 0 = not checked
   if (isKit(p)) return products ? kitExpectedPrice(p, products, wholesale) : 0;
-  const unit = wholesale ? num(p.wholesale) || num(p.price) : num(p.price);
+  // branch prices (1.46, src/branchrules.ts): the till at a branch with its own retail price charges that one
+  const unit = wholesale ? num(p.wholesale) || num(p.price) : branch ? retailAt(p, branch.id, branch.settings) : num(p.price);
   if (!item.pack?.name) return unit;
   const k = (p.packs || []).find((x: any) => x && x.name === item.pack.name && num(x.size) > 1);
   if (!k) return unit;
@@ -33,7 +35,7 @@ function expectedUnitPrice(p: any, item: any, wholesale: boolean | undefined, pr
  * sale: the record pushed · products: Map(id → stored product, including built-in catalog entries) ·
  * can(perm) → boolean | Promise<boolean> · ctx.credit: { limit, owed } for a client with a credit limit (step 8; owed is
  * what they owed before this sale, as on the Debtors page) · ctx.maxDiscount: the pushing role's discount ceiling in %
- * (step 20; null = no limit).  Returns [{ kind, detail, amount }] (amount ≥ 0).
+ * (step 20; null = no limit) · ctx.settings: the pharmacy's settings, for branch prices (1.46).  Returns [{ kind, detail, amount }] (amount ≥ 0).
  */
 export async function saleFindings(sale: Sale | null | undefined, products: Map<any, any>, can: any, ctx: Record<string, any> = {}) {
   const out: { kind: string; detail: string; amount: any; }[] = [];
@@ -108,7 +110,7 @@ export async function saleFindings(sale: Sale | null | undefined, products: Map<
       const p = products.get(String(i.id));
       // compare only with the medicine as it was when the sale was made: a price raised later is not a finding
       if (!p || (p.updatedAt && sale.date && p.updatedAt > sale.date)) continue;
-      const want = expectedUnitPrice(p, i, wholesale, products);
+      const want = expectedUnitPrice(p, i, wholesale, products, ctx.settings ? { id: sale.branchId || 'main', settings: ctx.settings } : undefined);
       const gap = (want - num(i.price)) * num(i.qty);
       if (want > 0 && gap > 1) { cheap.push(`${i.name || i.id} at ${money(num(i.price) * (i.pack?.size || 1))} instead of ${money(want * (i.pack?.size || 1))}`); lost += gap; }
     }

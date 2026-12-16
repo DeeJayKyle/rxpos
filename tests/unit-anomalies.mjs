@@ -106,5 +106,18 @@ check('a kit with a fixed price is checked against it', (await kk(sale({ items: 
 const ksale = { ...base, items: [kitLine('kit1', 2800, [{ id: 'p1', qty: 2 }, { id: 'p2', qty: 1 }])] };
 check('stock taken for a kit\'s components is not flagged', stockFindings('R1', [mv('Sale', -2, 'p1'), mv('Sale', -1, 'p2')], ksale).length === 0);
 check('…more than the kit holds is', stockFindings('R1', [mv('Sale', -3, 'p1')], ksale).length === 1);
+// branch prices (1.46): a sale at a branch with its own retail price is checked against that price while the setting is on
+{
+  const bp = new Map([['p1', { name: 'Amox', price: 1000, wholesale: 800, branchPrice: { b2: 1200, b3: 900 }, updatedAt: '2026-01-01T00:00:00Z' }]]);
+  const at = (branchId, price, settings, type = 'retail') => saleFindings(sale({ branchId, type, items: [{ id: 'p1', name: 'Amox', qty: 2, price }], subtotal: price * 2, total: price * 2, paid: price * 2 }), bp, cashier, { settings }).then((f) => f.map((x) => x.kind).join(','));
+  const on = { branchPrices: true };
+  check('a sale at the branch price (cheaper than usual) is not flagged', (await at('b3', 900, on)) === '');
+  check('…below the branch price is', (await at('b3', 800, on)) === 'price');
+  check('…below a dearer branch price is', (await at('b2', 1000, on)) === 'price');
+  check('another branch is checked against the usual price', (await at('main', 900, on)) === 'price');
+  check('with the setting off, the usual price counts', (await at('b3', 900, { branchPrices: false })) === 'price');
+  check('…and with no settings sent', (await at('b3', 900, undefined)) === 'price');
+  check('wholesale keeps the wholesale price', (await at('b2', 800, on, 'wholesale')) === '');
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

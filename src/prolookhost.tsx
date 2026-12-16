@@ -7,6 +7,7 @@
 //   • light and dark fade across (html.theme-fade for a moment)
 //   • the time of day for the dashboard's greeting (data-daypart)
 //   • the look schedule, dark at set hours, the look of the day, and a person's or role's look at sign-in
+import { hoursOf } from './branchrules.ts';
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSyncState, useStore, dayOf } from './store.tsx';
@@ -140,7 +141,7 @@ export const BusyLine = () => <div className="pro-busy" role="presentation" />;
 export function DayNotes() {
   const { db, user, can, fmt, branchId } = useStore() as any;
   const navigate = useNavigate();
-  const closing = db?.settings?.closingTime || '';
+  const closing = hoursOf(db?.settings, branchId).close; // this branch's closing time (1.46), else the pharmacy's
   const nav = useRef(navigate); nav.current = navigate;
   useEffect(() => {
     if (!user?.id || !/^\d\d:\d\d$/.test(closing)) return;
