@@ -3,7 +3,7 @@ import { CrudPage } from '../ui.tsx';
 import { canRecordRefill } from '../rxrules.ts';
 import { useStore, today, audit } from '../store.tsx';
 import { toast, ask } from '../feedback.tsx';
-import { showDate } from '../showdate.ts';
+import { showDate, friendlyWord } from '../showdate.ts';
 
 const addDays = (date: any, n: any) => new Date(new Date(date).getTime() + n * 864e5).toISOString().slice(0, 10);
 
@@ -46,7 +46,7 @@ export default function Prescriptions() {
         { key: 'notes', label: 'Pharmacist notes / counselling', type: 'textarea', full: true },
       ]}
       columns={[
-        { label: 'Date', key: 'date', render: (r: any) => showDate(r.date) },
+        { label: 'Date', key: 'date', render: (r: any) => friendlyWord(r.date) || showDate(r.date) },
         { label: 'Patient', sortBy: (r: any) => db.customers.find((c: any) => c.id === r.customerId)?.name, render: (r: any) => db.customers.find((c: any) => c.id === r.customerId)?.name || '—' },
         { label: 'Prescriber', key: 'doctor' },
         { label: 'Medications', sortBy: (r: any) => r.medications, render: (r: any) => <span className="clip">{r.medications}</span> },

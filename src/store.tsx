@@ -1,4 +1,5 @@
 import { reorderAt } from './branchrules.ts';
+import { rememberCloud } from './connectearly.ts';
 import { draftOf, sealDraft } from './draft.ts';
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, startTransition } from 'react';
 import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
@@ -498,6 +499,7 @@ export function StoreProvider({ children }: any) {
       const fresh = !keepsData() && cfg ? { deviceId: uid(), cursor: 0, pushedAt: '', lastSync: '', epoch: undefined, outboxV2: true } : {};
       const startCfg = { deviceId: uid(), url: '', key: '', pushedAt: '', cursor: 0, branchId: MAIN_BRANCH, ...(cfg || {}), ...moved, ...fresh };
       setSyncCfgState(startCfg);
+      if (startCfg.url) rememberCloud(startCfg.url); // 1.46: connect early next time (src/connectearly.ts)
       if (!keepsData()) startCoreEarly(startCfg); // 1.42 item 27: the website's download starts now (src/sync.ts)
       removeOldTableCopies().catch(console.error);
       // the one-time move to sealed copies (daily copies, backups, old tables): in the background, once
@@ -541,6 +543,7 @@ export function StoreProvider({ children }: any) {
 
   const saveSyncCfg = useCallback((cfg: any) => {
     setSyncCfgState(cfg);
+    if (cfg?.url) rememberCloud(cfg.url);
     cfgRef.current = cfg;
     // the caller is told too (a sign-in must not report it is linked when the link was not saved)
     return idbSet('sync', cfg).catch((e) => { console.error(e); const err = storageError(e); setStorageIssue(err.message); throw err; });

@@ -1,3 +1,5 @@
+import { slowNet } from './slownet.ts';
+import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { MessageCircle,
@@ -66,7 +68,7 @@ const page = (loader: any, name = 'default') => { loaders.add(loader); return la
 const whenIdle = (fn: any) => (window.requestIdleCallback as unknown ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 200));
 let preloaded = false;
 function preloadPages() {
-  if (preloaded) return;
+  if (preloaded || slowNet()) return; // slow connection (1.46, src/slownet.ts): each page loads when opened
   preloaded = true;
   const list = [...loaders];
   const next = () => { const l = list.shift(); if (l) l().catch(() => {}).finally(() => whenIdle(next)); };
@@ -199,6 +201,9 @@ export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
 const ACCOUNT_ONLY = ['/device'];
+
+/** 1.46 speed report: a page has drawn (it sits in the same Suspense as the page, so it waits for the page's code) */
+function PageShown({ to }: { to: string }) { useEffect(() => pageShown(to), [to]); return null; }
 
 /** The menu: each hub folded into one entry (its first page this person may use), in the place of its first page.
  *  An entry is the item with a ninth field, the hub's pages. */
@@ -531,6 +536,7 @@ function Shell() {
     return () => setPersonGuard(null);
   }, []);
   useEffect(() => preloadPages(), []); // every page's code, in the background once the app is open
+  useEffect(() => markStart(), []); // 1.46 speed report: the first screen is ready (src/speedlog.ts)
   useEffect(() => warmSearchKeys(products), [products.length]); // eslint-disable-line react-hooks/exhaustive-deps -- once per new medicine count
   const navigate = useNavigate();
   const location = useLocation();
@@ -668,6 +674,7 @@ function Shell() {
   };
   const togglePin = (to: any) => { const pins = nav.pins.includes(to) ? nav.pins.filter((x: any) => x !== to) : [...nav.pins, to].slice(-8); setDevice({ navPins: pins }); toast(nav.pins.includes(to) ? 'Unpinned from the menu' : 'Pinned to the top of the menu'); };
   const here = location.pathname;
+  useMemo(() => pageOpening(here), [here]); // 1.46 speed report: the clock starts as the new page begins to draw
   const pinRef = useRef<any>(); pinRef.current = () => togglePin(here);
   useEffect(() => {
     const ids = ACTIONS.map(([id]) => id).filter((id) => !id.startsWith('list:'));
@@ -954,6 +961,7 @@ function Shell() {
                   {groups.flatMap((g) => g.items).map(([to, , , , , el]) => <Route key={to} path={to} element={el} />)}
                   <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
+                <PageShown key={here} to={here} />
               </Suspense>
             </main>
           );

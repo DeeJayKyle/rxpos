@@ -1652,6 +1652,12 @@ th { font-size: 13px; letter-spacing: .06em; }
 
 /* inventory stock pills (number only, colour + the status words beside the name) */
 .stock-pill { min-width: 44px; justify-content: center; font-size: 12.5px; padding: 3px 10px; margin: 0; }
+/* clearer stock badges (1.46): a shape as well as a colour (dot = fine, triangle = low, square = out) and the word */
+.stock-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.stock-pill[data-state=low]::before { border-radius: 0; width: 9px; height: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.stock-pill[data-state=out]::before { border-radius: 1px; }
+.stock-pill[data-state=low]::after { content: 'low'; font-size: 10.5px; font-weight: 600; opacity: .85; text-transform: uppercase; letter-spacing: .04em; }
+.stock-pill[data-state=out]::after { content: 'out'; font-size: 10.5px; font-weight: 600; opacity: .85; text-transform: uppercase; letter-spacing: .04em; }
 
 /* reports: payment share bars */
 .share-table td.share { width: 45%; }
@@ -3199,3 +3205,5 @@ table.sell-first td:nth-child(3) { width: 22%; }
   .shell.side-sized:not(.rail):not(.on-till) .sidebar { width: var(--side-w) !important; min-width: var(--side-w) !important; }
   body.side-resizing, body.side-resizing * { cursor: col-resize !important; user-select: none !important; }
 }
+/* the till's stock line says "low" as well as turning amber (1.46) */
+.stock-tag.low::after { content: ' · low'; font-weight: 600; }

@@ -1,0 +1,79 @@
+/* 1.46 calmer dashboard (This device → Look → Dashboard tiles: Calm, the default, or Bold). Calm: the four figure
+   tiles are plain cards with their colour as a band along the top and on the icon, dark text on the theme's surface,
+   and labels in full. Bold keeps the solid colour tiles (styles/pro.css). Loaded after pro.css. */
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(4)) {
+  background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--border) !important;
+  box-shadow: var(--pro-lift-1, 0 1px 2px rgba(0, 0, 0, .06)), inset 0 4px 0 var(--tile) !important;
+}
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { --tile: var(--kpi-1-a, #1e3a6b); }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { --tile: #0f9f8f; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { --tile: #c2410c; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { --tile: #a16207; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat :is(small, .stat-sub, .stat-sub.muted) { color: var(--muted) !important; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat :is(strong, b, strong .money-cur, .x-match.x-match) { color: var(--text) !important; } /* the :is() list matches pro.css's weight */
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat .stat-icon {
+  background: color-mix(in srgb, var(--tile) 13%, transparent) !important; color: var(--tile) !important;
+}
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat .ring-track { stroke: color-mix(in srgb, var(--tile) 16%, transparent) !important; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat .ring-arc { stroke: var(--tile) !important; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat :is(.ring text, .ring-label, .ring-val) { fill: var(--text) !important; color: var(--text) !important; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat::after,
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4)::after {
+  color: var(--tile) !important; background: color-mix(in srgb, var(--tile) 6%, transparent) !important; border-top: 1px solid var(--border);
+}
+/* the dashboard's colour wash is lighter too */
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] { background:
+  radial-gradient(900px 300px at 8% -60px, color-mix(in srgb, var(--pill, var(--primary)) 8%, transparent), transparent 70%) no-repeat !important; }
+/* both styles: a figure tile's label in full (it wraps to two lines rather than "GROSS PRO…") */
+:root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; letter-spacing: 0 !important; font-size: 12px !important; hyphens: auto; -webkit-hyphens: auto; }
+/* a ring's figure fits inside it ("500%" ran over the edge) */
+.shell .stat-ring b { font-size: 12px; letter-spacing: -.02em; }
+/* 1.46 menu labels everywhere: the menu folded to icons shows a small name under each icon, as beside the till
+   (This device → Navigation → Names under the icons; on by default, data-rail-labels=off for icons only) */
+@media screen and (min-width: 901px) {
+  :root:not([data-rail-labels=off]) .shell.rail .sidebar { width: 84px; min-width: 84px; padding-left: 6px; padding-right: 6px; }
+  :root:not([data-rail-labels=off]) .shell.rail .sidebar nav a { flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 11px; text-align: center; justify-content: center; }
+  :root:not([data-rail-labels=off]) .shell.rail .sidebar nav a .grow {
+    position: static; width: auto; height: auto; clip: auto; flex: none; max-width: 76px; overflow: hidden; white-space: normal; line-height: 1.15;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: normal; font-size: 11px;
+  }
+  :root:not([data-rail-labels=off]) .shell.rail .sidebar nav a .grow[data-short] { font-size: 0; }
+  :root:not([data-rail-labels=off]) .shell.rail .sidebar nav a .grow[data-short]::after { content: attr(data-short); font-size: 11px; }
+}
+/* 1.46 softer till: each line of the sale a separate rounded row with a lighter tint and a thin colour edge (the
+   colours still tell the lines apart), a little more room, and a calmer page behind the medicines */
+@media screen {
+  :root .pos-cart .cart-lines > .cart-line:not(.kit-line) {
+    background: color-mix(in srgb, var(--line) 4%, var(--surface)); box-shadow: inset 3px 0 0 var(--line);
+    border: 1px solid color-mix(in srgb, var(--line) 16%, var(--border)); border-radius: 10px; margin: 0 0 6px; padding-top: 7px; padding-bottom: 7px;
+  }
+  :root .pos-cart .cart-lines > .cart-line:not(.kit-line).picked { background: var(--danger-soft); }
+  :root .pos-cart .cart-lines > .cart-line:not(.kit-line):hover { background: color-mix(in srgb, var(--line) 8%, var(--surface)); }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/pos'] { background-color: color-mix(in srgb, var(--surface-2, var(--bg)) 70%, var(--surface)) !important; }
+}
+/* 1.46 matching charts: Reports' bars look like the dashboard's trend (rounded tops, the series a little soft,
+   the best day and the one under the pointer full strength) */
+.chart .bar-group .bar-fill { border-radius: 4px 4px 0 0 !important; opacity: .85; transition: opacity .15s, height .45s cubic-bezier(.2, .8, .2, 1); }
+.chart .bar-group:is(.best, .on, :focus-visible) .bar-fill { opacity: 1; }
+.chart .bar-group.best .bar-fill.s1 { box-shadow: 0 -3px 0 var(--pro-gold, #e8b86d) inset; }
+/* 1.46 top bar: where you are on the left, the search in the middle, and the status and controls on the right, the
+   bell, quick settings and theme together in one quiet tray (computers; phones keep their own bar) */
+@media screen and (min-width: 1100px) {
+  :root:not([data-topbar=classic]) .shell .topbar { gap: 10px; }
+  :root:not([data-topbar=classic]) .shell .topbar > .crumbs { order: -1; min-width: 0; flex: 0 1 auto; }
+  :root:not([data-topbar=classic]) .shell .topbar > :is(.menu-btn, .back-btn) { order: -2; }
+  :root:not([data-topbar=classic]) .shell .topbar > .search-trigger { order: 0; margin-inline: auto; width: min(420px, 34vw); flex: none; }
+  :root:not([data-topbar=classic]) .shell .topbar > .spacer.grow { display: none; }
+  :root:not([data-topbar=classic]) .shell .topbar > :is(.branch-pill, .clock, .pill.clock) { order: 1; }
+  :root:not([data-topbar=classic]) .shell .topbar > .notif-wrap, :root:not([data-topbar=classic]) .shell .topbar > :is(.bell, .cc-wrap, .theme-picker) { order: 2; }
+  :root:not([data-topbar=classic]) .shell .topbar > .account-menu { order: 3; padding-left: 10px; border-left: 1px solid var(--border); }
+}
+@media screen and (min-width: 1100px) {
+  /* a page with its own search box shrinks the top bar's to an icon: that icon sits after "where you are", not alone
+     in the middle */
+  :root:not([data-topbar=classic]) .shell:has(.content .page-head :is(.search-box, input.search)) .topbar > .search-trigger { margin-inline: 0 auto; width: auto; }
+}
+/* 1.46 calmer settings: a switch that is on takes the menu's accent (teal) rather than the near-black navy, and the
+   rows' icon boxes are lighter, so a page of switches reads quietly; the words carry the meaning */
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell input.switch:checked { background-color: var(--pill, var(--primary)) !important; }
+:root[data-tiles=calm] .shell .settings-row .settings-icon { background: color-mix(in srgb, var(--surface-2, #eef2f7) 70%, var(--surface)); color: var(--muted); }

@@ -31,7 +31,7 @@ import { pharmacyLogo } from '../logo.tsx';
 import { Qr } from '../qr.tsx';
 import { efrisOn, fiscalText } from '../efris.ts';
 import { kickEfris } from '../efrisqueue.tsx';
-import { showDateTime, dateLocale } from '../showdate.ts';
+import { showDateTime, dateLocale, friendlyWord } from '../showdate.ts';
 import { printReceipt, isDirect } from '../printer.ts';
 
 /** Thermal-printer friendly receipt (58 mm or 80 mm, set in Settings). */
@@ -393,7 +393,7 @@ export default function Sales() {
           <tbody>
             {page.rows.map((s: any, i: any) => { const rp = lc.rowProps(s, i, saleMenu); const cell: Record<string, any> = {
               number: <td key="number" className="row-title"><strong>{s.number}</strong> <small className="muted cap">{s.type || 'retail'}</small></td>,
-              date: <td key="date" data-label="Date" className="nowrap">{new Date(s.date).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })}<br /><small className="muted">{new Date(s.date).toLocaleTimeString([], { timeStyle: 'short' })}</small></td>,
+              date: <td key="date" data-label="Date" className="nowrap" title={showDateTime(s.date)}>{friendlyWord(s.date) || new Date(s.date).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })}<br /><small className="muted">{new Date(s.date).toLocaleTimeString([], { timeStyle: 'short' })}</small></td>,
               branch: <td key="branch" data-label="Branch">{branchName(s.branchId)}</td>,
               customer: <td key="customer" data-label="Customer">{s.customerName}</td>,
               phone: <td key="phone" data-label="Phone" className="muted">{phoneOf(s) || '—'}</td>,

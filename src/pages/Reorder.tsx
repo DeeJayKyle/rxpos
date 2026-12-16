@@ -11,7 +11,7 @@ import { computeReorderLevels, applyReorderLevels, reorderSettings } from '../re
 import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../poPlan.ts';
 import { mainPack } from '../packs.ts';
 import { unitsUsed } from '../kits.ts';
-import { showDate, showDateTime } from '../showdate.ts';
+import { showDate, showDateTime, friendlyWord } from '../showdate.ts';
 import { isApprover } from '../stockcontrol.ts';
 
 /** '3 boxes of 10' */
@@ -270,7 +270,7 @@ export default function Reorder() {
           <DataTable id="purchase-orders" wrapClass="dt-inner" rows={orders} csv="purchase-orders"
             empty={<>No purchase orders yet. Create them from the reorder suggestions and send them to your suppliers. <button type="button" className="link-btn" onClick={() => setTab('reorder')}>See what to reorder</button></>} columns={[
               { id: 'number', label: 'Order', key: 'number', render: (po: any) => <strong>{po.number}</strong> },
-              { id: 'date', label: 'Date', key: 'date', render: (po: any) => showDate(po.date) },
+              { id: 'date', label: 'Date', key: 'date', render: (po: any) => friendlyWord(po.date) || showDate(po.date) },
               { id: 'supplier', label: 'Supplier', key: 'supplierName' },
               { id: 'lines', label: 'Lines', num: true, sortBy: (po: any) => po.items.length, render: (po: any) => po.items.length },
               { id: 'status', label: 'Status', key: 'status', render: (po: any) => <StatusPill status={po.status} /> },

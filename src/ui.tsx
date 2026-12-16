@@ -1,3 +1,4 @@
+import { dateLocale } from './showdate.ts';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, useId, startTransition } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -524,27 +525,35 @@ function ChartFrame({ max, height, empty, first, last, children }: any) {
         {children}
         {empty && <div className="chart-empty">{empty}</div>}
       </div>
-      <div className="chart-x"><span>{first}</span><span>{last}</span></div>
+      <div className="chart-x"><span>{axisLabel(first)}</span><span>{axisLabel(last)}</span></div>
     </div>
   );
 }
 
+/** a chart's day label (2026-12-01) as the dashboard writes it (Tue 1 Dec), other labels as they are (1.46 matching charts) */
+const axisLabel = (l: any) => {
+  if (typeof l !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(l)) return l;
+  const d = new Date(l + 'T12:00');
+  return Number.isNaN(d.getTime()) ? l : d.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+};
 /** Vertical bar chart: data = [{label, values: [n, …]}], series = [{name}] (colours follow the series order) */
 export function BarChart({ data, series, fmt, height = 180, empty = 'Nothing recorded in this period yet' }: any) {
   const max = niceMax(Math.max(0, ...data.flatMap((d: any) => d.values)));
   const [hover, setHover] = useState<any>(null);
   const none = !data.some((d: any) => d.values.some((v: any) => v > 0));
+  // the best day stands out, as on the dashboard's trend (1.46 matching charts)
+  const best = data.length > 2 ? data.reduce((b: number, d: any, i: number) => ((d.values[0] || 0) > (data[b]?.values[0] || 0) ? i : b), 0) : -1;
   return (
     <div onMouseLeave={() => setHover(null)}>
       <ChartFrame max={max} height={height} empty={none && empty} first={data[0]?.label} last={data[data.length - 1]?.label}>
         <div className="bars">
           {data.map((d: any, n: any) => (
-            <div key={d.label} className={'bar-group' + (hover === n ? ' on' : '')} onMouseEnter={() => setHover(n)} onFocus={() => setHover(n)} tabIndex={0} role="img"
-              aria-label={`${d.label}: ${d.values.map((v: any, i: any) => `${series[i].name} ${fmt(v)}`).join(', ')}`}>
+            <div key={d.label} className={'bar-group' + (hover === n ? ' on' : '') + (n === best && (d.values[0] || 0) > 0 ? ' best' : '')} onMouseEnter={() => setHover(n)} onFocus={() => setHover(n)} tabIndex={0} role="img"
+              aria-label={`${axisLabel(d.label)}: ${d.values.map((v: any, i: any) => `${series[i].name} ${fmt(v)}`).join(', ')}`}>
               {d.values.map((v: any, i: any) => <div key={i} className={'bar-fill s' + (i + 1)} style={{ height: v > 0 ? `max(2px, ${(v / max) * 100}%)` : 0 }} />)}
               {hover === n && (
                 <div className={'chart-tooltip' + (n > data.length * 0.6 ? ' left' : '')} role="status">
-                  <strong>{d.label}</strong>
+                  <strong>{axisLabel(d.label)}</strong>
                   {d.values.map((v: any, i: any) => <span key={i}><i className={'viz-swatch s' + (i + 1)} />{series[i].name}<b>{fmt(v)}</b></span>)}
                 </div>
               )}

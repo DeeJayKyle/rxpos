@@ -19,7 +19,7 @@ import { DataTable } from '../datatable.tsx';
 import { ProductArt } from '../idleart.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.tsx';
 import { BranchStockList } from '../components/BranchStock.tsx';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, friendlyWord } from '../showdate.ts';
 import { expiryByMonth } from '../morning.ts';
 import { DateInput } from '../fields.tsx';
 import NameCheck from '../components/NameCheck.tsx';
@@ -303,7 +303,7 @@ export function StockLevels() {
     expiry: <td key="expiry" data-label="Expiry" className={'nowrap ' + expiryClass(p.expiry, warn)}>{p.expiry || '—'}</td>,
     shelf: <td key="shelf" data-label="Shelf">{p.shelf}</td>,
     reorder: <td key="reorder" data-label="Reorder at" className="num">{cellFor(p, 'reorder', p.reorder || 0)}</td>,
-    stock: <td key="stock" data-label="In stock" className="num"><span className={'stock-pill badge ' + (p.stock <= 0 ? 'danger' : p.stock <= (p.reorder || 0) ? 'warn' : 'ok')}>{formatQty(p.stock)}</span><HealthBar stock={p.stock} reorder={p.reorder} /></td>,
+    stock: <td key="stock" data-label="In stock" className="num"><span className={'stock-pill badge ' + (p.stock <= 0 ? 'danger' : p.stock <= (p.reorder || 0) ? 'warn' : 'ok')} data-state={p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok'} title={p.stock <= 0 ? 'Out of stock' : p.stock <= (p.reorder || 0) ? `Low: at or below the alert level of ${p.reorder || 0}` : `Above the alert level of ${p.reorder || 0}`}>{formatQty(p.stock)}</span><HealthBar stock={p.stock} reorder={p.reorder} /></td>,
     all: <td key="all" data-label="All branches" className="num muted">{p.totalStock}</td>,
     price: <td key="price" data-label="Retail price" className="num">{cellFor(p, 'price', fmt(p.price))}</td>,
     value: <td key="value" data-label="Value (cost)" className="num">{(() => { const v = batchValue(p, batchesOf); return <>{fmt(v.value)}{v.expired > 0 && <><br /><small className="text-danger">+ {fmt(v.expired)} expired</small></>}</>; })()}</td>,
@@ -671,7 +671,7 @@ export function StockCard() {
       {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
       <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
         empty="No stock movements at this branch" columns={[
-          { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+          { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => (friendlyWord(m.date) ? `${friendlyWord(m.date)} ${new Date(m.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
           { id: 'type', label: 'Type', key: 'type' },
           { id: 'batch', label: 'Batch', sortBy: (m: any) => (m.batchId ? batchName[m.batchId] || '' : p?.batch || ''), render: (m: any) => (m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—') },
           { id: 'ref', label: 'Reference', sortBy: (m: any) => `${m.ref || ''}${m.note ? ` (${m.note})` : ''}`, render: (m: any) => <>{m.ref}{m.note ? ` (${m.note})` : ''}</> },

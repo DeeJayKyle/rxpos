@@ -4,7 +4,7 @@ import { DataTable } from '../datatable.tsx';
 import { useStore, today, dayOf, uid, now, put, move, audit, allocate, batchValue, MAIN_BRANCH } from '../store.tsx';
 import { Modal, Tabs, Empty, SearchBox, Stat } from '../ui.tsx';
 import { toast, ask } from '../feedback.tsx';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, friendlyWord } from '../showdate.ts';
 import { isKit } from '../kits.ts';
 import { ToggleRow } from '../components/SettingsKit.tsx';
 import { branchPricesOn, branchPriceOf, branchReorderOf, withBranchPrice, withBranchReorder, hoursOf, openNow, withBranchHours } from '../branchrules.ts';
@@ -253,7 +253,7 @@ export function Transfers() {
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent']]} value={tab} onChange={setTab} />
       <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
         { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy}</small></> },
-        { id: 'date', label: 'Date', key: 'date', render: (t: any) => new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+        { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyWord(t.date) ? `${friendlyWord(t.date)} ${new Date(t.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
         { id: 'branch', label: tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId) },
         { id: 'items', label: 'Items', sortBy: (t: any) => t.items.length, csv: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', '), render: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', ') },
         { id: 'status', label: 'Status', key: 'status', render: (t: any) => <span className={'badge ' + (t.status === 'In transit' ? 'warn' : t.status === 'Received' ? 'ok' : 'danger')}>{t.status}</span> },

@@ -33,7 +33,7 @@ export const SETTINGS_INDEX = [
   ['Backup', 'Download a copy of the pharmacy', '/settings', 'backup'], ['Daily stock sheet', 'Google Sheets', '/settings', 'backup'], ['App version', 'Updates', '/settings', 'backup'],
   ['Restore default settings', 'Danger zone', '/settings', 'danger'],
   ['Screen', 'Phone or desktop view, text size', '/device', 'Screen'], ['Text and button size', 'Zoom, text size (Ctrl + and Ctrl −)', '/device', 'Screen'], ['Rotation', 'Upright or sideways', '/device', 'Screen'],
-  ['Navigation', 'Sidebar or top bar', '/device', 'Navigation'], ['Dates', 'Date format', '/device', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
+  ['Navigation', 'Sidebar or top bar', '/device', 'Navigation'], ['Dates', 'Date format', '/device', 'Dates'], ['Top bar', 'Search in the middle or on the left', '/device', 'Navigation'], ['Speed', 'Slow connection, how fast pages open', '/device', 'Speed'], ['Names under the icons', 'Folded menu labels', '/device', 'Navigation'], ['Dashboard tiles', 'Calm or bold figure cards', '/device', 'Look'], ['Today and Yesterday in lists', 'Friendly dates, relative days', '/device', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
   ['When RxPOS is in the background', 'Desktop notifications, badges', '/device', 'When RxPOS is in the background'], ['Sync & storage', 'What is saved on this device', '/device', 'Sync & storage'],
   ['Keyboard', 'Shortcuts', '/device', 'Keyboard'], ['AI System Doctor', 'Check this device', '/device', 'AI System Doctor'],
   // 16 Dec 2026: what the list was missing, and the words people search with (theme, dark, contrast, printer…)

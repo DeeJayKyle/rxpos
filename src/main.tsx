@@ -3,7 +3,8 @@ import { startEscape } from './escape.ts';
 import { startHoverTips } from './hovertips.ts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '@fontsource-variable/inter';
+import './connectearly.ts'; // 1.46: the connection to the cloud opens while the app starts
+import './font.ts'; // 1.46: Inter in Latin and Latin Extended only (src/font.ts)
 import App from './App.tsx';
 import CustomerDisplay from './components/CustomerDisplay.tsx';
 import { StoreProvider } from './store.tsx';
@@ -31,6 +32,7 @@ import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Do
 import './styles/clinic.css'; // 1.37: Clinic, the rebuild's look (surface style, the default)
 import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens
 import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (This device → Look)
+import './styles/calm.css'; // 1.46: calm or bold dashboard tiles (This device → Look)
 import './styles/sidetone.css'; // 1.46: the side menu light or dark on this device, after every style
 import { applyTheme, startupTheme, savedAccent } from './themes.ts';
 import { applyStyle, savedStyle } from './surface.ts';

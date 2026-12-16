@@ -35,6 +35,9 @@ export function applyDevice() {
   // compact tables (2026-11-18): 36 px rows on every table, for long lists on a PC
   if (s.compactTables) document.documentElement.dataset.density = 'compact'; else delete document.documentElement.dataset.density;
   // 1.46: the side menu light or dark on this device, whatever the theme (styles/sidetone.css)
+  if (s.railLabels === false) document.documentElement.dataset.railLabels = 'off'; else delete document.documentElement.dataset.railLabels; // 1.46
+  if (s.topbar === 'classic') document.documentElement.dataset.topbar = 'classic'; else delete document.documentElement.dataset.topbar; // 1.46
+  document.documentElement.dataset.tiles = s.dashTiles === 'bold' ? 'bold' : 'calm'; // 1.46: calm by default
   if (s.sideTone === 'light' || s.sideTone === 'dark') document.documentElement.dataset.side = s.sideTone; else delete document.documentElement.dataset.side;
   setZoom(s.zoom);
   if (isAndroid) lockRotation(s.rotation);
