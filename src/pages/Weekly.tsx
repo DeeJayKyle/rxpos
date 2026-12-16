@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { totalByMethod } from '../tenders.ts';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Trophy, Star, BarChart3, Users, Receipt, Coins } from 'lucide-react';
-import { useStore, MAIN_BRANCH } from '../store.tsx';
+import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Trophy, Star, BarChart3, Users, Receipt, Coins, MessageCircle } from 'lucide-react';
+import { useStore, MAIN_BRANCH, stockValue, expiryCounts } from '../store.tsx';
+import { whatsappLink } from '../cloud.ts';
+import { weeklyText } from '../weeklytext.ts';
 import { Stat, BarChart, Empty, PdfButton } from '../ui.tsx';
 import { popup } from '../notify.tsx';
 import { dayOf } from '../dates.ts';
@@ -98,7 +100,7 @@ export function WeeklyPopup() {
 }
 
 export default function WeeklyReport() {
-  const { db, fmt, user, branchId } = useStore();
+  const { db, fmt, user, branchId, products, batchesOf, can } = useStore();
   const [offset, setOffset] = useState(-1);
   const [branch, setBranch] = useState(user.role === 'cashier' ? branchId : 'all');
   const start = weekStart(new Date(), offset);
@@ -113,6 +115,9 @@ export default function WeeklyReport() {
           <button className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
           <button className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
           <PdfButton target={weekRef} title="Weekly summary" subtitle={`${w.start} → ${w.end}`} />
+          {can('reports') && <a className="btn ghost tool-btn" target="_blank" rel="noreferrer" title="Send the week's summary on WhatsApp"
+            href={whatsappLink(db.settings.adminWhatsApp || '', weeklyText(w, { fmt, pharmacy: db.settings.name, stock: stockValue(products.filter((p: any) => p.stock > 0), batchesOf).value, expiring: expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90).soon }))}>
+            <MessageCircle size={16} /><span className="tool-label">WhatsApp</span></a>}
         </div>
       </div>
       <div className="stats">

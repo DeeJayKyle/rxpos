@@ -1,6 +1,8 @@
 // The morning checklist, expiry by month, supplier price alerts and staff performance (16 Dec 2026): the rules behind
 // the dashboard's "Needs a look", Expiry's month strip, Add Stock's cost warning and Reports → Staff.
 import { costUp, deliveryReview } from '../src/deliverychecks.ts';
+import { staffPerformance } from '../src/staffperf.ts';
+import { weeklyText } from '../src/weeklytext.ts';
 import { outOfStock, tempsMissing, yesterdayOpen, expiryByMonth } from '../src/morning.ts';
 let pass = 0, fail = 0;
 const check = (n, ok, x = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${x !== '' ? '  ' + x : ''}`); };
@@ -27,5 +29,15 @@ check('price alert: 5% or more above the last cost is a rise, with its %', costU
 check('…a slip of 2 times or more is not a "rise" (the pack-price check says it), nor a drop', costUp(2000, 1000) === 0 && costUp(900, 1000) === 0 && costUp(1100, 0) === 0);
 const rv = deliveryReview({ lines: [{ productId: 'p1', name: 'Amoxil', qty: 10, cost: 1200, price: 0, expiry: '2028-01-01' }], products: new Map([['p1', { cost: 1000, price: 2000 }]]), purchases: [], supplierId: 's', supplierName: 'S', invoice: '', date: '2026-12-16', today: '2026-12-16', total: 12000, invoiceTotal: 0 }, { money: (v) => String(v), date: (d) => d });
 check('…the review before receiving says the rise and what it does to the margin', rv.warnings.some((w) => /cost went up 20%, 1000 → 1200/.test(w) && /margin is 40% \(was 50%\)/.test(w)), JSON.stringify(rv.warnings));
+
+const mk = (cashier, n, extra = {}) => Array.from({ length: n }, () => ({ cashier, total: 1000, discount: 0, status: 'completed', ...extra }));
+const st = staffPerformance([...mk('Amina', 10), ...mk('Brian', 4, { discount: 300, total: 700 }), ...mk('Brian', 2), ...mk('Brian', 2, { status: 'refunded' }), ...mk('Carol', 6, { edits: [{}] }), { cashier: 'Amina', total: -500, returnOf: 'x' }]);
+const B = st.find((r) => r.name === 'Brian'), A = st.find((r) => r.name === 'Amina'), C = st.find((r) => r.name === 'Carol');
+check('staff: sales, sold, discounts, refunds and changed sales per person (part returns left out)', A.n === 10 && A.total === 10000 && B.n === 8 && B.total === 4800 && B.discount === 1200 && B.refunds === 2 && B.refundValue === 2000 && C.edited === 6, JSON.stringify(st));
+check('…discounts well above the pharmacy\'s rate, many refunds and many changed sales are flagged', B.flags.some((f) => /discounts 20%/.test(f)) && B.flags.some((f) => /2 refunds in 8 sales/.test(f)) && C.flags.some((f) => /6 sales changed/.test(f)) && !A.flags.length, JSON.stringify(st.map((r) => [r.name, r.flags])));
+check('…too few sales, or one person only: nothing flagged', staffPerformance(mk('Solo', 20, { discount: 900, total: 100 }))[0].flags.length === 0 && staffPerformance([...mk('A', 10), ...mk('B', 3, { discount: 900, total: 100 })]).find((r) => r.name === 'B').flags.length === 0);
+
+const wt = weeklyText({ start: '2026-12-07', end: '2026-12-13', total: 1200000, prevTotal: 1000000, count: 80, profit: 300000, prevProfit: 0, top: [{ name: 'Amoxil' }, { name: 'Panadol' }, { name: 'ORS' }, { name: 'Zinc' }] }, { fmt: (v) => 'UGX ' + v.toLocaleString('en-US'), pharmacy: 'Kampala Road', stock: 5000000, expiring: 3 });
+check('weekly summary for WhatsApp: sales and change, profit, top 3, stock value, expiring', wt === ['Kampala Road · week 2026-12-07 to 2026-12-13', 'Sales: UGX 1,200,000 (+20% on the week before), 80 transactions', 'Profit: UGX 300,000', 'Top medicines: Amoxil, Panadol, ORS', 'Stock value at cost: UGX 5,000,000', 'Expiring within the warning period: 3 batches'].join('\n'), wt);
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
