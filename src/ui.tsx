@@ -22,12 +22,16 @@ import { DateInput } from './fields.tsx';
 export function enterNext(e: any) {
   if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
   const t = e.target, form = t.form || t.closest?.('form');
-  if (!form || !t.matches?.('input, select, textarea')) return;
-  if (e.ctrlKey || e.metaKey) { e.preventDefault(); form.requestSubmit?.(); return; }
+  // 1.46: a pop-up's fields without a <form> move on with Enter too (the last field stays put)
+  // (only labelled form fields: a search, scan or pick box keeps Enter for itself)
+  const scope = form || (t.closest?.('.field') && !t.matches('[type=search], .search, [role=combobox], [data-enter]') ? t.closest('.modal') : null);
+  if (!scope || !t.matches?.('input, select, textarea')) return;
+  if (e.ctrlKey || e.metaKey) { if (form) { e.preventDefault(); form.requestSubmit?.(); } return; }
   if (t.matches('textarea, [data-enter], input[type=checkbox], input[type=radio], input[type=submit], input[type=button]') || e.shiftKey || e.altKey) return;
-  const fields = [...form.querySelectorAll('input, select, textarea')].filter((x) => !x.disabled && !x.readOnly && x.type !== 'hidden' && x.offsetParent !== null && !x.closest('[data-enter-skip]'));
+  const fields = [...scope.querySelectorAll('input, select, textarea')].filter((x) => !x.disabled && !x.readOnly && x.type !== 'hidden' && x.offsetParent !== null && !x.closest('[data-enter-skip]'));
   const next = fields[fields.indexOf(t) + 1];
-  if (!next) return; // the last field: Enter sends the form
+  if (!next) return; // the last field: Enter sends the form (or, without a form, is left to the field)
+  if (!form && (t.closest('[data-enter-skip]') || next.matches('input[type=checkbox], input[type=radio]'))) return;
   e.preventDefault();
   next.focus(); next.select?.();
 }

@@ -121,6 +121,7 @@ const SUITES = [
   ['two-step sign-in', 'v19-twostep.mjs', ['.output/v19']],
   ['screen tour', 'ui-tour.mjs', ['.output/tour']],
   ['screens fit phones, large text and long names', 'ui-fit.mjs', ['.output/fit-ui']],
+  ['window size and fit: older tills, small laptops, half a screen, big monitors, phones sideways', 'screen-fit.mjs', ['.output/screen-fit']],
   ['the till on a phone with large text', 'pos-phone.mjs', ['.output/pos-phone']],
   ['a Mobile Money payment received after the till closed is recorded once', 'v89-momo-recover.mjs', ['.output/momo-recover']],
   ['crash reports', 'v20-crash.mjs', ['.output/v20']],

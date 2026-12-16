@@ -34,12 +34,22 @@ if (HUB_MODE) {
   const { safeStorage } = require('electron') as typeof import('electron');
   ipcMain.handle('rxpos:protect', (_e, s) => (safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(String(s)).toString('base64') : null));
   ipcMain.handle('rxpos:unprotect', (_e, s) => safeStorage.decryptString(Buffer.from(String(s), 'base64')));
+  // 1.46: the saved place is used only while a third of the window is still on a connected screen (a second monitor
+  // unplugged would otherwise open RxPOS where nobody can see it); else centred on the main screen, shrunk to fit
+  const placeOf = (st: any) => {
+    const w = st.width || 1366, h = st.height || 860;
+    const shown = (d: any) => { const a = d.workArea; const ow = Math.min(st.x + w, a.x + a.width) - Math.max(st.x, a.x), oh = Math.min(st.y + h, a.y + a.height) - Math.max(st.y, a.y); return ow > 0 && oh > 0 && ow * oh >= (w * h) / 3 && st.y >= a.y - 8; };
+    if (Number.isFinite(st.x) && Number.isFinite(st.y) && screen.getAllDisplays().some(shown)) return { width: w, height: h, x: st.x, y: st.y };
+    const a = screen.getPrimaryDisplay().workArea;
+    return { width: Math.min(w, a.width), height: Math.min(h, a.height) };
+  };
+  ipcMain.handle('rxpos:place-test', (_e, st) => placeOf(st || {})); // for the tests: where a saved state would open
   function createWindow() {
     const st = readState();
     win = new BrowserWindow({
-      width: st.width || 1366,
-      height: st.height || 860,
-      x: st.x, y: st.y,
+      ...placeOf(st),
+      // Till full-screen mode (This device, 1.46): a counter till opens without a title bar; F11 switches
+      fullscreen: !!st.fullscreen,
       // 15 Dec 2026 (RxPos Pro): small enough to snap to half a screen beside another app (the pages fit narrow windows)
       minWidth: 640,
       minHeight: 560,
@@ -53,11 +63,18 @@ if (HUB_MODE) {
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs') },
     });
     if (st.maximized) win.maximize();
-    // the zoom this PC last used (Ctrl + / Ctrl − / Ctrl+0, or Ctrl + mouse wheel)
-    win.webContents.on('did-finish-load', () => { if (st.zoom && st.zoom !== 1) win!.webContents.setZoomFactor(Math.min(2, Math.max(.6, st.zoom))); });
-    win.webContents.on('zoom-changed', (_e, dir) => { const z = Math.round(Math.min(2, Math.max(.6, win!.webContents.getZoomFactor() + (dir === 'in' ? .1 : -.1))) * 10) / 10; win!.webContents.setZoomFactor(z); });
+    // 1.46: one text size. Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel change This device's "Text size" (src/device.ts),
+    // so the setting and the keys always agree; a window zoom saved by an older version is handed over to it once
+    win.webContents.on('did-finish-load', () => {
+      win!.webContents.setZoomFactor(1);
+      const z = readState().zoom;
+      if (z && z !== 1) { win!.webContents.send('rxpos:zoom-adopt', z); try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), zoom: 1 })); } catch {} }
+    });
+    win.webContents.on('zoom-changed', (_e, dir) => win!.webContents.send('rxpos:zoom-step', dir === 'in' ? 1 : -1));
     win.once('ready-to-show', () => win!.show());
-    const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), ...win!.getNormalBounds(), maximized: win!.isMaximized(), zoom: win!.webContents.getZoomFactor() })); } catch {} };
+    const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), ...win!.getNormalBounds(), maximized: win!.isMaximized(), fullscreen: win!.isFullScreen() })); } catch {} };
+    win.on('enter-full-screen', () => win!.webContents.send('rxpos:fullscreen', true));
+    win.on('leave-full-screen', () => win!.webContents.send('rxpos:fullscreen', false));
     win.on('query-session-end', () => { quitting = true; }); // Windows shutting down or signing out: really close
     win.on('close', (e) => {
       save();
@@ -74,6 +91,11 @@ if (HUB_MODE) {
         return { action: 'allow', overrideBrowserWindowOptions: { title: 'RxPOS – customer screen', autoHideMenuBar: true, backgroundColor: '#0a1629', icon: path.join(__dirname, '..', 'build', 'icon.png'),
           ...(ext ? { x: ext.bounds.x, y: ext.bounds.y, width: ext.bounds.width, height: ext.bounds.height, fullscreen: true } : { width: 1024, height: 720 }),
           webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false } } };
+      }
+      // Open in a new window (1.46): one of the app's own pages beside the till; the stores already cope with two windows
+      if (url.startsWith('file:') && /#\/[a-z-]*/.test(url) && frameName.startsWith('rxpos-page')) {
+        return { action: 'allow', overrideBrowserWindowOptions: { title: 'RxPOS', width: 1100, height: 760, minWidth: 640, minHeight: 480, autoHideMenuBar: true, backgroundColor: '#0b1220', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+          webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.cjs') } } };
       }
       if (/^(https?|tel|mailto|whatsapp):/.test(url)) shell.openExternal(url);
       return { action: 'deny' };
@@ -137,6 +159,8 @@ if (HUB_MODE) {
   });
   ipcMain.on('rxpos:pro-frame', (_e, on) => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), proFrame: !!on })); } catch {} });
   ipcMain.handle('rxpos:pro-frame?', () => !!readState().proFrame);
+  // Till full-screen mode (This device, 1.46); the window that asked is the one changed
+  ipcMain.handle('rxpos:fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && typeof on === 'boolean') { w.setFullScreen(on); if (w === win) { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), fullscreen: on })); } catch {} } } return !!w?.isFullScreen(); });
   ipcMain.on('rxpos:attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
   ipcMain.on('rxpos:show', showWindow);
   // receipts straight to the thermal printer, and the cash drawer (src/printer.ts, electron/printer.cjs)
@@ -152,7 +176,10 @@ if (HUB_MODE) {
         { type: 'separator' }, { role: 'quit' },
       ] },
       // DevTools only in development, never in a packaged production build (1.7)
-      { label: 'View', submenu: [{ role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'resetZoom' }, { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' as const }])] },
+      { label: 'View', submenu: [
+        ...([['Larger text', 'CmdOrCtrl+=', 1], ['Larger text', 'CmdOrCtrl+Plus', 1], ['Smaller text', 'CmdOrCtrl+-', -1], ['Normal text size', 'CmdOrCtrl+0', 0]] as const).map(([label, accelerator, step], i) => ({ label, accelerator, visible: i !== 1, acceleratorWorksWhenHidden: true,
+          click: (_i: any, w: any) => w?.webContents.send('rxpos:zoom-step', step) })),
+        { role: 'togglefullscreen' }, ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' as const }])] },
     ])
   );
 

@@ -55,7 +55,9 @@
   :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar :is(.store-name, .nav-title-row, .nav-all, .side-status, .rail-btn, nav a kbd, nav a .count) { display: none !important; }
   :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar .brand { justify-content: center; }
   :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a { flex-direction: column; gap: 3px !important; padding: 7px 2px !important; font-size: 11px !important; text-align: center; justify-content: center; }
-  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a .grow { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a .grow { flex: none; overflow: hidden; max-width: 76px; /* 1.46: two short lines, not cut off */ display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; line-height: 1.15; overflow-wrap: normal; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a .grow[data-short] { font-size: 0 !important; }
+  :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a .grow[data-short]::after { content: attr(data-short); font-size: 11px; }
   :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a svg { width: 20px; height: 20px; }
   :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar .nav-group[hidden], :root[data-ui=pro][data-surface] .shell.on-till:not(.rail) .sidebar nav a[hidden] { display: none !important; }
 

@@ -1,4 +1,5 @@
 import { startWebPolicy } from './webpolicy.ts';
+import { startEscape } from './escape.ts';
 import { startHoverTips } from './hovertips.ts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
@@ -136,6 +137,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 if (!customerDisplay) {
   startUpdates();
   startDevice(); // this device's layout, text size, rotation and tray (src/device.ts)
+  startEscape(); // 1.46: Escape closes any open menu or panel too (src/escape.ts)
   startCrashReports(); // private error reports to the pharmacy's own cloud (src/crash.ts)
 }
 

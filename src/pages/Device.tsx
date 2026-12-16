@@ -28,6 +28,8 @@ import { useBehaviour } from '../components/ControlCentre.tsx';
 import { SettingsSearch, SettingsGroup, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { MousePointerClick, BadgeCheck, RotateCcw, Eraser, KeyRound, LockKeyhole, ShieldCheck, LogOut } from 'lucide-react';
 import { BAR_CHOICES } from '../landing.ts';
+import { canFullScreen, isFullScreen, setFullScreen, onFullScreen } from '../screenfit.ts';
+import { Maximize } from 'lucide-react';
 import { showDateTime } from '../showdate.ts';
 
 const account = (action: any) => window.dispatchEvent(new CustomEvent('rxpos:account', { detail: action }));
@@ -83,6 +85,9 @@ export default function Device() {
     dispatchEvent(new CustomEvent('rxpos-set-theme', { detail: on ? 'high-contrast' : back && back !== 'high-contrast' ? back : 'pro' }));
     setHc(on);
   };
+  // 1.46: till full-screen mode (Windows app); F11 switches it too, and this follows
+  const [full, setFull] = useState(false);
+  useEffect(() => { isFullScreen().then(setFull); onFullScreen(setFull); }, []);
   useFindSetting(true);
   return (
     <div className="page device-page bento-page">
@@ -96,6 +101,7 @@ export default function Device() {
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
           <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
+          {canFullScreen && <ToggleRow icon={Maximize} label="Full screen" desc="For a counter till: no title bar, every pixel for the till. F11 switches back" checked={full} onChange={async (v: boolean) => setFull(await setFullScreen(v))} />}
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}
@@ -134,6 +140,7 @@ export default function Device() {
           <div className="seg text-size-presets mt-3" role="radiogroup" aria-label="Text size">
             {[[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']].map(([z, l]: any) => <button key={l} type="button" role="radio" aria-checked={Math.abs(d.zoom - z) < 0.001} className={Math.abs(d.zoom - z) < 0.001 ? 'on' : ''} onClick={() => setDevice({ zoom: z })}>{l}<small> {Math.round(z * 100)}%</small></button>)}
           </div>
+          {isElectron && <p className="muted small">Ctrl + and Ctrl − change this size too, Ctrl 0 goes back to Normal.</p>}
           <label className="field mt-3"><span><ZoomIn size={14} /> Text and button size · {Math.round(d.zoom * 100)}%</span>
             <input type="range" min="0.8" max="1.6" step="0.05" value={d.zoom} onChange={(e) => setDevice({ zoom: Number(e.target.value) })} /></label>
           {canSwitchView && <label className="field check"><input type="checkbox" checked={d.doubleTap} onChange={(e) => setDevice({ doubleTap: e.target.checked })} /><span>Double-tap an empty spot to zoom in, and again to zoom out</span></label>}

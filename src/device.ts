@@ -79,6 +79,9 @@ export function startDevice() {
   if (started) return;
   started = true;
   applyDevice();
+  // 1.46 (Windows app): Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel change this "Text size", in the same steps as the slider
+  window.rxposShell?.onZoomStep?.((step: number) => setDevice({ zoom: step ? Math.round(Math.min(1.6, Math.max(0.8, (Number(deviceSettings().zoom) || 1) + step * 0.05)) * 100) / 100 : 1 }));
+  window.rxposShell?.onZoomAdopt?.((z: number) => setDevice({ zoom: Math.round(Math.min(1.6, Math.max(0.8, (Number(deviceSettings().zoom) || 1) * z)) * 100) / 100 }));
   if (isTouch || isAndroid) watchDoubleTap();
 }
 
