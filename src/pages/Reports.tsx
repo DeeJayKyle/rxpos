@@ -16,6 +16,7 @@ import { balanceSheet, cashFlow } from '../statements.ts';
 import { Stat, Tabs, BarChart, PdfButton } from '../ui.tsx';
 import { useOlderHistory, olderNote } from '../history.ts';
 import { reportSummary } from '../reportSummary.ts';
+import { dailyTotals } from '../dailytotals.ts';
 import { showDate } from '../showdate.ts';
 import { unitScaleAt } from '../packs.ts';
 import { sumBreakdowns, breakdownLabel } from '../tax.ts';
@@ -66,18 +67,38 @@ export default function Reports() {
   const inBranch = (x: any) => branch === 'all' || (x.branchId || MAIN_BRANCH) === branch;
   const inRange = (x: any) => dayOf(x.date) >= from && dayOf(x.date) <= to && inBranch(x);
 
-  const sales = db.sales.filter((s: any) => s.status !== 'refunded' && inRange(s));
-  const refunds = db.sales.filter((s: any) => s.status === 'refunded' && inRange(s));
-  // Nov 2026: returns of part of a sale (src/returns.ts) are in `sales` with negative figures, so every sum is net of them
-  const receipts = sales.filter((s: any) => !s.returnOf).length;
-  const rets = sales.filter((s: any) => s.returnOf);
-  const payParts = sales.flatMap((s: any) => totalByMethod(s).map(([m, v]) => ({ m, v }))); // a split sale under each method
-  const purchases = db.purchases.filter(inRange);
-  const expenses = db.expenses.filter(inRange);
-  const revenue = sales.reduce((a: any, s: any) => a + s.total - s.tax, 0);
-  const tax = sales.reduce((a: any, s: any) => a + s.tax, 0);
-  // VAT by category (src/tax.ts): the taxable value and VAT of each category, for the VAT return (and EFRIS later)
-  const vatRows = sumBreakdowns(sales.map((s: any) => [s]));
+  // 1.47 fast reports: the figures are worked out once for these dates, branch and records, not on every screen update
+  const { sales, refunds, receipts, rets, payParts, purchases, expenses, revenue, tax, vatRows, cogs, expTotal, writeOffs, days, productRows } = useMemo(() => {
+    const sales = db.sales.filter((s: any) => s.status !== 'refunded' && inRange(s));
+    const refunds = db.sales.filter((s: any) => s.status === 'refunded' && inRange(s));
+    // Nov 2026: returns of part of a sale (src/returns.ts) are in `sales` with negative figures, so every sum is net of them
+    const receipts = sales.filter((s: any) => !s.returnOf).length;
+    const rets = sales.filter((s: any) => s.returnOf);
+    const payParts = sales.flatMap((s: any) => totalByMethod(s).map(([m, v]) => ({ m, v }))); // a split sale under each method
+    const purchases = db.purchases.filter(inRange);
+    const expenses = db.expenses.filter(inRange);
+    const revenue = sales.reduce((a: any, s: any) => a + s.total - s.tax, 0);
+    const tax = sales.reduce((a: any, s: any) => a + s.tax, 0);
+    // VAT by category (src/tax.ts): the taxable value and VAT of each category, for the VAT return (and EFRIS later)
+    const vatRows = sumBreakdowns(sales.map((s: any) => [s]));
+    const cogs = sales.reduce((a: any, s: any) => a + s.items.reduce((b: any, i: any) => b + (i.cost || 0) * i.qty, 0), 0);
+    const expTotal = expenses.reduce((a: any, e: any) => a + e.amount, 0);
+    const productsById = new Map<any, any>(products.map((p: any) => [p.id, p]));
+    const writeOffs = db.movements.filter((m: any) => inRange(m) && m.type === 'Expired write-off')
+      .reduce((a: any, m: any) => { const p = productsById.get(m.productId); return a + -m.qty * unitScaleAt(p, m.date) * (p?.cost || 0); }, 0);
+
+    const days = dailyTotals(sales, from, to);
+
+    const byProduct: Record<string, any> = {};
+    // quantities from before a medicine's unit of issue changed are counted in its unit of today (src/packs.ts)
+    const unitNow = (i: any, s: any) => i.qty * (i.kit ? 1 : unitScaleAt(productsById.get(i.id), s.date));
+    sales.forEach((s: any) => s.items.forEach((i: any) => {
+      byProduct[i.name] ??= { product: i.name, qty: 0, revenue: 0, cost: 0 };
+      byProduct[i.name].qty += unitNow(i, s); byProduct[i.name].revenue += i.qty * i.price; byProduct[i.name].cost += i.qty * (i.cost || 0);
+    }));
+    const productRows = Object.values(byProduct).sort((a, b) => b.revenue - a.revenue).map((r) => ({ ...r, profit: r.revenue - r.cost }));
+    return { sales, refunds, receipts, rets, payParts, purchases, expenses, revenue, tax, vatRows, cogs, expTotal, writeOffs, days, productRows };
+  }, [db, products, from, to, branch]); // eslint-disable-line react-hooks/exhaustive-deps
   const vatTable = (
     <div style={{ overflowX: 'auto' }}><table className="vat-table" data-testid="vat-breakdown">
       <thead><tr><th>VAT category</th><th className="num">Sales before VAT</th><th className="num">VAT</th></tr></thead>
@@ -87,26 +108,6 @@ export default function Reports() {
       </tbody>
     </table></div>
   );
-  const cogs = sales.reduce((a: any, s: any) => a + s.items.reduce((b: any, i: any) => b + (i.cost || 0) * i.qty, 0), 0);
-  const expTotal = expenses.reduce((a: any, e: any) => a + e.amount, 0);
-  const productsById = new Map<any, any>(products.map((p: any) => [p.id, p]));
-  const writeOffs = db.movements.filter((m: any) => inRange(m) && m.type === 'Expired write-off')
-    .reduce((a: any, m: any) => { const p = productsById.get(m.productId); return a + -m.qty * unitScaleAt(p, m.date) * (p?.cost || 0); }, 0);
-
-  const days = [];
-  for (let d = new Date(from); d <= new Date(to) && days.length < 366; d = new Date(d.getTime() + 864e5)) {
-    const key = localDate(d);
-    days.push({ label: key, values: [sales.filter((s: any) => dayOf(s.date) === key).reduce((a: any, s: any) => a + s.total, 0)] });
-  }
-
-  const byProduct: Record<string, any> = {};
-  // quantities from before a medicine's unit of issue changed are counted in its unit of today (src/packs.ts)
-  const unitNow = (i: any, s: any) => i.qty * (i.kit ? 1 : unitScaleAt(productsById.get(i.id), s.date));
-  sales.forEach((s: any) => s.items.forEach((i: any) => {
-    byProduct[i.name] ??= { product: i.name, qty: 0, revenue: 0, cost: 0 };
-    byProduct[i.name].qty += unitNow(i, s); byProduct[i.name].revenue += i.qty * i.price; byProduct[i.name].cost += i.qty * (i.cost || 0);
-  }));
-  const productRows = Object.values(byProduct).sort((a, b) => b.revenue - a.revenue).map((r) => ({ ...r, profit: r.revenue - r.cost }));
 
   const Range = (
     <div className="row gap">
