@@ -1,6 +1,6 @@
-/* 1.46 calmer dashboard (This device → Look → Dashboard tiles: Calm, the default, or Bold). Calm: the four figure
+/* 1.46 calmer dashboard (This device → Look → Dashboard tiles: Colour, the default again since 1.47, or Calm). Calm: the four figure
    tiles are plain cards with their colour as a band along the top and on the icon, dark text on the theme's surface,
-   and labels in full. Bold keeps the solid colour tiles (styles/pro.css). Loaded after pro.css. */
+   and labels in full. Colour keeps the solid colour tiles (styles/pro.css). Loaded after pro.css. */
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(4)) {
   background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--border) !important;
   box-shadow: var(--pro-lift-1, 0 1px 2px rgba(0, 0, 0, .06)), inset 0 4px 0 var(--tile) !important;
@@ -30,8 +30,8 @@
 :root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1) :is(strong, b, strong .money-cur, .x-match.x-match, .ring text, .ring-label, .ring-val) { color: #fff !important; fill: #fff !important; }
 :root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1) :is(small, .stat-sub, .stat-sub.muted) { color: rgba(255, 255, 255, .82) !important; }
 :root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1)::after { color: #fff !important; background: rgba(255, 255, 255, .08) !important; border-top-color: rgba(255, 255, 255, .16); }
-/* calm tiles: labels in sentence case ("Transactions", not "TRANSACTIONS"), quieter and narrow enough to fit */
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat small { text-transform: none !important; font-weight: 600; }
+/* tile labels in sentence case ("Transactions", not "TRANSACTIONS"), quieter and narrow enough to fit */
+:root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat small { text-transform: none !important; font-weight: 600; } /* both styles (1.47) */
 /* the dashboard's colour wash is lighter too */
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] { background:
   radial-gradient(900px 300px at 8% -60px, color-mix(in srgb, var(--pill, var(--primary)) 8%, transparent), transparent 70%) no-repeat !important; }
@@ -86,5 +86,5 @@
 }
 /* 1.46 calmer settings: a switch that is on takes the menu's accent (teal) rather than the near-black navy, and the
    rows' icon boxes are lighter, so a page of switches reads quietly; the words carry the meaning */
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell input.switch:checked { background-color: var(--pill, var(--primary)) !important; }
+:root[data-ui=pro][data-surface] .shell input.switch:checked { background-color: var(--pill, var(--primary)) !important; }
 :root[data-tiles=calm] .shell .settings-row .settings-icon { background: color-mix(in srgb, var(--surface-2, #eef2f7) 70%, var(--surface)); color: var(--muted); }

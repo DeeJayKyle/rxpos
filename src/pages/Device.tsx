@@ -157,7 +157,7 @@ export default function Device() {
           <h3><Palette size={18} />Look</h3>
           <p className="muted small">Choose the colours with the theme button in the top bar (RxPos Pro, Light, Dark, High contrast and any the owner allows); the style below sets how everything looks and moves. High contrast is easiest to read in bright light. Compact, under Quick switches, fits more on the screen.</p>
           <ProLookCard />
-          <Choice label="Dashboard tiles" value={d.dashTiles === 'bold' ? 'bold' : 'calm'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['calm', 'Calm (white, a colour edge)'], ['bold', 'Bold (solid colours)']]} />
+          <Choice label="Dashboard tiles" value={d.dashTiles === 'calm' ? 'calm' : 'bold'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['bold', 'Colour (solid colours)'], ['calm', 'Calm (white, a colour edge)']]} />
         </section>
         <section className="card">
           <h3><PanelLeft size={18} />Navigation</h3>
