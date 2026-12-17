@@ -74,7 +74,10 @@ const tiles = () => p.evaluate(() => [...document.querySelectorAll('.kpis .stat'
 }));
 let tl = await tiles();
 check('the root says calm tiles by default', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm'));
-check('calm tiles are light, with readable figures', tl.length === 4 && tl.every((x) => /255, 255, 255|248|250/.test(x.bg) || x.bg.includes('rgb(2')) && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));
+const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.min(r, g, b) >= 235; };
+// the Clinic look (the standard one) keeps today's sales as its one solid teal card (the owner's 1.37 choice, v41)
+check('calm tiles are light, with readable figures', tl.length === 4 && tl.slice(1).every((x) => light(x.bg)) && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));
+check('…and in the Clinic look today\'s sales stays the solid teal card', await p.evaluate(() => document.documentElement.dataset.surface !== 'clinic') || !light(tl[0].bg), JSON.stringify(tl[0]));
 check('every tile label is whole (no "GROSS PRO…")', tl.every((x) => x.label), JSON.stringify(tl.map((x) => x.label)));
 await setDevice({ dashTiles: 'bold' }); await reload(); await go('#/');
 tl = await tiles();
