@@ -455,6 +455,6 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const back = staleRows.filter((r: any) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid));
   // Build the response by hand so records stored as JSON text are not parsed and re-serialised (keeps CPU low)
   const items = [...shown, ...back].map(itemJson);
-  return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()}}`);
+  return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()},"gzipUploads":true}`); // 1.47: this cloud (and Hub) reads compressed uploads (worker/body.ts)
 }
 

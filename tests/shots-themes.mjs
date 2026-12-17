@@ -1,4 +1,4 @@
-// Every theme on two pages (dashboard and Sales History) on a PC, for the owner's review of the two-colour themes.
+// Every theme on two pages (dashboard and Sales History) on a PC, for the owner's review of the themes (three colours each since 1.47).
 // Only on request: npm test -- shots-themes. Fictional data only.   node shots-themes.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -32,6 +32,8 @@ for (let i = 0; i < 12; i++) {
 recs.push({ t: 'customers', id: 'c1', rec: { name: 'Mukono Clinic', type: 'Clinic / Hospital', phone: '0700000101' } });
 await owner('/tenants/' + tid + '/records', { records: recs });
 await owner('/tenants/' + tid, { features: { catalog: false } });
+// every theme allowed for this made-up pharmacy, so each one shows as itself (the extra ones are owner options)
+await owner('/tenants/' + tid, { branding: { themes: THEMES.map((x) => x.id), themesV: 2 } });
 
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
 const P = await (await b.createBrowserContext()).newPage();
@@ -40,9 +42,21 @@ await P.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(600);
 await P.type('input[autocomplete=username]', 'amina@themes.rx'); await P.type('input[type=password]', 'amina-pass-123');
 await P.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Sign in')).click());
 await P.waitForSelector('.sidebar', { timeout: 20000 }); await wait(3000);
+// the web version starts each page load without the pharmacy's saved data, so a theme the owner turned on is only known
+// after the first sync: each theme is picked in the theme menu (as staff do), once the list has arrived
+const pick = (name, base = 'light') => P.evaluate(async (nm, bs) => {
+  document.querySelector('button[aria-label=Theme]')?.click(); await new Promise((r) => setTimeout(r, 300));
+  [...document.querySelectorAll('.theme-menu .mode-opt')].find((x) => x.textContent.trim().toLowerCase() === bs)?.click(); await new Promise((r) => setTimeout(r, 200));
+  const it = [...document.querySelectorAll('.theme-menu .theme-item')].find((x) => x.textContent.split('·')[0].trim() === nm);
+  it?.click(); await new Promise((r) => setTimeout(r, 200));
+  if (document.querySelector('.theme-menu')) document.querySelector('button[aria-label=Theme]')?.click();
+  return !!it;
+}, name, base);
+for (let i = 0; i < 30 && !(await pick('Sage')); i++) await wait(1000);
 for (const [i, th] of THEMES.entries()) {
-  await P.evaluate((id) => { localStorage.setItem('pharmapos-theme', id); localStorage.removeItem('rxpos-theme-mode'); location.hash = '#/'; }, th.id);
-  await P.reload({ waitUntil: 'networkidle2' }); await wait(2200);
+  await P.evaluate(() => { localStorage.removeItem('rxpos-theme-mode'); location.hash = '#/'; }); await wait(800);
+  if (!(await pick(th.name, th.base))) { console.log(`FAIL  ${th.name} is not in the theme menu`); process.exitCode = 1; }
+  await wait(1400);
   await P.evaluate(() => document.querySelectorAll('.popups button, .popup button').forEach((x) => /close|dismiss|later|×/i.test(x.textContent + x.ariaLabel) && x.click()));
   const n = String(i + 1).padStart(2, '0');
   await P.screenshot({ path: path.join(out, `${n}-${th.id}-dashboard.png`), fullPage: true }); // the whole dashboard: figure cards and charts

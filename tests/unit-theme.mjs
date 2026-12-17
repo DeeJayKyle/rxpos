@@ -38,7 +38,11 @@ check('the Dark family is all dark themes', THEMES.filter((t) => t.group === 'Da
 // the Pharmacy themes (19 Nov 2026): one glossy theme in every set, its figure cards, banner and menu readable (AA)
 {
   const glossy = THEMES.filter((t) => t.glossy);
-  check('every theme is glossy (1.15.0: the neon reference), each with four figure-card colours, its own colour first', glossy.length === THEMES.length && glossy.every((t) => t.glossy.kpi.length === 4 && new Set(t.glossy.kpi).size === 4) && THEMES.filter((t) => !t.id.startsWith('pharmacy-') && !t.c.series).every((t) => t.glossy.kpi[0] === t.c.c1));
+  // 1.47 (the owner's choice, the colour collection): every theme is three colours, main, secondary and accent; its four
+  // figure cards are those three and the main colour again, the main colour first
+  check('every theme is three colours, its four figure cards main, secondary, accent and main again', glossy.length === THEMES.length && THEMES.every((t) => t.trio?.length === 3 && new Set(t.trio).size === 3) && glossy.every((t) => t.glossy.kpi.length === 4 && new Set(t.glossy.kpi).size === 3 && t.glossy.kpi[3] === t.glossy.kpi[0]), THEMES.filter((t) => !(t.trio?.length === 3 && new Set(t.glossy.kpi).size === 3 && t.glossy.kpi[3] === t.glossy.kpi[0])).map((t) => t.id).join(', '));
+  check('…the first card the main colour (lifted on a dark page), the second the secondary, the third the accent', THEMES.filter((t) => !t.proDark && t.base === 'light').every((t) => t.glossy.kpi[0] === t.trio[0] && t.glossy.kpi[1] === t.trio[1] && t.glossy.kpi[2] === t.trio[2]));
+  check('…and the charts: the secondary for the days, the accent for the best one', THEMES.every((t) => { const v = themeVars(t); return v['--viz-1'] === t.c.series[0] && v['--viz-best'] === t.c.series[1]; }));
   const bad = [];
   for (const t of glossy) {
     const v = themeVars(t);

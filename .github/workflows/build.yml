@@ -286,6 +286,15 @@ jobs:
           $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
           $BT/apksigner sign --ks release.jks --ks-pass env:KS_PASS --key-pass env:KS_PASS --ks-key-alias "$KS_ALIAS" --out ../RxPOS-Android.apk aligned.apk
           $BT/apksigner verify ../RxPOS-Android.apk
+          # 1.47 code shrinking: every plugin the app reaches by name must still be in the APK, or this build stops
+          mkdir -p dexcheck && unzip -o -q ../RxPOS-Android.apk 'classes*.dex' -d dexcheck
+          for c in Lcom/getcapacitor/Bridge\; Lio/github/rxpos/MainActivity\; Lio/github/rxpos/RxPOSNative\; Lio/github/rxpos/printer/ \
+                   Lcom/capacitorjs/plugins/filesystem/ Lcom/capacitorjs/plugins/localnotifications/ Lcom/capacitorjs/plugins/pushnotifications/ \
+                   Lcom/capacitorjs/plugins/screenorientation/ Lcom/capacitorjs/plugins/share/ Lee/forgr/capacitor_updater/; do
+            if ! cat dexcheck/classes*.dex | grep -aq "$c"; then echo "::error::Shrinking removed $c from the Android app"; exit 1; fi
+          done
+          rm -rf dexcheck
+          echo "Android APK: $(du -k ../RxPOS-Android.apk | cut -f1) KB"
           cp app/build/outputs/bundle/release/app-release.aab ../RxPOS-GooglePlay.aab
           jarsigner -keystore release.jks -storepass "$KS_PASS" -keypass "$KS_PASS" ../RxPOS-GooglePlay.aab "$KS_ALIAS"
           rm release.jks

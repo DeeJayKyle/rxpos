@@ -72,8 +72,12 @@ const tiles = () => p.evaluate(() => [...document.querySelectorAll('.kpis .stat'
   const [L1, L2] = [lum(bg), lum(fg)].sort((a, c) => c - a);
   return { bg, ratio: (L1 + 0.05) / (L2 + 0.05), label: sm.scrollWidth <= sm.clientWidth + 1 };
 }));
+// 1.47 (the owner's choice): the solid colour tiles are the default again; Calm is a This device choice
 let tl = await tiles();
-check('the root says calm tiles by default', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm'));
+check('the dashboard opens with its colour tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'bold') && tl.length === 4 && tl.every((x) => !/255, 255, 255/.test(x.bg)) && tl[0].ratio >= 4.5, JSON.stringify(tl));
+await setDevice({ dashTiles: 'calm' }); await reload(); await go('#/');
+tl = await tiles();
+check('…and Calm turns them calm', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm'));
 const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.min(r, g, b) >= 235; };
 // the Clinic look (the standard one) keeps today's sales as its one solid teal card (the owner's 1.37 choice, v41)
 check('calm tiles are light, with readable figures', tl.length === 4 && tl.slice(1).every((x) => light(x.bg)) && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));
@@ -81,9 +85,9 @@ check('…and in the Clinic look today\'s sales stays the solid teal card', awai
 check('every tile label is whole (no "GROSS PRO…")', tl.every((x) => x.label), JSON.stringify(tl.map((x) => x.label)));
 await setDevice({ dashTiles: 'bold' }); await reload(); await go('#/');
 tl = await tiles();
-// (the bold teal tile's white text is 3.1:1, as it was before 1.46: one reason calm is now the default)
-check('Bold brings back the solid tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'bold') && tl.filter((x) => !/255, 255, 255/.test(x.bg)).length === 4 && tl[0].ratio >= 4.5, JSON.stringify(tl));
-await setDevice({ dashTiles: 'calm' }); await reload();
+// (the teal colour tile's white text is 3.1:1, as it has been since before 1.46)
+check('Colour brings back the solid tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'bold') && tl.filter((x) => !/255, 255, 255/.test(x.bg)).length === 4 && tl[0].ratio >= 4.5, JSON.stringify(tl));
+await setDevice({ dashTiles: 'bold' }); await reload();
 
 // names under the folded menu's icons
 await go('#/sales');

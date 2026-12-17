@@ -51,6 +51,7 @@ import { efrisRoutes, efrisReady, EFRIS_FIELDS } from './efris.ts';
 import { OWNER_LAW, writesData, ownerApproved } from './ownerlaw.ts';
 import { sendAlert, alertRecipient } from './email.ts';
 import { safeRename } from '../src/medname.ts';
+import { readJsonBody } from './body.ts';
 import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments } from './payments.ts';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
@@ -1859,7 +1860,7 @@ export default {
         const r = await handleCallback(env.DB, pcb[1], url, await req.json().catch(() => null), payDeps(env));
         return json(r.body, r.status);
       }
-      const body = req.method === 'POST' ? await req.json().catch(() => null) : null;
+      const body = req.method === 'POST' ? await readJsonBody(req) : null; // 1.47: plain or gzip-compressed (worker/body.ts)
       if (req.method === 'POST' && !body) return json({ error: 'Bad request' }, 400);
       if (path === '/api/login' && req.method === 'POST') return await login(env, body, clientIp(req));
       if (path === '/api/token/refresh' && req.method === 'POST') return await renewSignIn(env, req, body);

@@ -18,8 +18,11 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // 1.47 smaller Android app: unused Java and Kotlin code is left out (R8). Every plugin, the bridge and the
+            // app's own code are kept whole (proguard-rules.pro); resources are not shrunk (notification icons are
+            // looked up by name). The build checks the plugins are still in the APK (.github/workflows/build.yml).
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

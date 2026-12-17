@@ -2,12 +2,12 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.46.0',
+  version: '1.47.0',
   items: [
-    { text: 'Branches: own opening hours and stock alert levels per branch, and own prices per branch if you turn them on', to: '/branches' },
-    { text: 'A calmer look: quieter dashboard tiles, Today and Yesterday in lists, clearer low and out-of-stock badges', to: '/' },
-    { text: 'Windows: never opens off-screen, full screen for the till, any page in a window of its own, Ctrl + and − for text size', to: '/device' },
-    { text: 'Forms ask before closing with unsaved changes; everyday deletions can be undone', to: '/formulations' },
+    { text: 'Every theme in three colours: a main colour for the menu and buttons, a second for the active pill and charts, an accent for the best bar', to: '/' },
+    { text: 'The dashboard\'s colour tiles are back by default (This device → Look → Dashboard tiles → Calm for the white ones)', to: '/device' },
+    { text: 'Faster syncing of big changes on slow lines, and quicker yearly reports', to: '/reports' },
+    { text: 'A smaller Android app', to: '/device' },
   ],
 };
 

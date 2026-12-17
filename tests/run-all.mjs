@@ -26,6 +26,8 @@ const SUITES = [
   ['roles list and reset to the defaults (unit)', 'unit-roles-reset.mjs', []],
   ['branch rules: alert levels and opening hours per branch (unit)', 'unit-branch-rules.mjs', []],
   ['connect early: the cloud address remembered, opened at start (unit)', 'unit-connectearly.mjs', []],
+  ['smaller Android app: code shrinking keeps every plugin (unit)', 'unit-android-shrink.mjs', []],
+  ['fast reports: the daily sales chart in one pass (unit)', 'unit-dailytotals.mjs', []],
   ['a borrowed sign-in confirms before a personal cloud call (unit)', 'unit-person-guard.mjs', []],
   ['invoice reading cross-check (unit)', 'unit-invoice-read.mjs', []],
   ['invoice lines matched to medicines, photo clean-up (unit)', 'unit-invoice-match.mjs', []],
@@ -210,6 +212,7 @@ const SUITES = [
   ['the RxPOS look as the default, the simple menu, themes the owner turns on', 'v101-default-look.mjs', ['.output/v101']],
   ['look polish: Today and Yesterday, stock badges, calm tiles, menu names, top bar, charts, switches', 'v102-look-polish.mjs', []],
   ['speed: font trim, connect early, slow-connection mode, the speed report', 'v103-speed.mjs', []],
+  ['compressed uploads: big sync pushes gzip-compressed, plain still read, oversized refused', 'v104-compressed-uploads.mjs', []],
   ['pages (UI batch 3, F)', 'v85-pages.mjs', ['.output/v85']],
   ['buying stock (UI batch 3, G)', 'v86-buying.mjs', ['.output/v86']],
   ['on-device data sealed, sign-in renewed, remembered sign-in reopens', 'v90-device-security.mjs', []],
@@ -235,7 +238,7 @@ const only = process.argv[2];
 // instead of the local Cloudflare cloud. Only suites that don't need Cloudflare itself (the live connection, R2,
 // the cloud's own database file) run there.
 const HUB = process.env.RXPOS_TEST_HUB === '1';
-const HUB_SUITES = new Set(['unit-policy.mjs', 'v14-api.mjs', 'v23-perms.mjs', 'v26-ratelimit.mjs', 'v27-secrets.mjs', 'v29-immutable.mjs', 'v38-sync-protocol.mjs',
+const HUB_SUITES = new Set(['v104-compressed-uploads.mjs', 'unit-policy.mjs', 'v14-api.mjs', 'v23-perms.mjs', 'v26-ratelimit.mjs', 'v27-secrets.mjs', 'v29-immutable.mjs', 'v38-sync-protocol.mjs',
   'v55-write-policy.mjs', 'v55-staff-ui.mjs', 'v56-sale-checks.mjs', 'v92-stock-controls.mjs', 'v57-passwords.mjs', 'v58-throttle.mjs', 'v59-doc-numbers.mjs', 'v60-credit-limit.mjs',
   'v61-field-merge.mjs', 'v61-field-merge-app.mjs', 'v37-reliability.mjs', 'hub-move.mjs', 'v63-day-close.mjs', 'v64-discount-blind.mjs', 'v65-gs1.mjs', 'v66-insurance.mjs', 'v71-sync-phases.mjs', 'v72-snapshot.mjs', 'v73-window.mjs']);
 // RXPOS_CI=1 (full-tests.yml): checks that need a service a CI machine can't reach are reported as skipped, not

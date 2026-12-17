@@ -198,10 +198,14 @@
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat { position: relative; overflow: hidden; border: 0 !important; padding-bottom: 46px !important; color: #fff !important; box-shadow: var(--pro-lift-2) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { background: var(--kpi-1-a, #142544) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { background: var(--kpi-2-a, #14b8a6) !important; }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { background: #be123c !important; }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { background: #e8b86d !important; }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: #2b1d05 !important; }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:not(:nth-child(4)) :is(small, strong, .stat-sub, .stat-sub.muted, b) { color: #fff !important; }
+  /* 1.47 (the owner's choice): the four tiles in the theme's three colours (main, secondary, accent, main again), each
+     with white or dark words, whichever reads (themes.ts glossyVars) */
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { background: var(--kpi-3-a, #be123c) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { background: var(--kpi-4-a, #e8b86d) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: var(--kpi-1-on, #fff) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: var(--kpi-2-on, #fff) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: var(--kpi-3-on, #fff) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: var(--kpi-4-on, #2b1d05) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .stat-icon { background: rgba(255, 255, 255, .16) !important; color: inherit !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .ring-track { stroke: rgba(255, 255, 255, .25) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .ring-arc { stroke: currentColor !important; }
@@ -209,7 +213,11 @@
     content: 'More info  →'; position: absolute; left: 0; right: 0; bottom: 0; padding: 9px 18px; font-size: 13.5px; font-weight: 600;
     background: rgba(0, 0, 0, .14); color: inherit;
   }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4)::after { color: #2b1d05; background: rgba(0, 0, 0, .08); }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4)::after { color: var(--kpi-4-on, #2b1d05); background: rgba(0, 0, 0, .08); }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { color: var(--kpi-1-on, #fff) !important; } /* its More info bar and ring follow */
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { color: var(--kpi-2-on, #fff) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { color: var(--kpi-3-on, #fff) !important; }
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { color: var(--kpi-4-on, #2b1d05) !important; }
   /* the greeting band: the pharmacy's logo; warm in the morning, bright at midday, navy in the evening (App: data-daypart) */
   :root[data-ui=pro][data-surface] .shell .welcome { padding: 4px 0 !important; }
   :root[data-ui=pro][data-surface] .shell .welcome .pro-logo { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; background: var(--surface); box-shadow: var(--pro-lift-1); }

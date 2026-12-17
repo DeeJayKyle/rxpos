@@ -1,5 +1,28 @@
 # RxPOS release notes
 
+## RxPOS 1.47.0 · December 2026 (three-colour themes; colour tiles back; compressed uploads; a smaller Android app)
+
+- Themes: every theme is now three colours, as in the RxPOS colour collection: a main colour (side menu, the first
+  dashboard tile, buttons), a second colour (the active menu pill, chart bars, the second tile) and an accent (the best
+  day's bar, the third tile). The theme menu shows each theme's three colours. Dark versions keep the same three.
+- Dashboard: the solid colour tiles are the default again (the owner's choice). This device → Look → Dashboard tiles →
+  Calm gives the white tiles with a colour edge.
+- Compressed uploads: big changes (over 16 KB) go to the cloud or the hub packed (much smaller), once the
+  cloud says it takes them; an older cloud or hub gets them as before. The cloud refuses a packed upload that would open
+  to more than 64 MB.
+- Smaller Android app: release builds leave out code the app never uses (no names are changed, every plugin is kept
+  whole); the build checks every plugin is still inside the app before it is signed. Needs a check on a real Android
+  device after the update.
+- Fast reports: the Daily sales chart is worked out in one pass over the period's sales (a year's report no longer scans
+  the year once per day), and the report's figures are worked out once per date range, branch and records.
+- Not built, with reasons: an offline copy of the web version (the web version keeps nothing on the computer, the
+  owner's rule since 1.5.1, and holds no records to sell from offline); the hub found by itself on the shop network (an
+  address announced on the shop Wi-Fi could be any device posing as the hub and collecting passwords); a faster
+  sign-in (the time is the deliberate password check and lockout checks; the connection is already opened early since
+  1.46); more work in a background thread (the heaviest job, the daily undo copy, already runs in one; reports gained
+  more from the one-pass change than from copying every record to a second thread). Language choice is not in this
+  release.
+
 ## RxPOS 1.46.0 · December 2026 (branch rules; a calmer look; windows that fit; undo; a faster start)
 
 - Branches: each branch can have its own opening hours (shown on its card as Open now or Closed now, a note on the till
