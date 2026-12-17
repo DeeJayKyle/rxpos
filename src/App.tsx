@@ -333,7 +333,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
             {ts.map((t: any) => (
               <button key={t.id} className={'theme-item' + (isOn(t) ? ' on' : '')} onClick={() => { setMode(''); setTheme(pick(t)); setOpen(false); }}
                 onMouseEnter={() => applyTheme(pick(t))} onFocus={() => applyTheme(pick(t))}>
-                <span className="swatch" style={{ background: `linear-gradient(135deg, ${t.c.sidebar} 0 30%, ${t.c.surface} 30% 55%, ${t.c.primary} 55% 78%, ${t.c.primary2} 78%)`, borderColor: t.c.borderStrong }} />
+                <span className="swatch" style={{ background: t.trio ? `linear-gradient(135deg, ${t.trio[0]} 0 40%, ${t.trio[1]} 40% 72%, ${t.trio[2]} 72%)` : `linear-gradient(135deg, ${t.c.sidebar} 0 30%, ${t.c.surface} 30% 55%, ${t.c.primary} 55% 78%, ${t.c.primary2} 78%)`, borderColor: t.c.borderStrong }} />{/* 1.47: the theme's three colours */}
                 <span className="grow">{t.name}<small className="muted"> · {t.inspired}</small></span>
                 {t.base === 'dark' ? <Moon size={13} /> : <Sun size={13} />}
               </button>

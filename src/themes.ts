@@ -72,7 +72,27 @@ const duo = (id: string, name: string, group: string | undefined, opts: any) => 
     rowTint: 3, headTint: 10,
     flat: true,
     ...(series || c3 ? { series: series || [c1, c3] } : {}), ...(pill ? { pill } : {}),
-  }, inspired, group, glossy), args: opts };
+  }, inspired, group, glossy), args: opts, ...(opts.trio ? { trio: opts.trio } : {}) };
+};
+
+/** 1.47 (the owner's choice, from the colour collection): every theme is three colours. [main] the menu, the main button
+ *  and the first figure card; [sec] the open page on the menu, the charts' bars and the second card; [acc] highlights,
+ *  the best day and the third card (the fourth card is the main colour again). Text and pages stay neutral. Light
+ *  themes lead with the main colour (or the secondary, lead: 'sec'); dark themes with the secondary. */
+const trio = (id: string, name: string, group: string, [main, sec, acc]: string[], o: any = {}) => {
+  const dark = o.base === 'dark';
+  // (a near-black secondary would vanish on a dark page: the accent leads there)
+  const lead = dark ? (lum(sec) < 0.05 ? acc : sec) : o.lead === 'sec' ? sec : main;
+  // a dark theme's first card: the main colour lifted towards the secondary, so it shows on the dark page
+  const first = dark ? mix(main, sec, 0.3) : main;
+  const { lead: _l, ...rest } = o;
+  return duo(id, name, group, {
+    // a dark page: the main colour deepened (a light main, such as lime, much further, so words read at AAA)
+    c1: lead, c2: dark ? mix(main, '#000000', lum(main) > 0.2 ? 0.88 : 0.55) : mix(sec, '#ffffff', 0.86), side: main, c3: acc, series: [sec, acc],
+    // the open page on the menu: the secondary, made to stand out from the menu (3:1)
+    pill: readable(sec, [o.side || main], lightMenu(o.side || main) ? '#000000' : '#ffffff', 3),
+    glossy: { kpi: [first, sec, acc, first], vivid: true }, strong: true, ...rest, trio: [main, sec, acc],
+  });
 };
 
 // The Pharmacy themes (the owner's references, 19 Nov 2026): one per set, a glossy dashboard look (styles/glossy.css):
@@ -93,10 +113,10 @@ function neonCards(c1: any) {
 // 1.22.0 (the owner's clean-up, 26 Nov 2026): Light, Dark, High contrast and the pharmacy's Brand colour (Settings →
 // Receipts & stock); 1.22.1 brought back 13 more, one per look in each group. Every other theme opens as the closest
 // kept one (RETIRED), so a saved choice keeps working.
-const K: Record<string, any> = { green: '#16a34a', blue: '#2563eb', purple: '#7c3aed', amber: '#f59e0b' };
-const kpis = (...ks: string[]) => ({ kpi: ks.map((k) => K[k] || k) });
 const BRAND_DEFAULT = '#16a34a';
-const brandTheme = (c1: string) => duo('brand', 'Brand colour', 'Multi-colour', { c1, c2: mix(c1, '#ffffff', 0.88), side: mix(c1, '#000000', 0.6), strong: true, inspired: 'The pharmacy\'s own colour (Settings → Receipts & stock)' });
+// 1.47: three colours too: the pharmacy's colour deepened for the menu, the colour itself, and amber (or sky blue for an
+// amber-ish brand) to set it off
+const brandTheme = (c1: string) => trio('brand', 'Brand colour', 'Multi-colour', [mix(c1, '#000000', 0.6), c1, hueGap(hueOf(c1), hueOf('#f59e0b')) < 45 ? '#0ea5e9' : '#f59e0b'], { lead: 'sec', c2: mix(c1, '#ffffff', 0.88), inspired: 'The pharmacy\'s own colour (Settings → Receipts & stock)' });
 
 // The colour collection (RxPos Pro): [id, name, core colours (strong, accent, gold), light tones, dark tones]; tones are
 // page, card, soft card, border, text, muted, menu, menu 2, menu text.
@@ -115,7 +135,9 @@ const proOpts = (f: any, dark: boolean) => {
   return duo(dark ? id + '-dark' : id, dark ? name + ' (dark)' : name, 'Clinic', {
     c1: lead, c2: dark ? page : mix(page, c1, 0.08), page, card, soft, line, ink, quiet, side, side2, sideText,
     pill: readable(acc, [side], '#ffffff', 3), c3: gold, base: dark ? 'dark' : 'light', strong: true,
-    glossy: { kpi: [c1 === lead ? c1 : mix(c1, '#ffffff', 0.25), readable(acc, ['#ffffff'], '#000000', 3), '#be123c', gold], vivid: true },
+    // 1.47 (the owner's choice): the figure cards in the look's own three colours only (main, secondary, accent, main)
+    glossy: { kpi: [c1 === lead ? c1 : mix(c1, '#ffffff', 0.25), readable(acc, ['#ffffff'], '#000000', 3), gold, c1 === lead ? c1 : mix(c1, '#ffffff', 0.25)], vivid: true },
+    series: [acc, gold], trio: [c1, acc, gold],
     inspired: dark ? 'The dark tones of ' + name : name === 'RxPos Pro' ? 'Deep navy, teal and gold on a cool blue-grey page: the RxPos Pro look' : 'From the RxPos Pro colour collection',
   });
 };
@@ -124,50 +146,51 @@ export const THEMES: any[] = [
   // 1.42 (review item 7, the owner's choice): Clinic in light, dark and high contrast: what every pharmacy has.
   // 12 Dec 2026 (the owner's choice): Light is the look of the RxPOS website's dashboard and till (website/src/components/
   // HeroDevices.tsx): a deep teal menu, teal on a pale mint page, white cards.
-  duo('mint-teal', 'Light', 'Clinic', { c1: '#0d7f74', c2: '#bbdcd7', side: '#0b2a2c', strong: true, inspired: 'Teal on a pale mint page, a deep teal menu: the RxPOS look' }),
-  // 15 Dec 2026 (the owner's choice): Dark in RxPos Pro's deep navy: cards a step lighter, teal for actions
-  duo('navy-teal', 'Dark', 'Clinic', { c1: '#14b8a6', c2: '#0f1d33', page: '#0f1d33', card: '#142544', soft: '#192d4a', line: '#293b57', ink: '#f1f5fa', quiet: '#aab7c9', side: '#0a1629', side2: '#10203a', sideText: '#cad6e7', pill: '#14b8a6', base: 'dark', strong: true, inspired: 'Deep navy and teal, easy on the eyes at night' }),
-  duo('high-contrast', 'High contrast', 'Clinic', { c1: '#0036a8', c2: '#ffffff', side: '#000000', ink: '#000000', line: '#3a3a3a', strong: true, inspired: 'Black words on white with strong borders: easiest to read in bright light' }),
+  trio('mint-teal', 'Light', 'Clinic', ['#0b2a2c', '#0d7f74', '#f2a65a'], { lead: 'sec', c2: '#bbdcd7', inspired: 'A deep teal menu, teal and warm amber on a pale mint page: the RxPOS look' }),
+  // 15 Dec 2026 (the owner's choice): Dark in RxPos Pro's deep navy: cards a step lighter, teal for actions; 1.47 gold the third colour
+  trio('navy-teal', 'Dark', 'Clinic', ['#142544', '#14b8a6', '#e8b86d'], { c2: '#0f1d33', page: '#0f1d33', card: '#142544', soft: '#192d4a', line: '#293b57', ink: '#f1f5fa', quiet: '#aab7c9', side: '#0a1629', side2: '#10203a', sideText: '#cad6e7', base: 'dark', inspired: 'Deep navy, teal and gold, easy on the eyes at night' }),
+  trio('high-contrast', 'High contrast', 'Clinic', ['#000000', '#0036a8', '#b45309'], { c2: '#ffffff', ink: '#000000', line: '#3a3a3a', inspired: 'Black, strong blue and deep amber on white with strong borders: easiest to read in bright light' }),
   // 15 Dec 2026 (the owner's choice): the five looks of the colour collection, from RxPos Pro. RxPos Pro (Midnight Luxe)
   // is in Clinic for every pharmacy; the other four are options. Each has its own dark tones (proDark), not a made-up twin.
   ...PRO_LOOKS.map((f, i) => (i === 0 ? proLight(f) : { ...proLight(f), extra: true })),
   // 12 Dec 2026 (the owner's request): the 30 themes retired in 1.42 are back as options (extra), shown to a pharmacy's
-  // staff only when the owner allows them in the owner console
-  // light pages, one strong colour each (the menu shows them by colour family, THEME_GROUPS)
-  { ...duo('pharmacy-blue', 'Pharmacy Blue', 'Blues', { c1: '#2563eb', c2: '#eaf1fc', side: '#0b2a5c', strong: true, glossy: kpis('blue', 'green', 'purple', 'amber'), inspired: 'Deep blue menu, four-colour figure cards' }), extra: true },
-  { ...duo('pharmacy-green', 'Pharmacy Green', 'Greens & Teals', { c1: '#16a34a', c2: '#eef6f0', side: '#0b3d24', strong: true, glossy: kpis('green', 'blue', 'purple', 'amber'), inspired: 'Deep green menu, four-colour figure cards' }), extra: true },
-  { ...duo('royal-purple', 'Royal Purple', 'Purples', { c1: '#6d4ae8', c2: '#f4f1fd', side: '#1e1433', inspired: 'Deep purple menu, violet pills' }), extra: true },
-  { ...duo('sandstone-terracotta', 'Sandstone & Terracotta', 'Warm', { c1: '#ea580c', c2: '#f5f3ef', side: '#292524', ink: '#292524', strong: true, inspired: 'Sandstone page, espresso menu, terracotta accents' }), extra: true },
-  // dark pages, one bright colour each
-  { ...duo('midnight-blue', 'Midnight Blue', 'Dark', { c1: '#60a5fa', c2: '#0b1324', side: '#0a1a33', base: 'dark', strong: true, inspired: 'Night-blue page, bright blue pills' }), extra: true },
-  { ...duo('pharmacy-night', 'Pharmacy Night', 'Dark', { c1: '#22c55e', c2: '#06130d', side: '#0a2a1a', base: 'dark', strong: true, glossy: kpis('green', 'blue', 'purple', 'amber'), inspired: 'Deep green at night, four-colour figure cards' }), extra: true },
-  { ...duo('twilight-violet', 'Twilight Violet', 'Dark', { c1: '#8b5cf6', c2: '#13111c', card: '#1e1b2e', side: '#0e0c16', c3: '#ec4899', base: 'dark', strong: true, inspired: 'Twilight page, soft violet, pink series' }), extra: true },
-  { ...duo('graphite-amber', 'Graphite Amber', 'Dark', { c1: '#fbbf24', c2: '#16161b', side: '#24242c', base: 'dark', strong: true, inspired: 'Graphite page, amber pills with dark words' }), extra: true },
-  // high contrast: black, white and one loud colour, for bright shops and tired eyes
-  { ...duo('mono-scarlet', 'Monochrome & Scarlet', 'Neutral & Lime', { c1: '#18181b', c2: '#fafafa', side: '#18181b', c3: '#ef4444', strong: true, inspired: 'Black and white, a scarlet second series' }), extra: true },
-  { ...duo('graphite-lime', 'Graphite & Lime', 'Dark', { c1: '#b6ff2e', c2: '#1a1d24', card: '#23262f', ink: '#f8fafc', side: '#14161c', base: 'dark', strong: true, inspired: 'Dark graphite page, high-visibility lime' }), extra: true },
-  // several colours at once, and the pharmacy's own
+  // staff only when the owner allows them in the owner console. 1.47 (the owner's choice): each is three colours, main,
+  // secondary and accent, as the colour collection (trio)
+  // light pages
+  { ...trio('pharmacy-blue', 'Pharmacy Blue', 'Blues', ['#0b2a5c', '#2563eb', '#f59e0b'], { inspired: 'Deep blue, bright blue and amber' }), extra: true },
+  { ...trio('pharmacy-green', 'Pharmacy Green', 'Greens & Teals', ['#0b3d24', '#16a34a', '#f59e0b'], { inspired: 'Deep green, green and amber' }), extra: true },
+  { ...trio('royal-purple', 'Royal Purple', 'Purples', ['#1e1433', '#6d4ae8', '#f5b841'], { inspired: 'Deep purple, violet and gold' }), extra: true },
+  { ...trio('sandstone-terracotta', 'Sandstone & Terracotta', 'Warm', ['#44403c', '#ea580c', '#0d9488'], { c2: '#f5f3ef', ink: '#292524', inspired: 'Espresso, terracotta and teal on a sandstone page' }), extra: true },
+  // dark pages
+  { ...trio('midnight-blue', 'Midnight Blue', 'Dark', ['#0a1a33', '#60a5fa', '#fbbf24'], { c2: '#0b1324', base: 'dark', inspired: 'Night blue, bright blue and amber' }), extra: true },
+  { ...trio('pharmacy-night', 'Pharmacy Night', 'Dark', ['#0a2a1a', '#22c55e', '#fbbf24'], { c2: '#06130d', base: 'dark', inspired: 'Deep green, green and amber at night' }), extra: true },
+  { ...trio('twilight-violet', 'Twilight Violet', 'Dark', ['#2e1f5e', '#8b5cf6', '#ec4899'], { c2: '#13111c', card: '#1e1b2e', base: 'dark', inspired: 'Twilight indigo, soft violet and pink' }), extra: true },
+  { ...trio('graphite-amber', 'Graphite Amber', 'Dark', ['#24242c', '#fbbf24', '#38bdf8'], { c2: '#16161b', base: 'dark', inspired: 'Graphite, amber and sky blue' }), extra: true },
+  // high contrast: black, white and two loud colours
+  { ...trio('mono-scarlet', 'Monochrome & Scarlet', 'Neutral & Lime', ['#18181b', '#71717a', '#ef4444'], { c2: '#fafafa', inspired: 'Black, grey and scarlet' }), extra: true },
+  { ...trio('graphite-lime', 'Graphite & Lime', 'Dark', ['#14161c', '#b6ff2e', '#a78bfa'], { c2: '#1a1d24', card: '#23262f', ink: '#f8fafc', base: 'dark', inspired: 'Graphite, high-visibility lime and lilac' }), extra: true },
+  // the pharmacy's own colour, and the many-colour sets as three
   { ...brandTheme(BRAND_DEFAULT), extra: true },
-  { ...duo('cool-crisp', 'Cool & Crisp', 'Multi-colour', { c1: '#3b82f6', c2: '#f8fafc', side: '#0f172a', strong: true, series: ['#3b82f6', '#14b8a6', '#6366f1', '#f59e0b', '#f43f5e'], glossy: kpis('#3b82f6', '#14b8a6', '#6366f1', '#f59e0b'), inspired: 'Light shell, blue, teal, indigo, amber and rose charts' }), extra: true },
-  { ...duo('royal-iris-butter', 'Royal Iris & Butter', 'Purples', { c1: '#3a0ca3', c2: '#ffffff', side: '#3a0ca3', pill: '#fff275', c3: '#e0c400', ink: '#111827', line: '#e5e7eb', strong: true, inspired: 'Royal iris menu, butter-yellow badges' }), extra: true },
-  { ...duo('vibrant-neon', 'Vibrant Neon', 'Multi-colour', { c1: '#22d3ee', c2: '#0f172a', side: '#0b1222', base: 'dark', strong: true, series: ['#22d3ee', '#a78bfa', '#34d399', '#f472b6', '#fde047'], glossy: { ...kpis('#22d3ee', '#a78bfa', '#34d399', '#f472b6'), vivid: true }, inspired: 'Dark shell, cyan, violet, emerald, pink and yellow charts' }), extra: true },
+  { ...trio('cool-crisp', 'Cool & Crisp', 'Multi-colour', ['#0f172a', '#3b82f6', '#14b8a6'], { c2: '#f8fafc', inspired: 'Slate, blue and teal on a light shell' }), extra: true },
+  { ...trio('royal-iris-butter', 'Royal Iris & Butter', 'Purples', ['#3a0ca3', '#9d8cff', '#e0c400'], { c2: '#ffffff', ink: '#111827', line: '#e5e7eb', inspired: 'Royal iris, lilac and butter yellow' }), extra: true },
+  { ...trio('vibrant-neon', 'Vibrant Neon', 'Multi-colour', ['#0b1222', '#22d3ee', '#f472b6'], { c2: '#0f172a', base: 'dark', inspired: 'Dark shell, cyan and pink' }), extra: true },
   // 1.28.0 (the owner's request, 28 Nov 2026): the look-alikes retired in 1.22.1 back in their families, as in 1.17.0
-  { ...duo('electric-blue', 'Electric Blue', 'Blues', { c1: '#0a4dff', c2: '#dfe8ff', side: '#101a3a', strong: true, inspired: 'Deep blue menu, bright blue pills' }), extra: true },
-  { ...duo('sky-blue', 'Sky Blue', 'Blues', { c1: '#38bdf8', c2: '#e8f5fd', side: '#0c1b2b', strong: true, inspired: 'Deep navy menu, sky-blue pills' }), extra: true },
-  { ...duo('ocean-cyan', 'Ocean Cyan', 'Blues', { c1: '#06b6d4', c2: '#e3f6fa', side: '#0b2530', strong: true, inspired: 'Deep ocean menu, cyan pills' }), extra: true },
-  { ...duo('steel-blue', 'Steel Blue', 'Blues', { c1: '#4f7cac', c2: '#edf1f6', side: '#161c26', strong: true, inspired: 'Slate menu, steel-blue pills: calm for long shifts' }), extra: true },
-  { ...duo('navy-sky', 'Midnight Navy & Sky', 'Blues', { c1: '#288cfa', c2: '#f1f5f9', side: '#103766', c3: '#38bdf8', strong: true, inspired: 'Midnight navy menu, blue and sky charts' }), extra: true },
-  { ...duo('emerald-mint', 'Emerald Mint', 'Greens & Teals', { c1: '#10b981', c2: '#e4f7ef', side: '#0b221a', strong: true, inspired: 'Deep green menu, emerald pills' }), extra: true },
-  { ...duo('sage', 'Sage', 'Greens & Teals', { c1: '#2f6b45', c2: '#e3eee1', side: '#18241b', strong: true, inspired: 'Deep sage menu, green pills' }), extra: true },
-  { ...duo('mist-teal-lilac', 'Mist Gray, Teal & Lilac', 'Greens & Teals', { c1: '#14b8a6', c2: '#f3f4f6', side: '#134e4a', c3: '#818cf8', strong: true, inspired: 'Mist page, teal figures, lilac comparisons' }), extra: true },
-  { ...duo('pharmacy-purple', 'Pharmacy Purple', 'Purples', { c1: '#7c3aed', c2: '#f3effd', side: '#2a1257', strong: true, glossy: kpis('purple', 'blue', 'green', 'amber'), inspired: 'Glossy dashboard: deep purple menu, four-colour figure cards' }), extra: true },
-  { ...duo('alabaster-indigo-coral', 'Alabaster, Indigo & Coral', 'Purples', { c1: '#4f46e5', c2: '#faf9f6', side: '#1e1b4b', c3: '#ff4d6b', strong: true, inspired: 'Alabaster page, indigo figures, coral series' }), extra: true },
-  { ...duo('pharmacy-amber', 'Pharmacy Amber', 'Warm', { c1: '#f59e0b', c2: '#fdf6e8', side: '#3b2606', strong: true, glossy: kpis('amber', 'green', 'blue', 'purple'), inspired: 'Glossy dashboard: deep brown menu, four-colour figure cards' }), extra: true },
-  { ...duo('ubuntu-yaru', 'Ubuntu Yaru', 'Warm', { c1: '#e95420', c2: '#f7f2f0', side: '#2c001e', strong: true, inspired: 'Ubuntu orange on an aubergine menu (pairs with the Ubuntu style)' }), extra: true },
-  { ...duo('night-lime', 'Lime on Charcoal', 'Neutral & Lime', { c1: '#c8f169', c2: '#f4f4f0', side: '#1f1f2a', inspired: 'Charcoal menu, lime pills and buttons with dark words' }), extra: true },
-  { ...duo('charcoal-lime', 'Charcoal on Lime', 'Neutral & Lime', { c1: '#1f1f2a', c2: '#eef7d6', side: '#c8f169', sideText: '#1f1f2a', strong: true, inspired: 'Lime menu, charcoal pills' }), extra: true },
-  { ...duo('terminal', 'Terminal', 'Dark', { c1: '#33ff66', c2: '#050805', card: '#0a120a', ink: '#c8ffd4', side: '#000000', base: 'dark', strong: true, inspired: 'Green on black, fixed-width type, a blinking caret (1.17.0)' }), extra: true },
-  { ...duo('neon-indigo', 'Neon Indigo', 'Multi-colour', { c1: '#6d5dfc', c2: '#17144d', card: '#221e66', side: '#1c1959', base: 'dark', strong: true, series: ['#5ccfe6', '#ec4899', '#8b5cf6', '#22d3ee', '#f59e0b'], glossy: { ...kpis('#4f46e5', '#14b8c4', '#a21caf', '#ec4899'), vivid: true }, inspired: 'Deep indigo dashboard, neon figure cards, cyan and pink charts' }), extra: true },
+  { ...trio('electric-blue', 'Electric Blue', 'Blues', ['#2a1f9e', '#0a4dff', '#ff7a59'], { inspired: 'Deep indigo, electric blue and coral' }), extra: true },
+  { ...trio('sky-blue', 'Sky Blue', 'Blues', ['#0c4a6e', '#38bdf8', '#fbbf24'], { inspired: 'Deep navy, sky blue and sun yellow' }), extra: true },
+  { ...trio('ocean-cyan', 'Ocean Cyan', 'Blues', ['#0b2530', '#06b6d4', '#f472b6'], { inspired: 'Deep ocean, cyan and coral pink' }), extra: true },
+  { ...trio('steel-blue', 'Steel Blue', 'Blues', ['#334155', '#4f7cac', '#d4a373'], { inspired: 'Slate, steel blue and sand: calm for long shifts' }), extra: true },
+  { ...trio('navy-sky', 'Midnight Navy & Sky', 'Blues', ['#103766', '#38bdf8', '#f97316'], { inspired: 'Midnight navy, sky blue and orange' }), extra: true },
+  { ...trio('emerald-mint', 'Emerald Mint', 'Greens & Teals', ['#0b221a', '#10b981', '#a78bfa'], { inspired: 'Deep green, emerald and lilac' }), extra: true },
+  { ...trio('sage', 'Sage', 'Greens & Teals', ['#3d5a45', '#8fbf9f', '#c9823f'], { inspired: 'Deep sage, soft sage and copper' }), extra: true },
+  { ...trio('mist-teal-lilac', 'Mist Gray, Teal & Lilac', 'Greens & Teals', ['#134e4a', '#14b8a6', '#818cf8'], { c2: '#f3f4f6', inspired: 'Deep teal, teal and lilac on a mist page' }), extra: true },
+  { ...trio('pharmacy-purple', 'Pharmacy Purple', 'Purples', ['#2a1257', '#7c3aed', '#22c55e'], { inspired: 'Deep purple, purple and green' }), extra: true },
+  { ...trio('alabaster-indigo-coral', 'Alabaster, Indigo & Coral', 'Purples', ['#1e1b4b', '#4f46e5', '#ff4d6b'], { c2: '#faf9f6', inspired: 'Deep indigo, indigo and coral on an alabaster page' }), extra: true },
+  { ...trio('pharmacy-amber', 'Pharmacy Amber', 'Warm', ['#3b2606', '#f59e0b', '#0ea5e9'], { inspired: 'Deep brown, amber and sky blue' }), extra: true },
+  { ...trio('ubuntu-yaru', 'Ubuntu Yaru', 'Warm', ['#2c001e', '#e95420', '#aea79f'], { c2: '#f7f2f0', inspired: 'Aubergine, Ubuntu orange and warm grey (pairs with the Ubuntu style)' }), extra: true },
+  { ...trio('night-lime', 'Lime on Charcoal', 'Neutral & Lime', ['#1f1f2a', '#c8f169', '#7dd3fc'], { lead: 'sec', c2: '#f4f4f0', inspired: 'Charcoal, lime and sky blue: lime buttons with dark words' }), extra: true },
+  { ...trio('charcoal-lime', 'Charcoal on Lime', 'Neutral & Lime', ['#c8f169', '#1f1f2a', '#f97316'], { lead: 'sec', c2: '#eef7d6', sideText: '#1f1f2a', inspired: 'Lime menu, charcoal and orange' }), extra: true },
+  { ...trio('terminal', 'Terminal', 'Dark', ['#0a3d14', '#33ff66', '#ffb000'], { c2: '#050805', card: '#0a120a', ink: '#c8ffd4', side: '#000000', inspired: 'Green on black, amber highlights, fixed-width type, a blinking caret (1.17.0)', base: 'dark' }), extra: true },
+  { ...trio('neon-indigo', 'Neon Indigo', 'Multi-colour', ['#1c1959', '#8b7dff', '#5ccfe6'], { c2: '#17144d', card: '#221e66', base: 'dark', inspired: 'Deep indigo, neon violet and cyan' }), extra: true },
 ];
 /** Themes retired → Light or Dark (or the theme an older one was merged into), so a saved choice or an owner's list
  *  keeps working */
@@ -197,6 +220,8 @@ export const currentThemeId = (id: string): string => {
  *  theme list: Light / Dark / System move between a theme and its twin. Id: the light theme's id + "-dark". */
 const darkTwin = (t: any) => {
   const a = t.args;
+  // 1.47: a three-colour theme's twin keeps its three colours on a dark page
+  if (a.trio) return trio(t.id + '-dark', t.name + ' (dark)', t.group, a.trio, { base: 'dark', ...(a.sideText ? { sideText: a.sideText } : {}), inspired: 'The dark twin of ' + t.name });
   const c1 = lum(a.c1) < 0.05 ? mix(a.c1, '#ffffff', 0.55) : a.c1; // a near-black brand colour lightens to read at night
   const side0 = a.side || a.c1;
   return duo(t.id + '-dark', t.name + ' (dark)', t.group, {
@@ -358,7 +383,7 @@ function seriesVars(c: any, toward: string) {
   if (!s) return {};
   const at = (i: number) => s[i % s.length];
   return {
-    '--viz-1': at(0), '--viz-2': at(1), '--m-in': at(0), '--m-profit': at(1), '--m-purch': s.length > 2 ? at(2) : mix(at(0), toward, 0.35),
+    '--viz-1': at(0), '--viz-2': at(1), '--viz-best': at(1), '--m-in': at(0), '--m-profit': at(1), '--m-purch': s.length > 2 ? at(2) : mix(at(0), toward, 0.35),
     ...Object.fromEntries(s.slice(0, 8).map((h: any, i: any) => [`--hue-${i}`, readable(h, ['#ffffff'], '#000000')])),
   };
 }

@@ -66,7 +66,8 @@
    the best day and the one under the pointer full strength) */
 .chart .bar-group .bar-fill { border-radius: 4px 4px 0 0 !important; opacity: .85; transition: opacity .15s, height .45s cubic-bezier(.2, .8, .2, 1); }
 .chart .bar-group:is(.best, .on, :focus-visible) .bar-fill { opacity: 1; }
-.chart .bar-group.best .bar-fill.s1 { box-shadow: 0 -3px 0 var(--pro-gold, #e8b86d) inset; }
+/* 1.47: the best day in the theme's accent, the other days in its secondary colour (the colour collection) */
+.chart .bar-group.best .bar-fill.s1 { background: var(--viz-best, var(--pro-gold, #e8b86d)) !important; }
 /* 1.46 top bar: where you are on the left, the search in the middle, and the status and controls on the right, the
    bell, quick settings and theme together in one quiet tray (computers; phones keep their own bar) */
 @media screen and (min-width: 1100px) {
