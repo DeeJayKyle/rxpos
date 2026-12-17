@@ -3,6 +3,7 @@
 //   PhoneInput  D6: 0772 123 456 as it is typed, a tick when it can take WhatsApp / SMS (normalizePhone)
 //   Help        D3: a small (?) beside a tricky field with a one-sentence popover
 //   checkField  D1: the checks a field gets when it is left (and on typing after its first error)
+import { slowNet } from './slownet.ts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { HelpCircle, Check, CalendarDays, ChevronDown } from 'lucide-react';
 import { normalizePhone } from './store.tsx';
@@ -110,7 +111,7 @@ export async function smallPicture(file: any, max = 256) {
 
 /** A5: a medicine's photo, or its first letter when it has none (till tiles, search results, the form) */
 export function MedThumb({ p, base, size = 36 }: any) {
-  const url = p?.photo ? safeFileUrl(base, p.photo) : null;
+  const url = p?.photo && !slowNet() ? safeFileUrl(base, p.photo) : null; // slow connection: the letter (src/slownet.ts)
   const [broken, setBroken] = useState(false);
   if (url && !broken) return <img className="med-thumb" src={url} alt="" width={size} height={size} loading="lazy" onError={() => setBroken(true)} style={{ '--sz': size + 'px' }} />;
   // the letter is drawn by CSS (data-initial): it stays out of the tile's text and what screen readers say

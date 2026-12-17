@@ -1652,6 +1652,12 @@ th { font-size: 13px; letter-spacing: .06em; }
 
 /* inventory stock pills (number only, colour + the status words beside the name) */
 .stock-pill { min-width: 44px; justify-content: center; font-size: 12.5px; padding: 3px 10px; margin: 0; }
+/* clearer stock badges (1.46): a shape as well as a colour (dot = fine, triangle = low, square = out) and the word */
+.stock-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.stock-pill[data-state=low]::before { border-radius: 0; width: 9px; height: 8px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.stock-pill[data-state=out]::before { border-radius: 1px; }
+.stock-pill[data-state=low]::after { content: 'low'; font-size: 10.5px; font-weight: 600; opacity: .85; text-transform: uppercase; letter-spacing: .04em; }
+.stock-pill[data-state=out]::after { content: 'out'; font-size: 10.5px; font-weight: 600; opacity: .85; text-transform: uppercase; letter-spacing: .04em; }
 
 /* reports: payment share bars */
 .share-table td.share { width: 45%; }
@@ -2172,7 +2178,8 @@ tr.line-removed td { opacity: .55; }
   .lay-std .pos-cart .cart-line > .grow > .line-tools .link-btn svg { width: 16px; height: 16px; }
   .lay-std .pos-cart .cart-line > .grow > .line-tools .link-btn:hover { background: var(--surface-2); }
   .lay-std .pos-cart .cart-line > .grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lay-std .pos-cart .cart-line > .grow > strong { overflow: hidden; text-overflow: ellipsis; }
+  /* 1.46 (long names fit): the medicine's name wraps to a second line instead of being cut off */
+  .lay-std .pos-cart .cart-line > .grow > strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; }
   .lay-std .pos-cart .grand-sub { display: inline; margin-left: 8px; }
   .lay-std .pos-cart .totals .grand { padding-top: 2px; }
   .lay-std .pos-cart .change { font-size: 14px; }
@@ -3188,3 +3195,15 @@ table.sell-first td:nth-child(3) { width: 22%; }
   .owner .topbar { flex-wrap: wrap; height: auto; min-height: 56px; padding: 10px 12px; gap: 8px; }
   .owner .topbar .btn.ghost { padding: 0 10px; min-height: 38px; font-size: 14px; }
 }
+
+/* 1.46: the side menu's width, dragged at its right edge (src/App.tsx); only on a computer, never folded or beside the till */
+.side-resize { display: none; }
+@media (min-width: 901px) {
+  .shell:not(.rail):not(.nav-top) .side-resize { display: block; position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; cursor: col-resize; z-index: 31; touch-action: none; }
+  .side-resize::after { content: ''; position: absolute; top: 45%; left: 3px; width: 2px; height: 48px; border-radius: 2px; background: currentColor; opacity: 0; transition: opacity .15s; }
+  .side-resize:hover::after, .side-resize:focus-visible::after, body.side-resizing .side-resize::after { opacity: .35; }
+  .shell.side-sized:not(.rail):not(.on-till) .sidebar { width: var(--side-w) !important; min-width: var(--side-w) !important; }
+  body.side-resizing, body.side-resizing * { cursor: col-resize !important; user-select: none !important; }
+}
+/* the till's stock line says "low" as well as turning amber (1.46) */
+.stock-tag.low::after { content: ' · low'; font-weight: 600; }

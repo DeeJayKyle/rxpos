@@ -1,0 +1,25 @@
+/* 1.46: the side menu light or dark on this device, whatever the theme (This device → Navigation → Side menu colour).
+   Doubled attributes so these win over the Clinic and RxPos Pro styles' own menu colours. */
+:root[data-side=light][data-side] .shell .sidebar {
+  --sidebar: var(--surface); --sidebar-2: var(--surface); --sidebar-text: var(--text);
+  background: var(--surface) !important; background-image: none !important; color: var(--text) !important;
+  border-right: 1px solid var(--border) !important; box-shadow: none !important;
+}
+:root[data-side=light][data-side] .shell .sidebar :is(.brand, .store-name, .store-branch, .nav-title, .rail-btn, .icon-btn, .side-status, .user-box strong, .nav-add) { color: var(--text) !important; }
+:root[data-side=light][data-side] .shell .sidebar nav a:not(.active) { color: color-mix(in srgb, var(--text) 82%, transparent) !important; }
+:root[data-side=light][data-side] .shell .sidebar nav a:not(.active):hover { background: var(--surface-2) !important; color: var(--text) !important; }
+:root[data-side=light][data-side] .shell .sidebar nav a.active { background: color-mix(in srgb, var(--primary) 14%, var(--surface)) !important; color: var(--primary-text, var(--text)) !important; box-shadow: none !important; }
+:root[data-side=light][data-side] .shell .sidebar nav a.active svg { color: var(--primary-text, var(--primary)) !important; }
+:root[data-side=light][data-side] .shell .sidebar kbd { border-color: var(--border) !important; color: var(--muted) !important; }
+:root[data-side=light][data-side] .shell .sidebar nav { scrollbar-color: var(--border) transparent; }
+
+:root[data-side=dark][data-side] .shell .sidebar {
+  --sidebar: #0b1220; --sidebar-2: #111a2e; --sidebar-text: #c3cddd;
+  background: linear-gradient(180deg, #0b1220 0%, #111a2e 100%) !important; color: #c3cddd !important; border-right: 1px solid rgba(255, 255, 255, .04) !important;
+}
+:root[data-side=dark][data-side] .shell .sidebar :is(.brand, .store-name, .store-branch, .nav-title, .rail-btn, .icon-btn, .side-status, .user-box strong, .nav-add) { color: #e8eef6 !important; }
+:root[data-side=dark][data-side] .shell .sidebar nav a:not(.active) { color: #c3cddd !important; }
+:root[data-side=dark][data-side] .shell .sidebar nav a:not(.active):hover { background: rgba(255, 255, 255, .07) !important; color: #fff !important; }
+:root[data-side=dark][data-side] .shell .sidebar nav a.active { color: #fff !important; }
+:root[data-side=light][data-side] .shell .sidebar nav a:not(.active) svg { color: color-mix(in srgb, var(--text) 70%, transparent) !important; stroke: currentColor !important; opacity: 1 !important; }
+:root[data-side=light][data-side] .shell .sidebar .brand svg, :root[data-side=light][data-side] .shell .sidebar .rail-btn svg { color: var(--text) !important; }

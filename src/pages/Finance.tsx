@@ -5,7 +5,7 @@ import { CrudPage, Modal, RecordForm, PdfButton } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
 import { useStore, today, dayOf, uid, put, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.tsx';
 import { CASH, ledger, accountBalances, loanBalance } from '../finance.ts';
-import { showDate } from '../showdate.ts';
+import { showDate, friendlyWord } from '../showdate.ts';
 
 const METHODS = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque', 'Card'];
 const bankOptions = (db: any) => db.banks.map((b: any) => ({ value: b.id, label: b.name }));
@@ -38,7 +38,7 @@ export function Expenses() {
         { key: 'description', label: 'Description', full: true },
       ]}
       columns={[
-        { label: 'Date', key: 'date', render: (r: any) => showDate(r.date) },
+        { label: 'Date', key: 'date', render: (r: any) => friendlyWord(r.date) || showDate(r.date) },
         { label: 'Category', sortBy: (e: any) => db.expenseCategories.find((c: any) => c.id === e.categoryId)?.name, render: (e: any) => db.expenseCategories.find((c: any) => c.id === e.categoryId)?.name },
         { label: 'Description', key: 'description' },
         { label: 'Paid to', key: 'payee' },
@@ -100,7 +100,7 @@ export function BankTx() {
         { key: 'note', label: 'Note', full: true },
       ]}
       columns={[
-        { label: 'Date', key: 'date', render: (r: any) => showDate(r.date) },
+        { label: 'Date', key: 'date', render: (r: any) => friendlyWord(r.date) || showDate(r.date) },
         { label: 'Type', sortBy: (t: any) => t.type, render: (t: any) => <span className={'badge ' + (t.type === 'Deposit' ? 'ok' : t.type === 'Withdrawal' ? 'warn' : '')}>{t.type}</span> },
         { label: 'Account', render: (t: any) => (t.type === 'Transfer' ? `${name(t.fromId)} → ${name(t.toId)}` : t.type === 'Deposit' ? `Cash → ${name(t.bankId)}` : `${name(t.bankId)} → Cash`) },
         { label: 'Reference', key: 'ref' },
@@ -194,7 +194,7 @@ export function Loans() {
           { key: 'purpose', label: 'Purpose', full: true },
         ]}
         columns={[
-          { label: 'Lender', key: 'lender' }, { label: 'Date', key: 'date', render: (r: any) => showDate(r.date) }, { label: 'Due', key: 'dueDate', render: (r: any) => showDate(r.dueDate) },
+          { label: 'Lender', key: 'lender' }, { label: 'Date', key: 'date', render: (r: any) => friendlyWord(r.date) || showDate(r.date) }, { label: 'Due', key: 'dueDate', render: (r: any) => showDate(r.dueDate) },
           { label: 'Amount', num: true, sortBy: (l: any) => Number(l.amount) || 0, render: (l: any) => fmt(l.amount) },
           { label: 'Total due', num: true, sortBy: (l: any) => loanBalance(db, l).total, render: (l: any) => fmt(loanBalance(db, l).total) },
           { label: 'Repaid', num: true, sortBy: (l: any) => loanBalance(db, l).repaid, render: (l: any) => fmt(loanBalance(db, l).repaid) },
@@ -233,7 +233,7 @@ export function CashBook() {
           caption={<>Opening balance <strong>{fmt(opening)}</strong></>} empty="No money in or out in this period"
           foot={(id: any, all: any, i: any) => (i === 0 ? <strong>Totals</strong> : id === 'in' ? <strong>{fmt(rows.reduce((a, e) => a + e.in, 0))}</strong> : id === 'out' ? <strong>{fmt(rows.reduce((a, e) => a + e.out, 0))}</strong> : id === 'bal' ? <strong>{fmt(rows.length ? rows[rows.length - 1].bal : opening)}</strong> : '')}
           columns={[
-            { id: 'date', label: 'Date', key: 'date', render: (e: any) => showDate(e.date) },
+            { id: 'date', label: 'Date', key: 'date', render: (e: any) => friendlyWord(e.date) || showDate(e.date) },
             { id: 'desc', label: 'Description', key: 'desc' },
             { id: 'kind', label: 'Type', key: 'kind' },
             { id: 'in', label: 'Money in', num: true, className: 'text-ok', sortBy: (e: any) => e.in || 0, render: (e: any) => (e.in ? fmt(e.in) : '') },

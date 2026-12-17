@@ -130,7 +130,7 @@ const cellText = (el: any) => (el.innerText || el.textContent || '').replace(/\s
  * Turn what is on screen into a report PDF: the summary tiles, then every table with its heading.
  * Action columns (buttons only) and empty-state rows are left out.
  */
-export async function pagePdf(root: any, { title, subtitle = '', db, file, landscape, data }: Record<string, any> = {}) {
+export async function pagePdf(root: any, { title, subtitle = '', db, file, landscape, data, branchName = '' }: Record<string, any> = {}) {
   // data: [{ heading, head: [...], body: [[...]], numeric: [colIndex] }] instead of reading tables from the screen
   if (!root && !data) throw new Error('Nothing to export yet');
   const { jsPDF, autoTable } = await load();
@@ -140,9 +140,13 @@ export async function pagePdf(root: any, { title, subtitle = '', db, file, lands
   const W = doc.internal.pageSize.getWidth(), M = 12;
   const s = db?.settings || {};
   let y = M;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(s.name || 'RxPOS', M, y + 4);
+  // 1.46 report cover line: the pharmacy's logo beside its name, and the branch when there are several
+  const logo = db ? pharmacyLogo(db) : '';
+  let x = M;
+  if (logo) { try { const p = doc.getImageProperties(logo); const h = 11, w = Math.min(28, (h * p.width) / p.height); doc.addImage(logo, M, y - 1, w, h); x = M + w + 3; } catch { /* a logo jsPDF can't read: name only */ } }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(s.name || 'RxPOS', x, y + 4);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(100);
-  doc.text([s.address, s.phone && 'Tel: ' + s.phone].filter(Boolean).join(' · '), M, y + 9);
+  doc.text([branchName && (/branch/i.test(branchName) ? branchName : branchName + ' branch'), s.address, s.phone && 'Tel: ' + s.phone].filter(Boolean).join(' · '), x, y + 9);
   doc.text(`Printed ${showDateTime(new Date())}`, W - M, y + 4, { align: 'right' });
   doc.setTextColor(0); doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
   y += 17; doc.text(title || 'Report', M, y);

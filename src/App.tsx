@@ -1,3 +1,5 @@
+import { slowNet } from './slownet.ts';
+import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { MessageCircle,
@@ -5,7 +7,7 @@ import { MessageCircle,
   Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins,
   ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Sun, Moon, Menu, LogOut, ChevronDown,
   BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
-  Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, SlidersHorizontal, Gift,
+  Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, SlidersHorizontal, Gift,
 } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.ts';
 import { endRenewal } from './session.ts';
@@ -26,6 +28,7 @@ import { WeeklyPopup } from './pages/Weekly.tsx';
 import { AutoReorder } from './reorder.ts';
 import { EfrisQueue } from './efrisqueue.tsx';
 import { isWeb, isNative } from './platform.ts';
+import { openInNewWindow, shortLabel } from './screenfit.ts';
 import { keepsData } from './webpolicy.ts';
 import { liveUp, onLive } from './live.ts';
 import RefreshHost from './refresh.tsx';
@@ -65,7 +68,7 @@ const page = (loader: any, name = 'default') => { loaders.add(loader); return la
 const whenIdle = (fn: any) => (window.requestIdleCallback as unknown ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 200));
 let preloaded = false;
 function preloadPages() {
-  if (preloaded) return;
+  if (preloaded || slowNet()) return; // slow connection (1.46, src/slownet.ts): each page loads when opened
   preloaded = true;
   const list = [...loaders];
   const next = () => { const l = list.shift(); if (l) l().catch(() => {}).finally(() => whenIdle(next)); };
@@ -198,6 +201,9 @@ export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
 const ACCOUNT_ONLY = ['/device'];
+
+/** 1.46 speed report: a page has drawn (it sits in the same Suspense as the page, so it waits for the page's code) */
+function PageShown({ to }: { to: string }) { useEffect(() => pageShown(to), [to]); return null; }
 
 /** The menu: each hub folded into one entry (its first page this person may use), in the place of its first page.
  *  An entry is the item with a ninth field, the hub's pages. */
@@ -530,6 +536,7 @@ function Shell() {
     return () => setPersonGuard(null);
   }, []);
   useEffect(() => preloadPages(), []); // every page's code, in the background once the app is open
+  useEffect(() => markStart(), []); // 1.46 speed report: the first screen is ready (src/speedlog.ts)
   useEffect(() => warmSearchKeys(products), [products.length]); // eslint-disable-line react-hooks/exhaustive-deps -- once per new medicine count
   const navigate = useNavigate();
   const location = useLocation();
@@ -619,6 +626,18 @@ function Shell() {
   const [nav, setNav] = useState(() => ({ pins: deviceSettings().navPins || [], recent: deviceSettings().navRecent || [] }));
   // the navigation style chosen in This device → Navigation: the sidebar (default) or the top pill navbar (wide screens)
   const [navStyle, setNavStyle] = useState(() => deviceSettings().navStyle || 'sidebar');
+  // 1.46: the side menu's width, dragged at its right edge (double-click: standard), remembered on this device
+  const [sideW, setSideW] = useState<number | null>(() => Number(deviceSettings().sideW) || null);
+  const dragSide = (e: any) => {
+    e.preventDefault();
+    const x0 = e.clientX, w0 = e.currentTarget.parentElement.getBoundingClientRect().width;
+    let w = w0;
+    const move = (ev: any) => { w = Math.round(Math.min(360, Math.max(200, w0 + ev.clientX - x0))); setSideW(w); };
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); document.body.classList.remove('side-resizing'); setDevice({ sideW: w }); };
+    document.body.classList.add('side-resizing');
+    addEventListener('pointermove', move); addEventListener('pointerup', up);
+  };
+  const sideKey = (e: any) => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); const w = Math.min(360, Math.max(200, (sideW || 252) + (e.key === 'ArrowRight' ? 12 : -12))); setSideW(w); setDevice({ sideW: w }); };
   useEffect(() => onDevice((d: any) => { setNav({ pins: d.navPins || [], recent: d.navRecent || [] }); setNavStyle(d.navStyle || 'sidebar'); }), []);
   const [mega, setMega] = useState(false); // every page as a bento sheet (phones: More; top navbar: All)
   // 1.18.0 (the owner's choice): Control Centre, the App Library and tiling (src/behaviour.ts); 1.31 (the owner's
@@ -649,10 +668,13 @@ function Shell() {
       { label: 'Sync now', Icon: RefreshCw, run: () => syncNow() },
       here !== '/' && pages.some((x) => x.to === here) && { label: nav.pins.includes(here) ? 'Unpin this page' : 'Pin this page', Icon: Pin, run: () => togglePin(here) },
       { label: 'Print this page', Icon: Printer, run: () => window.print() },
+      // 1.46: this page in a window (or tab) of its own, e.g. stock or a report beside the till
+      !isNative && { label: 'Open in a new window', Icon: ExternalLink, run: () => openInNewWindow(here + (location.search || '')) },
     ]);
   };
   const togglePin = (to: any) => { const pins = nav.pins.includes(to) ? nav.pins.filter((x: any) => x !== to) : [...nav.pins, to].slice(-8); setDevice({ navPins: pins }); toast(nav.pins.includes(to) ? 'Unpinned from the menu' : 'Pinned to the top of the menu'); };
   const here = location.pathname;
+  useMemo(() => pageOpening(here), [here]); // 1.46 speed report: the clock starts as the new page begins to draw
   const pinRef = useRef<any>(); pinRef.current = () => togglePin(here);
   useEffect(() => {
     const ids = ACTIONS.map(([id]) => id).filter((id) => !id.startsWith('list:'));
@@ -836,9 +858,11 @@ function Shell() {
   }, []);
 
   return (
-    <div className={'shell nav-' + navStyle + (simpleMenu ? ' menu-simple' : '') + (drawer ? ' drawer-open' : '') + (rail ? ' rail' : '') + (here === '/' ? ' on-home' : '')}>
+    <div className={'shell nav-' + navStyle + (simpleMenu ? ' menu-simple' : '') + (drawer ? ' drawer-open' : '') + (rail ? ' rail' : '') + (here === '/' ? ' on-home' : '') + (sideW ? ' side-sized' : '')} style={sideW ? { '--side-w': sideW + 'px' } as any : undefined}>
       <div className="drawer-bg" onClick={() => setDrawer(false)} />
       <aside className="sidebar">
+        {!rail && <div className="side-resize" role="separator" aria-orientation="vertical" aria-label="Drag to widen or narrow the menu (double-click: standard width)" title="Drag to widen or narrow the menu · double-click: standard width"
+          tabIndex={0} aria-valuemin={200} aria-valuemax={360} aria-valuenow={sideW || 252} onPointerDown={dragSide} onKeyDown={sideKey} onDoubleClick={() => { setSideW(null); setDevice({ sideW: null }); }} />}
         <div className="brand"><BrandLogo src={pharmacyLogo(db)} size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span>
           <button className="icon-btn rail-btn" onClick={toggleRail} aria-pressed={rail} aria-label={rail ? 'Expand the menu' : 'Collapse the menu to icons'} title={rail ? 'Expand the menu' : 'Collapse the menu to icons'}>{rail ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button></div>
         <div className="store-name">{db.settings.name}{branch?.name && <span className="store-branch">{branch.name}{/branch/i.test(branch.name) ? '' : ' branch'}</span>}</div>
@@ -868,7 +892,7 @@ function Shell() {
               </div>}
               {g.items.map(([to, label, Icon, , badge, , , , hub]: any, n: any) => { const key = keyOf('go:' + to) && showKey(keyOf('go:' + to)); const on = hub ? hub.includes(here) : to === here; return (
                 <NavLink key={to} to={to} end style={{ '--i': n }} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '')} hidden={!rail && !simpleMenu && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(badge && newCount(counts[badge], navSeen[badge]) > 0)}>
-                  <Icon size={17} /><span className="grow">{label}</span>
+                  <Icon size={17} /><span className="grow" data-short={shortLabel(label)}>{label}</span>
                   {badge && newCount(counts[badge], navSeen[badge]) > 0 && <span className="count">{counts[badge]}</span>}
                   {key && <kbd>{key}</kbd>}
                 </NavLink>
@@ -937,6 +961,7 @@ function Shell() {
                   {groups.flatMap((g) => g.items).map(([to, , , , , el]) => <Route key={to} path={to} element={el} />)}
                   <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
+                <PageShown key={here} to={here} />
               </Suspense>
             </main>
           );

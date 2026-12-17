@@ -3,7 +3,7 @@ import { ShieldAlert, Search, Download } from 'lucide-react';
 import { useStore, MAIN_BRANCH, downloadFile, toCSV } from '../store.tsx';
 import { Tabs, Empty, PdfButton, SearchBox } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
-import { showDate, dateLocale } from '../showdate.ts';
+import { showDate, dateLocale, friendlyWord } from '../showdate.ts';
 
 /**
  * Controlled drugs register: every movement of each controlled medicine at this branch with a running balance, and
@@ -47,7 +47,7 @@ function Register() {
       {/* the shared table (2026-11-26): every movement, 100 at a time as it scrolls; the PDF has all of them */}
       <DataTable id="controlled-register" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={false} empty="No movements of this medicine at this branch yet"
         pdf={{ title: `Controlled drugs register – ${p?.name || ''}`, subtitle: `${branch?.name || ''} · balance ${p?.stock ?? 0}` }} columns={[
-          { id: 'date', label: 'Date', key: 'date', csv: (m: any) => new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), render: (m: any) => new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+          { id: 'date', label: 'Date', key: 'date', csv: (m: any) => new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), render: (m: any) => (friendlyWord(m.date) ? `${friendlyWord(m.date)} ${new Date(m.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
           { id: 'type', label: 'Type', key: 'type' },
           { id: 'ref', label: 'Reference', sortBy: (m: any) => `${m.ref || ''}${m.note ? ` (${m.note})` : ''}`, render: (m: any) => <>{m.ref}{m.note ? ` (${m.note})` : ''}</> },
           { id: 'batch', label: 'Batch', sortBy: (m: any) => batchName.get(m.batchId) || '', render: (m: any) => batchName.get(m.batchId) || '—' },

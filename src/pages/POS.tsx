@@ -1,3 +1,4 @@
+import { retailAt, hoursOf, openNow } from '../branchrules.ts';
 import { packPrice, startPack, soldLoose } from '../packs.ts';
 import { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
@@ -99,7 +100,8 @@ export default function POS({ mode = 'retail' }) {
   const location = useLocation();
   const navigate = useNavigate();
   const wholesale = mode === 'wholesale';
-  const priceOf = (p: any) => (wholesale ? p.wholesale || p.price : p.price);
+  // branch prices (1.46, off by default; src/branchprice.ts): retail only, the medicine's own price everywhere else
+  const priceOf = (p: any) => (wholesale ? p.wholesale || p.price : retailAt(p, branchId, db.settings));
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   // the owner's rule (2026-11-20): the till opens on the medicines in stock, A–Z; no Recent list
@@ -1204,6 +1206,10 @@ export default function POS({ mode = 'retail' }) {
               if (float != null) { await startShift(update, user, branchId, float, fmt); toast('Shift started'); }
             }}>Start shift</button></div>
         )}
+        {(() => { // opening hours per branch (1.46): only a note, the till still sells (a late customer, an emergency)
+          const h = hoursOf(db.settings, branchId);
+          return !training && openNow(h) === false && <div className="notice branch-closed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">This branch is closed now (open {h.open} to {h.close}).</span></div>;
+        })()}
         <div className="cart-head">
           <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} /></h3>
           {cart.length > 0 && (

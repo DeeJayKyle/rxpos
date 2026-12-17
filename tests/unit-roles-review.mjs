@@ -6,6 +6,7 @@ import { DEFAULT_ROLES, ALL_PERMISSIONS, NEW_PERMISSIONS, PERMS_VERSION, upgrade
 import { isApprover, needsApproval } from '../src/stockcontrol.ts';
 import { priceChangeNeed, explainedBy } from '../worker/policy.ts';
 import { homeFor } from '../src/landing.ts';
+import { retailAt, withBranchPrice, branchPriceOf } from '../src/branchrules.ts';
 let passed = 0;
 const ok = async (name, fn) => { await fn(); passed++; console.log('PASS ', name); };
 const role = (id) => DEFAULT_ROLES.find((r) => r.id === id);
@@ -89,6 +90,29 @@ await ok('a selling price change (retail, wholesale, pack) needs "Change selling
     assert.equal(await need(['medicines.manage', 'costs.edit'], med, after), 'prices.edit');
     assert.equal(await need(['prices.edit'], med, after), null);
   }
+});
+await ok('a branch price set, changed or cleared needs "Change selling prices" (1.46)', async () => {
+  const at = { ...med, branchPrice: { b2: 1200 } };
+  for (const [before, after] of [[med, at], [at, { ...med, branchPrice: { b2: 1300 } }], [at, med], [at, { ...med, branchPrice: {} }]]) {
+    assert.equal(await need(['medicines.manage', 'costs.edit'], before, after), 'prices.edit');
+    assert.equal(await need(['prices.edit'], before, after), null);
+  }
+  assert.equal(await need(['medicines.manage'], at, { ...at, branchPrice: { b2: '1200' }, name: 'Amoxil' }), null, 'same price written as text is no change');
+  assert.equal(await need(['medicines.manage'], med, { ...med, branchPrice: { b2: 0 } }), null, 'an empty price is no price');
+});
+await ok('the till charges a branch price only with the setting on, retail only, and falls back to the usual price', async () => {
+  const at = withBranchPrice(med, 'b2', '1200');
+  assert.deepEqual(at.branchPrice, { b2: 1200 });
+  assert.equal(retailAt(at, 'b2', { branchPrices: true }), 1200);
+  assert.equal(retailAt(at, 'main', { branchPrices: true }), 1000, 'another branch keeps the usual price');
+  assert.equal(retailAt(at, 'b2', {}), 1000, 'off by default');
+  assert.equal(retailAt(at, 'b2', { branchPrices: false }), 1000);
+  assert.equal(branchPriceOf(at, 'b2'), 1200, 'turning it off keeps the price typed in');
+  const cleared = withBranchPrice(at, 'b2', '');
+  assert.equal(cleared.branchPrice, undefined);
+  assert.equal(retailAt(cleared, 'b2', { branchPrices: true }), 1000);
+  assert.equal(retailAt(withBranchPrice(med, 'b2', -5), 'b2', { branchPrices: true }), 1000, 'no negative price');
+  assert.equal(retailAt({ ...med, branchPrice: { b2: 'abc' } }, 'b2', { branchPrices: true }), 1000);
 });
 await ok('other fields change freely (name, shelf, reorder)', async () => assert.equal(await need(['medicines.manage'], med, { ...med, name: 'Amoxil', shelf: 'B2', reorder: 5 }), null));
 await ok('a delivery in the same push explains cost and price for whoever receives stock', async () => {

@@ -1,8 +1,10 @@
 import { startWebPolicy } from './webpolicy.ts';
+import { startEscape } from './escape.ts';
 import { startHoverTips } from './hovertips.ts';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import '@fontsource-variable/inter';
+import './connectearly.ts'; // 1.46: the connection to the cloud opens while the app starts
+import './font.ts'; // 1.46: Inter in Latin and Latin Extended only (src/font.ts)
 import App from './App.tsx';
 import CustomerDisplay from './components/CustomerDisplay.tsx';
 import { StoreProvider } from './store.tsx';
@@ -29,7 +31,9 @@ import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tabl
 import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers
 import './styles/clinic.css'; // 1.37: Clinic, the rebuild's look (surface style, the default)
 import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens
-import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (This device → Look), last
+import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (This device → Look)
+import './styles/calm.css'; // 1.46: calm or bold dashboard tiles (This device → Look)
+import './styles/sidetone.css'; // 1.46: the side menu light or dark on this device, after every style
 import { applyTheme, startupTheme, savedAccent } from './themes.ts';
 import { applyStyle, savedStyle } from './surface.ts';
 import { applyBehaviour } from './behaviour.ts';
@@ -136,6 +140,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 if (!customerDisplay) {
   startUpdates();
   startDevice(); // this device's layout, text size, rotation and tray (src/device.ts)
+  startEscape(); // 1.46: Escape closes any open menu or panel too (src/escape.ts)
   startCrashReports(); // private error reports to the pharmacy's own cloud (src/crash.ts)
 }
 

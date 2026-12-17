@@ -300,6 +300,7 @@ export function explainedBy(changes: any[]) {
   }
   return out;
 }
+const branchPrices = (r: any) => JSON.stringify(Object.entries(r?.branchPrice && typeof r.branchPrice === 'object' ? r.branchPrice : {}).map(([k, v]) => [k, num(v)]).filter(([, v]) => v).sort());
 const packPrices = (r: any) => JSON.stringify((Array.isArray(r?.packs) ? r.packs : []).map((k: any) => [s(k?.name), num(k?.price), num(k?.wholesale)]));
 /**
  * Does this change to a medicine or batch move its cost or selling prices without the right switch?
@@ -309,7 +310,7 @@ const packPrices = (r: any) => JSON.stringify((Array.isArray(r?.packs) ? r.packs
 export async function priceChangeNeed(t: string, before: any, after: any, can: any, explained: Set<any> = new Set<any>()) {
   if (!before || !after || (t !== 'products' && t !== 'batches')) return null;
   const costMoved = num(before.cost) !== num(after.cost);
-  const priceMoved = t === 'products' && (num(before.price) !== num(after.price) || num(before.wholesale) !== num(after.wholesale) || packPrices(before) !== packPrices(after));
+  const priceMoved = t === 'products' && (num(before.price) !== num(after.price) || num(before.wholesale) !== num(after.wholesale) || packPrices(before) !== packPrices(after) || branchPrices(before) !== branchPrices(after));
   if (!costMoved && !priceMoved) return null;
   const byDocument = await anyOf(can, [...explained]);
   if (costMoved && !byDocument && !(await can('costs.edit'))) {

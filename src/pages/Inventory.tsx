@@ -1,3 +1,4 @@
+import { branchReorderOf, withBranchReorder, reorderAt, setReorderHere } from '../branchrules.ts';
 import MedicineInsight from '../components/MedicineInsight.tsx';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
@@ -18,7 +19,7 @@ import { DataTable } from '../datatable.tsx';
 import { ProductArt } from '../idleart.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.tsx';
 import { BranchStockList } from '../components/BranchStock.tsx';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, friendlyWord } from '../showdate.ts';
 import { expiryByMonth } from '../morning.ts';
 import { DateInput } from '../fields.tsx';
 import NameCheck from '../components/NameCheck.tsx';
@@ -91,7 +92,7 @@ export function MedicineList() {
     if (v === null || v === undefined) return;
     const val: any = key === 'reorder' ? Number(v) : String(v).trim();
     if (key === 'reorder' && !(val >= 0)) return toast('A reorder level is 0 or more', 'warn');
-    await update((d: any) => { const byId = new Map<any, any>(d.products.map((x: any) => [x.id, x])); putMany(d, 'products', rows.map((p: any) => ({ ...byId.get(p.id) || p, [key]: val }))); audit(d, user, 'Medicines changed', `${label} set to "${val}" for ${rows.length}: ${rows.slice(0, 5).map((p: any) => p.name).join(', ')}${rows.length > 5 ? '…' : ''}`, branchId); });
+    await update((d: any) => { const byId = new Map<any, any>(d.products.map((x: any) => [x.id, x])); putMany(d, 'products', rows.map((p: any) => (key === 'reorder' ? setReorderHere(byId.get(p.id) || p, branchId, val) : { ...byId.get(p.id) || p, [key]: val }))); audit(d, user, 'Medicines changed', `${label} set to "${val}" for ${rows.length}: ${rows.slice(0, 5).map((p: any) => p.name).join(', ')}${rows.length > 5 ? '…' : ''}`, branchId); });
     toast(`${label} saved for ${rows.length}`); done();
   };
   // VAT per item (src/tax.ts): the ticked medicines put in one tax category, after a yes
@@ -140,6 +141,8 @@ export function MedicineList() {
     // batch/expiry shown in lists are derived from the batches; keep the product's own (legacy) values
     const orig = db.products.find((x: any) => x.id === p.id);
     p.batch = orig?.batch; p.expiry = orig?.expiry;
+    // the form shows this branch's alert level (1.46): a branch with its own level keeps the usual one unchanged
+    if (orig && branchReorderOf(orig, branchId) != null) { const lvl = Number(p.reorder) || 0; Object.assign(p, withBranchReorder({ ...p, reorder: orig.reorder }, branchId, lvl)); }
     if (!p.price) p.price = markupPrice(p.cost, s.retailMarkup, s.priceRound);
     if (!p.wholesale) p.wholesale = markupPrice(p.cost, s.wholesaleMarkup, s.priceRound);
     if (!p.barcode) p.barcode = newInternalBarcode(new Set<any>(db.products.map((x: any) => x.barcode)));
@@ -256,9 +259,9 @@ export function StockLevels() {
     if (!isFinite(v) || v < 0) return toast('Type a number of 0 or more', 'warn');
     update((d: any) => {
       const cur = d.products.find((x: any) => x.id === c.id);
-      if (!cur || Number(cur[c.k] || 0) === v) return;
-      put(d, 'products', { ...cur, [c.k]: v });
-      audit(d, user, c.k === 'price' ? 'Price changed' : 'Inventory edited', c.k === 'price' ? `${cur.name}: ${fmt(cur.price)} → ${fmt(v)} (in the table)` : `${cur.name}: reorder level ${cur.reorder || 0} → ${v} (in the table)`, branchId);
+      if (!cur || Number((c.k === 'reorder' ? reorderAt(cur, branchId) : cur[c.k]) || 0) === v) return;
+      put(d, 'products', c.k === 'reorder' ? setReorderHere(cur, branchId, v) : { ...cur, [c.k]: v });
+      audit(d, user, c.k === 'price' ? 'Price changed' : 'Inventory edited', c.k === 'price' ? `${cur.name}: ${fmt(cur.price)} → ${fmt(v)} (in the table)` : `${cur.name}: reorder level ${reorderAt(cur, branchId)} → ${v} (in the table)`, branchId);
     });
   };
   const cellFor = (p: any, k: any, text: any) => {
@@ -300,7 +303,7 @@ export function StockLevels() {
     expiry: <td key="expiry" data-label="Expiry" className={'nowrap ' + expiryClass(p.expiry, warn)}>{p.expiry || '—'}</td>,
     shelf: <td key="shelf" data-label="Shelf">{p.shelf}</td>,
     reorder: <td key="reorder" data-label="Reorder at" className="num">{cellFor(p, 'reorder', p.reorder || 0)}</td>,
-    stock: <td key="stock" data-label="In stock" className="num"><span className={'stock-pill badge ' + (p.stock <= 0 ? 'danger' : p.stock <= (p.reorder || 0) ? 'warn' : 'ok')}>{formatQty(p.stock)}</span><HealthBar stock={p.stock} reorder={p.reorder} /></td>,
+    stock: <td key="stock" data-label="In stock" className="num"><span className={'stock-pill badge ' + (p.stock <= 0 ? 'danger' : p.stock <= (p.reorder || 0) ? 'warn' : 'ok')} data-state={p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok'} title={p.stock <= 0 ? 'Out of stock' : p.stock <= (p.reorder || 0) ? `Low: at or below the alert level of ${p.reorder || 0}` : `Above the alert level of ${p.reorder || 0}`}>{formatQty(p.stock)}</span><HealthBar stock={p.stock} reorder={p.reorder} /></td>,
     all: <td key="all" data-label="All branches" className="num muted">{p.totalStock}</td>,
     price: <td key="price" data-label="Retail price" className="num">{cellFor(p, 'price', fmt(p.price))}</td>,
     value: <td key="value" data-label="Value (cost)" className="num">{(() => { const v = batchValue(p, batchesOf); return <>{fmt(v.value)}{v.expired > 0 && <><br /><small className="text-danger">+ {fmt(v.expired)} expired</small></>}</>; })()}</td>,
@@ -520,7 +523,8 @@ export function QuickEdit() {
         if (!p) continue;
         const clean = { ...patch };
         ['cost', 'wholesale', 'price', 'reorder'].forEach((k) => k in clean && (clean[k] = Number(clean[k]) || 0));
-        put(d, 'products', { ...p, ...clean });
+        const { reorder: lvl, ...rest } = clean; // a branch with its own alert level keeps the usual one (1.46)
+        put(d, 'products', 'reorder' in clean ? setReorderHere({ ...p, ...rest }, branchId, lvl) : { ...p, ...clean });
         if ('price' in clean && clean.price !== p.price) changes.push(`${p.name}: ${fmt(p.price)} → ${fmt(clean.price)}`);
         // costs and wholesale prices too (27 Nov 2026: 67 costs saved here at once left no trace in the audit log)
         const other = ['cost', 'wholesale'].filter((k) => k in clean && clean[k] !== (Number(p[k]) || 0)).map((k) => `${k} ${fmt(p[k] || 0)} → ${fmt(clean[k])}`);
@@ -667,7 +671,7 @@ export function StockCard() {
       {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
       <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
         empty="No stock movements at this branch" columns={[
-          { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+          { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => (friendlyWord(m.date) ? `${friendlyWord(m.date)} ${new Date(m.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
           { id: 'type', label: 'Type', key: 'type' },
           { id: 'batch', label: 'Batch', sortBy: (m: any) => (m.batchId ? batchName[m.batchId] || '' : p?.batch || ''), render: (m: any) => (m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—') },
           { id: 'ref', label: 'Reference', sortBy: (m: any) => `${m.ref || ''}${m.note ? ` (${m.note})` : ''}`, render: (m: any) => <>{m.ref}{m.note ? ` (${m.note})` : ''}</> },

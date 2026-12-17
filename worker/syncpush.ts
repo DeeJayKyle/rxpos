@@ -274,7 +274,10 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     const vIds = [...new Set<any>([...toCheck.values()].map((x) => x.rewards?.voucherId).filter(Boolean).map(String))];
     const vouchers = new Map<any, any>(vIds.filter((x) => current.has('vouchers|' + x)).map((x) => [x, current.get('vouchers|' + x)]));
     for (const x of vIds.filter((v) => !vouchers.has(v))) vouchers.set(x, (await existingRec(db, tenant, 'vouchers', x).catch(() => null)) ?? null);
-    const loyaltyCfg = [...toCheck.values()].some((x) => x.rewards) ? loyaltyOf(await existingRec(db, tenant, 'settings', 'settings').catch(() => null)) : null;
+    const shared = toCheck.size ? await existingRec(db, tenant, 'settings', 'settings').catch(() => null) : null;
+    const loyaltyCfg = [...toCheck.values()].some((x) => x.rewards) ? loyaltyOf(shared) : null;
+    // branch prices (1.46): a sale at a branch with its own price is checked against that price, only while it is on
+    const branchCfg = shared?.branchPrices ? shared : undefined;
     for (const sale of toCheck.values()) {
       // step 8: a sale left partly unpaid, to a client with a credit limit: what they owed before it, from the cloud's
       // own records (the Debtors figure: unpaid credit sales not refunded, less their payments; an insurer's share is
@@ -292,7 +295,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
         }
       }
       const proforma = sale.proformaId ? pfs.get(String(sale.proformaId)) ?? null : undefined;
-      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
+      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, settings: branchCfg, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
         rewards: { voucher: sale.rewards?.voucherId ? vouchers.get(String(sale.rewards.voucherId)) ?? null : undefined, cfg: loyaltyCfg } });
       const fp = fingerprint(moneyView(sale));
       found.forEach((f, n) => finding({ id: `${sale.id}~${f.kind}${n}~${fp}`, saleId: sale.id, saleNumber: sale.number || '', saleDate: sale.date || '', branchId: sale.branchId || '', cashier: sale.cashier || '',

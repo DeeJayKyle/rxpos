@@ -5,7 +5,7 @@ import { useStore } from '../store.tsx';
 import { Modal, ReceiptPdfButton } from '../ui.tsx';
 import { Receipt, useReceiptPrinter } from './Sales.tsx';
 import { ask } from '../feedback.tsx';
-import { showDate } from '../showdate.ts';
+import { showDate, friendlyWord } from '../showdate.ts';
 
 export default function Proformas() {
   const { db, remove, fmt } = useStore();
@@ -27,7 +27,7 @@ export default function Proformas() {
       <DataTable id="proformas" rows={rows} sort={['date', -1]} resetKey={q}
         empty={db.proformas.length ? 'No proformas match' : 'No proformas yet. Build a sale at the POS and press Proforma (F10) to give a customer a quotation; sell it later in one tap.'} columns={[
           { id: 'number', label: 'Number', key: 'number' },
-          { id: 'date', label: 'Date', key: 'date', render: (p: any) => showDate(p.date) },
+          { id: 'date', label: 'Date', key: 'date', render: (p: any) => friendlyWord(p.date) || showDate(p.date) },
           { id: 'customer', label: 'Customer', key: 'customerName' },
           { id: 'items', label: 'Items', num: true, sortBy: (p: any) => p.items.length, render: (p: any) => p.items.length },
           { id: 'status', label: 'Status', key: 'status', render: (p: any) => <span className={'badge ' + (p.status === 'Converted' ? 'ok' : 'warn')}>{p.status}{p.saleNumber ? ' → ' + p.saleNumber : ''}</span> },

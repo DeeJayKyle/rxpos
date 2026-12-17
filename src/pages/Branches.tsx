@@ -1,24 +1,42 @@
 import { useMemo, useState } from 'react';
-import { Building2, Truck, PackageCheck, Send, MapPin } from 'lucide-react';
+import { Building2, Truck, PackageCheck, Send, MapPin, Clock, Tag } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, today, dayOf, uid, now, put, move, audit, allocate, batchValue, MAIN_BRANCH } from '../store.tsx';
 import { Modal, Tabs, Empty, SearchBox, Stat } from '../ui.tsx';
 import { toast, ask } from '../feedback.tsx';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, friendlyWord } from '../showdate.ts';
+import { isKit } from '../kits.ts';
+import { ToggleRow } from '../components/SettingsKit.tsx';
+import { branchPricesOn, branchPriceOf, branchReorderOf, withBranchPrice, withBranchReorder, hoursOf, openNow, withBranchHours } from '../branchrules.ts';
 
 /** Every branch side by side. Branches themselves are added and removed by the RxPOS owner (owner console). */
 export default function Branches() {
-  const { db, stockIndex, fmt, branchId, setBranchId, batchesOf } = useStore();
+  const { db, stockIndex, fmt, branchId, setBranchId, batchesOf, can, saveSettings, update, user } = useStore() as any;
   const month = today().slice(0, 7);
+  const [hoursFor, setHoursFor] = useState<any>(null);  // { b, open, close } a branch's opening hours being edited
+  const [rulesFor, setRulesFor] = useState<any>(null);  // a branch whose own prices and alert levels are being edited
+  const mayRules = can('prices.edit') || can('inventory.edit');
+  const saveHours = async () => {
+    const { b, open, close } = hoursFor;
+    if (open && close && open === close) return toast('Opening and closing times are the same', 'warn');
+    await saveSettings(withBranchHours(db.settings, b.id, open, close));
+    update((d: any) => audit(d, user, 'Branch hours changed', `${b.name}: ${open || close ? `${open || '—'} to ${close || '—'}` : 'cleared'}`, b.id));
+    toast(`Opening hours saved for ${b.name}`);
+    setHoursFor(null);
+  };
+  const togglePrices = async (on: boolean) => {
+    await saveSettings({ ...db.settings, branchPrices: on });
+    update((d: any) => audit(d, user, 'Settings changed', `Own prices at each branch: ${on ? 'on' : 'off'}`, branchId));
+    toast(on ? 'Each branch can now have its own prices' : 'Every branch charges the usual prices again (branch prices are kept)');
+  };
 
   const stats = useMemo(() => {
-    const reorder = new Map<any, any>(db.products.map((p: any) => [p.id, p.reorder || 0]));
     return db.branches.map((b: any) => {
       let stockValue = 0, expired = 0, low = 0;
       for (const p of db.products) {
         const q = stockIndex.product.get(b.id + '|' + p.id) || 0;
         if (q > 0) { const v = batchValue(p, batchesOf, b.id); stockValue += v.value; expired += v.expired; }
-        if (q <= reorder.get(p.id)) low++;
+        if (!isKit(p) && q <= (branchReorderOf(p, b.id) ?? (Number(p.reorder) || 0))) low++; // this branch's alert level (1.46)
       }
       const sales = db.sales.filter((s: any) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === b.id);
       const todays = sales.filter((s: any) => dayOf(s.date) === today());
@@ -48,13 +66,116 @@ export default function Branches() {
             <div className="kv"><span>This month</span><strong>{fmt(b.month)}</strong></div>
             <div className="kv"><span>Stock value</span><strong>{fmt(b.stockValue)}</strong>{b.expired > 0 && <small className="muted">+ {fmt(b.expired)} expired</small>}</div>
             <div className="kv"><span>Low / out of stock</span><strong className={b.low ? 'text-warn' : ''}>{b.low}</strong></div>
+            <BranchHours settings={db.settings} b={b} onEdit={can('settings.manage') ? () => setHoursFor({ b, ...hoursOf({ branchHours: db.settings.branchHours }, b.id) }) : null} />
+            {mayRules && <button className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}
             {b.id === branchId ? <span className="badge ok">This device</span>
               : <button className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
           </div>
         ))}
       </div>
+      {db.branches.length > 1 && can('settings.manage') && (
+        <div className="card settings-card branch-rules">
+          <ToggleRow icon={Tag} label="Own prices at each branch" desc="Off: every branch charges each medicine's usual price. On: a branch can have its own retail price for a medicine (set under Prices & alert levels). Wholesale prices and packs with their own price stay the same everywhere." checked={branchPricesOn(db.settings)} onChange={togglePrices} />
+        </div>
+      )}
       <p className="muted small">To add, rename or remove a branch, contact your RxPOS provider.</p>
+      {hoursFor && (
+        <Modal title={<><Clock size={18} /> Opening hours: {hoursFor.b.name}</>} onClose={() => setHoursFor(null)}>
+          <p className="muted small">The till shows when this branch is closed, and a reminder to count the cash comes 30 minutes before closing. Leave both empty to use the pharmacy's closing time{db.settings.closingTime ? ` (${db.settings.closingTime})` : ''}.</p>
+          <div className="form-grid">
+            <label className="field"><span>Opens</span><input type="time" value={hoursFor.open} onChange={(e) => setHoursFor({ ...hoursFor, open: e.target.value })} /></label>
+            <label className="field"><span>Closes</span><input type="time" value={hoursFor.close} onChange={(e) => setHoursFor({ ...hoursFor, close: e.target.value })} /></label>
+          </div>
+          <div className="form-actions"><button className="btn ghost" onClick={() => setHoursFor(null)}>Cancel</button><button className="btn primary" onClick={saveHours}>Save hours</button></div>
+        </Modal>
+      )}
+      {rulesFor && <BranchRules b={rulesFor} onClose={() => setRulesFor(null)} />}
     </div>
+  );
+}
+
+/** A branch's opening hours on its card, and whether it is open now */
+function BranchHours({ settings, b, onEdit }: any) {
+  const h = hoursOf(settings, b.id), own = !!settings?.branchHours?.[b.id];
+  const open = openNow(h);
+  return (
+    <div className="kv branch-hours"><span><Clock size={12} /> Hours</span>
+      <strong>{h.open || h.close ? `${h.open || '—'} to ${h.close || '—'}` : 'Not set'}</strong>
+      {open != null && <small className={'badge ' + (open ? 'ok' : 'warn')}>{open ? 'Open now' : 'Closed now'}</small>}
+      {!own && h.close && <small className="muted">pharmacy closing time</small>}
+      {onEdit && <button className="btn sm ghost" aria-label={`Opening hours for ${b.name}`} onClick={onEdit}>Edit</button>}
+    </div>
+  );
+}
+
+/** A branch's own retail prices (when the setting is on) and stock alert levels, medicine by medicine; saved together
+ *  and audited. An empty box means the medicine's usual price or level. */
+function BranchRules({ b, onClose }: any) {
+  const { db, fmt, can, update, user } = useStore() as any;
+  const [q, setQ] = useState('');
+  const [edits, setEdits] = useState<Record<string, { price?: string; reorder?: string }>>({});
+  const pricesOn = branchPricesOn(db.settings), mayPrice = pricesOn && can('prices.edit'), mayLevel = can('inventory.edit');
+  const meds = useMemo(() => db.products.filter((p: any) => !isKit(p)), [db.products]);
+  const own = meds.filter((p: any) => branchPriceOf(p, b.id) != null || branchReorderOf(p, b.id) != null || edits[p.id]);
+  const ql = q.trim().toLowerCase();
+  const found = ql ? meds.filter((p: any) => !own.includes(p) && `${p.name} ${p.generic || ''} ${p.barcode || ''}`.toLowerCase().includes(ql)).slice(0, 8) : [];
+  const val = (p: any, k: 'price' | 'reorder') => edits[p.id]?.[k] ?? String((k === 'price' ? branchPriceOf(p, b.id) : branchReorderOf(p, b.id)) ?? '');
+  const set = (p: any, k: 'price' | 'reorder', v: string) => setEdits((e) => ({ ...e, [p.id]: { ...e[p.id], [k]: v } }));
+  const save = async () => {
+    const out: any[] = [], notes: string[] = [];
+    for (const [id, e] of Object.entries(edits)) {
+      const cur = db.products.find((x: any) => x.id === id);
+      if (!cur) continue;
+      let next = cur;
+      if (mayPrice && e.price !== undefined) {
+        const v = e.price.trim() === '' ? '' : Number(e.price.replace(/,/g, ''));
+        if (v !== '' && !(v > 0)) return toast(`${cur.name}: a price is more than 0 (leave it empty for the usual price)`, 'warn');
+        next = withBranchPrice(next, b.id, v);
+        if (branchPriceOf(next, b.id) !== branchPriceOf(cur, b.id)) notes.push(`${cur.name}: price ${branchPriceOf(cur, b.id) != null ? fmt(branchPriceOf(cur, b.id)) : 'usual'} → ${branchPriceOf(next, b.id) != null ? fmt(branchPriceOf(next, b.id)) : `usual (${fmt(cur.price)})`}`);
+      }
+      if (mayLevel && e.reorder !== undefined) {
+        const v = e.reorder.trim() === '' ? '' : Number(e.reorder);
+        if (v !== '' && !(v >= 0)) return toast(`${cur.name}: an alert level is 0 or more`, 'warn');
+        next = withBranchReorder(next, b.id, v);
+        if (branchReorderOf(next, b.id) !== branchReorderOf(cur, b.id)) notes.push(`${cur.name}: alert level ${branchReorderOf(cur, b.id) ?? 'usual'} → ${branchReorderOf(next, b.id) ?? `usual (${cur.reorder || 0})`}`);
+      }
+      if (next !== cur) out.push(next);
+    }
+    if (!notes.length) { onClose(); return; }
+    await update((d: any) => {
+      for (const p of out) put(d, 'products', p);
+      audit(d, user, 'Branch prices and alert levels changed', `${b.name}: ${notes.slice(0, 8).join('; ')}${notes.length > 8 ? `; and ${notes.length - 8} more` : ''}`, b.id);
+    });
+    toast(`Saved for ${b.name}: ${notes.length} change${notes.length === 1 ? '' : 's'}`);
+    onClose();
+  };
+  const row = (p: any) => (
+    <tr key={p.id}>
+      <td>{p.name}</td>
+      <td className="num muted">{fmt(p.price)}</td>
+      <td><input type="number" min="0" step="any" aria-label={`${p.name} price at ${b.name}`} placeholder="Usual" disabled={!mayPrice} value={val(p, 'price')} onChange={(e) => set(p, 'price', e.target.value)} /></td>
+      <td className="num muted">{p.reorder || 0}</td>
+      <td><input type="number" min="0" step="1" aria-label={`${p.name} alert level at ${b.name}`} placeholder="Usual" disabled={!mayLevel} value={val(p, 'reorder')} onChange={(e) => set(p, 'reorder', e.target.value)} /></td>
+    </tr>
+  );
+  return (
+    <Modal title={<><Tag size={18} /> Prices & alert levels: {b.name}</>} onClose={onClose} wide>
+      <p className="muted small">Leave a box empty to use the medicine's usual price or alert level. {pricesOn ? 'Own prices apply to retail sales at this branch only.' : 'Own prices are off: turn on "Own prices at each branch" on this page to set them.'}</p>
+      <div className="picker">
+        <SearchBox value={q} onChange={setQ} placeholder="Search a medicine to set for this branch…" />
+        {found.length > 0 && <div className="picker-list">{found.map((p: any) => (
+          <button key={p.id} type="button" onClick={() => { setEdits((e) => ({ ...e, [p.id]: e[p.id] || {} })); setQ(''); }}>{p.name} <small className="muted">usual {fmt(p.price)} · alert at {p.reorder || 0}</small></button>
+        ))}</div>}
+      </div>
+      <table className="lines branch-rules-table">
+        <thead><tr><th>Medicine</th><th className="num">Usual price</th><th>Price here</th><th className="num">Usual alert</th><th>Alert here</th></tr></thead>
+        <tbody>
+          {own.map(row)}
+          {!own.length && <Empty colSpan={5}>No medicine has its own price or alert level at {b.name}. Search above to set one.</Empty>}
+        </tbody>
+      </table>
+      <div className="form-actions"><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></div>
+    </Modal>
   );
 }
 
@@ -132,7 +253,7 @@ export function Transfers() {
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent']]} value={tab} onChange={setTab} />
       <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
         { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy}</small></> },
-        { id: 'date', label: 'Date', key: 'date', render: (t: any) => new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+        { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyWord(t.date) ? `${friendlyWord(t.date)} ${new Date(t.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
         { id: 'branch', label: tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId) },
         { id: 'items', label: 'Items', sortBy: (t: any) => t.items.length, csv: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', '), render: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', ') },
         { id: 'status', label: 'Status', key: 'status', render: (t: any) => <span className={'badge ' + (t.status === 'In transit' ? 'warn' : t.status === 'Received' ? 'ok' : 'danger')}>{t.status}</span> },

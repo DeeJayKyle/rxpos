@@ -16,6 +16,12 @@ contextBridge.exposeInMainWorld('rxposShell', {
   status: (st: { sale?: boolean; waiting?: number }) => ipcRenderer.send('rxpos:status', st),
   setProFrame: (on: boolean) => ipcRenderer.send('rxpos:pro-frame', on),
   proFrame: () => ipcRenderer.invoke('rxpos:pro-frame?'),
+  // 1.46: Ctrl + / − / 0 for This device's text size, till full-screen mode, and where a saved window place would open (tests)
+  onZoomStep: (fn: (step: number) => void) => ipcRenderer.on('rxpos:zoom-step', (_e, step) => fn(step)),
+  onZoomAdopt: (fn: (z: number) => void) => ipcRenderer.on('rxpos:zoom-adopt', (_e, z) => fn(z)),
+  fullscreen: (on?: boolean) => ipcRenderer.invoke('rxpos:fullscreen', on),
+  onFullscreen: (fn: (on: boolean) => void) => ipcRenderer.on('rxpos:fullscreen', (_e, on) => fn(on)),
+  placeTest: (st: unknown) => ipcRenderer.invoke('rxpos:place-test', st),
   printers: () => ipcRenderer.invoke('rxpos:printers'),
   printRaw: (job: unknown) => ipcRenderer.invoke('rxpos:print-raw', job),
   onUpdateReady: (fn: (info: unknown) => void) => ipcRenderer.on('rxpos:update-ready', (_e, info) => fn(info)),

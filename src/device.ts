@@ -34,6 +34,11 @@ export function applyDevice() {
   document.documentElement.dataset.view = s.view;
   // compact tables (2026-11-18): 36 px rows on every table, for long lists on a PC
   if (s.compactTables) document.documentElement.dataset.density = 'compact'; else delete document.documentElement.dataset.density;
+  // 1.46: the side menu light or dark on this device, whatever the theme (styles/sidetone.css)
+  if (s.railLabels === false) document.documentElement.dataset.railLabels = 'off'; else delete document.documentElement.dataset.railLabels; // 1.46
+  if (s.topbar === 'classic') document.documentElement.dataset.topbar = 'classic'; else delete document.documentElement.dataset.topbar; // 1.46
+  document.documentElement.dataset.tiles = s.dashTiles === 'bold' ? 'bold' : 'calm'; // 1.46: calm by default
+  if (s.sideTone === 'light' || s.sideTone === 'dark') document.documentElement.dataset.side = s.sideTone; else delete document.documentElement.dataset.side;
   setZoom(s.zoom);
   if (isAndroid) lockRotation(s.rotation);
   window.rxposShell?.setTray?.(s.tray !== false);
@@ -79,6 +84,9 @@ export function startDevice() {
   if (started) return;
   started = true;
   applyDevice();
+  // 1.46 (Windows app): Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel change this "Text size", in the same steps as the slider
+  window.rxposShell?.onZoomStep?.((step: number) => setDevice({ zoom: step ? Math.round(Math.min(1.6, Math.max(0.8, (Number(deviceSettings().zoom) || 1) + step * 0.05)) * 100) / 100 : 1 }));
+  window.rxposShell?.onZoomAdopt?.((z: number) => setDevice({ zoom: Math.round(Math.min(1.6, Math.max(0.8, (Number(deviceSettings().zoom) || 1) * z)) * 100) / 100 }));
   if (isTouch || isAndroid) watchDoubleTap();
 }
 

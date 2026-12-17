@@ -28,6 +28,10 @@ import { useBehaviour } from '../components/ControlCentre.tsx';
 import { SettingsSearch, SettingsGroup, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { MousePointerClick, BadgeCheck, RotateCcw, Eraser, KeyRound, LockKeyhole, ShieldCheck, LogOut } from 'lucide-react';
 import { BAR_CHOICES } from '../landing.ts';
+import { canFullScreen, isFullScreen, setFullScreen, onFullScreen } from '../screenfit.ts';
+import { Maximize, Gauge } from 'lucide-react';
+import { speedReport } from '../speedlog.ts';
+import { slowNet } from '../slownet.ts';
 import { showDateTime } from '../showdate.ts';
 
 const account = (action: any) => window.dispatchEvent(new CustomEvent('rxpos:account', { detail: action }));
@@ -83,6 +87,9 @@ export default function Device() {
     dispatchEvent(new CustomEvent('rxpos-set-theme', { detail: on ? 'high-contrast' : back && back !== 'high-contrast' ? back : 'pro' }));
     setHc(on);
   };
+  // 1.46: till full-screen mode (Windows app); F11 switches it too, and this follows
+  const [full, setFull] = useState(false);
+  useEffect(() => { isFullScreen().then(setFull); onFullScreen(setFull); }, []);
   useFindSetting(true);
   return (
     <div className="page device-page bento-page">
@@ -96,6 +103,7 @@ export default function Device() {
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
           <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
+          {canFullScreen && <ToggleRow icon={Maximize} label="Full screen" desc="For a counter till: no title bar, every pixel for the till. F11 switches back" checked={full} onChange={async (v: boolean) => setFull(await setFullScreen(v))} />}
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}
@@ -134,6 +142,7 @@ export default function Device() {
           <div className="seg text-size-presets mt-3" role="radiogroup" aria-label="Text size">
             {[[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']].map(([z, l]: any) => <button key={l} type="button" role="radio" aria-checked={Math.abs(d.zoom - z) < 0.001} className={Math.abs(d.zoom - z) < 0.001 ? 'on' : ''} onClick={() => setDevice({ zoom: z })}>{l}<small> {Math.round(z * 100)}%</small></button>)}
           </div>
+          {isElectron && <p className="muted small">Ctrl + and Ctrl − change this size too, Ctrl 0 goes back to Normal.</p>}
           <label className="field mt-3"><span><ZoomIn size={14} /> Text and button size · {Math.round(d.zoom * 100)}%</span>
             <input type="range" min="0.8" max="1.6" step="0.05" value={d.zoom} onChange={(e) => setDevice({ zoom: Number(e.target.value) })} /></label>
           {canSwitchView && <label className="field check"><input type="checkbox" checked={d.doubleTap} onChange={(e) => setDevice({ doubleTap: e.target.checked })} /><span>Double-tap an empty spot to zoom in, and again to zoom out</span></label>}
@@ -148,16 +157,23 @@ export default function Device() {
           <h3><Palette size={18} />Look</h3>
           <p className="muted small">Choose the colours with the theme button in the top bar (RxPos Pro, Light, Dark, High contrast and any the owner allows); the style below sets how everything looks and moves. High contrast is easiest to read in bright light. Compact, under Quick switches, fits more on the screen.</p>
           <ProLookCard />
+          <Choice label="Dashboard tiles" value={d.dashTiles === 'bold' ? 'bold' : 'calm'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['calm', 'Calm (white, a colour edge)'], ['bold', 'Bold (solid colours)']]} />
         </section>
         <section className="card">
           <h3><PanelLeft size={18} />Navigation</h3>
           <p className="muted small">How the pages are listed on wide screens. Phones and tablets always use the floating bar at the bottom, and More opens every page.</p>
           <Choice label="Navigation" value={d.navStyle || 'sidebar'} onChange={(navStyle: any) => setDevice({ navStyle })} options={[['sidebar', 'Sidebar', PanelLeft], ['top', 'Top bar', PanelTop]]} />
+          {/* 1.46: the side menu light or dark, whatever the theme (Theme: as the theme has it) */}
+          <p className="small sub-label mt-3">Side menu colour</p>
+          <Choice label="Top bar" value={d.topbar === 'classic' ? 'classic' : 'centred'} onChange={(topbar: any) => setDevice({ topbar })} options={[['centred', 'Search in the middle'], ['classic', 'Search on the left (as before)']]} />
+          <ToggleRow icon={PanelLeft} label="Names under the icons" desc="When the side menu is folded to icons, a small name under each one (as beside the till)" checked={d.railLabels !== false} onChange={(railLabels: any) => setDevice({ railLabels })} />
+          <Choice label="Side menu colour" value={d.sideTone || 'theme'} onChange={(sideTone: any) => setDevice({ sideTone })} options={[['theme', 'As the theme'], ['light', 'Light'], ['dark', 'Dark']]} />
         </section>
         <section className="card">
           <h3><CalendarDays size={18} />Dates</h3>
           <p className="muted small">How dates are typed and shown in Add Stock and when correcting deliveries on this device. An expiry can also be typed as month and year (06/2028 = 30 June 2028).</p>
           <Choice label="Date format" value={d.dateFormat || 'dmy'} onChange={(dateFormat: any) => setDevice({ dateFormat })} options={DATE_FORMATS.map(([k, label]) => [k, label])} />
+          <ToggleRow icon={CalendarDays} label="Today and Yesterday in lists" desc="Sales, deliveries, expenses and other lists say Today, Yesterday or Tomorrow instead of the date (point at it for the full date). Printouts and downloads keep the full date." checked={typeof d.friendlyDates === 'boolean' ? d.friendlyDates : true} onChange={(friendlyDates: any) => setDevice({ friendlyDates })} />
         </section>
         <section className="card">
           <h3><Banknote size={18} />Amounts</h3>
@@ -169,6 +185,7 @@ export default function Device() {
         <KeyboardCard d={d} />
         {/* 1.16.0 (the owner's clean-up): the app version and the doctor at the end, the everyday choices first */}
         <Updates />
+        <SpeedCard d={d} />
         <AiSystemDoctor />
       </div>
       <DangerZone actions={[
@@ -279,6 +296,27 @@ function Notices({ d }: any) {
         : <button className="btn ghost" onClick={async () => setPerm(await askNotifyPermission())}><BellRing size={16} />{perm === 'denied' ? 'Notifications are blocked: allow them in the system settings' : 'Allow notifications'}</button>}
       <label className="field check mt-3"><input type="checkbox" checked={d.badges} onChange={(e) => setDevice({ badges: e.target.checked })} /><span>Show the unread count on the app icon</span></label>
       {hasTray && <label className="field check"><input type="checkbox" checked={d.tray} onChange={(e) => setDevice({ tray: e.target.checked })} /><span><PanelBottom size={14} /> Keep running in the system tray when the window is closed, so messages and calls still come through</span></label>}
+    </section>
+  );
+}
+
+/** 1.46 speed report: how quickly this device opened the app and its pages this session, its connection, and the
+ *  slow-connection mode (src/speedlog.ts, src/slownet.ts). Nothing here is sent anywhere. */
+function SpeedCard({ d }: any) {
+  const [r, setR] = useState(() => speedReport());
+  useEffect(() => { const id = setInterval(() => setR(speedReport()), 3000); return () => clearInterval(id); }, []);
+  const s = (ms: any) => (ms == null ? '—' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
+  const verdict = r.median == null ? '' : r.median < 300 ? 'quick' : r.median < 1000 ? 'fine' : 'slow: try Slow connection, or close other programs';
+  return (
+    <section className="card speed-card">
+      <h3><Gauge size={18} />Speed</h3>
+      <ul className="sync-facts">
+        <li>The app opened in <b>{s(r.start)}</b></li>
+        <li>{r.pages ? <>Pages open in about <b>{s(r.median)}</b> ({r.pages} opened{verdict ? `, ${verdict}` : ''}){r.slowest && r.slowest.ms > 1000 ? <>; slowest {r.slowest.to} {s(r.slowest.ms)}</> : null}</> : 'Open a few pages to see how quickly they open'}</li>
+        {r.net && <li>Connection: {r.net.type ? r.net.type.toUpperCase() : 'unknown'}{r.net.down != null ? ` · about ${r.net.down} Mbps` : ''}{r.net.rtt != null ? ` · ${r.net.rtt} ms round trip` : ''}{r.net.saveData ? ' · data saving on' : ''}</li>}
+      </ul>
+      <Choice label="Slow connection" value={d.slowNet || 'auto'} onChange={(slowNet: any) => setDevice({ slowNet })} options={[['auto', 'Automatic (on 2G or data saving)'], ['on', 'On'], ['off', 'Off']]} />
+      <p className="muted small">{slowNet() ? 'On now: ' : 'When on, '}pages load only when opened and medicine photos show their first letter, so the till and sync get the line. Sales, stock and sync work as usual.</p>
     </section>
   );
 }

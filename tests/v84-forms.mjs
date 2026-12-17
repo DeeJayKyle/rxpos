@@ -101,10 +101,11 @@ await until(p, () => /Draft saved \d{1,2}:\d{2}/.test(document.querySelector('.d
 check('D2 Add Stock: "Draft saved hh:mm" under the title', /Draft saved \d{1,2}:\d{2}/.test(await p.evaluate(() => document.querySelector('.draft-saved')?.innerText || '')));
 
 // Danger dialogs: what will happen, Cancel first, the red button on the right
-await p.evaluate(() => { location.hash = '#/formulations'; }); await wait(1200);
+// (1.46: a single formulation is now deleted with Undo instead of a question, so a medicine, which still asks, is used)
+await p.evaluate(() => { location.hash = '#/medicines'; }); await wait(1200);
 await p.evaluate(() => document.querySelector('table tbody tr td.actions button.danger')?.click()); await wait(400);
 const dz = await p.evaluate(() => { const d = document.querySelector('.modal.dialog'); const bs = [...d.querySelectorAll('.form-actions button')]; return { effects: d.querySelector('.dialog-effects')?.innerText, focus: document.activeElement?.textContent.trim(), last: bs.at(-1).className, red: getComputedStyle(bs.at(-1)).backgroundColor }; });
-check('D10 a delete says what will happen, Cancel has the focus, the red button is on the right', /1 formulation removed on every device/.test(dz.effects || '') && dz.focus === 'Cancel' && /danger-solid/.test(dz.last), JSON.stringify(dz));
+check('D10 a delete says what will happen, Cancel has the focus, the red button is on the right', /1 medicine removed on every device/.test(dz.effects || '') && dz.focus === 'Cancel' && /danger-solid/.test(dz.last), JSON.stringify(dz));
 await p.keyboard.press('Escape'); await wait(200);
 
 // Expenses: the amount with commas; the till's tendered box

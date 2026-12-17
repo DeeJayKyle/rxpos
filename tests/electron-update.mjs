@@ -107,6 +107,27 @@ try {
   await p.evaluate(() => window.rxposShell.repairUpdates()); await wait(2500); p = await page(b);
   const st3 = JSON.parse(fs.readFileSync(web + '/state.json'));
   check('"Repair updates" forgets every download and runs the installed files', !st3.active && !st3.prev && !st3.bad.length && !fs.existsSync(`${web}/${inst + 5}`) && (await mark(p)) === 'installed', JSON.stringify(st3));
+  // 1.46 window size and fit: a saved place off every screen (a second monitor unplugged) opens on the main screen
+  const off = await p.evaluate(() => window.rxposShell.placeTest({ x: 5000, y: 4000, width: 900, height: 600 }));
+  check('a window saved on a screen that is gone opens on the main screen', off.x === undefined && off.y === undefined && off.width <= 900, JSON.stringify(off));
+  const on = await p.evaluate(() => window.rxposShell.placeTest({ x: 20, y: 20, width: 400, height: 300 }));
+  check('…and one still on a screen keeps its place', on.x === 20 && on.y === 20 && on.width === 400, JSON.stringify(on));
+  const half = await p.evaluate(() => window.rxposShell.placeTest({ x: -380, y: 20, width: 400, height: 300 }));
+  check('…and one mostly off the screen is brought back', half.x === undefined, JSON.stringify(half));
+  // till full-screen mode: switched from This device, remembered for the next start, switched back
+  const fsOn = await p.evaluate(() => window.rxposShell.fullscreen(true)); await wait(800);
+  const ws = JSON.parse(fs.readFileSync(S + '/home/.config/PharmaPOS/window-state.json', 'utf8'));
+  check('Full screen switches the window to full screen and is remembered', fsOn === true && ws.fullscreen === true, JSON.stringify({ fsOn, saved: ws.fullscreen }));
+  const fsOff = await p.evaluate(() => window.rxposShell.fullscreen(false)); await wait(800);
+  check('…and switches back', fsOff === false && JSON.parse(fs.readFileSync(S + '/home/.config/PharmaPOS/window-state.json', 'utf8')).fullscreen === false);
+  // Open in a new window: one of the app's own pages in a window of its own, with the app's bridge
+  await p.evaluate(() => window.open(location.href.split('#')[0] + '#/inventory', 'rxpos-page-test'));
+  let second = null; for (let i = 0; i < 30 && !second; i++) { second = (await b.pages()).find((x) => x !== p && /#\/inventory/.test(x.url())); if (!second) await wait(300); }
+  check('a page opens in a new window of the app', !!second && (await second.evaluate(() => !!window.rxposShell)), second ? second.url() : 'none');
+  // and a web address never opens inside the app
+  const before = (await b.pages()).length;
+  await p.evaluate(() => window.open('https://example.com/', 'rxpos-page-x')); await wait(1200);
+  check('…but a web address never opens inside the app', (await b.pages()).length === before);
   b.disconnect();
 } catch (e) { console.log('Error:', e.message); fail++; console.log(log.slice(-1500).split('\n').map((l) => 'Error:   ' + l).join('\n')); } // shown by run-all
 stop(el); srv.close();

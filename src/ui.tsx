@@ -1,3 +1,4 @@
+import { dateLocale } from './showdate.ts';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, useId, startTransition } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -10,6 +11,7 @@ import { useListControls, useContextMenu } from './listcontrols.tsx';
 import { keyOf, showKey } from './keymap.ts';
 import { deviceSettings, setDevice } from './device.ts';
 import { useSheetDrag } from './sheet.ts';
+import { unsavedGuard } from './screenfit.ts';
 import { ask, toast } from './feedback.tsx';
 import { useFocusTrap } from './focustrap.ts';
 import { useLoadMore, useColumns, ColTh, useTabOrder, BulkBar, useSwipe, useWide, DetailsPane } from './tablekit.tsx';
@@ -22,24 +24,41 @@ import { DateInput } from './fields.tsx';
 export function enterNext(e: any) {
   if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
   const t = e.target, form = t.form || t.closest?.('form');
-  if (!form || !t.matches?.('input, select, textarea')) return;
-  if (e.ctrlKey || e.metaKey) { e.preventDefault(); form.requestSubmit?.(); return; }
+  // 1.46: a pop-up's fields without a <form> move on with Enter too (the last field stays put)
+  // (only labelled form fields: a search, scan or pick box keeps Enter for itself)
+  const scope = form || (t.closest?.('.field') && !t.matches('[type=search], .search, [role=combobox], [data-enter]') ? t.closest('.modal') : null);
+  if (!scope || !t.matches?.('input, select, textarea')) return;
+  if (e.ctrlKey || e.metaKey) { if (form) { e.preventDefault(); form.requestSubmit?.(); } return; }
   if (t.matches('textarea, [data-enter], input[type=checkbox], input[type=radio], input[type=submit], input[type=button]') || e.shiftKey || e.altKey) return;
-  const fields = [...form.querySelectorAll('input, select, textarea')].filter((x) => !x.disabled && !x.readOnly && x.type !== 'hidden' && x.offsetParent !== null && !x.closest('[data-enter-skip]'));
+  const fields = [...scope.querySelectorAll('input, select, textarea')].filter((x) => !x.disabled && !x.readOnly && x.type !== 'hidden' && x.offsetParent !== null && !x.closest('[data-enter-skip]'));
   const next = fields[fields.indexOf(t) + 1];
-  if (!next) return; // the last field: Enter sends the form
+  if (!next) return; // the last field: Enter sends the form (or, without a form, is left to the field)
+  if (!form && (t.closest('[data-enter-skip]') || next.matches('input[type=checkbox], input[type=radio]'))) return;
   e.preventDefault();
   next.focus(); next.select?.();
 }
 
 /** A pop-up. size: sm 420 · md 640 · lg 960 px (UI batch 3, D9; `wide` is lg). On phones it rises as a sheet with its
  *  main button fixed at the bottom (D8); it opens with the cursor in its first field (D7). */
-export function Modal({ title, onClose, children, wide, size }: any) {
+export function Modal({ title, onClose, children, wide, size, keepUnsaved }: any) {
   // focus kept inside, Escape closes only the top dialog, focus goes back on close (src/focustrap.ts)
   const ref = useRef<any>(null);
   const titleId = useId();
-  useFocusTrap(ref, onClose);
-  useSheetDrag(ref, onClose); // 1.18.0: with sheets on, drag it down to close
+  // 1.46: a form's typed changes are not lost by a stray Escape, ×, tap outside or drag down: "Leave without saving?"
+  // (only labelled form fields count; search and scan boxes don't; Save closes it the usual way, without asking)
+  const dirty = useRef(false);
+  const asking = useRef(false);
+  const markDirty = (e: any) => { const t = e.target; if (t?.matches?.('input, select, textarea') && t.closest('.field, form') && !t.matches('[type=search], .search, [role=combobox], [data-enter], [data-no-unsaved]')) dirty.current = true; };
+  const tryClose = async () => {
+    if (!dirty.current || keepUnsaved === false || !onClose || !unsavedGuard()) { onClose?.(); return; }
+    if (asking.current) return;
+    asking.current = true;
+    const leave = await ask({ title: 'Leave without saving?', message: 'What you typed here is not saved yet.', confirmText: 'Leave without saving', cancelText: 'Keep editing', danger: true });
+    asking.current = false;
+    if (leave) onClose();
+  };
+  useFocusTrap(ref, tryClose);
+  useSheetDrag(ref, tryClose); // 1.18.0: with sheets on, drag it down to close
   // D7: the cursor in the first field, not on the close button (an autoFocus field keeps it)
   useEffect(() => {
     const t = setTimeout(() => {
@@ -52,12 +71,12 @@ export function Modal({ title, onClose, children, wide, size }: any) {
   }, []);
   const sz = size || (wide ? 'lg' : 'md');
   return (
-    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} tabIndex={-1} className={'modal size-' + sz + (sz === 'lg' ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={enterNext}>
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && tryClose()}>
+      <div ref={ref} tabIndex={-1} className={'modal size-' + sz + (sz === 'lg' ? ' wide' : '')} role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={enterNext} onInput={markDirty} onChange={markDirty}>
         <div className="sheet-grab" aria-hidden="true" />
         <div className="modal-head">
           <h3 id={titleId}>{title}</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+          <button className="icon-btn" onClick={tryClose} aria-label="Close"><X size={18} /></button>
         </div>
         {children}
       </div>
@@ -177,6 +196,9 @@ export function Empty({ children = 'Nothing here yet', colSpan, action, icon: Ic
  * together; the columns shown chosen per device; the search kept while the app is open. `bulk(rows)` adds page actions
  * for the ticked rows ([{ label, run }]); `rowMenu(r)` adds items to a row's menu.
  */
+/** Lists whose single-row delete is "Deleted · Undo" instead of a question (1.46); everything else still asks */
+const UNDO_TABLES = new Set(['formulations', 'expenseCategories']);
+
 export function CrudPage({ title, subtitle, singular, table, fields, columns, blank = {}, extraActions, rowClass, rows: rowsProp, onSave, headExtra, canDelete = true, filter, readOnly = false, rowLocked, bulk, rowMenu, card, board, swipeActions, sideDetails, emptyText, totals, deleteEffects, modalSize }: any) {
   const { db, upsert, remove, update, user } = useStore();
   // F5: an edit says who made it and when (shown as "Edited by …" when the record opens again)
@@ -187,7 +209,9 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
   const setQ = (v: any) => { setQState(v); try { v ? sessionStorage.setItem(qKey, v) : sessionStorage.removeItem(qKey); } catch { /* storage blocked */ } };
   const [editing, setEditing] = useState<any>(null);
   const searchRef = useRef<any>(null);
-  const all = rowsProp || db[table];
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set()); // 1.46: deleted, Undo still possible
+  const all0 = rowsProp || db[table];
+  const all = useMemo(() => (hidden.size ? all0.filter((r: any) => !hidden.has(r.id)) : all0), [all0, hidden]);
   const ql = q.toLowerCase();
   const rows = useMemo(() => all.filter((r: any) => (!filter || filter(r)) && (!q || JSON.stringify(r).toLowerCase().includes(ql))), [all, filter, q, ql]);
   // the shared table (2026-11-26): click a heading to sort by it (a column with a key, or its own sortBy(row)); kept on
@@ -220,6 +244,19 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
     const rs = list.filter(deletable);
     if (!rs.length) return toast(list.length ? 'These rows can\'t be deleted (a closed day, or not allowed)' : 'Nothing to delete', 'warn');
     const one = rs.length === 1;
+    // 1.46: an everyday list (formulations, expense categories): one row goes at once with
+    // "Deleted · Undo"; it is deleted for good (on every device) only when the 6 s are up. Money, stock and
+    // prescriptions, and several rows at once, still ask first.
+    if (one && UNDO_TABLES.has(table) && !deleteEffects?.(rs)?.filter(Boolean).length) {
+      const r = rs[0];
+      setHidden((h: Set<string>) => new Set(h).add(r.id));
+      lc.clear();
+      toast(`${name} deleted`, 'success', {
+        action: { label: 'Undo', run: () => setHidden((h: Set<string>) => { const n = new Set(h); n.delete(r.id); return n; }) },
+        done: () => { remove(table, r.id); setHidden((h: Set<string>) => { const n = new Set(h); n.delete(r.id); return n; }); },
+      });
+      return;
+    }
     if (!(await ask({ title: one ? `Delete this ${name.toLowerCase()}?` : `Delete ${rs.length} ${title.toLowerCase()}?`, message: `${one ? '' : rs.slice(0, 5).map((r: any) => r.name || r.description || r.number || r.id).join(', ') + (rs.length > 5 ? '…' : '') + '. '}This cannot be undone.`,
       // D10: what goes, in counts, beside the red button
       effects: [`${rs.length} ${one ? name.toLowerCase() : title.toLowerCase()} removed on every device`, ...(deleteEffects?.(rs) || [])], confirmText: 'Delete', danger: true }))) return;
@@ -488,27 +525,35 @@ function ChartFrame({ max, height, empty, first, last, children }: any) {
         {children}
         {empty && <div className="chart-empty">{empty}</div>}
       </div>
-      <div className="chart-x"><span>{first}</span><span>{last}</span></div>
+      <div className="chart-x"><span>{axisLabel(first)}</span><span>{axisLabel(last)}</span></div>
     </div>
   );
 }
 
+/** a chart's day label (2026-12-01) as the dashboard writes it (Tue 1 Dec), other labels as they are (1.46 matching charts) */
+const axisLabel = (l: any) => {
+  if (typeof l !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(l)) return l;
+  const d = new Date(l + 'T12:00');
+  return Number.isNaN(d.getTime()) ? l : d.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+};
 /** Vertical bar chart: data = [{label, values: [n, …]}], series = [{name}] (colours follow the series order) */
 export function BarChart({ data, series, fmt, height = 180, empty = 'Nothing recorded in this period yet' }: any) {
   const max = niceMax(Math.max(0, ...data.flatMap((d: any) => d.values)));
   const [hover, setHover] = useState<any>(null);
   const none = !data.some((d: any) => d.values.some((v: any) => v > 0));
+  // the best day stands out, as on the dashboard's trend (1.46 matching charts)
+  const best = data.length > 2 ? data.reduce((b: number, d: any, i: number) => ((d.values[0] || 0) > (data[b]?.values[0] || 0) ? i : b), 0) : -1;
   return (
     <div onMouseLeave={() => setHover(null)}>
       <ChartFrame max={max} height={height} empty={none && empty} first={data[0]?.label} last={data[data.length - 1]?.label}>
         <div className="bars">
           {data.map((d: any, n: any) => (
-            <div key={d.label} className={'bar-group' + (hover === n ? ' on' : '')} onMouseEnter={() => setHover(n)} onFocus={() => setHover(n)} tabIndex={0} role="img"
-              aria-label={`${d.label}: ${d.values.map((v: any, i: any) => `${series[i].name} ${fmt(v)}`).join(', ')}`}>
+            <div key={d.label} className={'bar-group' + (hover === n ? ' on' : '') + (n === best && (d.values[0] || 0) > 0 ? ' best' : '')} onMouseEnter={() => setHover(n)} onFocus={() => setHover(n)} tabIndex={0} role="img"
+              aria-label={`${axisLabel(d.label)}: ${d.values.map((v: any, i: any) => `${series[i].name} ${fmt(v)}`).join(', ')}`}>
               {d.values.map((v: any, i: any) => <div key={i} className={'bar-fill s' + (i + 1)} style={{ height: v > 0 ? `max(2px, ${(v / max) * 100}%)` : 0 }} />)}
               {hover === n && (
                 <div className={'chart-tooltip' + (n > data.length * 0.6 ? ' left' : '')} role="status">
-                  <strong>{d.label}</strong>
+                  <strong>{axisLabel(d.label)}</strong>
                   {d.values.map((v: any, i: any) => <span key={i}><i className={'viz-swatch s' + (i + 1)} />{series[i].name}<b>{fmt(v)}</b></span>)}
                 </div>
               )}
@@ -568,11 +613,11 @@ export function AreaChart({ data, fmt, height = 170, empty = 'No sales in this p
 
 /** "PDF" button: exports what is on screen inside `target` (a ref), or the rows given in `data` */
 export function PdfButton({ target, title, subtitle, file, data, label = 'PDF', className = 'btn ghost tool-btn' }: any) {
-  const { db } = useStore();
+  const { db, branch } = useStore();
   const [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
-    try { const name = await pagePdf(target?.current || null, { title, subtitle, file, db, data: typeof data === 'function' ? data() : data }); toast(`Saved ${name}`); }
+    try { const name = await pagePdf(target?.current || null, { title, subtitle, file, db, branchName: db.branches?.length > 1 ? branch?.name : '', data: typeof data === 'function' ? data() : data }); toast(`Saved ${name}`); }
     catch (e: any) { toast(e.message || 'The PDF could not be made', 'error'); }
     finally { setBusy(false); }
   };
