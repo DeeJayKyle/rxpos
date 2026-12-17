@@ -62,19 +62,34 @@ export function collectChanges(db: any, since: number | null) {
   return out;
 }
 
-async function post(url: any, key: string, body: any) {
+/** 1.47 compressed uploads: the clouds and Hubs that said they read gzip-compressed sync uploads (their sync reply's
+ *  gzipUploads), by address. Only a push bigger than GZIP_FROM goes compressed; anything else goes as plain JSON. */
+const gzipOk = new Set<string>();
+export const GZIP_FROM = 16 * 1024;
+/** [text] gzip-compressed, or null where the browser can't (an old WebView) */
+export async function gzipText(text: string): Promise<Uint8Array | null> {
+  if (typeof CompressionStream !== 'function') return null;
+  try { return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); } catch { return null; }
+}
+async function post(url: any, key: string, body: any, plain = false): Promise<any> {
   if (plainHttpToInternet(url)) throw new Error(INSECURE_LINK); // 2026-11 audit: no sign-in pass over plain http to the internet
+  const base = apiBase(url), text = JSON.stringify(body);
+  const packed = !plain && gzipOk.has(base) && text.length > GZIP_FROM ? await gzipText(text) : null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 45000);
   try {
-    const res = await fetch(apiBase(url) + '/api/sync', {
+    const res = await fetch(base + '/api/sync', {
       method: 'POST', signal: ctl.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify(body),
+      // a compressed body goes as plain bytes: the cloud recognises gzip itself (worker/body.ts)
+      headers: { 'Content-Type': packed ? 'application/octet-stream' : 'application/json', Authorization: 'Bearer ' + key },
+      body: (packed || text) as BodyInit,
     });
     const j = await res.json().catch(() => ({}));
+    // a cloud that turned out not to read it: back to plain JSON for this address, and this push again at once
+    if (packed && (res.status === 400 || res.status === 415)) { gzipOk.delete(base); return post(url, key, body, true); }
     if (!res.ok) throw Object.assign(new Error(j.error || `Cloud replied ${res.status}`), { status: res.status });
     if (!j || !Array.isArray(j.changes) || !Number.isFinite(Number(j.cursor))) throw new Error('The cloud sent an unexpected reply; trying again shortly.');
+    if (j.gzipUploads === true) gzipOk.add(base); else gzipOk.delete(base);
     return j;
   } catch (e: any) {
     throw e.name === 'AbortError' ? new Error('The cloud took too long to answer') : e;
