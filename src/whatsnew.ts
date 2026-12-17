@@ -2,12 +2,12 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.45.0',
+  version: '1.46.0',
   items: [
-    { text: 'No sale outside a shift: Charge asks to start one, and signing out asks to close the shift or hold it for later', to: '/pos' },
-    { text: 'A morning checklist on the dashboard, expiry by month in Medicines, and a warning when a supplier raises a cost', to: '/' },
-    { text: 'Reports → By staff, and the weekly summary ready to send on WhatsApp', to: '/reports' },
-    { text: 'This device shows which version really runs, with Repair updates, plus a High contrast switch', to: '/device' },
+    { text: 'Branches: own opening hours and stock alert levels per branch, and own prices per branch if you turn them on', to: '/branches' },
+    { text: 'A calmer look: quieter dashboard tiles, Today and Yesterday in lists, clearer low and out-of-stock badges', to: '/' },
+    { text: 'Windows: never opens off-screen, full screen for the till, any page in a window of its own, Ctrl + and − for text size', to: '/device' },
+    { text: 'Forms ask before closing with unsaved changes; everyday deletions can be undone', to: '/formulations' },
   ],
 };
 

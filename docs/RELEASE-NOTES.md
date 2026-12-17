@@ -1,5 +1,28 @@
 # RxPOS release notes
 
+## RxPOS 1.46.0 · December 2026 (branch rules; a calmer look; windows that fit; undo; a faster start)
+
+- Branches: each branch can have its own opening hours (shown on its card as Open now or Closed now, a note on the till
+  when it is closed, the closing reminder at its time) and its own stock alert levels (low stock, reorder and the
+  dashboard there use them). Own prices per branch are **off by default**: an owner turns on "Own prices at each
+  branch" on the Branches page, then sets a medicine's retail price for a branch. Wholesale prices and packs with their
+  own price stay the same everywhere; the cloud treats a branch price as a selling price change and checks sales
+  against it; turning it off keeps the prices typed in.
+- Windows app: a window saved on a screen that is gone opens on the main screen; This device → Full screen (or F11) for
+  the till; right-click any page → Open in a new window; Ctrl + / Ctrl − / Ctrl 0 change the text size setting.
+- Escape closes open menus and panels as well as pop-ups. Enter moves to the next field in pop-ups. The side menu can be
+  dragged wider or narrower; folded to icons, it shows small names under them.
+- A pop-up form with changes asks "Leave without saving?". Deleting a single formulation or expense category shows
+  "Deleted - Undo" instead of a question; anything with effects (medicines, money, people) still asks.
+- Look: calm dashboard tiles by default (Bold keeps the solid tiles); Today, Yesterday and Tomorrow in lists (the full
+  date in the tooltip, printouts keep the date); stock badges with a shape and the word LOW or OUT; softer till lines;
+  the top bar's search in the middle; Reports' chart dates as on the dashboard; a light or dark side menu on any theme;
+  A4 report PDFs carry the logo and the branch. Each has a This device choice to go back.
+- Speed: the app's typeface carries only the character sets it uses (about 85 KB less); the Windows and Android apps
+  open the cloud connection while starting; a Slow connection mode (automatic on 2G or data saving) loads pages only
+  when opened and shows medicine photos as letters; This device → Speed shows how quickly the app and its pages open.
+- Language choice is not in this release.
+
 ## RxPOS 1.45.0 · December 2026 (no sale outside a shift; a morning checklist; staff and weekly reports; update repair)
 
 - Shifts: a sale is never made outside a shift. Pressing Charge without an open shift asks to start one (with the cash
