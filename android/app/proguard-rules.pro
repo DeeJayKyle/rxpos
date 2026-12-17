@@ -19,3 +19,24 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ---- RxPOS 1.47: code shrinking (R8) with everything the bridge reaches by name kept whole ----
+# The bridge finds plugins and their methods by name from JavaScript, so nothing in them may be renamed or removed.
+-keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.plugins.** { *; }
+-keep class ee.forgr.capacitor_updater.** { *; }
+-keep class io.github.rxpos.** { *; }
+-keep class org.apache.cordova.** { *; }
+-keep class * extends com.getcapacitor.Plugin { *; }
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod, Exceptions
+# JavaScript interfaces of the WebView
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+# Firebase messaging (calls ring with the app closed) and its JSON models
+-keep class com.google.firebase.messaging.** { *; }
+# crash reports keep their line numbers; class names stay readable in them
+-keepattributes SourceFile, LineNumberTable
+-dontobfuscate
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

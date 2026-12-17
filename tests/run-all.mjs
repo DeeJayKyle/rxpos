@@ -26,6 +26,7 @@ const SUITES = [
   ['roles list and reset to the defaults (unit)', 'unit-roles-reset.mjs', []],
   ['branch rules: alert levels and opening hours per branch (unit)', 'unit-branch-rules.mjs', []],
   ['connect early: the cloud address remembered, opened at start (unit)', 'unit-connectearly.mjs', []],
+  ['smaller Android app: code shrinking keeps every plugin (unit)', 'unit-android-shrink.mjs', []],
   ['a borrowed sign-in confirms before a personal cloud call (unit)', 'unit-person-guard.mjs', []],
   ['invoice reading cross-check (unit)', 'unit-invoice-read.mjs', []],
   ['invoice lines matched to medicines, photo clean-up (unit)', 'unit-invoice-match.mjs', []],
