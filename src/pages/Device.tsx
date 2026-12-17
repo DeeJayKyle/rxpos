@@ -114,7 +114,6 @@ export default function Device() {
       </div>
       <div className="grid-2">
         <SyncStorage />
-        <SpeedCard d={d} />
         <section className="card">
           <h3><MonitorSmartphone size={18} />Screen</h3>
           {canSwitchView && <>
@@ -186,6 +185,7 @@ export default function Device() {
         <KeyboardCard d={d} />
         {/* 1.16.0 (the owner's clean-up): the app version and the doctor at the end, the everyday choices first */}
         <Updates />
+        <SpeedCard d={d} />
         <AiSystemDoctor />
       </div>
       <DangerZone actions={[
