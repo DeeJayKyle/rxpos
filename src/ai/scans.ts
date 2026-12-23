@@ -37,7 +37,7 @@ export async function dropScan(tenant: any, id: string) { await idbDel(prefix(te
 export const scanResult = (s: Scan) => merged(s.kind, s.parts);
 
 let busy = false;
-/** Read what is waiting, oldest first; stops at the first "not now". → how many became ready to check */
+/** Read what is waiting, oldest first; stops at the first "not now" (or a sign-in to renew). → how many became ready to check */
 export async function readWaiting(cfg: any, read: typeof readScan = readScan): Promise<number> {
   if (busy || !cfg?.url || !cfg?.key || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 0;
   busy = true;
@@ -49,7 +49,7 @@ export async function readWaiting(cfg: any, read: typeof readScan = readScan): P
       const next: Scan = { ...s, parts: [...s.parts], tries: s.tries + 1 };
       try { await read(cfg, s.kind, s.pages, s.texts, { parts: next.parts }); next.state = 'ready'; next.pages = []; next.texts = []; ready++; } catch (e: any) {
         next.error = String(e.message || e).slice(0, 200);
-        if (e.later) stop = true; else next.state = 'failed';
+        if (e.later || e.status === 401) stop = true; else next.state = 'failed';
       }
       // removed by the person while it was being read: it stays removed
       if (await idbGet(prefix(cfg.tenant) + s.id).catch(() => null)) await idbSet(prefix(cfg.tenant) + s.id, next);

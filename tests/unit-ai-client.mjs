@@ -71,6 +71,8 @@ test('scans that wait', async (t) => {
       assert.equal(raw.length, 2);
       assert.ok(raw.every(([, v]) => v.__enc === 1) && !JSON.stringify(raw).includes('PAGE-ONE'), 'the pictures are sealed on the device');
     } else assert.equal(store.size, 0);
+    assert.equal(await readWaiting(cfg, async () => { throw err(401); }), 0); // signed out: it still waits
+    assert.equal((await scans('t1'))[0].state, 'waiting');
     nav.onLine = false;
     assert.equal(await readWaiting(cfg, () => assert.fail('asked while offline')), 0);
     nav.onLine = true;
