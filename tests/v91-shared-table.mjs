@@ -4,6 +4,7 @@
 // the layout record: a person writes and receives only their own.
 //   node v91-shared-table.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
+import { allRows } from './allrows.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME } from './chrome.mjs';
@@ -60,12 +61,14 @@ const rowsA = await A.evaluate(() => document.querySelectorAll('[data-table="qui
 check('Quick Edit draws the first 100 medicines', rowsA === 100, rowsA);
 check('…and says "Showing 100 of 150"', await A.evaluate(() => /Showing 100 of 150/.test(document.querySelector('[data-table="quick-edit"] .load-more')?.innerText || '')));
 await A.evaluate(() => [...document.querySelectorAll('[data-table="quick-edit"] .load-more button')].find((x) => /more/.test(x.textContent))?.click());
-check('…"Show 50 more" draws the rest', await until(A, () => document.querySelectorAll('[data-table="quick-edit"] tbody tr').length === 150));
+await until(A, () => !document.querySelector('[data-table="quick-edit"] .load-more'));
+const all = await allRows(A, '[data-table="quick-edit"]');
+check('…"Show 50 more" brings the rest: all 150, with only the rows near the screen drawn', all.seen === 150 && all.most < 70, JSON.stringify(all));
 
 // sort by a heading
 await A.evaluate(() => [...document.querySelectorAll('[data-table="quick-edit"] th .th-sort')].find((x) => x.textContent.trim() === 'Medicine')?.click());
 await wait(300);
-const firstName = () => A.evaluate(() => document.querySelector('[data-table="quick-edit"] tbody tr td')?.innerText.split('\n')[0]);
+const firstName = () => A.evaluate(() => document.querySelector('[data-table="quick-edit"] tbody tr:not(.vspace) td')?.innerText.split('\n')[0]);
 const s1 = await A.evaluate(() => [...document.querySelectorAll('[data-table="quick-edit"] th .th-sort')].find((x) => x.textContent.trim() === 'Medicine')?.dataset.sort);
 check('clicking a heading sorts by it (and marks it)', s1 === 'desc' && (await firstName()) === 'Medicine 150', s1 + ' ' + (await firstName()));
 

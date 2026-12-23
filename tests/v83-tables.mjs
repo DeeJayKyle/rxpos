@@ -4,6 +4,7 @@
 // on a wide screen, the stock bar, swipe actions on a phone.
 //   node v83-tables.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
+import { allRows } from './allrows.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME } from './chrome.mjs';
@@ -50,7 +51,8 @@ await until(p, () => document.querySelectorAll('table.phone-rows tbody tr').leng
 const rowsN = () => p.evaluate(() => document.querySelectorAll('table.phone-rows tbody tr').length);
 check('C7 100 rows first, with "Showing 100 of 130" and no page buttons', await rowsN() === 100 && /Showing 100 of 130/.test(await p.evaluate(() => document.querySelector('.load-more')?.innerText || '')) && !(await p.$('.pager')), await rowsN());
 await p.evaluate(() => document.querySelector('.load-more').scrollIntoView()); await wait(800);
-check('C7 …the rest as the list scrolls', await rowsN() === 130, await rowsN());
+const all = await allRows(p, 'table.phone-rows');
+check('C7 …the rest as the list scrolls: all 130, with only the rows near the screen drawn', all.seen === 130 && all.most < 70 && !(await p.$('.load-more')), JSON.stringify(all));
 check('C1 the total is pinned at the bottom of the sales list', await p.evaluate(() => { const td = document.querySelector('table.phone-rows tfoot tr.total-row td'); return !!td && getComputedStyle(td).position === 'sticky' && /130 sales/.test(td.innerText); }));
 check('C1 the headings stay while scrolling', await p.evaluate(() => getComputedStyle(document.querySelector('table.phone-rows thead th')).position === 'sticky'));
 // 1.16.0: a money column's heading carries the currency ("Total (UGX)"); the name is what is compared

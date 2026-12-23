@@ -105,6 +105,7 @@ export default function POS({ mode = 'retail' }) {
   const [subs, setSubs] = useState<any>(null);             // { p, list } substitutes for an out-of-stock medicine
   const capture = db.settings.clientCapture || 'optional';
   const [rxScan, setRxScan] = useState(false);
+  const [aiSlot, setAiSlot] = useState<any>(null); // where "Check interactions" shows its answer, above the lines
   const aiHere = features.ai !== false && !!syncCfg?.url && !!syncCfg?.key; // the AI helpers go through the pharmacy's cloud
   const [payCfg, setPayCfg] = useState<any>(null); // which mobile money networks the cloud has switched on
   const location = useLocation();
@@ -1272,7 +1273,7 @@ export default function POS({ mode = 'retail' }) {
           return !training && openNow(h) === false && <div className="notice branch-closed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">This branch is closed now (open {h.open} to {h.close}).</span></div>;
         })()}
         <div className="cart-head">
-          <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} /></h3>
+          <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} />{aiHere && cart.length > 1 && <Suspense fallback={null}><InteractionBadge cart={cart} products={products} syncCfg={syncCfg} answerIn={aiSlot} /></Suspense>}</h3>
           {cart.length > 0 && (
             <div className="row gap cart-tools">
               {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set<any>(cart.map((l: any) => l.id)) : new Set<any>())} /><span>All</span></label>}
@@ -1305,7 +1306,7 @@ export default function POS({ mode = 'retail' }) {
         )}
         {customer?.allergies && <div className="error" role="alert"><AlertTriangle size={14} /> Allergies: {customer.allergies}</div>}
         <ClinicalSafetyPill cart={cart} products={products} customer={customer} />
-        {aiHere && cart.length > 1 && <Suspense fallback={null}><InteractionBadge cart={cart} products={products} syncCfg={syncCfg} /></Suspense>}
+        <div ref={setAiSlot} className="ai-slot" />
         <div className="cart-lines">
           {cart.map((l: any) => (
             <div key={l.id}

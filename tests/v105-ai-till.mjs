@@ -103,7 +103,8 @@ await p.screenshot({ path: path.join(import.meta.dirname, 'v105-till.png') });
 await find('quinac');
 check('two medicines: "Check interactions" is there and asks nothing by itself', (await has('[data-testid=ai-interactions]')) && !asked.length);
 await click('Check interactions');
-check('…a tap shows what the AI knows, marked as from AI', await until(() => /moderate[\s\S]*From AI/.test(document.querySelector('[data-testid=ai-interactions]')?.innerText || '')), await text('[data-testid=ai-interactions]'));
+check('…a tap shows what the AI knows, marked as from AI', await until(() => /moderate[\s\S]*From AI/.test(document.querySelector('[data-testid=ai-interactions-answer]')?.innerText || '')), await text('[data-testid=ai-interactions-answer]'));
+await p.screenshot({ path: path.join(import.meta.dirname, 'v105-check.png') });
 check('…and only medicine names were sent', JSON.stringify(asked[0].q) === JSON.stringify({ mode: 'interactions', drugs: ['Zedoxil', 'Quinacet'] }), JSON.stringify(asked[0]?.q));
 
 // ---- Scan Rx: cropped first ----
