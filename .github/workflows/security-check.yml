@@ -1,0 +1,31 @@
+name: Security check
+
+# No server secret (or its name) in the app's code or in the files built from it: they run on people's devices, where
+# anyone can read them (scripts/secret-scan.mjs).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: The code (before anything is installed or built)
+        run: node scripts/secret-scan.mjs src electron android plugins website/src
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: What was built
+        run: node scripts/secret-scan.mjs dist electron

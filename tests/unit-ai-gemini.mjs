@@ -132,5 +132,5 @@ await ok('a written strength must agree with the catalog medicine offered', () =
   const m = catalogMatch('Amoxicillin 500mg capsules'); assert.ok(m && /500/.test(m.name), JSON.stringify(m));
   assert.equal(catalogMatch('Paracetamol 777mg'), null); assert.equal(catalogMatch('xx'), null);
 });
-console.log(`\n${passed} passed`);
+console.log(`\n${passed} passed, 0 failed`);
 fs.rmSync(dir, { recursive: true, force: true });

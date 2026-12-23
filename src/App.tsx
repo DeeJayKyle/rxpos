@@ -364,6 +364,7 @@ function PlanNotice() {
     <div className={'plan-notice ' + state} role="status">
       <CalendarClock size={18} aria-hidden="true" />
       <span className="grow">{planLine(plan, day)}</span>
+      <NavLink className="btn sm" to="/settings" state={{ tab: 'online' }}>Renew</NavLink>
       <NavLink className="btn sm ghost" to="/help">Contact support</NavLink>
       <button type="button" className="btn sm ghost" onClick={later}>Later</button>
     </div>
@@ -550,6 +551,18 @@ function Shell() {
   });
   const toggleRail = () => setRail((r) => { try { localStorage.setItem('rxpos-rail', r ? '0' : '1'); } catch { /* storage blocked */ } return !r; });
   const [palette, setPalette] = useState(false);
+  // scans that wait for the AI (src/ai/scans.ts): read when the internet is back, and every 10 minutes
+  useEffect(() => {
+    if (!syncCfg?.url || !syncCfg?.key) return undefined;
+    const go = async () => {
+      const { readWaiting } = await import('./ai/scans.ts');
+      const n = await readWaiting(syncCfg).catch(() => 0);
+      if (n) toast(`${n} scan${n === 1 ? ' has' : 's have'} been read and wait${n === 1 ? 's' : ''} for you to check: Add Stock → Scan with AI, or Scan Rx at the till.`, 'info');
+    };
+    const first = setTimeout(go, 20000), t = setInterval(go, 600000);
+    window.addEventListener('online', go);
+    return () => { clearTimeout(first); clearInterval(t); window.removeEventListener('online', go); };
+  }, [syncCfg?.url, syncCfg?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [twoStepOpen, setTwoStepOpen] = useState(false);
   useEffect(() => { setCrashCloud(syncCfg?.url && syncCfg?.key ? { url: syncCfg.url, key: syncCfg.key } : null); }, [syncCfg?.url, syncCfg?.key]);
   setFileBase(syncCfg?.url); // E6: the pharmacy's logo and other files come from its cloud

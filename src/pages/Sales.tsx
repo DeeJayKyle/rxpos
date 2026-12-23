@@ -1,3 +1,4 @@
+import PendingPayments from '../components/PendingPayments.tsx';
 import { rewardLines, pointsLine, rewardOf } from '../loyalty.ts';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.ts';
@@ -8,6 +9,7 @@ import { useOlderHistory, olderNote } from '../history.ts';
 import { ViewSwitch, BoardView, GalleryView, savedView, saveView } from '../components/DataViews.tsx';
 import { saleStatus } from '../components/BentoDashboard.tsx';
 import { Modal, SearchBox, Empty, PdfButton, ReceiptPdfButton, PayChip, useSort, SubViews, WhoChanged, ExportMenu, moneyCell } from '../ui.tsx';
+import { VirtualRows } from '../virtualrows.tsx';
 import { useLoadMore, useColumns, ColTh, BulkBar, useSwipe, useWide, DetailsPane } from '../tablekit.tsx';
 import { DateRange } from '../forms.tsx';
 import { toast } from '../feedback.tsx';
@@ -375,6 +377,7 @@ export default function Sales() {
       <SubViews value={tab} onChange={setTab} main="sales" mainLabel="All sales" views={[['drafts', 'Held sales', draftCount, PauseCircle]]} />
       {tab === 'drafts' && <DraftsList kind="sale" />}
       {tab === 'sales' && <>
+      {can('pos.sell') && <PendingPayments syncCfg={syncCfg} fmt={fmt} />}
       <div className="report-filters" hidden={!showFilters}>
         <label>Cashier<select value={f.cashier} onChange={setFilter('cashier')}><option value="">All</option>{opts('cashier').map((x) => <option key={x}>{x}</option>)}</select></label>
         <label>Payment<select value={f.payment} onChange={setFilter('payment')}><option value="">All</option>{opts('payment').map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -391,7 +394,7 @@ export default function Sales() {
             customer: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="customer">Customer</ColTh>, phone: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="phone">Phone</ColTh>, payment: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="payment">Payment</ColTh>,
             status: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="status">Status</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total{cur && <small className="th-cur"> ({cur})</small>}</ColTh>, cashier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="cashier">Cashier</ColTh> }[id as 'number']))}<th /></tr></thead>
           <tbody>
-            {page.rows.map((s: any, i: any) => { const rp = lc.rowProps(s, i, saleMenu); const cell: Record<string, any> = {
+            <VirtualRows rows={page.rows} active={lc.active} render={(s: any, i: any) => { const rp = lc.rowProps(s, i, saleMenu); const cell: Record<string, any> = {
               number: <td key="number" className="row-title"><strong>{s.number}</strong> <small className="muted cap">{s.type || 'retail'}</small></td>,
               date: <td key="date" data-label="Date" className="nowrap" title={showDateTime(s.date)}>{friendlyWord(s.date) || new Date(s.date).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })}<br /><small className="muted">{new Date(s.date).toLocaleTimeString([], { timeStyle: 'short' })}</small></td>,
               branch: <td key="branch" data-label="Branch">{branchName(s.branchId)}</td>,
@@ -417,7 +420,7 @@ export default function Sales() {
                   {canRefund(s) && <button type="button" className="btn sm danger" onClick={() => { swipe.close(); refund(s); }}><Undo2 size={14} />Refund</button>}
                 </div>}</td>
               </tr>
-            ); })}
+            ); }} />
             {!rows.length && (db.sales.length ? <Empty colSpan={colsK.shown.length + 2}>No sales match. Try another receipt number, customer, filter or date.</Empty> : <Empty colSpan={colsK.shown.length + 2} action={{ label: 'Open the POS', to: '/pos' }}>No sales yet. Every sale rung up at the POS appears here with its receipt, to reprint, refund or correct.</Empty>)}
           </tbody>
           {rows.length > 0 && allSales && <tfoot><tr className="total-row"><td colSpan={Math.max(1, colsK.shown.indexOf('total') + 1)}>Total (excl. refunds) · {saleCount.toLocaleString()} sales</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - colsK.shown.indexOf('total'))} /></tr></tfoot>}

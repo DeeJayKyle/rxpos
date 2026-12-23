@@ -1,11 +1,13 @@
+import { useWorkerSearch } from '../usesearch.ts';
+import { rankIds } from '../searchindex.ts';
 import { retailAt, hoursOf, openNow } from '../branchrules.ts';
 import { packPrice, startPack, soldLoose } from '../packs.ts';
-import { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
+import { lazy, Suspense, useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.tsx';
-import { Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil, Clock } from 'lucide-react';
+import { ScanText, Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil, Clock } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.tsx';
 import { missedNote } from '../missed.ts';
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
@@ -25,6 +27,8 @@ import { keepsData } from '../webpolicy.ts';
 import { CASH } from '../finance.ts';
 import { SPLIT, settleSplit } from '../tenders.ts';
 import { cartSubtotal, round, formatQty } from '../money.ts';
+import { clearanceRule, clearanceFor, clearancePrice, basketSplit } from '../clearance.ts';
+import { SplitBadge, ClearanceBadge, ClearanceApproval } from './pos/LineBadges.tsx';
 import { saleTax, categoryOf, breakdownLabel } from '../tax.ts';
 import { searchProducts, searchKey } from '../search.ts';
 import { Modal, SearchBox, PageTip, Money } from '../ui.tsx';
@@ -33,7 +37,7 @@ import { MoneyInput, MedThumb } from '../forms.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
 import { startShift, needsShiftToSell } from '../shiftstart.ts';
 import { formColour } from '../prolook.ts';
-import { payRequest, payStatus, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
+import { payRequest, payStatus, payVerify, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
 import { useReceiptPrinter } from './Sales.tsx';
 import { openDrawer } from '../printer.ts';
 import { efrisOn } from '../efris.ts';
@@ -48,6 +52,10 @@ import { showDate, showDateTime } from '../showdate.ts';
 import { MomoPay } from './pos/MomoPay.tsx';
 import { SaleDone } from './pos/SaleDone.tsx';
 import { Omnibar } from './pos/CommandBar.tsx';
+
+// AI at the till, loaded only when it is used (src/ai/)
+const RxScanner = lazy(() => import('../components/AiVisionScanner.tsx'));
+const InteractionBadge = lazy(() => import('../ai/InteractionBadge.tsx'));
 
 // Receipt numbers must be unique across synced devices, so they are time-based rather than sequential
 
@@ -96,6 +104,8 @@ export default function POS({ mode = 'retail' }) {
   const [infoFor, setInfoFor] = useState<any>(null);       // medicine whose drug information is shown
   const [subs, setSubs] = useState<any>(null);             // { p, list } substitutes for an out-of-stock medicine
   const capture = db.settings.clientCapture || 'optional';
+  const [rxScan, setRxScan] = useState(false);
+  const aiHere = features.ai !== false && !!syncCfg?.url && !!syncCfg?.key; // the AI helpers go through the pharmacy's cloud
   const [payCfg, setPayCfg] = useState<any>(null); // which mobile money networks the cloud has switched on
   const location = useLocation();
   const navigate = useNavigate();
@@ -289,8 +299,12 @@ export default function POS({ mode = 'retail' }) {
     if (query) return searchProducts(list, query, (p) => keys.get(p.id) || searchKey(p)).slice(0, 80);
     return [...list].sort((a, b) => AZ.compare(a.name || '', b.name || '')).slice(0, 80);
   };
+  // typed searches are answered by a worker (src/usesearch.ts), so typing never waits for them; until it answers, here
+  const found = useWorkerSearch(catalog, dq.trim() ? dq : '');
+  const catById = useMemo(() => new Map<string, any>(catalog.map((p) => [p.id, p])), [catalog]);
+  const resultsQ = found ? found.q : dq; // what the list on screen answers
   // eslint-disable-next-line react-hooks/exhaustive-deps -- resultsFor reads exactly these
-  const results = useMemo(() => resultsFor(dq), [catalog, category, dq, keys, view, favs]);
+  const results = useMemo(() => (found ? rankIds(found.ranks, catById, (p) => (!category || p.category === category) && (view !== 'fav' || favs.has(p.id)), 80) : resultsFor(dq)), [found, catById, catalog, category, dq, keys, view, favs]);
   useEffect(() => setActive(0), [q, category, view]);
   // how many cards fit across the grid, so ↑/↓ move by a whole row
   const gridCols = () => { const el = gridRef.current; return el ? Math.max(1, getComputedStyle(el).gridTemplateColumns.split(' ').length) : 1; };
@@ -409,12 +423,29 @@ export default function POS({ mode = 'retail' }) {
     if (exact) return void add(exact);
     if (/^\d{6,}$/.test(q.trim())) return void toast(`No medicine has the barcode ${q.trim()}`, 'warn'); // a scan that matched nothing: never guess
     // Enter acts on what is typed now, even if the list on screen hasn't caught up with the last keys yet
-    const shown = q === dq ? results : resultsFor(q);
+    const shown = q === resultsQ ? results : resultsFor(q);
     if (shown[active] && (q || active > 0)) add(shown[active]);
     else if (shown.length === 1) add(shown[0]);
   };
 
-  const setLine = (id: any, patch: any) => setCart((c: any) => c.map((l: any) => (l.id === id ? { ...l, ...patch } : l)));
+  // a price set any other way ends a short-expiry offer on the line
+  const setLine = (id: any, patch: any) => setCart((c: any) => c.map((l: any) => (l.id === id ? { ...l, ...('price' in patch && l.clearance ? { clearance: null } : {}), ...patch } : l)));
+  // the batches each line will come from (as at checkout), for the split badge and the short-expiry offer
+  const lineSplit = useMemo(() => basketSplit(cart, (l: any) => preferFirst(batchesOf(l.id), l.preferBatch)), [cart, batchesOf]);
+  const clearRule = useMemo(() => clearanceRule(db.settings), [db.settings]);
+  const [clearAsk, setClearAsk] = useState<any>(null); // { line, offer } waiting for a manager's PIN
+  const applyOffer = (l: any, offer: any, by: any) => {
+    const price = clearancePrice(Number(l.price), Number(l.cost) || 0, offer.pct);
+    setClearAsk(null);
+    if (!(price < Number(l.price))) return toast(`${l.name} is already at its cost price`, 'info');
+    setLine(l.id, { price, clearance: { pct: offer.pct, by, was: Number(l.price) }, ...(l.pack ? { pack: { ...l.pack, price: round(price * l.pack.size, money) } } : {}) });
+  };
+  const giveOffer = (l: any, offer: any) => (can('pos.price_edit') || clearRule?.cashiers ? applyOffer(l, offer, user.name) : setClearAsk({ line: l, offer }));
+  const endOffer = (l: any) => setLine(l.id, { price: l.clearance.was, clearance: null, ...(l.pack ? { pack: { ...l.pack, price: round(l.clearance.was * l.pack.size, money) } } : {}) });
+  // more units than the short-dated batches hold: the line is no longer all short-dated, so the full price is back
+  useEffect(() => {
+    for (const l of cart) if (l.clearance && !clearanceFor(clearRule, lineSplit.get(l.id) || [])?.all) { endOffer(l); toast(`${l.name}: not all of it expires soon any more, so the full price is back`, 'info'); }
+  }, [cart, lineSplit, clearRule]); // eslint-disable-line react-hooks/exhaustive-deps
   // Medicines staged from the AI omnibar or a scanned prescription: [{ name | productId, qty, unit }] → cart lines in
   // the asked unit (a strip or box when the medicine has that pack), never more than is in stock. FEFO batches are
   // chosen at checkout as for any line. Returns how many were added.
@@ -430,7 +461,7 @@ export default function POS({ mode = 'retail' }) {
       const qty = Math.max(1, Math.min(Number(it.qty) || 1, Math.floor(p.stock / size))) * size;
       if (qty > p.stock) { missed.push(p.name); continue; }
       const pp = k ? packPrice(k, priceOf(p), wholesale) : priceOf(p);
-      adds.push({ id: p.id, name: p.name, price: k ? pp / size : priceOf(p), cost: p.cost, qty, max: p.stock, rx: p.rx, controlled: !!p.controlled, ...(k ? { pack: { name: k.name, size, price: pp } } : {}) });
+      adds.push({ id: p.id, name: p.name, price: k ? pp / size : priceOf(p), cost: p.cost, qty, max: p.stock, rx: p.rx, controlled: !!p.controlled, ...(it.directions ? { directions: String(it.directions).slice(0, 120) } : {}), ...(k ? { pack: { name: k.name, size, price: pp } } : {}) });
     }
     if (adds.length) setCart((c: any) => [...c.filter((l: any) => !adds.some((a) => a.id === l.id)), ...adds]);
     if (adds.length) toast(`Added ${adds.length} medicine${adds.length === 1 ? '' : 's'} to the sale${missed.length ? `; not found or out of stock: ${missed.join(', ')}` : ''}`, missed.length ? 'warn' : 'success');
@@ -781,13 +812,14 @@ export default function POS({ mode = 'retail' }) {
       for (const a of alloc) if (a.batchId) used.set(a.batchId, (used.get(a.batchId) || 0) + a.qty);
       return alloc;
     };
-    const items = cart.map((l: any, k: any) => ({ ...l, controlled: isCd(l), taxCategory: vat.lines[k].taxCategory, tax: vat.lines[k].tax })).map(({ id, name, price, cost, qty, allowExpired, directions, controlled, pack, preferBatch, kit, acked, taxCategory, tax: lineTax }: any) => ({ taxCategory, tax: lineTax, ...(kit ? {
+    const items = cart.map((l: any, k: any) => ({ ...l, controlled: isCd(l), taxCategory: vat.lines[k].taxCategory, tax: vat.lines[k].tax })).map(({ id, name, price, cost, qty, allowExpired, directions, controlled, pack, preferBatch, clearance, kit, acked, taxCategory, tax: lineTax }: any) => ({ taxCategory, tax: lineTax, ...(kit ? {
       // a kit: one line on the receipt; its medicines leave stock from their own batches (src/kits.ts)
       id, name, price: Number(price), cost, qty, ...(controlled ? { controlled: true } : {}), alloc: [],
       kit: { icon: kit.icon, color: kit.color, ...(kit.ack ? { warning: kit.warning, acked: !!acked } : {}), services: kit.services || [],
         components: kit.components.map((c: any) => ({ id: c.productId, name: c.name, per: c.qty, qty: c.qty * qty, cost: c.cost, ...(c.swappedFrom ? { swappedFrom: c.swappedFrom, swappedFromName: c.swappedFromName } : {}), alloc: take(c.productId, c.qty * qty, {}) })) },
     } : {
       id, name, price: Number(price), cost, qty, ...(directions ? { directions } : {}), ...(controlled ? { controlled: true } : {}),
+      ...(clearance ? { clearance: { pct: clearance.pct, by: clearance.by } } : {}),
       ...(pack ? { pack: { name: pack.name, size: pack.size, count: qty / pack.size, price: Number(price) * pack.size } } : {}),
       alloc: take(id, qty, { allowExpired }, preferBatch),
     }) })).map((i: any) => (i.kit ? i : { ...i, cost: allocCost(i.alloc, (bid) => batchCostById.get(bid), i.cost) })); // each batch at its own delivery's cost
@@ -841,6 +873,8 @@ export default function POS({ mode = 'retail' }) {
       if (sale.creditOver) audit(d, user, 'Credit limit exceeded', `${sale.number}: ${sale.customerName} owed ${fmt(sale.creditOver.owed)}, + ${fmt(sale.creditOver.adds)} on credit, limit ${fmt(sale.creditOver.limit)}${sale.creditOver.reason ? ' · ' + sale.creditOver.reason : ''}`, branchId);
       // 1.6 an expired-stock sale is recorded in the audit log, with the pharmacist's reason per medicine
       if (expiredLines.length) audit(d, user, 'Expired stock sold', `${sale.number}: ${expiredLines.map((l: any) => `${l.name} (${l.expiredReason || 'no reason given'})`).join('; ')}`, branchId);
+      const offers = cart.filter((l: any) => l.clearance);
+      if (offers.length) audit(d, user, 'Short-expiry offer given', `${sale.number}: ${offers.map((l: any) => `${l.name} ${l.clearance.pct}% off (${fmt(l.clearance.was)} → ${fmt(l.price)} each, by ${l.clearance.by})`).join('; ')}`, branchId);
       if (safetyAck) audit(d, user, 'Clinical warning overridden', `${sale.number}: ${safetyAck.findings.join('; ')} · ${safetyAck.reason}`, branchId);
     });
     } catch (e: any) {
@@ -942,35 +976,61 @@ export default function POS({ mode = 'retail' }) {
 
   // Mobile Money: ask the customer's phone to approve the payment, then poll until approved/declined
   const pollRef = useRef(0);
+  const settledRef = useRef(''); // the request already turned into a sale: the waiting loop and "Verify" may both see it
+  /** What the network says about a request: true when that is final (paid and saved, or refused) */
+  const settleMomo = async (s: any, { provider, phone, ref }: any) => {
+    if (s.status === 'SUCCESSFUL') {
+      if (settledRef.current === ref) return true;
+      settledRef.current = ref;
+      pollRef.current++; // the waiting loop has nothing left to do
+      setMomo((m: any) => ({ ...m, stage: 'paid' }));
+      toast('Mobile Money payment received');
+      const paid = { provider, phone, ref, txid: s.txid || '', confirmed: true }; // confirmed by the network
+      if (s.saleId) { setMomo((m: any) => ({ ...m, stage: 'enter', ref: '', sent: null, error: `This payment is already recorded as sale ${s.saleNumber || s.saleId} on another till.` })); return true; }
+      // the customer has paid: if the sale could not be saved, keep the payment and offer to save it again,
+      // never a second charge to the phone (the same sale id, so the payment links to one sale)
+      const saleId = uid();
+      const saved = await finalize({ id: saleId, momo: paid });
+      if (!saved) setMomo((m: any) => ({ ...m, stage: 'unsaved', paid, saleId }));
+      else linkPayment({ provider, ref, saleId, saleNumber: saved.number });
+      return true;
+    }
+    if (s.status === 'FAILED') {
+      pollRef.current++;
+      setMomo((m: any) => ({ ...m, stage: 'enter', ref: '', sent: null, error: 'The customer declined or the payment failed' + (s.reason ? `: ${s.reason}` : '') }));
+      return true;
+    }
+    return false;
+  };
+  /** One tap: ask the network again now, while waiting or after the wait ran out (the customer approved late) */
+  const verifyMomo = async () => {
+    const { ref, sent } = momo;
+    if (!ref || !sent) return;
+    setMomo((m: any) => ({ ...m, checking: true }));
+    try {
+      const { payment } = await payVerify(syncCfg, sent.provider, ref);
+      if (payment.status === 'SUCCESSFUL' && Math.round(sent.amount) !== Math.round(due)) return setMomo((m: any) => ({ ...m, stage: 'enter', error: `${fmt(sent.amount)} was received, but this sale is now ${fmt(due)}. Close this and use the received payments list to record it.` }));
+      if (!(await settleMomo(payment, { ...sent, ref }))) setMomo((m: any) => m && ({ ...m, checked: `Not approved yet (checked ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}).` }));
+    } catch (e: any) {
+      setMomo((m: any) => m && ({ ...m, checked: `Could not check: ${e.message}` }));
+    } finally { setMomo((m: any) => m && ({ ...m, checking: false })); }
+  };
   const sendMomo = async () => {
     const phone = normalizePhone(momo.phone);
     if (phone.length < 12) return toast('Enter the customer’s mobile money number', 'warn');
-    setMomo((m: any) => ({ ...m, stage: 'waiting', error: '' }));
+    setMomo((m: any) => ({ ...m, stage: 'waiting', error: '', ref: '', sent: null, checked: '' }));
     const run = ++pollRef.current;
     try {
       const reference = 'PP' + Date.now().toString(36).toUpperCase();
       // the basket goes with the request: if this till closes after the customer approves, the cloud still has the
       // payment and any till of the pharmacy can record this sale from it (worker/payments.ts)
       const { ref } = await payRequest(syncCfg, { provider: momo.network, phone, amount: due, reference, note: `${db.settings.name} payment`, basket: { ...snapshot(), branchId, mode }, deviceId: syncCfg.deviceId });
-      setMomo((m: any) => ({ ...m, ref }));
+      setMomo((m: any) => ({ ...m, ref, sent: { provider: momo.network, phone, amount: due } }));
       for (let i = 0; i < 45 && run === pollRef.current; i++) {
         await new Promise((r) => setTimeout(r, 4000));
         if (run !== pollRef.current) return;
         const s = await payStatus(syncCfg, momo.network, ref).catch(() => ({ status: 'PENDING' }));
-        if (s.status === 'SUCCESSFUL') {
-          setMomo((m: any) => ({ ...m, stage: 'paid' }));
-          toast('Mobile Money payment received');
-          const paid = { provider: momo.network, phone, ref, txid: s.txid || '', confirmed: true }; // confirmed by the network
-          if (s.saleId) return setMomo((m: any) => ({ ...m, stage: 'enter', error: `This payment is already recorded as sale ${s.saleNumber || s.saleId} on another till.` }));
-          // the customer has paid: if the sale could not be saved, keep the payment and offer to save it again,
-          // never a second charge to the phone (the same sale id, so the payment links to one sale)
-          const saleId = uid();
-          const saved = await finalize({ id: saleId, momo: paid });
-          if (!saved) setMomo((m: any) => ({ ...m, stage: 'unsaved', paid, saleId }));
-          else linkPayment({ provider: paid.provider, ref, saleId, saleNumber: saved.number });
-          return;
-        }
-        if (s.status === 'FAILED') return setMomo((m: any) => ({ ...m, stage: 'enter', error: 'The customer declined or the payment failed' + (s.reason ? `: ${s.reason}` : '') }));
+        if (await settleMomo(s, { provider: momo.network, phone, ref })) return;
       }
       if (run === pollRef.current) setMomo((m: any) => ({ ...m, stage: 'enter', error: 'No answer from the customer’s phone. Try again or record the payment manually.' }));
     } catch (e: any) {
@@ -1116,6 +1176,7 @@ export default function POS({ mode = 'retail' }) {
             )}
           </div>
           <CameraButton className="btn ghost big cam-btn" onClick={() => setCam(true)} />
+          {aiHere && <button type="button" className="btn ghost big rx-scan-btn" title="Scan a prescription: its medicines go on the sale for you to check" aria-label="Scan Rx" onClick={() => setRxScan(true)}><ScanText size={18} /><span className="tool-label">Scan Rx</span></button>}
         </div>
         <div className="chips-row" role="toolbar" aria-label="Filter medicines">
           {[['instock', 'In stock'], ['', 'All'], ['fav', `Favourites${favs.size ? ` · ${favs.size}` : ''}`]].map(([k, label]) => (
@@ -1244,6 +1305,7 @@ export default function POS({ mode = 'retail' }) {
         )}
         {customer?.allergies && <div className="error" role="alert"><AlertTriangle size={14} /> Allergies: {customer.allergies}</div>}
         <ClinicalSafetyPill cart={cart} products={products} customer={customer} />
+        {aiHere && cart.length > 1 && <Suspense fallback={null}><InteractionBadge cart={cart} products={products} syncCfg={syncCfg} /></Suspense>}
         <div className="cart-lines">
           {cart.map((l: any) => (
             <div key={l.id}
@@ -1259,6 +1321,8 @@ export default function POS({ mode = 'retail' }) {
                 {/* safety in words, not colour alone */}
                 {isCd(l) ? <span className="badge safety-cd" title="Controlled drug: recorded in the register">CD · register</span> : isRx(l) && <span className="badge safety-rx" title="Prescription only">Rx only</span>}
                 {l.allowExpired && <span className="badge safety-expired" title={`Expired stock, reason: ${l.expiredReason || '—'}`}><AlertTriangle size={11} aria-hidden="true" /> Expired stock · reason recorded</span>}
+                {!l.kit && <SplitBadge takes={lineSplit.get(l.id)} name={l.name} />}
+                {!l.kit && <ClearanceBadge line={l} offer={clearanceFor(clearRule, lineSplit.get(l.id) || [])} onGive={giveOffer} onRemove={endOffer} />}
                 {Number(l.price) < (l.cost || 0) && <small className="text-danger below-cost"> below cost{can('reports') ? ` (${fmt(l.cost)})` : ''}</small>}
                 <small className="muted">
                   {packsOf(l.id).length > 0 && packsOf(l.id).length <= 3 ? (
@@ -1399,7 +1463,9 @@ export default function POS({ mode = 'retail' }) {
           ))}
         </Modal>
       )}
-      {momo && <MomoPay momo={momo} setMomo={setMomo} due={due} fmt={fmt} payCfg={payCfg} syncCfg={syncCfg} pollRef={pollRef} sendMomo={sendMomo} finalize={finalize} linkPayment={linkPayment} />}
+      {rxScan && <Suspense fallback={null}><RxScanner mode="prescription" onClose={() => setRxScan(false)} onConfirm={(r: any) => stageLines(r.items.map((i: any) => ({ productId: i.productId, name: i.name, qty: i.qty, unit: i.unit, directions: i.directions })), { patient: r.patient, prescriber: r.prescriber })} /></Suspense>}
+      {clearAsk && <ClearanceApproval line={clearAsk.line} offer={clearAsk.offer} onApproved={applyOffer} onClose={() => setClearAsk(null)} />}
+      {momo && <MomoPay momo={momo} setMomo={setMomo} due={due} fmt={fmt} payCfg={payCfg} syncCfg={syncCfg} pollRef={pollRef} sendMomo={sendMomo} verifyMomo={verifyMomo} finalize={finalize} linkPayment={linkPayment} />}
 
       {newClient && (
         <Modal title={<><UserPlus size={18} /> New client</>} onClose={() => setNewClient(null)} size="sm">

@@ -129,7 +129,7 @@ export async function billingRoutes(env: any, req: any, path: string, body: any,
 
 /** The networks' callbacks. What they say is not believed: they only make the cloud ask the network. */
 export async function billingCallback(env: any, provider: string, url: URL, body: any, deps: any) {
-  let inv = null;
+  let inv: any;
   if (provider === 'mtn') {
     const id = url.searchParams.get('id') || '';
     if (!id || !(await deps.verify('billing:' + id, url.searchParams.get('s') || ''))) return deps.json({ error: 'Not a callback from this cloud' }, 403);

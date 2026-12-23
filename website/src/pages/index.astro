@@ -5,6 +5,7 @@ import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import WhatsAppIcon from '../components/WhatsAppIcon.astro';
 import HeroDevices from '../components/HeroDevices';
+import TrialForm from '../components/TrialForm';
 import WorkflowTabs from '../components/WorkflowTabs';
 import { PHONE, TEL, WHATSAPP, PRICE_FROM, PRICE_INCLUDES, CATALOG, LINKS, CLIPS } from '../data/site';
 
@@ -66,7 +67,8 @@ const steps = [
             Sell, manage stock by batch and catch expiries before they cost you. The Windows and Android apps keep selling when the internet drops.
           </p>
           <div class="mt-9 flex flex-col gap-3 sm:flex-row">
-            <a href={LINKS.demo} class="btn btn-primary">Book a free demo <Icon name="arrow" size={18} /></a>
+            <a href="#trial" class="btn btn-primary">Start 14-day free trial <Icon name="arrow" size={18} /></a>
+            <a href={LINKS.demo} class="btn btn-ghost">Book a free demo</a>
             <a href={WHATSAPP} target="_blank" rel="noopener" class="btn btn-wa"><WhatsAppIcon />Chat on WhatsApp</a>
           </div>
           <p class="mt-6 text-[15px] text-haze">From <b class="font-semibold text-snow">{PRICE_FROM}</b> a year · setup and training included</p>
@@ -181,6 +183,18 @@ const steps = [
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Free trial -->
+    <section id="trial" class="scroll-mt-20 border-t border-white/5">
+      <div class="wrap grid items-start gap-12 py-20 md:py-28 lg:grid-cols-2">
+        <div>
+          <p class="eyebrow">Free for 14 days</p>
+          <h2 class="mt-4 text-[clamp(2rem,4.4vw,3.2rem)] font-bold leading-[1.08] tracking-[-0.03em]">Try RxPOS with your own pharmacy.</h2>
+          <p class="mt-5 text-lg leading-relaxed text-mist">Your own workspace opens at once. No card and no payment. When the trial ends you choose a plan, and what you entered stays yours.</p>
+        </div>
+        <div class="card-line rounded-3xl p-7 md:p-9"><TrialForm client:visible signIn={LINKS.signIn} /></div>
       </div>
     </section>
   </main>

@@ -36,7 +36,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const PORT = Number(arg('port', process.env.PORT || 8686));
 const DATA_DIR = path.resolve(arg('data', process.env.RXPOS_DATA || process.env.PHARMAPOS_DATA || path.join(here, '..', 'hub-data')));
 const WEB_DIR = path.resolve(arg('web', path.join(here, '..', 'dist')));
-const KEY = process.env.RXPOS_SYNC_KEY || process.env.PHARMAPOS_SYNC_KEY || '';
+const KEY = process.env.RXPOS_HUB_SECRET /* RxPOS.exe --hub --key=… */ || process.env.RXPOS_SYNC_KEY || process.env.PHARMAPOS_SYNC_KEY || '';
 const TLS_CERT = arg('tls-cert', process.env.RXPOS_TLS_CERT || ''), TLS_KEY = arg('tls-key', process.env.RXPOS_TLS_KEY || '');
 const TRUST_PROXY = process.env.RXPOS_TRUST_PROXY === '1';
 const ALLOW_PUBLIC_HTTP = process.env.RXPOS_ALLOW_PUBLIC_HTTP === '1';

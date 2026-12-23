@@ -8,6 +8,8 @@
 // with "Edit closed shifts" (src/access.ts; managers and pharmacists by default): the cloud refuses anyone else
 // (worker/policy.ts), and each edit keeps what was there before, who changed it, when and why.
 
+import { momoCashup, momoRows } from './cashup.ts';
+
 export const NOTES = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
 
 /** Cash counted from the note counts (and the coins total) */
@@ -34,7 +36,7 @@ export function shiftReportRows(shift: any, fmt: (n: any) => string, showMoney: 
     rows.push([`Sales`, String(s.count ?? 0)]);
     rows.push(['Opening float', fmt(shift.float || 0)]);
     rows.push(shift.rebuilt ? ['Cash count', 'none (rebuilt from sales)'] : ['Counted cash', fmt(shift.counted || 0), true]);
-    return rows;
+    return [...rows, ...momoRows(shift.momo, fmt, false)];
   }
   rows.push([`Sales (${s.count ?? 0})`, fmt(s.total || 0)]);
   for (const [k, v] of Object.entries(s.byMethod || {})) rows.push([`  ${k}`, fmt(v)]);
@@ -50,6 +52,7 @@ export function shiftReportRows(shift: any, fmt: (n: any) => string, showMoney: 
     rows.push(['Counted cash', fmt(shift.counted || 0)]);
     rows.push([shift.variance === 0 ? 'BALANCED' : shift.variance > 0 ? 'OVER' : 'SHORT', fmt(Math.abs(shift.variance || 0)), true]);
   }
+  rows.push(...momoRows(shift.momo, fmt, true));
   return rows;
 }
 
@@ -61,10 +64,11 @@ export const editLines = (shift: any, fmt: (n: any) => string, showMoney: boolea
  * A closed shift after an edit of its cash count and note. Expected cash and the sales stay as saved at the close;
  * what was counted and the difference follow the new count. What it was before goes into `edits`.
  */
-export function editedShift(shift: any, { counts, note, reason }: any, by: string, at: string) {
+export function editedShift(shift: any, { counts, note, reason, momo }: any, by: string, at: string) {
   if (!shift?.closedAt) throw new Error('Only a closed shift can be edited');
   if (!String(reason || '').trim()) throw new Error('Say why the shift is changed');
   const counted = countedOf(counts);
-  const was = { at, by, reason: String(reason).trim().slice(0, 200), counted: shift.counted, counts: shift.counts, note: shift.note };
-  return { ...shift, counts, counted, variance: counted - (shift.expected || 0), note: String(note ?? '').trim().slice(0, 300), edits: [...(shift.edits || []), was] };
+  const was = { at, by, reason: String(reason).trim().slice(0, 200), counted: shift.counted, counts: shift.counts, note: shift.note, ...(shift.momo ? { momo: shift.momo } : {}) };
+  const again = shift.momo ? { momo: momoCashup({ mtn: shift.momo.mtn?.expected, airtel: shift.momo.airtel?.expected, unknown: shift.momo.unknown }, momo || { mtn: shift.momo.mtn?.counted, airtel: shift.momo.airtel?.counted }) } : {};
+  return { ...shift, ...again, counts, counted, variance: counted - (shift.expected || 0), note: String(note ?? '').trim().slice(0, 300), edits: [...(shift.edits || []), was] };
 }

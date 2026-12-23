@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useMemo, cloneElement } from 'react';
+import { confidenceOf } from '../ai/client.ts';
+import { lazy, Suspense, useState, useRef, useEffect, useMemo, cloneElement } from 'react';
 import { searchProducts } from '../search.ts';
 import { showDate, friendlyWord } from '../showdate.ts';
 import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.ts';
@@ -15,6 +16,7 @@ import { useStore, useSyncState, uid, today, now, put, del, move, addBatch, audi
 import { CASH } from '../finance.ts';
 import { round } from '../money.ts';
 import { Modal, PdfButton, Empty, PageTip, useSort, SubViews, WhoChanged, ExportMenu } from '../ui.tsx';
+import { VirtualRows } from '../virtualrows.tsx';
 import { useLoadMore, useColumns, ColTh, useWide } from '../tablekit.tsx';
 import { DateRange } from '../forms.tsx';
 import { useListControls } from '../listcontrols.tsx';
@@ -24,7 +26,7 @@ import { invoicePages, readInvoice, rankProducts, learnedNames, matchSupplier, n
 import { uploadAttachment } from '../attach.tsx';
 import { safeFileUrl } from '../safeurl.ts';
 import { CameraButton, CameraScanner } from '../camscan.tsx';
-import AiVisionScanner from '../components/AiVisionScanner.tsx';
+
 import { deliveryDraft, draftsFor, isOld, toCheck, checkText, needsCheck } from '../drafts.ts';
 import DraftsList, { useDraftCount } from './Drafts.tsx';
 import { Link, useNavigate } from 'react-router-dom';
@@ -33,6 +35,8 @@ import { deliveryReview, packCostSlips, guessPackSize, farFrom, costUp } from '.
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
+
+const AiVisionScanner = lazy(() => import('../components/AiVisionScanner.tsx')); // loaded when it is opened
 
 const NEW = '__new__'; // a line for a medicine that is not in the list yet
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Creams', 'Ointments', 'Drops', 'Sachets', 'Devices', 'Surgicals', 'Others'];
@@ -116,7 +120,7 @@ export function AddStock() {
       const p = ranked[0]?.sure ? ranked[0].p : null;
       const suggest = ranked.filter((x) => x.p.id !== p?.id).slice(0, 3).map((x) => ({ id: x.p.id, why: x.why }));
       const qty = it.qty || 1;
-      const read = { name: it.name, unclear: !!it.unclear, matched: !!p, ...(p ? { matchWhy: ranked[0].why } : {}), ...(suggest.length ? { suggest } : {}), ...(it.check?.length ? { check: it.check } : {}), ...(it.alt ? { alt: it.alt } : {}), ...(it.why ? { why: it.why } : {}), ...(it.note ? { note: it.note } : {}), ...(it.page ? { page: it.page } : {}) };
+      const read = { name: it.name, unclear: !!it.unclear, matched: !!p, ...(p ? { matchWhy: ranked[0].why } : {}), ...(suggest.length ? { suggest } : {}), ...(it.check?.length ? { check: it.check } : {}), ...(it.alt ? { alt: it.alt } : {}), ...(it.why ? { why: it.why } : {}), ...(it.note ? { note: it.note } : {}), ...(it.page ? { page: it.page } : {}), ...(it.confidence != null ? { confidence: it.confidence } : {}) };
       // G1: where the line was on the invoice, when the reading gave it (page and x, y, w, h as fractions of the page)
       const box = it.box && [it.box.x, it.box.y, it.box.w, it.box.h].every((v) => Number.isFinite(v) && v >= 0 && v <= 1) ? { page: Number(it.box.page) || 0, x: it.box.x, y: it.box.y, w: it.box.w, h: it.box.h } : undefined;
       const base = withLast({ qty, batch: it.batch || '', expiry: normDate(it.expiry), read, ...(box ? { box } : {}) }, p?.id);
@@ -165,7 +169,7 @@ export function AddStock() {
     const items = lines.map((l: any) => {
       const p = products.find((x: any) => x.id === l.productId);
       const qty = Math.max(1, (Number(l.boxes) || 1) * (Number(l.unitsPerBox) || 1));
-      return { name: p ? p.name : l.name, batch: l.batch, expiry: l.expiry, qty, unitCost: Number(l.unitCostUGX) || 0, lineTotal: qty * (Number(l.unitCostUGX) || 0), unclear: !p };
+      return { name: p ? p.name : l.name, batch: l.batch, expiry: l.expiry, qty, unitCost: Number(l.unitCostUGX) || 0, lineTotal: qty * (Number(l.unitCostUGX) || 0), unclear: !p, ...(l.confidence != null ? { confidence: l.confidence } : {}) };
     });
     applyScan({ supplier: '', invoiceNo: '', date: '', total: 0, linesTotal: items.reduce((a: any, x: any) => a + x.lineTotal, 0), totalMatches: true, readings: 1, items }, [], []);
   };
@@ -580,7 +584,7 @@ export function AddStock() {
           </form>
         </Modal>
       )}
-      {aiScan && <AiVisionScanner mode="invoice" onClose={() => setAiScan(false)} onConfirm={applyVision} />}
+      {aiScan && <Suspense fallback={null}><AiVisionScanner mode="invoice" onClose={() => setAiScan(false)} onConfirm={applyVision} /></Suspense>}
       {scanOpen && <InvoiceScanner cfg={syncCfg} onClose={() => setScanOpen(false)} onRead={applyScan} onDrafts={saveScanDrafts} />}
       {/* 1 (2026-11-20): start with the supplier's invoice; typing the lines is the other way */}
       {scanFirst && (
@@ -676,7 +680,7 @@ export function AddStock() {
             <thead><tr><th className="line-no">#</th>{cols.map((c) => (
               <ColTh key={c} cols={colsK} id={c} className={`col-${c}`} style={{ '--col': COL_HUES[c] }}>{COL_LABEL[c]}</ColTh>))}<th /></tr></thead>
             <tbody>
-              {form.lines.map((l: any, lineIndex: any) => {
+              <VirtualRows rows={form.lines} estimate={72} active={focusLine ? form.lines.findIndex((x: any) => x.key === focusLine) : -1} render={(l: any, lineIndex: any) => {
                 const p = l.productId && l.productId !== NEW ? products.find((x: any) => x.id === l.productId) : null;
                 const cost = baseCost(l), price = Number(l.price) || 0;
                 const packs = (p?.packs || []).filter((k: any) => k.name && Number(k.size) > 1);
@@ -697,7 +701,7 @@ export function AddStock() {
                           {p && can('medicines.manage') && <button type="button" className="icon-btn" title="Edit this medicine's name in the medicine list" aria-label="Rename medicine" onClick={() => setRenaming({ product: p, name: p.name })}><Pencil size={14} /></button>}
                         </div>
                       )}
-                      {l.read && <small className={'scan-read' + (!l.productId || l.read.unclear ? ' text-warn' : ' muted')}>{!l.productId || l.read.unclear ? <AlertTriangle size={11} /> : <CheckCircle2 size={11} />} Invoice{l.read.page > 1 ? ` p.${l.read.page}` : ''}: {l.read.name}{checkText(l.read) ? ` · check ${checkText(l.read)}` : ''}{l.read.note ? ` · ${l.read.note}` : ''}</small>}
+                      {l.read && <small className={'scan-read' + (!l.productId || l.read.unclear ? ' text-warn' : ' muted')}>{!l.productId || l.read.unclear ? <AlertTriangle size={11} /> : <CheckCircle2 size={11} />} Invoice{l.read.page > 1 ? ` p.${l.read.page}` : ''}: {l.read.name}{checkText(l.read) ? ` · check ${checkText(l.read)}` : ''}{l.read.note ? ` · ${l.read.note}` : ''}{(() => { const c = confidenceOf(l.read.confidence); return c && <> <span className={'badge ' + c[0]} data-testid="confidence">{c[1]}</span></>; })()}</small>}
                       {l.read && l.productId !== NEW && (() => {
                         const opts = (l.read.suggest || []).filter((x: any) => x.id !== l.productId).map((x: any) => ({ ...x, p: products.find((y: any) => y.id === x.id) })).filter((x: any) => x.p);
                         return opts.length > 0 && (!l.productId || l.read.unclear) ? (
@@ -783,7 +787,7 @@ export function AddStock() {
                     <td key="x" className="line-x"><button type="button" className="icon-btn" title="Remove line" aria-label="Remove line" onClick={() => setForm((f: any) => ({ ...f, lines: f.lines.length > 1 ? f.lines.filter((x: any) => x.key !== l.key) : [blankLine()] }))}><X size={15} /></button></td>
                   </tr>
                 );
-              })}
+              }} />
             </tbody>
           </table>
         </div>
@@ -874,7 +878,7 @@ export default function Purchases() {
           <thead><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
             invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th /></tr></thead>
           <tbody>
-            {page.rows.map((p: any, i: any) => { const c: Record<string, any> = {
+            <VirtualRows rows={page.rows} active={lc.active} render={(p: any, i: any) => { const c: Record<string, any> = {
               date: <td key="date" title={showDate(p.date)}>{friendlyWord(p.date) || showDate(p.date)}</td>, number: <td key="number">{p.number}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
               notes: <td key="notes" className="muted notes-cell" title={p.notes || undefined}>{p.notes || '—'}</td>,
               total: <td key="total" className="num"><strong>{fmt(p.total)}</strong></td>, unpaid: <td key="unpaid" className="num">{p.total - (p.paid ?? p.total) > 0 ? <span className="text-warn">{fmt(p.total - p.paid)}</span> : '—'}</td>,
@@ -883,7 +887,7 @@ export default function Purchases() {
                 {colsK.shown.map((id) => c[id])}
                 <td className="actions"><div className="row-acts"><button className="btn sm ghost" onClick={() => setView(p)}>View</button>{can('purchases.edit') && !p.imported && <button className="btn sm ghost act-edit" onClick={() => setEditing(p)}><Pencil size={14} />Edit</button>}</div></td>
               </tr>
-            ); })}
+            ); }} />
             {!rows.length && (db.purchases.length ? <Empty colSpan={colsK.shown.length + 1}>No deliveries match. Try another supplier, invoice number or dates.</Empty> : <Empty colSpan={colsK.shown.length + 1} action={{ label: 'Add stock', to: '/add-stock' }}>No deliveries yet. Each delivery you receive in Add Stock is kept here with its invoice, to view, correct or pay.</Empty>)}
           </tbody>
           {rows.length > 0 && <tfoot><tr className="total-row">{colsK.shown.map((id, k) => (id === 'total' ? <td key={id} className="num">{fmt(rows.reduce((a: any, p: any) => a + (p.total || 0), 0))}</td>

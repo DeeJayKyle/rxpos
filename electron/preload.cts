@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('rxposShell', {
   fullscreen: (on?: boolean) => ipcRenderer.invoke('rxpos:fullscreen', on),
   onFullscreen: (fn: (on: boolean) => void) => ipcRenderer.on('rxpos:fullscreen', (_e, on) => fn(on)),
   placeTest: (st: unknown) => ipcRenderer.invoke('rxpos:place-test', st),
-  printers: () => ipcRenderer.invoke('rxpos:printers'),
+  printers: (kind?: string) => ipcRenderer.invoke('rxpos:printers', kind),
   printRaw: (job: unknown) => ipcRenderer.invoke('rxpos:print-raw', job),
   onUpdateReady: (fn: (info: unknown) => void) => ipcRenderer.on('rxpos:update-ready', (_e, info) => fn(info)),
   // the key that encrypts the pharmacy on this PC, kept with Windows' protection (src/vault.ts)

@@ -133,6 +133,12 @@ const cellText = (el: any) => (el.innerText || el.textContent || '').replace(/\s
 export async function pagePdf(root: any, { title, subtitle = '', db, file, landscape, data, branchName = '' }: Record<string, any> = {}) {
   // data: [{ heading, head: [...], body: [[...]], numeric: [colIndex] }] instead of reading tables from the screen
   if (!root && !data) throw new Error('Nothing to export yet');
+  // long tables draw only the rows on the screen (src/virtualrows.tsx): have them all there while they are read
+  if (root && !data && !root.dataset?.allRows) {
+    const every = (on: boolean) => { window.dispatchEvent(new CustomEvent('rxpos-all-rows', { detail: on })); if (root.dataset) { if (on) root.dataset.allRows = '1'; else delete root.dataset.allRows; } };
+    every(true);
+    try { return await pagePdf(root, { title, subtitle, db, file, landscape, branchName }); } finally { every(false); }
+  }
   const { jsPDF, autoTable } = await load();
   const tables = data || !root ? [] : [...root.querySelectorAll('table')].filter((t) => !t.closest('.no-pdf') && t.offsetParent !== null);
   const wide = landscape ?? (data ? data.some((d: any) => d.head.length > 7) : tables.some((t) => (t.rows[0]?.cells.length || 0) > 7));

@@ -28,6 +28,9 @@ Keep every login in a password manager (e.g. Bitwarden, free and open source): G
 | Backup passphrase | Opening the nightly backups | `Documents/RxPOS-Data/RxPOS-BACKUP-PASSPHRASE.txt`, GitHub secret `BACKUP_PASSPHRASE` |
 | `TOKEN_SECRET` | Signing every sign-in pass (at least 32 random characters; required since 1.7). Changing it signs every device out once | Worker secret only (Cloudflare → pharmapos → Settings → Variables and Secrets). Check: `https://api.rxposug.com/api/health` shows `"signing": true` and `"tokenSecret": "dedicated"` (`"sync-key"` means TOKEN_SECRET is missing and the main pharmacy's sync key signs every pass: set TOKEN_SECRET) |
 | `ANTHROPIC_API_KEY` (optional) | High-accuracy reading of invoices and prescriptions (printed, scanned and handwritten) by Claude (`worker/claude-reader.ts`). Without it the open models on Workers AI read as before. Set it with `npx wrangler secret put ANTHROPIC_API_KEY` (a key from console.anthropic.com; it is billed per page read). The owner console → pharmacy → Features → "High-accuracy reading (Claude)" switches it off for one pharmacy; pages read this way are sent to Anthropic | Worker secret only |
+| `GEMINI_API_KEY` (optional; hub: `RXPOS_GEMINI_API_KEY`) | Gemini for "Scan Invoice", "Scan Rx", the `?` search and "Check interactions" (`worker/gemini.ts`, section 10c). Set it with `npx wrangler secret put GEMINI_API_KEY`. Without it the older readers are used. **Read Google's terms first** (section 10c) | Worker secret only: `security-check.yml` fails when its name is anywhere in the app |
+| `BILLING_MTN_SUBSCRIPTION_KEY`, `BILLING_MTN_API_USER`, `BILLING_MTN_API_KEY`, `BILLING_MTN_ENV`, `BILLING_AIRTEL_CLIENT_ID`, `BILLING_AIRTEL_CLIENT_SECRET`, `BILLING_AIRTEL_ENV` | The RxPOS owner's **own** merchant accounts, which pharmacies pay for their plan (section 9d). Not a pharmacy's keys | Worker secrets |
+| `TRIALS`, `TRIAL_PLAN_PRICE`, `TRIAL_PLAN_PERIOD` (optional settings, not secret) | `TRIALS=off` closes the website's free-trial form; the price (UGX) and `year`, `quarter` or `month` a trial renews at. Without a price a trial can't pay by itself | Worker variables |
 | `FILES_QUOTA_MB`, `AI_PER_HOUR` (optional settings, not secret) | Shared-file storage per pharmacy (default 2048 MB) and AI calls per pharmacy per hour (default 400), both added in the November 2026 audit | Worker variables |
 | `PBKDF2_ITER` (optional setting, not secret) | Password hashing rounds for new and upgraded passwords (default and minimum 100000). A correct sign-in re-hashes a weaker password to this. Raise it in steps (e.g. 200000, then 600000) and watch Cloudflare → pharmapos → Logs for "PBKDF2 at … rounds was refused" or CPU-limit errors: a refused value falls back to 100000 instead of locking anyone out, but costs CPU on each sign-in until lowered. On the free Workers plan, keep 100000 | Worker variable (Cloudflare → pharmapos → Settings → Variables and Secrets) |
 | `TURSO_URL`, `TURSO_AUTH_TOKEN` | The Worker reaching the database | Worker secrets only (make a new token at app.turso.tech if needed) |
@@ -122,6 +125,12 @@ git tag -f v1.0.0 && git push origin v1.0.0
 GitHub Actions then builds and attaches `RxPOS-Setup.exe`, `RxPOS-Portable-1.0.0.exe`, `RxPOS-Android.apk`,
 `RxPOS-GooglePlay.aab` and `RxPOS-Hub.zip` (about 10 minutes: GitHub → Actions). Install them on the pharmacy devices.
 For a real new version instead, change `"version"` in `package.json` and tag `v1.8.0` (the next number after the last release).
+
+**The installer number (`shell`).** A change to the Windows program itself (`electron/`) or the Android project that the
+app's pages depend on needs a new installer or APK. Raise `WINDOWS_SHELL` in `scripts/release-files.mjs` and
+`src/update.ts` with `SHELL` in `electron/updater.cts` (or both `ANDROID_SHELL`s) by 1; `unit-escpos` checks they agree.
+Devices with an older installer then stop updating by themselves and say a new installer is needed. Windows is **2**
+since 23 December 2026 (receipt printers on a COM port): **install `RxPOS-Setup.exe` once on every PC after that release**.
 
 ## 6b. Signing the Windows app
 
@@ -278,6 +287,19 @@ Setup, once per merchant account:
   authentication (hash) can stay off: the cloud asks Airtel itself before trusting a callback.
 - Nothing else: the table is created by itself on the first request after a deploy.
 
+## 9d. Free trials and plan renewals (worker/trial.ts, worker/billing.ts)
+
+* **Free trial** (website → "Start 14-day free trial"): the pharmacy gets a 6-digit code by email (Brevo), chooses a
+  password, and a new empty pharmacy opens with its first branch and administrator. One trial per email and phone;
+  hourly limits. It never touches another pharmacy. The end of a trial only reminds; nothing locks.
+* **Renewal** (app → Settings → Online sync → Plan and renewals; needs *Manage settings*): the phone is asked to pay the
+  plan's price. When MTN or Airtel itself confirms, the invoice (`subscription_invoices`) and the paid-until date
+  change together, once, and the owner gets an email. The 5-minute job finishes what a closed app left.
+* To switch renewals on: the `BILLING_*` secrets above, a price for each plan (owner console → pharmacy → Plan), and
+  for Airtel the Callback URL `https://api.rxposug.com/api/billing/callback/airtel` in that merchant app. MTN's address
+  is sent with each request when `PAY_CALLBACK_BASE` is set. If RxPOS's Airtel app is the same app as a pharmacy's, the
+  portal takes one address only: leave it, the 5-minute job settles the renewals.
+
 ## 10. Limits and health
 
 * Free plans: Cloudflare Workers 100,000 requests/day (a device on the live connection uses about 3,000/day; one with
@@ -302,6 +324,23 @@ Setup, once per merchant account:
 * Refresh by hand (`src/refresh.tsx`): **Android** pull down from the top of a page; **Windows** F5 / Ctrl+R or
   File → Refresh (sync in place), Ctrl+Shift+R reloads the app; **web** the browser's own refresh. The clock pill in
   the top bar also syncs when clicked.
+
+## 10c. Gemini (worker/gemini.ts, src/ai/)
+
+* **Terms, before switching it on:** the copies of Google's Gemini API terms we could read (archived and preview) don't
+  allow use in clinical practice or for medical advice, and let people at Google read what is sent on the unpaid tier.
+  Check the current terms, use a paid project for real pharmacies, and decide whether "Check interactions" may be on.
+* The key stays in the cloud (or the hub). Every request needs a sign-in; the day's limits are 40 page scans and 150
+  questions per pharmacy (`ai_usage_daily`, Uganda's day).
+* Models: `GEMINI_SCAN_MODEL`, `GEMINI_OMNIBAR_MODEL`, `GEMINI_DRUG_MODEL` change them without a release: if Google retires
+  one, its requests fail and the apps fall back until the variable names another.
+* Medicine answers are shared by all pharmacies in `ai_drug_cache` (names only, no patient). `GEMINI_GROUNDING=1` adds
+  Google Search with sources; Google's terms don't allow keeping those answers, so they are then never cached.
+* Fallbacks: another reader in the cloud, else the scan waits on the device (`src/ai/scans.ts`: 12 scans, 7 days; sealed in the
+  apps, memory only on the web) and is read when the internet or the allowance is back. The `?` search falls back to the
+  search on the device. A person checks everything read before it goes into stock or a sale.
+* A prescription is cropped to the medicines on the device first (`src/ai/CropBox.tsx`); the cloud refuses one that isn't
+  marked as cropped, and drops any patient name the AI returns.
 
 ## 11. Known quirks
 

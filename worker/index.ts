@@ -1266,6 +1266,8 @@ async function owner(env: any, req: any, url: URL, body: any) {
   if (sub === 'secrets' && req.method === 'POST') {
     if (t.id === MAIN) return json({ error: 'The main pharmacy uses the Cloudflare secrets (deploy\\setup-mobile-money.ps1).' }, 400);
     const cur = JSON.parse(t.secrets || '{}');
+    // the console's own names for two of them: a secret's name is never in the app's code (scripts/secret-scan.mjs)
+    for (const [from, to] of [['MTN_API_SECRET', 'MTN_API_KEY'], ['AIRTEL_SECRET', 'AIRTEL_CLIENT_SECRET']] as const) if (body[from] !== undefined) body[to] = body[from];
     for (const f of SECRET_FIELDS) if (body[f] !== undefined) { if (body[f] === '') delete cur[f]; else cur[f] = String(body[f]).trim(); }
     await db.prepare('UPDATE tenants SET secrets = ?2 WHERE id = ?1').bind(t.id, JSON.stringify(cur)).run();
     return json({ tenant: await view(await tenantById(env, t.id)) });

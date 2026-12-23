@@ -97,9 +97,22 @@ ok('the Windows app: the page reaches the printer only through the two printer c
   assert.ok(main.includes("require('./printer.cjs').register(ipcMain"));
 });
 
+const { createRequire } = await import('node:module');
+ok('a COM port printer: only a real port and a known speed reach Windows', () => {
+  const { serialJob: job } = createRequire(import.meta.url)('../electron/printer.cts');
+  assert.deepEqual(job({ port: 'com3', baud: 19200 }), { port: 'COM3', baud: 19200, flow: '' });
+  assert.equal(job({ port: 'COM12' }).baud, 9600);
+  for (const bad of [{}, { port: 'COM3; calc' }, { port: '\\\\.\\COM3' }, { port: 'COM3', baud: 1 }]) assert.throws(() => job(bad), /Choose/);
+});
+ok('the installer number is the same in the three places that compare it', () => {
+  const n = (f, re) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').match(re)[1];
+  assert.equal(n('scripts/release-files.mjs', /WINDOWS_SHELL = (\d+)/), n('src/update.ts', /WINDOWS_SHELL = (\d+)/));
+  assert.equal(n('src/update.ts', /WINDOWS_SHELL = (\d+)/), n('electron/updater.cts', /const SHELL = (\d+)/));
+  assert.equal(n('scripts/release-files.mjs', /ANDROID_SHELL = (\d+)/), n('src/update.ts', /ANDROID_SHELL = (\d+)/));
+});
+
 // a network printer: a local TCP server stands in for the printer on port 9100
 const net = await import('node:net');
-const { createRequire } = await import('node:module');
 const { sendNetwork } = createRequire(import.meta.url)('../electron/printer.cts');
 const got = [];
 const server = net.createServer((s) => s.on('data', (d) => got.push(...d)));

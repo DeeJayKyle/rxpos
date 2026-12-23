@@ -2,6 +2,8 @@
 // commands, medicines (the pharmacy's own and the 9,700+ catalog, merged on the device by store.jsx), customers and
 // receipts, from what is already on this device (IndexedDB). Online, three AI rows join them (POST /api/ai/copilot): do it at the till ("add 2
 // strips of paracetamol"), ask about the stock ("what expires before March?"), or diagnose this device ("sync stuck").
+// The search is on the device at every key; the AI is asked only with a "?" in front or Shift+Enter. When it can't
+// answer (offline, or its allowance for the day is used up), the search on the device stands, without an error.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Pill, User, ReceiptText, CornerDownLeft, Sparkles, Wand2, Stethoscope, LineChart, WifiOff, Loader2, History } from 'lucide-react';
@@ -13,7 +15,7 @@ const keepSearch = (q: any) => { const t = q.trim(); if (t.length < 2 || t.start
 // the actions offered first: what a pharmacy does most
 const SUGGESTED = ['New sale', 'Receive stock', 'Add a customer', 'Add an expense'];
 import { useStore, useSyncState } from '../store.tsx';
-import { aiCopilot } from '../cloud.ts';
+import { aiCopilot, aiOmni } from '../cloud.ts';
 import { searchProducts } from '../search.ts';
 import { stageForTill } from './aiStage.ts';
 import { ownerFacts } from './aiFacts.ts';
@@ -28,7 +30,8 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
   const [ai, setAi] = useState<any>(null); // { busy, kind, answer, reorder, error }
   const [online, setOnline] = useState(() => navigator.onLine);
   const inputRef = useRef<any>();
-  useEffect(() => { if (open) { setQ(''); setActive(0); setAi(null); setTimeout(() => inputRef.current?.focus(), 20); } }, [open]);
+  const asked = useRef(0); // an answer to an older question is dropped
+  useEffect(() => { asked.current++; if (open) { setQ(''); setActive(0); setAi(null); setTimeout(() => inputRef.current?.focus(), 20); } }, [open]);
   useEffect(() => {
     const on = () => setOnline(navigator.onLine);
     window.addEventListener('online', on); window.addEventListener('offline', on);
@@ -54,10 +57,31 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     } catch (e: any) { setAi({ kind, error: e.message || String(e) }); }
   };
 
+  /** "?…" or Shift+Enter: what is meant, from the cloud's AI; no answer: the same words searched on this device */
+  const askAi = async () => {
+    const text = q.replace(/^\s*\?\s*/, '').trim();
+    if (text.length < 2) return;
+    const local = () => { setAi(null); setQ(text); setActive(0); };
+    if (!online || !linked) return local();
+    setAi({ busy: true, kind: 'omni' });
+    const mine = ++asked.current;
+    let r: any;
+    try { r = await aiOmni(syncCfg, text); } catch { r = await aiCopilot(syncCfg, { mode: 'command', text }).catch(() => null); }
+    if (mine !== asked.current) return; // typed on, or closed, meanwhile
+    if (r?.action === 'ADD_ITEMS' && r.items?.length && can('pos.sell')) {
+      stageForTill(r.items.map((i: any) => (i.match?.id && products.some((p: any) => p.id === i.match.id && p.stock > 0) ? { ...i, productId: i.match.id } : i)));
+      navigate('/pos'); onClose(); return;
+    }
+    if (r?.action === 'NAVIGATE' && pages.some((p: any) => p.to === r.to)) { navigate(r.to); onClose(); return; }
+    if (r?.action === 'SEARCH' && r.query) { setAi(null); setQ(r.match?.name || r.query); setActive(0); return; }
+    if (r?.reply) { setAi({ kind: 'omni', answer: r.reply }); return; }
+    local();
+  };
   const results = useMemo(() => {
     // "/" first: commands only (Notion's slash menu), then the pages
     const slash = q.startsWith('/');
-    const s = (slash ? q.slice(1) : q).trim().toLowerCase();
+    const words = q.replace(/^\s*\?\s*/, ''); // "?" asks the AI (Enter); the search on this device goes on without it
+    const s = (slash ? q.slice(1) : words).trim().toLowerCase();
     const has = (...v: any[]) => v.join(' ').toLowerCase().includes(s);
     if (slash) return [
       ...commands.filter((c: any) => !s || has(c.label, c.words || '')).map((c: any) => ({ section: 'Commands', ...c })),
@@ -74,7 +98,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     const out = commands.filter((c: any) => (s ? has(c.label, c.words || '') : true)).slice(0, s ? 5 : 4).map((c: any) => ({ section: 'Commands', ...c }));
     out.push(...pages.filter((p: any) => !s || has(p.label)).slice(0, s ? 6 : 8).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })));
     if (s) {
-      searchProducts(products, q).slice(0, 6).forEach((p: any) =>
+      searchProducts(products, words).slice(0, 6).forEach((p: any) =>
         out.push({ section: 'Medicines', label: p.name, Icon: Pill, hint: `${p.stock} in stock · ${fmt(p.price)}`, dot: p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok', go: () => navigate('/stock-card', { state: { productId: p.id } }) }));
       db.customers.filter((c: any) => has(c.name, c.phone)).slice(0, 4).forEach((c: any) =>
         out.push({ section: 'Customers', label: c.name, Icon: User, hint: c.phone, go: () => navigate('/customers', { state: { q: c.name } }) }));
@@ -83,9 +107,9 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
       if (s.length >= 3) {
         if (!online || !linked) out.push({ section: 'AI', label: !linked ? 'AI needs this device linked to the cloud' : 'AI needs the internet: the results above are from this device', Icon: WifiOff, disabled: true, go: () => {} });
         else {
-          if (can('pos.sell')) out.push({ section: 'AI', label: `Do it: “${q.trim()}”`, Icon: Wand2, hint: 'till or page', keep: true, go: () => run('command', q.trim()) });
-          if (can('reports') || can('inventory.view')) out.push({ section: 'AI', label: `Ask: “${q.trim()}”`, Icon: LineChart, hint: 'expiry, dead stock, reorder', keep: true, go: () => run('ask', q.trim()) });
-          out.push({ section: 'AI', label: `Diagnose this device: “${q.trim()}”`, Icon: Stethoscope, hint: 'sync, storage, errors', keep: true, go: () => run('diagnose', q.trim()) });
+          if (can('pos.sell')) out.push({ section: 'AI', label: `Do it: “${words.trim()}”`, Icon: Wand2, hint: 'till or page', keep: true, go: () => run('command', words.trim()) });
+          if (can('reports') || can('inventory.view')) out.push({ section: 'AI', label: `Ask: “${words.trim()}”`, Icon: LineChart, hint: 'expiry, dead stock, reorder', keep: true, go: () => run('ask', words.trim()) });
+          out.push({ section: 'AI', label: `Diagnose this device: “${words.trim()}”`, Icon: Stethoscope, hint: 'sync, storage, errors', keep: true, go: () => run('diagnose', words.trim()) });
         }
       }
     }
@@ -100,13 +124,14 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     if (e.key === 'Escape') onClose();
     else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+    else if (e.key === 'Enter' && (e.shiftKey || q.trim().startsWith('?'))) { e.preventDefault(); askAi(); }
     else if (e.key === 'Enter' && results[active]) pick(results[active]);
   };
   let lastSection: any = null;
   return (
     <div className="modal-bg palette-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="palette ai-omnibar" onKeyDown={onKey} role="dialog" aria-modal="true" aria-label="Search and AI commands">
-        <div className="palette-input"><Search size={18} /><input ref={inputRef} autoFocus value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setAi(null); }} placeholder="Search, / for commands, or tell the AI: “add 2 strips of paracetamol”…" aria-label="Search or command" /><Sparkles size={16} className="ai-mark" aria-hidden="true" /><kbd>Esc</kbd></div>
+        <div className="palette-input"><Search size={18} /><input ref={inputRef} autoFocus value={q} onChange={(e) => { asked.current++; setQ(e.target.value); setActive(0); setAi(null); }} placeholder="Search, / for commands, or tell the AI: “add 2 strips of paracetamol”…" aria-label="Search or command" /><Sparkles size={16} className="ai-mark" aria-hidden="true" /><kbd>Esc</kbd></div>
         {ai && (
           <div className="ai-answer" role="status" aria-live="polite">
             {ai.busy ? <p className="row gap"><Loader2 size={16} className="spin" />Thinking…</p> : ai.error ? <p className="text-danger">{ai.error}</p> : <>

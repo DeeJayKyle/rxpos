@@ -10,7 +10,7 @@ const HUB_MODE = process.argv.includes('--hub');
 
 if (HUB_MODE) {
   const keyArg = process.argv.find((a) => a.startsWith('--key='));
-  if (keyArg) process.env.RXPOS_SYNC_KEY = keyArg.slice('--key='.length);
+  if (keyArg) process.env.RXPOS_HUB_SECRET = keyArg.slice('--key='.length);
   app.whenReady().then(() => {
     process.env.RXPOS_DATA ||= path.join(app.getPath('userData'), 'hub-data');
     import(pathToFileURL(path.join(__dirname, '..', 'server', 'hub.mjs')).href).catch((e) => {

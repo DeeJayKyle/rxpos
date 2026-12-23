@@ -84,3 +84,23 @@ th.col-move:hover .th-sort[data-sort=none]::after, th.col-move .th-sort:focus-vi
 .tab-dragging { opacity: .45; }
 .tab-drop { box-shadow: inset 3px 0 0 var(--primary); }
 .tabs .tab[draggable="true"], .hub-tab[draggable="true"] { cursor: pointer; }
+
+/* long lists draw only the rows on the screen (src/virtualrows.tsx): one empty row stands for the others */
+tr.vspace, .phone-rows tr.vspace { background: none !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; min-height: 0 !important; pointer-events: none; animation: none !important; }
+tr.vspace > td { padding: 0 !important; border: 0 !important; background: none !important; line-height: 0; min-height: 0 !important; }
+tr.vspace > td::before, tr.vspace > td::after { content: none !important; }
+
+/* stock conflicts (src/components/StockConflicts.tsx) and the till's line badges (src/pages/pos/LineBadges.tsx) */
+.conflict { display: grid; gap: 10px; margin: 0; }
+.conflict-sales { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.conflict-sale { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.badge.batch-split, .badge.clearance { white-space: normal; text-align: left; gap: 4px; }
+button.badge.clearance { cursor: pointer; border: 0; font: inherit; font-size: 11px; font-weight: 600; min-height: 24px; }
+/* the box over a prescription photo (src/ai/CropBox.tsx) */
+.crop-frame { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; overflow: hidden; touch-action: none; user-select: none; }
+.crop-frame img { display: block; max-width: 100%; max-height: 60vh; }
+.crop-box { position: absolute; border: 2px solid var(--primary); box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); cursor: move; }
+.crop-box:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.crop-corner { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; background: var(--primary); border-radius: 8px 0 0 0; cursor: nwse-resize; }
+.ai-interactions { display: grid; gap: 4px; justify-items: start; }
+.ai-interactions > button.badge { cursor: pointer; border: 0; min-height: 24px; gap: 4px; }

@@ -1,5 +1,6 @@
 // Direct receipt printing for the Windows app (src/printer.ts): ESC/POS bytes sent raw to a printer, no print dialog.
 //   windows: a printer Windows knows (USB, or Bluetooth paired as a COM port), through the spooler in RAW mode
+//   serial:  a printer on a COM port (RS-232, a USB-to-serial cable, or Bluetooth serial), through Windows' own SerialPort
 //   network: a network thermal printer on its raw port (9100), over TCP
 // The page only hands over bytes and the printer's name or address; nothing it sends is run as a command.
 const net = require('net') as typeof import('net');
@@ -61,6 +62,42 @@ function sendWindows(name: string, bytes: Buffer): Promise<void> {
   });
 }
 
+// A COM port. Everything comes in environment variables, never in the script.
+const SERIAL_PS = `
+$ErrorActionPreference = 'Stop'
+$p = New-Object System.IO.Ports.SerialPort $env:RXPOS_PORT, ([int]$env:RXPOS_BAUD), 'None', 8, 'One'
+$p.WriteTimeout = 15000; $p.DtrEnable = $true; $p.RtsEnable = $true
+if ($env:RXPOS_FLOW -eq 'xonxoff') { $p.Handshake = 'XOnXOff' }
+$p.Open()
+try { $b = [IO.File]::ReadAllBytes($env:RXPOS_FILE); $p.Write($b, 0, $b.Length); while ($p.BytesToWrite -gt 0) { Start-Sleep -Milliseconds 50 }; Start-Sleep -Milliseconds 200 } finally { $p.Close() }
+`;
+const powershell = (script: string, env: NodeJS.ProcessEnv, done: (e: Error | null, out: string) => void) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
+  { env, windowsHide: true, timeout: 30000 }, (e, out) => done(e, String(out)));
+
+const BAUDS = [9600, 19200, 38400, 57600, 115200];
+/** A COM port's name and speed, or why not */
+function serialJob(job: PrintJob) {
+  const port = String(job?.port ?? '').toUpperCase(), baud = Number(job?.baud) || 9600;
+  if (!/^COM\d{1,3}$/.test(port)) throw new Error('Choose the printer\'s COM port');
+  if (!BAUDS.includes(baud)) throw new Error('Choose the printer\'s speed');
+  return { port, baud, flow: job?.flow === 'xonxoff' ? 'xonxoff' : '' };
+}
+function sendSerial({ port, baud, flow }: { port: string; baud: number; flow: string }, bytes: Buffer): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (process.platform !== 'win32') return reject(new Error('A COM port printer needs Windows'));
+    const file = path.join(os.tmpdir(), `rxpos-receipt-${process.pid}-${Date.now()}.bin`);
+    fs.writeFileSync(file, bytes);
+    powershell(SERIAL_PS, { ...process.env, RXPOS_PORT: port, RXPOS_BAUD: String(baud), RXPOS_FLOW: flow, RXPOS_FILE: file }, (e) => {
+      fs.rm(file, { force: true }, () => {});
+      if (e) reject(new Error(`The printer on ${port} did not take the receipt: check the cable, the port and the speed, and that no other program uses it`)); else resolve();
+    });
+  });
+}
+const listSerial = () => new Promise<{ id: string; name: string }[]>((resolve) => {
+  if (process.platform !== 'win32') return resolve([]);
+  powershell('[System.IO.Ports.SerialPort]::GetPortNames()', process.env, (e, out) => resolve(e ? [] : [...new Set(out.split(/\s+/).filter((x) => /^COM\d{1,3}$/.test(x)))].map((x) => ({ id: x, name: x }))));
+});
+
 function sendNetwork(host: string, port: unknown, bytes: Buffer): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     const sock = net.createConnection({ host, port: Number(port) || 9100 });
@@ -76,10 +113,11 @@ const validHost = (h: unknown): h is string => typeof h === 'string' && /^[A-Za-
 
 /** The ipcMain handlers: rxpos:printers lists Windows printers, rxpos:print-raw prints */
 /** What the page sends to print (src/printer.ts): ESC/POS bytes in base64, and where to send them */
-type PrintJob = { data?: string; mode?: string; host?: unknown; port?: unknown; name?: unknown };
+type PrintJob = { data?: string; mode?: string; host?: unknown; port?: unknown; name?: unknown; baud?: unknown; flow?: unknown };
 
 function register(ipcMain: typeof import('electron').ipcMain, getWin: () => InstanceType<typeof import('electron').BrowserWindow> | null) {
-  ipcMain.handle('rxpos:printers', async () => {
+  ipcMain.handle('rxpos:printers', async (_e, kind?: string) => {
+    if (kind === 'serial') return listSerial();
     const list = (await getWin()?.webContents.getPrintersAsync().catch(() => [])) || [];
     return list.map((p: any) => ({ id: p.name, name: p.displayName || p.name, isDefault: !!p.isDefault }));
   });
@@ -93,7 +131,8 @@ function register(ipcMain: typeof import('electron').ipcMain, getWin: () => Inst
       } else if (job.mode === 'windows') {
         if (typeof job.name !== 'string' || !job.name || job.name.length > 256) throw new Error('Choose a printer');
         await sendWindows(job.name, bytes);
-      } else throw new Error('This app prints to a Windows or network printer');
+      } else if (job.mode === 'serial') await sendSerial(serialJob(job), bytes);
+      else throw new Error('This app prints to a Windows, COM port or network printer');
       return { ok: true };
     } catch (e: any) {
       return { ok: false, error: e.message };
@@ -101,4 +140,4 @@ function register(ipcMain: typeof import('electron').ipcMain, getWin: () => Inst
   });
 }
 
-module.exports = { register, sendNetwork };
+module.exports = { register, sendNetwork, serialJob };

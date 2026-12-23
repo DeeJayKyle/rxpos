@@ -1,6 +1,7 @@
+import { CLEARANCE_DEFAULT } from '../clearance.ts';
 import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.ts';
 import refreshScript from '../sheets/rxpos-refresh.gs?raw';
-import { useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -20,6 +21,8 @@ import ReportEmails from './ReportEmails.tsx';
 import { showDateTime } from '../showdate.ts';
 import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.ts';
 import { MENU_PAGES, ALWAYS_IN_MENU } from '../menupages.ts';
+
+const PlanCard = lazy(() => import('../components/PlanCard.tsx'));
 
 export default function Settings() {
   const { syncStatus } = useSyncState();
@@ -195,6 +198,15 @@ export default function Settings() {
               <input type="number" min="0" step="1000" value={s.stockLossLimit ?? LOSS_LIMIT} onChange={(e) => setS({ ...s, stockLossLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
             <label className="field"><span>Tell the owner when a day's stock losses by hand pass (0 = never)</span>
               <input type="number" min="0" step="10000" value={s.stockLossDayLimit ?? LOSS_DAY_LIMIT} onChange={(e) => setS({ ...s, stockLossDayLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            {/* 23 Dec 2026 (src/clearance.ts): the till suggests a discount on short-dated stock; it never changes a price by itself */}
+            <label className="field check full"><input type="checkbox" checked={!!s.clearance?.on} onChange={(e) => setS({ ...s, clearance: { ...CLEARANCE_DEFAULT, ...s.clearance, on: e.target.checked } })} /><span>Suggest a discount at the till on stock that expires soon. The cashier taps the offer to give it; no price changes by itself</span></label>
+            {s.clearance?.on && <>
+              <label className="field"><span>Offer it when the stock expires within (days)</span>
+                <input type="number" min="1" max="365" value={s.clearance.days ?? CLEARANCE_DEFAULT.days} onChange={(e) => setS({ ...s, clearance: { ...s.clearance, days: e.target.value === '' ? '' : Number(e.target.value) } })} /></label>
+              <label className="field"><span>Discount to suggest, % (never below cost)</span>
+                <input type="number" min="1" max="90" value={s.clearance.pct ?? CLEARANCE_DEFAULT.pct} onChange={(e) => setS({ ...s, clearance: { ...s.clearance, pct: e.target.value === '' ? '' : Number(e.target.value) } })} /></label>
+              <label className="field check full"><input type="checkbox" checked={!!s.clearance.cashiers} onChange={(e) => setS({ ...s, clearance: { ...s.clearance, cashiers: e.target.checked } })} /><span>Every cashier may give this offer (otherwise a manager's PIN is asked from anyone who may not change prices)</span></label>
+            </>}
             <label className="field"><span>Remind when no delivery is recorded for this many days (0 = never)</span>
               <input type="number" min="0" step="1" value={s.deliveryGapDays ?? DELIVERY_GAP_DAYS} onChange={(e) => setS({ ...s, deliveryGapDays: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
             <label className="field"><span>Staff commission on their sales, % (0 = none; Reports → By staff)</span>
@@ -350,6 +362,7 @@ export default function Settings() {
 
       {tab === 'online' && (
         <>
+          {syncCfg?.url && syncCfg?.key && can('settings.manage') && <Suspense fallback={null}><PlanCard /></Suspense>}
           <div className="card">
             <h3><Cloud size={18} />Online sync</h3>
             <p className="muted">RxPOS works offline on this device and syncs automatically: your changes go up within seconds, and other devices' changes come down every 10 seconds while the app is open.</p>

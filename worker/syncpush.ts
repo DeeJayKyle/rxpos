@@ -298,7 +298,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
         }
       }
       const proforma = sale.proformaId ? pfs.get(String(sale.proformaId)) ?? null : undefined;
-      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, settings: branchCfg, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
+      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, settings: branchCfg, offers: shared, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
         rewards: { voucher: sale.rewards?.voucherId ? vouchers.get(String(sale.rewards.voucherId)) ?? null : undefined, cfg: loyaltyCfg } });
       const fp = fingerprint(moneyView(sale));
       found.forEach((f, n) => finding({ id: `${sale.id}~${f.kind}${n}~${fp}`, saleId: sale.id, saleNumber: sale.number || '', saleDate: sale.date || '', branchId: sale.branchId || '', cashier: sale.cashier || '',

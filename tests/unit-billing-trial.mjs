@@ -180,5 +180,5 @@ await ok('a closed shift is one cash-up row, follows an edit, goes with a remova
   await push(null, true, 3); assert.equal(await row() ?? null, null);
   assert.deepEqual(cashupLines({ count: 0 }, String), []);
 });
-console.log(`\n${passed} passed`);
+console.log(`\n${passed} passed, 0 failed`);
 fs.rmSync(dir, { recursive: true, force: true });
