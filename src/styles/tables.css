@@ -102,6 +102,9 @@ button.badge.clearance { cursor: pointer; border: 0; font: inherit; font-size: 1
 .crop-box { position: absolute; border: 2px solid var(--primary); box-shadow: 0 0 0 9999px rgb(0 0 0 / .55); cursor: move; }
 .crop-box:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 .crop-corner { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; background: var(--primary); border-radius: 8px 0 0 0; cursor: nwse-resize; }
+.pos-cart .cart-head { min-width: 0; }
+@media (min-width: 900px) { .pos-cart .cart-head .cart-tools { flex: none; flex-wrap: nowrap; } }
+.pos-cart .cart-head h3 { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; } /* a phone with large text: the badges go to a second line */
 .ai-slot:empty { display: none; } /* no gap above the lines while there is no answer */
 .ai-interactions { display: grid; gap: 4px; justify-items: start; margin-bottom: 6px; }
 button.badge.ai-check { cursor: pointer; border: 0; min-height: 24px; gap: 4px; }

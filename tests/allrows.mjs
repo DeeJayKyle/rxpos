@@ -15,6 +15,6 @@ export const allRows = (page, table) => page.evaluate(async (sel) => {
     mid.scrollIntoView({ block: 'start', behavior: 'instant' }); await tick();
     if (last.isConnected && mid === last) { last.scrollIntoView({ block: 'end', behavior: 'instant' }); await tick(); break; }
   }
-  body.firstElementChild.scrollIntoView({ block: 'end', behavior: 'instant' }); await tick(); await tick(); // back to the top
+  body.firstElementChild.scrollIntoView({ block: 'start', behavior: 'instant' }); await tick(); await tick(); // back to the top
   return { seen: seen.size, most };
 }, table);
