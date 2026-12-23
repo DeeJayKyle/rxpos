@@ -29,6 +29,18 @@ export function cleanPlan(p: Record<string, any> = {}) {
 export const daysBetween = (today: string, day: string) => Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5);
 
 /**
+ * The paid-until date after one more period is paid: from the date it had, or from today when that has passed
+ * (nobody pays for days already gone). A month from 31 January is the last day of February.
+ */
+export function nextPaidUntil(paidUntil: string, period: string, today: string) {
+  const from = DAY.test(String(paidUntil || '')) && paidUntil > today ? paidUntil : today;
+  const [y, m, d] = from.split('-').map(Number);
+  const months = m - 1 + (period === 'month' ? 1 : period === 'quarter' ? 3 : 12);
+  const last = new Date(Date.UTC(y, months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+/**
  * Where a plan stands on [today]: none (no date set), ok, due (within 30 days), grace (up to 14 days overdue),
  * overdue (later than that). daysLeft is negative once the date has passed.
  */
@@ -55,6 +67,9 @@ const when = (daysLeft: any) => (daysLeft === 0 ? 'today' : daysLeft === 1 ? 'to
 export function planLine(plan: any, today: any) {
   const { state, daysLeft } = planState(plan, today);
   if (state === 'none') return '';
+  if (plan.name === 'Free trial') return daysLeft >= 0
+    ? `Your RxPOS free trial ends ${when(daysLeft)}, on ${plan.paidUntil}.`
+    : `Your RxPOS free trial ended ${when(daysLeft)}, on ${plan.paidUntil}. Everything keeps working; please choose a plan to keep updates and support.`;
   const what = plan.name ? `Your RxPOS plan (${plan.name})` : 'Your RxPOS plan';
   if (daysLeft >= 0) return `${what} is paid until ${plan.paidUntil}: renewal is due ${when(daysLeft)}${plan.price ? ` (${money(plan)})` : ''}.`;
   return `${what} was due for renewal ${when(daysLeft)}, on ${plan.paidUntil}${plan.price ? ` (${money(plan)})` : ''}. Everything keeps working; please renew to keep updates and support.`;

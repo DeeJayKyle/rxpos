@@ -4,6 +4,7 @@
 // WhatsApp share button. Sent through Brevo (BREVO_API_KEY), like password emails.
 
 import { tryAgain } from './nightly.ts';
+import { cashupsBetween, cashupLines } from './cashups.ts';
 import { sumBreakdowns } from '../src/tax.ts';
 import { totalByMethod } from '../src/tenders.ts';
 import { catalogCost } from './dailystock.ts';
@@ -77,6 +78,8 @@ export function summaryText(name: any, day: string, f: any, money: any) {
   if (f.lowStock.length) L.push('', `Low stock: ${f.lowStock.length}`, ...f.lowStock.slice(0, 5).map((e: any) => `  ${e}`));
   // stock review (27 Nov 2026): what hand changes took off today, with the biggest ones and who made them
   if (f.handLoss?.value > 0) L.push('', `Stock taken off by counts, adjustments, edits and write-offs: ${money(f.handLoss.value)}`, ...f.handLoss.top.map((x: any) => `  ${x.medicine}: ${x.qty} (${money(x.value)}) · ${x.type}${x.by ? ' by ' + x.by : ''}`));
+  // 23 Dec 2026: the day's shift cash-ups, with whoever was over or short
+  L.push(...cashupLines(f.cashups, money));
   L.push('', '— RxPOS');
   return L.join('\n');
 }
@@ -159,7 +162,7 @@ export async function dailySummaries(env: any, { now = new Date(), dry = false, 
     const att = await attention(db, t.id, day);
     const expiring = att.expiring.map((b: any) => `${b.medicine} batch ${b.batch}: ${b.left} left, expires ${b.expiry}`);
     const lowStock = att.low.map((p: any) => `${p.medicine}: ${p.left} left (reorder at ${p.reorder})`);
-    const f = { ...summarise({ sales, refunds, expenses, branches, lowStock, expiring }), handLoss: await handLosses(db, t.id, startIso, endIso) };
+    const f = { ...summarise({ sales, refunds, expenses, branches, lowStock, expiring }), handLoss: await handLosses(db, t.id, startIso, endIso), cashups: await cashupsBetween(db, t.id, startIso, endIso).catch(() => null) };
     const text = summaryText(settings.name || t.name, day, f, fmtMoney(settings));
     let sent = 0, error = '';
     if (!dry && to.length) {

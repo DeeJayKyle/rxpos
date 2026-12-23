@@ -8,9 +8,11 @@
 //   (needs Node.js 22.13+; the Windows app's built-in hub, `RxPOS.exe --hub --key=…`, already has it)
 //
 // Optional: RXPOS_OWNER_KEY (20+ characters) opens the owner console on the hub (add pharmacies, staff, branches);
+// RXPOS_GEMINI_API_KEY switches on the Gemini AI (worker/gemini.ts: invoice and prescription photos, the Ctrl+K assistant,
+// medicine information), called by the hub itself: devices never see the key;
 // RXPOS_TRUST_PROXY=1 behind an HTTPS proxy (Caddy, nginx), so each device's own address counts for sign-in limits.
 // Not on a hub (they need Cloudflare or outside services): the live connection (devices check every 10 s instead),
-// Mobile Money, SMS, AI reading, emails. Data: <data>/hub.db, a copy every day in <data>/backups (last 30 kept).
+// Mobile Money, SMS, emails, and the AI that runs on Cloudflare. Data: <data>/hub.db, a copy every day in <data>/backups (last 30 kept).
 // A hub from before (hub.json) is moved into hub.db once, on first start; hub.json is kept, renamed, as a backup.
 // Devices signed in to an older hub sign in again once (the sign-in passes are made differently now).
 //
@@ -92,6 +94,7 @@ const env = {
   // made from the sync key, so any staff member's pass let them guess the sync key (= administrator) offline.
   TOKEN_SECRET: tokenSecretFile(),
   ...(process.env.RXPOS_OWNER_KEY ? { OWNER_KEY: process.env.RXPOS_OWNER_KEY } : {}),
+  ...(process.env.RXPOS_GEMINI_API_KEY ? { GEMINI_API_KEY: process.env.RXPOS_GEMINI_API_KEY } : {}), // worker/gemini.ts
   ...(process.env.PBKDF2_ITER ? { PBKDF2_ITER: process.env.PBKDF2_ITER } : {}),
   ...(process.env.RXPOS_TEST_CLOUD === '1' ? { TEST_CLOUD: '1' } : {}), // tests/run-all.mjs only (worker/ownerlaw.ts)
   ...(process.env.PUBLIC_URL ? { PUBLIC_URL: process.env.PUBLIC_URL } : {}),

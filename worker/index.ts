@@ -52,7 +52,11 @@ import { OWNER_LAW, writesData, ownerApproved } from './ownerlaw.ts';
 import { sendAlert, alertRecipient } from './email.ts';
 import { safeRename } from '../src/medname.ts';
 import { readJsonBody } from './body.ts';
-import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments } from './payments.ts';
+import { GEMINI_DDL, geminiOn, geminiRoutes, pruneAi } from './gemini.ts';
+import { CASHUP_DDL } from './cashups.ts';
+import { TRIAL_DDL, trialRoutes } from './trial.ts';
+import { BILLING_DDL, billingRoutes, billingCallback, reconcileInvoices } from './billing.ts';
+import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments, verifyNow, pendingPayments } from './payments.ts';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
 const DEFAULT_ROLE_PERMS = Object.fromEntries(DEFAULT_ROLES.map((r) => [r.id, new Set<any>(r.permissions)]));
@@ -218,6 +222,12 @@ function ensureSchema(db: any) {
     // 1 Dec 2026 audit: the 21:00 jobs per pharmacy, with retries (worker/nightly.ts)
     if (!have.has('nightly_runs')) ddl.push(NIGHTLY_DDL);
     if (!have.has('reset_codes')) ddl.push('CREATE TABLE reset_codes (k TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, window_start INTEGER NOT NULL DEFAULT 0)');
+    // 23 Dec 2026 (migrations/0004_ai_cashups_billing.sql): the AI's shared medicine cache and daily fair use, shift
+    // cash-ups for the owner's summary, plan renewals, and which trials were started (hashes only)
+    for (const [t, sql] of Object.entries(GEMINI_DDL)) if (!have.has(t)) ddl.push(sql);
+    if (!have.has('shift_cashups')) ddl.push(...CASHUP_DDL);
+    if (!have.has('subscription_invoices')) ddl.push(...BILLING_DDL);
+    if (!have.has('trials')) ddl.push(TRIAL_DDL);
     // dropping an old index is optional: never let it block the API (e.g. when the daily write limit is reached)
     for (const sql of ddl) await db.prepare(sql).run().catch((e: any) => { if (!sql.startsWith('DROP')) throw e; });
   })().catch((e) => { schemaReady.delete(key); throw e; }));
@@ -959,6 +969,18 @@ const payDeps = (env: any) => ({
   verify: async (s: string | undefined, sig: any) => safeEqual(b64url(await crypto.subtle.sign('HMAC', await hmacKey(env, 'paycb'), te.encode(s))).slice(0, 32), sig),
 });
 
+/** What worker/billing.ts needs: as payDeps, and sending a renewed plan to the pharmacy's devices */
+const billingDeps = (env: any, can: any = async () => false) => ({
+  ...payDeps(env), json, can, takeHourly, notifyOwner,
+  publishPlan: async (e: any, tenant: string, details: string, id: string) => {
+    const t = await tenantById(e, tenant);
+    if (!t) return tenant;
+    await writeLicense(e, t);
+    await serverWriteMany(e, tenant, [{ t: 'audit', id: 'renewal-' + id, rec: { date: new Date().toISOString(), user: 'RxPOS cloud', action: 'Plan renewed', details, branchId: 'main' } }]);
+    return t.name;
+  },
+});
+
 // ---------- SMS (Africa's Talking) ----------
 async function sendSms(env: any, { to, message }: any) {
   if (!env.AT_USERNAME || !env.AT_API_KEY) return json({ error: 'SMS is not set up for this pharmacy yet.' }, 400);
@@ -1033,6 +1055,40 @@ async function tenantUsers(env: any, tenant: any) {
   return results.map((r: any) => JSON.parse(r.rec)).filter(Boolean);
 }
 
+/** A new pharmacy: its workspace, licence, branches, settings and first administrator (the owner console and worker/trial.ts) */
+async function createPharmacy(env: any, p: any) {
+  const { name, slug } = p;
+  const admin = p.admin || {};
+  const email = String(admin.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw httpError(400, "Enter the administrator's email.");
+  const pw = await passwordFields(env, admin.password || '');
+  const key = randomKey();
+  // The standard catalog is built into the apps (feature "catalog"), so nothing is copied: creating a pharmacy costs a few writes
+  const features = JSON.stringify({ ...DEFAULT_FEATURES, ...(p.features || {}), ...(p.catalog === false ? { catalog: false } : {}) });
+  await env.DB.prepare('INSERT INTO tenants (id, name, key_hash, features, notes, created_at, slug, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7)')
+    .bind(slug, name, await sha256(key), features, String(p.notes || '').slice(0, 500), new Date().toISOString(), p.plan ? JSON.stringify(cleanPlan(p.plan)) : null).run();
+  const t = await tenantById(env, slug);
+  await writeLicense(env, t);
+  const branches = [{ id: 'main', name: String(p.mainBranch || 'Main branch').slice(0, 60), address: String(p.address || '').slice(0, 120) },
+    ...(Array.isArray(p.branches) ? p.branches : []).filter((b: any) => b?.name).slice(0, 20).map((b: any, i: string) => ({ id: 'br-' + slugify(b.name).slice(0, 20) + '-' + i, name: String(b.name).slice(0, 60), address: String(b.address || '').slice(0, 120) }))];
+  const adminId = 'u-' + randomKey(10);
+  await serverWriteMany(env, slug, [
+    ...branches.map((b) => ({ t: 'branches', id: b.id, rec: b })),
+    { t: 'settings', id: 'settings', rec: { name, address: String(p.address || ''), phone: String(p.phone || ''), currency: 'UGX', decimals: 0, locale: 'en-UG', timezone: 'Africa/Kampala' } },
+    { t: 'users', id: adminId, rec: { name: String(admin.name || 'Administrator').slice(0, 80), email, phone: String(admin.phone || ''), role: 'admin', ...pw, mustChangePassword: !!admin.mustChange } },
+    { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: p.by || 'RxPOS owner', action: 'Pharmacy created', details: `${name} · admin ${email}`, branchId: 'main' } },
+  ]);
+  return { t, key };
+}
+/** A free web address made from the pharmacy's name: city-care, else city-care-x7k2 */
+async function freeSlug(env: any, name: string) {
+  const base = slugify(name).slice(0, 32).replace(/-+$/, '') || 'pharmacy';
+  if (base.length > 1 && !(await tenantById(env, base)) && (await checkSlug(env, base).catch(() => ''))) return base;
+  for (;;) { const s = `${base}-${randomKey(4).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`; if (!(await tenantById(env, s)) && (await checkSlug(env, s).catch(() => ''))) return s; }
+}
+/** One email to the RxPOS owner; never throws (worker/email.ts) */
+const notifyOwner = async (env: any, subject: string, text: string) => sendAlert(env, await alertRecipient(env), subject, text);
+
 async function owner(env: any, req: any, url: URL, body: any) {
   if (!env.OWNER_KEY || env.OWNER_KEY.length < 20) throw httpError(503, 'The owner console is not enabled (OWNER_KEY secret missing).');
   const bearer = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
@@ -1094,26 +1150,7 @@ async function owner(env: any, req: any, url: URL, body: any) {
     if (!name) return json({ error: 'Enter the pharmacy name.' }, 400);
     const slug = await checkSlug(env, String(body.slug || slugify(name)).trim().toLowerCase());
     if (await tenantById(env, slug)) return json({ error: 'That web address is already used.' }, 409);
-    const admin = body.admin || {};
-    const email = String(admin.email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: "Enter the administrator's email." }, 400);
-    const pw = await passwordFields(env, admin.password || '');
-    const key = randomKey();
-    // The standard catalog is built into the apps (feature "catalog"), so nothing is copied: creating a pharmacy costs a few writes
-    const features = JSON.stringify({ ...DEFAULT_FEATURES, ...(body.features || {}), ...(body.catalog === false ? { catalog: false } : {}) });
-    await db.prepare('INSERT INTO tenants (id, name, key_hash, features, notes, created_at, slug) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1)')
-      .bind(slug, name, await sha256(key), features, String(body.notes || '').slice(0, 500), new Date().toISOString()).run();
-    const t = await tenantById(env, slug);
-    await writeLicense(env, t);
-    const branches = [{ id: 'main', name: String(body.mainBranch || 'Main branch').slice(0, 60), address: String(body.address || '').slice(0, 120) },
-      ...(Array.isArray(body.branches) ? body.branches : []).filter((b: any) => b?.name).slice(0, 20).map((b: any, i: string) => ({ id: 'br-' + slugify(b.name).slice(0, 20) + '-' + i, name: String(b.name).slice(0, 60), address: String(b.address || '').slice(0, 120) }))];
-    const adminId = 'u-' + randomKey(10);
-    await serverWriteMany(env, slug, [
-      ...branches.map((b) => ({ t: 'branches', id: b.id, rec: b })),
-      { t: 'settings', id: 'settings', rec: { name, address: String(body.address || ''), phone: String(body.phone || ''), currency: 'UGX', decimals: 0, locale: 'en-UG', timezone: 'Africa/Kampala' } },
-      { t: 'users', id: adminId, rec: { name: String(admin.name || 'Administrator').slice(0, 80), email, phone: String(admin.phone || ''), role: 'admin', ...pw, mustChangePassword: !!admin.mustChange } },
-      { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: 'RxPOS owner', action: 'Pharmacy created', details: `${name} · admin ${email}`, branchId: 'main' } },
-    ]);
+    const { t, key } = await createPharmacy(env, { ...body, name, slug });
     return json({ tenant: await view(t), syncKey: key });
   }
 
@@ -1205,7 +1242,7 @@ async function owner(env: any, req: any, url: URL, body: any) {
     // its chat attachments go too (personal data must not outlive the pharmacy)
     await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM files WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1').bind(t.id)]).catch(() => {});
     // 2026-11 audit: everything else kept per pharmacy goes too (two-step secrets, devices, crash reports, calls…)
-    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e: any) => console.warn('pharmacy clean-up incomplete', e.message));
+    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds', 'ai_usage_daily', 'shift_cashups'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e: any) => console.warn('pharmacy clean-up incomplete', e.message));
     // 2026-11-17 audit: its ready-made downloads and brought-forward figures in R2 too. They were keyed by the pharmacy's
     // address, so a new pharmacy given the same address was served the deleted one's balances.
     if (env.APPS) {
@@ -1541,9 +1578,12 @@ const TEXT = VISION;
 // invoices: two different open models read each page independently and are cross-checked (see /api/ai/invoice)
 const INVOICE_MODELS = [VISION, '@cf/meta/llama-4-scout-17b-16e-instruct'];
 async function ai(env: any, path: string, body: any, who: any) {
-  if (!env.AI) return json({ error: 'AI is not set up on this cloud.' }, 503);
   const lic = JSON.parse(who.tenantRow.features || '{}');
   if (lic.ai === false) return json({ error: 'AI features are switched off for this pharmacy.' }, 403);
+  // Gemini (worker/gemini.ts): its own daily allowance, and it needs no Workers AI, so a pharmacy's hub can have it too
+  const g = await geminiRoutes(env, path, body, who.tenant, async (perm: any) => who.viaKey || roleCan(env, who.tenant, who.role, perm), json);
+  if (g) return g;
+  if (!env.AI) return json({ error: 'AI is not set up on this cloud.' }, 503);
   // 2026-11 audit: AI costs the cloud's allowance on every call (an invoice page runs two models), and any signed-in
   // pass could call it without limit: now an hourly allowance per pharmacy, and the permission of the screen using it
   const need = { '/api/ai/prescription': ['pos.sell', 'prescriptions'], '/api/ai/invoice': ['stock.receive', 'purchases.edit'], '/api/ai/names': ['medicines.manage'] }[path];
@@ -1741,7 +1781,7 @@ export default {
   async scheduled(event: any, env: any, ctx: any) {
     // 18:00 UTC = 21:00 in Uganda: each pharmacy's daily summary email (worker/summary.ts)
     if (event.cron === '0 18 * * *') {
-      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
+      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); await pruneAi(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
       ctx.waitUntil(pruneSnapshots(withDatabase(env), epochOf).then((n) => console.log('ready-made downloads pruned', n)).catch((e) => console.log('snapshot prune failed', e.message)));
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
       ctx.waitUntil(eveningEmails(env, event));
@@ -1760,7 +1800,7 @@ export default {
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
       ctx.waitUntil(watchdog(withDatabase(env)).then((r) => console.log('watchdog', JSON.stringify(r))).catch((e) => console.log('watchdog failed', e.message)));
       // Mobile Money requests still pending: ask the networks (worker/payments.ts), so no payment waits on a till
-      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return reconcilePayments(e.DB, payDeps(e)); })().then((r) => console.log('payments reconciled', JSON.stringify(r))).catch((e) => console.log('payment reconciliation failed', e.message)));
+      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return { ...(await reconcilePayments(e.DB, payDeps(e))), invoices: await reconcileInvoices(e, billingDeps(e)) }; })().then((r) => console.log('payments reconciled', JSON.stringify(r))).catch((e) => console.log('payment reconciliation failed', e.message)));
       return;
     }
     if (env.BREVO_API_KEY) ctx.waitUntil(fetch('https://api.brevo.com/v3/account', { headers: { 'api-key': env.BREVO_API_KEY, Accept: 'application/json' } }).then((r) => console.log('brevo keep-alive', r.status)).catch((e) => console.log('brevo keep-alive failed', e.message)));
@@ -1860,6 +1900,8 @@ export default {
         const r = await handleCallback(env.DB, pcb[1], url, await req.json().catch(() => null), payDeps(env));
         return json(r.body, r.status);
       }
+      const bcb = path.match(/^\/api\/billing\/callback\/(mtn|airtel)$/);
+      if (bcb && (req.method === 'POST' || req.method === 'PUT')) return await billingCallback(env, bcb[1], url, await req.json().catch(() => null), billingDeps(env));
       const body = req.method === 'POST' ? await readJsonBody(req) : null; // 1.47: plain or gzip-compressed (worker/body.ts)
       if (req.method === 'POST' && !body) return json({ error: 'Bad request' }, 400);
       if (path === '/api/login' && req.method === 'POST') return await login(env, body, clientIp(req));
@@ -1867,6 +1909,7 @@ export default {
       if (path === '/api/password/forgot' && req.method === 'POST') return await forgotPassword(env, body, clientIp(req));
       if (path === '/api/password/reset' && req.method === 'POST') return await resetPassword(env, body);
       if (path === '/api/contact' && req.method === 'POST') return await contactRequest(env, body, clientIp(req));
+      if (path.startsWith('/api/trial/') && req.method === 'POST') return await trialRoutes(env, path, body, clientIp(req), { json, sha256, takeHourly, sendEmail, freeSlug, createPharmacy, notifyOwner });
       // public: the RxPOS provider's support phone, email and hours for the app's Get help sheet (no pharmacy data)
       if (path === '/api/support' && req.method === 'GET') return json({ support: await readSupport(env.DB) });
       if (path === '/api/google-client') { const c = await getConfig(env.DB); return json({ clientId: c.google_client_id || null }); }
@@ -1937,7 +1980,7 @@ export default {
           .bind(who.tenant, device, new Date().toISOString()).run();
         return json({ till: await env.DB.prepare('SELECT n FROM tills WHERE tenant = ?1 AND device = ?2').bind(who.tenant, device).first('n') });
       }
-      if (path === '/api/config') return json({ tenant: who.tenant, slug: who.tenantRow.slug || who.tenant, pharmacy: who.tenantRow.name, mtn: mtn.enabled(penv), airtel: airtel.enabled(penv), sms: !!(penv.AT_USERNAME && penv.AT_API_KEY), email: !!(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL), mtnEnv: penv.MTN_ENV || 'sandbox', airtelEnv: penv.AIRTEL_ENV || 'uat', role: who.role });
+      if (path === '/api/config') return json({ gemini: geminiOn(env) && JSON.parse(who.tenantRow.features || '{}').ai !== false, tenant: who.tenant, slug: who.tenantRow.slug || who.tenant, pharmacy: who.tenantRow.name, mtn: mtn.enabled(penv), airtel: airtel.enabled(penv), sms: !!(penv.AT_USERNAME && penv.AT_API_KEY), email: !!(env.BREVO_API_KEY && env.BREVO_SENDER_EMAIL), mtnEnv: penv.MTN_ENV || 'sandbox', airtelEnv: penv.AIRTEL_ENV || 'uat', role: who.role });
       // Crash reports from this pharmacy's devices (src/crash.ts): the same error is one row with a count
       if (path === '/api/errors' && req.method === 'POST') {
         const list = Array.isArray(body?.errors) ? body.errors.slice(0, 20) : [];
@@ -2037,6 +2080,20 @@ export default {
         const cur = row.status === 'PENDING' ? await applyStatus(env.DB, row, await p.status(penv, ref)) : row;
         return json({ status: cur.status === 'EXPIRED' ? 'FAILED' : cur.status, reason: cur.reason || '', txid: cur.txid || '', saleId: cur.sale_id || null, saleNumber: cur.sale_number || null });
       }
+      // 23 Dec 2026: "Verify payment now" on a pending payment, at the till and in Sales History: the cloud asks the
+      // network at once and keeps the answer (worker/payments.ts)
+      if (path === '/api/payments/verify-status' && req.method === 'POST') {
+        if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403);
+        if (!Object.hasOwn(PROVIDERS, String(body.provider)) || !body.ref) return json({ error: 'provider and ref required' }, 400);
+        const r = await verifyNow(env.DB, who.tenant, String(body.provider), String(body.ref), payDeps(env));
+        return json(r.body, r.status);
+      }
+      if (path === '/api/payments/pending' && req.method === 'GET') {
+        if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403);
+        return json({ payments: await pendingPayments(env.DB, who.tenant) });
+      }
+      // the pharmacy's own plan: see it and renew it (worker/billing.ts)
+      if (path === '/api/billing' || path.startsWith('/api/billing/')) return await billingRoutes(env, req, path, body || {}, who, billingDeps(env, async (perm: any) => who.viaKey || roleCan(env, who.tenant, who.role, perm)));
       // 2026-11-26: payments received and not yet recorded as a sale, for every till of this pharmacy
       if (path === '/api/pay/open' && req.method === 'GET') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403);
