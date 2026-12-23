@@ -292,7 +292,7 @@ Setup, once per merchant account:
 * **Free trial** (website → "Start 14-day free trial"): the pharmacy gets a 6-digit code by email (Brevo), chooses a
   password, and a new empty pharmacy opens with its first branch and administrator. One trial per email and phone;
   hourly limits. It never touches another pharmacy. The end of a trial only reminds; nothing locks.
-* **Renewal** (app → Settings → Online sync → Plan and renewals; needs *Manage settings*): the phone is asked to pay the
+* **Renewal** (app → Settings → Online & Mobile Money → Plan and renewals; needs *Manage settings*): the phone is asked to pay the
   plan's price. When MTN or Airtel itself confirms, the invoice (`subscription_invoices`) and the paid-until date
   change together, once, and the owner gets an email. The 5-minute job finishes what a closed app left.
 * To switch renewals on: the `BILLING_*` secrets above, a price for each plan (owner console → pharmacy → Plan), and

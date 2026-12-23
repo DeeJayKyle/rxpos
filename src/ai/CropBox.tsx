@@ -54,7 +54,7 @@ export default function CropBox({ src, onUse, onCancel }: { src: string; onUse: 
           <span className="crop-corner" onPointerDown={drag('size')} aria-hidden="true" />
         </div>
       </div>
-      <label className="check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /><span>No patient name, phone or ID is inside the box</span></label>
+      <label className="field check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /><span>No patient name, phone or ID is inside the box</span></label>
       <div className="row gap end">
         <button type="button" className="btn ghost" onClick={onCancel}>Another photo</button>
         <button type="button" className="btn primary" disabled={!sure} onClick={async () => onUse(await cropPicture(src, box))}><Crop size={16} />Read what is in the box</button>

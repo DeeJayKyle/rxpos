@@ -1176,7 +1176,7 @@ export default function POS({ mode = 'retail' }) {
             )}
           </div>
           <CameraButton className="btn ghost big cam-btn" onClick={() => setCam(true)} />
-          {aiHere && <button type="button" className="btn ghost big rx-scan-btn" title="Scan a prescription: its medicines go on the sale for you to check" aria-label="Scan Rx" onClick={() => setRxScan(true)}><ScanText size={18} /><span className="tool-label">Scan Rx</span></button>}
+          {aiHere && <button type="button" className="btn ghost big cam-btn rx-scan-btn" title="Scan a prescription: its medicines go on the sale for you to check" aria-label="Scan Rx" onClick={() => setRxScan(true)}><ScanText size={18} /></button>}
         </div>
         <div className="chips-row" role="toolbar" aria-label="Filter medicines">
           {[['instock', 'In stock'], ['', 'All'], ['fav', `Favourites${favs.size ? ` · ${favs.size}` : ''}`]].map(([k, label]) => (
