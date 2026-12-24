@@ -3,7 +3,8 @@
 //    cost of sales for the last 8 weeks, and the reminders that need someone: no delivery recorded for a while, the
 //    weekly order, the monthly expiry check
 //  • Sell these first: the batches in stock that expire soonest, with their shelf, for the counter staff
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { extra } from '../extra.tsx';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldAlert, Truck, ClipboardList, CalendarClock, ArrowRight, PackageX } from 'lucide-react';
 import { today, useStore } from '../store.tsx';
@@ -12,7 +13,7 @@ import { isApprover, shrinkage, weeklyBuySell, deliveryGap, deliveryGapDays, ord
 import { showDate } from '../showdate.ts';
 import { formatQty } from '../money.ts';
 
-const StockConflicts = lazy(() => import('./StockConflicts.tsx'));
+const StockConflicts = extra(() => import('./StockConflicts.tsx'));
 
 const EXPIRY_CHECK_DAYS = 30; // a month with expired stock in hand and nothing written off or returned: remind
 const OVERSOLD_DAYS = 14; // a batch sold below zero in the last two weeks (src/oversold.ts): ask for a count
@@ -53,7 +54,7 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
             <button type="button" className="btn sm" onClick={() => setConflicts(true)}>Review and put right</button> <Link to="/stock-count">Count stock</Link></span>
         </div>
       )}
-      {conflicts && <Suspense fallback={null}><StockConflicts list={short} onClose={() => setConflicts(false)} /></Suspense>}
+      {conflicts && <StockConflicts list={short} onClose={() => setConflicts(false)} />}
       {requests.length > 0 && <div className="notice info-notice small" role="status"><ClipboardList size={15} /> {requests.length} stock request{requests.length === 1 ? '' : 's'} waiting for your approval ({[...new Set<any>(requests.map((r: any) => r.requestedBy).filter(Boolean))].join(', ') || 'staff'}). <Link to="/reorder" state={{ tab: 'orders' }}>Review</Link></div>}
       {gap && <div className="notice warn-notice small" role="status"><Truck size={15} /> {gap.never ? 'No delivery has been recorded' : `No delivery recorded since ${showDate(gap.since)}`} ({gap.days} days, {gap.sales} items sold since). Have all deliveries been entered? <Link to="/add-stock">Add Stock</Link></div>}
       {order && <div className="notice info-notice small" role="status"><ClipboardList size={15} /> This week's order is due: {lowCount} medicine{lowCount === 1 ? ' is' : 's are'} at or below the reorder level. <Link to="/reorder">Review and draft the orders</Link> (nothing is sent until you send it).</div>}

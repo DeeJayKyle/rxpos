@@ -555,8 +555,8 @@ function Shell() {
   useEffect(() => {
     if (!syncCfg?.url || !syncCfg?.key) return undefined;
     const go = async () => {
-      const { readWaiting } = await import('./ai/scans.ts');
-      const n = await readWaiting(syncCfg).catch(() => 0);
+      if (!navigator.onLine) return;
+      const n = await import('./ai/scans.ts').then((m) => m.readWaiting(syncCfg)).catch(() => 0); // not now: the next time
       if (n) toast(`${n} scan${n === 1 ? ' has' : 's have'} been read and wait${n === 1 ? 's' : ''} for you to check: Add Stock → Scan with AI, or Scan Rx at the till.`, 'info');
     };
     const first = setTimeout(go, 20000), t = setInterval(go, 600000);

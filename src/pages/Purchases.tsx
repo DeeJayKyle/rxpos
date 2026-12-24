@@ -1,5 +1,6 @@
+import { extra } from '../extra.tsx';
 import { confidenceOf } from '../ai/client.ts';
-import { lazy, Suspense, useState, useRef, useEffect, useMemo, cloneElement } from 'react';
+import { useState, useRef, useEffect, useMemo, cloneElement } from 'react';
 import { searchProducts } from '../search.ts';
 import { showDate, friendlyWord } from '../showdate.ts';
 import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.ts';
@@ -36,7 +37,7 @@ import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
 
-const AiVisionScanner = lazy(() => import('../components/AiVisionScanner.tsx')); // loaded when it is opened
+const AiVisionScanner = extra(() => import('../components/AiVisionScanner.tsx')); // loaded when it is opened
 
 const NEW = '__new__'; // a line for a medicine that is not in the list yet
 const FORMS = ['Tablets', 'Capsules', 'Syrups', 'Suspensions', 'Injectables', 'Creams', 'Ointments', 'Drops', 'Sachets', 'Devices', 'Surgicals', 'Others'];
@@ -584,7 +585,7 @@ export function AddStock() {
           </form>
         </Modal>
       )}
-      {aiScan && <Suspense fallback={null}><AiVisionScanner mode="invoice" onClose={() => setAiScan(false)} onConfirm={applyVision} /></Suspense>}
+      {aiScan && <AiVisionScanner mode="invoice" onClose={() => setAiScan(false)} onConfirm={applyVision} />}
       {scanOpen && <InvoiceScanner cfg={syncCfg} onClose={() => setScanOpen(false)} onRead={applyScan} onDrafts={saveScanDrafts} />}
       {/* 1 (2026-11-20): start with the supplier's invoice; typing the lines is the other way */}
       {scanFirst && (

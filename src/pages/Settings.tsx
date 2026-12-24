@@ -1,7 +1,8 @@
+import { extra } from '../extra.tsx';
 import { CLEARANCE_DEFAULT } from '../clearance.ts';
 import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.ts';
 import refreshScript from '../sheets/rxpos-refresh.gs?raw';
-import { lazy, Suspense, useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -22,7 +23,7 @@ import { showDateTime } from '../showdate.ts';
 import { IDLE_SIGNOUT_CHOICES, idleSignOutMinutes } from '../idlesignout.ts';
 import { MENU_PAGES, ALWAYS_IN_MENU } from '../menupages.ts';
 
-const PlanCard = lazy(() => import('../components/PlanCard.tsx'));
+const PlanCard = extra(() => import('../components/PlanCard.tsx'));
 
 export default function Settings() {
   const { syncStatus } = useSyncState();
@@ -362,7 +363,7 @@ export default function Settings() {
 
       {tab === 'online' && (
         <>
-          {syncCfg?.url && syncCfg?.key && can('settings.manage') && <Suspense fallback={null}><PlanCard /></Suspense>}
+          {syncCfg?.url && syncCfg?.key && can('settings.manage') && <PlanCard />}
           <div className="card">
             <h3><Cloud size={18} />Online sync</h3>
             <p className="muted">RxPOS works offline on this device and syncs automatically: your changes go up within seconds, and other devices' changes come down every 10 seconds while the app is open.</p>

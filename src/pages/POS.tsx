@@ -1,8 +1,9 @@
+import { extra } from '../extra.tsx';
 import { useWorkerSearch } from '../usesearch.ts';
 import { rankIds } from '../searchindex.ts';
 import { retailAt, hoursOf, openNow } from '../branchrules.ts';
 import { packPrice, startPack, soldLoose } from '../packs.ts';
-import { lazy, Suspense, useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
+import { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
@@ -54,8 +55,8 @@ import { SaleDone } from './pos/SaleDone.tsx';
 import { Omnibar } from './pos/CommandBar.tsx';
 
 // AI at the till, loaded only when it is used (src/ai/)
-const RxScanner = lazy(() => import('../components/AiVisionScanner.tsx'));
-const InteractionBadge = lazy(() => import('../ai/InteractionBadge.tsx'));
+const RxScanner = extra(() => import('../components/AiVisionScanner.tsx'));
+const InteractionBadge = extra(() => import('../ai/InteractionBadge.tsx'));
 
 // Receipt numbers must be unique across synced devices, so they are time-based rather than sequential
 
@@ -1273,7 +1274,7 @@ export default function POS({ mode = 'retail' }) {
           return !training && openNow(h) === false && <div className="notice branch-closed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">This branch is closed now (open {h.open} to {h.close}).</span></div>;
         })()}
         <div className="cart-head">
-          <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} />{aiHere && cart.length > 1 && <Suspense fallback={null}><InteractionBadge cart={cart} products={products} syncCfg={syncCfg} answerIn={aiSlot} /></Suspense>}</h3>
+          <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} />{aiHere && cart.length > 1 && <InteractionBadge cart={cart} products={products} syncCfg={syncCfg} answerIn={aiSlot} />}</h3>
           {cart.length > 0 && (
             <div className="row gap cart-tools">
               {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set<any>(cart.map((l: any) => l.id)) : new Set<any>())} /><span>All</span></label>}
@@ -1464,7 +1465,7 @@ export default function POS({ mode = 'retail' }) {
           ))}
         </Modal>
       )}
-      {rxScan && <Suspense fallback={null}><RxScanner mode="prescription" onClose={() => setRxScan(false)} onConfirm={(r: any) => stageLines(r.items.map((i: any) => ({ productId: i.productId, name: i.name, qty: i.qty, unit: i.unit, directions: i.directions })), { patient: r.patient, prescriber: r.prescriber })} /></Suspense>}
+      {rxScan && <RxScanner mode="prescription" onClose={() => setRxScan(false)} onConfirm={(r: any) => stageLines(r.items.map((i: any) => ({ productId: i.productId, name: i.name, qty: i.qty, unit: i.unit, directions: i.directions })), { patient: r.patient, prescriber: r.prescriber })} />}
       {clearAsk && <ClearanceApproval line={clearAsk.line} offer={clearAsk.offer} onApproved={applyOffer} onClose={() => setClearAsk(null)} />}
       {momo && <MomoPay momo={momo} setMomo={setMomo} due={due} fmt={fmt} payCfg={payCfg} syncCfg={syncCfg} pollRef={pollRef} sendMomo={sendMomo} verifyMomo={verifyMomo} finalize={finalize} linkPayment={linkPayment} />}
 

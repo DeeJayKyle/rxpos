@@ -35,6 +35,7 @@ await p.setViewport({ width: 1366, height: 900 });
 p.on('dialog', (d) => d.dismiss().catch(() => {}));
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 // stand-ins for the services this local cloud doesn't have
+let blocked = ''; // a file that can't be fetched, as when the internet drops
 const asked = []; let ai = 'ok'; let paid = false;
 const inv = () => ({ id: 'i1', provider: 'mtn', phone: '256772123456', amount: 500000, currency: 'UGX', status: paid ? 'PAID' : 'PENDING', createdAt: ago(0), paidUntil: paid ? day(395) : null });
 const plan = () => ({ name: 'Standard', price: 500000, currency: 'UGX', period: 'year', paidUntil: paid ? day(395) : day(30) });
@@ -51,6 +52,7 @@ const REPLY = {
 };
 await p.setRequestInterception(true);
 p.on('request', (r) => {
+  if (blocked && r.url().includes(blocked)) return r.abort('internetdisconnected');
   const u = new URL(r.url()), h = u.origin === base && REPLY[u.pathname];
   const isAi = u.pathname.startsWith('/api/ai/');
   if (r.method() === 'OPTIONS' || (!h && !(isAi && ai === 'busy'))) return r.continue();
@@ -100,6 +102,11 @@ await click('offer 15% off');
 check('a tap gives it', (await has('[data-testid=clearance-given]')) && /8500/.test(await total()));
 await p.screenshot({ path: path.join(import.meta.dirname, 'v105-till.png') });
 
+blocked = '/assets/InteractionBadge';
+await find('quinac');
+check('the internet drops before the AI part ever loaded: the second medicine still goes on the sale', /Zedoxil[\s\S]*Quinacet/.test(await text('.pos-cart')) && !(await p.$('[data-testid=ai-interactions]')));
+blocked = '';
+await p.evaluate(() => { const l = [...document.querySelectorAll('.cart-line')].find((x) => /Quinacet/.test(x.innerText)); [...l.querySelectorAll('button')].pop().click(); }); await wait(300);
 await find('quinac');
 check('two medicines: "Check interactions" is there and asks nothing by itself', (await has('[data-testid=ai-interactions]')) && !asked.length);
 await click('Check interactions');
