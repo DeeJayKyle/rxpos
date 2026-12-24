@@ -1,5 +1,26 @@
 # RxPOS release notes
 
+## RxPOS 1.48.0 · December 2026 (AI scans, batch split, clearance offers, verified payments, trials and renewals)
+
+- **Windows: install this version once by hand** (RxPOS-Setup.exe). It can print to receipt printers on a serial (COM)
+  port, which older installs can't, so they don't update to it by themselves. Data and sign-ins stay. Android and web
+  update as usual.
+- At the till: a line that needs more than one batch shows how many to take from each, soonest expiry first; the receipt
+  keeps one line. Short-expiry offers (off until switched on, Settings → Receipts & stock): a discount is suggested on
+  stock that expires soon and given only when someone taps it, never below cost.
+- "Verify payment now" on a waiting MTN or Airtel payment, at the till and in Sales History.
+- Closing a shift counts cash, MTN and Airtel before the expected totals are shown; the differences go into the audit log
+  and the owner's reports.
+- A batch sold below zero by two tills: both receipts side by side, and "Reassign batch" puts the stock right with two
+  adjustments. No sale is changed.
+- AI (needs Gemini switched on in the cloud; without it the earlier readers are used): Scan Invoice and Scan Rx show how
+  sure each line is, a prescription is cropped to the medicines before it is sent, "Check interactions" on a sale, and a
+  question in Ctrl+K with "?" or Shift+Enter. With no internet or no allowance left, a scan waits. A person checks everything.
+- The till's search runs beside the page, and tables of over 100 rows draw only the rows on the screen.
+- A pharmacy can renew its plan with MTN MoMo or Airtel Money (Settings → Online & Mobile Money), once the RxPOS owner has
+  added their merchant keys. The website has a 14-day free trial form.
+- A check on every change that no server secret is in the app.
+
 ## RxPOS 1.47.0 · December 2026 (three-colour themes; colour tiles back; compressed uploads; a smaller Android app)
 
 - Themes: every theme is now three colours, as in the RxPOS colour collection: a main colour (side menu, the first
