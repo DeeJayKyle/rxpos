@@ -15,7 +15,8 @@ export const VERSION = typeof __RXPOS_VERSION__ !== 'undefined' ? __RXPOS_VERSIO
 // The installer / APK this code runs in: must match `shell` in version.json (scripts/release-files.mjs). The Android app
 // is shell 2 from 1.42 (Capacitor 8, Android 16): /api/version reports `androidShell` to it as `shell`
 const ANDROID_SHELL = 2;
-const SHELL = isAndroid ? ANDROID_SHELL : 1;
+const WINDOWS_SHELL = 2; // 2: receipt printers on a serial (COM) port (electron/printer.cts)
+const SHELL = isAndroid ? ANDROID_SHELL : WINDOWS_SHELL;
 const CHECK_EVERY = 10 * 60e3;
 const DOWNLOAD_LIMIT = 4 * 60e3; // the archive is about 2 MB
 

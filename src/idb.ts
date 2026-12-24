@@ -46,9 +46,9 @@ let dbp;
 export const conn = () => (dbp ??= open().catch((e) => { dbp = null; throw e; }));
 
 // 2026-11-26 (on-device data security, src/vault.ts): kv values that hold patients' data or the sign-in are sealed:
-// the sync link (its pass and renewal key), the daily copies, backups kept when switching pharmacy, and the tables
-// of 1.0–1.5. Everything else (sounds, drug labels, small flags) is stored as before.
-export const SEALED = (key: any) => { const k = String(key); return k === 'sync' || k === 'db' || k.startsWith('t:') || k.startsWith('snap:') || k.startsWith('backup:'); };
+// the sync link (its pass and renewal key), the daily copies, backups kept when switching pharmacy, the tables
+// of 1.0–1.5, and scans waiting to be read (src/ai/scans.ts). Everything else (sounds, drug labels, small flags) is stored as before.
+export const SEALED = (key: any) => { const k = String(key); return k === 'sync' || k === 'db' || k.startsWith('t:') || k.startsWith('snap:') || k.startsWith('backup:') || k.startsWith('ai:scan:'); };
 
 function rawGet(db: any, key: string) {
   return new Promise<any>((resolve, reject) => {

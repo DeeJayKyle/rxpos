@@ -10,6 +10,7 @@ import { closeId, daySnapshot } from '../dayclose.ts';
 import { byMethod } from '../tenders.ts';
 import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS } from '../cashmoves.ts';
 import { NOTES, countedOf, cashRows, canEditShift, shiftReportRows, editLines, editedShift } from '../shiftreport.ts';
+import { NETWORKS, takesMomo, momoExpected, momoCashup, momoAudit, hasMomo } from '../cashup.ts';
 import { Modal, Stat, Empty, Tabs } from '../ui.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
 import { showDateTime, dateLocale } from '../showdate.ts';
@@ -83,7 +84,7 @@ export default function Shifts() {
     try {
       await update((d: any) => {
         put(d, 'shifts', next);
-        audit(d, user, 'Closed shift edited', `${before.user} ${String(before.openedAt).slice(0, 10)}: counted ${fmt(before.counted || 0)} → ${fmt(next.counted)}${before.note !== next.note ? `, note "${before.note || ''}" → "${next.note}"` : ''} · ${ed.reason.trim()}`, branchId);
+        audit(d, user, 'Closed shift edited', `${before.user} ${String(before.openedAt).slice(0, 10)}: counted ${fmt(before.counted || 0)} → ${fmt(next.counted)}${next.momo ? `; ${momoAudit(next.momo, fmt)}` : ''}${before.note !== next.note ? `, note "${before.note || ''}" → "${next.note}"` : ''} · ${ed.reason.trim()}`, branchId);
       });
     } catch (err: any) { return toast('Nothing was changed: ' + err.message, 'error'); }
     toast('Shift updated', 'success');
@@ -114,14 +115,21 @@ export default function Shifts() {
     setCashMove(null);
   };
 
-  const closeShift = (counts: any, note: any) => {
+  // blind: once the difference has been seen, what was counted is on record, so counting again can't hide it
+  const reveal = (c: any) => {
+    const counted = countedOf(c.counts), momo = momoCashup(momoExpected(db, open, now()), c.momo);
+    update((d: any) => audit(d, user, 'Cash-up counted (blind)', [`Counted ${fmt(counted)} before seeing the expected ${fmt(live!.expectedCash)}`, momoAudit(momo, fmt)].filter(Boolean).join('; '), branchId));
+    setClosing({ ...c, revealed: true });
+  };
+  const closeShift = (counts: any, note: any, typed: any) => {
     const counted = countedOf(counts);
     const summary = shiftSummary(db, open);
     const blindCount = blind; // step 20: counted before the expected cash was shown
-    const closed = { ...open, closedAt: now(), counts, counted, expected: summary.expectedCash, variance: counted - summary.expectedCash, note, summary, ...(blindCount ? { blind: true } : {}) };
+    const momo = momoCashup(momoExpected(db, open, now()), typed);
+    const closed = { ...open, closedAt: now(), counts, counted, expected: summary.expectedCash, variance: counted - summary.expectedCash, note, summary, ...(hasMomo(momo) ? { momo } : {}), ...(blindCount ? { blind: true } : {}) };
     update((d: any) => {
       put(d, 'shifts', closed);
-      audit(d, user, blindCount ? 'Shift closed (blind count)' : 'Shift closed', `Expected ${fmt(summary.expectedCash)}, counted ${fmt(counted)}, ${counted - summary.expectedCash >= 0 ? 'over' : 'short'} ${fmt(Math.abs(counted - summary.expectedCash))}`, branchId);
+      audit(d, user, blindCount ? 'Shift closed (blind count)' : 'Shift closed', [`Expected ${fmt(summary.expectedCash)}, counted ${fmt(counted)}, ${counted - summary.expectedCash >= 0 ? 'over' : 'short'} ${fmt(Math.abs(counted - summary.expectedCash))}`, momoAudit(momo, fmt)].filter(Boolean).join('; '), branchId);
     });
     setClosing(null);
     if (thenSignOut) { navigate('.', { replace: true, state: null }); window.dispatchEvent(new Event('rxpos:signout')); return; }
@@ -208,10 +216,13 @@ export default function Shifts() {
         { id: 'variance', label: 'Over / short', num: true, sortBy: (x: any) => (x.closedAt && !x.rebuilt ? x.variance : 0),
           tdClass: (x: any) => (x.rebuilt ? 'muted small' : x.variance < 0 ? 'text-danger' : x.variance > 0 ? 'text-warn' : 'text-ok'),
           render: (x: any) => (x.rebuilt ? <span title={x.note}>rebuilt from sales</span> : x.closedAt ? (x.variance === 0 ? 'Balanced' : (x.variance > 0 ? '+' : '') + fmt(x.variance)) : '—') },
+        ...NETWORKS.filter(([k]) => list.some((x: any) => x.momo?.[k]?.counted != null)).map(([k, label]) => ({ id: 'momo-' + k, label: `${label} over / short`, num: true, sortBy: (x: any) => x.momo?.[k]?.variance ?? 0,
+          tdClass: (x: any) => { const v = x.momo?.[k]?.variance; return v == null ? 'muted small' : v < 0 ? 'text-danger' : v > 0 ? 'text-warn' : 'text-ok'; },
+          render: (x: any) => { const v = x.momo?.[k]?.variance; return v == null ? '—' : v === 0 ? 'Balanced' : (v > 0 ? '+' : '') + fmt(v); } })),
         ] : []),
         { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (x: any) => x.closedAt && <>
           <button className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button>
-          {canEditShift(can, x) ? <button className="btn sm ghost" onClick={() => setEditing({ shift: x, counts: { ...(x.counts || {}) }, note: x.note || '', reason: '' })}><Pencil size={14} />Edit</button>
+          {canEditShift(can, x) ? <button className="btn sm ghost" onClick={() => setEditing({ shift: x, counts: { ...(x.counts || {}) }, momo: { mtn: x.momo?.mtn?.counted ?? '', airtel: x.momo?.airtel?.counted ?? '' }, note: x.note || '', reason: '' })}><Pencil size={14} />Edit</button>
             : !x.rebuilt && <span className="muted small" title="Only an administrator, manager or pharmacist can edit a closed shift"><Lock size={12} /> Locked</span>}
           {x.edits?.length ? <small className="muted"> · edited</small> : null}
         </> },
@@ -228,6 +239,8 @@ export default function Shifts() {
       {closing?.mode === 'close' && (() => {
         const counted = countedOf(closing.counts);
         const diff = counted - live!.expectedCash;
+        const momo = momoCashup(momoExpected(db, open, now()), closing.momo), offMomo = NETWORKS.some(([k]) => momo[k].variance);
+        const askMomo = takesMomo(db.settings);
         const shown = !blind || (closing.revealed && seeCash); // blind: the expected cash appears only once the count is in
         return (
           <Modal title="Close shift – count the cash" onClose={() => setClosing(null)} wide>
@@ -238,18 +251,26 @@ export default function Shifts() {
               ))}
               <label className="field"><span>Other coins (total)</span><input type="number" min="0" disabled={blind && closing.revealed} value={closing.counts.coins || ''} onChange={(e) => setClosing({ ...closing, counts: { ...closing.counts, coins: e.target.value } })} /></label>
             </div>
+            {askMomo && <div className="form-grid mt-3" data-testid="momo-count">
+              {NETWORKS.map(([k, label]) => <label key={k} className="field"><span>{label} total (from the phone or statement)</span>
+                <input type="number" min="0" inputMode="numeric" disabled={blind && closing.revealed} placeholder="Leave empty if not used" value={closing.momo?.[k] ?? ''} onChange={(e) => setClosing({ ...closing, momo: { ...closing.momo, [k]: e.target.value } })} /></label>)}
+            </div>}
             <div className="totals mt-3">
               {shown && <div className="row between"><span className="muted">Expected cash</span><span className="num">{fmt(live!.expectedCash)}</span></div>}
               <div className="row between"><span className="muted">Counted</span><span className="num">{fmt(counted)}</span></div>
               {shown && <div className={'row between grand ' + (diff < 0 ? 'text-danger' : diff > 0 ? 'text-warn' : 'text-ok')}><span>{diff === 0 ? 'Balanced' : diff > 0 ? 'Over' : 'Short'}</span><span className="num">{fmt(Math.abs(diff))}</span></div>}
+              {shown && NETWORKS.filter(([k]) => momo[k].expected || momo[k].counted !== null).map(([k, label]) => { const p = momo[k]; return (
+                <div key={k} className={'row between ' + (p.variance === null ? 'text-warn' : p.variance < 0 ? 'text-danger' : p.variance > 0 ? 'text-warn' : 'text-ok')}><span>{label}: expected {fmt(p.expected)}</span><span className="num">{p.variance === null ? 'not counted' : p.variance === 0 ? 'Balanced' : `${p.variance > 0 ? 'Over' : 'Short'} ${fmt(Math.abs(p.variance))}`}</span></div>
+              ); })}
+              {shown && !!momo.unknown && <small className="muted">{fmt(momo.unknown)} was paid by mobile money without the network recorded: check it against both phones.</small>}
               {!shown && <small className="muted">{seeCash ? 'Blind cash-up: enter what you counted, then see what the drawer should hold. The count can\'t be changed after that.' : 'Enter what you counted. A manager sees whether the drawer balances.'}</small>}
             </div>
             <label className="field mt-3"><span>Note (explain any difference)</span><input value={closing.note} onChange={(e) => setClosing({ ...closing, note: e.target.value })} /></label>
             <div className="form-actions">
               <button className="btn ghost" onClick={() => setClosing(null)}>Cancel</button>
-              {!shown && !seeCash ? <button className="btn primary" onClick={() => closeShift(closing.counts, closing.note)}>Close shift</button>
-              : !shown ? <button className="btn primary" onClick={() => setClosing({ ...closing, revealed: true })}>Show the difference</button> : <>
-              <button className="btn primary" onClick={async () => { if (diff !== 0 && !closing.note.trim() && !(await ask({ title: `Cash is ${diff > 0 ? 'over' : 'short'} by ${fmt(Math.abs(diff))}`, message: 'Close the shift without a note?', confirmText: 'Close anyway' }))) return; closeShift(closing.counts, closing.note); }}>Close shift</button>
+              {!shown && !seeCash ? <button className="btn primary" onClick={() => closeShift(closing.counts, closing.note, closing.momo)}>Close shift</button>
+              : !shown ? <button className="btn primary" onClick={() => reveal(closing)}>Show the difference</button> : <>
+              <button className="btn primary" onClick={async () => { if ((diff !== 0 || offMomo) && !closing.note.trim() && !(await ask({ title: diff !== 0 ? `Cash is ${diff > 0 ? 'over' : 'short'} by ${fmt(Math.abs(diff))}` : 'Mobile money does not balance', message: 'Close the shift without a note?', confirmText: 'Close anyway' }))) return; closeShift(closing.counts, closing.note, closing.momo); }}>Close shift</button>
               </>}
             </div>
           </Modal>
@@ -280,7 +301,7 @@ export default function Shifts() {
           </div>
           {!canEditShift(can, report) && !report.rebuilt && <p className="muted small no-print"><Lock size={12} /> This closed shift is locked. Only an administrator, manager or pharmacist can change it.</p>}
           <div className="form-actions no-print">
-            {canEditShift(can, report) && <button className="btn ghost" onClick={() => setEditing({ shift: report, counts: { ...(report.counts || {}) }, note: report.note || '', reason: '' })}><Pencil size={16} />Edit</button>}
+            {canEditShift(can, report) && <button className="btn ghost" onClick={() => setEditing({ shift: report, counts: { ...(report.counts || {}) }, momo: { mtn: report.momo?.mtn?.counted ?? '', airtel: report.momo?.airtel?.counted ?? '' }, note: report.note || '', reason: '' })}><Pencil size={16} />Edit</button>}
             <button className="btn ghost" onClick={() => downloadReport(report)}><Download size={16} />Download PDF</button>
             <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
           </div>
@@ -298,6 +319,8 @@ export default function Shifts() {
                 ))}
                 <label className="field"><span>Other coins (total)</span><input type="number" min="0" value={editing.counts.coins || ''} onChange={(e) => setEditing({ ...editing, counts: { ...editing.counts, coins: e.target.value } })} /></label>
               </div>
+              {editing.shift.momo && <div className="form-grid">{NETWORKS.map(([k, label]) => <label key={k} className="field"><span>{label} counted</span>
+                <input type="number" min="0" inputMode="numeric" value={editing.momo[k]} onChange={(e) => setEditing({ ...editing, momo: { ...editing.momo, [k]: e.target.value } })} /></label>)}</div>}
               <div className="totals">
                 {seeCash && <div className="row between"><span className="muted">Expected cash</span><span className="num">{fmt(editing.shift.expected || 0)}</span></div>}
                 <div className="row between"><span className="muted">Counted</span><span className="num">{fmt(counted)}</span></div>

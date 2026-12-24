@@ -263,7 +263,7 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
 }
 
 /** What a shift holds: two records with the same view are the same shift (src/pages/Shifts.tsx, src/shiftreport.ts) */
-const SHIFT_FIELDS = ['user', 'userId', 'branchId', 'openedAt', 'closedAt', 'float', 'counts', 'counted', 'expected', 'variance', 'note', 'summary', 'blind', 'rebuilt', 'edits'];
+const SHIFT_FIELDS = ['user', 'userId', 'branchId', 'openedAt', 'closedAt', 'float', 'counts', 'counted', 'expected', 'variance', 'note', 'summary', 'blind', 'rebuilt', 'edits', 'momo'];
 export const shiftView = (r: any) => JSON.stringify(SHIFT_FIELDS.map((k) => r?.[k] ?? null));
 
 // 2026-11-17 audit: direct chats ("dm:<uid>:<uid>") were sent to every staff device and only the apps hid them. A row

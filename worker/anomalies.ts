@@ -6,6 +6,7 @@
 // table, written in the same transaction) and shown to whoever may read the audit log.
 //
 // Pure: the caller passes the stored products the sale refers to and `can(perm)` for the person who pushed it.
+import { clearanceRule } from '../src/clearance.ts';
 import { lineTotal } from '../src/money.ts';
 import { retailAt } from '../src/branchrules.ts';
 import { packPrice } from '../src/packs.ts';
@@ -111,8 +112,11 @@ export async function saleFindings(sale: Sale | null | undefined, products: Map<
       // compare only with the medicine as it was when the sale was made: a price raised later is not a finding
       if (!p || (p.updatedAt && sale.date && p.updatedAt > sale.date)) continue;
       const want = expectedUnitPrice(p, i, wholesale, products, ctx.settings ? { id: sale.branchId || 'main', settings: ctx.settings } : undefined);
-      const gap = (want - num(i.price)) * num(i.qty);
-      if (want > 0 && gap > 1) { cheap.push(`${i.name || i.id} at ${money(num(i.price) * (i.pack?.size || 1))} instead of ${money(want * (i.pack?.size || 1))}`); lost += gap; }
+      // an offer on short-dated stock the owner lets every cashier give (src/clearance.ts), up to its own percentage
+      const offer = i.clearance ? clearanceRule(ctx.offers) : null;
+      const least = offer?.cashiers ? want * (1 - offer.pct / 100) : want;
+      const gap = (least - num(i.price)) * num(i.qty);
+      if (want > 0 && gap > 1) { cheap.push(`${i.name || i.id} at ${money(num(i.price) * (i.pack?.size || 1))} instead of ${money(want * (i.pack?.size || 1))}${i.clearance ? ` (short-expiry offer${i.clearance.by ? `, approved by ${i.clearance.by}` : ''})` : ''}`); lost += gap; }
     }
     // step 20: above the role's discount ceiling (Users & roles); the till refuses it, an older app may not. Prices
     // lowered at the till count towards the ceiling too (2026-11 audit: "Change prices" went round it with no limit).

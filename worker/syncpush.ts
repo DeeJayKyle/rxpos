@@ -1,5 +1,6 @@
 // POST /api/sync: a device's changes in, the pharmacy's changes out (moved out of worker/index.ts in 1.42, review
 // item 20: the cloud's main file split by job). The checks it runs are described where they happen.
+import { cashupStatements } from './cashups.ts';
 import CATALOG from '../src/data/catalog.json' with { type: 'json' };
 import { EPOCH_SQL, epochKey } from './backup.ts';
 import { storedAt, closedDayVerdict } from './syncrules.ts';
@@ -207,6 +208,8 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       upserts.push({ i: stmts.length - 1, k, t: ch.t, id, at, rec, deleted: !!ch.deleted });
       if (FIELD_TABLES.has(ch.t) && !ch.deleted && rec) stored.set(k, { rec: { ...rec, id }, at });
     }
+    // a closed shift's cash-up, for the owner's evening summary (worker/cashups.ts): in the same transaction, not counted
+    if (ch.t === 'shifts') for (const st of cashupStatements(db, tenant, id)) { stmts.push(st); ledger.add(stmts.length - 1); }
     const prior = current.get(k);
     if (NEEDS_OLD.has(ch.t)) { if (ch.deleted) current.delete(k); else current.set(k, rec); } // accepted: later changes see it
     if (ch.t === 'sales' && !ch.deleted && rec && !who.viaKey) toCheck.set(k, rec); // step 3: re-checked below
@@ -295,7 +298,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
         }
       }
       const proforma = sale.proformaId ? pfs.get(String(sale.proformaId)) ?? null : undefined;
-      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, settings: branchCfg, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
+      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, settings: branchCfg, offers: shared, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
         rewards: { voucher: sale.rewards?.voucherId ? vouchers.get(String(sale.rewards.voucherId)) ?? null : undefined, cfg: loyaltyCfg } });
       const fp = fingerprint(moneyView(sale));
       found.forEach((f, n) => finding({ id: `${sale.id}~${f.kind}${n}~${fp}`, saleId: sale.id, saleNumber: sale.number || '', saleDate: sale.date || '', branchId: sale.branchId || '', cashier: sale.cashier || '',

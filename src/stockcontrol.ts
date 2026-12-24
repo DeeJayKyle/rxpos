@@ -10,6 +10,7 @@
 //    weekly order and stock takes entered as many adjustments
 
 import { permissionsOf } from './access.ts';
+import { REASSIGN, balancedReassigns, reassignKey } from './reassign.ts';
 
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -24,7 +25,7 @@ export const STOCK_REASONS = [
   ['found', 'Found on the shelf'],
   ['other', 'Other'],
 ];
-const REASON_WORDS = Object.fromEntries(STOCK_REASONS);
+const REASON_WORDS: Record<string, string> = { ...Object.fromEntries(STOCK_REASONS), [REASSIGN]: 'Sold from another batch' };
 /** The words for a reason code; older movements have only a typed note */
 export const reasonLabel = (code: string | number) => REASON_WORDS[code] || (code ? String(code) : 'No reason given');
 /** The note saved with a hand change: the reason's words, then what was typed */
@@ -80,9 +81,11 @@ const inBranch = (m: any, branchId: null) => !branchId || (m.branchId || 'main')
  */
 export function shrinkage(movements: any, { from = '', to = '￿', costOf, branchId = null }: Record<string, any> = {}) {
   const out: Record<string, any> = { lost: 0, found: 0, net: 0, sold: 0, pct: null, byType: {}, byReason: {}, byPerson: {} };
+  const swaps = balancedReassigns(movements); // units moved between two batches: nothing lost, nothing found
   for (const m of movements || []) {
     const d = String(m.date || '');
     if (d < from || d >= to || !inBranch(m, branchId)) continue;
+    if (m.reason === REASSIGN && swaps.has(reassignKey(m))) continue;
     const v = num(m.qty) * costOf(m);
     if (CORRECTION_TYPES.has(m.type)) {
       if (v < 0) out.lost -= v; else out.found += v;

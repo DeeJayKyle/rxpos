@@ -2,12 +2,13 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.47.0',
+  version: '1.48.0',
   items: [
-    { text: 'Every theme in three colours: a main colour for the menu and buttons, a second for the active pill and charts, an accent for the best bar', to: '/' },
-    { text: 'The dashboard\'s colour tiles are back by default (This device → Look → Dashboard tiles → Calm for the white ones)', to: '/device' },
-    { text: 'Faster syncing of big changes on slow lines, and quicker yearly reports', to: '/reports' },
-    { text: 'A smaller Android app', to: '/device' },
+    { text: 'The till shows which batches to take when a line needs more than one, and can suggest a discount on stock that expires soon (Settings → Receipts & stock)', to: '/pos' },
+    { text: '"Verify payment now" asks MTN or Airtel again about a payment that is still waiting', to: '/sales' },
+    { text: 'Closing a shift counts MTN and Airtel Money as well as cash, before the expected totals are shown', to: '/shifts' },
+    { text: 'A batch sold below zero: see both receipts and put the stock right in one tap', to: '/' },
+    { text: 'Faster search at the till and smoother long lists', to: '/pos' },
   ],
 };
 

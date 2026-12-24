@@ -14,6 +14,7 @@ import { useSheetDrag } from './sheet.ts';
 import { unsavedGuard } from './screenfit.ts';
 import { ask, toast } from './feedback.tsx';
 import { useFocusTrap } from './focustrap.ts';
+import { VirtualRows } from './virtualrows.tsx';
 import { useLoadMore, useColumns, ColTh, useTabOrder, BulkBar, useSwipe, useWide, DetailsPane } from './tablekit.tsx';
 import { MoneyInput, PhoneInput, checkField, PhotoField } from './forms.tsx';
 import { lastChangeOf, ago } from './auditText.ts';
@@ -303,7 +304,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
             <tr><th className="tick"><input {...lc.allProps} /></th>{cols.map((c) => <ColTh key={c.label} cols={colsK} id={c.label} sort={sorted} k={sortKeys[c.label] ? c.label : undefined} className={c.num ? 'num' : ''}>{c.label}{c.num && cur && shown.some((r: any) => isMoney(c.render ? c.render(r) : r[c.key], cur)) && <small className="th-cur"> ({cur})</small>}</ColTh>)}<th /></tr>
           </thead>
           <tbody>
-            {shown.map((r: any, i: any) => {
+            <VirtualRows rows={shown} active={lc.active} render={(r: any, i: any) => {
               const rp = lc.rowProps(r, i, rowMenuFor);
               return (
               <tr key={r.id} {...rp} {...(swipeActions ? swipe.props(r.id) : {})} className={[rowClass?.(r), rp.className, sideDetails && wide && editing?.id === r.id ? 'row-open' : ''].filter(Boolean).join(' ')}>
@@ -321,7 +322,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
                 </td>
               </tr>
               );
-            })}
+            }} />
             {!rows.length && <Empty colSpan={cols.length + 2} action={!q && !readOnly ? { label: `Add ${name.toLowerCase()}`, onClick: startNew } : undefined}>{q ? `No ${title.toLowerCase()} match “${q}”. Try fewer letters or another word.` : emptyText || `No ${title.toLowerCase()} yet.${readOnly ? '' : ` Add the first one and it shows here.`}`}</Empty>}
           </tbody>
           {/* C1: a money total pinned at the bottom (totals: { [column label]: (rows) => text }) */}

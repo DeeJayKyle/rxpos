@@ -13,6 +13,7 @@ const HELP: Record<string, any> = {
     ? 'Receipts open the print dialog, as before. Choose a direct printer to skip the dialog and open the cash drawer.'
     : 'A browser can only print through the print dialog. The Windows and Android apps print straight to the receipt printer and open the cash drawer.',
   windows: 'Any printer Windows knows: a USB receipt printer, or a Bluetooth one paired in Windows settings (it shows up as a printer once its driver is set, or "Generic / Text Only" on its COM port).',
+  serial: 'A receipt printer on a serial cable, or a USB-to-serial one. Its self-test page (hold FEED while switching it on) shows the speed, usually 9600.',
   network: 'A receipt printer on the network or Wi-Fi. Print its self-test page (hold FEED while switching it on) to see its IP address. The port is almost always 9100.',
   bluetooth: 'Pair the printer first in Android settings → Bluetooth (the PIN is often 0000 or 1234), then pick it here.',
   usb: 'Plug the printer into the phone or tablet with an OTG cable. Android asks once to let RxPOS use it.',
@@ -25,19 +26,19 @@ export default function PrinterCard() {
   const [found, setFound] = useState<any>(null);
   const [busy, setBusy] = useState('');
   const modes = printerModes();
-  const pick = p.mode === 'windows' || p.mode === 'bluetooth' || p.mode === 'usb';
+  const pick = p.mode === 'windows' || p.mode === 'bluetooth' || p.mode === 'usb' || p.mode === 'serial';
   const find = async (mode = p.mode) => {
     setBusy('find');
     try { setFound(await listPrinters(mode)); } catch (e: any) { setFound([]); toast(e.message || 'Could not list the printers', 'error'); }
     setBusy('');
   };
-  useEffect(() => { setFound(null); if (p.mode === 'windows' || p.mode === 'bluetooth' || p.mode === 'usb') find(p.mode); }, [p.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setFound(null); if (p.mode === 'windows' || p.mode === 'bluetooth' || p.mode === 'usb' || p.mode === 'serial') find(p.mode); }, [p.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (what: any, fn: any, done: any) => {
     setBusy(what);
     try { await fn(); toast(done, 'success'); } catch (e: any) { toast(`${e.message || 'The printer did not answer'}`, 'error'); }
     setBusy('');
   };
-  const field = { windows: 'name', bluetooth: 'address', usb: 'usb' }[p.mode as 'windows'];
+  const field = { windows: 'name', bluetooth: 'address', usb: 'usb', serial: 'com' }[p.mode as 'windows'];
   const current = field ? p[field] : '';
   const list = found || [];
   return (
@@ -52,11 +53,17 @@ export default function PrinterCard() {
         <div className="row gap wrap printer-pick">
           <label className="field grow"><span>Printer</span>
             <select value={current} onChange={(e) => setPrinter({ [field]: e.target.value })}>
-              <option value="">{found === null ? 'Looking…' : list.length ? 'Choose the printer' : p.mode === 'bluetooth' ? 'No paired Bluetooth devices' : 'No printers found'}</option>
+              <option value="">{found === null ? 'Looking…' : list.length ? 'Choose the printer' : p.mode === 'bluetooth' ? 'No paired Bluetooth devices' : p.mode === 'serial' ? 'No COM ports found' : 'No printers found'}</option>
               {current && !list.some((x: any) => x.id === current) && <option value={current}>{current}</option>}
               {[...list].sort((a, b) => (b.likely ? 1 : 0) - (a.likely ? 1 : 0)).map((x) => <option key={x.id} value={x.id}>{x.name}{x.isDefault ? ' (default)' : ''}</option>)}
             </select></label>
           <button type="button" className="btn ghost" disabled={busy === 'find'} onClick={() => find()}><RefreshCw size={16} />Look again</button>
+        </div>
+      )}
+      {p.mode === 'serial' && (
+        <div className="row gap wrap">
+          <label className="field"><span>Speed (baud)</span><select value={p.baud} onChange={(e) => setPrinter({ baud: Number(e.target.value) })}>{[9600, 19200, 38400, 57600, 115200].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
+          <label className="field"><span>Flow control</span><select value={p.flow || ''} onChange={(e) => setPrinter({ flow: e.target.value })}><option value="">None (most printers)</option><option value="xonxoff">XON/XOFF</option></select></label>
         </div>
       )}
       {p.mode === 'network' && (

@@ -102,6 +102,9 @@ export const efrisTest = (cfg: any) => call(cfg, '/api/efris/test', { method: 'P
 // 2026-11-26 (worker/payments.ts): payments received and not recorded as a sale, on any till of this pharmacy; and
 // linking a payment to its sale ({ saleId, saleNumber }) or marking it handled ({ note }). One payment, one sale (409).
 export const payOpen = (cfg: any) => call(cfg, '/api/pay/open', { timeout: 20000 });
+// "Verify payment now": ask the network about one request again; and the requests it has not settled yet (Sales History)
+export const payVerify = (cfg: any, provider: any, ref: any) => call(cfg, '/api/payments/verify-status', { method: 'POST', body: { provider, ref }, timeout: 30000 });
+export const payPending = (cfg: any) => call(cfg, '/api/payments/pending', { timeout: 15000 });
 export const payLink = (cfg: any, body: any) => call(cfg, '/api/pay/link', { method: 'POST', body, timeout: 20000 });
 export const sendSms = (cfg: any, to: any, message: any) => call(cfg, '/api/sms', { method: 'POST', body: { to, message } });
 
@@ -124,6 +127,15 @@ export const daySummary = (cfg: any, send = false) => call(cfg, '/api/summary', 
 export const twoStep = (cfg: any, path = '', body?: any) => call(cfg, '/api/2fa' + path, { method: body ? 'POST' : 'GET', body, personal: true });
 // AI copilot (till commands, owner questions, device diagnosis) and vision (invoice / prescription photo → strict JSON)
 export const aiCopilot = (cfg: any, body: any) => call(cfg, '/api/ai/copilot', { method: 'POST', body, timeout: 60000 });
+// Gemini through the cloud (worker/gemini.ts): reading a page, the command bar, medicine facts. A prescription is sent
+// only after it was cropped to the medicines on this device (src/ai/CropBox.tsx)
+export const aiScan = (cfg: any, kind: any, image: any, text?: any) => call(cfg, '/api/ai/scan', { method: 'POST', body: { kind, image, ...(kind === 'prescription' ? { cropped: true } : {}), ...(text ? { text } : {}) }, timeout: 90000 });
+export const aiOmni = (cfg: any, text: any) => call(cfg, '/api/ai/omnibar', { method: 'POST', body: { text }, timeout: 15000 });
+export const aiDrugInfo = (cfg: any, mode: any, drugs: any) => call(cfg, '/api/ai/drug-info', { method: 'POST', body: { mode, drugs }, timeout: 40000 });
+// The pharmacy's own RxPOS plan: what is paid, and a renewal by Mobile Money (worker/billing.ts)
+export const billingView = (cfg: any) => call(cfg, '/api/billing');
+export const billingRenew = (cfg: any, provider: any, phone: any) => call(cfg, '/api/billing/renew', { method: 'POST', body: { provider, phone }, timeout: 40000 });
+export const billingStatus = (cfg: any, id: any) => call(cfg, '/api/billing/status', { method: 'POST', body: { id }, timeout: 30000 });
 export const aiVision = (cfg: any, mode: any, image: any, text: any) => call(cfg, '/api/ai/vision', { method: 'POST', body: { mode, image, ...(text ? { text } : {}) }, timeout: 120000 });
 // The idle screen: today's AI-picked cards and wording, and a topic illustration (worker/ai-routes.ts idleRoutes)
 export const aiIdleCards = (cfg: any, body: any) => call(cfg, '/api/ai/idle-cards', { method: 'POST', body, timeout: 60000 });

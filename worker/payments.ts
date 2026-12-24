@@ -77,6 +77,28 @@ export async function checkRow(db: any, row: any, { PROVIDERS, penvFor }: any) {
   return applyStatus(db, row, s);
 }
 
+/**
+ * "Verify payment now": ask the network about one request at once and keep the answer (applyStatus: a request leaves
+ * PENDING once, a success is never turned into a failure). Pressed again within 3 seconds, or already settled, it answers from
+ * what is known. An unreachable network says so instead of looking like "still pending".
+ */
+export async function verifyNow(db: any, tenant: any, provider: string, ref: string, deps: any) {
+  const row = await getRow(db, tenant, provider, ref);
+  if (!row) return { status: 404, body: { error: 'No such Mobile Money payment in this pharmacy.' } };
+  // the first check sets checked_at when the request is made: only a request already asked about counts as "just asked"
+  if (row.status !== 'PENDING' || (row.checks > 0 && row.checked_at > now() - 3000)) return { status: 200, body: { payment: view(row) } };
+  const p = deps.PROVIDERS[provider], penv = await deps.penvFor(tenant);
+  if (!p || !penv || !p.enabled(penv)) return { status: 400, body: { error: 'This network is not set up for this pharmacy any more.', payment: view(row) } };
+  let s;
+  try { s = await p.status(penv, ref); } catch { return { status: 502, body: { error: 'The mobile network could not be reached. Try again in a moment.', payment: view(row) } }; }
+  return { status: 200, body: { payment: view(await applyStatus(db, row, s)) } };
+}
+/** Requests the network has not settled yet, newest first (Sales History) */
+export async function pendingPayments(db: any, tenant: any) {
+  const { results } = await db.prepare("SELECT * FROM pay_requests WHERE tenant = ?1 AND status = 'PENDING' AND created_at > ?2 ORDER BY created_at DESC LIMIT 30").bind(tenant, now() - EXPIRE_MS).all();
+  return results.map((r: any) => { const { basket: _b, ...v } = view(r)!; return v; });
+}
+
 /** The shape a till sees (never another pharmacy's, never the network's keys) */
 export const view = (r: any) => r && ({
   provider: r.provider, ref: r.ref, phone: r.phone, amount: r.amount, currency: r.currency, status: r.status, reason: r.reason || '',

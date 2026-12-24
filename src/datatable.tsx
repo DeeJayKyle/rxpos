@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import { Download } from 'lucide-react';
 import { useColumns, ColTh, useLoadMore } from './tablekit.tsx';
+import { VirtualRows } from './virtualrows.tsx';
 import { useSort, Empty, moneyCell, PdfButton } from './ui.tsx';
 import { useStore, downloadFile, toCSV } from './store.tsx';
 
@@ -57,7 +58,7 @@ export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, s
         <table className={className}>
           <thead><tr>{shown.map((c) => <ColTh key={c.id} cols={colsK} id={c.id} sort={sorted} k={keys[c.id] ? c.id : undefined} className={[c.num ? 'num' : '', c.className || ''].filter(Boolean).join(' ')}>{c.label}</ColTh>)}</tr></thead>
           <tbody>
-            {page.rows.map((r: any, i: any) => { const k = rowKey(r, i); const extra = rowProps?.(r, i) || {}; return <tr key={k} {...extra}>{shown.map((c) => cell(c, r, i))}</tr>; })}
+            <VirtualRows rows={page.rows} render={(r: any, i: any) => { const k = rowKey(r, i); const extra = rowProps?.(r, i) || {}; return <tr key={k} {...extra}>{shown.map((c) => cell(c, r, i))}</tr>; }} />
             {!rows.length && <Empty colSpan={Math.max(1, shown.length)}>{empty}</Empty>}
           </tbody>
           {foot && rows.length > 0 && <tfoot><tr className="total-row">{shown.map((c, i) => <td key={c.id} className={c.num ? 'num' : ''}>{foot(c.id, sorted.rows, i)}</td>)}</tr></tfoot>}
