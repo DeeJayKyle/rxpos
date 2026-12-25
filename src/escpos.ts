@@ -109,6 +109,7 @@ export function receiptBytes(sale: any, { settings: s = {}, branchName = '', add
   if (sale.training) e.bold(true).line('TRAINING - NOT A SALE').bold(false);
   e.line(`${sale.number}${when ? ' - ' + when : ''}`);
   e.line(`${isProforma ? 'Prepared by' : 'Served by'}: ${sale.cashier || sale.createdBy || ''}`);
+  if (sale.desk) e.line(`Token ${sale.desk.token} - dispensed by ${sale.desk.by}`);
   if (sale.customerName && sale.customerName !== 'Walk-in Customer') e.line('Customer: ' + sale.customerName);
   e.align('left').line(rule);
   for (const i of sale.items || []) {

@@ -48,8 +48,9 @@ if (HUB_MODE) {
     const st = readState();
     win = new BrowserWindow({
       ...placeOf(st),
-      // Till full-screen mode (This device, 1.46): a counter till opens without a title bar; F11 switches
-      fullscreen: !!st.fullscreen,
+      // 25 Dec 2026 (the owner): RxPOS always opens in full screen, over the taskbar, unless This device → Full screen was
+      // switched off on this PC (`windowed`). F11 switches for now only: the next start is full screen again
+      fullscreen: !st.windowed,
       // 15 Dec 2026 (RxPos Pro): small enough to snap to half a screen beside another app (the pages fit narrow windows)
       minWidth: 640,
       minHeight: 560,
@@ -75,6 +76,10 @@ if (HUB_MODE) {
     const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), ...win!.getNormalBounds(), maximized: win!.isMaximized(), fullscreen: win!.isFullScreen() })); } catch {} };
     win.on('enter-full-screen', () => win!.webContents.send('rxpos:fullscreen', true));
     win.on('leave-full-screen', () => win!.webContents.send('rxpos:fullscreen', false));
+    // minimised from full screen (the taskbar shows then): back to full screen when it is opened again
+    let wasFull = false;
+    win.on('minimize', () => { wasFull = win!.isFullScreen(); });
+    win.on('restore', () => { if (wasFull && !win!.isFullScreen()) win!.setFullScreen(true); wasFull = false; });
     win.on('query-session-end', () => { quitting = true; }); // Windows shutting down or signing out: really close
     win.on('close', (e) => {
       save();
@@ -160,7 +165,9 @@ if (HUB_MODE) {
   ipcMain.on('rxpos:pro-frame', (_e, on) => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), proFrame: !!on })); } catch {} });
   ipcMain.handle('rxpos:pro-frame?', () => !!readState().proFrame);
   // Till full-screen mode (This device, 1.46); the window that asked is the one changed
-  ipcMain.handle('rxpos:fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && typeof on === 'boolean') { w.setFullScreen(on); if (w === win) { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), fullscreen: on })); } catch {} } } return !!w?.isFullScreen(); });
+  ipcMain.handle('rxpos:fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && typeof on === 'boolean') { w.setFullScreen(on); if (w === win) { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), fullscreen: on, windowed: !on })); } catch {} } } return !!w?.isFullScreen(); });
+  // full screen has no title bar: the page's own Minimise button (src/components/WindowButtons.tsx)
+  ipcMain.on('rxpos:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
   ipcMain.on('rxpos:attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
   ipcMain.on('rxpos:show', showWindow);
   // receipts straight to the thermal printer, and the cash drawer (src/printer.ts, electron/printer.cjs)

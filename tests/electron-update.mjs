@@ -114,12 +114,15 @@ try {
   check('…and one still on a screen keeps its place', on.x === 20 && on.y === 20 && on.width === 400, JSON.stringify(on));
   const half = await p.evaluate(() => window.rxposShell.placeTest({ x: -380, y: 20, width: 400, height: 300 }));
   check('…and one mostly off the screen is brought back', half.x === undefined, JSON.stringify(half));
-  // till full-screen mode: switched from This device, remembered for the next start, switched back
-  const fsOn = await p.evaluate(() => window.rxposShell.fullscreen(true)); await wait(800);
-  const ws = JSON.parse(fs.readFileSync(S + '/home/.config/PharmaPOS/window-state.json', 'utf8'));
-  check('Full screen switches the window to full screen and is remembered', fsOn === true && ws.fullscreen === true, JSON.stringify({ fsOn, saved: ws.fullscreen }));
+  // 25 Dec 2026: the app always opens in full screen; Minimise and Close are in the page; switching it off is remembered
+  const stateNow = () => JSON.parse(fs.readFileSync(S + '/home/.config/PharmaPOS/window-state.json', 'utf8'));
+  check('the app opened in full screen by itself', await p.evaluate(() => window.rxposShell.fullscreen()) === true);
+  check('…with its own Minimise and Close buttons', await p.evaluate(() => !!document.querySelector('.window-buttons [aria-label="Minimise"]') && !!document.querySelector('.window-buttons [aria-label="Close RxPOS"]') && typeof window.rxposShell.minimize === 'function'));
   const fsOff = await p.evaluate(() => window.rxposShell.fullscreen(false)); await wait(800);
-  check('…and switches back', fsOff === false && JSON.parse(fs.readFileSync(S + '/home/.config/PharmaPOS/window-state.json', 'utf8')).fullscreen === false);
+  check('Full screen switched off is remembered for the next start', fsOff === false && stateNow().windowed === true, JSON.stringify(stateNow()));
+  check('…and a window with a title bar has no buttons of its own', await p.evaluate(() => !document.querySelector('.window-buttons')));
+  const fsOn = await p.evaluate(() => window.rxposShell.fullscreen(true)); await wait(800);
+  check('…and switched on again', fsOn === true && stateNow().windowed === false, JSON.stringify(stateNow()));
   // Open in a new window: one of the app's own pages in a window of its own, with the app's bridge
   await p.evaluate(() => window.open(location.href.split('#')[0] + '#/inventory', 'rxpos-page-test'));
   let second = null; for (let i = 0; i < 30 && !second; i++) { second = (await b.pages()).find((x) => x !== p && /#\/inventory/.test(x.url())); if (!second) await wait(300); }

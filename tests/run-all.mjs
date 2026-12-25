@@ -221,6 +221,7 @@ const SUITES = [
   ['speed: font trim, connect early, slow-connection mode, the speed report', 'v103-speed.mjs', []],
   ['compressed uploads: big sync pushes gzip-compressed, plain still read, oversized refused', 'v104-compressed-uploads.mjs', []],
   ['AI at the till, batch split, clearance, renewals (Dec 2026)', 'v105-ai-till.mjs', [BASE, OWNER]],
+  ['cashier desk: token, reserved stock, only the cashier is paid, PAID and hand over, sent back, manager PIN, cloud checks', 'v106-cashier-desk.mjs', [BASE, OWNER]],
   ['pages (UI batch 3, F)', 'v85-pages.mjs', ['.output/v85']],
   ['buying stock (UI batch 3, G)', 'v86-buying.mjs', ['.output/v86']],
   ['on-device data sealed, sign-in renewed, remembered sign-in reopens', 'v90-device-security.mjs', []],

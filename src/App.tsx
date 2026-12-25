@@ -2,7 +2,7 @@ import { slowNet } from './slownet.ts';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { MessageCircle,
+import { MessageCircle, Banknote,
   LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical,
   Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins,
   ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Sun, Moon, Menu, LogOut, ChevronDown,
@@ -15,6 +15,7 @@ import { useTabOrder } from './tablekit.tsx';
 import { LayoutSync } from './layoutsync.tsx';
 import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts, localDate } from './store.tsx';
 import { planState, planLine } from './plan.ts';
+import { WindowButtons } from './components/WindowButtons.tsx';
 import { askText, ask, toast } from './feedback.tsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.tsx';
@@ -24,6 +25,7 @@ import { unreadCount } from './pages/Chat.tsx';
 import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatcher, WeatherLogger } from './engage.tsx';
 import { PopupHost } from './notify.tsx';
 import { CallManager } from './calls.tsx';
+import { deskOn } from './deskon.ts';
 import { WeeklyPopup } from './pages/Weekly.tsx';
 import { AutoReorder } from './reorder.ts';
 import { EfrisQueue } from './efrisqueue.tsx';
@@ -35,7 +37,6 @@ import RefreshHost from './refresh.tsx';
 import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.ts';
 import { applyTheme, saveTheme, savedTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
 import { applyStyle, savedStyle, saveStyle } from './surface.ts';
-import { TwoStepModal } from './twostep.tsx';
 import { startShift, openShiftOf, shiftQuestions } from './shiftstart.ts';
 import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu.ts';
 import { useContextMenu } from './listcontrols.tsx';
@@ -59,6 +60,8 @@ import { ProLookHost, DayNotes } from './prolookhost.tsx';
 import IdleCountdown from './components/IdleCountdown.tsx';
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
+const DeskWatcher = lazy(() => import('./components/DeskWatcher.tsx')); // only where the cashier desk is on
+const TwoStepModal = lazy(() => import('./twostep.tsx').then((m) => ({ default: m.TwoStepModal })));
 const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
 
 // Pages load on demand so the app opens fast, even on low-end PCs and phones; once it is open and idle every page's
@@ -111,6 +114,7 @@ const P = {
   Scan: page(() => import('./pages/Scan.tsx')),
   Quiz: page(() => import('./pages/Quiz.tsx')),
   Messages: page(() => import('./pages/Messages.tsx')),
+  CashierDesk: page(() => import('./pages/CashierDesk.tsx')),
   Weekly: page(() => import('./pages/Weekly.tsx')),
   Storage: page(() => import('./pages/Storage.tsx')),
   StockCount: page(() => import('./pages/StockCount.tsx')),
@@ -130,6 +134,7 @@ const NAV = [
   { group: 'Sell', items: [
     ['/pos', 'POS – Retail', ShoppingCart, 'F2', null, <P.POS mode="retail" />, 'pos.sell'],
     ['/pos/wholesale', 'POS – Wholesale', PackageOpen, 'F3', null, <P.POS mode="wholesale" key="w" />, 'pos.wholesale', 'wholesale'],
+    ['/cashier', 'Cashier Desk', Banknote, null, 'desk', <P.CashierDesk />, ['pos.sell', 'pos.wholesale', 'pos.pay'], 'cashierDesk'],
     ['/shifts', 'Shifts & Cash-up', Clock, null, null, <P.Shifts />, 'shifts', 'shifts'],
     ['/proformas', 'Proformas', FileText, null, null, <P.Proformas />, 'proformas', 'proformas'],
     ['/prescriptions', 'Prescriptions & Refills', ClipboardPlus, null, null, <P.Prescriptions />, 'prescriptions', 'prescriptions'],
@@ -577,8 +582,10 @@ function Shell() {
   });
 
   const { can, features, batchesOf, day, kits } = useStore();
+  const deskHere = deskOn(features, db.settings, branchId); // the Cashier Desk page shows only where the branch has it on
+  const [deskCount, setDeskCount] = useState(0);
   // Show only what this person's role may use and what is switched on for this pharmacy
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(([, , , , , , perm, feat]) => (!perm || [].concat(perm).some(can)) && (!feat || features[feat] !== false)) })).filter((g) => g.items.length);
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(([, , , , , , perm, feat]) => (!perm || [].concat(perm).some(can)) && (!feat || (feat === 'cashierDesk' ? deskHere : features[feat] !== false))) })).filter((g) => g.items.length);
   const pages = groups.flatMap((g) => g.items.map(([to, label, Icon, key]) => ({ to, label, Icon, key })));
   // the menu: overlapping pages folded into one entry with tabs (HUBS), the account menu's pages left out
   const menu = menuOf(groups, can);
@@ -616,7 +623,8 @@ function Shell() {
     kits: kits.filter((k: any) => k.active !== false && k.canMake != null && k.canMake <= 3).length, // recommendation 6: kits running low
     transfers: db.transfers.filter((t: any) => t.toId === branchId && t.status === 'In transit').length,
     chat: unreadCount(db, user),
-  }), [products, kits, batchesOf, db.settings.expiryWarnDays, db.transfers, db.messages, branchId, user, day, updReady]); // eslint-disable-line react-hooks/exhaustive-deps
+    desk: deskHere ? deskCount : 0,
+  }), [deskHere, deskCount, products, kits, batchesOf, db.settings.expiryWarnDays, db.transfers, db.messages, branchId, user, day, updReady]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setBadge(counts.chat + counts.transfers), [counts.chat, counts.transfers]); // the number on the app / taskbar icon
   // the page open now: its menu count is read; counts that fell are lowered so the next rise shows (src/seen.ts)
   const countsNow = JSON.stringify(counts);
@@ -813,7 +821,7 @@ function Shell() {
       if (r !== 'alt') return;
       toast('Your shift is held: it continues when you sign in again.', 'info');
     }
-    const mine = (dbNow.drafts || []).filter((d: any) => d.userId === user.id).length;
+    const mine = (dbNow.drafts || []).filter((d: any) => d.userId === user.id && d.kind !== 'desk').length;
     const out = await setUser(null, { confirmLoss: (n: any) => ask({ title: `${n} change(s) haven't reached the cloud`, message: 'This browser keeps nothing on the computer, so signing out now loses them. Stay signed in until the internet is back, or sign out anyway.', confirmText: 'Sign out anyway', cancelText: 'Stay signed in', danger: true }) });
     if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); } catch { /* blocked */ } }
     if (out && keepsData() && unsent) toast(`${unsent} change(s) are kept on this device and will be sent when someone signs in again.`, 'info');
@@ -842,7 +850,7 @@ function Shell() {
   // the owner's rule (2026-11-20): on signing in, someone who works shifts and has none open here is asked whether to
   // start one (with the cash already in the drawer); asked once per sign-in
   useEffect(() => {
-    if (!user?.id || !(can('shifts') || can('pos.sell')) || features.shifts === false || openShiftOf(dbNow, user, branchId) || !shiftQuestions()) return;
+    if (!user?.id || !(deskHere ? can('pos.pay') : can('shifts') || can('pos.sell')) || features.shifts === false || openShiftOf(dbNow, user, branchId) || !shiftQuestions()) return;
     const key = 'rxpos-shift-asked:' + user.id;
     try { if (sessionStorage.getItem(key)) return; } catch { /* blocked: ask anyway */ }
     const t = setTimeout(async () => {
@@ -960,6 +968,7 @@ function Shell() {
               <button className="menu-item danger" role="menuitem" title="Log out" onClick={signOut}><LogOut size={16} />Log out</button>
             </div>
           </div>
+          <WindowButtons />
         </header>
         <OfflineBanner />
         {pageMenu.node}
@@ -1009,6 +1018,7 @@ function Shell() {
       <HourlyReminder />
       <AlertWatcher />
       <MessageWatcher />
+      {deskHere && <Suspense fallback={null}><DeskWatcher onCount={setDeskCount} /></Suspense>}
       <WeatherLogger />
       <PopupHost />
       <CallManager />
@@ -1022,7 +1032,7 @@ function Shell() {
       <IdleCountdown />
       <DayNotes />
       <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
-      {twoStepOpen && <TwoStepModal onClose={() => setTwoStepOpen(false)} />}
+      {twoStepOpen && <Suspense fallback={null}><TwoStepModal onClose={() => setTwoStepOpen(false)} /></Suspense>}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>
   );
@@ -1138,7 +1148,7 @@ function Gate() {
   // visitor on its home (#/) there; the other site pages (#/learn/…) stay here.
   if (!user && location.pathname === '/' && siteHomeIsWebsite()) { window.location.replace('/'); return null; }
   if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Suspense fallback={null}><Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} /></Suspense>;
-  return user ? <Shell /> : <Auth />;
+  return user ? <Shell /> : <><WindowButtons corner /><Auth /></>;
 }
 
 // The + beside a menu group: its most common "new …" (the sidebar groups from the owner's references, 2026-11-15)

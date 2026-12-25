@@ -12,9 +12,10 @@ import { execSync } from 'node:child_process';
 
 /** The Android app (APK) this build's bundle needs; src/update.ts ANDROID_SHELL must match */
 const ANDROID_SHELL = 2;
-/** The Windows installer this build's bundle needs; src/update.ts WINDOWS_SHELL and electron/updater.cts SHELL must match.
- *  2 (23 Dec 2026): receipt printers on a serial (COM) port */
-const WINDOWS_SHELL = 2;
+/** The OLDEST Windows installer this build's pages still run on (not the newest one: that is electron/updater.cts SHELL).
+ *  Older installers refuse the update, so raise it only when the pages can't work without the new installer. Installer 2
+ *  (23 Dec 2026) added COM port receipt printers only; the pages do without them on installer 1 (src/printer.ts) */
+const WINDOWS_SHELL_NEEDED = 1;
 
 // What makes up the classic app (and so its update): a commit that changes none of these (e.g. only the new app in
 // rxpos_flutter/, the cloud or the CI) must not make a new classic version, or every installed classic app is
@@ -87,7 +88,7 @@ export function writeReleaseFiles(dist, info, version) {
   // shell: bump when a change needs a new installer / APK (new native permission or plugin); older shells are told so
   // androidShell (1.42): the Android app only. 2 = Capacitor 8 / Android 16: a bundle built for it must not reach an
   // older APK, so /api/version (what Android apps read) reports it as `shell` (worker/index.ts); Windows is unaffected
-  const manifest = { version, build: info.build, label: info.label, commit: info.commit, shell: WINDOWS_SHELL, androidShell: ANDROID_SHELL, zip: zipName, zipSha256: sha256(archive), files: files.map(({ data, ...f }) => f) };
+  const manifest = { version, build: info.build, label: info.label, commit: info.commit, shell: WINDOWS_SHELL_NEEDED, androidShell: ANDROID_SHELL, zip: zipName, zipSha256: sha256(archive), files: files.map(({ data, ...f }) => f) };
   fs.writeFileSync(path.join(dist, 'version.json'), JSON.stringify(manifest));
   return manifest;
 }

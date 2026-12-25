@@ -54,7 +54,7 @@ export function useApprovalBox(approval: any, needed: any) {
       {err && <p className="small text-danger" role="alert">{err}</p>}
     </fieldset>
   );
-  return { needed: on, blocked: on && !approval.approvers.length, check, fields };
+  return { needed: on, blocked: on && !approval.approvers.length, check, fields, approverId: approver };
 }
 
 /** Why stock was changed by hand: a reason from the list (src/stockcontrol.ts), and a note ("Other" needs one) */

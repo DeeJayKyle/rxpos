@@ -38,10 +38,17 @@ async function android(): Promise<any> {
   return androidPlugin;
 }
 
+const NEEDS_INSTALLER = 'A COM port printer needs the newer Windows app: install RxPOS-Setup.exe from rxposug.com once on this computer';
+
 /** Printers this device can see for the chosen way: [{ id, name }] */
 export async function listPrinters(mode: string) {
   if (mode === 'windows' && isElectron) return (await window.rxposShell?.printers?.()) || [];
-  if (mode === 'serial' && isElectron) return (await window.rxposShell?.printers?.('serial')) || [];
+  if (mode === 'serial' && isElectron) {
+    const ports: any[] = (await window.rxposShell?.printers?.('serial')) || [];
+    // An installer from before 1.48.0 doesn't know COM ports and answers with Windows' own printers (they carry isDefault)
+    if (ports.some((x) => 'isDefault' in x)) throw new Error(NEEDS_INSTALLER);
+    return ports;
+  }
   if ((mode === 'bluetooth' || mode === 'usb') && isAndroid) {
     const r = await (await android()).list({ kind: mode });
     return r?.printers || [];
@@ -61,6 +68,8 @@ export async function sendBytes(bytes: Uint8Array, p = printerSettings()) {
   if (isElectron) {
     if (!window.rxposShell?.printRaw) throw new Error('This version of the Windows app can\'t print directly yet: update it from This device');
     const r: any = await window.rxposShell.printRaw(job);
+    // what the Windows app before 1.48.0 answers to a kind of printer it doesn't know
+    if (!r?.ok && p.mode === 'serial' && r?.error === 'This app prints to a Windows or network printer') throw new Error(NEEDS_INSTALLER);
     if (!r?.ok) throw new Error(r?.error || 'The printer did not answer');
     return;
   }

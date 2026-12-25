@@ -126,11 +126,14 @@ GitHub Actions then builds and attaches `RxPOS-Setup.exe`, `RxPOS-Portable-1.0.0
 `RxPOS-GooglePlay.aab` and `RxPOS-Hub.zip` (about 10 minutes: GitHub → Actions). Install them on the pharmacy devices.
 For a real new version instead, change `"version"` in `package.json` and tag `v1.8.0` (the next number after the last release).
 
-**The installer number (`shell`).** A change to the Windows program itself (`electron/`) or the Android project that the
-app's pages depend on needs a new installer or APK. Raise `WINDOWS_SHELL` in `scripts/release-files.mjs` and
-`src/update.ts` with `SHELL` in `electron/updater.cts` (or both `ANDROID_SHELL`s) by 1; `unit-escpos` checks they agree.
-Devices with an older installer then stop updating by themselves and say a new installer is needed. Windows is **2**
-since 23 December 2026 (receipt printers on a COM port): **install `RxPOS-Setup.exe` once on every PC after that release**.
+**The installer number (`shell`).** A change to the Windows program itself (`electron/`) or the Android project reaches a
+device only with a new installer or APK. For Windows there are two numbers: raise `SHELL` in `electron/updater.cts` and
+`WINDOWS_SHELL` in `src/update.ts` by 1 with every such change, but raise `WINDOWS_SHELL_NEEDED` in
+`scripts/release-files.mjs` only when the pages can't work on the older installer: **PCs with an older installer then stop
+updating by themselves** and say a new installer is needed. For Android raise both `ANDROID_SHELL`s. `unit-escpos` checks
+the numbers. Windows is **3** (2: receipt printers on a COM port; 3: full screen from the first moment and the
+Minimise button) and the pages need **1**: every PC keeps updating by itself, and only a PC that wants those has to
+install `RxPOS-Setup.exe` once.
 
 ## 6b. Signing the Windows app
 

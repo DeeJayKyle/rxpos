@@ -1,10 +1,30 @@
 # RxPOS release notes
 
+## RxPOS 1.49.0 · December 2026 (cashier desk, full screen on Windows)
+
+- **Windows: RxPOS always opens in full screen**, over the taskbar. Minimise and Close are at the top right; minimised,
+  the taskbar shows, and opening RxPOS again brings full screen back. F11 leaves full screen for now; This device → Full
+  screen switches it off on that PC. A PC with an older install opens in full screen too, but its Minimise button leaves
+  full screen (the taskbar and the title bar show) until RxPOS-Setup.exe is installed once.
+- **Cashier desk (a separate feature, off for every pharmacy).** The RxPOS owner ticks "Cashier desk" under a pharmacy's
+  Features; the pharmacy then switches it on per branch in Settings → Quick switches. From then on:
+  - A dispenser's till says **Send to cashier** (F9). The customer gets a token such as A12, on screen or on a printed slip.
+    The stock is kept for them for 2 hours and leaves only when they pay.
+  - The cashier opens the token from the till or the new Cashier Desk page (type A12 or scan the slip) and takes the
+    payment. The medicines and prices are locked; the cashier can send it back with a reason.
+  - The dispenser hears a sound, sees the token PAID and taps to hand over. The audit log keeps who sent it, who took the
+    money and who handed over. The money is in the cashier's shift; staff reports credit the dispenser.
+  - "Accept payments" is a new switch in Users & Roles: cashiers, managers and administrators have it, dispensers and
+    pharmacists do not. A pharmacy's own roles that sell keep it until it is unticked. With the cashier away, a manager's
+    PIN or password lets one payment be taken at the dispenser's till, in the dispenser's shift.
+  - The cloud keeps every sale but tells the owner (dashboard, sale checks) about a payment taken without permission, a
+    token paid twice, or a sale that isn't what the dispenser sent. Two tills need the internet to see each other's tokens.
+
 ## RxPOS 1.48.0 · December 2026 (AI scans, batch split, clearance offers, verified payments, trials and renewals)
 
-- **Windows: install this version once by hand** (RxPOS-Setup.exe). It can print to receipt printers on a serial (COM)
-  port, which older installs can't, so they don't update to it by themselves. Data and sign-ins stay. Android and web
-  update as usual.
+- **Every app updates by itself**: web, Android and Windows. Only a PC with a receipt printer on a serial (COM) port needs
+  RxPOS-Setup.exe installed once by hand (older installs can't print to one). Data and sign-ins stay. (On 24 December
+  the update was held back from Windows PCs with an older install; that is lifted.)
 - At the till: a line that needs more than one batch shows how many to take from each, soonest expiry first; the receipt
   keeps one line. Short-expiry offers (off until switched on, Settings → Receipts & stock): a discount is suggested on
   stock that expires soon and given only when someone taps it, never below cost.

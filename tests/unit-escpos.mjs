@@ -104,9 +104,9 @@ ok('a COM port printer: only a real port and a known speed reach Windows', () =>
   assert.equal(job({ port: 'COM12' }).baud, 9600);
   for (const bad of [{}, { port: 'COM3; calc' }, { port: '\\\\.\\COM3' }, { port: 'COM3', baud: 1 }]) assert.throws(() => job(bad), /Choose/);
 });
-ok('the installer number is the same in the three places that compare it', () => {
-  const n = (f, re) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').match(re)[1];
-  assert.equal(n('scripts/release-files.mjs', /WINDOWS_SHELL = (\d+)/), n('src/update.ts', /WINDOWS_SHELL = (\d+)/));
+ok('the installer numbers agree, and a build never needs a newer installer than the one released with it', () => {
+  const n = (f, re) => Number(fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').match(re)[1]);
+  assert.ok(n('scripts/release-files.mjs', /WINDOWS_SHELL_NEEDED = (\d+)/) <= n('electron/updater.cts', /const SHELL = (\d+)/));
   assert.equal(n('src/update.ts', /WINDOWS_SHELL = (\d+)/), n('electron/updater.cts', /const SHELL = (\d+)/));
   assert.equal(n('scripts/release-files.mjs', /ANDROID_SHELL = (\d+)/), n('src/update.ts', /ANDROID_SHELL = (\d+)/));
 });

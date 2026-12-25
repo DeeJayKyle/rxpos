@@ -17,7 +17,7 @@ type CheckResult = { status: 'current' | 'shell' | 'ready'; label?: string; buil
 type Win = InstanceType<typeof import('electron').BrowserWindow>;
 
 const CLOUD = process.env.RXPOS_UPDATE_URL || 'https://rxposug.com'; // tests point this at a local copy
-const SHELL = 2; // what this installer can run (see scripts/release-files.mjs)
+const SHELL = 3; // what this installer can run (see scripts/release-files.mjs)
 const dist = path.join(__dirname, '..', 'dist');
 let root: string, stateFile: string, state: { active: Build | null; prev: Build | null; trial: boolean; bad: number[] } = { active: null, prev: null, trial: false, bad: [] };
 let win: Win | null = null, inflight: Promise<CheckResult> | null = null, readyTimer: any = null;

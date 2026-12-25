@@ -89,7 +89,7 @@ export default function Device() {
   };
   // 1.46: till full-screen mode (Windows app); F11 switches it too, and this follows
   const [full, setFull] = useState(false);
-  useEffect(() => { isFullScreen().then(setFull); onFullScreen(setFull); }, []);
+  useEffect(() => { isFullScreen().then(setFull); return onFullScreen(setFull); }, []);
   useFindSetting(true);
   return (
     <div className="page device-page bento-page">
@@ -103,7 +103,7 @@ export default function Device() {
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
           <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
-          {canFullScreen && <ToggleRow icon={Maximize} label="Full screen" desc="For a counter till: no title bar, every pixel for the till. F11 switches back" checked={full} onChange={async (v: boolean) => setFull(await setFullScreen(v))} />}
+          {canFullScreen && <ToggleRow icon={Maximize} label="Full screen" desc="RxPOS always opens in full screen, over the taskbar. Minimise it (top right) to see the taskbar. F11 switches for now" checked={full} onChange={async (v: boolean) => { setDevice({ fullScreen: v }); await setFullScreen(v); setFull(v); }} />}
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}
