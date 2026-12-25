@@ -12,8 +12,9 @@ export const BUILD = typeof __RXPOS_BUILD__ !== 'undefined' ? __RXPOS_BUILD__ : 
 export const LABEL = typeof __RXPOS_LABEL__ !== 'undefined' ? __RXPOS_LABEL__ : '1.0 (development)';
 /** The release number (package.json), as people read it: 1.16.0 */
 export const VERSION = typeof __RXPOS_VERSION__ !== 'undefined' ? __RXPOS_VERSION__ : 'dev';
-// The installer / APK this code runs in: must match `shell` in version.json (scripts/release-files.mjs). The Android app
-// is shell 2 from 1.42 (Capacitor 8, Android 16): /api/version reports `androidShell` to it as `shell`
+// The newest installer / APK this code knows; version.json's `shell` (scripts/release-files.mjs) is the oldest one a
+// build runs on, so it is never above these. The Android app is shell 2 from 1.42 (Capacitor 8, Android 16): /api/version
+// reports `androidShell` to it as `shell`
 const ANDROID_SHELL = 2;
 const WINDOWS_SHELL = 2; // 2: receipt printers on a serial (COM) port (electron/printer.cts)
 const SHELL = isAndroid ? ANDROID_SHELL : WINDOWS_SHELL;

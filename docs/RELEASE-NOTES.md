@@ -2,9 +2,9 @@
 
 ## RxPOS 1.48.0 · December 2026 (AI scans, batch split, clearance offers, verified payments, trials and renewals)
 
-- **Windows: install this version once by hand** (RxPOS-Setup.exe). It can print to receipt printers on a serial (COM)
-  port, which older installs can't, so they don't update to it by themselves. Data and sign-ins stay. Android and web
-  update as usual.
+- **Every app updates by itself**: web, Android and Windows. Only a PC with a receipt printer on a serial (COM) port needs
+  RxPOS-Setup.exe installed once by hand (older installs can't print to one). Data and sign-ins stay. (On 24 December
+  the update was held back from Windows PCs with an older install; that is lifted.)
 - At the till: a line that needs more than one batch shows how many to take from each, soonest expiry first; the receipt
   keeps one line. Short-expiry offers (off until switched on, Settings → Receipts & stock): a discount is suggested on
   stock that expires soon and given only when someone taps it, never below cost.
