@@ -30,7 +30,7 @@ import { WeeklyPopup } from './pages/Weekly.tsx';
 import { AutoReorder } from './reorder.ts';
 import { EfrisQueue } from './efrisqueue.tsx';
 import { isWeb, isNative } from './platform.ts';
-import { openInNewWindow, shortLabel } from './screenfit.ts';
+import { openInNewWindow, shortLabel, canFullScreen, isMainWindow } from './screenfit.ts';
 import { keepsData } from './webpolicy.ts';
 import { liveUp, onLive } from './live.ts';
 import RefreshHost from './refresh.tsx';
@@ -62,6 +62,7 @@ const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
 const DeskWatcher = lazy(() => import('./components/DeskWatcher.tsx')); // only where the cashier desk is on
 const TwoStepModal = lazy(() => import('./twostep.tsx').then((m) => ({ default: m.TwoStepModal })));
+const ExitScreen = lazy(() => import('./components/ExitScreen.tsx'));
 const AppLibrary = lazy(() => import('./components/AppLibrary.tsx').then((m) => ({ default: m.AppLibrary })));
 
 // Pages load on demand so the app opens fast, even on low-end PCs and phones; once it is open and idle every page's
@@ -1148,7 +1149,7 @@ function Gate() {
   // visitor on its home (#/) there; the other site pages (#/learn/…) stay here.
   if (!user && location.pathname === '/' && siteHomeIsWebsite()) { window.location.replace('/'); return null; }
   if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Suspense fallback={null}><Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} /></Suspense>;
-  return user ? <Shell /> : <><WindowButtons corner /><Auth /></>;
+  return <>{user ? <Shell /> : <><WindowButtons corner /><Auth /></>}{canFullScreen && isMainWindow() && <Suspense fallback={null}><ExitScreen /></Suspense>}</>;
 }
 
 // The + beside a menu group: its most common "new …" (the sidebar groups from the owner's references, 2026-11-15)

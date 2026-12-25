@@ -131,7 +131,7 @@ device only with a new installer or APK. For Windows there are two numbers: rais
 `WINDOWS_SHELL` in `src/update.ts` by 1 with every such change, but raise `WINDOWS_SHELL_NEEDED` in
 `scripts/release-files.mjs` only when the pages can't work on the older installer: **PCs with an older installer then stop
 updating by themselves** and say a new installer is needed. For Android raise both `ANDROID_SHELL`s. `unit-escpos` checks
-the numbers. Windows is **3** (2: receipt printers on a COM port; 3: full screen from the first moment and the
+the numbers. Windows is **4** (2: receipt printers on a COM port; 4: no title bar; 3: full screen from the first moment and the
 Minimise button) and the pages need **1**: every PC keeps updating by itself, and only a PC that wants those has to
 install `RxPOS-Setup.exe` once.
 

@@ -76,7 +76,7 @@ export default function ProLookCard() {
         ))}
       </div>}
       <label className="field check"><input type="checkbox" checked={p.themeOfDay} disabled={lightLooks.length < 2} onChange={(e) => set({ themeOfDay: e.target.checked })} /><span>A different look each day{lightLooks.length < 2 ? ' (needs more than one look allowed)' : ''}</span></label>
-      {(window as any).rxposShell?.setProFrame && <label className="field check"><input type="checkbox" checked={frame} onChange={(e) => { setFrame(e.target.checked); (window as any).rxposShell.setProFrame(e.target.checked); toast('Takes effect the next time RxPOS starts'); }} /><span>Windows: RxPos Pro title bar and window glass (from the next start)</span></label>}
+      {(window as any).rxposShell?.setProFrame && <label className="field check"><input type="checkbox" checked={frame} onChange={(e) => { setFrame(e.target.checked); (window as any).rxposShell.setProFrame(e.target.checked); toast('Takes effect the next time RxPOS starts'); }} /><span>Windows: RxPos Pro window glass (from the next start)</span></label>}
       {me && <label className="field check"><input type="checkbox" checked={!!me.look} onChange={(e) => keepMine(e.target.checked)} /><span>Keep my look: it follows me to any till I sign in to</span></label>}
       {me && <div className="row gap mt-3 photo-row">
         {me.photo ? <img className="staff-face" src={me.photo} alt="" width={44} height={44} /> : null}

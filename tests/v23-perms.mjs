@@ -74,6 +74,19 @@ const lt = await api('/api/live-ticket', {}, alTok);
 check('1.2 a signed-in device is issued a live-connection ticket', !!lt.ticket && lt.ticket !== alTok, JSON.stringify(Object.keys(lt)));
 const lt0 = await api('/api/live-ticket', {});
 check('1.2 a live ticket needs a signed-in device', lt0.status === 401);
+// 25 Dec 2026: the installed apps ask with no body at all; that was refused, so they put the sign-in pass in the address
+const bare = (headers) => fetch(base + '/api/live-ticket', { method: 'POST', headers });
+const lb = await bare({ Authorization: 'Bearer ' + alTok }), lbj = await lb.json();
+check('a live ticket is issued without a body too', lb.status === 200 && !!lbj.ticket, lb.status + ' ' + JSON.stringify(lbj).slice(0, 80));
+check('…but not without a sign-in', (await bare({})).status === 401);
+const line = (ticket) => new Promise((res) => { // 'open' when the live connection answers a ping, else 'refused'
+  const s = new WebSocket(`${base.replace(/^http/, 'ws')}/api/live?ticket=${encodeURIComponent(ticket)}&device=dev-live`);
+  const end = (x) => { clearTimeout(t); res(x); try { s.close(); } catch { /* closed */ } }, t = setTimeout(() => end('no answer'), 8000);
+  s.onopen = () => s.send('ping'); s.onmessage = () => end('open'); s.onerror = () => end('refused');
+});
+const hub = process.env.RXPOS_TEST_HUB === '1'; // a self-hosted hub has no live connection by design (server/hub.mjs): it refuses every one
+const opened = await line(lbj.ticket); check(hub ? 'a hub has no live connection' : 'the live connection opens with that ticket', opened === (hub ? 'refused' : 'open'), opened);
+const forged = await line(lbj.ticket.slice(0, -4) + 'AAAA'); check('…and not with a changed one', forged === 'refused', forged);
 
 await owner('/tenants/' + tid + '/delete', { confirm: slug });
 console.log(`\n${pass} passed, ${fail} failed`);

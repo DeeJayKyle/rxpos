@@ -39,7 +39,7 @@ export function connectLive(cfg: any) {
     if (!wanted) return;
     let auth = `token=${encodeURIComponent(c.key)}`;
     try {
-      const r = await fetch(`${c.url}/api/live-ticket`, { method: 'POST', headers: { Authorization: 'Bearer ' + c.key } });
+      const r = await fetch(`${c.url}/api/live-ticket`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: '{}' });
       if (r.ok) { const j = await r.json().catch(() => ({})); if (j.ticket) auth = `ticket=${encodeURIComponent(j.ticket)}`; }
     } catch { /* offline or old cloud: use the token below */ }
     if (!wanted) return;

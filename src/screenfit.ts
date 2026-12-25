@@ -38,6 +38,9 @@ export function openFullScreen() {
  *  the Minimise button leaves full screen instead (its title bar and the taskbar then show) until the next start. */
 export const minimizeWindow = () => { const sh = window.rxposShell; if (sh?.minimize) sh.minimize(); else setFullScreen(false).catch(() => {}); };
 
+/** The Windows app from 1.49.1: no Windows title bar at all, the top bar holds the window's buttons (like Serato) */
+export const ownFrame = isElectron && !!(typeof window !== 'undefined' && (window as any).rxposShell?.ownFrame);
+
 /** A page's name for the slim menu beside the till (1.46): long names lose their second part or a long word is
  *  shortened, so each fits on two short lines; the full name stays the link's text and its hover tip */
 const SHORT: Record<string, string> = { Information: 'Info', Prescriptions: 'Scripts', Medicines: 'Medicines', Appointments: 'Bookings', Transactions: 'Payments' };
