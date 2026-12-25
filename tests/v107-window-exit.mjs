@@ -40,6 +40,7 @@ p.on('request', async (r) => {
     await r.respond({ status: a.status, headers: { ...CORS, 'Content-Type': a.headers.get('content-type') || 'application/json' }, body: Buffer.from(await a.arrayBuffer()) });
   } catch { r.abort().catch(() => {}); }
 });
+const lines = []; const cdp = await p.createCDPSession(); await cdp.send('Network.enable'); cdp.on('Network.webSocketCreated', (e) => lines.push(e.url)); // the live connection's addresses
 await p.setViewport({ width: 1366, height: 768 });
 await p.goto(base + '/', { waitUntil: 'domcontentloaded' });
 await p.waitForSelector('input[autocomplete=username]', { timeout: 20000 });
@@ -48,6 +49,9 @@ await p.type('input[autocomplete=username]', 'ada@exit.rx'); await p.type('input
 await p.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim()))?.click());
 await p.waitForSelector('.sidebar', { timeout: 20000 });
 check('signed in and synced with the test cloud', await until(() => /Synced/.test(document.querySelector('.pill.clock .clock-state')?.innerText || ''), 30000), await p.evaluate(() => document.querySelector('.topbar')?.innerText));
+
+const live = lines.filter((u) => u.includes('/api/live'));
+check('the live connection opens with a short-lived ticket, never the sign-in pass in its address', live.length > 0 && live.every((u) => /[?&]ticket=/.test(u) && !/token=/.test(u)), live.map((u) => u.replace(/=[^&]{12,}/g, '=…')).join(' ') || 'no live connection');
 
 // ---- the top bar ----
 const bad = [];

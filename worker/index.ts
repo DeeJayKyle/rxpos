@@ -1904,7 +1904,9 @@ export default {
       }
       const bcb = path.match(/^\/api\/billing\/callback\/(mtn|airtel)$/);
       if (bcb && (req.method === 'POST' || req.method === 'PUT')) return await billingCallback(env, bcb[1], url, await req.json().catch(() => null), billingDeps(env));
-      const body = req.method === 'POST' ? await readJsonBody(req) : null; // 1.47: plain or gzip-compressed (worker/body.ts)
+      // 1.47: plain or gzip-compressed (worker/body.ts). The apps ask for a live ticket with no body at all: refused here,
+      // they fell back to the sign-in pass in the live address, which the ticket is there to avoid (25 Dec 2026)
+      const body = req.method === 'POST' ? (await readJsonBody(req)) ?? (path === '/api/live-ticket' ? {} : null) : null;
       if (req.method === 'POST' && !body) return json({ error: 'Bad request' }, 400);
       if (path === '/api/login' && req.method === 'POST') return await login(env, body, clientIp(req));
       if (path === '/api/token/refresh' && req.method === 'POST') return await renewSignIn(env, req, body);

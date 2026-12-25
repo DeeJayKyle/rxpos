@@ -9,6 +9,8 @@
   a sale is still open. Closing no longer hides RxPOS in the tray by itself; the exit screen offers that instead.
 - Full screen at the start no longer clashes with a window that was maximised last time, which could leave the taskbar and
   title bar showing.
+- **Live connection:** it opens with a short-lived ticket again. The cloud refused the apps' request for one, so the sign-in
+  pass went in the connection's address instead. Installed apps are fixed as soon as the cloud is updated.
 - **A PC needs RxPOS-Setup.exe 1.49.1 installed once for this**: the title bar belongs to the installed program. Until
   then it keeps updating by itself and works as before.
 
