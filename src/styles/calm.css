@@ -83,6 +83,7 @@
 @media screen and (min-width: 1100px) {
   /* a page with its own search box shrinks the top bar's to an icon: that icon sits after "where you are", not alone
      in the middle */
+  :root:not([data-topbar=classic]) .shell .topbar > .window-buttons { order: 4; }
   :root:not([data-topbar=classic]) .shell:has(.content .page-head :is(.search-box, input.search)) .topbar > .search-trigger { margin-inline: 0 auto; width: auto; }
 }
 /* 1.46 calmer settings: a switch that is on takes the menu's accent (teal) rather than the near-black navy, and the

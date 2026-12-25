@@ -15,6 +15,7 @@ import { useTabOrder } from './tablekit.tsx';
 import { LayoutSync } from './layoutsync.tsx';
 import { useStore, useSyncState, makePassword, put, audit, isLowStock, expiryCounts, localDate } from './store.tsx';
 import { planState, planLine } from './plan.ts';
+import { WindowButtons } from './components/WindowButtons.tsx';
 import { askText, ask, toast } from './feedback.tsx';
 import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.tsx';
@@ -960,6 +961,7 @@ function Shell() {
               <button className="menu-item danger" role="menuitem" title="Log out" onClick={signOut}><LogOut size={16} />Log out</button>
             </div>
           </div>
+          <WindowButtons />
         </header>
         <OfflineBanner />
         {pageMenu.node}
@@ -1138,7 +1140,7 @@ function Gate() {
   // visitor on its home (#/) there; the other site pages (#/learn/…) stay here.
   if (!user && location.pathname === '/' && siteHomeIsWebsite()) { window.location.replace('/'); return null; }
   if (!user && (location.pathname === '/' || location.pathname.startsWith('/learn')) && showsWelcome()) return <Suspense fallback={null}><Welcome page={location.pathname.startsWith('/learn') ? location.pathname.slice(7) || 'features' : ''} onSignIn={() => { window.location.hash = '#/sign-in'; window.scrollTo(0, 0); }} /></Suspense>;
-  return user ? <Shell /> : <Auth />;
+  return user ? <Shell /> : <><WindowButtons corner /><Auth /></>;
 }
 
 // The + beside a menu group: its most common "new …" (the sidebar groups from the owner's references, 2026-11-15)

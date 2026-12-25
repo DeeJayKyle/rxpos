@@ -489,6 +489,13 @@
    buttons sit at the top right */
 :root[data-frame=pro] body::before { content: ''; position: fixed; top: 0; left: 0; right: 140px; height: 40px; -webkit-app-region: drag; z-index: 0; }
 :root[data-frame=pro] .topbar { -webkit-app-region: drag; padding-right: 150px !important; }
+/* full screen has no title bar of its own: no room kept for its buttons, nothing to drag */
+:root[data-frame=pro][data-fullscreen] .topbar { -webkit-app-region: no-drag; padding-right: 16px !important; }
+:root[data-frame=pro][data-fullscreen] body::before { display: none; }
+.window-buttons { display: flex; gap: 2px; flex: none; }
+.window-buttons .close:hover { background: var(--danger, #dc2626); color: #fff; }
+.window-buttons.corner { position: fixed; top: 10px; right: 10px; z-index: 50; }
+.window-buttons.corner .icon-btn { color: #fff; background: rgba(15, 23, 42, .45); }
 :root[data-frame=pro] .topbar :is(button, a, input, select, textarea, label, [role=button], [tabindex], .bell, .account) { -webkit-app-region: no-drag; }
 :root[data-frame=pro] :is(.modal, .modal-bg, .toast, .bell-menu) { -webkit-app-region: no-drag; }
 /* the 1.18.0 behaviours keep their own shapes over the Pro look: sheets from the bottom, the black Dynamic Island */

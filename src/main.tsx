@@ -1,4 +1,5 @@
 import { startWebPolicy } from './webpolicy.ts';
+import { openFullScreen } from './screenfit.ts';
 import { startEscape } from './escape.ts';
 import { startHoverTips } from './hovertips.ts';
 import React from 'react';
@@ -122,6 +123,7 @@ class ErrorBoundary extends React.Component<any, any> {
 
 // the customer display (a second window facing the client, opened from the till): it only listens to the till
 const customerDisplay = typeof location !== 'undefined' && location.hash.startsWith('#/display');
+if (!customerDisplay) openFullScreen(); // the Windows app always opens in full screen
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>

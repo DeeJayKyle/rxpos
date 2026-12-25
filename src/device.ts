@@ -3,7 +3,7 @@
 import { isAndroid, isElectron, isTouch } from './platform.ts';
 
 const KEY = 'rxpos-device';
-const DEFAULTS = { view: 'auto', zoom: 1, doubleTap: true, rotation: 'auto', badges: true, tray: true, volume: 0.7, sounds: {}, navStyle: 'sidebar' };
+const DEFAULTS = { view: 'auto', zoom: 1, doubleTap: true, rotation: 'auto', badges: true, tray: true, volume: 0.7, sounds: {}, navStyle: 'sidebar', fullScreen: true };
 let cache: Record<string, any> | null = null;
 const listeners = new Set<any>();
 

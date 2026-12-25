@@ -1,5 +1,12 @@
 # RxPOS release notes
 
+## Next release
+
+- **Windows: RxPOS always opens in full screen**, over the taskbar. Minimise and Close are at the top right; minimised,
+  the taskbar shows, and opening RxPOS again brings full screen back. F11 leaves full screen for now; This device → Full
+  screen switches it off on that PC. A PC with an older install opens in full screen too, but its Minimise button leaves
+  full screen (the taskbar and the title bar show) until RxPOS-Setup.exe is installed once.
+
 ## RxPOS 1.48.0 · December 2026 (AI scans, batch split, clearance offers, verified payments, trials and renewals)
 
 - **Every app updates by itself**: web, Android and Windows. Only a PC with a receipt printer on a serial (COM) port needs
