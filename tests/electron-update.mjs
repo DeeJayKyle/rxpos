@@ -115,12 +115,17 @@ try {
   const half = await p.evaluate(() => window.rxposShell.placeTest({ x: -380, y: 20, width: 400, height: 300 }));
   check('…and one mostly off the screen is brought back', half.x === undefined, JSON.stringify(half));
   // 25 Dec 2026: the app always opens in full screen; Minimise and Close are in the page; switching it off is remembered
-  const stateNow = () => JSON.parse(fs.readFileSync(S + '/home/.config/PharmaPOS/window-state.json', 'utf8'));
+  const stateNow = () => { const f = S + '/home/.config/PharmaPOS/window-state.json'; return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; }; // no file yet: nothing remembered
   check('the app opened in full screen by itself', await p.evaluate(() => window.rxposShell.fullscreen()) === true);
   check('…with its own Minimise and Close buttons', await p.evaluate(() => !!document.querySelector('.window-buttons [aria-label="Minimise"]') && !!document.querySelector('.window-buttons [aria-label="Close RxPOS"]') && typeof window.rxposShell.minimize === 'function'));
+  await p.evaluate(() => document.querySelector('.window-buttons [aria-label="Restore"]').click()); await wait(900);
+  check('Restore makes it a window, for now only', await p.evaluate(() => window.rxposShell.fullscreen()) === false && !stateNow().windowed, JSON.stringify(stateNow()));
+  await p.setViewport(null); await wait(300); // the real window, not the test tool's 800 × 600
+  check('…with no Windows title bar: the same buttons stay in the top bar', await p.evaluate(() => document.documentElement.dataset.frame === 'own' && !!document.querySelector('.window-buttons [aria-label="Full screen"]') && window.outerHeight - window.innerHeight < 4), await p.evaluate(() => `${window.outerHeight} ${window.innerHeight}`));
+  await p.evaluate(() => document.querySelector('.window-buttons [aria-label="Full screen"]').click()); await wait(900);
+  check('…and back to full screen', await p.evaluate(() => window.rxposShell.fullscreen()) === true);
   const fsOff = await p.evaluate(() => window.rxposShell.fullscreen(false)); await wait(800);
   check('Full screen switched off is remembered for the next start', fsOff === false && stateNow().windowed === true, JSON.stringify(stateNow()));
-  check('…and a window with a title bar has no buttons of its own', await p.evaluate(() => !document.querySelector('.window-buttons')));
   const fsOn = await p.evaluate(() => window.rxposShell.fullscreen(true)); await wait(800);
   check('…and switched on again', fsOn === true && stateNow().windowed === false, JSON.stringify(stateNow()));
   // Open in a new window: one of the app's own pages in a window of its own, with the app's bridge
@@ -131,6 +136,21 @@ try {
   const before = (await b.pages()).length;
   await p.evaluate(() => window.open('https://example.com/', 'rxpos-page-x')); await wait(1200);
   check('…but a web address never opens inside the app', (await b.pages()).length === before);
+  // 25 Dec 2026: closing asks first; No stays, Yes backs up and exits
+  const asks = async () => { for (let i = 0; i < 20; i++) { if (await p.evaluate(() => !!document.querySelector('.exit-screen'))) return true; await wait(100); } return false; };
+  await p.evaluate(() => document.querySelector('.window-buttons [aria-label="Close RxPOS"]').click());
+  check('Close asks "Exit – are you sure?", with the keyboard on No', (await asks()) && (await p.evaluate(() => document.activeElement?.textContent)) === 'No');
+  await p.evaluate(() => document.querySelector('.exit-no').click()); await wait(200);
+  check('No goes back to RxPOS', await p.evaluate(() => !document.querySelector('.exit-screen')));
+  await p.evaluate(() => window.rxposShell.closeWindow()); // the window's own close event, as Alt+F4 and the taskbar's Close
+  check('Alt+F4 asks too', await asks());
+  await wait(2500);
+  check('…and waits for the answer', await p.evaluate(() => !!document.querySelector('.exit-screen')));
+  let gone = false; el.once('exit', () => { gone = true; });
+  if (second) await second.close().catch(() => {});
+  await p.evaluate(() => document.querySelector('.exit-yes').click());
+  for (let i = 0; i < 40 && !gone; i++) await wait(250);
+  check('Yes backs up and RxPOS exits', gone);
   b.disconnect();
 } catch (e) { console.log('Error:', e.message); fail++; console.log(log.slice(-1500).split('\n').map((l) => 'Error:   ' + l).join('\n')); } // shown by run-all
 stop(el); srv.close();

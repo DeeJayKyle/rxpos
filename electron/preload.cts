@@ -21,6 +21,14 @@ contextBridge.exposeInMainWorld('rxposShell', {
   onZoomAdopt: (fn: (z: number) => void) => ipcRenderer.on('rxpos:zoom-adopt', (_e, z) => fn(z)),
   fullscreen: (on?: boolean) => ipcRenderer.invoke('rxpos:fullscreen', on),
   onFullscreen: (fn: (on: boolean) => void) => ipcRenderer.on('rxpos:fullscreen', (_e, on) => fn(on)),
+  ownFrame: true, // the window has no title bar: the page draws Minimise, Restore and Close
+  toggleFull: () => ipcRenderer.send('rxpos:toggle-full'),
+  // "Exit – are you sure?" (src/components/ExitScreen.tsx)
+  onAskExit: (fn: () => void) => { ipcRenderer.removeAllListeners('rxpos:ask-exit'); ipcRenderer.on('rxpos:ask-exit', () => fn()); },
+  exitAsked: () => ipcRenderer.send('rxpos:exit-asked'),
+  closeWindow: () => ipcRenderer.send('rxpos:close'), // as Alt+F4 (the page's own window.close() skips the window's close event)
+  exit: () => ipcRenderer.send('rxpos:exit'),
+  hideToTray: () => ipcRenderer.send('rxpos:hide-to-tray'),
   minimize: () => ipcRenderer.send('rxpos:minimize'),
   placeTest: (st: unknown) => ipcRenderer.invoke('rxpos:place-test', st),
   printers: (kind?: string) => ipcRenderer.invoke('rxpos:printers', kind),

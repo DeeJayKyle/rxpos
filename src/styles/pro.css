@@ -492,12 +492,25 @@
 /* full screen has no title bar of its own: no room kept for its buttons, nothing to drag */
 :root[data-frame=pro][data-fullscreen] .topbar { -webkit-app-region: no-drag; padding-right: 16px !important; }
 :root[data-frame=pro][data-fullscreen] body::before { display: none; }
-.window-buttons { display: flex; gap: 2px; flex: none; }
-.window-buttons .close:hover { background: var(--danger, #dc2626); color: #fff; }
-.window-buttons.corner { position: fixed; top: 10px; right: 10px; z-index: 50; }
-.window-buttons.corner .icon-btn { color: #fff; background: rgba(15, 23, 42, .45); }
-:root[data-frame=pro] .topbar :is(button, a, input, select, textarea, label, [role=button], [tabindex], .bell, .account) { -webkit-app-region: no-drag; }
-:root[data-frame=pro] :is(.modal, .modal-bg, .toast, .bell-menu) { -webkit-app-region: no-drag; }
+/* flat, the top bar's own colour and height, flush with the window's corner (as Serato's) */
+.window-buttons { display: flex; flex: none; align-self: stretch; margin: 0 0 0 6px; }
+.window-buttons button { width: 46px; min-height: 40px; display: grid; place-items: center; border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; }
+.window-buttons button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.window-buttons .close:hover { background: #dc2626; color: #fff; }
+.window-buttons button:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+.window-buttons .flip { transform: scaleX(-1); }
+.window-buttons.corner { position: fixed; top: 0; right: 0; z-index: 50; height: 40px; color: #fff; background: rgba(15, 23, 42, .45); border-bottom-left-radius: 10px; overflow: hidden; }
+/* room for them beside a sidebar: the search box gives way first, then the name beside the photo */
+@media (max-width: 1240px) {
+  :root .shell .topbar:has(> .window-buttons) { gap: 6px; }
+  :root:root .shell .topbar:has(> .window-buttons) > .search-trigger { flex: 0 1 auto; min-width: 40px; overflow: hidden; }
+  .shell .topbar:has(> .window-buttons) .account-who { display: none; }
+}
+.shell .topbar:has(> .window-buttons) { padding-right: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+:root[data-frame=own]:not([data-fullscreen]) body::before { content: ''; position: fixed; top: 0; left: 0; right: 140px; height: 32px; -webkit-app-region: drag; z-index: 0; }
+:root[data-frame=own]:not([data-fullscreen]) .topbar { -webkit-app-region: drag; }
+:root[data-frame] .topbar :is(button, a, input, select, textarea, label, [role=button], [tabindex], .bell, .account) { -webkit-app-region: no-drag; }
+:root[data-frame] :is(.modal, .modal-bg, .toast, .bell-menu, .popups, .window-buttons, [role=dialog]) { -webkit-app-region: no-drag; }
 /* the 1.18.0 behaviours keep their own shapes over the Pro look: sheets from the bottom, the black Dynamic Island */
 html[data-sheets="on"][data-ui=pro] .modal { border-radius: 22px 22px 0 0 !important; border-bottom: 0 !important; }
 html[data-island="on"][data-ui=pro] .toast { background: #000 !important; color: #fff !important; border: 0 !important; border-radius: 999px !important; -webkit-backdrop-filter: none; backdrop-filter: none; animation: island-grow .2s cubic-bezier(.2, .9, .3, 1.15) !important; }

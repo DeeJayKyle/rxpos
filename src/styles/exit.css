@@ -1,0 +1,17 @@
+/* "Exit – are you sure?" (src/components/ExitScreen.tsx): the whole window, quiet, two large buttons and the backup's bar */
+.exit-screen { position: fixed; inset: 0; z-index: 4000; display: grid; place-items: center; padding: 24px; background: #222; color: #fff; animation: fade-in .12s; }
+.exit-box { width: min(360px, 100%); text-align: center; }
+.exit-box h2 { font-size: 32px; font-weight: 400; margin: 0 0 40px; color: #fff; white-space: nowrap; }
+.exit-warn { margin: -20px 0 24px; color: #fbbf24; font-weight: 600; }
+.exit-buttons { display: flex; justify-content: space-between; gap: 24px; }
+.exit-buttons button { width: 140px; min-height: 68px; border: 0; border-radius: 6px; font: inherit; font-size: 28px; color: #fff; cursor: pointer; }
+.exit-yes { background: #0f766e; }
+.exit-no { background: #000; }
+.exit-buttons button:hover:not(:disabled) { filter: brightness(1.15); }
+.exit-buttons button:disabled { opacity: .55; cursor: default; }
+.exit-screen button:focus-visible { outline: 3px solid #5eead4; outline-offset: 3px; }
+.exit-backup { min-height: 96px; margin-top: 48px; color: #b8b8b8; }
+.exit-backup p { margin: 0 0 14px; font-size: 17px; }
+.exit-bar { height: 20px; border: 1px solid #8a8a8a; border-radius: 99px; background: #111; overflow: hidden; }
+.exit-bar i { display: block; height: 100%; border-radius: 99px; background: #8a8a8a; transition: width .3s; }
+.exit-tray { border: 0; background: none; font: inherit; color: #b8b8b8; text-decoration: underline; cursor: pointer; }

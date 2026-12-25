@@ -1,5 +1,17 @@
 # RxPOS release notes
 
+## RxPOS 1.49.1 · December 2026 (one top bar on Windows)
+
+- **Windows: no title bar.** Minimise, Restore and Close are part of RxPOS's own top bar, in its colour, in full screen and
+  in a window alike; drag the top bar to move the window. Restore (or F11) makes it a window until the next start.
+- **Windows: "Exit – are you sure?"** Closing RxPOS asks first, then backs up: what the PC still holds goes to the cloud with a
+  progress bar, and RxPOS closes. Without internet it says how many records are saved on the PC and closes. It warns when
+  a sale is still open. Closing no longer hides RxPOS in the tray by itself; the exit screen offers that instead.
+- Full screen at the start no longer clashes with a window that was maximised last time, which could leave the taskbar and
+  title bar showing.
+- **A PC needs RxPOS-Setup.exe 1.49.1 installed once for this**: the title bar belongs to the installed program. Until
+  then it keeps updating by itself and works as before.
+
 ## RxPOS 1.49.0 · December 2026 (cashier desk, full screen on Windows)
 
 - **Windows: RxPOS always opens in full screen**, over the taskbar. Minimise and Close are at the top right; minimised,

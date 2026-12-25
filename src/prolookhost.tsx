@@ -66,7 +66,7 @@ export function ProLookHost({ theme, setTheme, user, settings, allowed }: any) {
   useEffect(() => {
     const sh = (window as any).rxposShell;
     if (!sh?.status) return;
-    sh.proFrame?.().then((on: boolean) => { if (on) root.dataset.frame = 'pro'; }).catch(() => {});
+    sh.proFrame?.().then((on: boolean) => { if (on && !sh.ownFrame) root.dataset.frame = 'pro'; }).catch(() => {});
     let last = '';
     const send = () => { const st = { sale: document.body.dataset.saleOpen === '1', waiting: waitingRef.current }; const k = JSON.stringify(st); if (k !== last) { last = k; sh.status(st); } };
     send();

@@ -54,8 +54,11 @@ if (HUB_MODE) {
       // 15 Dec 2026 (RxPos Pro): small enough to snap to half a screen beside another app (the pages fit narrow windows)
       minWidth: 640,
       minHeight: 560,
-      // RxPos Pro's window glass and title bar, when this PC chose it (This device → Look; it takes effect at the next start)
-      ...(process.platform === 'win32' && st.proFrame ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#142544', symbolColor: '#e8eef6', height: 40 }, backgroundMaterial: 'mica' as const } : {}),
+      // 25 Dec 2026 (the owner: "like Serato"): no Windows title bar; the page's own top bar moves the window and holds
+      // Minimise, Restore and Close (src/components/WindowButtons.tsx), so it looks the same in full screen and in a window
+      titleBarStyle: 'hidden',
+      // RxPos Pro's window glass, when this PC chose it (This device → Look; it takes effect at the next start)
+      ...(process.platform === 'win32' && st.proFrame ? { backgroundMaterial: 'mica' as const } : {}),
       title: 'RxPOS',
       backgroundColor: '#0b1220',
       autoHideMenuBar: true,
@@ -63,7 +66,8 @@ if (HUB_MODE) {
       icon: path.join(__dirname, '..', 'build', 'icon.png'),
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.cjs') },
     });
-    if (st.maximized) win.maximize();
+    // never both: on Windows, maximising a window that opens in full screen takes it out again and the taskbar shows
+    if (st.windowed && st.maximized) win.maximize();
     // 1.46: one text size. Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel change This device's "Text size" (src/device.ts),
     // so the setting and the keys always agree; a window zoom saved by an older version is handed over to it once
     win.webContents.on('did-finish-load', () => {
@@ -72,7 +76,7 @@ if (HUB_MODE) {
       if (z && z !== 1) { win!.webContents.send('rxpos:zoom-adopt', z); try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), zoom: 1 })); } catch {} }
     });
     win.webContents.on('zoom-changed', (_e, dir) => win!.webContents.send('rxpos:zoom-step', dir === 'in' ? 1 : -1));
-    win.once('ready-to-show', () => win!.show());
+    win.once('ready-to-show', () => { win!.show(); if (!st.windowed && !win!.isFullScreen()) win!.setFullScreen(true); });
     const save = () => { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), ...win!.getNormalBounds(), maximized: win!.isMaximized(), fullscreen: win!.isFullScreen() })); } catch {} };
     win.on('enter-full-screen', () => win!.webContents.send('rxpos:fullscreen', true));
     win.on('leave-full-screen', () => win!.webContents.send('rxpos:fullscreen', false));
@@ -83,8 +87,13 @@ if (HUB_MODE) {
     win.on('query-session-end', () => { quitting = true; }); // Windows shutting down or signing out: really close
     win.on('close', (e) => {
       save();
-      // "Keep running in the tray" (This device): closing hides the window so messages and calls still arrive
-      if (keepInTray && !quitting) { e.preventDefault(); win!.hide(); showTray(); }
+      if (quitting) return;
+      // the page asks "Exit – are you sure?" and backs up first; a page that doesn't answer (still starting, or crashed)
+      // never keeps the window open: it hides to the tray when This device says so, else it closes
+      e.preventDefault();
+      if (askTimer) return;
+      win!.webContents.send('rxpos:ask-exit');
+      askTimer = setTimeout(() => { askTimer = null; if (keepInTray) hideToTray(); else exitApp(); }, 2000);
     });
     updater.attach(win);
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
@@ -99,7 +108,7 @@ if (HUB_MODE) {
       }
       // Open in a new window (1.46): one of the app's own pages beside the till; the stores already cope with two windows
       if (url.startsWith('file:') && /#\/[a-z-]*/.test(url) && frameName.startsWith('rxpos-page')) {
-        return { action: 'allow', overrideBrowserWindowOptions: { title: 'RxPOS', width: 1100, height: 760, minWidth: 640, minHeight: 480, autoHideMenuBar: true, backgroundColor: '#0b1220', icon: path.join(__dirname, '..', 'build', 'icon.png'),
+        return { action: 'allow', overrideBrowserWindowOptions: { title: 'RxPOS', titleBarStyle: 'hidden', width: 1100, height: 760, minWidth: 640, minHeight: 480, autoHideMenuBar: true, backgroundColor: '#0b1220', icon: path.join(__dirname, '..', 'build', 'icon.png'),
           webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, preload: path.join(__dirname, 'preload.cjs') } } };
       }
       if (/^(https?|tel|mailto|whatsapp):/.test(url)) shell.openExternal(url);
@@ -149,6 +158,13 @@ if (HUB_MODE) {
       try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), trayHint: true })); } catch {}
     }
   }
+  let askTimer: ReturnType<typeof setTimeout> | null = null;
+  const exitApp = () => { quitting = true; app.quit(); };
+  const hideToTray = () => { win?.hide(); showTray(); }; // messages and calls still arrive
+  ipcMain.on('rxpos:exit-asked', () => { if (askTimer) clearTimeout(askTimer); askTimer = null; if (win?.isMinimized()) win.restore(); });
+  ipcMain.on('rxpos:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+  ipcMain.on('rxpos:exit', exitApp);
+  ipcMain.on('rxpos:hide-to-tray', hideToTray);
   ipcMain.on('rxpos:tray', (_e, on) => { keepInTray = !!on; if (!on && tray) { tray.destroy(); tray = null; } });
   ipcMain.on('rxpos:badge', (_e, n, png) => {
     unread = n | 0;
@@ -168,6 +184,8 @@ if (HUB_MODE) {
   ipcMain.handle('rxpos:fullscreen', (e, on) => { const w = BrowserWindow.fromWebContents(e.sender); if (w && typeof on === 'boolean') { w.setFullScreen(on); if (w === win) { try { fs.writeFileSync(stateFile, JSON.stringify({ ...readState(), fullscreen: on, windowed: !on })); } catch {} } } return !!w?.isFullScreen(); });
   // full screen has no title bar: the page's own Minimise button (src/components/WindowButtons.tsx)
   ipcMain.on('rxpos:minimize', (e) => BrowserWindow.fromWebContents(e.sender)?.minimize());
+  // …and Restore: full screen ↔ a window, for now only (the next start is full screen again unless it is switched off)
+  ipcMain.on('rxpos:toggle-full', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; const full = w.isFullScreen(); if (full && w.isMaximized()) w.unmaximize(); w.setFullScreen(!full); });
   ipcMain.on('rxpos:attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
   ipcMain.on('rxpos:show', showWindow);
   // receipts straight to the thermal printer, and the cash drawer (src/printer.ts, electron/printer.cjs)
