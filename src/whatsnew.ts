@@ -2,13 +2,11 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.48.0',
+  version: '1.49.0',
   items: [
-    { text: 'The till shows which batches to take when a line needs more than one, and can suggest a discount on stock that expires soon (Settings → Receipts & stock)', to: '/pos' },
-    { text: '"Verify payment now" asks MTN or Airtel again about a payment that is still waiting', to: '/sales' },
-    { text: 'Closing a shift counts MTN and Airtel Money as well as cash, before the expected totals are shown', to: '/shifts' },
-    { text: 'A batch sold below zero: see both receipts and put the stock right in one tap', to: '/' },
-    { text: 'Faster search at the till and smoother long lists', to: '/pos' },
+    { text: 'On Windows, RxPOS opens in full screen over the taskbar; Minimise (top right) shows the taskbar', to: '/device' },
+    { text: 'New, for pharmacies with a cashier: the dispenser gives a token, only the cashier takes the payment, then the dispenser hands over. Ask your RxPOS provider to add the Cashier desk', to: '/pos' },
+    { text: 'Windows PCs with an older install update by themselves again', to: '/device' },
   ],
 };
 

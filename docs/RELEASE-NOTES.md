@@ -1,6 +1,6 @@
 # RxPOS release notes
 
-## Next release
+## RxPOS 1.49.0 · December 2026 (cashier desk, full screen on Windows)
 
 - **Windows: RxPOS always opens in full screen**, over the taskbar. Minimise and Close are at the top right; minimised,
   the taskbar shows, and opening RxPOS again brings full screen back. F11 leaves full screen for now; This device → Full
