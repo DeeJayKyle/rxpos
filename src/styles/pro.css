@@ -501,11 +501,11 @@
 .window-buttons .flip { transform: scaleX(-1); }
 .window-buttons.corner { position: fixed; top: 0; right: 0; z-index: 50; height: 40px; color: #fff; background: rgba(15, 23, 42, .45); border-bottom-left-radius: 10px; overflow: hidden; }
 /* room for them beside a sidebar: the search box gives way first, then the name beside the photo */
-@media (max-width: 1240px) {
+@media (max-width: 1440px) {
   :root .shell .topbar:has(> .window-buttons) { gap: 6px; }
   :root:root .shell .topbar:has(> .window-buttons) > .search-trigger { flex: 0 1 auto; min-width: 40px; overflow: hidden; }
-  .shell .topbar:has(> .window-buttons) .account-who { display: none; }
 }
+@media (max-width: 1240px) { .shell .topbar:has(> .window-buttons) .account-who { display: none; } }
 .shell .topbar:has(> .window-buttons) { padding-right: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 :root[data-frame=own]:not([data-fullscreen]) body::before { content: ''; position: fixed; top: 0; left: 0; right: 140px; height: 32px; -webkit-app-region: drag; z-index: 0; }
 :root[data-frame=own]:not([data-fullscreen]) .topbar { -webkit-app-region: drag; }

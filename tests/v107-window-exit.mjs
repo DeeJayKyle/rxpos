@@ -16,6 +16,7 @@ const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args:
 const p = await b.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 const shot = async (n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${n}.png` }); } };
 const until = async (fn, ms = 15000, ...a) => { const end = Date.now() + ms; while (Date.now() < end) { if (await p.evaluate(fn, ...a).catch(() => false)) return true; await wait(100); } return false; };
+await p.setBypassCSP(true); // the website's own rules; the Windows app has its own (electron/main.cts), which allow api.rxposug.com
 await p.setUserAgent((await b.userAgent()) + ' Electron/43');
 await p.evaluateOnNewDocument(() => {
   const nop = () => {}, full = []; let on = true; window.__exits = 0; window.__tray = 0;
@@ -50,7 +51,9 @@ check('signed in and synced with the test cloud', await until(() => /Synced/.tes
 
 // ---- the top bar ----
 const bad = [];
-for (const w of [1920, 1366, 1241, 1240, 1100, 1099, 1024, 960, 900, 820, 700, 640]) {
+// the longest state the clock shows (offline, records waiting), as a till has when its line drops
+await p.evaluate(() => { const s = document.querySelector('.pill.clock .clock-state'); if (s) s.textContent = 'Offline · 1,284 waiting'; });
+for (const w of [1920, 1440, 1366, 1320, 1280, 1241, 1240, 1180, 1100, 1099, 1024, 960, 900, 820, 700, 640]) {
   await p.setViewport({ width: w, height: 768 }); await wait(250);
   const r = await p.evaluate(() => { const x = document.querySelector('.topbar > .window-buttons')?.getBoundingClientRect(); return { right: x?.right, top: x?.top, wide: document.documentElement.scrollWidth, n: document.querySelectorAll('.topbar > .window-buttons button').length }; });
   if (r.right !== w || r.top !== 0 || r.wide > w || r.n !== 3) bad.push(w + JSON.stringify(r));
@@ -89,7 +92,7 @@ await p.evaluate(() => window.__ask()); await asked(); await p.click('.exit-yes'
 check('Yes shows "Backing up" with its bar', await until(() => /Backing up, please wait/.test(document.querySelector('.exit-screen')?.innerText) && !!document.querySelector('.exit-bar i'), 5000), await words());
 await shot('exit-2-backup');
 check('…and does not close before it is done', await p.evaluate(() => window.__exits) === 0);
-check('…then closes when the cloud has everything', await until(() => window.__exits === 1, 25000), await words());
+check('…then closes when the cloud has everything', await until(() => /Everything is backed up/.test(document.querySelector('.exit-screen')?.innerText), 18000) && await until(() => window.__exits === 1, 3000), await words());
 hold = 0;
 const got = await inCloud('Zara Exit'); check('the customer is in the cloud', got, String(got));
 
