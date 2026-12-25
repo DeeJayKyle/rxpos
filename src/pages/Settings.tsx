@@ -1,3 +1,4 @@
+import { deskSince, withDesk } from '../cashierdesk.ts';
 import { extra } from '../extra.tsx';
 import { CLEARANCE_DEFAULT } from '../clearance.ts';
 import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.ts';
@@ -6,7 +7,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift, PanelLeft } from 'lucide-react';
+import { ChevronLeft, Banknote, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift, PanelLeft } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { Help, HELP, smallPicture } from '../forms.tsx';
@@ -79,8 +80,17 @@ export default function Settings() {
       await update((d: any) => audit(d, user, 'Settings changed', `${k}: ${v ? 'on' : 'off'}`, branchId));
     } catch (e: any) { toast(e.message, 'error'); }
   };
+  const setDesk = async (b: any, on: boolean) => {
+    if (!(await ask(on ? { title: `Switch the cashier desk on at ${b.name}?`, message: 'Only roles with "Accept payments" (Users & Roles) can then charge a sale there: cashiers, managers and administrators to begin with. Everyone else sends the sale to the cashier with a token.', confirmText: 'Switch on' }
+      : { title: `Switch the cashier desk off at ${b.name}?`, message: 'Everyone who sells takes payments again. Tokens still waiting to be paid can no longer be opened.', confirmText: 'Switch off' }))) return;
+    const next = withDesk(db.settings, b.id, on);
+    try {
+      await saveSettings(next); setS((x: any) => ({ ...x, cashierDesk: next.cashierDesk }));
+      await update((d: any) => audit(d, user, 'Settings changed', `Cashier desk at ${b.name}: ${on ? 'on' : 'off'}`, b.id));
+    } catch (e: any) { toast(e.message, 'error'); }
+  };
   const restoreDefaults = async () => {
-    const keep = Object.fromEntries([...Object.keys(pharmacyDefaults()), 'adminWhatsApp', 'weatherPlace'].map((k) => [k, db.settings[k]]));
+    const keep = Object.fromEntries([...Object.keys(pharmacyDefaults()), 'adminWhatsApp', 'weatherPlace', 'cashierDesk'].map((k) => [k, db.settings[k]]));
     const next = { ...defaultSettings(), ...keep };
     await saveSettings(next); setS(next);
     await update((d: any) => audit(d, user, 'Settings restored to defaults', '', branchId));
@@ -104,6 +114,7 @@ export default function Settings() {
             <ToggleRow icon={Printer} label="Print receipts automatically" desc="After each sale" checked={!!db.settings.autoPrint} onChange={(v: any) => quick('autoPrint', v)} />
             <ToggleRow icon={ScanBarcode} label="Blind cash-up" desc="Count the cash before seeing the total" checked={!!db.settings.blindCashUp} onChange={(v: any) => quick('blindCashUp', v)} />
             <ToggleRow icon={Repeat} label="Automatic reorder levels" desc="Set every week from sales" checked={db.settings.autoReorder !== false} onChange={(v: any) => quick('autoReorder', v)} />
+            {features.cashierDesk && can('settings.manage') && db.branches.map((b: any) => <ToggleRow key={b.id} icon={Banknote} label={db.branches.length > 1 ? `Cashier desk: ${b.name}` : 'Cashier desk'} desc="Dispensers send sales to the cashier, who takes the payment" checked={!!deskSince(db.settings, b.id)} onChange={(v: any) => setDesk(b, v)} />)}
             {features.hourly !== false && <ToggleRow icon={Clock} label="Hourly reminder" desc="Time and today's to-dos" checked={db.settings.hourlyChime !== false} onChange={(v: any) => quick('hourlyChime', v)} />}
           </SettingsGroup>
           {groups.map(([label, rows]) => (

@@ -22,7 +22,8 @@ export function ageText(d: any, at = Date.now()) {
 /** The drafts a person sees for a branch (their own, or everyone's for a supervisor when `all`), oldest first */
 export function draftsFor(db: any, { user, branchId, kind, all = false, mode }: any) {
   return (db.drafts || [])
-    .filter((d: any) => (!kind || d.kind === kind) && (!branchId || d.branchId === branchId) && (!mode || (d.mode || 'retail') === mode))
+    .filter((d: any) => (kind ? d.kind === kind : d.kind !== 'desk') && // a cashier desk token is no draft (src/cashierdesk.ts)
+       (!branchId || d.branchId === branchId) && (!mode || (d.mode || 'retail') === mode))
     .filter((d: any) => (all && seesAllDrafts(user)) || isMine(d, user))
     .sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
 }

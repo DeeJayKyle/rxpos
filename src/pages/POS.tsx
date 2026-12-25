@@ -3,7 +3,7 @@ import { useWorkerSearch } from '../usesearch.ts';
 import { rankIds } from '../searchindex.ts';
 import { retailAt, hoursOf, openNow } from '../branchrules.ts';
 import { packPrice, startPack, soldLoose } from '../packs.ts';
-import { useState, useRef, useEffect, useMemo, useDeferredValue } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
@@ -50,6 +50,9 @@ import KitIcon from '../components/KitIcon.tsx';
 import { pharmacyLogo } from '../logo.tsx';
 import { BranchStockButton } from '../components/BranchStock.tsx';
 import { showDate, showDateTime } from '../showdate.ts';
+import { DeskStrip, TokenSlip, PayApproval } from './pos/DeskStrip.tsx';
+import { useDesk, useDeskActions } from '../usedesk.ts';
+import { reservedUnits, lessReserved, isExpired } from '../cashierdesk.ts';
 import { MomoPay } from './pos/MomoPay.tsx';
 import { SaleDone } from './pos/SaleDone.tsx';
 import { Omnibar } from './pos/CommandBar.tsx';
@@ -89,7 +92,20 @@ function foldAway(ids: any[]) {
 }
 
 export default function POS({ mode = 'retail' }) {
-  const { db, products, kits, update, user, fmt, batchesOf, branchId, syncCfg, features, can, numberFor } = useStore();
+  const { db, products: allProducts, kits, update, user, fmt, batchesOf: allBatches, branchId, syncCfg, features, can, numberFor } = useStore();
+  // ---- cashier desk (src/cashierdesk.ts): off unless the pharmacy has it and switched it on at this branch ----
+  const deskAt = useDesk(), deskDo = useDeskActions();
+  const [desk, setDesk] = useState<any>(null); // the token being paid on this till: its medicines and prices are locked
+  const deskRef = useRef<any>(null);
+  const holdDesk = (t: any) => { deskRef.current = t; setDesk(t); };
+  const [deskSlip, setDeskSlip] = useState<any>(null); // the token just given out
+  const [payOk, setPayOk] = useState<any>(null); // { by, byId }: a manager let this one sale be paid here
+  const [payAsk, setPayAsk] = useState(false);
+  const deskLocked = () => { if (!deskRef.current) return false; toast(`Token ${deskRef.current.token} is locked: only ${deskRef.current.userName || 'the dispenser'} changes it. Take the payment or send it back.`, 'warn'); return true; };
+  // what waiting tokens have reserved is not offered to anyone else (the token being paid may use its own)
+  const reserved = useMemo(() => reservedUnits(deskAt.waiting, desk?.id), [deskAt.waiting, desk?.id]);
+  const products = useMemo(() => (reserved.size ? allProducts.map((p: any) => (reserved.has(String(p.id)) ? { ...p, stock: Math.max(0, p.stock - reserved.get(String(p.id))!) } : p)) : allProducts), [allProducts, reserved]);
+  const batchesOf = useCallback((pid: any): any[] => lessReserved(allBatches(pid), reserved.get(String(pid)) || 0), [allBatches, reserved]);
   const printReceiptNow = useReceiptPrinter();
   // Kits (1.10.0, src/kits.ts): sold at the till next to the medicines; their stock is what their components make
   const catalog = useMemo(() => [...kits.filter((k: any) => k.active !== false), ...products], [kits, products]);
@@ -122,16 +138,21 @@ export default function POS({ mode = 'retail' }) {
   const multiBranch = db.branches.length > 1 && features.branches !== false; // G4
   const [favs, setFavs] = useState(() => { try { return new Set<any>(JSON.parse(localStorage.getItem(favKey) as string) || []); } catch { return new Set<any>(); } });
   const toggleFav = (id: any) => setFavs((f) => { const n = new Set<any>(f); n.has(id) ? n.delete(id) : n.add(id); try { localStorage.setItem(favKey, JSON.stringify([...n])); } catch { /* storage blocked */ } return n; });
-  const [cart, setCart] = useState<any>([]);
+  const [cart, putCart] = useState<any>([]);
+  const setCart = (v: any) => { if (!deskLocked()) putCart(v); };
   // training mode (2026-11-18): practise on the real till; a training sale is never saved (no sale, stock, money, audit
   // or sync), only kept on this device as practice
   const [training, setTraining] = useState(() => { try { return sessionStorage.getItem('rxpos-training') === '1'; } catch { return false; } });
+  // who may take the money: with the desk on, only a role with "Accept payments" (or this sale, once a manager approves)
+  const mayPay = !deskAt.on || training || can('pos.pay');
+  const mustSend = !mayPay && !payOk;
   useEffect(() => { try { if (training) sessionStorage.setItem('rxpos-training', '1'); else sessionStorage.removeItem('rxpos-training'); } catch { /* blocked */ } }, [training]);
   const cartNow = useRef(cart); cartNow.current = cart; // the lines as they are now, for Undo
   const [picked, setPicked] = useState(() => new Set<any>()); // lines ticked on the current sale
   const togglePick = (id: any) => setPicked((s) => { const n = new Set<any>(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   // removed at once, with Undo for a few seconds (2026-11-18: undo instead of confirm); the lines go back where they were
   const removeLines = (ids: any, { quiet = false }: Record<string, any> = {}) => {
+    if (deskLocked()) return;
     const drop = new Set<any>(ids);
     const gone = cartNow.current.map((l: any, i: any) => [i, l]).filter(([, l]: any) => drop.has(l.id));
     if (!gone.length) return;
@@ -146,7 +167,8 @@ export default function POS({ mode = 'retail' }) {
   };
   useEffect(() => { if (!cart.length && picked.size) setPicked(new Set<any>()); }, [cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const [customerId, setCustomerId] = useState('walk-in');
-  const [discount, setDiscount] = useState<any>(0);
+  const [discount, putDiscount] = useState<any>(0);
+  const setDiscount = (v: any) => { if (!deskLocked()) putDiscount(v); };
   // 2026-11-29 (src/loyalty.ts): points the client spends on this sale, and a voucher taken off it
   const [usePts, setUsePts] = useState(0);
   const [voucher, setVoucher] = useState<any>(null);
@@ -264,6 +286,8 @@ export default function POS({ mode = 'retail' }) {
         changeHeld([resume.id], cur).then(() => loadSale(resume.data), () => {});
         return;
       }
+      // coming here to pay a token (or change one): the sale left open on this till goes on hold, so it isn't lost
+      if (saved?.current?.cart?.length && (location.state?.deskToken || location.state?.deskEdit)) { if (!saved.current.desk) changeHeld([], [saved.current]).catch(() => {}); return; }
       if (saved?.current?.cart?.length) loadSale(saved.current);
     } catch { /* nothing saved */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -418,6 +442,8 @@ export default function POS({ mode = 'retail' }) {
     // "/" commands typed in the search box, as in the command bar: /hold, /pay, /disc 10, /void 2, /qty 2 5 …
     if (q.startsWith('/')) { e.preventDefault(); const err = runCommand(q.slice(1).trim().toLowerCase()); if (err) toast(err, 'warn'); else setQ(''); return; }
     const slipQ = asSlipCode(q);
+    const slipToken = slipQ && deskAt.on && deskAt.waiting.find((t: any) => slipCode(t.id) === slipQ);
+    if (slipToken) { setQ(''); if (mayPay) payToken(slipToken); else toast(`${slipToken.token} is waiting at the cashier`, 'info'); return; }
     if (slipQ && draftBySlip(db, slipQ, branchId)) { setQ(''); openSlip(slipQ); return; }
     const g = parseGs1(q);
     if (g) { scanPack(g); setQ(''); return; }
@@ -579,18 +605,68 @@ export default function POS({ mode = 'retail' }) {
   }, [total, items, cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- sales on hold: serve the next customer while one is still deciding, then switch back ----
-  const snapshot = () => ({ id: uid(), at: now(), cart, customerId, discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts } : {}) });
+  const snapshot = () => ({ id: uid(), at: now(), cart, customerId, discount, payment, tendered, insKey, memberNo, ...(payment === SPLIT ? { parts } : {}), ...(desk ? { desk } : {}) });
   function loadSale(x: any) {
     cdRef.current = null; rxRef.current = null; safetyRef.current = null; recoverRef.current = null;
+    holdDesk(x.desk || null); setPayOk(null);
+    // a token is paid exactly as the dispenser sent it (what they checked comes with it); the stock is checked at Charge
+    if (x.desk) { cdRef.current = x.desk.data?.cd || null; safetyRef.current = x.desk.data?.safety || null; }
     // stock may have moved while the sale was on hold: each line's limit is today's stock
-    setCart((x.cart || []).map((l: any) => { const p = catalog.find((y) => y.id === l.id); return p ? { ...l, max: p.stock, qty: Math.min(l.qty, Math.max(1, p.stock)) } : l; })); setCustomerId(x.customerId || 'walk-in'); setDiscount(x.discount || 0);
+    putCart(x.desk ? x.cart : (x.cart || []).map((l: any) => { const p = catalog.find((y) => y.id === l.id); return p ? { ...l, max: p.stock, qty: Math.min(l.qty, Math.max(1, p.stock)) } : l; })); setCustomerId(x.customerId || 'walk-in'); putDiscount(x.discount || 0);
     setPayment(methods.some((m: any) => m.name === x.payment) || (x.payment === SPLIT && x.parts?.length) ? x.payment : methods[0]?.name || 'Cash'); setTendered(x.tendered || ''); setPicked(new Set<any>()); setCursor(-1);
     setParts(x.payment === SPLIT && Array.isArray(x.parts) ? x.parts.filter((p: any) => methods.some((m: any) => m.name === p.method)) : []);
     setInsKey(x.insKey || ''); setMemberNo(x.memberNo || '');
     setUsePts(0); setVoucher(null); // points and vouchers are taken when the sale is charged, never held
   }
   const clearSale = () => loadSale({});
+  // ---- cashier desk: a token opened here to be paid, or sent back ----
+  const payToken = async (t: any) => {
+    if (desk?.id === t.id) return;
+    if (desk) return void deskLocked();
+    if ((t.mode || 'retail') !== mode) return navigate(t.mode === 'wholesale' ? '/pos/wholesale' : '/pos', { state: { deskToken: t.id } });
+    if (cart.length) { try { await changeHeld([], [snapshot()]); } catch { return; } }
+    if (!(await deskDo.take(t))) return;
+    loadSale({ ...t.data, desk: t, payment: '', tendered: '' });
+    if (narrow) setSheet(true);
+    focusSearch();
+  };
+  const sendBack = async () => {
+    const why = await askText({ title: `Send ${desk.token} back?`, message: `${desk.userName} can then change it or cancel it. Say why, e.g. "customer wants fewer tablets".`, confirmText: 'Send back', minLength: 0 });
+    if (why == null) return;
+    const t = desk;
+    if (!deskAt.sales.has(t.id) && !(await deskDo.sendBack(t, why))) return;
+    clearSale(); focusSearch();
+    toast(`${t.token} sent back to ${t.userName}`);
+  };
+  /** the token on this till may still be paid: '' or why not */
+  const tokenGone = (t: any) => {
+    const sale = deskAt.sales.get(String(t.id)), now1 = (db.drafts || []).find((d: any) => d.id === t.id);
+    if (sale) return `Token ${t.token} is already paid (${sale.number}).`;
+    if (recoverRef.current) return ''; // the customer's Mobile Money has arrived: it is recorded whatever became of the token
+    if (!deskAt.on || !now1 || now1.status !== 'waiting' || isExpired(now1)) return `Token ${t.token} was taken back, sent back or ran out. The dispenser must send it again.`;
+    return '';
+  };
+  const sendToCashier = async () => {
+    const t = await deskDo.send({ ...snapshot(), payment: '', tendered: '', parts: undefined, cd: cart.some(isCd) ? cdRef.current : null, safety: safetyRef.current, ...(location.state?.proforma?.id ? { proformaId: location.state.proforma.id } : {}) },
+      { mode, total, customerName: customer && customer.id !== 'walk-in' ? customer.name : '' });
+    if (!t) return;
+    if (location.state) navigate(location.pathname, { replace: true, state: null });
+    setSheet(false); clearSale(); setDeskSlip(t);
+  };
+  useEffect(() => { setPayOk(null); }, [cart, discount]); // approved for the sale the manager saw: a changed one is asked again
+  // from the Cashier desk page: a token to pay, or one its dispenser took back to change
+  useEffect(() => {
+    const { deskToken, deskEdit } = location.state || {};
+    if (!deskToken && !deskEdit) return;
+    navigate(location.pathname, { replace: true, state: null });
+    const t = deskToken && deskAt.waiting.find((x: any) => x.id === deskToken);
+    if (t && mayPay) payToken(t);
+    else if (deskToken) toast('That token is no longer waiting', 'warn');
+    else if (cart.length) changeHeld([], [{ ...deskEdit.data, id: uid() }]).then(() => toast(`${deskEdit.token} is on hold above the sale`, 'info'), () => {});
+    else loadSale(deskEdit.data);
+  }, [location.state]); // eslint-disable-line react-hooks/exhaustive-deps
   const holdSale = async () => {
+    if (deskLocked()) return;
     if (training) return toast('Training mode: sales are not held. Turn training off to hold a real sale.', 'info');
     if (!cart.length) return toast('Nothing to hold: the sale is empty', 'info');
     const snap = snapshot();
@@ -600,6 +676,7 @@ export default function POS({ mode = 'retail' }) {
   };
   // a slip from another counter: its code opens that held sale here (whoever held it), with today's stock
   const openSlip = async (code: any) => {
+    if (deskLocked()) return;
     const d = draftBySlip(db, code, branchId);
     if (!d || (d.mode || 'retail') !== mode) { toast(d ? `Slip ${code} is a ${d.mode} sale: open it on the ${d.mode} till` : `No sale on hold here has the slip ${code} (already paid, or held at another branch?)`, 'warn'); return; }
     try { await changeHeld([d.id], cart.length ? [snapshot()] : []); } catch { return; }
@@ -609,13 +686,13 @@ export default function POS({ mode = 'retail' }) {
   const [slip, setSlip] = useState<any>(null);
   const resumeSale = async (id: any) => {
     const x = held.find((h: any) => h.id === id);
-    if (!x) return;
+    if (!x || deskLocked()) return;
     try { await changeHeld([id], cart.length ? [snapshot()] : []); } catch { return; }
     loadSale(x); focusSearch();
   };
   // Alt+→ / Alt+←: go round the held sales (the current one goes on hold in its place)
   const cycleSale = async (dir: any) => {
-    if (!held.length) return;
+    if (!held.length || deskLocked()) return;
     const x = dir > 0 ? held[0] : held[held.length - 1];
     try { await changeHeld([x.id], cart.length ? [snapshot()] : [], dir < 0); } catch { return; }
     loadSale(x); focusSearch();
@@ -714,35 +791,43 @@ export default function POS({ mode = 'retail' }) {
     const kitIds = new Set<any>(cart.filter((l: any) => l.kit).flatMap((l: any) => l.kit.components.map((c: any) => c.productId)));
     const expiredOk = new Set<any>(cart.filter((l: any) => !l.kit && l.allowExpired).map((l: any) => l.id));
     for (const [pid, need] of basketDemand(cart)) {
-      if (!kitIds.has(pid) || expiredOk.has(pid)) continue;
+      if ((!kitIds.has(pid) && !deskAt.on) || expiredOk.has(pid)) continue; // with the desk on, others' tokens may have reserved a line's stock since
       const have = sellable(pid);
-      if (need > have + 1e-9) return `${prodById.get(pid)?.name || 'A medicine'}: this sale needs ${need} (kits included) but only ${have} can be sold`;
+      if (need > have + 1e-9) return `${prodById.get(pid)?.name || 'A medicine'}: this sale needs ${need} (kits included) but only ${have} can be sold${reserved.has(String(pid)) ? ` (${reserved.get(String(pid))} kept for customers at the cashier)` : ''}`;
     }
     return '';
   };
-  const checkout = async () => {
+  const checkout = async (toDesk?: any) => {
     if (!cart.length) return;
+    const send = toDesk === true || mustSend; // the sale goes to the cashier: no money is taken here
+    if (desk) {
+      const gone = !mayPay ? 'Your role does not accept payments.' : tokenGone(desk);
+      if (gone) { toast(gone, 'error'); if (!recoverRef.current) clearSale(); return; }
+    }
     // the owner's rule (16 Dec 2026): never a sale outside a shift. No shift open: start one here (with the float), then
     // the sale goes on; not started, nothing is sold. Training sales are never saved, so they need none.
-    if (!training && needsShiftToSell(db, user, branchId, features)) {
+    if (!training && !send && needsShiftToSell(db, user, branchId, features)) {
       const float = await askText({ title: 'Start your shift to sell', message: 'Every sale belongs to a shift, so the cash can be counted at the end. Type the cash already in the drawer (the float), or leave it empty for none.', type: 'number', placeholder: 'Opening float (cash in the drawer)', confirmText: 'Start shift and charge', cancelText: 'Not now', minLength: 0 });
       if (float == null) return toast('No sale without a shift: start your shift to charge.', 'warn');
       await startShift(update, user, branchId, float, fmt);
       toast('Shift started');
     }
-    safetyRef.current = null; // acknowledged again at every checkout, for the basket and client as they are now
+    if (!desk) safetyRef.current = null; // acknowledged again at every checkout, for the basket and client as they are now
     // recommendation 5: a kit whose warning must be given: the cashier ticks it on the line before charging
     const unticked = cart.find((l: any) => l.kit?.ack && !l.acked);
     if (unticked) return toast(`${unticked.name}: tick that the client was given the warning before charging`, 'warn');
     const short = basketShort();
     if (short) return toast(short, 'error');
+    const credit = !send && (ptype === 'credit' || (ptype === 'split' && settled.credit > 0));
+    if (!send) {
     if (ptype === 'split' && !settled.ok) return toast(settled.error, 'error');
-    const credit = ptype === 'credit' || (ptype === 'split' && settled.credit > 0);
     if (credit && customerId === 'walk-in') return toast('Select a registered customer for a credit sale', 'warn');
+    }
     if (capture === 'required' && customerId === 'walk-in') return toast('Choose or add the client for this sale', 'warn');
-    if (insured && customerId === 'walk-in') return toast('Choose the insured client for this sale', 'warn');
-    if (insured && !memberNo.trim()) return toast(`Enter the client's ${insured.insurer.name} member number`, 'warn');
-    if (ptype === 'cash' && tendered !== '' && change < 0) return toast(`Amount tendered is less than ${split ? 'the client pays' : 'the total'}`, 'error');
+    if (!send && insured && customerId === 'walk-in') return toast('Choose the insured client for this sale', 'warn');
+    if (!send && insured && !memberNo.trim()) return toast(`Enter the client's ${insured.insurer.name} member number`, 'warn');
+    if (!send && ptype === 'cash' && tendered !== '' && change < 0) return toast(`Amount tendered is less than ${split ? 'the client pays' : 'the total'}`, 'error');
+    if (!desk) { // a token's discount, prescriptions and warnings were checked by its dispenser
     // step 20: the role's discount ceiling (a proforma's discount was set by whoever made the quotation)
     const maxDisc = maxDiscountOf(db, user.role);
     if (maxDisc != null && disc > 0 && subtotal > 0 && !location.state?.proforma && (disc / subtotal) * 100 > maxDisc + 1e-9)
@@ -751,7 +836,7 @@ export default function POS({ mode = 'retail' }) {
     if (cart.some(isCd) && !cdRef.current) {
       const c = customer && customer.id !== 'walk-in' ? customer : null;
       const rx = rxRef.current;
-      return setCdForm({ patient: rx?.patient || c?.name || '', idNo: c?.phone || '', prescriber: rx?.prescriber || '', prescriberReg: '', rxNo: '' });
+      return setCdForm({ toDesk: send, patient: rx?.patient || c?.name || '', idNo: c?.phone || '', prescriber: rx?.prescriber || '', prescriberReg: '', rxNo: '' });
     }
     // Cancel has the focus: an Enter from a barcode scanner must not confirm a prescription nobody checked
     if (cart.some(isRx) && !cart.some(isCd) && !(await ask({ title: 'Prescription-only medicine', message: 'Confirm that a valid prescription has been checked for the Rx items in this sale.', confirmText: 'Prescription verified', focusCancel: true }))) return;
@@ -765,6 +850,8 @@ export default function POS({ mode = 'retail' }) {
       if (!reason) return;
       safetyRef.current = { findings: major, reason };
     }
+    }
+    if (send) return sendToCashier();
     // step 8: a credit sale over the client's limit: Finance roles go on; others give a reason (audited, flagged)
     let creditOver = null;
     if (credit) {
@@ -802,6 +889,7 @@ export default function POS({ mode = 'retail' }) {
   // Returns true once the sale is saved, false when it was not (the basket is then kept)
   const finalize = async (extra: Record<string, any> = {}): Promise<any> => {
     if (saving.current) return false;
+    if (mustSend) { toast('Payments go to the cashier: send this sale there.', 'error'); return false; }
     const credit = ptype === 'credit';
     const paid = ptype === 'split' ? settled.paid : credit ? Math.min(Number(tendered) || 0, due) : due;
     // Split each line across batches, earliest expiry first. What one line takes from a batch is not offered to the next
@@ -825,6 +913,7 @@ export default function POS({ mode = 'retail' }) {
       ...(pack ? { pack: { name: pack.name, size: pack.size, count: qty / pack.size, price: Number(price) * pack.size } } : {}),
       alloc: take(id, qty, { allowExpired }, preferBatch),
     }) })).map((i: any) => (i.kit ? i : { ...i, cost: allocCost(i.alloc, (bid) => batchCostById.get(bid), i.cost) })); // each batch at its own delivery's cost
+    const pfId = desk ? desk.data?.proformaId : location.state?.proforma?.id;
     const sale: Record<string, any> = {
       id: uid(), number: '', date: now(), type: mode, branchId, // numbered in the commit below (step 7)
       items, subtotal, discount: disc, tax, taxRate: Number(db.settings.taxRate) || 0, taxBreakdown: vat.breakdown, total, payment, paid,
@@ -832,7 +921,8 @@ export default function POS({ mode = 'retail' }) {
       // a split sale: each part into its own account (src/tenders.ts); the sale's own account is its first part's
       ...(ptype === 'split' ? { payments: settled.payments, bankId: settled.payments.find((p: any) => p.bankId)?.bankId || CASH }
         : { bankId: ptype === 'cash' || credit ? CASH : db.settings.nonCashBankId || CASH }),
-      customerId, customerName: customer?.name || 'Walk-in Customer', cashier: user.name, status: 'completed', ...(location.state?.proforma?.id ? { proformaId: location.state.proforma.id } : {}), ...(cart.some(isCd) && cdRef.current ? { controlled: cdRef.current } : {}), ...(cart.some((l: any) => l.allowExpired) ? { expiredOverride: true } : {}),
+      customerId, customerName: customer?.name || 'Walk-in Customer', cashier: user.name, status: 'completed', ...(pfId ? { proformaId: pfId } : {}),
+      ...(desk ? { desk: { id: desk.id, token: desk.token, till: desk.till, by: desk.userName, byId: desk.userId, sentAt: desk.sentAt } } : {}), ...(payOk ? { payApproval: payOk } : {}), ...(cart.some(isCd) && cdRef.current ? { controlled: cdRef.current } : {}), ...(cart.some((l: any) => l.allowExpired) ? { expiredOverride: true } : {}),
       ...(split ? { insurance: { insurerId: insured.insurer.id, insurer: insured.insurer.name, schemeId: insured.scheme.id, scheme: insured.scheme.name, memberNo: memberNo.trim(), share: split.insurer } } : {}), ...extra,
       ...(rew.total > 0 ? { rewards: { ...(rew.points ? { points: rew.points, pointsValue: rew.pointsValue } : {}), ...(voucher && rew.voucherValue ? { voucherId: voucher.id, voucherCode: voucher.code, voucherValue: rew.voucherValue } : {}) } } : {}),
       ...(earns > 0 ? { pointsEarned: earns } : {}), ...(isMember && loyalty.on && (earns || rew.points || ptsBalance) ? { pointsBalance: ptsBalance - rew.points + earns } : {}),
@@ -851,6 +941,7 @@ export default function POS({ mode = 'retail' }) {
     saving.current = true;
     try {
     await update((d: any) => {
+      if (desk && (d.sales || []).some((x: any) => x.desk?.id === desk.id && !x.returnOf)) throw new Error(`Token ${desk.token} has just been paid at another till.`);
       sale.number = numberFor(d, 'R'); // saved with the sale: never repeats, even offline
       // the voucher as it is now on this device: another till may have used it since it was entered
       if (sale.rewards?.voucherId) {
@@ -867,9 +958,15 @@ export default function POS({ mode = 'retail' }) {
         const sw = i.kit.components.filter((c: any) => c.swappedFrom);
         if (sw.length) audit(d, user, 'Kit item swapped', `${sale.number}: ${i.name}: ${sw.map((c: any) => `${c.name} instead of ${c.swappedFromName}`).join(', ')}`, branchId);
       }
-      const pf = location.state?.proforma;
-      if (pf) put(d, 'proformas', { ...d.proformas.find((x: any) => x.id === pf.id), status: 'Converted', saleNumber: sale.number });
-      if (disc > 0) audit(d, user, 'Discount given', `${sale.number}: ${fmt(disc)}`, branchId);
+      if (desk) {
+        const t = (d.drafts || []).find((x: any) => x.id === desk.id);
+        if (t) put(d, 'drafts', { ...t, status: 'paid', taking: null, saleId: sale.id, saleNumber: sale.number, paidBy: user.name, paidAt: sale.date });
+        audit(d, user, 'Token paid', `${sale.number}: token ${desk.token} from ${desk.userName}, ${fmt(sale.total)}`, branchId);
+      }
+      if (payOk) audit(d, user, 'Payment without the cashier', `${sale.number}: ${fmt(sale.total)}, approved by ${payOk.by}`, branchId);
+      const pf = pfId && d.proformas.find((x: any) => x.id === pfId);
+      if (pf) put(d, 'proformas', { ...pf, status: 'Converted', saleNumber: sale.number });
+      if (disc > 0) audit(d, user, 'Discount given', `${sale.number}: ${fmt(disc)}${desk ? `, by ${desk.userName}` : ''}`, branchId);
       if (sale.rewards?.points) audit(d, user, 'Loyalty points spent', `${sale.number}: ${sale.customerName}, ${sale.rewards.points} points = ${fmt(sale.rewards.pointsValue)}`, branchId);
       if (sale.rewards?.voucherId) audit(d, user, 'Voucher used', `${sale.number}: ${sale.rewards.voucherCode}, ${fmt(sale.rewards.voucherValue)}`, branchId);
       if (sale.creditOver) audit(d, user, 'Credit limit exceeded', `${sale.number}: ${sale.customerName} owed ${fmt(sale.creditOver.owed)}, + ${fmt(sale.creditOver.adds)} on credit, limit ${fmt(sale.creditOver.limit)}${sale.creditOver.reason ? ' · ' + sale.creditOver.reason : ''}`, branchId);
@@ -877,7 +974,7 @@ export default function POS({ mode = 'retail' }) {
       if (expiredLines.length) audit(d, user, 'Expired stock sold', `${sale.number}: ${expiredLines.map((l: any) => `${l.name} (${l.expiredReason || 'no reason given'})`).join('; ')}`, branchId);
       const offers = cart.filter((l: any) => l.clearance);
       if (offers.length) audit(d, user, 'Short-expiry offer given', `${sale.number}: ${offers.map((l: any) => `${l.name} ${l.clearance.pct}% off (${fmt(l.clearance.was)} → ${fmt(l.price)} each, by ${l.clearance.by})`).join('; ')}`, branchId);
-      if (safetyAck) audit(d, user, 'Clinical warning overridden', `${sale.number}: ${safetyAck.findings.join('; ')} · ${safetyAck.reason}`, branchId);
+      if (safetyAck) audit(d, user, 'Clinical warning overridden', `${sale.number}: ${safetyAck.findings.join('; ')} · ${safetyAck.reason}${desk ? ` (${desk.userName})` : ''}`, branchId);
     });
     } catch (e: any) {
       // nothing was kept: the basket stays as it is so the sale can be charged again
@@ -945,6 +1042,7 @@ export default function POS({ mode = 'retail' }) {
 
   /** Load a received payment's basket on the till; Charge then records it against that payment (no second request) */
   const recoverPayment = (p: any) => {
+    if (!mayPay) return toast('Only someone who accepts payments can record it: ask the cashier.', 'warn');
     if (cart.length) return toast('Finish or hold the sale on the till first.', 'warn');
     if (!p.basket?.cart?.length) return toast('This payment has no saved basket. Ring up the sale, or mark the payment handled.', 'warn');
     if ((p.basket.branchId && p.basket.branchId !== branchId) || (p.basket.mode && p.basket.mode !== mode)) toast(`This sale was rung up ${p.basket.mode && p.basket.mode !== mode ? `as ${p.basket.mode}` : 'at another branch'}. Check the basket before charging.`, 'warn');
@@ -1041,6 +1139,7 @@ export default function POS({ mode = 'retail' }) {
   };
 
   const saveProforma = async () => {
+    if (deskLocked()) return;
     if (training) return toast('Training mode: proformas are not saved. Turn training off to make a real one.', 'info');
     if (!cart.length) return;
     if (rew.total > 0) return toast('Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation', 'warn');
@@ -1257,12 +1356,13 @@ export default function POS({ mode = 'retail' }) {
           <div className="sheet-handle" role="button" tabIndex={0} aria-expanded={sheet} aria-label={sheet ? 'Hide the sale' : 'Show the sale'} onClick={() => setSheet((x) => !x)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSheet((x) => !x)}>
             <ShoppingCart size={18} />
             <span className="grow"><strong>{items ? `${items} item${items === 1 ? '' : 's'}` : 'No items yet'}</strong>{held.length > 0 && <small className="muted"> · {held.length} on hold</small>}<br /><span className="sheet-total bump" key={total}>{fmt(total)}</span></span>
-            <button className="btn primary" disabled={!cart.length} onClick={(e) => { e.stopPropagation(); if (!sheet) setSheet(true); checkout(); }}>Charge</button>
+            <button className="btn primary" disabled={!cart.length} onClick={(e) => { e.stopPropagation(); if (!sheet) setSheet(true); checkout(); }}>{mustSend ? 'Send to cashier' : 'Charge'}</button>
           </div>
         )}
         <div className="pos-ledger">
         <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{spoken}</div>
-        {!training && needsShiftToSell(db, user, branchId, features) && (
+        {deskAt.on && !training && <DeskStrip desk={deskAt} mayPay={mayPay} open={desk} onOpen={payToken} onBack={sendBack} />}
+        {!training && !mustSend && needsShiftToSell(db, user, branchId, features) && (
           <div className="notice shift-needed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">Your shift has not started. Sales need a shift.</span>
             <button type="button" className="btn sm primary" onClick={async () => {
               const float = await askText({ title: 'Start your shift', message: 'Type the cash already in the drawer (the float), or leave it empty for none.', type: 'number', placeholder: 'Opening float', confirmText: 'Start shift', minLength: 0 });
@@ -1275,7 +1375,7 @@ export default function POS({ mode = 'retail' }) {
         })()}
         <div className="cart-head">
           <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} />{aiHere && cart.length > 1 && <InteractionBadge cart={cart} products={products} syncCfg={syncCfg} answerIn={aiSlot} />}</h3>
-          {cart.length > 0 && (
+          {cart.length > 0 && !desk && (
             <div className="row gap cart-tools">
               {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set<any>(cart.map((l: any) => l.id)) : new Set<any>())} /><span>All</span></label>}
               {picked.size > 0
@@ -1308,7 +1408,7 @@ export default function POS({ mode = 'retail' }) {
         {customer?.allergies && <div className="error" role="alert"><AlertTriangle size={14} /> Allergies: {customer.allergies}</div>}
         <ClinicalSafetyPill cart={cart} products={products} customer={customer} />
         <div ref={setAiSlot} className="ai-slot" />
-        <div className="cart-lines">
+        <div className={'cart-lines' + (desk ? ' desk-locked' : '')} {...((desk ? { inert: '' } : {}) as any)}>
           {cart.map((l: any) => (
             <div key={l.id}
               onTouchStart={(e) => setSwipe({ id: l.id, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0 })}
@@ -1394,7 +1494,7 @@ export default function POS({ mode = 'retail' }) {
           )}
           {tax > 0 && <div className="row between" title={vat.breakdown.map((r) => `${breakdownLabel(r)}: ${fmt(r.net)}${r.tax ? ' → VAT ' + fmt(r.tax) : ''}`).join('\n')}><span className="muted">VAT ({db.settings.taxRate}% on {fmt(vat.breakdown.find((r) => r.category === 'standard')?.net || 0)})</span><span className="num">{fmt(tax)}</span></div>}
           <div className="row between grand"><span>Total{<small className="grand-sub">Net balance due</small>}</span><span className="num">{proUi() ? <Money value={fmt(total)} /> : <span className="bump" key={total}>{fmt(total)}</span>}</span></div>
-          {schemes.length > 0 && (
+          {schemes.length > 0 && !mustSend && (
             <div className="row gap insure-row">
               <label className="field grow"><span>Insurance</span>
                 <select aria-label="Insurance scheme" value={insKey} onChange={(e) => { setInsKey(e.target.value); if (e.target.value && !memberNo) setMemberNo(customer?.insuranceNo || ''); }}>
@@ -1407,7 +1507,7 @@ export default function POS({ mode = 'retail' }) {
           {split && <div className="row between"><span className="muted">{insured.insurer.name} pays</span><span className="num">− {fmt(split.insurer)}</span></div>}
           {split && <div className="row between grand"><span>Client pays</span><span className="num">{fmt(due)}</span></div>}
         </div>
-        <div className="pay-methods">
+        {!mustSend && <><div className="pay-methods">
           {methods.map((m: any, i: any) => <button key={m.id} className={'chip pay-' + (m.type || 'other') + (payment === m.name ? ' active' : '')} onClick={() => setPayment(m.name)} title={i < 9 ? `Alt+${i + 1}` : undefined}>{m.name}{i < 9 && !touch && <kbd>{i + 1}</kbd>}</button>)}
         </div>
         {ptype === 'split' && (
@@ -1439,11 +1539,14 @@ export default function POS({ mode = 'retail' }) {
               : <div className="change">On credit<br /><strong className="text-warn">{fmt(Math.max(due - (Number(tendered) || 0), 0))}</strong></div>}
           </div>
         )}
+        </>}
         <div className="row gap pay-row">
           <button className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
           <button className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
-          {methods.length > 1 && <button type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
-          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={checkout} disabled={!cart.length} title="F9"><span>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
+          {mustSend && <button type="button" className="btn ghost" disabled={!cart.length} title="The cashier is away: a manager approves this one payment" onClick={() => setPayAsk(true)}>Take payment here</button>}
+          {deskAt.on && !training && !mustSend && !desk && <button type="button" className="btn ghost" disabled={!cart.length} onClick={() => checkout(true)}>Send to cashier</button>}
+          {methods.length > 1 && !mustSend && <button type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
+          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={() => checkout()} disabled={!cart.length} title="F9"><span>{mustSend ? 'Send to cashier' : <>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}</>}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
         </div>
         </div>
       </section>
@@ -1514,6 +1617,8 @@ export default function POS({ mode = 'retail' }) {
         );
       })()}
 
+      {deskSlip && <TokenSlip token={deskSlip} onClose={() => { setDeskSlip(null); focusSearch(); }} />}
+      {payAsk && <PayApproval onClose={() => setPayAsk(false)} onApproved={(a: any) => { setPayOk(a); setPayAsk(false); toast(`${a.by} approved taking this payment here`); }} />}
       {slip && (
         <Modal title={<><Printer size={18} /> Sales slip {slip.code}</>} onClose={() => setSlip(null)}>
           <p className="muted small">The customer takes this slip to any counter at this branch. Typing or scanning {slip.code} in the till's search opens the sale there to charge it. Nothing is charged and no stock is taken until then.</p>
@@ -1599,7 +1704,7 @@ export default function POS({ mode = 'retail' }) {
           <form className="stack" onSubmit={(e) => {
             e.preventDefault();
             cdRef.current = { patient: cdForm.patient.trim(), idNo: cdForm.idNo.trim(), prescriber: cdForm.prescriber.trim(), prescriberReg: cdForm.prescriberReg.trim(), rxNo: cdForm.rxNo.trim() };
-            setCdForm(null); checkout();
+            setCdForm(null); checkout(cdForm.toDesk);
           }}>
             <p className="muted small">{cart.filter(isCd).map((l: any) => `${l.name} × ${l.qty}`).join(', ')}: recorded in the controlled drugs register.</p>
             <div className="form-grid">

@@ -1,3 +1,4 @@
+import { soldBy } from '../deskon.ts';
 import { DateRange } from '../forms.tsx';
 import { totalByMethod } from '../tenders.ts';
 import { useState, useRef, useMemo } from 'react';
@@ -199,8 +200,8 @@ export default function Reports() {
             <div className="card"><h3>By staff</h3>{(() => {
               // 27 Nov 2026 (from the SmarterPOS review): sales, number of sales and, when set in Settings, commission per person
               const pct = Number(db.settings.commissionPct) || 0;
-              const count = new Map<any, any>(); for (const x of sales) count.set(x.cashier, (count.get(x.cashier) || 0) + 1);
-              const rows = sumBy(sales, (x: any) => x.cashier, (x: any) => x.total);
+              const count = new Map<any, any>(); for (const x of sales) count.set(soldBy(x), (count.get(soldBy(x)) || 0) + 1);
+              const rows = sumBy(sales, (x: any) => soldBy(x), (x: any) => x.total);
               return (<><table className="by-staff"><thead><tr><th>Staff</th><th className="num">Sales</th><th className="num">Amount</th>{pct > 0 && <th className="num">Commission {pct}%</th>}</tr></thead><tbody>
                 {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{count.get(k) || 0}</td><td className="num">{fmt(v)}</td>{pct > 0 && <td className="num">{fmt(Math.round(v * pct) / 100)}</td>}</tr>)}
               </tbody></table>

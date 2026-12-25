@@ -8,6 +8,8 @@ import { pharmacyChanged } from '../src/pharmacy-settings.ts';
 import { decide, NEEDS_OLD, moneyView, readView, priceChangeNeed, explainedBy } from './policy.ts';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.ts';
 import { loyaltyOf } from '../src/loyalty.ts';
+import { maxDiscountOf } from '../src/access.ts';
+import { deskSince, deskFindings, matchesToken, tokenChangeOk } from '../src/cashierdesk.ts';
 import { CORRECTION_TYPES } from '../src/stockcontrol.ts';
 import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.ts';
 import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.ts';
@@ -70,6 +72,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   let permSet: any = who.viaKey ? 'all' : null;
   const can = async (perm: string) => { permSet ??= await permsOf(env, tenant, who.role); return permSet === 'all' || permSet.has(perm); };
   const current = new Map<any, any>();
+  const newSales = new Set<any>(); // sale keys the cloud had no copy of (the cashier desk's checks)
   const toCheck = new Map<any, any>(); // sale key → the accepted record, for the step 3 checks
   // step 14 (src/fieldmerge.ts): medicines, clients, suppliers and batches merge field by field with what is stored
   const stored = new Map<any, any>();
@@ -124,6 +127,8 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     if (!who.viaKey) {
       if (prefsRefused(ch, who.uid)) { refuse(ch); continue; }
       const key = ch.t + '|' + ch.id;
+      // a cashier desk token: made only in the person's own name, its sale never changed by someone else (src/cashierdesk.ts)
+      if (ch.t === 'drafts' && !ch.deleted && !tokenChangeOk(current.get(key), ch.rec, who.uid)) { refuse(ch); continue; }
       const verdict = await decide(ch, current.get(key) || null, who.role, can);
       if (!verdict.ok) { refuse(ch); continue; }
     }
@@ -212,6 +217,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     if (ch.t === 'shifts') for (const st of cashupStatements(db, tenant, id)) { stmts.push(st); ledger.add(stmts.length - 1); }
     const prior = current.get(k);
     if (NEEDS_OLD.has(ch.t)) { if (ch.deleted) current.delete(k); else current.set(k, rec); } // accepted: later changes see it
+    if (ch.t === 'sales' && !ch.deleted && rec && !who.viaKey && !prior) newSales.add(k);
     if (ch.t === 'sales' && !ch.deleted && rec && !who.viaKey) toCheck.set(k, rec); // step 3: re-checked below
     if (!who.viaKey && !ch.deleted && rec) {
       if (ch.t === 'sales' && rec.number) saleByNumber.set(String(rec.number), rec);
@@ -281,7 +287,10 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     const loyaltyCfg = [...toCheck.values()].some((x) => x.rewards) ? loyaltyOf(shared) : null;
     // branch prices (1.46): a sale at a branch with its own price is checked against that price, only while it is on
     const branchCfg = shared?.branchPrices ? shared : undefined;
-    for (const sale of toCheck.values()) {
+    let deskFeature = false;
+    try { deskFeature = JSON.parse(who.tenantRow?.features || '{}').cashierDesk === true; } catch { /* unreadable: off */ }
+    const roleHas = async (role: string, perm: string) => { const s: any = await permsOf(env, tenant, role); return s === 'all' || s.has(perm); };
+    for (const [saleKey, sale] of toCheck) {
       // step 8: a sale left partly unpaid, to a client with a credit limit: what they owed before it, from the cloud's
       // own records (the Debtors figure: unpaid credit sales not refunded, less their payments; an insurer's share is
       // the insurer's debt, not the client's, step 22)
@@ -298,8 +307,24 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
         }
       }
       const proforma = sale.proformaId ? pfs.get(String(sale.proformaId)) ?? null : undefined;
-      const found = await saleFindings(sale, products, can, { credit, maxDiscount, proforma, settings: branchCfg, offers: shared, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
+      // cashier desk (src/cashierdesk.ts): who took the money, and is it what the dispenser sent? Its prices and discount
+      // are the dispenser's, so they are judged by the dispenser's role; only when the token the cloud already held says so
+      const since = deskFeature ? deskSince(shared, sale.branchId) : '';
+      let judge = can, ceiling = maxDiscount, deskFound: any[] = [];
+      if (since && newSales.has(saleKey)) {
+        const token = sale.desk?.id ? await existingRec(db, tenant, 'drafts', String(sale.desk.id)).catch(() => null) : null;
+        const by = sale.payApproval?.byId ? await existingRec(db, tenant, 'users', String(sale.payApproval.byId)).catch(() => null) : null;
+        const approved = !!by && by.active !== false && (by.role === 'admin' || await roleHas(by.role, 'approve'));
+        deskFound = deskFindings(sale, { since, mayPay: await can('pos.pay'), approved, token });
+        const sender = token?.kind === 'desk' && matchesToken(sale, token) ? await existingRec(db, tenant, 'users', String(token.userId)).catch(() => null) : null;
+        if (sender) {
+          judge = (perm: string) => (perm === 'pos.discount' || perm === 'pos.price_edit' ? roleHas(sender.role, perm) : can(perm));
+          ceiling = sender.role === 'admin' ? null : maxDiscountOf({ roles: [await existingRec(db, tenant, 'roles', sender.role).catch(() => null)].filter(Boolean) }, sender.role);
+        }
+      }
+      const found = await saleFindings(sale, products, judge, { credit, maxDiscount: ceiling, proforma, settings: branchCfg, offers: shared, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,
         rewards: { voucher: sale.rewards?.voucherId ? vouchers.get(String(sale.rewards.voucherId)) ?? null : undefined, cfg: loyaltyCfg } });
+      found.push(...deskFound);
       const fp = fingerprint(moneyView(sale));
       found.forEach((f, n) => finding({ id: `${sale.id}~${f.kind}${n}~${fp}`, saleId: sale.id, saleNumber: sale.number || '', saleDate: sale.date || '', branchId: sale.branchId || '', cashier: sale.cashier || '',
         pushedBy: who.name || '', kind: f.kind, detail: f.detail, amount: f.amount, reviewed: false, createdAt: nowIso, updatedAt: nowIso }));

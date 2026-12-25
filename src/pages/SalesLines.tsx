@@ -1,6 +1,7 @@
 // Reports → Sales lines (1.7): every medicine sold, one row per line of a sale, with who sold it and what it earned.
 // Filters combine and apply as they change. Amount is the line after its share of the sale's discount; profit is that
 // amount less the cost saved with the sale (the cost at the moment it was sold, not today's).
+import { soldBy } from '../deskon.ts';
 import { useMemo, useRef, useState } from 'react';
 import { payLabel } from '../tenders.ts';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +24,7 @@ export function saleLines(sales: any, products: any) {
     s.items.forEach((i: any, n: any) => {
       const amount = i.qty * i.price * keep, cost = i.qty * (i.cost || 0);
       out.push({ key: s.id + ':' + n, saleId: s.id, number: s.number, date: s.date, customer: s.customerName || 'Walk-in', customerId: s.customerId || '',
-        cashier: s.cashier || '', payment: payLabel(s), type: s.type || 'retail', name: i.name, generic: byId.get(i.id)?.generic || '',
+        cashier: soldBy(s), payment: payLabel(s), type: s.type || 'retail', name: i.name, generic: byId.get(i.id)?.generic || '',
         productId: i.id, qty: i.qty, amount, cost, profit: amount - cost });
     });
   }

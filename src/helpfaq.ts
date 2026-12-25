@@ -4,6 +4,7 @@
 export const FAQ = [
   ['sell', 'How do I make a sale?', 'Press F2 for the retail till (F3 for wholesale). Scan a barcode or type part of a name and press Enter. Choose how they pay (Alt+1 to 9), type what was handed over, and press F9 to charge.'],
   ['hold', 'How do I serve someone else in the middle of a sale?', 'Press Alt+H to put the sale on hold. Its tab stays above the sale; tap it to carry on. Held sales are kept even if the app is closed.'],
+  ['cashier-desk', 'How does the cashier desk work?', 'Where it is switched on, the dispenser presses Send to cashier (F9) and gives the customer the token number. The cashier opens the token on the till or the Cashier Desk page and takes the payment. The dispenser then sees it PAID and hands the medicine over. A token not paid in time releases its stock and can be sent again.'],
   ['momo', 'A Mobile Money payment is still waiting. What do I do?', 'The customer must approve the request on their phone with their PIN. If nothing arrives, check the number and send it again, or take the payment by transaction ID (type the ID the customer receives).'],
   ['refund', 'How do I refund a sale or take back part of it?', 'Open Sales History (F6), find the receipt and choose Refund. You can return only some of the medicines; they go back into the same batches.'],
   ['receipt', 'The receipt does not print.', 'Check the printer is on, has paper and is connected. In This Device & Updates, press Test print on the printer card. If the test prints, turn on "Print the receipt automatically after each sale" in Settings.'],

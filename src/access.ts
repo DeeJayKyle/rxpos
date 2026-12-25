@@ -9,6 +9,7 @@ export const PERMISSIONS: [string, [string, string, ...any[]][]][] = [
   ['Selling', [
     ['pos.sell', 'Sell at the POS (retail)'],
     ['pos.wholesale', 'Sell wholesale'],
+    ['pos.pay', 'Accept payments (counts only where the Cashier desk is on: without it, sales go to the cashier)'],
     ['pos.discount', 'Give discounts'],
     ['pos.price_edit', 'Change prices at the POS'],
     ['sales.view', 'See all sales (without it: only your own receipts from today)'],
@@ -68,7 +69,7 @@ export const DEFAULT_ROLES = [
   // 30 Nov 2026: no expected cash, only their own receipts from today; the Dashboard without sales or money (the
   // owner, 30 Nov 2026: "show anything except sales related tabs like sales, profit")
   { id: 'dispenser', name: 'Dispenser', builtIn: true, permissions: ['pos.sell', 'shifts', 'prescriptions', 'customers', 'chat', 'inventory.view', 'stock.count', 'dashboard'] },
-  { id: 'cashier', name: 'Cashier', builtIn: true, permissions: ['pos.sell', 'shifts', 'customers', 'chat', 'reports.lines'] },
+  { id: 'cashier', name: 'Cashier', builtIn: true, permissions: ['pos.sell', 'pos.pay', 'shifts', 'customers', 'chat', 'reports.lines'] },
 ].map((r) => ({ ...r, updatedAt: t0 }));
 
 export const FEATURES = [
@@ -92,20 +93,24 @@ export const FEATURES = [
   ['calendar', 'Calendar & calendar sync', 'Google / Outlook / phone'],
   ['weather', 'Weather & storage temperature log'],
   ['ai', 'AI prescription reading & drug quizzes', 'Cloudflare Workers AI'],
+  ['cashierDesk', 'Cashier desk (the dispenser sends sales to a cashier)', 'Off unless ticked; the pharmacy then switches it on per branch in Settings'],
   ['aiPremium', 'High-accuracy reading of invoices & prescriptions (Claude)', 'Printed, scanned or handwritten pages; used only when the cloud has an Anthropic key, and pages are then sent to Anthropic'],
 ];
-export const DEFAULT_FEATURES = Object.fromEntries(FEATURES.map(([k]) => [k, true]));
+/** Features a pharmacy has only when the RxPOS owner ticks them (a separate package) */
+const OFF_BY_DEFAULT = ['cashierDesk'];
+export const featureOn = (k: string, v: any) => (OFF_BY_DEFAULT.includes(k) ? v === true : v !== false);
+export const DEFAULT_FEATURES = Object.fromEntries(FEATURES.map(([k]) => [k, featureOn(k, undefined)]));
 
-/** Effective features: exactly what the RxPOS owner set for this pharmacy (anything new defaults to on). */
+/** Effective features: exactly what the RxPOS owner set for this pharmacy (anything new defaults to on, except OFF_BY_DEFAULT). */
 export function featureSet(db: any) {
   const lic = db.license?.[0]?.features || {};
-  return Object.fromEntries(FEATURES.map(([k]) => [k, lic[k] !== false]));
+  return Object.fromEntries(FEATURES.map(([k]) => [k, featureOn(k, lic[k])]));
 }
 
 /** The switches added on 30 Nov 2026. A role saved before then never had them. */
 export const NEW_PERMISSIONS = ['dashboard', 'dashboard.sales', 'shifts.expected', 'prices.edit', 'costs.edit', 'approve'];
-/** The permission version a role saved from the role editor carries now (3: "Sales and money on the Dashboard", 4: "Edit closed shifts") */
-export const PERMS_VERSION = 4;
+/** The permission version a role saved from the role editor carries now (3: "Sales and money on the Dashboard", 4: "Edit closed shifts", 5: "Accept payments") */
+export const PERMS_VERSION = 5;
 /**
  * A role record saved before 30 Nov 2026 lists permissions without the new switches. So that no saved role loses what
  * it could do and no pharmacy's data has to change, the new switches are read from what the role already had: a
@@ -133,6 +138,9 @@ export function upgradeRole(rec: any) {
   // shift is changed only with "Edit closed shifts". A built-in role gets its default (managers and pharmacists); a
   // pharmacy's own role gets it only if it could already see and close everyone's shifts.
   if (v < 4 && (builtIn ? builtIn.permissions.includes('shifts.edit') : had.has('shifts.all'))) had.add('shifts.edit');
+  // version 5 (25 Dec 2026, the Cashier desk): a built-in role gets its default (cashiers, managers); a pharmacy's own
+  // role that sells keeps taking payments until an administrator unticks it
+  if (v < 5 && (builtIn ? builtIn.permissions.includes('pos.pay') : had.has('pos.sell') || had.has('pos.wholesale'))) had.add('pos.pay');
   return { ...rec, permissions: [...had], legacyPerms: v < 2 || undefined };
 }
 

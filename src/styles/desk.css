@@ -1,0 +1,11 @@
+/* cashier desk (25 Dec 2026): the strip on the till, the desk page, the token on its slip */
+.desk-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.desk-strip .chip { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.desk-strip .chip.desk-paid { background: var(--ok-soft); color: var(--ok); border-color: currentColor; font-weight: 700; }
+.desk-open { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cart-lines.desk-locked { opacity: .8; }
+.desk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--border); }
+.desk-row .grow { min-width: 180px; }
+.desk-no { font-size: 24px; min-width: 62px; font-variant-numeric: tabular-nums; }
+.sale-slip .desk-token { font-size: 56px; line-height: 1.1; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.desk-strip .chip.desk-back { background: var(--warn-soft, var(--surface)); color: var(--warn); text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }

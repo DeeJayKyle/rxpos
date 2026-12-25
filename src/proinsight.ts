@@ -3,6 +3,7 @@
 //   marginOf     the medicine's margin on its current cost and price, and whether it is thin (margin watch)
 //   priceTrend   what each supplier charged per unit, invoice by invoice (supplier price trend)
 //   expiryOffer  a suggested price for stock that would otherwise expire on the shelf; only a person can approve it
+import { soldBy } from './deskon.ts';
 import { daysUntil } from './dates.ts';
 
 export const THIN_MARGIN = 15; // % of the selling price
@@ -56,7 +57,7 @@ export function staffBoard(sales: any[], day: string, branchId?: string) {
   const m = new Map<string, { name: string; total: number; n: number }>();
   for (const s of sales || []) {
     if (s.status === 'refunded' || s.returnOf || dayKey(s.date) !== day || (branchId && (s.branchId || 'main') !== branchId)) continue;
-    const k = s.cashier || 'Unknown'; const r = m.get(k) || { name: k, total: 0, n: 0 };
+    const k = soldBy(s) || 'Unknown'; const r = m.get(k) || { name: k, total: 0, n: 0 };
     r.total += Number(s.total) || 0; r.n++; m.set(k, r);
   }
   const rows = [...m.values()].sort((a, b) => b.total - a.total);

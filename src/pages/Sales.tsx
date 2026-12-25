@@ -57,6 +57,7 @@ export function Receipt({ sale }: any) {
         {sale.returnOf && <div>Return of {sale.returnOfNumber}</div>}
         <div>{sale.number} · {showDateTime(sale.date)}</div>
         <div>{isProforma ? 'Prepared by' : 'Served by'}: {sale.cashier || sale.createdBy}</div>
+        {sale.desk && <div>Token {sale.desk.token} · dispensed by {sale.desk.by}</div>}
         {sale.customerName && sale.customerName !== 'Walk-in Customer' && <div>Customer: {sale.customerName}</div>}
       </div>
       <div className="receipt-rule" />
@@ -236,7 +237,7 @@ export default function Sales() {
   // roles review (30 Nov 2026): without "See all sales" a person sees only their own receipts from today (to reprint
   // one), with no day total
   const allSales = can('sales.view');
-  const mine = (s: any) => (s.cashier === user.name || s.createdBy === user.name) && dayOf(s.date) === dayOf(now());
+  const mine = (s: any) => (s.cashier === user.name || s.createdBy === user.name || s.desk?.by === user.name) && dayOf(s.date) === dayOf(now());
   const inScope = db.sales.filter((s: any) => (allSales || mine(s)) && (branch === 'all' || (s.branchId || MAIN_BRANCH) === branch) && (!from || dayOf(s.date) >= from) && (!to || dayOf(s.date) <= to));
   const opts = (k: any) => (k === 'payment' ? [...new Set<any>(inScope.flatMap((s: any) => (isSplit(s) ? s.payments.map((p) => p.method) : [s.payment])).filter(Boolean))].sort() : [...new Set<any>(inScope.map((s: any) => s[k]).filter(Boolean))].sort());
   const rows = inScope.filter((s: any) =>

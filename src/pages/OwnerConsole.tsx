@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Crown, Plus, RefreshCw, KeyRound, PauseCircle, PlayCircle, Eraser, Copy, Smartphone, LogOut, Building2, ArrowLeft, Users,
   Trash2, Download, Upload, Globe, Pencil, Search, ShieldAlert, MessageCircle, ExternalLink, Wand2, Eye, UserCog, Mail, LockKeyhole, CalendarClock, LifeBuoy, AlertTriangle } from 'lucide-react';
 import { PLAN_PERIODS, cleanPlan, planState, planLine } from '../plan.ts';
-import { FEATURES, DEFAULT_FEATURES, DEFAULT_ROLES } from '../access.ts';
+import { FEATURES, DEFAULT_FEATURES, DEFAULT_ROLES, featureOn } from '../access.ts';
 import { ownerApi, cleanUrl, cloudUrl, whatsappLink, ownerAuthConfig, ownerLogin, ownerGoogleLogin } from '../cloud.ts';
 import { Modal, Empty, Stat, Tabs } from '../ui.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
@@ -183,7 +183,7 @@ function FeatureGrid({ value, onChange }: any) {
   return (
     <div className="perm-grid">
       {FEATURES.map(([k, l, hint]) => (
-        <label key={k} className="field check"><input type="checkbox" checked={value[k] !== false} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} /><span>{l}{hint && <small className="muted"> · {hint}</small>}</span></label>
+        <label key={k} className="field check"><input type="checkbox" checked={featureOn(k, value[k])} onChange={(e) => onChange({ ...value, [k]: e.target.checked })} /><span>{l}{hint && <small className="muted"> · {hint}</small>}</span></label>
       ))}
     </div>
   );

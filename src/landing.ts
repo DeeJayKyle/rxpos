@@ -47,11 +47,11 @@ export function chosenTabs(chosen: any, can: (perm: string) => unknown, has: (pa
  * A page in a shared entry (HUBS) counts if any of its pages is listed.
  */
 export const EVERYDAY: Record<string, string[]> = {
-  cashier: ['/pos', '/shifts', '/customers', '/sales', '/chat', '/device', '/help'],
-  dispenser: ['/pos', '/prescriptions', '/inventory', '/stock-count', '/customers', '/shifts', '/chat', '/device', '/help'],
-  pharmacist: ['/', '/pos', '/prescriptions', '/inventory', '/add-stock', '/stock-count', '/expiry', '/customers', '/sales', '/shifts', '/chat', '/device', '/help'],
-  manager: ['/', '/pos', '/inventory', '/add-stock', '/purchases', '/stock-count', '/expiry', '/reorder', '/customers', '/suppliers', '/sales', '/reports', '/expenses', '/shifts', '/chat', '/device', '/help'],
-  admin: ['/', '/pos', '/inventory', '/add-stock', '/expiry', '/reorder', '/branches', '/customers', '/suppliers', '/expenses', '/cash-book', '/sales', '/reports', '/weekly', '/audit', '/settings', '/users', '/device', '/help'],
+  cashier: ['/pos', '/cashier', '/shifts', '/customers', '/sales', '/chat', '/device', '/help'],
+  dispenser: ['/pos', '/cashier', '/prescriptions', '/inventory', '/stock-count', '/customers', '/shifts', '/chat', '/device', '/help'],
+  pharmacist: ['/', '/pos', '/cashier', '/prescriptions', '/inventory', '/add-stock', '/stock-count', '/expiry', '/customers', '/sales', '/shifts', '/chat', '/device', '/help'],
+  manager: ['/', '/pos', '/cashier', '/inventory', '/add-stock', '/purchases', '/stock-count', '/expiry', '/reorder', '/customers', '/suppliers', '/sales', '/reports', '/expenses', '/shifts', '/chat', '/device', '/help'],
+  admin: ['/', '/pos', '/cashier', '/inventory', '/add-stock', '/expiry', '/reorder', '/branches', '/customers', '/suppliers', '/expenses', '/cash-book', '/sales', '/reports', '/weekly', '/audit', '/settings', '/users', '/device', '/help'],
 };
 
 /** The pages of a role's short menu, or null for the full menu */

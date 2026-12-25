@@ -69,7 +69,7 @@ export const MOVEMENT_RULES: Record<string, any> = {
 };
 
 /** Tables whose decision depends on the stored record: worker/index.ts fetches it only for these */
-export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters', 'shifts']);
+export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters', 'shifts', 'drafts']);
 
 // 2026-11 audit: every table the apps sync (src/store.tsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was

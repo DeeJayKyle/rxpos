@@ -1,3 +1,4 @@
+import { soldBy } from '../deskon.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { totalByMethod } from '../tenders.ts';
 import { Link, useLocation } from 'react-router-dom';
@@ -37,7 +38,7 @@ export function weeklyStats(db: any, start: any, branch = 'all') {
     .sort((a, b) => b.growth - a.growth).slice(0, 4);
   const fallers = [...pi.values()].map((r) => ({ ...r, now: ci.get(r.id)?.amount || 0 })).map((r) => ({ ...r, growth: pct(r.now, r.amount) })).filter((r) => r.growth < -30).sort((a, b) => a.growth - b.growth).slice(0, 4);
   const staff = new Map<any, any>();
-  for (const x of cur) { const k = x.cashier || x.createdBy || '—'; const r = staff.get(k) || { name: k, n: 0, amount: 0 }; if (!x.returnOf) r.n++; r.amount += x.total; staff.set(k, r); }
+  for (const x of cur) { const k = soldBy(x) || x.createdBy || '—'; const r = staff.get(k) || { name: k, n: 0, amount: 0 }; if (!x.returnOf) r.n++; r.amount += x.total; staff.set(k, r); }
   const pay = new Map<any, any>();
   for (const x of cur) for (const [m, v] of totalByMethod(x)) pay.set(m || 'Cash', (pay.get(m || 'Cash') || 0) + v); // a split sale under each method
   const best = byDay.reduce((a, d) => (d.values[0] > a.values[0] ? d : a), byDay[0]);

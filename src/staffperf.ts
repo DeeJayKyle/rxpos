@@ -2,6 +2,8 @@
 // discounts they gave, the sales refunded and the sales changed after the fact; a figure well above the pharmacy's
 // own rate is flagged for a look (not an accusation: a manager may have asked for it).
 
+import { soldBy } from './deskon.ts';
+
 export type StaffRow = { name: string; n: number; total: number; discount: number; discountRate: number; refunds: number; refundValue: number; edited: number; flags: string[] };
 
 const MIN_SALES = 5; // fewer sales than this: too few to compare
@@ -13,7 +15,7 @@ export function staffPerformance(sales: any[]): StaffRow[] {
   const row = (name: string) => by.get(name) || by.set(name, { name, n: 0, total: 0, discount: 0, discountRate: 0, refunds: 0, refundValue: 0, edited: 0, flags: [] }).get(name)!;
   for (const s of sales || []) {
     if (!s || s.returnOf) continue;
-    const r = row(String(s.cashier || 'Unknown').trim() || 'Unknown');
+    const r = row(String(soldBy(s) || 'Unknown').trim() || 'Unknown');
     r.n++;
     if (s.status === 'refunded') { r.refunds++; r.refundValue += Number(s.total) || 0; } else r.total += Number(s.total) || 0;
     r.discount += Number(s.discount) || 0;
