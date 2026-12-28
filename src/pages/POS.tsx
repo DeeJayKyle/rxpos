@@ -516,7 +516,7 @@ export default function POS({ mode = 'retail' }) {
   const scanPack = (g: any) => {
     const p = findByGtin(products, g.gtin);
     if (!p) { toast(`No medicine has the product number ${g.gtin}`, 'warn'); return null; }
-    if (g.expiry && daysUntil(g.expiry) < 0) { toast(`This ${p.name} pack expired on ${g.expiry}: take it off the shelf, don't sell it`, 'error'); return null; }
+    if (g.expiry && daysUntil(g.expiry) < 0) { toast(`This ${p.name} pack expired on ${showDate(g.expiry)}: take it off the shelf, don't sell it`, 'error'); return null; }
     const b = g.batch ? batchesOf(p.id).find((x: any) => x.batch === g.batch && x.qty > 0) : null;
     Promise.resolve(add(p)).then(() => { if (b) setLine(p.id, { preferBatch: b.id }); });
     return p;

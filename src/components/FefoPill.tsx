@@ -6,5 +6,5 @@ const shortDate = (iso: any) => { const [y, m] = String(iso).split('-'); return 
 export function FefoPill({ level, expiry, days }: any) {
   if (!level) return null;
   const label = level === 'expired' ? 'Expired · blocked' : days != null && level !== 'ok' ? `Exp ${days}d` : `${TEXT[level]} ${shortDate(expiry)}`;
-  return <span className={'fefo-pill fefo-' + level} title={level === 'expired' ? `Expired ${expiry}: not sold` : `Expires ${expiry}`}>{label}</span>;
+  return <span className={'fefo-pill fefo-' + level} title={level === 'expired' ? `Expired ${showDate(expiry)}: not sold` : `Expires ${showDate(expiry)}`}>{label}</span>;
 }

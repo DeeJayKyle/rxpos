@@ -254,7 +254,7 @@ label.check.small { display: inline-flex; align-items: center; gap: 6px; min-hei
 /* This device: your account card and Log out */
 .account-card { display: grid; gap: 12px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .account-head { display: flex; align-items: center; gap: 14px; }
-.account-avatar { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); font-weight: 800; font-size: 18px; flex: none; }
+.account-avatar { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--text); font-weight: 800; font-size: 18px; flex: none; }
 .account-name { display: block; font-size: 18px; }
 .account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .account-logout { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 700; color: var(--danger, #c0392b); background: color-mix(in srgb, var(--danger, #c0392b) 10%, transparent); }

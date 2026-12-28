@@ -441,7 +441,7 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext, live }: any) {
           <div key={l.key} className="count-line">
             <span className="grow small">
               {lines.length > 1 || l.found ? <>Batch <strong>{l.batch || '—'}</strong>{l.found && <span className="badge">found</span>}</> : <>Batch {l.batch || '—'}</>}
-              {l.expiry && <span className={daysUntil(l.expiry) < 0 ? ' text-danger' : daysUntil(l.expiry) <= warn ? ' text-warn' : ' muted'}> · exp {l.expiry}</span>}
+              {l.expiry && <span className={daysUntil(l.expiry) < 0 ? ' text-danger' : daysUntil(l.expiry) <= warn ? ' text-warn' : ' muted'}> · exp {showDate(l.expiry)}</span>}
               {!blind && lines.length > 1 && <span className="muted"> · system {l.sysNow}</span>}
             </span>
             {readOnly ? <strong className="num">{l.qty === '' ? '—' : l.qty}</strong> : (

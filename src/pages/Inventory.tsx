@@ -320,7 +320,7 @@ export function StockLevels() {
       <thead><tr><th>Batch</th><th>Expiry</th><th>Received</th>{costs && <th className="num">Cost</th>}<th className="num">Qty</th></tr></thead>
       <tbody>
         {batchesOf(open.id).filter((b: any) => b.qty !== 0).map((b: any, i: any) => (
-          <tr key={b.id}><td>{b.batch} {i === 0 && b.qty > 0 && <span className="badge ok">Sells next</span>}</td><td className={'nowrap ' + expiryClass(b.expiry, warn)}>{showDate(b.expiry) || '—'}</td><td>{b.received || '—'}</td>{costs && <td className="num">{fmt(b.cost || open.cost)}</td>}<td className="num">{formatQty(b.qty)}</td></tr>
+          <tr key={b.id}><td>{b.batch} {i === 0 && b.qty > 0 && <span className="badge ok">Sells next</span>}</td><td className={'nowrap ' + expiryClass(b.expiry, warn)}>{showDate(b.expiry) || '—'}</td><td>{showDate(b.received) || '—'}</td>{costs && <td className="num">{fmt(b.cost || open.cost)}</td>}<td className="num">{formatQty(b.qty)}</td></tr>
         ))}
         {!batchesOf(open.id).some((b: any) => b.qty) && <Empty colSpan={5} action={can('stock.receive') ? { label: 'Add stock', to: '/add-stock' } : undefined}>No stock of this medicine at this branch. Receive it with Add Stock.</Empty>}
       </tbody>

@@ -700,7 +700,7 @@ tr.row-bad td { color: var(--danger); }
 .cal-head { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); text-align: center; padding: 4px 0; }
 .cal-day { min-height: 92px; display: flex; flex-direction: column; gap: 3px; align-items: stretch; text-align: left; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid transparent; border-radius: 10px; padding: 6px; cursor: pointer; overflow: hidden; }
 .cal-day:hover { border-color: var(--border-strong); }
-.cal-day.out { opacity: .45; }
+.cal-day.out { opacity: .8; }
 .cal-day.today .cal-num { background: var(--accent-grad); color: var(--on-accent); }
 .cal-day.sel { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 .cal-num { align-self: flex-start; font-weight: 600; font-size: 14px; min-width: 24px; height: 24px; display: grid; place-items: center; border-radius: 12px; }
@@ -3207,3 +3207,9 @@ table.sell-first td:nth-child(3) { width: 22%; }
 }
 /* the till's stock line says "low" as well as turning amber (1.46) */
 .stock-tag.low::after { content: ' · low'; font-weight: 600; }
+
+/* 2026-12 audit: words that were too faint to read easily (4.5:1 against their own background), and small targets */
+.warn-notice a, .warn-notice .link-btn { color: var(--text); text-decoration: underline; }
+.conv-text small.muted { color: color-mix(in srgb, var(--muted) 70%, var(--text)); }
+.th-sort { min-width: 24px; }
+@media (max-width: 899px) { .bottom-nav a:not(.fab) span, .bottom-nav button:not(.fab) span { color: color-mix(in srgb, var(--muted) 55%, var(--text)); } }

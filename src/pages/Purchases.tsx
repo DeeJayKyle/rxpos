@@ -452,7 +452,7 @@ export function AddStock() {
     const noExpiry = lines.find((l: any) => !l.expiry);
     if (noExpiry) return toast(`Enter the expiry date for ${nameOf(noExpiry)} (needed for first-expiry-first-out)`, 'warn');
     const expired = lines.find((l: any) => daysUntil(l.expiry) < 0);
-    if (expired) return toast(`${nameOf(expired)}: the expiry date ${expired.expiry} has already passed. Check the date on the pack.`, 'error');
+    if (expired) return toast(`${nameOf(expired)}: the expiry date ${showDate(expired.expiry)} has already passed. Check the date on the pack.`, 'error');
     // the review before receiving (src/deliverychecks.ts, the owner's request 2026-11-22): what is about to go in, and
     // anything worth a second look (the date, the same invoice again, the invoice total, costs, quantities, expiry, price)
     const review = deliveryReview({
@@ -901,11 +901,11 @@ export default function Purchases() {
       {view && (
         <Modal title={`Purchase ${view.number || ''}`} onClose={() => setView(null)} wide>
           <WhoChanged keyText={view.number} />
-          <p className="muted">{view.supplierName} · invoice {view.invoice || '—'} · {view.date} · {payType(view)}</p>
+          <p className="muted">{view.supplierName} · invoice {view.invoice || '—'} · {showDate(view.date)} · {payType(view)}</p>
           {view.notes && <p><strong>Notes:</strong> {view.notes}</p>}
           <table>
             <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Total</th></tr></thead>
-            <tbody>{view.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{i.expiry}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.cost)}</td><td className="num">{fmt(i.qty * i.cost)}</td></tr>)}</tbody>
+            <tbody>{view.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{showDate(i.expiry)}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.cost)}</td><td className="num">{fmt(i.qty * i.cost)}</td></tr>)}</tbody>
           </table>
         </Modal>
       )}
@@ -1197,7 +1197,7 @@ function SupplierPrices({ q }: any) {
             <tr key={r.pid}>
               <td><strong>{r.name}</strong></td>
               <td><span className="badge ok">{r.list[0].supplierName}</span> {fmt(r.list[0].cost)}<br /><small className="muted">{r.list[0].date}</small></td>
-              <td>{r.list.slice(1).map((o: any) => <div key={o.supplierId} className="small">{o.supplierName}: <strong>{fmt(o.cost)}</strong> <span className="muted">({o.date})</span></div>)}</td>
+              <td>{r.list.slice(1).map((o: any) => <div key={o.supplierId} className="small">{o.supplierName}: <strong>{fmt(o.cost)}</strong> <span className="muted">({showDate(o.date)})</span></div>)}</td>
               <td className="num"><strong className={r.pct >= 10 ? 'text-warn' : ''}>{r.pct}%</strong><br /><small className="muted">{fmt(r.gap)} per unit</small></td>
             </tr>
           ))}

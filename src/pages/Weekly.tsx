@@ -1,3 +1,4 @@
+import { showDate } from '../showdate.ts';
 import { soldBy } from '../deskon.ts';
 import { useOlderHistory, olderNote } from '../history.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -69,7 +70,7 @@ function HBars({ rows, fmt, value = (r: any) => r.amount, label = (r: any) => r.
 export function WeeklyMini({ w, fmt }: any) {
   return (
     <div className="weekly-mini">
-      <div className="row between"><span className="muted small">{w.start} → {w.end}</span>
+      <div className="row between"><span className="muted small">{showDate(w.start)} → {showDate(w.end)}</span>
         <span className={'delta ' + (w.total >= w.prevTotal ? 'up' : 'down')}>{w.total >= w.prevTotal ? '▲ +' : '▼ −'}{Math.abs(Math.round(pct(w.total, w.prevTotal)))}%</span></div>
       <strong className="weekly-total">{fmt(w.total)}</strong>
       <span className="muted small">{w.count} sales · best day {w.best?.label}</span>
@@ -115,12 +116,12 @@ export default function WeeklyReport() {
   return (
     <div className="page" ref={weekRef}>
       <div className="page-head">
-        <div><h1>Weekly summary</h1><div className="sub">{w.start} → {w.end} · compared with the week before</div></div>
+        <div><h1>Weekly summary</h1><div className="sub">{showDate(w.start)} → {showDate(w.end)} · compared with the week before</div></div>
         <div className="row gap">
           {db.branches.length > 1 && <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
           <button className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
           <button className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
-          <PdfButton target={weekRef} title="Weekly summary" subtitle={`${w.start} → ${w.end}`} />
+          <PdfButton target={weekRef} title="Weekly summary" subtitle={`${showDate(w.start)} → ${showDate(w.end)}`} />
           {can('reports') && <a className="btn ghost tool-btn" target="_blank" rel="noreferrer" title="Send the week's summary on WhatsApp"
             href={whatsappLink(db.settings.adminWhatsApp || '', weeklyText(w, { fmt, pharmacy: db.settings.name, stock: stockValue(products.filter((p: any) => p.stock > 0), batchesOf).value, expiring: expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90).soon }))}>
             <MessageCircle size={16} /><span className="tool-label">WhatsApp</span></a>}

@@ -1,6 +1,7 @@
 // The RxPos Pro panel above a medicine's batches (Inventory): expiry timeline, margin watch, supplier price trend and a
 // near-expiry price idea. The idea is only a suggestion: it is saved on the medicine (and shown at the till) only when
 // a person with price rights approves it, and they can take it off again.
+import { showDate } from '../showdate.ts';
 import { useMemo } from 'react';
 import { useStore, put } from '../store.tsx';
 import { ask, toast } from '../feedback.tsx';
@@ -31,9 +32,9 @@ export default function MedicineInsight({ p }: any) {
       <div className="mi-block">
         <h4>Expiry over the next year</h4>
         {line.length ? (
-          <div className="mi-timeline" role="img" aria-label={line.map((b) => `${b.qty} expiring ${b.expiry}`).join(', ')}>
+          <div className="mi-timeline" role="img" aria-label={line.map((b) => `${b.qty} expiring ${showDate(b.expiry)}`).join(', ')}>
             <span className="mi-axis" /><small className="mi-now">Now</small><small className="mi-end">12 months</small>
-            {line.map((b) => <i key={b.id} className={'mi-dot ' + b.tone} style={{ left: `${b.at * 100}%` }} title={`${b.batch || 'Batch'} · ${b.qty} · ${b.expiry}`} />)}
+            {line.map((b) => <i key={b.id} className={'mi-dot ' + b.tone} style={{ left: `${b.at * 100}%` }} title={`${b.batch || 'Batch'} · ${b.qty} · ${showDate(b.expiry)}`} />)}
           </div>
         ) : <p className="muted">No dated stock at this branch.</p>}
       </div>

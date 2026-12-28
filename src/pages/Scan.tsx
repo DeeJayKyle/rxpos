@@ -1,3 +1,4 @@
+import { showDate } from '../showdate.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, ImageUp, ScanText, ShoppingCart, ClipboardPlus, CheckCircle2, AlertTriangle, XCircle, RefreshCw, Loader2 } from 'lucide-react';
@@ -130,7 +131,7 @@ export default function Scan() {
                 {result.patient && <span><b>Patient</b> {result.patient}</span>}
                 {result.prescriber && <span><b>Prescriber</b> {result.prescriber}</span>}
                 {result.facility && <span><b>Facility</b> {result.facility}</span>}
-                {result.date && <span><b>Date</b> {result.date}</span>}
+                {result.date && <span><b>Date</b> {showDate(result.date)}</span>}
                 {result.diagnosis && <span><b>Diagnosis</b> {result.diagnosis}</span>}
               </div>
               {matches.map((m: any, i: any) => (
