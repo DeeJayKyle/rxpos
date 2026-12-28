@@ -21,6 +21,9 @@ import { stageForTill } from './aiStage.ts';
 import { ownerFacts } from './aiFacts.ts';
 import { deviceTelemetry } from './AiSystemDoctor.tsx';
 
+/** What pages were called before: still found by those words (2026-12 audit) */
+const OLD_NAMES: Record<string, string> = { '/inventory': 'inventory stock', '/appearance': 'look theme colours text size navigation dates' };
+
 export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) {
   const { db, products, fmt, syncCfg, can, batchesOf } = useStore();
   const { pending, syncStatus } = useSyncState();
@@ -85,7 +88,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     const has = (...v: any[]) => v.join(' ').toLowerCase().includes(s);
     if (slash) return [
       ...commands.filter((c: any) => !s || has(c.label, c.words || '')).map((c: any) => ({ section: 'Commands', ...c })),
-      ...pages.filter((p: any) => s && has(p.label)).slice(0, 6).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })),
+      ...pages.filter((p: any) => s && has(p.label, OLD_NAMES[p.to] || '')).slice(0, 6).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })),
     ];
     // F3: before anything is typed: the recent searches and the suggested actions, then the pages
     if (!s) {
@@ -96,7 +99,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
     }
     // the owner's request: Ctrl+K also runs commands ("new sale", "receive stock", "add customer"…)
     const out = commands.filter((c: any) => (s ? has(c.label, c.words || '') : true)).slice(0, s ? 5 : 4).map((c: any) => ({ section: 'Commands', ...c }));
-    out.push(...pages.filter((p: any) => !s || has(p.label)).slice(0, s ? 6 : 8).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })));
+    out.push(...pages.filter((p: any) => !s || has(p.label, OLD_NAMES[p.to] || '')).slice(0, s ? 6 : 8).map((p: any) => ({ section: 'Pages', label: p.label, Icon: p.Icon, hint: p.key, go: () => navigate(p.to) })));
     if (s) {
       searchProducts(products, words).slice(0, 6).forEach((p: any) =>
         out.push({ section: 'Medicines', label: p.name, Icon: Pill, hint: `${p.stock} in stock · ${fmt(p.price)}`, dot: p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok', go: () => navigate('/stock-card', { state: { productId: p.id } }) }));

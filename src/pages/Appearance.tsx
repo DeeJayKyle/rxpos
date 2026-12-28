@@ -95,9 +95,10 @@ export default function Appearance() {
           <p className="muted small">How the pages are listed on wide screens. Phones and tablets always use the floating bar at the bottom, and More opens every page.</p>
           <Choice label="Navigation" value={d.navStyle || 'sidebar'} onChange={(navStyle: any) => setDevice({ navStyle })} options={[['sidebar', 'Sidebar', PanelLeft], ['top', 'Top bar', PanelTop]]} />
           {/* 1.46: the side menu light or dark, whatever the theme (Theme: as the theme has it) */}
-          <p className="small sub-label mt-3">Side menu colour</p>
+          <p className="small sub-label mt-3">Top bar</p>
           <Choice label="Top bar" value={d.topbar === 'classic' ? 'classic' : 'centred'} onChange={(topbar: any) => setDevice({ topbar })} options={[['centred', 'Search in the middle'], ['classic', 'Search on the left (as before)']]} />
           <ToggleRow icon={PanelLeft} label="Names under the icons" desc="When the side menu is folded to icons, a small name under each one (as beside the till)" checked={d.railLabels !== false} onChange={(railLabels: any) => setDevice({ railLabels })} />
+          <p className="small sub-label mt-3">Side menu colour</p>
           <Choice label="Side menu colour" value={d.sideTone || 'theme'} onChange={(sideTone: any) => setDevice({ sideTone })} options={[['theme', 'As the theme'], ['light', 'Light'], ['dark', 'Dark']]} />
         </section>
         <section className="card">

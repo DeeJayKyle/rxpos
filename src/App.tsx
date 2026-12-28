@@ -140,7 +140,7 @@ const NAV = [
     ['/quiz', 'Drug Quiz', GraduationCap, null, null, <P.Quiz />, null, 'drugInfo'],
   ] as any[] },
   { group: 'Stock', items: [
-    ['/inventory', 'Inventory', Boxes, 'F7', 'low', <P.StockLevels />, 'inventory.view'],
+    ['/inventory', 'Medicines', Boxes, 'F7', 'low', <P.StockLevels />, 'inventory.view'],
     ['/medicines', 'Medicine List', Pill, null, null, <P.MedicineList />, 'inventory.view'],
     ['/quick-edit', 'Quick Edit', PencilRuler, null, null, <P.QuickEdit />, ['medicines.manage', 'prices.edit', 'costs.edit']],
     ['/stock-card', 'Stock Card', ScrollText, null, null, <P.StockCard />, 'inventory.view'],

@@ -64,7 +64,8 @@ await A.goto(base + '/' + slug + '#/device', { waitUntil: 'networkidle2' }); awa
 await A.select('.sound-row select', 'marimba'); await wait(200);
 check('each kind of notice can have its own sound', await A.evaluate(() => JSON.parse(localStorage.getItem('rxpos-device')).sounds.message === 'marimba'));
 check('…with a choice of built-in tones, your own file or silent', await A.evaluate(() => { const o = [...document.querySelector('.sound-row select').options].map((x) => x.textContent); return o.length >= 10 && o.some((x) => /own file/.test(x)) && o.includes('Silent'); }));
-// phone: layout switch
+// phone: layout switch (Appearance)
+await A.goto(base + '/' + slug + '#/appearance', { waitUntil: 'networkidle2' }); await wait(500);
 await A.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 await A.evaluateOnNewDocument(() => {}); await A.reload({ waitUntil: 'networkidle2' }); await wait(900);
 const seg = await A.evaluate(() => !!document.querySelector('.seg[aria-label="Layout"]'));
