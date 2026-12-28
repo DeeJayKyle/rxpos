@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { showDate } from '../showdate.ts';
 import { useLocation } from 'react-router-dom';
 import { Undo2, Plus, X, Download } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
@@ -141,7 +142,7 @@ function ReturnForm({ pre, onClose }: any) {
                   <tr key={l.key}>
                     <td><strong>{l.name}</strong></td>
                     <td><select value={l.batchId} onChange={(e) => { const b = bs.find((x: any) => x.id === e.target.value); setLine(l.key, { batchId: e.target.value, credit: b?.cost || l.credit, qty: Math.min(Number(l.qty) || 1, b?.qty || 1) }); }} aria-label="Batch">
-                      {bs.map((b: any) => <option key={b.id} value={b.id}>{b.batch} · exp {b.expiry || '—'} · {b.qty} in stock</option>)}</select></td>
+                      {bs.map((b: any) => <option key={b.id} value={b.id}>{b.batch} · exp {showDate(b.expiry) || '—'} · {b.qty} in stock</option>)}</select></td>
                     <td><input type="number" min="1" value={l.qty} onChange={(e) => setLine(l.key, { qty: e.target.value })} aria-label="Quantity returned" /></td>
                     <td><input type="number" min="0" step="any" value={l.credit} onChange={(e) => setLine(l.key, { credit: e.target.value })} aria-label="Credit per unit" /></td>
                     <td><select value={l.reason} onChange={(e) => setLine(l.key, { reason: e.target.value })} aria-label="Reason">{REASONS.map((r) => <option key={r}>{r}</option>)}</select></td>

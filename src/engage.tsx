@@ -14,7 +14,7 @@ import { tipFor, HEALTH_TIPS } from './data/health-tips.ts';
 import { isFeaturable } from './promote.ts';
 import { ProductArt, TipArt } from './idleart.tsx';
 import { useIdleAi, productSubject, tipTopic } from './components/idleAi.ts';
-import { messagePreview } from './pages/Chat.tsx';
+import { messagePreview } from './chatlib.ts';
 import { seenMap, alertUnread, markAlerts, BELL_SEEN } from './seen.ts';
 
 const addDays = (date: any, n: any) => new Date(new Date(date).getTime() + n * 864e5).toISOString().slice(0, 10); // plain dates: UTC arithmetic is exact

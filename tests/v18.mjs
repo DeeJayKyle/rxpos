@@ -187,7 +187,7 @@ await A.evaluate(() => document.querySelector('.modal.dialog button[type=submit]
 st = await stockOf();
 check('posting adds the found batch: Cipro 60 → 67', st['Ciprofloxacin 500mg tabs'] === 67, st['Ciprofloxacin 500mg tabs']);
 await go('/stock-card');
-await A.evaluate(() => { const s = [...document.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.value === 'p-cip')); s.value = 'p-cip'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(500);
+await A.click('.page-head .med-pick input'); await A.keyboard.type('Cipro'); await wait(300); await A.keyboard.press('Enter'); await wait(500);
 check('the stock card shows the count as a "Stock count" movement', /Stock count/.test(await A.evaluate(() => document.querySelector('tbody')?.innerText || '')));
 
 // ---------- POS: keyboard, held sales ----------
@@ -274,7 +274,7 @@ check('price check lists a medicine below the 20% target margin (Cipro 500 → 5
   const after = (await stockOf())['Panadol Extra tabs'];
   check('returned stock leaves the batch (Panadol −5)', after === before - 5, `${before} → ${after}`);
   await go('/stock-card');
-  await A.evaluate(() => { const s = [...document.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.value === 'p-pan')); s.value = 'p-pan'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(500);
+  await A.click('.page-head .med-pick input'); await A.keyboard.type('Pana'); await wait(300); await A.keyboard.press('Enter'); await wait(500);
   check('the stock card shows it as a "Supplier return"', /Supplier return/.test(await A.evaluate(() => document.querySelector('tbody')?.innerText || '')));
 }
 

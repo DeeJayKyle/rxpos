@@ -45,7 +45,7 @@ export default function Labels() {
       <div className="page-head">
         <div><h1>Barcode Labels</h1><div className="sub"><Tag size={14} /> Price and barcode labels for shelves and products</div></div>
         <div className="row gap">
-          <select value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
+          <select aria-label="Label size" value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
           <button className="btn primary" disabled={!labels.length} onClick={() => window.print()}><Printer size={16} />Print {labels.length} label{labels.length === 1 ? '' : 's'}</button>
         </div>
       </div>

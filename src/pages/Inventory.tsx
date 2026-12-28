@@ -1,10 +1,14 @@
 import { branchReorderOf, withBranchReorder, reorderAt, setReorderHere } from '../branchrules.ts';
+import { MedicinePicker } from '../fields.tsx';
+import { sameName } from '../entrychecks.ts';
+import { useOlderHistory, olderNote } from '../history.ts';
+import { stockLedger } from '../stockledger.ts';
 import MedicineInsight from '../components/MedicineInsight.tsx';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Download, Barcode as BarcodeIcon, SlidersHorizontal, Save, Undo2, Pencil, ScrollText, Boxes, Tag, Wand2, AlertTriangle } from 'lucide-react';
 import { CrudPage, Tabs, Modal, SearchBox, Empty, PdfButton, FilterChips, ExportMenu, useSort } from '../ui.tsx';
-import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, MAIN_BRANCH, putMany, now } from '../store.tsx';
+import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, putMany, now } from '../store.tsx';
 import { ask, askText, toast } from '../feedback.tsx';
 import { formatQty } from '../money.ts';
 import { TAX_CATEGORIES, taxCategory, categoryOf, categoryOptions } from '../tax.ts';
@@ -20,7 +24,7 @@ import { DataTable } from '../datatable.tsx';
 import { ProductArt } from '../idleart.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.tsx';
 import { BranchStockList } from '../components/BranchStock.tsx';
-import { dateLocale, friendlyWord } from '../showdate.ts';
+import { showDate, dateLocale, friendlyWord } from '../showdate.ts';
 import { expiryByMonth } from '../morning.ts';
 import { DateInput } from '../fields.tsx';
 import NameCheck from '../components/NameCheck.tsx';
@@ -65,7 +69,7 @@ function StockPeek({ p }: any) {
   return (<>
     <strong>{p.name}</strong><br />
     <span className="muted">{formatQty(p.stock)} {(p.unit || 'unit').toLowerCase()}s in stock · {fmt(p.price)} each</span>
-    {bs.length ? <table><tbody>{bs.slice(0, 6).map((b: any) => <tr key={b.id}><td>{b.batch || '—'}</td><td>{b.expiry || '—'}{b.expiry && daysUntil(b.expiry) < 0 ? ' (expired)' : ''}</td><td className="num">{formatQty(b.qty)}</td></tr>)}</tbody></table> : <div className="muted small">No batches in stock</div>}
+    {bs.length ? <table><tbody>{bs.slice(0, 6).map((b: any) => <tr key={b.id}><td>{b.batch || '—'}</td><td>{showDate(b.expiry) || '—'}{b.expiry && daysUntil(b.expiry) < 0 ? ' (expired)' : ''}</td><td className="num">{formatQty(b.qty)}</td></tr>)}</tbody></table> : <div className="muted small">No batches in stock</div>}
     {bs.length > 6 && <div className="muted small">+{bs.length - 6} more batches</div>}
     {/* G4: the same medicine in the other branches */}
     {db.branches.length > 1 && <><div className="muted small" style={{ marginTop: 6 }}>In each branch</div><BranchStockList p={p} /></>}
@@ -113,7 +117,7 @@ export function MedicineList() {
   const issueCount = useMemo(() => products.filter((p: any) => recordIssues(p, dupBarcodes).length).length, [products, dupBarcodes]);
   const s = db.settings;
   const fields = [
-    { key: 'name', label: 'Medicine name', required: true },
+    { key: 'name', label: 'Medicine name', required: true, look: (v: any, r: any) => sameName(v, r.id, db.products, 'A medicine called') },
     { key: 'generic', label: 'Generic name' },
     { key: 'category', label: 'Category / class' },
     { key: 'form', label: 'Formulation', type: 'select', options: db.formulations.map((f: any) => f.name) },
@@ -301,7 +305,7 @@ export function StockLevels() {
   const csvOf = (list: any) => toCSV(list.flatMap((p: any) => batchesOf(p.id).filter((b: any) => b.qty).map((b: any) => ({ name: p.name, generic: p.generic, form: p.form, batch: b.batch, expiry: b.expiry, qty: b.qty, cost: b.cost || p.cost, price: p.price, value: b.qty * (b.cost || p.cost) }))));
   const cellOf = (p: any) => ({
     batch: <td key="batch" data-label="Next batch" className="batch-cell">{p.batch || '—'}</td>,
-    expiry: <td key="expiry" data-label="Expiry" className={'nowrap ' + expiryClass(p.expiry, warn)}>{p.expiry || '—'}</td>,
+    expiry: <td key="expiry" data-label="Expiry" className={'nowrap ' + expiryClass(p.expiry, warn)}>{showDate(p.expiry) || '—'}</td>,
     shelf: <td key="shelf" data-label="Shelf">{p.shelf}</td>,
     reorder: <td key="reorder" data-label="Reorder at" className="num">{cellFor(p, 'reorder', p.reorder || 0)}</td>,
     stock: <td key="stock" data-label="In stock" className="num"><span className={'stock-pill badge ' + (p.stock <= 0 ? 'danger' : p.stock <= (p.reorder || 0) ? 'warn' : 'ok')} data-state={p.stock <= 0 ? 'out' : p.stock <= (p.reorder || 0) ? 'low' : 'ok'} title={p.stock <= 0 ? 'Out of stock' : p.stock <= (p.reorder || 0) ? `Low: at or below the alert level of ${p.reorder || 0}` : `Above the alert level of ${p.reorder || 0}`}>{formatQty(p.stock)}</span><HealthBar stock={p.stock} reorder={p.reorder} /></td>,
@@ -315,7 +319,7 @@ export function StockLevels() {
       <thead><tr><th>Batch</th><th>Expiry</th><th>Received</th><th className="num">Cost</th><th className="num">Qty</th></tr></thead>
       <tbody>
         {batchesOf(open.id).filter((b: any) => b.qty !== 0).map((b: any, i: any) => (
-          <tr key={b.id}><td>{b.batch} {i === 0 && b.qty > 0 && <span className="badge ok">Sells next</span>}</td><td className={'nowrap ' + expiryClass(b.expiry, warn)}>{b.expiry || '—'}</td><td>{b.received || '—'}</td><td className="num">{fmt(b.cost || open.cost)}</td><td className="num">{formatQty(b.qty)}</td></tr>
+          <tr key={b.id}><td>{b.batch} {i === 0 && b.qty > 0 && <span className="badge ok">Sells next</span>}</td><td className={'nowrap ' + expiryClass(b.expiry, warn)}>{showDate(b.expiry) || '—'}</td><td>{b.received || '—'}</td><td className="num">{fmt(b.cost || open.cost)}</td><td className="num">{formatQty(b.qty)}</td></tr>
         ))}
         {!batchesOf(open.id).some((b: any) => b.qty) && <Empty colSpan={5} action={can('stock.receive') ? { label: 'Add stock', to: '/add-stock' } : undefined}>No stock of this medicine at this branch. Receive it with Add Stock.</Empty>}
       </tbody>
@@ -486,7 +490,7 @@ function WriteOffSheet({ rows, busy, onCancel, onConfirm }: any) {
         {rows.length > 1 && (
           <div className="table-wrap" style={{ maxHeight: 280, overflow: 'auto' }}>
             <table className="compact"><thead><tr><th>Medicine</th><th>Batch</th><th>Expired</th><th className="num">Qty</th><th className="num">Value</th></tr></thead><tbody>
-              {rows.map((r: any) => <tr key={r.p.id + r.id}><td>{r.p.name}</td><td>{r.batch}</td><td>{r.expiry}</td><td className="num">{formatQty(r.qty)}</td><td className="num">{fmt(r.qty * (Number(r.cost) || Number(r.p.cost) || 0))}</td></tr>)}
+              {rows.map((r: any) => <tr key={r.p.id + r.id}><td>{r.p.name}</td><td>{r.batch}</td><td>{showDate(r.expiry)}</td><td className="num">{formatQty(r.qty)}</td><td className="num">{fmt(r.qty * (Number(r.cost) || Number(r.p.cost) || 0))}</td></tr>)}
             </tbody></table>
           </div>
         )}
@@ -579,26 +583,23 @@ export function QuickEdit() {
 
 /** Every stock movement for a medicine at this branch with running balance, plus counts/adjustments per batch. */
 export function StockCard() {
-  const { db, products, update, user, batchesOf, branchId, branch, can, fmt } = useStore();
+  const { db, products, update, user, batchesOf, branchId, branch, can, fmt, syncCfg } = useStore();
   const location = useLocation();
   const stocked = useMemo(() => products.filter((x: any) => x.stock > 0 || x.totalStock > 0), [products]);
   const [id, setId] = useState(location.state?.productId || stocked[0]?.id || '');
-  const [q, setQ] = useState('');
   const [adjust, setAdjust] = useState<any>(null);
   const p = products.find((x: any) => x.id === id);
+  // only medicines in stock (plus the one opened from elsewhere), never the whole built-in catalogue
+  const choices = useMemo(() => (p && !stocked.some((x: any) => x.id === p.id) ? [p, ...stocked] : stocked), [stocked, p]);
   const batches = id ? batchesOf(id) : [];
   const batchName = useMemo(() => Object.fromEntries(db.batches.filter((b: any) => b.productId === id).map((b: any) => [b.id, b.batch])), [db.batches, id]);
-  const lines = useMemo(() => {
-    let bal = 0;
-    return db.movements.filter((m: any) => m.productId === id && (m.branchId || MAIN_BRANCH) === branchId)
-      .sort((a: any, b: any) => a.date.localeCompare(b.date)).map((m: any) => ({ ...m, bal: (bal += m.qty) }));
-  }, [db.movements, id, branchId]);
+  // 2026-12 audit, fault 2: starts from the balance brought forward; earlier lines are fetched on request
+  const [whole, setWhole] = useState(false);
+  const W = db?._window?.W || '';
+  const older = useOlderHistory(db, syncCfg, whole ? '' : W, ['movements'], id ? [id] : []);
+  const allLines = whole && older.state === 'cloud';
+  const lines = useMemo(() => stockLedger(older.db, { productId: id, branchId, whole: allLines }), [older.db, id, branchId, allLines]);
 
-  const ql = q.toLowerCase();
-  // Only medicines in stock (plus the one opened from elsewhere), not the whole built-in catalog; every one of them
-  // (no longer cut at 300: the shared table, 2026-11-26)
-  const options = stocked.filter((x: any) => !q || `${x.name} ${x.generic || ''} ${x.barcode || ''}`.toLowerCase().includes(ql));
-  if (p && !options.some((x: any) => x.id === p.id)) options.unshift(p);
 
   const unitName = String(p?.unit || 'unit').toLowerCase();
   const saving = useRef(false); // a second tap on Save while it is being saved must not record it twice
@@ -649,8 +650,7 @@ export function StockCard() {
       <div className="page-head">
         <div><h1>Stock Card</h1><div className="sub">{branch?.name} · {stocked.length.toLocaleString()} medicines in stock</div></div>
         <div className="row gap">
-          <SearchBox value={q} onChange={setQ} placeholder="Find medicine…" />
-          <select value={id} onChange={(e) => setId(e.target.value)}>{options.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <div className="card-find"><MedicinePicker products={choices} value={id} onPick={(x: any) => setId(x)} placeholder="Find medicine…" /></div>
           {p && p.stock > 0 && can('stock.adjust') && <button className="btn primary" onClick={() => { const first = batches.find((x: any) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: 'count', note: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
         </div>
       </div>
@@ -665,16 +665,17 @@ export function StockCard() {
         <div className="stats">
           <div className="card stat"><small>In stock here</small><strong>{p.stock}</strong><span className="muted small">{p.unit || 'units'}</span></div>
           {batches.filter((b: any) => b.qty).slice(0, 3).map((b: any) => (
-            <div key={b.id} className="card stat"><small>Batch {b.batch}</small><strong>{formatQty(b.qty)}</strong><span className={'small ' + expiryClass(b.expiry, db.settings.expiryWarnDays || 90)}>Expires {b.expiry || '—'}</span></div>
+            <div key={b.id} className="card stat"><small>Batch {b.batch}</small><strong>{formatQty(b.qty)}</strong><span className={'small ' + expiryClass(b.expiry, db.settings.expiryWarnDays || 90)}>Expires {showDate(b.expiry) || '—'}</span></div>
           ))}
         </div>
       )}
+      {p && W && <p className="muted small" role="status">{whole ? olderNote(older) : <>Lines from {showDate(W)}, starting from the balance brought forward. <button type="button" className="link-btn" onClick={() => setWhole(true)}>Show every line</button></>}</p>}
       {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
       <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
         empty="No stock movements at this branch" columns={[
           { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => (friendlyWord(m.date) ? `${friendlyWord(m.date)} ${new Date(m.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
           { id: 'type', label: 'Type', key: 'type' },
-          { id: 'batch', label: 'Batch', sortBy: (m: any) => (m.batchId ? batchName[m.batchId] || '' : p?.batch || ''), render: (m: any) => (m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—') },
+          { id: 'batch', label: 'Batch', sortBy: (m: any) => (m.opening ? '' : m.batchId ? batchName[m.batchId] || '' : p?.batch || ''), render: (m: any) => (m.opening ? '' : m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—') },
           { id: 'ref', label: 'Reference', sortBy: (m: any) => `${m.ref || ''}${m.note ? ` (${m.note})` : ''}`, render: (m: any) => <>{m.ref}{m.note ? ` (${m.note})` : ''}</> },
           { id: 'user', label: 'By', key: 'user' },
           { id: 'in', label: 'In', num: true, className: 'text-ok', sortBy: (m: any) => (m.qty > 0 ? m.qty : 0), render: (m: any) => (m.qty > 0 ? formatQty(m.qty) : '') },
@@ -687,7 +688,7 @@ export function StockCard() {
             <Tabs tabs={[['count', 'Physical count'], ['add', 'Add'], ['remove', 'Remove']]} value={adjust.mode} onChange={(mode: any) => setAdjust({ ...adjust, mode })} />
             <label className="field"><span>Batch</span>
               <select value={adjust.batchId} onChange={(e) => setAdjust({ ...adjust, batchId: e.target.value, counted: batches.find((b: any) => b.id === e.target.value)?.qty || 0 })}>
-                {batches.filter((b: any) => b.qty > 0 || adjust.mode === 'add').map((b: any) => <option key={b.id} value={b.id}>{b.batch} · exp {b.expiry || '—'} · {b.qty} in stock</option>)}
+                {batches.filter((b: any) => b.qty > 0 || adjust.mode === 'add').map((b: any) => <option key={b.id} value={b.id}>{b.batch} · exp {showDate(b.expiry) || '—'} · {b.qty} in stock</option>)}
                 {adjust.mode === 'add' && <option value="new">+ New batch…</option>}
               </select>
             </label>

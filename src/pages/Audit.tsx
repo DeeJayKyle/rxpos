@@ -1,4 +1,5 @@
 import { DateRange } from '../forms.tsx';
+import { useOlderHistory, olderNote } from '../history.ts';
 import { useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { auditSentence, auditKind, AUDIT_KINDS } from '../auditText.ts';
@@ -6,11 +7,11 @@ import { Download, ShieldCheck } from 'lucide-react';
 import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.tsx';
 import { SearchBox, Empty } from '../ui.tsx';
 import { useLoadMore } from '../tablekit.tsx';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, showDate } from '../showdate.ts';
 
 /** Who did what, when and where. Entries sync from every device and cannot be edited in the app. */
 export default function Audit() {
-  const { db } = useStore();
+  const { db: localDb, syncCfg } = useStore();
   const location = useLocation();
   const [q, setQ] = useState(location.state?.q || ''); // F5: "Edited by …" on a record opens its entries
   const [kind, setKind] = useState('');
@@ -18,6 +19,11 @@ export default function Audit() {
   const [action, setAction] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  // 2026-12 audit: entries from before this device's history, for older dates or on request
+  const [whole, setWhole] = useState(false);
+  const W = localDb?._window?.W || '';
+  const older = useOlderHistory(localDb, syncCfg, whole ? '' : from || W, ['audit']);
+  const db = older.db;
   const users = useMemo(() => [...new Set<any>(db.audit.map((a: any) => a.user).filter(Boolean))].sort(), [db.audit]);
   const actions = useMemo(() => [...new Set<any>(db.audit.map((a: any) => a.action))].sort(), [db.audit]);
   const branch = (id: any) => db.branches.find((b: any) => b.id === (id || MAIN_BRANCH))?.name || '';
@@ -32,8 +38,8 @@ export default function Audit() {
       <div className="page-head">
         <div><h1>Audit Log</h1><div className="sub"><ShieldCheck size={14} /> Sign-ins, refunds, discounts, price changes, stock adjustments, write-offs, transfers and user changes</div></div>
         <div className="row gap">
-          <select value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
-          <select value={action} onChange={(e) => setAction(e.target.value)}><option value="">All actions</option>{actions.map((a) => <option key={a}>{a}</option>)}</select>
+          <select aria-label="Person" value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
+          <select aria-label="Action" value={action} onChange={(e) => setAction(e.target.value)}><option value="">All actions</option>{actions.map((a) => <option key={a}>{a}</option>)}</select>
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           <SearchBox value={q} onChange={setQ} />
           <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('audit-log.csv', toCSV(rows.map(({ date, user, action, details, branchId }: any) => ({ date, user, action, details, branch: branch(branchId) }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
@@ -50,6 +56,7 @@ export default function Audit() {
           {AUDIT_KINDS.map(([k, l]) => <button key={k} type="button" className={'chip' + (kind === k ? ' active' : '')} aria-pressed={kind === k} onClick={() => setKind(kind === k ? '' : k)}>{l}</button>)}
         </div>
       </div>
+      {W && <p className="muted small" role="status">{olderNote(older) || <>Entries since {showDate(W)}. <button type="button" className="link-btn" onClick={() => setWhole(true)}>Load older entries</button></>}</p>}
       <div className="card audit-list">
         <ul>
           {more.rows.map((a: any) => (

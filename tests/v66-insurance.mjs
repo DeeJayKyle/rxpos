@@ -57,6 +57,8 @@ const ring = async () => {
   await p.evaluate(() => document.querySelector('.product')?.click()); await wait(200);
 };
 await ring();
+// 2026-12 audit: the insurance boxes show when asked for (or for a client with a policy number)
+await p.evaluate(() => [...document.querySelectorAll('.pos-cart button')].find((x) => /Insured client/.test(x.textContent))?.click()); await wait(200);
 await p.select('select[aria-label="Insurance scheme"]', 'i1|gold'); await wait(300);
 await p.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true }))); await wait(500);
 check('an insured sale needs a registered client', /Choose the insured client/.test(await body()));

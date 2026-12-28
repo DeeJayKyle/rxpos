@@ -2,12 +2,13 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.49.1',
+  version: '1.50.0',
   items: [
-    { text: 'Closing RxPOS on Windows asks first, then backs up to the cloud before it exits', to: '/device' },
-    { text: 'On Windows, RxPOS opens in full screen over the taskbar; Minimise (top right) shows the taskbar', to: '/device' },
-    { text: 'New, for pharmacies with a cashier: the dispenser gives a token, only the cashier takes the payment, then the dispenser hands over. Ask your RxPOS provider to add the Cashier desk', to: '/pos' },
-    { text: 'Windows PCs with an older install update by themselves again', to: '/device' },
+    { text: 'Batch recall now finds every sale of the batch, however old, with a list of people to call', to: '/controlled' },
+    { text: 'The stock card and controlled drugs register count from the right balance; long dashboard periods and customer totals include older sales', to: '/stock-card' },
+    { text: 'At the till: click a quantity and type the new one. Large cash sales are asked about once', to: '/pos' },
+    { text: 'Cash book: tick lines against the bank statement, and a download for your accountant', to: '/cash-book' },
+    { text: 'RxPOS asks before it saves an unusual date or amount, or a payment above what is owed', to: '/debtors' },
   ],
 };
 

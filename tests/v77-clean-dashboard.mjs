@@ -56,7 +56,7 @@ await wait(1500);
 const tiles = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.kpis .stat')].map((s) => [s.querySelector('small').textContent.trim(), s.querySelector('strong').innerText.trim()])));
 const widgets = () => p.evaluate(() => [...document.querySelectorAll('.dash-cell')].map((c) => c.dataset.widget));
 
-check('clean layout: figures, the bento row, chart, health, top medicines, latest sales, busy hours, stock controls, sell these first, then RxPos Pro\'s needs a look, sales by staff, who is in', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'busy', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard', 'whosin']), JSON.stringify(await widgets()));
+check('clean layout: figures, the bento row, chart, health, top medicines, latest sales, stock controls, sell these first, needs a look, sales by staff; busy hours and who is in are off until chosen (2026-12 audit)', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard']), JSON.stringify(await widgets()));
 check('header: no repeated search or bell (the top bar\'s show), today\'s date in the greeting\'s line', await p.evaluate(() => !document.querySelector('.dash-search') && !document.querySelector('.dash-bell') && !!document.querySelector('.topbar .search-trigger')?.offsetParent && !!document.querySelector('.topbar > .bell button[aria-label^=Notifications]')?.offsetParent && /\d{4}/.test(document.querySelector('.welcome .sub .date-pill')?.innerText || '')));
 // UI batch 3, B1-B8
 check('B8 what\'s new: shown once after an update', await p.evaluate((v) => (document.querySelector('.whats-new')?.innerText || '').includes(`new in ${v}`) && !!document.querySelector('.whats-new a'), WHATS_NEW.version), await p.evaluate(() => localStorage.getItem('rxpos-device')));
@@ -67,7 +67,6 @@ check('B1 one daily chart (none in the bento row), with a dashed average line', 
 check('B2 figure cards: the change and "vs yesterday" on one line', await p.evaluate(() => [...document.querySelectorAll('.kpis .stat .stat-sub')].every((x) => x.getBoundingClientRect().height < 30 && getComputedStyle(x).whiteSpace === 'nowrap')), await p.evaluate(() => [...document.querySelectorAll('.kpis .stat .stat-sub')].map((x) => x.getBoundingClientRect().height + getComputedStyle(x).whiteSpace).join()));
 check('B3 one latest-sales list (the table), none in the bento row', await p.evaluate(() => !document.querySelector('.bento-recent') && !!document.querySelector('.recent-table')));
 check('B4 the hero card shows the busiest hour (10:00, as the samples) and the best day', await p.evaluate(() => /Busiest hour\s*10:00 · \d+ sales?/.test(document.querySelector('.bento-facts')?.innerText || '') && /Best day/.test(document.querySelector('.bento-facts').innerText)));
-check('B5 busy hours: a day × hour grid with "Day 10:00 · n sales" on the cells', await p.evaluate(() => { const c = [...document.querySelectorAll('.busy-grid td')].filter((x) => +x.dataset.v > 0); return c.length >= 1 && c.every((x) => /^\w{3} 10:00 · \d+ sales?$/.test(x.title)); }));
 check('B6 small amounts stay in full (no short form below 100,000)', await p.evaluate(() => !document.querySelector('.kpis .stat strong[data-full]') && /2,800/.test(document.querySelector('.kpis .stat strong').innerText)));
 // 1.14.1 (the owner's choice): figure cards show the whole amount unless This device → Amounts on the dashboard says Short
 await p.evaluate(() => { location.hash = '#/device'; }); await wait(900);
@@ -104,8 +103,10 @@ await p.screenshot({ path: path.join(out, 'dashboard.png'), fullPage: true });
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Edit widgets/.test(x.textContent)).click()); await wait(400);
 await p.evaluate(() => { const li = [...document.querySelectorAll('.widget-list li')].find((x) => /Stock alert tiles/.test(x.innerText)); li.querySelector('input').click(); });
 await p.evaluate(() => { const li = [...document.querySelectorAll('.widget-list li')].find((x) => /Latest sales/.test(x.innerText)); li.querySelector('input').click(); });
+await p.evaluate(() => { const li = [...document.querySelectorAll('.widget-list li')].find((x) => /Busy hours/.test(x.innerText)); li.querySelector('input').click(); });
 await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /Done/.test(x.textContent)).click()); await wait(600);
 let w = await widgets();
+check('B5 busy hours: a day × hour grid with "Day 10:00 · n sales" on the cells', await p.evaluate(() => { const c = [...document.querySelectorAll('.busy-grid td')].filter((x) => +x.dataset.v > 0); return c.length >= 1 && c.every((x) => /^\w{3} 10:00 · \d+ sales?$/.test(x.title)); }));
 check('Edit widgets: the alert tiles come back, latest sales goes', w.includes('alerts') && !w.includes('recent'), JSON.stringify(w));
 await p.reload({ waitUntil: 'networkidle2' }); await wait(2000);
 w = await widgets();
@@ -113,7 +114,7 @@ check('…kept on this device after a reload', w.includes('alerts') && !w.includ
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Edit widgets/.test(x.textContent)).click()); await wait(300);
 await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /standard dashboard/.test(x.textContent)).click()); await wait(300);
 await p.keyboard.press('Escape'); await wait(400);
-check('…and "Back to the standard dashboard" restores the clean layout', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'busy', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard', 'whosin']));
+check('…and "Back to the standard dashboard" restores the clean layout', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'bento', 'chart', 'health', 'top', 'recent', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard']));
 // sidebar groups: a count, a + quick add, opening and closing
 // 1.16.0 (the owner's clean-up): group titles carry alert counts only, no page counts; one group open at a time
 check('sidebar group titles show no page counts', await p.evaluate(() => document.querySelectorAll('.nav-title .nav-count').length === 0 && document.querySelectorAll('.nav-title').length >= 4));

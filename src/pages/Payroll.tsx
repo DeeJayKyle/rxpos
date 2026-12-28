@@ -100,7 +100,7 @@ export default function Payroll() {
             rowProps={(e: any) => ({ className: e.active === false ? 'dim' : undefined, onDoubleClick: () => setEdit(e) })} columns={[
               { id: 'name', label: 'Name', key: 'name', render: (e: any) => <><strong>{e.name}</strong>{e.active === false && <small> · left</small>}<br /><small className="muted">{e.phone}</small></> },
               { id: 'job', label: 'Job', key: 'jobTitle' },
-              { id: 'basic', label: 'Basic', num: true, sortBy: (e: any) => Number(e.basicSalary) || 0, render: (e: any) => fmt(e.basicSalary) },
+              { id: 'basic', label: 'Basic', num: true, sortBy: (e: any) => Number(e.basicSalary) || 0, render: (e: any) => (Number(e.basicSalary) > 0 || e.active === false ? fmt(e.basicSalary) : <span className="badge warn" title="The payroll pays this person nothing until a basic salary is set">not set</span>) },
               { id: 'allowances', label: 'Allowances', num: true, sortBy: (e: any) => Number(e.allowances) || 0, render: (e: any) => fmt(e.allowances || 0) },
               { id: 'deductions', label: 'Deductions', className: 'muted', sortBy: (e: any) => [e.paye !== false && 'PAYE', e.nssf !== false && 'NSSF'].filter(Boolean).join(' · '), render: (e: any) => [e.paye !== false && 'PAYE', e.nssf !== false && 'NSSF'].filter(Boolean).join(' · ') || 'none' },
               { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (e: any) => <button className="btn sm ghost" onClick={() => setEdit(e)}>Edit</button> },

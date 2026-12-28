@@ -1,4 +1,7 @@
 import { Phone, MessageCircle } from 'lucide-react';
+import { sameName, samePhone } from '../entrychecks.ts';
+import { useMemo } from 'react';
+import { useOlderTotals } from '../components/OlderTotals.tsx';
 import { CrudPage } from '../ui.tsx';
 import { HELP } from '../forms.tsx';
 import { whatsappLink } from '../cloud.ts';
@@ -9,10 +12,13 @@ const initials = (n = '') => n.split(/\s+/).filter(Boolean).map((w) => w[0]).sli
 
 export function Customers() {
   const { db, fmt } = useStore();
-  const spent = (id: any) => db.sales.filter((s: any) => s.customerId === id && s.status !== 'refunded').reduce((a: any, s: any) => a + s.total, 0);
+  const older = useOlderTotals(['sales'], 'Total bought counts sales');
+  // one pass over the sales, not one per client and heading click
+  const totals = useMemo(() => { const m = new Map<any, number>(); for (const s of older.db.sales) if (s.status !== 'refunded') m.set(s.customerId, (m.get(s.customerId) || 0) + (Number(s.total) || 0)); return m; }, [older.db.sales]);
+  const spent = (id: any) => totals.get(id) || 0;
   return (
     <CrudPage
-      title="Customers" table="customers" canDelete={false} sideDetails
+      title="Customers" subtitle={older.note} table="customers" canDelete={false} sideDetails
       // 1.16.0 (the owner's clean-up): the till's Walk-in Customer is not a client, so it is not in the list
       filter={(c: any) => c.id !== 'walk-in'}
       emptyText="No clients yet. Add a client to keep their phone, allergies and what they owe; the till finds them by name or phone."
@@ -20,7 +26,7 @@ export function Customers() {
       swipeActions={(c: any) => (c.phone ? [{ label: 'Call', Icon: Phone, href: 'tel:' + String(c.phone).replace(/[^\d+]/g, '') }, { label: 'WhatsApp', Icon: MessageCircle, href: whatsappLink(normalizePhone(c.phone) || c.phone, '') }] : [])}
       fields={[
         { key: 'name', label: 'Full name / company', required: true },
-        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'phone', label: 'Phone', type: 'phone', look: (v: any, r: any) => samePhone(v, r.id, db.customers) },
         { key: 'email', label: 'Email', type: 'email' },
         { key: 'address', label: 'Address' },
         { key: 'dob', label: 'Date of birth', type: 'date', validate: (v: any) => (v && v > new Date().toISOString().slice(0, 10) ? 'A date of birth can’t be in the future' : '') },
@@ -28,6 +34,7 @@ export function Customers() {
         { key: 'insurance', label: 'Insurance / HMO' },
         { key: 'insuranceNo', label: 'Policy number' },
         { key: 'creditLimit', label: 'Credit limit', type: 'money', help: HELP.credit },
+        { key: 'offers', label: 'Offers and news by message', type: 'select', options: ['Agreed', 'Does not want them'], help: 'Ask the client first. Messages & SMS leaves out anyone who does not want them; refill and payment reminders are not affected.' },
         { key: 'allergies', label: 'Allergies', type: 'textarea', full: true },
         { key: 'notes', label: 'Notes', type: 'textarea', full: true },
       ]}
@@ -48,14 +55,16 @@ export function Customers() {
 
 export function Suppliers() {
   const { db, fmt } = useStore();
-  const purchased = (id: any) => db.purchases.filter((p: any) => p.supplierId === id).reduce((a: any, p: any) => a + p.total, 0);
+  const older = useOlderTotals(['purchases'], 'Total purchased counts deliveries');
+  const totals = useMemo(() => { const m = new Map<any, number>(); for (const p of older.db.purchases) m.set(p.supplierId, (m.get(p.supplierId) || 0) + (Number(p.total) || 0)); return m; }, [older.db.purchases]);
+  const purchased = (id: any) => totals.get(id) || 0;
   return (
     <CrudPage
-      title="Suppliers" table="suppliers" canDelete={false}
+      title="Suppliers" subtitle={older.note} table="suppliers" canDelete={false}
       fields={[
-        { key: 'name', label: 'Company name', required: true },
+        { key: 'name', label: 'Company name', required: true, look: (v: any, r: any) => sameName(v, r.id, db.suppliers, 'A supplier called') },
         { key: 'contact', label: 'Contact person' },
-        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'phone', label: 'Phone', type: 'phone', look: (v: any, r: any) => samePhone(v, r.id, db.suppliers) },
         { key: 'email', label: 'Email', type: 'email' },
         { key: 'tin', label: 'TIN / tax number' },
         { key: 'address', label: 'Address', type: 'textarea', full: true },

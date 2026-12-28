@@ -129,7 +129,7 @@ export function RecordForm({ fields, initial, onSave, onCancel, saveLabel = 'Sav
   const [errors, setErrors] = useState<any>({});
   const shownFields = fields.filter((f: any) => !f.hidden?.(rec));
   const check = (f: any, r = rec) => setErrors((e: any) => ({ ...e, [f.key]: checkField(f, r[f.key], r) }));
-  const submit = (e: any) => {
+  const submit = async (e: any) => {
     e.preventDefault();
     const all = Object.fromEntries(shownFields.map((f: any) => [f.key, checkField(f, rec[f.key], rec)]));
     setErrors(all);
@@ -137,6 +137,9 @@ export function RecordForm({ fields, initial, onSave, onCancel, saveLabel = 'Sav
     if (bad) { e.currentTarget.querySelector(`[aria-invalid=true], label.has-error input, label.has-error select`)?.focus(); setTimeout(() => e.target.querySelector?.('[aria-invalid=true]')?.focus(), 0); return; }
     const out = { ...rec };
     fields.forEach((f: any) => { if (f.type === 'number' || f.type === 'money') out[f.key] = Number(String(out[f.key] ?? '').replace(/,/g, '') || 0); });
+    // 2026-12 audit: a field's `look(value, record)` says what is unusual about it; the person decides (src/entrychecks.ts)
+    const odd = shownFields.map((f: any) => f.look?.(out[f.key], out)).filter(Boolean);
+    if (odd.length && !(await ask({ title: 'Is this right?', message: odd.join('\n'), confirmText: 'Yes, save it', focusCancel: true }))) return;
     onSave(out);
   };
   return (

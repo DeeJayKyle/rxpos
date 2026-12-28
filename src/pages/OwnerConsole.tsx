@@ -137,7 +137,7 @@ export default function OwnerConsole() {
               <label className="field"><span>Full name</span><input required value={creating.adminName} onChange={(e) => setCreating({ ...creating, adminName: e.target.value })} /></label>
               <label className="field"><span>Email (Gmail works)</span><input type="email" required value={creating.adminEmail} onChange={(e) => setCreating({ ...creating, adminEmail: e.target.value })} /></label>
               <label className="field"><span>Phone / WhatsApp</span><input value={creating.adminPhone} onChange={(e) => setCreating({ ...creating, adminPhone: e.target.value })} placeholder="07XX XXX XXX" /></label>
-              <label className="field"><span>Temporary password</span><div className="row gap"><input required minLength={8} value={creating.adminPassword} onChange={(e) => setCreating({ ...creating, adminPassword: e.target.value })} /><button type="button" className="icon-btn" title="New password" onClick={() => setCreating({ ...creating, adminPassword: genPassword() })}><Wand2 size={16} /></button></div></label>
+              <label className="field"><span>Temporary password</span><div className="row gap"><input required minLength={10} value={creating.adminPassword} onChange={(e) => setCreating({ ...creating, adminPassword: e.target.value })} /><button type="button" className="icon-btn" title="New password" onClick={() => setCreating({ ...creating, adminPassword: genPassword() })}><Wand2 size={16} /></button></div></label>
               <label className="field check full"><input type="checkbox" checked={creating.mustChange} onChange={(e) => setCreating({ ...creating, mustChange: e.target.checked })} /><span>Ask them to choose their own password at first sign-in</span></label>
             </div>
             <h3>Features</h3>
@@ -299,7 +299,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
                       <td><span className="badge">{u.role}</span></td><td>{u.disabled ? 'Disabled' : 'Active'}</td>
                       <td className="actions">
                         <button className="btn sm ghost" onClick={() => setUserEdit({ ...u, password: '' })}>Edit</button>
-                        <button className="btn sm ghost" onClick={async () => { const pw = await askText({ title: `New password for ${u.name}`, minLength: 8, confirmText: 'Set password', placeholder: genPassword() }); if (pw) doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, password: pw, mustChange: true } }), 'Password set. They choose their own at next sign-in.'); }}><KeyRound size={14} />Password</button>
+                        <button className="btn sm ghost" onClick={async () => { const pw = await askText({ title: `New password for ${u.name}`, minLength: 10, confirmText: 'Set password', placeholder: genPassword() }); if (pw) doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, password: pw, mustChange: true } }), 'Password set. They choose their own at next sign-in.'); }}><KeyRound size={14} />Password</button>
                         <button className="btn sm ghost" onClick={() => doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, disabled: !u.disabled } }), u.disabled ? 'Enabled' : 'Disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
                         {u.twoFactor && <button className="btn sm ghost" title="Switch off two-step sign-in (lost phone)" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
                         <button className="btn sm danger" onClick={() => deleteUser(u)}><Trash2 size={14} /></button>
@@ -394,7 +394,7 @@ function TenantAdmin({ id, api, url, onBack }: any) {
               <label className="field"><span>Phone / WhatsApp</span><input value={userEdit.phone || ''} onChange={(e) => setUserEdit({ ...userEdit, phone: e.target.value })} /></label>
               <label className="field"><span>Role</span><select value={userEdit.role} onChange={(e) => setUserEdit({ ...userEdit, role: e.target.value })}>{[...new Set<any>([...roles, userEdit.role])].map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
               {d.branches.length > 1 && <label className="field"><span>Home branch</span><select value={userEdit.branchId || ''} onChange={(e) => setUserEdit({ ...userEdit, branchId: e.target.value })}><option value="">Any branch</option>{d.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
-              {userEdit._new && <label className="field"><span>Temporary password</span><input required minLength={8} value={userEdit.password} onChange={(e) => setUserEdit({ ...userEdit, password: e.target.value })} /></label>}
+              {userEdit._new && <label className="field"><span>Temporary password</span><input required minLength={10} value={userEdit.password} onChange={(e) => setUserEdit({ ...userEdit, password: e.target.value })} /></label>}
             </div>
             {userEdit._new && <p className="muted small">Share the password privately. They will choose their own at first sign-in.</p>}
             <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setUserEdit(null)}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>

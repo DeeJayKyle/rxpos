@@ -5,6 +5,7 @@
 //   expiryOffer  a suggested price for stock that would otherwise expire on the shelf; only a person can approve it
 import { soldBy } from './deskon.ts';
 import { daysUntil } from './dates.ts';
+import { unitsUsed } from './kits.ts';
 
 export const THIN_MARGIN = 15; // % of the selling price
 
@@ -35,6 +36,16 @@ export function priceTrend(purchases: any[], productId: string, last = 8) {
   if (!shown.length) return null;
   const first = shown[0].cost, end = shown[shown.length - 1].cost;
   return { points: shown, change: first ? Math.round(((end - first) / first) * 1000) / 10 : 0, min: Math.min(...shown.map((x) => x.cost)), max: Math.max(...shown.map((x) => x.cost)) };
+}
+
+/** Units of a medicine sold a day over the last `days` days at this branch, kits' contents included (as on Reorder) */
+export function soldPerDay(sales: any[], productId: string, { days = 30, branchId = 'main', now = Date.now() }: { days?: number; branchId?: string; now?: number } = {}) {
+  const since = now - days * 864e5; let n = 0;
+  for (const s of sales || []) {
+    if (s.status === 'refunded' || (s.branchId || 'main') !== branchId || new Date(s.date || 0).getTime() < since) continue;
+    for (const [id, qty] of (s.items || []).flatMap(unitsUsed)) if (id === productId) n += Number(qty) || 0;
+  }
+  return Math.max(0, n) / days;
 }
 
 /** A suggested price for stock expiring within `days` that will not sell out at the usual pace; never below cost */

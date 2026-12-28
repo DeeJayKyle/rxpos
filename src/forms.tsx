@@ -22,16 +22,19 @@ export function groupDigits(text: any) {
 export const moneyValue = (text: any) => { const n = Number(String(text ?? '').replace(/,/g, '')); return isFinite(n) ? n : 0; };
 
 /** D5: an amount: the currency in front, commas as it is typed, onChange gets a number (or '' when empty) */
-export function MoneyInput({ value, onChange, currency = '', id, className = '', inputRef, ...rest }: any) {
+export function MoneyInput({ value, onChange, currency = '', id, className = '', inputRef, onBlur, ...rest }: any) {
   const [text, setText] = useState(() => (value === '' || value == null ? '' : groupDigits(String(value))));
   const last = useRef(value);
+  const [minus, setMinus] = useState(false); // 2026-12 audit: a minus sign was dropped without a word (−5,000 became 5,000)
   // a value changed from outside (a preset, a reset) shows as it is
   useEffect(() => { if (value !== last.current) { last.current = value; setText(value === '' || value == null ? '' : groupDigits(String(value))); } }, [value]);
   return (
     <span className={'money-input ' + className}>
       {currency && <span className="money-cur" aria-hidden="true">{currency}</span>}
       <input {...rest} ref={inputRef} id={id} type="text" inputMode="decimal" autoComplete="off" value={text}
-        onChange={(e) => { const t = groupDigits(e.target.value); setText(t); const v = t === '' ? '' : moneyValue(t); last.current = v; onChange(v); }} />
+        onBlur={(e) => { setMinus(false); onBlur?.(e); }}
+        onChange={(e) => { if (/[-−]/.test(e.target.value)) setMinus(true); const t = groupDigits(e.target.value); setText(t); const v = t === '' ? '' : moneyValue(t); last.current = v; onChange(v); }} />
+      {minus && <small className="minus-note" role="status">Amounts have no minus sign: this is saved as {text || 'a plain amount'}</small>}
     </span>
   );
 }

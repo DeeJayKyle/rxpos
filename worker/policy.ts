@@ -42,6 +42,8 @@ export const TABLE_RULES: Record<string, any> = {
   loans: { write: ['finance'], delete: ['finance'] },
   anomalies: { write: ['audit'], delete: ['audit'] }, // step 3 sale findings: marking one checked
   cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.ts)
+  bankMatches: { write: ['finance'], delete: ['finance'] }, // lines seen on the bank statement
+  recalls: { write: ['inventory.view'], delete: ['stock.adjust'] }, // who was reached after a batch recall
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.ts)
   fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.ts), never by a device
   // 1 Dec 2026 audit: the old `controlled` register table. The register is built from sales and stock movements
@@ -80,7 +82,7 @@ export const KNOWN_TABLES = new Set<any>([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers', 'recalls', 'bankMatches',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the
@@ -205,7 +207,11 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
   }
   if (t === 'payments') {
     // a debt payment can be recorded from Finance or from the customer/supplier page; changing or removing one is finance
-    const perms = deleted || old ? ['finance'] : ['finance', 'customers', 'suppliers'];
+    // 2026-12 audit: a new payment is more than 0 (a negative one raised the debt), and each kind has its own switch:
+    // whoever keeps customers takes a customer's or insurer's payment, whoever keeps suppliers pays a supplier; a loan is Finance
+    if (!deleted && !old && !(Number(rec?.amount) > 0)) return { ok: false, need: 'an amount above 0' };
+    if (!deleted && old && !(Number(rec?.amount) > 0) && Number(old.amount) !== Number(rec?.amount)) return { ok: false, need: 'an amount above 0' };
+    const perms = deleted || old ? ['finance'] : ['finance', ...(rec.kind === 'customer' || rec.kind === 'insurer' ? ['customers'] : rec.kind === 'supplier' ? ['suppliers'] : [])];
     return (await anyOf(can, perms)) ? { ok: true } : { ok: false, need: perms.join('|') };
   }
   if (t === 'movements') {
@@ -260,6 +266,21 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
   if (!rule) return { ok: true };
   const perms = deleted ? rule.delete : rule.write;
   return (await anyOf(can, perms)) ? { ok: true } : { ok: false, need: perms.join('|') };
+}
+
+/** 2026-12 audit: records every page reads as lists. One without its list crashed the page on every device. */
+const LISTS: Record<string, string> = { notes: 'blocks', sales: 'items', purchases: 'items', proformas: 'items', purchaseOrders: 'items' };
+/**
+ * The record with the list its pages read: a missing one is empty and a damaged line is dropped, so nothing real is lost
+ * and no page breaks on it. Not a record at all → null (refused).
+ */
+export function shaped(t: string, rec: any) {
+  if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return null;
+  const list = LISTS[t];
+  if (!list) return rec;
+  const given = rec[list];
+  if (Array.isArray(given) && given.every((x: any) => x && typeof x === 'object')) return rec;
+  return { ...rec, [list]: Array.isArray(given) ? given.filter((x: any) => x && typeof x === 'object') : [] };
 }
 
 /** What a shift holds: two records with the same view are the same shift (src/pages/Shifts.tsx, src/shiftreport.ts) */

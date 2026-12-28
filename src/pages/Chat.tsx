@@ -8,32 +8,7 @@ import { CallMenu, startCall } from '../calls.tsx';
 import { liveUp, liveSend, onLive } from '../live.ts';
 import { uploadAttachment, Attachment, VoiceRecorder, ATTACH_ACCEPT } from '../attach.tsx';
 import { dateLocale } from '../showdate.ts';
-
-const READ_KEY = 'rxpos-chat-read';
-const HIDDEN_KEY = 'rxpos-chat-hidden'; // "Delete for me": only this device stops showing it
-const getRead = () => { try { return JSON.parse(localStorage.getItem(READ_KEY) as string) || {}; } catch { return {}; } };
-const getHidden = () => { try { return new Set<any>(JSON.parse(localStorage.getItem(HIDDEN_KEY) as string) || []); } catch { return new Set<any>(); } };
-export const dmId = (a: any, b: any) => 'dm:' + [a, b].sort().join(':');
-const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
-const EDIT_HOURS = 24, UNSEND_HOURS = 48;
-const age = (m: any) => (Date.now() - new Date(m.date).getTime()) / 3600e3;
-const callText = (c: any) => (c.status === 'done' ? `Voice call · ${Math.floor(c.secs / 60)}:${String(c.secs % 60).padStart(2, '0')}` : c.status === 'declined' || c.status === 'busy' ? 'Call not answered' : 'Missed voice call');
-
-/** One line about a message, for pop-ups, replies and the pinned bar */
-export function messagePreview(m: any) {
-  if (!m) return '';
-  if (m.deleted) return 'This message was deleted';
-  if (m.call) return '📞 ' + callText(m.call);
-  if (m.attachment) return (m.attachment.voice ? '🎤 Voice note' : /^image\//.test(m.attachment.type) ? '📷 Photo' : '📎 ' + m.attachment.name) + (m.text && m.text !== 'Voice note' ? ': ' + m.text : '');
-  return String(m.text || '');
-}
-
-/** Unread team messages for the menu badge */
-export function unreadCount(db: any, user: any) {
-  if (!user) return 0;
-  const read = getRead();
-  return db.messages.filter((m: any) => m.fromId !== user.id && !m.deleted && (m.conv === 'team' || (m.conv.startsWith('dm:') && m.conv.includes(user.id))) && m.date > (read[m.conv] || '')).length;
-}
+import { READ_KEY, HIDDEN_KEY, getRead, getHidden, dmId, REACTIONS, EDIT_HOURS, UNSEND_HOURS, age, callText, messagePreview } from '../chatlib.ts';
 
 const dayLabel = (iso: any) => {
   const d = new Date(iso), t = new Date(); t.setHours(0, 0, 0, 0);

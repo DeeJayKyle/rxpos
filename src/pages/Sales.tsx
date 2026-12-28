@@ -33,7 +33,7 @@ import { pharmacyLogo } from '../logo.tsx';
 import { Qr } from '../qr.tsx';
 import { efrisOn, fiscalText } from '../efris.ts';
 import { kickEfris } from '../efrisqueue.tsx';
-import { showDateTime, dateLocale, friendlyWord } from '../showdate.ts';
+import { showDate, showDateTime, dateLocale, friendlyWord } from '../showdate.ts';
 import { printReceipt, isDirect } from '../printer.ts';
 
 /** Thermal-printer friendly receipt (58 mm or 80 mm, set in Settings). */
@@ -263,6 +263,8 @@ export default function Sales() {
   const pickView = (v: any) => { setDv(v); saveView('sales', v); };
   const saleCard = (s: any) => { const [st, cls] = saleStatus(s); return { title: s.number + ' · ' + (s.customerName || 'Walk-in'), sub: `${new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })} · ${s.cashier || ''}`, value: fmt(s.total),
     chips: [cls !== 'paid' && [st, cls === 'owing' ? 'warn' : 'danger'], s.returnOf && [`Return of ${s.returnOfNumber}`, 'warn'], s.payment && [payLabel(s)], s.edits?.length && ['Edited', 'warn'], [`${s.items.length} item${s.items.length === 1 ? '' : 's'}`]].filter(Boolean) }; };
+  // 2026-12 audit: a receipt open beside the list leaves too little room for every column
+  const shownCols = view && wide ? colsK.shown.filter((id: any) => ['number', 'date', 'customer', 'status', 'total'].includes(id)) : colsK.shown;
   const saleMenu = (e: any, x: any) => menu.open(e, [
     { label: 'View', Icon: Eye, keyId: 'list:open', run: () => setView(x) },
     { label: 'Print the receipt', Icon: Printer, run: () => printSale(x, 'receipt') },
@@ -353,7 +355,7 @@ export default function Sales() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Sales History</h1><div className="sub">{saleCount} sales{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${older.W}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
+        <div><h1>Sales History</h1><div className="sub">{saleCount} sales{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${showDate(older.W)}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
         <div className="row gap">
           {db.branches.length > 1 && allSales && (
             <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
@@ -390,7 +392,7 @@ export default function Sales() {
       {dv !== 'table' && menu.node}
       {dv === 'table' && <div className={'list-and-details' + (view && wide ? ' with-details' : '')}><div className="card table-wrap">
         <table className="phone-rows">
-          <thead><tr><th className="tick"><input {...lc.allProps} /></th>{colsK.shown.map((id) => ({
+          <thead><tr><th className="tick"><input {...lc.allProps} /></th>{shownCols.map((id: any) => ({
             number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">Receipt</ColTh>, date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, branch: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="branch">Branch</ColTh>,
             customer: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="customer">Customer</ColTh>, phone: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="phone">Phone</ColTh>, payment: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="payment">Payment</ColTh>,
             status: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="status">Status</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total{cur && <small className="th-cur"> ({cur})</small>}</ColTh>, cashier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="cashier">Cashier</ColTh> }[id as 'number']))}<th /></tr></thead>
@@ -408,7 +410,7 @@ export default function Sales() {
             }; return (
               <tr key={s.id} {...rp} {...swipe.props(s.id)} className={[(s.status === 'refunded' ? 'dim' : ''), (s.edits?.length ? 'edited-row' : ''), (view?.id === s.id && wide ? 'row-open' : ''), rp.className].filter(Boolean).join(' ')} title={s.edits?.length ? `Edited ${s.edits.length}× · last by ${s.editedBy || s.edits.at(-1).by}` : undefined}>
                 <td className="tick"><input {...lc.tickProps(s, i)} /></td>
-                {colsK.shown.map((id) => cell[id])}
+                {shownCols.map((id: any) => cell[id])}
                 <td className="actions"><div className="row-acts">
                   <button className="btn sm ghost" onClick={() => setView(s)}><Eye size={14} />View</button>
                   <button className="btn sm ghost act-print" onClick={() => printSale(s, 'receipt')} title="Print the till receipt"><Printer size={14} />Receipt</button>
@@ -422,9 +424,9 @@ export default function Sales() {
                 </div>}</td>
               </tr>
             ); }} />
-            {!rows.length && (db.sales.length ? <Empty colSpan={colsK.shown.length + 2}>No sales match. Try another receipt number, customer, filter or date.</Empty> : <Empty colSpan={colsK.shown.length + 2} action={{ label: 'Open the POS', to: '/pos' }}>No sales yet. Every sale rung up at the POS appears here with its receipt, to reprint, refund or correct.</Empty>)}
+            {!rows.length && (db.sales.length ? <Empty colSpan={shownCols.length + 2}>No sales match. Try another receipt number, customer, filter or date.</Empty> : <Empty colSpan={shownCols.length + 2} action={{ label: 'Open the POS', to: '/pos' }}>No sales yet. Every sale rung up at the POS appears here with its receipt, to reprint, refund or correct.</Empty>)}
           </tbody>
-          {rows.length > 0 && allSales && <tfoot><tr className="total-row"><td colSpan={Math.max(1, colsK.shown.indexOf('total') + 1)}>Total (excl. refunds) · {saleCount.toLocaleString()} sales</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - colsK.shown.indexOf('total'))} /></tr></tfoot>}
+          {rows.length > 0 && allSales && <tfoot><tr className="total-row"><td colSpan={Math.max(1, shownCols.indexOf('total') + 1)}>Total (excl. refunds) · {saleCount.toLocaleString()} sales</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - shownCols.indexOf('total'))} /></tr></tfoot>}
         </table>
         {menu.node}
         {page.footer}

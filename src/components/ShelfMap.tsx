@@ -15,7 +15,7 @@ export function shelfGrid(codes: any) {
     cols = Math.max(cols, c);
   }
   const rows = [...at.keys()].sort().map((r) => [r, Array.from({ length: cols }, (_, i) => (at.get(r).has(i + 1) ? { code: at.get(r).get(i + 1), col: i + 1 } : null))]);
-  return { rows, other: other.sort((a, b) => a.localeCompare(b)), cols };
+  return { rows, other: other.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })), cols };
 }
 
 export default function ShelfMap({ counts, value, onPick }: any) {

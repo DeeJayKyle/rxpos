@@ -1,5 +1,31 @@
 # RxPOS release notes
 
+## RxPOS 1.50.0 · the December 2026 audit
+
+**Patients, money and stock**
+- **Batch recall** finds every sale of a batch, also from before the months a device keeps, and lists the people to call.
+  Without internet it says that the list is not complete.
+- **Stock card, controlled drugs register and cash book** start from the balance brought forward. On the web they started
+  at zero, so the running balance was wrong (it could go below zero).
+- **Dashboard periods, Weekly, customer and supplier totals, dead stock** include older sales, or say what is missing.
+- **Quantity box**: a click selects the number, so typing 25 makes 25 (it made 125). An empty box can't be charged.
+- **Payments**: the cloud refuses amounts of 0 or less; customer, supplier and loan payments each need their own
+  permission; a payment above the debt is asked about; Debtors shows what is owed and credit held apart.
+- RxPOS asks before it saves a future or very old date, a far larger amount than usual, or a name or phone already used.
+
+**New**
+- Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required.
+- Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits).
+- Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included.
+- Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number.
+
+**Changed defaults**
+- The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar).
+- New passwords have at least 10 characters (existing ones keep working).
+- The Dock on computers and two dashboard cards (busy hours, who is in) are off until switched on, on
+  devices where nobody arranged them.
+- A page that breaks no longer takes the menu with it, and only an administrator can download a device's records from it.
+
 ## RxPOS 1.49.1 · December 2026 (one top bar on Windows)
 
 - **Windows: no title bar.** Minimise, Restore and Close are part of RxPOS's own top bar, in its colour, in full screen and

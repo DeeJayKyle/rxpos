@@ -1,4 +1,5 @@
 import { slowNet } from './slownet.ts';
+import { ErrorBoundary, QuietParts } from './components/ErrorBoundary.tsx';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -21,12 +22,11 @@ import { hasPin, setPin, clearPin, verifyOffline } from './offline.ts';
 import Auth from './pages/Auth.tsx';
 import { showsWelcome, siteHomeIsWebsite } from './welcomeroute.ts';
 import { BrandLogo, pharmacyLogo, setFileBase } from './logo.tsx';
-import { unreadCount } from './pages/Chat.tsx';
+import { unreadCount } from './chatlib.ts';
 import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatcher, WeatherLogger } from './engage.tsx';
 import { PopupHost } from './notify.tsx';
 import { CallManager } from './calls.tsx';
 import { deskOn } from './deskon.ts';
-import { WeeklyPopup } from './pages/Weekly.tsx';
 import { AutoReorder } from './reorder.ts';
 import { EfrisQueue } from './efrisqueue.tsx';
 import { isWeb, isNative } from './platform.ts';
@@ -58,6 +58,7 @@ import { warmSearchKeys } from './search.ts';
 import { dateLocale } from './showdate.ts';
 import { ProLookHost, DayNotes } from './prolookhost.tsx';
 import IdleCountdown from './components/IdleCountdown.tsx';
+const WeeklyPopup = lazy(() => import('./pages/Weekly.tsx').then((m) => ({ default: m.WeeklyPopup }))); // 2026-12 audit: not in the first download
 const OwnerConsole = lazy(() => import('./pages/OwnerConsole.tsx'));
 const Welcome = lazy(() => import('./pages/Welcome.tsx')); // 1.42 item 28: the website's pages load only when shown
 const DeskWatcher = lazy(() => import('./components/DeskWatcher.tsx')); // only where the cashier desk is on
@@ -234,15 +235,36 @@ export function menuOf(groups: any, can: any) {
 }
 
 /** The tabs at the top of a page that shares its menu entry with others (HUBS) */
+/** 2026-12 audit: a page this person's role can't open used to turn into the dashboard without a word */
+function NotForYou({ path }: any) {
+  const page = NAV.flatMap((g) => g.items).find(([to]: any) => to === path);
+  if (!page) return <Navigate to="/" />;
+  return (
+    <div className="page"><div className="card stack" role="status" data-testid="no-access">
+      <h1>{page[1]}</h1>
+      <p>Your role can’t open this page, or it is switched off for this pharmacy. If you need it, ask your administrator (Users &amp; Roles).</p>
+      <div className="row gap"><NavLink className="btn primary" to="/">Go to the dashboard</NavLink></div>
+    </div></div>
+  );
+}
+
 function HubTabs({ groups, here }: any) {
   const hub = hubOf(here);
   const all = groups.flatMap((g: any) => g.items);
   const tabs = hub ? hub[2].map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean) : [];
   const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]: any) => to), here);
+  // phones: the strip scrolls sideways; the open page's tab is brought into view (2026-12 audit)
+  const strip = useRef<any>(null);
+  useEffect(() => {
+    const box = strip.current, on = box?.querySelector('.hub-tab.active');
+    if (!box || !on || box.scrollWidth <= box.clientWidth) return;
+    const l = on.offsetLeft - box.offsetLeft;
+    if (l < box.scrollLeft || l + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, l - 24);
+  }, [here]);
   if (!hub || tabs.length < 2) return null;
   const byTo = Object.fromEntries(tabs.map((t: any) => [t[0], t]));
   return (
-    <nav className="hub-tabs" aria-label={`${hub[0]} pages`}>
+    <nav className="hub-tabs" ref={strip} aria-label={`${hub[0]} pages`}>
       {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
       {order.menu}
     </nav>
@@ -570,6 +592,7 @@ function Shell() {
     return () => { clearTimeout(first); clearInterval(t); window.removeEventListener('online', go); };
   }, [syncCfg?.url, syncCfg?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const [twoStepOpen, setTwoStepOpen] = useState(false);
+  const [tfLater, setTfLater] = useState(() => { try { return Date.now() - Number(localStorage.getItem('rxpos-2fa-later') || 0) < 30 * 864e5; } catch { return true; } });
   useEffect(() => { setCrashCloud(syncCfg?.url && syncCfg?.key ? { url: syncCfg.url, key: syncCfg.key } : null); }, [syncCfg?.url, syncCfg?.key]);
   setFileBase(syncCfg?.url); // E6: the pharmacy's logo and other files come from its cloud
   // E8: the opening screen next time shows this pharmacy's logo and name
@@ -759,9 +782,9 @@ function Shell() {
   const me = db.users.find((u: any) => u.id === user.id);
   const changePassword = async (forced: any) => {
     for (;;) {
-      const pw = await askText({ title: forced ? `Welcome, ${user.name.split(/\s+/)[0]}. Set your own password` : 'Change my password', message: forced ? 'You signed in with a temporary password. Choose a new one (8+ characters) that only you know.' : 'New password (8+ characters)', type: 'password', minLength: 8, confirmText: 'Next' });
+      const pw = await askText({ title: forced ? `Welcome, ${user.name.split(/\s+/)[0]}. Set your own password` : 'Change my password', message: forced ? 'You signed in with a temporary password. Choose a new one (8+ characters) that only you know.' : 'New password (8+ characters)', type: 'password', minLength: 10, confirmText: 'Next' });
       if (!pw) return;
-      const again = await askText({ title: 'Type the new password again', type: 'password', minLength: 8, confirmText: 'Save password' });
+      const again = await askText({ title: 'Type the new password again', type: 'password', minLength: 10, confirmText: 'Save password' });
       if (again === null) return;
       if (again !== pw) { toast('The two passwords did not match. Try again.', 'error'); continue; }
       const fields = await makePassword(pw);
@@ -978,14 +1001,20 @@ function Shell() {
             <main className="content" ref={contentRef} data-page={here} onContextMenu={openPageMenu}>
               <HubTabs groups={groups} here={here} />
               {!here.startsWith('/pos') && <PlanNotice />}
+              {/* 2026-12 audit: an administrator can change everything, so two-step sign-in is suggested (once every 30 days) */}
+              {here === '/' && user?.role === 'admin' && syncCfg?.key?.startsWith('u.') && me && !me.twoFactor && !tfLater && !navigator.webdriver && (
+                <div className="notice info-notice row gap wrap" role="status"><span className="grow">Protect the pharmacy’s records: turn on two-step sign-in for your administrator account.</span>
+                  <button type="button" className="btn sm primary" onClick={() => setTwoStepOpen(true)}>Turn it on</button>
+                  <button type="button" className="btn sm ghost" onClick={() => { setTfLater(true); try { localStorage.setItem('rxpos-2fa-later', String(Date.now())); } catch { /* storage blocked */ } }}>Later</button></div>
+              )}
               <LayoutSync />
-              <Suspense fallback={<PageSkeleton />}>
+              <ErrorBoundary page={here}><Suspense fallback={<PageSkeleton />}>
                 <Routes>
                   {groups.flatMap((g) => g.items).map(([to, , , , , el]) => <Route key={to} path={to} element={el} />)}
-                  <Route path="*" element={<Navigate to="/" />} />
+                  <Route path="*" element={<NotForYou path={location.pathname} />} />
                 </Routes>
                 <PageShown key={here} to={here} />
-              </Suspense>
+              </Suspense></ErrorBoundary>
             </main>
           );
           return behaviour.tiling ? <div className="work-tiles">{content}<TilePane groups={groups} here={here} tile={behaviour.tile} /></div> : content;
@@ -1014,25 +1043,27 @@ function Shell() {
         { label: 'Change keyboard shortcuts', words: 'keys remap keyboard settings', Icon: Keyboard, go: () => navigate('/device', { state: { tab: 'keyboard' } }) },
       ]} />
       {help && <KeysHelp onClose={() => setHelp(false)} pages={pages} />}
-      <Spotlight />
-      <RefreshHost refresh={syncNow} />
-      <HourlyReminder />
-      <AlertWatcher />
-      <MessageWatcher />
-      {deskHere && <Suspense fallback={null}><DeskWatcher onCount={setDeskCount} /></Suspense>}
-      <WeatherLogger />
-      <PopupHost />
-      <CallManager />
-      <WeeklyPopup />
-      <AutoReorder />
-      <EfrisQueue />
-      <FirstDownload />
-      <HistoryLoading />
-      <UpdateHost />
-      <WebOffline />
-      <IdleCountdown />
-      <DayNotes />
-      <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
+      <QuietParts>
+        <Spotlight />
+        <RefreshHost refresh={syncNow} />
+        <HourlyReminder />
+        <AlertWatcher />
+        <MessageWatcher />
+        {deskHere && <Suspense fallback={null}><DeskWatcher onCount={setDeskCount} /></Suspense>}
+        <WeatherLogger />
+        <PopupHost />
+        <CallManager />
+        <Suspense fallback={null}><WeeklyPopup /></Suspense>
+        <AutoReorder />
+        <EfrisQueue />
+        <FirstDownload />
+        <HistoryLoading />
+        <UpdateHost />
+        <WebOffline />
+        <IdleCountdown />
+        <DayNotes />
+        <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
+      </QuietParts>
       {twoStepOpen && <Suspense fallback={null}><TwoStepModal onClose={() => setTwoStepOpen(false)} /></Suspense>}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>
@@ -1058,11 +1089,11 @@ function TilePane({ groups, here, tile }: any) {
         <button type="button" className="icon-btn" aria-label="Close the tile" title="Close the tile" onClick={() => saveBehaviour({ tiling: false })}><X size={16} /></button>
       </div>
       <div className="tile-body content">
-        <Suspense fallback={<PageSkeleton />}>
+        <ErrorBoundary page={to}><Suspense fallback={<PageSkeleton />}>
           <Routes location={{ pathname: to, search: '', hash: '', state: null, key: 'tile' }}>
             <Route path={to} element={el} />
           </Routes>
-        </Suspense>
+        </Suspense></ErrorBoundary>
       </div>
     </aside>
   );

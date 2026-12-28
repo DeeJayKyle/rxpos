@@ -4,20 +4,18 @@
 import { useMemo } from 'react';
 import { useStore, put } from '../store.tsx';
 import { ask, toast } from '../feedback.tsx';
-import { expiryLine, marginOf, priceTrend, expiryOffer } from '../proinsight.ts';
+import { expiryLine, marginOf, priceTrend, expiryOffer, soldPerDay } from '../proinsight.ts';
 import { daysUntil } from '../dates.ts';
 
 export default function MedicineInsight({ p }: any) {
-  const { db, fmt, batchesOf, can, update, user } = useStore();
+  const { db, fmt, batchesOf, can, update, user, branchId } = useStore();
   const batches = batchesOf(p.id);
   const line = useMemo(() => expiryLine(batches), [batches]);
   const m = marginOf(p);
   const trend = useMemo(() => priceTrend(db.purchases, p.id), [db.purchases, p.id]);
   const perDay = useMemo(() => {
-    const since = Date.now() - 30 * 864e5; let n = 0;
-    for (const s of db.sales || []) if (s.status !== 'refunded' && new Date(s.date || 0).getTime() >= since) for (const l of s.items || []) if (l.productId === p.id) n += Number(l.qty) || 0;
-    return n / 30;
-  }, [db.sales, p.id]);
+    return soldPerDay(db.sales, p.id, { branchId }); // 2026-12 audit: it looked for a field sales don't have, so it always said none
+  }, [db.sales, p.id, branchId]);
   const offer = expiryOffer(p, batches, perDay);
   const live = p.nearExpiryOffer && daysUntil(p.nearExpiryOffer.until) >= 0 ? p.nearExpiryOffer : null;
   const approve = async () => {

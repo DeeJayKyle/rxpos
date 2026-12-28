@@ -23,7 +23,7 @@ export function WeatherCard({ compact }: any) {
   return (
     <div className={'card weather' + (compact ? ' compact' : '') + (!cur && err ? ' offline' : '')}>
       <div className="row between">
-        <h3><MapPin size={16} />{place?.name || 'Finding your location…'}{place?.source === 'gps' && <small className="muted"> · GPS</small>}</h3>
+        <h3><MapPin size={16} />{place?.name || (err ? 'Weather' : 'Finding your location…')}{place?.source === 'gps' && <small className="muted"> · GPS</small>}</h3>
         {!compact && <button className="icon-btn" title="Refresh" onClick={load}><RefreshCw size={16} /></button>}
       </div>
       {cur ? (
