@@ -40,7 +40,7 @@ const values = () => p.evaluate(() => [...document.querySelectorAll('input')].ma
 // the till
 await go('#/pos');
 await scan('.search-row input', '0104006381333931172001311OLD1');
-check('an expired pack is refused', /expired on 2020-01-31/.test(await p.evaluate(() => document.body.innerText)));
+check('an expired pack is refused', /expired on 31/01/2020/.test(await p.evaluate(() => document.body.innerText)));
 check('nothing was added', await p.evaluate(() => !!document.querySelector('.cart-empty')));
 await p.evaluate(() => document.querySelectorAll('.toast button').forEach((x) => x.click()));
 await scan('.search-row input', '01040063813339311730063010L2');
