@@ -1,6 +1,6 @@
 // Navigation styles (2026-11-14, from the owner's design references): the modern sidebar's action card, the bento
 // mega menu (every page grouped, with what it is for and a featured action) and the top pill navbar for wide
-// screens. Which style a device uses is chosen in This device → Navigation (device.js navStyle); the pages, their
+// screens. Which style a device uses is chosen in Appearance → Navigation (device.js navStyle); the pages, their
 // order and who may open them are the same in every style (App.jsx NAV).
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
@@ -21,7 +21,7 @@ export const PAGE_INFO: Record<string, any> = {
   '/expense-categories': 'How expenses are grouped', '/banks': 'Accounts and mobile money', '/bank-tx': 'Deposits and withdrawals', '/loans': 'Borrowed and lent',
   '/debtors': 'Who owes you', '/creditors': 'Who you owe', '/cash-book': 'Every shilling in and out', '/payroll': 'Salaries and attendance',
   '/weekly': 'The week at a glance', '/reports': 'Sales, profit, stock', '/users': 'Staff and permissions', '/settings': 'Pharmacy settings',
-  '/audit': 'Who did what', '/device': 'This device, updates', '/help': 'WhatsApp support, questions',
+  '/audit': 'Who did what', '/device': 'This device, updates', '/appearance': 'Colours, text size, menus', '/help': 'WhatsApp support, questions',
 };
 
 /**

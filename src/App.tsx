@@ -123,6 +123,7 @@ const P = {
   Returns: page(() => import('./pages/Returns.tsx')),
   Controlled: page(() => import('./pages/Controlled.tsx')),
   Device: page(() => import('./pages/Device.tsx')),
+  Appearance: page(() => import('./pages/Appearance.tsx')),
   Help: page(() => import('./pages/Help.tsx')),
 };
 
@@ -197,17 +198,18 @@ const NAV = [
     ['/settings', 'Settings', SettingsIcon, null, null, <P.Settings />, 'settings.manage'],
     ['/users', 'Users & Roles', UserCog, null, null, <P.Users />, 'users.manage'],
     ['/device', 'This Device & Updates', MonitorSmartphone, null, 'update', <P.Device />],
+    ['/appearance', 'Appearance', Palette, null, null, <P.Appearance />],
     ['/help', 'Get help', LifeBuoy, null, null, <P.Help />],
   ] as any[] },
 ];
 
 MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.items.map(([to, label, , , , , perm, feat]: any) => [to, label, perm, feat]) })));
 
-import { HUBS } from './hubs.ts';
+import { HUBS, VIEW_OF } from './hubs.ts';
 export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
-const ACCOUNT_ONLY = ['/device'];
+const ACCOUNT_ONLY = ['/device', '/appearance'];
 
 /** 1.46 speed report: a page has drawn (it sits in the same Suspense as the page, so it waits for the page's code) */
 function PageShown({ to }: { to: string }) { useEffect(() => pageShown(to), [to]); return null; }
@@ -251,8 +253,9 @@ function NotForYou({ path }: any) {
 function HubTabs({ groups, here }: any) {
   const hub = hubOf(here);
   const all = groups.flatMap((g: any) => g.items);
-  const tabs = hub ? hub[2].map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean) : [];
-  const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]: any) => to), here);
+  const tabs = hub ? hub[2].map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean).filter(([to]: any) => !VIEW_OF[to] || !all.some(([t]: any) => t === VIEW_OF[to])) : [];
+  const under = tabs.some(([to]: any) => to === here) ? here : VIEW_OF[here] || here;
+  const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]: any) => to), under);
   // phones: the strip scrolls sideways; the open page's tab is brought into view (2026-12 audit)
   const strip = useRef<any>(null);
   useEffect(() => {
@@ -265,7 +268,7 @@ function HubTabs({ groups, here }: any) {
   const byTo = Object.fromEntries(tabs.map((t: any) => [t[0], t]));
   return (
     <nav className="hub-tabs" ref={strip} aria-label={`${hub[0]} pages`}>
-      {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
+      {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive || to === under ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
       {order.menu}
     </nav>
   );
@@ -282,10 +285,10 @@ function useTheme(brandColor: any) {
   useEffect(() => saveMode(mode), [mode]);
   // This device → Quick switches → High contrast (16 Dec 2026): on, it remembers the theme to go back to
   useEffect(() => {
-    const on = (e: any) => { setMode(''); setTheme(e.detail); };
+    const on = (e: any) => { if (e.detail === 'system') return setMode('system'); setMode(''); setTheme(e.detail); };
     addEventListener('rxpos-set-theme', on); return () => removeEventListener('rxpos-set-theme', on);
   }, []);
-  // This device → Look → Accent
+  // Appearance → Look → Accent
   useEffect(() => { const on = (e: any) => setAccent(e.detail || ''); window.addEventListener('rxpos:accent', on); return () => window.removeEventListener('rxpos:accent', on); }, []);
   return [theme, setTheme, mode, setMode, accent, setAccent];
 }
@@ -298,7 +301,7 @@ function useSurface() {
 }
 
 /** The theme menu (1.22.0, the owner's clean-up): Light / Dark / System and the four themes. The colour level, gradient
- *  and surface style moved to This device → Look (src/components/LookExtras.tsx). */
+ *  and surface style moved to Appearance → Look (src/components/LookExtras.tsx). */
 // 1.42: with every look allowed, the owner's default look is what a device starts on until someone picks one there
 let ownerDefaultDue = !savedTheme();
 function ThemePicker({ theme, setTheme, mode, setMode }: any) {
@@ -368,7 +371,7 @@ function ThemePicker({ theme, setTheme, mode, setMode }: any) {
             ))}
           </div>
           ))}
-          <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Look and size<small className="muted"> · This device</small></span></NavLink>
+          <NavLink className="style-item" to="/appearance" onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Look and size<small className="muted"> · This device</small></span></NavLink>
         </div>
       )}
     </div>
@@ -570,7 +573,7 @@ function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [theme, setTheme, themeMode, setThemeMode] = useTheme(db.settings.brandColor);
-  useSurface(); // the surface style saved on this device, painted at start (chosen in This device → Look)
+  useSurface(); // the surface style saved on this device, painted at start (chosen in Appearance → Look)
   const [drawer, setDrawer] = useState(false);
   // compact navigation rail (icons only) for more working width, e.g. at the POS; remembered on this device
   const [rail, setRail] = useState(() => {
@@ -669,7 +672,7 @@ function Shell() {
   // the keyboard map (src/keymap.ts): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
   const [help, setHelp] = useState(false);
   const [nav, setNav] = useState(() => ({ pins: deviceSettings().navPins || [], recent: deviceSettings().navRecent || [] }));
-  // the navigation style chosen in This device → Navigation: the sidebar (default) or the top pill navbar (wide screens)
+  // the navigation style chosen in Appearance → Navigation: the sidebar (default) or the top pill navbar (wide screens)
   const [navStyle, setNavStyle] = useState(() => deviceSettings().navStyle || 'sidebar');
   // 1.46: the side menu's width, dragged at its right edge (double-click: standard), remembered on this device
   const [sideW, setSideW] = useState<number | null>(() => Number(deviceSettings().sideW) || null);

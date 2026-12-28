@@ -30,7 +30,7 @@ import { planReminders, planOf, readSupport, saveSupport } from './plans.ts';
 import { cleanPlan } from '../src/plan.ts';
 import { scheduledReports } from './reports.ts';
 import { NIGHTLY_DDL, nightlyLedger, inCatchUp } from './nightly.ts';
-import { dailyStockCsv } from './dailystock.ts';
+import { dailyStockCsv, catalogCost } from './dailystock.ts';
 import { clean as cleanInvoice, finish as finishInvoice } from './invoiceread.ts';
 import { INVOICE_PROMPT } from './invoiceprompt.ts';
 import { aiRoutes, idleRoutes, firstJson, runAi } from './ai-routes.ts';
@@ -45,6 +45,8 @@ import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './pas
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.ts';
 import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.ts';
 import { dmHidden } from './policy.ts';
+import { hideFields } from './costs.ts';
+import { clearanceRule, clearancePrice } from '../src/clearance.ts';
 import { balancesAt, validWindow, pruneWindows } from './window.ts';
 import { keeps as keepsInWindow, WINDOWED } from '../src/historywindow.ts';
 import { efrisRoutes, efrisReady, EFRIS_FIELDS } from './efris.ts';
@@ -121,8 +123,9 @@ export const existingRec = async (db: any, tenant: any, t: string, id: string) =
 // sessionsFrom / sessionKeep / revoked (2026-11 audit): which sign-ins still count; kept on the server like the hash
 export const USER_SECRETS = ['hash', 'salt', 'algo', 'iter', 'sessionsFrom', 'sessionKeep', 'revoked'];
 // Strip the secrets from a stored record's JSON before it is sent to a device (users only; everything else untouched).
-const stripUserSecrets = (t: string, recJson: string | null) => {
+const stripUserSecrets = (t: string, recJson: string | null, view = 'all', uid = '') => {
   if (recJson == null) return 'null';
+  recJson = hideFields(t, recJson, view, uid); // 2026-12 audit: cost prices and staff emails, per role
   if (t !== 'users') return recJson;
   try { const o = JSON.parse(recJson); for (const f of USER_SECRETS) delete o[f]; return JSON.stringify(o); } catch { return recJson; }
 };
@@ -596,6 +599,12 @@ async function login(env: any, body: any, ip: string | undefined) {
 
 /** Staff sign-in. ownerToken: set when the same email + password is also the owner's (then the owner console is offered). */
 async function pharmacyLogin(env: any, body: any, ownerToken: string | null, ip = 'noip') {
+  // a manager approving on a till that isn't told staff emails (worker/costs.ts): the account by its id
+  if (!body.email && body.uid && body.tenant) {
+    const t = await tenantByCode(env, String(body.tenant).trim().toLowerCase());
+    const u = t ? await existingRec(env.DB, t.id, 'users', String(body.uid)) : null;
+    body = { ...body, email: u?.email || u?.username || 'uid:' + String(body.uid).slice(0, 80) };
+  }
   const OWNER_CHOICE = { code: '__owner__', name: 'RxPOS owner', role: 'owner' };
   // One email at several pharmacies and no pharmacy chosen: the password decides which accounts are theirs, and if it
   // opens more than one the person picks the pharmacy. Nothing is revealed before the password is right.
@@ -822,7 +831,7 @@ async function resetWithGoogle(env: any, body: any) {
 
 // ---------- sync ----------
 /** One record as a sync change, built by hand so stored JSON is not parsed and re-serialised (keeps CPU low) */
-export const itemJson = (r: any) => `{"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"deleted":${r.deleted ? 'true' : 'false'},"rec":${stripUserSecrets(r.t, r.rec)}}`;
+export const itemJson = (r: any, view = 'all', uid = '') => `{"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"deleted":${r.deleted ? 'true' : 'false'},"rec":${stripUserSecrets(r.t, r.rec, view, uid)}}`;
 /** A pharmacy's restore epoch (changes when its data is restored): its own marker, else the whole cloud's (worker/backup.ts) */
 const epochOf = async (db: any, tenant: any) => (await db.prepare(EPOCH_SQL).bind(epochKey(tenant)).first())?.v || '0';
 /** What a person's role may see in a full download (as in sync): worker/policy.ts READ_GROUPS */
@@ -857,7 +866,7 @@ async function olderHistory(env: any, body: any, who: any) {
   const more = (results || []).length > PAGE_H;
   const rows = more ? results.slice(0, PAGE_H) : results || [];
   const mine = rows.filter((r: any) => !dmHidden(t, r.rec, who.viaKey ? '' : who.uid)); // 2026-11-17 audit: direct chats
-  return json(`{"records":[${mine.map((r: any) => stripUserSecrets(t, r.rec)).join(',')}],"more":${more},"after":${rows.length ? rows[rows.length - 1].seq : after}}`);
+  return json(`{"records":[${mine.map((r: any) => stripUserSecrets(t, r.rec, v.key, String(who.uid || ''))).join(',')}],"more":${more},"after":${rows.length ? rows[rows.length - 1].seq : after}}`);
 }
 
 // ---------- Mobile Money (per pharmacy) ----------
@@ -1944,6 +1953,14 @@ export default {
         if (v.hidden.has('bankTx')) { bf.account = {}; bf.loan = {}; }
         if (v.hidden.has('purchases')) bf.supplier = {};
         return json(bf);
+      }
+      // 2026-12 audit: the short-expiry offer's price for a till that isn't told costs: the pharmacy's own rule, never below cost
+      if (path === '/api/offer-price' && req.method === 'POST') {
+        const rule = clearanceRule(await existingRec(env.DB, who.tenant, 'settings', 'settings').catch(() => null));
+        const price = Number(body?.price), id = String(body?.id || '');
+        if (!rule || !(price > 0) || !id) return json({ error: 'No short-expiry offer is on' }, 400);
+        const p = await existingRec(env.DB, who.tenant, 'products', id).catch(() => null);
+        return json({ price: clearancePrice(price, Number(p?.cost) || catalogCost(id), rule.pct) });
       }
       if (path === '/api/history' && req.method === 'POST') return await olderHistory(env, body, who);
       // A short-lived ticket to open the live WebSocket without putting the sign-in token in the URL (1.2)

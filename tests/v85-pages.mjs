@@ -111,7 +111,7 @@ await p.setOfflineMode(false); await p.evaluate(() => window.dispatchEvent(new E
 check('F4 …back online: "All sent", then it goes', await until(p, () => /All sent/.test(document.querySelector('.offline-banner')?.innerText || ''), 10000) && await until(p, () => !document.querySelector('.offline-banner'), 8000));
 
 // F8 the phone's bottom bar
-await go('#/device');
+await go('#/appearance');
 await p.evaluate(() => { const set = (i, v) => { const s = document.querySelector(`.bar-pick select[data-slot="${i}"]`); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })); }; set(0, '/expiry'); });
 await wait(200);
 await p.evaluate(() => { const s = document.querySelector('.bar-pick select[data-slot="1"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, '/sales'); s.dispatchEvent(new Event('change', { bubbles: true })); });

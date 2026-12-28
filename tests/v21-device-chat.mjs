@@ -53,12 +53,14 @@ check('"This device" opens for everyone and shows the version', /RxPOS 1\.\d/.te
 check('…with an "Update to the latest version" button', await A.evaluate(() => [...document.querySelectorAll('button')].some((x) => /Update to the latest version/.test(x.textContent))));
 await B.goto(base + '/' + slug + '#/device', { waitUntil: 'networkidle2' }); await wait(800);
 check('a cashier (no Settings access) can reach it too', /Update to the latest version/.test(await B.evaluate(() => document.body.innerText)));
+await A.goto(base + '/' + slug + '#/appearance', { waitUntil: 'networkidle2' }); await wait(800);
 await A.evaluate(() => { const r = document.querySelector('.device-page input[type=range]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(r, '1.2'); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(300);
 check('the size slider zooms the whole app', await A.evaluate(() => document.documentElement.style.zoom === '1.2'));
 await A.reload({ waitUntil: 'networkidle2' }); await wait(800);
 check('…and is remembered on this device', await A.evaluate(() => document.documentElement.style.zoom === '1.2'));
 await clickText(A, '.device-page button', /^Back to 100%$/); await wait(200);
 check('"Back to 100%" resets it', await A.evaluate(() => document.documentElement.style.zoom === ''));
+await A.goto(base + '/' + slug + '#/device', { waitUntil: 'networkidle2' }); await wait(800);
 await A.select('.sound-row select', 'marimba'); await wait(200);
 check('each kind of notice can have its own sound', await A.evaluate(() => JSON.parse(localStorage.getItem('rxpos-device')).sounds.message === 'marimba'));
 check('…with a choice of built-in tones, your own file or silent', await A.evaluate(() => { const o = [...document.querySelector('.sound-row select').options].map((x) => x.textContent); return o.length >= 10 && o.some((x) => /own file/.test(x)) && o.includes('Silent'); }));

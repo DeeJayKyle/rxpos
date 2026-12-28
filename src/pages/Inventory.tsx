@@ -3,6 +3,7 @@ import { MedicinePicker } from '../fields.tsx';
 import { sameName } from '../entrychecks.ts';
 import { useOlderHistory, olderNote } from '../history.ts';
 import { stockLedger } from '../stockledger.ts';
+import MedicineViews from '../components/MedicineViews.tsx';
 import MedicineInsight from '../components/MedicineInsight.tsx';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
@@ -77,7 +78,7 @@ function StockPeek({ p }: any) {
 }
 
 export function MedicineList() {
-  const { db, products, update, fmt, user, branchId, can } = useStore();
+  const { db, products, update, fmt, user, branchId, can, costs } = useStore();
   const navigate = useNavigate();
   const peek = useHoverCard((p: any) => <StockPeek p={p} />);
   // the ticked medicines together (the owner's request: selection and bulk actions); every change is audited
@@ -167,7 +168,7 @@ export function MedicineList() {
     {packsFor && <PacksEditor product={packsFor} onClose={() => setPacksFor(null)} />}
     {tidy && <NameCheck onClose={() => setTidy(false)} />}
     <CrudPage
-      title="Medicine List" singular="Medicine" table="products" rows={products} fields={fields} onSave={onSave} readOnly={!manage}
+      title="Medicines" singular="Medicine" views={(q: string) => <MedicineViews q={q} />} table="products" rows={products} fields={fields} onSave={onSave} readOnly={!manage}
       deleteEffects={(rs: any) => { const n = rs.reduce((a: any, p: any) => a + db.batches.filter((b: any) => b.productId === p.id).length, 0); return n ? [`${n} batch${n === 1 ? '' : 'es'} and their history no longer listed under ${rs.length === 1 ? 'it' : 'them'}`] : []; }}
       subtitle={review ? `${issueCount.toLocaleString()} records need a look. Open one to fix it; nothing is changed automatically.` : `${products.length.toLocaleString()} medicines and items`}
       filter={review ? (p: any) => recordIssues(p, dupBarcodes).length > 0 : undefined}
@@ -193,7 +194,7 @@ export function MedicineList() {
         { label: 'Category / class', sortBy: (p: any) => p.category, empty: (p: any) => !p.category, render: (p: any) => p.category || <span className="muted">—</span> },
         { label: 'VAT', sortBy: (p: any) => categoryOf(p, s), empty: (p: any) => !p.taxCategory, render: (p: any) => (p.taxCategory ? taxCategory(p.taxCategory)!.label : <span className="muted" title="Not classified yet: the pharmacy's default applies">{taxCategory(categoryOf(p, s))!.label}*</span>) },
         { label: 'Sold as', sortBy: (p: any) => p.unit, render: (p: any) => <>{p.unit || <span className="muted">—</span>}{p.loose === false && <small className="muted"> (not loose)</small>}{p.packs?.filter((k: any) => k.name && Number(k.size) > 1).map((k: any) => <small key={k.name} className="muted nowrap"><br />1 {k.name.toLowerCase()} = {k.size}</small>)}</> },
-        { label: 'Cost', num: true, sortBy: (p: any) => Number(p.cost) || 0, render: (p: any) => fmt(p.cost) },
+        ...(costs ? [{ label: 'Cost', num: true, sortBy: (p: any) => Number(p.cost) || 0, render: (p: any) => fmt(p.cost) }] : []),
         { label: 'Wholesale', num: true, sortBy: (p: any) => Number(p.wholesale) || 0, empty: (p: any) => !Number(p.wholesale), render: (p: any) => fmt(p.wholesale) },
         { label: 'Retail', num: true, sortBy: (p: any) => Number(p.price) || 0, render: (p: any) => fmt(p.price) },
         { label: 'Stock', num: true, sortBy: (p: any) => Number(p.stock) || 0, render: (p: any) => <span className={p.stock <= 0 ? 'badge danger' : p.stock <= (p.reorder || 0) ? 'badge warn' : ''}>{formatQty(p.stock)}</span> },
@@ -217,9 +218,9 @@ export function Formulations() {
 }
 
 export function StockLevels() {
-  const { db, products, fmt, batchesOf, branch, branchId, can, update, user } = useStore();
+  const { db, products, fmt, batchesOf, branch, branchId, can, update, user, costs } = useStore();
   const location = useLocation();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(location.state?.q || '');
   const [filter, setFilter] = useState<any>(location.state?.filter || 'instock');
   const listRef = useRef<any>(null);
   const [open, setOpen] = useState<any>(null);
@@ -251,7 +252,7 @@ export function StockLevels() {
   const wide = useWide();
   const lc = useListControls({ rows: flat, onOpen: (p: any) => setOpen(p), onEdit: can('inventory.edit') ? (p: any) => setEditing(p) : null, searchRef, onClearSearch: () => setQ('') });
   const colsK = useColumns('inventory', [{ id: 'name', label: 'Medicine', fixed: true }, { id: 'batch', label: 'Next batch' }, { id: 'expiry', label: 'Expiry' }, { id: 'shelf', label: 'Shelf' },
-    { id: 'reorder', label: 'Reorder at' }, { id: 'stock', label: 'In stock' }, ...(multi ? [{ id: 'all', label: 'All branches' }] : []), { id: 'price', label: 'Retail price' }, { id: 'value', label: 'Value (cost)' }]);
+    { id: 'reorder', label: 'Reorder at' }, { id: 'stock', label: 'In stock' }, ...(multi ? [{ id: 'all', label: 'All branches' }] : []), { id: 'price', label: 'Retail price' }, ...(costs ? [{ id: 'value', label: 'Value (cost)' }] : [])]);
   const cols = colsK.shown.length + 2 + (can('inventory.edit') || can('prices.edit') ? 1 : 0);
   // C5: price (medicines.manage) and reorder level (inventory.edit) edited in the table; Enter saves, Esc cancels;
   // audited like the form
@@ -302,7 +303,7 @@ export function StockLevels() {
     lc.clear();
     toast(`Prices changed for ${list.length} medicine${list.length === 1 ? '' : 's'}`);
   };
-  const csvOf = (list: any) => toCSV(list.flatMap((p: any) => batchesOf(p.id).filter((b: any) => b.qty).map((b: any) => ({ name: p.name, generic: p.generic, form: p.form, batch: b.batch, expiry: b.expiry, qty: b.qty, cost: b.cost || p.cost, price: p.price, value: b.qty * (b.cost || p.cost) }))));
+  const csvOf = (list: any) => toCSV(list.flatMap((p: any) => batchesOf(p.id).filter((b: any) => b.qty).map((b: any) => ({ name: p.name, generic: p.generic, form: p.form, batch: b.batch, expiry: b.expiry, qty: b.qty, ...(costs ? { cost: b.cost || p.cost } : {}), price: p.price, ...(costs ? { value: b.qty * (b.cost || p.cost) } : {}) }))));
   const cellOf = (p: any) => ({
     batch: <td key="batch" data-label="Next batch" className="batch-cell">{p.batch || '—'}</td>,
     expiry: <td key="expiry" data-label="Expiry" className={'nowrap ' + expiryClass(p.expiry, warn)}>{showDate(p.expiry) || '—'}</td>,
@@ -314,12 +315,12 @@ export function StockLevels() {
     value: <td key="value" data-label="Value (cost)" className="num">{(() => { const v = batchValue(p, batchesOf); return <>{fmt(v.value)}{v.expired > 0 && <><br /><small className="text-danger">+ {fmt(v.expired)} expired</small></>}</>; })()}</td>,
   });
   const batchesTable = open && (<>
-    <MedicineInsight p={open} />
+    {costs && <MedicineInsight p={open} />}
     <table>
-      <thead><tr><th>Batch</th><th>Expiry</th><th>Received</th><th className="num">Cost</th><th className="num">Qty</th></tr></thead>
+      <thead><tr><th>Batch</th><th>Expiry</th><th>Received</th>{costs && <th className="num">Cost</th>}<th className="num">Qty</th></tr></thead>
       <tbody>
         {batchesOf(open.id).filter((b: any) => b.qty !== 0).map((b: any, i: any) => (
-          <tr key={b.id}><td>{b.batch} {i === 0 && b.qty > 0 && <span className="badge ok">Sells next</span>}</td><td className={'nowrap ' + expiryClass(b.expiry, warn)}>{showDate(b.expiry) || '—'}</td><td>{b.received || '—'}</td><td className="num">{fmt(b.cost || open.cost)}</td><td className="num">{formatQty(b.qty)}</td></tr>
+          <tr key={b.id}><td>{b.batch} {i === 0 && b.qty > 0 && <span className="badge ok">Sells next</span>}</td><td className={'nowrap ' + expiryClass(b.expiry, warn)}>{showDate(b.expiry) || '—'}</td><td>{b.received || '—'}</td>{costs && <td className="num">{fmt(b.cost || open.cost)}</td>}<td className="num">{formatQty(b.qty)}</td></tr>
         ))}
         {!batchesOf(open.id).some((b: any) => b.qty) && <Empty colSpan={5} action={can('stock.receive') ? { label: 'Add stock', to: '/add-stock' } : undefined}>No stock of this medicine at this branch. Receive it with Add Stock.</Empty>}
       </tbody>
@@ -328,17 +329,18 @@ export function StockLevels() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Inventory</h1><div className="sub">{branch?.name} · {rows.length.toLocaleString()} items · {fmt(total)} at cost · {fmt(retail)} at retail{sv.expired > 0 && <> · <span className="text-danger">{fmt(sv.expired)} expired (not included)</span></>}</div></div>
+        <div><h1>Medicines</h1><div className="sub">{branch?.name} · {rows.length.toLocaleString()} items{costs && <> · {fmt(total)} at cost</>} · {fmt(retail)} at retail{costs && sv.expired > 0 && <> · <span className="text-danger">{fmt(sv.expired)} expired (not included)</span></>}</div></div>
         <div className="row gap">
           <MedicineOrderPicker value={order} onChange={setOrder} />
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} />
           {colsK.button}
           <ExportMenu>
           <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('inventory.csv', csvOf(rows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
-          <PdfButton target={listRef} title={{ instock: 'Stock in hand', low: 'Low stock', out: 'Out of stock', all: 'All medicines' }[filter as 'instock']} subtitle={`${branch?.name || ''} · ${rows.length} items · ${fmt(total)} at cost · ${fmt(retail)} at retail${sv.expired > 0 ? ` · ${fmt(sv.expired)} expired (not included)` : ''}`} />
+          <PdfButton target={listRef} title={{ instock: 'Stock in hand', low: 'Low stock', out: 'Out of stock', all: 'All medicines' }[filter as 'instock']} subtitle={`${branch?.name || ''} · ${rows.length} items${costs ? ` · ${fmt(total)} at cost` : ''} · ${fmt(retail)} at retail${costs && sv.expired > 0 ? ` · ${fmt(sv.expired)} expired (not included)` : ''}`} />
           </ExportMenu>
         </div>
       </div>
+      <MedicineViews q={q} />
       <div className="list-filters">
         <FilterChips label="Show" value={filter} onChange={setFilter} options={[['instock', 'In stock', counts.instock], ['low', 'Low stock', counts.low], ['out', 'Out of stock', counts.out], ['all', 'All', products.length]]} />
       </div>
@@ -398,7 +400,7 @@ function ExpiryMonths({ batches, fmt, onPick }: any) {
 const fmtShortMoney = (v: number) => (v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v)));
 
 export function Expiry() {
-  const { db, products, update, fmt, user, batchesOf, branchId, can } = useStore();
+  const { db, products, update, fmt, user, batchesOf, branchId, can, costs } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [tab, setTab] = useState(location.state?.tab === 'expired' ? 'expired' : 'soon');
@@ -441,25 +443,25 @@ export function Expiry() {
   };
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Expiring / Expired</h1><div className="sub">{rows.length} batches · {fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost</div></div>
+      <div className="page-head"><div><h1>Expiring / Expired</h1><div className="sub">{rows.length} batches{costs && <> · {fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost</>}</div></div>
         {can('stock.adjust') && expiredRows.length > 0 && <div className="row gap"><button type="button" className="btn danger" disabled={!!busy} onClick={() => setWriting(expiredRows)} title="The monthly expiry check: every expired batch in stock here">Write off all expired ({expiredRows.length})</button></div>}
       </div>
       {writing && <WriteOffSheet rows={writing} busy={busy === 'all'} onCancel={() => setWriting(null)} onConfirm={doWriteOff} />}
-      <ExpiryMonths batches={allBatches} fmt={fmt} onPick={(y: number, m: number) => { setCalStart([y, m]); setView('calendar'); }} />
+      {costs && <ExpiryMonths batches={allBatches} fmt={fmt} onPick={(y: number, m: number) => { setCalStart([y, m]); setView('calendar'); }} />}
       <div className="list-filters">
         {view === 'list' && <FilterChips label="Show" value={tab} onChange={setTab} options={[['soon', `Expiring within ${warn} days`], ['expired', 'Expired']]} />}
         <div className="seg" role="radiogroup" aria-label="View">{[['list', 'List'], ['calendar', 'Calendar']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}</div>
       </div>
       {view === 'calendar' && <ExpiryCalendar key={calStart ? calStart.join('-') : 'next'} start={calStart} batches={allBatches} warn={warn} onOpen={(b: any) => navigate('/stock-card', { state: { productId: b.p.id } })} />}
       {view === 'list' && <DataTable id="expiry" className="phone-rows" rows={rows} rowKey={(r: any) => r.p.id + r.id} sort={['expiry', 1]} resetKey={tab}
-        pdf={{ title: tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`, subtitle: `${rows.length} batches in stock · ${fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost` }}
+        pdf={{ title: tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`, subtitle: `${rows.length} batches in stock${costs ? ` · ${fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost` : ''}` }}
         empty={tab === 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉'} columns={[
           { id: 'name', label: 'Medicine', className: 'row-title', sortBy: (r: any) => r.p.name, render: (r: any) => <strong>{r.p.name}</strong> },
           { id: 'batch', label: 'Batch', key: 'batch', className: 'batch-cell' },
           { id: 'expiry', label: 'Expiry', key: 'expiry', tdClass: (r: any) => 'nowrap ' + expiryClass(r.expiry, warn) },
           { id: 'when', label: 'When', sortBy: (r: any) => r.days, csv: (r: any) => r.days, tdClass: (r: any) => 'nowrap ' + expiryClass(r.expiry, warn), render: (r: any) => (r.days < 0 ? `${-r.days} days ago` : r.days === 0 ? 'today' : `in ${r.days} days`) },
           { id: 'qty', label: 'Qty', num: true, sortBy: (r: any) => r.qty, render: (r: any) => formatQty(r.qty) },
-          { id: 'value', label: 'Value', num: true, sortBy: (r: any) => r.qty * (r.cost || r.p.cost || 0), render: (r: any) => fmt(r.qty * (r.cost || r.p.cost)) },
+          ...(costs ? [{ id: 'value', label: 'Value', num: true, sortBy: (r: any) => r.qty * (r.cost || r.p.cost || 0), render: (r: any) => fmt(r.qty * (r.cost || r.p.cost)) }] : []),
           { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <>
             {(can('stock.receive') || can('stock.adjust')) && <button className="btn sm ghost" title="Send it back to the supplier for a credit note or refund" onClick={() => navigate('/returns', { state: { returnBatch: { productId: r.p.id, batchId: r.id, reason: r.days < 0 ? 'Expired' : 'Short expiry' } } })}>Return</button>}
             {tab === 'expired' && can('stock.adjust') && <button className="btn sm danger" disabled={!!busy} onClick={() => writeOff(r)}>Write off</button>}
@@ -504,7 +506,7 @@ function WriteOffSheet({ rows, busy, onCancel, onConfirm }: any) {
 /** Spreadsheet-style editing of prices, reorder levels, shelf and barcode. */
 export function QuickEdit() {
   const { db, products, update, fmt, user, branchId, can } = useStore();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(useLocation().state?.q || '');
   const [edits, setEdits] = useState<any>({});
   // roles review (30 Nov 2026): Quick Edit saved 139 costs at once with no stock received. Each column now needs its own
   // switch: cost prices, selling prices, or the medicine's details (reorder, shelf, barcode)
@@ -565,7 +567,7 @@ export function QuickEdit() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Quick Edit</h1><div className="sub">{stocked.length.toLocaleString()} in stock · {products.length.toLocaleString()} medicines · edit many prices at once, then save</div></div>
+        <div><h1>Medicines</h1><div className="sub">{stocked.length.toLocaleString()} in stock · {products.length.toLocaleString()} medicines · edit many prices at once, then save</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} />
           {can('medicines.manage') && <button className="btn ghost" onClick={fillBarcodes}><BarcodeIcon size={16} />Generate missing barcodes</button>}
@@ -573,6 +575,7 @@ export function QuickEdit() {
           <button className="btn primary" disabled={!count} onClick={save}><Save size={16} />Save {count || ''} change{count === 1 ? '' : 's'}</button>
         </div>
       </div>
+      <MedicineViews q={q} unsaved={count} />
       <DataTable id="quick-edit" className="lines quick-edit" columns={columns} rows={rows} resetKey={q + '|' + show} sort={['name', 1]}
         caption={<FilterChips label="Show" value={show} onChange={setShow} options={[['instock', 'In stock', stocked.length], ['all', 'All medicines', products.length]]} />}
         rowProps={(p: any) => ({ className: edits[p.id] ? 'edited' : undefined })}

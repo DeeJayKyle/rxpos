@@ -62,7 +62,7 @@ const dashes = await p.evaluate(() => [...document.querySelectorAll('.trend-seri
 check('E3 chart lines: the first solid, the others dashed / dotted', dashes.length >= 2 && dashes.slice(1).every((d) => d && d !== 'none' && d !== '1px' && d !== '1') && new Set(dashes).size === dashes.length, JSON.stringify(dashes));
 
 // E2: text size presets
-await p.evaluate(() => { location.hash = '#/device'; }); await wait(1200);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1200);
 await p.evaluate(() => [...document.querySelectorAll('.text-size-presets button')].find((x) => /^Large/.test(x.textContent))?.click()); await wait(300);
 check('E2 "Large" sets the text size to 115 %', await p.evaluate(() => document.documentElement.style.zoom === '1.15' && document.querySelector('.text-size-presets [aria-checked=true]')?.textContent.startsWith('Large')));
 await p.evaluate(() => [...document.querySelectorAll('.text-size-presets button')].find((x) => /^Normal/.test(x.textContent))?.click()); await wait(300);

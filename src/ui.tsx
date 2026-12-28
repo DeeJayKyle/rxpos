@@ -203,7 +203,7 @@ export function Empty({ children = 'Nothing here yet', colSpan, action, icon: Ic
 /** Lists whose single-row delete is "Deleted · Undo" instead of a question (1.46); everything else still asks */
 const UNDO_TABLES = new Set(['formulations', 'expenseCategories']);
 
-export function CrudPage({ title, subtitle, singular, table, fields, columns, blank = {}, extraActions, rowClass, rows: rowsProp, onSave, headExtra, canDelete = true, filter, readOnly = false, rowLocked, bulk, rowMenu, card, board, swipeActions, sideDetails, emptyText, totals, deleteEffects, modalSize }: any) {
+export function CrudPage({ title, subtitle, singular, table, fields, columns, blank = {}, extraActions, rowClass, rows: rowsProp, onSave, headExtra, views, canDelete = true, filter, readOnly = false, rowLocked, bulk, rowMenu, card, board, swipeActions, sideDetails, emptyText, totals, deleteEffects, modalSize }: any) {
   const { db, upsert, remove, update, user } = useStore();
   // F5: an edit says who made it and when (shown as "Edited by …" when the record opens again)
   const stamp = (rec: any, isNew: any) => (isNew ? rec : { ...rec, editedBy: user?.name || '', editedAt: new Date().toISOString() });
@@ -294,6 +294,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
           {!readOnly && <button className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
         </div>
       </div>
+      {views?.(q)}
       <BulkBar count={lc.ticked.size} onClear={lc.clear} actions={[
         { label: 'Export', Icon: Download, run: () => exportRows(lc.tickedRows) },
         ...(bulk?.(lc.tickedRows) || []).map((b: any) => ({ ...b, run: () => b.run(lc.tickedRows, lc.clear) })),

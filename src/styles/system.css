@@ -1,6 +1,6 @@
 /* 1.22.0 (the owner's clean-up, 26 Nov 2026): one style for buttons, spacing and tables, loaded last.
    Spacing comes from one scale (4, 8, 12, 16, 24 px); buttons come in three heights; tables share one cell padding
-   and heading look. The surface styles in This device → Look still restyle them on purpose. Pages use the helper
+   and heading look. The surface styles in Appearance → Look still restyle them on purpose. Pages use the helper
    classes below instead of inline styles. */
 :root { --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --btn-h: 38px; --btn-h-sm: 30px; --btn-h-big: 46px; }
 

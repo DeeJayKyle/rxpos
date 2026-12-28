@@ -1,5 +1,5 @@
 /* RxPos Pro (15 Dec 2026, the owner's choice): the look and feel of RxPos Pro on top of Clinic. A surface style:
-   This device → Look → Style switches each device between RxPos Pro and Clinic, so nothing here changes what a page
+   Appearance → Look → Style switches each device between RxPos Pro and Clinic, so nothing here changes what a page
    does, only how it looks and moves. Every colour comes from the theme (light and dark). Loaded last; screen only.
    Motion keeps to the computer's "reduce motion" setting (at the end). :root[data-ui=pro][data-surface] .shell is :root[data-ui=pro][data-surface] .shell */
 @media screen {
@@ -20,7 +20,7 @@
     --pro-lift-3: 0 22px 48px -12px rgba(0, 0, 0, .65);
     --pro-glass: color-mix(in srgb, var(--surface) 78%, transparent);
   }
-  /* Crisp corners (This device → Look → Corners) */
+  /* Crisp corners (Appearance → Look → Corners) */
   :root[data-ui=pro][data-corners=crisp] { --pro-r: 6px; --pro-r-sm: 5px; --pro-r-xs: 4px; }
   :root[data-ui=pro][data-corners=crisp] .shell { --r-card: 6px; --radius: 6px; }
 
@@ -181,7 +181,7 @@
   :root[data-ui=pro][data-surface] .shell .badge:is(.warn, .amber, .low) { background: var(--warn-soft) !important; color: var(--warn) !important; }
   :root[data-ui=pro][data-surface] .shell .badge:is(.danger, .red, .expired, .error) { background: var(--danger-soft) !important; color: var(--danger) !important; }
   :root[data-ui=pro][data-surface] .shell .badge:is(.ok, .green, .paid, .warn, .amber, .low, .danger, .red, .expired, .error)::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
-  /* colour-blind friendly (This device → Look): shapes beside the colours */
+  /* colour-blind friendly (Appearance → Look): shapes beside the colours */
   :root[data-ui=pro][data-shapes] .shell .badge:is(.ok, .green, .paid)::before { content: '✓'; width: auto; height: auto; background: none; }
   :root[data-ui=pro][data-shapes] .shell .badge:is(.warn, .amber, .low)::before { content: '▲'; width: auto; height: auto; background: none; font-size: .8em; }
   :root[data-ui=pro][data-shapes] .shell .badge:is(.danger, .red, .expired, .error)::before { content: '✕'; width: auto; height: auto; background: none; }
@@ -319,7 +319,7 @@
     :root[data-ui=pro] .shell .topbar .search-trigger { min-width: 0 !important; width: 40px; padding: 0; justify-content: center; border: 0; background: none; }
     :root[data-ui=pro] .shell .topbar .search-trigger :is(span, kbd) { display: none; }
     :root[data-ui=pro] .shell .topbar .crumbs { display: none !important; }
-    /* 1.44 walk-through: on a phone the page's name gets the room; the look is still in This device → Screen */
+    /* 1.44 walk-through: on a phone the page's name gets the room; the look is still in Appearance → Screen */
     :root[data-ui=pro] .shell .topbar button[aria-label=Theme] { display: none; }
     /* finger-sized buttons and rows */
     /* 1.44 walk-through (more on the screen): 44 px, the app's tap-target standard (v100), and 8 px cell padding */
@@ -485,7 +485,7 @@
 :root[data-ui=pro] .cust-display .num { font-variant-numeric: tabular-nums; }
 :root[data-ui=pro] .cust-display .cd-thanks { color: #e8b86d; }
 
-/* Windows app with the RxPos Pro title bar (This device → Look): the top bar moves the window; the window's own
+/* Windows app with the RxPos Pro title bar (Appearance → Look): the top bar moves the window; the window's own
    buttons sit at the top right */
 :root[data-frame=pro] body::before { content: ''; position: fixed; top: 0; left: 0; right: 140px; height: 40px; -webkit-app-region: drag; z-index: 0; }
 :root[data-frame=pro] .topbar { -webkit-app-region: drag; padding-right: 150px !important; }

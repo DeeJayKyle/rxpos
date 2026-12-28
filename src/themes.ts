@@ -393,7 +393,7 @@ function seriesVars(c: any, toward: string) {
 // themeVars() still makes the result readable (AA), as for any palette.
 // Accent presets were retired with the two-colour themes (the owner's choice, 17 Nov 2026: only the 15 themes' own
 // colours); a saved accent is ignored.
-// 15 Dec 2026 (the owner's choice, from RxPos Pro): accents are back as a choice on top of any look (This device → Look)
+// 15 Dec 2026 (the owner's choice, from RxPos Pro): accents are back as a choice on top of any look (Appearance → Look)
 export const ACCENTS: any[] = [
   { id: 'teal', name: 'Teal', light: ['#0d9488', '#0f766e'], dark: ['#2dd4bf', '#14b8a6'] },
   { id: 'blue', name: 'Blue', light: ['#2563eb', '#1d4ed8'], dark: ['#60a5fa', '#3b82f6'] },

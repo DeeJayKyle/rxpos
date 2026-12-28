@@ -1,4 +1,4 @@
-// Typing and showing dates the way the pharmacy writes them (This device → Dates, or the link in Add Stock):
+// Typing and showing dates the way the pharmacy writes them (Appearance → Dates, or the link in Add Stock):
 // DD/MM/YYYY (Uganda, default), MM/DD/YYYY or YYYY-MM-DD. Stored dates are always YYYY-MM-DD. An expiry may be typed
 // with month and year only (06/2028, 6/28) and means the last day of that month, as printed on packs.
 export const DATE_FORMATS = [['dmy', 'DD/MM/YYYY'], ['mdy', 'MM/DD/YYYY'], ['ymd', 'YYYY-MM-DD']];

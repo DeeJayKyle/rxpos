@@ -8,7 +8,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Banknote, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, UserCog, Gift, PanelLeft } from 'lucide-react';
+import { ChevronLeft, Banknote, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, Palette, UserCog, Gift, PanelLeft } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { Help, HELP, smallPicture } from '../forms.tsx';
@@ -125,7 +125,8 @@ export default function Settings() {
           ))}
           <SettingsGroup label="More">
             <SettingsRow tab={false} icon={Gift} label="Loyalty & vouchers" desc="Points clients earn and spend, vouchers" onClick={() => navigate('/loyalty')} />
-            <SettingsRow tab={false} icon={MonitorSmartphone} label="This device" desc="Screen, sounds, keyboard, updates" onClick={() => navigate('/device')} />
+            <SettingsRow tab={false} icon={Palette} label="Appearance" desc="Colours, text size, menus, dates" onClick={() => navigate('/appearance')} />
+            <SettingsRow tab={false} icon={MonitorSmartphone} label="This device" desc="Sounds, printer, keyboard, updates" onClick={() => navigate('/device')} />
             {can('users.manage') && <SettingsRow tab={false} icon={UserCog} label="Users & roles" desc="Staff accounts and permissions" onClick={() => navigate('/users')} />}
           </SettingsGroup>
           <DangerZone actions={[can('data.reset') && { icon: RotateCcw, label: 'Restore default settings', desc: 'Every setting except the pharmacy details', title: 'Restore every setting to its default?', text: 'Receipt, stock, message, alert and payment-method settings go back to factory defaults on every device. Pharmacy name, address, phone, TIN and licence are kept. Sales, stock and records are not touched.', confirm: 'Restore defaults', final: 'All settings except your pharmacy details go back to factory defaults on every device.', note: 'To erase or restore a pharmacy\'s data, contact your RxPOS provider.', run: restoreDefaults }]} />

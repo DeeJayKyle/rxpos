@@ -91,7 +91,7 @@ export default function StockCount() {
 
 // ---------------------------------------------------------------------------------------------------------------
 function CountList({ onOpen }: any) {
-  const { db, fmt, branchId, branch, can } = useStore();
+  const { db, fmt, branchId, branch, can, costs } = useStore();
   const [starting, setStarting] = useState(false);
   const mine = db.stockCounts.filter((c: any) => c.branchId === branchId);
   const open = mine.filter((c: any) => c.status === 'open');
@@ -133,7 +133,7 @@ function CountList({ onOpen }: any) {
         { id: 'matched', label: 'Matched', num: true, sortBy: (c: any) => c.summary?.matched ?? null, render: (c: any) => c.summary?.matched ?? '—' },
         { id: 'short', label: 'Short', num: true, sortBy: (c: any) => c.summary?.short ?? null, render: (c: any) => (c.summary ? <span className={c.summary.short ? 'text-danger' : ''}>{c.summary.short}</span> : '—') },
         { id: 'over', label: 'Extra', num: true, sortBy: (c: any) => c.summary?.over ?? null, render: (c: any) => c.summary?.over ?? '—' },
-        { id: 'net', label: 'Net value', num: true, sortBy: (c: any) => c.summary?.net ?? null, render: (c: any) => (c.summary ? <span className={c.summary.net < 0 ? 'text-danger' : c.summary.net > 0 ? 'text-ok' : ''}>{fmt(c.summary.net)}</span> : '—') },
+        ...(costs ? [{ id: 'net', label: 'Net value', num: true, sortBy: (c: any) => c.summary?.net ?? null, render: (c: any) => (c.summary ? <span className={c.summary.net < 0 ? 'text-danger' : c.summary.net > 0 ? 'text-ok' : ''}>{fmt(c.summary.net)}</span> : '—') }] : []),
         { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (c: any) => <button className="btn sm ghost" onClick={() => onOpen(c.id)}>View</button> },
       ]} />
       {starting && <NewCount onClose={() => setStarting(false)} onStarted={(id: any) => { setStarting(false); onOpen(id); }} />}
@@ -142,7 +142,7 @@ function CountList({ onOpen }: any) {
 }
 
 function NewCount({ onClose, onStarted }: any) {
-  const { db, products, batchesOf, update, user, branchId, fmt, numberFor } = useStore();
+  const { db, products, batchesOf, update, user, branchId, fmt, numberFor, costs } = useStore();
   const stocked = useMemo(() => products.filter((p: any) => p.stock !== 0), [products]);
   const shelves = useMemo(() => [...new Set<any>(stocked.map((p: any) => (p.shelf || '').trim()).filter(Boolean))].sort(), [stocked]);
   const forms = useMemo(() => [...new Set<any>(stocked.map((p: any) => p.form).filter(Boolean))].sort(), [stocked]);
@@ -196,7 +196,7 @@ function NewCount({ onClose, onStarted }: any) {
         </div>
         <label className="field check"><input type="checkbox" checked={f.blind} onChange={(e) => setF({ ...f, blind: e.target.checked })} /><span>Blind count: hide the system quantities while counting (gives honest counts; differences show at review)</span></label>
         <div className="form-actions">
-          <span className="grow muted small">{f.scope === 'empty' ? 'Items are added as you count them.' : `${list.length} items · ${fmt(list.reduce((a: any, p: any) => a + value(p), 0))} at cost`}</span>
+          <span className="grow muted small">{f.scope === 'empty' ? 'Items are added as you count them.' : `${list.length} items${costs ? ` · ${fmt(list.reduce((a: any, p: any) => a + value(p), 0))} at cost` : ''}`}</span>
           <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
           <button className="btn primary"><ClipboardCheck size={16} />Start counting</button>
         </div>
@@ -207,7 +207,7 @@ function NewCount({ onClose, onStarted }: any) {
 
 // ---------------------------------------------------------------------------------------------------------------
 function CountSheet({ count, onBack }: any) {
-  const { db, products, batchesOf, update, user, branchId, fmt, can } = useStore();
+  const { db, products, batchesOf, update, user, branchId, fmt, can, costs } = useStore();
   const readOnly = count.status !== 'open';
   const [q, setQ] = useState('');
   const [tab, setTab] = useState(readOnly ? 'diff' : 'todo');
@@ -331,7 +331,7 @@ function CountSheet({ count, onBack }: any) {
       <div className="card count-progress">
         <div className="row between gap wrap">
           <strong>{items.length} of {all.length} counted ({pct}%)</strong>
-          <span className="small muted">{sum.matched} match{blind ? '' : <> · <span className="text-danger">{sum.short} short ({fmt(sum.shortValue)})</span> · <span className="text-ok">{sum.over} extra ({fmt(sum.overValue)})</span></>}</span>
+          <span className="small muted">{sum.matched} match{blind ? '' : <> · <span className="text-danger">{sum.short} short{costs && <> ({fmt(sum.shortValue)})</>}</span> · <span className="text-ok">{sum.over} extra{costs && <> ({fmt(sum.overValue)})</>}</span></>}</span>
         </div>
         <div className="progress big"><i style={{ width: pct + '%' }} /></div>
       </div>
@@ -485,7 +485,7 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext, live }: any) {
 
 /** The differences, and posting them: stock becomes what was counted */
 function ReviewPost({ count, items, all, sum, onClose, onPosted }: any) {
-  const { db, products, batchesOf, update, user, branchId, fmt, can, syncNow } = useStore();
+  const { db, products, batchesOf, update, user, branchId, fmt, can, syncNow, costs } = useStore();
   // the latest sales and deliveries from the other tills first, so the differences are worked out on all of them
   useEffect(() => { if (navigator.onLine) Promise.resolve(syncNow?.()).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [zero, setZero] = useState(false);
@@ -543,18 +543,18 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }: any) {
       <div className="stats count-stats">
         <div className="card stat"><small>Counted</small><strong>{sum.counted}</strong><span className="muted small">of {all.length}</span></div>
         <div className="card stat"><small>Match</small><strong className="text-ok">{sum.matched}</strong></div>
-        <div className="card stat"><small>Short</small><strong className="text-danger">{sum.short}</strong><span className="small text-danger">{fmt(sum.shortValue)}</span></div>
-        <div className="card stat"><small>Extra</small><strong>{sum.over}</strong><span className="small">{fmt(sum.overValue)}</span></div>
+        <div className="card stat"><small>Short</small><strong className="text-danger">{sum.short}</strong>{costs && <span className="small text-danger">{fmt(sum.shortValue)}</span>}</div>
+        <div className="card stat"><small>Extra</small><strong>{sum.over}</strong>{costs && <span className="small">{fmt(sum.overValue)}</span>}</div>
       </div>
       <div ref={ref}>
         <h4>Differences to post</h4>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th className="num">System</th><th className="num">Counted</th><th className="num">Difference</th><th className="num">Value</th><th>By</th></tr></thead>
+            <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th className="num">System</th><th className="num">Counted</th><th className="num">Difference</th>{costs && <th className="num">Value</th>}<th>By</th></tr></thead>
             <tbody>
               {diffRows.map((r: any, n: any) => (
                 <tr key={n} className={limit > 0 && Math.abs(r.value) > limit ? 'row-warn' : undefined}><td>{r.p.name}{limit > 0 && Math.abs(r.value) > limit && <> <span className="badge warn">Recount</span></>}</td><td>{r.batch || '—'}{r.found && <span className="badge">found</span>}</td><td>{r.expiry || '—'}</td><td className="num">{r.sys}</td><td className="num">{r.qty}</td>
-                  <td className={'num ' + (r.diff < 0 ? 'text-danger' : 'text-ok')}>{r.diff > 0 ? '+' : ''}{r.diff}</td><td className={'num ' + (r.value < 0 ? 'text-danger' : '')}>{fmt(r.value)}</td><td>{r.by}</td></tr>
+                  <td className={'num ' + (r.diff < 0 ? 'text-danger' : 'text-ok')}>{r.diff > 0 ? '+' : ''}{r.diff}</td>{costs && <td className={'num ' + (r.value < 0 ? 'text-danger' : '')}>{fmt(r.value)}</td>}<td>{r.by}</td></tr>
               ))}
               {!diffRows.length && <Empty colSpan={8}>Everything counted matches the system 🎉</Empty>}
             </tbody>

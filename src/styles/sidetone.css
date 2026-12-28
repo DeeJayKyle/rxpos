@@ -1,4 +1,4 @@
-/* 1.46: the side menu light or dark on this device, whatever the theme (This device → Navigation → Side menu colour).
+/* 1.46: the side menu light or dark on this device, whatever the theme (Appearance → Navigation → Side menu colour).
    Doubled attributes so these win over the Clinic and RxPos Pro styles' own menu colours. */
 :root[data-side=light][data-side] .shell .sidebar {
   --sidebar: var(--surface); --sidebar-2: var(--surface); --sidebar-text: var(--text);

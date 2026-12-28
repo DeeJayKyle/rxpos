@@ -22,7 +22,7 @@ const blankKit = () => ({ id: '', name: '', barcode: '', active: true, icon: 'te
   items: [{ key: uid(), productId: '', qty: 1 }] });
 
 export default function Kits() {
-  const { db, products, kits, fmt, update, user, branchId, can, syncCfg } = useStore();
+  const { db, products, kits, fmt, update, user, branchId, can, syncCfg, costs } = useStore();
   const navigate = useNavigate();
   const edit = can('medicines.manage');
   const [editing, setEditing] = useState<any>(null);
@@ -95,13 +95,13 @@ export default function Kits() {
               </ul>
               <div className="kit-figures">
                 <div><small className="muted">Can make</small><b className={k.canMake === 0 ? 'text-danger' : k.canMake != null && k.canMake <= 3 ? 'text-warn' : ''}>{k.canMake == null ? 'any' : k.canMake}</b></div>
-                <div><small className="muted">Cost</small><b>{fmt(k.cost)}</b></div>
+                {costs && <div><small className="muted">Cost</small><b>{fmt(k.cost)}</b></div>}
                 <div><small className="muted">Price{k.kit.price > 0 ? ' (fixed)' : ''}</small><b>{fmt(k.price)}</b></div>
-                <div><small className="muted">Margin</small><b className={k.margin < 0 ? 'text-danger' : ''}>{k.margin == null ? '—' : k.margin + '%'}</b></div>
+                {costs && <div><small className="muted">Margin</small><b className={k.margin < 0 ? 'text-danger' : ''}>{k.margin == null ? '—' : k.margin + '%'}</b></div>}
               </div>
               {shortText(k) && k.canMake != null && k.canMake <= 3 && <p className="small text-warn kit-alert"><AlertTriangle size={14} aria-hidden="true" /> {shortText(k)}</p>}
               {k.kit.warning && <p className="small"><AlertTriangle size={13} aria-hidden="true" /> {k.kit.warning}{k.kit.ack ? ' (the cashier ticks it before charging)' : ''}</p>}
-              <p className="small muted">{s ? `Last ${days} days: ${s.n} sold · ${fmt(s.takings)} · profit ${fmt(s.profit)}${s.swaps ? ` · ${s.swaps} with a swap` : ''}` : `None sold in the last ${days} days`}{k.expiry ? ` · earliest expiry ${k.expiry}` : ''}</p>
+              <p className="small muted">{s ? `Last ${days} days: ${s.n} sold · ${fmt(s.takings)}${costs ? ` · profit ${fmt(s.profit)}` : ''}${s.swaps ? ` · ${s.swaps} with a swap` : ''}` : `None sold in the last ${days} days`}{k.expiry ? ` · earliest expiry ${k.expiry}` : ''}</p>
               {edit && <div className="row gap wrap">
                 <button className="btn sm ghost" onClick={() => open(k)}><Pencil size={14} />Edit</button>
                 <button className="btn sm ghost" onClick={() => navigate('/labels', { state: { kitId: k.id } })}><Tag size={14} />Label</button>
@@ -122,9 +122,9 @@ export default function Kits() {
               { id: 'name', label: 'Kit', key: 'name' },
               { id: 'n', label: 'Sold', num: true, sortBy: (k: any) => sold.get(k.id).n, render: (k: any) => sold.get(k.id).n },
               { id: 'takings', label: 'Takings', num: true, sortBy: (k: any) => sold.get(k.id).takings, render: (k: any) => fmt(sold.get(k.id).takings) },
-              { id: 'profit', label: 'Profit', num: true, sortBy: (k: any) => sold.get(k.id).profit, render: (k: any) => fmt(sold.get(k.id).profit) },
+              ...(costs ? [{ id: 'profit', label: 'Profit', num: true, sortBy: (k: any) => sold.get(k.id).profit, render: (k: any) => fmt(sold.get(k.id).profit) }] : []),
             ]} />
-          <small className="muted">Profit is the kit's price less what its medicines cost when it was sold.</small>
+          {costs && <small className="muted">Profit is the kit's price less what its medicines cost when it was sold.</small>}
         </div>
       )}
       {pick && (

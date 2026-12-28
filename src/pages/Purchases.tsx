@@ -60,7 +60,7 @@ function useStockCols() {
 const NEW_SUPPLIER = '__new_supplier__';
 const EDIT_LABEL: Record<string, any> = { medicine: 'Medicine', batch: 'Batch', expiry: 'Expiry', qty: 'Qty', cost: 'Unit cost', total: 'Line total' };
 
-/** "DD/MM/YYYY ▾": how dates are typed on this device (This device → Dates) */
+/** "DD/MM/YYYY ▾": how dates are typed on this device (Appearance → Dates) */
 function DateFormatChoice({ fmt }: any) {
   return (
     <select className="date-fmt" value={fmt} aria-label="Date format" title="How dates are typed on this device" onClick={(e) => e.stopPropagation()} onChange={(e) => setDevice({ dateFormat: e.target.value })}>

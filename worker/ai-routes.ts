@@ -21,7 +21,7 @@ export const NAV_ROUTES: Record<string, any> = {
   '/pos': 'Till (retail)', '/pos/wholesale': 'Till (wholesale)', '/add-stock': 'Add Stock', '/sales': 'Sales History',
   '/inventory': 'Inventory', '/': 'Dashboard', '/customers': 'Customers', '/suppliers': 'Suppliers', '/medicines': 'Medicine List',
   '/purchases': 'Purchase History', '/expiry': 'Expiring / Expired', '/shifts': 'Shifts & Cash-up', '/expenses': 'Expenses',
-  '/reports': 'Reports', '/reorder': 'Reorder', '/settings': 'Settings', '/device': 'This device',
+  '/reports': 'Reports', '/reorder': 'Reorder', '/settings': 'Settings', '/device': 'This device', '/appearance': 'Appearance',
 };
 export const UNITS = ['tablet', 'strip', 'box'];
 /** The repairs a diagnosis may suggest; each is a button on the device that asks before it does anything */

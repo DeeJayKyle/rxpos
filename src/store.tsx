@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo, u
 import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
 import { createSync, collectChanges, startCoreEarly } from './sync.ts';
 import { storage, diff, storageError, STORAGE_VERSION, openBuckets } from './storage.ts';
-import { featureSet, permissionsOf } from './access.ts';
+import { featureSet, permissionsOf, seesCosts } from './access.ts';
 import { platformName } from './platform.ts';
 import { endWebSession, isLeaving, keepsData } from './webpolicy.ts';
 import { connectLive, disconnectLive, onLive } from './live.ts';
@@ -307,6 +307,10 @@ function undoChange(cur: any, prev: any, d: any, c: any) {
 const draft = (db: any) => draftOf(db, PARTS);
 const seal = (d: any, db: any) => sealDraft(d, db, PARTS);
 
+/** The same save, but the cloud now sends more of it: a role given cost prices or staff emails downloads again (worker/costs.ts) */
+const costed = (r: any) => (r?.items || []).some((i: any) => Number(i?.cost) > 0);
+const fuller = (t: string, mine: any, theirs: any) => (t === 'users' ? !!theirs?.email && !mine.email : t === 'sales' ? costed(theirs) && !costed(mine) : false);
+
 /** Merge records pulled from the hub: last writer (by updatedAt) wins per record. */
 export function mergeRemote(db: any, changes: any) {
   const d = draft(db);
@@ -329,7 +333,7 @@ export function mergeRemote(db: any, changes: any) {
       if (!sameRecord(merged, local)) d[ch.t][i] = merged;
       continue;
     }
-    if (local && local.updatedAt >= ch.at) continue;
+    if (local && local.updatedAt >= ch.at && !(local.updatedAt === ch.at && !ch.deleted && fuller(ch.t, local, ch.rec))) continue;
     if (!local && !ch.deleted) {
       gone ??= new Map<any, any>(d._tomb.map((x: any) => [x.t + '|' + x.id, x.at]));
       if (gone.get(ch.t + '|' + ch.id) >= ch.at) continue;
@@ -751,6 +755,9 @@ export function StoreProvider({ children }: any) {
   stockIndexer.current ??= createStockIndexer({ onMismatch: () => console.warn('Stock balances re-counted: the running totals differed from the full count') });
   const stockIndex = useMemo(() => stockIndexer.current(db?.movements, win), [db?.movements, win]); // stage 4: a window starts from brought-forward stock
 
+  // this device is not told what medicines cost (worker/costs.ts): the built-in list's suggested costs would be taken for
+  // the pharmacy's own, so none is shown or put on a sale; the cloud adds the real one
+  const costless = typeof syncCfg?.view === 'string' && syncCfg.view !== 'all' && syncCfg.view.includes('k');
   const batchMeta = useMemo(() => {
     const m = new Map<any, any>();
     for (const b of db?.batches || []) { if (!m.has(b.productId)) m.set(b.productId, []); m.get(b.productId).push(b); }
@@ -762,11 +769,11 @@ export function StoreProvider({ children }: any) {
   /** Batches of a product at a branch with their quantities, earliest expiry first (FEFO order). */
   const batchesOf = useCallback((pid: any, br = branchId) => {
     const p = productById.get(pid);
-    const list = (batchMeta.get(pid) || []).map((b: any) => ({ ...b, qty: stockIndex.batch.get(br + '|' + b.id) || 0 }));
+    const list = (batchMeta.get(pid) || []).map((b: any) => ({ ...b, ...(costless ? { cost: undefined } : {}), qty: stockIndex.batch.get(br + '|' + b.id) || 0 }));
     const legacy = stockIndex.batch.get(br + '|lb-' + pid);
-    if (legacy) list.push({ id: 'lb-' + pid, productId: pid, batch: p?.batch || '—', expiry: p?.expiry || '', cost: p?.cost || 0, qty: legacy, legacy: true });
+    if (legacy) list.push({ id: 'lb-' + pid, productId: pid, batch: p?.batch || '—', expiry: p?.expiry || '', cost: costless ? undefined : p?.cost || 0, qty: legacy, legacy: true });
     return list.sort((a: any, b: any) => (a.expiry || '9999').localeCompare(b.expiry || '9999'));
-  }, [batchMeta, stockIndex, productById, branchId]);
+  }, [batchMeta, stockIndex, productById, branchId, costless]);
 
   // Products as seen from this device's branch: stock here, and the next batch to sell (earliest expiry with stock)
   // Kits (1.10.0, src/kits.ts) are products records with a `kit` recipe and no stock of their own: they are kept out of
@@ -780,8 +787,8 @@ export function StoreProvider({ children }: any) {
     }
     if (!next && (stockIndex.batch.get(branchId + '|lb-' + p.id) || 0) > 0) next = { batch: p.batch, expiry: p.expiry };
     // stock alert level at this branch (1.46, src/branchrules.ts): the branch's own level when it has one
-    return { ...p, stock, totalStock: stockIndex.total.get(p.id) || 0, batch: next?.batch ?? p.batch, expiry: next?.expiry ?? p.expiry, reorder: reorderAt(p, branchId) };
-  }), [db?.products, stockIndex, batchMeta, branchId]);
+    return { ...p, ...(costless ? { cost: undefined } : {}), stock, totalStock: stockIndex.total.get(p.id) || 0, batch: next?.batch ?? p.batch, expiry: next?.expiry ?? p.expiry, reorder: reorderAt(p, branchId) };
+  }), [db?.products, stockIndex, batchMeta, branchId, costless]);
   const kits = useMemo(() => {
     const recs = (db?.products || []).filter(isKit);
     if (!recs.length) return [];
@@ -796,7 +803,7 @@ export function StoreProvider({ children }: any) {
     return formatMoney(n, { currency: s.currency || '', decimals: Number(s.decimals ?? 0), locale: s.locale || 'en-UG' });
   }, [effectiveSettings]);
   // The figure cards' amounts: the whole amount by default (UGX 152,000; the owner's choice, 1.14.1), or short (UGX 152K,
-  // UGX 1.2M: UI batch 3, B6) when This device → Amounts on the dashboard says so; the whole amount is always in the tooltip
+  // UGX 1.2M: UI batch 3, B6) when Appearance → Amounts on the dashboard says so; the whole amount is always in the tooltip
   const [amountStyle, setAmountStyle] = useState(() => deviceSettings().amountStyle || 'full');
   useEffect(() => onDevice((d: any) => setAmountStyle(d.amountStyle || 'full')), []);
   const fmtShort = useCallback((n: any) => {
@@ -833,9 +840,9 @@ export function StoreProvider({ children }: any) {
   // re-render every page whenever anything in the store moved)
   const value = useMemo(() => (db && syncCfg ? {
     db: viewDb, sharedSettings: db.settings, pharmacyOverrides, resetPharmacyOverrides, update, upsert, remove, saveSettings, user, setUser, fmt, fmtShort, products, kits, stockIndex, batchesOf,
-    branchId, branch, setBranchId, numberFor, syncCfg, saveSyncCfg, syncNow, pullAll, linkPharmacy, features, can, day,
+    branchId, branch, setBranchId, numberFor, syncCfg, saveSyncCfg, syncNow, pullAll, linkPharmacy, features, can, day, costless, costs: !costless && seesCosts(can),
   } : null), [db, viewDb, pharmacyOverrides, resetPharmacyOverrides, update, upsert, remove, saveSettings, user, setUser, fmt, fmtShort, products, kits, stockIndex, batchesOf,
-    branchId, branch, setBranchId, numberFor, syncCfg, saveSyncCfg, syncNow, pullAll, linkPharmacy, features, can, day]);
+    branchId, branch, setBranchId, numberFor, syncCfg, saveSyncCfg, syncNow, pullAll, linkPharmacy, features, can, day, costless]);
   const syncValue = useMemo(() => ({ syncStatus, pending, storageIssue }), [syncStatus, pending, storageIssue]);
 
   // the page's shape while the data opens (2026-11-18): no spinner

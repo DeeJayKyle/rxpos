@@ -1,4 +1,4 @@
-/* 1.46 calmer dashboard (This device → Look → Dashboard tiles: Colour, the default again since 1.47, or Calm). Calm: the four figure
+/* 1.46 calmer dashboard (Appearance → Look → Dashboard tiles: Colour, the default again since 1.47, or Calm). Calm: the four figure
    tiles are plain cards with their colour as a band along the top and on the icon, dark text on the theme's surface,
    and labels in full. Colour keeps the solid colour tiles (styles/pro.css). Loaded after pro.css. */
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(4)) {
@@ -40,7 +40,7 @@
 /* a ring's figure fits inside it ("500%" ran over the edge) */
 @media screen and (min-width: 901px) { .shell .stat-ring b { font-size: 13px; letter-spacing: -.05em; } } /* phones keep 14 px */
 /* 1.46 menu labels everywhere: the menu folded to icons shows a small name under each icon, as beside the till
-   (This device → Navigation → Names under the icons; on by default, data-rail-labels=off for icons only) */
+   (Appearance → Navigation → Names under the icons; on by default, data-rail-labels=off for icons only) */
 @media screen and (min-width: 901px) {
   :root:not([data-rail-labels=off]) .shell.rail .sidebar { width: 84px; min-width: 84px; padding-left: 6px; padding-right: 6px; }
   :root:not([data-rail-labels=off]) .shell.rail .sidebar nav a { flex-direction: column; gap: 3px; padding: 7px 2px; font-size: 11px; text-align: center; justify-content: center; }

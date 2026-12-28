@@ -52,14 +52,14 @@ const cashDl = await sync(ct, [], { all: true, deviceId: 'cashier-phone' });
 const got = new Set(cashDl.changes.map((c) => c.t));
 check('a cashier no longer downloads expenses, bank transactions, deliveries or the audit log', !['expenses', 'bankTx', 'purchases', 'audit'].some((t) => got.has(t)), [...got]);
 check('…but still gets what the till needs (clients)', got.has('customers'));
-check('…and the reply says which view it got', cashDl.view === 'hcfpa', cashDl.view);
+check('…and the reply says which view it got', cashDl.view === 'hcfpake', cashDl.view);
 const mgrDl = await sync(mt, [], { all: true, deviceId: 'manager-pc' });
 check('a manager still gets the books', ['expenses', 'bankTx', 'purchases'].every((t) => mgrDl.changes.some((c) => c.t === t)));
 await sync(mt, [], { deviceId: 'shared-till' });
 const shared = await sync(ct, [], { all: true, deviceId: 'shared-till' });
 check('a shared till keeps what its manager needs offline when a cashier syncs it', shared.view === 'all' || !shared.view.includes('f'), shared.view);
 check('views combine as "hidden from everyone"', widestView(['cfpa', 'c']).key === 'c' && widestView(['cfpa']).key === 'cfpa' && legacyView('hcfpa').key === 'hc');
-check('roles map to views', readView(new Set(['pos.sell'])).key === 'hcfpa' && readView('all').key === 'all');
+check('roles map to views', readView(new Set(['pos.sell'])).key === 'hcfpake' && readView('all').key === 'all');
 const hist = await call('/api/history', { token: ct, body: { t: 'expenses', from: '2000-01-01', to: '2999-01-01', deviceId: 'cashier-phone' } });
 check('older history follows the same rule', Array.isArray(hist.j.records) && hist.j.records.length === 0);
 

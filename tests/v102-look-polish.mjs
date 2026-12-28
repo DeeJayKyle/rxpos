@@ -52,7 +52,7 @@ d = await dates();
 check('Today and Yesterday in the sales list', d['R-TODAY']?.text === 'Today' && d['R-YEST']?.text === 'Yesterday', JSON.stringify(d));
 check('an older sale keeps its date', /\d/.test(d['R-OLD']?.text || '') && !/Today|Yesterday/.test(d['R-OLD']?.text), d['R-OLD']?.text);
 check('the full date and time in the tooltip', /\d{2}:\d{2}/.test(d['R-TODAY']?.title || '') && /\d/.test(d['R-TODAY']?.title), d['R-TODAY']?.title);
-await go('#/device');
+await go('#/appearance');
 check('This device has the "Today and Yesterday in lists" switch, on', await p.evaluate(() => [...document.querySelectorAll('.settings-row')].find((x) => /Today and Yesterday in lists/.test(x.innerText))?.querySelector('input').checked === true));
 
 // stock badges
