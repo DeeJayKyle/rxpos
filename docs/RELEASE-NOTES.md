@@ -1,5 +1,25 @@
 # RxPOS release notes
 
+## RxPOS 1.51.0 · the rest of the December 2026 audit
+
+**Cost prices and staff emails stay in the cloud for those who don't need them**
+- Devices used only by people who sell (cashiers, dispensers) no longer download what medicines cost, and nobody but those
+  who manage users downloads colleagues' emails. The cloud works out each sale's cost, so profit reports stay the same.
+- Such a till asks the cloud for a short-expiry offer price, so that button needs the internet there.
+- Costs already saved on a device are not shown; a device can keep the old view for up to 30 days after someone who
+  sees costs last used it. A manager approves by name, without their email.
+
+**Fewer places to look**
+- **Medicines** is one page with three views: Stock, Details and Edit prices (before: Inventory, Medicine List, Quick
+  Edit). Old links, pins and shortcuts still open; the search goes along; unsaved prices are asked about.
+- **Appearance** has every setting for how RxPOS looks: colours, style, text size, menus, dates, amounts.
+
+**Easier to read**
+- Faint words made darker, small targets larger, and the last dates in computer format shown in the pharmacy's format.
+
+**Under the hood**
+- Build tools updated: no known security warnings left. The largest code files are split up, with no change in behaviour.
+
 ## RxPOS 1.50.0 · the December 2026 audit
 
 **Patients, money and stock**

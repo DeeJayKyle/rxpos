@@ -6,11 +6,11 @@ import { showDate, friendlyWord } from '../showdate.ts';
 import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.ts';
 import { parseGs1, findByGtin } from '../gs1.ts';
 import { useLocation } from 'react-router-dom';
-import { Pencil, Trash2, ScanText, Camera, FileUp, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Sparkles, PauseCircle, Tags, Save } from 'lucide-react';
+import { Pencil, ScanText, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Sparkles, PauseCircle, Tags, Save } from 'lucide-react';
 import { DateInput, MedicinePicker, useDateFormat } from '../fields.tsx';
 import { DATE_FORMATS } from '../dateformat.ts';
 import { mainPack, packsOf, receiveInPacks } from '../packs.ts';
-import { packText, repack } from '../stockcount.ts';
+
 import { deviceSettings, setDevice } from '../device.ts';
 import { isWeb } from '../platform.ts';
 import { useStore, useSyncState, uid, today, now, put, del, move, addBatch, audit, downloadFile, toCSV, markupPrice, daysUntil, supplierPrices, MAIN_BRANCH } from '../store.tsx';
@@ -23,19 +23,22 @@ import { DateRange } from '../forms.tsx';
 import { useListControls } from '../listcontrols.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { newInternalBarcode } from '../barcode.tsx';
-import { invoicePages, readInvoice, rankProducts, learnedNames, matchSupplier, normDate, pageBlob, lastBatchOf, fillFromLast } from '../invoiceScan.ts';
-import { uploadAttachment } from '../attach.tsx';
+import { rankProducts, learnedNames, matchSupplier, normDate, lastBatchOf, fillFromLast } from '../invoiceScan.ts';
+
 import { safeFileUrl } from '../safeurl.ts';
 import { CameraButton, CameraScanner } from '../camscan.tsx';
 
 import { deliveryDraft, draftsFor, isOld, toCheck, checkText, needsCheck } from '../drafts.ts';
 import DraftsList, { useDraftCount } from './Drafts.tsx';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import InvoiceView from '../components/InvoiceView.tsx';
 import { deliveryReview, packCostSlips, guessPackSize, farFrom, costUp } from '../deliverychecks.ts';
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
+import { PurchaseEditor } from '../components/PurchaseEditor.tsx';
+import { InvoiceScanner } from '../components/InvoiceScanner.tsx';
+import { SupplierPrices } from '../components/SupplierPrices.tsx';
 
 const AiVisionScanner = extra(() => import('../components/AiVisionScanner.tsx')); // loaded when it is opened
 
@@ -49,7 +52,7 @@ const COLS = Object.keys(COL_LABEL);
 const COL_DEFS = COLS.map((id) => ({ id, label: COL_LABEL[id] }));
 /** Add Stock's column layout (the shared table, 2026-11-26): moved and resized like every list; the order this
  *  device kept before (stockCols) is carried over once */
-function useStockCols() {
+export function useStockCols() {
   const d = deviceSettings();
   if (!d.columns?.addstock && Array.isArray(d.stockCols) && d.stockCols.length) {
     const ok = d.stockCols.filter((c) => COLS.includes(c));
@@ -58,10 +61,10 @@ function useStockCols() {
   return useColumns('addstock', COL_DEFS);
 }
 const NEW_SUPPLIER = '__new_supplier__';
-const EDIT_LABEL: Record<string, any> = { medicine: 'Medicine', batch: 'Batch', expiry: 'Expiry', qty: 'Qty', cost: 'Unit cost', total: 'Line total' };
+export const EDIT_LABEL: Record<string, any> = { medicine: 'Medicine', batch: 'Batch', expiry: 'Expiry', qty: 'Qty', cost: 'Unit cost', total: 'Line total' };
 
 /** "DD/MM/YYYY ▾": how dates are typed on this device (Appearance → Dates) */
-function DateFormatChoice({ fmt }: any) {
+export function DateFormatChoice({ fmt }: any) {
   return (
     <select className="date-fmt" value={fmt} aria-label="Date format" title="How dates are typed on this device" onClick={(e) => e.stopPropagation()} onChange={(e) => setDevice({ dateFormat: e.target.value })}>
       {DATE_FORMATS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
@@ -909,301 +912,6 @@ export default function Purchases() {
           </table>
         </Modal>
       )}
-    </div>
-  );
-}
-
-/** Admin, manager or pharmacist: correct a past delivery: change any line (medicine, batch, expiry, quantity, line
- *  total), remove lines and add lines that were missed. As in Add Stock (the owner's choice, 2026-11-14), the unit cost
- *  is not typed: it is the line total ÷ quantity. A line keeps its unit cost when only the quantity changes, until a
- *  new total is typed (then the total stays and the cost follows the quantity). Every change moves stock with a "Purchase edit" movement on the right
- *  batch, so stock and history stay true; stock that was already sold can't be taken back. */
-function PurchaseEditor({ purchase, onClose }: any) {
-  // the same column order (and widths) as Add Stock on this device (the shared table, 2026-11-26)
-  const stockCols = useStockCols();
-  const editCols = stockCols.shown.filter((k) => k in EDIT_LABEL);
-  const { db, products, fmt, update, user, batchesOf } = useStore();
-  const br = purchase.branchId || MAIN_BRANCH;
-  const dateFmt = useDateFormat();
-  const [f, setF] = useState(() => ({ supplierId: purchase.supplierId || '', invoice: purchase.invoice || '', notes: purchase.notes || '', date: purchase.date, paid: purchase.paid ?? purchase.total, reason: '',
-    items: purchase.items.map((i: any, n: any) => ({ ...i, key: uid(), hue: n % 8, orig: n, total: numOrBlank((Number(i.qty) || 0) * (Number(i.cost) || 0)), by: 'unit' })) }));
-  const live = f.items.filter((i: any) => !i.removed);
-  const unitOf = (i: any) => String(products.find((x: any) => x.id === i.productId)?.unit || 'unit').toLowerCase();
-  /** the line's cost: total ÷ quantity once a total was typed (unrounded, so quantity × cost = the invoice total) */
-  const costOf = (i: any) => (i.by === 'total' && i.total !== '' && Number(i.qty) > 0 ? Number(i.total) / Number(i.qty) : Number(i.cost) || 0);
-  const totalOf = (i: any) => (i.by === 'total' && i.total !== '' ? Number(i.total) || 0 : (Number(i.qty) || 0) * (Number(i.cost) || 0));
-  const total = live.reduce((a: any, i: any) => a + totalOf(i), 0);
-  // the same rule as Add Stock's editLine: a typed total stays and the cost follows; otherwise the total follows qty × cost
-  const setItem = (key: any, patch: any) => setF((x) => ({ ...x, items: x.items.map((i: any) => {
-    if (i.key !== key) return i;
-    const n = { ...i, ...patch };
-    const qty = Number(n.qty) || 0;
-    if ('total' in patch) { n.by = 'total'; n.cost = patch.total !== '' && qty > 0 ? Number(patch.total) / qty : ''; }
-    else if ('cost' in patch) { n.by = 'unit'; n.total = patch.cost !== '' ? numOrBlank(Number(patch.cost) * qty) : ''; }
-    else if ('qty' in patch) {
-      if (n.by === 'total' && n.total !== '') n.cost = qty > 0 ? Number(n.total) / qty : '';
-      else if (n.cost !== '') n.total = numOrBlank(Number(n.cost) * qty);
-    }
-    return n;
-  }) }));
-  const addItem = () => setF((x) => ({ ...x, items: [...x.items, { key: uid(), hue: nextHue(), productId: '', name: '', batch: '', expiry: '', qty: 1, cost: '', total: '', by: 'unit' }] }));
-  // a line added (or its medicine changed) starts from that medicine's last cost, until its total is typed
-  const pickMedicine = (i: any, id: any) => { const p = products.find((x: any) => x.id === id); if (p) setItem(i.key, { productId: p.id, name: p.name, ...(i.cost === '' || i.orig == null ? { cost: p.cost || '' } : {}) }); };
-  const findBatch = (d: any, i: any) => (i.batchId && d.batches.find((b: any) => b.id === i.batchId)) || d.batches.find((b: any) => b.productId === i.productId && b.batch === String(i.batch || '').trim() && (b.expiry || '') === (i.expiry || ''));
-  // what happens to each original line: kept (maybe changed), or taken out (removed, quantity 0, or another medicine)
-  const plan = () => purchase.items.map((o: any, n: any) => {
-    const i = f.items.find((x: any) => x.orig === n);
-    const out = !i || i.removed || !(Number(i.qty) > 0) || i.productId !== o.productId;
-    return { o, i, out };
-  });
-  const save = async (e: any) => {
-    e.preventDefault();
-    const badDate = e.currentTarget.querySelector('.date-input.bad input[type=text]');
-    if (badDate) { badDate.focus(); return toast(`${badDate.getAttribute('aria-label') || 'A date'}: ${badDate.title}. Fix the box marked in red.`, 'error'); }
-    if (!f.reason.trim()) return toast('Say why the delivery is being changed', 'warn');
-    const added = f.items.filter((i: any) => !i.removed && (i.orig == null || i.productId !== purchase.items[i.orig].productId) && (i.productId || Number(i.qty) > 0));
-    for (const i of added) {
-      if (!i.productId) return toast('Choose the medicine for every added line (or remove the line)', 'warn');
-      if (!(Number(i.qty) > 0)) return toast(`${i.name}: type the quantity received`, 'warn');
-    }
-    if (!live.some((i: any) => i.productId && Number(i.qty) > 0)) return toast('A delivery needs at least one line. To cancel it completely, remove the lines one by one is not possible: return the stock to the supplier instead.', 'warn');
-    // can't take back more than is still in that batch
-    for (const { o, i, out } of plan()) {
-      const moved = !out && (i.batch !== o.batch || i.expiry !== o.expiry);
-      const less = out ? o.qty : o.qty - (Number(i.qty) || 0);
-      const b = findBatch(db, o);
-      const have = b ? (batchesOf(o.productId, br).find((x: any) => x.id === b.id)?.qty || 0) : 0;
-      const need = moved ? o.qty : less;
-      if (need > 0 && need > have) return toast(`${o.name}: only ${have} of batch ${o.batch} left (some was already sold), so it can't be ${out ? 'removed' : 'reduced by more than ' + have}.`, 'error');
-    }
-    const supplier = db.suppliers.find((x: any) => x.id === f.supplierId);
-    // stock audit (26 Nov 2026): the stock moves below are worked out from the delivery as it was opened. Saved twice (a
-    // second press) or edited on another device since, they were applied twice; now nothing is saved and it is reopened.
-    let stale = false;
-    try { await update((d: any) => {
-      const cur = d.purchases.find((x: any) => x.id === purchase.id);
-      if (!cur || (cur.updatedAt || '') !== (purchase.updatedAt || '')) { stale = true; return; }
-      const items = [];
-      const costFixes: string[] = [];
-      const mv = (productId: any, qty: any, batchId: any, note?: any) => move(d, { productId, qty, type: 'Purchase edit', ref: purchase.number, ...(note ? { note } : {}), user: user.name, batchId, branchId: br });
-      for (const { o, i, out } of plan()) {
-        const old = findBatch(d, o);
-        if (out) { if (old) mv(o.productId, -o.qty, old.id, i && !i.removed && Number(i.qty) > 0 ? 'medicine corrected' : 'line removed'); continue; }
-        const qty = Math.max(0, Math.round(Number(i.qty) || 0)), cost = costOf(i);
-        let batchId = old?.id;
-        if ((i.batch !== o.batch || i.expiry !== o.expiry) && old) {
-          mv(o.productId, -o.qty, old.id, 'batch corrected');
-          batchId = addBatch(d, { productId: o.productId, batch: i.batch, expiry: i.expiry, cost }).id;
-          if (qty) mv(o.productId, qty, batchId, 'batch corrected');
-        } else if (qty !== o.qty) {
-          if (!old) batchId = addBatch(d, { productId: o.productId, batch: i.batch, expiry: i.expiry, cost }).id;
-          mv(o.productId, qty - o.qty, batchId);
-        }
-        if (batchId && cost !== o.cost) { const b = d.batches.find((x: any) => x.id === batchId); if (b) put(d, 'batches', { ...b, cost }); }
-        // a corrected cost on the medicine's latest delivery is its cost too (as receiving sets it): before, the batch was
-        // corrected but the medicine kept the wrong cost, so sales went on showing a loss (JBM, 3 Dec 2026)
-        if (cost > 0 && Math.abs(cost - (Number(o.cost) || 0)) > 1e-9 && !d.purchases.some((x: any) => x.id !== purchase.id && String(x.date) > String(f.date) && (x.items || []).some((it: any) => it.productId === o.productId))) {
-          const p = d.products.find((x: any) => x.id === o.productId);
-          if (p && Math.abs((Number(p.cost) || 0) - cost) > 1e-9) { put(d, 'products', { ...p, cost }); costFixes.push(`${p.name}: ${fmt(p.cost || 0)} → ${fmt(cost)} a ${String(p.unit || 'unit').toLowerCase()}`); }
-        }
-        const { key, orig, removed, hue: _h, total: _t, by: _b, ...rest } = i;
-        items.push(repack({ ...rest, qty, cost, batchId }, qty)); // "received as 5 Boxes" follows the new quantity
-      }
-      // lines added on this edit (or a line whose medicine was corrected): new stock into their batch
-      for (const i of added) {
-        const qty = Math.max(0, Math.round(Number(i.qty) || 0)), cost = costOf(i);
-        const b = addBatch(d, { productId: i.productId, batch: i.batch, expiry: i.expiry, cost });
-        mv(i.productId, qty, b.id, i.orig == null ? 'line added' : 'medicine corrected');
-        const { key, orig, removed, hue: _h, total: _t, by: _b, ...rest } = i;
-        items.push({ ...rest, name: products.find((x: any) => x.id === i.productId)?.name || i.name, qty, cost, batchId: b.id });
-      }
-      const newTotal = items.reduce((a, i) => a + i.qty * i.cost, 0);
-      put(d, 'purchases', { ...purchase, supplierId: f.supplierId, supplierName: supplier?.name || purchase.supplierName, invoice: f.invoice, notes: f.notes.trim(), date: f.date, items, total: newTotal,
-        paid: Math.min(Number(f.paid) || 0, newTotal), editedBy: user.name, editedAt: now(),
-        edits: [...(purchase.edits || []), { at: now(), by: user.name, reason: f.reason.trim(), before: { total: purchase.total, lines: purchase.items.length } }] });
-      const changes = [];
-      const removedN = plan().filter((x: any) => x.out && !(x.i && !x.i.removed && Number(x.i.qty) > 0)).length, addedN = added.filter((i: any) => i.orig == null).length, swapped = added.length - addedN;
-      if (removedN) changes.push(`${removedN} line${removedN > 1 ? 's' : ''} removed`);
-      if (addedN) changes.push(`${addedN} added`);
-      if (swapped) changes.push(`${swapped} medicine${swapped > 1 ? 's' : ''} corrected`);
-      if (costFixes.length) audit(d, user, 'Cost changed', `${costFixes.join('; ')} (on editing ${purchase.number})`.slice(0, 1000), br);
-      audit(d, user, 'Purchase edited', `${purchase.number}: ${fmt(purchase.total)} → ${fmt(newTotal)}${changes.length ? ', ' + changes.join(', ') : ''} (${f.reason.trim()})`, br);
-    }); } catch (err: any) { return toast(`${purchase.number} was NOT changed: ${err.message}`, 'error'); }
-    if (stale) { onClose(); return toast(`${purchase.number} was changed since it was opened; nothing was saved. Open it again to edit it.`, 'warn'); }
-    toast(`${purchase.number} updated; stock adjusted`);
-    onClose();
-  };
-  return (
-    <Modal title={`Edit purchase ${purchase.number}`} onClose={onClose} wide>
-      <form onSubmit={save} className="stack">
-        <div className="form-grid">
-          <label className="field"><span>Supplier</span><select value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}><option value="">—</option>{[...db.suppliers].sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
-          <label className="field"><span>Invoice no.</span><input value={f.invoice} onChange={(e) => setF({ ...f, invoice: e.target.value })} /></label>
-          <label className="field"><span>Notes</span><input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
-          <label className="field"><span>Date <DateFormatChoice fmt={dateFmt} /></span><DateInput value={f.date} max={today()} onChange={(v: any) => setF((x) => ({ ...x, date: v || x.date }))} aria-label="Delivery date" /></label>
-          <label className="field"><span>Amount paid</span><input type="number" min="0" step="any" value={f.paid} onChange={(e) => setF({ ...f, paid: e.target.value })} /></label>
-        </div>
-        <div className="table-wrap invoice-sheet flat">
-        <table className="lines stock-lines edit-lines">
-          <thead><tr><th className="line-no">#</th>{editCols.map((k) => <ColTh key={k} cols={stockCols} id={k} className={`col-${k}${k === 'cost' ? ' num' : ''}`} style={{ '--col': COL_HUES[k] }}>{EDIT_LABEL[k]}</ColTh>)}<th /></tr></thead>
-          <tbody>
-            {f.items.map((i: any, n: any) => (
-              <tr key={i.key} className={'hued' + (i.removed ? ' line-removed' : i.orig == null ? ' new-line' : '')} style={lineStyle(i, n)}>
-                <td className="line-no" aria-hidden="true"><span className="line-badge">{n + 1}</span></td>
-                {editCols.map((k) => ({
-                  medicine: <td key="medicine" data-label="Medicine" className="line-med col-medicine">{i.removed ? <s>{i.name}</s> : <MedicinePicker products={products} value={i.productId} onPick={(id: any) => pickMedicine(i, id)} placeholder="Search medicine…" />}
-                  {!i.removed && i.orig != null && i.productId !== purchase.items[i.orig].productId && <small className="text-warn">was {purchase.items[i.orig].name}: its stock is taken back, this one is added</small>}
-                  {!i.removed && i.orig == null && <small className="muted">added on this edit</small>}</td>,
-                  batch: <td key="batch" data-label="Batch" className="col-batch"><input value={i.batch || ''} disabled={i.removed} onChange={(e) => setItem(i.key, { batch: e.target.value })} aria-label="Batch" /></td>,
-                  expiry: <td key="expiry" data-label="Expiry" className="col-expiry"><DateInput value={i.expiry || ''} monthYear disabled={i.removed} onChange={(v: any) => setItem(i.key, { expiry: v })} aria-label="Expiry" /></td>,
-                  qty: <td key="qty" data-label="Qty" className="col-qty"><input type="number" min="0" value={i.qty} disabled={i.removed} onChange={(e) => setItem(i.key, { qty: e.target.value })} aria-label="Quantity" />
-                  {/* stock audit: the quantity is in single units (tablets), not the boxes on the invoice */}
-                  {!i.removed && <small className="muted qty-unit">{unitOf(i)}s{packText(products.find((x: any) => x.id === i.productId), i.qty) ? ` = ${packText(products.find((x: any) => x.id === i.productId), i.qty)}` : ''}</small>}</td>,
-                  cost: <td key="cost" data-label="Unit cost" className="num col-cost">{/* worked out from the line total (total ÷ quantity): not typed, as in Add Stock */}
-                  {i.removed ? <span className="muted">removed</span> : <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{costOf(i) > 0 ? fmt(costOf(i)) : '—'}</output>}</td>,
-                  total: <td key="total" data-label="Line total" className="col-total"><input type="number" min="0" step="any" inputMode="decimal" placeholder="Total amount" className={i.by === 'total' ? 'typed' : ''} value={i.total} disabled={i.removed} onChange={(e) => setItem(i.key, { total: e.target.value })} aria-label="Line total" /></td>,
-                }[k as 'medicine']))}
-                <td className="line-x">{i.removed
-                  ? <button type="button" className="btn sm ghost nowrap" onClick={() => setItem(i.key, { removed: false })}><RotateCcw size={13} />Undo</button>
-                  : <button type="button" className="icon-btn" title="Remove this line" aria-label="Remove line" onClick={() => (i.orig == null ? setF((x) => ({ ...x, items: x.items.filter((y: any) => y.key !== i.key) })) : setItem(i.key, { removed: true }))}><Trash2 size={15} /></button>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </div>
-        <div><button type="button" className="btn sm ghost" onClick={addItem}><Plus size={14} />Add an item</button> <small className="muted">A removed line takes its stock back out; an added line puts stock in. Stock already sold can't be taken back.</small></div>
-        <label className="field"><span>Reason for the change (kept in the audit log)</span><input required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. invoice quantity was 50 not 60; 2 items were missed" /></label>
-        <div className="totals"><div className="row between"><span className="muted">Was</span><span className="num">{fmt(purchase.total)}</span></div><div className="row between grand"><span>New total</span><span className="num">{fmt(total)}</span></div></div>
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save changes</button></div>
-      </form>
-    </Modal>
-  );
-}
-
-/** Photo or PDF of a supplier invoice → read by AI → handed back for the person to check on the Add Stock panel */
-function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
-  const navigate = useNavigate();
-  // one or more invoices, each with its pages (photos or a PDF): every invoice becomes one delivery draft
-  const [invoices, setInvoices] = useState<any>([]); // [{ id, pages: [dataUrl], note, status, error }]
-  const [cur, setCur] = useState(0);
-  const [busy, setBusy] = useState('');
-  const addFiles = async (files: any, asNew = false) => {
-    files = [...(files || [])];
-    if (!files.length) return;
-    setBusy('Opening…');
-    try {
-      const pdfs = files.filter((f: any) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)), photos = files.filter((f: any) => !pdfs.includes(f));
-      const next = [...invoices];
-      // a PDF is one invoice; photos chosen together are the pages of one invoice (added to the open one, if any)
-      for (const f of pdfs) { const r: any = await invoicePages(f); next.push({ id: uid(), pages: r.pages, texts: r.texts || [], note: r.total > r.pages.length ? `Only the first ${r.pages.length} of ${r.total} pages will be read.` : '' }); }
-      if (photos.length) {
-        const pages = []; for (const f of photos) pages.push(...(await invoicePages(f)).pages);
-        if (!asNew && next[cur] && !pdfs.length) next[cur] = { ...next[cur], pages: [...next[cur].pages, ...pages] };
-        else next.push({ id: uid(), pages, note: '' });
-      }
-      setInvoices(next);
-      setCur(pdfs.length || asNew || !next[cur] ? next.length - 1 : cur);
-    } catch (e: any) { toast(e.message || 'That file could not be opened', 'error'); }
-    finally { setBusy(''); }
-  };
-  const removeInvoice = (id: any) => { setInvoices((l: any) => l.filter((x: any) => x.id !== id)); setCur(0); };
-  const removePage = (inv: any, n: any) => setInvoices((l: any) => l.map((x: any) => (x.id === inv.id ? { ...x, pages: x.pages.filter((_: any, k: any) => k !== n), texts: (x.texts || []).filter((_: any, k: any) => k !== n) } : x)).filter((x: any) => x.pages.length));
-  const pageCount = invoices.reduce((a: any, x: any) => a + x.pages.length, 0);
-  const setStatus = (id: any, patch: any) => setInvoices((l: any) => l.map((x: any) => (x.id === id ? { ...x, ...patch } : x)));
-  // Keep the pages in the pharmacy's cloud (whoever reviews the draft compares with them), then read them
-  const readOne = async (inv: any, k: any) => {
-    const label = invoices.length > 1 ? `Invoice ${k + 1} of ${invoices.length}: ` : '';
-    setBusy(label + 'reading with two AI readings…');
-    // the pages are kept in the cloud while they are read (side by side, not one after the other)
-    const saving = Promise.all(inv.pages.map(async (pg: any, n: any) => (await uploadAttachment(cfg, pageBlob(pg), `invoice-${today()}-${n + 1}.jpg`)).path));
-    const [pagePaths, r] = await Promise.all([saving, readInvoice(cfg, inv.pages, (n, of) => setBusy(`${label}reading${of > 1 ? ` page ${n} of ${of}` : ''} with two AI readings…`), inv.texts)]);
-    if (!r.items.length) throw new Error('No medicine lines could be read. Try a sharper, straighter photo in good light.');
-    return { r, pagePaths, pages: inv.pages };
-  };
-  const toDrafts = async () => {
-    if (!navigator.onLine) return toast('Reading invoices needs the internet.', 'warn');
-    const done = [];
-    for (let k = 0; k < invoices.length; k++) {
-      const inv = invoices[k];
-      if (inv.status === 'saved') continue;
-      try { done.push(await readOne(inv, k)); setStatus(inv.id, { status: 'read', error: '' }); }
-      catch (e: any) { setStatus(inv.id, { status: 'failed', error: e.message || 'Could not be read' }); }
-    }
-    setBusy('');
-    if (!done.length) return toast('No invoice could be read. See the reason under each one.', 'error');
-    try {
-      const recs = await onDrafts(done);
-      const lines = recs.reduce((a: any, x: any) => a + x.scan.unclear, 0);
-      toast(`${recs.length} invoice${recs.length > 1 ? 's' : ''} read and saved as draft${recs.length > 1 ? 's' : ''} for review${lines ? ` (${lines} line${lines > 1 ? 's' : ''} to check)` : ''}. Purchase History → Drafts.`, 'success');
-      if (invoices.length > done.length) toast(`${invoices.length - done.length} invoice(s) could not be read: scan them again.`, 'warn');
-      navigate('/purchases', { state: { tab: 'drafts' } });
-    } catch (e: any) { toast('The drafts were NOT saved: ' + e.message, 'error'); }
-  };
-  const fillNow = async () => {
-    if (!navigator.onLine) return toast('Reading an invoice needs the internet.', 'warn');
-    try { const { r, pagePaths, pages } = await readOne(invoices[0], 0); onRead(r, pages, pagePaths); }
-    catch (e: any) { toast(e.message || 'The invoice could not be read', 'error'); }
-    finally { setBusy(''); }
-  };
-  return (
-    <Modal title="Scan supplier invoices" onClose={busy ? () => {} : onClose} wide>
-      <p className="muted small">Photograph each invoice or delivery note (typed or handwritten), or choose images or PDFs. Two AI models read every page and are cross-checked: each invoice is saved as a <strong>delivery draft waiting for review</strong>, with the lines to check marked. Nothing goes into stock until someone checks it and presses <strong>Receive stock</strong>.</p>
-      <div className="row gap wrap">
-        <label className="btn ghost"><Camera size={16} />{invoices[cur] ? 'Add a page (photo)' : 'Take photo'}<input hidden type="file" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
-        <label className="btn ghost"><FileUp size={16} />Choose images or PDFs<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
-        {invoices.length > 0 && <label className="btn ghost"><Plus size={16} />Another invoice<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" capture="environment" onChange={(e) => { addFiles(e.target.files, true); e.target.value = ''; }} /></label>}
-      </div>
-      <p className="muted small">Photos taken one after another are pages of the same invoice; use <strong>Another invoice</strong> to start the next one. Flat, straight, in good light, the whole page in the picture.</p>
-      {invoices.map((inv: any, k: any) => (
-        <div key={inv.id} className={'scan-invoice' + (k === cur ? ' on' : '')} onClick={() => setCur(k)}>
-          <div className="row between gap">
-            <strong>Invoice {k + 1} · {inv.pages.length} page{inv.pages.length > 1 ? 's' : ''}</strong>
-            <span className="row gap">
-              {inv.status === 'failed' && <span className="badge danger"><AlertTriangle size={11} /> {inv.error}</span>}
-              {inv.status === 'read' && <span className="badge ok"><CheckCircle2 size={11} /> read</span>}
-              <button type="button" className="btn sm ghost" disabled={!!busy} onClick={(e) => { e.stopPropagation(); removeInvoice(inv.id); }}><X size={14} />Remove</button>
-            </span>
-          </div>
-          {inv.note && <p className="small text-warn">{inv.note}</p>}
-          <div className="scan-thumbs big">{inv.pages.map((src: any, n: any) => <span key={n} className="scan-page"><img src={src} alt={`Invoice ${k + 1} page ${n + 1}`} /><button type="button" className="icon-btn sm" title="Remove this page" disabled={!!busy} onClick={(e) => { e.stopPropagation(); removePage(inv, n); }}><X size={12} /></button></span>)}</div>
-        </div>
-      ))}
-      <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={onClose} disabled={!!busy}>Cancel</button>
-        {invoices.length === 1 && <button type="button" className="btn ghost" disabled={!pageCount || !!busy} onClick={fillNow}><ScanText size={16} />Read and fill in now</button>}
-        <button type="button" className="btn primary" disabled={!pageCount || !!busy} onClick={toDrafts}>{busy ? <><Loader2 size={16} className="spin" />{busy}</> : <><ScanText size={16} />Read {invoices.length > 1 ? `${invoices.length} invoices` : 'invoice'} into draft{invoices.length > 1 ? 's' : ''} for review</>}</button>
-      </div>
-    </Modal>
-  );
-}
-
-/** Each medicine bought from more than one supplier: what each charged last time, cheapest first */
-function SupplierPrices({ q }: any) {
-  const { db, fmt } = useStore();
-  const ref = useRef<any>(null);
-  const names = useMemo(() => new Map<any, any>(db.products.map((p: any) => [p.id, p.name])), [db.products]);
-  const rows = useMemo(() => [...supplierPrices(db.purchases)].filter(([, list]) => list.length > 1)
-    .map(([pid, list]) => ({ pid, name: names.get(pid) || '—', list, gap: list[list.length - 1].cost - list[0].cost, pct: Math.round(((list[list.length - 1].cost - list[0].cost) / list[0].cost) * 100) }))
-    .filter((r) => !q || r.name.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => b.pct - a.pct), [db.purchases, names, q]);
-  return (
-    <div className="card table-wrap" ref={ref}>
-      <div className="row between gap"><p className="muted small">Medicines you have bought from more than one supplier, with the price each charged last time. Reorder buys from the cheapest by default.</p>
-        <PdfButton target={ref} title="Supplier prices" subtitle={`${rows.length} medicines with more than one supplier`} /></div>
-      <table>
-        <thead><tr><th>Medicine</th><th>Cheapest</th><th>Others (last price)</th><th className="num">Price gap</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.pid}>
-              <td><strong>{r.name}</strong></td>
-              <td><span className="badge ok">{r.list[0].supplierName}</span> {fmt(r.list[0].cost)}<br /><small className="muted">{r.list[0].date}</small></td>
-              <td>{r.list.slice(1).map((o: any) => <div key={o.supplierId} className="small">{o.supplierName}: <strong>{fmt(o.cost)}</strong> <span className="muted">({showDate(o.date)})</span></div>)}</td>
-              <td className="num"><strong className={r.pct >= 10 ? 'text-warn' : ''}>{r.pct}%</strong><br /><small className="muted">{fmt(r.gap)} per unit</small></td>
-            </tr>
-          ))}
-          {!rows.length && <Empty colSpan={4}>Buy the same medicine from two suppliers and their prices are compared here.</Empty>}
-        </tbody>
-      </table>
     </div>
   );
 }

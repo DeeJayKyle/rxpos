@@ -1,3 +1,4 @@
+import { showDate } from '../showdate.ts';
 // The FEFO expiry traffic light (src/fefo.ts expiryLevel): green more than 6 months away, amber 3–6 months,
 // stronger amber under 3 months, red when expired (blocked from sale).
 const TEXT: Record<string, any> = { ok: 'Exp', soon: 'Exp', short: 'Exp', expired: 'Expired' };
