@@ -4,6 +4,8 @@
 // price is set. Each kit has an icon, a colour and a warning (that the cashier may have to tick before charging), so
 // it looks different from other stock at the till. Ready-made kits (HIV test, malaria RDT…) are matched to this
 // pharmacy's own medicines by name.
+import { useOlderHistory } from '../history.ts';
+import { localDate } from '../dates.ts';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Pencil, Trash2, Tag, Sparkles, AlertTriangle, Power, Wrench } from 'lucide-react';
@@ -20,7 +22,7 @@ const blankKit = () => ({ id: '', name: '', barcode: '', active: true, icon: 'te
   items: [{ key: uid(), productId: '', qty: 1 }] });
 
 export default function Kits() {
-  const { db, products, kits, fmt, update, user, branchId, can } = useStore();
+  const { db, products, kits, fmt, update, user, branchId, can, syncCfg } = useStore();
   const navigate = useNavigate();
   const edit = can('medicines.manage');
   const [editing, setEditing] = useState<any>(null);
@@ -28,10 +30,11 @@ export default function Kits() {
   const [days, setDays] = useState(30);
 
   // kit sales over the chosen days (step 5): kits sold, takings and profit from the components' costs
+  const older = useOlderHistory(db, syncCfg, localDate(new Date(Date.now() - days * 864e5)), ['sales']); // 2026-12 audit
   const sold = useMemo(() => {
     const since = new Date(Date.now() - days * 864e5).toISOString();
     const m = new Map<any, any>();
-    for (const s of db.sales) {
+    for (const s of older.db.sales) {
       if (s.status === 'refunded' || String(s.date) < since) continue;
       for (const i of s.items) {
         if (!i.kit) continue;
@@ -42,7 +45,7 @@ export default function Kits() {
       }
     }
     return m;
-  }, [db.sales, days]);
+  }, [older.db.sales, days]);
   const totals = [...sold.values()].reduce((a, x) => ({ n: a.n + x.n, takings: a.takings + x.takings, profit: a.profit + x.profit }), { n: 0, takings: 0, profit: 0 });
 
   const open = (k: any) => setEditing(k ? {

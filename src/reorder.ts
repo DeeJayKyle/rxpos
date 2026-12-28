@@ -43,12 +43,22 @@ export function applyReorderLevels(update: (arg0: (d: any) => void) => void, use
   });
 }
 
+/** Does this device hold every sale of the last `days` days? (a device with recent history only may not) */
+export const holdsDays = (db: any, days: number, nowMs = Date.now()) => !db?._window?.W || String(db._window.W) <= new Date(nowMs - days * 864e5).toISOString();
+
+/** The weekly run changes a level only when it moved enough to matter (over 1 and over 10%): sales between two devices'
+ *  runs used to nudge levels up and down and fill the audit log */
+export const worthChanging = (c: any) => { const now = Number(c.p.reorder || 0); return Math.abs(c.level - now) > Math.max(1, now * 0.1); };
+
 /** Once a week, on a device used by someone allowed to manage medicines */
 export function AutoReorder() {
   const { db, products, update, user, branchId, can, syncCfg }: any = useStore();
   useEffect(() => {
     const cfg = reorderSettings(db.settings);
     if (!cfg.on || !can('medicines.manage')) return;
+    // 2026-12 audit: a browser that keeps two months would work out levels for 90 days from part of the sales, too low,
+    // and save them for everyone. Another device (or the Reorder page, which fetches the older sales) does it instead.
+    if (!holdsDays(db, cfg.days)) return;
     // Not before this device has the pharmacy: on the web (which downloads everything on every visit) it used to stamp
     // the blank default settings as newer than the pharmacy's own, so the web showed "My Pharmacy" and the cloud refused
     // the defaults it then sent ("Needs attention").
@@ -60,11 +70,11 @@ export function AutoReorder() {
     const t = setTimeout(async () => {
       await whenQuiet();
       if (gone) return;
-      const changes = computeReorderLevels(db, products, db.settings, branchId);
+      const changes = computeReorderLevels(db, products, db.settings, branchId).filter(worthChanging);
       if (changes.length) applyReorderLevels(update, user, branchId, changes, true);
       else update((d: any) => { d.settings = { ...d.settings, autoReorderAt: now(), updatedAt: now() }; });
     }, 20000);
     return () => { gone = true; clearTimeout(t); };
-  }, [db.settings.autoReorderAt, db.settings.autoReorder, db.settings.updatedAt, !!syncCfg?.lastSync]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [db.settings.autoReorderAt, db.settings.autoReorder, db.settings.updatedAt, !!syncCfg?.lastSync, db._window?.W]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }

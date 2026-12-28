@@ -109,6 +109,16 @@ export function moveBlock(blocks: any, from: number, to: number) {
   return out;
 }
 
+/** A page as the editor needs it: a list of blocks, each with an id, a type and text (an old or damaged record may lack them) */
+export function readable(n: any) {
+  const ok = Array.isArray(n.blocks) && n.blocks.length && n.blocks.every((b: any) => b && b.id && b.type && typeof b.text === 'string');
+  if (ok) return n;
+  const kept = (Array.isArray(n.blocks) ? n.blocks : []).filter((b: any) => b && typeof b === 'object')
+    .map((b: any, i: number) => ({ ...b, id: b.id || `${n.id}-${i}`, type: b.type || 'text', text: String(b.text ?? '') }));
+  const loose = typeof n.body === 'string' ? n.body : typeof n.text === 'string' ? n.text : '';
+  return { ...n, blocks: kept.length ? kept : [{ id: `${n.id}-0`, type: 'text', text: loose }] };
+}
+
 /** The number shown before a numbered-list block (counts up through a run of numbered blocks) */
 export function numberOf(blocks: any, i: any) {
   let n = 0;

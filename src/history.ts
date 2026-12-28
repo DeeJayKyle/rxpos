@@ -8,12 +8,13 @@ import { freshCfg } from './session.ts';
 
 const base = (url: any) => { const u = String(url).replace(/\/+$/, ''); return OWN_SITES.includes(u) ? LIVE_CLOUD : u; };
 
-/** Every record of table t dated in [from, to) from the cloud (paged) */
-export async function fetchOlder(cfg: any, t: any, from: any, to: any) {
+/** Every record of table t dated in [from, to) from the cloud (paged). `has`: only records whose text holds this id
+ * (a batch, a medicine), so a recall doesn't fetch every sale; a hub that doesn't know it sends them all. */
+export async function fetchOlder(cfg: any, t: any, from: any, to: any, has = '') {
   const out = [];
   let after = 0;
   for (let n = 0; n < 200; n++) {
-    const res = await fetch(base(cfg.url) + '/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await freshCfg(cfg)).key }, body: JSON.stringify({ t, from, to, after, deviceId: cfg.deviceId }) });
+    const res = await fetch(base(cfg.url) + '/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (await freshCfg(cfg)).key }, body: JSON.stringify({ t, from, to, after, deviceId: cfg.deviceId, ...(has ? { has } : {}) }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !Array.isArray(j.records)) throw new Error(j.error || `Cloud replied ${res.status}`);
     out.push(...j.records);
@@ -23,22 +24,36 @@ export async function fetchOlder(cfg: any, t: any, from: any, to: any) {
   return out;
 }
 
+// The last few answers, kept while the app is open: going back to the dashboard doesn't fetch a year again. Only for ten
+// minutes, and only in memory (older records are never stored on the device).
+const KEEP_MS = 10 * 60000, KEEP = 4;
+const kept = new Map<string, { at: number; recs: any }>();
+const recall = (key: string) => { const k = kept.get(key); if (k && Date.now() - k.at < KEEP_MS) return k.recs; kept.delete(key); return null; };
+const remember = (key: string, recs: any) => { kept.delete(key); kept.set(key, { at: Date.now(), recs }); while (kept.size > KEEP) kept.delete(kept.keys().next().value as string); };
+
 /**
  * The page's database with the older records of `tables` added when `from` (YYYY-MM-DD) is before the window start:
- * { db, state: 'local' | 'loading' | 'cloud' | 'offline', W }. `from` empty means "from the beginning".
+ * { db, state: 'local' | 'loading' | 'cloud' | 'offline', W }. `from` empty means "from the beginning". `has`: ids the
+ * records must mention (one of them is enough); [] asks for nothing yet.
  */
-export function useOlderHistory(db: any, syncCfg: any, from: number, tables: any[]) {
+export function useOlderHistory(db: any, syncCfg: any, from: any, tables: any[], has: string[] | null = null) {
   const W = db?._window?.W || '';
-  const need = !!W && (!from || from < W) && !!syncCfg?.key;
-  const key = need ? `${from || ''}|${W}|${tables.join(',')}` : '';
+  const need = !!W && (!from || from < W) && !!syncCfg?.key && !(has && !has.length);
+  const key = need ? `${from || ''}|${W}|${tables.join(',')}|${(has || []).join(',')}|${syncCfg.tenantId || ''}|${String(syncCfg.key).slice(-12)}` : '';
   const [got, setGot] = useState<{ key: string; recs: any; error: string }>({ key: '', recs: null, error: '' });
   useEffect(() => {
     if (!key) return undefined;
     let live = true;
+    const before = recall(key);
+    if (before) { setGot({ key, recs: before, error: '' }); return undefined; }
     (async () => {
       try {
         const recs: Record<string, any> = {};
-        for (const t of tables) recs[t] = await fetchOlder(syncCfg, t, from || '0000-00-00', W);
+        await Promise.all(tables.map(async (t: any) => {
+          const lists = await Promise.all((has || ['']).map((x) => fetchOlder(syncCfg, t, from || '0000-00-00', W, x)));
+          recs[t] = lists.length === 1 ? lists[0] : [...new Map(lists.flat().map((r: any) => [String(r.id), r])).values()];
+        }));
+        remember(key, recs);
         if (live) setGot({ key, recs, error: '' });
       } catch (e: any) { if (live) setGot({ key, recs: null, error: e.message }); }
     })();

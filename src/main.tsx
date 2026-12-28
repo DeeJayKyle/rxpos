@@ -10,7 +10,7 @@ import App from './App.tsx';
 import CustomerDisplay from './components/CustomerDisplay.tsx';
 import { StoreProvider } from './store.tsx';
 import { FeedbackHost } from './feedback.tsx';
-import { idbGet, idbKeys } from './idb.ts';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './styles.css';
 import './styles/rxpos-nextgen.css';
 import './styles/themes-ref.css';
@@ -59,7 +59,7 @@ try {
 } catch { /* storage blocked: the RxPOS mark alone */ }
 import { startUpdates } from './update.ts';
 import { startDevice } from './device.ts';
-import { startCrashReports, reportError, flush } from './crash.ts';
+import { startCrashReports } from './crash.ts';
 
 // The web version is online only and keeps nothing on the computer (src/webpolicy.ts); runs before anything reads storage
 startWebPolicy();
@@ -81,45 +81,6 @@ applyStyle(savedStyle());
 applyLevel(savedLevel());
 applyGradient();
 applyBehaviour();
-
-class ErrorBoundary extends React.Component<any, any> {
-  override state: any = { error: null };
-  static getDerivedStateFromError(error: any) { return { error }; }
-  override componentDidCatch(error: any, info: any) { console.error(error, info); reportError(error, { kind: 'crash', componentStack: info?.componentStack }); document.getElementById('splash')?.remove(); /* never hide the recovery screen */ }
-  async exportData() {
-    // Last-resort rescue: download whatever is stored on this device
-    const data: Record<string, any> = {};
-    for (const k of await idbKeys().catch(() => [])) if (String(k).startsWith('t:')) data[k.slice(2)] = await idbGet(k).catch(() => null);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = 'rxpos-rescue.json';
-    a.click();
-  }
-  override render() {
-    if (!this.state.error) return this.props.children;
-    // E10: said plainly, with the three ways on: try again, the dashboard, send the report (the crash report already
-    // went when it happened; Send report sends it again with the page it happened on)
-    const again = () => this.setState({ error: null, sent: false });
-    return (
-      <div className="crash" role="alert">
-        <div className="crash-card">
-          <h1>Something went wrong on this page</h1>
-          <p>Nothing you saved is lost: your sales and stock are kept on this device. Try the page again, or go back to the dashboard.</p>
-          <div className="row gap wrap">
-            <button className="btn primary" onClick={again}>Try again</button>
-            <button className="btn ghost" onClick={() => { location.hash = '#/'; again(); }}>Go to the dashboard</button>
-            <button className="btn ghost" disabled={this.state.sent} onClick={() => { reportError(this.state.error, { kind: 'crash', page: location.hash, sentByUser: true }); flush().catch(() => {}); this.setState({ sent: true }); }}>{this.state.sent ? 'Report sent, thank you' : 'Send report'}</button>
-          </div>
-          <details className="crash-more"><summary>Details for support</summary>
-            <pre>{String(this.state.error?.message || this.state.error)}</pre>
-            <button className="btn ghost sm" onClick={() => this.exportData()}>Download my data</button>
-            <button className="btn ghost sm" onClick={() => location.reload()}>Reload RxPOS</button>
-          </details>
-        </div>
-      </div>
-    );
-  }
-}
 
 // the customer display (a second window facing the client, opened from the till): it only listens to the till
 const customerDisplay = typeof location !== 'undefined' && location.hash.startsWith('#/display');

@@ -1,4 +1,5 @@
 import { soldBy } from '../deskon.ts';
+import { useOlderHistory, olderNote } from '../history.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { totalByMethod } from '../tenders.ts';
 import { Link, useLocation } from 'react-router-dom';
@@ -101,10 +102,14 @@ export function WeeklyPopup() {
 }
 
 export default function WeeklyReport() {
-  const { db, fmt, user, branchId, products, batchesOf, can } = useStore();
+  const { db: localDb, fmt, user, branchId, products, batchesOf, can, syncCfg } = useStore();
   const [offset, setOffset] = useState(-1);
   const [branch, setBranch] = useState(user.role === 'cashier' ? branchId : 'all');
   const start = weekStart(new Date(), offset);
+  // 2026-12 audit: a week before this device's history (or the one it is compared with) comes from the cloud. Fetched from
+  // the start of that month, so going a week further back doesn't fetch again each time
+  const older = useOlderHistory(localDb, syncCfg, iso(new Date(start.getTime() - 7 * 864e5)).slice(0, 8) + '01', ['sales']);
+  const db = older.db;
   const w = useMemo(() => weeklyStats(db, start, branch), [db.sales, offset, branch]); // eslint-disable-line react-hooks/exhaustive-deps
   const weekRef = useRef<any>(null);
   return (
@@ -121,6 +126,7 @@ export default function WeeklyReport() {
             <MessageCircle size={16} /><span className="tool-label">WhatsApp</span></a>}
         </div>
       </div>
+      {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
       <div className="stats">
         <Stat label="Sales" value={fmt(w.total)} delta={pct(w.total, w.prevTotal)} sub="vs week before" tone="teal" icon={Coins} />
         <Stat label="Transactions" value={w.count.toLocaleString()} delta={pct(w.count, w.prevCount)} sub="vs week before" tone="violet" icon={Receipt} />

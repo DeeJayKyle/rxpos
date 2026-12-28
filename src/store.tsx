@@ -40,6 +40,7 @@ export const TABLES = [
   // step 26 (from the Flutter app): Payroll & HR (the cloud sends them only to roles with Payroll) and report emails
   'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
   'notes', // 2026-11-14: Notes & SOP pages (src/notes.ts)
+  'recalls', // 2026-12 audit: who was reached after a batch recall (src/pages/Controlled.tsx)
   'cashMoves', // Nov 2026 audit item 7: cash paid into or out of the till during a shift (src/cashmoves.ts)
   'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.ts)
   'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.ts)

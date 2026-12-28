@@ -1,10 +1,12 @@
 import { branchReorderOf, withBranchReorder, reorderAt, setReorderHere } from '../branchrules.ts';
+import { useOlderHistory, olderNote } from '../history.ts';
+import { stockLedger } from '../stockledger.ts';
 import MedicineInsight from '../components/MedicineInsight.tsx';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Download, Barcode as BarcodeIcon, SlidersHorizontal, Save, Undo2, Pencil, ScrollText, Boxes, Tag, Wand2, AlertTriangle } from 'lucide-react';
 import { CrudPage, Tabs, Modal, SearchBox, Empty, PdfButton, FilterChips, ExportMenu, useSort } from '../ui.tsx';
-import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, MAIN_BRANCH, putMany, now } from '../store.tsx';
+import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, putMany, now } from '../store.tsx';
 import { ask, askText, toast } from '../feedback.tsx';
 import { formatQty } from '../money.ts';
 import { TAX_CATEGORIES, taxCategory, categoryOf, categoryOptions } from '../tax.ts';
@@ -20,7 +22,7 @@ import { DataTable } from '../datatable.tsx';
 import { ProductArt } from '../idleart.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded, GroupHeadingRow } from '../medgroups.tsx';
 import { BranchStockList } from '../components/BranchStock.tsx';
-import { dateLocale, friendlyWord } from '../showdate.ts';
+import { showDate, dateLocale, friendlyWord } from '../showdate.ts';
 import { expiryByMonth } from '../morning.ts';
 import { DateInput } from '../fields.tsx';
 import NameCheck from '../components/NameCheck.tsx';
@@ -579,7 +581,7 @@ export function QuickEdit() {
 
 /** Every stock movement for a medicine at this branch with running balance, plus counts/adjustments per batch. */
 export function StockCard() {
-  const { db, products, update, user, batchesOf, branchId, branch, can, fmt } = useStore();
+  const { db, products, update, user, batchesOf, branchId, branch, can, fmt, syncCfg } = useStore();
   const location = useLocation();
   const stocked = useMemo(() => products.filter((x: any) => x.stock > 0 || x.totalStock > 0), [products]);
   const [id, setId] = useState(location.state?.productId || stocked[0]?.id || '');
@@ -588,11 +590,12 @@ export function StockCard() {
   const p = products.find((x: any) => x.id === id);
   const batches = id ? batchesOf(id) : [];
   const batchName = useMemo(() => Object.fromEntries(db.batches.filter((b: any) => b.productId === id).map((b: any) => [b.id, b.batch])), [db.batches, id]);
-  const lines = useMemo(() => {
-    let bal = 0;
-    return db.movements.filter((m: any) => m.productId === id && (m.branchId || MAIN_BRANCH) === branchId)
-      .sort((a: any, b: any) => a.date.localeCompare(b.date)).map((m: any) => ({ ...m, bal: (bal += m.qty) }));
-  }, [db.movements, id, branchId]);
+  // 2026-12 audit, fault 2: starts from the balance brought forward; earlier lines are fetched on request
+  const [whole, setWhole] = useState(false);
+  const W = db?._window?.W || '';
+  const older = useOlderHistory(db, syncCfg, whole ? '' : W, ['movements'], id ? [id] : []);
+  const allLines = whole && older.state === 'cloud';
+  const lines = useMemo(() => stockLedger(older.db, { productId: id, branchId, whole: allLines }), [older.db, id, branchId, allLines]);
 
   const ql = q.toLowerCase();
   // Only medicines in stock (plus the one opened from elsewhere), not the whole built-in catalog; every one of them
@@ -669,6 +672,7 @@ export function StockCard() {
           ))}
         </div>
       )}
+      {p && W && <p className="muted small" role="status">{whole ? olderNote(older) : <>Lines from {showDate(W)}, starting from the balance brought forward. <button type="button" className="link-btn" onClick={() => setWhole(true)}>Show every line</button></>}</p>}
       {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
       <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
         empty="No stock movements at this branch" columns={[

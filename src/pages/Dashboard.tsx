@@ -1,4 +1,5 @@
 import { pharmacyLogo } from '../logo.tsx';
+import { useOlderHistory, olderNote } from '../history.ts';
 import { AlertCentre, StaffBoard, WhoIsIn, MomoMatch } from '../components/ProDashCards.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useContextMenu } from '../listcontrols.tsx';
@@ -6,7 +7,7 @@ import { usePageMenu } from '../pagemenu.ts';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardList, Clock, Banknote, Wallet, CalendarClock, PackageX, Pill, Coins, Users, ShoppingCart, ReceiptText, Share2, Megaphone, TrendingUp, ShieldAlert, PauseCircle, SearchCheck, SlidersHorizontal, ArrowUp, ArrowDown, ArrowRight, Sparkles, X, GripVertical, EyeOff, Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import { draftsFor, seesAllDrafts, isOld, ageText } from '../drafts.ts';
-import { useStore, today, dayOf, isLowStock, expiryCounts, stockValue, MAIN_BRANCH, put, audit, now } from '../store.tsx';
+import { localDate, useStore, today, dayOf, isLowStock, expiryCounts, stockValue, MAIN_BRANCH, put, audit, now } from '../store.tsx';
 import { Stat, Empty, Modal } from '../ui.tsx';
 import { DailyTrend, MonthLines } from '../charts.tsx';
 import { ProductArt } from '../idleart.tsx';
@@ -17,7 +18,7 @@ import { WeatherCard } from './Storage.tsx';
 import BentoDashboard, { saleStatus } from '../components/BentoDashboard.tsx';
 import { BusyHours, SetupChecklist, WhatsNewCard } from '../components/DashExtras.tsx';
 import { deviceSettings, setDevice, onDevice } from '../device.ts';
-import { PERIODS, PERIOD_WORDS, VS_WORDS, periodFigures, topMedicines, stockHealth } from '../dashboard.ts';
+import { periodRange, PERIODS, PERIOD_WORDS, VS_WORDS, periodFigures, topMedicines, stockHealth } from '../dashboard.ts';
 import { shortText } from '../kits.ts';
 import { outOfStock, tempsMissing, yesterdayOpen } from '../morning.ts';
 import { dateLocale } from '../showdate.ts';
@@ -125,8 +126,11 @@ function PlainHome() {
   );
 }
 
+/** The first day of the month `n` months ago */
+const monthsBack = (n: number) => { const d = new Date(); return localDate(new Date(d.getFullYear(), d.getMonth() - n, 1)); };
+
 function FullDashboard() {
-  const { db, products, kits, fmt, fmtShort, user, branchId, branch, features, batchesOf, day, can } = useStore();
+  const { db, products, kits, fmt, fmtShort, user, branchId, branch, features, batchesOf, day, can, syncCfg } = useStore();
   // recommendation 6 (1.10.0): kits that can be made 3 times or fewer, with the medicine that holds them back
   const lowKits = kits.filter((k: any) => k.active !== false && k.canMake != null && k.canMake <= 3);
   const [topBy, setTopBy] = useState('amount');
@@ -142,8 +146,18 @@ function FullDashboard() {
   const money = can('dashboard.sales');
   const period = money ? layout.period : 'today';
 
+  // 2026-12 audit, fault 4: a period (or the monthly chart or table) that starts before this device's history used to
+  // count only what the device holds. The older part now comes from the cloud, and the page says so while it is missing.
+  const need = useMemo(() => {
+    if (!money) return '';
+    const from = [period === 'today' ? '' : periodRange(period).prevFrom, layout.shown.has('monthly') ? `${today().slice(0, 4)}-01-01` : '',
+      layout.shown.has('chart') && chart === 'monthly' ? monthsBack(period === '12m' || period === 'ytd' ? 11 : 5) : ''].filter(Boolean).sort()[0];
+    return from || '';
+  }, [money, period, chart, layout, day]); // eslint-disable-line react-hooks/exhaustive-deps
+  const older = useOlderHistory(db, syncCfg, need || db?._window?.W || '', ['sales', 'expenses', 'purchases']);
+  const long = older.db;
   const m = useMemo(() => {
-    const valid = db.sales.filter((s: any) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === branchId);
+    const valid = long.sales.filter((s: any) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === branchId);
     // One pass to bucket sales and expenses by day and month
     const byDay: Record<string, any> = {}, byMonth: Record<string, any> = {};
     for (const s of valid) {
@@ -154,19 +168,19 @@ function FullDashboard() {
       byDay[d].gp += gp;
       (byMonth[mo] ??= { n: 0, total: 0, exp: 0, gp: 0, purch: 0 }); if (!s.returnOf) byMonth[mo].n++; byMonth[mo].total += s.total; byMonth[mo].gp += gp;
     }
-    for (const e of db.expenses) {
+    for (const e of long.expenses) {
       const d = dayOf(e.date), mo = d.slice(0, 7);
       (byDay[d] ??= { n: 0, total: 0, exp: 0, gp: 0 }); byDay[d].exp += e.amount;
       (byMonth[mo] ??= { n: 0, total: 0, exp: 0, gp: 0, purch: 0 }); byMonth[mo].exp += e.amount;
     }
-    for (const p of db.purchases) {
+    for (const p of long.purchases) {
       if ((p.branchId || MAIN_BRANCH) !== branchId) continue;
       const mo = dayOf(p.date).slice(0, 7);
       (byMonth[mo] ??= { n: 0, total: 0, exp: 0, gp: 0, purch: 0 }); byMonth[mo].purch += p.total || 0;
     }
     return { byDay, byMonth, valid };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- day: today's figures start again at midnight
-  }, [db.sales, db.expenses, db.purchases, branchId, day]);
+  }, [long.sales, long.expenses, long.purchases, branchId, day]);
   const fig = useMemo(() => periodFigures(m.byDay, period), [m.byDay, period, day]); // eslint-disable-line react-hooks/exhaustive-deps
   // the top medicines of the period (today's are few: this month's then)
   const topRange = period === 'today' ? { from: today().slice(0, 8) + '01', to: today(), words: 'this month' } : { from: fig.range.from, to: fig.range.to, words: PERIOD_WORDS[period] };
@@ -363,6 +377,7 @@ function FullDashboard() {
         {!behaviour.home && <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Edit widgets</button>}
       </div>
 
+      {(older.state === 'loading' || older.state === 'offline') && <p className={'notice small' + (older.state === 'offline' ? ' warn-notice' : '')} role="status" data-testid="dash-older">{olderNote(older)}. Figures for longer periods are not complete yet.</p>}
       <WhatsNewCard db={db} />
       <SetupChecklist db={db} products={products} can={can} />
 

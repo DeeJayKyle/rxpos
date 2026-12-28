@@ -849,9 +849,11 @@ async function olderHistory(env: any, body: any, who: any) {
   const v = await viewOf(env)(who, body?.deviceId);
   if (v.hidden.has(t)) return json({ records: [], more: false, after: 0 }); // 2026-11 audit: per-role tables
   const after = Number(body?.after) || 0, PAGE_H = 5000;
+  const has = typeof body?.has === 'string' && body.has.length <= 80 ? body.has : ''; // only records that mention this id (a recalled batch, one medicine)
   const { results } = await env.DB.prepare(`SELECT rec, seq FROM records WHERE tenant = ?1 AND t = ?2 AND deleted = 0 AND seq > ?3
-    AND COALESCE(json_extract(rec, '$.date'), json_extract(rec, '$.at'), '') >= ?4 AND COALESCE(json_extract(rec, '$.date'), json_extract(rec, '$.at'), '') < ?5 ORDER BY seq LIMIT ${PAGE_H + 1}`)
-    .bind(who.tenant, t, after, from, to).all();
+    AND COALESCE(json_extract(rec, '$.date'), json_extract(rec, '$.at'), '') >= ?4 AND COALESCE(json_extract(rec, '$.date'), json_extract(rec, '$.at'), '') < ?5
+    AND (?6 = '' OR instr(rec, ?6) > 0) ORDER BY seq LIMIT ${PAGE_H + 1}`)
+    .bind(who.tenant, t, after, from, to, has).all();
   const more = (results || []).length > PAGE_H;
   const rows = more ? results.slice(0, PAGE_H) : results || [];
   const mine = rows.filter((r: any) => !dmHidden(t, r.rec, who.viaKey ? '' : who.uid)); // 2026-11-17 audit: direct chats

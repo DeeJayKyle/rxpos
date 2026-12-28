@@ -1,4 +1,6 @@
 import { Phone, MessageCircle } from 'lucide-react';
+import { useMemo } from 'react';
+import { useOlderTotals } from '../components/OlderTotals.tsx';
 import { CrudPage } from '../ui.tsx';
 import { HELP } from '../forms.tsx';
 import { whatsappLink } from '../cloud.ts';
@@ -9,10 +11,13 @@ const initials = (n = '') => n.split(/\s+/).filter(Boolean).map((w) => w[0]).sli
 
 export function Customers() {
   const { db, fmt } = useStore();
-  const spent = (id: any) => db.sales.filter((s: any) => s.customerId === id && s.status !== 'refunded').reduce((a: any, s: any) => a + s.total, 0);
+  const older = useOlderTotals(['sales'], 'Total bought counts sales');
+  // one pass over the sales, not one per client and heading click
+  const totals = useMemo(() => { const m = new Map<any, number>(); for (const s of older.db.sales) if (s.status !== 'refunded') m.set(s.customerId, (m.get(s.customerId) || 0) + (Number(s.total) || 0)); return m; }, [older.db.sales]);
+  const spent = (id: any) => totals.get(id) || 0;
   return (
     <CrudPage
-      title="Customers" table="customers" canDelete={false} sideDetails
+      title="Customers" subtitle={older.note} table="customers" canDelete={false} sideDetails
       // 1.16.0 (the owner's clean-up): the till's Walk-in Customer is not a client, so it is not in the list
       filter={(c: any) => c.id !== 'walk-in'}
       emptyText="No clients yet. Add a client to keep their phone, allergies and what they owe; the till finds them by name or phone."
@@ -48,10 +53,12 @@ export function Customers() {
 
 export function Suppliers() {
   const { db, fmt } = useStore();
-  const purchased = (id: any) => db.purchases.filter((p: any) => p.supplierId === id).reduce((a: any, p: any) => a + p.total, 0);
+  const older = useOlderTotals(['purchases'], 'Total purchased counts deliveries');
+  const totals = useMemo(() => { const m = new Map<any, number>(); for (const p of older.db.purchases) m.set(p.supplierId, (m.get(p.supplierId) || 0) + (Number(p.total) || 0)); return m; }, [older.db.purchases]);
+  const purchased = (id: any) => totals.get(id) || 0;
   return (
     <CrudPage
-      title="Suppliers" table="suppliers" canDelete={false}
+      title="Suppliers" subtitle={older.note} table="suppliers" canDelete={false}
       fields={[
         { key: 'name', label: 'Company name', required: true },
         { key: 'contact', label: 'Contact person' },

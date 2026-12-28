@@ -1,4 +1,5 @@
 import { deskSince, withDesk } from '../cashierdesk.ts';
+import { LARGE_CASH } from '../entrychecks.ts';
 import { extra } from '../extra.tsx';
 import { CLEARANCE_DEFAULT } from '../clearance.ts';
 import { LOSS_LIMIT, LOSS_DAY_LIMIT, DELIVERY_GAP_DAYS } from '../stockcontrol.ts';
@@ -204,6 +205,10 @@ export default function Settings() {
             <label className="field check"><input type="checkbox" checked={!!s.blindCashUp} onChange={(e) => setS({ ...s, blindCashUp: e.target.checked })} /><span>Blind cash-up: staff count the cash before they see what the drawer should hold<Help text={HELP.blind} /></span></label>
             <label className="field"><span>Refunds above this need a manager (0 = never)<Help text={HELP.refundApprove} /></span>
               <input type="number" min="0" step="1000" value={s.refundApproveAbove ?? 100000} onChange={(e) => setS({ ...s, refundApproveAbove: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            {/* 2026-12 audit (src/entrychecks.ts) */}
+            <label className="field"><span>Ask before a cash sale of this much or more (0 = never)</span>
+              <input type="number" min="0" step="100000" value={s.cashConfirmAbove ?? LARGE_CASH} onChange={(e) => setS({ ...s, cashConfirmAbove: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <label className="field check"><input type="checkbox" checked={!!s.cashRequired} onChange={(e) => setS({ ...s, cashRequired: e.target.checked })} /><span>Cash sales: the amount the customer gave must be typed</span></label>
             {/* stock review (27 Nov 2026, src/stockcontrol.ts) */}
             <h4 className="full">Stock controls</h4>
             <label className="field"><span>One stock change losing more than this needs a manager, and the owner is told (0 = never)</span>

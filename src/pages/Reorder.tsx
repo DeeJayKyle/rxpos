@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
+import { useOlderHistory, olderNote } from '../history.ts';
+import { localDate } from '../dates.ts';
+import { deadStock } from '../deadstock.ts';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ShoppingBag, PackageX, ClipboardList, MessageCircle, Printer, PackageCheck, Download, Wand2 } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { lostDemand, unstockedAsks } from '../missed.ts';
-import { useStore, daysSince, uid, now, put, del, audit, downloadFile, toCSV, normalizePhone, supplierPrices, MAIN_BRANCH } from '../store.tsx';
+import { useStore, uid, now, put, del, audit, downloadFile, toCSV, normalizePhone, supplierPrices, MAIN_BRANCH } from '../store.tsx';
 import { Tabs, Empty, Modal, Stat, StatusPill } from '../ui.tsx';
 import { toast, ask } from '../feedback.tsx';
 import { whatsappLink } from '../cloud.ts';
@@ -19,7 +22,7 @@ const packCount = (q: any, pk: any) => { const n = Math.ceil(q / pk.size), w = p
 
 /** Smart reorder suggestions, dead stock and purchase orders. */
 export default function Reorder() {
-  const { db, products, fmt, update, user, branchId, branch, can, numberFor } = useStore();
+  const { db, products, fmt, update, user, branchId, branch, can, numberFor, syncCfg } = useStore();
   const navigate = useNavigate();
   const s = db.settings;
   const location = useLocation();
@@ -37,11 +40,14 @@ export default function Reorder() {
   const [roundPacks, setRoundPacks] = useState(false); // round order quantities up to whole packs
   const [plan, setPlan] = useState<any>(null); // the orders about to be created, shown before anything is saved
 
+  // 2026-12 audit, fault 4: 60 and 90 days, and dead stock, go back further than some devices keep
+  const older = useOlderHistory(db, syncCfg, localDate(new Date(Date.now() - (tab === 'dead' ? Math.max(window_, deadDays) : window_) * 864e5)), ['sales']);
+  const salesList = older.db.sales;
   // Sales velocity per product at this branch, and last sale date
   const velocity = useMemo(() => {
     const since = Date.now() - window_ * 864e5;
     const sold = new Map<any, any>(), lastSale = new Map<any, any>();
-    for (const sale of db.sales) {
+    for (const sale of salesList) {
       if (sale.status === 'refunded' || (sale.branchId || MAIN_BRANCH) !== branchId) continue;
       const t = new Date(sale.date).getTime();
       for (const [id, qty] of sale.items.flatMap(unitsUsed)) { // a kit counts the medicines it used (src/kits.ts)
@@ -50,7 +56,7 @@ export default function Reorder() {
       }
     }
     return { sold, lastSale };
-  }, [db.sales, branchId, window_]);
+  }, [salesList, branchId, window_]);
   // "asked for, we had none" notes from the till (src/missed.ts): lost demand counts with the sales
   const askedSince = new Date(Date.now() - window_ * 864e5).toISOString();
   const asked = useMemo(() => lostDemand(db.missedSales, { since: askedSince, branchId }), [db.missedSales, branchId, window_]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,11 +87,10 @@ export default function Reorder() {
   }).filter((r: any) => r.qty > 0 && (r.p.stock > 0 || r.perDay > 0) && (r.daysLeft <= Number(lead) + Number(cover) || r.p.stock <= (r.p.reorder || 0)))
     .sort((a: any, b: any) => a.daysLeft - b.daysLeft), [products, velocity, asked, window_, lead, cover, lastBuy, prices, from, chosenSup]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dead = useMemo(() => products.filter((p: any) => p.stock > 0).map((p: any) => {
-    const last = velocity.lastSale.get(p.id);
-    return { p, last, idle: last ? daysSince(last) : Infinity, value: p.stock * (p.cost || 0) };
-  }).filter((r: any) => r.idle >= deadDays).sort((a: any, b: any) => b.value - a.value), [products, velocity, deadDays]);
+  // idle since its last sale or, when later, its last delivery: a medicine that came yesterday is not dead stock
+  const dead = useMemo(() => deadStock(products, velocity.lastSale, { batches: db.batches, movements: db.movements, branchId, days: deadDays }), [products, velocity, db.batches, db.movements, branchId, deadDays]);
 
+  const noSale = db._window?.W ? 'No recent sale' : 'Never'; // this device doesn't hold every sale ever made
   /** The quantity to order: the suggestion, or what was typed (null when what was typed is not a whole number ≥ 1) */
   const qtyOf = (r: any) => {
     const q = qtyEdit[r.p.id] !== undefined ? validQty(qtyEdit[r.p.id]) : r.qty;
@@ -145,6 +150,7 @@ export default function Reorder() {
         <Stat label="Open purchase orders" value={orders.filter((o: any) => o.status !== 'Received').length} icon={ClipboardList} tone="violet" />
       </div>
       <Tabs tabs={[['reorder', 'Reorder suggestions'], ['dead', 'Dead stock'], ['orders', 'Purchase orders']]} value={tab} onChange={setTab} />
+      {tab !== 'orders' && olderNote(older) && <p className={older.state === 'offline' ? 'notice warn-notice small' : 'muted small'} role="status">{olderNote(older)}{older.state === 'offline' ? '. Until then these figures are too low' : ''}</p>}
 
       {tab === 'reorder' && (
         <>
@@ -154,7 +160,7 @@ export default function Reorder() {
             <label className="field"><span>Order enough for (days)</span><input type="number" min="1" value={cover} onChange={(e) => setCover(e.target.value)} /></label>
             <div className="grow" />
             <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
-            {can('medicines.manage') && <button className="btn ghost" onClick={() => setLevels(computeReorderLevels(db, products, db.settings, branchId))}><Wand2 size={16} />Set reorder levels from sales</button>}
+            {can('medicines.manage') && <button className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><Wand2 size={16} />Set reorder levels from sales</button>}
             <button className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
           </div>
           {levels && (() => { const c = reorderSettings(db.settings); return (
@@ -256,7 +262,9 @@ export default function Reorder() {
           <div className="card table-wrap">
             <DataTable id="dead-stock" wrapClass="dt-inner" rows={dead} rowKey={(r: any) => r.p.id} csv="dead-stock" empty="No dead stock. Everything is moving." columns={[
               { id: 'name', label: 'Medicine', sortBy: (r: any) => r.p.name, render: (r: any) => <strong>{r.p.name}</strong> },
-              { id: 'last', label: 'Last sold', sortBy: (r: any) => r.last || '', csv: (r: any) => r.last || 'Never', render: (r: any) => (r.last ? `${showDate(r.last)} (${r.idle} days)` : 'Never') },
+              { id: 'last', label: 'Last sold', sortBy: (r: any) => r.last || '', csv: (r: any) => r.last || noSale, render: (r: any) => (r.last ? showDate(r.last) : noSale) },
+              { id: 'arrived', label: 'Last delivery', sortBy: (r: any) => r.arrived || '', render: (r: any) => (r.arrived ? showDate(r.arrived) : '—') },
+              { id: 'idle', label: 'Days idle', num: true, sortBy: (r: any) => r.idle, csv: (r: any) => (isFinite(r.idle) ? r.idle : ''), render: (r: any) => (isFinite(r.idle) ? r.idle : '—') },
               { id: 'stock', label: 'In stock', num: true, sortBy: (r: any) => r.p.stock, render: (r: any) => r.p.stock },
               { id: 'expiry', label: 'Next expiry', sortBy: (r: any) => r.p.expiry || '', render: (r: any) => r.p.expiry || '—' },
               { id: 'value', label: 'Value (cost)', num: true, sortBy: (r: any) => r.value, render: (r: any) => fmt(r.value) },

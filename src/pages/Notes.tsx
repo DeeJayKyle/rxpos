@@ -8,7 +8,7 @@ import { NotebookPen, GripVertical, Star, FilePlus, LayoutTemplate, Copy, Trash2
 import { useStore, put, del, audit, now } from '../store.tsx';
 import { deviceSettings, setDevice } from '../device.ts';
 import { toast, ask } from '../feedback.tsx';
-import { BLOCKS, BLOCK_NAME, COVERS, TEMPLATES, block, slashMatches, shortcut, newPage, childrenOf, branchIds, pathTo, pageText, progress, moveBlock, numberOf } from '../notes.ts';
+import { readable, BLOCKS, BLOCK_NAME, COVERS, TEMPLATES, block, slashMatches, shortcut, newPage, childrenOf, branchIds, pathTo, pageText, progress, moveBlock, numberOf } from '../notes.ts';
 
 const ICONS = ['📄', '📋', '✅', '💊', '❄️', '🌅', '🔁', '🗓️', '⚠️', '📦', '💰', '🧾', '🩺', '🧪', '📞', '⭐', '📌', '🧹'];
 const LAST = 'rxpos-notes-last';
@@ -17,7 +17,7 @@ const SAVE_MS = 500;
 export default function Notes() {
   const { db, update, user, branchId } = useStore();
   const location = useLocation();
-  const notes = db.notes; // every synced table exists (store.jsx TABLES)
+  const notes = useMemo(() => db.notes.map(readable), [db.notes]); // 2026-12 audit: a page stored without its blocks still opens
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(() => location.state?.id || (() => { try { return localStorage.getItem(LAST); } catch { return null; } })());
   const [open, setOpen] = useState<any>({}); // tree branches folded open

@@ -1,4 +1,5 @@
 import { slowNet } from './slownet.ts';
+import { ErrorBoundary, QuietParts } from './components/ErrorBoundary.tsx';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
@@ -979,13 +980,13 @@ function Shell() {
               <HubTabs groups={groups} here={here} />
               {!here.startsWith('/pos') && <PlanNotice />}
               <LayoutSync />
-              <Suspense fallback={<PageSkeleton />}>
+              <ErrorBoundary page={here}><Suspense fallback={<PageSkeleton />}>
                 <Routes>
                   {groups.flatMap((g) => g.items).map(([to, , , , , el]) => <Route key={to} path={to} element={el} />)}
                   <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
                 <PageShown key={here} to={here} />
-              </Suspense>
+              </Suspense></ErrorBoundary>
             </main>
           );
           return behaviour.tiling ? <div className="work-tiles">{content}<TilePane groups={groups} here={here} tile={behaviour.tile} /></div> : content;
@@ -1014,25 +1015,27 @@ function Shell() {
         { label: 'Change keyboard shortcuts', words: 'keys remap keyboard settings', Icon: Keyboard, go: () => navigate('/device', { state: { tab: 'keyboard' } }) },
       ]} />
       {help && <KeysHelp onClose={() => setHelp(false)} pages={pages} />}
-      <Spotlight />
-      <RefreshHost refresh={syncNow} />
-      <HourlyReminder />
-      <AlertWatcher />
-      <MessageWatcher />
-      {deskHere && <Suspense fallback={null}><DeskWatcher onCount={setDeskCount} /></Suspense>}
-      <WeatherLogger />
-      <PopupHost />
-      <CallManager />
-      <WeeklyPopup />
-      <AutoReorder />
-      <EfrisQueue />
-      <FirstDownload />
-      <HistoryLoading />
-      <UpdateHost />
-      <WebOffline />
-      <IdleCountdown />
-      <DayNotes />
-      <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
+      <QuietParts>
+        <Spotlight />
+        <RefreshHost refresh={syncNow} />
+        <HourlyReminder />
+        <AlertWatcher />
+        <MessageWatcher />
+        {deskHere && <Suspense fallback={null}><DeskWatcher onCount={setDeskCount} /></Suspense>}
+        <WeatherLogger />
+        <PopupHost />
+        <CallManager />
+        <WeeklyPopup />
+        <AutoReorder />
+        <EfrisQueue />
+        <FirstDownload />
+        <HistoryLoading />
+        <UpdateHost />
+        <WebOffline />
+        <IdleCountdown />
+        <DayNotes />
+        <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
+      </QuietParts>
       {twoStepOpen && <Suspense fallback={null}><TwoStepModal onClose={() => setTwoStepOpen(false)} /></Suspense>}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}
     </div>
@@ -1058,11 +1061,11 @@ function TilePane({ groups, here, tile }: any) {
         <button type="button" className="icon-btn" aria-label="Close the tile" title="Close the tile" onClick={() => saveBehaviour({ tiling: false })}><X size={16} /></button>
       </div>
       <div className="tile-body content">
-        <Suspense fallback={<PageSkeleton />}>
+        <ErrorBoundary page={to}><Suspense fallback={<PageSkeleton />}>
           <Routes location={{ pathname: to, search: '', hash: '', state: null, key: 'tile' }}>
             <Route path={to} element={el} />
           </Routes>
-        </Suspense>
+        </Suspense></ErrorBoundary>
       </div>
     </aside>
   );

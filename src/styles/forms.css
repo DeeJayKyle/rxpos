@@ -128,3 +128,6 @@
 .branch-pop { position: absolute; left: 0; bottom: calc(100% + 6px); min-width: 220px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .35); display: grid; gap: 6px; }
 .product-wrap { position: relative; }
 .med-thumb.initial::before { content: attr(data-initial); }
+
+/* 2026-12 audit: a typed minus sign is explained, not silently dropped */
+.money-input .minus-note { position: absolute; top: calc(100% + 2px); right: 0; z-index: 2; padding: 3px 8px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); color: var(--warn-text, var(--text)); font-size: 13px; white-space: nowrap; }

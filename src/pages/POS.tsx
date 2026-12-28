@@ -1,4 +1,6 @@
 import { extra } from '../extra.tsx';
+import QtyInput from '../components/QtyInput.tsx';
+import { largeCash } from '../entrychecks.ts';
 import { useWorkerSearch } from '../usesearch.ts';
 import { rankIds } from '../searchindex.ts';
 import { retailAt, hoursOf, openNow } from '../branchrules.ts';
@@ -799,6 +801,9 @@ export default function POS({ mode = 'retail' }) {
   };
   const checkout = async (toDesk?: any) => {
     if (!cart.length) return;
+    // 2026-12 audit: a quantity box left empty is asked about, never guessed
+    const blank = document.querySelector<any>('.pos-cart .qty input[data-empty]');
+    if (blank) { blank.focus(); return toast('Type the quantity first', 'warn'); }
     const send = toDesk === true || mustSend; // the sale goes to the cashier: no money is taken here
     if (desk) {
       const gone = !mayPay ? 'Your role does not accept payments.' : tokenGone(desk);
@@ -827,6 +832,12 @@ export default function POS({ mode = 'retail' }) {
     if (!send && insured && customerId === 'walk-in') return toast('Choose the insured client for this sale', 'warn');
     if (!send && insured && !memberNo.trim()) return toast(`Enter the client's ${insured.insurer.name} member number`, 'warn');
     if (!send && ptype === 'cash' && tendered !== '' && change < 0) return toast(`Amount tendered is less than ${split ? 'the client pays' : 'the total'}`, 'error');
+    // 2026-12 audit: no cash amount typed. The pharmacy may require it, and a large sale is asked about once (a slip in a
+    // quantity shows here). Cancel has the focus: an Enter from a scanner must not confirm it.
+    if (!send && ptype === 'cash' && tendered === '' && due > 0) {
+      if (db.settings.cashRequired) { document.querySelector<any>('.tender-row input')?.focus(); return toast('Type the cash the customer gave', 'warn'); }
+      if (largeCash(due, db.settings) && !(await ask({ title: `Take ${fmt(due)} in cash?`, message: `This is a large cash sale: ${cart.length} line${cart.length === 1 ? '' : 's'}, ${cart.reduce((a: number, l: any) => a + l.qty / stepOf(l), 0).toLocaleString()} items. Check the quantities before you charge.`, confirmText: 'Cash received', focusCancel: true }))) return;
+    }
     if (!desk) { // a token's discount, prescriptions and warnings were checked by its dispenser
     // step 20: the role's discount ceiling (a proforma's discount was set by whoever made the quotation)
     const maxDisc = maxDiscountOf(db, user.role);
@@ -1466,7 +1477,7 @@ export default function POS({ mode = 'retail' }) {
               <div className="qty">
                 <button className="qty-step" onClick={() => (l.qty > stepOf(l) ? setCount(l, l.qty / stepOf(l) - 1) : removeLines([l.id]))} aria-label="Less">−</button>
                 {/* 1.42 (review item 4): a number keypad on phones, and no mouse wheel changing it by accident on a PC */}
-                <input type="text" inputMode="numeric" pattern="[0-9]*" value={l.qty / stepOf(l)} onChange={(e) => setCount(l, e.target.value.replace(/\D/g, ''))} aria-label="Quantity" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); focusSearch(); } }} />
+                <QtyInput value={l.qty / stepOf(l)} max={Math.floor(l.max / stepOf(l))} onCount={(n) => setCount(l, n)} onEnter={focusSearch} />
                 <button className="qty-step" onClick={() => setCount(l, l.qty / stepOf(l) + 1)} aria-label="More">+</button>
               </div>
               <span className="num line-total">{fmt(l.price * l.qty)}</span>
