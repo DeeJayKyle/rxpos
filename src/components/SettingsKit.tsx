@@ -32,14 +32,14 @@ export const SETTINGS_INDEX = [
   ['Online sync', 'Cloud status', '/settings', 'online'], ['Mobile Money & SMS', 'Payments and messages', '/settings', 'online'],
   ['Backup', 'Download a copy of the pharmacy', '/settings', 'backup'], ['Daily stock sheet', 'Google Sheets', '/settings', 'backup'], ['App version', 'Updates', '/settings', 'backup'],
   ['Restore default settings', 'Danger zone', '/settings', 'danger'],
-  ['Screen', 'Phone or desktop view, text size', '/device', 'Screen'], ['Text and button size', 'Zoom, text size (Ctrl + and Ctrl −)', '/device', 'Screen'], ['Rotation', 'Upright or sideways', '/device', 'Screen'],
-  ['Navigation', 'Sidebar or top bar', '/device', 'Navigation'], ['Dates', 'Date format', '/device', 'Dates'], ['Top bar', 'Search in the middle or on the left', '/device', 'Navigation'], ['Speed', 'Slow connection, how fast pages open', '/device', 'Speed'], ['Names under the icons', 'Folded menu labels', '/device', 'Navigation'], ['Dashboard tiles', 'Colour or calm figure cards', '/device', 'Look'], ['Today and Yesterday in lists', 'Friendly dates, relative days', '/device', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
+  ['Screen', 'Phone or desktop view, text size', '/appearance', 'Screen'], ['Text and button size', 'Zoom, text size (Ctrl + and Ctrl −)', '/appearance', 'Screen'], ['Rotation', 'Upright or sideways', '/appearance', 'Screen'],
+  ['Navigation', 'Sidebar or top bar', '/appearance', 'Navigation'], ['Dates', 'Date format', '/appearance', 'Dates'], ['Top bar', 'Search in the middle or on the left', '/appearance', 'Navigation'], ['Speed', 'Slow connection, how fast pages open', '/device', 'Speed'], ['Names under the icons', 'Folded menu labels', '/appearance', 'Navigation'], ['Dashboard tiles', 'Colour or calm figure cards', '/appearance', 'Look'], ['Today and Yesterday in lists', 'Friendly dates, relative days', '/appearance', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
   ['When RxPOS is in the background', 'Desktop notifications, badges', '/device', 'When RxPOS is in the background'], ['Sync & storage', 'What is saved on this device', '/device', 'Sync & storage'],
   ['Keyboard', 'Shortcuts', '/device', 'Keyboard'], ['AI System Doctor', 'Check this device', '/device', 'AI System Doctor'],
   // 16 Dec 2026: what the list was missing, and the words people search with (theme, dark, contrast, printer…)
-  ['Look', 'Style and colours: RxPos Pro or Clinic; theme, dark mode, high contrast (the palette button)', '/device', 'Look'],
-  ['Amounts', 'Full or short amounts on the dashboard', '/device', 'Amounts'], ['Receipt printer', 'Which printer, test print, cash drawer', '/device', 'Receipt printer'],
-  ['Compact', 'Shorter table rows, a tighter till', '/device', 'Quick switches'], ['Full screen', 'Till full-screen mode on a Windows till (F11)', '/device', 'Quick switches'], ['Sounds', 'Alert and message sounds on or off', '/device', 'Quick switches'],
+  ['Look', 'Style and colours: RxPos Pro or Clinic; theme, dark mode, high contrast (the palette button)', '/appearance', 'Look'],
+  ['Amounts', 'Full or short amounts on the dashboard', '/appearance', 'Amounts'], ['Receipt printer', 'Which printer, test print, cash drawer', '/device', 'Receipt printer'],
+  ['Compact', 'Shorter table rows, a tighter till', '/appearance', 'Look'], ['High contrast', 'Black on white, easiest to read', '/appearance', 'Look'], ['Phone bottom bar', 'The four pages at the bottom on a phone', '/appearance', 'Screen'], ['Full screen', 'Till full-screen mode on a Windows till (F11)', '/device', 'Quick switches'], ['Sounds', 'Alert and message sounds on or off', '/device', 'Quick switches'],
   ['Counts on the app icon', 'Badges for alerts and messages', '/device', 'Quick switches'], ['Repair updates', 'A till stuck on an old version: back to the installed one', '/device', 'App version'],
   ['Pharmacy logo', 'On receipts and the sign-in page', '/settings', 'general'], ['Side menu', 'Which pages the menu shows', '/settings', 'menu'],
   ['URA EFRIS fiscal receipts', 'Tax receipts, TIN, device number', '/settings', 'receipts'], ['Idle sign-out', 'Sign out after minutes without use, lock', '/settings', 'alerts'],
@@ -77,14 +77,14 @@ export function SettingsSearch({ can = () => true }: { can?: (perm: string) => a
     const words = w.split(/\s+/);
     return SETTINGS_INDEX.filter(([l, d, path]) => (path !== '/settings' || can('settings.manage')) && words.every((x) => (l + ' ' + d).toLowerCase().includes(x))).slice(0, 8);
   }, [q, can]);
-  const go = ([label, , path, sec]: any) => { setQ(''); navigate(path, { state: { tab: path === '/settings' ? sec : undefined, find: sec === 'danger' ? 'Danger zone' : label, section: path === '/device' ? sec : undefined } }); };
+  const go = ([label, , path, sec]: any) => { setQ(''); navigate(path, { state: { tab: path === '/settings' ? sec : undefined, find: sec === 'danger' ? 'Danger zone' : label, section: path !== '/settings' ? sec : undefined } }); };
   return (
     <div className="settings-search">
       <Search size={16} aria-hidden="true" />
       <input type="search" placeholder="Search settings" aria-label="Search settings" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) go(hits[0]); if (e.key === 'Escape') setQ(''); }} />
       {q && (
         <ul className="settings-hits" role="listbox">
-          {hits.map((h) => <li key={h[0] + h[2]} role="option" aria-selected="false"><button type="button" onClick={() => go(h)}><strong>{h[0]}</strong><small>{h[1]} · {h[2] === '/device' ? 'This device' : 'Settings'}</small></button></li>)}
+          {hits.map((h) => <li key={h[0] + h[2]} role="option" aria-selected="false"><button type="button" onClick={() => go(h)}><strong>{h[0]}</strong><small>{h[1]} · {h[2] === '/device' ? 'This device' : h[2] === '/appearance' ? 'Appearance' : 'Settings'}</small></button></li>)}
           {!hits.length && <li className="muted small p-3">No setting matches “{q}”</li>}
         </ul>
       )}
@@ -167,3 +167,12 @@ function DangerSheet({ a, onClose }: any) {
     </div>
   );
 }
+
+/** One choice of a few, as a row of buttons: options are [value, text, icon] */
+export const Choice = ({ value, onChange, options, label }: any) => (
+  <div className="seg" role="radiogroup" aria-label={label}>
+    {options.map(([v, text, Icon]: any) => (
+      <button key={v} type="button" role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>{Icon && <Icon size={15} />}{text}</button>
+    ))}
+  </div>
+);

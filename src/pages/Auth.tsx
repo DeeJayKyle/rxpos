@@ -3,8 +3,8 @@ import { staffColours } from '../prolook.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Zap, WifiOff, MonitorSmartphone, ShieldCheck, Mail, Lock, MessageSquareText, MessageCircle, ArrowLeft, ArrowRight, Crown, Building2, LogIn } from 'lucide-react';
 import { useStore, verifyPassword, normalizePhone } from '../store.tsx';
-import { rememberOffline, verifyOffline, hasPin, verifyPin } from '../offline.ts';
-import { rememberStaff, recentStaff } from '../offline.ts';
+import { rememberOffline, verifyOffline, hasOffline, hasPin, verifyPin } from '../offline.ts';
+import { rememberStaff, recentStaff, rememberLogin, findLogin, loginOf } from '../offline.ts';
 import { Logo, BrandLogo, pharmacyLogo } from '../logo.tsx';
 import { toast, ask } from '../feedback.tsx';
 import { cloudLogin, cloudUrl, forgotPassword, resetPassword, whatsappLink, pharmacyInfo, googleClient, resetWithGoogle, DEFAULT_CLOUD } from '../cloud.ts';
@@ -73,6 +73,8 @@ export default function Auth() {
     pharmacyInfo(url, slug).then((p) => setPharmacy({ name: p.name, slug: p.slug, logo: p.logo && p.logo.startsWith('/') ? String(url).replace(/\/+$/, '') + p.logo : p.logo })).catch((e) => setPharmacy({ error: e.message }));
   }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // people who could sign in offline here before staff emails stopped being sent to every till
+  useEffect(() => { for (const u of db.users) if (u.email && hasOffline(syncCfg.tenant, u.id)) rememberLogin(syncCfg.tenant, u.email, u.id); }, [db.users, syncCfg.tenant]);
   const isUsername = form.email.trim().length > 0 && !form.email.includes('@');
   const signIn = (e: any) => { e.preventDefault(); run(async () => {
     const email = form.email.trim().toLowerCase();
@@ -80,7 +82,7 @@ export default function Auth() {
     // from the email and password (one pharmacy: straight in; several: "Which pharmacy?"). Usernames are per pharmacy,
     // so a username without a code means this device's pharmacy.
     const code = (form.code.trim() || (!email.includes('@') ? syncCfg.slug || '' : '')).toLowerCase();
-    const local = db.users.find((x: any) => !x.disabled && (x.email === email || (x.username || '').toLowerCase() === email));
+    const local = findLogin(db.users, syncCfg.tenant, email);
     const sameStore = !code || [syncCfg.tenant, syncCfg.slug].includes(code);
     setChoices(null);
     try { localStorage.setItem(LAST_EMAIL, email); } catch {}
@@ -140,6 +142,7 @@ export default function Auth() {
     setTwoStep(null);
     if (isWeb && r.slug && slug !== r.slug) history.replaceState(null, '', '/' + r.slug + location.hash);
     rememberStaff(r.tenant, r.user.id);
+    rememberLogin(r.tenant, email, r.user.id);
     setUser(r.user, { remember });
   };
   const choose = (c: any) => run(async () => {
@@ -158,7 +161,7 @@ export default function Auth() {
   const pinUser = (() => {
     const e = form.email.trim().toLowerCase();
     if (!e) return null;
-    const u = db.users.find((x: any) => !x.disabled && (x.email === e || (x.username || '').toLowerCase() === e));
+    const u = findLogin(db.users, syncCfg.tenant, e);
     return isNative && u && hasPin(syncCfg.tenant, u.id) ? u : null;
   })();
   const signInPin = (e: any) => { e.preventDefault(); run(async () => {
@@ -276,7 +279,7 @@ export default function Auth() {
               {recent.length > 0 && !picked && (
                 <div className="recent-staff" role="group" aria-label="Recent staff on this device">
                   {recent.map((u: any) => (
-                    <button key={u.id} type="button" className="staff-avatar" onClick={() => { setPicked(u); setForm((f) => ({ ...f, email: u.email || u.username || '' })); setError(''); if (isNative && hasPin(syncCfg.tenant, u.id)) setPinMode(true); else setTimeout(() => document.querySelector<any>('.auth-card input[type=password]')?.focus(), 0); }}>
+                    <button key={u.id} type="button" className="staff-avatar" onClick={() => { setPicked(u); setForm((f) => ({ ...f, email: u.email || u.username || loginOf(syncCfg.tenant, u.id) })); setError(''); if (isNative && hasPin(syncCfg.tenant, u.id)) setPinMode(true); else setTimeout(() => document.querySelector<any>('.auth-card input[type=password]')?.focus(), 0); }}>
                       <span className="avatar" aria-hidden="true" style={staffColours(u.name)}>{u.photo ? <img src={u.photo} alt="" /> : initialsOf(u.name)}</span><small>{u.name.split(' ')[0]}</small>
                     </button>
                   ))}

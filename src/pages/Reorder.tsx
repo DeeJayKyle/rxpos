@@ -233,7 +233,7 @@ export default function Reorder() {
                         <div className="price-chips" role="radiogroup" aria-label={`Supplier for ${r.p.name}`}>
                           {r.options.map((o: any, n: any) => (
                             <button key={o.supplierId} type="button" role="radio" aria-checked={r.buy?.supplierId === o.supplierId} className={'price-chip' + (r.buy?.supplierId === o.supplierId ? ' on' : '') + (n === 0 ? ' cheapest' : '')}
-                              title={`Last bought ${String(o.date || '').slice(0, 10)}`} onClick={() => setChosenSup({ ...chosenSup, [r.p.id]: o.supplierId })}>
+                              title={`Last bought ${showDate(o.date)}`} onClick={() => setChosenSup({ ...chosenSup, [r.p.id]: o.supplierId })}>
                               <span>{o.supplierName}</span><b className="num">{fmt(o.cost)}</b>{n === 0 && <small>Cheapest</small>}
                             </button>
                           ))}

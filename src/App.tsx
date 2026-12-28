@@ -3,13 +3,7 @@ import { ErrorBoundary, QuietParts } from './components/ErrorBoundary.tsx';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { MessageCircle, Banknote,
-  LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical,
-  Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins,
-  ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Sun, Moon, Menu, LogOut, ChevronDown,
-  BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X,
-  Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, SlidersHorizontal, Gift,
-} from 'lucide-react';
+import { MessageCircle, Banknote, LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical, Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins, ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Menu, LogOut, ChevronDown, BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X, Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, Gift } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.ts';
 import { endRenewal } from './session.ts';
 import { useTabOrder } from './tablekit.tsx';
@@ -35,8 +29,8 @@ import { keepsData } from './webpolicy.ts';
 import { liveUp, onLive } from './live.ts';
 import RefreshHost from './refresh.tsx';
 import { startUpdates, onUpdate, applyUpdate, justUpdated, LABEL, VERSION } from './update.ts';
-import { applyTheme, saveTheme, savedTheme, allowedThemes, THEME_GROUPS, currentThemeId, setBrandColor, savedMode, saveMode, systemDark, paletteFor, startupTheme, savedAccent, saveAccent, twinFor, themeById } from './themes.ts';
-import { applyStyle, savedStyle, saveStyle } from './surface.ts';
+import { allowedThemes, paletteFor, twinFor, themeById } from './themes.ts';
+
 import { startShift, openShiftOf, shiftQuestions } from './shiftstart.ts';
 import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu.ts';
 import { useContextMenu } from './listcontrols.tsx';
@@ -123,6 +117,7 @@ const P = {
   Returns: page(() => import('./pages/Returns.tsx')),
   Controlled: page(() => import('./pages/Controlled.tsx')),
   Device: page(() => import('./pages/Device.tsx')),
+  Appearance: page(() => import('./pages/Appearance.tsx')),
   Help: page(() => import('./pages/Help.tsx')),
 };
 
@@ -145,7 +140,7 @@ const NAV = [
     ['/quiz', 'Drug Quiz', GraduationCap, null, null, <P.Quiz />, null, 'drugInfo'],
   ] as any[] },
   { group: 'Stock', items: [
-    ['/inventory', 'Inventory', Boxes, 'F7', 'low', <P.StockLevels />, 'inventory.view'],
+    ['/inventory', 'Medicines', Boxes, 'F7', 'low', <P.StockLevels />, 'inventory.view'],
     ['/medicines', 'Medicine List', Pill, null, null, <P.MedicineList />, 'inventory.view'],
     ['/quick-edit', 'Quick Edit', PencilRuler, null, null, <P.QuickEdit />, ['medicines.manage', 'prices.edit', 'costs.edit']],
     ['/stock-card', 'Stock Card', ScrollText, null, null, <P.StockCard />, 'inventory.view'],
@@ -197,17 +192,19 @@ const NAV = [
     ['/settings', 'Settings', SettingsIcon, null, null, <P.Settings />, 'settings.manage'],
     ['/users', 'Users & Roles', UserCog, null, null, <P.Users />, 'users.manage'],
     ['/device', 'This Device & Updates', MonitorSmartphone, null, 'update', <P.Device />],
+    ['/appearance', 'Appearance', Palette, null, null, <P.Appearance />],
     ['/help', 'Get help', LifeBuoy, null, null, <P.Help />],
   ] as any[] },
 ];
 
 MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.items.map(([to, label, , , , , perm, feat]: any) => [to, label, perm, feat]) })));
 
-import { HUBS } from './hubs.ts';
+import { HUBS, VIEW_OF } from './hubs.ts';
+import { useTheme, useSurface, ThemePicker } from './components/ThemePicker.tsx';
 export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
 /** The pages only the account menu lists for someone who can't change the pharmacy's settings (Ctrl+K still finds them) */
-const ACCOUNT_ONLY = ['/device'];
+const ACCOUNT_ONLY = ['/device', '/appearance'];
 
 /** 1.46 speed report: a page has drawn (it sits in the same Suspense as the page, so it waits for the page's code) */
 function PageShown({ to }: { to: string }) { useEffect(() => pageShown(to), [to]); return null; }
@@ -251,8 +248,9 @@ function NotForYou({ path }: any) {
 function HubTabs({ groups, here }: any) {
   const hub = hubOf(here);
   const all = groups.flatMap((g: any) => g.items);
-  const tabs = hub ? hub[2].map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean) : [];
-  const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]: any) => to), here);
+  const tabs = hub ? hub[2].map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean).filter(([to]: any) => !VIEW_OF[to] || !all.some(([t]: any) => t === VIEW_OF[to])) : [];
+  const under = tabs.some(([to]: any) => to === here) ? here : VIEW_OF[here] || here;
+  const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]: any) => to), under);
   // phones: the strip scrolls sideways; the open page's tab is brought into view (2026-12 audit)
   const strip = useRef<any>(null);
   useEffect(() => {
@@ -265,113 +263,9 @@ function HubTabs({ groups, here }: any) {
   const byTo = Object.fromEntries(tabs.map((t: any) => [t[0], t]));
   return (
     <nav className="hub-tabs" ref={strip} aria-label={`${hub[0]} pages`}>
-      {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
+      {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive || to === under ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
       {order.menu}
     </nav>
-  );
-}
-
-/** The device's colour theme (any theme the owner allows for this pharmacy) and whether it follows the system */
-function useTheme(brandColor: any) {
-  const [theme, setTheme] = useState(startupTheme);
-  // the Brand colour theme in the pharmacy's colour (Settings → Receipts & stock), repainted when it changes
-  useEffect(() => { setBrandColor(brandColor); if (themeById(theme).id.startsWith('brand')) applyTheme(theme); }, [brandColor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [mode, setMode] = useState(savedMode);
-  const [accent, setAccent] = useState(savedAccent);
-  useEffect(() => { applyTheme(theme, accent); saveTheme(theme); saveAccent(accent); }, [theme, accent]);
-  useEffect(() => saveMode(mode), [mode]);
-  // This device → Quick switches → High contrast (16 Dec 2026): on, it remembers the theme to go back to
-  useEffect(() => {
-    const on = (e: any) => { setMode(''); setTheme(e.detail); };
-    addEventListener('rxpos-set-theme', on); return () => removeEventListener('rxpos-set-theme', on);
-  }, []);
-  // This device → Look → Accent
-  useEffect(() => { const on = (e: any) => setAccent(e.detail || ''); window.addEventListener('rxpos:accent', on); return () => window.removeEventListener('rxpos:accent', on); }, []);
-  return [theme, setTheme, mode, setMode, accent, setAccent];
-}
-
-/** The device's surface style (glass, clay, skeuomorphism, neumorphism, or flat) */
-function useSurface() {
-  const [style, setStyle] = useState(() => savedStyle());
-  useEffect(() => { applyStyle(style); saveStyle(style); }, [style]);
-  return [style, setStyle];
-}
-
-/** The theme menu (1.22.0, the owner's clean-up): Light / Dark / System and the four themes. The colour level, gradient
- *  and surface style moved to This device → Look (src/components/LookExtras.tsx). */
-// 1.42: with every look allowed, the owner's default look is what a device starts on until someone picks one there
-let ownerDefaultDue = !savedTheme();
-function ThemePicker({ theme, setTheme, mode, setMode }: any) {
-  const { db } = useStore();
-  const branding = db.license?.[0]?.branding;
-  const list = allowedThemes(branding);
-  const [open, setOpen] = useState(false);
-  const ref = useRef<any>();
-  const current = themeById(theme);
-  // Keep within what the owner allows for this pharmacy
-  useEffect(() => {
-    const d = currentThemeId(branding?.defaultTheme || '');
-    if (ownerDefaultDue && d && list.some((t) => t.id === d)) { ownerDefaultDue = false; if (theme !== d) setTheme(d); }
-  }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (list.length && !list.some((t) => t.id === theme)) { const d = currentThemeId(branding?.defaultTheme || ''); setTheme(d && list.some((t) => t.id === d) ? d : list[0].id); } }, [branding]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Follow system: light or dark with the operating system, live when it changes
-  useEffect(() => {
-    if (mode !== 'system') return;
-    const follow = () => setTheme((cur: any) => { const b = systemDark() ? 'dark' : 'light', tw = twinFor(cur, b); return tw && list.some((t) => t.id === tw) ? tw : paletteFor(b, list, branding?.defaultTheme); });
-    follow();
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener?.('change', follow);
-    return () => mq.removeEventListener?.('change', follow);
-  }, [mode, branding]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pickBase = (base: any) => {
-    setMode('');
-    if (current?.base === base) return;
-    const tw = twinFor(theme, base); // Dark keeps this theme's colours (its dark twin), Light goes back
-    setTheme(tw && list.some((t) => t.id === tw) ? tw : paletteFor(base, list, branding?.defaultTheme));
-  };
-  // the list shows each theme once; its dark twin is reached with Dark
-  const shownList = list.filter((t) => !t.twinOf);
-  const isOn = (t: any) => t.id === theme || t.id + '-dark' === theme;
-  const pick = (t: any) => current?.base === 'dark' && twinFor(t.id, 'dark') ? twinFor(t.id, 'dark') : t.id;
-  const MODES: any[] = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', MonitorSmartphone]];
-  const activeMode = mode === 'system' ? 'system' : current?.base;
-  // a theme is previewed while the pointer is on it; closing the menu puts the chosen one back
-  useEffect(() => { if (!open) applyTheme(theme); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: any) => !ref.current?.contains(e.target) && setOpen(false);
-    window.addEventListener('pointerdown', off);
-    return () => window.removeEventListener('pointerdown', off);
-  }, [open]);
-  return (
-    <div className="bell" ref={ref}>
-      <button className="icon-btn" title="Theme" aria-label="Theme" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Palette size={19} /></button>
-      {open && (
-        <div className="bell-menu theme-menu" onMouseLeave={() => applyTheme(theme)}>
-          <div className="bell-head">Appearance</div>
-          <div className="mode-toggle" role="radiogroup" aria-label="Appearance">
-            {MODES.map(([id, label, Icon]) => (
-              <button key={id} role="radio" aria-checked={activeMode === id} className={'mode-opt' + (activeMode === id ? ' on' : '')}
-                onClick={() => (id === 'system' ? setMode('system') : pickBase(id))}><Icon size={14} />{label}</button>
-            ))}
-          </div>
-          {THEME_GROUPS.map((g): any[] => [g, shownList.filter((t) => t.group === g)]).filter(([, ts]) => ts.length).map(([g, ts]) => (
-          <div key={g} className="theme-group" role="group" aria-label={g}>
-            <div className="bell-sub">{g}</div>
-            {ts.map((t: any) => (
-              <button key={t.id} className={'theme-item' + (isOn(t) ? ' on' : '')} onClick={() => { setMode(''); setTheme(pick(t)); setOpen(false); }}
-                onMouseEnter={() => applyTheme(pick(t))} onFocus={() => applyTheme(pick(t))}>
-                <span className="swatch" style={{ background: t.trio ? `linear-gradient(135deg, ${t.trio[0]} 0 40%, ${t.trio[1]} 40% 72%, ${t.trio[2]} 72%)` : `linear-gradient(135deg, ${t.c.sidebar} 0 30%, ${t.c.surface} 30% 55%, ${t.c.primary} 55% 78%, ${t.c.primary2} 78%)`, borderColor: t.c.borderStrong }} />{/* 1.47: the theme's three colours */}
-                <span className="grow">{t.name}<small className="muted"> · {t.inspired}</small></span>
-                {t.base === 'dark' ? <Moon size={13} /> : <Sun size={13} />}
-              </button>
-            ))}
-          </div>
-          ))}
-          <NavLink className="style-item" to="/device" state={{ tab: 'look' }} onClick={() => setOpen(false)}><SlidersHorizontal size={14} /><span className="grow">Look and size<small className="muted"> · This device</small></span></NavLink>
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -570,7 +464,7 @@ function Shell() {
   const navigate = useNavigate();
   const location = useLocation();
   const [theme, setTheme, themeMode, setThemeMode] = useTheme(db.settings.brandColor);
-  useSurface(); // the surface style saved on this device, painted at start (chosen in This device → Look)
+  useSurface(); // the surface style saved on this device, painted at start (chosen in Appearance → Look)
   const [drawer, setDrawer] = useState(false);
   // compact navigation rail (icons only) for more working width, e.g. at the POS; remembered on this device
   const [rail, setRail] = useState(() => {
@@ -669,7 +563,7 @@ function Shell() {
   // the keyboard map (src/keymap.ts): pages, Ctrl+K, ?, back / forward, pin; the keys can be changed per device
   const [help, setHelp] = useState(false);
   const [nav, setNav] = useState(() => ({ pins: deviceSettings().navPins || [], recent: deviceSettings().navRecent || [] }));
-  // the navigation style chosen in This device → Navigation: the sidebar (default) or the top pill navbar (wide screens)
+  // the navigation style chosen in Appearance → Navigation: the sidebar (default) or the top pill navbar (wide screens)
   const [navStyle, setNavStyle] = useState(() => deviceSettings().navStyle || 'sidebar');
   // 1.46: the side menu's width, dragged at its right edge (double-click: standard), remembered on this device
   const [sideW, setSideW] = useState<number | null>(() => Number(deviceSettings().sideW) || null);

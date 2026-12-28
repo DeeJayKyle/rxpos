@@ -24,7 +24,7 @@ export const showDateTime = (v: string | number | Date | null) => {
 
 /**
  * Friendly dates in lists (1.46): "Today", "Yesterday" and "Tomorrow" instead of the date, with the full date in the
- * tooltip (This device → Look → Today and Yesterday in lists; on by default). Printouts, PDFs and downloads keep the
+ * tooltip (Appearance → Look → Today and Yesterday in lists; on by default). Printouts, PDFs and downloads keep the
  * full date. An automated browser (the tests) sees full dates unless the device setting says otherwise.
  */
 export const friendlyOn = () => {

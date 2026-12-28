@@ -80,7 +80,7 @@ export async function snapshotChunk(env: any, body: any, who: any, { json, epoch
     if (view.hidden ? view.hidden.has(r.t) : (view.hideHr && view.payroll.has(r.t)) || (view.hideChecks && r.t === 'anomalies')) continue; // 2026-11 audit: per-role tables
     if (W && !keepsRow(r, W)) continue;
     if (dmHidden(r.t, r.rec, uid)) continue;
-    items.push(itemJson(r));
+    items.push(itemJson(r, view.key, uid));
   }
   const text = `{"changes":[${items.join(',')}],"from":${from},"to":${to},"phase":${JSON.stringify(phase)}}`;
   const gz = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());

@@ -1,4 +1,4 @@
-// Inputs shared by the stock screens: a date box in the pharmacy's chosen format (This device → Dates) and a medicine
+// Inputs shared by the stock screens: a date box in the pharmacy's chosen format (Appearance → Dates) and a medicine
 // picker you can type into (in-stock medicines first).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

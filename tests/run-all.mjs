@@ -46,6 +46,7 @@ const SUITES = [
   ['packs (unit)', 'unit-packs.mjs', []],
   ['pharmacy rules moved out of the screens: prices, alerts, invoice lines (unit)', 'unit-pharmacyrules.mjs', []],
   ['hover tips on every control (unit)', 'unit-hovertips.mjs', []],
+  ['cost prices and staff emails kept off cashiers\' devices (unit)', 'unit-costs.mjs', []],
   ['cost check: why each cost price changed (unit)', 'unit-cost-check.mjs', []],
   ['stock audit: counts, packs, receiving, returns (unit)', 'unit-stock-audit.mjs', []],
   ['stock controls: reasons, approval, loss alerts, shrinkage, reminders (unit)', 'unit-stock-control.mjs', []],

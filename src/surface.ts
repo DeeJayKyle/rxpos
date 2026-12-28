@@ -7,7 +7,7 @@ export const STYLES = [
   // (Flat, Glass, Clay, Skeuomorphism, Neumorphism, the Linux and Apple styles) are retired, as they were faint or slow
   // on cheap phones. A saved choice of one of them opens as Clinic.
   // 15 Dec 2026 (the owner's choice): RxPos Pro, the look and feel of RxPos Pro on top of Clinic (styles/pro.css).
-  // The style a new device starts on; Clinic stays one click away (This device → Look).
+  // The style a new device starts on; Clinic stays one click away (Appearance → Look).
   { id: 'pro', name: 'RxPos Pro', hint: 'Quiet menu with a teal pill, frosted pop-ups, soft lift, smooth motion', group: '' },
   { id: 'clinic', name: 'Clinic', hint: 'Dark flat menu, white top bar, plain white cards, big teal page titles', group: '' },
 ];

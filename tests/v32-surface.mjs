@@ -14,7 +14,7 @@ const setVal = (p, sel, val) => p.evaluate((sel, val) => { const i = document.qu
 const clickSignIn = (p) => p.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim()))?.click());
 const surfaceAttr = (p) => p.evaluate(() => document.documentElement.getAttribute('data-surface'));
 // 1.22.0: the styles are in This device → Look (the theme menu has only the four themes)
-const openMenu = async (p) => { await p.evaluate(() => { location.hash = '#/device'; }); await wait(700); };
+const openMenu = async (p) => { await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(700); };
 
 // 1.17.0: the Linux and Apple styles too (the last one picked is the one checked after the reload)
 const STYLES = [['Glassmorphism', 'glass'], ['Claymorphism', 'clay'], ['Skeuomorphism', 'skeuomorphism'], ['GNOME', 'gnome'], ['KDE Plasma', 'kde'], ['elementary OS', 'elementary'], ['Ubuntu', 'ubuntu'], ['iOS', 'ios'], ['Liquid Glass', 'liquid'], ['Neumorphism', 'neumorphism']];

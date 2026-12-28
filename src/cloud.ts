@@ -60,7 +60,8 @@ async function send(cfg: { url: any; key: string; }, path: any, { method, body, 
 }
 
 /** Sign in to the cloud with a staff account → { token, user } */
-export const cloudLogin = (url: any, email: any, password: any, tenant: any, otp?: any) => call({ url: cleanUrl(url) }, '/api/login', { method: 'POST', body: { email, password, tenant: tenant || undefined, otp: otp || undefined, session: SESSION_VERSION } });
+export const cloudLogin = (url: any, email: any, password: any, tenant: any, otp?: any, uid?: any) => call({ url: cleanUrl(url) }, '/api/login', { method: 'POST', body: { email, uid: email ? undefined : uid, password, tenant: tenant || undefined, otp: otp || undefined, session: SESSION_VERSION } });
+export const offerPrice = (cfg: any, body: { id: string; price: number }) => call(cfg, '/api/offer-price', { method: 'POST', body, timeout: 8000 });
 export const forgotPassword = (url: any, body: any) => call({ url: cleanUrl(url) }, '/api/password/forgot', { method: 'POST', body });
 export const resetPassword = (url: any, body: any) => call({ url: cleanUrl(url) }, '/api/password/reset', { method: 'POST', body });
 export const googleClient = (url: any) => call({ url: cleanUrl(url) }, '/api/google-client', { timeout: 10000 });

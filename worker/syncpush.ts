@@ -15,6 +15,7 @@ import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/field
 import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.ts';
 import { localDay, catalogCost } from './dailystock.ts';
 import { dmHidden, prefsRefused } from './policy.ts';
+import { costKeys, fillCosts, keepBasket } from './costs.ts';
 import { PAGE, json, deviceView, GUARDED, HISTORY_SQL, INSERT_ONLY, MAX_PAGE, MAX_PUSH, MAX_REC_BYTES, MAX_TENANT_RECORDS, SERVER_ONLY, USER_SECRETS, adminChangeRefused, catalogProduct, closeLive, endSessions, existingRec, itemJson, keepOf, keepsRow, ownProfileEdit, permsOf, recordCount, windowOf } from './index.ts';
 
 export async function sync(env: any, body: any, who: any, ctx: any) {
@@ -89,11 +90,16 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const needClosed = !who.viaKey && changes.some((c) => c && LOCKED_TABLES.has(c.t));
   const lockedKeys = needClosed ? keysOf((c) => LOCKED_TABLES.has(c.t) && c.t !== 'movements') : new Set<string>();
   const allKeys = [...new Set<string>([...currentKeys, ...storedKeys, ...lockedKeys])];
-  const [opRows, recRows, closeRows] = await Promise.all([
+  const forCosts = who.viaKey ? [] : costKeys(changes); // 2026-12 audit: a till that isn't told costs (worker/costs.ts)
+  const [opRows, recRows, closeRows, costRows] = await Promise.all([
     ops.length ? db.prepare('SELECT op FROM sync_ops WHERE tenant = ?1 AND op IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(ops)).all() : null,
     allKeys.length ? db.prepare('SELECT k, rec, at FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(allKeys)).all() : null,
     needClosed ? db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'dayCloses' AND deleted = 0").bind(tenant).all() : null,
+    forCosts.length ? db.prepare('SELECT k, rec FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(forCosts)).all() : null,
   ]);
+  const costRecs = new Map<string, any>();
+  for (const r of costRows?.results || []) { try { costRecs.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: no cost known */ } }
+  const costless = forCosts.length > 0 && readView((permSet ??= await permsOf(env, tenant, who.role))).key.includes('k');
   for (const r of opRows?.results || []) seen.add(r.op);
   if (closeRows) {
     const set = closedSet((closeRows.results || []).map((r: any) => { try { return JSON.parse(r.rec); } catch { return null; } }));
@@ -131,6 +137,8 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     if (!who.viaKey) {
       if (prefsRefused(ch, who.uid)) { refuse(ch); continue; }
       const key = ch.t + '|' + ch.id;
+      if (ch.t === 'drafts' && !ch.deleted) ch.rec = keepBasket(current.get(key), ch.rec);
+      if (ch.t === 'sales' && !ch.deleted) ch.rec = fillCosts(ch.rec, { always: costless, before: current.get(key) || costRecs.get('sales|' + ch.rec?.returnOf), recs: costRecs });
       // a cashier desk token: made only in the person's own name, its sale never changed by someone else (src/cashierdesk.ts)
       if (ch.t === 'drafts' && !ch.deleted && !tokenChangeOk(current.get(key), ch.rec, who.uid)) { refuse(ch); continue; }
       const verdict = await decide(ch, current.get(key) || null, who.role, can);
@@ -486,7 +494,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   // the cloud's copies of the changes it did not take, after the page (a device applies the newer copy of a record)
   const back = staleRows.filter((r: any) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid));
   // Build the response by hand so records stored as JSON text are not parsed and re-serialised (keeps CPU low)
-  const items = [...shown, ...back].map(itemJson);
+  const items = [...shown, ...back].map((r: any) => itemJson(r, view.key, String(uid || '')));
   return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()},"gzipUploads":true}`); // 1.47: this cloud (and Hub) reads compressed uploads (worker/body.ts)
 }
 

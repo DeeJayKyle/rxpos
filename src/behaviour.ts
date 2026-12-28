@@ -1,5 +1,5 @@
 // 1.18.0 (the owner's choice): how the app behaves on this device, the iPhone and Linux way. Each is a per-device
-// switch (Control Centre and This device → Look), kept with the other appearance preferences (webpolicy PREFS):
+// switch (Control Centre and Appearance → Look), kept with the other appearance preferences (webpolicy PREFS):
 //   sheets   pop-ups rise from the bottom as sheets with a grab handle; drag one down to close it
 //   island   messages appear in a Dynamic Island: a black pill at the top that grows to show them
 //   home     the dashboard as a home screen: widgets in three sizes, a dock of pages, long-press to arrange

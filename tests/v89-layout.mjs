@@ -98,7 +98,7 @@ check('…Light first', themes.join() === 'Light,Dark,High contrast,RxPos Pro', 
 await p.screenshot({ path: `${out}/themes.png` });
 await clickText(p, '.theme-menu a.style-item', /Look and size/); await wait(900);
 const look = await p.evaluate(() => ({ at: location.hash, subs: [...document.querySelectorAll('.look-card .bell-sub')].map((x) => x.textContent) }));
-check('…its last line opens This device', look.at === '#/device', JSON.stringify(look));
+check('…its last line opens Appearance', look.at === '#/appearance', JSON.stringify(look));
 
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);

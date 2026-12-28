@@ -21,7 +21,7 @@ import { deviceSettings, setDevice, onDevice } from '../device.ts';
 import { periodRange, PERIODS, PERIOD_WORDS, VS_WORDS, periodFigures, topMedicines, stockHealth } from '../dashboard.ts';
 import { shortText } from '../kits.ts';
 import { outOfStock, tempsMissing, yesterdayOpen } from '../morning.ts';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, showDateTime } from '../showdate.ts';
 import { HomeScreen, ClockWidget, FigureWidget } from '../components/HomeScreen.tsx';
 import { useBehaviour } from '../components/ControlCentre.tsx';
 
@@ -577,7 +577,7 @@ function SaleChecks() {
       <table className="compact"><tbody>
         {list.map((a: any) => (
           <tr key={a.id}>
-            <td><strong>{a.saleNumber || '—'}</strong><br /><small className="muted">{String(a.saleDate).slice(0, 16).replace('T', ' ')} · {a.cashier || a.pushedBy}</small></td>
+            <td><strong>{a.saleNumber || '—'}</strong><br /><small className="muted">{showDateTime(a.saleDate)} · {a.cashier || a.pushedBy}</small></td>
             <td><span className="badge warn">{CHECK_KINDS[a.kind] || a.kind}</span><br /><small>{a.detail}</small></td>
             <td className="num">{a.amount ? fmt(a.amount) : ''}</td>
             <td className="actions"><button className="btn sm ghost" onClick={() => checked(a)}>Checked</button></td>

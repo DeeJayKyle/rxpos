@@ -32,8 +32,8 @@ import './styles/system.css'; // 1.22.0: one style for buttons, spacing and tabl
 import './styles/dock.css'; // 1.34: the bottom bar as a floating macOS-style Dock on computers
 import './styles/clinic.css'; // 1.37: Clinic, the rebuild's look (surface style, the default)
 import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens
-import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (This device → Look)
-import './styles/calm.css'; // 1.46: calm or bold dashboard tiles (This device → Look)
+import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (Appearance → Look)
+import './styles/calm.css'; // 1.46: calm or bold dashboard tiles (Appearance → Look)
 import './styles/sidetone.css'; // 1.46: the side menu light or dark on this device, after every style
 import { applyTheme, startupTheme, savedAccent } from './themes.ts';
 import { applyStyle, savedStyle } from './surface.ts';

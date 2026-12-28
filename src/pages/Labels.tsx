@@ -1,3 +1,4 @@
+import { showDate } from '../showdate.ts';
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Printer, Tag, Trash2 } from 'lucide-react';
@@ -87,7 +88,7 @@ export default function Labels() {
                 <Barcode value={p.barcode} height={30} module={1.4} />
                 <div className="label-foot">
                   {show.price && <strong>{fmt(p.price)}</strong>}
-                  {show.expiry && p.expiry && <span>Exp {p.expiry}</span>}
+                  {show.expiry && p.expiry && <span>Exp {showDate(p.expiry)}</span>}
                 </div>
               </div>
             ))}

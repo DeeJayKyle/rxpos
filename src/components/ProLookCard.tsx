@@ -1,4 +1,4 @@
-// This device → Look (15 Dec 2026, the owner's choice, from RxPos Pro): the style (RxPos Pro or Clinic), corners, an
+// Appearance → Look (15 Dec 2026, the owner's choice, from RxPos Pro): the style (RxPos Pro or Clinic), corners, an
 // accent on top of any look, shapes beside colours, a look for each time of day, dark at set hours and a look of the
 // day; for each person "keep my look" (it follows them to any till), and for administrators a look for each role.
 import { useEffect, useState } from 'react';

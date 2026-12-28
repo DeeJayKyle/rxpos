@@ -82,7 +82,7 @@ const A = await device('robin@test.rx', 'robin-pass-1234');
 // ---- Colour level (1.42, review items 7 and 8: Calm only; Vivid is retired) ----
 await go(A, '#/');
 const calm = await A.evaluate(() => { const cs = getComputedStyle(document.querySelector('.stat.teal')); return cs.backgroundImage + ' ' + cs.backgroundColor; });
-await go(A, '#/device');
+await go(A, '#/appearance');
 check('This device → Look offers no Vivid', await A.evaluate(() => ![...document.querySelectorAll('.look-card .style-item')].some((x) => /^Vivid/.test(x.textContent.trim()))));
 await A.evaluate(() => localStorage.setItem('rxpos-colour', 'vivid'));
 await A.reload({ waitUntil: 'networkidle2' }); await A.waitForSelector('.sidebar', { timeout: 20000 }); await wait(1200);

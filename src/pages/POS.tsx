@@ -40,7 +40,7 @@ import { MoneyInput, MedThumb } from '../forms.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
 import { startShift, needsShiftToSell } from '../shiftstart.ts';
 import { formColour } from '../prolook.ts';
-import { payRequest, payStatus, payVerify, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
+import { offerPrice, payRequest, payStatus, payVerify, payOpen, payLink, guessNetwork, cloudConfig } from '../cloud.ts';
 import { useReceiptPrinter } from './Sales.tsx';
 import { openDrawer } from '../printer.ts';
 import { efrisOn } from '../efris.ts';
@@ -94,7 +94,7 @@ function foldAway(ids: any[]) {
 }
 
 export default function POS({ mode = 'retail' }) {
-  const { db, products: allProducts, kits, update, user, fmt, batchesOf: allBatches, branchId, syncCfg, features, can, numberFor } = useStore();
+  const { db, products: allProducts, kits, update, user, fmt, batchesOf: allBatches, branchId, syncCfg, features, can, numberFor, costless } = useStore();
   // ---- cashier desk (src/cashierdesk.ts): off unless the pharmacy has it and switched it on at this branch ----
   const deskAt = useDesk(), deskDo = useDeskActions();
   const [desk, setDesk] = useState<any>(null); // the token being paid on this till: its medicines and prices are locked
@@ -465,8 +465,13 @@ export default function POS({ mode = 'retail' }) {
   const lineSplit = useMemo(() => basketSplit(cart, (l: any) => preferFirst(batchesOf(l.id), l.preferBatch)), [cart, batchesOf]);
   const clearRule = useMemo(() => clearanceRule(db.settings), [db.settings]);
   const [clearAsk, setClearAsk] = useState<any>(null); // { line, offer } waiting for a manager's PIN
-  const applyOffer = (l: any, offer: any, by: any) => {
-    const price = clearancePrice(Number(l.price), Number(l.cost) || 0, offer.pct);
+  const applyOffer = async (l: any, offer: any, by: any) => {
+    // a till that isn't told costs asks the cloud, so an offer never goes below cost
+    let price = clearancePrice(Number(l.price), Number(l.cost) || 0, offer.pct);
+    if (costless) {
+      try { price = Number((await offerPrice(syncCfg, { id: l.id, price: Number(l.price) })).price); } catch { return toast('This offer needs the internet: its price could not be checked. Sell at the full price, or try again.', 'warn'); }
+      if (!(price > 0)) return;
+    }
     setClearAsk(null);
     if (!(price < Number(l.price))) return toast(`${l.name} is already at its cost price`, 'info');
     setLine(l.id, { price, clearance: { pct: offer.pct, by, was: Number(l.price) }, ...(l.pack ? { pack: { ...l.pack, price: round(price * l.pack.size, money) } } : {}) });
@@ -511,7 +516,7 @@ export default function POS({ mode = 'retail' }) {
   const scanPack = (g: any) => {
     const p = findByGtin(products, g.gtin);
     if (!p) { toast(`No medicine has the product number ${g.gtin}`, 'warn'); return null; }
-    if (g.expiry && daysUntil(g.expiry) < 0) { toast(`This ${p.name} pack expired on ${g.expiry}: take it off the shelf, don't sell it`, 'error'); return null; }
+    if (g.expiry && daysUntil(g.expiry) < 0) { toast(`This ${p.name} pack expired on ${showDate(g.expiry)}: take it off the shelf, don't sell it`, 'error'); return null; }
     const b = g.batch ? batchesOf(p.id).find((x: any) => x.batch === g.batch && x.qty > 0) : null;
     Promise.resolve(add(p)).then(() => { if (b) setLine(p.id, { preferBatch: b.id }); });
     return p;
@@ -1244,7 +1249,7 @@ export default function POS({ mode = 'retail' }) {
             <div className={'till-menu' + (training ? ' training' : '')} ref={tillMenuRef}>
               <button type="button" className="icon-btn till-menu-btn" aria-haspopup="menu" aria-expanded={tillMenu} title="Till options" aria-label="Till options" onClick={() => setTillMenu((o) => !o)}><Settings2 size={19} />{training && <span className="dot" aria-hidden="true" />}</button>
               <div className="till-drop" role="menu" hidden={!tillMenu}>
-              <label className="pos-layout" title="How much fits on the screen on this device: also This device → Compact">
+              <label className="pos-layout" title="How much fits on the screen on this device: also Appearance → Compact">
                 <LayoutGrid size={15} aria-hidden="true" />
                 <select value={compact ? 'compact' : 'comfortable'} onChange={(e) => setDevice({ compactTables: e.target.value === 'compact' })} aria-label="Till size">
                   <option value="comfortable">Comfortable</option>

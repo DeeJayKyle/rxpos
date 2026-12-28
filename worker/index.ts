@@ -19,44 +19,54 @@
 import { sync } from './syncpush.ts';
 import CATALOG from '../src/data/catalog.json' with { type: 'json' };
 import { withDatabase } from './database.ts';
-import { isOwner, ownerAuthRoutes, ownerAccount, verifyGoogle, getConfig, ownerMainLogin, ownerMainFail } from './owner-auth.ts';
-import { backup, restore, EPOCH_SQL, epochKey } from './backup.ts';
+import { ownerAuthRoutes, getConfig, ownerMainLogin, ownerMainFail } from './owner-auth.ts';
+import { EPOCH_SQL, epochKey } from './backup.ts';
 import { inBackupWindow, startBackup } from './backupstart.ts';
 import { scrubText, scrubPage } from './crashscrub.ts';
 import { uptimeCheck } from './uptime.ts';
 import { watchdog } from './watchdog.ts';
 import { dailySummaries, morningLowStock, eatDay } from './summary.ts';
-import { planReminders, planOf, readSupport, saveSupport } from './plans.ts';
-import { cleanPlan } from '../src/plan.ts';
+import { planReminders, planOf, readSupport } from './plans.ts';
+
 import { scheduledReports } from './reports.ts';
 import { NIGHTLY_DDL, nightlyLedger, inCatchUp } from './nightly.ts';
-import { dailyStockCsv } from './dailystock.ts';
-import { clean as cleanInvoice, finish as finishInvoice } from './invoiceread.ts';
-import { INVOICE_PROMPT } from './invoiceprompt.ts';
-import { aiRoutes, idleRoutes, firstJson, runAi } from './ai-routes.ts';
-import { CLAUDE_MODEL, claudeOn, claudeRead, textLayer, withTextLayer } from './claude-reader.ts';
+import { dailyStockCsv, catalogCost } from './dailystock.ts';
+
+
+
+
 import { twoStepDdl, twoStepOf, totpCheck, markUsed, twoStepRoutes, looksLikeRecovery, useRecoveryCode } from './twostep.ts';
 import { tokenSecret, purposeLabel } from './secret.ts';
-import { serviceAccount, pushRing, saveToken, dropToken } from './callpush.ts';
-import { validatePharmacyDefaults } from '../src/pharmacy-settings.ts';
+
+
 import { DEFAULT_ROLES, upgradeRole } from '../src/access.ts';
 import { readView, widestView, legacyView } from './policy.ts';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.ts';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.ts';
 import { snapshotList, snapshotChunk, pruneSnapshots } from './snapshot.ts';
 import { dmHidden } from './policy.ts';
+import { hideFields } from './costs.ts';
+import { clearanceRule, clearancePrice } from '../src/clearance.ts';
 import { balancesAt, validWindow, pruneWindows } from './window.ts';
 import { keeps as keepsInWindow, WINDOWED } from '../src/historywindow.ts';
-import { efrisRoutes, efrisReady, EFRIS_FIELDS } from './efris.ts';
-import { OWNER_LAW, writesData, ownerApproved } from './ownerlaw.ts';
+import { efrisRoutes } from './efris.ts';
+import { OWNER_LAW } from './ownerlaw.ts';
 import { sendAlert, alertRecipient } from './email.ts';
-import { safeRename } from '../src/medname.ts';
+
 import { readJsonBody } from './body.ts';
-import { GEMINI_DDL, geminiOn, geminiRoutes, pruneAi } from './gemini.ts';
+import { GEMINI_DDL, geminiOn, pruneAi } from './gemini.ts';
 import { CASHUP_DDL } from './cashups.ts';
 import { TRIAL_DDL, trialRoutes } from './trial.ts';
 import { BILLING_DDL, billingRoutes, billingCallback, reconcileInvoices } from './billing.ts';
 import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments, verifyNow, pendingPayments } from './payments.ts';
+import { sendSms, providerEnv, PROVIDERS, mtn, airtel } from './momo.ts';
+import { pruneUploads, downloadFile, uploadChunk } from './files.ts';
+import { callSetup, rtc } from './calls.ts';
+import { healthAlerts, ai } from './ai-models.ts';
+import { calendarSig, calendarFeed } from './calendarfeed.ts';
+import { freeSlug, createPharmacy, owner } from './ownerapi.ts';
+import { forgotPassword, resetPassword, resetWithGoogle } from './passwordreset.ts';
+export { pruneUploads } from './files.ts';
 // The built-in roles (cashier, dispenser, pharmacist, manager) live only in the app; they aren't stored as records.
 // The server needs their permissions too, so a permission check doesn't wrongly refuse a built-in role (1.1/1.9).
 const DEFAULT_ROLE_PERMS = Object.fromEntries(DEFAULT_ROLES.map((r) => [r.id, new Set<any>(r.permissions)]));
@@ -82,7 +92,7 @@ const TOKEN_DAYS = 30; // the old long pass, still given to apps from before sig
 const ACCESS_MINUTES = 15;
 const REFRESH_IDLE_DAYS = 14;
 const REFRESH_MAX_DAYS = 30;
-const MAIN = 'main';
+export const MAIN = 'main';
 // Tables only some roles may change; the server enforces it whatever a device sends
 export const GUARDED: Record<string, any> = { users: 'users.manage', roles: 'users.manage', settings: 'settings.manage',
   employees: 'payroll', attendance: 'payroll', salaryAdvances: 'payroll', payrolls: 'payroll', reportSchedules: 'settings.manage' };
@@ -121,8 +131,9 @@ export const existingRec = async (db: any, tenant: any, t: string, id: string) =
 // sessionsFrom / sessionKeep / revoked (2026-11 audit): which sign-ins still count; kept on the server like the hash
 export const USER_SECRETS = ['hash', 'salt', 'algo', 'iter', 'sessionsFrom', 'sessionKeep', 'revoked'];
 // Strip the secrets from a stored record's JSON before it is sent to a device (users only; everything else untouched).
-const stripUserSecrets = (t: string, recJson: string | null) => {
+const stripUserSecrets = (t: string, recJson: string | null, view = 'all', uid = '') => {
   if (recJson == null) return 'null';
+  recJson = hideFields(t, recJson, view, uid); // 2026-12 audit: cost prices and staff emails, per role
   if (t !== 'users') return recJson;
   try { const o = JSON.parse(recJson); for (const f of USER_SECRETS) delete o[f]; return JSON.stringify(o); } catch { return recJson; }
 };
@@ -157,7 +168,7 @@ const schemaReady = new Map<any, any>();
  * Create whatever tables/indexes are missing. It only reads when everything exists, so it costs no D1 writes
  * (the free plan allows 100,000 row writes a day, and every index multiplies the cost of each record write).
  */
-function ensureSchema(db: any) {
+export function ensureSchema(db: any) {
   const key = db.schemaKey || db;
   if (!schemaReady.has(key)) schemaReady.set(key, (async () => {
     const { results } = await db.prepare("SELECT name, sql FROM sqlite_master WHERE type IN ('table', 'index')").all();
@@ -234,7 +245,7 @@ function ensureSchema(db: any) {
   return schemaReady.get(key);
 }
 
-const cors = {
+export const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Owner-Approved',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -242,7 +253,7 @@ const cors = {
 };
 export const json = (body: any, status = 200) =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors } });
-const httpError = (status: number, message: string | undefined) => Object.assign(new Error(message), { status });
+export const httpError = (status: number, message: string | undefined) => Object.assign(new Error(message), { status });
 
 /** One file of the new apps' updates from the APPS bucket; names are plain file names, nothing else is reachable */
 async function appFile(env: any, name: string, method: string) {
@@ -262,17 +273,17 @@ async function appFile(env: any, name: string, method: string) {
 }
 
 // ---------- crypto helpers ----------
-const te = new TextEncoder();
-const b64url = (buf: any) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const te = new TextEncoder();
+export const b64url = (buf: any) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
-const hex = (buf: any) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const sha256 = async (s: string | undefined) => hex(await crypto.subtle.digest('SHA-256', te.encode(s)));
-const randomKey = (n = 28) => b64url(crypto.getRandomValues(new Uint8Array(32))).replace(/[-_]/g, '').slice(0, n);
-const safeEqual = (a: string, b: string) => { const x = te.encode(String(a)), y = te.encode(String(b)); return x.byteLength === y.byteLength && crypto.subtle.timingSafeEqual(x, y); };
+export const hex = (buf: any) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const sha256 = async (s: string | undefined) => hex(await crypto.subtle.digest('SHA-256', te.encode(s)));
+export const randomKey = (n = 28) => b64url(crypto.getRandomValues(new Uint8Array(32))).replace(/[-_]/g, '').slice(0, n);
+export const safeEqual = (a: string, b: string) => { const x = te.encode(String(a)), y = te.encode(String(b)); return x.byteLength === y.byteLength && crypto.subtle.timingSafeEqual(x, y); };
 // Refuses to build a signing key without a strong secret, so tokens can never be forged against a missing/weak one.
 // The purpose is mixed into the key so a signature for one use (a sign-in token) can't be replayed as another
 // (a live-connection ticket). (1.2)
-const hmacKey = (env: any, purpose = 'token') => crypto.subtle.importKey('raw', te.encode(purposeLabel(purpose) + tokenSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+export const hmacKey = (env: any, purpose = 'token') => crypto.subtle.importKey('raw', te.encode(purposeLabel(purpose) + tokenSecret(env)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 
 async function signToken(env: any, payload: any) {
   const body = b64url(te.encode(JSON.stringify(payload)));
@@ -306,7 +317,7 @@ async function readTicket(env: any, ticket: string) {
 // Password hashing and checks: worker/passwords.ts (step 5: constant-time, rounds from PBKDF2_ITER, re-hash on sign-in)
 
 // ---------- tenants ----------
-const DEFAULT_FEATURES = { catalog: true, branches: true, wholesale: true, proformas: true, prescriptions: true, finance: true, reports: true, reminders: true,
+export const DEFAULT_FEATURES = { catalog: true, branches: true, wholesale: true, proformas: true, prescriptions: true, finance: true, reports: true, reminders: true,
   chat: true, labels: true, import: true, reorder: true, transfers: true, momo: true, drugInfo: true, shifts: true,
   promos: true, hourly: true, calendar: true, weather: true, ai: true, aiPremium: true, cashierDesk: false };
 /** Which web app a pharmacy uses: always the React app ('classic'), the owner's decision (25 Nov 2026: the Flutter app is
@@ -324,10 +335,10 @@ async function ensureMainTenant(env: any) {
   if (cur && cur !== h) await env.DB.prepare("UPDATE tenants SET key_hash = ?1 WHERE id = 'main'").bind(h).run();
   mainChecked = true;
 }
-const tenantById = (env: any, id: string) => env.DB.prepare('SELECT * FROM tenants WHERE id = ?1').bind(id).first();
+export const tenantById = (env: any, id: string) => env.DB.prepare('SELECT * FROM tenants WHERE id = ?1').bind(id).first();
 /** A pharmacy by its web address (slug) or its code */
 const tenantByCode = (env: any, code: string) => env.DB.prepare('SELECT * FROM tenants WHERE slug = ?1 OR id = ?1 ORDER BY slug = ?1 DESC LIMIT 1').bind(code).first();
-const slugify = (s: string) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+export const slugify = (s: string) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const RESERVED = new Set<any>(['api', 'owner', 'assets', 'index', 'sw', 'manifest', 'favicon', 'admin', 'login', 'app', 'www']);
 
@@ -508,10 +519,10 @@ export const closeLive = (env: any, tenant: any, uids: any) => (env.HUB && uids.
   .catch((e: any) => console.warn('closing live connections failed', e.message)) : null);
 
 /** Has this person any one of these permissions? (one read of the role) */
-const anyPerm = async (env: any, who: any, list: any[]) => { if (who.viaKey) return true; const p = await permsOf(env, who.tenant, who.role); return p === 'all' || list.some((x: any) => p.has(x)); };
+export const anyPerm = async (env: any, who: any, list: any[]) => { if (who.viaKey) return true; const p = await permsOf(env, who.tenant, who.role); return p === 'all' || list.some((x: any) => p.has(x)); };
 
 /** Does this role (in this pharmacy) have the permission? Admin always does. */
-async function roleCan(env: any, tenant: any, role: string, perm: string) {
+export async function roleCan(env: any, tenant: any, role: string, perm: string) {
   if (role === 'admin') return true;
   const r = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND id = ?2 AND deleted = 0").bind(tenant, role).first();
   const rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); // a role saved before 30 Nov 2026 reads its new switches (src/access.ts)
@@ -521,14 +532,14 @@ async function roleCan(env: any, tenant: any, role: string, perm: string) {
 }
 
 /** Write a record from the server (license, password reset, owner actions) so devices pick it up on their next sync. */
-async function serverWrite(env: any, tenant: any, t: string, id: string, rec: any, deleted = false) {
+export async function serverWrite(env: any, tenant: any, t: string, id: string, rec: any, deleted = false) {
   const at = new Date().toISOString();
   await env.DB.prepare(`INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'server', (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
     ON CONFLICT(tenant, k) DO UPDATE SET rec = excluded.rec, deleted = excluded.deleted, at = excluded.at, origin = 'server', seq = excluded.seq`)
     .bind(tenant, t + '|' + id, t, id, deleted ? null : JSON.stringify({ ...rec, id, updatedAt: at }), deleted ? 1 : 0, at).run();
 }
-const brandingOf = (t: any) => { try { return JSON.parse(t.branding || '{}'); } catch { return {}; } };
-const writeLicense = (env: any, t: any) => serverWrite(env, t.id, 'license', 'license', { tenant: t.id, name: t.name, status: t.status, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t), plan: planOf(t) });
+export const brandingOf = (t: any) => { try { return JSON.parse(t.branding || '{}'); } catch { return {}; } };
+export const writeLicense = (env: any, t: any) => serverWrite(env, t.id, 'license', 'license', { tenant: t.id, name: t.name, status: t.status, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t), plan: planOf(t) });
 
 // ---------- login & password recovery ----------
 const MAX_FAILS = 5;
@@ -545,7 +556,7 @@ const throttleClaim = async (env: any, k: string, row: any) => {
   const r = await env.DB.prepare('UPDATE login_throttle SET last_at = ?3 WHERE k = ?1 AND last_at = ?2').bind(k, row.last_at, Date.now()).run();
   return (r.meta?.changes || 0) > 0; // another try took this slot first
 };
-const throttleClear = (env: any, ...keys: string[]) => env.DB.batch(keys.map((k) => env.DB.prepare('DELETE FROM login_throttle WHERE k = ?1').bind(k)));
+export const throttleClear = (env: any, ...keys: string[]) => env.DB.batch(keys.map((k) => env.DB.prepare('DELETE FROM login_throttle WHERE k = ?1').bind(k)));
 const slowedDown = (ms: number) => json({ error: `Too many wrong passwords for this account. Try again in ${waitText(ms)}, or use "Forgot password".`, retryAfter: Math.ceil(ms / 1000) }, 429);
 /** Daily: forget finished locks, part-counts of wrong tries and old slowdowns (both tables grew forever before) */
 export async function pruneSignInTables(db: any) {
@@ -570,7 +581,7 @@ async function findUsers(env: any, ident: string, tenant: string) {
   return results.map((r: any) => ({ tenant: r.tenant, u: JSON.parse(r.rec) })).filter((x: any) => userMatches(x.u, ident));
 }
 
-async function pickUser(env: any, body: any) {
+export async function pickUser(env: any, body: any) {
   const email = identOf(body.email);
   const code = body.tenant ? String(body.tenant).trim().toLowerCase() : '';
   const tenant = code ? (await tenantByCode(env, code))?.id || code : '';
@@ -596,6 +607,12 @@ async function login(env: any, body: any, ip: string | undefined) {
 
 /** Staff sign-in. ownerToken: set when the same email + password is also the owner's (then the owner console is offered). */
 async function pharmacyLogin(env: any, body: any, ownerToken: string | null, ip = 'noip') {
+  // a manager approving on a till that isn't told staff emails (worker/costs.ts): the account by its id
+  if (!body.email && body.uid && body.tenant) {
+    const t = await tenantByCode(env, String(body.tenant).trim().toLowerCase());
+    const u = t ? await existingRec(env.DB, t.id, 'users', String(body.uid)) : null;
+    body = { ...body, email: u?.email || u?.username || 'uid:' + String(body.uid).slice(0, 80) };
+  }
   const OWNER_CHOICE = { code: '__owner__', name: 'RxPOS owner', role: 'owner' };
   // One email at several pharmacies and no pharmacy chosen: the password decides which accounts are theirs, and if it
   // opens more than one the person picks the pharmacy. Nothing is revealed before the password is right.
@@ -695,9 +712,9 @@ async function pharmacyLogin(env: any, body: any, ownerToken: string | null, ip 
 /** The caller's IP (Cloudflare sets CF-Connecting-IP); a fixed fallback keeps local/dev working. */
 const clientIp = (req: any) => (req && (req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || '').split(',')[0].trim()) || 'noip';
 
-const mask = (s: string, keep = 3) => (s.length <= keep ? '***' : s.slice(0, keep) + '***' + s.slice(-2));
+export const mask = (s: string, keep = 3) => (s.length <= keep ? '***' : s.slice(0, keep) + '***' + s.slice(-2));
 
-async function sendEmail(env: any, to: any, subject: string, text: string) {
+export async function sendEmail(env: any, to: any, subject: string, text: string) {
   if (!env.BREVO_API_KEY || !env.BREVO_SENDER_EMAIL) throw httpError(400, 'Password emails are not set up yet. Ask your administrator to reset your password.');
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -706,7 +723,7 @@ async function sendEmail(env: any, to: any, subject: string, text: string) {
   if (!r.ok) throw httpError(502, 'The email could not be sent (' + r.status + ').');
 }
 
-const RESET_PER_ACCOUNT = 3, RESET_PER_TENANT = 20; // reset codes per hour
+export const RESET_PER_ACCOUNT = 3, RESET_PER_TENANT = 20; // reset codes per hour
 // Payments and SMS (1.9): a sane ceiling and an hourly per-pharmacy cap. Generous for a busy counter; a per-tenant
 // override can come later. takeHourly below is a generic hourly per-key allowance, reused here.
 const MAX_PAY_UGX = 20_000_000; // one Mobile Money request
@@ -715,7 +732,7 @@ const SMS_MAX_RECIPIENTS = 20; // 2026-11-17 audit: phones in one /api/sms reque
 
 // 2026-11-17 audit: take `units` from an hourly allowance in one statement (a read-then-write let a burst of concurrent
 // requests all pass the cap). → true when taken, false when the hour's allowance is used up.
-async function takeHourly(env: any, k: string, cap: number, units = 1) {
+export async function takeHourly(env: any, k: string, cap: number, units = 1) {
   const now = Date.now();
   const r = await env.DB.prepare(`INSERT INTO reset_codes (k, code_hash, expires, tries, sent, window_start) VALUES (?1, '', 0, 0, ?3, ?2)
     ON CONFLICT(k) DO UPDATE SET sent = CASE WHEN ?2 - window_start >= 3600000 THEN ?3 ELSE sent + ?3 END,
@@ -751,78 +768,9 @@ async function contactRequest(env: any, body: any, ip = 'noip') {
   return json({ sent: true });
 }
 
-async function forgotPassword(env: any, body: any, ip = 'noip') {
-  const { email, tenant, match } = await pickUser(env, body);
-  const channel = body.channel === 'sms' ? 'sms' : 'email';
-  // Same answer whether or not the account exists, so this can't be used to discover staff emails
-  const generic = { sent: true, channel, message: channel === 'sms' ? 'If that account has a phone number, a code is on its way by SMS.' : 'If that account exists, a code is on its way to its email inbox.' };
-  // Per-IP cap first — applies even when the account doesn't exist, so the endpoint can't be used to fan out sends.
-  // 2026-11-17 audit: each allowance is taken in one statement (a burst of concurrent requests passed read-then-write caps)
-  if (!(await takeHourly(env, '__reset_ip__:' + ip, RESET_PER_TENANT))) return json({ error: 'Too many reset codes requested. Try again later.' }, 429);
-  if (!match) return json(generic);
-  const k = tenant + ':' + email;
-  // Per-account AND per-tenant caps, so one account can't be spammed and a whole pharmacy can't be used to burn SMS credit.
-  const tenantKey = '__reset_tenant__:' + match.tenant;
-  if (!(await takeHourly(env, tenantKey, RESET_PER_TENANT))) return json({ error: 'Too many reset codes requested for this pharmacy. Try again later or ask your administrator.' }, 429);
-  if (!(await takeHourly(env, '__reset_acct__:' + k, RESET_PER_ACCOUNT))) return json({ error: 'Too many reset codes requested. Try again in an hour or ask your administrator.' }, 429);
-  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
-  const t = await tenantById(env, match.tenant);
-  const text = `Your RxPOS password reset code for ${t?.name || 'your pharmacy'} is ${code}. It expires in 15 minutes. If you did not ask for this, ignore this message.`;
-  if (channel === 'sms') {
-    const phone = String(match.u.phone || '').replace(/\D/g, '');
-    if (phone.length < 9) return json(generic);
-    const res = await sendSms(providerEnv(env, t), { to: [phone.startsWith('0') ? '256' + phone.slice(1) : phone], message: text });
-    if (!res.ok) throw httpError(502, 'SMS could not be sent. Try email or ask your administrator.');
-  } else {
-    await sendEmail(env, match.u.email, 'Your RxPOS password reset code', text);
-  }
-  await env.DB.prepare('INSERT INTO reset_codes (k, code_hash, expires, tries, sent, window_start) VALUES (?1, ?2, ?3, 0, 0, 0) ON CONFLICT(k) DO UPDATE SET code_hash = ?2, expires = ?3, tries = 0')
-    .bind(k, await sha256(k + ':' + code), Date.now() + 15 * 60000).run();
-  return json({ ...generic, hint: channel === 'sms' ? mask(String(match.u.phone || ''), 4) : mask(match.u.email) });
-}
-
-async function resetPassword(env: any, body: any) {
-  const { email, tenant, match } = await pickUser(env, body);
-  const pw = String(body.password || '');
-  if (pw.length < 10) return json({ error: 'Use a password of at least 10 characters.' }, 400);
-  const k = tenant + ':' + email;
-  // 2026-11-17 audit: a try is used up in the same statement that checks the limit, before the code is compared, so
-  // concurrent guesses can't all be checked against one stale count (a burst used to get far more than 5 guesses)
-  const row = await env.DB.prepare('UPDATE reset_codes SET tries = tries + 1 WHERE k = ?1 AND tries < 5 AND expires >= ?2 AND code_hash <> \'\' RETURNING code_hash').bind(k, Date.now()).first();
-  if (!row) return json({ error: 'That code has expired. Request a new one.' }, 400);
-  if (!match || !safeEqual(row.code_hash, await sha256(k + ':' + String(body.code || '').trim()))) return json({ error: 'Wrong code.' }, 400);
-  const u = { ...match.u, ...(await hashNew(env, pw)), ...endSessions() }; // every device signed in as them is signed out
-  await serverWrite(env, match.tenant, 'users', u.id, u);
-  await closeLive(env, match.tenant, [u.id]);
-  await serverWrite(env, match.tenant, 'audit', crypto.randomUUID(), { date: new Date().toISOString(), user: u.name, action: 'Password reset (forgot password)', details: 'via ' + (body.channel || 'email') + ' code', branchId: 'main' });
-  await env.DB.batch([env.DB.prepare('DELETE FROM reset_codes WHERE k = ?1').bind(k), env.DB.prepare("DELETE FROM login_fail WHERE email LIKE '%|' || ?1").bind(k)]);
-  await throttleClear(env, k, '*:' + email); // a reset password starts with no slowdown
-  return json({ ok: true });
-}
-
-/** Forgot password: prove the account's Gmail / Google address with "Sign in with Google", then choose a new password */
-async function resetWithGoogle(env: any, body: any) {
-  const cfg = await getConfig(env.DB);
-  if (!cfg.google_client_id) return json({ error: 'Google sign-in is not set up yet. Ask your administrator to reset your password.' }, 400);
-  const pw = String(body.password || '');
-  if (pw.length < 10) return json({ error: 'Use a password of at least 10 characters.' }, 400);
-  let email;
-  try { email = await verifyGoogle(body.credential, cfg.google_client_id); } catch (e: any) { return json({ error: e.message }, 401); }
-  const { tenant, match } = await pickUser(env, { email, tenant: body.tenant });
-  if (!match) return json({ error: `No RxPOS account uses ${email}. Use the Google account whose Gmail is on your RxPOS account.` }, 404);
-  const u = { ...match.u, ...(await hashNew(env, pw)), ...endSessions() };
-  delete u.mustChangePassword;
-  await serverWrite(env, match.tenant, 'users', u.id, u);
-  await closeLive(env, match.tenant, [u.id]);
-  await serverWrite(env, match.tenant, 'audit', crypto.randomUUID(), { date: new Date().toISOString(), user: u.name, action: 'Password reset (Google)', details: email, branchId: 'main' });
-  await env.DB.prepare("DELETE FROM login_fail WHERE email LIKE '%|' || ?1").bind(tenant + ':' + email).run();
-  await throttleClear(env, match.tenant + ':' + email, tenant + ':' + email, '*:' + email);
-  return json({ ok: true, email });
-}
-
 // ---------- sync ----------
 /** One record as a sync change, built by hand so stored JSON is not parsed and re-serialised (keeps CPU low) */
-export const itemJson = (r: any) => `{"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"deleted":${r.deleted ? 'true' : 'false'},"rec":${stripUserSecrets(r.t, r.rec)}}`;
+export const itemJson = (r: any, view = 'all', uid = '') => `{"t":${JSON.stringify(r.t)},"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"deleted":${r.deleted ? 'true' : 'false'},"rec":${stripUserSecrets(r.t, r.rec, view, uid)}}`;
 /** A pharmacy's restore epoch (changes when its data is restored): its own marker, else the whole cloud's (worker/backup.ts) */
 const epochOf = async (db: any, tenant: any) => (await db.prepare(EPOCH_SQL).bind(epochKey(tenant)).first())?.v || '0';
 /** What a person's role may see in a full download (as in sync): worker/policy.ts READ_GROUPS */
@@ -857,112 +805,8 @@ async function olderHistory(env: any, body: any, who: any) {
   const more = (results || []).length > PAGE_H;
   const rows = more ? results.slice(0, PAGE_H) : results || [];
   const mine = rows.filter((r: any) => !dmHidden(t, r.rec, who.viaKey ? '' : who.uid)); // 2026-11-17 audit: direct chats
-  return json(`{"records":[${mine.map((r: any) => stripUserSecrets(t, r.rec)).join(',')}],"more":${more},"after":${rows.length ? rows[rows.length - 1].seq : after}}`);
+  return json(`{"records":[${mine.map((r: any) => stripUserSecrets(t, r.rec, v.key, String(who.uid || ''))).join(',')}],"more":${more},"after":${rows.length ? rows[rows.length - 1].seq : after}}`);
 }
-
-// ---------- Mobile Money (per pharmacy) ----------
-/** Payment/SMS keys for a pharmacy: the main pharmacy uses the Worker secrets, client pharmacies their own stored keys. */
-function providerEnv(env: any, t: any) {
-  if (!t || t.id === MAIN) return env;
-  return { ...JSON.parse(t.secrets || '{}'), AIRTEL_RELAY_URL: env.AIRTEL_RELAY_URL, AIRTEL_RELAY_KEY: env.AIRTEL_RELAY_KEY, __tenant: t.id };
-}
-const tokens: Record<string, any> = {};
-async function cachedToken(name: string, fetcher: any) {
-  const t = tokens[name];
-  if (t && t.exp > Date.now() + 30000) return t.value;
-  const { value, ttl } = await fetcher();
-  tokens[name] = { value, exp: Date.now() + ttl * 1000 };
-  return value;
-}
-
-const mtn = {
-  enabled: (env: any) => !!(env.MTN_SUBSCRIPTION_KEY && env.MTN_API_USER && env.MTN_API_KEY),
-  cfg(env: any) {
-    const live = env.MTN_ENV === 'production';
-    return { base: env.MTN_BASE_URL || (live ? 'https://proxy.momoapi.mtn.com' : 'https://sandbox.momodeveloper.mtn.com'), target: live ? env.MTN_TARGET || 'mtnuganda' : 'sandbox', currency: live ? env.MTN_CURRENCY || 'UGX' : 'EUR' };
-  },
-  token(env: any) {
-    const c = mtn.cfg(env);
-    return cachedToken('mtn:' + (env.__tenant || MAIN), async () => {
-      const r = await fetch(c.base + '/collection/token/', { method: 'POST', headers: { Authorization: 'Basic ' + btoa(env.MTN_API_USER + ':' + env.MTN_API_KEY), 'Ocp-Apim-Subscription-Key': env.MTN_SUBSCRIPTION_KEY } });
-      if (!r.ok) throw new Error(`MTN sign-in failed (${r.status})`);
-      const j = await r.json();
-      return { value: j.access_token, ttl: j.expires_in || 3000 };
-    });
-  },
-  newRef: () => crypto.randomUUID(),
-  currency: (env: any) => mtn.cfg(env).currency,
-  // ref: our X-Reference-Id, chosen (and kept in pay_requests) before MTN is asked; callback: where MTN reports back
-  async request(env: any, { ref, phone, amount, reference, note, callback }: any) {
-    const c = mtn.cfg(env);
-    const r = await fetch(c.base + '/collection/v1_0/requesttopay', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + (await mtn.token(env)), 'X-Reference-Id': ref, 'X-Target-Environment': c.target, 'Ocp-Apim-Subscription-Key': env.MTN_SUBSCRIPTION_KEY, 'Content-Type': 'application/json', ...(callback ? { 'X-Callback-Url': callback } : {}) },
-      body: JSON.stringify({ amount: String(Math.round(amount)), currency: c.currency, externalId: reference, payer: { partyIdType: 'MSISDN', partyId: phone }, payerMessage: note.slice(0, 160), payeeNote: note.slice(0, 160) }),
-    });
-    if (r.status !== 202) throw new Error(`MTN refused the request (${r.status}) ${await r.text()}`.slice(0, 300));
-    return ref;
-  },
-  async status(env: any, ref: any) {
-    const c = mtn.cfg(env);
-    const r = await fetch(`${c.base}/collection/v1_0/requesttopay/${ref}`, { headers: { Authorization: 'Bearer ' + (await mtn.token(env)), 'X-Target-Environment': c.target, 'Ocp-Apim-Subscription-Key': env.MTN_SUBSCRIPTION_KEY } });
-    if (!r.ok) throw new Error(`MTN status check failed (${r.status})`);
-    const j = await r.json();
-    return { status: j.status === 'SUCCESSFUL' ? 'SUCCESSFUL' : j.status === 'FAILED' || j.status === 'REJECTED' ? 'FAILED' : 'PENDING', reason: j.reason || '', txid: j.financialTransactionId || '' };
-  },
-};
-
-// Airtel only accepts calls from whitelisted server IPs. Workers have no fixed IP, so when AIRTEL_RELAY_URL is set
-// every Airtel call goes through the RxPOS relay (relay/airtel-relay.mjs) running on a VM with a static IP.
-async function airtelFetch(env: any, url: string | URL | Request, init: Record<string, any> = {}) {
-  if (!env.AIRTEL_RELAY_URL) return fetch(url, init);
-  const r = await fetch(env.AIRTEL_RELAY_URL.replace(/\/+$/, '') + '/forward', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Relay-Key': env.AIRTEL_RELAY_KEY || '' },
-    body: JSON.stringify({ url, method: init.method || 'GET', headers: init.headers || {}, body: init.body }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('Airtel relay: ' + (j.error || r.status));
-  return new Response(j.body, { status: j.status });
-}
-
-const airtel = {
-  enabled: (env: any) => !!(env.AIRTEL_CLIENT_ID && env.AIRTEL_CLIENT_SECRET),
-  cfg(env: any) {
-    return { base: env.AIRTEL_ENV === 'production' ? 'https://openapi.airtel.africa' : 'https://openapiuat.airtel.africa', country: env.AIRTEL_COUNTRY || 'UG', currency: env.AIRTEL_CURRENCY || 'UGX' };
-  },
-  token(env: any) {
-    const c = airtel.cfg(env);
-    return cachedToken('airtel:' + (env.__tenant || MAIN), async () => {
-      const r = await airtelFetch(env, c.base + '/auth/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: '*/*' }, body: JSON.stringify({ client_id: env.AIRTEL_CLIENT_ID, client_secret: env.AIRTEL_CLIENT_SECRET, grant_type: 'client_credentials' }) });
-      if (!r.ok) throw new Error(`Airtel sign-in failed (${r.status})`);
-      const j = await r.json();
-      return { value: j.access_token, ttl: Number(j.expires_in) || 3000 };
-    });
-  },
-  headers: async (env: any, c: any) => ({ Authorization: 'Bearer ' + (await airtel.token(env)), 'Content-Type': 'application/json', Accept: '*/*', 'X-Country': c.country, 'X-Currency': c.currency }),
-  // the transaction id Airtel echoes in its callback: the till's reference + time + randomness (unique across pharmacies)
-  newRef: (reference: any) => String(reference || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16) + Date.now().toString(36).slice(-4).toUpperCase() + crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase(),
-  currency: (env: any) => airtel.cfg(env).currency,
-  async request(env: any, { ref: id, phone, amount, reference }: any) {
-    const c = airtel.cfg(env);
-    const r = await airtelFetch(env, c.base + '/merchant/v1/payments/', {
-      method: 'POST', headers: await airtel.headers(env, c),
-      body: JSON.stringify({ reference: reference.slice(0, 64), subscriber: { country: c.country, currency: c.currency, msisdn: phone.replace(/^256/, '') }, transaction: { amount: Math.round(amount), country: c.country, currency: c.currency, id } }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.status?.success === false) throw new Error(`Airtel refused the request: ${j.status?.message || r.status}`);
-    return id;
-  },
-  async status(env: any, ref: any) {
-    const c = airtel.cfg(env);
-    const r = await airtelFetch(env, `${c.base}/standard/v1/payments/${ref}`, { headers: await airtel.headers(env, c) });
-    const j = await r.json().catch(() => ({}));
-    const s = j.data?.transaction?.status;
-    return { status: s === 'TS' ? 'SUCCESSFUL' : s === 'TF' || s === 'TE' ? 'FAILED' : 'PENDING', reason: j.data?.transaction?.message || '', txid: j.data?.transaction?.airtel_money_id || '' };
-  },
-};
-const PROVIDERS: Record<string, any> = { mtn, airtel };
 // what worker/payments.ts needs from here: the networks, each pharmacy's keys, and signing for MTN's callback address
 const payDeps = (env: any) => ({
   PROVIDERS,
@@ -983,23 +827,6 @@ const billingDeps = (env: any, can: any = async () => false) => ({
   },
 });
 
-// ---------- SMS (Africa's Talking) ----------
-async function sendSms(env: any, { to, message }: any) {
-  if (!env.AT_USERNAME || !env.AT_API_KEY) return json({ error: 'SMS is not set up for this pharmacy yet.' }, 400);
-  const list = (Array.isArray(to) ? to : [to]).map((p) => '+' + String(p).replace(/\D/g, '')).filter((p) => p.length > 9);
-  if (!list.length || !message) return json({ error: 'Phone number and message are required.' }, 400);
-  const sandbox = env.AT_USERNAME === 'sandbox';
-  const form = new URLSearchParams({ username: env.AT_USERNAME, to: list.join(','), message: String(message).slice(0, 918) });
-  if (env.AT_SENDER_ID) form.set('from', env.AT_SENDER_ID);
-  const r = await fetch(`https://api.${sandbox ? 'sandbox.' : ''}africastalking.com/version1/messaging`, {
-    method: 'POST', headers: { apiKey: env.AT_API_KEY, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: form,
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) return json({ error: 'SMS provider error: ' + (j.SMSMessageData?.Message || r.status) }, 502);
-  const recipients = j.SMSMessageData?.Recipients || [];
-  return json({ sent: recipients.filter((x: any) => /success/i.test(x.status)).length, recipients: recipients.map((x: any) => ({ number: x.number, status: x.status, cost: x.cost })) });
-}
-
 /** The evening summary's SMS (worker/summary.ts): through each pharmacy's own Africa's Talking keys, counted in its hourly cap */
 const summarySmsSender = (env: any) => async (t: any, phones: any, message: any) => {
   const penv = providerEnv(env, t);
@@ -1017,21 +844,14 @@ const ownerSmsSender = (env: any) => async (phone: any, message: any) => {
   const r = await (await sendSms(env, { to, message })).json().catch(() => ({}));
   return { sent: r.sent || 0, error: r.error || '' };
 };
+export const publicUser = ({ hash, salt, algo, iter, ...u }: any) => u;
 
-// ---------- owner console (vendor) ----------
-// Only the RxPOS owner (OWNER_KEY) creates pharmacies, their administrators and branches, sets their features and
-// web address, and can open, edit, export, import, reset or delete any pharmacy's data.
-const SECRET_FIELDS = ['MTN_SUBSCRIPTION_KEY', 'MTN_API_USER', 'MTN_API_KEY', 'MTN_ENV', 'MTN_TARGET', 'AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_ENV', 'AT_USERNAME', 'AT_API_KEY', 'AT_SENDER_ID', ...EFRIS_FIELDS];
-const KEEP_ON_RESET = "('products','formulations','expenseCategories','license','roles','branches','users','settings')";
-const TABLE_RE = /^[A-Za-z]{2,30}$/;
-const publicUser = ({ hash, salt, algo, iter, ...u }: any) => u;
-
-async function passwordFields(env: any, pw: any) {
+export async function passwordFields(env: any, pw: any) {
   if (String(pw).length < 10) throw httpError(400, 'Use a password of at least 10 characters.');
   return hashNew(env, String(pw));
 }
 
-async function checkSlug(env: any, slug: string, exceptId = '') {
+export async function checkSlug(env: any, slug: string, exceptId = '') {
   if (!SLUG_RE.test(slug) || RESERVED.has(slug)) throw httpError(400, 'Web address: 2-40 lowercase letters, numbers or dashes, e.g. "citycare-ntinda".');
   const clash = await env.DB.prepare('SELECT id FROM tenants WHERE (slug = ?1 OR id = ?1) AND id != ?2').bind(slug, exceptId).first();
   if (clash) throw httpError(409, 'That web address is already used by another pharmacy.');
@@ -1039,7 +859,7 @@ async function checkSlug(env: any, slug: string, exceptId = '') {
 }
 
 /** Write many records as the server in one batch (owner edits and imports reach devices at their next sync). */
-async function serverWriteMany(env: any, tenant: any, items: any) {
+export async function serverWriteMany(env: any, tenant: any, items: any) {
   const db = env.DB;
   const stmt = db.prepare(`INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'server', (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
     ON CONFLICT(tenant, k) DO UPDATE SET rec = excluded.rec, deleted = excluded.deleted, at = excluded.at, origin = 'server', seq = excluded.seq`);
@@ -1052,711 +872,12 @@ async function serverWriteMany(env: any, tenant: any, items: any) {
   return stmts.length;
 }
 
-async function tenantUsers(env: any, tenant: any) {
+export async function tenantUsers(env: any, tenant: any) {
   const { results } = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'users' AND deleted = 0").bind(tenant).all();
   return results.map((r: any) => JSON.parse(r.rec)).filter(Boolean);
 }
-
-/** A new pharmacy: its workspace, licence, branches, settings and first administrator (the owner console and worker/trial.ts) */
-async function createPharmacy(env: any, p: any) {
-  const { name, slug } = p;
-  const admin = p.admin || {};
-  const email = String(admin.email || '').trim().toLowerCase();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw httpError(400, "Enter the administrator's email.");
-  const pw = await passwordFields(env, admin.password || '');
-  const key = randomKey();
-  // The standard catalog is built into the apps (feature "catalog"), so nothing is copied: creating a pharmacy costs a few writes
-  const features = JSON.stringify({ ...DEFAULT_FEATURES, ...(p.features || {}), ...(p.catalog === false ? { catalog: false } : {}) });
-  await env.DB.prepare('INSERT INTO tenants (id, name, key_hash, features, notes, created_at, slug, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?1, ?7)')
-    .bind(slug, name, await sha256(key), features, String(p.notes || '').slice(0, 500), new Date().toISOString(), p.plan ? JSON.stringify(cleanPlan(p.plan)) : null).run();
-  const t = await tenantById(env, slug);
-  await writeLicense(env, t);
-  const branches = [{ id: 'main', name: String(p.mainBranch || 'Main branch').slice(0, 60), address: String(p.address || '').slice(0, 120) },
-    ...(Array.isArray(p.branches) ? p.branches : []).filter((b: any) => b?.name).slice(0, 20).map((b: any, i: string) => ({ id: 'br-' + slugify(b.name).slice(0, 20) + '-' + i, name: String(b.name).slice(0, 60), address: String(b.address || '').slice(0, 120) }))];
-  const adminId = 'u-' + randomKey(10);
-  await serverWriteMany(env, slug, [
-    ...branches.map((b) => ({ t: 'branches', id: b.id, rec: b })),
-    { t: 'settings', id: 'settings', rec: { name, address: String(p.address || ''), phone: String(p.phone || ''), currency: 'UGX', decimals: 0, locale: 'en-UG', timezone: 'Africa/Kampala' } },
-    { t: 'users', id: adminId, rec: { name: String(admin.name || 'Administrator').slice(0, 80), email, phone: String(admin.phone || ''), role: 'admin', ...pw, mustChangePassword: !!admin.mustChange } },
-    { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: p.by || 'RxPOS owner', action: 'Pharmacy created', details: `${name} · admin ${email}`, branchId: 'main' } },
-  ]);
-  return { t, key };
-}
-/** A free web address made from the pharmacy's name: city-care, else city-care-x7k2 */
-async function freeSlug(env: any, name: string) {
-  const base = slugify(name).slice(0, 32).replace(/-+$/, '') || 'pharmacy';
-  if (base.length > 1 && !(await tenantById(env, base)) && (await checkSlug(env, base).catch(() => ''))) return base;
-  for (;;) { const s = `${base}-${randomKey(4).toLowerCase().replace(/[^a-z0-9]/g, 'x')}`; if (!(await tenantById(env, s)) && (await checkSlug(env, s).catch(() => ''))) return s; }
-}
 /** One email to the RxPOS owner; never throws (worker/email.ts) */
 const notifyOwner = async (env: any, subject: string, text: string) => sendAlert(env, await alertRecipient(env), subject, text);
-
-async function owner(env: any, req: any, url: URL, body: any) {
-  if (!env.OWNER_KEY || env.OWNER_KEY.length < 20) throw httpError(503, 'The owner console is not enabled (OWNER_KEY secret missing).');
-  const bearer = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  const parts = url.pathname.split('/').slice(3).map(decodeURIComponent); // /api/owner/<...>
-  // 2026-11 audit: a key for the nightly backup only (BACKUP_KEY, 32+ characters): it can download the backup and
-  // record its heartbeat, nothing else, so the CI secret no longer opens the whole owner console
-  const backupOnly = (env.BACKUP_KEY || '').length >= 32 && safeEqual(bearer, env.BACKUP_KEY);
-  if (backupOnly && !((parts[0] === 'backup' && req.method === 'GET') || (parts[0] === 'heartbeat' && req.method === 'POST'))) throw httpError(403, 'The backup key can only download backups.');
-  if (!backupOnly && !(await isOwner(env, bearer, safeEqual))) throw httpError(401, 'Owner sign-in expired or wrong. Sign in again.');
-  const db = env.DB;
-  // the owner's law (worker/ownerlaw.ts): no data written around the apps without the owner's approval
-  if (writesData(parts, req.method) && !ownerApproved(req, env)) return json({ error: 'Not done: the owner has not approved this change. ' + OWNER_LAW, law: true }, 428);
-  if (parts[0] === 'move-to-turso') return moveToTurso(env, req, body);
-  if (parts[0] === 'backup' && req.method === 'GET') return backup(env, url, json);
-  if (parts[0] === 'restore' && req.method === 'POST') return restore(env, body, json);
-  // The nightly backup records a success heartbeat here; the watchdog emails the owner if it ever goes stale.
-  if (parts[0] === 'heartbeat' && req.method === 'POST') {
-    const beat = JSON.stringify({ at: new Date().toISOString(), bytes: Number(body?.bytes) || 0, records: Number(body?.records) || 0 });
-    await db.prepare("INSERT INTO owner_config (k, v) VALUES ('backup', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(beat).run();
-    return json({ ok: true });
-  }
-  if (parts[0] === 'account') return ownerAccount(env, req, url, body || {}, { json });
-  // the support details shown in every pharmacy's Get help sheet and in renewal reminders (worker/plans.ts)
-  if (parts[0] === 'support' && req.method === 'GET') return json({ support: await readSupport(db) });
-  if (parts[0] === 'support' && req.method === 'POST') return json({ support: await saveSupport(db, body || {}) });
-  // tonight's renewal reminders, without sending (preview)
-  if (parts[0] === 'renewals' && req.method === 'GET') return json({ reminders: await planReminders(env, { dry: true }) });
-  if (parts[0] === 'uptime-test' && req.method === 'POST') return json(await uptimeCheck(env, { test: true, sync }));
-  // stock review (27 Nov 2026): the weekly stock audit (.github/workflows/stock-audit.yml) emails its summary to the
-  // owner through the same sender as every other alert. It reads nothing and writes no pharmacy data.
-  if (parts[0] === 'stock-audit-mail' && req.method === 'POST') {
-    const text = String(body?.text || '').slice(0, 100000), subject = String(body?.subject || 'RxPOS weekly stock audit').slice(0, 150);
-    if (!text.trim()) return json({ error: 'Nothing to send' }, 400);
-    const to = await alertRecipient(env);
-    return json({ mailed: !!to && (await sendAlert(env, to, subject, text)), to: to ? to.replace(/^(.{2}).*@/, '$1***@') : '' });
-  }
-  // 16 Dec 2026: every pharmacy's devices seen in the last 14 days and the build each runs, for "Tills on an older
-  // version" on the owner console's front page (reads only)
-  if (parts[0] === 'devices' && req.method === 'GET') {
-    const since = new Date(Date.now() - 14 * 864e5).toISOString();
-    const { results } = await db.prepare('SELECT d.tenant, t.name, d.device, d.build, d.version, d.platform, d.who, d.last_at FROM device_builds d LEFT JOIN tenants t ON t.id = d.tenant WHERE d.last_at >= ?1 ORDER BY d.last_at DESC LIMIT 1000').bind(since).all();
-    return json({ devices: results || [] });
-  }
-  const view = async (t: any) => {
-    const s = await db.prepare("SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches, SUM(t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0) anomalies FROM records WHERE tenant = ?1").bind(t.id).first();
-    const secrets = JSON.parse(t.secrets || '{}');
-    return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', plan: planOf(t), created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
-      stats: { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, anomalies: s.anomalies || 0, lastActivity: s.last || null },
-      payments: { mtn: t.id === MAIN ? mtn.enabled(env) : mtn.enabled(secrets), airtel: t.id === MAIN ? airtel.enabled(env) : airtel.enabled(secrets), sms: t.id === MAIN ? !!env.AT_API_KEY : !!secrets.AT_API_KEY, efris: efrisReady(t.id === MAIN ? env : secrets), efrisEnv: (t.id === MAIN ? env : secrets).EFRIS_ENV || 'test' } };
-  };
-
-  // ----- list & create -----
-  if (parts[0] === 'tenants' && !parts[1] && req.method === 'GET') {
-    const { results } = await db.prepare('SELECT * FROM tenants ORDER BY created_at').all();
-    return json({ tenants: await Promise.all(results.map(view)) });
-  }
-  if (parts[0] === 'tenants' && !parts[1] && req.method === 'POST') {
-    const name = String(body.name || '').trim().slice(0, 80);
-    if (!name) return json({ error: 'Enter the pharmacy name.' }, 400);
-    const slug = await checkSlug(env, String(body.slug || slugify(name)).trim().toLowerCase());
-    if (await tenantById(env, slug)) return json({ error: 'That web address is already used.' }, 409);
-    const { t, key } = await createPharmacy(env, { ...body, name, slug });
-    return json({ tenant: await view(t), syncKey: key });
-  }
-
-  const t = parts[1] && (await tenantById(env, parts[1]));
-  if (parts[0] !== 'tenants' || !t) return json({ error: 'No such pharmacy.' }, 404);
-  const sub = parts[2];
-
-  // ----- stock review (27 Nov 2026): the app version each device last synced with -----
-  if (sub === 'devices' && req.method === 'GET') {
-    const { results } = await db.prepare('SELECT device, build, version, platform, who, last_at FROM device_builds WHERE tenant = ?1 ORDER BY last_at DESC LIMIT 200').bind(t.id).all();
-    return json({ devices: results || [] });
-  }
-  // ----- crash reports from this pharmacy's devices -----
-  if (sub === 'errors' && req.method === 'GET') {
-    const { results } = await db.prepare('SELECT k, message, stack, page, build, platform, kind, count, devices, first_at, last_at FROM client_errors WHERE tenant = ?1 ORDER BY last_at DESC LIMIT 200').bind(t.id).all();
-    return json({ errors: results });
-  }
-  // the AI System Doctor on the owner's Device errors tab: the reported errors summarised in plain English
-  if (sub === 'errors' && req.method === 'POST' && body?.diagnose) {
-    if (!env.AI) return json({ error: 'AI is not set up on this cloud.' }, 503);
-    const { results } = await db.prepare('SELECT message, stack, page, build, platform, kind, count, devices, last_at FROM client_errors WHERE tenant = ?1 ORDER BY last_at DESC LIMIT 20').bind(t.id).all();
-    const reportedErrors = results.map((e: any) => ({ message: e.message, where: String(e.stack || '').split('\n').slice(0, 2).join(' | '), page: e.page, build: e.build, platform: e.platform, kind: e.kind, count: e.count, devices: e.devices, lastSeen: e.last_at }));
-    return (await aiRoutes(env, '/api/ai/copilot', { mode: 'diagnose', telemetry: { reportedErrors } }, async () => true, json));
-  }
-  if (sub === 'errors' && req.method === 'POST' && body?.clear) {
-    await db.prepare('DELETE FROM client_errors WHERE tenant = ?1' + (body.k ? ' AND k = ?2' : '')).bind(...[t.id, ...(body.k ? [String(body.k)] : [])]).run();
-    await db.prepare('DELETE FROM client_error_devices WHERE tenant = ?1' + (body.k ? ' AND k = ?2' : '')).bind(...[t.id, ...(body.k ? [String(body.k)] : [])]).run();
-    return json({ ok: true });
-  }
-
-  // ----- details -----
-  if (!sub && req.method === 'GET') {
-    const users = (await tenantUsers(env, t.id)).map(publicUser);
-    const { results: br } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'branches' AND deleted = 0").bind(t.id).all();
-    const { results: tables } = await db.prepare('SELECT t, COUNT(*) n FROM records WHERE tenant = ?1 AND deleted = 0 GROUP BY t ORDER BY t').bind(t.id).all();
-    const settings = await existingRec(db, t.id, 'settings', 'settings');
-    const { results: bankRows } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'banks' AND deleted = 0").bind(t.id).all();
-    return json({ tenant: await view(t), users, branches: br.map((r: any) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r: any) => JSON.parse(r.rec)) });
-  }
-  if (!sub && req.method === 'POST') {
-    let pharmacySettings;
-    if (body.settings) {
-      try { pharmacySettings = validatePharmacyDefaults({ ...((await existingRec(db, t.id, 'settings', 'settings')) || {}), ...body.settings, name: body.name ?? body.settings.name ?? t.name }); }
-      catch (e: any) { return json({ error: e.message }, 400); }
-      if (pharmacySettings.nonCashBankId !== 'cash-drawer' && !(await existingRec(db, t.id, 'banks', pharmacySettings.nonCashBankId))) return json({ error: 'Choose an existing bank for non-cash sales.' }, 400);
-    }
-    const name = pharmacySettings?.name || (body.name != null ? String(body.name).trim().slice(0, 80) || t.name : t.name);
-    const slug = body.slug != null && body.slug !== (t.slug || t.id) ? await checkSlug(env, String(body.slug).trim().toLowerCase(), t.id) : t.slug || t.id;
-    const status = ['active', 'suspended'].includes(body.status) ? body.status : t.status;
-    const features = body.features ? JSON.stringify({ ...JSON.parse(t.features || '{}'), ...body.features }) : t.features;
-    const notes = body.notes != null ? String(body.notes).slice(0, 500) : t.notes;
-    const plan = body.plan !== undefined ? (body.plan ? JSON.stringify(cleanPlan(body.plan)) : null) : t.plan ?? null;
-    let branding = brandingOf(t);
-    if (body.branding) {
-      const b = body.branding;
-      if (b.logo !== undefined) {
-        if (b.logo && (!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(b.logo) || b.logo.length > 200000)) return json({ error: 'The logo must be a PNG, JPG, WebP or SVG image under about 150 KB.' }, 400);
-        branding.logo = b.logo || undefined;
-      }
-      if (b.themes !== undefined) {
-        const list = Array.isArray(b.themes) ? b.themes.map(String).filter((x: string) => /^[a-z0-9-]{2,30}$/.test(x)).slice(0, 60) : [];
-        if (list.length && list.length < 3) return json({ error: 'Allow at least 3 themes (or all).' }, 400);
-        branding.themes = list.length ? list : undefined;
-      }
-      if (b.defaultTheme !== undefined) branding.defaultTheme = String(b.defaultTheme || '') || undefined;
-      // 12 Dec 2026: a list saved since the extra themes came back (src/themes.ts allowedThemes); older lists keep to Clinic
-      if (b.themesV !== undefined) branding.themesV = Number(b.themesV) === 2 ? 2 : undefined;
-      branding = JSON.parse(JSON.stringify(branding));
-    }
-    await db.prepare('UPDATE tenants SET name = ?2, status = ?3, features = ?4, notes = ?5, slug = ?6, branding = ?7, plan = ?8 WHERE id = ?1').bind(t.id, name, status, features, notes, slug, JSON.stringify(branding), plan).run();
-    const u = await tenantById(env, t.id);
-    await writeLicense(env, u);
-    if (pharmacySettings || name !== t.name) {
-      const s = (await existingRec(db, t.id, 'settings', 'settings')) || {};
-      await serverWriteMany(env, t.id, [{ t: 'settings', id: 'settings', rec: { ...s, ...pharmacySettings, name } }]);
-    }
-    return json({ tenant: await view(u) });
-  }
-  if (sub === 'delete' && req.method === 'POST') {
-    if (body.confirm !== (t.slug || t.id)) return json({ error: `Type the web address "${t.slug || t.id}" to confirm.` }, 400);
-    const r = await db.prepare('DELETE FROM records WHERE tenant = ?1').bind(t.id).run();
-    await db.batch([
-      db.prepare('DELETE FROM tenants WHERE id = ?1').bind(t.id),
-      db.prepare("DELETE FROM login_fail WHERE email LIKE '%|' || ?1 || ':%'").bind(t.id),
-      db.prepare("DELETE FROM reset_codes WHERE k LIKE ?1 || ':%'").bind(t.id),
-      db.prepare('DELETE FROM tenant_counts WHERE tenant = ?1').bind(t.id),
-      db.prepare('DELETE FROM tills WHERE tenant = ?1').bind(t.id),
-    ]);
-    // its chat attachments go too (personal data must not outlive the pharmacy)
-    await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM files WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1').bind(t.id)]).catch(() => {});
-    // 2026-11 audit: everything else kept per pharmacy goes too (two-step secrets, devices, crash reports, calls…)
-    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds', 'ai_usage_daily', 'shift_cashups'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e: any) => console.warn('pharmacy clean-up incomplete', e.message));
-    // 2026-11-17 audit: its ready-made downloads and brought-forward figures in R2 too. They were keyed by the pharmacy's
-    // address, so a new pharmacy given the same address was served the deleted one's balances.
-    if (env.APPS) {
-      for (const prefix of [`windows/${t.id}/`, `snapshots/${t.id}/`]) {
-        let cursor;
-        do {
-          const page: any = await env.APPS.list({ prefix, cursor, limit: 1000 });
-          if (page.objects.length) await env.APPS.delete(page.objects.map((o: any) => o.key));
-          cursor = page.truncated ? page.cursor : undefined;
-        } while (cursor);
-      }
-    }
-    return json({ ok: true, deleted: r.meta.changes || 0 });
-  }
-  if (sub === 'rotate-key' && req.method === 'POST') {
-    if (t.id === MAIN) return json({ error: 'The main pharmacy key is the SYNC_KEY secret; change it with "wrangler secret put SYNC_KEY".' }, 400);
-    const key = randomKey();
-    await db.prepare('UPDATE tenants SET key_hash = ?2 WHERE id = ?1').bind(t.id, await sha256(key)).run();
-    return json({ syncKey: key, note: 'The old key stops working now. Staff signed in with their own accounts are not affected.' });
-  }
-  if (sub === 'secrets' && req.method === 'POST') {
-    if (t.id === MAIN) return json({ error: 'The main pharmacy uses the Cloudflare secrets (deploy\\setup-mobile-money.ps1).' }, 400);
-    const cur = JSON.parse(t.secrets || '{}');
-    // the console's own names for two of them: a secret's name is never in the app's code (scripts/secret-scan.mjs)
-    for (const [from, to] of [['MTN_API_SECRET', 'MTN_API_KEY'], ['AIRTEL_SECRET', 'AIRTEL_CLIENT_SECRET']] as const) if (body[from] !== undefined) body[to] = body[from];
-    for (const f of SECRET_FIELDS) if (body[f] !== undefined) { if (body[f] === '') delete cur[f]; else cur[f] = String(body[f]).trim(); }
-    await db.prepare('UPDATE tenants SET secrets = ?2 WHERE id = ?1').bind(t.id, JSON.stringify(cur)).run();
-    return json({ tenant: await view(await tenantById(env, t.id)) });
-  }
-  if (sub === 'test-sms' && req.method === 'POST') {
-    const to = String(body.to || '').replace(/\D/g, '');
-    if (to.length < 9) return json({ error: 'Enter the phone number to send the test to.' }, 400);
-    const res = await sendSms(providerEnv(env, t), { to: [to.startsWith('0') ? '256' + to.slice(1) : to], message: `RxPOS test: SMS for ${t.name} is working.` });
-    return res;
-  }
-  if (sub === 'reset' && req.method === 'POST') {
-    if (body.confirm !== (t.slug || t.id)) return json({ error: `Type the web address "${t.slug || t.id}" to confirm.` }, 400);
-    const now = new Date().toISOString();
-    const keep = body.keepMedicines === false ? "('license','roles','branches','users','settings')" : KEEP_ON_RESET;
-    const m = (await db.prepare('SELECT COALESCE(MAX(seq), 0) m FROM records').first('m')) || 0;
-    const r = await db.prepare(`UPDATE records SET deleted = 1, rec = NULL, at = ?2, origin = 'reset', seq = seq + ?3 WHERE tenant = ?1 AND deleted = 0 AND t NOT IN ${keep}
-      AND NOT (t = 'customers' AND id = 'walk-in') AND NOT (t = 'banks' AND id = 'cash-drawer')`).bind(t.id, now, m).run();
-    return json({ ok: true, cleared: r.meta.changes || 0 });
-  }
-
-  // ----- staff accounts (the owner creates each pharmacy's administrators) -----
-  if (sub === 'users' && req.method === 'POST' && !parts[3]) {
-    const u = body.user || {};
-    const email = String(u.email || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'Enter a valid email.' }, 400);
-    const users = await tenantUsers(env, t.id);
-    const id = String(u.id || 'u-' + randomKey(10));
-    if (users.some((x: any) => x.email === email && x.id !== id)) return json({ error: 'Another user at this pharmacy has that email.' }, 409);
-    const old = users.find((x: any) => x.id === id) || {};
-    if (!old.id && !u.password) return json({ error: 'Set a password for the new user.' }, 400);
-    const rec = { ...old, name: String(u.name || old.name || '').slice(0, 80), email, phone: String(u.phone ?? old.phone ?? ''), role: String(u.role || old.role || 'cashier'),
-      branchId: u.branchId ?? old.branchId ?? '', disabled: !!u.disabled, ...(u.password ? { ...(await passwordFields(env, u.password)), mustChangePassword: !!u.mustChange, ...endSessions() } : {}) };
-    await serverWriteMany(env, t.id, [{ t: 'users', id, rec }, { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: 'RxPOS owner', action: old.id ? 'User updated by owner' : 'User created by owner', details: `${rec.name} (${rec.role})`, branchId: 'main' } }]);
-    if (rec.disabled || u.password) await closeLive(env, t.id, [id]);
-    return json({ user: publicUser({ ...rec, id }) });
-  }
-  // 2026-11 audit: the way back in for an administrator who lost the phone with their authenticator app
-  if (sub === 'users' && parts[4] === 'reset-2fa' && req.method === 'POST') {
-    const u = (await tenantUsers(env, t.id)).find((x: any) => x.id === parts[3]);
-    if (!u) return json({ error: 'No such user.' }, 404);
-    await db.prepare('DELETE FROM twofa WHERE tenant = ?1 AND uid = ?2').bind(t.id, u.id).run();
-    await serverWriteMany(env, t.id, [{ t: 'users', id: u.id, rec: { ...u, twoFactor: false } },
-      { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: 'RxPOS owner', action: 'Two-step sign-in reset by owner', details: u.name || u.id, branchId: 'main' } }]);
-    return json({ ok: true });
-  }
-  if (sub === 'users' && parts[4] === 'delete' && req.method === 'POST') {
-    await serverWriteMany(env, t.id, [{ t: 'users', id: parts[3], deleted: true }]);
-    return json({ ok: true });
-  }
-
-  // ----- branches -----
-  if (sub === 'branches' && req.method === 'POST' && !parts[3]) {
-    const b = body.branch || {};
-    if (!String(b.name || '').trim()) return json({ error: 'Enter the branch name.' }, 400);
-    const id = String(b.id || 'br-' + slugify(b.name).slice(0, 20) + '-' + randomKey(4).toLowerCase());
-    const old = (await existingRec(db, t.id, 'branches', id)) || {};
-    const rec = { ...old, name: String(b.name).trim().slice(0, 60), address: String(b.address ?? old.address ?? '').slice(0, 120), phone: String(b.phone ?? old.phone ?? ''), manager: String(b.manager ?? old.manager ?? ''),
-      // step 7: the branch's code in document numbers (R-NTD-03-000412); empty = the first letters of its name
-      code: String(b.code ?? old.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5) };
-    await serverWriteMany(env, t.id, [{ t: 'branches', id, rec }]);
-    return json({ branch: { ...rec, id } });
-  }
-  if (sub === 'branches' && parts[4] === 'delete' && req.method === 'POST') {
-    if (parts[3] === 'main') return json({ error: 'The main branch cannot be deleted.' }, 400);
-    await serverWriteMany(env, t.id, [{ t: 'branches', id: parts[3], deleted: true }]);
-    return json({ ok: true });
-  }
-
-  // ----- data browser: see and change any record -----
-  if (sub === 'records' && req.method === 'GET') {
-    const table = url.searchParams.get('t') || '';
-    if (!TABLE_RE.test(table)) return json({ error: 'Choose a table.' }, 400);
-    const q = (url.searchParams.get('q') || '').trim().slice(0, 80);
-    const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
-    const where = 'tenant = ?1 AND t = ?2 AND deleted = 0' + (q ? ' AND rec LIKE ?3' : '');
-    const args = q ? [t.id, table, '%' + q + '%'] : [t.id, table];
-    const total = await db.prepare(`SELECT COUNT(*) n FROM records WHERE ${where}`).bind(...args).first('n');
-    const { results } = await db.prepare(`SELECT id, at, rec FROM records WHERE ${where} ORDER BY at DESC LIMIT 50 OFFSET ${offset}`).bind(...args).all();
-    const rows = results.map((r: any) => `{"id":${JSON.stringify(r.id)},"at":${JSON.stringify(r.at)},"rec":${r.rec ?? 'null'}}`);
-    return json(`{"total":${total || 0},"rows":[${rows.join(',')}]}`);
-  }
-  if (sub === 'records' && req.method === 'POST') {
-    const items = (Array.isArray(body.records) ? body.records : [body]).filter((x: any) => x && TABLE_RE.test(x.t || '') && x.id != null && x.t !== 'license');
-    if (!items.length) return json({ error: 'Nothing to save.' }, 400);
-    if (items.length > 500) return json({ error: 'Send at most 500 records at a time.' }, 413);
-    for (const x of items) if (x.t === 'users' && x.rec?.password) { Object.assign(x.rec, await passwordFields(env, x.rec.password), endSessions()); delete x.rec.password; }
-    const n = await serverWriteMany(env, t.id, items.map((x: any) => ({ t: x.t, id: x.id, rec: x.rec || {}, deleted: !!x.deleted })));
-    return json({ ok: true, written: n });
-  }
-  if (sub === 'export' && req.method === 'GET') {
-    const { results } = await db.prepare('SELECT t, rec FROM records WHERE tenant = ?1 AND deleted = 0 ORDER BY t').bind(t.id).all();
-    const groups: Record<string, any> = {};
-    for (const r of results) (groups[r.t] ??= []).push(r.rec);
-    const settings = groups.settings?.[0] || '{}';
-    delete groups.settings;
-    const out = Object.entries(groups).map(([k, v]) => `${JSON.stringify(k)}:[${v.join(',')}]`);
-    return json(`{${out.join(',')}${out.length ? ',' : ''}"settings":${settings},"_meta":{"pharmacy":${JSON.stringify(t.name)},"exportedAt":"${new Date().toISOString()}"}}`);
-  }
-  return json({ error: 'Not found' }, 404);
-}
-
-// ---------- one-time copy of the whole cloud from D1 to Turso (owner only, in steps of 500 records) ----------
-async function moveToTurso(env: any, req: any, body: any) {
-  if (!env.TURSO_URL || !env.TURSO_AUTH_TOKEN) return json({ error: 'Add the TURSO_URL and TURSO_AUTH_TOKEN secrets first.' }, 400);
-  const src = env.D1, dst = withDatabase({ ...env, DB_BACKEND: 'turso' }).DB;
-  await ensureSchema(dst);
-  const count = async (db: any) => ({
-    tenants: await db.prepare('SELECT COUNT(*) n FROM tenants').first('n'),
-    records: await db.prepare('SELECT COUNT(*) n FROM records').first('n'),
-    maxSeq: (await db.prepare('SELECT MAX(seq) m FROM records').first('m')) || 0,
-  });
-  if (req.method === 'GET') return json({ d1: await count(src), turso: await count(dst), using: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
-  if (body.step === 'tenants') {
-    const { results } = await src.prepare('SELECT * FROM tenants').all();
-    await dst.batch(results.map((t: any) => dst.prepare('INSERT OR REPLACE INTO tenants (id, name, key_hash, features, status, secrets, notes, created_at, slug, branding, plan) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)')
-      .bind(t.id, t.name, t.key_hash, t.features, t.status, t.secrets, t.notes, t.created_at, t.slug, t.branding ?? null, t.plan ?? null)));
-    return json({ copied: results.length, done: true });
-  }
-  const after = Number(body.after) || 0;
-  const { results } = await src.prepare('SELECT tenant, k, t, id, rec, deleted, at, seq, origin FROM records WHERE seq > ?1 ORDER BY seq LIMIT 500').bind(after).all();
-  if (results.length) await dst.batch(results.map((r: any) => dst.prepare('INSERT OR REPLACE INTO records (tenant, k, t, id, rec, deleted, at, seq, origin) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
-    .bind(r.tenant, r.k, r.t, r.id, r.rec, r.deleted, r.at, r.seq, r.origin)));
-  return json({ copied: results.length, last: results.at(-1)?.seq ?? after, done: results.length < 500 });
-}
-
-// ---------- attachments in team messages (photos, PDFs, videos, audio, spreadsheets, voice notes) ----------
-// Stored in the pharmacy's own database in pieces of up to 700 KB; links are signed so only people given the link can open them.
-const MAX_FILE = 15 * 1024 * 1024;
-// Images are restricted to raster formats and never SVG: an SVG served inline on the app origin is a stored-XSS vector.
-const IMAGE_TYPES = new Set<any>(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const FILE_TYPES = /^(image\/(png|jpeg|webp|gif)$|video\/|audio\/|application\/pdf$|text\/csv$|application\/vnd\.ms-excel$|application\/vnd\.openxmlformats-officedocument\.(spreadsheetml|wordprocessingml|presentationml)\.|application\/msword$|application\/vnd\.oasis\.opendocument\.)/;
-/** The first bytes really are the image type they claim (so a .png that is actually SVG/HTML is rejected). */
-function imageMagicOk(type: string, b: Uint8Array | number[]) {
-  if (type === 'image/png') return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
-  if (type === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
-  if (type === 'image/gif') return b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38;
-  if (type === 'image/webp') return b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50;
-  return false;
-}
-async function fileSig(env: any, tenant: string, id: string) {
-  const sig = await crypto.subtle.sign('HMAC', await hmacKey(env), te.encode('file:' + tenant + ':' + id));
-  return b64url(sig).slice(0, 24);
-}
-// 2026-11 audit: an upload belongs to whoever began it. Before, any colleague could send pieces under an id that was
-// already in use and replace a finished file behind its signed link; the pieces' sizes were never added up (40 pieces
-// of 800 KB passed a "15 MB" file) and pieces of abandoned uploads stayed for ever. Now: the first piece starts an
-// upload owned by its sender; the others must come from them, in order (a repeat of the last one is fine, for a
-// retry); the bytes must add up to the size declared, and match its SHA-256 when the app sends one; a finished file is
-// never replaced; each pharmacy has a storage allowance; unfinished uploads are removed after a day (pruneUploads).
-const FILE_PIECE_MAX = 800 * 1024;
-const uploadsQuota = (env: any) => (Number(env.FILES_QUOTA_MB) || 2048) * 1024 * 1024;
-async function uploadChunk(env: any, body: any, who: any) {
-  const db = env.DB;
-  const id = String(body.id || ''), n = Number(body.n), chunks = Number(body.chunks), size = Number(body.size);
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id) || !Number.isInteger(n) || !Number.isInteger(chunks) || n < 0 || chunks < 1 || n >= chunks || chunks > 40) return json({ error: 'Bad upload' }, 400);
-  if (!(size > 0) || size > MAX_FILE) return json({ error: 'Files can be up to 15 MB.' }, 413);
-  if (chunks > Math.ceil(size / (64 * 1024)) + 1) return json({ error: 'Bad upload' }, 400); // pieces far smaller than any app sends
-  const type = String(body.type || 'application/octet-stream').split(';')[0];
-  if (!FILE_TYPES.test(type)) return json({ error: 'That kind of file can’t be shared here.' }, 415);
-  let bytes;
-  try { bytes = Uint8Array.from(atob(String(body.data || '')), (c) => c.charCodeAt(0)); } catch { return json({ error: 'Bad upload piece' }, 400); }
-  if (!bytes.length || bytes.length > FILE_PIECE_MAX) return json({ error: 'Bad upload piece' }, 400);
-  const by = who.uid || '';
-  if (await db.prepare('SELECT 1 x FROM files WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id).first('x')) return json({ error: 'That file is already shared. Send it again as a new file.' }, 409);
-  let up = await db.prepare('SELECT * FROM file_uploads WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id).first();
-  if (up && up.by_uid !== by) return json({ error: 'Someone else is sending a file with this name. Send it again.' }, 409);
-  if (n === 0) {
-    // The first piece of an image must have that image's magic bytes, so a disguised SVG/HTML can't be stored.
-    if (IMAGE_TYPES.has(type) && !imageMagicOk(type, bytes)) return json({ error: 'That image could not be read.' }, 415);
-    if (!up || up.next > 1 || up.size !== size || up.chunks !== chunks || up.type !== type) {
-      // 2026-11-17 audit: uploads under way count too (several started at once used to pass a check of finished files
-      // only), and one person has at most 5 unfinished at a time; the total is checked again when a file completes
-      const used = Number(await db.prepare('SELECT (SELECT COALESCE(SUM(size), 0) FROM files WHERE tenant = ?1) + (SELECT COALESCE(SUM(size), 0) FROM file_uploads WHERE tenant = ?1 AND id <> ?2) s').bind(who.tenant, id).first('s')) || 0;
-      const open = Number(await db.prepare('SELECT COUNT(*) c FROM file_uploads WHERE tenant = ?1 AND by_uid = ?2 AND id <> ?3').bind(who.tenant, by, id).first('c')) || 0;
-      if (open >= 5) return json({ error: 'You are already sending 5 files. Wait for them to finish.' }, 429);
-      if (used + size > uploadsQuota(env)) return json({ error: 'This pharmacy’s file storage is full. Ask your RxPOS provider for more space, or share a smaller file.' }, 413);
-      await db.batch([
-        db.prepare('DELETE FROM file_chunks WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id),
-        db.prepare('INSERT INTO file_uploads (tenant, id, by_uid, size, chunks, type, next, got, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, ?7) ON CONFLICT(tenant, id) DO UPDATE SET by_uid = ?3, size = ?4, chunks = ?5, type = ?6, next = 0, got = 0, at = ?7')
-          .bind(who.tenant, id, by, size, chunks, type, Date.now()),
-      ]);
-      up = { by_uid: by, size, chunks, type, next: 0, got: 0 };
-    }
-  } else if (!up || up.size !== size || up.chunks !== chunks || up.type !== type) return json({ error: 'That upload was not started (or has expired). Send the file again.' }, 409);
-  if (n > up.next) return json({ error: 'A piece of the file is missing. Send the file again.' }, 409);
-  const before = n < up.next ? Number(await db.prepare('SELECT length(data) l FROM file_chunks WHERE tenant = ?1 AND id = ?2 AND n = ?3').bind(who.tenant, id, n).first('l')) || 0 : 0;
-  const got = up.got - before + bytes.length;
-  if (got > size) return json({ error: 'The file is bigger than it said. Send it again.' }, 400);
-  const next = n === up.next ? up.next + 1 : up.next;
-  await db.batch([
-    db.prepare('INSERT OR REPLACE INTO file_chunks (tenant, id, n, data) VALUES (?1, ?2, ?3, ?4)').bind(who.tenant, id, n, bytes),
-    db.prepare('UPDATE file_uploads SET next = ?3, got = ?4, at = ?5 WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id, next, got, Date.now()),
-  ]);
-  if (n === chunks - 1 && next === chunks) {
-    const fail = async (msg: string) => { await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id)]); return json({ error: msg }, 400); };
-    if (got !== size) return fail('The file arrived incomplete. Send it again.');
-    const { results } = await db.prepare('SELECT data FROM file_chunks WHERE tenant = ?1 AND id = ?2 ORDER BY n').bind(who.tenant, id).all();
-    const all = new Uint8Array(size);
-    let o = 0;
-    for (const r of results || []) { const b = new Uint8Array(r.data); all.set(b, o); o += b.length; }
-    const digest = hex(await crypto.subtle.digest('SHA-256', all));
-    const sent = String(body.sha256 || '').toLowerCase();
-    if (sent && sent !== digest) return fail('The file was damaged on the way. Send it again.');
-    const done = Number(await db.prepare('SELECT COALESCE(SUM(size), 0) s FROM files WHERE tenant = ?1').bind(who.tenant).first('s')) || 0;
-    if (done + size > uploadsQuota(env)) return fail('This pharmacy’s file storage is full. Ask your RxPOS provider for more space, or share a smaller file.');
-    await db.batch([
-      db.prepare('INSERT INTO files (tenant, id, name, type, size, chunks, by_uid, at, sha256) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
-        .bind(who.tenant, id, String(body.name || 'file').slice(0, 120), type, size, chunks, by, Date.now(), digest),
-      db.prepare('DELETE FROM file_uploads WHERE tenant = ?1 AND id = ?2').bind(who.tenant, id),
-    ]);
-    return json({ ok: true, done: true, sha256: digest, path: '/api/files/' + who.tenant + '/' + id + '/' + (await fileSig(env, who.tenant, id)) });
-  }
-  return json({ ok: true });
-}
-/** Daily: pieces of uploads nobody finished within a day */
-export async function pruneUploads(db: any) {
-  const old = Date.now() - 864e5;
-  await db.batch([
-    db.prepare('DELETE FROM file_chunks WHERE EXISTS (SELECT 1 FROM file_uploads u WHERE u.tenant = file_chunks.tenant AND u.id = file_chunks.id AND u.at < ?1)').bind(old),
-    db.prepare('DELETE FROM file_uploads WHERE at < ?1').bind(old),
-  ]);
-}
-async function downloadFile(env: any, tenant: string, id: string, sig: string) {
-  if (!safeEqual(sig, await fileSig(env, tenant, id))) return json({ error: 'Not found' }, 404);
-  const meta = await env.DB.prepare('SELECT name, type, size, chunks FROM files WHERE tenant = ?1 AND id = ?2').bind(tenant, id).first();
-  if (!meta) return json({ error: 'Not found' }, 404);
-  const { results } = await env.DB.prepare('SELECT data FROM file_chunks WHERE tenant = ?1 AND id = ?2 ORDER BY n').bind(tenant, id).all();
-  const parts = results.map((r: any) => new Uint8Array(r.data));
-  const out = new Uint8Array(parts.reduce((a: any, p: any) => a + p.length, 0));
-  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
-  const safeName = String(meta.name).replace(/[^\w. -]+/g, '_');
-  // Raster images may show inline; everything else downloads. Either way nosniff + a locked-down CSP stop the browser
-  // from treating the bytes as script/HTML on the app's origin.
-  const inline = IMAGE_TYPES.has(meta.type);
-  return new Response(out, { headers: {
-    'Content-Type': meta.type,
-    'Content-Length': String(out.length),
-    'Content-Disposition': (inline ? 'inline' : 'attachment') + '; filename="' + safeName + '"',
-    'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'",
-    'Cache-Control': 'private, max-age=31536000, immutable',
-    ...cors,
-  } });
-}
-
-/** Short-lived relay logins from Cloudflare Realtime TURN, shared by every call for a few hours */
-let turnCache: { until: any; servers: any; } | null = null;
-async function cloudflareTurn(env: any) {
-  if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return null;
-  if (turnCache && turnCache.until > Date.now()) return turnCache.servers;
-  const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
-    method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }),
-  });
-  if (!r.ok) throw new Error('TURN ' + r.status);
-  const j = await r.json();
-  const servers = [].concat(j.iceServers || []).filter((x: any) => x.username); // keep the relay entries; STUN is added above
-  turnCache = { servers, until: Date.now() + 6 * 3600e3 };
-  return servers;
-}
-
-// ---------- in-app voice calls between staff (WebRTC; the cloud only passes the call set-up messages) ----------
-/** What in-app calls can count on from this cloud: a relay for mobile data, push to ring closed apps (also on /api/health) */
-const callSetup = (env: any) => ({ relay: !!((env.TURN_KEY_ID && env.TURN_KEY_API_TOKEN) || env.TURN_URLS), push: !!serviceAccount(env) });
-
-async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx: any) {
-  const db = env.DB;
-  if (url.pathname.endsWith('/push')) { // this phone's Firebase token, so calls ring it with the app closed
-    if (!who.uid) return json({ error: 'Sign in with your own account to receive calls.' }, 403);
-    if (req.method !== 'POST') return json({ error: 'Not found' }, 404);
-    if (body?.off) { await dropToken(db, who, body?.token); return json({ ok: true }); } // signing out of this phone
-    return (await saveToken(db, who, body?.token, body?.platform)) ? json({ ok: true }) : json({ error: 'Bad push token' }, 400);
-  }
-  if (url.pathname.endsWith('/config')) {
-    const ice: any[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
-    // A relay (TURN) is what makes calls work between phones on mobile data and strict office networks.
-    // Cloudflare's own TURN service (free allowance): secrets TURN_KEY_ID + TURN_KEY_API_TOKEN. Or any TURN server: TURN_URLS etc.
-    const relay = await cloudflareTurn(env).catch(() => null);
-    if (relay) ice.push(...relay);
-    if (env.TURN_URLS) ice.push({ urls: env.TURN_URLS.split(','), username: env.TURN_USERNAME, credential: env.TURN_CREDENTIAL });
-    return json({ iceServers: ice, relay: !!(relay || env.TURN_URLS), push: callSetup(env).push });
-  }
-  if (!who.uid) return json({ error: 'Sign in with your own account to make calls.' }, 403);
-  if (req.method === 'POST') {
-    const type = String(body.type || '');
-    if (!['ring', 'offer', 'answer', 'hangup', 'decline', 'busy', 'ice', 'reoffer', 'reanswer'].includes(type) || !body.to || !body.callId) return json({ error: 'Bad call message' }, 400);
-    const data = body.data ? JSON.stringify(body.data).slice(0, 60000) : null;
-    await db.prepare('INSERT INTO rtc (tenant, to_uid, from_uid, from_name, type, call_id, data, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
-      .bind(who.tenant, String(body.to), who.uid, who.name || '', type, String(body.callId).slice(0, 60), data, Date.now()).run();
-    if (type === 'ring') { // wake the callee's phones too: an app that is closed or asleep has no live line
-      const pushed = pushRing(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60), fromName: who.name }).catch((e) => { console.log('call push failed', e.message); return 0; });
-      if (ctx?.waitUntil) ctx.waitUntil(pushed);
-      const phones = await db.prepare('SELECT COUNT(*) n FROM push_tokens WHERE tenant = ?1 AND uid = ?2').bind(who.tenant, String(body.to)).first('n').catch(() => 0);
-      return json({ ok: true, push: callSetup(env).push && phones > 0 });
-    }
-    return json({ ok: true });
-  }
-  // GET: messages for me since an id (kept 2 minutes)
-  const since = Number(url.searchParams.get('since')) || 0;
-  const { results } = await db.prepare('SELECT id, from_uid, from_name, type, call_id, data, at FROM rtc WHERE tenant = ?1 AND to_uid = ?2 AND id > ?3 AND at > ?4 ORDER BY id LIMIT 50')
-    .bind(who.tenant, who.uid, since, Date.now() - 120000).all();
-  if (Math.random() < 0.02) await db.prepare('DELETE FROM rtc WHERE at < ?1').bind(Date.now() - 600000).run();
-  const last = since || (await db.prepare('SELECT MAX(id) m FROM rtc').first('m')) || 0;
-  return json({ messages: results.map((r: any) => ({ ...r, data: r.data ? JSON.parse(r.data) : null })), last: results.at(-1)?.id ?? last });
-}
-
-// ---------- AI (Cloudflare Workers AI, open models): prescription reading & drug quizzes ----------
-// Mistral Small 3.1 (open source, Apache-2.0): reads images (typed & handwritten text) and writes well
-const VISION = '@cf/mistralai/mistral-small-3.1-24b-instruct';
-const TEXT = VISION;
-// invoices: two different open models read each page independently and are cross-checked (see /api/ai/invoice)
-const INVOICE_MODELS = [VISION, '@cf/meta/llama-4-scout-17b-16e-instruct'];
-async function ai(env: any, path: string, body: any, who: any) {
-  const lic = JSON.parse(who.tenantRow.features || '{}');
-  if (lic.ai === false) return json({ error: 'AI features are switched off for this pharmacy.' }, 403);
-  // Gemini (worker/gemini.ts): its own daily allowance, and it needs no Workers AI, so a pharmacy's hub can have it too
-  const g = await geminiRoutes(env, path, body, who.tenant, async (perm: any) => who.viaKey || roleCan(env, who.tenant, who.role, perm), json);
-  if (g) return g;
-  if (!env.AI) return json({ error: 'AI is not set up on this cloud.' }, 503);
-  // 2026-11 audit: AI costs the cloud's allowance on every call (an invoice page runs two models), and any signed-in
-  // pass could call it without limit: now an hourly allowance per pharmacy, and the permission of the screen using it
-  const need = { '/api/ai/prescription': ['pos.sell', 'prescriptions'], '/api/ai/invoice': ['stock.receive', 'purchases.edit'], '/api/ai/names': ['medicines.manage'] }[path];
-  if (need && !(await anyPerm(env, who, need))) return json({ error: need.includes('stock.receive') ? 'Only staff who receive stock can read invoices.' : 'Only staff who sell or dispense can read prescriptions.' }, 403);
-  const quota = Number(env.AI_PER_HOUR) || 400;
-  if (!(await takeHourly(env, '__ai__:' + who.tenant, quota))) return json({ error: 'The AI has been used a lot in the last hour at this pharmacy. Try again a little later.' }, 429);
-  if (path === '/api/ai/prescription') {
-    const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(body.image || ''));
-    if (!m || m[2].length > 2_000_000) return json({ error: 'Send a JPG or PNG photo under 1.5 MB.' }, 400);
-    const prompt = 'You are helping a pharmacist in Uganda read a medical prescription (typed or handwritten). Read every medicine on it. ' +
-      'Reply with ONLY this JSON, no other text: {"patient":"","prescriber":"","facility":"","date":"","diagnosis":"","medicines":[{"name":"","strength":"","form":"","dose":"","frequency":"","duration":"","quantity":"","unclear":false}],"notes":""}. ' +
-      'Use generic or brand names exactly as written; expand common abbreviations (tds = three times a day, bd = twice a day, od = once a day, prn = when needed, stat = immediately). Set "unclear": true for anything hard to read. Leave unknown fields empty.';
-    // Claude reads handwriting best (worker/claude-reader.ts); the open model when it isn't set up or can't answer
-    const text = textLayer(body.text);
-    let parsed = null, model = VISION;
-    if (claudeOn(env, lic)) {
-      try { parsed = firstJson(await claudeRead(env, { prompt, image: body.image, text, maxTokens: 4000 })); model = CLAUDE_MODEL; }
-      catch { parsed = null; }
-    }
-    if (!parsed) {
-      const out = await runAi(env, VISION, { messages: [{ role: 'user', content: [{ type: 'text', text: withTextLayer(prompt, text) }, { type: 'image_url', image_url: { url: body.image } }] }], max_tokens: 900, temperature: 0.1 });
-      // 1 Dec 2026 audit: an answer with no JSON in it is a clear "try again" (502), not a crash (500)
-      try { parsed = firstJson(out.response); } catch { return json({ error: 'The AI answer could not be read. Try again.' }, 502); }
-    }
-    parsed.medicines = (Array.isArray(parsed.medicines) ? parsed.medicines : []).filter((x: any) => x && x.name).slice(0, 15);
-    return json({ ...parsed, model });
-  }
-  if (path === '/api/ai/invoice') {
-    // one page of a supplier's invoice / delivery note (PDF pages are turned into images on the device). Two models
-    // read it independently; the lines are cross-checked (worker/invoiceread.ts): where the readings agree the line is
-    // confident, where they disagree, don't add up or only one saw a line, it is flagged for the person to check.
-    const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(body.image || ''));
-    if (!m || m[2].length > 2_800_000) return json({ error: 'Send a JPG or PNG image under 2 MB.' }, 400);
-    // With Claude set up (worker/claude-reader.ts) it is the first reading and Mistral the second; else the two open
-    // models. A digital PDF's own text layer (sent by the device) goes to both readers with the image.
-    const text = textLayer(body.text), prompt = withTextLayer(INVOICE_PROMPT, text);
-    const models = claudeOn(env, lic) ? [CLAUDE_MODEL, VISION] : INVOICE_MODELS;
-    const readWith = async (model: string) => {
-      if (model === CLAUDE_MODEL) return cleanInvoice(firstJson(await claudeRead(env, { prompt: INVOICE_PROMPT, image: body.image, text, maxTokens: 12000 })));
-      const out = await runAi(env, model, { messages: [{ role: 'user', content: [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: body.image } }] }], max_tokens: 3000, temperature: 0.1 });
-      return cleanInvoice(firstJson(out.response ?? out));
-    };
-    const [a, b] = await Promise.allSettled([readWith(models[0]), readWith(models[1])]);
-    const first = a.status === 'fulfilled' ? a.value : b.status === 'fulfilled' ? b.value : null;
-    if (!first) throw new Error('The invoice could not be read. Try again in a moment.');
-    const second = a.status === 'fulfilled' && b.status === 'fulfilled' ? b.value : null;
-    const r = finishInvoice(first, second);
-    return json({ ...r, models: models.filter((x, i) => [a, b][i].status === 'fulfilled') });
-  }
-  if (path === '/api/ai/names') {
-    // consistent medicine names (the owner's request, 2026-11-20): SUGGESTIONS only, never saved here; the app shows
-    // each one for a person to tick and approve (components/NameCheck.jsx). A suggestion that changes a number
-    // (strength, pack) or turns the name into another medicine is dropped (src/medname.ts safeRename).
-    const items = (Array.isArray(body.items) ? body.items : []).filter((x: any) => x && x.id && x.name).slice(0, 60)
-      .map((x: any) => ({ id: String(x.id).slice(0, 60), name: String(x.name).slice(0, 120), generic: String(x.generic || '').slice(0, 120), form: String(x.form || '').slice(0, 40) }));
-    if (!items.length) return json({ suggestions: [] });
-    const prompt = 'You tidy the medicine list of a pharmacy in Uganda so every name follows one consistent style: "Brand or generic name, strength, form, pack", ' +
-      'e.g. "Paracetamol 500mg Tablets", "Amoxil 250mg/5ml Suspension 100ml", "Coartem 80/480 Tablets 6x30". Rules: Title Case words (keep short codes like DS, SR, ORS, AL in capitals); ' +
-      'strengths joined and lower case (500mg, 5ml, 1g); form words written out (Tablets, Capsules, Syrup, Suspension, Injection, Cream, Ointment); fix obvious spelling mistakes of well-known medicines. ' +
-      'NEVER change, add or remove a number, a strength or the medicine itself; never merge two items. If a name is already fine, leave it out. ' +
-      'Reply with ONLY a JSON array, no other text: [{"id":"","name":"the suggested name","why":"a few words"}].\n' + JSON.stringify(items);
-    const out = await runAi(env, TEXT, { messages: [{ role: 'user', content: prompt }], max_tokens: 2500, temperature: 0.1 });
-    const byId = new Map<any, any>(items.map((x: any) => [x.id, x]));
-    let list;
-    try { list = firstJson(out.response ?? out, '['); } catch { list = []; }
-    const suggestions = (Array.isArray(list) ? list : []).map((x) => ({ id: String(x?.id || ''), name: String(x?.name || '').replace(/\s+/g, ' ').trim().slice(0, 120), why: String(x?.why || '').slice(0, 120) }))
-      .filter((x: any) => byId.has(x.id) && safeRename(byId.get(x.id).name, x.name));
-    return json({ suggestions, model: TEXT });
-  }
-  if (path === '/api/ai/quiz') {
-    const drugs = (Array.isArray(body.drugs) ? body.drugs : []).map((d: any) => String(d).slice(0, 60)).filter(Boolean).slice(0, 10);
-    if (drugs.length < 2) return json({ error: 'Need at least two medicines.' }, 400);
-    const n = Math.min(10, Math.max(3, Number(body.count) || 8));
-    const prompt = `Write ${n} multiple-choice questions to train pharmacy staff in Uganda about these medicines: ${drugs.join(', ')}. ` +
-      'Cover what each is used for, important side effects, key counselling points, and common interactions or cautions. Use accurate, standard pharmacology (WHO / BNF level). ' +
-      'Reply with ONLY a JSON array, no other text: [{"q":"question","options":["A","B","C","D"],"answer":0,"explain":"one short sentence why"}]. "answer" is the index (0-3) of the correct option. Each question has exactly 4 options and only one correct answer.';
-    const out = await runAi(env, TEXT, { messages: [{ role: 'system', content: 'You are a careful clinical pharmacist and educator.' }, { role: 'user', content: prompt }], max_tokens: 2200, temperature: 0.4 });
-    let qs; try { qs = firstJson(out.response, '['); } catch { qs = []; } // no JSON in the answer: the 502 below
-    qs = qs.filter((x: any) => x && x.q && Array.isArray(x.options) && x.options.length === 4 && x.answer >= 0 && x.answer < 4).slice(0, n);
-    if (!qs.length) return json({ error: 'The AI did not produce a usable quiz. Try again.' }, 502);
-    return json({ questions: qs, model: TEXT });
-  }
-  // the copilot (till commands, owner questions, device diagnosis) and vision (invoice / prescription) routes
-  const r = await aiRoutes(env, path, body, (perm: any) => (who.viaKey ? true : roleCan(env, who.tenant, who.role, perm)), json, { claude: claudeOn(env, lic) });
-  if (r) return r;
-  // the idle screen's AI cards and pictures (any signed-in person: the screen shows on every till)
-  const idle = await idleRoutes(env, path, body, json);
-  if (idle) return idle;
-  return json({ error: 'Not found' }, 404);
-}
-
-// ---------- health alerts (WHO Disease Outbreak News) ----------
-const NEAR = /uganda|kenya|tanzania|rwanda|burundi|south sudan|congo|ethiopia|somalia|africa/i;
-async function healthAlerts() {
-  const cache = typeof caches !== 'undefined' ? caches.default : null; // Cloudflare's cache (absent on a hub)
-  const key = new Request('https://rxpos.cache/health-alerts-v1');
-  const hit = cache && (await cache.match(key).catch(() => null));
-  if (hit) return hit;
-  let r;
-  try { r = await fetch('https://www.who.int/api/news/diseaseoutbreaknews?sf_culture=en&$orderby=PublicationDateAndTime%20desc&$top=12&$select=Title,PublicationDateAndTime,UrlName', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); } catch { r = null; }
-  if (!r?.ok) return json({ error: 'WHO alerts are unavailable right now', items: [] }, 502);
-  const items = ((await r.json()).value || []).map((x: any) => ({ title: x.Title, date: String(x.PublicationDateAndTime).slice(0, 10), url: 'https://www.who.int/emergencies/disease-outbreak-news/item/' + x.UrlName, near: NEAR.test(x.Title) }));
-  const res = new Response(JSON.stringify({ source: 'World Health Organization – Disease Outbreak News', items }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=10800', ...cors } });
-  if (cache) await cache.put(key, res.clone()).catch(() => {});
-  return res;
-}
-
-// ---------- calendar feed (subscribe in Google Calendar, Outlook or the phone's calendar) ----------
-async function calendarSig(env: any, tenant: string) {
-  const sig = await crypto.subtle.sign('HMAC', await hmacKey(env), te.encode('calendar:' + tenant));
-  return b64url(sig).slice(0, 24);
-}
-const icsText = (s: string) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-const icsDate = (d: string) => d.replace(/-/g, '');
-const addDays = (date: string | number | Date, n: number) => new Date(new Date(date).getTime() + n * 864e5).toISOString().slice(0, 10);
-
-async function calendarFeed(env: any, tenant: string) {
-  const db = env.DB;
-  const t = await tenantById(env, tenant);
-  const rows = async (table: string) => (await db.prepare('SELECT rec FROM records WHERE tenant = ?1 AND t = ?2 AND deleted = 0').bind(tenant, table).all()).results.map((r: any) => JSON.parse(r.rec)).filter(Boolean);
-  const today = new Date().toISOString().slice(0, 10);
-  const horizon = addDays(today, 365);
-  const ev = [];
-  for (const e of await rows('events')) if (e.date) ev.push({ uid: 'ev-' + e.id, date: e.date, time: e.time, end: e.endTime, title: e.title, notes: e.notes, repeat: ['daily', 'weekly', 'monthly', 'yearly'].includes(e.repeat) ? e.repeat : '' });
-  const customers = new Map<any, any>((await rows('customers')).map((c: any) => [c.id, c.name]));
-  // 2026-11 audit: a pharmacy can choose initials and no medicines in the feed (it lives in phones' calendars)
-  const privateFeed = JSON.parse(t?.secrets || '{}').calendarPrivate !== false; // 2026-12 audit: initials only unless the pharmacy chose names
-  const initials = (n: unknown) => String(n || '').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + '.').join(' ') || 'patient';
-  for (const p of await rows('prescriptions')) {
-    if (!p.refillDays || p.status !== 'Dispensed') continue;
-    const due = addDays(p.dispensedOn || p.date, Number(p.refillDays));
-    const who = customers.get(p.customerId);
-    if (due >= addDays(today, -30) && due <= horizon) ev.push({ uid: 'rx-' + p.id + '-' + due, date: due, title: `Refill due: ${privateFeed ? initials(who) : who || 'patient'}`, notes: privateFeed ? '' : p.medications });
-  }
-  // Expiring stock (only batches that still have stock)
-  const { results: stock } = await db.prepare("SELECT json_extract(rec, '$.batchId') b, SUM(json_extract(rec, '$.qty')) q FROM records WHERE tenant = ?1 AND t = 'movements' AND deleted = 0 GROUP BY b HAVING q > 0").bind(tenant).all();
-  const inStock = new Map<any, any>(stock.map((s: any) => [s.b, s.q]));
-  const batches = (await rows('batches')).filter((b: any) => b.expiry && b.expiry <= addDays(today, 180) && b.expiry >= addDays(today, -7) && inStock.get(b.id) > 0);
-  if (batches.length) {
-    const ids = [...new Set<any>(batches.map((b: any) => b.productId))];
-    const names = new Map<any, any>();
-    for (let i = 0; i < ids.length; i += 90) {
-      const chunk = ids.slice(i, i + 90);
-      const { results } = await db.prepare(`SELECT id, json_extract(rec, '$.name') name FROM records WHERE tenant = ?1 AND t = 'products' AND id IN (${chunk.map((_, j) => '?' + (j + 2)).join(',')})`).bind(tenant, ...chunk).all();
-      for (const r of results) names.set(r.id, r.name);
-    }
-    for (const id of ids) if (!names.has(id) && /^cat-\d+$/.test(id)) names.set(id, CATALOG.rows[Number(id.slice(4)) - 1]?.[0]); // built-in catalog
-    for (const b of batches) ev.push({ uid: 'exp-' + b.id, date: b.expiry, title: `Expires: ${names.get(b.productId) || 'medicine'} (batch ${b.batch}, ${inStock.get(b.id)} left)` });
-  }
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RxPOS//Pharmacy calendar//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:${icsText((t?.name || 'Pharmacy') + ' · RxPOS')}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
-  for (const e of ev) {
-    lines.push('BEGIN:VEVENT', `UID:${e.uid}@rxpos`, `DTSTAMP:${stamp}`);
-    if (e.time && !/^\d{2}:\d{2}$/.test(e.time)) e.time = ''; // only a clock time goes into DTSTART (2026-11 audit)
-    if (e.end && !/^\d{2}:\d{2}$/.test(e.end)) e.end = '';
-    if (e.time) {
-      const start = icsDate(e.date) + 'T' + e.time.replace(':', '') + '00';
-      const endT = e.end && e.end > e.time ? e.end : `${String(Math.min(23, Number(e.time.slice(0, 2)) + 1)).padStart(2, '0')}${e.time.slice(2)}`;
-      lines.push(`DTSTART:${start}`, `DTEND:${icsDate(e.date)}T${endT.replace(':', '')}00`);
-    } else lines.push(`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(addDays(e.date, 1))}`);
-    if (e.repeat) lines.push(`RRULE:FREQ=${e.repeat.toUpperCase()}`);
-    lines.push(`SUMMARY:${icsText(e.title)}`);
-    if (e.notes) lines.push(`DESCRIPTION:${icsText(e.notes)}`);
-    lines.push('END:VEVENT');
-  }
-  lines.push('END:VCALENDAR');
-  return new Response(lines.join('\r\n'), { headers: { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'max-age=900', ...cors } });
-}
 
 /**
  * The evening summary emails/SMS (worker/summary.ts) and the scheduled Excel reports due today (worker/reports.ts),
@@ -1944,6 +1065,14 @@ export default {
         if (v.hidden.has('bankTx')) { bf.account = {}; bf.loan = {}; }
         if (v.hidden.has('purchases')) bf.supplier = {};
         return json(bf);
+      }
+      // 2026-12 audit: the short-expiry offer's price for a till that isn't told costs: the pharmacy's own rule, never below cost
+      if (path === '/api/offer-price' && req.method === 'POST') {
+        const rule = clearanceRule(await existingRec(env.DB, who.tenant, 'settings', 'settings').catch(() => null));
+        const price = Number(body?.price), id = String(body?.id || '');
+        if (!rule || !(price > 0) || !id) return json({ error: 'No short-expiry offer is on' }, 400);
+        const p = await existingRec(env.DB, who.tenant, 'products', id).catch(() => null);
+        return json({ price: clearancePrice(price, Number(p?.cost) || catalogCost(id), rule.pct) });
       }
       if (path === '/api/history' && req.method === 'POST') return await olderHistory(env, body, who);
       // A short-lived ticket to open the live WebSocket without putting the sign-in token in the URL (1.2)

@@ -17,8 +17,8 @@ export function useManagerApproval(): (limit: any) => any {
       if (hasPin(syncCfg.tenant, id) && /^\d{4,8}$/.test(secret) && (await verifyPin(syncCfg.tenant, id, secret)).ok) return true;
       if (await verifyOffline(syncCfg.tenant, id, secret).catch(() => false)) return true;
       const email = db.users.find((u: any) => u.id === id)?.email;
-      if (!email || !syncCfg.url || !navigator.onLine) return false;
-      try { const r = await cloudLogin(syncCfg.url, email, secret, syncCfg.tenant); cloudLogout({ url: syncCfg.url, key: r.token }).catch(() => {}); return !!r.token; } catch { return false; }
+      if (!syncCfg.url || !navigator.onLine) return false;
+      try { const r = await cloudLogin(syncCfg.url, email, secret, syncCfg.tenant, undefined, id); cloudLogout({ url: syncCfg.url, key: r.token }).catch(() => {}); return !!r.token; } catch { return false; }
     } };
   }, [db, user, syncCfg]);
 }

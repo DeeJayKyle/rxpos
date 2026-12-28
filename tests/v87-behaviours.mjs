@@ -124,7 +124,7 @@ await openCC(p); await click(p, '.cc-tile[data-cc="tiling"]'); await p.keyboard.
 const tile = await p.evaluate(() => { const t = document.querySelector('.tile-pane'); return t && { label: t.getAttribute('aria-label'), w: Math.round(t.getBoundingClientRect().width), h1: t.querySelector('h1')?.textContent || '' }; });
 check('tiling: a second page beside this one (the first tileable page, Prescriptions)', tile && tile.label === 'Tiled: Prescriptions & Refills' && tile.w > 300 && /Prescriptions/.test(tile.h1), JSON.stringify(tile));
 await p.select('.tile-pane select', '/inventory'); await wait(1200);
-check('the tile\'s page can be changed (Inventory)', /Inventory/.test(await p.evaluate(() => document.querySelector('.tile-pane h1')?.textContent || '')) && (await p.evaluate(() => location.hash)) === '#/');
+check('the tile\'s page can be changed (Inventory)', /Medicines/.test(await p.evaluate(() => document.querySelector('.tile-pane h1')?.textContent || '')) && (await p.evaluate(() => location.hash)) === '#/');
 await p.screenshot({ path: `${out}/tiling.png` });
 await click(p, '.tile-pane button[aria-label="Close the tile"]'); await wait(300);
 check('closing the tile switches tiling off', !(await p.$('.tile-pane')) && !(await attr(p, 'tiling')));

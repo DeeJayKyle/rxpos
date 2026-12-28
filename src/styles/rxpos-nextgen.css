@@ -177,7 +177,7 @@ h1, .page-head h1, .pos-title { font-family: var(--font-display); letter-spacing
   .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
 
-/* the top pill navbar (This device → Navigation → Top bar): wide screens hide the sidebar and list the groups as pills */
+/* the top pill navbar (Appearance → Navigation → Top bar): wide screens hide the sidebar and list the groups as pills */
 .top-nav { display: none; }
 @media (min-width: 1101px) {
   .shell.nav-top > .sidebar { display: none; }

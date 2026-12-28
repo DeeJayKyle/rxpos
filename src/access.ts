@@ -57,6 +57,12 @@ export const PERMISSIONS: [string, [string, string, ...any[]][]][] = [
     ['data.reset', 'Restore default settings'],
   ]],
 ];
+/** Who sees what the medicines cost the pharmacy (2026-12 audit): the switches whose screens show or use it. Everyone
+ *  else's device is not sent it (worker/policy.ts), and the app shows them no cost, stock value or margin. */
+export const COST_PERMS = ['medicines.manage', 'prices.edit', 'costs.edit', 'stock.receive', 'purchases.edit', 'inventory.edit', 'stock.adjust',
+  'suppliers', 'transfers', 'branches.view', 'sales.edit', 'dashboard.sales', 'approve', 'finance', 'reports', 'day.close', 'audit'];
+export const seesCosts = (can: (p: string) => boolean) => COST_PERMS.some((p) => can(p));
+
 export const ALL_PERMISSIONS = PERMISSIONS.flatMap(([, list]) => list.map(([k]: any) => k));
 
 const t0 = '2000-01-01T00:00:00.000Z';

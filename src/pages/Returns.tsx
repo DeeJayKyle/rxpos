@@ -64,10 +64,10 @@ function ReturnNote({ r }: any) {
     body: r.items.map((i: any) => [i.name, i.batch || '', i.expiry || '', i.reason, String(i.qty), fmt(i.credit), fmt(i.qty * i.credit)]).concat([['', '', '', '', '', 'Total', fmt(r.total)]]) }];
   return (
     <>
-      <p className="muted">{r.date} · {r.supplierName} · {r.settle === 'cash' ? `refund to ${db.banks.find((b: any) => b.id === r.bankId)?.name || 'Cash at hand'}` : `credit note ${r.creditNote || '(number to follow)'}`} · by {r.by}</p>
+      <p className="muted">{showDate(r.date)} · {r.supplierName} · {r.settle === 'cash' ? `refund to ${db.banks.find((b: any) => b.id === r.bankId)?.name || 'Cash at hand'}` : `credit note ${r.creditNote || '(number to follow)'}`} · by {r.by}</p>
       <table>
         <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th>Reason</th><th className="num">Qty</th><th className="num">Credit / unit</th><th className="num">Total</th></tr></thead>
-        <tbody>{r.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{i.expiry}</td><td>{i.reason}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.credit)}</td><td className="num">{fmt(i.qty * i.credit)}</td></tr>)}</tbody>
+        <tbody>{r.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{showDate(i.expiry)}</td><td>{i.reason}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.credit)}</td><td className="num">{fmt(i.qty * i.credit)}</td></tr>)}</tbody>
       </table>
       {r.note && <p className="small">{r.note}</p>}
       <div className="form-actions"><span className="grow"><strong>Total {fmt(r.total)}</strong></span><PdfButton data={data} title={`Return note ${r.number}`} subtitle={`${db.settings.name} → ${r.supplierName} · ${r.date}`} label="Return note (PDF)" /></div>

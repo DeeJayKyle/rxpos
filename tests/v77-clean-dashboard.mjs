@@ -69,7 +69,7 @@ check('B3 one latest-sales list (the table), none in the bento row', await p.eva
 check('B4 the hero card shows the busiest hour (10:00, as the samples) and the best day', await p.evaluate(() => /Busiest hour\s*10:00 · \d+ sales?/.test(document.querySelector('.bento-facts')?.innerText || '') && /Best day/.test(document.querySelector('.bento-facts').innerText)));
 check('B6 small amounts stay in full (no short form below 100,000)', await p.evaluate(() => !document.querySelector('.kpis .stat strong[data-full]') && /2,800/.test(document.querySelector('.kpis .stat strong').innerText)));
 // 1.14.1 (the owner's choice): figure cards show the whole amount unless This device → Amounts on the dashboard says Short
-await p.evaluate(() => { location.hash = '#/device'; }); await wait(900);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(900);
 check('1.14.1 This device: "Amounts on the dashboard", Whole by default', await p.evaluate(() => { const g = document.querySelector('[role=radiogroup][aria-label="Amounts on the dashboard"]'); return !!g && /Whole/.test(g.querySelector('[aria-checked=true]')?.textContent || ''); }));
 await p.evaluate(() => [...document.querySelectorAll('[role=radiogroup][aria-label="Amounts on the dashboard"] button')].find((x) => /Short/.test(x.textContent)).click()); await wait(300);
 check('1.14.1 …Short is kept on this device', await p.evaluate(() => JSON.parse(localStorage.getItem('rxpos-device') || '{}').amountStyle === 'short'));
@@ -152,7 +152,7 @@ check('...leaving the menu puts the chosen theme back', await p.evaluate((x) => 
 await p.mouse.click(700, 980); await wait(300);
 check('...and closing keeps it', await p.evaluate((x) => document.documentElement.dataset.palette === x, before));
 const compact = () => p.evaluate(() => [...document.querySelectorAll('.toggle-row, label')].find((x) => /^Compact\b/.test(x.innerText.trim()) && /Shorter rows/.test(x.innerText))?.querySelector('input')?.click());
-await p.evaluate(() => { location.hash = '#/device'; }); await wait(1200);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1200);
 await compact(); await wait(300);
 check('This device: Compact', await p.evaluate(() => document.documentElement.dataset.density === 'compact'));
 await p.evaluate(() => { location.hash = '#/sales'; }); await wait(1500);
@@ -160,7 +160,7 @@ const rowH = await p.evaluate(() => Math.round(document.querySelector('table tbo
 const tallest = await p.evaluate(() => [...document.querySelector('table tbody tr').children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return (c.dataset.label || '?') + ':' + Math.round(r.getBoundingClientRect().height) + ':' + getComputedStyle(c).paddingTop; }).join(' '));
 check('...a sales row is about 36 px', rowH > 0 && rowH <= 44, rowH + ' ' + tallest); // tallest: each cell's label:content height:padding
 check('Sales History: no "completed" pill on ordinary sales', await p.evaluate(() => ![...document.querySelectorAll('td[data-label=Status] .badge')].some((x) => /completed/i.test(x.innerText))));
-await p.evaluate(() => { location.hash = '#/device'; }); await wait(1000);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1000);
 await compact(); await wait(300);
 check('...and off again', await p.evaluate(() => !document.documentElement.dataset.density));
 await p.evaluate(() => { location.hash = '#/'; }); await wait(1200);

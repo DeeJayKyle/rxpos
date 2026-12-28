@@ -84,7 +84,7 @@ await P.evaluate(() => localStorage.setItem('pharmapos-theme', 'gold-night'));
 await P.reload({ waitUntil: 'networkidle2' }); await wait(1500);
 // chosen in This device → Navigation, as a person does (the app keeps its device settings itself)
 const navChoice = async (label) => {
-  await P.evaluate(() => { location.hash = '#/device'; });
+  await P.evaluate(() => { location.hash = '#/appearance'; });
   await P.waitForSelector('[role=radiogroup][aria-label=Navigation] [role=radio]', { timeout: 15000 });
   await P.evaluate((l) => [...document.querySelectorAll('[role=radiogroup][aria-label=Navigation] [role=radio]')].find((x) => x.textContent.trim() === l)?.click(), label);
   await wait(300);

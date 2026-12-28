@@ -116,3 +116,22 @@ export function rememberStaff(tenant: any, userId: any) {
   try { const k = RECENT + (tenant || ''); const list = [userId, ...JSON.parse(localStorage.getItem(k) || '[]').filter((x: any) => x !== userId)].slice(0, 6); localStorage.setItem(k, JSON.stringify(list)); } catch { /* storage blocked */ }
 }
 export function recentStaff(tenant: any) { try { return JSON.parse(localStorage.getItem(RECENT + (tenant || '')) || '[]'); } catch { return []; } }
+
+// What each person types to sign in here (their email or username) → their id, so someone can still sign in offline on a
+// till that isn't told staff emails (worker/costs.ts). Only people who signed in on this device with the internet.
+const LOGINS = 'rxpos-logins:';
+const logins = (tenant: any): Record<string, string> => { try { return JSON.parse(localStorage.getItem(LOGINS + (tenant || '')) || '{}'); } catch { return {}; } };
+export function rememberLogin(tenant: any, typed: any, userId: any) {
+  const k = String(typed || '').trim().toLowerCase();
+  if (!k || !userId || logins(tenant)[k] === userId) return;
+  try { localStorage.setItem(LOGINS + (tenant || ''), JSON.stringify({ ...logins(tenant), [k]: userId })); } catch { /* storage blocked */ }
+}
+/** The staff member behind a typed email or username, among those this device holds */
+export function findLogin(users: any[], tenant: any, typed: any) {
+  const k = String(typed || '').trim().toLowerCase();
+  if (!k) return undefined;
+  const id = logins(tenant)[k];
+  return users.find((x: any) => !x.disabled && (x.email === k || (x.username || '').toLowerCase() === k)) || users.find((x: any) => !x.disabled && !x.email && x.id === id);
+}
+/** What someone types to sign in here, when their email isn't on this device */
+export const loginOf = (tenant: any, userId: any) => Object.keys(logins(tenant)).find((k) => logins(tenant)[k] === userId) || '';

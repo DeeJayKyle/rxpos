@@ -13,7 +13,7 @@ import { NOTES, countedOf, cashRows, canEditShift, shiftReportRows, editLines, e
 import { NETWORKS, takesMomo, momoExpected, momoCashup, momoAudit, hasMomo } from '../cashup.ts';
 import { Modal, Stat, Empty, Tabs } from '../ui.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
-import { showDateTime, dateLocale } from '../showdate.ts';
+import { showDateTime, dateLocale, showDate } from '../showdate.ts';
 import { usePageMenu } from '../pagemenu.ts';
 
 /** What happened during a shift: sales by payment method, refunds, discounts, expected cash. */
@@ -199,7 +199,7 @@ export default function Shifts() {
         <Modal wide title="Past sales → shifts (needs your approval)" onClose={() => setBackfill(null)}>
           <p className="muted small">One shift per person, branch and day, from their first sale to their last. These shifts have no float and no cash count, so they never show as balanced or short. Sales are not changed.</p>
           <div className="table-wrap scroll-50"><table><thead><tr><th>Day</th><th>Cashier</th>{db.branches.length > 1 && <th>Branch</th>}<th>From – to</th><th className="num">Sales</th><th className="num">Total</th></tr></thead><tbody>
-            {backfill.map((g: any) => <tr key={g.key}><td>{g.day}</td><td>{g.user}{!g.userId && <small className="muted"> (no longer a user)</small>}</td>{db.branches.length > 1 && <td>{db.branches.find((b: any) => b.id === g.branchId)?.name || g.branchId}</td>}<td>{new Date(g.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(g.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td className="num">{g.sales}</td><td className="num">{fmt(g.total)}</td></tr>)}
+            {backfill.map((g: any) => <tr key={g.key}><td>{showDate(g.day)}</td><td>{g.user}{!g.userId && <small className="muted"> (no longer a user)</small>}</td>{db.branches.length > 1 && <td>{db.branches.find((b: any) => b.id === g.branchId)?.name || g.branchId}</td>}<td>{new Date(g.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(g.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td className="num">{g.sales}</td><td className="num">{fmt(g.total)}</td></tr>)}
           </tbody></table></div>
           <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setBackfill(null)}>Not now</button><button type="button" className="btn primary" onClick={approveBackfill}>Approve and create {backfill.length} shift{backfill.length === 1 ? '' : 's'}</button></div>
         </Modal>
@@ -359,13 +359,13 @@ function DayClose() {
     toast(`${day} is closed`);
   };
   const reopen = async (c: any) => {
-    const reason = await askText({ title: `Reopen ${c.day}?`, message: 'Its records can be changed again until it is closed once more. Why reopen it? This is written to the audit log.', confirmText: 'Reopen', minLength: 3 });
+    const reason = await askText({ title: `Reopen ${showDate(c.day)}?`, message: 'Its records can be changed again until it is closed once more. Why reopen it? This is written to the audit log.', confirmText: 'Reopen', minLength: 3 });
     if (!reason) return;
     await update((d: any) => {
       put(d, 'dayCloses', { ...c, open: true, reopenedBy: user.name, reopenedAt: now(), reason });
       audit(d, user, 'Day reopened', `${c.day}: ${reason}`, branchId);
     });
-    toast(`${c.day} is open again`);
+    toast(`${showDate(c.day)} is open again`);
   };
   // recommendation 4 (1.44 walk-through): today, yesterday and any closed or reopened day show; older days still open
   // fold into one line until asked for (each is still closed on its own, after its own check)

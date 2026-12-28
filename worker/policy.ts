@@ -13,6 +13,7 @@
 // controlled register have their own rules below (1 Dec 2026 audit).
 
 import { DOC_KINDS } from '../src/docnumbers.ts';
+import { COST_PERMS } from '../src/access.ts';
 import { isUseOnly, voucherView, type Voucher } from '../src/loyalty.ts';
 
 const SELL = ['pos.sell', 'pos.wholesale'];
@@ -99,6 +100,9 @@ export const READ_GROUPS = [
   // Add stock / Purchases, Returns, Reorder, supplier balances (People → Suppliers), Reports, Close the day
   { code: 'p', tables: ['purchases', 'supplierReturns', 'purchaseOrders'], perms: ['stock.receive', 'purchases.edit', 'stock.adjust', 'suppliers', 'reports', 'finance', 'day.close'] },
   { code: 'a', tables: ['audit'], perms: ['audit'] },
+  // 2026-12 audit: fields rather than tables (worker/costs.ts): cost prices, and other staff's emails
+  { code: 'k', tables: [], perms: COST_PERMS },
+  { code: 'e', tables: [], perms: ['users.manage'] },
 ];
 /** Tables that only some roles receive */
 export const RESTRICTED_TABLES = new Set<any>(READ_GROUPS.flatMap((g) => g.tables));
