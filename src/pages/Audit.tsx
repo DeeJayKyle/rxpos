@@ -38,8 +38,8 @@ export default function Audit() {
       <div className="page-head">
         <div><h1>Audit Log</h1><div className="sub"><ShieldCheck size={14} /> Sign-ins, refunds, discounts, price changes, stock adjustments, write-offs, transfers and user changes</div></div>
         <div className="row gap">
-          <select value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
-          <select value={action} onChange={(e) => setAction(e.target.value)}><option value="">All actions</option>{actions.map((a) => <option key={a}>{a}</option>)}</select>
+          <select aria-label="Person" value={who} onChange={(e) => setWho(e.target.value)}><option value="">Everyone</option>{users.map((u) => <option key={u}>{u}</option>)}</select>
+          <select aria-label="Action" value={action} onChange={(e) => setAction(e.target.value)}><option value="">All actions</option>{actions.map((a) => <option key={a}>{a}</option>)}</select>
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           <SearchBox value={q} onChange={setQ} />
           <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('audit-log.csv', toCSV(rows.map(({ date, user, action, details, branchId }: any) => ({ date, user, action, details, branch: branch(branchId) }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>

@@ -89,7 +89,7 @@ export default function Reminders() {
           {chosen.length > 0 && <button className="btn primary" disabled={!smsReady || sending} onClick={() => smsTo(chosen)}><Send size={16} />SMS {chosen.length} selected</button>}
         </div>
       </div>
-      {!smsReady && <div className="notice info-notice">WhatsApp reminders work now. To send SMS automatically, add your Africa’s Talking keys to the cloud (see README → SMS).</div>}
+      {!smsReady && <div className="notice info-notice">WhatsApp reminders work now. SMS is not switched on for your pharmacy yet: ask your RxPOS provider (Help → Talk to RxPOS support).</div>}
       <Tabs tabs={[['refills', `Refills due (${refills.length})`], ['debts', `Debtors (${debts.length})`]]} value={tab} onChange={(t: any) => { setTab(t); setSelected({}); }} />
       <DataTable id={'reminders-' + tab} rows={rows} rowKey={(r: any) => r.key} resetKey={tab} csv={false}
         empty={tab === 'refills' ? 'No refills due in the next 7 days. Mark medicines as “Chronic” or set a refill interval on prescriptions.' : 'Nobody owes you money 🎉'}

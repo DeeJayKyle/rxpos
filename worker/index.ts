@@ -784,7 +784,7 @@ async function forgotPassword(env: any, body: any, ip = 'noip') {
 async function resetPassword(env: any, body: any) {
   const { email, tenant, match } = await pickUser(env, body);
   const pw = String(body.password || '');
-  if (pw.length < 8) return json({ error: 'Use a password of at least 8 characters.' }, 400);
+  if (pw.length < 10) return json({ error: 'Use a password of at least 10 characters.' }, 400);
   const k = tenant + ':' + email;
   // 2026-11-17 audit: a try is used up in the same statement that checks the limit, before the code is compared, so
   // concurrent guesses can't all be checked against one stale count (a burst used to get far more than 5 guesses)
@@ -805,7 +805,7 @@ async function resetWithGoogle(env: any, body: any) {
   const cfg = await getConfig(env.DB);
   if (!cfg.google_client_id) return json({ error: 'Google sign-in is not set up yet. Ask your administrator to reset your password.' }, 400);
   const pw = String(body.password || '');
-  if (pw.length < 8) return json({ error: 'Use a password of at least 8 characters.' }, 400);
+  if (pw.length < 10) return json({ error: 'Use a password of at least 10 characters.' }, 400);
   let email;
   try { email = await verifyGoogle(body.credential, cfg.google_client_id); } catch (e: any) { return json({ error: e.message }, 401); }
   const { tenant, match } = await pickUser(env, { email, tenant: body.tenant });
@@ -1027,7 +1027,7 @@ const TABLE_RE = /^[A-Za-z]{2,30}$/;
 const publicUser = ({ hash, salt, algo, iter, ...u }: any) => u;
 
 async function passwordFields(env: any, pw: any) {
-  if (String(pw).length < 8) throw httpError(400, 'Use a password of at least 8 characters.');
+  if (String(pw).length < 10) throw httpError(400, 'Use a password of at least 10 characters.');
   return hashNew(env, String(pw));
 }
 
@@ -1714,7 +1714,7 @@ async function calendarFeed(env: any, tenant: string) {
   for (const e of await rows('events')) if (e.date) ev.push({ uid: 'ev-' + e.id, date: e.date, time: e.time, end: e.endTime, title: e.title, notes: e.notes, repeat: ['daily', 'weekly', 'monthly', 'yearly'].includes(e.repeat) ? e.repeat : '' });
   const customers = new Map<any, any>((await rows('customers')).map((c: any) => [c.id, c.name]));
   // 2026-11 audit: a pharmacy can choose initials and no medicines in the feed (it lives in phones' calendars)
-  const privateFeed = !!JSON.parse(t?.secrets || '{}').calendarPrivate;
+  const privateFeed = JSON.parse(t?.secrets || '{}').calendarPrivate !== false; // 2026-12 audit: initials only unless the pharmacy chose names
   const initials = (n: unknown) => String(n || '').split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + '.').join(' ') || 'patient';
   for (const p of await rows('prescriptions')) {
     if (!p.refillDays || p.status !== 'Dispensed') continue;
@@ -2048,7 +2048,7 @@ export default {
           else secrets.calendarKey = b64url(crypto.getRandomValues(new Uint8Array(18))); // 24 characters, as the old links
           await env.DB.prepare('UPDATE tenants SET secrets = ?2 WHERE id = ?1').bind(who.tenant, JSON.stringify(secrets)).run();
         }
-        return json({ url: `${url.origin}/api/calendar/${who.tenant}/${secrets.calendarKey || (await calendarSig(env, who.tenant))}.ics`, replaceable: true, private: !!secrets.calendarPrivate });
+        return json({ url: `${url.origin}/api/calendar/${who.tenant}/${secrets.calendarKey || (await calendarSig(env, who.tenant))}.ics`, replaceable: true, private: secrets.calendarPrivate !== false });
       }
       if (path === '/api/pay/request' && req.method === 'POST') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'pos.sell'))) return json({ error: 'You are not allowed to take payments.' }, 403); // 1.9

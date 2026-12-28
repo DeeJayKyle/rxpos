@@ -46,7 +46,7 @@ check('payroll books salaries as expenses', await ok(decide({ t: 'expenses', id:
 check('a cashier can add a customer (new client at the till)', await ok(cashier({ t: 'customers', id: 'c1', rec: { name: 'Ann' } })));
 check('a cashier cannot add a supplier', !(await ok(cashier({ t: 'suppliers', id: 'x', rec: { name: 'X' } }))));
 check('receiving stock may add a supplier on the spot', await ok(decide({ t: 'suppliers', id: 'x', rec: {} }, null, 'r', (p) => p === 'stock.receive')));
-check('a customer debt payment can be recorded with customers', await ok(cashier({ t: 'payments', id: 'pay1', rec: { amount: 5 } })));
+check('a customer debt payment can be recorded with customers', await ok(cashier({ t: 'payments', id: 'pay1', rec: { kind: 'customer', amount: 5 } })));
 check('…but not changed afterwards without finance', !(await ok(cashier({ t: 'payments', id: 'pay1', rec: { amount: 500 } }, { amount: 5 }))));
 check('a cashier cannot record a delivery', !(await ok(cashier({ t: 'purchases', id: 'g1', rec: { total: 1 } }))));
 check('a pharmacist records a delivery', await ok(pharmacist({ t: 'purchases', id: 'g1', rec: { total: 1 } })));

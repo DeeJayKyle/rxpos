@@ -20,6 +20,18 @@ export function amountWarning(v: any, others: any[] = [], fmt: (n: any) => strin
   return seen.length >= 5 && n > most * 20 ? `${fmt(n)} is far above the largest recorded before (${fmt(most)}).` : '';
 }
 
+/** The record this one repeats: the same name (whatever its capitals, spaces and dots) or the same phone; '' when none */
+const plain = (v: any) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const digits = (v: any) => String(v || '').replace(/\D/g, '').slice(-9);
+export function sameName(name: any, id: any, list: any[], what: string) {
+  const n = plain(name), hit = n && list.find((x) => x.id !== id && plain(x.name) === n);
+  return hit ? `${what} “${hit.name}” is already in the list.` : '';
+}
+export function samePhone(phone: any, id: any, list: any[]) {
+  const n = digits(phone), hit = n.length === 9 && list.find((x) => x.id !== id && digits(x.phone) === n);
+  return hit ? `${hit.name} already has this phone number.` : '';
+}
+
 /** A payment above what is owed */
 export const overpaid = (v: any, owed: any) => Math.max(0, (Number(v) || 0) - Math.max(0, Number(owed) || 0));
 

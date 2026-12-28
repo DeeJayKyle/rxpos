@@ -30,7 +30,7 @@ export default function Shelves() {
   // the pharmacy's own medicines and any with stock (the standard catalogue's 9,000+ others only when asked)
   const mine = useMemo(() => products.filter((p: any) => all || !isUntouchedBase(p) || p.stock > 0 || shelfOf(p)), [products, all]);
   const shelves = useMemo(() => { const m = new Map<any, any>(); for (const p of mine) { const s = shelfOf(p); if (s) m.set(s, (m.get(s) || 0) + 1); } return m; }, [mine]);
-  const names = [...shelves.keys()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+  const names = [...shelves.keys()].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
   const unshelved = mine.filter((p: any) => !shelfOf(p)).length;
   let list = q.trim() ? searchProducts(mine, q) : mine;
   if (shelf === '-') list = list.filter((p: any) => !shelfOf(p)); else if (shelf) list = list.filter((p: any) => shelfOf(p) === shelf);

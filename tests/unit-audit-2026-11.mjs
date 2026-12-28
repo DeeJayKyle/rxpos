@@ -178,6 +178,9 @@ check('an administrator can replace the calendar link, and the old one stops', l
 await sync(at, [{ t: 'customers', id: 'pc1', rec: { id: 'pc1', name: 'Grace Nakato' }, at: iso() },
   { t: 'prescriptions', id: 'rx1', rec: { id: 'rx1', customerId: 'pc1', status: 'Dispensed', refillDays: 2, dispensedOn: iso().slice(0, 10), medications: 'Metformin 500mg' }, at: iso() }]);
 const ics = async () => (await worker.fetch(new Request('http://local' + new URL(link2).pathname), env, {})).text();
+const first = await ics(); // 2026-12 audit: initials only until the pharmacy chooses names
+check('a new calendar feed shows initials only', /G\. N\./.test(first) && !/Nakato|Metformin/.test(first));
+await call('/api/calendar-link', { token: at, body: { private: false } });
 const before = await ics();
 await call('/api/calendar-link', { token: at, body: { private: true } });
 const after = await ics();

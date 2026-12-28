@@ -120,7 +120,7 @@ export default function Auth() {
     setForgot({ stage: 'code', channel, hint: r.hint, message: r.message });
   });
   const confirmReset = (e: any) => { e.preventDefault(); run(async () => {
-    if (form.newPassword.length < 8) throw new Error('Use a password of at least 8 characters.');
+    if (form.newPassword.length < 10) throw new Error('Use a password of at least 10 characters.');
     await resetPassword(url, { email: form.email.trim().toLowerCase(), tenant: form.code.trim().toLowerCase() || undefined, code: form.otp, password: form.newPassword, channel: forgot.channel });
     toast('Password changed. Sign in with it now.', 'success');
     setForgot(null);
@@ -197,7 +197,7 @@ export default function Auth() {
         <form onSubmit={confirmReset} className="stack">
           <div className="notice">{forgot.message}{forgot.hint ? ` (${forgot.hint})` : ''}</div>
           <label className="field"><span>6-digit code</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={form.otp} onChange={set('otp')} required autoFocus /></label>
-          <label className="field"><span>New password (8+ characters)</span><PasswordInput autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} required /></label>
+          <label className="field"><span>New password (10+ characters)</span><PasswordInput autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} required /></label>
           {error && <div className="error" role="alert">{error}</div>}
           <button className="btn primary block" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
           <button type="button" className="btn sm ghost" onClick={() => setForgot({ stage: 'ask' })}>Didn't get it? Try again</button>
@@ -324,7 +324,7 @@ function GoogleReset({ url, code, slug, onDone }: any) {
     const render = () => {
       window.google.accounts.id.initialize({ client_id: clientId, callback: async ({ credential }: any) => {
         setErr('');
-        if (pwRef.current.length < 8) { setErr('Type your new password (8+ characters) first, then press the Google button.'); return; }
+        if (pwRef.current.length < 10) { setErr('Type your new password (10+ characters) first, then press the Google button.'); return; }
         try { const j = await resetWithGoogle(url, { credential, tenant: code || slug || undefined, password: pwRef.current }); onDone(j.email); } catch (e: any) { setErr(e.message); }
       } });
       // as wide as the card allows (Google draws it at a fixed width: 280 px ran off a small phone's screen)
@@ -338,7 +338,7 @@ function GoogleReset({ url, code, slug, onDone }: any) {
   return (
     <div className="google-reset">
       <p className="muted small center">Reset with the Google (Gmail) account on your RxPOS profile:</p>
-      <PasswordInput autoComplete="new-password" placeholder="New password (8+ characters)" value={pw} onChange={(e: any) => setPw(e.target.value)} />
+      <PasswordInput autoComplete="new-password" placeholder="New password (10+ characters)" value={pw} onChange={(e: any) => setPw(e.target.value)} />
       <div className="google-btn" ref={ref} />
       {err && <div className="error" role="alert">{err}</div>}
       <div className="or-line"><span>or</span></div>

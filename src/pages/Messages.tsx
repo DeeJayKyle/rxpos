@@ -29,6 +29,10 @@ export default function Messages() {
 
   const chronicIds = useMemo(() => new Set<any>(db.products.filter((p: any) => p.chronic).map((p: any) => p.id)), [db.products]);
   const chronicBuyers = useMemo(() => new Set<any>(db.sales.filter((x: any) => x.items.some((i: any) => chronicIds.has(i.id))).map((x: any) => x.customerId)), [db.sales, chronicIds]);
+  // 2026-12 audit: news and offers go only to clients who agreed, unless the sender chooses to include those not asked yet.
+  // Anyone who said no is always left out; a note about a debt is not an offer.
+  const [unasked, setUnasked] = useState(false);
+  const mayMessage = (c: any) => audience === 'debtors' || (c.offers !== 'Does not want them' && (c.offers === 'Agreed' || unasked));
   const withPhone = db.customers.filter((c: any) => c.id !== 'walk-in' && normalizePhone(c.whatsapp || c.phone || '').length >= 12);
   const groups: Record<string, any> = {
     all: ['All clients with a phone', withPhone],
@@ -36,7 +40,7 @@ export default function Messages() {
     debtors: ['Clients who owe money', withPhone.filter((c: any) => customerBalance(db, c.id) > 0)],
     pick: ['Choose clients…', withPhone.filter((c: any) => picked[c.id])],
   };
-  const list = groups[audience][1];
+  const list = groups[audience][1].filter(mayMessage), leftOut = groups[audience][1].length - list.length;
   const vars = (c: any) => ({ name: c.name.split(' ')[0], pharmacy: s.name, amount: fmt(customerBalance(db, c.id)), date: today(), medicine: '' });
   const log = (c: any, channel: any, body: any) => update((d: any) => { put(d, 'messages', { id: uid(), date: now(), fromId: user.id, fromName: user.name, conv: 'client:' + c.id, channel, to: c.name, text: body, branchId }); });
 
@@ -82,6 +86,8 @@ export default function Messages() {
           <div className="card stack">
             <h3><Users size={17} />Who gets it</h3>
             <select value={audience} onChange={(e) => setAudience(e.target.value)}>{Object.entries(groups).map(([k, [label, l]]) => <option key={k} value={k}>{label}{k !== 'pick' ? ` (${l.length})` : ''}</option>)}</select>
+            {audience !== 'debtors' && <label className="field check"><input type="checkbox" checked={unasked} onChange={(e) => setUnasked(e.target.checked)} /><span>Include clients who have not been asked about messages</span></label>}
+            {leftOut > 0 && <small className="muted" data-testid="left-out">{leftOut} left out: they have not agreed to messages (Customers → Edit → Offers and news by message)</small>}
             {audience === 'pick' && (
               <div className="pick-list">
                 {withPhone.map((c: any) => <label key={c.id} className="field check"><input type="checkbox" checked={!!picked[c.id]} onChange={(e) => setPicked({ ...picked, [c.id]: e.target.checked })} /><span>{c.name} <small className="muted">{c.phone}</small></span></label>)}

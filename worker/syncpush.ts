@@ -5,7 +5,7 @@ import CATALOG from '../src/data/catalog.json' with { type: 'json' };
 import { EPOCH_SQL, epochKey } from './backup.ts';
 import { storedAt, closedDayVerdict } from './syncrules.ts';
 import { pharmacyChanged } from '../src/pharmacy-settings.ts';
-import { decide, shapeOk, NEEDS_OLD, moneyView, readView, priceChangeNeed, explainedBy } from './policy.ts';
+import { decide, shaped, NEEDS_OLD, moneyView, readView, priceChangeNeed, explainedBy } from './policy.ts';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.ts';
 import { loyaltyOf } from '../src/loyalty.ts';
 import { maxDiscountOf } from '../src/access.ts';
@@ -124,7 +124,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     if (!ch || typeof ch.t !== 'string' || ch.id == null || typeof ch.at !== 'string') continue;
     if (typeof ch.op === 'string' && seen.has(ch.op)) { dupes++; continue; } // already applied: a repeat
     if (SERVER_ONLY.has(ch.t) && !who.viaKey) { refuse(ch); continue; }
-    if (!who.viaKey && !ch.deleted && !shapeOk(ch.t, ch.rec)) { refuse(ch); continue; }
+    if (!ch.deleted && ch.t !== 'settings') { const rec = shaped(ch.t, ch.rec); if (!rec) { refuse(ch); continue; } ch.rec = rec; }
     // 2026-12 audit: a record sent without its id (or with another) gets the one it is stored under, so what the cloud
     // finds about it is kept per record: two below-price sales without ids used to leave one flag
     if (ch.t !== 'settings' && ch.rec && typeof ch.rec === 'object' && !Array.isArray(ch.rec) && String(ch.rec.id ?? '') !== String(ch.id)) ch.rec = { ...ch.rec, id: String(ch.id) };

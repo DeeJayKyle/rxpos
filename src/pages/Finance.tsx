@@ -1,4 +1,5 @@
-import { DateRange } from '../forms.tsx';
+import { DateRange, MoneyInput } from '../forms.tsx';
+import { useOlderHistory, olderNote } from '../history.ts';
 import { dateWarning, amountWarning, overpaid } from '../entrychecks.ts';
 import { ask } from '../feedback.tsx';
 import { useOlderTotals } from '../components/OlderTotals.tsx';
@@ -6,8 +7,8 @@ import { useState, useMemo } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.ts';
 import { CrudPage, Modal, RecordForm, PdfButton } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
-import { useStore, today, dayOf, uid, put, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.tsx';
-import { CASH, ledger, accountBalances, loanBalance } from '../finance.ts';
+import { useStore, today, now, dayOf, uid, put, del, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.tsx';
+import { CASH, accountBalances, loanBalance, cashBook, reconcile, matchId, journal } from '../finance.ts';
 import { showDate, friendlyWord } from '../showdate.ts';
 
 const METHODS = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque', 'Card'];
@@ -217,15 +218,19 @@ export function Loans() {
 }
 
 export function CashBook() {
-  const { db, fmt } = useStore();
+  const { db, fmt, update, user, syncCfg } = useStore();
   const [account, setAccount] = useState(CASH);
   const [from, setFrom] = useState(today().slice(0, 8) + '01');
   const [to, setTo] = useState(today());
   const bank = db.banks.find((b: any) => b.id === account);
-  let bal = Number(bank?.opening) || 0;
-  const all = ledger(db).filter((e) => e.account === account).map((e) => ({ ...e, bal: (bal += e.in - e.out) }));
-  const rows = all.filter((e) => dayOf(e.date) >= from && dayOf(e.date) <= to);
-  const opening = rows.length ? rows[0].bal - rows[0].in + rows[0].out : (all.filter((e) => dayOf(e.date) < from).pop()?.bal ?? (Number(bank?.opening) || 0));
+  const older = useOlderHistory(db, syncCfg, from, ['sales', 'purchases', 'supplierReturns', 'expenses', 'payments', 'bankTx']);
+  const book = useMemo(() => cashBook(db, account, from, to, older.db, dayOf), [db, older.db, account, from, to]);
+  const { rows, opening } = book;
+  // a bank account is checked against its statement: tick what the statement shows, type its closing balance
+  const [statement, setStatement] = useState<any>('');
+  const matched = useMemo(() => new Set<string>((db.bankMatches || []).map((m: any) => m.id)), [db.bankMatches]);
+  const check = account === CASH ? null : reconcile(book, matched, account, statement);
+  const tick = (e: any) => { const id = matchId(account, e); update((d: any) => { if (matched.has(id)) del(d, 'bankMatches', id); else put(d, 'bankMatches', { id, at: now(), by: user.name }); }); };
   return (
     <div className="page">
       <div className="page-head">
@@ -234,11 +239,22 @@ export function CashBook() {
           <select aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>{db.banks.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <DateRange from={from} to={to} allowAll={false} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           <PdfButton title={`Cash book · ${bank?.name || 'Cash at hand'}`} subtitle={`${from} to ${to} · opening ${fmt(opening)}`} data={() => [{ head: ['Date', 'Description', 'Type', 'Money in', 'Money out', 'Balance'], numeric: [3, 4, 5], body: rows.map((e) => [showDate(e.date), e.desc, e.kind, e.in ? fmt(e.in) : '', e.out ? fmt(e.out) : '', fmt(e.bal)]), foot: ['Totals', '', '', fmt(rows.reduce((a, e) => a + e.in, 0)), fmt(rows.reduce((a, e) => a + e.out, 0)), fmt(rows.length ? rows[rows.length - 1].bal : opening)] }]} />
+          <button className="btn ghost" title="Every account in this period, as debits and credits" onClick={() => downloadFile(`journal-${from}-${to}.csv`, toCSV(journal(older.db, from, to, dayOf)), 'text/csv')}>For the accountant</button>
           <button className="btn ghost" onClick={() => downloadFile('cash-book.csv', toCSV(rows.map(({ date, desc, kind, in: i, out, bal: b }) => ({ date, description: desc, type: kind, in: i, out, balance: b }))), 'text/csv')}>Export CSV</button>
         </div>
       </div>
+      {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
+      {check && (
+        <div className="card row gap wrap" data-testid="reconcile">
+          <label className="field"><span>Balance on the bank statement ({showDate(to)})</span><MoneyInput value={statement} onChange={(v: any) => setStatement(v)} aria-label="Balance on the bank statement" /></label>
+          <div className="grow">
+            <strong>{check.difference == null ? 'Tick each line the statement shows, then type its closing balance' : Math.abs(check.difference) < 1 ? 'The account agrees with the statement' : `${fmt(Math.abs(check.difference))} ${check.difference > 0 ? 'more' : 'less'} on the statement than expected`}</strong><br />
+            <small className="muted">{check.open} line{check.open === 1 ? '' : 's'} not ticked ({fmt(check.waiting)}) · expected on the statement {fmt(check.expected)}</small>
+          </div>
+        </div>
+      )}
       <div className="card table-wrap">
-        <DataTable id="cash-book" wrapClass="dt-inner" rows={rows} rowKey={(e: any, i: any) => e.id || `${e.date}|${e.desc}|${e.bal}|${i}`} csv={false} resetKey={[account, from, to].join('|')}
+        <DataTable id="cash-book" wrapClass="dt-inner" rows={rows} rowKey={(e: any, i: any) => (e.ref && `${e.ref}|${e.in > 0 ? 'in' : 'out'}`) || `${e.date}|${e.desc}|${e.bal}|${i}`} csv={false} resetKey={[account, from, to].join('|')}
           caption={<>Opening balance <strong>{fmt(opening)}</strong></>} empty="No money in or out in this period"
           foot={(id: any, all: any, i: any) => (i === 0 ? <strong>Totals</strong> : id === 'in' ? <strong>{fmt(rows.reduce((a, e) => a + e.in, 0))}</strong> : id === 'out' ? <strong>{fmt(rows.reduce((a, e) => a + e.out, 0))}</strong> : id === 'bal' ? <strong>{fmt(rows.length ? rows[rows.length - 1].bal : opening)}</strong> : '')}
           columns={[
@@ -247,6 +263,7 @@ export function CashBook() {
             { id: 'kind', label: 'Type', key: 'kind' },
             { id: 'in', label: 'Money in', num: true, className: 'text-ok', sortBy: (e: any) => e.in || 0, render: (e: any) => (e.in ? fmt(e.in) : '') },
             { id: 'out', label: 'Money out', num: true, className: 'text-danger', sortBy: (e: any) => e.out || 0, render: (e: any) => (e.out ? fmt(e.out) : '') },
+            ...(check ? [{ id: 'seen', label: 'On statement', sortBy: (e: any) => matched.has(matchId(account, e)), render: (e: any) => <input type="checkbox" checked={matched.has(matchId(account, e))} onChange={() => tick(e)} aria-label={`On the statement: ${e.desc}`} /> }] : []),
             { id: 'bal', label: 'Balance', num: true, sortBy: (e: any) => e.bal, render: (e: any) => <strong>{fmt(e.bal)}</strong> },
           ]} />
       </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { showDate, showDateTime, friendlyWord } from '../showdate.ts';
 import { useOlderHistory, olderNote } from '../history.ts';
 import { localDate } from '../dates.ts';
 import { deadStock } from '../deadstock.ts';
@@ -14,7 +15,6 @@ import { computeReorderLevels, applyReorderLevels, reorderSettings } from '../re
 import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../poPlan.ts';
 import { mainPack } from '../packs.ts';
 import { unitsUsed } from '../kits.ts';
-import { showDate, showDateTime, friendlyWord } from '../showdate.ts';
 import { isApprover } from '../stockcontrol.ts';
 
 /** '3 boxes of 10' */
@@ -266,7 +266,7 @@ export default function Reorder() {
               { id: 'arrived', label: 'Last delivery', sortBy: (r: any) => r.arrived || '', render: (r: any) => (r.arrived ? showDate(r.arrived) : '—') },
               { id: 'idle', label: 'Days idle', num: true, sortBy: (r: any) => r.idle, csv: (r: any) => (isFinite(r.idle) ? r.idle : ''), render: (r: any) => (isFinite(r.idle) ? r.idle : '—') },
               { id: 'stock', label: 'In stock', num: true, sortBy: (r: any) => r.p.stock, render: (r: any) => r.p.stock },
-              { id: 'expiry', label: 'Next expiry', sortBy: (r: any) => r.p.expiry || '', render: (r: any) => r.p.expiry || '—' },
+              { id: 'expiry', label: 'Next expiry', sortBy: (r: any) => r.p.expiry || '', render: (r: any) => showDate(r.p.expiry) || '—' },
               { id: 'value', label: 'Value (cost)', num: true, sortBy: (r: any) => r.value, render: (r: any) => fmt(r.value) },
             ]} />
           </div>

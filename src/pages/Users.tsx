@@ -28,7 +28,7 @@ export default function Users() {
     if (username && !/^[a-z0-9._-]{3,30}$/.test(username)) return toast('A username is 3–30 letters, numbers, dot, dash or underscore (no spaces)', 'error');
     if (email && db.users.some((u: any) => u.email === email && u.id !== edit.id)) return toast('Another user already has that email', 'error');
     if (username && db.users.some((u: any) => (u.username || '').toLowerCase() === username && u.id !== edit.id)) return toast('Another user already has that username', 'error');
-    if (edit._new && edit.password.length < 8) return toast('Use a password of at least 8 characters', 'error');
+    if (edit._new && edit.password.length < 10) return toast('Use a password of at least 10 characters', 'error');
     const { _new, password, ...rec } = edit;
     const pw = _new ? await makePassword(password) : {};
     update((d: any) => {
@@ -49,7 +49,7 @@ export default function Users() {
     try { await endSessionsOf(syncCfg, u.id); toast(`${u.name} is signed out on every device`); } catch (e: any) { toast(e.message, 'error'); }
   };
   const resetPassword = async (u: any) => {
-    const pw = await askText({ title: `New password for ${u.name}`, type: 'password', minLength: 8, confirmText: 'Set password' });
+    const pw = await askText({ title: `New password for ${u.name}`, type: 'password', minLength: 10, confirmText: 'Set password' });
     if (!pw) return;
     const fields = await makePassword(pw);
     update((d: any) => { put(d, 'users', { ...u, ...fields }); audit(d, user, 'Password reset', u.name, branchId); });
@@ -157,7 +157,7 @@ export default function Users() {
                 <label className="field"><span>Home branch</span>
                   <select value={edit.branchId || ''} onChange={(e) => setEdit({ ...edit, branchId: e.target.value })}><option value="">Any branch</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
               )}
-              {edit._new && <label className="field"><span>Password (8+ characters)</span><PasswordInput autoComplete="new-password" required value={edit.password} onChange={(e: any) => setEdit({ ...edit, password: e.target.value })} /></label>}
+              {edit._new && <label className="field"><span>Password (10+ characters)</span><PasswordInput autoComplete="new-password" required value={edit.password} onChange={(e: any) => setEdit({ ...edit, password: e.target.value })} /></label>}
             </div>
             {edit.phone && normalizePhone(edit.phone).length < 12 && <p className="text-warn small">Check the phone number. It should look like 0772 123 456.</p>}
             <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary">{edit._new ? 'Add user' : 'Save'}</button></div>

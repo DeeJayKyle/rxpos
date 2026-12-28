@@ -46,9 +46,9 @@ const WIDGETS = [
   { id: 'chart', name: 'Sales chart', span: 8, on: true },
   { id: 'health', name: 'Stock health', span: 4, on: true },
   { id: 'top', name: 'Top medicines', span: 6, on: true },
-  { id: 'recent', name: 'Latest sales', span: 6, on: true },
+  { id: 'recent', name: 'Latest sales', span: 6, on: false },
   // UI batch 3, B5: sales by weekday and hour
-  { id: 'busy', name: 'Busy hours (sales by day and hour)', span: 12, on: true },
+  { id: 'busy', name: 'Busy hours (sales by day and hour)', span: 12, on: false },
   { id: 'checks', name: 'Sales and stock to check (when there are some)', span: 12, on: true },
   // stock review (27 Nov 2026): shrinkage, deliveries against sales, reminders; and the batches to sell first
   { id: 'stockctl', name: 'Stock controls (shrinkage, deliveries, reminders)', span: 8, on: true },
@@ -56,7 +56,7 @@ const WIDGETS = [
   // 15 Dec 2026, from RxPos Pro: what needs a look, the staff sales board, who is in, Mobile Money to match (after the owner's clean layout)
   { id: 'alertcentre', name: 'Needs a look (alert centre)', span: 4, on: true },
   { id: 'staffboard', name: 'Sales by staff today (with the day\'s target)', span: 4, on: true },
-  { id: 'whosin', name: 'Who is in today', span: 4, on: true },
+  { id: 'whosin', name: 'Who is in today', span: 4, on: false },
   { id: 'momo', name: 'Mobile Money today (to match the statement)', span: 6, on: false },
   { id: 'alerts', name: 'Stock alert tiles', span: 12, on: false },
   { id: 'promote', name: 'Promote today', span: 6, on: false },

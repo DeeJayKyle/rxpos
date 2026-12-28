@@ -12,7 +12,7 @@
 // (Home · Stock · raised Sell · Sales · More, the icons grow under the mouse). On by default; This device → Extras.
 //   dock     the floating Dock on wide screens (phones always have the bottom bar)
 const KEY = 'rxpos-behaviour';
-export const DEFAULTS = { sheets: false, island: false, home: false, tiling: false, tile: '', cc: false, library: false, dock: true };
+export const DEFAULTS = { sheets: false, island: false, home: false, tiling: false, tile: '', cc: false, library: false, dock: false };
 export const BEHAVIOURS = [
   ['sheets', 'Sheets & gestures', 'Pop-ups rise from the bottom; drag them down to close'],
   ['island', 'Dynamic Island', 'Messages in a black pill at the top that grows to show them'],

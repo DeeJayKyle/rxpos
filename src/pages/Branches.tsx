@@ -41,11 +41,13 @@ export default function Branches() {
       const sales = db.sales.filter((s: any) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === b.id);
       const todays = sales.filter((s: any) => dayOf(s.date) === today());
       const monthly = sales.filter((s: any) => dayOf(s.date).slice(0, 7) === month);
-      return { ...b, stockValue, expired, low, today: todays.reduce((a: any, s: any) => a + s.total, 0), todayN: todays.length, month: monthly.reduce((a: any, s: any) => a + s.total, 0) };
+      // 2026-12 audit: stock sent and not yet received was in no branch's total
+      const coming = db.transfers.filter((t: any) => t.toId === b.id && t.status === 'In transit').reduce((a: number, t: any) => a + (t.items || t.lines || []).reduce((x: number, l: any) => x + (Number(l.qty) || 0) * (Number(l.cost) || Number(db.products.find((p: any) => p.id === (l.productId || l.id))?.cost) || 0), 0), 0);
+      return { ...b, coming, stockValue, expired, low, today: todays.reduce((a: any, s: any) => a + s.total, 0), todayN: todays.length, month: monthly.reduce((a: any, s: any) => a + s.total, 0) };
     });
-  }, [db.branches, db.products, db.sales, stockIndex, batchesOf, month]);
+  }, [db.branches, db.products, db.sales, db.transfers, stockIndex, batchesOf, month]);
 
-  const totals = stats.reduce((a: any, b: any) => ({ today: a.today + b.today, month: a.month + b.month, stock: a.stock + b.stockValue, expired: a.expired + b.expired }), { today: 0, month: 0, stock: 0, expired: 0 });
+  const totals = stats.reduce((a: any, b: any) => ({ today: a.today + b.today, month: a.month + b.month, stock: a.stock + b.stockValue, coming: a.coming + b.coming, expired: a.expired + b.expired }), { today: 0, month: 0, stock: 0, expired: 0, coming: 0 });
 
   return (
     <div className="page">
@@ -55,7 +57,7 @@ export default function Branches() {
       <div className="stats">
         <Stat label="Sales today – all branches" value={fmt(totals.today)} icon={Building2} tone="teal" />
         <Stat label="Sales this month" value={fmt(totals.month)} tone="violet" />
-        <Stat label="Stock value – all branches" value={fmt(totals.stock)} sub={`at cost · expired ${fmt(totals.expired)} not included`} />
+        <Stat label="Stock value – all branches" value={fmt(totals.stock)} sub={`at cost · expired ${fmt(totals.expired)} not included${totals.coming > 0 ? ` · ${fmt(totals.coming)} more between branches` : ''}`} />
       </div>
       <div className="branch-grid">
         {stats.map((b: any) => (
@@ -65,6 +67,7 @@ export default function Branches() {
             <div className="kv"><span>Today</span><strong>{fmt(b.today)}</strong><small className="muted">{b.todayN} sales</small></div>
             <div className="kv"><span>This month</span><strong>{fmt(b.month)}</strong></div>
             <div className="kv"><span>Stock value</span><strong>{fmt(b.stockValue)}</strong>{b.expired > 0 && <small className="muted">+ {fmt(b.expired)} expired</small>}</div>
+            {b.coming > 0 && <div className="kv"><span>On its way here</span><strong>{fmt(b.coming)}</strong><small className="muted">not in the stock value yet</small></div>}
             <div className="kv"><span>Low / out of stock</span><strong className={b.low ? 'text-warn' : ''}>{b.low}</strong></div>
             <BranchHours settings={db.settings} b={b} onEdit={can('settings.manage') ? () => setHoursFor({ b, ...hoursOf({ branchHours: db.settings.branchHours }, b.id) }) : null} />
             {mayRules && <button className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}

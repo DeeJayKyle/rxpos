@@ -37,6 +37,7 @@ export default function Prescriptions() {
         { key: 'customerId', label: 'Patient', type: 'select', required: true, options: db.customers.filter((c: any) => c.id !== 'walk-in').map((c: any) => ({ value: c.id, label: c.name + (c.phone ? ' · ' + c.phone : '') })) },
         { key: 'date', label: 'Date issued', type: 'date' },
         { key: 'doctor', label: 'Prescriber', required: true },
+        { key: 'doctorReg', label: 'Prescriber’s registration number' },
         { key: 'facility', label: 'Hospital / clinic' },
         { key: 'diagnosis', label: 'Diagnosis' },
         { key: 'status', label: 'Status', type: 'select', options: ['Pending', 'Dispensed', 'Completed', 'Cancelled'] },
@@ -48,11 +49,11 @@ export default function Prescriptions() {
       columns={[
         { label: 'Date', key: 'date', render: (r: any) => friendlyWord(r.date) || showDate(r.date) },
         { label: 'Patient', sortBy: (r: any) => db.customers.find((c: any) => c.id === r.customerId)?.name, render: (r: any) => db.customers.find((c: any) => c.id === r.customerId)?.name || '—' },
-        { label: 'Prescriber', key: 'doctor' },
+        { label: 'Prescriber', key: 'doctor', render: (r: any) => <>{r.doctor || '—'}{r.doctorReg && <small className="muted"> · {r.doctorReg}</small>}</> },
         { label: 'Medications', sortBy: (r: any) => r.medications, render: (r: any) => <span className="clip">{r.medications}</span> },
         { label: 'Status', sortBy: (r: any) => r.status, render: (r: any) => <span className={'badge ' + (statusClass[r.status] ?? '')}>{r.status}</span> },
         { label: 'Refills', render: (r: any) => (Number(r.refillsAllowed) ? `${r.refillsUsed || 0} / ${r.refillsAllowed}` : r.refillsUsed ? `${r.refillsUsed}` : '—') },
-        { label: 'Next due', sortBy: (r: any) => nextDue(r), render: (r: any) => { const n = nextDue(r); return n ? <span className={n <= today() ? 'text-warn' : ''}>{n}</span> : '—'; } },
+        { label: 'Next due', sortBy: (r: any) => nextDue(r), render: (r: any) => { const n = nextDue(r); return n && canRecordRefill(r) ? <span className={'badge ' + (n < today() ? 'danger' : n <= addDays(today(), 7) ? 'warn' : '')}>{showDate(n)}{n < today() ? ' · overdue' : n === today() ? ' · today' : ''}</span> : '—'; } },
       ]}
       extraActions={(r: any) => (
         <>

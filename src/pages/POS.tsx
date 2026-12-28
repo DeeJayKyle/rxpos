@@ -251,6 +251,7 @@ export default function POS({ mode = 'retail' }) {
   };
   // step 22: the insurer and scheme billed for this sale ('' = not insured) and the patient's member number
   const [insKey, setInsKey] = useState('');
+  const [insOpen, setInsOpen] = useState(false); // 2026-12 audit: the insurance boxes show for an insured client, or when asked for
   const [memberNo, setMemberNo] = useState('');
   const [done, setDone] = useState<any>(null);
   const searchRef = useRef<any>();
@@ -1409,7 +1410,7 @@ export default function POS({ mode = 'retail' }) {
           <button className="sale-tab add" disabled={!cart.length} title="Put this sale on hold and start another (Alt+H)" onClick={holdSale}><Plus size={13} />Hold &amp; new</button>
         </div>
         {capture !== 'off' && (
-          <div className="row gap">
+          <div className="row gap cart-client">
             <select className="grow" value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label="Client">
               {db.customers.map((c: any) => <option key={c.id} value={c.id}>{c.id === 'walk-in' ? (capture === 'required' ? '— choose a client —' : 'Walk-in (no client details)') : `${c.name}${c.phone ? ' · ' + c.phone : ''}`}</option>)}
             </select>
@@ -1505,7 +1506,8 @@ export default function POS({ mode = 'retail' }) {
           )}
           {tax > 0 && <div className="row between" title={vat.breakdown.map((r) => `${breakdownLabel(r)}: ${fmt(r.net)}${r.tax ? ' → VAT ' + fmt(r.tax) : ''}`).join('\n')}><span className="muted">VAT ({db.settings.taxRate}% on {fmt(vat.breakdown.find((r) => r.category === 'standard')?.net || 0)})</span><span className="num">{fmt(tax)}</span></div>}
           <div className="row between grand"><span>Total{<small className="grand-sub">Net balance due</small>}</span><span className="num">{proUi() ? <Money value={fmt(total)} /> : <span className="bump" key={total}>{fmt(total)}</span>}</span></div>
-          {schemes.length > 0 && !mustSend && (
+          {schemes.length > 0 && !mustSend && !insKey && !insOpen && !customer?.insuranceNo && <div className="row"><button type="button" className="link-btn small" onClick={() => setInsOpen(true)}>Insured client?</button></div>}
+          {schemes.length > 0 && !mustSend && (insKey || insOpen || customer?.insuranceNo) && (
             <div className="row gap insure-row">
               <label className="field grow"><span>Insurance</span>
                 <select aria-label="Insurance scheme" value={insKey} onChange={(e) => { setInsKey(e.target.value); if (e.target.value && !memberNo) setMemberNo(customer?.insuranceNo || ''); }}>

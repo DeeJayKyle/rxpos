@@ -1,4 +1,5 @@
 import { Phone, MessageCircle } from 'lucide-react';
+import { sameName, samePhone } from '../entrychecks.ts';
 import { useMemo } from 'react';
 import { useOlderTotals } from '../components/OlderTotals.tsx';
 import { CrudPage } from '../ui.tsx';
@@ -25,7 +26,7 @@ export function Customers() {
       swipeActions={(c: any) => (c.phone ? [{ label: 'Call', Icon: Phone, href: 'tel:' + String(c.phone).replace(/[^\d+]/g, '') }, { label: 'WhatsApp', Icon: MessageCircle, href: whatsappLink(normalizePhone(c.phone) || c.phone, '') }] : [])}
       fields={[
         { key: 'name', label: 'Full name / company', required: true },
-        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'phone', label: 'Phone', type: 'phone', look: (v: any, r: any) => samePhone(v, r.id, db.customers) },
         { key: 'email', label: 'Email', type: 'email' },
         { key: 'address', label: 'Address' },
         { key: 'dob', label: 'Date of birth', type: 'date', validate: (v: any) => (v && v > new Date().toISOString().slice(0, 10) ? 'A date of birth can’t be in the future' : '') },
@@ -33,6 +34,7 @@ export function Customers() {
         { key: 'insurance', label: 'Insurance / HMO' },
         { key: 'insuranceNo', label: 'Policy number' },
         { key: 'creditLimit', label: 'Credit limit', type: 'money', help: HELP.credit },
+        { key: 'offers', label: 'Offers and news by message', type: 'select', options: ['Agreed', 'Does not want them'], help: 'Ask the client first. Messages & SMS leaves out anyone who does not want them; refill and payment reminders are not affected.' },
         { key: 'allergies', label: 'Allergies', type: 'textarea', full: true },
         { key: 'notes', label: 'Notes', type: 'textarea', full: true },
       ]}
@@ -60,9 +62,9 @@ export function Suppliers() {
     <CrudPage
       title="Suppliers" subtitle={older.note} table="suppliers" canDelete={false}
       fields={[
-        { key: 'name', label: 'Company name', required: true },
+        { key: 'name', label: 'Company name', required: true, look: (v: any, r: any) => sameName(v, r.id, db.suppliers, 'A supplier called') },
         { key: 'contact', label: 'Contact person' },
-        { key: 'phone', label: 'Phone', type: 'phone' },
+        { key: 'phone', label: 'Phone', type: 'phone', look: (v: any, r: any) => samePhone(v, r.id, db.suppliers) },
         { key: 'email', label: 'Email', type: 'email' },
         { key: 'tin', label: 'TIN / tax number' },
         { key: 'address', label: 'Address', type: 'textarea', full: true },

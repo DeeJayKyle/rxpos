@@ -38,6 +38,9 @@ const dock = (p) => p.evaluate(() => {
 const p = await signIn('dora@test.rx', 'dora-pass-1234');
 await go(p, '#/');
 let d = await dock(p);
+check('computer: the Dock is off until it is switched on (2026-12 audit)', !d.shown, JSON.stringify(d));
+const dockOn = async (x) => { await x.evaluate(() => localStorage.setItem('rxpos-behaviour', JSON.stringify({ ...JSON.parse(localStorage.getItem('rxpos-behaviour') || '{}'), dock: true }))); await x.reload({ waitUntil: 'networkidle2' }); await x.waitForSelector('.sidebar', { timeout: 20000 }); await wait(800); };
+await dockOn(p); d = await dock(p);
 check('computer: the Dock shows at the bottom', d.shown && d.bottom < d.vh && d.bottom > d.vh - 40, JSON.stringify(d));
 check('computer: it is centred and not full width', Math.abs((d.left + d.right) / 2 - d.vw / 2) < 2 && d.width < d.vw * 0.6, JSON.stringify(d));
 check('computer: Home · Stock · Sell · Sales · More', d.items.join('·') === 'Home·Stock·Sell·Sales·More', d.items.join('·'));

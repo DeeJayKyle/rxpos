@@ -117,7 +117,7 @@ export default function WeeklyReport() {
       <div className="page-head">
         <div><h1>Weekly summary</h1><div className="sub">{w.start} → {w.end} · compared with the week before</div></div>
         <div className="row gap">
-          {db.branches.length > 1 && <select value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+          {db.branches.length > 1 && <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
           <button className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
           <button className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
           <PdfButton target={weekRef} title="Weekly summary" subtitle={`${w.start} → ${w.end}`} />

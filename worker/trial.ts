@@ -52,7 +52,7 @@ export async function trialRoutes(env: any, path: string, body: any, ip: string,
   }
   if (path !== '/api/trial/confirm') return json({ error: 'Not found' }, 404);
   if (!(await deps.takeHourly(env, '__trial_confirm__:' + ip, LIMITS.confirmIp))) return busy();
-  if (String(body.password || '').length < 8) return json({ error: 'Use a password of at least 8 characters.' }, 400);
+  if (String(body.password || '').length < 10) return json({ error: 'Use a password of at least 10 characters.' }, 400);
   // the try is counted before the code is compared, in one statement, so guesses sent together can't pass the limit
   const row = await db.prepare('UPDATE reset_codes SET tries = tries + 1 WHERE k = ?1 AND expires > ?2 AND tries < ?3 RETURNING code_hash').bind(k, Date.now(), MAX_TRIES).first();
   if (!row || row.code_hash !== (await deps.sha256(k + ':' + String(body.code || '').replace(/\D/g, '')))) return json({ error: 'That code is wrong or has expired. Check the newest email, or ask for a new code.' }, 400);
