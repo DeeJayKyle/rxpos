@@ -64,7 +64,8 @@ await go(A, '/quick-edit');
 const qrows = await A.evaluate(() => document.querySelectorAll('table.lines tbody tr').length);
 check('Quick Edit lists only medicines in stock (3), not the 9,710 catalog', qrows === 3, qrows);
 await go(A, '/stock-card');
-const sopts = await A.evaluate(() => document.querySelectorAll('.page-head select option').length);
+await A.click('.page-head .med-pick input'); await wait(300); // a search since the 2026-12 audit
+const sopts = await A.evaluate(() => document.querySelectorAll('.med-pick-list [role=option]').length);
 check('Stock Card choices are only medicines in stock', sopts === 3, sopts);
 
 // #1 POS layout + sale
@@ -111,7 +112,6 @@ await A.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) 
 await go(A, '/purchases');
 check('edited purchase total updated (15 × 300 = 4,500)', /4,500/.test(await A.evaluate(() => document.querySelector('tbody tr')?.innerText || '')));
 await go(A, '/stock-card');
-await A.evaluate(() => { const s = document.querySelector('.page-head select'); const o = [...s.options].find((x) => /three|cat/i.test(x.text)) || s.options[2]; return o?.text; });
 
 // #7 inventory edit: change the first item's quantity by +5
 await go(A, '/inventory');

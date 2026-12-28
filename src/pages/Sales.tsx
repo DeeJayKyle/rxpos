@@ -33,7 +33,7 @@ import { pharmacyLogo } from '../logo.tsx';
 import { Qr } from '../qr.tsx';
 import { efrisOn, fiscalText } from '../efris.ts';
 import { kickEfris } from '../efrisqueue.tsx';
-import { showDateTime, dateLocale, friendlyWord } from '../showdate.ts';
+import { showDate, showDateTime, dateLocale, friendlyWord } from '../showdate.ts';
 import { printReceipt, isDirect } from '../printer.ts';
 
 /** Thermal-printer friendly receipt (58 mm or 80 mm, set in Settings). */
@@ -355,7 +355,7 @@ export default function Sales() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Sales History</h1><div className="sub">{saleCount} sales{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${older.W}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
+        <div><h1>Sales History</h1><div className="sub">{saleCount} sales{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${showDate(older.W)}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
         <div className="row gap">
           {db.branches.length > 1 && allSales && (
             <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">

@@ -22,7 +22,7 @@
 **Changed defaults**
 - The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar).
 - New passwords have at least 10 characters (existing ones keep working).
-- The Dock on computers and three dashboard cards (latest sales, busy hours, who is in) are off until switched on, on
+- The Dock on computers and two dashboard cards (busy hours, who is in) are off until switched on, on
   devices where nobody arranged them.
 - A page that breaks no longer takes the menu with it, and only an administrator can download a device's records from it.
 

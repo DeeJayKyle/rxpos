@@ -46,7 +46,7 @@ const WIDGETS = [
   { id: 'chart', name: 'Sales chart', span: 8, on: true },
   { id: 'health', name: 'Stock health', span: 4, on: true },
   { id: 'top', name: 'Top medicines', span: 6, on: true },
-  { id: 'recent', name: 'Latest sales', span: 6, on: false },
+  { id: 'recent', name: 'Latest sales', span: 6, on: true },
   // UI batch 3, B5: sales by weekday and hour
   { id: 'busy', name: 'Busy hours (sales by day and hour)', span: 12, on: false },
   { id: 'checks', name: 'Sales and stock to check (when there are some)', span: 12, on: true },

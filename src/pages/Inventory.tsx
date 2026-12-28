@@ -589,6 +589,8 @@ export function StockCard() {
   const [id, setId] = useState(location.state?.productId || stocked[0]?.id || '');
   const [adjust, setAdjust] = useState<any>(null);
   const p = products.find((x: any) => x.id === id);
+  // only medicines in stock (plus the one opened from elsewhere), never the whole built-in catalogue
+  const choices = useMemo(() => (p && !stocked.some((x: any) => x.id === p.id) ? [p, ...stocked] : stocked), [stocked, p]);
   const batches = id ? batchesOf(id) : [];
   const batchName = useMemo(() => Object.fromEntries(db.batches.filter((b: any) => b.productId === id).map((b: any) => [b.id, b.batch])), [db.batches, id]);
   // 2026-12 audit, fault 2: starts from the balance brought forward; earlier lines are fetched on request
@@ -648,7 +650,7 @@ export function StockCard() {
       <div className="page-head">
         <div><h1>Stock Card</h1><div className="sub">{branch?.name} · {stocked.length.toLocaleString()} medicines in stock</div></div>
         <div className="row gap">
-          <div className="card-find"><MedicinePicker products={products} value={id} onPick={(x: any) => setId(x)} placeholder="Find medicine…" /></div>
+          <div className="card-find"><MedicinePicker products={choices} value={id} onPick={(x: any) => setId(x)} placeholder="Find medicine…" /></div>
           {p && p.stock > 0 && can('stock.adjust') && <button className="btn primary" onClick={() => { const first = batches.find((x: any) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: 'count', note: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
         </div>
       </div>
