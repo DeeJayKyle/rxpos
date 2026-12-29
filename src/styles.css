@@ -952,6 +952,9 @@ td.scan-check { background: var(--warn-soft); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
 /* the Android app draws its own pull-to-refresh, so stop the WebView's overscroll glow from fighting it */
 html.is-android, html.is-android body { overscroll-behavior-y: contain; }
+/* 1.53.1: on touch screens a quick sideways swipe on a slow phone made the browser itself go back a page (its own swipe
+   navigation), losing the page being worked on. RxPOS has its own swipe, from the left edge only (src/mobilenav.tsx). */
+@media (pointer: coarse) { html, body { overscroll-behavior-x: none; } }
 
 /* ---------- Add Stock: new medicines, worked-out prices ---------- */
 .picker-list .picker-new { color: var(--primary-ink); background: var(--primary-soft); display: flex; align-items: center; gap: 6px; }

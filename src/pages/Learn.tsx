@@ -6,7 +6,7 @@
 // articles as a blog with guides (#/learn/articles), each with a topic and reading time. The side bar and menus that
 // lead here are in Welcome.jsx (NAV); "features" is shown at the foot of Welcome's Features page.
 import { ArrowRight, Check, Monitor, Smartphone, Globe, Download, Info, ScanBarcode, Printer, Camera, PlayCircle } from 'lucide-react';
-import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
+import { deviceOf, downloadLinks } from '../appDownloads.ts';
 
 
 const FEATURE_GROUPS: any[] = [
@@ -193,7 +193,7 @@ export default function Learn({ page }: any) {
           <div><Printer size={20} aria-hidden="true" /><b>Receipt printers</b><span>58 or 80 mm receipts, and A4 invoices</span></div>
           <div><Camera size={20} aria-hidden="true" /><b>Phone camera</b><span>Scans barcodes with no scanner at all</span></div>
         </div>
-        <p className="dl-foot">Every download is the newest release. <a href={RELEASES_PAGE} target="_blank" rel="noreferrer">All downloads and release notes</a></p>
+        <p className="dl-foot">Every download is the newest release. If the internet drops, press Resume in your browser’s downloads.</p>
       </section>
     );
   }

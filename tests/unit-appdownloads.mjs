@@ -1,6 +1,6 @@
 // Web sign-in: download links for the apps (src/appDownloads.ts)
 import assert from 'node:assert/strict';
-import { deviceOf, downloadLinks, RELEASES_PAGE } from '../src/appDownloads.ts';
+import { deviceOf, downloadLinks } from '../src/appDownloads.ts';
 let passed = 0;
 const ok = (n, fn) => { fn(); passed++; console.log('PASS ', n); };
 
@@ -11,10 +11,11 @@ ok('the device is read from the browser', () => {
   assert.equal(deviceOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)'), 'apple');
   assert.equal(deviceOf('Mozilla/5.0 (X11; Linux x86_64)'), 'other');
 });
-ok('links to the React app\'s installer and Android app in the newest release', () => {
+ok('links to the React app\'s installer and Android app , from our own cloud (the repository is private)', () => {
   const l = downloadLinks();
-  assert.deepEqual(l.windows, { name: 'Windows', url: RELEASES_PAGE + '/download/RxPOS-Setup.exe', direct: true });
-  assert.equal(l.android.url, RELEASES_PAGE + '/download/RxPOS-Android.apk');
+  assert.deepEqual(l.windows, { name: 'Windows', url: 'https://api.rxposug.com/api/app/RxPOS-Setup.exe', direct: true });
+  assert.equal(l.android.url, 'https://api.rxposug.com/api/app/RxPOS-Android.apk');
   assert.ok(!JSON.stringify(l).includes('flutter'), 'never the retired Flutter apps');
+  assert.ok(!JSON.stringify(l).includes('github.com'), 'never the private repository');
 });
 console.log(`\n${passed} passed, 0 failed`);
