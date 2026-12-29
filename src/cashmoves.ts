@@ -11,7 +11,7 @@ import { cashOf } from './tenders.ts';
 import type { Sale } from './types.ts';
 
 export const CASH_ACCOUNT = 'cash-drawer'; // finance.js CASH
-export const PAY_IN_REASONS = ['Float top-up', 'Change brought in', 'Owner put cash in', 'Other'];
+export const PAY_IN_REASONS = ['Float top-up', 'Change brought in', 'Owner put cash in', 'Delivery fee', 'Other'];
 export const PAY_OUT_REASONS = ['Petty expense', 'Supplier paid in cash', 'Cash taken to the bank or safe', 'Staff advance', 'Other'];
 
 const num = (v: any) => Number(v) || 0;

@@ -1,3 +1,4 @@
+import { LowStockSms } from '../components/LowStockSms.tsx';
 import { deskSince, withDesk } from '../cashierdesk.ts';
 import { LARGE_CASH } from '../entrychecks.ts';
 import { extra } from '../extra.tsx';
@@ -8,7 +9,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Banknote, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, Palette, UserCog, Gift, PanelLeft } from 'lucide-react';
+import { ChevronLeft, Banknote, Bike, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, Palette, UserCog, Gift, PanelLeft } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { Help, HELP, smallPicture } from '../forms.tsx';
@@ -116,6 +117,7 @@ export default function Settings() {
             <ToggleRow icon={ScanBarcode} label="Blind cash-up" desc="Count the cash before seeing the total" checked={!!db.settings.blindCashUp} onChange={(v: any) => quick('blindCashUp', v)} />
             <ToggleRow icon={Repeat} label="Automatic reorder levels" desc="Set every week from sales" checked={db.settings.autoReorder !== false} onChange={(v: any) => quick('autoReorder', v)} />
             {features.cashierDesk && can('settings.manage') && db.branches.map((b: any) => <ToggleRow key={b.id} icon={Banknote} label={db.branches.length > 1 ? `Cashier desk: ${b.name}` : 'Cashier desk'} desc="Dispensers send sales to the cashier, who takes the payment" checked={!!deskSince(db.settings, b.id)} onChange={(v: any) => setDesk(b, v)} />)}
+            {can('settings.manage') && <ToggleRow icon={Bike} label="Home deliveries" desc="Address, rider, fee and what is still to be paid" checked={db.settings.homeDeliveries === true} onChange={(v: any) => quick('homeDeliveries', v)} />}
             {features.hourly !== false && <ToggleRow icon={Clock} label="Hourly reminder" desc="Time and today's to-dos" checked={db.settings.hourlyChime !== false} onChange={(v: any) => quick('hourlyChime', v)} />}
           </SettingsGroup>
           {groups.map(([label, rows]) => (
@@ -302,6 +304,7 @@ export default function Settings() {
       )}
       {tab === 'menu' && <MenuSettings s={s} setS={setS} onSave={submitSettings} features={features} />}
       {tab === 'alerts' && <DailySummary s={s} setS={setS} onSave={submitSettings} />}
+      {tab === 'alerts' && <LowStockSms onSaved={(lowSms: any) => setS((x: any) => ({ ...x, lowSms }))} />}
       {tab === 'alerts' && <ReportEmails />}
       {tab === 'alerts' && (
         <form className="card" onSubmit={submitSettings}>

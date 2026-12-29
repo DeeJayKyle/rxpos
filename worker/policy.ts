@@ -14,6 +14,7 @@
 
 import { DOC_KINDS } from '../src/docnumbers.ts';
 import { COST_PERMS } from '../src/access.ts';
+import { linkChanged } from '../src/custmerge.ts';
 import { isUseOnly, voucherView, type Voucher } from '../src/loyalty.ts';
 
 const SELL = ['pos.sell', 'pos.wholesale'];
@@ -45,6 +46,7 @@ export const TABLE_RULES: Record<string, any> = {
   cashMoves: { write: ['shifts', 'shifts.all'], delete: ['shifts.all'] }, // cash paid into / out of the till (src/cashmoves.ts)
   bankMatches: { write: ['finance'], delete: ['finance'] }, // lines seen on the bank statement
   recalls: { write: ['inventory.view'], delete: ['stock.adjust'] }, // who was reached after a batch recall
+  homeDeliveries: { write: [...SELL, 'pos.pay'], delete: ['approve'] }, // sales taken to the customer (src/homedelivery.ts)
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.ts)
   fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.ts), never by a device
   // 1 Dec 2026 audit: the old `controlled` register table. The register is built from sales and stock movements
@@ -72,7 +74,7 @@ export const MOVEMENT_RULES: Record<string, any> = {
 };
 
 /** Tables whose decision depends on the stored record: worker/index.ts fetches it only for these */
-export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters', 'shifts', 'drafts']);
+export const NEEDS_OLD = new Set<any>(['sales', 'purchases', 'payments', 'proformas', 'dayCloses', 'vouchers', 'tempLogs', 'counters', 'shifts', 'drafts', 'customers']);
 
 // 2026-11 audit: every table the apps sync (src/store.tsx TABLES, rxpos_flutter record_store.dart syncedTables), plus
 // `settings` and the old `controlled` register. A staff device writing any other name is refused (a made-up table was
@@ -83,7 +85,7 @@ export const KNOWN_TABLES = new Set<any>([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers', 'recalls', 'bankMatches',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers', 'recalls', 'bankMatches', 'homeDeliveries',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the
@@ -252,6 +254,8 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
     if (!old || readingView(old) === readingView(rec) || (old.auto && rec?.auto && s(old.place) === 'Outside' && s(rec.place) === 'Outside')) return { ok: true };
     return (await can('inventory.edit')) ? { ok: true } : { ok: false, need: 'inventory.edit' };
   }
+  // 1.56: joining two clients, or separating them, moves a debt: managers ("Approve with my PIN") only (src/custmerge.ts)
+  if (t === 'customers' && !deleted && linkChanged(old, rec) && !(await can('approve'))) return { ok: false, need: 'approve' };
   if (t === 'counters') {
     // 1 Dec 2026 audit: a till's document counters (src/docnumbers.ts) only ever go up, so no device can make a
     // receipt or invoice number repeat (EFRIS). Not even an administrator: the pharmacy key may repair one.

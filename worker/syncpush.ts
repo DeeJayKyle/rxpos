@@ -10,6 +10,7 @@ import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './a
 import { loyaltyOf } from '../src/loyalty.ts';
 import { maxDiscountOf } from '../src/access.ts';
 import { deskSince, deskFindings, matchesToken, tokenChangeOk } from '../src/cashierdesk.ts';
+import { clientAliases } from '../src/custmerge.ts';
 import { CORRECTION_TYPES } from '../src/stockcontrol.ts';
 import { FIELD_TABLES, mergeFields, clampFields, sameRecord } from '../src/fieldmerge.ts';
 import { LOCKED_TABLES, closedSet, recordDay } from '../src/dayclose.ts';
@@ -318,9 +319,12 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       if (cid && cid !== 'walk-in' && Number(sale.total) - Number(sale.paid ?? sale.total) - (Number(sale.insurance?.share) || 0) > 0.5) {
         const limit = Number((await existingRec(db, tenant, 'customers', cid))?.creditLimit) || 0;
         if (limit > 0) {
+          // 1.56: what clients merged into this one still owe counts too (src/custmerge.ts)
+          const linked = (await db.prepare("SELECT id, rec FROM records WHERE tenant = ?1 AND t = 'customers' AND deleted = 0 AND (id = ?2 OR COALESCE(json_extract(rec, '$.mergedInto'), '') != '')").bind(tenant, cid).all()).results || [];
+          const same = JSON.stringify([cid, ...[...clientAliases(linked.map((r: any) => ({ ...JSON.parse(r.rec || '{}'), id: String(r.id) })))].filter(([, to]) => to === cid).map(([from]) => from)]);
           const [unpaid, paidIn] = await db.batch([
-            db.prepare("SELECT COALESCE(SUM(json_extract(rec, '$.total') - COALESCE(json_extract(rec, '$.paid'), json_extract(rec, '$.total')) - COALESCE(json_extract(rec, '$.insurance.share'), 0)), 0) v FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND id != ?3 AND json_extract(rec, '$.customerId') = ?2 AND COALESCE(json_extract(rec, '$.status'), '') != 'refunded'").bind(tenant, cid, String(sale.id)),
-            db.prepare("SELECT COALESCE(SUM(json_extract(rec, '$.amount')), 0) v FROM records WHERE tenant = ?1 AND t = 'payments' AND deleted = 0 AND json_extract(rec, '$.kind') = 'customer' AND json_extract(rec, '$.partyId') = ?2").bind(tenant, cid),
+            db.prepare("SELECT COALESCE(SUM(json_extract(rec, '$.total') - COALESCE(json_extract(rec, '$.paid'), json_extract(rec, '$.total')) - COALESCE(json_extract(rec, '$.insurance.share'), 0)), 0) v FROM records WHERE tenant = ?1 AND t = 'sales' AND deleted = 0 AND id != ?3 AND json_extract(rec, '$.customerId') IN (SELECT value FROM json_each(?2)) AND COALESCE(json_extract(rec, '$.status'), '') != 'refunded'").bind(tenant, same, String(sale.id)),
+            db.prepare("SELECT COALESCE(SUM(json_extract(rec, '$.amount')), 0) v FROM records WHERE tenant = ?1 AND t = 'payments' AND deleted = 0 AND json_extract(rec, '$.kind') = 'customer' AND json_extract(rec, '$.partyId') IN (SELECT value FROM json_each(?2))").bind(tenant, same),
           ], 'read');
           credit = { limit, owed: Number(unpaid.results?.[0]?.v || 0) - Number(paidIn.results?.[0]?.v || 0) };
         }

@@ -14,6 +14,7 @@ import { registerSession, endRenewal } from './session.ts';
 import { nextNumber } from './docnumbers.ts';
 import { pruneOf } from './historywindow.ts';
 import { createStockIndexer } from './stockindex.ts';
+import { clientAliases, asKept, foldFigures, ownClient, CLIENT_FIELD } from './custmerge.ts';
 import { FIELD_TABLES, stampFields, mergeFields, sameRecord } from './fieldmerge.ts';
 import { setUnsent } from './update.ts';
 import { formatMoney, shortMoney } from './money.ts';
@@ -45,6 +46,7 @@ export const TABLES = [
   'cashMoves', // Nov 2026 audit item 7: cash paid into or out of the till during a shift (src/cashmoves.ts)
   'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.ts)
   'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.ts)
+  'homeDeliveries', // 1.56: sales taken to the customer (src/homedelivery.ts)
   'prefs', // 2026-11-26: each person's table and tab layouts, on every device they sign in on (src/layoutsync.tsx)
   'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.ts, src/efris.ts)
 ];
@@ -123,6 +125,7 @@ export async function verifyPassword(u: any, pw: any) {
 export function put(d: any, table: any, rec: any) {
   let r = { ...rec, id: rec.id || uid(), updatedAt: now() };
   const i = d[table].findIndex((x: any) => x.id === r.id);
+  if (i >= 0 && CLIENT_FIELD[table]) r = ownClient(table, d[table][i], r, d.customers); // 1.56: a merged client's record keeps its own id
   // step 14: medicines, clients, suppliers and batches remember when each field changed, so edits from two devices merge
   if (i >= 0 && FIELD_TABLES.has(table)) r = stampFields(d[table][i], r, r.updatedAt);
   if (i >= 0) d[table][i] = r;
@@ -137,6 +140,7 @@ export function putMany(d: any, table: any, recs: any) {
   const out = recs.map((rec: any) => {
     let r = { ...rec, id: rec.id || uid(), updatedAt: at };
     const i = index.get(r.id);
+    if (i !== undefined && i >= 0 && CLIENT_FIELD[table]) r = ownClient(table, d[table][i], r, d.customers);
     if (i !== undefined && FIELD_TABLES.has(table)) r = stampFields(d[table][i], r, at);
     if (i !== undefined) d[table][i] = r; else { added.push(r); index.set(r.id, -1); }
     return r;
@@ -346,7 +350,7 @@ export function mergeRemote(db: any, changes: any) {
   // newest first, like local inserts (only the lists that received something: re-sorting 40,000 sales on every
   // small sync made phones lag)
   const touched = new Set<any>(changes.map((c: any) => c.t));
-  ['sales', 'purchases', 'expenses', 'payments', 'bankTx', 'proformas', 'prescriptions', 'transfers', 'audit', 'purchaseOrders', 'stockCounts', 'supplierReturns', 'cashMoves'].forEach((t) => {
+  ['sales', 'purchases', 'expenses', 'payments', 'bankTx', 'proformas', 'prescriptions', 'transfers', 'audit', 'purchaseOrders', 'stockCounts', 'supplierReturns', 'cashMoves', 'homeDeliveries'].forEach((t) => {
     if (touched.has(t)) d[t].sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')));
   });
   return seal(d, db);
@@ -357,7 +361,7 @@ export function mergeRemote(db: any, changes: any) {
 const skipRecord = (r: any) => isUntouchedBase(r);
 /** Built-in defaults nobody changed (walk-in customer, cash drawer…) are stored but every device already has them */
 const noSync = (r: any) => r.updatedAt === BASE_AT;
-const DATED = ['sales', 'purchases', 'expenses', 'payments', 'bankTx', 'proformas', 'prescriptions', 'transfers', 'audit', 'purchaseOrders', 'stockCounts', 'supplierReturns', 'movements', 'messages', 'cashMoves'];
+const DATED = ['sales', 'purchases', 'expenses', 'payments', 'bankTx', 'proformas', 'prescriptions', 'transfers', 'audit', 'purchaseOrders', 'stockCounts', 'supplierReturns', 'movements', 'messages', 'cashMoves', 'homeDeliveries'];
 // newest first. ISO times compare correctly as plain strings; localeCompare is far slower on 50,000 rows at start-up
 const desc = (x: any, y: any) => (x < y ? 1 : x > y ? -1 : 0);
 const byDate = (a: any, b: any) => desc(String(a.date || ''), String(b.date || ''));
@@ -435,6 +439,9 @@ export async function whenQuiet(quietMs = 30000) {
   await new Promise((r) => (window.requestIdleCallback as unknown ? requestIdleCallback(r, { timeout: 30000 }) : setTimeout(r, 1)));
 }
 
+/** A table with merged clients' records read as the kept client's (the same list while nobody is merged) */
+const useKept = (t: string, db: any, alias: Map<string, string>) => useMemo(() => asKept(t, db?.[t], alias), [t, db?.[t], alias]); // eslint-disable-line react-hooks/exhaustive-deps
+
 export function StoreProvider({ children }: any) {
   const [db, setDb] = useState<any>(null);
   const [syncCfg, setSyncCfgState] = useState<any>(null);
@@ -447,7 +454,16 @@ export function StoreProvider({ children }: any) {
   // stage 4 of the faster sync: a device keeping recent history carries the cloud's brought-forward figures with the
   // records (src/balances.ts windowSums, src/stockindex.ts); without a window there are none and nothing changes
   const win = syncCfg?.window && syncCfg?.balances?.W === syncCfg.window ? syncCfg.balances : null;
-  const viewDb = useMemo(() => db ? { ...db, settings: effectiveSettings, ...(win ? { _window: win } : {}) } : null, [db, effectiveSettings, win]);
+  // 1.56: a client merged into another (src/custmerge.ts): the screens see one client, with both histories; what is stored
+  // is unchanged. With nobody merged every list is the very same one, as before
+  const aliasKey = useMemo(() => JSON.stringify([...clientAliases(db?.customers)]), [db?.customers]);
+  const alias = useMemo(() => new Map<string, string>(JSON.parse(aliasKey)), [aliasKey]);
+  const keptClients = useMemo(() => (alias.size ? db.customers.filter((c: any) => !alias.has(String(c.id))) : db?.customers), [db?.customers, alias]);
+  const [kSales, kPays, kRx, kVouchers, kPf, kHome] = [useKept('sales', db, alias), useKept('payments', db, alias), useKept('prescriptions', db, alias), useKept('vouchers', db, alias), useKept('proformas', db, alias), useKept('homeDeliveries', db, alias)];
+  const viewWin = useMemo(() => (win && alias.size ? { ...win, customer: foldFigures(win.customer, alias), points: foldFigures(win.points, alias) } : win), [win, alias]);
+  const viewDb = useMemo(() => db ? { ...db, settings: effectiveSettings, ...(viewWin ? { _window: viewWin } : {}),
+    ...(alias.size ? { customers: keptClients, sales: kSales, payments: kPays, prescriptions: kRx, vouchers: kVouchers, proformas: kPf, homeDeliveries: kHome, _alias: alias, _merged: db.customers.filter((c: any) => alias.has(String(c.id))) } : {}) } : null,
+  [db, effectiveSettings, viewWin, alias, keptClients, kSales, kPays, kRx, kVouchers, kPf, kHome]);
   const [syncStatus, setSyncStatus] = useState({ state: 'off' });
   const [user, setUserState] = useState(() => {
     try {

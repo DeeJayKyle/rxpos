@@ -1,0 +1,17 @@
+/* every branch on one screen (1.56) */
+.branches-now { margin-bottom: 16px; }
+.bn-row { display: grid; grid-template-columns: minmax(130px, 1.3fr) repeat(3, minmax(0, 1fr)); gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--border); align-items: start; }
+.bn-row.all { border-top: 0; }
+.bn-name, .bn-fig { display: flex; flex-direction: column; min-width: 0; }
+.bn-fig strong { font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bn-credit { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .bn-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; }
+  .bn-name { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; gap: 8px; }
+  .bn-fig strong { font-size: 16px; }
+  .bn-more { display: none; }
+  .bn-head h3 { display: none; }
+  .bn-row { padding: 8px 0; }
+}
+.hd-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--border); }
+.hd-row .grow { min-width: 200px; overflow-wrap: anywhere; }

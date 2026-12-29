@@ -1,5 +1,20 @@
 # RxPOS release notes
 
+## RxPOS 1.56.0 · clients, branches and deliveries
+
+- **The same client saved twice:** Customers shows **Saved twice?** to managers. Both records are shown side by side, and
+  nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no
+  sale or payment is rewritten, and **Separate** undoes it. The cloud refuses a merge by anyone who can't approve.
+- **Text me when a medicine runs low** (Settings, Alerts): one SMS when a chosen medicine reaches its alert level at a
+  branch, between 7 am and 9 pm, and not again until it is restocked. It needs the pharmacy's SMS account.
+- **Cashier desk report:** waiting times, tokens not paid in time, medicine paid for and not collected, and each cashier.
+- **Ask another branch for stock** (Stock Transfers): the other branch sends it or declines with a reason. No stock moves
+  until it is sent.
+- **All branches on one screen** (All Branches): sales, cash, stock and who is working, today, yesterday or 7 days. It can
+  be one of the phone's bottom buttons.
+- **Home deliveries** (off until switched on in Settings): address, rider, fee, and what is still to be paid. A cash fee
+  goes into the drawer as a pay-in, and a debt is recorded as the client's payment, each once.
+
 ## RxPOS 1.55.0 · deliveries saved without their stock
 
 - **Deliveries without their stock:** Purchase History marks them **No stock**, the dashboard lists them under Sales and

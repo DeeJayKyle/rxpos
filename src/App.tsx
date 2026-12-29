@@ -3,7 +3,7 @@ import { ErrorBoundary, QuietParts } from './components/ErrorBoundary.tsx';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { MessageCircle, Banknote, LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical, Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins, ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Menu, LogOut, ChevronDown, BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X, Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, Gift } from 'lucide-react';
+import { MessageCircle, Banknote, Bike, LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical, Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins, ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Menu, LogOut, ChevronDown, BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X, Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, Gift } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.ts';
 import { endRenewal } from './session.ts';
 import { useTabOrder } from './tablekit.tsx';
@@ -111,6 +111,7 @@ const P = {
   Quiz: page(() => import('./pages/Quiz.tsx')),
   Messages: page(() => import('./pages/Messages.tsx')),
   CashierDesk: page(() => import('./pages/CashierDesk.tsx')),
+  Deliveries: page(() => import('./pages/Deliveries.tsx')),
   Weekly: page(() => import('./pages/Weekly.tsx')),
   Storage: page(() => import('./pages/Storage.tsx')),
   StockCount: page(() => import('./pages/StockCount.tsx')),
@@ -132,6 +133,7 @@ const NAV = [
     ['/pos', 'POS – Retail', ShoppingCart, 'F2', null, <P.POS mode="retail" />, 'pos.sell'],
     ['/pos/wholesale', 'POS – Wholesale', PackageOpen, 'F3', null, <P.POS mode="wholesale" key="w" />, 'pos.wholesale', 'wholesale'],
     ['/cashier', 'Cashier Desk', Banknote, null, 'desk', <P.CashierDesk />, ['pos.sell', 'pos.wholesale', 'pos.pay'], 'cashierDesk'],
+    ['/deliveries', 'Home Deliveries', Bike, null, null, <P.Deliveries />, ['pos.sell', 'pos.wholesale', 'pos.pay'], 'homeDeliveries'],
     ['/shifts', 'Shifts & Cash-up', Clock, null, null, <P.Shifts />, 'shifts', 'shifts'],
     ['/proformas', 'Proformas', FileText, null, null, <P.Proformas />, 'proformas', 'proformas'],
     ['/prescriptions', 'Prescriptions & Refills', ClipboardPlus, null, null, <P.Prescriptions />, 'prescriptions', 'prescriptions'],
@@ -504,7 +506,7 @@ function Shell() {
   const deskHere = deskOn(features, db.settings, branchId); // the Cashier Desk page shows only where the branch has it on
   const [deskCount, setDeskCount] = useState(0);
   // Show only what this person's role may use and what is switched on for this pharmacy
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(([, , , , , , perm, feat]) => (!perm || [].concat(perm).some(can)) && (!feat || (feat === 'cashierDesk' ? deskHere : features[feat] !== false))) })).filter((g) => g.items.length);
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(([, , , , , , perm, feat]) => (!perm || [].concat(perm).some(can)) && (!feat || (feat === 'cashierDesk' ? deskHere : feat === 'homeDeliveries' ? db.settings.homeDeliveries === true : features[feat] !== false))) })).filter((g) => g.items.length);
   const pages = groups.flatMap((g) => g.items.map(([to, label, Icon, key]) => ({ to, label, Icon, key })));
   // the menu: overlapping pages folded into one entry with tabs (HUBS), the account menu's pages left out
   const menu = menuOf(groups, can);
@@ -540,7 +542,7 @@ function Shell() {
     expiry: (() => { const c = expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90); return c.soon + c.expired; })(),
     low: products.filter(isLowStock).length,
     kits: kits.filter((k: any) => k.active !== false && k.canMake != null && k.canMake <= 3).length, // recommendation 6: kits running low
-    transfers: db.transfers.filter((t: any) => t.toId === branchId && t.status === 'In transit').length,
+    transfers: db.transfers.filter((t: any) => (t.toId === branchId && t.status === 'In transit') || (t.fromId === branchId && t.status === 'Requested')).length,
     chat: unreadCount(db, user),
     desk: deskHere ? deskCount : 0,
   }), [deskHere, deskCount, products, kits, batchesOf, db.settings.expiryWarnDays, db.transfers, db.messages, branchId, user, day, updReady]); // eslint-disable-line react-hooks/exhaustive-deps

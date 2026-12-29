@@ -1,6 +1,7 @@
 // The till (src/pages/POS.tsx): the receipt after a sale (split out of POS.tsx in 1.42, review item 20)
 import { useState, useEffect } from 'react';
-import { Printer, Loader2, CheckCircle2, MessageCircle, MessageSquareText } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Bike, Printer, Loader2, CheckCircle2, MessageCircle, MessageSquareText } from 'lucide-react';
 import { useStore, useSyncState, normalizePhone } from '../../store.tsx';
 import { keepsData } from '../../webpolicy.ts';
 import { SPLIT } from '../../tenders.ts';
@@ -21,6 +22,7 @@ import { Receipt, receiptText, fiscalOf } from '../Sales.tsx';
 
 /** After a sale (or a reprint, a proforma, a practice sale): the receipt, print, send, and a new sale */
 export function SaleDone({ done, fmt, onClose, onPrint }: any) {
+  const { db } = useStore(), navigate = useNavigate();
   return (
     <Modal title={done.training ? 'Training sale (not saved)' : done.proforma ? 'Proforma saved' : done.reprint ? 'Last receipt' : 'Sale complete ✓'} onClose={onClose}>
           {/* shown only here, after finalize() has recorded the sale */}
@@ -44,6 +46,7 @@ export function SaleDone({ done, fmt, onClose, onPrint }: any) {
           {!done.proforma && !done.training && <SendReceipt sale={done} />}
           <div className="form-actions no-print">
             {(done.proforma || done.reprint) && <button data-act="go" className="btn ghost" onClick={onClose}>New sale</button>}
+            {db.settings.homeDeliveries === true && !done.proforma && !done.reprint && !done.training && <button data-act="go" className="btn ghost" onClick={() => { onClose(); navigate('/deliveries', { state: { saleId: done.id } }); }}><Bike size={16} />Deliver</button>}
             <ReceiptPdfButton sale={done} />
             {(done.proforma || done.reprint) && <button data-act="view" className="btn primary" onClick={() => onPrint(done)}><Printer size={16} />Print</button>}
           </div>

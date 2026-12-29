@@ -10,7 +10,7 @@ import { markNav } from '../mobilenav.tsx';
 /** A line under each page's name in the mega menu */
 export const PAGE_INFO: Record<string, any> = {
   '/': 'Sales and stock today', '/pos': 'Sell to walk-in customers', '/pos/wholesale': 'Bulk orders at trade prices', '/sales': 'Every receipt, refunds',
-  '/cashier': 'Tokens to pay and hand over', '/shifts': 'Open, close and cash-up', '/proformas': 'Quotations for clients', '/prescriptions': 'Records and refills', '/scan': 'Read a prescription photo',
+  '/cashier': 'Tokens to pay and hand over', '/deliveries': 'Medicine taken to the client', '/shifts': 'Open, close and cash-up', '/proformas': 'Quotations for clients', '/prescriptions': 'Records and refills', '/scan': 'Read a prescription photo',
   '/drug-info': 'Uses, doses, interactions', '/quiz': 'Train the team', '/customers': 'Clients, balances, allergies', '/suppliers': 'Who you buy from',
   '/insurers': 'Schemes and claims', '/loyalty': 'Points and vouchers', '/chat': 'Team chat', '/reminders': 'Refill reminders', '/messages': 'SMS and WhatsApp', '/calendar': 'What is coming up',
   '/notes': 'SOPs, handovers, notes', '/medicines': 'The medicine list', '/formulations': 'Dosage forms', '/inventory': 'Stock on hand',

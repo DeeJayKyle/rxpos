@@ -29,7 +29,8 @@ export function bottomTabs(can: (perm: string) => unknown, has: (path: string) =
 /** F8 (UI batch 3): the pages a person may put in the phone's bottom bar: [path, label, permission] */
 export const BAR_CHOICES: [string, string, any][] = [['/', 'Home', null], ['/inventory', 'Stock', 'inventory.view'], ['/customers', 'Clients', 'customers'], ['/prescriptions', 'Rx', 'prescriptions'],
   ['/sales', 'Sales', SEES_SALES], ['/shifts', 'Shift', 'shifts'], ['/expiry', 'Expiry', 'inventory.view'], ['/add-stock', 'Add stock', 'stock.receive'],
-  ['/chat', 'Chat', 'chat'], ['/reports', 'Reports', 'reports'], ['/expenses', 'Expenses', 'finance']];
+  ['/chat', 'Chat', 'chat'], ['/reports', 'Reports', 'reports'], ['/expenses', 'Expenses', 'finance'],
+  ['/branches', 'Branches', 'branches.view'], ['/deliveries', 'Deliver', ['pos.sell', 'pos.wholesale', 'pos.pay']]];
 
 /** F8: this device's own four bottom-bar pages (chosen: [path…]), two either side of Sell; More is always last. Pages
  *  this role may not open are left out; with no choice, the role's standard bar (bottomTabs). */

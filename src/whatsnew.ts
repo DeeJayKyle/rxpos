@@ -2,12 +2,12 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.55.0',
+  version: '1.56.0',
   items: [
-    { text: 'A delivery saved without its stock is flagged in Purchase History, and a person can put the stock back', to: '/purchases' },
-    { text: 'A simpler till: More, beside Charge, shows Proforma, Split pay, labels and drug information, and stays as you leave it', to: '/pos' },
-    { text: 'Pages and buttons are colour coded: green saves, blue takes money, yellow changes, red removes', to: '/appearance' },
-    { text: 'The dashboard has its four colour cards, monthly sales, sales vs expenses and the top 10 medicines', to: '/' },
+    { text: 'A client saved twice can be merged by a manager, with their debt and history together, and separated again', to: '/customers' },
+    { text: 'All branches on one screen: sales, cash, stock and who is working', to: '/branches' },
+    { text: 'Ask another branch for stock; they send it or say why not', to: '/transfers' },
+    { text: 'A text when a medicine you chose runs low, a cashier desk report, and home deliveries', to: '/settings' },
   ],
 };
 

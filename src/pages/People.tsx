@@ -1,6 +1,9 @@
-import { Phone, MessageCircle } from 'lucide-react';
+import { Phone, MessageCircle, Users } from 'lucide-react';
 import { sameName, samePhone } from '../entrychecks.ts';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { MergeCustomers } from '../components/MergeCustomers.tsx';
+import { duplicateClients } from '../custmerge.ts';
+import { toast } from '../feedback.tsx';
 import { useOlderTotals } from '../components/OlderTotals.tsx';
 import { CrudPage } from '../ui.tsx';
 import { HELP } from '../forms.tsx';
@@ -11,13 +14,20 @@ import { useStore, customerBalance, supplierBalance, normalizePhone } from '../s
 const initials = (n = '') => n.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?';
 
 export function Customers() {
-  const { db, fmt } = useStore();
+  const { db, fmt, can } = useStore();
+  // 1.56: the same person saved twice (src/custmerge.ts); managers merge, after seeing both records
+  const [merging, setMerging] = useState<any>(null); // null | { picked?, clear? }
+  const twice = useMemo(() => (can('approve') ? duplicateClients(db.customers).length : 0), [db.customers, can]);
   const older = useOlderTotals(['sales'], 'Total bought counts sales');
   // one pass over the sales, not one per client and heading click
   const totals = useMemo(() => { const m = new Map<any, number>(); for (const s of older.db.sales) if (s.status !== 'refunded') m.set(s.customerId, (m.get(s.customerId) || 0) + (Number(s.total) || 0)); return m; }, [older.db.sales]);
   const spent = (id: any) => totals.get(id) || 0;
   return (
+    <>
+    {merging && <MergeCustomers picked={merging.picked} onClose={(ok: any) => { if (ok) merging.clear?.(); setMerging(null); }} />}
     <CrudPage
+      headExtra={can('approve') && (twice > 0 || db._merged?.length > 0) && <button type="button" data-act="view" className="btn ghost" onClick={() => setMerging({})}><Users size={16} />Saved twice?{twice > 0 && <span className="badge warn">{twice}</span>}</button>}
+      bulk={(rows: any[]) => (can('approve') && rows.length > 1 ? [{ label: 'Merge…', Icon: Users, run: (rs: any[], clear: any) => (rs.length > 4 ? toast('Merge up to 4 at a time', 'warn') : setMerging({ picked: rs, clear })) }] : [])}
       title="Customers" subtitle={older.note} table="customers" canDelete={false} sideDetails
       // 1.16.0 (the owner's clean-up): the till's Walk-in Customer is not a client, so it is not in the list
       filter={(c: any) => c.id !== 'walk-in'}
@@ -50,6 +60,7 @@ export function Customers() {
         { label: 'Owes', num: true, sortBy: (c: any) => customerBalance(db, c.id), render: (c: any) => { const b = customerBalance(db, c.id); return b > 0 ? <span className="text-warn">{fmt(b)}</span> : '—'; } },
       ]}
     />
+    </>
   );
 }
 

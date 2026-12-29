@@ -174,6 +174,7 @@ export default function POS({ mode = 'retail' }) {
   // 2026-11-29 (src/loyalty.ts): points the client spends on this sale, and a voucher taken off it
   const [usePts, setUsePts] = useState(0);
   const [voucher, setVoucher] = useState<any>(null);
+  useEffect(() => { const to = db._alias?.get(customerId); if (to) setCustomerId(to); }, [customerId, db._alias]); // merged since this sale was held (1.56)
   useEffect(() => { setUsePts(0); setVoucher((v: any) => (v?.customerId && v.customerId !== customerId ? null : v)); }, [customerId]);
   // The sale being rung up is kept on this device so a reload loses nothing. Sales on hold (one per waiting customer)
   // are synced drafts (src/drafts.ts): they belong to the person who held them and follow them to another device.
