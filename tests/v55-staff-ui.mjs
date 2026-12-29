@@ -65,7 +65,7 @@ const dee = await signIn('dee@staff.rx', 'dee-pass-1234');
 // role-based landing (src/landing.ts): a dispenser opens on the till; the bottom bar only offers what they may open
 await wait(500);
 check('a dispenser lands on the till after signing in', await dee.evaluate(() => location.hash === '#/pos'), await dee.evaluate(() => location.hash));
-const tabsDee = await dee.evaluate(() => [...document.querySelectorAll('.bottom-nav a')].map((a) => a.innerText.trim()));
+const tabsDee = await dee.evaluate(() => [...document.querySelectorAll('.bottom-nav a')].map((a) => a.innerText.replace(/\d+\+?/g, '').trim()));
 check('…and the bottom bar has only their pages', tabsDee.join() === 'Home,Stock,Sell,Sales', tabsDee.join());
 await go(dee, '#/medicines');
 const med = await buttons(dee);

@@ -1,3 +1,4 @@
+import { count as countOf } from '../plural.ts';
 import { extra } from '../extra.tsx';
 import { confidenceOf } from '../ai/client.ts';
 import { useState, useRef, useEffect, useMemo, cloneElement } from 'react';
@@ -866,24 +867,22 @@ export default function Purchases() {
       <div className="page-head">
         <h1>Purchase History</h1>
         <div className="row gap">
-          <input className="search" placeholder="Search…" value={q} ref={searchRef} onChange={(e) => setQ(e.target.value)} />
-          {tab === 'history' && colsK.button}
-          <ExportMenu>
-          <PdfButton target={histRef} title="Purchase history" subtitle={`${rows.length} deliveries · ${fmt(rows.reduce((a: any, p: any) => a + (p.total || 0), 0))}`} />
-          <button data-act="file" className="btn ghost" onClick={() => downloadFile('purchases.csv', toCSV(rows.map((p: any) => ({ date: p.date, number: p.number, supplier: p.supplierName, invoice: p.invoice, paymentType: payType(p), items: p.items.length, total: p.total, paid: p.paid ?? p.total, receivedBy: p.receivedBy, notes: p.notes || '' }))), 'text/csv')}>Export CSV</button>
-          </ExportMenu>
+          {tab === 'history' && db.purchases.length > 0 && <><DateRange from={pf.from} to={pf.to} onChange={(r: any) => setPf({ ...pf, ...r })} />
+            <select aria-label="Supplier" value={pf.supplier} onChange={(e) => setPf({ ...pf, supplier: e.target.value })}><option value="">All suppliers</option>{suppliers.map((x) => <option key={x}>{x}</option>)}</select></>}
+          {(tab !== 'history' || db.purchases.length > 0) && <input className="search" placeholder="Search…" value={q} ref={searchRef} onChange={(e) => setQ(e.target.value)} />}
+          {tab === 'history' && db.purchases.length > 0 && colsK.button}
+          {tab === 'history' && rows.length > 0 && <ExportMenu>
+          <PdfButton target={histRef} title="Purchase history" subtitle={`${countOf(rows.length, 'delivery', 'deliveries')} · ${fmt(rows.reduce((a: any, p: any) => a + (p.total || 0), 0))}`} />
+          <button data-act="file" className="btn ghost" onClick={() => downloadFile('purchases.csv', toCSV(rows.map((p: any) => ({ date: p.date, number: p.number, supplier: p.supplierName, invoice: p.invoice, paymentType: payType(p), items: p.items.length, total: p.total, paid: p.paid ?? p.total, receivedBy: p.receivedBy, notes: p.notes || '' }))), 'text/csv')}>CSV</button>
+          </ExportMenu>}
         </div>
       </div>
       <SubViews value={tab} onChange={setTab} main="history" mainLabel="All deliveries" views={[['drafts', 'Drafts', draftCount, PauseCircle], ['prices', 'Supplier prices', 0, Tags]]} />
       {tab === 'drafts' && <DraftsList kind="delivery" />}
       {tab === 'prices' && <SupplierPrices q={q} />}
-      {tab === 'history' && <div className="report-filters">
-        <DateRange from={pf.from} to={pf.to} onChange={(r: any) => setPf({ ...pf, ...r })} />
-        <label>Supplier<select value={pf.supplier} onChange={(e) => setPf({ ...pf, supplier: e.target.value })}><option value="">All</option>{suppliers.map((x) => <option key={x}>{x}</option>)}</select></label>
-      </div>}
       {tab === 'history' && <div className="card table-wrap" ref={histRef}>
         <table>
-          <thead><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
+          <thead hidden={!rows.length}><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
             invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th /></tr></thead>
           <tbody>
             <VirtualRows rows={page.rows} active={lc.active} render={(p: any, i: any) => { const c: Record<string, any> = {
@@ -900,7 +899,7 @@ export default function Purchases() {
           </tbody>
           {rows.length > 0 && <tfoot><tr className="total-row">{colsK.shown.map((id, k) => (id === 'total' ? <td key={id} className="num">{fmt(rows.reduce((a: any, p: any) => a + (p.total || 0), 0))}</td>
             : id === 'unpaid' ? <td key={id} className="num">{fmt(rows.reduce((a: any, p: any) => a + Math.max(0, (p.total || 0) - (p.paid ?? p.total)), 0))}</td>
-              : <td key={id}>{k === 0 ? `Total · ${rows.length.toLocaleString()} deliveries` : ''}</td>))}<td /></tr></tfoot>}
+              : <td key={id}>{k === 0 ? `Total · ${countOf(rows.length, 'delivery', 'deliveries')}` : ''}</td>))}<td /></tr></tfoot>}
         </table>
         {page.footer}
       </div>}

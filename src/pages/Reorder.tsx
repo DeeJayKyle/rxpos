@@ -4,7 +4,7 @@ import { useOlderHistory, olderNote } from '../history.ts';
 import { localDate } from '../dates.ts';
 import { deadStock } from '../deadstock.ts';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingBag, PackageX, ClipboardList, MessageCircle, Printer, PackageCheck, Download, SlidersHorizontal } from 'lucide-react';
+import { ShoppingBag, PackageX, ClipboardList, MessageCircle, Printer, PackageCheck, Download, SlidersHorizontal, Settings2 } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { lostDemand, unstockedAsks } from '../missed.ts';
 import { useStore, uid, now, put, del, audit, downloadFile, toCSV, normalizePhone, supplierPrices, MAIN_BRANCH } from '../store.tsx';
@@ -37,6 +37,7 @@ export default function Reorder() {
   const [from, setFrom] = useState('cheapest'); // buy each medicine from its cheapest or its last supplier
   const [chosenSup, setChosenSup] = useState<any>({}); // productId → supplierId picked by hand
   const [qtyEdit, setQtyEdit] = useState<any>({}); // productId → quantity typed by hand (text, checked before use)
+  const [setup, setSetup] = useState(false); // the days, the supplier rule and how it is worked out
   const [roundPacks, setRoundPacks] = useState(false); // round order quantities up to whole packs
   const [plan, setPlan] = useState<any>(null); // the orders about to be created, shown before anything is saved
 
@@ -154,12 +155,10 @@ export default function Reorder() {
 
       {tab === 'reorder' && (
         <>
-          <div className="card row gap">
-            <label className="field"><span>Sales history</span><select value={window_} onChange={(e) => setWindow(Number(e.target.value))}><option value={30}>Last 30 days</option><option value={60}>Last 60 days</option><option value={90}>Last 90 days</option></select></label>
-            <label className="field"><span>Supplier lead time (days)</span><input type="number" min="0" value={lead} onChange={(e) => setLead(e.target.value)} /></label>
-            <label className="field"><span>Order enough for (days)</span><input type="number" min="1" value={cover} onChange={(e) => setCover(e.target.value)} /></label>
-            <div className="grow" />
-            <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <div className="row gap reorder-acts">
+            <button data-act="plain" type="button" className="btn ghost" aria-expanded={setup} aria-controls="order-settings" onClick={() => setSetup((x) => !x)}><Settings2 size={16} />Order settings</button>
+            <small className="muted">{window_} days of sales · arrives in {Number(lead) || 0} days · enough for {Number(cover) || 0} days</small>
+            <span className="grow" />
             {can('medicines.manage') && <button data-act="change" className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><SlidersHorizontal size={16} />Set reorder levels from sales</button>}
             <button data-act="view" className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
           </div>
@@ -198,6 +197,17 @@ export default function Reorder() {
                 <button data-act="send" className="btn primary" onClick={createPOs}><ClipboardList size={16} />{approver ? `Create ${plan.length} draft order${plan.length === 1 ? '' : 's'}` : `Send ${plan.length} request${plan.length === 1 ? '' : 's'} to the manager`}</button></div>
             </Modal>
           )}
+          <div className="card order-settings" id="order-settings" hidden={!setup}>
+            <div className="row gap wrap">
+            <label className="field"><span>Sales history</span><select value={window_} onChange={(e) => setWindow(Number(e.target.value))}><option value={30}>Last 30 days</option><option value={60}>Last 60 days</option><option value={90}>Last 90 days</option></select></label>
+            <label className="field"><span>Supplier lead time (days)</span><input type="number" min="0" value={lead} onChange={(e) => setLead(e.target.value)} /></label>
+            <label className="field"><span>Order enough for (days)</span><input type="number" min="1" value={cover} onChange={(e) => setCover(e.target.value)} /></label>
+            </div>
+          <div className="row gap">
+            <span className="muted small">Order each medicine from</span>
+            <Tabs tabs={[['cheapest', 'Cheapest supplier'], ['last', 'Last supplier']]} value={from} onChange={(v: any) => { setFrom(v); setChosenSup({}); }} />
+            <label className="check small"><input type="checkbox" checked={roundPacks} onChange={(e) => setRoundPacks(e.target.checked)} /> Round up to whole packs</label>
+          </div>
           <details className="explain">
             <summary>How the order quantity is worked out</summary>
             <p>Two different signals: the <b>reorder level</b> is a fixed number set on each medicine (Medicine list or "Set reorder levels from sales"); it drives the
@@ -207,20 +217,9 @@ export default function Reorder() {
               A medicine with no sales in that window but at or below its reorder level is suggested at 2 × reorder level − in stock. Listed when the stock lasts
               {' '}{Number(lead) + Number(cover)} days or less, or is at or below the reorder level.</p>
           </details>
-          {unstocked.length > 0 && (
-            <div className="card missed-asks" aria-label="Asked for, not stocked">
-              <div className="card-head"><h3><PackageX size={17} />Customers asked for these, which you don't stock</h3></div>
-              <small className="muted">Noted at the till in the last {window_} days. Add the ones worth stocking to the medicine list.</small>
-              <ul className="chip-list">{unstocked.slice(0, 20).map((x) => <li key={x.name} className="chip">{x.name} <b>× {x.times}</b></li>)}</ul>
-            </div>
-          )}
-          <div className="row gap">
-            <span className="muted small">Order each medicine from</span>
-            <Tabs tabs={[['cheapest', 'Cheapest supplier'], ['last', 'Last supplier']]} value={from} onChange={(v: any) => { setFrom(v); setChosenSup({}); }} />
-            <label className="check small"><input type="checkbox" checked={roundPacks} onChange={(e) => setRoundPacks(e.target.checked)} /> Round up to whole packs</label>
           </div>
           <div className="card table-wrap">
-            <DataTable id="reorder" wrapClass="dt-inner" rows={suggestions} rowKey={(r: any) => r.p.id} csv={false} empty="Stock levels look healthy. Nothing needs ordering." columns={[
+            <DataTable id="reorder" wrapClass="dt-inner" inHead rows={suggestions} rowKey={(r: any) => r.p.id} csv={false} downloads={<button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>} empty="Stock levels look healthy. Nothing needs ordering." columns={[
               { id: 'pick', label: 'Order', fixed: true, noExport: true, render: (r: any) => <input type="checkbox" aria-label={`Order ${r.p.name}`} checked={picked[r.p.id] ?? true} onChange={(e) => setPicked({ ...picked, [r.p.id]: e.target.checked })} /> },
               { id: 'name', label: 'Medicine', sortBy: (r: any) => r.p.name, render: (r: any) => <strong>{r.p.name}</strong> },
               { id: 'stock', label: 'In stock', num: true, sortBy: (r: any) => r.p.stock, render: (r: any) => r.p.stock },
@@ -250,6 +249,13 @@ export default function Reorder() {
               { id: 'cost', label: 'Est. cost', num: true, sortBy: (r: any) => (qtyOf(r) ?? 0) * (r.buy?.cost || r.p.cost || 0), render: (r: any) => (qtyOf(r) == null ? '—' : fmt(qtyOf(r) * (r.buy?.cost || r.p.cost || 0))) },
             ]} />
           </div>
+          {unstocked.length > 0 && (
+            <div className="card missed-asks" aria-label="Asked for, not stocked">
+              <div className="card-head"><h3><PackageX size={17} />Customers asked for these, which you don't stock</h3></div>
+              <small className="muted">Noted at the till in the last {window_} days. Add the ones worth stocking to the medicine list.</small>
+              <ul className="chip-list">{unstocked.slice(0, 20).map((x) => <li key={x.name} className="chip">{x.name} <b>× {x.times}</b></li>)}</ul>
+            </div>
+          )}
         </>
       )}
 

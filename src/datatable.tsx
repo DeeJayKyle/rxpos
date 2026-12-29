@@ -8,10 +8,11 @@
 // <DataTable id="reorder" columns={[{ id, label, render(row), sortBy(row), csv(row), num, fixed, className }]} rows={…} />
 import { showDateTime, showDate } from './showdate.ts';
 import { useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Download } from 'lucide-react';
 import { useColumns, ColTh, useLoadMore } from './tablekit.tsx';
 import { VirtualRows } from './virtualrows.tsx';
-import { useSort, Empty, moneyCell, PdfButton } from './ui.tsx';
+import { useSort, Empty, moneyCell, PdfButton, ExportMenu, useTitleRow } from './ui.tsx';
 import { useStore, downloadFile, toCSV } from './store.tsx';
 
 const textOf = (v: any) => (v == null || typeof v === 'boolean' ? '' : typeof v === 'string' || typeof v === 'number' ? v : '');
@@ -22,13 +23,14 @@ const textOf = (v: any) => (v == null || typeof v === 'boolean' ? '' : typeof v 
  * (default row.id) · sort: [column id, 1 | -1] to start with (null: as given) · empty: what an empty list says ·
  * rowProps(row, i): more props for a row · foot: a <tfoot> row (cols) => node · csv: file name, or false ·
  * pdf: { title, subtitle } adds a PDF of every row · column noExport: left out of the CSV and PDF ·
- * tools: false hides the Columns / CSV buttons, or a node shown beside them · step: rows per "more" · className
+ * inHead: the Columns and Download buttons sit in the page's title row (a page's main table; else over the table) ·
+ * downloads: more choices for the Download menu · tools: false hides the Columns / CSV buttons, or a node shown beside them · step: rows per "more" · className
  */
 /** A stored day or time (2026-12-29, 2026-12-29T09:15…) as the pharmacy writes dates; anything else as it is. Used on screen and
  *  in the PDF; a CSV keeps the stored form, which spreadsheets sort and read the same everywhere. */
 const asShown = (v: any) => (typeof v !== 'string' ? v : /^\d{4}-\d\d-\d\d$/.test(v) ? showDate(v) : /^\d{4}-\d\d-\d\dT\d\d:/.test(v) ? showDateTime(v) : v);
 
-export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, sort: initial = null, empty = 'Nothing here yet.', rowProps, foot, csv = id, tools, step = 100, className = '', wrapClass = 'card table-wrap', resetKey = '', caption }: any) {
+export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, sort: initial = null, empty = 'Nothing here yet.', rowProps, foot, csv = id, tools, step = 100, className = '', wrapClass = 'card table-wrap', resetKey = '', caption, inHead = wrapClass === 'card table-wrap', downloads }: any) {
   const { db } = useStore();
   const cur = db.settings?.currency || '';
   const defs = useMemo(() => { const anyFixed = columns.some((c: any) => c.fixed); return columns.map((c: any, i: any) => ({ id: c.id, label: c.label, fixed: anyFixed ? !!c.fixed : i === 0 })); }, [columns]);
@@ -48,20 +50,32 @@ export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, s
     const v = c.render ? c.render(r, i) : asShown(r[c.key]);
     return <td key={c.id} data-label={c.label} className={[c.num ? 'num' : '', c.className || '', c.tdClass?.(r) || ''].filter(Boolean).join(' ') || undefined}>{c.num ? moneyCell(v, cur) : v}</td>;
   };
+  // one row of tools beside the title, one Download menu; an empty list shows neither (29 Dec 2026, approved)
+  const { spot, head, drop } = useTitleRow(inHead && tools !== false, id);
+  const some = rows.length > 0;
+  const files = some && (pdf || csv !== false || downloads) ? <>
+    {pdf && <PdfButton title={pdf.title} subtitle={pdf.subtitle} file={pdf.file} data={pdfData} />}
+    {csv !== false && <button data-act="file" type="button" className="btn ghost tool-btn" title="Download these rows as a spreadsheet (CSV)" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>}
+    {downloads}
+  </> : null;
+  const closeMenu = () => document.dispatchEvent(new MouseEvent('mousedown'));
+  const own = <>{some && colsK.button}{files && !drop && <ExportMenu>{files}</ExportMenu>}</>;
+  const here = head === false && (some || caption || tools);
   return (
     <>
-      {tools !== false && (
+      <span ref={spot} hidden />
+      {head && createPortal(own, head)}
+      {drop && files && createPortal(<span className="dl-more" onClick={closeMenu}>{files}</span>, drop)}
+      {tools !== false && (here || caption || tools) && (
         <div className="dt-tools no-print" data-for={id}>
           {caption && <span className="dt-caption muted small">{caption}</span>}
           {tools}
-          {colsK.button}
-          {pdf && <PdfButton title={pdf.title} subtitle={pdf.subtitle} file={pdf.file} data={pdfData} />}
-          {csv !== false && <button data-act="file" type="button" className="btn ghost tool-btn" title="Export these rows as a CSV file" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>}
+          {head === false && own}
         </div>
       )}
       <div className={wrapClass || undefined} data-table={id}>
         <table className={className}>
-          <thead><tr>{shown.map((c) => <ColTh key={c.id} cols={colsK} id={c.id} sort={sorted} k={keys[c.id] ? c.id : undefined} className={[c.num ? 'num' : '', c.className || ''].filter(Boolean).join(' ')}>{c.label}</ColTh>)}</tr></thead>
+          <thead hidden={!some}><tr>{shown.map((c) => <ColTh key={c.id} cols={colsK} id={c.id} sort={sorted} k={keys[c.id] ? c.id : undefined} className={[c.num ? 'num' : '', c.className || '', c.id === 'actions' ? 'th-acts' : ''].filter(Boolean).join(' ')}>{c.label}</ColTh>)}</tr></thead>
           <tbody>
             <VirtualRows rows={page.rows} render={(r: any, i: any) => { const k = rowKey(r, i); const extra = rowProps?.(r, i) || {}; return <tr key={k} {...extra}>{shown.map((c) => cell(c, r, i))}</tr>; }} />
             {!rows.length && <Empty colSpan={Math.max(1, shown.length)}>{empty}</Empty>}

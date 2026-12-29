@@ -2,9 +2,10 @@
 // sit on which shelf, so they are quick to find when dispensing (the shelf shows on the till). Medicines are ticked
 // one by one or a whole group at a time (a pharmacological class, a therapeutic area or a dosage form) and put on a
 // shelf. It writes each medicine's "Shelf / location", the same field in both apps.
+import { count as countOf } from '../plural.ts';
 import { useMemo, useState } from 'react';
 import { Archive, CheckCheck, Download } from 'lucide-react';
-import { Modal, SearchBox, Empty } from '../ui.tsx';
+import { Modal, SearchBox, Empty, ExportMenu } from '../ui.tsx';
 import { useLoadMore } from '../tablekit.tsx';
 import { useStore, putMany, audit, isUntouchedBase, downloadFile, toCSV } from '../store.tsx';
 import { toast } from '../feedback.tsx';
@@ -57,10 +58,10 @@ export default function Shelves() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Shelves</h1><div className="sub">{names.length} shelves · {unshelved} medicines without a shelf</div></div>
+        <div><h1>Shelves</h1><div className="sub">{countOf(names.length, 'shelf', 'shelves')} · {countOf(unshelved, 'medicine')} without a shelf</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} placeholder="Medicine, generic, barcode…" />
-          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportList}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <ExportMenu><button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportList}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
         </div>
       </div>
       {/* F2: the shelves as a picture; tap one for its medicines */}

@@ -7,6 +7,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 import { WHATS_NEW } from '../src/whatsnew.ts';
 const [base, ownerKey, out = '.output/v77'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -39,7 +40,7 @@ await owner('/tenants/' + tid + '/records', { records: [
   sale('s5', 5, 45, 'p1', 'Amoxil 500mg Caps', 10, 500, 200),
 ] });
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });
-const p = await (await b.createBrowserContext()).newPage();
+const p = await (await b.createBrowserContext()).newPage(); await allCards(p);
 await p.setViewport({ width: 1440, height: 1000 });
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(500);
@@ -93,8 +94,8 @@ check('latest sales: an Owing pill', await p.evaluate(() => /Owing/.test(documen
 const hit = await p.$$('.trend-hit');
 await hit[hit.length - 2].hover(); await wait(400);
 check('chart: pointing at a day shows a tooltip', await p.evaluate(() => /Sales/.test(document.querySelector('.chart-tip')?.innerText || '')));
-await p.evaluate(() => [...document.querySelectorAll('.chart-card .seg button')].find((x) => x.textContent === 'Monthly').click()); await wait(600);
-check('chart: Monthly shows money in and out', /month by month/.test(await p.evaluate(() => document.querySelector('.chart-card h3').innerText)));
+await p.evaluate(() => [...document.querySelectorAll('.period-chips button')].find((x) => x.textContent === '6M').click()); await wait(900);
+check('chart: 6M shows money in and out', /month by month/.test(await p.evaluate(() => document.querySelector('.chart-card h3').innerText)));
 await p.evaluate(() => document.querySelector('.chart-export button').click()); await wait(200);
 check('chart: Export offers figures (CSV) and a picture (PNG)', await p.evaluate(() => /CSV/.test(document.querySelector('.chart-export-menu')?.innerText || '') && /PNG/.test(document.querySelector('.chart-export-menu').innerText)));
 await p.keyboard.press('Escape');

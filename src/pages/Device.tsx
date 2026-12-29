@@ -1,4 +1,5 @@
 // "This device": what each person can set for the phone, tablet or PC in front of them. Nothing here is shared.
+import { FoldCard } from '../ui.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, LayoutGrid, LayoutDashboard } from 'lucide-react';
 import { RefreshCw, Download, Volume2, Upload, Play, BellRing, CheckCircle2, AlertTriangle, PanelBottom, Wrench } from 'lucide-react';
@@ -47,12 +48,14 @@ function AccountCard() {
         <span className="account-avatar" aria-hidden="true">{initials}</span>
         <div className="grow"><strong className="account-name">{user.name}</strong><span className="muted small">{[me?.email || user.email, user.role].filter(Boolean).join(' · ')}</span></div>
       </div>
+      <FoldCard icon={ShieldCheck} title="Security" className="account-security">
       <div className="account-actions">
         <button data-act="change" type="button" className="btn ghost" onClick={() => account('password')}><KeyRound size={16} />Change password</button>
         {(isElectron || isAndroid) && <button data-act="change" type="button" className="btn ghost" onClick={() => account('pin')}><LockKeyhole size={16} />{pin ? 'Quick PIN is set' : 'Set a quick PIN'}</button>}
         {syncCfg?.key?.startsWith('u.') && <button data-act="stop" type="button" className="btn ghost" onClick={() => account('others')}><LogOut size={16} />Sign out everywhere else</button>}
         {syncCfg?.key?.startsWith('u.') && <button data-act="plain" type="button" className="btn ghost" onClick={() => account('twostep')}><ShieldCheck size={16} />{me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'}</button>}
       </div>
+      </FoldCard>
       <button type="button" className="account-logout" onClick={() => account('logout')}><LogOut size={17} />Log out</button>
     </section>
   );
@@ -105,7 +108,7 @@ export default function Device() {
   );
 }
 
-export function Updates() {
+export function Updates({ open = false }: { open?: boolean }) {
   const [u, setU] = useState<any>({ status: 'current' });
   const [busy, setBusy] = useState(false);
   useEffect(() => onUpdate(setU), []);
@@ -132,8 +135,7 @@ export function Updates() {
   const working = busy || u.status === 'checking' || u.status === 'downloading';
   const line = { checking: 'Looking for a newer version…', downloading: `Downloading the new version…${u.percent ? ` ${u.percent}%` : ''}`, ready: `Version ${u.latest?.label || ''} is downloaded and ready`, shell: 'The newest version needs a fresh installer', error: u.error, current: u.latest ? 'You have the latest version' : 'Updates install by themselves when the app is quiet' }[u.status as 'checking'];
   return (
-    <section className="card update-card">
-      <h3><RefreshCw size={18} />App version</h3>
+    <FoldCard icon={RefreshCw} title="Updates and app version" className="update-card" open={open}>
       <div className="update-hero">
         <span className={'update-orb' + (working ? ' spin' : '') + (u.status === 'ready' ? ' ready' : '')}>{u.status === 'error' || u.status === 'shell' ? <AlertTriangle size={26} /> : u.status === 'current' && u.latest ? <CheckCircle2 size={26} /> : <Download size={26} />}</span>
         <div>
@@ -149,7 +151,7 @@ export function Updates() {
       </button>
       <p className="muted small">Your open sale, Add Stock drafts and held sales stay put through the update.</p>
       {shell?.repairUpdates && <button data-act="page" type="button" className={'btn ' + (stale ? 'primary' : 'ghost') + ' update-repair'} onClick={repair}><Wrench size={16} />Repair updates</button>}
-    </section>
+    </FoldCard>
   );
 }
 
@@ -169,8 +171,7 @@ function Sounds({ d }: any) {
     catch (err: any) { toast(err.message || 'That file could not be played. Try an MP3 or WAV.', 'error'); }
   };
   return (
-    <section className="card">
-      <h3><Volume2 size={18} />Notification sounds</h3>
+    <FoldCard icon={Volume2} title="Notification sounds">
       <label className="field check"><input type="checkbox" checked={on} onChange={(e) => { setSounds(e.target.checked); setOn(e.target.checked); }} /><span>Play sounds on this device</span></label>
       <label className="field"><span>Volume · {Math.round(d.volume * 100)}%</span><input type="range" min="0" max="1" step="0.05" value={d.volume} disabled={!on} onChange={(e) => setDevice({ volume: Number(e.target.value) })} onPointerUp={() => playSound('message')} /></label>
       <div className="sound-list">
@@ -191,22 +192,21 @@ function Sounds({ d }: any) {
       </div>
       <input ref={file} type="file" hidden accept="audio/*" onChange={picked} />
       <p className="muted small"><Upload size={12} /> Your own sound can be any short MP3, WAV, OGG or M4A file under 1.5 MB.</p>
-    </section>
+    </FoldCard>
   );
 }
 
 function Notices({ d }: any) {
   const [perm, setPerm] = useState(notifyPermission());
   return (
-    <section className="card">
-      <h3><BellRing size={18} />When RxPOS is in the background</h3>
+    <FoldCard icon={BellRing} title="When RxPOS is in the background">
       <p className="muted small">New messages, calls and stock alerts pop up {isAndroid ? 'in the phone’s notification shade and as a dot on the app icon' : isElectron ? 'in the corner of the screen and as a number on the taskbar icon' : 'as system notifications, with a number on the app icon if RxPOS is installed'}.</p>
       {perm === 'granted'
         ? <div className="status-line ok"><CheckCircle2 size={16} />Notifications are allowed</div>
         : <button data-act="plain" className="btn ghost" onClick={async () => setPerm(await askNotifyPermission())}><BellRing size={16} />{perm === 'denied' ? 'Notifications are blocked: allow them in the system settings' : 'Allow notifications'}</button>}
       <label className="field check mt-3"><input type="checkbox" checked={d.badges} onChange={(e) => setDevice({ badges: e.target.checked })} /><span>Show the unread count on the app icon</span></label>
       {hasTray && <label className="field check"><input type="checkbox" checked={d.tray} onChange={(e) => setDevice({ tray: e.target.checked })} /><span><PanelBottom size={14} /> Offer to keep running in the system tray when the window is closed, so messages and calls still come through</span></label>}
-    </section>
+    </FoldCard>
   );
 }
 
@@ -218,8 +218,7 @@ function SpeedCard({ d }: any) {
   const s = (ms: any) => (ms == null ? '—' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
   const verdict = r.median == null ? '' : r.median < 300 ? 'quick' : r.median < 1000 ? 'fine' : 'slow: try Slow connection, or close other programs';
   return (
-    <section className="card speed-card">
-      <h3><Gauge size={18} />Speed</h3>
+    <FoldCard icon={Gauge} title="Speed" className="speed-">
       <ul className="sync-facts">
         <li>The app opened in <b>{s(r.start)}</b></li>
         <li>{r.pages ? <>Pages open in about <b>{s(r.median)}</b> ({r.pages} opened{verdict ? `, ${verdict}` : ''}){r.slowest && r.slowest.ms > 1000 ? <>; slowest {r.slowest.to} {s(r.slowest.ms)}</> : null}</> : 'Open a few pages to see how quickly they open'}</li>
@@ -227,7 +226,7 @@ function SpeedCard({ d }: any) {
       </ul>
       <Choice label="Slow connection" value={d.slowNet || 'auto'} onChange={(slowNet: any) => setDevice({ slowNet })} options={[['auto', 'Automatic (on 2G or data saving)'], ['on', 'On'], ['off', 'Off']]} />
       <p className="muted small">{slowNet() ? 'On now: ' : 'When on, '}pages load only when opened and medicine photos show their first letter, so the till and sync get the line. Sales, stock and sync work as usual.</p>
-    </section>
+    </FoldCard>
   );
 }
 
@@ -353,8 +352,7 @@ function KeyboardCard({ d }: any) {
   }, [rec]);
   const groups = [...new Set<any>(ACTIONS.map(([, , g]) => g))];
   return (
-    <section className="card keyboard-card" ref={ref} id="keyboard">
-      <h3><Keyboard size={18} />Keyboard</h3>
+    <div ref={ref}><FoldCard icon={Keyboard} title="Keyboard shortcuts" className="keyboard-card" id="keyboard" open={location.state?.tab === 'keyboard'}>
       <p className="muted small">The shortcuts on this device. Press ? on any page to see them. To change one, press Change and then the new key: a letter and then another (G then S) makes a two-key shortcut.</p>
       {groups.map((g) => (
         <div key={g}>
@@ -375,7 +373,7 @@ function KeyboardCard({ d }: any) {
         </div>
       ))}
       {Object.keys(d.keymap || {}).length > 0 && <button data-act="stop" className="btn" onClick={async () => { if (await ask({ title: 'Put every key back as it was?', message: 'All the shortcuts on this device go back to the standard keys.', confirmText: 'Reset' })) resetKeys(); }}>Reset all keys</button>}
-    </section>
+    </FoldCard></div>
   );
 }
 

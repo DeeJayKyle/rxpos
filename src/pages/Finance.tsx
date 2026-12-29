@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DateRange, MoneyInput } from '../forms.tsx';
 import { useOlderHistory, olderNote } from '../history.ts';
@@ -6,7 +7,7 @@ import { ask } from '../feedback.tsx';
 import { useOlderTotals } from '../components/OlderTotals.tsx';
 import { useState, useMemo } from 'react';
 import { closedSet, inClosedDay } from '../dayclose.ts';
-import { CrudPage, Modal, RecordForm, PdfButton } from '../ui.tsx';
+import { CrudPage, Modal, RecordForm, PdfButton, ExportMenu } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
 import { useStore, today, now, dayOf, uid, put, del, customerBalance, supplierBalance, downloadFile, toCSV } from '../store.tsx';
 import { CASH, accountBalances, loanBalance, cashBook, reconcile, matchId, journal } from '../finance.ts';
@@ -153,7 +154,7 @@ function BalancesPage({ title, kind, parties, balanceOf, note }: any) {
       {/* recommendation 10 (1.44 walk-through): the total in the line under the title, as on the other money pages */}
       <div className="page-head"><div><h1>{title}</h1><div className="sub">Total owed <strong>{fmt(rows.reduce((a: any, r: any) => a + Math.max(0, r.bal), 0))}</strong>{credit > 0.5 && <> · credit {kind === 'customer' ? 'held for customers' : 'with suppliers'} <strong>{fmt(credit)}</strong></>} · {note}</div></div></div>
       <div className="card table-wrap">
-        <DataTable id={'balances-' + kind} wrapClass="dt-inner" className="phone-rows" rows={rows} sort={['bal', -1]} csv={kind === 'customer' ? 'debtors' : 'creditors'}
+        <DataTable id={'balances-' + kind} wrapClass="dt-inner" inHead className="phone-rows" rows={rows} sort={['bal', -1]} csv={kind === 'customer' ? 'debtors' : 'creditors'}
           empty={kind === 'customer' ? 'Nobody owes the pharmacy money. Sales on credit show here until they are paid.' : 'The pharmacy owes no supplier. Deliveries on credit show here until they are paid.'} columns={[
             { id: 'name', label: 'Name', key: 'name' },
             { id: 'phone', label: 'Phone', key: 'phone' },
@@ -239,9 +240,11 @@ export function CashBook() {
         <div className="row gap">
           <select aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>{db.banks.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <DateRange from={from} to={to} allowAll={false} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
+          <ExportMenu>
           <PdfButton title={`Cash book · ${bank?.name || 'Cash at hand'}`} subtitle={`${showDate(from)} to ${showDate(to)} · opening ${fmt(opening)}`} data={() => [{ head: ['Date', 'Description', 'Type', 'Money in', 'Money out', 'Balance'], numeric: [3, 4, 5], body: rows.map((e) => [showDate(e.date), e.desc, e.kind, e.in ? fmt(e.in) : '', e.out ? fmt(e.out) : '', fmt(e.bal)]), foot: ['Totals', '', '', fmt(rows.reduce((a, e) => a + e.in, 0)), fmt(rows.reduce((a, e) => a + e.out, 0)), fmt(rows.length ? rows[rows.length - 1].bal : opening)] }]} />
           <button data-act="plain" className="btn ghost" title="Every account in this period, as debits and credits" onClick={() => downloadFile(`journal-${from}-${to}.csv`, toCSV(journal(older.db, from, to, dayOf)), 'text/csv')}>For the accountant</button>
-          <button data-act="file" className="btn ghost" onClick={() => downloadFile('cash-book.csv', toCSV(rows.map(({ date, desc, kind, in: i, out, bal: b }) => ({ date, description: desc, type: kind, in: i, out, balance: b }))), 'text/csv')}>Export CSV</button>
+          <button data-act="file" className="btn ghost" onClick={() => downloadFile('cash-book.csv', toCSV(rows.map(({ date, desc, kind, in: i, out, bal: b }) => ({ date, description: desc, type: kind, in: i, out, balance: b }))), 'text/csv')}><Download size={16} />CSV</button>
+          </ExportMenu>
         </div>
       </div>
       {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
@@ -255,7 +258,7 @@ export function CashBook() {
         </div>
       )}
       <div className="card table-wrap">
-        <DataTable id="cash-book" wrapClass="dt-inner" rows={rows} rowKey={(e: any, i: any) => (e.ref && `${e.ref}|${e.in > 0 ? 'in' : 'out'}`) || `${e.date}|${e.desc}|${e.bal}|${i}`} csv={false} resetKey={[account, from, to].join('|')}
+        <DataTable id="cash-book" wrapClass="dt-inner" inHead rows={rows} rowKey={(e: any, i: any) => (e.ref && `${e.ref}|${e.in > 0 ? 'in' : 'out'}`) || `${e.date}|${e.desc}|${e.bal}|${i}`} csv={false} resetKey={[account, from, to].join('|')}
           caption={<>Opening balance <strong>{fmt(opening)}</strong></>} empty="No money in or out in this period"
           foot={(id: any, all: any, i: any) => (i === 0 ? <strong>Totals</strong> : id === 'in' ? <strong>{fmt(rows.reduce((a, e) => a + e.in, 0))}</strong> : id === 'out' ? <strong>{fmt(rows.reduce((a, e) => a + e.out, 0))}</strong> : id === 'bal' ? <strong>{fmt(rows.length ? rows[rows.length - 1].bal : opening)}</strong> : '')}
           columns={[

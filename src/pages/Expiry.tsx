@@ -1,4 +1,5 @@
 // Expiring and expired stock (split out, 2026-12; code unchanged)
+import { count as countOf } from '../plural.ts';
 import { useMemo, useState } from 'react';
 import { expiryByMonth } from '../morning.ts';
 import { dateLocale, showDate } from '../showdate.ts';
@@ -83,7 +84,7 @@ export function Expiry() {
   };
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Expiring / Expired</h1><div className="sub">{rows.length} batches{costs && <> · {fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost</>}</div></div>
+      <div className="page-head"><div><h1>Expiring / Expired</h1><div className="sub">{countOf(rows.length, 'batch', 'batches')}{costs && <> · {fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost</>}</div></div>
         {can('stock.adjust') && expiredRows.length > 0 && <div className="row gap"><button data-act="stop" type="button" className="btn danger" disabled={!!busy} onClick={() => setWriting(expiredRows)} title="The monthly expiry check: every expired batch in stock here">Write off all expired ({expiredRows.length})</button></div>}
       </div>
       {writing && <WriteOffSheet rows={writing} busy={busy === 'all'} onCancel={() => setWriting(null)} onConfirm={doWriteOff} />}
@@ -94,7 +95,7 @@ export function Expiry() {
       </div>
       {view === 'calendar' && <ExpiryCalendar key={calStart ? calStart.join('-') : 'next'} start={calStart} batches={allBatches} warn={warn} onOpen={(b: any) => navigate('/stock-card', { state: { productId: b.p.id } })} />}
       {view === 'list' && <DataTable id="expiry" className="phone-rows" rows={rows} rowKey={(r: any) => r.p.id + r.id} sort={['expiry', 1]} resetKey={tab}
-        pdf={{ title: tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`, subtitle: `${rows.length} batches in stock${costs ? ` · ${fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost` : ''}` }}
+        pdf={{ title: tab === 'expired' ? 'Expired stock' : `Expiring within ${warn} days`, subtitle: `${countOf(rows.length, 'batch', 'batches')} in stock${costs ? ` · ${fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost` : ''}` }}
         empty={tab === 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉'} columns={[
           { id: 'name', label: 'Medicine', className: 'row-title', sortBy: (r: any) => r.p.name, render: (r: any) => <strong>{r.p.name}</strong> },
           { id: 'batch', label: 'Batch', key: 'batch', className: 'batch-cell' },

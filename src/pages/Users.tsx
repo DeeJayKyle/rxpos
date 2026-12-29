@@ -1,5 +1,6 @@
+import { useContextMenu } from '../listcontrols.tsx';
 import { useState } from 'react';
-import { UserPlus, ShieldCheck, KeyRound, Trash2, Plus, Copy, LogOut } from 'lucide-react';
+import { UserPlus, ShieldCheck, KeyRound, Trash2, Plus, Copy, LogOut, Pencil, Ellipsis, Ban, CheckCircle2 } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, makePassword, uid, put, del, audit, normalizePhone } from '../store.tsx';
 import { PERMISSIONS, rolesOf, DEFAULT_ROLES, PERMS_VERSION } from '../access.ts';
@@ -87,6 +88,19 @@ export default function Users() {
     update((d: any) => { del(d, 'roles', r.id); audit(d, user, 'Role deleted', r.name, branchId); });
   };
 
+  // everything but Edit sits under the three dots (one button per row, 29 Dec 2026)
+  const menu = useContextMenu();
+  const userMenu = (u: any) => {
+    const other = u.id !== user.id, may = !isAdminRow(u) || user.role === 'admin';
+    return [
+      !isAdminRow(u) && { label: 'Password', Icon: KeyRound, run: () => resetPassword(u) },
+      other && !isAdminRow(u) && { label: u.disabled ? 'Enable' : 'Disable', Icon: u.disabled ? CheckCircle2 : Ban, run: () => update((d: any) => { put(d, 'users', { ...u, disabled: !u.disabled }); audit(d, user, u.disabled ? 'User enabled' : 'User disabled', u.name, branchId); }) },
+      other && syncCfg?.key?.startsWith('u.') && may && { label: 'Sign out on every device', Icon: LogOut, run: () => signOutEverywhere(u) },
+      u.twoFactor && other && may && { label: 'Reset two-step sign-in (lost phone)', Icon: ShieldCheck, run: () => resetTwoStep(u) },
+      other && !isAdminRow(u) && { label: 'Delete', Icon: Trash2, danger: true, run: () => removeUser(u) },
+    ].filter(Boolean) as any[];
+  };
+
   return (
     <div className="page">
       <div className="page-head">
@@ -107,17 +121,13 @@ export default function Users() {
             ...(db.branches.length > 1 ? [{ id: 'branch', label: 'Branch', sortBy: (u: any) => db.branches.find((b: any) => b.id === u.branchId)?.name || 'Any', render: (u: any) => db.branches.find((b: any) => b.id === u.branchId)?.name || 'Any' }] : []),
             { id: 'status', label: 'Status', sortBy: (u: any) => (u.disabled ? 'Disabled' : 'Active'), render: (u: any) => (u.disabled ? 'Disabled' : 'Active') },
             { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (u: any) => <>
-                    {isAdminRow(u) ? <small className="muted">Managed by RxPOS provider</small> : <>
-                    <button data-act="change" className="btn sm ghost" onClick={() => setEdit({ ...u, password: '' })}>Edit</button>
-                    <button data-act="plain" className="btn sm ghost" onClick={() => resetPassword(u)}><KeyRound size={14} />Password</button>
-                    </>}
-                    {u.id !== user.id && !isAdminRow(u) && <button data-act="plain" className="btn sm ghost" onClick={() => update((d: any) => { put(d, 'users', { ...u, disabled: !u.disabled }); audit(d, user, u.disabled ? 'User enabled' : 'User disabled', u.name, branchId); })}>{u.disabled ? 'Enable' : 'Disable'}</button>}
-                    {u.id !== user.id && syncCfg?.key?.startsWith('u.') && (!isAdminRow(u) || user.role === 'admin') && <button data-act="stop" className="btn sm ghost" title="Sign out on every device" onClick={() => signOutEverywhere(u)}><LogOut size={14} /></button>}
-                    {u.twoFactor && u.id !== user.id && (!isAdminRow(u) || user.role === 'admin') && <button data-act="change" className="btn sm ghost" title="They lost their phone: switch two-step sign-in off so they can sign in with the password, then set it up again" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
-                    {u.id !== user.id && !isAdminRow(u) && <button data-act="stop" className="btn sm danger" title="Delete" onClick={() => removeUser(u)}><Trash2 size={14} /></button>}
+                    {isAdminRow(u) ? <small className="muted">Managed by RxPOS provider</small>
+                      : <button data-act="change" className="btn sm ghost" onClick={() => setEdit({ ...u, password: '' })}><Pencil size={14} />Edit</button>}
+                    {userMenu(u).length > 0 && <button type="button" className="icon-btn sm row-more" title="More actions" aria-label={`More actions for ${u.name}`} onClick={(e) => menu.open(e, userMenu(u))}><Ellipsis size={16} /></button>}
             </> },
           ]} />
       )}
+      {menu.node}
 
       {tab === 'roles' && (
         <div className="branch-grid">

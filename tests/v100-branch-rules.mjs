@@ -55,7 +55,7 @@ const sell = async () => {
 const saleOf = async (num) => { let s = null; await eventually(async () => { s = (await cloud('sales', tid, '&q=' + num))[0]?.rec; return !!s; }); return s; };
 
 // the setting: on the Branches page, off by default
-await go('#/branches');
+await go('#/branches'); await p.evaluate(() => document.querySelectorAll('.branch-card').forEach((d) => { d.open = true; }));
 const toggle = await p.evaluate(() => { const r = [...document.querySelectorAll('.settings-row')].find((x) => /Own prices at each branch/.test(x.innerText)); return r ? r.querySelector('input').checked : null; });
 check('Branches has "Own prices at each branch", off by default', toggle === false, toggle);
 check('each branch card shows its hours and a Prices & alert levels button', await p.evaluate(() => document.querySelectorAll('.branch-card .branch-hours').length === 2 && [...document.querySelectorAll('.branch-card button')].filter((x) => /Prices & alert levels/.test(x.textContent)).length === 2));
@@ -71,7 +71,7 @@ await click('Save', '.modal .form-actions'); await wait(800);
 await sync();
 let rec = null;
 check('the alert level is saved for Ntinda only; the usual level stays', await eventually(async () => { rec = (await cloud('products', tid, '&q=Branch'))[0]?.rec; return rec?.branchReorder?.b2 === 5 && rec.reorder === 10; }), JSON.stringify(rec));
-await go('#/branches');
+await go('#/branches'); await p.evaluate(() => document.querySelectorAll('.branch-card').forEach((d) => { d.open = true; }));
 const lows = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.branch-card')].map((c) => [/Ntinda/.test(c.innerText) ? 'b2' : 'main', [...c.querySelectorAll('.kv')].find((k) => /Low/.test(k.innerText))?.querySelector('strong')?.innerText])));
 check('Ntinda (8 left, its level 5) is not low; the main branch (50) is not either', lows.b2 === '0' && lows.main === '0', JSON.stringify(lows));
 
@@ -93,7 +93,7 @@ const r1 = await saleOf(s1.num);
 check('the main branch till shows and charges 1,000', /1,000/.test(s1.shown) && r1?.total === 1000, `${s1.shown} / ${r1?.total}`);
 
 // this device switches to Ntinda: its till charges 1,200
-await go('#/branches');
+await go('#/branches'); await p.evaluate(() => document.querySelectorAll('.branch-card').forEach((d) => { d.open = true; }));
 await p.evaluate(() => [...[...document.querySelectorAll('.branch-card')].find((c) => /Ntinda/.test(c.innerText)).querySelectorAll('button')].find((x) => /Use on this device/.test(x.textContent))?.click());
 await wait(400); await click('Switch', '.modal.dialog'); await wait(1500);
 check('this device now works as Ntinda', await until(p, () => /Ntinda/.test(document.querySelector('.branch-pill')?.innerText || ''), 5000));
@@ -104,7 +104,7 @@ await wait(1500);
 check('the cloud does not flag a sale at the branch price', (await cloud('anomalies', tid)).filter((a) => a.rec.saleNumber === s2.num).length === 0);
 
 // opening hours: Ntinda's hours set so that it is closed now; the till says so but still sells
-await go('#/branches');
+await go('#/branches'); await p.evaluate(() => document.querySelectorAll('.branch-card').forEach((d) => { d.open = true; }));
 const [o, c] = await p.evaluate(() => { const hm = (d) => d.toTimeString().slice(0, 5); const n = Date.now(); return [hm(new Date(n + 2 * 36e5)), hm(new Date(n + 3 * 36e5))]; });
 await p.evaluate(() => [...document.querySelectorAll('.branch-card')].find((x) => /Ntinda/.test(x.innerText)).querySelector('.branch-hours button').click());
 await p.waitForSelector('.modal input[type=time]', { timeout: 5000 });
@@ -117,7 +117,7 @@ await sync();
 check('the hours are in the shared settings', await eventually(async () => { const h = (await cloud('settings', tid))[0]?.rec?.branchHours?.b2; return h?.open === o && h?.close === c; }));
 
 // the setting off again: Ntinda charges the usual price, and the price typed in is kept
-await go('#/branches');
+await go('#/branches'); await p.evaluate(() => document.querySelectorAll('.branch-card').forEach((d) => { d.open = true; }));
 await p.evaluate(() => [...document.querySelectorAll('.settings-row')].find((x) => /Own prices at each branch/.test(x.innerText)).querySelector('input').click()); await wait(800);
 const s3 = await sell();
 const r3 = await saleOf(s3.num);

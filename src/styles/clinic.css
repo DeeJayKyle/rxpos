@@ -204,3 +204,27 @@
   @media (max-width: 700px) { .role-menu-cols { grid-template-columns: 1fr; } }
   .shell.menu-simple .sidebar .nav-group { margin: 0 !important; padding: 0 !important; }
 }
+
+/* Tidier pages (29 Dec 2026, each approved by the owner): tools beside the title, folding cards, one Download menu */
+.page-head > .head-tools { order: 1; display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.page-head > .head-tools:empty { display: none; }
+.page-head > .head-tools ~ *, .page-head:has(> .head-tools) > .row { margin-left: 0 !important; }
+.page-head:has(> .head-tools) > :not(:first-child):not(.head-tools) { order: 2; }
+.dl-more { display: contents; }
+thead[hidden], .order-settings[hidden] { display: none !important; }
+th.th-acts { text-align: right !important; }
+.col-chooser .view-switch { margin-bottom: 8px; }
+details.fold > summary, .more-choices > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; min-height: 40px; }
+details.fold > summary::-webkit-details-marker, .more-choices > summary::-webkit-details-marker { display: none; }
+details.fold > summary h3 { margin: 0; flex: 1; }
+.fold-chev { flex: none; transition: transform .15s; color: var(--muted); }
+details[open] > summary > .fold-chev, [aria-expanded=true] > .fold-chev { transform: rotate(180deg); }
+.fold-body { padding-top: 10px; }
+details.fold.branch-card[open] > summary { margin-bottom: 8px; }
+.more-choices { margin-top: 16px; }
+.more-choices > summary { padding: 10px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-weight: 650; }
+.more-choices > summary small { flex: 1; font-weight: 400; }
+.more-choices[open] > summary { margin-bottom: 16px; }
+.order-settings { display: grid; gap: 14px; }
+.setup-open { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.account-security.card { box-shadow: none; padding: 6px 12px; }

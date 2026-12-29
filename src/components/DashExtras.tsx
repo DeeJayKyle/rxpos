@@ -3,7 +3,7 @@
 // rxpos_flutter/lib/features/dashboard/presentation/dash_extras.dart.
 import { useMemo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, X, ArrowRight, ListChecks } from 'lucide-react';
+import { CheckCircle2, Circle, X, ArrowRight, ListChecks, ChevronDown } from 'lucide-react';
 import { MAIN_BRANCH, localDate, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { deviceSettings, setDevice } from '../device.ts';
 import { WHATS_NEW, whatsNewDue } from '../whatsnew.ts';
@@ -77,17 +77,13 @@ export function SetupChecklist({ db, products, can }: any) {
   const steps = setupSteps(db, products);
   const left = steps.filter((x) => !x.done).length;
   // a new pharmacy only: one that already sold a lot has set itself up its own way
-  // 1.16.0 (the owner's clean-up): once half is done it folds to one slim line; Continue opens the steps
-  const [open, setOpen] = useState(() => left > steps.length / 2);
+  // one line until its title is pressed (29 Dec 2026, approved)
+  const [open, setOpen] = useState(false);
   if (!can('settings.manage') || !left || deviceSettings().setupHidden || (db.sales || []).length >= 100) return null;
-  const next = steps.find((x) => !x.done);
   return (
     <section className={'card setup-card' + (open ? '' : ' folded')} aria-label="Set up your pharmacy">
       <div className="card-head">
-        <h3><ListChecks size={17} />Set up your pharmacy <small className="muted">{steps.length - left} of {steps.length} done</small></h3>
-        {!open && <div className="setup-meter inline" aria-hidden="true"><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>}
-        {!open && next && <Link data-act="go" className="btn sm" to={next.to} state={next.state}>Continue: {next.label} <ArrowRight size={13} aria-hidden="true" /></Link>}
-        <button data-act="plain" type="button" className="btn sm ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? 'Fewer' : 'All steps'}</button>
+        <h3><button type="button" className="setup-open" aria-expanded={open} onClick={() => setOpen((o) => !o)}><ListChecks size={17} />Set up your pharmacy <small className="muted">{steps.length - left} of {steps.length} done</small><ChevronDown size={16} className="fold-chev" aria-hidden="true" /></button></h3>
         <button data-act="plain" type="button" className="btn sm ghost" onClick={() => { setDevice({ setupHidden: true }); }}><X size={15} />Hide</button>
       </div>
       {open && <div className="setup-meter" aria-hidden="true"><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>}

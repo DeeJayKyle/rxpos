@@ -1,7 +1,7 @@
 // Appearance (2026-12 audit: how RxPOS looks was spread over This device, the theme menu and the till options): colours,
 // style, text size, menus, dates and amounts for the phone, tablet or PC in front of you, on one page. Nothing here is shared.
 import { useEffect, useState } from 'react';
-import { Banknote, CalendarDays, Contrast, Monitor, MonitorSmartphone, MousePointerClick, Palette, PanelLeft, PanelTop, RotateCw, Rows3, Smartphone, ZoomIn } from 'lucide-react';
+import { Banknote, CalendarDays, Contrast, Monitor, MonitorSmartphone, MousePointerClick, Palette, PanelLeft, PanelTop, RotateCw, Rows3, Smartphone, ZoomIn, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { useStore } from '../store.tsx';
 import { DATE_FORMATS } from '../dateformat.ts';
 import { allowedThemes, savedMode, savedTheme, twinFor, themeById } from '../themes.ts';
@@ -48,6 +48,30 @@ export default function Appearance() {
           <p className="small sub-label">Colours</p>
           <Choice label="Colours" value={mode === 'system' ? 'system' : theme.replace(/-dark$/, '')} onChange={pickColour} options={[...colours.map((t: any) => [t.id, t.name]), ['system', 'As this device (light or dark)']]} />
           <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
+        </section>
+        <section className="card">
+          <h3><ZoomIn size={18} />Text size</h3>
+          {/* E2: four sizes at a tap, the slider for anything between */}
+          <div className="seg text-size-presets mt-3" role="radiogroup" aria-label="Text size">
+            {[[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']].map(([z, l]: any) => <button key={l} type="button" role="radio" aria-checked={Math.abs(d.zoom - z) < 0.001} className={Math.abs(d.zoom - z) < 0.001 ? 'on' : ''} onClick={() => setDevice({ zoom: z })}>{l}<small> {Math.round(z * 100)}%</small></button>)}
+          </div>
+          {isElectron && <p className="muted small">Ctrl + and Ctrl − change this size too, Ctrl 0 goes back to Normal.</p>}
+          <label className="field mt-3"><span><ZoomIn size={14} /> Text and button size · {Math.round(d.zoom * 100)}%</span>
+            <input type="range" min="0.8" max="1.6" step="0.05" value={d.zoom} onChange={(e) => setDevice({ zoom: Number(e.target.value) })} /></label>
+          {d.zoom !== 1 && <button className="link-btn small" onClick={() => setDevice({ zoom: 1 })}>Back to 100%</button>}
+        </section>
+        <section className="card">
+          <h3><CalendarDays size={18} />Dates</h3>
+          <p className="muted small">How dates are typed and shown in Add Stock and when correcting deliveries on this device. An expiry can also be typed as month and year (06/2028 = 30 June 2028).</p>
+          <Choice label="Date format" value={d.dateFormat || 'dmy'} onChange={(dateFormat: any) => setDevice({ dateFormat })} options={DATE_FORMATS.map(([k, label]) => [k, label])} />
+          <ToggleRow icon={CalendarDays} label="Today and Yesterday in lists" desc="Sales, deliveries, expenses and other lists say Today, Yesterday or Tomorrow instead of the date (point at it for the full date). Printouts and downloads keep the full date." checked={typeof d.friendlyDates === 'boolean' ? d.friendlyDates : true} onChange={(friendlyDates: any) => setDevice({ friendlyDates })} />
+        </section>
+      </div>
+      <details className="more-choices">
+        <summary><SlidersHorizontal size={17} />More choices<small className="muted">Layout, menus, tiles, amounts</small><ChevronDown size={18} className="fold-chev" aria-hidden="true" /></summary>
+        <div className="grid-2">
+        <section className="card">
+          <h3><Palette size={18} />More looks</h3>
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
           <ProLookCard />
           <Choice label="Pages and buttons" value={d.colours === 'theme' ? 'theme' : 'meaning'} onChange={(colours: any) => setDevice({ colours })} options={[['meaning', 'Colour coded'], ['theme', 'Theme colours only']]} />
@@ -77,19 +101,11 @@ export default function Appearance() {
               {d.bottomBar && <button type="button" className="link-btn small" onClick={() => setDevice({ bottomBar: null })}>Back to the standard bar</button>}
             </div>
           </fieldset>
-          {/* E2: four sizes at a tap, the slider for anything between */}
-          <div className="seg text-size-presets mt-3" role="radiogroup" aria-label="Text size">
-            {[[0.9, 'Small'], [1, 'Normal'], [1.15, 'Large'], [1.3, 'Extra large']].map(([z, l]: any) => <button key={l} type="button" role="radio" aria-checked={Math.abs(d.zoom - z) < 0.001} className={Math.abs(d.zoom - z) < 0.001 ? 'on' : ''} onClick={() => setDevice({ zoom: z })}>{l}<small> {Math.round(z * 100)}%</small></button>)}
-          </div>
-          {isElectron && <p className="muted small">Ctrl + and Ctrl − change this size too, Ctrl 0 goes back to Normal.</p>}
-          <label className="field mt-3"><span><ZoomIn size={14} /> Text and button size · {Math.round(d.zoom * 100)}%</span>
-            <input type="range" min="0.8" max="1.6" step="0.05" value={d.zoom} onChange={(e) => setDevice({ zoom: Number(e.target.value) })} /></label>
           {canSwitchView && <ToggleRow icon={MousePointerClick} label="Double-tap to zoom" desc="On an empty spot, and again to zoom out" checked={d.doubleTap} onChange={(v: any) => setDevice({ doubleTap: v })} />}
           {canRotate && <>
             <p className="small sub-label"><RotateCw size={14} /> Rotation</p>
             <Choice label="Rotation" value={d.rotation} onChange={(rotation: any) => setDevice({ rotation })} options={[['auto', 'Turns with the phone'], ['portrait', 'Stay upright'], ['landscape', 'Stay sideways']]} />
           </>}
-          {d.zoom !== 1 && <button className="link-btn small" onClick={() => setDevice({ zoom: 1 })}>Back to 100%</button>}
         </section>
         <section className="card">
           <h3><PanelLeft size={18} />Navigation</h3>
@@ -103,17 +119,12 @@ export default function Appearance() {
           <Choice label="Side menu colour" value={d.sideTone || 'theme'} onChange={(sideTone: any) => setDevice({ sideTone })} options={[['theme', 'As the theme'], ['light', 'Light'], ['dark', 'Dark']]} />
         </section>
         <section className="card">
-          <h3><CalendarDays size={18} />Dates</h3>
-          <p className="muted small">How dates are typed and shown in Add Stock and when correcting deliveries on this device. An expiry can also be typed as month and year (06/2028 = 30 June 2028).</p>
-          <Choice label="Date format" value={d.dateFormat || 'dmy'} onChange={(dateFormat: any) => setDevice({ dateFormat })} options={DATE_FORMATS.map(([k, label]) => [k, label])} />
-          <ToggleRow icon={CalendarDays} label="Today and Yesterday in lists" desc="Sales, deliveries, expenses and other lists say Today, Yesterday or Tomorrow instead of the date (point at it for the full date). Printouts and downloads keep the full date." checked={typeof d.friendlyDates === 'boolean' ? d.friendlyDates : true} onChange={(friendlyDates: any) => setDevice({ friendlyDates })} />
-        </section>
-        <section className="card">
           <h3><Banknote size={18} />Amounts</h3>
           <p className="muted small">How amounts are shown on the dashboard's figure cards on this device. Receipts, reports and lists always show the whole amount.</p>
           <Choice label="Amounts on the dashboard" value={d.amountStyle || 'full'} onChange={(amountStyle: any) => setDevice({ amountStyle })} options={[['full', 'Whole (UGX 152,000)'], ['short', 'Short (UGX 152K)']]} />
         </section>
       </div>
+      </details>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 //   node v17.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 import { confirmReview } from './review.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -62,7 +63,7 @@ const b = await puppeteer.launch({ executablePath: chrome, headless: true });
 const errors = [];
 const newPage = async (tz) => {
   const ctx = await b.createBrowserContext();
-  const p = await ctx.newPage(); await p.setViewport({ width: 1366, height: 860 });
+  const p = await ctx.newPage(); await allCards(p); await p.setViewport({ width: 1366, height: 860 });
   if (tz) await p.emulateTimezone(tz);
   p.on('pageerror', (e) => errors.push(e.message));
   const cdp = await p.createCDPSession();

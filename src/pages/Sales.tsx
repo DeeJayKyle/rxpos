@@ -1,3 +1,4 @@
+import { count as countOf } from '../plural.ts';
 import PendingPayments from '../components/PendingPayments.tsx';
 import { rewardLines, pointsLine, rewardOf } from '../loyalty.ts';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -91,7 +92,7 @@ export function Receipt({ sale }: any) {
       {sale.momo?.txid && <div className="row between"><span>{sale.momo.provider === 'airtel' ? 'Airtel' : 'MoMo'} Ref</span><span>{sale.momo.txid}</span></div>}
       {sale.momo && <div className="small muted">{sale.momo.confirmed ? 'Payment confirmed by the mobile network' : sale.momo.manual ? 'Payment recorded by staff (transaction ID from the customer; not confirmed by the network)' : ''}</div>}
       {sale.status === 'refunded' && <div className="center receipt-tag">REFUNDED</div>}
-      {sale.status === 'refunded' && (sale.refundedAt || sale.refundReason) && <div className="center small muted no-print">{[sale.refundedAt && `On ${new Date(sale.refundedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`, sale.refundedBy && `by ${sale.refundedBy}`, sale.refundReason].filter(Boolean).join(' · ')}</div>}
+      {sale.status === 'refunded' && (sale.refundedAt || sale.refundReason) && <div className="center small muted no-print">{[sale.refundedAt && `On ${showDateTime(sale.refundedAt)}`, sale.refundedBy && `by ${sale.refundedBy}`, sale.refundReason].filter(Boolean).join(' · ')}</div>}
       {!isProforma && !sale.training && <FiscalBlock sale={sale} />}
       <div className="receipt-barcode"><Barcode value={sale.number} height={34} module={1.6} /></div>
       <p className="center">{isProforma ? 'Prices valid for 7 days.' : s.receiptFooter}</p>
@@ -158,7 +159,7 @@ export function SaleInvoice({ sale }: any) {
         <div className="invoice-meta">
           <h2>INVOICE</h2>
           <div>No. <b>{sale.number}</b></div>
-          <div>Date: {new Date(sale.date).toLocaleString(dateLocale(), { dateStyle: 'long', timeStyle: 'short' })}</div>
+          <div>Date: {showDateTime(sale.date)}</div>
           <div>Served by: {sale.cashier}</div>
           {sale.status === 'refunded' && <div className="receipt-tag">REFUNDED</div>}
         </div>
@@ -261,7 +262,7 @@ export default function Sales() {
   const menu = useContextMenu();
   const [dv, setDv] = useState(() => savedView('sales'));
   const pickView = (v: any) => { setDv(v); saveView('sales', v); };
-  const saleCard = (s: any) => { const [st, cls] = saleStatus(s); return { title: s.number + ' · ' + (s.customerName || 'Walk-in'), sub: `${new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })} · ${s.cashier || ''}`, value: fmt(s.total),
+  const saleCard = (s: any) => { const [st, cls] = saleStatus(s); return { title: s.number + ' · ' + (s.customerName || 'Walk-in'), sub: `${showDateTime(s.date)} · ${s.cashier || ''}`, value: fmt(s.total),
     chips: [cls !== 'paid' && [st, cls === 'owing' ? 'warn' : 'danger'], s.returnOf && [`Return of ${s.returnOfNumber}`, 'warn'], s.payment && [payLabel(s)], s.edits?.length && ['Edited', 'warn'], [`${s.items.length} item${s.items.length === 1 ? '' : 's'}`]].filter(Boolean) }; };
   // 2026-12 audit: a receipt open beside the list leaves too little room for every column
   const shownCols = view && wide ? colsK.shown.filter((id: any) => ['number', 'date', 'customer', 'status', 'total'].includes(id)) : colsK.shown;
@@ -355,7 +356,7 @@ export default function Sales() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Sales History</h1><div className="sub">{saleCount} sales{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${showDate(older.W)}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
+        <div><h1>Sales History</h1><div className="sub">{countOf(saleCount, 'sale')}{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${showDate(older.W)}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
         <div className="row gap">
           {db.branches.length > 1 && allSales && (
             <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
@@ -363,8 +364,7 @@ export default function Sales() {
               {db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           )}
-          <ViewSwitch value={dv} onChange={pickView} />
-          {dv === 'table' && colsK.button}
+          {colsK.menu(<ViewSwitch value={dv} onChange={pickView} />, dv === 'table')}
           <SearchBox value={q} onChange={setQ} placeholder="Receipt, customer, medicine…" inputRef={searchRef} />
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           {tab === 'sales' && <button data-act="plain" type="button" className={'btn ghost filters-btn' + (activeFilters ? ' on' : '')} aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)}><SlidersHorizontal size={16} />Filters{activeFilters > 0 && <span className="badge-count">{activeFilters}</span>}</button>}
@@ -372,7 +372,7 @@ export default function Sales() {
           <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
           <PdfButton title="Sales history" subtitle={[from || to ? `${showDate(from) || 'start'} to ${showDate(to) || 'today'}` : 'All dates', q && `search "${q}"`, onlyEdited && 'edited sales only', `${saleCount} sales · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}`].filter(Boolean).join(' · ')}
             data={() => [{ head: ['Receipt', 'Date', 'Customer', 'Cashier', 'Payment', 'Status', 'Total'], numeric: [6],
-              body: rows.map((s: any) => [s.number, new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), s.customerName, s.cashier, payLabel(s), (s.returnOf ? `return of ${s.returnOfNumber}` : s.status) + (s.edits?.length ? ' (edited)' : ''), fmt(s.total)]),
+              body: rows.map((s: any) => [s.number, showDateTime(s.date), s.customerName, s.cashier, payLabel(s), (s.returnOf ? `return of ${s.returnOfNumber}` : s.status) + (s.edits?.length ? ' (edited)' : ''), fmt(s.total)]),
               foot: ['', '', '', '', '', 'Total (excl. refunds)', fmt(valid.reduce((a: any, s: any) => a + s.total, 0))] }]} />
           </ExportMenu>}
         </div>
@@ -392,14 +392,14 @@ export default function Sales() {
       {dv !== 'table' && menu.node}
       {dv === 'table' && <div className={'list-and-details' + (view && wide ? ' with-details' : '')}><div className="card table-wrap">
         <table className="phone-rows">
-          <thead><tr><th className="tick"><input {...lc.allProps} /></th>{shownCols.map((id: any) => ({
+          <thead hidden={!rows.length}><tr><th className="tick"><input {...lc.allProps} /></th>{shownCols.map((id: any) => ({
             number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">Receipt</ColTh>, date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, branch: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="branch">Branch</ColTh>,
             customer: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="customer">Customer</ColTh>, phone: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="phone">Phone</ColTh>, payment: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="payment">Payment</ColTh>,
             status: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="status">Status</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total{cur && <small className="th-cur"> ({cur})</small>}</ColTh>, cashier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="cashier">Cashier</ColTh> }[id as 'number']))}<th /></tr></thead>
           <tbody>
             <VirtualRows rows={page.rows} active={lc.active} render={(s: any, i: any) => { const rp = lc.rowProps(s, i, saleMenu); const cell: Record<string, any> = {
               number: <td key="number" className="row-title"><strong>{s.number}</strong> <small className="muted cap">{s.type || 'retail'}</small></td>,
-              date: <td key="date" data-label="Date" className="nowrap" title={showDateTime(s.date)}>{friendlyWord(s.date) || new Date(s.date).toLocaleDateString(dateLocale(), { dateStyle: 'medium' })}<br /><small className="muted">{new Date(s.date).toLocaleTimeString([], { timeStyle: 'short' })}</small></td>,
+              date: <td key="date" data-label="Date" className="nowrap" title={showDateTime(s.date)}>{friendlyWord(s.date) || showDate(s.date)}<br /><small className="muted">{showDateTime(s.date).slice(-5)}</small></td>,
               branch: <td key="branch" data-label="Branch">{branchName(s.branchId)}</td>,
               customer: <td key="customer" data-label="Customer">{s.customerName}</td>,
               phone: <td key="phone" data-label="Phone" className="muted">{phoneOf(s) || '—'}</td>,
@@ -426,7 +426,7 @@ export default function Sales() {
             ); }} />
             {!rows.length && (db.sales.length ? <Empty colSpan={shownCols.length + 2}>No sales match. Try another receipt number, customer, filter or date.</Empty> : <Empty colSpan={shownCols.length + 2} action={{ label: 'Open the POS', to: '/pos' }}>No sales yet. Every sale rung up at the POS appears here with its receipt, to reprint, refund or correct.</Empty>)}
           </tbody>
-          {rows.length > 0 && allSales && <tfoot><tr className="total-row"><td colSpan={Math.max(1, shownCols.indexOf('total') + 1)}>Total (excl. refunds) · {saleCount.toLocaleString()} sales</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - shownCols.indexOf('total'))} /></tr></tfoot>}
+          {rows.length > 0 && allSales && <tfoot><tr className="total-row"><td colSpan={Math.max(1, shownCols.indexOf('total') + 1)}>Total (excl. refunds) · {countOf(saleCount, 'sale')}</td>{colsK.has('total') && <td className="num">{fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}</td>}<td colSpan={Math.max(1, colsK.shown.length - shownCols.indexOf('total'))} /></tr></tfoot>}
         </table>
         {menu.node}
         {page.footer}
@@ -594,7 +594,7 @@ export function EditHistory({ sale, bare }: any) {
     <ol className="edit-history">
       {rows.map((x: any, n: any) => (
         <li key={n}>
-          <div className="row between gap wrap"><strong>{x.by || 'Unknown'}{x.role ? <small className="muted cap"> · {x.role}</small> : null}</strong><small className="muted">{new Date(x.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
+          <div className="row between gap wrap"><strong>{x.by || 'Unknown'}{x.role ? <small className="muted cap"> · {x.role}</small> : null}</strong><small className="muted">{showDateTime(x.at)}</small></div>
           {x.reason && <div className="small">Reason: {x.reason}</div>}
           {x.recordOnly && <div className="small muted">Record only (stock not moved)</div>}
           <table className="small edit-diff"><tbody>

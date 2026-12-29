@@ -317,7 +317,7 @@ check('price check lists a medicine below the 20% target margin (Cipro 500 → 5
 // ---------- pack sizes: sell and receive by the strip ----------
 {
   await go('/medicines'); await A.type('.page-head input.search', 'Ciprofloxacin'); await wait(400);
-  await clickText('tbody button', /^Selling units/); await wait(300);
+  await A.evaluate(() => document.querySelector('tbody tr .row-more').click()); await wait(300); await clickText('.ctx-menu button', /^Selling units/); await wait(300);
   await clickText('.modal button', /^\+ Strip/); await wait(200); // a ready-made unit: Strip = 10
   await setVal('.modal input[aria-label="Retail price"]', 4800);
   await clickText('.modal button', /Save selling units/); await wait(600);

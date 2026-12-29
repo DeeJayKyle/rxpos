@@ -89,6 +89,7 @@ check('a used voucher is refused, with its receipt', /already used/.test(await t
 // Loyalty & Vouchers: issue one
 await go('#/loyalty');
 check('the page lists the used voucher under Used', (await click('.filter-chips button', /^Used$/)) && await until(p, () => !!document.querySelector('tr[data-code="V-TEST22"]'), 3000));
+await click('.page-head button', /Issue vouchers/); await wait(300);
 await setInput('input[aria-label="Voucher worth"]', '5000'); await wait(100);
 await click('form button', /Issue/); await wait(1000);
 await synced();

@@ -231,6 +231,7 @@ const SUITES = [
   ['Windows top bar and exit screen: window buttons fit at every width; closing asks, backs up what is unsent, and never traps anyone offline', 'v107-window-exit.mjs', [BASE, OWNER]],
   ['a delivery without its stock: flagged, put back once with a yes, never twice', 'v109-delivery-put-back.mjs', [BASE, OWNER]],
   ['the tidied side menu: numbers explained, role menus, Money tabs, shift line, More page, tablets, small laptops', 'v111-side-menu.mjs', [BASE, OWNER]],
+  ['tidier pages: one row of tools, one Download, empty lists, folded sections, one dashboard period, dates', 'v112-tidy-pages.mjs', [BASE, OWNER]],
   ['1.56 in the app: clients merged and separated, branch requests, all branches, desk report, home deliveries', 'v110-clients-branches.mjs', [BASE, OWNER]],
   ['2026-12 audit in the app: older records on recall, stock card, totals and cash book; quantity box; overpayment; no-access page', 'v108-audit-fixes.mjs', ['.output/v108']],
   ['pages (UI batch 3, F)', 'v85-pages.mjs', ['.output/v85']],

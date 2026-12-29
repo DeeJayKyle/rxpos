@@ -6,7 +6,7 @@
 import { showDate } from '../showdate.ts';
 import { useMemo, useState } from 'react';
 import { UserPlus, Calculator, CheckCircle2, Download, HandCoins } from 'lucide-react';
-import { Modal, RecordForm, Tabs } from '../ui.tsx';
+import { Modal, RecordForm, Tabs, ExportMenu } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, put, audit, today, now, downloadFile, toCSV } from '../store.tsx';
 import { toast } from '../feedback.tsx';
@@ -95,9 +95,9 @@ export default function Payroll() {
       {tab === 'staff' && (
         <div className="card table-wrap">
           <div className="row between pad wrap gap"><span className="muted">The people paid by the pharmacy (they need not use the app).</span>
-            <span className="row gap"><button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('staff.csv', toCSV(staff.map(({ updatedAt, ...e }) => e)), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+            <span className="row gap">
               <button data-act="go" className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', jobTitle: '', basicSalary: 0, allowances: 0, overtimeRate: 0, paye: true, nssf: true, active: true, paymentMethod: 'Cash' })}><UserPlus size={16} />Add staff member</button></span></div>
-          <DataTable id="staff" wrapClass="dt-inner" rows={staff} csv={false} empty="No staff yet. Add the people the pharmacy pays."
+          <DataTable id="staff" wrapClass="dt-inner" inHead rows={staff} csv={false} downloads={<button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('staff.csv', toCSV(staff.map(({ updatedAt, ...e }) => e)), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>} empty="No staff yet. Add the people the pharmacy pays."
             rowProps={(e: any) => ({ className: e.active === false ? 'dim' : undefined, onDoubleClick: () => setEdit(e) })} columns={[
               { id: 'name', label: 'Name', key: 'name', render: (e: any) => <><strong>{e.name}</strong>{e.active === false && <small> · left</small>}<br /><small className="muted">{e.phone}</small></> },
               { id: 'job', label: 'Job', key: 'jobTitle' },
@@ -147,8 +147,8 @@ export default function Payroll() {
             <label className="field inline"><span>Month</span><input type="month" aria-label="Payroll month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
             {!paid && <button data-act="page" className="btn primary" disabled={!active.length} onClick={() => setForm({ kind: 'prepare', workingDays: run?.workingDays || 26, deductAbsence: !!run?.deductAbsence })}><Calculator size={16} />{run ? 'Recalculate' : 'Prepare'}</button>}
             {run && !paid && <button data-act="money" className="btn" onClick={() => setForm({ kind: 'pay', date: today(), bankId: CASH, method: 'Cash' })}><CheckCircle2 size={16} />Mark as paid</button>}
-            {run && <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportRun}><Download size={16} /><span className="tool-label">CSV</span></button>}
-            {run && <span className={'badge ' + (paid ? 'ok' : 'warn')}>{paid ? `paid on ${run.paidOn}` : 'draft'}</span>}
+            {run && <ExportMenu><button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportRun}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>}
+            {run && <span className={'badge ' + (paid ? 'ok' : 'warn')}>{paid ? `paid on ${showDate(run.paidOn)}` : 'draft'}</span>}
           </div>
           {run ? (
             <table>

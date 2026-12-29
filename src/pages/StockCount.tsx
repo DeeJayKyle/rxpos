@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react';
 import { ClipboardCheck, Plus, Minus, ArrowLeft, Check, EyeOff, Eye, ScanLine, Trash2, PackagePlus, Download, CheckCircle2, AlertTriangle, Play, Ban } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, now, today, put, del, move, addBatch, audit, downloadFile, toCSV, daysUntil } from '../store.tsx';
-import { Modal, Tabs, Empty, PdfButton, ExportMenu } from '../ui.tsx';
+import { Modal, Tabs, Empty, PdfButton, ExportMenu, PageTip } from '../ui.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { CameraButton, CameraScanner } from '../camscan.tsx';
 import { useMedicineOrder, MedicineOrderPicker, groupedRows, useFolded } from '../medgroups.tsx';
@@ -103,11 +103,11 @@ function CountList({ onOpen }: any) {
         <div><h1>Stock Count</h1><div className="sub">{branch?.name} · posting a count corrects the stock</div></div>
         {can('stock.count') || can('stock.adjust') ? <button data-act="go" className="btn primary" onClick={() => setStarting(true)}><Plus size={16} />New stock count</button> : null}
       </div>
-      <div className="count-steps">
+      <PageTip id="stock-count" title="How a count works"><div className="count-steps">
         <div><b>1</b><span><strong>Start a count</strong><small>Whole pharmacy, one shelf, a formulation, or a quick spot check</small></span></div>
         <div><b>2</b><span><strong>Count &amp; scan</strong><small>Type or scan what is on the shelf. Several people can count at once</small></span></div>
         <div><b>3</b><span><strong>Review &amp; post</strong><small>See shortages and extras, then post to make stock match</small></span></div>
-      </div>
+      </div></PageTip>
       <h3>In progress</h3>
       {!open.length && <div className="card"><Empty>No count in progress. Start one with “New stock count”.</Empty></div>}
       <div className="count-cards">
@@ -117,7 +117,7 @@ function CountList({ onOpen }: any) {
           return (
             <button key={c.id} className="card count-card" onClick={() => onOpen(c.id)}>
               <div className="row between"><strong>{c.name}</strong>{c.blind && <span className="badge"><EyeOff size={11} />Blind</span>}</div>
-              <small className="muted">{c.scopeLabel} · started by {c.startedBy} {new Date(c.startedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</small>
+              <small className="muted">{c.scopeLabel} · started by {c.startedBy} {showDateTime(c.startedAt)}</small>
               <div className="progress"><i style={{ width: pct + '%' }} /></div>
               <div className="row between small"><span>{n} of {of} counted</span><span className="row gap"><Play size={13} />Continue</span></div>
             </button>

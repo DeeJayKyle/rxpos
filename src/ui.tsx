@@ -1,7 +1,7 @@
 
 import { figureLevel } from './pagecolour.ts';
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useMemo, useRef, useState, useId, startTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useId, startTransition, useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { X, Search, Download, Inbox, Lightbulb, FileDown, Loader2, ChevronLeft, HelpCircle, ChevronDown } from 'lucide-react';
@@ -372,7 +372,7 @@ export function moneyCell(v: any, cur: any) {
 
 /** 1.16.0 (the owner's clean-up): a page's CSV, PDF and other downloads behind one "Export" button. The choices stay in
  *  the page (hidden until opened), so a key or a script can still reach them. */
-export function ExportMenu({ children, label = 'Export' }: any) {
+export function ExportMenu({ children, label = 'Download' }: any) {
   const [open, setOpen] = useState(false);
   const box = useRef<any>(null);
   useEffect(() => {
@@ -384,9 +384,40 @@ export function ExportMenu({ children, label = 'Export' }: any) {
   }, [open]);
   return (
     <div className="export-menu" ref={box}>
-      <button data-act="file" type="button" className="btn ghost export-btn tool-btn" title="Export: CSV, PDF and more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} /><span className="tool-label">{label}</span><ChevronDown size={14} aria-hidden="true" /></button>
+      <button data-act="file" type="button" className="btn ghost export-btn tool-btn" title="Download: PDF, spreadsheet and more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} /><span className="tool-label">{label}</span><ChevronDown size={14} aria-hidden="true" /></button>
       <div className="export-drop" role="menu" hidden={!open} onClick={() => setOpen(false)}>{children}</div>
     </div>
+  );
+}
+
+/** Where a table's tools go (29 Dec 2026, approved: one row of tools beside the title): a place in the page's own title row,
+ *  and the Download menu already there, if any. head: null while looking, false when the page has no title row. */
+export function useTitleRow(on = true, name = '') {
+  const spot = useRef<any>(null);
+  const [at, setAt] = useState<any>({ head: null, drop: null });
+  useLayoutEffect(() => {
+    const head = on && spot.current?.closest('.page')?.querySelector('.page-head');
+    if (!head) { setAt({ head: false, drop: null }); return undefined; }
+    const el = document.createElement('div');
+    el.className = 'head-tools no-print'; el.dataset.for = name; head.append(el);
+    setAt({ head: el, drop: head.querySelector('.export-drop') });
+    return () => el.remove();
+  }, [on, name]);
+  return { spot, ...at };
+}
+/** Downloads offered from inside a page: they join the Download menu in its title row (or make one) */
+export function HeadDownload({ children }: any) {
+  const { spot, head, drop } = useTitleRow();
+  const closeMenu = () => document.dispatchEvent(new MouseEvent('mousedown'));
+  return <><span ref={spot} hidden />{drop ? createPortal(<span className="dl-more" onClick={closeMenu}>{children}</span>, drop) : head ? createPortal(<ExportMenu>{children}</ExportMenu>, head) : head === false ? <ExportMenu>{children}</ExportMenu> : null}</>;
+}
+/** A card that opens when its title is pressed. What is inside stays in the page, so settings search can find and open it. */
+export function FoldCard({ title, icon: Icon, className = '', open = false, id, children }: any) {
+  return (
+    <details className={('card fold ' + className).trim()} id={id} open={open}>
+      <summary><h3>{Icon && <Icon size={18} />}{title}</h3><ChevronDown size={18} className="fold-chev" aria-hidden="true" /></summary>
+      <div className="fold-body">{children}</div>
+    </details>
   );
 }
 

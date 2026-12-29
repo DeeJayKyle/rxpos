@@ -8,7 +8,7 @@ import { Undo2, AlertTriangle, PackageCheck } from 'lucide-react';
 import { Modal } from '../ui.tsx';
 import { stockParts } from '../kits.ts';
 import { returnable, planReturn } from '../returns.ts';
-import { dateLocale } from '../showdate.ts';
+import { showDateTime } from '../showdate.ts';
 
 export const REFUND_REASONS = ['Customer returned it', 'Wrong medicine or strength', 'Wrong price or quantity', 'Side effect or reaction', 'Sold twice by mistake', 'Other'];
 
@@ -79,7 +79,7 @@ export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, bat
   return (
     <Modal title={`Refund ${sale.number}`} onClose={onCancel} wide>
       <form className="stack refund-sheet" onSubmit={go}>
-        <div className="muted small">{new Date(sale.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })} · {sale.customerName || 'Walk-in'} · sold by {sale.cashier || '—'}</div>
+        <div className="muted small">{showDateTime(sale.date)} · {sale.customerName || 'Walk-in'} · sold by {sale.cashier || '—'}</div>
         {closedDay && <div className="notice warn" role="alert"><AlertTriangle size={16} /> This sale is in a closed day. The refund counts today, and the owner sees it among the sales to check.</div>}
         {returns.length > 0 && <div className="notice info-notice small">Returned before: {returns.map((r: any) => `${r.number} (${fmt(-r.total)})`).join(', ')}. What is left can be returned now.</div>}
         <div className="table-wrap">

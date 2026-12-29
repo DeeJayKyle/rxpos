@@ -48,6 +48,7 @@ await p.keyboard.press('Enter'); await wait(1200);
 check('…and opens Receipts & stock with Advanced unfolded at that setting', await p.evaluate(() => /Receipts & stock/.test(document.querySelector('.settings-section-head')?.innerText || '') && document.querySelector('details.advanced')?.open));
 await p.screenshot({ path: path.join(out, 'settings-search.png') });
 // danger zone: warning screen, then a second confirmation; cancel keeps everything
+await p.evaluate(() => [...document.querySelectorAll('.settings-row')].find((x) => /Data & backup/.test(x.innerText)).click()); await wait(700);
 await p.evaluate(() => [...document.querySelectorAll('.settings-row.danger')].find((x) => /Restore default settings/.test(x.innerText)).click()); await wait(500);
 check('Danger zone: a warning screen first', await p.evaluate(() => /Restore every setting/.test(document.querySelector('.danger-sheet')?.innerText || '')));
 await p.screenshot({ path: path.join(out, 'danger.png') });

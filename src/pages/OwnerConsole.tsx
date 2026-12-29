@@ -13,7 +13,7 @@ import { isWeb } from '../platform.ts';
 
 
 
-import { dateLocale } from '../showdate.ts';
+import { showDateTime } from '../showdate.ts';
 import { TenantAdmin, FeatureGrid } from '../components/OwnerTenant.tsx';
 import { OwnerSignIn, OwnerAccount, SupportDetails } from '../components/OwnerAccount.tsx';
 import { TillsBehind } from '../components/OwnerDevices.tsx';
@@ -113,7 +113,7 @@ export default function OwnerConsole() {
               <div className="kv"><span>Staff · branches</span><strong>{t.stats.users} · {t.stats.branches || 1}</strong></div>
               <div className="kv"><span>Sales recorded</span><strong>{t.stats.sales.toLocaleString()}</strong></div>
               {t.stats.anomalies > 0 && <div className="kv" title="Sales the cloud found something wrong with (not yet marked checked in the pharmacy)"><span>Sales to check</span><strong className="warn-text"><b>{t.stats.anomalies.toLocaleString()}</b></strong></div>}
-              <div className="kv"><span>Last activity</span><strong>{t.stats.lastActivity ? new Date(t.stats.lastActivity).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</strong></div>
+              <div className="kv"><span>Last activity</span><strong>{t.stats.lastActivity ? showDateTime(t.stats.lastActivity) : '—'}</strong></div>
               {t.plan?.paidUntil && (() => { const st = planState(t.plan, today()); return <div className="kv"><span>{t.plan.name || 'Plan'} · paid until</span><strong className={['grace', 'overdue'].includes(st.state) ? 'warn-text' : ''}>{t.plan.paidUntil}{st.daysLeft < 0 ? ` (${-st.daysLeft} days over)` : st.state === 'due' ? ` (${st.daysLeft} days)` : ''}</strong></div>; })()}
               {t.notes && <p className="muted small">{t.notes}</p>}
               <button data-act="page" className="btn sm primary">Manage <ArrowLeft size={14} className="flip-180" /></button>

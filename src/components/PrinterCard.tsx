@@ -1,5 +1,6 @@
 // This device → Receipt printer: print receipts straight to a thermal printer (ESC/POS) and open the cash drawer,
 // or keep the print dialog. A setting of this till only (src/printer.ts).
+import { FoldCard } from '../ui.tsx';
 import { useEffect, useState } from 'react';
 import { Printer, RefreshCw, Archive } from 'lucide-react';
 import { useStore, audit } from '../store.tsx';
@@ -42,8 +43,7 @@ export default function PrinterCard() {
   const current = field ? p[field] : '';
   const list = found || [];
   return (
-    <section className="card printer-card">
-      <h3><Printer size={18} />Receipt printer</h3>
+    <FoldCard icon={Printer} title="Receipt printer" className="printer-">
       <p className="muted small">{HELP[p.mode]}</p>
       <label className="field"><span>How this {isAndroid ? 'phone or tablet' : 'computer'} prints receipts</span>
         <select value={p.mode} onChange={(e) => setPrinter({ mode: e.target.value })}>
@@ -92,6 +92,6 @@ export default function PrinterCard() {
         </div>
         <p className="muted small mt-3">If a receipt can&apos;t reach the printer, the print dialog opens instead, so no receipt is lost.</p>
       </>}
-    </section>
+    </FoldCard>
   );
 }

@@ -12,6 +12,16 @@
   - A line above Settings says whether your shift is open. Small laptops fit the menu without scrolling, and tablets
     start with the icon menu.
   - Phones: **More** has a box to find a page and ends with Settings and help; the bottom buttons show what needs attention.
+- **Tidier pages:**
+  - Lists keep their tools in one row beside the title, with one **Download** button for PDF and spreadsheet. An empty list
+    shows one line and its button. Table, Board and Gallery are inside the Columns button.
+  - Each row keeps its main button; the rest (Selling units, Password, Disable and others) are under the three dots.
+  - Every date follows the style chosen in Appearance. Spreadsheets keep 2026-12-29 so they sort.
+  - The dashboard starts with its main cards, and the period buttons set every card. The others are under **Choose cards**;
+    a dashboard someone arranged keeps its cards. Staff who don't see sales figures start with the stock cards.
+  - This Device, Appearance, Branches, Reorder, the calendar link and the voucher form fold until they are needed.
+    Settings has three headings, and **Restore default settings** is at the end of Data & backup.
+  - The till's tour opens only from its help button. Branches counts as low only medicines the branch has stocked.
 - **The same client saved twice:** Customers shows **Saved twice?** to managers. Both records are shown side by side, and
   nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no
   sale or payment is rewritten, and **Separate** undoes it. The cloud refuses a merge by anyone who can't approve.

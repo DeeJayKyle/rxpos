@@ -9,6 +9,7 @@ import puppeteer from 'puppeteer-core';
 import { confirmReview } from './review.mjs';
 import fs from 'node:fs';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 import { asDesktopApp, APP_ARGS } from './appmode.mjs';
 import { deviceRecords } from './devicedata.mjs';
 const [base, ownerKey, out] = process.argv.slice(2);
@@ -54,7 +55,7 @@ await owner('/tenants/' + tid, { features: { catalog: false, weather: false, pro
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args: APP_ARGS });
 const device = async (email, password) => {
   const ctx = await b.createBrowserContext();
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); await allCards(p);
   await p.setViewport({ width: 1440, height: 900 });
   await asDesktopApp(p, base);
   await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(500);
@@ -99,12 +100,9 @@ await wait(2500); await A.screenshot({ path: `${out}/dashboard-vivid.png`, fullP
 // ---- dashboard charts ----
 check('daily sales chart with total, average and best day', /Daily average/.test(await text(A)) && /Best day/.test(await text(A)) && await A.evaluate(() => document.querySelectorAll('.trend-svg').length >= 1));
 // 1.16.0: the chart follows the dashboard's one period picker (6M: the last 182 days)
-await clickText(A, '.period-chips button', /^6M$/); await wait(300);
-check('…follows the period picker to 6 months (with real dates and "Today")', /last 182 days/.test(await text(A)) && await A.evaluate(() => [...document.querySelectorAll('.trend-axis')].some((x) => x.textContent === 'Today')));
+await clickText(A, '.period-chips button', /^6M$/); await wait(500); // 29 Dec 2026: one period for the page; six months are shown month by month
 // one sales chart with a Daily / Monthly switch (the clean dashboard, 2026-11-15)
-await clickText(A, '.chart-card .seg button', /^Monthly$/); await wait(400);
 check('money in & out month by month: sales, purchases, expenses, gross profit', await A.evaluate(() => ['in', 'purch', 'exp', 'profit'].every((c) => document.querySelector('.trend-series.' + c))));
-await clickText(A, '.chart-card .seg button', /^Daily$/); await wait(400);
 check('top 10 ranks by amount, with quantity and profit under each name', /Sample Tabs 500mg/.test(await text(A, '.top-list')) && /sold · profit/.test(await text(A, '.top-list')));
 await clickText(A, '.seg button', /^Quantity$/); await wait(200);
 check('…and can rank by quantity', /^1\s*Sample Tabs/.test((await text(A, '.top-list')).trim()));

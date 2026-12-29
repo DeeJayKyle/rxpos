@@ -37,6 +37,7 @@ export default function Loyalty() {
     } catch (err: any) { toast(err.message, 'error'); }
   };
 
+  const [issuing, setIssuing] = useState(false); // the voucher form opens from its button
   const issue = async (e: any) => {
     e.preventDefault();
     const value = Number(form.value) || 0;
@@ -54,7 +55,7 @@ export default function Loyalty() {
       });
       toast(made.length === 1 ? `Voucher ${made[0]} issued` : `${made.length} vouchers issued`, 'success');
       setForm((f: any) => ({ ...f, value: '', note: '', count: 1 }));
-      setShow('active');
+      setShow('active'); setIssuing(false);
     } catch (err: any) { toast('The vouchers were not saved: ' + err.message, 'error'); }
   };
 
@@ -67,7 +68,9 @@ export default function Loyalty() {
 
   return (
     <div className="page loyalty-page">
-      <div className="page-head"><div><h1>Loyalty & Vouchers</h1><div className="sub">Points and vouchers used at the till</div></div></div>
+      <div className="page-head"><div><h1>Loyalty & Vouchers</h1><div className="sub">Points and vouchers used at the till</div></div>
+        {can('vouchers') && <button data-act="go" type="button" className="btn primary" aria-expanded={issuing} onClick={() => setIssuing((x) => !x)}><Ticket size={16} />Issue vouchers</button>}
+      </div>
 
       {can('settings.manage') && (
         <form className="card" onSubmit={saveRules}>
@@ -91,7 +94,7 @@ export default function Loyalty() {
         </div>
       )}
 
-      {can('vouchers') && (
+      {can('vouchers') && issuing && (
         <form className="card" onSubmit={issue}>
           <h3><Ticket size={18} />Issue vouchers</h3>
           <div className="form-grid">
@@ -115,7 +118,7 @@ export default function Loyalty() {
           <FilterChips value={show} onChange={setShow} options={[['active', 'Active'], ['used', 'Used'], ['expired', 'Expired'], ['cancelled', 'Cancelled'], ['all', 'All']]} /></div>
         <div className="table-wrap">
           <table className="table voucher-table">
-            <thead><tr><th>Code</th><th className="num">Worth</th><th>Valid until</th><th>Client</th><th>Status</th><th>Note</th><th /></tr></thead>
+            <thead hidden={!shown.length}><tr><th>Code</th><th className="num">Worth</th><th>Valid until</th><th>Client</th><th>Status</th><th>Note</th><th /></tr></thead>
             <tbody>
               {shown.map((v: any) => {
                 const st = voucherState(v, day);

@@ -1,25 +1,22 @@
-// A short guided tour (UI batch 3, 2026-11-18): a card beside each part of a page, Next / Skip, shown once per person on
-// this device. It never covers the page or takes the cursor (a barcode scanner still types into the search), and Esc
+// A short guided tour (UI batch 3, 2026-11-18): a card beside each part of a page, Next / Skip, opened from the page's
+// help button (since 29 Dec 2026 never by itself). It never covers the page or takes the cursor (a barcode scanner still types into the search), and Esc
 // closes it. Steps whose part isn't on the screen (another till layout, a phone) are left out.
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
-const seenKey = (id: any, user: any) => `rxpos-tour:${id}:${user || ''}`;
-export const tourSeen = (id: any, user: any) => { try { return !!localStorage.getItem(seenKey(id, user)); } catch { return true; } };
-// which pages' tips had been seen before this visit (a tip marks itself seen as it shows, so this is read once, at load)
-const tipsSeenBefore = new Set<any>((() => { try { return Object.keys(localStorage).filter((k) => k.startsWith('rxpos-tip:')).map((k) => k.slice(10)); } catch { return []; } })());
-/** true when this device already showed the page's tip before this visit: its people know the page */
-export const knewPage = (id: any) => tipsSeenBefore.has(id);
+/** Start a page's tour (from its help button) */
+export const startTour = (id: string) => dispatchEvent(new CustomEvent('rxpos-tour', { detail: id }));
 
-export default function Tour({ id, user, steps, skipIf = false }: any) {
-  const [on, setOn] = useState(() => !skipIf && !tourSeen(id, user));
+export default function Tour({ id, steps }: any) {
+  const [on, setOn] = useState(false);
+  useEffect(() => { const go = (e: any) => { if (e.detail === id) { setI(0); setOn(true); } }; window.addEventListener('rxpos-tour', go); return () => window.removeEventListener('rxpos-tour', go); }, [id]);
   const [i, setI] = useState(0);
   const [box, setBox] = useState<any>(null);
   const [, setMounted] = useState(0);
   useEffect(() => { const t = setTimeout(() => setMounted(1), 250); return () => clearTimeout(t); }, []); // the page's parts exist now
   const shown = steps.filter((s: any) => document.querySelector<any>(s.sel));
   const step = shown[i];
-  const close = () => { try { localStorage.setItem(seenKey(id, user), '1'); } catch { /* blocked */ } setOn(false); };
+  const close = () => setOn(false);
   useLayoutEffect(() => {
     if (!on || !step) return undefined;
     const el = document.querySelector<any>(step.sel);
@@ -35,7 +32,7 @@ export default function Tour({ id, user, steps, skipIf = false }: any) {
     const k = (e: any) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on]);  
   if (!on || !step || !box) return null;
   // below the part when there is room, else above it; kept inside the window
   const w = Math.min(320, innerWidth - 24);

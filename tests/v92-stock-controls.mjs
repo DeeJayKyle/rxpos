@@ -4,6 +4,7 @@
 // version to the owner console. Fictional data only.   node v92-stock-controls.mjs <base> <ownerKey>
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 import { DEFAULT_ROLES, PERMS_VERSION } from '../src/access.ts';
 const [base, ownerKey] = process.argv.slice(2);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,7 +36,7 @@ await owner('/tenants/' + tid + '/users', { user: { name: 'Pat Pharmacist', emai
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });
 const signIn = async (email, pw) => {
   const ctx = await b.createBrowserContext();
-  const p = await ctx.newPage();
+  const p = await ctx.newPage(); await allCards(p);
   await p.setViewport({ width: 1366, height: 900 });
   p.on('dialog', (d) => d.dismiss().catch(() => {}));
   await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(600);

@@ -1,10 +1,11 @@
+import { count as countOf } from '../plural.ts';
 import { useMemo, useState } from 'react';
-import { HandHelping, Building2, Truck, PackageCheck, Send, MapPin, Clock, Tag } from 'lucide-react';
+import { HandHelping, Building2, Truck, PackageCheck, Send, MapPin, Clock, Tag, ChevronDown } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, today, dayOf, uid, now, put, move, audit, allocate, batchValue, MAIN_BRANCH } from '../store.tsx';
-import { Modal, Tabs, Empty, SearchBox, Stat } from '../ui.tsx';
+import { Modal, Tabs, Empty, SearchBox } from '../ui.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
-import { dateLocale, friendlyWord } from '../showdate.ts';
+import { friendlyDateTime } from '../showdate.ts';
 import { BranchesNow } from '../components/BranchesNow.tsx';
 import { REQUESTED, requestsFor, linesToSend, lowHere, stillAsked } from '../branchrequests.ts';
 import { isKit } from '../kits.ts';
@@ -38,7 +39,7 @@ export default function Branches() {
       for (const p of db.products) {
         const q = stockIndex.product.get(b.id + '|' + p.id) || 0;
         if (q > 0) { const v = batchValue(p, batchesOf, b.id); stockValue += v.value; expired += v.expired; }
-        if (!isKit(p) && q <= (branchReorderOf(p, b.id) ?? (Number(p.reorder) || 0))) low++; // this branch's alert level (1.46)
+        if (!isKit(p) && (stockIndex.product.has(b.id + '|' + p.id) || branchReorderOf(p, b.id) != null) && q <= (branchReorderOf(p, b.id) ?? (Number(p.reorder) || 0))) low++; // this branch's alert level (1.46); only medicines it has stocked, not the whole catalogue
       }
       const sales = db.sales.filter((s: any) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === b.id);
       const todays = sales.filter((s: any) => dayOf(s.date) === today());
@@ -57,26 +58,21 @@ export default function Branches() {
         <div><h1>Branches</h1><div className="sub">This device works as <strong>{db.branches.find((b: any) => b.id === branchId)?.name}</strong></div></div>
       </div>
       <BranchesNow stock={stats} />
-      <div className="stats">
-        <Stat label="Sales today – all branches" value={fmt(totals.today)} icon={Building2} tone="teal" />
-        <Stat label="Sales this month" value={fmt(totals.month)} tone="violet" />
-        <Stat label="Stock value – all branches" value={fmt(totals.stock)} sub={`at cost · expired ${fmt(totals.expired)} not included${totals.coming > 0 ? ` · ${fmt(totals.coming)} more between branches` : ''}`} />
-      </div>
+      <p className="muted small">This month{stats.length > 1 ? ', all branches' : ''}: <strong>{fmt(totals.month)}</strong>{totals.expired > 0 && <> · {fmt(totals.expired)} of expired stock is not counted</>}{totals.coming > 0 && <> · {fmt(totals.coming)} more between branches</>}</p>
       <div className="branch-grid">
         {stats.map((b: any) => (
-          <div key={b.id} className={'card branch-card' + (b.id === branchId ? ' current' : '')}>
-            <h3><Building2 size={18} />{b.name}</h3>
+          <details key={b.id} className={'card fold branch-card' + (b.id === branchId ? ' current' : '')}>
+            <summary><h3><Building2 size={18} />{b.name}</h3>{b.id === branchId && <span className="badge ok">This device</span>}<ChevronDown size={18} className="fold-chev" aria-hidden="true" /></summary>
             {b.address && <p className="muted small"><MapPin size={12} /> {b.address}</p>}
-            <div className="kv"><span>Today</span><strong>{fmt(b.today)}</strong><small className="muted">{b.todayN} sales</small></div>
+            <div className="kv"><span>Today</span><strong>{fmt(b.today)}</strong><small className="muted">{countOf(b.todayN, 'sale')}</small></div>
             <div className="kv"><span>This month</span><strong>{fmt(b.month)}</strong></div>
             <div className="kv"><span>Stock value</span><strong>{fmt(b.stockValue)}</strong>{b.expired > 0 && <small className="muted">+ {fmt(b.expired)} expired</small>}</div>
             {b.coming > 0 && <div className="kv"><span>On its way here</span><strong>{fmt(b.coming)}</strong><small className="muted">not in the stock value yet</small></div>}
             <div className="kv"><span>Low / out of stock</span><strong className={b.low ? 'text-warn' : ''}>{b.low}</strong></div>
             <BranchHours settings={db.settings} b={b} onEdit={can('settings.manage') ? () => setHoursFor({ b, ...hoursOf({ branchHours: db.settings.branchHours }, b.id) }) : null} />
             {mayRules && <button data-act="plain" className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}
-            {b.id === branchId ? <span className="badge ok">This device</span>
-              : <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
-          </div>
+            {b.id !== branchId && <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
+          </details>
         ))}
       </div>
       {db.branches.length > 1 && can('settings.manage') && (
@@ -302,7 +298,7 @@ export function Transfers() {
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent'], ['requests', toAnswer ? `Requests (${toAnswer})` : 'Requests']]} value={tab} onChange={setTab} />
       <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'requests' ? 'No branch has asked for stock. Press Ask for stock to request some from another branch.' : tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
         { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy || t.requestedBy}</small></> },
-        { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyWord(t.date) ? `${friendlyWord(t.date)} ${new Date(t.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
+        { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyDateTime(t.date)) },
         { id: 'branch', label: tab === 'requests' ? 'Request' : tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => (tab === 'requests' ? (t.toId === branchId ? `You asked ${name(t.fromId)}` : `${name(t.toId)} asks you`) : name(tab === 'incoming' ? t.fromId : t.toId)) },
         { id: 'items', label: 'Items', sortBy: (t: any) => t.items.length, csv: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', '), render: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', ') },
         { id: 'status', label: 'Status', key: 'status', render: (t: any) => <span className={'badge ' + (['In transit', REQUESTED].includes(t.status) ? 'warn' : t.status === 'Received' ? 'ok' : t.status === 'Cancelled' ? '' : 'danger')}>{t.status}</span> },

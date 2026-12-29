@@ -6,6 +6,7 @@
 //   reset-sync-cursor  send what is waiting, then download everything again (store pullAll: adds, never deletes)
 //   test-connection    reach the cloud or the pharmacy's hub (/api/health)
 //   reload-app         restart the app (open sales and drafts survive, as with an update)
+import { FoldCard } from '../ui.tsx';
 import { useState } from 'react';
 import { Stethoscope, Loader2, HardDrive, RefreshCcw, Wifi, RotateCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useStore, useSyncState } from '../store.tsx';
@@ -88,8 +89,7 @@ export default function AiSystemDoctor({ remote }: any) {
   };
 
   return (
-    <section className="card bento-card ai-doctor">
-      <h3><Stethoscope size={18} />Device check-up</h3>
+    <FoldCard icon={Stethoscope} title="Device check-up" className="ai-doctor" open={!!remote}>
       <p className="muted small">{remote ? 'Summarises the errors this pharmacy\'s devices reported and what to do about them.' : 'Checks this device\'s sync, storage and recent errors and explains what to do. Only counts and error locations are sent, never sales or patient details.'}</p>
       <button data-act="change" className="btn primary" disabled={!!busy || !canAsk} onClick={diagnose}>
         {busy === 'diagnose' ? <><Loader2 size={16} className="spin" />Checking…</> : <><Stethoscope size={16} />{remote ? 'Summarise the errors' : 'Check this device'}</>}
@@ -118,6 +118,6 @@ export default function AiSystemDoctor({ remote }: any) {
         })}
       </div>
       </>}
-    </section>
+    </FoldCard>
   );
 }

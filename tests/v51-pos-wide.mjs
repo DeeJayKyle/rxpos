@@ -137,12 +137,14 @@ await disp.screenshot({ path: path.join(out, 'customer-display.png') });
 await disp.close();
 await p.evaluate(() => [...document.querySelectorAll('.pos-cart button')].find((x) => /Clear all/.test(x.textContent))?.click()); await wait(300);
 
-// the first visit's tour: a card beside each part, Next / Done, once per person on this device; it never takes the cursor
+// the till's tour: only when asked for from the help button (29 Dec 2026); a card beside each part, Next / Done
 await p.setViewport({ width: 1440, height: 900 });
 await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^rxpos-(tour|tip):/.test(k)) localStorage.removeItem(k); });
 await p.reload({ waitUntil: 'networkidle2' }); await wait(2500);
-check('first visit: the till tour starts at "Find or scan"', await p.evaluate(() => /1 of \d[\s\S]*Find or scan/.test(document.querySelector('.tour-card')?.innerText || '') && !!document.querySelector('.pos-products input.search.tour-lit')), await p.evaluate(() => JSON.stringify({ card: document.querySelector('.tour-card')?.innerText, keys: Object.keys(localStorage).filter((k) => /tour|tip/.test(k)), hash: location.hash })));
-check('…and the search keeps the cursor (a scanner still types there)', await p.evaluate(() => document.activeElement === document.querySelector('.pos-products input.search')));
+check('first visit: the tour does not open by itself', await p.evaluate(() => !document.querySelector('.tour-card')));
+await p.evaluate(() => document.querySelector('.page-help .help-q').click()); await wait(300);
+await p.evaluate(() => [...document.querySelectorAll('.page-tip button')].find((x) => /step by step/.test(x.textContent)).click()); await wait(500);
+check('the help button starts the tour at "Find or scan"', await p.evaluate(() => /1 of \d[\s\S]*Find or scan/.test(document.querySelector('.tour-card')?.innerText || '') && !!document.querySelector('.pos-products input.search.tour-lit')), await p.evaluate(() => JSON.stringify({ card: document.querySelector('.tour-card')?.innerText, keys: Object.keys(localStorage).filter((k) => /tour|tip/.test(k)), hash: location.hash })));
 await p.screenshot({ path: path.join(out, 'pos-tour.png') });
 for (let i = 0; i < 6 && await p.$('.tour-card'); i++) { await p.evaluate(() => [...document.querySelectorAll('.tour-card button')].pop().click()); await wait(200); }
 check('…Next through the steps, then Done closes it', await p.evaluate(() => !document.querySelector('.tour-card') && !document.querySelector('.tour-lit')));

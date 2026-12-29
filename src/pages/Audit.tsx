@@ -5,9 +5,9 @@ import { useLocation } from 'react-router-dom';
 import { auditSentence, auditKind, AUDIT_KINDS } from '../auditText.ts';
 import { Download, ShieldCheck } from 'lucide-react';
 import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.tsx';
-import { SearchBox, Empty } from '../ui.tsx';
+import { SearchBox, Empty, ExportMenu } from '../ui.tsx';
 import { useLoadMore } from '../tablekit.tsx';
-import { dateLocale, showDate } from '../showdate.ts';
+import { showDate, showDateTime } from '../showdate.ts';
 
 /** Who did what, when and where. Entries sync from every device and cannot be edited in the app. */
 export default function Audit() {
@@ -42,7 +42,7 @@ export default function Audit() {
           <select aria-label="Action" value={action} onChange={(e) => setAction(e.target.value)}><option value="">All actions</option>{actions.map((a) => <option key={a}>{a}</option>)}</select>
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           <SearchBox value={q} onChange={setQ} />
-          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('audit-log.csv', toCSV(rows.map(({ date, user, action, details, branchId }: any) => ({ date, user, action, details, branch: branch(branchId) }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <ExportMenu><button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('audit-log.csv', toCSV(rows.map(({ date, user, action, details, branchId }: any) => ({ date, user, action, details, branch: branch(branchId) }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
         </div>
       </div>
       {/* F6: chips by person and by kind of action; each entry as a sentence */}
@@ -62,7 +62,7 @@ export default function Audit() {
           {more.rows.map((a: any) => (
             <li key={a.id} className={'audit-row kind-' + auditKind(a)}>
               <span className="audit-sentence">{auditSentence(a)}</span>
-              <small className="muted"><span className="badge">{a.action}</span> {new Date(a.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}{db.branches.length > 1 && branch(a.branchId) ? ' · ' + branch(a.branchId) : ''}</small>
+              <small className="muted"><span className="badge">{a.action}</span> {showDateTime(a.date)}{db.branches.length > 1 && branch(a.branchId) ? ' · ' + branch(a.branchId) : ''}</small>
             </li>
           ))}
         </ul>

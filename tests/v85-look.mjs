@@ -57,7 +57,7 @@ for (const [h, name] of [['#/reports', 'Reports'], ['#/expenses', 'Expenses'], [
 
 // E3: the second and later chart lines have a pattern
 await p.evaluate(() => { location.hash = '#/'; }); await wait(1500);
-await p.evaluate(() => [...document.querySelectorAll('.chart-card .seg button')].find((x) => x.textContent === 'Monthly')?.click()); await wait(800);
+await p.evaluate(() => [...document.querySelectorAll('.period-chips button')].find((x) => x.textContent === '6M')?.click()); await wait(800);
 const dashes = await p.evaluate(() => [...document.querySelectorAll('.chart-card .trend-series')].map((g) => getComputedStyle(g.querySelector('path')).strokeDasharray));
 check('E3 chart lines: the first solid, the others dashed / dotted', dashes.length >= 2 && dashes.slice(1).every((d) => d && d !== 'none' && d !== '1px' && d !== '1') && new Set(dashes).size === dashes.length, JSON.stringify(dashes));
 

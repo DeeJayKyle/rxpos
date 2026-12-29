@@ -19,7 +19,7 @@ export function lowOf(rows: any[], products: Map<string, any>) {
 /** One text for all of them, in at most two SMS parts */
 export function lowText(name: string, list: any[], branchName: (id: string) => string) {
   const one = (x: any) => `${x.name}: ${x.left <= 0 ? 'none left' : `${x.left} left`}${branchName(x.branchId) ? ` (${branchName(x.branchId)})` : ''}`;
-  let n = list.length, text = '';
+  let n = list.length, text: string;
   do { text = `${name}: running low. ${list.slice(0, n).map(one).join('; ')}${n < list.length ? `; and ${list.length - n} more` : ''}. RxPOS`; n--; } while (text.length > 306 && n > 0);
   return text.slice(0, 306);
 }

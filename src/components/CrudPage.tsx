@@ -109,10 +109,9 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
         <div><h1>{title}</h1>{subtitle && <div className="sub">{subtitle}</div>}</div>
         <div className="row gap">
           {headExtra}
-          <SearchBox value={q} onChange={setQ} inputRef={searchRef} hint={`Search (${showKey(keyOf('list:search'))})`} />
-          {card && <ViewSwitch value={shownView} onChange={setView} board={!!board} />}
-          {shownView === 'table' && colsK.button}
-          <ExportMenu><button data-act="file" className="btn ghost tool-btn" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
+          {(rows.length > 0 || q) && <SearchBox value={q} onChange={setQ} inputRef={searchRef} hint={`Search (${showKey(keyOf('list:search'))})`} />}
+          {rows.length > 0 && (card || shownView === 'table') && colsK.menu(card && <ViewSwitch value={shownView} onChange={setView} board={!!board} />, shownView === 'table')}
+          {rows.length > 0 && <ExportMenu><button data-act="file" className="btn ghost tool-btn" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>}
           {!readOnly && <button data-act="go" className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
         </div>
       </div>
@@ -126,7 +125,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
       {shownView === 'gallery' && <GalleryView rows={rows} card={card} onOpen={readOnly ? null : editRow} onMenu={(e: any, r: any) => rowMenuFor(e, r, shown.indexOf(r))} />}
       {shownView === 'table' && <div className={'list-and-details' + (sideDetails && wide && editing && !editing._new ? ' with-details' : '')}><div className="card table-wrap">
         <table className="phone-rows">
-          <thead>
+          <thead hidden={!rows.length}>
             <tr><th className="tick"><input {...lc.allProps} /></th>{cols.map((c) => <ColTh key={c.label} cols={colsK} id={c.label} sort={sorted} k={sortKeys[c.label] ? c.label : undefined} className={c.num ? 'num' : ''}>{c.label}{c.num && cur && shown.some((r: any) => isMoney(c.render ? c.render(r) : r[c.key], cur)) && <small className="th-cur"> ({cur})</small>}</ColTh>)}<th /></tr>
           </thead>
           <tbody>
@@ -149,7 +148,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
               </tr>
               );
             }} />
-            {!rows.length && <Empty colSpan={cols.length + 2} action={!q && !readOnly ? { label: `Add ${name.toLowerCase()}`, onClick: startNew } : undefined}>{q ? `No ${title.toLowerCase()} match “${q}”. Try fewer letters or another word.` : emptyText || `No ${title.toLowerCase()} yet.${readOnly ? '' : ` Add the first one and it shows here.`}`}</Empty>}
+            {!rows.length && <Empty colSpan={cols.length + 2}>{q ? `No ${title.toLowerCase()} match “${q}”. Try fewer letters or another word.` : emptyText || `No ${title.toLowerCase()} yet.${readOnly ? '' : ` Add the first one and it shows here.`}`}</Empty>}
           </tbody>
           {/* C1: a money total pinned at the bottom (totals: { [column label]: (rows) => text }) */}
           {totals && rows.length > 0 && <tfoot><tr className="total-row"><td />{cols.map((c, ci) => <td key={c.label} className={c.num ? 'num' : ''}>{totals[c.label] ? totals[c.label](rows) : ci === 0 ? `Total · ${rows.length.toLocaleString()}` : ''}</td>)}<td /></tr></tfoot>}

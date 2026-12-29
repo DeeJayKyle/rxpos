@@ -7,7 +7,7 @@ import { sendSms, whatsappLink, cloudConfig } from '../cloud.ts';
 import { CallMenu, startCall } from '../calls.tsx';
 import { liveUp, liveSend, onLive } from '../live.ts';
 import { uploadAttachment, Attachment, VoiceRecorder, ATTACH_ACCEPT } from '../attach.tsx';
-import { dateLocale } from '../showdate.ts';
+import { dateLocale, showDateTime } from '../showdate.ts';
 import { READ_KEY, HIDDEN_KEY, getRead, getHidden, dmId, REACTIONS, EDIT_HOURS, UNSEND_HOURS, age, callText, messagePreview } from '../chatlib.ts';
 
 const dayLabel = (iso: any) => {
@@ -334,7 +334,7 @@ export default function Chat() {
       {infoFor && (
         <Modal title="Message info" onClose={() => setInfoFor(null)}>
           <p className="muted small">{messagePreview(infoFor).slice(0, 200)}</p>
-          <p className="small">Sent {new Date(infoFor.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })} by {infoFor.fromName}{infoFor.editedAt ? ` · edited ${new Date(infoFor.editedAt).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' })}` : ''}</p>
+          <p className="small">Sent {showDateTime(infoFor.date)} by {infoFor.fromName}{infoFor.editedAt ? ` · edited ${showDateTime(infoFor.editedAt)}` : ''}</p>
           {infoFor.fromId === user.id && <><h4><CheckCheck size={15} className="tick read" /> Read by</h4><ul className="info-list">{seenBy(infoFor).map((r: any) => <li key={r.id}>{db.users.find((u: any) => u.id === r.userId)?.name || 'Colleague'}</li>)}{!seenBy(infoFor).length && <li className="muted">Nobody yet</li>}</ul></>}
           {(marks.get(infoFor.id) || []).some((k: any) => k.emoji) && <><h4>Reactions</h4><ul className="info-list">{(marks.get(infoFor.id) || []).filter((k: any) => k.emoji).map((k: any) => <li key={k.id}>{k.emoji} {k.userId === user.id ? 'You' : k.userName}</li>)}</ul></>}
         </Modal>

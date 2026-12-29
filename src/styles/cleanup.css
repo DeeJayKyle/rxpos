@@ -55,8 +55,8 @@
   .export-btn svg:last-child { margin-left: -2px; opacity: .7; }
   .export-drop { position: absolute; z-index: 45; top: calc(100% + 6px); right: 0; min-width: 190px; display: grid; gap: 2px; padding: 6px;
     border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .35); }
-  .export-drop > :is(button, a, .btn) { justify-content: flex-start; width: 100%; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 8px; color: var(--text); }
-  .export-drop > :is(button, a, .btn):hover { background: var(--primary-soft) !important; }
+  :root:root:root[data-surface] .export-drop :is(button, a, .btn.btn.btn.btn) { justify-content: flex-start; width: 100%; border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 8px; color: var(--text); }
+  :root:root:root[data-surface] .export-drop :is(button, a, .btn.btn.btn.btn):hover { background: var(--primary-soft) !important; }
   .filters-btn.on { border-color: var(--primary); color: var(--primary-text); }
   .filters-btn .badge-count { margin-left: 4px; }
   /* the page head: the title and its line on the left, the tools on the right, on one line where there is room */
@@ -166,6 +166,7 @@
    buttons with a tooltip, so a page's header keeps its words for its one main action. The word stays for screen
    readers. */
 @media screen {
+  :root .export-drop .tool-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .tool-btn .tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .btn.tool-btn { gap: 2px; padding-left: 10px; padding-right: 10px; }
 }
