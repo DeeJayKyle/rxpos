@@ -1,4 +1,5 @@
 // Correcting a saved delivery (split out, 2026-12; code unchanged)
+import { MissingStock } from './MissingStock.tsx';
 import { useStockCols, EDIT_LABEL, DateFormatChoice } from '../pages/Purchases.tsx';
 import { useStore, MAIN_BRANCH, uid, move, addBatch, put, now, audit, today } from '../store.tsx';
 import { useDateFormat, DateInput, MedicinePicker } from '../fields.tsx';
@@ -134,6 +135,7 @@ export function PurchaseEditor({ purchase, onClose }: any) {
   };
   return (
     <Modal title={`Edit purchase ${purchase.number}`} onClose={onClose} wide>
+      <MissingStock purchase={purchase} onDone={onClose} />
       <form onSubmit={save} className="stack">
         <div className="form-grid">
           <label className="field"><span>Supplier</span><select value={f.supplierId} onChange={(e) => setF({ ...f, supplierId: e.target.value })}><option value="">—</option>{[...db.suppliers].sort((a, b) => a.name.localeCompare(b.name)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>

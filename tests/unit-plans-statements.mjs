@@ -106,7 +106,7 @@ await ok('the SMS fits in two parts and leads with sales, profit, expenses and n
   const f = { total: 1250000, count: 84, profit: 310000, expenses: 45000, net: 265000, refunds: 1, credit: 20000, lowStock: ['a', 'b'], expiring: ['c'], handLoss: { value: 12000 } };
   const t = summarySms('Kololo Test Pharmacy', '2026-11-29', f, money);
   assert.ok(t.length <= 306, t.length);
-  assert.equal(t, 'Kololo Test Pharmacy 2026-11-29. Sales UGX 1,250,000 (84). Profit UGX 310,000. Expenses UGX 45,000. Net UGX 265,000. Refunds 1. On credit UGX 20,000. Low stock 2. Expiring 1. Stock taken off UGX 12,000. RxPOS');
+  assert.equal(t, 'Kololo Test Pharmacy 29/11/2026. Sales UGX 1,250,000 (84). Profit UGX 310,000. Expenses UGX 45,000. Net UGX 265,000. Refunds 1. On credit UGX 20,000. Low stock 2. Expiring 1. Stock taken off UGX 12,000. RxPOS');
   const long = summarySms('A'.repeat(200), '2026-11-29', f, money);
   assert.ok(long.length <= 306); assert.match(long, /Sales UGX 1,250,000/);
 });

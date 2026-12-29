@@ -308,7 +308,7 @@ check('price check lists a medicine below the 20% target margin (Cipro 500 → 5
 {
   const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'sam@test.rx', password: 'sam-pass-123' }) }).then((x) => x.json());
   const sum = await fetch(base + '/api/summary', { headers: { Authorization: 'Bearer ' + r.token } }).then((x) => x.json());
-  check("daily summary: today's sales, payment split, profit, best sellers and stock to watch", /daily summary for \d{4}-\d{2}-\d{2}/.test(sum.text || '') && /Sales: UGX [\d,]+ \(\d+ sales?\)/.test(sum.text) && /Gross profit/.test(sum.text) && /Best sellers:/.test(sum.text) && /Amoxyl/.test(sum.text), (sum.text || sum.error || '').slice(0, 300));
+  check("daily summary: today's sales, payment split, profit, best sellers and stock to watch", /daily summary for \d{2}\/\d{2}\/\d{4}/.test(sum.text || '') && /Sales: UGX [\d,]+ \(\d+ sales?\)/.test(sum.text) && /Gross profit/.test(sum.text) && /Best sellers:/.test(sum.text) && /Amoxyl/.test(sum.text), (sum.text || sum.error || '').slice(0, 300));
   await go('/settings'); await clickText('.tab', /Alerts/); await wait(300);
   await clickText('button', /Preview today's summary/); await wait(1500);
   check('Settings → Alerts previews the summary with a WhatsApp share button', /Sales: UGX/.test(await A.evaluate(() => document.querySelector('.summary-preview')?.innerText || '')) && !!(await A.$('a[href^="https://wa.me/?text="]')));

@@ -131,7 +131,7 @@ function Dialog({ dialog, value, setValue, inputRef, tooShort, close }: any) {
             <div className="form-actions">
               <button data-act="plain" type="button" className="btn ghost" autoFocus={cancelFirst} onClick={cancel}>{dialog.cancelText || 'Cancel'}</button>
               {dialog.altText && <button data-act="plain" type="button" className="btn ghost dialog-alt" onClick={() => close('alt')}>{dialog.altText}</button>}
-              <button data-act="stop" className={'btn ' + (dialog.danger ? 'danger-solid' : 'primary')} disabled={tooShort} autoFocus={!cancelFirst && !dialog.input}>{dialog.confirmText || 'Confirm'}</button>
+              <button data-act={dialog.danger ? 'stop' : 'add'} className={'btn ' + (dialog.danger ? 'danger-solid' : 'primary')} disabled={tooShort} autoFocus={!cancelFirst && !dialog.input}>{dialog.confirmText || 'Confirm'}</button>
             </div>
           </form>
         </div>
