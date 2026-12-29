@@ -193,6 +193,7 @@ const swipe = async (x0, x1, y = 420) => {
   await P.touchscreen.touchEnd(); await wait(900);
 };
 await tabTo('Sales', '/sales');
+check('phone: the browser\'s own swipe navigation is off', (await P.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX)) === 'none');
 await swipe(180, 380);
 check('phone: a swipe that starts mid-screen does not go back', (await hash()) === '#/sales', await hash());
 const moved = await P.evaluate(async () => { const m = document.querySelector('main.content'); return m ? getComputedStyle(m).left : 'no page'; });

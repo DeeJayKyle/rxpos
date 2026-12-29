@@ -4,6 +4,7 @@
 
 - The Windows and Android download buttons on the sign-in page and on Devices and downloads now get the apps from our own
   cloud. They pointed at a private page, so new pharmacies saw "not found".
+- On a phone, a quick sideways swipe no longer makes the browser jump back a page.
 - A download that stops when the internet drops can go on from where it was.
 
 ## RxPOS 1.53.0 · colour with a meaning
