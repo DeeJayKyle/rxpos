@@ -40,7 +40,7 @@ export default function Appearance() {
   useFindSetting(true);
   return (
     <div className="page device-page appearance-page bento-page">
-      <div className="page-head"><div><h1>Appearance</h1><div className="sub">How RxPOS looks on this device. Everyone else keeps their own setup.</div></div></div>
+      <div className="page-head"><div><h1>Appearance</h1><div className="sub">On this device only</div></div></div>
       <div className="grid-2">
         <section className="card look-card">
           <h3><Palette size={18} />Look</h3>
@@ -50,7 +50,7 @@ export default function Appearance() {
           <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
           <ProLookCard />
-          <Choice label="Dashboard tiles" value={d.dashTiles === 'calm' ? 'calm' : 'bold'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['bold', 'Colour (solid colours)'], ['calm', 'Calm (white, a colour edge)']]} />
+          <Choice label="Dashboard tiles" value={d.dashTiles === 'bold' ? 'bold' : 'calm'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['bold', 'Colour (solid colours)'], ['calm', 'Calm (white, a colour edge)']]} />
         </section>
         <section className="card">
           <h3><MonitorSmartphone size={18} />Screen</h3>

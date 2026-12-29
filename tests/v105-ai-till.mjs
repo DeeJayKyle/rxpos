@@ -110,7 +110,7 @@ await p.evaluate(() => { const l = [...document.querySelectorAll('.cart-line')].
 await find('quinac');
 check('two medicines: "Check interactions" is there and asks nothing by itself', (await has('[data-testid=ai-interactions]')) && !asked.length);
 await click('Check interactions');
-check('…a tap shows what the AI knows, marked as from AI', await until(() => /moderate[\s\S]*From AI/.test(document.querySelector('[data-testid=ai-interactions-answer]')?.innerText || '')), await text('[data-testid=ai-interactions-answer]'));
+check('…a tap shows what the AI knows, marked as automatic', await until(() => /moderate[\s\S]*Automatic check: it can be wrong/.test(document.querySelector('[data-testid=ai-interactions-answer]')?.innerText || '')), await text('[data-testid=ai-interactions-answer]'));
 await p.screenshot({ path: path.join(import.meta.dirname, 'v105-check.png') });
 check('…and only medicine names were sent', JSON.stringify(asked[0].q) === JSON.stringify({ mode: 'interactions', drugs: ['Zedoxil', 'Quinacet'] }), JSON.stringify(asked[0]?.q));
 
@@ -137,7 +137,7 @@ check('the checked lines go on the sale; nothing is sold', /Zedoxil[\s\S]*Quinac
 ai = 'busy';
 await click('Scan Rx'); await upload(); await has('[data-testid=rx-crop]');
 await p.click('[data-testid=rx-crop] input[type=checkbox]'); await click('Read what is in the box');
-check('no AI left today (429): the scan waits, with no error, and the till goes on', await until(() => /waiting for the AI/.test(document.querySelector('[data-testid=waiting-scans]')?.innerText || '')), await text('.modal'));
+check('no AI left today (429): the scan waits, with no error, and the till goes on', await until(() => /waiting to be read/.test(document.querySelector('[data-testid=waiting-scans]')?.innerText || '')), await text('.modal'));
 const idb = await p.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
 check('the web version keeps it in memory only: no database on the computer', !idb.includes('pharmapos'), idb.join());
 ai = 'ok';

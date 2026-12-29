@@ -1,4 +1,4 @@
-/* 1.46 calmer dashboard (Appearance → Look → Dashboard tiles: Colour, the default again since 1.47, or Calm). Calm: the four figure
+/* 1.46 calmer dashboard (Appearance → Look → Dashboard tiles: Colour, or Calm, the default since 1.52). Calm: the four figure
    tiles are plain cards with their colour as a band along the top and on the icon, dark text on the theme's surface,
    and labels in full. Colour keeps the solid colour tiles (styles/pro.css). Loaded after pro.css. */
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(4)) {
@@ -6,17 +6,14 @@
   box-shadow: var(--pro-lift-1, 0 1px 2px rgba(0, 0, 0, .06)), inset 0 4px 0 var(--tile) !important;
 }
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { --tile: var(--kpi-1-a, #1e3a6b); }
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { --tile: #0f9f8f; }
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { --tile: #c2410c; }
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { --tile: #a16207; }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { --tile: var(--primary-text); }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { --tile: var(--primary-text); }
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { --tile: var(--primary-text); }
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat :is(small, .stat-sub, .stat-sub.muted) { color: var(--muted) !important; }
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat :is(strong, b, strong .money-cur, .x-match.x-match) { color: var(--text) !important; } /* the :is() list matches pro.css's weight */
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat .stat-icon {
+:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat.stat .stat-icon {
   background: color-mix(in srgb, var(--tile) 13%, transparent) !important; color: var(--tile) !important;
 }
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat .ring-track { stroke: color-mix(in srgb, var(--tile) 16%, transparent) !important; }
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat .ring-arc { stroke: var(--tile) !important; }
-:root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat :is(.ring text, .ring-label, .ring-val) { fill: var(--text) !important; color: var(--text) !important; }
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat::after,
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4)::after {
   color: var(--tile) !important; background: color-mix(in srgb, var(--tile) 6%, transparent) !important; border-top: 1px solid var(--border);
@@ -27,7 +24,7 @@
   --tile: #fff; background: color-mix(in srgb, var(--primary) 22%, var(--clinic-side)) !important; color: #fff !important; border: 0 !important;
   box-shadow: var(--pro-lift-1, 0 1px 2px rgba(0, 0, 0, .06)) !important;
 }
-:root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1) :is(strong, b, strong .money-cur, .x-match.x-match, .ring text, .ring-label, .ring-val) { color: #fff !important; fill: #fff !important; }
+:root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1) :is(strong, b, strong .money-cur, .x-match.x-match) { color: #fff !important; fill: #fff !important; }
 :root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1) :is(small, .stat-sub, .stat-sub.muted) { color: rgba(255, 255, 255, .82) !important; }
 :root[data-ui=pro][data-surface=clinic][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat.stat:nth-child(1)::after { color: #fff !important; background: rgba(255, 255, 255, .08) !important; border-top-color: rgba(255, 255, 255, .16); }
 /* tile labels in sentence case ("Transactions", not "TRANSACTIONS"), quieter and narrow enough to fit */
@@ -37,8 +34,6 @@
   radial-gradient(900px 300px at 8% -60px, color-mix(in srgb, var(--pill, var(--primary)) 8%, transparent), transparent 70%) no-repeat !important; }
 /* both styles: a figure tile's label in full (it wraps to two lines rather than "GROSS PRO…") */
 :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat small { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.2; letter-spacing: 0 !important; font-size: 13px !important; hyphens: auto; -webkit-hyphens: auto; }
-/* a ring's figure fits inside it ("500%" ran over the edge) */
-@media screen and (min-width: 901px) { .shell .stat-ring b { font-size: 13px; letter-spacing: -.05em; } } /* phones keep 14 px */
 /* 1.46 menu labels everywhere: the menu folded to icons shows a small name under each icon, as beside the till
    (Appearance → Navigation → Names under the icons; on by default, data-rail-labels=off for icons only) */
 @media screen and (min-width: 901px) {

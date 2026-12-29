@@ -1,5 +1,21 @@
 # RxPOS release notes
 
+## RxPOS 1.52.0 · plainer words, plainer look
+
+**Wording**
+- Buttons and messages say what they do in everyday words: Scan one invoice, Suggest names, Check interactions, Device
+  check-up. Page descriptions are one short line.
+- Automatic readings and checks still say that they can be wrong and that a pharmacist must check them.
+- The greeting shared with clients is plain, and each pharmacy can write its own opening and sign-off in Settings.
+
+**Look**
+- The dashboard uses one main colour and has no percentage rings; each figure says where it leads ("See sales"). The
+  colour tiles are still there under Appearance → Dashboard tiles, and a device that chose them keeps them.
+- The sign-in page is simpler, and decorative icons are gone.
+
+**Privacy**
+- Get help has a Privacy section: what is sent to outside AI services, by which feature, and how to have it turned off.
+
 ## RxPOS 1.51.0 · the rest of the December 2026 audit
 
 **Cost prices and staff emails stay in the cloud for those who don't need them**

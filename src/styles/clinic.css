@@ -84,9 +84,6 @@
   :root[data-surface='clinic'] .shell .stats.kpis .stat :is(small, .stat-sub, .stat-sub.muted) { color: var(--muted) !important; text-shadow: none !important; }
   :root[data-surface='clinic'] .shell .stats.kpis .stat strong { color: var(--text) !important; text-shadow: none !important; }
   :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-icon { background: var(--primary-soft, var(--surface-2)) !important; color: var(--primary-text) !important; box-shadow: none !important; border: 0 !important; }
-  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring .ring-track { stroke: var(--border) !important; }
-  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring .ring-arc { stroke: var(--primary) !important; }
-  :root[data-surface='clinic'] .shell .stats.kpis .stat .stat-ring b { color: var(--text) !important; }
   :root[data-surface='clinic'] .shell .stats.kpis .stat .spark polyline { stroke: var(--primary) !important; }
   :root[data-surface='clinic'] .shell .stats.kpis .stat .spark polygon { fill: color-mix(in srgb, var(--primary) 14%, transparent) !important; }
   /* the figure names in small capitals, as on the website's dashboard */

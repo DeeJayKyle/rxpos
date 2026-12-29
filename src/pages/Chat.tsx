@@ -192,7 +192,7 @@ export default function Chat() {
   let lastDay = '';
   return (
     <div className="page chat-page">
-      <div className="page-head"><div><h1>Chat</h1><div className="sub">Team messages sync to every device. Messages to clients go out on WhatsApp or SMS.</div></div></div>
+      <div className="page-head"><div><h1>Chat</h1><div className="sub">Clients get theirs on WhatsApp or SMS</div></div></div>
       <div className={'chat' + (opened ? ' opened' : '')}>
         <aside className="chat-list card">
           <Tabs tabs={[['team', 'Team'], ...(can('customers') ? [['clients', 'Clients']] : [])]} value={tab} onChange={(t: any) => { setTab(t); setConv(t === 'team' ? 'team' : conv); }} />

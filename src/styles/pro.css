@@ -191,7 +191,7 @@
   /* the form of a medicine: a small coloured dot (.form-dot[data-form]) */
   .form-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--fd, var(--muted)); }
 
-  /* ---- the dashboard: a soft colour wash at the top, four solid figure tiles with a "More info" bar ---- */
+  /* ---- the dashboard: a soft colour wash at the top, four solid figure tiles with a link bar ---- */
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] { background:
     radial-gradient(900px 340px at 8% -60px, color-mix(in srgb, var(--pill, var(--primary)) 16%, transparent), transparent 70%),
     radial-gradient(700px 300px at 95% -80px, color-mix(in srgb, var(--pro-gold) 14%, transparent), transparent 70%) no-repeat !important; }
@@ -207,14 +207,12 @@
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: var(--kpi-3-on, #fff) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) :is(small, strong, .stat-sub, .stat-sub.muted, b, .stat-icon) { color: var(--kpi-4-on, #2b1d05) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .stat-icon { background: rgba(255, 255, 255, .16) !important; color: inherit !important; }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .ring-track { stroke: rgba(255, 255, 255, .25) !important; }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat .ring-arc { stroke: currentColor !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat::after {
-    content: 'More info  →'; position: absolute; left: 0; right: 0; bottom: 0; padding: 9px 18px; font-size: 13.5px; font-weight: 600;
+    content: attr(data-more) '  →'; position: absolute; left: 0; right: 0; bottom: 0; padding: 9px 18px; font-size: 13.5px; font-weight: 600;
     background: rgba(0, 0, 0, .14); color: inherit;
   }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4)::after { color: var(--kpi-4-on, #2b1d05); background: rgba(0, 0, 0, .08); }
-  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { color: var(--kpi-1-on, #fff) !important; } /* its More info bar and ring follow */
+  :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(1) { color: var(--kpi-1-on, #fff) !important; } /* its link bar follows */
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(2) { color: var(--kpi-2-on, #fff) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(3) { color: var(--kpi-3-on, #fff) !important; }
   :root[data-ui=pro][data-surface] .shell .content[data-page='/'] .stats.kpis .stat:nth-child(4) { color: var(--kpi-4-on, #2b1d05) !important; }

@@ -68,13 +68,13 @@ export async function askGemini(env: any, { model, prompt, image, schema, search
         ...(search ? { tools: [{ googleSearch: {} }] } : {}),
       }),
     });
-  } catch { throw fail(502, 'The AI could not be reached. Try again in a moment.'); }
-  if (r.status === 429) throw fail(429, 'The AI is busy right now. Try again in a little while.');
-  if (!r.ok) { console.warn('gemini refused', model, r.status); throw fail(502, 'The AI could not answer. Try again in a moment.'); } // never Google's own text: it can name the key's project
+  } catch { throw fail(502, 'This could not be reached. Try again in a moment.'); }
+  if (r.status === 429) throw fail(429, 'This is busy right now. Try again shortly.');
+  if (!r.ok) { console.warn('gemini refused', model, r.status); throw fail(502, 'There was no answer. Try again in a moment.'); } // never Google's own text: it can name the key's project
   const j: any = await r.json().catch(() => null);
   const c = j?.candidates?.[0];
   const text = (c?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
-  if (!text) throw fail(502, 'The AI gave no answer. Try again.');
+  if (!text) throw fail(502, 'There was no answer. Try again.');
   const sources = (c?.groundingMetadata?.groundingChunks || []).map((x: any) => ({ title: String(x?.web?.title || '').slice(0, 120), url: String(x?.web?.uri || '') })).filter((x: any) => /^https:\/\//.test(x.url)).slice(0, 6);
   return { text, sources };
 }
@@ -166,7 +166,7 @@ export const drugKey = (mode: string, names: string[]) => `v1|${mode}|${names.jo
 /** can(perm) → Promise<boolean>, as in ai-routes.ts. Returns a Response, or null for any other path. */
 export async function geminiRoutes(env: any, path: string, body: any, tenant: string, can: any, json: any) {
   if (!GEMINI_PATHS.has(path)) return null;
-  if (!geminiOn(env)) return json({ error: 'This AI is not set up on this cloud.', fallback: true }, 503);
+  if (!geminiOn(env)) return json({ error: 'This is not set up on this cloud.', fallback: true }, 503);
   const db = env.DB, models = modelsOf(env), { day } = eatDay();
   const spent = (what: string) => json({ error: `This pharmacy has used today's ${what}. It starts again at midnight.`, fallback: true, daily: true }, 429);
   const ask = async (kind: 'vision' | 'texts', q: any) => {
@@ -175,7 +175,7 @@ export async function geminiRoutes(env: any, path: string, body: any, tenant: st
       return { raw: firstJson(a.text), sources: a.sources };
     } catch (e: any) {
       if (e.gemini) await giveBack(db, tenant, kind, day);
-      if (!e.gemini) throw fail(502, 'The AI answer could not be read. Try again.');
+      if (!e.gemini) throw fail(502, 'The answer could not be read. Try again.');
       throw e;
     }
   };
@@ -188,7 +188,7 @@ export async function geminiRoutes(env: any, path: string, body: any, tenant: st
       if (!m || m[2].length > 2_800_000) return json({ error: 'Send a JPG, PNG or WebP image under 2 MB.' }, 400);
       // the apps crop the patient out before sending and say so; a prescription without that is not passed on
       if (kind === 'prescription' && body.cropped !== true) return json({ error: 'Crop the prescription to the medicines first, leaving out the patient.' }, 400);
-      if (!(await takeDaily(db, tenant, 'vision', day))) return spent('AI photos');
+      if (!(await takeDaily(db, tenant, 'vision', day))) return spent('scans');
       const { raw } = await ask('vision', { model: models.scan, image: body.image, schema: kind === 'invoice' ? INVOICE_SCHEMA : RX_SCHEMA, maxTokens: 12000, timeout: 60000,
         prompt: kind === 'invoice' ? withTextLayer(INVOICE_PROMPT, textLayer(body.text)) : RX_PROMPT });
       return json({ ...cleanScan(kind, raw), model: models.scan });
@@ -196,7 +196,7 @@ export async function geminiRoutes(env: any, path: string, body: any, tenant: st
     if (path === '/api/ai/omnibar') {
       const text = str(body?.text, 300);
       if (!text) return json({ error: 'Type what you want to do.' }, 400);
-      if (!(await takeDaily(db, tenant, 'texts', day))) return spent('AI questions');
+      if (!(await takeDaily(db, tenant, 'texts', day))) return spent('questions');
       const { raw } = await ask('texts', { model: models.omnibar, prompt: COMMAND_PROMPT + text, schema: COMMAND_SCHEMA, maxTokens: 1500, timeout: 12000 });
       const query = str(raw?.query, 80);
       if (raw?.action === 'SEARCH' && query) return json({ action: 'SEARCH', query, match: catalogMatch(query), model: models.omnibar });
@@ -220,11 +220,11 @@ export async function geminiRoutes(env: any, path: string, body: any, tenant: st
       const hit = await db.prepare('SELECT v, model FROM ai_drug_cache WHERE k = ?1 AND at > ?2').bind(k, Date.now() - CACHE_DAYS * 864e5).first();
       if (hit) { try { return json({ ...JSON.parse(hit.v), drugs: names, mode, sources: [], cached: true, model: hit.model }); } catch { /* unreadable: ask again */ } }
     }
-    if (!(await takeDaily(db, tenant, 'texts', day))) return spent('AI questions');
+    if (!(await takeDaily(db, tenant, 'texts', day))) return spent('questions');
     const { raw, sources } = await ask('texts', { model: models.drugInfo, search, schema: DRUG_SCHEMA, maxTokens: 3000, timeout: 25000,
       prompt: drugPrompt(mode, names) + (search ? ' Reply with ONLY this JSON: {"ingredients":[""],"equivalents":[""],"interactions":[{"drugs":["",""],"severity":"major|moderate|minor","effect":"","advice":""}],"summary":""}' : '') });
     const info = cleanDrugInfo(raw);
-    if (!info.summary && !info.interactions.length) throw fail(502, 'The AI gave no usable answer. Try again.');
+    if (!info.summary && !info.interactions.length) throw fail(502, 'There was no usable answer. Try again.');
     if (!search) await db.prepare('INSERT INTO ai_drug_cache (k, v, model, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(k) DO UPDATE SET v = ?2, model = ?3, at = ?4').bind(k, JSON.stringify(info), models.drugInfo, Date.now()).run();
     return json({ ...info, drugs: names, mode, sources, cached: false, model: models.drugInfo });
   } catch (e: any) {

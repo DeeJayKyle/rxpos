@@ -175,8 +175,8 @@ export function Spotlight() {
               <div className="spot-body">
                 <span className="spot-kind"><HeartPulse size={15} />{hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening'} health tip</span>
                 <h2 className="spot-tip">{s.text}</h2>
-                <p className="spot-note">{s.ai ? 'Written with AI for this season. Ask the pharmacist if you have questions.' : `Source: ${s.source}. Ask the pharmacist if you have questions.`}</p>
-                <div className="row gap"><a className="btn primary" target="_blank" rel="noreferrer" href={whatsappLink('', `💚 Health tip from ${db.settings.name || 'your pharmacy'}: ${s.text}${s.source ? ` (${s.source})` : ''}`)}><Share2 size={16} />Share this tip</a></div>
+                <p className="spot-note">{s.ai ? 'General advice for this season. Ask the pharmacist before acting on it.' : `Source: ${s.source}. Ask the pharmacist if you have questions.`}</p>
+                <div className="row gap"><a className="btn primary" target="_blank" rel="noreferrer" href={whatsappLink('', `Health tip from ${db.settings.name || 'your pharmacy'}: ${s.text}${s.source ? ` (${s.source})` : ''}`)}><Share2 size={16} />Share this tip</a></div>
               </div>
             ) : (() => { const k = KIND[s.kind]; return (
               <div className="spot-body">
@@ -378,7 +378,10 @@ async function whoAlerts(cfg: any) {
 export function greetingMessage(settings: any, slot: any, date = today()) {
   const tip = tipFor(date, slot);
   const hello = slot === 8 ? 'Good morning' : 'Good afternoon';
-  return { tip, text: `${hello} from ${settings.name || 'your pharmacy'}! 💚\n\nHealth tip: ${tip.text} (Source: ${tip.source})\n\n${settings.phone ? `Questions? Call or WhatsApp us on ${settings.phone}. ` : ''}Get well, stay well.` };
+  // the pharmacy's own opening and sign-off (Settings), else a plain line; the team's copy has no contact line
+  const team = `${String(settings.greetingHello || '').trim() || `${hello} from ${settings.name || 'your pharmacy'}.`}\n\nHealth tip: ${tip.text} (Source: ${tip.source})`;
+  const end = [settings.phone && `Questions? Call or WhatsApp us on ${settings.phone}.`, String(settings.greetingBye || '').trim()].filter(Boolean).join(' ');
+  return { tip, team, text: team + (end ? '\n\n' + end : '') };
 }
 
 export function HourlyReminder() {
@@ -408,8 +411,8 @@ export function HourlyReminder() {
       const items = al.slice(0, 3);
       if ([6, 12, 18].includes(h) && features.weather !== false) items.unshift({ key: 'read', tone: 'info', Icon: Thermometer, text: 'Time to record the room and fridge temperature & humidity', to: '/storage' });
       popup({ id: 'hour', tone: 'info', icon: Clock, title: `It's ${time}`, sound: 'chime', ttl: 20000,
-        render: (close: any) => items.length ? <div className="popup-list">{items.map((a: any, i: any) => <Link key={i} className={'bell-item ' + a.tone} to={a.to} onClick={close}><a.Icon size={15} /><span>{a.text}</span></Link>)}</div> : <p className="popup-body">Nothing waiting on you. Enjoy the next hour.</p> });
-      systemNotify(`RxPOS · ${time}`, items.map((x: any) => x.text).join('\n') || 'All clear.');
+        render: (close: any) => items.length ? <div className="popup-list">{items.map((a: any, i: any) => <Link key={i} className={'bell-item ' + a.tone} to={a.to} onClick={close}><a.Icon size={15} /><span>{a.text}</span></Link>)}</div> : <p className="popup-body">Nothing to do right now.</p> });
+      systemNotify(`RxPOS · ${time}`, items.map((x: any) => x.text).join('\n') || 'Nothing to do right now.');
     };
     const greet = async (h: any, time: any) => {
       const { db: d0, user: u, branchId: br, syncCfg: cfg } = ref.current;
@@ -417,7 +420,7 @@ export function HourlyReminder() {
       const who = (await whoAlerts(cfg)).filter((x: any) => x.near).slice(0, 2);
       const alertText = who.length ? `\n\n⚠️ Health alert (WHO): ${who.map((x: any) => x.title).join('; ')}` : '';
       // One shared team post per pharmacy and slot (same id on every device)
-      update((d: any) => { put(d, 'messages', { id: `auto-${today()}-${h}`, date: new Date().toISOString(), fromId: 'rxpos', fromName: 'RxPOS', conv: 'team', branchId: br, channel: 'team', auto: true, text: g.text.replace(/\n\n(Questions\?.*)$/s, '') + alertText }); });
+      update((d: any) => { put(d, 'messages', { id: `auto-${today()}-${h}`, date: new Date().toISOString(), fromId: 'rxpos', fromName: 'RxPOS', conv: 'team', branchId: br, channel: 'team', auto: true, text: g.team + alertText }); });
       popup({ id: 'greet', tone: 'ok', icon: HeartPulse, wide: true, sticky: true, sound: 'chime', title: `${h === 8 ? 'Good morning' : 'Good afternoon'}, ${u.name.split(' ')[0]} · ${time}`,
         render: () => (
           <div className="greet">

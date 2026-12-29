@@ -88,13 +88,13 @@ export default function Scan() {
   };
   const saveRx = () => {
     const meds = (result.medicines || []).map((m: any) => [m.name, m.strength, m.form, m.dose, m.frequency, m.duration && `for ${m.duration}`].filter(Boolean).join(' ')).join('\n');
-    update((d: any) => { put(d, 'prescriptions', { id: uid(), date: today(), status: 'Pending', doctor: result.prescriber || '', facility: result.facility || '', diagnosis: result.diagnosis || '', medications: meds, notes: `Read from a photo by AI and checked by ${user.name}. ${result.notes || ''}`.trim(), customerId: 'walk-in', refillsAllowed: 0, refillsUsed: 0 }); audit(d, user, 'Prescription scanned', `${result.medicines.length} medicines`, branchId); });
+    update((d: any) => { put(d, 'prescriptions', { id: uid(), date: today(), status: 'Pending', doctor: result.prescriber || '', facility: result.facility || '', diagnosis: result.diagnosis || '', medications: meds, notes: `Read from a photo and checked by ${user.name}. ${result.notes || ''}`.trim(), customerId: 'walk-in', refillsAllowed: 0, refillsUsed: 0 }); audit(d, user, 'Prescription scanned', `${result.medicines.length} medicines`, branchId); });
     toast('Saved in Prescriptions. Attach the patient there.');
   };
 
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Scan a prescription</h1><div className="sub">Snap the prescription. RxPOS reads it, typed or handwritten, and shows what you have on the shelf or what could replace it</div></div></div>
+      <div className="page-head"><div><h1>Scan a prescription</h1><div className="sub">Take a photo, then check what was read</div></div></div>
       <div className="grid2">
         <div className="card stack">
           {camera ? (
@@ -121,7 +121,7 @@ export default function Scan() {
               </div>
             </div>
           )}
-          <p className="muted small"><AlertTriangle size={12} /> AI can misread handwriting. A pharmacist must always check the prescription before dispensing.</p>
+          <p className="muted small"><AlertTriangle size={12} /> It is read automatically and handwriting can be misread. A pharmacist must always check the prescription before dispensing. The whole photo goes to an outside service to be read, so leave the patient&apos;s name out if you can.</p>
         </div>
         <div className="card stack">
           <h3>What it says</h3>

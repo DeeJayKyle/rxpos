@@ -90,7 +90,7 @@ export default function Users() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Users & Roles</h1><div className="sub">Each person signs in with their own account. Roles decide what they can see and do.</div></div>
+        <div><h1>Users & Roles</h1><div className="sub">Who can sign in, and what they can do</div></div>
         {tab === 'users'
           ? <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', email: '', username: '', phone: '', whatsapp: '', role: 'cashier', branchId, password: '' })}><UserPlus size={16} />Add user</button>
           : rolesAdmin && <button className="btn primary" onClick={() => setRoleEdit({ _new: true, name: '', permissions: new Set<any>(['pos.sell', 'sales.view', 'shifts', 'customers', 'chat']) })}><Plus size={16} />New role</button>}

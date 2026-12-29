@@ -6,7 +6,7 @@
 // answer (offline, or its allowance for the day is used up), the search on the device stands, without an error.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Pill, User, ReceiptText, CornerDownLeft, Sparkles, Wand2, Stethoscope, LineChart, WifiOff, Loader2, History } from 'lucide-react';
+import { Search, Pill, User, ReceiptText, CornerDownLeft, ShoppingCart, Stethoscope, LineChart, WifiOff, Loader2, History } from 'lucide-react';
 
 // F3: the last searches on this device (newest first, at most 5), offered before anything is typed
 const RECENT_Q = 'rxpos-recent-search';
@@ -108,11 +108,11 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
       if (can('sales.view')) db.sales.filter((x: any) => has(x.number)).slice(0, 4).forEach((x: any) => // roles review: other people's receipts need "See all sales"
         out.push({ section: 'Receipts', label: x.number, Icon: ReceiptText, hint: fmt(x.total), go: () => navigate('/sales', { state: { q: x.number } }) }));
       if (s.length >= 3) {
-        if (!online || !linked) out.push({ section: 'AI', label: !linked ? 'AI needs this device linked to the cloud' : 'AI needs the internet: the results above are from this device', Icon: WifiOff, disabled: true, go: () => {} });
+        if (!online || !linked) out.push({ section: 'More', label: !linked ? 'Questions need this device linked to the cloud' : 'Questions need the internet: the results above are from this device', Icon: WifiOff, disabled: true, go: () => {} });
         else {
-          if (can('pos.sell')) out.push({ section: 'AI', label: `Do it: “${words.trim()}”`, Icon: Wand2, hint: 'till or page', keep: true, go: () => run('command', words.trim()) });
-          if (can('reports') || can('inventory.view')) out.push({ section: 'AI', label: `Ask: “${words.trim()}”`, Icon: LineChart, hint: 'expiry, dead stock, reorder', keep: true, go: () => run('ask', words.trim()) });
-          out.push({ section: 'AI', label: `Diagnose this device: “${words.trim()}”`, Icon: Stethoscope, hint: 'sync, storage, errors', keep: true, go: () => run('diagnose', words.trim()) });
+          if (can('pos.sell')) out.push({ section: 'More', label: `Add to sale or open: “${words.trim()}”`, Icon: ShoppingCart, hint: 'till or page', keep: true, go: () => run('command', words.trim()) });
+          if (can('reports') || can('inventory.view')) out.push({ section: 'More', label: `Ask about your stock: “${words.trim()}”`, Icon: LineChart, hint: 'expiry, dead stock, reorder', keep: true, go: () => run('ask', words.trim()) });
+          out.push({ section: 'More', label: `Check this device: “${words.trim()}”`, Icon: Stethoscope, hint: 'sync, storage, errors', keep: true, go: () => run('diagnose', words.trim()) });
         }
       }
     }
@@ -122,7 +122,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
   }, [q, pages, commands, products, db.customers, db.sales, fmt, navigate, online, linked, can]);
 
   if (!open) return null;
-  const pick = (r: any) => { if (r.disabled) return; if (r.section !== 'Recent searches' && r.section !== 'AI') keepSearch(q); r.go(); if (!r.keep) onClose(); };
+  const pick = (r: any) => { if (r.disabled) return; if (r.section !== 'Recent searches' && r.section !== 'More') keepSearch(q); r.go(); if (!r.keep) onClose(); };
   const onKey = (e: any) => {
     if (e.key === 'Escape') onClose();
     else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
@@ -133,11 +133,11 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
   let lastSection: any = null;
   return (
     <div className="modal-bg palette-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette ai-omnibar" onKeyDown={onKey} role="dialog" aria-modal="true" aria-label="Search and AI commands">
-        <div className="palette-input"><Search size={18} /><input ref={inputRef} autoFocus value={q} onChange={(e) => { asked.current++; setQ(e.target.value); setActive(0); setAi(null); }} placeholder="Search, / for commands, or tell the AI: “add 2 strips of paracetamol”…" aria-label="Search or command" /><Sparkles size={16} className="ai-mark" aria-hidden="true" /><kbd>Esc</kbd></div>
+      <div className="palette ai-omnibar" onKeyDown={onKey} role="dialog" aria-modal="true" aria-label="Search and commands">
+        <div className="palette-input"><Search size={18} /><input ref={inputRef} autoFocus value={q} onChange={(e) => { asked.current++; setQ(e.target.value); setActive(0); setAi(null); }} placeholder="Search, or type what you need: “add 2 strips of paracetamol”…" aria-label="Search or command" /><kbd>Esc</kbd></div>
         {ai && (
           <div className="ai-answer" role="status" aria-live="polite">
-            {ai.busy ? <p className="row gap"><Loader2 size={16} className="spin" />Thinking…</p> : ai.error ? <p className="text-danger">{ai.error}</p> : <>
+            {ai.busy ? <p className="row gap"><Loader2 size={16} className="spin" />Looking…</p> : ai.error ? <p className="text-danger">{ai.error}</p> : <>
               <p className="ai-text">{ai.answer}</p>
               {ai.reorder?.length > 0 && (
                 <div className="ai-reorder">
@@ -146,7 +146,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
                   <button className="btn sm primary" onClick={() => { navigate('/reorder', { state: { draft: ai.reorder } }); onClose(); }}>Open Reorder</button>
                 </div>
               )}
-              {ai.repairs?.length > 0 && <button className="btn sm ghost" onClick={() => { navigate('/device', { state: { doctor: true } }); onClose(); }}>Open the System Doctor ({ai.repairs.length} fix{ai.repairs.length === 1 ? '' : 'es'})</button>}
+              {ai.repairs?.length > 0 && <button className="btn sm ghost" onClick={() => { navigate('/device', { state: { doctor: true } }); onClose(); }}>Open the device check-up ({ai.repairs.length} fix{ai.repairs.length === 1 ? '' : 'es'})</button>}
             </>}
           </div>
         )}
@@ -156,7 +156,7 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
             return (
               <div key={r.section + r.label + i}>
                 {head}
-                <button className={'palette-item' + (i === active ? ' active' : '') + (r.section === 'AI' ? ' ai-row' : '')} disabled={r.disabled} onMouseEnter={() => setActive(i)} onClick={() => pick(r)}>
+                <button className={'palette-item' + (i === active ? ' active' : '') + (r.section === 'More' ? ' ai-row' : '')} disabled={r.disabled} onMouseEnter={() => setActive(i)} onClick={() => pick(r)}>
                   <r.Icon size={17} /><span>{r.dot && <i className={'stock-dot ' + r.dot} title={r.dot === 'out' ? 'Out of stock' : r.dot === 'low' ? 'Low stock' : 'In stock'} />}{r.label}</span>{r.hint && <small>{r.hint}</small>}{i === active && !r.disabled && <CornerDownLeft size={14} />}
                 </button>
               </div>

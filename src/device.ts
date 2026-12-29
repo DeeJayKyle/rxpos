@@ -37,7 +37,7 @@ export function applyDevice() {
   // 1.46: the side menu light or dark on this device, whatever the theme (styles/sidetone.css)
   if (s.railLabels === false) document.documentElement.dataset.railLabels = 'off'; else delete document.documentElement.dataset.railLabels; // 1.46
   if (s.topbar === 'classic') document.documentElement.dataset.topbar = 'classic'; else delete document.documentElement.dataset.topbar; // 1.46
-  document.documentElement.dataset.tiles = s.dashTiles === 'calm' ? 'calm' : 'bold'; // 1.47 (the owner's choice): the solid colour tiles by default, calm on request
+  document.documentElement.dataset.tiles = s.dashTiles === 'bold' ? 'bold' : 'calm'; // 1.52 (the owner's choice): one main colour by default, the colour tiles on request
   if (s.sideTone === 'light' || s.sideTone === 'dark') document.documentElement.dataset.side = s.sideTone; else delete document.documentElement.dataset.side;
   setZoom(s.zoom);
   if (isAndroid) lockRotation(s.rotation);

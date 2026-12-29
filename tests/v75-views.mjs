@@ -72,7 +72,7 @@ await p.keyboard.press('Escape'); await wait(200);
 // "/" in Ctrl+K: commands only
 await p.keyboard.down('Control'); await p.keyboard.press('k'); await p.keyboard.up('Control'); await wait(300);
 await p.keyboard.type('/note');
-check('"/" in Ctrl+K lists commands only', await until(p, () => { const s = [...document.querySelectorAll('.palette-section')].map((x) => x.textContent); return s.includes('Commands') && !s.includes('Medicines') && !s.includes('AI') && /New note page/.test(document.querySelector('.palette-list').innerText); }, 3000));
+check('"/" in Ctrl+K lists commands only', await until(p, () => { const s = [...document.querySelectorAll('.palette-section')].map((x) => x.textContent); return s.includes('Commands') && !s.includes('Medicines') && !s.includes('More') && /New note page/.test(document.querySelector('.palette-list').innerText); }, 3000));
 await p.keyboard.press('Enter'); await wait(800);
 check('a slash command runs: a new note page opens', await p.evaluate(() => location.hash.includes('/notes') && document.querySelector('.note-title')?.value === ''));
 

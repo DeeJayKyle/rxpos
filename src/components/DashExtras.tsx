@@ -3,7 +3,7 @@
 // rxpos_flutter/lib/features/dashboard/presentation/dash_extras.dart.
 import { useMemo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, Sparkles, X, ArrowRight, ListChecks } from 'lucide-react';
+import { CheckCircle2, Circle, X, ArrowRight, ListChecks } from 'lucide-react';
 import { MAIN_BRANCH, localDate, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { deviceSettings, setDevice } from '../device.ts';
 import { WHATS_NEW, whatsNewDue } from '../whatsnew.ts';
@@ -114,7 +114,7 @@ export function WhatsNewCard({ db }: any) {
   return (
     <section className="card whats-new" aria-label="What's new">
       <div className="card-head">
-        <h3><Sparkles size={17} />What&apos;s new in {WHATS_NEW.version}</h3>
+        <h3>What&apos;s new in {WHATS_NEW.version}</h3>
         <button type="button" className="icon-btn sm" aria-label="Close what's new" onClick={seen}><X size={16} /></button>
       </div>
       <ul>

@@ -4,12 +4,12 @@
 // order and who may open them are the same in every style (App.jsx NAV).
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ChevronDown, ArrowRight, Sparkles, X, LayoutGrid } from 'lucide-react';
+import { ChevronDown, ArrowRight, X, LayoutGrid } from 'lucide-react';
 import { markNav } from '../mobilenav.tsx';
 
 /** A line under each page's name in the mega menu */
 export const PAGE_INFO: Record<string, any> = {
-  '/': 'Overview & insights', '/pos': 'Sell to walk-in customers', '/pos/wholesale': 'Bulk orders at trade prices', '/sales': 'Every receipt, refunds',
+  '/': 'Sales and stock today', '/pos': 'Sell to walk-in customers', '/pos/wholesale': 'Bulk orders at trade prices', '/sales': 'Every receipt, refunds',
   '/cashier': 'Tokens to pay and hand over', '/shifts': 'Open, close and cash-up', '/proformas': 'Quotations for clients', '/prescriptions': 'Records and refills', '/scan': 'Read a prescription photo',
   '/drug-info': 'Uses, doses, interactions', '/quiz': 'Train the team', '/customers': 'Clients, balances, allergies', '/suppliers': 'Who you buy from',
   '/insurers': 'Schemes and claims', '/loyalty': 'Points and vouchers', '/chat': 'Team chat', '/reminders': 'Refill reminders', '/messages': 'SMS and WhatsApp', '/calendar': 'What is coming up',
@@ -20,7 +20,7 @@ export const PAGE_INFO: Record<string, any> = {
   '/storage': 'Temperature and humidity', '/branches': 'Every branch', '/transfers': 'Between branches', '/expenses': 'Money going out',
   '/expense-categories': 'How expenses are grouped', '/banks': 'Accounts and mobile money', '/bank-tx': 'Deposits and withdrawals', '/loans': 'Borrowed and lent',
   '/debtors': 'Who owes you', '/creditors': 'Who you owe', '/cash-book': 'Every shilling in and out', '/payroll': 'Salaries and attendance',
-  '/weekly': 'The week at a glance', '/reports': 'Sales, profit, stock', '/users': 'Staff and permissions', '/settings': 'Pharmacy settings',
+  '/weekly': 'Last week’s figures', '/reports': 'Sales, profit, stock', '/users': 'Staff and permissions', '/settings': 'Pharmacy settings',
   '/audit': 'Who did what', '/device': 'This device, updates', '/appearance': 'Colours, text size, menus', '/help': 'WhatsApp support, questions',
 };
 
@@ -41,7 +41,6 @@ export function NavPromo({ counts, can }: any) {
   return (
     <NavLink to={f.to} className="nav-promo">
       <span className="nav-promo-glow" aria-hidden="true" />
-      <Sparkles size={16} aria-hidden="true" />
       <strong>{f.title}</strong>
       <small>{f.text}</small>
       <span className="nav-promo-cta">{f.cta} <ArrowRight size={14} aria-hidden="true" /></span>
@@ -82,7 +81,6 @@ export function MegaMenu({ open, onClose, groups, counts, can, onFullMenu }: any
         </div>
         <div className="mega-grid">
           <button type="button" className="mega-featured" onClick={() => { pick(); navigate(f.to); }}>
-            <Sparkles size={18} aria-hidden="true" />
             <strong>{f.title}</strong>
             <small>{f.text}</small>
             <span className="mega-cta">{f.cta} <ArrowRight size={14} aria-hidden="true" /></span>
@@ -128,7 +126,7 @@ export function TopNav({ groups, counts, can, here, onAll }: any) {
               <div className="top-panel" role="menu">
                 <div className="top-panel-items"><GroupTiles g={g} counts={counts} onPick={() => setOpen('')} /></div>
                 <NavLink to={f.to} className="mega-featured small" onClick={() => setOpen('')}>
-                  <Sparkles size={16} aria-hidden="true" /><strong>{f.title}</strong><small>{f.text}</small><span className="mega-cta">{f.cta} <ArrowRight size={14} aria-hidden="true" /></span>
+                  <strong>{f.title}</strong><small>{f.text}</small><span className="mega-cta">{f.cta} <ArrowRight size={14} aria-hidden="true" /></span>
                 </NavLink>
               </div>
             )}

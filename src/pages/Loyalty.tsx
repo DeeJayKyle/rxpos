@@ -67,7 +67,7 @@ export default function Loyalty() {
 
   return (
     <div className="page loyalty-page">
-      <div className="page-head"><div><h1>Loyalty & Vouchers</h1><div className="sub">Points clients earn and spend at the till, and vouchers with a code, value and expiry</div></div></div>
+      <div className="page-head"><div><h1>Loyalty & Vouchers</h1><div className="sub">Points and vouchers used at the till</div></div></div>
 
       {can('settings.manage') && (
         <form className="card" onSubmit={saveRules}>

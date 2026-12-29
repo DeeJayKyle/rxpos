@@ -59,10 +59,10 @@ await p.screenshot({ path: `${out}/dashboard.png` });
 await p.evaluate(() => { const h = document.querySelector('.page-head h1'); const r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 })); });
 await wait(300);
 const dm = await menuItems(p);
-check('a right-click on the dashboard: its own options and every page\'s', dm.includes('Edit widgets…') && dm.includes('Cards back to their usual sizes') && dm.includes('Search or ask AI') && dm.includes('Sync now'), dm.join(' | '));
+check('a right-click on the dashboard: its own options and every page\'s', dm.includes('Choose cards…') && dm.includes('Cards back to their usual sizes') && dm.includes('Search') && dm.includes('Sync now'), dm.join(' | '));
 await clickText(p, '.ctx-menu button', /^Cards back to their usual sizes$/); await wait(400);
 check('…"Cards back to their usual sizes" undoes the resizing', !(await cells(p)).includes(second + ':12') || before.includes(second + ':12'), (await cells(p)).join(','));
-for (const [path, want] of [['/add-stock', 'Scan invoice'], ['/medicines', 'Tidy names and merge look-alikes…'], ['/shifts', 'Start my shift'], ['/customers', 'Pin this page']]) {
+for (const [path, want] of [['/add-stock', 'Scan invoices'], ['/medicines', 'Tidy names and merge look-alikes…'], ['/shifts', 'Start my shift'], ['/customers', 'Pin this page']]) {
   await p.evaluate((h) => { location.hash = '#' + h; }, path); await wait(1400);
   await p.evaluate(() => { const h = document.querySelector('.page h1') || document.querySelector('main.content'); const r = h.getBoundingClientRect(); h.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 5, clientY: r.top + 5 })); });
   await wait(300);
@@ -76,7 +76,7 @@ check('a typing box keeps the browser\'s menu', kept === 'native' && !(await p.e
 // a long press with a finger
 await p.evaluate(() => { const h = document.querySelector('.page h1'); const r = h.getBoundingClientRect(); h.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: r.left + 5, clientY: r.top + 5 })); });
 await wait(800);
-check('a long press on a touch screen opens the same options', (await menuItems(p)).includes('Search or ask AI'));
+check('a long press on a touch screen opens the same options', (await menuItems(p)).includes('Search'));
 // the lift's own click lands on the menu that opened under the finger: it must not choose an item (a slow swipe on a
 // slow phone counted as a long press, and the lift chose "Back")
 const hashBefore = await p.evaluate(() => location.hash);

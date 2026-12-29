@@ -41,7 +41,7 @@ j = await r.json();
 // 1 Dec 2026 audit: a local cloud has no Workers AI (it needs a Cloudflare sign-in), so these checks failed on every
 // machine without one and CI skipped them. Now: with AI, the real answer is checked; without, the clear 503 is. What
 // the routes make of a model's answer is checked with a mocked Workers AI in unit-ai-routes.mjs (quiz and prescription).
-const noAi = r.status === 503 && /AI is not set up/.test(j.error || '');
+const noAi = r.status === 503 && /not set up on this cloud/.test(j.error || '');
 if (noAi) check('AI drug quiz: a cloud without Workers AI says so (503)', true);
 else check('AI drug quiz (Workers AI)', r.ok && j.questions?.length >= 3 && j.questions.every((q) => q.options.length === 4), j.error || j.questions?.[0]?.q);
 
@@ -63,7 +63,7 @@ await pg.close();
 r = await fetch(base + '/api/ai/prescription', { method: 'POST', headers: auth, body: JSON.stringify({ image: rxImg }) });
 j = await r.json();
 const names = (j.medicines || []).map((m) => m.name.toLowerCase()).join(', ');
-if (noAi) check('AI prescription photo: a cloud without Workers AI says so (503)', r.status === 503 && /AI is not set up/.test(j.error || ''), r.status + ' ' + (j.error || ''));
+if (noAi) check('AI prescription photo: a cloud without Workers AI says so (503)', r.status === 503 && /not set up on this cloud/.test(j.error || ''), r.status + ' ' + (j.error || ''));
 else check('AI reads a prescription photo (Workers AI vision)', r.ok && /amox/.test(names) && /paracet/.test(names), j.error || names);
 
 // ----- UI as the admin -----
@@ -91,7 +91,7 @@ check('switching theme applies it', await A.evaluate(() => document.documentElem
 await A.screenshot({ path: out + '/01-midnight-dashboard.png' });
 check('expiry pop-up with sound appears', await (async () => { for (let i = 0; i < 20; i++) { if (await A.evaluate(() => /attention/i.test(document.querySelector('.popups')?.innerText || ''))) return true; await wait(500); } return false; })());
 await A.screenshot({ path: out + '/02-popup.png' });
-check('weekly summary pop-up for last week', await (async () => { for (let i = 0; i < 24; i++) { if (await A.evaluate(() => /Last week at a glance/.test(document.querySelector('.popups')?.innerText || ''))) return true; await wait(500); } return false; })());
+check('weekly summary pop-up for last week', await (async () => { for (let i = 0; i < 24; i++) { if (await A.evaluate(() => /Last week’s figures/.test(document.querySelector('.popups')?.innerText || ''))) return true; await wait(500); } return false; })());
 await A.screenshot({ path: out + '/03-weekly-popup.png' });
 
 // weather from the device location + 6-hourly outside log
@@ -127,7 +127,7 @@ await A.screenshot({ path: out + '/06-quiz.png' });
 
 // scan page renders, matching works on the AI result
 await A.goto(base + '/' + slug + '#/scan', { waitUntil: 'networkidle2' }); await wait(800);
-check('scan prescription page', /Snap the prescription/.test(await A.evaluate(() => document.body.innerText)));
+check('scan prescription page', /Take a photo, then check what was read/.test(await A.evaluate(() => document.body.innerText)));
 
 // ----- chat: attachment, voice note, message pop-up, call -----
 const ctxB = await b.createBrowserContext();

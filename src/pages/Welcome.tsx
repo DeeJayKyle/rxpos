@@ -9,7 +9,7 @@
 // "Sign in" opens the usual sign-in (#/sign-in). A pharmacy's own address (rxposug.com/<pharmacy>) and the apps go
 // straight to sign-in as before. The words are RxPOS's own; nothing here holds or sends pharmacy data.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CalendarClock, ShieldCheck, Smartphone, WifiOff, ClipboardCheck, ShoppingBag, Building2, Sparkles, Send, CheckCircle2, LogIn, MessageCircle, Phone, MapPin, Check, X,
+import { ArrowRight, CalendarClock, ShieldCheck, Smartphone, WifiOff, ClipboardCheck, ShoppingBag, Building2, Send, CheckCircle2, LogIn, MessageCircle, Phone, MapPin, Check, X,
   LayoutDashboard, ListChecks, MonitorSmartphone, Tag, CalendarCheck, PlayCircle, Newspaper, BookOpen, HelpCircle, ArrowLeftRight, Search, Menu, ChevronDown, Headphones } from 'lucide-react';
 import { Logo } from '../logo.tsx';
 import Learn, { ARTICLES, VIDEOS } from './Learn.tsx';
@@ -29,9 +29,9 @@ export { showsWelcome, siteHomeIsWebsite } from '../welcomeroute.ts';
 
 /** The site's pages, as the phone menu and the footer group them: [page, label, icon, one line for menus and tiles] */
 export const NAV: any[] = [
-  ['Overview', [['', 'Home', LayoutDashboard, 'RxPOS at a glance']]],
+  ['Overview', [['', 'Home', LayoutDashboard, 'What RxPOS is']]],
   ['Product', [
-    ['features', 'Features', Sparkles, 'Till, stock and expiry, controlled drugs, reports'],
+    ['features', 'Features', ListChecks, 'Till, stock and expiry, controlled drugs, reports'],
     ['how-it-works', 'How it works', ListChecks, 'Selling on RxPOS the same day'],
     ['downloads', 'Devices and downloads', MonitorSmartphone, 'Windows, Android, or the browser'],
   ]],
@@ -61,7 +61,7 @@ export const FEATURES: any[] = [
   [ClipboardCheck, 'Stock that matches the shelf', 'Full or blind stock counts, by shelf or by scan, several people at once. Losses need a reason and, above your limit, a manager\'s approval.'],
   [ShoppingBag, 'Reorder from real demand', 'Suggestions from what really sold, plus what customers asked for while it was out of stock. Purchase orders go to the cheapest supplier, by print or WhatsApp.'],
   [Building2, 'Every branch in one place', 'Stock per branch, transfers that are received and checked, and an owner\'s view of all branches with a summary email every evening.'],
-  [Sparkles, 'Suggestions, never surprises', 'RxPOS can suggest medicine names, invoice matches and reorder levels, but a person approves every change before it is saved.'],
+  [ClipboardCheck, 'You approve every change', 'RxPOS can suggest medicine names, invoice matches and reorder levels, but a person approves every change before it is saved.'],
 ];
 
 const STEPS = [
@@ -215,7 +215,7 @@ function Home() {
       <section className="wl-hello wl-dark" id="wl-hero" aria-labelledby="wl-h-title">
         <div className="wl-hello-text">
           <p className="wl-kicker">Pharmacy point of sale · Made in Uganda</p>
-          <h1 id="wl-h-title">Your whole pharmacy, <em>live on one screen.</em></h1>
+          <h1 id="wl-h-title">The till and stock book for your pharmacy.</h1>
           <p className="wl-lead">Batches and expiry, the controlled drugs register, MTN MoMo and Airtel Money, and every branch in one view. It keeps selling when the internet drops.</p>
           <div className="wl-cta">{demoBtn()}<a className="btn ghost" href="#/learn/videos"><PlayCircle size={17} aria-hidden="true" />Watch the videos</a></div>
           <ul className="wl-ticks"><li><Check size={15} aria-hidden="true" />Works offline</li><li><Check size={15} aria-hidden="true" />9,700 Ugandan medicines ready</li><li><Check size={15} aria-hidden="true" />Selling the same day</li></ul>
@@ -223,7 +223,7 @@ function Home() {
         <div className="wl-hello-shot" aria-hidden="true"><img src={dashShot} alt="" width="1440" height="900" /></div>
       </section>
 
-      <ul className="wl-proof" aria-label="At a glance">
+      <ul className="wl-proof" aria-label="Key facts">
         <li><strong>9,700</strong> Ugandan medicines ready to load</li>
         <li><strong>Seconds</strong> to update every branch after a sale</li>
         <li><strong>Offline</strong> the counter keeps selling without internet</li>

@@ -253,4 +253,4 @@
 .busy-scroll { position: relative; }
 
 /* 2026-12 audit: on phones the figures need the room; moving cards is under Customise */
-@media (max-width: 700px) { .stats.kpis .stat .stat-ring { display: none !important; } .stats.kpis .stat:has(.stat-ring) .stat-sub { padding-right: 0 !important; } .dash-cell:not(.editing) > .dash-grip { display: none; } }
+@media (max-width: 700px) { .dash-cell:not(.editing) > .dash-grip { display: none; } }

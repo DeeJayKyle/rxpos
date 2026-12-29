@@ -42,10 +42,10 @@ export function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
   // Keep the pages in the pharmacy's cloud (whoever reviews the draft compares with them), then read them
   const readOne = async (inv: any, k: any) => {
     const label = invoices.length > 1 ? `Invoice ${k + 1} of ${invoices.length}: ` : '';
-    setBusy(label + 'reading with two AI readings…');
+    setBusy(label + 'reading and comparing…');
     // the pages are kept in the cloud while they are read (side by side, not one after the other)
     const saving = Promise.all(inv.pages.map(async (pg: any, n: any) => (await uploadAttachment(cfg, pageBlob(pg), `invoice-${today()}-${n + 1}.jpg`)).path));
-    const [pagePaths, r] = await Promise.all([saving, readInvoice(cfg, inv.pages, (n, of) => setBusy(`${label}reading${of > 1 ? ` page ${n} of ${of}` : ''} with two AI readings…`), inv.texts)]);
+    const [pagePaths, r] = await Promise.all([saving, readInvoice(cfg, inv.pages, (n, of) => setBusy(`${label}reading${of > 1 ? ` page ${n} of ${of}` : ''} and comparing…`), inv.texts)]);
     if (!r.items.length) throw new Error('No medicine lines could be read. Try a sharper, straighter photo in good light.');
     return { r, pagePaths, pages: inv.pages };
   };
@@ -76,7 +76,7 @@ export function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
   };
   return (
     <Modal title="Scan supplier invoices" onClose={busy ? () => {} : onClose} wide>
-      <p className="muted small">Photograph each invoice or delivery note (typed or handwritten), or choose images or PDFs. Two AI models read every page and are cross-checked: each invoice is saved as a <strong>delivery draft waiting for review</strong>, with the lines to check marked. Nothing goes into stock until someone checks it and presses <strong>Receive stock</strong>.</p>
+      <p className="muted small">Photograph each invoice or delivery note (typed or handwritten), or choose images or PDFs. Every page is read twice and compared: each invoice is saved as a <strong>delivery draft waiting for review</strong>, with the lines to check marked. Nothing goes into stock until someone checks it and presses <strong>Receive stock</strong>.</p>
       <div className="row gap wrap">
         <label className="btn ghost"><Camera size={16} />{invoices[cur] ? 'Add a page (photo)' : 'Take photo'}<input hidden type="file" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
         <label className="btn ghost"><FileUp size={16} />Choose images or PDFs<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>

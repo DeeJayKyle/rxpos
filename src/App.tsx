@@ -479,7 +479,7 @@ function Shell() {
     const go = async () => {
       if (!navigator.onLine) return;
       const n = await import('./ai/scans.ts').then((m) => m.readWaiting(syncCfg)).catch(() => 0); // not now: the next time
-      if (n) toast(`${n} scan${n === 1 ? ' has' : 's have'} been read and wait${n === 1 ? 's' : ''} for you to check: Add Stock → Scan with AI, or Scan Rx at the till.`, 'info');
+      if (n) toast(`${n} scan${n === 1 ? ' has' : 's have'} been read and wait${n === 1 ? 's' : ''} for you to check: Add Stock → Scan one invoice, or Scan Rx at the till.`, 'info');
     };
     const first = setTimeout(go, 20000), t = setInterval(go, 600000);
     window.addEventListener('online', go);
@@ -603,7 +603,7 @@ function Shell() {
     pageMenu.open(e, [
       ...own, ...(own.length ? ['-'] : []),
       here !== '/' && { label: 'Back', Icon: ArrowLeft, run: () => navigate(-1) },
-      { label: 'Search or ask AI', Icon: Search, keyId: 'palette', run: () => setPalette(true) },
+      { label: 'Search', Icon: Search, keyId: 'palette', run: () => setPalette(true) },
       { label: 'Sync now', Icon: RefreshCw, run: () => syncNow() },
       here !== '/' && pages.some((x) => x.to === here) && { label: nav.pins.includes(here) ? 'Unpin this page' : 'Pin this page', Icon: Pin, run: () => togglePin(here) },
       { label: 'Print this page', Icon: Printer, run: () => window.print() },
@@ -852,7 +852,7 @@ function Shell() {
           {here === '/' ? <button className="icon-btn menu-btn" aria-label="Menu" onClick={() => setDrawer(true)}><Menu size={20} /></button> : <BackButton />}
           {/* RxPos Pro on phones: the page's name with the pharmacy under it (styles/pro.css) */}
           <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}{branch?.name ? ' · ' + branch.name : ''}</small></span>
-          <button className="search-trigger" title="Search or ask AI (Ctrl K)" onClick={() => setPalette(true)}><Search size={16} /><span>Search or ask AI…</span><kbd>Ctrl K</kbd></button>
+          <button className="search-trigger" title="Search (Ctrl K)" onClick={() => setPalette(true)}><Search size={16} /><span>Search medicines, clients, pages…</span><kbd>Ctrl K</kbd></button>
           {(() => {
             const g = groups.find((x) => x.items.some(([t]) => t === here));
             const pg = pages.find((x) => x.to === here);
