@@ -2,6 +2,8 @@
 // console; it reaches the pharmacy in its licence record. It only ever reminds: a plan that is due or overdue never
 // locks anyone out, never stops a sale and never hides data. Pure, so the cloud and the app share it and the tests run it.
 
+import { formatDate } from './dateformat.ts';
+
 export const PLAN_PERIODS = [['year', 'a year'], ['quarter', 'a quarter'], ['month', 'a month']];
 /** Days before and after the paid-until date when a reminder goes out (after it: every 7 days, for 90 days) */
 export const REMIND_BEFORE = [30, 14, 7, 3, 1, 0];
@@ -68,11 +70,11 @@ export function planLine(plan: any, today: any) {
   const { state, daysLeft } = planState(plan, today);
   if (state === 'none') return '';
   if (plan.name === 'Free trial') return daysLeft >= 0
-    ? `Your RxPOS free trial ends ${when(daysLeft)}, on ${plan.paidUntil}.`
-    : `Your RxPOS free trial ended ${when(daysLeft)}, on ${plan.paidUntil}. Everything keeps working; please choose a plan to keep updates and support.`;
+    ? `Your RxPOS free trial ends ${when(daysLeft)}, on ${formatDate(plan.paidUntil)}.`
+    : `Your RxPOS free trial ended ${when(daysLeft)}, on ${formatDate(plan.paidUntil)}. Everything keeps working; please choose a plan to keep updates and support.`;
   const what = plan.name ? `Your RxPOS plan (${plan.name})` : 'Your RxPOS plan';
-  if (daysLeft >= 0) return `${what} is paid until ${plan.paidUntil}: renewal is due ${when(daysLeft)}${plan.price ? ` (${money(plan)})` : ''}.`;
-  return `${what} was due for renewal ${when(daysLeft)}, on ${plan.paidUntil}${plan.price ? ` (${money(plan)})` : ''}. Everything keeps working; please renew to keep updates and support.`;
+  if (daysLeft >= 0) return `${what} is paid until ${formatDate(plan.paidUntil)}: renewal is due ${when(daysLeft)}${plan.price ? ` (${money(plan)})` : ''}.`;
+  return `${what} was due for renewal ${when(daysLeft)}, on ${formatDate(plan.paidUntil)}${plan.price ? ` (${money(plan)})` : ''}. Everything keeps working; please renew to keep updates and support.`;
 }
 
 /** The reminder message (email and SMS) */

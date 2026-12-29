@@ -125,7 +125,7 @@ export default function Reports() {
   // what the figures cover, said in words on the page and on the PDF (the report itself is unchanged)
   const multi = db.branches.length > 1;
   const branchWords = !multi ? '' : branch === 'all' ? 'All branches' : db.branches.find((b: any) => b.id === branch)?.name || 'Main branch';
-  const scopeWords = [branchWords, ['stock', 'balance'].includes(tab) ? `As at ${showDate(new Date())} (this device's branch stock)` : `${from} to ${to}`].filter(Boolean).join(' · ');
+  const scopeWords = [branchWords, ['stock', 'balance'].includes(tab) ? `As at ${showDate(new Date())} (this device's branch stock)` : `${showDate(from)} to ${showDate(to)}`].filter(Boolean).join(' · ');
   // expenses are kept for the whole pharmacy (no branch): a branch's report counts them under the main branch only
   const expenseNote = multi && branch !== 'all' && ['expenses', 'income'].includes(tab)
     ? (branch === MAIN_BRANCH ? 'Expenses are recorded for the whole pharmacy, not per branch; all of them are counted under the main branch.' : 'Expenses are recorded for the whole pharmacy, not per branch, so none are counted for this branch. Choose All branches or the main branch to see them.')
@@ -287,7 +287,7 @@ export default function Reports() {
       {tab === 'profit' && <ProfitReport sales={sales} />}
       {tab === 'income' && (
         <div className="card statement">
-          <h3>Income statement · {from} to {to}</h3>
+          <h3>Income statement · {showDate(from)} to {showDate(to)}</h3>
           <table><tbody>
             <tr><td>Sales (excluding tax)</td><td className="num">{fmt(revenue)}</td></tr>
             <tr><td>Less: cost of goods sold</td><td className="num">({fmt(cogs)})</td></tr>
@@ -353,7 +353,7 @@ function CashFlow({ from, to }: any) {
   const money = (v: any) => (v < 0 ? `(${fmt(-v)})` : fmt(v));
   return (
     <div className="card statement">
-      <h3>Cash flow statement · {from} to {to}</h3>
+      <h3>Cash flow statement · {showDate(from)} to {showDate(to)}</h3>
       <table><tbody>
         <tr><td>Cash and bank at the start</td><td className="num">{money(cf.opening)}</td></tr>
         <tr><td><strong>Running the pharmacy</strong></td><td /></tr>
@@ -574,9 +574,9 @@ function StaffReport({ sales, fmt, from, to }: any) {
   const flagged = rows.filter((r) => r.flags.length).length;
   return (
     <>
-      <p className="muted small">Each person's sales from {from} to {to}. A figure well above the pharmacy's own rate is marked for a look; a manager may have asked for it. Refunded sales count where they were sold.</p>
+      <p className="muted small">Each person's sales from {showDate(from)} to {showDate(to)}. A figure well above the pharmacy's own rate is marked for a look; a manager may have asked for it. Refunded sales count where they were sold.</p>
       {flagged > 0 && <div className="notice warn-notice" role="status">{flagged} {flagged === 1 ? 'person has' : 'people have'} a figure worth a look.</div>}
-      <DataTable id="report-staff" rows={rows} rowKey={(r: any) => r.name} sort={['total', -1]} empty="No sales in these dates." pdf={{ title: 'Sales by staff', subtitle: `${from} → ${to}` }} columns={[
+      <DataTable id="report-staff" rows={rows} rowKey={(r: any) => r.name} sort={['total', -1]} empty="No sales in these dates." pdf={{ title: 'Sales by staff', subtitle: `${showDate(from)} → ${showDate(to)}` }} columns={[
         { id: 'name', label: 'Staff', className: 'row-title', render: (r: any) => <strong>{r.name}</strong> },
         { id: 'n', label: 'Sales', num: true, sortBy: (r: any) => r.n, render: (r: any) => r.n },
         { id: 'total', label: 'Sold', num: true, sortBy: (r: any) => r.total, render: (r: any) => fmt(r.total) },

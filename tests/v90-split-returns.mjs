@@ -60,6 +60,7 @@ check('paying out: the drawer should hold 4,700', /Expected in the drawer\s*UGX 
 await go('#/pos');
 await setInput('.search-row input', 'Split Tabs'); await wait(300);
 for (let i = 0; i < 3; i++) { await p.evaluate(() => document.querySelector('.product')?.click()); await wait(200); }
+check('the plain till keeps Split pay under More', await click('.pay-row .till-more', /^More$/)); await wait(300);
 check('the till offers Split pay', await click('.pay-row button', /^Split pay$/)); await wait(300);
 check('…with two parts to fill', await p.evaluate(() => document.querySelectorAll('[data-testid=split-parts] .split-part').length === 2));
 await setInput('input[aria-label="Part 1 amount"]', '2000'); await wait(100);

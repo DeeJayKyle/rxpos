@@ -2,6 +2,7 @@
 // docs/SYNC-HISTORY-WINDOW.md). The records are fetched for the page only and never stored; a record this device
 // already holds wins (it may be newer). Without a window, or for dates inside it, nothing is fetched and the page
 // uses the device's own records exactly as before.
+import { showDate } from './showdate.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { LIVE_CLOUD, OWN_SITES } from './cloud.ts';
 import { freshCfg } from './session.ts';
@@ -75,8 +76,8 @@ export function useOlderHistory(db: any, syncCfg: any, from: any, tables: any[],
 
 /** The note a page shows about its older part */
 export function olderNote(h: any) {
-  if (h.state === 'loading') return `Fetching records before ${h.W} from the cloud…`;
-  if (h.state === 'offline') return `Records before ${h.W} are kept in the cloud: connect to the internet to include them`;
-  if (h.state === 'cloud') return `Includes records before ${h.W} from the cloud`;
+  if (h.state === 'loading') return `Fetching records before ${showDate(h.W)} from the cloud…`;
+  if (h.state === 'offline') return `Records before ${showDate(h.W)} are kept in the cloud: connect to the internet to include them`;
+  if (h.state === 'cloud') return `Includes records before ${showDate(h.W)} from the cloud`;
   return '';
 }

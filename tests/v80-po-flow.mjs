@@ -108,7 +108,7 @@ check('marking sent is in the audit log', await until(p, () => /Purchase order m
 
 // Reports say what they cover; expenses (no branch) are explained, not silently redefined
 await go('#/reports');
-check('reports: a scope line with branch, dates and what Sales counts', await until(p, () => /All branches · \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d · Sales include tax/.test(document.querySelector('[data-testid=report-scope]')?.innerText || ''), 8000));
+check('reports: a scope line with branch, dates and what Sales counts', await until(p, () => /All branches · \d\d\/\d\d\/\d{4} to \d\d\/\d\d\/\d{4} · Sales include tax/.test(document.querySelector('[data-testid=report-scope]')?.innerText || ''), 8000));
 await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].find((x) => x.textContent === 'Money').click()); await wait(300);
 await click(/^Expenses Report$/); await wait(400);
 await p.select('select[aria-label=Branch]', 'br2'); await wait(500);
@@ -120,7 +120,7 @@ await p.select('select[aria-label=Branch]', 'all'); await wait(300);
 await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].find((x) => x.textContent === 'Sales').click()); await wait(300);
 await p.evaluate(() => document.querySelector('.date-range [data-range="today"]').click()); await wait(600);
 const todayIso = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
-check("quick report: Today's sales shows the Sales Report for today only", await p.evaluate((t) => new RegExp(`Sales Report · All branches · ${t} to ${t}`).test(document.querySelector('[data-testid=report-scope]').innerText), todayIso));
+check("quick report: Today's sales shows the Sales Report for today only", await p.evaluate((t) => new RegExp(`Sales Report · All branches · ${t.split('-').reverse().join('/')} to ${t.split('-').reverse().join('/')}`).test(document.querySelector('[data-testid=report-scope]').innerText), todayIso));
 await p.screenshot({ path: path.join(out, 'reports-quick.png') });
 await go('#/');
 // the card's line under the figure was taken off (the owner's choice, 2026-11-20): its ring says it

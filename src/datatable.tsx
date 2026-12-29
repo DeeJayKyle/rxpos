@@ -6,6 +6,7 @@
 //   · the first 100 rows, then more as the list scrolls, always with "Showing 100 of 2,340": no silent limits
 //   · CSV of the rows and columns as they are shown
 // <DataTable id="reorder" columns={[{ id, label, render(row), sortBy(row), csv(row), num, fixed, className }]} rows={…} />
+import { showDateTime, showDate } from './showdate.ts';
 import { useMemo } from 'react';
 import { Download } from 'lucide-react';
 import { useColumns, ColTh, useLoadMore } from './tablekit.tsx';
@@ -23,6 +24,10 @@ const textOf = (v: any) => (v == null || typeof v === 'boolean' ? '' : typeof v 
  * pdf: { title, subtitle } adds a PDF of every row · column noExport: left out of the CSV and PDF ·
  * tools: false hides the Columns / CSV buttons, or a node shown beside them · step: rows per "more" · className
  */
+/** A stored day or time (2026-12-29, 2026-12-29T09:15…) as the pharmacy writes dates; anything else as it is. Used on screen and
+ *  in the PDF; a CSV keeps the stored form, which spreadsheets sort and read the same everywhere. */
+const asShown = (v: any) => (typeof v !== 'string' ? v : /^\d{4}-\d\d-\d\d$/.test(v) ? showDate(v) : /^\d{4}-\d\d-\d\dT\d\d:/.test(v) ? showDateTime(v) : v);
+
 export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, sort: initial = null, empty = 'Nothing here yet.', rowProps, foot, csv = id, tools, step = 100, className = '', wrapClass = 'card table-wrap', resetKey = '', caption }: any) {
   const { db } = useStore();
   const cur = db.settings?.currency || '';
@@ -38,9 +43,9 @@ export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, s
   const out = shown.filter((c) => !c.noExport);
   const exportCsv = () => downloadFile(`${csv}.csv`, toCSV(sorted.rows.map((r: any) => Object.fromEntries(out.map((c) => [c.label, plain(c, r)])))), 'text/csv');
   // the PDF has every row (not only those drawn yet), in the order and columns shown
-  const pdfData = () => [{ head: out.map((c) => c.label), body: sorted.rows.map((r: any) => out.map((c) => String(plain(c, r) ?? ''))), numeric: out.map((c, i) => (c.num ? i : -1)).filter((i) => i >= 0) }];
+  const pdfData = () => [{ head: out.map((c) => c.label), body: sorted.rows.map((r: any) => out.map((c) => String(asShown(plain(c, r)) ?? ''))), numeric: out.map((c, i) => (c.num ? i : -1)).filter((i) => i >= 0) }];
   const cell = (c: any, r: any, i: any) => {
-    const v = c.render ? c.render(r, i) : r[c.key];
+    const v = c.render ? c.render(r, i) : asShown(r[c.key]);
     return <td key={c.id} data-label={c.label} className={[c.num ? 'num' : '', c.className || '', c.tdClass?.(r) || ''].filter(Boolean).join(' ') || undefined}>{c.num ? moneyCell(v, cur) : v}</td>;
   };
   return (

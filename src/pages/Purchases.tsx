@@ -540,7 +540,7 @@ export function AddStock() {
       </div></div>
       {cam && <CameraScanner title="Scan medicines into the delivery" onClose={() => setCam(false)} onCode={(code: any) => {
         const g = parseGs1(code);
-        if (g) { const gp = receivePack(g); if (!gp) setCam(false); return gp ? `${gp.name} added (batch ${g.batch || '—'}, expiry ${g.expiry || '—'})` : 'New product number: type the medicine name'; }
+        if (g) { const gp = receivePack(g); if (!gp) setCam(false); return gp ? `${gp.name} added (batch ${g.batch || '—'}, expiry ${showDate(g.expiry) || '—'})` : 'New product number: type the medicine name'; }
         const p = products.find((x: any) => x.barcode && x.barcode === code);
         if (p) { pick(p); return `${p.name} added`; }
         addNew('', code); setCam(false);
@@ -752,7 +752,7 @@ export function AddStock() {
                       <output className="unit-cost num" aria-label="Unit cost" title="Line total ÷ quantity">{unitCost(l) > 0 ? fmt(unitCost(l)) : '—'}</output>
                       {Number(l.recvSize) > 1 && <small className="price-hint muted">per {String(l.recvPack || 'pack').toLowerCase()}</small>}
                       {p && costUp(cost, Number(p.cost) || 0) > 0 && <small className="cost-up text-warn" title={`Last time ${fmt(p.cost)} a unit`}>↑ {costUp(cost, Number(p.cost) || 0)}% since last time</small>}
-                      {(() => { const best = (prices.get(l.productId) || []).find((o: any) => o.supplierId !== form.supplierId); return best && cost > 0 && best.cost < cost ? <small className="price-hint text-warn" title={`Last bought from ${best.supplierName} on ${best.date}`}>{best.supplierName}: {fmt(best.cost)}</small> : null; })()}
+                      {(() => { const best = (prices.get(l.productId) || []).find((o: any) => o.supplierId !== form.supplierId); return best && cost > 0 && best.cost < cost ? <small className="price-hint text-warn" title={`Last bought from ${best.supplierName} on ${showDate(best.date)}`}>{best.supplierName}: {fmt(best.cost)}</small> : null; })()}
                     </td>
                     ),
                     total: (

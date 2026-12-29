@@ -47,6 +47,12 @@ await p.evaluate(() => { location.hash = '#/pos'; }); await wait(1800);
 
 const cols = await p.evaluate(() => { const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const a = r('.pos-side'), m = r('.pos-products'), c = r('.pos-cart'); return a && m && c ? { two: getComputedStyle(document.querySelector('.pos')).gridTemplateColumns.split(' ').length === 2, sideAbove: a.bottom <= m.top + 1 && Math.abs(a.left - m.left) < 2, cartRight: c.left > m.right } : null; });
 check('two sides at 1440px: client & quick actions over the medicines | the sale', cols && cols.two && cols.sideAbove && cols.cartRight, JSON.stringify(cols));
+// 1.54: the till starts plain; More brings the rest, and is remembered on the device
+const payRow = () => p.evaluate(() => [...document.querySelectorAll('.pay-row button')].map((x) => x.textContent.replace(/\s+/g, ' ').trim()).join('|'));
+const plain = await payRow();
+check('the plain till: More, Hold and Charge only', /^More\|Hold\|Charge/.test(plain) && !/Proforma|Split/.test(plain), plain);
+await p.evaluate(() => document.querySelector('.till-more').click()); await wait(300);
+check('More is remembered on this device', await p.evaluate(() => JSON.parse(localStorage.getItem('rxpos-device') || '{}').tillMore === true && document.querySelector('.till-more').getAttribute('aria-expanded') === 'true'));
 check('nothing already on the till is gone: search, filters, medicines, client box, payment methods, Proforma, Hold, Charge', await p.evaluate(() => !!document.querySelector('.pos-products input') && !!document.querySelector('.chips-row') && document.querySelectorAll('.product').length === 10 && !!document.querySelector('.pos-cart select[aria-label="Client"]') && !!document.querySelector('.pay-methods') && [...document.querySelectorAll('.pos-cart button')].some((x) => /Proforma/.test(x.textContent)) && [...document.querySelectorAll('.pos-cart button')].some((x) => /^Hold/.test(x.textContent.trim())) && [...document.querySelectorAll('.pos-cart button')].some((x) => /^Charge/.test(x.textContent.trim()))));
 check('the medicine search still has the cursor (barcode scanners type there)', await p.evaluate(() => document.activeElement === document.querySelector('.pos-products input')));
 check('walk-in shows the neutral "standard" badge', await p.evaluate(() => document.querySelector('.cust-badge')?.className.includes('cust-std')));

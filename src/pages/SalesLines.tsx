@@ -10,7 +10,7 @@ import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.tsx'
 import { formatQty } from '../money.ts';
 import { Stat, PdfButton, PayChip, ExportMenu } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
-import { dateLocale } from '../showdate.ts';
+import { showDate, dateLocale } from '../showdate.ts';
 
 const ALL = '';
 
@@ -53,7 +53,7 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
   const receipts = new Set<any>(rows.map((l) => l.saleId)).size;
   const pct = (x: any, of: any) => (of ? Math.round((x / of) * 100) + '%' : '—');
   const when = (d: any) => new Date(d).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-  const title = `Sales lines from ${from} to ${to}`;
+  const title = `Sales lines from ${showDate(from)} to ${showDate(to)}`;
   const filtersText = [f.cashier && `dispenser ${f.cashier}`, f.type && f.type, f.payment && `paid by ${f.payment}`, f.customer && `customer ${f.customer}`, med && `medicine "${f.medicine}"`].filter(Boolean).join(' · ');
   const csv = () => downloadFile(`sales-lines-${from}-${to}.csv`, toCSV(s.rows.map((l) => ({ date: when(l.date), customer: l.customer, dispenser: l.cashier, receipt: l.number, trade_name: l.name, generic_name: l.generic, qty: l.qty, payment: l.payment, amount: Math.round(l.amount), ...(money ? { profit: Math.round(l.profit), margin: pct(l.profit, l.amount) } : {}) }))), 'text/csv');
 

@@ -60,6 +60,11 @@ for (const theme of ['light', 'dark']) {
     await p.evaluate((x) => { location.hash = '#/' + x; }, page); await wait(1500);
     v = serious(await audit(p));
     check(`[${theme}] ${page}`, v.length === 0, show(v));
+    // 1.54: dates are written the way the pharmacy chose (29/12/2026), never as the computer stores them (2026-12-29)
+    if (theme === 'light') {
+      const raw = await p.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.offsetParent && [...e.childNodes].some((n) => n.nodeType === 3 && /\b20\d\d-\d\d-\d\d\b/.test(n.data))).map((e) => e.textContent.trim().slice(0, 60)).slice(0, 4));
+      check(`${page}: no date in the computer's form`, raw.length === 0, raw.join(' | '));
+    }
   }
   await ctx.close();
 }

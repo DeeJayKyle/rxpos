@@ -35,8 +35,8 @@ await ok('reminders: 30, 14, 7, 3, 1 days before, on the day, then weekly for 90
 });
 await ok('the notice and the reminder say the date and the price, and that nothing stops', () => {
   const p = cleanPlan({ name: 'Pharmacy', price: 550000, paidUntil: '2026-12-31' });
-  assert.equal(planLine(p, '2026-12-24'), 'Your RxPOS plan (Pharmacy) is paid until 2026-12-31: renewal is due in 7 days (UGX 550,000).');
-  assert.match(planLine(p, '2027-01-02'), /was due for renewal 2 days ago, on 2026-12-31 .*Everything keeps working/);
+  assert.equal(planLine(p, '2026-12-24'), 'Your RxPOS plan (Pharmacy) is paid until 31/12/2026: renewal is due in 7 days (UGX 550,000).');
+  assert.match(planLine(p, '2027-01-02'), /was due for renewal 2 days ago, on 31\/12\/2026 .*Everything keeps working/);
   const r = reminderText('Kololo Test Pharmacy', p, '2026-12-30', { phone: '+256 700 000 000', email: 'help@example.com' });
   assert.match(r, /^Kololo Test Pharmacy: Your RxPOS plan/); assert.match(r, /call or WhatsApp \+256 700 000 000, or email help@example.com/); assert.match(r, /Nothing stops working/);
 });

@@ -65,7 +65,7 @@ export function Receipt({ sale }: any) {
         <tbody>
           {sale.items.map((i: any) => (
             <tr key={i.id}>
-              <td>{i.name}<br /><small>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${i.qty} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0].batch ? ` · B/N ${i.alloc[0].batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${i.alloc[0].expiry}` : ''}</small>{i.kit && <><br /><small className="receipt-kit">KIT · {kitContents(i)}</small></>}{i.directions && <><br /><small className="receipt-dir">{[i.directions.dose, i.directions.freq, i.directions.days && `for ${i.directions.days} days`].filter(Boolean).join(' ')}{i.directions.notes?.length ? ` · ${i.directions.notes.join(', ')}` : ''}</small></>}</td>
+              <td>{i.name}<br /><small>{i.pack ? `${i.pack.count} × ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${i.qty} × ${fmt(i.price)}`}{i.alloc?.length === 1 && i.alloc[0].batch ? ` · B/N ${i.alloc[0].batch}` : ''}{i.alloc?.[0]?.expiry ? ` · Exp ${showDate(i.alloc[0].expiry)}` : ''}</small>{i.kit && <><br /><small className="receipt-kit">KIT · {kitContents(i)}</small></>}{i.directions && <><br /><small className="receipt-dir">{[i.directions.dose, i.directions.freq, i.directions.days && `for ${i.directions.days} days`].filter(Boolean).join(' ')}{i.directions.notes?.length ? ` · ${i.directions.notes.join(', ')}` : ''}</small></>}</td>
               <td className="num">{fmt(i.qty * i.price)}{lineMark(sale, i) && <small className="vat-mark"> {lineMark(sale, i)}</small>}</td>
             </tr>
           ))}
@@ -370,7 +370,7 @@ export default function Sales() {
           {tab === 'sales' && <button data-act="plain" type="button" className={'btn ghost filters-btn' + (activeFilters ? ' on' : '')} aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)}><SlidersHorizontal size={16} />Filters{activeFilters > 0 && <span className="badge-count">{activeFilters}</span>}</button>}
           {allSales && <ExportMenu>
           <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
-          <PdfButton title="Sales history" subtitle={[from || to ? `${from || 'start'} to ${to || 'today'}` : 'All dates', q && `search "${q}"`, onlyEdited && 'edited sales only', `${saleCount} sales · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}`].filter(Boolean).join(' · ')}
+          <PdfButton title="Sales history" subtitle={[from || to ? `${showDate(from) || 'start'} to ${showDate(to) || 'today'}` : 'All dates', q && `search "${q}"`, onlyEdited && 'edited sales only', `${saleCount} sales · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}`].filter(Boolean).join(' · ')}
             data={() => [{ head: ['Receipt', 'Date', 'Customer', 'Cashier', 'Payment', 'Status', 'Total'], numeric: [6],
               body: rows.map((s: any) => [s.number, new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), s.customerName, s.cashier, payLabel(s), (s.returnOf ? `return of ${s.returnOfNumber}` : s.status) + (s.edits?.length ? ' (edited)' : ''), fmt(s.total)]),
               foot: ['', '', '', '', '', 'Total (excl. refunds)', fmt(valid.reduce((a: any, s: any) => a + s.total, 0))] }]} />

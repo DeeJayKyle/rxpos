@@ -10,7 +10,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
 import Tour, { knewPage } from '../components/Tour.tsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.tsx';
-import { ScanText, Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil, Clock } from 'lucide-react';
+import { ScanText, Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil, Clock , ChevronDown } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.tsx';
 import { missedNote } from '../missed.ts';
 import { loyaltyOf, pointsFor, maxRedeem, applyRewards, checkVoucher, voucherState } from '../loyalty.ts';
@@ -753,7 +753,10 @@ export default function POS({ mode = 'retail' }) {
   // size, Comfortable or Compact (This device's density setting, data-density on <html>) ----
   const useAdvancedLayout = false;
   const [compact, setCompact] = useState(() => !!deviceSettings().compactTables);
-  useEffect(() => onDevice((d: any) => setCompact(!!d.compactTables)), []);
+  // 1.54: the till starts with what every sale needs; More shows the rest (Proforma, Split pay, each line's label and
+  // drug information) and stays open on this device until Fewer is pressed. The keys (F10…) work either way.
+  const [more, setMore] = useState(() => !!deviceSettings().tillMore);
+  useEffect(() => onDevice((d: any) => { setCompact(!!d.compactTables); setMore(!!d.tillMore); }), []);
   const resizable = !narrow && !useAdvancedLayout; // the panels are sized by dragging in Classic and Standard
   const [omni, setOmni] = useState(false);
   // a line that was just added or changed pulses briefly
@@ -1262,6 +1265,10 @@ export default function POS({ mode = 'retail' }) {
               <button className="icon-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setHelp(true)}><Keyboard size={19} /></button>
               </div>
             </div>
+            <PageTip id="pos" title="Selling quickly">
+              {touch ? 'Tap a medicine to add it. The sale waits at the bottom with the total and Charge; tap it to see the lines, swipe a line left to remove it. The camera button scans barcodes.'
+                : 'Type or scan to add, ↑↓←→ and Enter to pick. Alt+H holds a sale while you serve the next customer, F9 charges. Press ? for every shortcut.'}
+            </PageTip>
           </div>
         </div>
         {/* the first visit: a 5-step tour (people who already saw the till's tip know it) */}
@@ -1272,10 +1279,6 @@ export default function POS({ mode = 'retail' }) {
           { sel: '.pay-row .btn.primary', title: 'Charge', text: 'Charge (F9) records the sale and takes it from stock. The receipt comes next.' },
           { sel: '.sale-tab.add', title: 'Hold', text: 'Serving someone else? Hold this sale and pick it up again from its tab.' },
         ]} />
-        <PageTip id="pos" title="Selling quickly">
-          {touch ? 'Tap a medicine to add it. The sale waits at the bottom with the total and Charge; tap it to see the lines, swipe a line left to remove it. The camera button scans barcodes.'
-            : 'Type or scan to add, ↑↓←→ and Enter to pick. Alt+H holds a sale while you serve the next customer, F9 charges. Press ? for every shortcut.'}
-        </PageTip>
         {unrec.length > 0 && !training && (
           <div className="error momo-unrec row between gap" role="alert">
             <span><Smartphone size={16} aria-hidden="true" /> {unrec.length === 1 ? `A Mobile Money payment of ${fmt(unrec[0].amount)} was received but no sale was recorded.` : `${unrec.length} Mobile Money payments were received but no sale was recorded.`}</span>
@@ -1367,7 +1370,7 @@ export default function POS({ mode = 'retail' }) {
       )}
 
       {narrow && sheet && <div className="sheet-bg" onClick={() => setSheet(false)} aria-hidden="true" />}
-      <section className={'pos-cart card' + (narrow ? ' sheet' + (sheet ? ' open' : '') : '')} ref={cartRef}>
+      <section className={'pos-cart card' + (more ? '' : ' till-plain') + (narrow ? ' sheet' + (sheet ? ' open' : '') : '')} ref={cartRef}>
         {resizable && <div className="split-handle" role="separator" aria-orientation="vertical" aria-label="Drag to widen or narrow the sale (double-click: standard size)" title="Drag to widen or narrow the sale · double-click: standard size" onPointerDown={dragTo('w')} onDoubleClick={() => resetSize('w')} />}
         {narrow && (
           <div className="sheet-handle" role="button" tabIndex={0} aria-expanded={sheet} aria-label={sheet ? 'Hide the sale' : 'Show the sale'} onClick={() => setSheet((x) => !x)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSheet((x) => !x)}>
@@ -1475,9 +1478,9 @@ export default function POS({ mode = 'retail' }) {
                       : <div className="kit-ack info"><AlertTriangle size={12} aria-hidden="true" /> {l.kit.warning}</div>)}
                   </div>
                 )}
-                {!l.kit && <div className="line-tools">
+                {!l.kit && (more || l.directions) && <div className="line-tools">
                   <button className={'link-btn small' + (l.directions ? ' text-ok' : '')} title={l.directions ? 'Directions ✓' : 'Directions / label'} onClick={() => setLabelFor(l)}><Tag size={12} />{l.directions ? 'Directions ✓' : 'Directions / label'}</button>
-                  {features.drugInfo !== false && <button className="link-btn small" title="Drug info" onClick={() => setInfoFor(products.find((p: any) => p.id === l.id) || l)}><BookMarked size={12} />Drug info</button>}
+                  {more && features.drugInfo !== false && <button className="link-btn small" title="Drug info" onClick={() => setInfoFor(products.find((p: any) => p.id === l.id) || l)}><BookMarked size={12} />Drug info</button>}
                 </div>}
               </div>
               <div className="qty">
@@ -1559,11 +1562,12 @@ export default function POS({ mode = 'retail' }) {
         )}
         </>}
         <div className="row gap pay-row">
-          <button data-act="plain" className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
+          <button data-act="plain" type="button" className="btn ghost till-more" aria-expanded={more} title={more ? 'Show only what every sale needs' : 'Proforma, split pay, labels and drug information'} onClick={() => setDevice({ tillMore: !more })}><ChevronDown size={16} aria-hidden="true" />{more ? 'Fewer' : 'More'}</button>
+          {more && <button data-act="plain" className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>}
           <button data-act="change" className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
           {mustSend && <button data-act="money" type="button" className="btn ghost" disabled={!cart.length} title="The cashier is away: a manager approves this one payment" onClick={() => setPayAsk(true)}>Take payment here</button>}
           {deskAt.on && !training && !mustSend && !desk && <button data-act="send" type="button" className="btn ghost" disabled={!cart.length} onClick={() => checkout(true)}>Send to cashier</button>}
-          {methods.length > 1 && !mustSend && <button data-act="money" type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
+          {(more || payment === SPLIT) && methods.length > 1 && !mustSend && <button data-act="money" type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
           <button data-act="money" ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={() => checkout()} disabled={!cart.length} title="F9"><span>{mustSend ? 'Send to cashier' : <>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}</>}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
         </div>
         </div>

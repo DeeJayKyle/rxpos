@@ -86,10 +86,10 @@ const go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); aw
 await go('#/sales');
 const editsBefore = await p.evaluate(() => document.querySelectorAll('.act-edit').length);
 await go('#/shifts');
-check('the manager sees "Close the day" with today open', await p.evaluate((d) => { const c = document.querySelector('.day-close'); return !!c && [...c.querySelectorAll('tr')].some((tr) => tr.innerText.includes(d) && /Open/.test(tr.innerText)); }, TODAY));
-await p.evaluate((d) => [...document.querySelectorAll('.day-close tr')].find((tr) => tr.innerText.includes(d)).querySelector('button').click(), TODAY); await wait(500);
+check('the manager sees "Close the day" with today open', await p.evaluate((d) => { const c = document.querySelector('.day-close'); return !!c && [...c.querySelectorAll('tr')].some((tr) => tr.innerText.includes(d.split('-').reverse().join('/')) && /Open/.test(tr.innerText)); }, TODAY));
+await p.evaluate((d) => [...document.querySelectorAll('.day-close tr')].find((tr) => tr.innerText.includes(d.split('-').reverse().join('/'))).querySelector('button').click(), TODAY); await wait(500);
 await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /Close the day/.test(x.textContent))?.click());
-check('closing today: it shows as closed, with its totals', await until(p, (d) => [...document.querySelectorAll('.day-close tr')].some((tr) => tr.innerText.includes(d) && /Closed/.test(tr.innerText) && /1 sales/.test(tr.innerText)), 8000, TODAY));
+check('closing today: it shows as closed, with its totals', await until(p, (d) => [...document.querySelectorAll('.day-close tr')].some((tr) => tr.innerText.includes(d.split('-').reverse().join('/')) && /Closed/.test(tr.innerText) && /1 sales/.test(tr.innerText)), 8000, TODAY));
 await until(p, () => /^Synced/.test(document.querySelector('.pill.clock .clock-state')?.innerText || ''), 20000);
 const closeRec = (await owner(`/tenants/${tid}/records?t=dayCloses`)).rows?.map((x) => x.rec).find((c) => c.day === TODAY);
 check('…and the close reaches the cloud with the frozen totals', closeRec?.snapshot?.sales === 1 && closeRec.snapshot.total === 500 && closeRec.closedBy === 'Max Manager', JSON.stringify(closeRec));

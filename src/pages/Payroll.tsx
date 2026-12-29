@@ -3,6 +3,7 @@
 // advances, and monthly payroll runs with Uganda PAYE and NSSF. Paying a run, or giving an advance, records ordinary
 // expenses (category "Salaries"), so the cash book, the reports and the profit include them. Needs the Payroll
 // permission (the cloud sends these tables to no one else).
+import { showDate } from '../showdate.ts';
 import { useMemo, useState } from 'react';
 import { UserPlus, Calculator, CheckCircle2, Download, HandCoins } from 'lucide-react';
 import { Modal, RecordForm, Tabs } from '../ui.tsx';
@@ -199,7 +200,7 @@ export default function Payroll() {
         </Modal>
       )}
       {form?.kind === 'overtime' && (
-        <Modal title={`Overtime for ${form.e.name} on ${day}`} onClose={() => setForm(null)}>
+        <Modal title={`Overtime for ${form.e.name} on ${showDate(day)}`} onClose={() => setForm(null)}>
           <RecordForm initial={{ h: form.h }} onCancel={() => setForm(null)} onSave={(v: any) => { mark(form.e, att(form.e.id)?.status || 'present', Number(v.h) || 0); setForm(null); }} fields={[{ key: 'h', label: 'Hours', type: 'number' }]} />
         </Modal>
       )}

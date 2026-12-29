@@ -1,5 +1,15 @@
 # RxPOS release notes
 
+## RxPOS 1.54.0 · an easier till, and dates written one way
+
+- **Simpler till:** it starts with what every sale needs: the medicines, the payment method, Hold and Charge. **More**,
+  beside Charge, shows Proforma, Split pay and each line's label and drug information. The device remembers it. F10 still
+  makes a proforma.
+- **On a phone:** Charge and the quantity buttons are bigger, the medicines start higher up, and each price shows in
+  full. Beside an "Rx only" or controlled drug badge the price box used to shrink until 2500 looked like "2".
+- **Dates:** Expiry, Shifts, Reports, returns, payments, salary advances, insurers, PDFs and printed receipts follow the
+  chosen date format (29/12/2026) like the other pages. CSV downloads keep 2026-12-29, which spreadsheets sort correctly.
+
 ## RxPOS 1.53.1 · downloads that work for everyone
 
 - The Windows and Android download buttons on the sign-in page and on Devices and downloads now get the apps from our own

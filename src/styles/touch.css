@@ -22,3 +22,32 @@
 :root[data-touch] .pos-cart.sheet .sale-tabs .sale-tab.add { position: sticky; right: 0; flex: none; background: var(--surface, var(--card, #fff)); }
 /* the till's payment buttons: 14 px on touch screens (12.5 px on a PC, where all six share one row) */
 :root[data-touch] .pos-cart .pay-methods .chip { font-size: 14px; }
+
+/* ---- the till on a phone (1.54): the page's name is already in the top bar, so the medicines start higher; Charge and
+   the quantity buttons are the biggest things to tap ---- */
+.till-more[aria-expanded=true] svg { transform: rotate(180deg); }
+.pos-products .page-help .page-tip { left: auto; right: 0; }
+@media (max-width: 900px) {
+  .pos-products .pos-title, .mode-switch kbd { display: none; }
+  /* !important: the 44 px rule above is very specific, and these are meant to be bigger than it */
+  :root .shell .pos-cart.sheet .sheet-handle .btn.primary { min-height: 52px !important; padding: 0 22px; font-size: 18px; align-self: flex-start; } /* at the top, so a total on two lines (large text) never pushes it under the menu bar */
+  .pos-cart.sheet.open .pay-row .charge-dup { min-height: 60px !important; font-size: 20px; }
+  .pos-cart.sheet .cart-line .qty-step { min-width: 48px !important; min-height: 48px !important; font-size: 22px !important; }
+  .pos-cart.sheet .cart-line .qty input { min-height: 48px !important; font-size: 18px; font-weight: 650; }
+  /* a line: name and remove on top, then price, quantity and total. The safety badges sit under them: they used to fall
+     into the tick-box column and squeeze the price box until 2500 showed as "2" */
+  .pos-cart.sheet .cart-line > .grow > :is(.badge, .kit-badge, .kit-parts) { grid-column: 2 / -1; justify-self: start; margin: 0; }
+  .pos-cart.sheet .cart-line > .grow > strong { text-align: left; }
+  .pos-cart.sheet .price-input { flex: 0 1 5.8em; min-width: 4.6em; }
+  /* the plain till: no tick boxes on a phone (✕ or a swipe left removes a line; Clear all stays) */
+  .pos-cart.sheet.till-plain :is(.line-check, .cart-tools .check) { display: none; }
+  .pos-cart.sheet:not(.open) { transform: translateY(calc(100% - 82px)); }
+  .pos-cart.sheet.till-plain .cart-line { grid-template-columns: 0 1fr auto auto; column-gap: 8px; }
+}
+/* a small phone: the price and the line total share a row, the quantity has its own, so nothing is squeezed */
+@media (max-width: 380px) {
+  .pos-cart.sheet .cart-line { grid-template-areas: 'check name name x' 'check info total total' 'check qty qty qty'; }
+  .pos-cart.sheet .cart-line .qty { justify-self: start; }
+  .pos-cart.sheet .price-input { flex: none; width: 5.8em; }
+  :root .shell .pos-cart.sheet .sheet-total { font-size: 18px; }
+}

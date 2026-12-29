@@ -24,7 +24,7 @@ export function SupplierPrices({ q }: any) {
           {rows.map((r) => (
             <tr key={r.pid}>
               <td><strong>{r.name}</strong></td>
-              <td><span className="badge ok">{r.list[0].supplierName}</span> {fmt(r.list[0].cost)}<br /><small className="muted">{r.list[0].date}</small></td>
+              <td><span className="badge ok">{r.list[0].supplierName}</span> {fmt(r.list[0].cost)}<br /><small className="muted">{showDate(r.list[0].date)}</small></td>
               <td>{r.list.slice(1).map((o: any) => <div key={o.supplierId} className="small">{o.supplierName}: <strong>{fmt(o.cost)}</strong> <span className="muted">({showDate(o.date)})</span></div>)}</td>
               <td className="num"><strong className={r.pct >= 10 ? 'text-warn' : ''}>{r.pct}%</strong><br /><small className="muted">{fmt(r.gap)} per unit</small></td>
             </tr>
