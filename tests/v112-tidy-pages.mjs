@@ -78,7 +78,7 @@ await go('#/device');
 check('This device: its sections are folded, with Security, Keyboard and Updates among them', await p.evaluate(() => { const f = [...document.querySelectorAll('.device-page details.fold')], n = f.map((x) => x.querySelector('summary').innerText.trim()); return f.length >= 6 && f.every((x) => !x.open) && ['Security', 'Keyboard shortcuts', 'Updates and app version', 'Receipt printer'].every((w) => n.includes(w)); }), await p.evaluate(() => [...document.querySelectorAll('details.fold')].map((x) => x.open + x.innerText).join('|'))); await shot('device');
 await go('#/reorder'); await press('.reorder-acts button', /^Order settings$/); await wait(200);
 check('Reorder: the days open from Order settings', await p.evaluate(() => { const c = document.querySelector('#order-settings'); return !c.hidden && c.querySelectorAll('input, select').length >= 3; })); await shot('reorder');
-await go('#/branches'); const low = await p.evaluate(() => { const c = document.querySelector('.branch-card'); const shut = !c.open; c.open = true; return { shut, now: document.querySelector('.branches-now, .bn-fig')?.closest('.card')?.innerText || '', kv: [...c.querySelectorAll('.kv')].find((k) => /Low/.test(k.innerText))?.innerText }; });
+await go('#/branches'); const low = await p.evaluate(() => { const c = document.querySelector('.branch-card'); const shut = !c.open; c.open = true; return { shut, now: document.querySelector('.branches-now, .bn-fig')?.closest('.card')?.innerText || '', kv: [...c.querySelectorAll('.kv')].find((k) => /Low/.test(k.textContent))?.textContent }; });
 check('Branches: details folded; only the stocked medicine counts as low', low.shut && /1 low/.test(low.now) && /stock1$/.test(low.kv || ''), JSON.stringify({ ...low, now: low.now.slice(-120) }));
 await go('#/settings');
 const st = await p.evaluate(() => ({ labels: [...document.querySelectorAll('.settings-group-label')].map((x) => x.textContent.trim()), danger: !!document.querySelector('.settings-row.danger') }));
@@ -86,6 +86,10 @@ check('Settings: three headings, and no Restore button among the everyday ones',
 await press('.settings-row', /^Data & backup/); await wait(700);
 check('…it is at the end of Data & backup', await p.evaluate(() => /Restore default settings/.test(document.querySelector('.settings-row.danger')?.innerText || '')));
 await press('.settings-row', /^Appearance/); check('…a page under the headings opens', await until(p, () => location.hash === '#/appearance', 3000));
+// ---- on a phone ----
+await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await go('#/sales');
+const ph = await p.evaluate(() => { const r = document.querySelector('tbody tr:has(.actions)'); return { btns: [...r.querySelectorAll('.actions .btn')].filter((x) => x.getClientRects().length).length, more: !!r.querySelector('.row-more')?.getClientRects().length, views: !!document.querySelector('.col-chooser-wrap.has-views')?.getClientRects().length, wide: document.documentElement.scrollWidth - innerWidth }; });
+check('phone: one button and the three dots on a sale; Table, Board and Gallery can still be chosen', ph.btns === 1 && ph.more && ph.views && ph.wide <= 1, JSON.stringify(ph)); await shot('phone-sales');
 check('no page errors', !errors.length, errors.join(' | '));
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);

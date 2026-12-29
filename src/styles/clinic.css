@@ -228,3 +228,5 @@ details.fold.branch-card[open] > summary { margin-bottom: 8px; }
 .order-settings { display: grid; gap: 14px; }
 .setup-open { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .account-security.card { box-shadow: none; padding: 6px 12px; }
+/* one button per row, on phones too: the others are in the row's three-dots menu */
+:root .page td.actions .row-acts:has(> .row-more) > .btn ~ .btn, :root .page td.actions:has(.row-more) .btn.danger[aria-label=Delete] { display: none !important; }

@@ -91,7 +91,7 @@ export function useColumns(key: any, defs: any, legacyHidden?: any) {
   const changed = !!(saved.order?.length || saved.hidden?.length || Object.keys(widths).length);
   /** the button's menu; extra: the page's own choices first (Table, Board, Gallery); columnsToo: false on a board */
   const menu = (extra: any = null, columnsToo = true) => (
-    <span className="col-chooser-wrap" ref={wrap}>
+    <span className={'col-chooser-wrap' + (extra ? ' has-views' : '')} ref={wrap}>
       <button data-act="plain" type="button" className="btn ghost tool-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Choose, order and size the columns shown on this device (or drag a heading, and its right edge)"><Columns3 size={16} /><span className="tool-label">Columns</span></button>
       {open && (
         <div className="col-chooser" role="group" aria-label={extra ? 'View and columns' : 'Columns shown'}>
