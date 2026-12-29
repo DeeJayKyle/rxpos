@@ -54,7 +54,7 @@ await owner('/tenants/' + tid, { plan: { name: 'Pharmacy', price: 550000, paidUn
 {
   const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'rita@renew.rx', password: 'rita-pass-1234' }) }).then((x) => x.json());
   const sum = await fetch(base + '/api/summary', { headers: { Authorization: 'Bearer ' + r.token } }).then((x) => x.json());
-  check('the evening summary has a short SMS for the phones in Settings', /^Renewal Test Pharmacy \d{4}-\d{2}-\d{2}\. Sales UGX 10,000 \(1\)\. Profit UGX 4,000/.test(sum.smsText || '') && sum.smsText.length <= 306 && JSON.stringify(sum.phones) === '["256772123456","256701234567"]', JSON.stringify(sum).slice(0, 300));
+  check('the evening summary has a short SMS for the phones in Settings', /^Renewal Test Pharmacy \d{2}\/\d{2}\/\d{4}\. Sales UGX 10,000 \(1\)\. Profit UGX 4,000/.test(sum.smsText || '') && sum.smsText.length <= 306 && JSON.stringify(sum.phones) === '["256772123456","256701234567"]', JSON.stringify(sum).slice(0, 300));
   const sent = await fetch(base + '/api/summary', { method: 'POST', headers: { Authorization: 'Bearer ' + r.token, 'Content-Type': 'application/json' }, body: '{}' }).then((x) => x.json());
   check('sending it now without SMS keys says so instead of failing', sent.smsSent === 0 && /not set up/i.test(sent.smsError || ''), JSON.stringify(sent).slice(0, 200));
 }
