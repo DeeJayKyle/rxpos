@@ -31,7 +31,7 @@ export const SETTINGS_INDEX = [
   ['Weather location', 'Where the weather comes from', '/settings', 'alerts'], ['Storage limits', 'Fridge and room temperatures', '/settings', 'alerts'],
   ['Online sync', 'Cloud status', '/settings', 'online'], ['Mobile Money & SMS', 'Payments and messages', '/settings', 'online'],
   ['Backup', 'Download a copy of the pharmacy', '/settings', 'backup'], ['Daily stock sheet', 'Google Sheets', '/settings', 'backup'], ['App version', 'Updates', '/settings', 'backup'],
-  ['Restore default settings', 'Danger zone', '/settings', 'danger'],
+  ['Restore default settings', 'Data & backup', '/settings', 'danger'],
   ['Screen', 'Phone or desktop view, text size', '/appearance', 'Screen'], ['Text and button size', 'Zoom, text size (Ctrl + and Ctrl −)', '/appearance', 'Screen'], ['Rotation', 'Upright or sideways', '/appearance', 'Screen'],
   ['Navigation', 'Sidebar or top bar', '/appearance', 'Navigation'], ['Dates', 'Date format', '/appearance', 'Dates'], ['Top bar', 'Search in the middle or on the left', '/appearance', 'Navigation'], ['Speed', 'Slow connection, how fast pages open', '/device', 'Speed'], ['Names under the icons', 'Folded menu labels', '/appearance', 'Navigation'], ['Dashboard tiles', 'Colour or calm figure cards', '/appearance', 'Look'], ['Today and Yesterday in lists', 'Friendly dates, relative days', '/appearance', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
   ['When RxPOS is in the background', 'Desktop notifications, badges', '/device', 'When RxPOS is in the background'], ['Sync & storage', 'What is saved on this device', '/device', 'Sync & storage'],

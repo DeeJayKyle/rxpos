@@ -156,7 +156,7 @@ td small, td .small { font-size: 13px; }
   /* toolbars: the search takes the row, ghost buttons with an icon become icon-only, Columns is for the PC table */
   .page-head .btn.ghost:has(svg), .page-head .btn:not(.primary):has(> svg:first-child):not(:has(.badge-count)) { font-size: 0; gap: 0; padding: 0 11px; min-width: var(--ctl); }
   .page-head .btn.ghost:has(svg) > svg, .page-head .btn:not(.primary):has(> svg:first-child) > svg { width: 17px; height: 17px; }
-  .col-chooser-wrap { display: none !important; }
+  .col-chooser-wrap:not(.has-views) { display: none !important; }
   .page-head input.search, .page-head .search-box { flex: 1 1 100%; }
   /* figures stay on one line */
   .stat strong { white-space: nowrap; font-size: clamp(16px, 5vw, 22px); overflow-wrap: normal; }

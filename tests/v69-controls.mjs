@@ -51,7 +51,7 @@ await p.keyboard.down('Alt'); await p.keyboard.press('ArrowLeft'); await p.keybo
 check('Alt+← goes back', (await hash()) === '#/customers', await hash());
 await p.keyboard.down('Alt'); await p.keyboard.press('ArrowRight'); await p.keyboard.up('Alt'); await wait(600);
 check('Alt+→ goes forward', (await hash()) === '#/sales', await hash());
-check('breadcrumbs show where you are', /Reports\s*›\s*Sales History/.test(await p.evaluate(() => document.querySelector('.crumbs')?.innerText || '')), await p.evaluate(() => document.querySelector('.crumbs')?.innerText));
+check('breadcrumbs show where you are', /Sell\s*›\s*Sales History/.test(await p.evaluate(() => document.querySelector('.crumbs')?.innerText || '')), await p.evaluate(() => document.querySelector('.crumbs')?.innerText));
 
 // ? on any page
 await focusBody(); await key('?');
@@ -158,7 +158,7 @@ const prods = await recs(tid, 'products');
 check('the ticked medicines change price together (+10%)', prods.find((x) => x.id === 'p1')?.price === 1100 && prods.find((x) => x.id === 'p2')?.price === 2200, JSON.stringify(prods.map((x) => [x.name, x.price])));
 
 // keys changed on this device
-await p.evaluate(() => { location.hash = '#/device'; }); await wait(1200);
+await p.evaluate(() => { location.hash = '#/device'; }); await wait(1200); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.getAttribute('aria-label') === 'Change the key for Customers')?.click()); await wait(200);
 await key('g'); await p.keyboard.press('k'); await wait(400);
 check('a key can be changed (Customers: G then K)', /G then K/.test(await p.evaluate(() => [...document.querySelectorAll('.keyboard-card tr')].find((r) => /^Customers/.test(r.innerText))?.innerText || '')));

@@ -2,12 +2,12 @@
 // and features"), the same colours as the dashboard's cards: selling blue, money out and banks green, expiry and checks
 // red, staff yellow; stock teal, people violet, reports indigo, settings slate. The colours: styles/meaning.css.
 const OF: Record<string, string> = {
-  sell: '/pos /pos/wholesale /cashier /shifts /proformas /prescriptions /scan /drug-info /quiz /sales',
+  sell: '/pos /pos/wholesale /cashier /deliveries /shifts /proformas /prescriptions /scan /drug-info /quiz /sales',
   money: '/expenses /expense-categories /banks /bank-tx /loans /debtors /creditors /cash-book /payroll',
   check: '/expiry /stock-count /controlled /storage /returns',
   staff: '/users',
-  stock: '/inventory /medicines /quick-edit /stock-card /formulations /add-stock /purchases /reorder /kits /shelves /labels /import /branches /transfers',
-  people: '/customers /suppliers /insurers /loyalty /chat /messages /reminders /notes /calendar',
+  stock: '/inventory /medicines /quick-edit /stock-card /formulations /add-stock /purchases /reorder /suppliers /kits /shelves /labels /import /branches /transfers',
+  people: '/customers /insurers /loyalty /chat /messages /reminders /notes /calendar',
   report: '/reports /weekly /audit',
   set: '/settings /device /appearance /help',
 };

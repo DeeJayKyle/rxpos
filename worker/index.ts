@@ -29,6 +29,7 @@ import { watchdog } from './watchdog.ts';
 import { dailySummaries, morningLowStock, eatDay } from './summary.ts';
 import { planReminders, planOf, readSupport } from './plans.ts';
 
+import { lowStockTexts } from './lowstock.ts';
 import { scheduledReports } from './reports.ts';
 import { NIGHTLY_DDL, nightlyLedger, inCatchUp } from './nightly.ts';
 import { dailyStockCsv, catalogCost } from './dailystock.ts';
@@ -906,6 +907,8 @@ export default {
       // 22:40–22:59 UTC: start tonight's backup on time instead of waiting for GitHub's queued schedule (worker/backupstart.ts)
       if (inBackupWindow(at)) ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return startBackup(env, e.DB, { now: at }); })().then((r) => console.log('backup start', JSON.stringify(r))).catch((e) => console.log('backup start failed', e.message)));
       if (at.getUTCHours() === 4 && at.getUTCMinutes() < 5) ctx.waitUntil(morningLowStock(withDatabase(env)).then((r) => console.log('morning lists', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('morning lists failed', e.message)));
+      // 1.56: a chosen medicine ran low: a text now, not in the evening (worker/lowstock.ts); every 10 minutes
+      if (at.getUTCMinutes() % 10 < 5) ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return lowStockTexts(e, { now: at, sms: summarySmsSender(env) }); })().then((r) => { if (r.length) console.log('low stock texts', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', ')); }).catch((e) => console.log('low stock texts failed', e.message)));
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
       ctx.waitUntil(watchdog(withDatabase(env)).then((r) => console.log('watchdog', JSON.stringify(r))).catch((e) => console.log('watchdog failed', e.message)));
       // Mobile Money requests still pending: ask the networks (worker/payments.ts), so no payment waits on a till

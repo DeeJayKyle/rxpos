@@ -18,7 +18,9 @@ const StockConflicts = extra(() => import('./StockConflicts.tsx'));
 const EXPIRY_CHECK_DAYS = 30; // a month with expired stock in hand and nothing written off or returned: remind
 const OVERSOLD_DAYS = 14; // a batch sold below zero in the last two weeks (src/oversold.ts): ask for a count
 
-export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
+/** noticesOnly: just what needs action (sold below zero, requests to approve, deliveries, orders, expiry), or nothing:
+ *  for a dashboard without this card, so a warning is never hidden with it */
+export function StockControlsCard({ db, branchId, fmt, exp, lowCount, noticesOnly = false }: any) {
   const day = today();
   const { stockIndex, user } = useStore();
   const [conflicts, setConflicts] = useState(false);
@@ -42,9 +44,10 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
   const people = Object.entries<any>(sh.byPerson).filter(([, v]) => v < 0).sort((a: any, b: any) => a[1] - b[1]).slice(0, 3);
   const bought8 = weeks.reduce((a, w) => a + w.bought, 0), sold8 = weeks.reduce((a, w) => a + w.sold, 0);
   const high = sh.pct != null && sh.pct > SHRINK_TARGET;
+  if (noticesOnly && !conflicts && !short.length && !requests.length && !gap && !order && !expiryDue) return null;
   return (
     <div className="card stock-controls" aria-label="Stock controls">
-      <div className="card-head"><h3><ShieldAlert size={17} />Stock controls</h3><Link to="/stock-card" className="card-head-link">Stock card <ArrowRight size={14} /></Link></div>
+      <div className="card-head"><h3><ShieldAlert size={17} />{noticesOnly ? 'Stock needs a look' : 'Stock controls'}</h3><Link to="/stock-card" className="card-head-link">Stock card <ArrowRight size={14} /></Link></div>
       {short.length > 0 && (
         <div className="notice warn-notice small oversold" role="status">
           <PackageX size={15} /> <span><strong>Sold more than was in stock</strong> ({short.length} batch{short.length === 1 ? '' : 'es'}). This happens when two devices sell the last packs while one of them is offline. Count {short.length === 1 ? 'it' : 'them'} to put the stock right.
@@ -59,6 +62,7 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
       {gap && <div className="notice warn-notice small" role="status"><Truck size={15} /> {gap.never ? 'No delivery has been recorded' : `No delivery recorded since ${showDate(gap.since)}`} ({gap.days} days, {gap.sales} items sold since). Have all deliveries been entered? <Link to="/add-stock">Add Stock</Link></div>}
       {order && <div className="notice info-notice small" role="status"><ClipboardList size={15} /> This week's order is due: {lowCount} medicine{lowCount === 1 ? ' is' : 's are'} at or below the reorder level. <Link to="/reorder">Review and draft the orders</Link> (nothing is sent until you send it).</div>}
       {expiryDue && <div className="notice warn-notice small" role="status"><CalendarClock size={15} /> Monthly expiry check: {exp.expired} medicine{exp.expired === 1 ? ' has' : 's have'} expired stock on the shelf, and nothing was written off or returned in the last {EXPIRY_CHECK_DAYS} days. <Link to="/expiry" state={{ tab: 'expired' }}>Write off or return it</Link></div>}
+      {!noticesOnly && <>
       <div className="row between gap">
         <div>
           <small className="muted">Shrinkage this month</small>
@@ -84,6 +88,7 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
         </div>
         <div className="legend"><span><b style={{ background: 'var(--ok)' }} />Received</span><span><b style={{ background: 'var(--warn)' }} />Sold (at cost)</span></div>
       </div>
+      </>}
     </div>
   );
 }

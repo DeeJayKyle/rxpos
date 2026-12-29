@@ -1,3 +1,5 @@
+import { RoleMenu } from '../components/RoleMenu.tsx';
+import { LowStockSms } from '../components/LowStockSms.tsx';
 import { deskSince, withDesk } from '../cashierdesk.ts';
 import { LARGE_CASH } from '../entrychecks.ts';
 import { extra } from '../extra.tsx';
@@ -8,7 +10,7 @@ import { useEffect, useState, useRef } from 'react';
 import { Store, Printer, MessageSquareText, Cloud, DatabaseBackup, Sheet, Copy, CheckCircle2, XCircle, Smartphone, CreditCard, Plus, Trash2, RotateCcw, BellRing, LogOut, MapPin, Search, Thermometer, RefreshCw, ReceiptText } from 'lucide-react';
 import { useStore, useSyncState, uid, audit, downloadFile, toCSV, today, defaultSettings, DEFAULT_PAYMENT_METHODS } from '../store.tsx';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, Banknote, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, Palette, UserCog, Gift, PanelLeft } from 'lucide-react';
+import { ChevronLeft, Banknote, Bike, Printer as PrinterIcon, ScanBarcode, Repeat, Clock, MonitorSmartphone, Palette, UserCog, Gift, PanelLeft } from 'lucide-react';
 import { SettingsSearch, SettingsGroup, SettingsRow, ToggleRow, DangerZone, useFindSetting } from '../components/SettingsKit.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { Help, HELP, smallPicture } from '../forms.tsx';
@@ -34,9 +36,9 @@ export default function Settings() {
   const navigate = useNavigate();
   const wide = () => typeof innerWidth === 'number' && innerWidth >= 900;
   // phones open on the list of settings; a PC shows the list beside the first section
-  const [tab, setTabRaw] = useState(() => location.state?.tab || (wide() ? 'general' : null));
+  const [tab, setTabRaw] = useState(() => (location.state?.tab === 'danger' ? 'backup' : location.state?.tab) || (wide() ? 'general' : null));
   const setTab = (t: any) => { setTabRaw(t); if (!wide()) scrollTo(0, 0); };
-  useEffect(() => { if (location.state?.tab) setTabRaw(location.state.tab === 'danger' ? (wide() ? 'general' : null) : location.state.tab); }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (location.state?.tab) setTabRaw(location.state.tab === 'danger' ? 'backup' : location.state.tab); }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useFindSetting(true);
   const [s, setS] = useState(db.settings);
   const settingsBaseline = useRef(db.settings);
@@ -97,11 +99,14 @@ export default function Settings() {
     await update((d: any) => audit(d, user, 'Settings restored to defaults', '', branchId));
     toast('Default settings restored');
   };
+  // three headings (29 Dec 2026, approved); a row with a path opens that page
   const groups: any[] = [
-    ['Pharmacy', [['general', 'Pharmacy', 'Name, contacts, tax and markups', Store], ['payments', 'Payment methods', 'Cash, mobile money, card and insurance at the till', CreditCard], ['menu', 'Menu', 'Which pages the side menu shows', PanelLeft]]],
-    ['Selling & stock', [['receipts', 'Receipts & stock', 'Printing, packs, expiry warnings and reordering', PrinterIcon]]],
-    ['Alerts & messages', [['messages', 'Messages & recovery', 'Reminder texts, password recovery, client details', MessageSquareText], ['alerts', 'Alerts & storage', 'Daily summary, report emails, reminders, weather, storage limits', BellRing]]],
-    ['Online & data', [['online', 'Online & Mobile Money', 'Cloud sync, Mobile Money and SMS', Cloud], ['backup', 'Data & backup', 'Updates, backups and the daily stock sheet', DatabaseBackup]]],
+    ['Pharmacy', [['general', 'Pharmacy', 'Name, contacts, tax and markups', Store], ['payments', 'Payment methods', 'Cash, mobile money, card and insurance at the till', CreditCard],
+      ['receipts', 'Receipts & stock', 'Printing, packs, expiry warnings and reordering', PrinterIcon], ['messages', 'Messages & recovery', 'Reminder texts, password recovery, client details', MessageSquareText],
+      ['alerts', 'Alerts & storage', 'Daily summary, report emails, reminders, weather, storage limits', BellRing], ['/loyalty', 'Loyalty & vouchers', 'Points clients earn and spend, vouchers', Gift]]],
+    ['Staff and devices', [...(can('users.manage') ? [['/users', 'Users & roles', 'Staff accounts and permissions', UserCog]] : []), ['menu', 'Menu', 'Which pages the side menu shows', PanelLeft],
+      ['/appearance', 'Appearance', 'Colours, text size, menus, dates', Palette], ['/device', 'This device', 'Sounds, printer, keyboard, updates', MonitorSmartphone]]],
+    ['Data and online', [['online', 'Online & Mobile Money', 'Cloud sync, Mobile Money and SMS', Cloud], ['backup', 'Data & backup', 'Updates, backups and the daily stock sheet', DatabaseBackup]]],
   ];
   const section = groups.flatMap(([, rows]) => rows).find(([k]) => k === tab);
   const SecIcon = section?.[3];
@@ -116,20 +121,14 @@ export default function Settings() {
             <ToggleRow icon={ScanBarcode} label="Blind cash-up" desc="Count the cash before seeing the total" checked={!!db.settings.blindCashUp} onChange={(v: any) => quick('blindCashUp', v)} />
             <ToggleRow icon={Repeat} label="Automatic reorder levels" desc="Set every week from sales" checked={db.settings.autoReorder !== false} onChange={(v: any) => quick('autoReorder', v)} />
             {features.cashierDesk && can('settings.manage') && db.branches.map((b: any) => <ToggleRow key={b.id} icon={Banknote} label={db.branches.length > 1 ? `Cashier desk: ${b.name}` : 'Cashier desk'} desc="Dispensers send sales to the cashier, who takes the payment" checked={!!deskSince(db.settings, b.id)} onChange={(v: any) => setDesk(b, v)} />)}
+            {can('settings.manage') && <ToggleRow icon={Bike} label="Home deliveries" desc="Address, rider, fee and what is still to be paid" checked={db.settings.homeDeliveries === true} onChange={(v: any) => quick('homeDeliveries', v)} />}
             {features.hourly !== false && <ToggleRow icon={Clock} label="Hourly reminder" desc="Time and today's to-dos" checked={db.settings.hourlyChime !== false} onChange={(v: any) => quick('hourlyChime', v)} />}
           </SettingsGroup>
           {groups.map(([label, rows]) => (
             <SettingsGroup key={label} label={label}>
-              {rows.map(([k, name, desc, Icon]: any) => <SettingsRow key={k} icon={Icon} label={name} desc={desc} active={tab === k} onClick={() => setTab(k)} />)}
+              {rows.map(([k, name, desc, Icon]: any) => k[0] === '/' ? <SettingsRow key={k} tab={false} icon={Icon} label={name} desc={desc} onClick={() => navigate(k)} /> : <SettingsRow key={k} icon={Icon} label={name} desc={desc} active={tab === k} onClick={() => setTab(k)} />)}
             </SettingsGroup>
           ))}
-          <SettingsGroup label="More">
-            <SettingsRow tab={false} icon={Gift} label="Loyalty & vouchers" desc="Points clients earn and spend, vouchers" onClick={() => navigate('/loyalty')} />
-            <SettingsRow tab={false} icon={Palette} label="Appearance" desc="Colours, text size, menus, dates" onClick={() => navigate('/appearance')} />
-            <SettingsRow tab={false} icon={MonitorSmartphone} label="This device" desc="Sounds, printer, keyboard, updates" onClick={() => navigate('/device')} />
-            {can('users.manage') && <SettingsRow tab={false} icon={UserCog} label="Users & roles" desc="Staff accounts and permissions" onClick={() => navigate('/users')} />}
-          </SettingsGroup>
-          <DangerZone actions={[can('data.reset') && { icon: RotateCcw, label: 'Restore default settings', desc: 'Every setting except the pharmacy details', title: 'Restore every setting to its default?', text: 'Receipt, stock, message, alert and payment-method settings go back to factory defaults on every device. Pharmacy name, address, phone, TIN and licence are kept. Sales, stock and records are not touched.', confirm: 'Restore defaults', final: 'All settings except your pharmacy details go back to factory defaults on every device.', note: 'To erase or restore a pharmacy\'s data, contact your RxPOS provider.', run: restoreDefaults }]} />
         </aside>
         <div className="settings-main">
           {section && <button data-act="plain" type="button" className="btn ghost sm settings-back" onClick={() => setTab(null)}><ChevronLeft size={16} />All settings</button>}
@@ -302,6 +301,7 @@ export default function Settings() {
       )}
       {tab === 'menu' && <MenuSettings s={s} setS={setS} onSave={submitSettings} features={features} />}
       {tab === 'alerts' && <DailySummary s={s} setS={setS} onSave={submitSettings} />}
+      {tab === 'alerts' && <LowStockSms onSaved={(lowSms: any) => setS((x: any) => ({ ...x, lowSms }))} />}
       {tab === 'alerts' && <ReportEmails />}
       {tab === 'alerts' && (
         <form className="card" onSubmit={submitSettings}>
@@ -409,7 +409,7 @@ export default function Settings() {
       )}
 
       {tab === 'receipts' && can('settings.manage') && <EfrisSettings />}
-      {tab === 'backup' && <Updates />}
+      {tab === 'backup' && <Updates open />}
       {tab === 'backup' && (
         <div className="card">
           <h3><DatabaseBackup size={18} />Backup</h3>
@@ -420,6 +420,7 @@ export default function Settings() {
           {can('settings.manage') && syncCfg?.url && <DailyStockSheet syncCfg={syncCfg} />}
         </div>
       )}
+      {tab === 'backup' && <DangerZone actions={[can('data.reset') && { icon: RotateCcw, label: 'Restore default settings', desc: 'Every setting except the pharmacy details', title: 'Restore every setting to its default?', text: 'Receipt, stock, message, alert and payment-method settings go back to factory defaults on every device. Pharmacy name, address, phone, TIN and licence are kept. Sales, stock and records are not touched.', confirm: 'Restore defaults', final: 'All settings except your pharmacy details go back to factory defaults on every device.', note: 'To erase or restore a pharmacy\'s data, contact your RxPOS provider.', run: restoreDefaults }]} />}
       {tab === 'backup' && can('reports') && <YourData />}
         </div>
       </div>
@@ -439,7 +440,7 @@ function MenuSettings({ s, setS, onSave, features }: any) {
   return (
     <form className="card" onSubmit={onSave} data-setting="menu">
       <h3><PanelLeft size={18} />Side menu</h3>
-      <label className="field check"><input type="checkbox" checked={!!s.menuGroups} onChange={(e) => setS({ ...s, menuGroups: e.target.checked })} /><span>Group the pages under headings (Sell, Stock, People…)</span></label>
+      <label className="field check"><input type="checkbox" checked={!!s.menuGroups} onChange={(e) => setS({ ...s, menuGroups: e.target.checked })} /><span>Fold the menu: only one heading open at a time</span></label>
       <p className="muted small">Untick a page to hide it from the menu on every device. Staff still see only the pages their role allows; a hidden page still opens from search (Ctrl K) and links. {hidden.size ? `${hidden.size} hidden.` : 'Nothing hidden.'}</p>
       <div className="menu-pick">
         {groups.map((g) => (
@@ -449,6 +450,7 @@ function MenuSettings({ s, setS, onSave, features }: any) {
           </fieldset>
         ))}
       </div>
+      <RoleMenu s={s} setS={setS} features={features} />
       <div className="form-actions">{hidden.size > 0 && <button data-act="view" type="button" className="btn ghost" onClick={() => setS({ ...s, hiddenMenu: [] })}>Show every page</button>}<button data-act="go" className="btn primary">Save</button></div>
     </form>
   );

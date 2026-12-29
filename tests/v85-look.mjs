@@ -20,6 +20,7 @@ const tid = T.tenant.id, slug = T.tenant.slug;
 await owner('/tenants/' + tid, { features: { catalog: false, weather: false, promos: false } });
 const at = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 await owner('/tenants/' + tid + '/records', { records: [
+  { t: 'purchases', id: 'lpu1', rec: { number: 'GRN-1', date: at(1), branchId: 'main', supplierName: 'Sample Supplier', items: [], total: 0, paid: 0 } },
   { t: 'products', id: 'lp1', rec: { name: 'Calmex 500mg Tabs', generic: 'Calmex', form: 'Tablets', price: 500, cost: 300, reorder: 0 } },
   ...[0, 1, 2, 3].map((n) => ({ t: 'sales', id: 'ls' + n, rec: { number: 'R' + n, date: at(n), type: 'retail', branchId: 'main', items: [{ id: 'lp1', name: 'Calmex 500mg Tabs', qty: 2, price: 500, cost: 300, alloc: [] }], subtotal: 1000, discount: 0, tax: 0, total: 1000, paid: 1000, payment: 'Cash', cashier: 'Lee Admin', status: 'completed' } })),
 ] });
@@ -57,7 +58,7 @@ for (const [h, name] of [['#/reports', 'Reports'], ['#/expenses', 'Expenses'], [
 
 // E3: the second and later chart lines have a pattern
 await p.evaluate(() => { location.hash = '#/'; }); await wait(1500);
-await p.evaluate(() => [...document.querySelectorAll('.chart-card .seg button')].find((x) => x.textContent === 'Monthly')?.click()); await wait(800);
+await p.evaluate(() => [...document.querySelectorAll('.period-chips button')].find((x) => x.textContent === '6M')?.click()); await wait(800);
 const dashes = await p.evaluate(() => [...document.querySelectorAll('.chart-card .trend-series')].map((g) => getComputedStyle(g.querySelector('path')).strokeDasharray));
 check('E3 chart lines: the first solid, the others dashed / dotted', dashes.length >= 2 && dashes.slice(1).every((d) => d && d !== 'none' && d !== '1px' && d !== '1') && new Set(dashes).size === dashes.length, JSON.stringify(dashes));
 

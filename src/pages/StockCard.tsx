@@ -1,4 +1,5 @@
 // Stock Card: every movement of one medicine, with its running balance (split out, 2026-12; code unchanged)
+import { count as countOf } from '../plural.ts';
 import { useStore, addBatch, move, audit, now } from '../store.tsx';
 import { useLocation, Link } from 'react-router-dom';
 import { useMemo, useState, useRef } from 'react';
@@ -12,7 +13,7 @@ import { MedicinePicker, DateInput } from '../fields.tsx';
 import { SlidersHorizontal, AlertTriangle } from 'lucide-react';
 import { formatQty } from '../money.ts';
 import { expiryClass } from './Inventory.tsx';
-import { showDate, friendlyWord, dateLocale } from '../showdate.ts';
+import { showDate, friendlyDateTime } from '../showdate.ts';
 import { DataTable } from '../datatable.tsx';
 import { Modal, Tabs } from '../ui.tsx';
 import { packSlip, packText } from '../stockcount.ts';
@@ -85,7 +86,7 @@ export function StockCard() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Stock Card</h1><div className="sub">{branch?.name} · {stocked.length.toLocaleString()} medicines in stock</div></div>
+        <div><h1>Stock Card</h1><div className="sub">{branch?.name} · {countOf(stocked.length, 'medicine')} in stock</div></div>
         <div className="row gap">
           <div className="card-find"><MedicinePicker products={choices} value={id} onPick={(x: any) => setId(x)} placeholder="Find medicine…" /></div>
           {p && p.stock > 0 && can('stock.adjust') && <button data-act="change" className="btn primary" onClick={() => { const first = batches.find((x: any) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: 'count', note: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
@@ -110,7 +111,7 @@ export function StockCard() {
       {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
       <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
         empty="No stock movements at this branch" columns={[
-          { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => (friendlyWord(m.date) ? `${friendlyWord(m.date)} ${new Date(m.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
+          { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => (friendlyDateTime(m.date)) },
           { id: 'type', label: 'Type', key: 'type' },
           { id: 'batch', label: 'Batch', sortBy: (m: any) => (m.opening ? '' : m.batchId ? batchName[m.batchId] || '' : p?.batch || ''), render: (m: any) => (m.opening ? '' : m.batchId ? batchName[m.batchId] || '—' : p?.batch || '—') },
           { id: 'ref', label: 'Reference', sortBy: (m: any) => `${m.ref || ''}${m.note ? ` (${m.note})` : ''}`, render: (m: any) => <>{m.ref}{m.note ? ` (${m.note})` : ''}</> },

@@ -269,12 +269,6 @@
   :root[data-ui=pro] .pro-busy::before { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--pill, var(--primary)), transparent); animation: pro-run 1.1s ease-in-out infinite; }
   @keyframes pro-run { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
-  /* ---- empty pages: a faint pharmacy cross behind the friendly words ---- */
-  :root[data-ui=pro][data-surface] .shell .empty { position: relative; }
-  :root[data-ui=pro][data-surface] .shell .empty::before {
-    content: ''; position: absolute; inset: 0; margin: auto; width: 120px; height: 120px; opacity: .05; pointer-events: none;
-    background: var(--text); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2h6v7h7v6h-7v7H9v-7H2V9h7z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 2h6v7h7v6h-7v7H9v-7H2V9h7z'/%3E%3C/svg%3E") center / contain no-repeat;
-  }
   /* the offline strip: calm, not alarming */
   :root[data-ui=pro][data-surface] .shell ~ .x, :root[data-ui=pro][data-surface] .shell .offline-banner:not(.sending):not(.sent) { background: color-mix(in srgb, var(--warn) 10%, var(--surface)) !important; color: var(--text) !important; border-color: color-mix(in srgb, var(--warn) 30%, transparent) !important; font-weight: 500; }
 

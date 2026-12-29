@@ -93,8 +93,9 @@ await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Cle
 // 4. the admin sets the selling units ahead: a pair, a half strip (from the strip), the till starting on a strip and no
 //    single tablets
 const click = (sel, re) => p.evaluate((s, src) => { const r = new RegExp(src); const el = [...document.querySelectorAll(s)].filter((x) => r.test(x.textContent.trim())).pop(); el?.click(); return !!el; }, sel, re.source);
+const openRow = async () => { await p.evaluate(() => document.querySelector('tbody tr .row-more').click()); await wait(300); };
 await go('/medicines'); await setVal('.page-head input.search', 'Paramol'); await wait(500);
-check('the medicine list offers Selling units', await click('tbody button', /^Selling units/)); await wait(400);
+check('the medicine list offers Selling units', (await openRow(), await click('.ctx-menu button', /^Selling units/))); await wait(400);
 await click('.modal button', /^\+ Pair/); await click('.modal button', /^\+ Half strip \(5\)/); await wait(200);
 await p.evaluate(() => { document.querySelector('.modal input[aria-label="Till starts on Strip"]').click(); const c = [...document.querySelectorAll('.modal label')].find((l) => /sold loose/.test(l.innerText))?.querySelector('input[type=checkbox]'); if (c?.checked) c.click(); }); await wait(200);
 await p.screenshot({ path: path.join(out, 'selling-units.png') });
@@ -110,7 +111,7 @@ await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Cle
 
 // 5. change the unit of issue: Amoxi was counted in boxes; 1 box = 100 capsules
 await go('/medicines'); await setVal('.page-head input.search', 'Amoxi'); await wait(500);
-await click('tbody button', /^Selling units/); await wait(300);
+await openRow(); await click('.ctx-menu button', /^Selling units/); await wait(300);
 check('Selling units offers Change unit of issue to an admin', await click('.modal button', /Change unit of issue/)); await wait(300);
 await setVal('.modal input[list="unit-names"]', 'Capsule'); await setVal('.modal input[type=number]', 100); await wait(200);
 await click('.modal button', /^Change unit$/); await wait(400);

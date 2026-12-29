@@ -89,12 +89,14 @@ export function useColumns(key: any, defs: any, legacyHidden?: any) {
   };
   const label = (id: any) => defs.find((d: any) => d.id === id)?.label || id;
   const changed = !!(saved.order?.length || saved.hidden?.length || Object.keys(widths).length);
-  const button = (
-    <span className="col-chooser-wrap" ref={wrap}>
+  /** the button's menu; extra: the page's own choices first (Table, Board, Gallery); columnsToo: false on a board */
+  const menu = (extra: any = null, columnsToo = true) => (
+    <span className={'col-chooser-wrap' + (extra ? ' has-views' : '')} ref={wrap}>
       <button data-act="plain" type="button" className="btn ghost tool-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Choose, order and size the columns shown on this device (or drag a heading, and its right edge)"><Columns3 size={16} /><span className="tool-label">Columns</span></button>
       {open && (
-        <div className="col-chooser" role="group" aria-label="Columns shown">
-          {fixed.map((id: any) => <label key={id} className="field check"><input type="checkbox" checked disabled /><span>{label(id)}</span></label>)}
+        <div className="col-chooser" role="group" aria-label={extra ? 'View and columns' : 'Columns shown'}>
+          {extra}
+          {columnsToo && <>{fixed.map((id: any) => <label key={id} className="field check"><input type="checkbox" checked disabled /><span>{label(id)}</span></label>)}
           {movable.map((id, i) => (
             <div key={id} className="col-row" data-col={id}>
               <label className="field check"><input type="checkbox" checked={!hidden.has(id)} onChange={() => toggle(id)} /><span>{label(id)}</span></label>
@@ -102,14 +104,15 @@ export function useColumns(key: any, defs: any, legacyHidden?: any) {
               <button type="button" className="icon-btn sm" aria-label={`Move ${label(id)} down`} disabled={i === movable.length - 1} onClick={() => move(id, 1)}><ArrowDown size={14} /></button>
             </div>
           ))}
-          <button data-act="plain" type="button" className="btn sm ghost" disabled={!changed} onClick={() => save({})}>Standard columns</button>
+          <button data-act="plain" type="button" className="btn sm ghost" disabled={!changed} onClick={() => save({})}>Standard columns</button></>}
         </div>
       )}
     </span>
   );
+  const button = menu();
   const visMovable = shown.filter((id) => !fixed.includes(id));
   return {
-    shown, has: (id: any) => shown.includes(id), button, label, fixed, changed, reset: () => save({}),
+    shown, has: (id: any) => shown.includes(id), button, menu, label, fixed, changed, reset: () => save({}),
     width: (id: any) => (liveW?.id === id ? liveW.w : width(id)), setWidth, moveTo,
     /** move a shown column one place left (-1) or right (+1) among the shown ones */
     step: (id: any, d: any) => { const i = visMovable.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= visMovable.length) return; moveTo(id, visMovable[j]); },

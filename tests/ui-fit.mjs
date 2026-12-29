@@ -118,11 +118,11 @@ await P.screenshot({ path: path.join(out, 'phone-pos-docked.png') });
 const menuLinks = () => P.evaluate(() => [...new Set([...document.querySelectorAll('.sidebar nav a[href]')].map((a) => a.getAttribute('href').replace(/^#/, '')))]);
 const everyday = await menuLinks();
 const allBtn = await P.evaluate(() => { const b = document.querySelector('.sidebar .nav-all'); if (!b || b.getAttribute('aria-expanded') !== 'false') return ''; const t = b.textContent; b.click(); return t; });
-check('the admin\'s menu starts short, with All pages at its foot', everyday.length >= 10 && everyday.length < 30 && /All pages \(\d+ more\)/.test(allBtn), everyday.length + ' ' + allBtn);
+check('the admin\'s menu starts short, with More pages at its foot', everyday.length >= 10 && everyday.length < 30 && /More pages \(\d+\)/.test(allBtn), everyday.length + ' ' + allBtn);
 // 1.44: pages that share a menu entry (HUBS in src/App.tsx) are tabs of that entry's page: they are checked too
 const hubPages = (await import('../src/hubs.ts')).HUBS.flatMap((h) => h[2]);
 const menuRoutes = await menuLinks();
-check('the menu lists the admin\'s pages (shared entries folded)', menuRoutes.length >= 20, menuRoutes.length);
+check('the menu lists the admin\'s pages (shared entries folded; 16 or more since Buying and Money hold their pages)', menuRoutes.length >= 16, menuRoutes.length);
 const routes = [...new Set([...menuRoutes, ...hubPages])];
 check('…and with their tabs, every page', routes.length >= 50, routes.length);
 const backShown = () => P.evaluate(() => { const b = document.querySelector('.topbar .back-btn'); if (!b) return null; const r = b.getBoundingClientRect(); return r.width >= 40 && r.height >= 40 && r.left >= 0; });

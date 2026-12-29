@@ -3,7 +3,7 @@ import { ErrorBoundary, QuietParts } from './components/ErrorBoundary.tsx';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { HashRouter, Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { MessageCircle, Banknote, LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical, Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins, ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Menu, LogOut, ChevronDown, BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X, Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, Gift } from 'lucide-react';
+import { MessageCircle, Banknote, Bike, LayoutDashboard, ShoppingCart, PackageOpen, ReceiptText, FileText, ClipboardPlus, Users, Truck, Pill, FlaskConical, Boxes, PackagePlus, History, CalendarClock, PencilRuler, ScrollText, Wallet, Tags, Landmark, ArrowLeftRight, HandCoins, ArrowDownLeft, ArrowUpRight, ClipboardCheck, RefreshCw, Undo2, ShieldPlus, BookOpen, BarChart3, Settings as SettingsIcon, Search, Menu, LogOut, ChevronDown, BellRing, Plus, ShoppingBag, Tag, FileUp, Building2, Send, ShieldCheck, Clock, BookMarked, MessagesSquare, UserCog, KeyRound, CalendarDays, Thermometer, Palette, MonitorSmartphone, LifeBuoy, ScanText, GraduationCap, Megaphone, CalendarRange, LockKeyhole, NotebookPen, PanelLeftClose, PanelLeftOpen, WifiOff, X, Pin, Keyboard, UserPlus, Archive, BadgeCheck, BriefcaseMedical, ArrowLeft, Printer, ExternalLink, Gift } from 'lucide-react';
 import { endOtherSessions, setPersonGuard, borrowedToken, cloudLogin } from './cloud.ts';
 import { endRenewal } from './session.ts';
 import { useTabOrder } from './tablekit.tsx';
@@ -36,8 +36,10 @@ import { pageMenuFor, keepsNativeMenu, longPressToContextMenu } from './pagemenu
 import { useContextMenu } from './listcontrols.tsx';
 import { seenMap, unreadCount as newCount, markCounts, settleCounts, NAV_SEEN } from './seen.ts';
 import { setCrashCloud } from './crash.ts';
-import { homeFor, chosenTabs, everydayOf, shortMenu } from './landing.ts';
-import { MENU_PAGES } from './menupages.ts';
+import { homeFor, chosenTabs, shortMenu } from './landing.ts';
+import { officeMenu, countText, isUrgent, firstPages, TAB_SETS, barBadges } from './sidemenu.ts';
+import { ShiftLine } from './components/ShiftLine.tsx';
+import { MENU, MENU_PAGES } from './menupages.ts';
 import { setBadge } from './badges.ts';
 import { ACTIONS, keyOf, keyMatcher, showKey, typing } from './keymap.ts';
 import { deviceSettings, setDevice, onDevice } from './device.ts';
@@ -111,6 +113,7 @@ const P = {
   Quiz: page(() => import('./pages/Quiz.tsx')),
   Messages: page(() => import('./pages/Messages.tsx')),
   CashierDesk: page(() => import('./pages/CashierDesk.tsx')),
+  Deliveries: page(() => import('./pages/Deliveries.tsx')),
   Weekly: page(() => import('./pages/Weekly.tsx')),
   Storage: page(() => import('./pages/Storage.tsx')),
   StockCount: page(() => import('./pages/StockCount.tsx')),
@@ -132,6 +135,8 @@ const NAV = [
     ['/pos', 'POS – Retail', ShoppingCart, 'F2', null, <P.POS mode="retail" />, 'pos.sell'],
     ['/pos/wholesale', 'POS – Wholesale', PackageOpen, 'F3', null, <P.POS mode="wholesale" key="w" />, 'pos.wholesale', 'wholesale'],
     ['/cashier', 'Cashier Desk', Banknote, null, 'desk', <P.CashierDesk />, ['pos.sell', 'pos.wholesale', 'pos.pay'], 'cashierDesk'],
+    ['/deliveries', 'Home Deliveries', Bike, null, null, <P.Deliveries />, ['pos.sell', 'pos.wholesale', 'pos.pay'], 'homeDeliveries'],
+    ['/sales', 'Sales History', ReceiptText, 'F6', null, <P.Sales />, ['sales.view', 'pos.sell', 'pos.wholesale']], // without sales.view: own receipts from today
     ['/shifts', 'Shifts & Cash-up', Clock, null, null, <P.Shifts />, 'shifts', 'shifts'],
     ['/proformas', 'Proformas', FileText, null, null, <P.Proformas />, 'proformas', 'proformas'],
     ['/prescriptions', 'Prescriptions & Refills', ClipboardPlus, null, null, <P.Prescriptions />, 'prescriptions', 'prescriptions'],
@@ -151,6 +156,7 @@ const NAV = [
     ['/stock-count', 'Stock Count', ClipboardCheck, null, null, <P.StockCount />, ['stock.count', 'stock.adjust']],
     ['/expiry', 'Expiring / Expired', CalendarClock, null, 'expiry', <P.Expiry />, 'inventory.view'],
     ['/reorder', 'Reorder & Dead Stock', ShoppingBag, null, null, <P.Reorder />, 'stock.receive', 'reorder'],
+    ['/suppliers', 'Suppliers', Truck, null, null, <P.Suppliers />, 'suppliers'],
     ['/controlled', 'Controlled Drugs & Recalls', ShieldPlus, null, null, <P.Controlled />, 'inventory.view'],
     ['/kits', 'Kits', BriefcaseMedical, null, 'kits', <P.Kits />, 'inventory.view'],
     ['/shelves', 'Shelves', Archive, null, null, <P.Shelves />, 'inventory.view'],
@@ -162,7 +168,6 @@ const NAV = [
   ] as any[] },
   { group: 'People', items: [
     ['/customers', 'Customers', Users, null, null, <P.Customers />, 'customers'],
-    ['/suppliers', 'Suppliers', Truck, null, null, <P.Suppliers />, 'suppliers'],
     ['/insurers', 'Insurers', ShieldCheck, null, null, <P.Insurers />, ['customers', 'finance']],
     ['/loyalty', 'Loyalty & Vouchers', Gift, null, null, <P.Loyalty />, ['vouchers', 'settings.manage']],
     ['/chat', 'Chat', MessagesSquare, null, 'chat', <P.Chat />, 'chat', 'chat'],
@@ -184,7 +189,6 @@ const NAV = [
   ] as any[] },
   { group: 'Reports', items: [
     ['/reports', 'Reports', BarChart3, null, null, <P.Reports />, ['reports', 'reports.lines'], 'reports'],
-    ['/sales', 'Sales History', ReceiptText, 'F6', null, <P.Sales />, ['sales.view', 'pos.sell', 'pos.wholesale']], // without sales.view: own receipts from today
     ['/weekly', 'Weekly Summary', CalendarRange, null, null, <P.Weekly />, 'reports', 'reports'],
     ['/audit', 'Audit Log', ShieldCheck, null, null, <P.Audit />, 'audit'],
   ] as any[] },
@@ -232,6 +236,8 @@ export function menuOf(groups: any, can: any) {
   }).filter((g: any) => g.items.length);
 }
 
+MENU.nav = NAV; MENU.fold = menuOf; // for Settings → Menu
+
 /** The tabs at the top of a page that shares its menu entry with others (HUBS) */
 /** 2026-12 audit: a page this person's role can't open used to turn into the dashboard without a word */
 function NotForYou({ path }: any) {
@@ -249,9 +255,13 @@ function NotForYou({ path }: any) {
 function HubTabs({ groups, here }: any) {
   const hub = hubOf(here);
   const all = groups.flatMap((g: any) => g.items);
-  const tabs = hub ? hub[2].map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean).filter(([to]: any) => !VIEW_OF[to] || !all.some(([t]: any) => t === VIEW_OF[to])) : [];
+  // Money: three sets of pages, and the open set's own tabs under them (sidemenu.ts)
+  const may = (to: string) => all.some(([t]: any) => t === to);
+  const sets = ((hub && TAB_SETS[hub[0]] || []) as [string, string[]][]).map(([name, list]) => [name, list.filter(may)] as [string, string[]]).filter(([, list]) => list.length);
+  const set = sets.length > 1 ? sets.find(([, list]) => list.includes(here)) : undefined;
+  const tabs = hub ? (set ? set[1] : hub[2]).map((to: any) => all.find(([t]: any) => t === to)).filter(Boolean).filter(([to]: any) => !VIEW_OF[to] || !all.some(([t]: any) => t === VIEW_OF[to])) : [];
   const under = tabs.some(([to]: any) => to === here) ? here : VIEW_OF[here] || here;
-  const order = useTabOrder('hub:' + (hub?.[0] || ''), tabs.map(([to]: any) => to), under);
+  const order = useTabOrder('hub:' + (set?.[0] || hub?.[0] || ''), tabs.map(([to]: any) => to), under);
   // phones: the strip scrolls sideways; the open page's tab is brought into view (2026-12 audit)
   const strip = useRef<any>(null);
   useEffect(() => {
@@ -260,13 +270,16 @@ function HubTabs({ groups, here }: any) {
     const l = on.offsetLeft - box.offsetLeft;
     if (l < box.scrollLeft || l + on.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, l - 24);
   }, [here]);
-  if (!hub || tabs.length < 2) return null;
+  if (!hub || (tabs.length < 2 && !set)) return null;
   const byTo = Object.fromEntries(tabs.map((t: any) => [t[0], t]));
   return (
-    <nav className="hub-tabs" ref={strip} aria-label={`${hub[0]} pages`}>
+    <>
+    {set && <nav className="hub-sets" aria-label={`${hub[0]} sections`}>{sets.map(([name, list]) => <NavLink key={name} to={list[0]} className={name === set[0] ? 'on' : undefined} aria-current={name === set[0] ? 'true' : undefined}>{name}</NavLink>)}</nav>}
+    {tabs.length > 1 && <nav className="hub-tabs" ref={strip} aria-label={`${hub[0]} pages`}>
       {order.keys.map((to) => { const [, label, Icon] = byTo[to]; const p = order.props(to, label); return <NavLink key={to} to={to} end {...p} className={({ isActive }) => ['hub-tab', isActive || to === under ? 'active' : '', p.className].filter(Boolean).join(' ')}><Icon size={15} aria-hidden="true" />{label}</NavLink>; })}
       {order.menu}
-    </nav>
+    </nav>}
+    </>
   );
 }
 
@@ -470,7 +483,8 @@ function Shell() {
   // compact navigation rail (icons only) for more working width, e.g. at the POS; remembered on this device
   const [rail, setRail] = useState(() => {
     try { const v = localStorage.getItem('rxpos-rail'); if (v) return v === '1'; } catch { /* storage blocked */ }
-    return matchMedia('(pointer: coarse) and (max-height: 520px)').matches; // a phone on its side: give the work the width
+    // a phone on its side, or a tablet (30 Dec 2026): icons to start with, so the page gets the width
+    return matchMedia('(pointer: coarse) and (max-height: 520px), (pointer: coarse) and (min-width: 901px) and (max-width: 1400px)').matches;
   });
   const toggleRail = () => setRail((r) => { try { localStorage.setItem('rxpos-rail', r ? '0' : '1'); } catch { /* storage blocked */ } return !r; });
   const [palette, setPalette] = useState(false);
@@ -504,16 +518,29 @@ function Shell() {
   const deskHere = deskOn(features, db.settings, branchId); // the Cashier Desk page shows only where the branch has it on
   const [deskCount, setDeskCount] = useState(0);
   // Show only what this person's role may use and what is switched on for this pharmacy
-  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(([, , , , , , perm, feat]) => (!perm || [].concat(perm).some(can)) && (!feat || (feat === 'cashierDesk' ? deskHere : features[feat] !== false))) })).filter((g) => g.items.length);
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(([, , , , , , perm, feat]) => (!perm || [].concat(perm).some(can)) && (!feat || (feat === 'cashierDesk' ? deskHere : feat === 'homeDeliveries' ? db.settings.homeDeliveries === true : features[feat] !== false))) })).filter((g) => g.items.length);
   const pages = groups.flatMap((g) => g.items.map(([to, label, Icon, key]) => ({ to, label, Icon, key })));
   // the menu: overlapping pages folded into one entry with tabs (HUBS), the account menu's pages left out
-  const menu = menuOf(groups, can);
-  // 12 Dec 2026 (the owner's choice): a simple menu, one plain list of pages; an administrator hides pages from it for
-  // everyone and can turn the group headings back on (Settings → Menu). Hidden pages still open from Ctrl K and links,
+  // 30 Dec 2026 (approved by the owner): Branches is in the menu only where there is more than one (search still opens it)
+  const BRANCH_PAGES = ['/branches', '/transfers'];
+  const inMenu = db.branches.length > 1 || BRANCH_PAGES.includes(location.pathname) ? groups : groups.map((g) => ({ ...g, items: g.items.filter(([to]: any) => !BRANCH_PAGES.includes(to)) })).filter((g) => g.items.length);
+  const menu = menuOf(inMenu, can);
+  // 30 Dec 2026 (approved by the owner): small headings that are always open; an administrator hides pages for everyone
+  // and can have headings that fold instead (Settings → Menu). Hidden pages still open from Ctrl K and links,
   // and the page open now always shows.
   const simpleMenu = !db.settings?.menuGroups;
   const hiddenMenu = new Set<string>(Array.isArray(db.settings?.hiddenMenu) ? db.settings.hiddenMenu : []);
-  const sideMenu = hiddenMenu.size ? menuOf(groups.map((g) => ({ ...g, items: g.items.filter(([to]: any) => !hiddenMenu.has(to) || to === location.pathname) })).filter((g) => g.items.length), can) : menu;
+  const sideMenu = hiddenMenu.size ? menuOf(inMenu.map((g) => ({ ...g, items: g.items.filter(([to]: any) => !hiddenMenu.has(to) || to === location.pathname) })).filter((g) => g.items.length), can) : menu;
+  const entry = ([to, label, Icon, , badge, , , , hub]: any, n: number, folded = false) => {
+    const key = keyOf('go:' + to) && showKey(keyOf('go:' + to)), on = hub ? hub.includes(here) : to === here, count = badge && newCount(counts[badge], navSeen[badge]) > 0;
+    return (
+      <NavLink key={to} to={to} end data-sec={pageColour(to)} style={{ '--i': n } as any} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '') + (count ? ` · ${countText(badge, counts[badge], counts)}` : '')} hidden={folded}>
+        <Icon size={17} /><span className="grow" data-short={shortLabel(label)}>{label}</span>
+        {count && <span className={'count' + (isUrgent(badge, counts) ? ' urgent' : '')}>{counts[badge]}</span>}
+        {key && <kbd>{key}</kbd>}
+      </NavLink>
+    );
+  };
   // 1.42 (review item 6): the sidebar shows the role's everyday pages; "All pages" shows the rest (on this device)
   const [allPages, setAllPages] = useState(() => { try { return localStorage.getItem('rxpos-all-pages') === '1'; } catch { return false; } });
   const showAllPages = (on: boolean) => { setAllPages(on); try { localStorage.setItem('rxpos-all-pages', on ? '1' : '0'); } catch { /* storage blocked */ } };
@@ -521,6 +548,12 @@ function Shell() {
   const [barPick, setBarPick] = useState(() => deviceSettings().bottomBar || null);
   useEffect(() => onDevice((d: any) => setBarPick(d.bottomBar || null)), []);
   const tabs = chosenTabs(barPick, can, (to) => pages.some((x) => x.to === to));
+  // the phone's bottom buttons say how many things need attention (Stock: low and expiring; More: whatever has no button)
+  const barSums = barBadges([...tabs.left, ...tabs.right].map(([to]: any) => to), menu.flatMap((g: any) => g.items.map((it: any) => it[4]).filter(Boolean)));
+  const barCount = (to: string) => {
+    const list = (barSums[to] || []).filter((b) => newCount(counts[b], navSeen[b]) > 0), n = list.reduce((a, b) => a + counts[b], 0);
+    return n > 0 ? <span className={'bar-count' + (list.some((b) => isUrgent(b, counts)) ? ' urgent' : '')} title={list.map((b) => countText(b, counts[b], counts)).join(' · ')}>{n > 99 ? '99+' : n}</span> : null;
+  };
   // role-based landing (src/landing.ts): once per sign-in in this tab, from the dashboard to the role's own page
   useEffect(() => {
     if (!user?.id) return;
@@ -538,9 +571,10 @@ function Shell() {
   const counts = useMemo<Record<string, any>>(() => ({
     update: updReady ? 1 : 0,
     expiry: (() => { const c = expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90); return c.soon + c.expired; })(),
+    expired: expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90).expired,
     low: products.filter(isLowStock).length,
     kits: kits.filter((k: any) => k.active !== false && k.canMake != null && k.canMake <= 3).length, // recommendation 6: kits running low
-    transfers: db.transfers.filter((t: any) => t.toId === branchId && t.status === 'In transit').length,
+    transfers: db.transfers.filter((t: any) => (t.toId === branchId && t.status === 'In transit') || (t.fromId === branchId && t.status === 'Requested')).length,
     chat: unreadCount(db, user),
     desk: deskHere ? deskCount : 0,
   }), [deskHere, deskCount, products, kits, batchesOf, db.settings.expiryWarnDays, db.transfers, db.messages, branchId, user, day, updReady]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -804,8 +838,8 @@ function Shell() {
         {!rail && <div className="side-resize" role="separator" aria-orientation="vertical" aria-label="Drag to widen or narrow the menu (double-click: standard width)" title="Drag to widen or narrow the menu · double-click: standard width"
           tabIndex={0} aria-valuemin={200} aria-valuemax={360} aria-valuenow={sideW || 252} onPointerDown={dragSide} onKeyDown={sideKey} onDoubleClick={() => { setSideW(null); setDevice({ sideW: null }); }} />}
         <div className="brand"><BrandLogo src={pharmacyLogo(db)} size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span>
+          <div className="store-name">{db.settings.name}{db.branches.length > 1 && branch?.name && <span className="store-branch">{branch.name}{/branch/i.test(branch.name) ? '' : ' branch'}</span>}</div>
           <button className="icon-btn rail-btn" onClick={toggleRail} aria-pressed={rail} aria-label={rail ? 'Expand the menu' : 'Collapse the menu to icons'} title={rail ? 'Expand the menu' : 'Collapse the menu to icons'}>{rail ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button></div>
-        <div className="store-name">{db.settings.name}{branch?.name && <span className="store-branch">{branch.name}{/branch/i.test(branch.name) ? '' : ' branch'}</span>}</div>
         <nav>
           {/* pinned pages (G G, or the pin in the top bar) and the last pages used, on this device */}
           {(() => {
@@ -820,39 +854,37 @@ function Shell() {
               </div>
             );
           })()}
-          {(() => { const cut = shortMenu(sideMenu, allPages ? null : everydayOf(user?.role), here); const fewer = !allPages && !!everydayOf(user?.role); return (<>
-          {cut.menu.map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
+          {(() => { const cut = shortMenu(simpleMenu ? officeMenu(sideMenu) : sideMenu, allPages ? null : firstPages(user?.role, db.settings), here); const fewer = !allPages && !!firstPages(user?.role, db.settings); return (<>
+          {cut.menu.filter((g: any) => g.group !== 'Settings').map((g: any, i: any) => { const add = QUICK_ADD[g.group] && can(QUICK_ADD[g.group][2]) ? QUICK_ADD[g.group] : null; const alerts = g.items.reduce((a: any, it: any) => a + (it[4] ? newCount(counts[it[4]], navSeen[it[4]]) : 0), 0); return (
             <div key={i} className={'nav-group' + (collapsed[g.group] && !simpleMenu ? ' collapsed' : ' open')}>
-              {g.group && <div className="nav-title-row">
+              {simpleMenu && g.group && <div className="nav-head">{g.group}</div>}
+              {g.group && !simpleMenu && <div className="nav-title-row">
                 <button className="nav-title" aria-expanded={!collapsed[g.group]} onClick={() => toggleGroup(g.group)}>
                   <ChevronDown size={13} className="nav-chev" /><span className="nav-name">{g.group}</span>
                   {collapsed[g.group] && alerts > 0 && <span className="count">{alerts}</span>}
                 </button>
                 {add && <button type="button" className="nav-add" title={add[0]} aria-label={add[0]} onClick={() => navigate(add[1], add[3] ? { state: add[3] } : undefined)}><Plus size={14} /></button>}
               </div>}
-              {g.items.map(([to, label, Icon, , badge, , , , hub]: any, n: any) => { const key = keyOf('go:' + to) && showKey(keyOf('go:' + to)); const on = hub ? hub.includes(here) : to === here; return (
-                <NavLink key={to} to={to} end data-sec={pageColour(to)} style={{ '--i': n }} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '')} hidden={!rail && !simpleMenu && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(badge && newCount(counts[badge], navSeen[badge]) > 0)}>
-                  <Icon size={17} /><span className="grow" data-short={shortLabel(label)}>{label}</span>
-                  {badge && newCount(counts[badge], navSeen[badge]) > 0 && <span className="count">{counts[badge]}</span>}
-                  {key && <kbd>{key}</kbd>}
-                </NavLink>
-              ); })}
+              {g.items.map((it: any, n: any) => entry(it, n, !rail && !simpleMenu && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(it[4] && newCount(counts[it[4]], navSeen[it[4]]) > 0)))}
             </div>
           ); })}
-          {(cut.hidden > 0 || !fewer) && everydayOf(user?.role) && (
+          {(cut.hidden > 0 || !fewer) && firstPages(user?.role, db.settings) && (
             <button type="button" className="nav-title nav-all" aria-expanded={!fewer} onClick={() => showAllPages(fewer)} title={fewer ? 'Show every page in the menu' : 'Show only the pages you use every day'}>
-              <ChevronDown size={13} className="nav-chev" />{fewer ? `All pages (${cut.hidden} more)` : 'Fewer pages'}
+              <ChevronDown size={13} className="nav-chev" />{fewer ? `More pages (${cut.hidden})` : 'Fewer pages'}
             </button>
           )}
           </>); })()}
         </nav>
+        <ShiftLine />
+        {/* 30 Dec 2026 (approved by the owner): Settings, This Device and Get help stay at the foot, whatever the list's length */}
+        {(() => { const foot = shortMenu(sideMenu.filter((g: any) => g.group === 'Settings'), allPages ? null : firstPages(user?.role, db.settings), here).menu.flatMap((g: any) => g.items); return foot.length > 0 && <nav className="side-foot" aria-label="Settings and help">{foot.map((it: any, n: any) => entry(it, n))}</nav>; })()}
         <SideStatus />
       </aside>
       <div className="main">
         <header className="topbar">
           {here === '/' ? <button className="icon-btn menu-btn" aria-label="Menu" onClick={() => setDrawer(true)}><Menu size={20} /></button> : <BackButton />}
           {/* RxPos Pro on phones: the page's name with the pharmacy under it (styles/pro.css) */}
-          <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}{branch?.name ? ' · ' + branch.name : ''}</small></span>
+          <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}{db.branches.length > 1 && branch?.name ? ' · ' + branch.name : ''}</small></span>
           <button className="search-trigger" title="Search (Ctrl K)" onClick={() => setPalette(true)}><Search size={16} /><span>Search medicines, clients, pages…</span><kbd>Ctrl K</kbd></button>
           {(() => {
             const g = groups.find((x) => x.items.some(([t]) => t === here));
@@ -918,12 +950,12 @@ function Shell() {
       {/* phones: the bottom bar; computers: the floating Dock (This device → Extras), tucked away on the till and in Chat (its message box is at the bottom) until the mouse reaches the bottom edge */}
       <nav className={'bottom-nav' + (here.startsWith('/pos') || here === '/chat' ? ' dock-autohide' : '')} aria-label="Main" ref={dockRef}>
         {/* the pages this role may open (src/landing.ts) */}
-        {tabs.left.map(([to, label]: any) => <NavLink key={to} to={to} end={to === '/'} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}
+        {tabs.left.map(([to, label]: any) => <NavLink key={to} to={to} end={to === '/'} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span>{barCount(to)}</NavLink>)}
         {tabs.sell && <NavLink to="/pos" className="fab" onClick={() => markNav('tab')}><span className="fab-icon"><ShoppingCart size={22} /></span><span>Sell</span></NavLink>}
-        {tabs.right.map(([to, label]: any) => <NavLink key={to} to={to} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span></NavLink>)}
-        <button onClick={() => setMega(true)} aria-expanded={mega}><Menu size={20} /><span>More</span></button>
+        {tabs.right.map(([to, label]: any) => <NavLink key={to} to={to} onClick={() => markNav('tab')}>{(() => { const I = TAB_ICONS[to]; return <I size={20} />; })()}<span>{label}</span>{barCount(to)}</NavLink>)}
+        <button onClick={() => setMega(true)} aria-expanded={mega}><Menu size={20} /><span>More</span>{barCount('more')}</button>
       </nav>
-      <MegaMenu open={mega} onClose={() => setMega(false)} groups={menu} counts={counts} can={can} onFullMenu={() => setDrawer(true)} />
+      <MegaMenu open={mega} onClose={() => setMega(false)} groups={officeMenu(menu)} pages={pages} counts={counts} can={can} onFullMenu={() => setDrawer(true)} />
       <AiOmnibar open={palette} onClose={() => setPalette(false)} pages={pages} commands={[
         ...(can('pos.sell') ? [{ label: 'New sale', words: 'sell till pos', Icon: ShoppingCart, hint: showKey(keyOf('go:/pos')), go: () => navigate('/pos') }] : []),
         ...(can('stock.receive') ? [{ label: 'Receive stock', words: 'add stock delivery invoice purchase', Icon: PackagePlus, hint: showKey(keyOf('go:/add-stock')), go: () => navigate('/add-stock') }] : []),

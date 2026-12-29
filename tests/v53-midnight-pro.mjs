@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,7 +37,7 @@ await owner('/tenants/' + tid + '/records', { records: [
 ] });
 
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox'] });
-const p = await (await b.createBrowserContext()).newPage(); await p.setViewport({ width: 1440, height: 900 });
+const p = await (await b.createBrowserContext()).newPage(); await allCards(p); await p.setViewport({ width: 1440, height: 900 });
 await p.goto(base + '/' + T.tenant.slug, { waitUntil: 'networkidle2' });
 await p.waitForSelector('input[type=password]');
 await p.evaluate(() => { const set = (sel, v) => { const i = document.querySelector(sel); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); }; set('input[autocomplete=username]', 'mina@test.rx'); set('input[type=password]', 'mina-pass-1234'); });

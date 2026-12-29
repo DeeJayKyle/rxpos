@@ -48,8 +48,8 @@ export function deskLists(db: any, branchId: any, sales: Map<string, any>, at = 
     known.add(String(t.id));
     const sale = sales.get(String(t.id));
     if (t.status === 'handed') continue;
-    if (sale) { if (sale.status !== 'refunded') out.paid.push({ token: t, sale }); } else if (t.status === 'returned') out.returned.push(t);
-    else if (isExpired(t, at)) out.expired.push(t);
+    if (sale) { if (sale.status !== 'refunded') out.paid.push({ token: t, sale }); } else if (t.status === 'returned') { if (!(at - Date.parse(t.expiresAt) >= 3 * DAY)) out.returned.push(t); }
+    else if (isExpired(t, at)) { if (at - Date.parse(t.expiresAt) < 3 * DAY) out.expired.push(t); }
     else out.waiting.push(t);
   }
   // paid at an offline till while its dispenser took the token back: the customer has paid, so it is still to hand over
@@ -109,9 +109,9 @@ export function deskRecord(snap: any, { user, branchId, mode, token, till, total
   return { id: snap.id, kind: 'desk', status: 'waiting', branchId: main(branchId), mode, token, till, userId: user.id, userName: user.name,
     sentAt: at, startedAt: at, expiresAt: new Date(Date.parse(at) + hours * 36e5).toISOString(), total, count: snap.cart.length, customerName: customerName || '', data: snap };
 }
-/** Tokens done with: handed over a week ago, or not paid for three days */
+/** Tokens done with: handed over a week ago, or not paid for 31 days (kept that long for the desk's report, src/deskreport.ts) */
 export const oldTokens = (db: any, at = Date.now()) => (db.drafts || []).filter((d: any) => d?.kind === 'desk'
-  && ((d.status === 'handed' && at - Date.parse(d.handedAt || d.sentAt) > 7 * DAY) || (['waiting', 'returned'].includes(d.status) && at - Date.parse(d.expiresAt) > 3 * DAY)));
+  && ((d.status === 'handed' && at - Date.parse(d.handedAt || d.sentAt) > 7 * DAY) || (['waiting', 'returned'].includes(d.status) && at - Date.parse(d.expiresAt) > 31 * DAY)));
 
 // ---- the cloud's side (worker/syncpush.ts) ----
 /** May a staff device store this token? A new one only in the person's own name; later its sale and sender never change */

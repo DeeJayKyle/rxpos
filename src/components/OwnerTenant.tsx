@@ -6,7 +6,7 @@ import { pharmacyDefaults, PHARMACY_FIELDS } from '../pharmacy-settings.ts';
 import { toast, ask, askText } from '../feedback.tsx';
 import { ArrowLeft, Globe, PauseCircle, PlayCircle, ExternalLink, Trash2, Pencil, Plus, KeyRound, Building2, Smartphone, ShieldAlert, Copy, Eraser, Search, Download, Upload, Eye, CalendarClock } from 'lucide-react';
 import { Tabs, Stat, Empty, Modal } from '../ui.tsx';
-import { showDate, dateLocale } from '../showdate.ts';
+import { showDate, showDateTime } from '../showdate.ts';
 import { PasswordInput } from '../password.tsx';
 import { downloadFile, today } from '../store.tsx';
 import { cleanPlan, planLine, PLAN_PERIODS } from '../plan.ts';
@@ -334,7 +334,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
               <tr key={r.id}>
                 <td><strong>{label(r.rec) || r.id}</strong><br /><small className="muted">{r.id}</small></td>
                 {cols.map((c) => <td key={c} className="clip">{typeof r.rec?.[c] === 'object' ? JSON.stringify(r.rec[c]).slice(0, 40) : String(r.rec?.[c] ?? '')}</td>)}
-                <td><small>{new Date(r.at).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' })}</small></td>
+                <td><small>{showDateTime(r.at)}</small></td>
                 <td className="actions">
                   <button data-act="view" className="btn sm ghost" onClick={() => { const { hash, salt, algo, iter, ...rest } = r.rec || {}; setEdit({ id: r.id, text: JSON.stringify(table === 'users' ? rest : r.rec, null, 2), hidden: table === 'users' ? { hash, salt, algo, iter } : null }); }}><Eye size={14} />Open</button>
                   <button data-act="stop" className="btn sm danger" onClick={() => deleteRecord(r)}><Trash2 size={14} /></button>

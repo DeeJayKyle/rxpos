@@ -1,3 +1,4 @@
+import { count as countOf } from '../plural.ts';
 import { branchReorderOf, withBranchReorder, reorderAt, setReorderHere } from '../branchrules.ts';
 
 import { sameName } from '../entrychecks.ts';
@@ -181,7 +182,6 @@ export function MedicineList() {
         {manage && <button data-act="plain" type="button" className="btn ghost" onClick={() => setTidy(true)} title="Suggestions for consistent names; nothing changes until you approve"><SpellCheck size={16} />Tidy names</button>}
       </>}
       blank={{ form: 'Tablets', unit: 'Piece', reorder: 10, rx: false }}
-      extraActions={(p: any) => manage && <button data-act="plain" className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={() => setPacksFor(p)}>Selling units{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}
       bulk={manage ? () => [can('prices.edit') && { label: 'Change price…', run: bulkPrice }, { label: 'Set category…', run: bulkField('category', 'Category') }, { label: 'Set reorder level…', run: bulkField('reorder', 'Reorder level') }, ...TAX_CATEGORIES.map((c) => ({ label: `VAT: ${c.label.toLowerCase()}…`, run: bulkTax(c.id) }))].filter(Boolean) : undefined}
       rowMenu={(p: any) => [
         { label: 'Stock card', Icon: ScrollText, run: () => navigate('/stock-card', { state: { productId: p.id } }) },
@@ -333,7 +333,7 @@ export function StockLevels() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Medicines</h1><div className="sub">{branch?.name} · {rows.length.toLocaleString()} items{costs && <> · {fmt(total)} at cost</>} · {fmt(retail)} at retail{costs && sv.expired > 0 && <> · <span className="text-danger">{fmt(sv.expired)} expired (not included)</span></>}</div></div>
+        <div><h1>Medicines</h1><div className="sub">{branch?.name} · {countOf(rows.length, 'item')}{costs && <> · {fmt(total)} at cost</>} · {fmt(retail)} at retail{costs && sv.expired > 0 && <> · <span className="text-danger">{fmt(sv.expired)} expired (not included)</span></>}</div></div>
         <div className="row gap">
           <MedicineOrderPicker value={order} onChange={setOrder} />
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} />
@@ -351,7 +351,7 @@ export function StockLevels() {
       <div className={'list-and-details' + (open && wide ? ' with-details' : '')}>
       <div className="card table-wrap" ref={listRef}>
         <table className="phone-rows">
-          <thead><tr><th className="tick"><input {...lc.allProps} /></th>{colsK.shown.map((id) => <ColTh key={id} cols={colsK} id={id} sort={sorted} k={id} className={['reorder', 'stock', 'all', 'price', 'value'].includes(id) ? 'num' : ''}>{{ name: 'Medicine', batch: 'Next batch', expiry: 'Expiry', shelf: 'Shelf', reorder: 'Reorder at', stock: 'In stock', all: 'All branches', price: 'Retail price', value: 'Value (cost)' }[id as 'name']}</ColTh>)}{(can('inventory.edit') || can('medicines.manage')) && <th />}</tr></thead>
+          <thead hidden={!rows.length}><tr><th className="tick"><input {...lc.allProps} /></th>{colsK.shown.map((id) => <ColTh key={id} cols={colsK} id={id} sort={sorted} k={id} className={['reorder', 'stock', 'all', 'price', 'value'].includes(id) ? 'num' : ''}>{{ name: 'Medicine', batch: 'Next batch', expiry: 'Expiry', shelf: 'Shelf', reorder: 'Reorder at', stock: 'In stock', all: 'All branches', price: 'Retail price', value: 'Value (cost)' }[id as 'name']}</ColTh>)}{(can('inventory.edit') || can('medicines.manage')) && <th />}</tr></thead>
           <tbody>
             <VirtualRows rows={shownRows} active={lc.active < 0 ? -1 : shownRows.findIndex((x: any) => x.p && x.p === flat[lc.active])} render={(r: any) => r.heading !== undefined ? <GroupHeadingRow key={'g:' + r.heading} row={r} colSpan={cols} onToggle={() => toggleFold(r.heading)} /> : (({ p }) => { const i = flat.indexOf(p); const rp = lc.rowProps(p, i); const c = cellOf(p); return (
               <tr key={p.id} {...rp} className={[rp.className, open?.id === p.id && wide ? 'row-open' : ''].filter(Boolean).join(' ')} onClick={(e: any) => { rp.onClick(e); if (!e.target.closest('button, a, input, select, label, .cell-editable')) setOpen(p); }} style={{ cursor: 'pointer' }}>
@@ -364,7 +364,7 @@ export function StockLevels() {
             {!rows.length && <Empty colSpan={cols} action={!products.length && can('medicines.manage') ? { label: 'Add a medicine', to: '/medicines' } : can('stock.receive') && filter !== 'low' ? { label: 'Add stock', to: '/add-stock' } : undefined}>
               {q ? `Nothing matches “${q}”. Try the generic name or the barcode.` : { instock: 'No medicines in stock yet. Stock you receive with Add Stock shows here with its batches and value.', low: 'Nothing is low on stock: every medicine is above its reorder level.', out: 'Nothing is out of stock.', all: 'No medicines yet. Add your medicines, then receive stock.' }[filter as 'instock']}</Empty>}
           </tbody>
-          {rows.length > 0 && colsK.has('value') && <tfoot><tr className="total-row"><td colSpan={colsK.shown.indexOf('value') + 1}>Inventory value · {rows.length.toLocaleString()} items</td><td className="num">{fmt(total)}</td><td colSpan={Math.max(1, cols - colsK.shown.indexOf('value') - 2)} /></tr></tfoot>}
+          {rows.length > 0 && colsK.has('value') && <tfoot><tr className="total-row"><td colSpan={colsK.shown.indexOf('value') + 1}>Inventory value · {countOf(rows.length, 'item')}</td><td className="num">{fmt(total)}</td><td colSpan={Math.max(1, cols - colsK.shown.indexOf('value') - 2)} /></tr></tfoot>}
         </table>
         {page.footer}
       </div>

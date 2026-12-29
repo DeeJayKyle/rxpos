@@ -1,6 +1,7 @@
 // Reports → Sales lines (1.7): every medicine sold, one row per line of a sale, with who sold it and what it earned.
 // Filters combine and apply as they change. Amount is the line after its share of the sale's discount; profit is that
 // amount less the cost saved with the sale (the cost at the moment it was sold, not today's).
+import { count as countOf } from '../plural.ts';
 import { soldBy } from '../deskon.ts';
 import { useMemo, useRef, useState } from 'react';
 import { payLabel } from '../tenders.ts';
@@ -10,7 +11,7 @@ import { useStore, dayOf, downloadFile, toCSV, MAIN_BRANCH } from '../store.tsx'
 import { formatQty } from '../money.ts';
 import { Stat, PdfButton, PayChip, ExportMenu } from '../ui.tsx';
 import { DataTable } from '../datatable.tsx';
-import { showDate, dateLocale } from '../showdate.ts';
+import { showDate, showDateTime } from '../showdate.ts';
 
 const ALL = '';
 
@@ -52,7 +53,7 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
   const losses = rows.filter((l) => l.profit < 0 && l.cost > 0).length;
   const receipts = new Set<any>(rows.map((l) => l.saleId)).size;
   const pct = (x: any, of: any) => (of ? Math.round((x / of) * 100) + '%' : '—');
-  const when = (d: any) => new Date(d).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+  const when = (d: any) => showDateTime(d);
   const title = `Sales lines from ${showDate(from)} to ${showDate(to)}`;
   const filtersText = [f.cashier && `dispenser ${f.cashier}`, f.type && f.type, f.payment && `paid by ${f.payment}`, f.customer && `customer ${f.customer}`, med && `medicine "${f.medicine}"`].filter(Boolean).join(' · ');
   const csv = () => downloadFile(`sales-lines-${from}-${to}.csv`, toCSV(s.rows.map((l) => ({ date: when(l.date), customer: l.customer, dispenser: l.cashier, receipt: l.number, trade_name: l.name, generic_name: l.generic, qty: l.qty, payment: l.payment, amount: Math.round(l.amount), ...(money ? { profit: Math.round(l.profit), margin: pct(l.profit, l.amount) } : {}) }))), 'text/csv');
@@ -76,16 +77,16 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
         <button data-act="view" className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button>
       </div>
       <div className="stats kpis">
-        <Stat label="Amount" value={fmt(sum.amount)} sub={`${rows.length.toLocaleString()} lines · ${receipts.toLocaleString()} receipts`} tone="teal" icon={Banknote} />
+        <Stat label="Amount" value={fmt(sum.amount)} sub={`${countOf(rows.length, 'line')} · ${countOf(receipts, 'receipt')}`} tone="teal" icon={Banknote} />
         {money && <Stat label="Profit" value={fmt(sum.profit)} sub={`${pct(sum.profit, sum.amount)} margin`} tone="violet" icon={TrendingUp} />}
-        <Stat label="Quantity sold" value={formatQty(sum.qty)} sub={`${new Set<any>(rows.map((l) => l.name)).size} medicines`} tone="blue" icon={Package} />
+        <Stat label="Quantity sold" value={formatQty(sum.qty)} sub={countOf(new Set<any>(rows.map((l) => l.name)).size, 'medicine')} tone="blue" icon={Package} />
         {money && <Stat label="Sold below cost" value={losses} sub={losses ? 'lines with a loss: check the price' : 'no line sold at a loss'} tone={losses ? 'red' : 'green'} icon={AlertTriangle} />}
       </div>
       <div className="report-title">{title}{filtersText && <small className="muted"> · {filtersText}</small>}</div>
       {/* the shared table (2026-11-26): 100 lines, then more as the list scrolls (no page buttons); the total is of every line */}
       <DataTable id="sales-lines" className="lines-table" rows={rows} rowKey={(l: any) => l.key} sort={['date', -1]} csv={false} resetKey={[from, to, branch, f.cashier, f.type, f.payment, f.customer, med].join('|')}
         empty="No sales lines match these filters in this period"
-        foot={(id: any, all: any, i: any) => (i === 0 ? `Total · ${all.length.toLocaleString()} lines` : id === 'qty' ? formatQty(sum.qty) : id === 'amount' ? fmt(sum.amount) : id === 'profit' ? fmt(sum.profit) : id === 'margin' ? pct(sum.profit, sum.amount) : '')}
+        foot={(id: any, all: any, i: any) => (i === 0 ? `Total · ${countOf(all.length, 'line')}` : id === 'qty' ? formatQty(sum.qty) : id === 'amount' ? fmt(sum.amount) : id === 'profit' ? fmt(sum.profit) : id === 'margin' ? pct(sum.profit, sum.amount) : '')}
         columns={[
           { id: 'date', label: 'Date & time', sortBy: (l: any) => l.date, render: (l: any) => when(l.date) },
           { id: 'customer', label: 'Customer', key: 'customer' },

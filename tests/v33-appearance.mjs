@@ -4,6 +4,7 @@
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,7 +30,7 @@ await owner('/tenants/' + tid + '/records', { records: [
 await owner('/tenants/' + tid, { features: { catalog: false } });
 
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });
-const p = await (await b.createBrowserContext()).newPage();
+const p = await (await b.createBrowserContext()).newPage(); await allCards(p);
 await p.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'reduce' }]);
 await p.setViewport({ width: 1280, height: 900 });
 await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(700);
@@ -100,7 +101,7 @@ await p.goto(base + '/' + slug + '#/', { waitUntil: 'networkidle2' }); await wai
 const cols = await p.evaluate(() => [getComputedStyle(document.querySelector('.kpis')).gridTemplateColumns.split(' ').length, document.querySelectorAll('.health-rows li').length]);
 check('phone: KPI cards two per row, the stock figures as one list', cols[0] === 2 && cols[1] >= 4, cols.join(','));
 check('phone: no horizontal overflow', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-check('phone: bottom nav is Home · Stock · Sell · Sales · More', (await p.evaluate(() => [...document.querySelectorAll('.bottom-nav > *')].map((x) => x.textContent.trim()).join('·'))) === 'Home·Stock·Sell·Sales·More');
+check('phone: bottom nav is Home · Stock · Sell · Sales · More', (await p.evaluate(() => [...document.querySelectorAll('.bottom-nav > *')].map((x) => x.textContent.replace(/\d+\+?/g, '').trim()).join('·'))) === 'Home·Stock·Sell·Sales·More');
 await p.screenshot({ path: `${out}/phone-dashboard.png` });
 
 await b.close();

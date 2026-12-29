@@ -135,7 +135,7 @@ check('phone: no sideways scroll on Reorder', await p.evaluate(() => document.do
 await p.setViewport({ width: 1440, height: 900 }); await go('#/reorder'); await click(/^Purchase orders$/); await wait(500);
 check('orders list: the status is a pill with words (Sent)', await p.evaluate(() => !!document.querySelector('.status-pill[data-status=Sent]') && /Sent/.test(document.querySelector('.status-pill').innerText)));
 // This device: the account card and Log out
-await go('#/device');
+await go('#/device'); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 check('This device: account card with the name, role and Change password', await p.evaluate(() => /Ola Admin/.test(document.querySelector('.account-card')?.innerText || '') && /admin/i.test(document.querySelector('.account-card').innerText) && /Change password/.test(document.querySelector('.account-card').innerText)));
 await p.screenshot({ path: path.join(out, 'device-account.png') });
 await p.evaluate(() => document.querySelector('.account-logout').click()); await wait(1500);

@@ -128,6 +128,7 @@ await A.screenshot({ path: path.join(out, '1-add-stock.png'), fullPage: true });
 
 // ---------- Stock Count ----------
 await go('/stock-count');
+await A.evaluate(() => document.querySelector('.page-help .help-q')?.click()); await wait(300); // the steps open from the help button (29 Dec 2026)
 // 1.44: Stock Count is a tab of Expiry & Checks
 check('Stock Count page is in the menu (Expiry & Checks) and opens', /Expiry & Checks/.test(await A.evaluate(() => document.querySelector('.sidebar').innerText)) && /Stock Count/.test(await A.evaluate(() => document.querySelector('.hub-tabs')?.innerText || '')) && !!(await A.$('.count-steps')));
 await clickText('.page-head button', /New stock count/); await wait(400);
@@ -317,7 +318,7 @@ check('price check lists a medicine below the 20% target margin (Cipro 500 → 5
 // ---------- pack sizes: sell and receive by the strip ----------
 {
   await go('/medicines'); await A.type('.page-head input.search', 'Ciprofloxacin'); await wait(400);
-  await clickText('tbody button', /^Selling units/); await wait(300);
+  await A.evaluate(() => document.querySelector('tbody tr .row-more').click()); await wait(300); await clickText('.ctx-menu button', /^Selling units/); await wait(300);
   await clickText('.modal button', /^\+ Strip/); await wait(200); // a ready-made unit: Strip = 10
   await setVal('.modal input[aria-label="Retail price"]', 4800);
   await clickText('.modal button', /Save selling units/); await wait(600);

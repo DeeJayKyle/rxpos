@@ -49,18 +49,18 @@ const WIDGETS = [
   { id: 'chart', name: 'Sales chart', span: 6, on: true },
   { id: 'top', name: 'Top 10 medicines', span: 6, on: true },
   // the bento row stays (the owner's request, 2026-11-15: "Maintain the bento UI")
-  { id: 'bento', name: 'Last 7 days and the next step (dark card)', span: 12, on: true },
-  { id: 'health', name: 'Stock health', span: 4, on: true },
-  { id: 'recent', name: 'Latest sales', span: 8, on: true },
+  { id: 'bento', name: 'Last 7 days and the next step (dark card)', span: 12, on: false },
+  { id: 'health', name: 'Stock health', span: 4, on: false },
+  { id: 'recent', name: 'Latest sales', span: 8, on: false },
   // UI batch 3, B5: sales by weekday and hour
   { id: 'busy', name: 'Busy hours (sales by day and hour)', span: 12, on: false },
   { id: 'checks', name: 'Sales and stock to check (when there are some)', span: 12, on: true },
   // stock review (27 Nov 2026): shrinkage, deliveries against sales, reminders; and the batches to sell first
-  { id: 'stockctl', name: 'Stock controls (shrinkage, deliveries, reminders)', span: 8, on: true },
-  { id: 'sellfirst', name: 'Sell these first (expiring soonest)', span: 4, on: true },
+  { id: 'stockctl', name: 'Stock controls (shrinkage, deliveries, reminders)', span: 8, on: false },
+  { id: 'sellfirst', name: 'Sell these first (expiring soonest)', span: 4, on: false },
   // 15 Dec 2026, from RxPos Pro: what needs a look, the staff sales board, who is in, Mobile Money to match (after the owner's clean layout)
-  { id: 'alertcentre', name: 'Needs a look (alert centre)', span: 4, on: true },
-  { id: 'staffboard', name: 'Sales by staff today (with the day\'s target)', span: 4, on: true },
+  { id: 'alertcentre', name: 'Needs a look (alert centre)', span: 4, on: false },
+  { id: 'staffboard', name: 'Sales by staff today (with the day\'s target)', span: 4, on: false },
   { id: 'whosin', name: 'Who is in today', span: 4, on: false },
   { id: 'momo', name: 'Mobile Money today (to match the statement)', span: 6, on: false },
   { id: 'alerts', name: 'Stock alert tiles', span: 12, on: false },
@@ -80,11 +80,13 @@ const HOME_WIDGETS = [
   ...WIDGETS.map((w) => ({ id: w.id, name: w.name, size: HOME_SIZES[w.id] || 'm' })),
 ].map((w) => ({ ...w, home: HOME_ON.includes(w.id) }));
 /** This device's dashboard: the period chip, the cards' order and which are hidden */
-export function dashLayout(d = deviceSettings()) {
+/** Who sees no sales figures starts with the stock cards instead, or the page would be almost empty */
+const STOCK_START = ['health', 'alertcentre', 'sellfirst'];
+export function dashLayout(d = deviceSettings(), money = true) {
   const saved = d.dash || {};
   const ids = WIDGETS.map((w) => w.id);
   const order = [...(saved.order || []).filter((id: any) => ids.includes(id)), ...ids.filter((id) => !(saved.order || []).includes(id))];
-  const shown = new Set<any>(saved.shown || WIDGETS.filter((w) => w.on).map((w) => w.id));
+  const shown = new Set<any>(saved.shown || WIDGETS.filter((w) => w.on || (!money && STOCK_START.includes(w.id))).map((w) => w.id));
   // a card added in a later version (not in the saved order yet) shows when it is on by default (stock review, 27 Nov 2026)
   if (saved.shown && saved.order) for (const w of WIDGETS) if (w.on && !saved.order.includes(w.id)) shown.add(w.id);
   // sizes: each card's width in the 12-column grid, changed by dragging its edge or from its menu (2026-11-20)
@@ -139,10 +141,9 @@ function FullDashboard() {
   // recommendation 6 (1.10.0): kits that can be made 3 times or fewer, with the medicine that holds them back
   const lowKits = kits.filter((k: any) => k.active !== false && k.canMake != null && k.canMake <= 3);
   const [topBy, setTopBy] = useState('amount');
-  const [layout, setLayout] = useState(dashLayout);
-  useEffect(() => onDevice((d: any) => setLayout(dashLayout(d))), []);
+  const [layout, setLayout] = useState(() => dashLayout(deviceSettings(), can('dashboard.sales')));
+  useEffect(() => onDevice((d: any) => setLayout(dashLayout(d, can('dashboard.sales')))), [can]);
   const [editing, setEditing] = useState(false);
-  const [chart, setChart] = useState('daily');
   const navigate = useNavigate();
   const behaviour = useBehaviour();
   const ins = useInsights();
@@ -150,6 +151,8 @@ function FullDashboard() {
   const warn = db.settings.expiryWarnDays || 90;
   const money = can('dashboard.sales');
   const period = money ? layout.period : 'today';
+  // one period for the whole page (29 Dec 2026, approved): days up to a month, months for anything longer
+  const chart = ['6m', '12m', 'ytd'].includes(period) ? 'monthly' : 'daily';
 
   // 2026-12 audit, fault 4: a period (or the monthly chart or table) that starts before this device's history used to
   // count only what the device holds. The older part now comes from the cloud, and the page says so while it is missing.
@@ -188,7 +191,7 @@ function FullDashboard() {
   }, [long.sales, long.expenses, long.purchases, branchId, day]);
   const fig = useMemo(() => periodFigures(m.byDay, period), [m.byDay, period, day]); // eslint-disable-line react-hooks/exhaustive-deps
   // the top medicines of the period (today's are few: this month's then)
-  const topRange = period === 'today' ? { from: today().slice(0, 8) + '01', to: today(), words: 'this month' } : { from: fig.range.from, to: fig.range.to, words: PERIOD_WORDS[period] };
+  const topRange = { from: fig.range.from, to: fig.range.to, words: PERIOD_WORDS[period] };
   const top = useMemo(() => topMedicines(m.valid, topRange.from, topRange.to, topBy, 10), [m.valid, topRange.from, topRange.to, topBy]);
   const topMax = Math.max(1, ...top.map((x) => x[topBy]));
   const perMonth = (f: any) => Object.fromEntries(Object.entries(m.byMonth).map(([k, v]) => [k, v[f]]));
@@ -237,16 +240,11 @@ function FullDashboard() {
       </div>
     ),
     chart: () => {
-      const pick = (
-        <div className="seg" role="radiogroup" aria-label="Chart">
-          {[['daily', 'Daily'], ['monthly', 'Monthly']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={chart === k} className={chart === k ? 'on' : ''} onClick={() => setChart(k)}>{l}</button>)}
-        </div>
-      );
       return (
         <div className="card chart-card">
           {chart === 'daily'
-            ? <DailyTrend byDay={m.byDay} fmt={fmt} extra={pick} days={chartDays(period)} onDay={(k: any) => navigate('/sales', { state: { from: k, to: k } })} />
-            : <MonthLines fmt={fmt} extra={pick} months={period === '12m' || period === 'ytd' ? 12 : 6} series={moneySeries()} />}
+            ? <DailyTrend byDay={m.byDay} fmt={fmt} days={chartDays(period)} onDay={(k: any) => navigate('/sales', { state: { from: k, to: k } })} />
+            : <MonthLines fmt={fmt} months={period === '12m' || period === 'ytd' ? 12 : 6} series={moneySeries()} />}
         </div>
       );
     },
@@ -402,6 +400,8 @@ function FullDashboard() {
         </div>
       )}
 
+      {/* the card itself is under Choose cards; what needs action always shows */}
+      {!myLayout.shown.has('stockctl') && !deviceSettings().dash?.shown && (can('reports') || can('stock.adjust')) && <StockControlsCard db={db} branchId={branchId} fmt={fmt} exp={exp} lowCount={lowStock.length} noticesOnly />}
       {behaviour.home ? <HomeScreen catalogue={homeCatalogue} cards={cards} dock={dock} /> : <DashGrid layout={myLayout} spans={spans} cards={cards} onEdit={() => setEditing(true)} />}
       {editing && <EditWidgets layout={myLayout} onClose={() => setEditing(false)} />}
     </div>

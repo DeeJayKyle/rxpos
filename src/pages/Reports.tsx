@@ -1,3 +1,4 @@
+import { count as countOf } from '../plural.ts';
 import { soldBy } from '../deskon.ts';
 import { DateRange } from '../forms.tsx';
 import { totalByMethod } from '../tenders.ts';
@@ -5,7 +6,7 @@ import { useState, useRef, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import SalesLines from './SalesLines.tsx';
 import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt, Percent, Undo2 } from 'lucide-react';
-import { PageTip } from '../ui.tsx';
+import { PageTip, ExportMenu, HeadDownload } from '../ui.tsx';
 import { formatQty } from '../money.ts';
 import { DataTable } from '../datatable.tsx';
 import { staffPerformance } from '../staffperf.ts';
@@ -136,7 +137,7 @@ export default function Reports() {
   return (
     <div className="page" ref={pageRef}>
       {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
-      <div className="page-head"><h1>Reports</h1><div className="row gap wrap">{!['stock', 'balance'].includes(tab) && Range}{tab !== 'lines' && <PdfButton target={pageRef} title={TAB_NAMES[tab]} subtitle={scopeWords} />}</div></div>
+      <div className="page-head"><h1>Reports</h1><div className="row gap wrap">{!['stock', 'balance'].includes(tab) && Range}{tab !== 'lines' && <ExportMenu><PdfButton target={pageRef} title={TAB_NAMES[tab]} subtitle={scopeWords} /></ExportMenu>}</div></div>
       {full && <PageTip id="reports" title="Reading your figures">Pick the dates at the top right. Profit &amp; margins shows what each medicine earns and lists prices below your target margin; every table exports to PDF or CSV.</PageTip>}
       {/* nine reports in three groups (the owner's choice, 2026-11-15): Sales, Money and Stock, each with its views */}
       {/* 1.16.0 (the owner's clean-up): the groups and their reports on one row; no shortcut cards (the menu has them) */}
@@ -181,10 +182,10 @@ export default function Reports() {
       {tab === 'sales' && (
         <>
           <div className="stats kpis">
-            <Stat label="Sales" value={fmt(revenue + tax)} sub={`${receipts} receipts`} tone="teal" icon={Banknote} />
+            <Stat label="Sales" value={fmt(revenue + tax)} sub={countOf(receipts, 'receipt')} tone="teal" icon={Banknote} />
             <Stat label="Average sale" value={fmt(receipts ? (revenue + tax) / receipts : 0)} tone="blue" icon={Receipt} />
             <Stat label="Discounts given" value={fmt(sales.reduce((a: any, s: any) => a + (s.discount || 0), 0))} tone="violet" icon={Percent} />
-            <Stat label="Refunds" value={fmt(refunds.reduce((a: any, s: any) => a + s.total, 0) - rets.reduce((a: any, s: any) => a + s.total, 0))} sub={`${refunds.length + rets.length} receipts`} tone="red" icon={Undo2} />
+            <Stat label="Refunds" value={fmt(refunds.reduce((a: any, s: any) => a + s.total, 0) - rets.reduce((a: any, s: any) => a + s.total, 0))} sub={countOf(refunds.length + rets.length, 'receipt')} tone="red" icon={Undo2} />
           </div>
           <div className="card"><h3>Daily sales</h3><BarChart key={from + to + branch} fmt={fmt} data={days} series={[{ name: 'Sales' }]} /></div>
           <div className="grid2">
@@ -205,7 +206,7 @@ export default function Reports() {
               return (<><table className="by-staff"><thead><tr><th>Staff</th><th className="num">Sales</th><th className="num">Amount</th>{pct > 0 && <th className="num">Commission {pct}%</th>}</tr></thead><tbody>
                 {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{count.get(k) || 0}</td><td className="num">{fmt(v)}</td>{pct > 0 && <td className="num">{fmt(Math.round(v * pct) / 100)}</td>}</tr>)}
               </tbody></table>
-              <button data-act="file" type="button" className="btn sm ghost mt-2" onClick={() => downloadFile('sales-by-staff.csv', toCSV(rows.map(([k, v]) => ({ staff: k, sales: count.get(k) || 0, amount: v, ...(pct > 0 ? { commission: Math.round(v * pct) / 100 } : {}) }))), 'text/csv')}>Export CSV</button></>);
+              <HeadDownload><button data-act="file" type="button" className="btn sm ghost mt-2" onClick={() => downloadFile('sales-by-staff.csv', toCSV(rows.map(([k, v]) => ({ staff: k, sales: count.get(k) || 0, amount: v, ...(pct > 0 ? { commission: Math.round(v * pct) / 100 } : {}) }))), 'text/csv')}>Export CSV</button></HeadDownload></>);
             })()}
             <h3 className="mt-4">Retail vs wholesale</h3><table><tbody>
               {sumBy(sales, (s: any) => s.type || 'retail', (s: any) => s.total).map(([k, v]) => <tr key={k}><td className="cap">{k}</td><td className="num">{fmt(v)}</td></tr>)}
@@ -217,7 +218,7 @@ export default function Reports() {
 
       {tab === 'products' && (
         <div className="card table-wrap">
-          <div className="row between pad"><h3>Sales by product</h3><button data-act="file" className="btn sm ghost" onClick={() => downloadFile('sales-by-product.csv', toCSV(productRows), 'text/csv')}>Export CSV</button></div>
+          <div className="row between pad"><h3>Sales by product</h3><HeadDownload><button data-act="file" className="btn sm ghost" onClick={() => downloadFile('sales-by-product.csv', toCSV(productRows), 'text/csv')}>Export CSV</button></HeadDownload></div>
           <table>
             <thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Revenue</th><th className="num">Cost</th><th className="num">Profit</th></tr></thead>
             <tbody>
@@ -236,7 +237,7 @@ export default function Reports() {
       {tab === 'purchases' && (
         <>
           <div className="stats">
-            <Stat label="Purchases" value={fmt(purchases.reduce((a: any, p: any) => a + p.total, 0))} sub={`${purchases.length} deliveries`} />
+            <Stat label="Purchases" value={fmt(purchases.reduce((a: any, p: any) => a + p.total, 0))} sub={countOf(purchases.length, 'delivery', 'deliveries')} />
             <Stat label="Paid" value={fmt(purchases.reduce((a: any, p: any) => a + (p.paid ?? p.total), 0))} />
             <Stat label="On credit" value={fmt(purchases.reduce((a: any, p: any) => a + p.total - (p.paid ?? p.total), 0))} />
           </div>
@@ -269,7 +270,7 @@ export default function Reports() {
         return (
           <>
             <div className="stats">
-              <Stat label="Stock at cost" value={fmt(sv.value)} sub={`${inStock.length} items · each batch at its cost · expired not included`} />
+              <Stat label="Stock at cost" value={fmt(sv.value)} sub={`${countOf(inStock.length, 'item')} · each batch at its cost · expired not included`} />
               <Stat label="Stock at retail" value={fmt(retail)} sub="unexpired stock at today's prices" />
               <Stat label="Potential profit" value={fmt(retail - sv.value)} sub="retail less cost, unexpired stock" />
               <Stat label="Expired stock (cost)" value={fmt(sv.expired)} sub="expired batches still in stock" tone="red" />
@@ -419,7 +420,7 @@ function ProfitReport({ sales }: any) {
       <div className="card table-wrap">
         <div className="row between gap"><h3>Profit by {by === 'product' ? 'medicine' : 'category'}</h3>
           <div className="row gap"><Tabs tabs={[['product', 'Medicine'], ['category', 'Category']]} value={by} onChange={setBy} />
-            <button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`profit-by-${by}.csv`, toCSV(rows.map((r) => ({ [by]: r.name, qty: r.qty, revenue: Math.round(r.revenue), cost: Math.round(r.cost), profit: Math.round(r.profit), marginPct: r.margin.toFixed(1) }))), 'text/csv')}>Export CSV</button></div></div>
+            <HeadDownload><button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`profit-by-${by}.csv`, toCSV(rows.map((r) => ({ [by]: r.name, qty: r.qty, revenue: Math.round(r.revenue), cost: Math.round(r.cost), profit: Math.round(r.profit), marginPct: r.margin.toFixed(1) }))), 'text/csv')}>Export CSV</button></HeadDownload></div></div>
         <DataTable id={'report-profit-' + by} wrapClass="dt-inner" rows={rows} rowKey={(r: any) => r.key} sort={['profit', -1]} csv={false}
           empty="No sales in this period. Choose other dates, or sell at the POS and they show here." columns={[
             { id: 'name', label: by === 'product' ? 'Medicine' : 'Category', key: 'name' },
@@ -499,7 +500,7 @@ function ConsumptionReport({ sales, from, to }: any) {
       <div className="card table-wrap">
         <div className="row between pad gap wrap">
           <h3>Consumption by medicine (A/B/C by value)</h3>
-          <button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`consumption-abc-${from}-to-${to}.csv`, toCSV(exportRows), 'text/csv')}>Export CSV</button>
+          <HeadDownload><button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`consumption-abc-${from}-to-${to}.csv`, toCSV(exportRows), 'text/csv')}>Export CSV</button></HeadDownload>
         </div>
         <DataTable id="report-consumption" wrapClass="dt-inner" rows={rows} rowKey={(r: any) => r.id || r.name} sort={['value', -1]} csv={false} empty="Nothing was sold in this period" columns={[
           { id: 'cls', label: 'Class', key: 'cls', render: (r: any) => <span className={'abc ' + r.cls.toLowerCase()}>{r.cls}</span> },

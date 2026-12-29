@@ -8,13 +8,16 @@ import { useStore } from '../store.tsx';
 import { useDesk, useDeskActions } from '../usedesk.ts';
 import { asToken, takenBy } from '../cashierdesk.ts';
 import { asSlipCode, slipCode, ageText } from '../drafts.ts';
+import { DeskReport } from '../components/DeskReport.tsx';
+import { Tabs } from '../ui.tsx';
 import { ask, askText, toast } from '../feedback.tsx';
 
 export default function CashierDesk() {
   const { user, fmt, can } = useStore();
   const desk = useDesk(), act = useDeskActions(), navigate = useNavigate();
   const [q, setQ] = useState('');
-  const mayPay = can('pos.pay');
+  const mayPay = can('pos.pay'), mayReport = can('reports') || can('approve');
+  const [tab, setTab] = useState('desk');
   if (!desk.on) return <div className="page"><div className="card empty-card"><p className="muted">The cashier desk is off at this branch. An administrator switches it on in Settings.</p></div></div>;
   const tillOf = (t: any) => (t.mode === 'wholesale' ? '/pos/wholesale' : '/pos');
   const pay = (t: any) => navigate(tillOf(t), { state: { deskToken: t.id } });
@@ -53,6 +56,8 @@ export default function CashierDesk() {
   return (
     <div className="page stack desk-page">
       <div className="page-head"><div><h1>Cashier Desk</h1><div className="sub">Sales waiting to be paid, and paid ones to hand over</div></div></div>
+      {mayReport && <Tabs tabs={[['desk', 'Desk'], ['report', 'Report']]} value={tab} onChange={setTab} />}
+      {tab === 'report' && mayReport ? <DeskReport /> : <>
       <form className="card row gap" onSubmit={find}>
         <input className="grow" aria-label="Token number" placeholder="Token (A12) or scan the slip" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
         <button data-act="view" className="btn primary">Open</button>
@@ -60,6 +65,7 @@ export default function CashierDesk() {
       {mayPay ? <>{waiting}{paid}</> : <>{paid}{waiting}</>}
       <Section title="Sent back by the cashier" rows={desk.returned}>{desk.returned.map((t: any) => <Row key={t.id} t={t}><button data-act="send" className="btn sm ghost" onClick={() => act.sendAgain(t)}><RotateCcw size={14} />Send again</button>{own(t)}</Row>)}</Section>
       <Section title="Not paid in time (stock released)" rows={desk.expired}>{desk.expired.map((t: any) => <Row key={t.id} t={t}><button data-act="send" className="btn sm ghost" onClick={() => act.sendAgain(t)}><RotateCcw size={14} />Send again</button>{own(t)}</Row>)}</Section>
+      </>}
     </div>
   );
 }

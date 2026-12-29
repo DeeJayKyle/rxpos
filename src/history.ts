@@ -2,6 +2,7 @@
 // docs/SYNC-HISTORY-WINDOW.md). The records are fetched for the page only and never stored; a record this device
 // already holds wins (it may be newer). Without a window, or for dates inside it, nothing is fetched and the page
 // uses the device's own records exactly as before.
+import { asKept } from './custmerge.ts';
 import { showDate } from './showdate.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { LIVE_CLOUD, OWN_SITES } from './cloud.ts';
@@ -67,7 +68,7 @@ export function useOlderHistory(db: any, syncCfg: any, from: any, tables: any[],
     const merged = { ...db };
     for (const t of tables) {
       const have = new Set((db[t] || []).map((r: any) => String(r.id)));
-      const older = got.recs[t].filter((r: any) => !have.has(String(r.id)));
+      const older = asKept(t, got.recs[t].filter((r: any) => !have.has(String(r.id))), db._alias || new Map()); // merged clients (1.56)
       if (older.length) merged[t] = [...(db[t] || []), ...older];
     }
     return { db: merged, state: 'cloud', W };

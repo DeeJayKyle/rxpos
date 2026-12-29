@@ -1,3 +1,4 @@
+import { count as countOf } from '../plural.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { shiftsFromSales, rebuiltShift } from '../shiftsfromsales.ts';
@@ -13,7 +14,7 @@ import { NOTES, countedOf, cashRows, canEditShift, shiftReportRows, editLines, e
 import { NETWORKS, takesMomo, momoExpected, momoCashup, momoAudit, hasMomo } from '../cashup.ts';
 import { Modal, Stat, Empty, Tabs } from '../ui.tsx';
 import { toast, ask, askText } from '../feedback.tsx';
-import { showDateTime, dateLocale, showDate } from '../showdate.ts';
+import { showDateTime, showDate } from '../showdate.ts';
 import { usePageMenu } from '../pagemenu.ts';
 
 /** What happened during a shift: sales by payment method, refunds, discounts, expected cash. */
@@ -168,9 +169,9 @@ export default function Shifts() {
           <div className="notice info-notice">Shift open since {new Date(open.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · float {fmt(open.float)}</div>
           {hideMoney ? <div className="notice">Blind cash-up: count the cash when you close the shift; what the drawer should hold is shown after you count. {live.count} sale{live.count === 1 ? '' : 's'} so far.</div> : <>
           <div className="stats">
-            <Stat label="Sales this shift" value={fmt(live.total)} sub={`${live.count} sales`} tone="teal" icon={Coins} />
+            <Stat label="Sales this shift" value={fmt(live.total)} sub={countOf(live.count, 'sale')} tone="teal" icon={Coins} />
             <Stat label="Cash expected in drawer" value={fmt(live.expectedCash)} sub="float + cash in − cash out" />
-            <Stat label="Refunds" value={fmt(live.refundTotal)} sub={`${live.refunds} receipts`} tone="red" />
+            <Stat label="Refunds" value={fmt(live.refundTotal)} sub={countOf(live.refunds, 'receipt')} tone="red" />
             <Stat label="Discounts given" value={fmt(live.discounts)} tone="amber" />
           </div>
           <div className="card"><h3>By payment method</h3><table><tbody>
@@ -207,7 +208,7 @@ export default function Shifts() {
       {seeAll && <Tabs tabs={[['mine', 'My shifts'], ['all', 'All staff']]} value={tab} onChange={setTab} />}
       <DataTable id="shifts" rows={list} sort={['opened', -1]} resetKey={tab} csv="shifts" empty="No shifts yet. Open a shift at the start of the day; closing it counts the cash against the sales." columns={[
         { id: 'user', label: 'Cashier', key: 'user' },
-        { id: 'opened', label: 'Opened', sortBy: (x: any) => x.openedAt, render: (x: any) => new Date(x.openedAt).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+        { id: 'opened', label: 'Opened', sortBy: (x: any) => x.openedAt, render: (x: any) => showDateTime(x.openedAt) },
         { id: 'closed', label: 'Closed', sortBy: (x: any) => x.closedAt || '', render: (x: any) => (x.closedAt ? new Date(x.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : <span className="badge warn">open</span>) },
         ...(db.branches.length > 1 ? [{ id: 'branch', label: 'Branch', sortBy: (x: any) => db.branches.find((b: any) => b.id === x.branchId)?.name || '', render: (x: any) => db.branches.find((b: any) => b.id === x.branchId)?.name }] : []),
         ...(seeCash ? [{ id: 'sales', label: 'Sales', num: true, sortBy: (x: any) => x.summary?.total ?? 0, render: (x: any) => (x.summary ? fmt(x.summary.total) : '—') },
@@ -383,7 +384,7 @@ function DayClose() {
             <tr key={day} className={shut ? 'closed-day' : ''}>
               <td><strong>{showDate(day)}</strong>{day === today() && <small className="muted"> · today</small>}</td>
               <td>{shut ? <><span className="badge ok"><Lock size={12} /> Closed</span> <small className="muted">by {c.closedBy} · {String(c.closedAt).slice(11, 16)}</small></> : c?.open ? <small className="muted">Reopened by {c.reopenedBy}: {c.reason}</small> : <small className="muted">Open</small>}</td>
-              <td className="num">{shut && c.snapshot ? <small>{c.snapshot.sales} sales · {fmt(c.snapshot.total)}{c.snapshot.cash ? ` · cash ${fmt(c.snapshot.cash.net)}` : ''}</small> : ''}</td>
+              <td className="num">{shut && c.snapshot ? <small>{countOf(c.snapshot.sales, 'sale')} · {fmt(c.snapshot.total)}{c.snapshot.cash ? ` · cash ${fmt(c.snapshot.cash.net)}` : ''}</small> : ''}</td>
               <td className="actions">
                 {!shut && <button data-act="change" className="btn sm" onClick={() => close(day)}><Lock size={14} />Close</button>}
                 {shut && user.role === 'admin' && <button data-act="change" className="btn sm ghost" onClick={() => reopen(c)}><LockOpen size={14} />Reopen</button>}

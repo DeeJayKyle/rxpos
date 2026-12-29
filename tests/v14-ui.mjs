@@ -55,7 +55,7 @@ await dlg('grace-own-pass-1'); await dlg('grace-own-pass-1');
 check('password changed, dashboard shown', await until(p, () => /Password changed/.test(document.body.innerText) && /Good (morning|afternoon|evening)/.test(document.body.innerText), 10000));
 let m = await menu(p);
 // 1.42 (item 6): the administrator's menu starts with their everyday pages; All pages at its foot shows the rest
-check('the menu starts short, with All pages at its foot', !m.some((x) => x.startsWith('Weather')) && m.some((x) => x.startsWith('Reports') || x.startsWith('Sales')) && await p.evaluate(() => /All pages/.test(document.querySelector('.sidebar .nav-all')?.textContent || '')), m.length + ' items');
+check('the menu starts short, with More pages at its foot', !m.some((x) => x.startsWith('Weather')) && m.some((x) => x.startsWith('Reports') || x.startsWith('Sales')) && await p.evaluate(() => /More pages/.test(document.querySelector('.sidebar .nav-all')?.textContent || '')), m.length + ' items');
 await p.evaluate(() => document.querySelector('.sidebar .nav-all').click()); await wait(300);
 m = await menu(p);
 // 1.44: Weather & Storage is a tab of Expiry & Checks
@@ -126,7 +126,7 @@ await p.goto(base + '/mukono-health-pharmacy#/settings', { waitUntil: 'networkid
 await clickText(p, 'Alerts & storage', '.tab'); await wait(300);
 await fill(p, 'Show product promotions', '0.5');
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Save').click()); await wait(500);
-await p.goto(base + '/mukono-health-pharmacy#/', { waitUntil: 'networkidle2' });
+await p.goto(base + '/mukono-health-pharmacy#/inventory', { waitUntil: 'networkidle2' });
 check('owner-written stock reaches the device', await until(p, () => /Augmentin/.test(document.body.innerText), 25000));
 await p.screenshot({ path: out + '/07-dashboard-promote.png' });
 await p.bringToFront(); console.log('  visibility:', await p.evaluate(() => document.visibilityState), 'idleMinutes:', await p.evaluate(() => 0));

@@ -1,10 +1,13 @@
+import { count as countOf } from '../plural.ts';
 import { useMemo, useState } from 'react';
-import { Building2, Truck, PackageCheck, Send, MapPin, Clock, Tag } from 'lucide-react';
+import { HandHelping, Building2, Truck, PackageCheck, Send, MapPin, Clock, Tag, ChevronDown } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, today, dayOf, uid, now, put, move, audit, allocate, batchValue, MAIN_BRANCH } from '../store.tsx';
-import { Modal, Tabs, Empty, SearchBox, Stat } from '../ui.tsx';
-import { toast, ask } from '../feedback.tsx';
-import { dateLocale, friendlyWord } from '../showdate.ts';
+import { Modal, Tabs, Empty, SearchBox } from '../ui.tsx';
+import { toast, ask, askText } from '../feedback.tsx';
+import { friendlyDateTime } from '../showdate.ts';
+import { BranchesNow } from '../components/BranchesNow.tsx';
+import { REQUESTED, requestsFor, linesToSend, lowHere, stillAsked } from '../branchrequests.ts';
 import { isKit } from '../kits.ts';
 import { ToggleRow } from '../components/SettingsKit.tsx';
 import { branchPricesOn, branchPriceOf, branchReorderOf, withBranchPrice, withBranchReorder, hoursOf, openNow, withBranchHours } from '../branchrules.ts';
@@ -36,7 +39,7 @@ export default function Branches() {
       for (const p of db.products) {
         const q = stockIndex.product.get(b.id + '|' + p.id) || 0;
         if (q > 0) { const v = batchValue(p, batchesOf, b.id); stockValue += v.value; expired += v.expired; }
-        if (!isKit(p) && q <= (branchReorderOf(p, b.id) ?? (Number(p.reorder) || 0))) low++; // this branch's alert level (1.46)
+        if (!isKit(p) && (stockIndex.product.has(b.id + '|' + p.id) || branchReorderOf(p, b.id) != null) && q <= (branchReorderOf(p, b.id) ?? (Number(p.reorder) || 0))) low++; // this branch's alert level (1.46); only medicines it has stocked, not the whole catalogue
       }
       const sales = db.sales.filter((s: any) => s.status !== 'refunded' && (s.branchId || MAIN_BRANCH) === b.id);
       const todays = sales.filter((s: any) => dayOf(s.date) === today());
@@ -54,26 +57,22 @@ export default function Branches() {
       <div className="page-head">
         <div><h1>Branches</h1><div className="sub">This device works as <strong>{db.branches.find((b: any) => b.id === branchId)?.name}</strong></div></div>
       </div>
-      <div className="stats">
-        <Stat label="Sales today – all branches" value={fmt(totals.today)} icon={Building2} tone="teal" />
-        <Stat label="Sales this month" value={fmt(totals.month)} tone="violet" />
-        <Stat label="Stock value – all branches" value={fmt(totals.stock)} sub={`at cost · expired ${fmt(totals.expired)} not included${totals.coming > 0 ? ` · ${fmt(totals.coming)} more between branches` : ''}`} />
-      </div>
+      <BranchesNow stock={stats} />
+      <p className="muted small">This month{stats.length > 1 ? ', all branches' : ''}: <strong>{fmt(totals.month)}</strong>{totals.expired > 0 && <> · {fmt(totals.expired)} of expired stock is not counted</>}{totals.coming > 0 && <> · {fmt(totals.coming)} more between branches</>}</p>
       <div className="branch-grid">
         {stats.map((b: any) => (
-          <div key={b.id} className={'card branch-card' + (b.id === branchId ? ' current' : '')}>
-            <h3><Building2 size={18} />{b.name}</h3>
+          <details key={b.id} className={'card fold branch-card' + (b.id === branchId ? ' current' : '')}>
+            <summary><h3><Building2 size={18} />{b.name}</h3>{b.id === branchId && <span className="badge ok">This device</span>}<ChevronDown size={18} className="fold-chev" aria-hidden="true" /></summary>
             {b.address && <p className="muted small"><MapPin size={12} /> {b.address}</p>}
-            <div className="kv"><span>Today</span><strong>{fmt(b.today)}</strong><small className="muted">{b.todayN} sales</small></div>
+            <div className="kv"><span>Today</span><strong>{fmt(b.today)}</strong><small className="muted">{countOf(b.todayN, 'sale')}</small></div>
             <div className="kv"><span>This month</span><strong>{fmt(b.month)}</strong></div>
             <div className="kv"><span>Stock value</span><strong>{fmt(b.stockValue)}</strong>{b.expired > 0 && <small className="muted">+ {fmt(b.expired)} expired</small>}</div>
             {b.coming > 0 && <div className="kv"><span>On its way here</span><strong>{fmt(b.coming)}</strong><small className="muted">not in the stock value yet</small></div>}
             <div className="kv"><span>Low / out of stock</span><strong className={b.low ? 'text-warn' : ''}>{b.low}</strong></div>
             <BranchHours settings={db.settings} b={b} onEdit={can('settings.manage') ? () => setHoursFor({ b, ...hoursOf({ branchHours: db.settings.branchHours }, b.id) }) : null} />
             {mayRules && <button data-act="plain" className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}
-            {b.id === branchId ? <span className="badge ok">This device</span>
-              : <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
-          </div>
+            {b.id !== branchId && <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
+          </details>
         ))}
       </div>
       {db.branches.length > 1 && can('settings.manage') && (
@@ -190,9 +189,48 @@ export function Transfers() {
   const [q, setQ] = useState('');
   const others = db.branches.filter((b: any) => b.id !== branchId);
   const name = (id: any) => db.branches.find((b: any) => b.id === id)?.name || '—';
-  const incoming = db.transfers.filter((t: any) => t.toId === branchId);
-  const outgoing = db.transfers.filter((t: any) => t.fromId === branchId);
-  const list = tab === 'incoming' ? incoming : outgoing;
+  // 1.56: a branch asks for stock; the other approves it by sending it, or declines (src/branchrequests.ts)
+  const isAsk = (t: any) => [REQUESTED, 'Declined', 'Cancelled'].includes(t.status);
+  const incoming = db.transfers.filter((t: any) => t.toId === branchId && !isAsk(t));
+  const outgoing = db.transfers.filter((t: any) => t.fromId === branchId && !isAsk(t));
+  const asked = db.transfers.filter((t: any) => isAsk(t) && (t.fromId === branchId || t.toId === branchId));
+  const toAnswer = requestsFor(db, branchId).length;
+  const list = tab === 'incoming' ? incoming : tab === 'requests' ? asked : outgoing;
+  const stockAt = (b: any, id: any) => stockIndex.product.get(b + '|' + id) || 0;
+  const [asking, setAsking] = useState<any>(null); // { fromId, note, lines }
+  const [askQ, setAskQ] = useState('');
+  const askMatches = askQ ? products.filter((p: any) => !isKit(p) && `${p.name} ${p.barcode}`.toLowerCase().includes(askQ.toLowerCase())).slice(0, 8) : [];
+  const addLow = () => {
+    const low = lowHere(products, stockAt, branchId, asking.fromId).filter((l) => !asking.lines.some((x: any) => x.productId === l.productId));
+    if (!low.length) return toast(`Nothing low here that ${name(asking.fromId)} can spare`);
+    setAsking({ ...asking, lines: [...asking.lines, ...low] });
+  };
+  const sendRequest = async () => {
+    const lines = asking.lines.filter((l: any) => Number(l.qty) > 0);
+    if (!lines.length) return toast('Add at least one medicine', 'warn');
+    let no = '';
+    try {
+      await update((d: any) => {
+        no = numberFor(d, 'TR');
+        put(d, 'transfers', { id: uid(), number: no, date: now(), fromId: asking.fromId, toId: branchId, status: REQUESTED, requestedBy: user.name, note: asking.note, items: lines.map((l: any) => ({ productId: l.productId, name: l.name, qty: Number(l.qty), alloc: [] })) });
+        audit(d, user, 'Stock requested', `${no} from ${name(asking.fromId)}: ${lines.length} lines`, branchId);
+      });
+    } catch (e: any) { return toast('Not sent: ' + e.message, 'error'); }
+    toast(`${no} sent to ${name(asking.fromId)}`); setAsking(null); setTab('requests');
+  };
+  const answer = async (t: any, status: string, title: string) => {
+    const why = await askText({ title, message: status === 'Declined' ? `${name(t.toId)} will see your reason.` : `${name(t.fromId)} will no longer see it as waiting.`, confirmText: status === 'Declined' ? 'Decline' : 'Cancel request', cancelText: 'Back', minLength: status === 'Declined' ? 3 : 0 });
+    if (why == null) return;
+    try {
+      await update((d: any) => {
+        const cur = stillAsked(d, t.id); if (!cur) throw new Error('it was already answered');
+        put(d, 'transfers', { ...cur, status, answeredBy: user.name, answeredAt: now(), answer: why });
+        audit(d, user, `Stock request ${status.toLowerCase()}`, `${t.number}${why ? ': ' + why : ''}`, branchId);
+      });
+    } catch (e: any) { return toast('Nothing was changed: ' + e.message, 'warn'); }
+    toast(`${t.number} ${status.toLowerCase()}`);
+  };
+  const approve = (t: any) => setCreating({ toId: t.toId, note: t.note || '', request: t, lines: linesToSend(t, (id) => products.find((p: any) => p.id === id)?.stock || 0) });
 
   const send = async () => {
     const lines = creating.lines.filter((l: any) => Number(l.qty) > 0);
@@ -203,16 +241,19 @@ export function Transfers() {
       if (Number(l.qty) > have) return toast(`Only ${have} ${l.name} in stock`, 'error');
     }
     const t: any = { id: uid(), number: '', date: now(), fromId: branchId, toId: creating.toId, status: 'In transit', sentBy: user.name, note: creating.note, items: [] };
-    update((d: any) => {
-      t.number = numberFor(d, 'TR'); // step 7: counted with the transfer
+    const from = creating.request;
+    if (from) Object.assign(t, { id: from.id, number: from.number, requestedBy: from.requestedBy, requestedAt: from.date, requestedItems: from.items.map((i: any) => ({ productId: i.productId, name: i.name, qty: i.qty })), answeredBy: user.name, answeredAt: now() });
+    try { await update((d: any) => {
+      if (from && !stillAsked(d, from.id)) throw new Error('this request was already answered');
+      if (!from) t.number = numberFor(d, 'TR'); // step 7: counted with the transfer
       for (const l of lines) {
         const alloc = allocate(batchesOf(l.productId), Number(l.qty), { allowExpired: false });
         t.items.push({ productId: l.productId, name: l.name, qty: Number(l.qty), alloc });
         for (const a of alloc) move(d, { productId: l.productId, qty: -a.qty, type: 'Transfer out', ref: `${t.number} → ${name(t.toId)}`, user: user.name, batchId: a.batchId, branchId });
       }
       put(d, 'transfers', t);
-      audit(d, user, 'Stock transfer sent', `${t.number} to ${name(t.toId)}: ${lines.length} lines`, branchId);
-    });
+      audit(d, user, 'Stock transfer sent', `${t.number} to ${name(t.toId)}: ${lines.length} lines${from ? `, asked for by ${from.requestedBy}` : ''}`, branchId);
+    }); } catch (e: any) { return toast('Nothing was sent: ' + e.message, 'error'); }
     toast(`${t.number} sent to ${name(t.toId)}`);
     setCreating(null);
     setTab('outgoing');
@@ -249,26 +290,30 @@ export function Transfers() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Stock Transfers</h1><div className="sub">{incoming.filter((t: any) => t.status === 'In transit').length} incoming waiting to be received</div></div>
-        <button data-act="go" className="btn primary" disabled={!others.length} onClick={() => setCreating({ toId: others[0]?.id || '', note: '', lines: [] })}><Send size={16} />New transfer</button>
+        <div><h1>Stock Transfers</h1><div className="sub">{incoming.filter((t: any) => t.status === 'In transit').length} incoming waiting to be received{toAnswer > 0 && ` · ${toAnswer} request${toAnswer === 1 ? '' : 's'} to answer`}</div></div>
+        <div className="row gap"><button data-act="send" className="btn ghost" disabled={!others.length} onClick={() => setAsking({ fromId: others[0]?.id || '', note: '', lines: [] })}><HandHelping size={16} />Ask for stock</button>
+        <button data-act="go" className="btn primary" disabled={!others.length} onClick={() => setCreating({ toId: others[0]?.id || '', note: '', lines: [] })}><Send size={16} />New transfer</button></div>
       </div>
       {!others.length && <div className="notice">Transfers need a second branch. Ask your RxPOS provider to add one.</div>}
-      <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent']]} value={tab} onChange={setTab} />
-      <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
-        { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy}</small></> },
-        { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyWord(t.date) ? `${friendlyWord(t.date)} ${new Date(t.date).toLocaleTimeString([], { timeStyle: 'short' })}` : new Date(t.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })) },
-        { id: 'branch', label: tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId) },
+      <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent'], ['requests', toAnswer ? `Requests (${toAnswer})` : 'Requests']]} value={tab} onChange={setTab} />
+      <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'requests' ? 'No branch has asked for stock. Press Ask for stock to request some from another branch.' : tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
+        { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy || t.requestedBy}</small></> },
+        { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyDateTime(t.date)) },
+        { id: 'branch', label: tab === 'requests' ? 'Request' : tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => (tab === 'requests' ? (t.toId === branchId ? `You asked ${name(t.fromId)}` : `${name(t.toId)} asks you`) : name(tab === 'incoming' ? t.fromId : t.toId)) },
         { id: 'items', label: 'Items', sortBy: (t: any) => t.items.length, csv: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', '), render: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', ') },
-        { id: 'status', label: 'Status', key: 'status', render: (t: any) => <span className={'badge ' + (t.status === 'In transit' ? 'warn' : t.status === 'Received' ? 'ok' : 'danger')}>{t.status}</span> },
-        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (t: any) => tab === 'incoming' && t.status === 'In transit' && <button data-act="go" className="btn sm primary" onClick={() => receive(t)}><PackageCheck size={14} />Receive</button> },
+        { id: 'status', label: 'Status', key: 'status', render: (t: any) => <span className={'badge ' + (['In transit', REQUESTED].includes(t.status) ? 'warn' : t.status === 'Received' ? 'ok' : t.status === 'Cancelled' ? '' : 'danger')}>{t.status}</span> },
+        ...(tab === 'requests' ? [{ id: 'answer', label: 'Reason', key: 'answer', render: (t: any) => t.answer || t.note || '—' }] : []),
+        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (t: any) => tab === 'requests' ? t.status === REQUESTED && (t.fromId === branchId
+          ? <><button data-act="send" className="btn sm primary" onClick={() => approve(t)}><Send size={14} />Send it…</button><button data-act="stop" className="btn sm ghost" onClick={() => answer(t, 'Declined', `Decline ${t.number}?`)}>Decline</button></>
+          : <button data-act="plain" className="btn sm ghost" onClick={() => answer(t, 'Cancelled', `Cancel ${t.number}?`)}>Cancel request</button>) : tab === 'incoming' && t.status === 'In transit' && <button data-act="go" className="btn sm primary" onClick={() => receive(t)}><PackageCheck size={14} />Receive</button> },
       ]} />
 
       {creating && (
-        <Modal title={<><Truck size={18} /> New stock transfer</>} onClose={() => setCreating(null)} wide>
+        <Modal title={<><Truck size={18} /> {creating.request ? `Send ${creating.request.number} to ${name(creating.toId)}` : 'New stock transfer'}</>} onClose={() => setCreating(null)} wide>
           <div className="form-grid">
             <label className="field"><span>From</span><input value={name(branchId)} disabled /></label>
             <label className="field"><span>To branch</span>
-              <select value={creating.toId} onChange={(e) => setCreating({ ...creating, toId: e.target.value })}>{others.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+              <select value={creating.toId} disabled={!!creating.request} onChange={(e) => setCreating({ ...creating, toId: e.target.value })}>{others.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
             <label className="field"><span>Note</span><input value={creating.note} onChange={(e) => setCreating({ ...creating, note: e.target.value })} /></label>
           </div>
           <div className="picker">
@@ -282,7 +327,7 @@ export function Transfers() {
             <thead><tr><th>Medicine</th><th>Available</th><th>Send</th><th /></tr></thead>
             <tbody>
               {creating.lines.map((l: any, i: any) => (
-                <tr key={l.productId}><td>{l.name}</td><td>{products.find((p: any) => p.id === l.productId)?.stock}</td>
+                <tr key={l.productId}><td>{l.name}{l.asked != null && <small className="muted"> · asked for {l.asked}</small>}</td><td>{products.find((p: any) => p.id === l.productId)?.stock}</td>
                   <td><input type="number" min="1" value={l.qty} onChange={(e) => setCreating((c: any) => ({ ...c, lines: c.lines.map((x: any, j: any) => (j === i ? { ...x, qty: e.target.value } : x)) }))} /></td>
                   <td><button className="icon-btn" aria-label="Remove this line" title="Remove this line" onClick={() => setCreating((c: any) => ({ ...c, lines: c.lines.filter((_: any, j: any) => j !== i) }))}>×</button></td></tr>
               ))}
@@ -293,6 +338,29 @@ export function Transfers() {
         </Modal>
       )}
 
+      {asking && (
+        <Modal title={<><HandHelping size={18} /> Ask another branch for stock</>} onClose={() => setAsking(null)} wide>
+          <div className="form-grid">
+            <label className="field"><span>Ask</span><select value={asking.fromId} onChange={(e) => setAsking({ ...asking, fromId: e.target.value })}>{others.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+            <label className="field"><span>Note</span><input value={asking.note} onChange={(e) => setAsking({ ...asking, note: e.target.value })} /></label>
+          </div>
+          <div className="row gap wrap"><div className="picker grow">
+            <SearchBox value={askQ} onChange={setAskQ} placeholder="Search a medicine to ask for…" />
+            {askMatches.length > 0 && <div className="picker-list">{askMatches.map((p: any) => <button key={p.id} type="button" onClick={() => { setAsking((c: any) => ({ ...c, lines: c.lines.some((l: any) => l.productId === p.id) ? c.lines : [...c.lines, { productId: p.id, name: p.name, qty: 1 }] })); setAskQ(''); }}>{p.name} <small className="muted">{p.stock} here · {stockAt(asking.fromId, p.id)} at {name(asking.fromId)}</small></button>)}</div>}
+          </div><button type="button" data-act="add" className="btn ghost" onClick={addLow}>Add what is low here</button></div>
+          <table className="lines">
+            <thead><tr><th>Medicine</th><th>Here</th><th>At {name(asking.fromId)}</th><th>Ask for</th><th /></tr></thead>
+            <tbody>
+              {asking.lines.map((l: any, i: any) => <tr key={l.productId}><td>{l.name}</td><td>{stockAt(branchId, l.productId)}</td><td className={Number(l.qty) > stockAt(asking.fromId, l.productId) ? 'text-warn' : ''}>{stockAt(asking.fromId, l.productId)}</td>
+                <td><input type="number" min="1" aria-label={`Ask for ${l.name}`} value={l.qty} onChange={(e) => setAsking((c: any) => ({ ...c, lines: c.lines.map((x: any, j: any) => (j === i ? { ...x, qty: e.target.value } : x)) }))} /></td>
+                <td><button className="icon-btn" aria-label="Remove this line" onClick={() => setAsking((c: any) => ({ ...c, lines: c.lines.filter((_: any, j: any) => j !== i) }))}>×</button></td></tr>)}
+              {!asking.lines.length && <Empty colSpan={5}>Search above, or add what is low here</Empty>}
+            </tbody>
+          </table>
+          <p className="muted small">No stock moves until {name(asking.fromId)} sends it.</p>
+          <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setAsking(null)}>Cancel</button><button data-act="send" className="btn primary" onClick={sendRequest}>Send request</button></div>
+        </Modal>
+      )}
       {receiving && (
         <Modal title={`Receive ${receiving.t.number}`} onClose={() => { receiving.resolve(null); setReceiving(null); }}>
           <p className="muted">Enter what actually arrived. Any shortage is recorded.</p>

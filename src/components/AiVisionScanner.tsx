@@ -3,6 +3,7 @@
 // What was read is matched to this pharmacy's medicines and shown for checking; nothing is saved or sold from here:
 // onConfirm hands the checked lines to Add Stock's review or to the till's cart. A prescription is first cropped to the
 // medicines (src/ai/CropBox.tsx). No internet, or no AI left today: the scan waits on the device (src/ai/scans.ts).
+import { showDateTime } from '../showdate.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, FileUp, Loader2, CheckCircle2, AlertTriangle, WifiOff, Clock, Trash2 } from 'lucide-react';
 import { Modal } from '../ui.tsx';
@@ -81,7 +82,7 @@ export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
           <div className="stack" data-testid="waiting-scans">
             {waiting.map((w) => (
               <div key={w.id} className="row gap notice info-notice">
-                <Clock size={14} /><span className="grow">{mode === 'invoice' ? 'Invoice' : 'Prescription'} scanned {new Date(w.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}: {w.state === 'ready' ? 'read, ready to check' : w.state === 'failed' ? `could not be read (${w.error})` : 'waiting to be read'}</span>
+                <Clock size={14} /><span className="grow">{mode === 'invoice' ? 'Invoice' : 'Prescription'} scanned {showDateTime(w.at)}: {w.state === 'ready' ? 'read, ready to check' : w.state === 'failed' ? `could not be read (${w.error})` : 'waiting to be read'}</span>
                 {w.state === 'ready' && <button data-act="change" type="button" className="btn sm primary" onClick={() => { fromWaiting.current = w.id; setRead(withMatches(scanResult(w))); }}>Check it</button>}
                 <button type="button" className="icon-btn sm" title="Remove this scan" aria-label="Remove this scan" onClick={() => dropScan(syncCfg?.tenant, w.id)}><Trash2 size={14} /></button>
               </div>

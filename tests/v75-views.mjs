@@ -37,7 +37,7 @@ await p.evaluate(() => [...document.querySelectorAll('form button')].find((x) =>
 await p.waitForSelector('.sidebar', { timeout: 20000 });
 await until(p, () => /Synced/.test(document.querySelector('.pill.clock .clock-state')?.innerText || ''), 30000);
 const go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await wait(1000); };
-const view = (name) => p.evaluate((n) => [...document.querySelectorAll('.view-switch button')].find((x) => x.title === n)?.click(), name);
+const view = (name) => p.evaluate(() => { if (!document.querySelector('.view-switch')) document.querySelector('.page-head .col-chooser-wrap > button')?.click(); }).then(() => wait(200)).then(() => p.evaluate((n) => { [...document.querySelectorAll('.view-switch button')].find((x) => x.title === n)?.click(); }, name)).then(() => p.keyboard.press('Escape'));
 const cols = () => p.evaluate(() => [...document.querySelectorAll('.dv-col')].map((c) => c.getAttribute('aria-label') + ':' + [...c.querySelectorAll('.dv-title')].map((t) => t.textContent).join('+')));
 
 await go('#/medicines');
@@ -49,7 +49,7 @@ await p.keyboard.press('Escape');
 await view('Gallery'); await wait(300);
 check('medicines gallery shows a card each', await p.evaluate(() => document.querySelectorAll('.dv-gallery .dv-card').length === 3));
 await go('#/customers'); await go('#/medicines');
-check('the view is kept for the page on this device', await p.evaluate(() => !!document.querySelector('.dv-gallery') && document.querySelector('.view-switch [aria-checked=true]')?.title === 'Gallery'));
+check('the view is kept for the page on this device', await p.evaluate(() => !!document.querySelector('.dv-gallery') && !document.querySelector('.page-head .view-switch')));
 await view('Table'); await wait(300);
 check('table rows have a ⋯ menu', await p.evaluate(() => { const b = document.querySelector('tbody tr .row-more'); b?.click(); return !!b; }) && await until(p, () => !!document.querySelector('.ctx-menu'), 2000));
 await p.keyboard.press('Escape');

@@ -2,6 +2,7 @@
 // stocked-only quick edit & stock card, dashboard links.   node v16.mjs <base> <ownerKey> <outDir>
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 import fs from 'node:fs';
 const [base, ownerKey, out] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -38,7 +39,7 @@ const errors = [];
 const signIn = async (email, pw) => {
   const ctx = await b.createBrowserContext();
   await ctx.overridePermissions(base, ['microphone', 'notifications']);
-  const p = await ctx.newPage(); await p.setViewport({ width: 1366, height: 860 });
+  const p = await ctx.newPage(); await allCards(p); await p.setViewport({ width: 1366, height: 860 });
   p.on('pageerror', (e) => errors.push(email + ': ' + e.message));
   await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(1000);
   await p.type('input[autocomplete=username]', email); await p.type('input[type=password]', pw);

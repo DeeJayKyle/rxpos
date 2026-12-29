@@ -8,11 +8,12 @@
 // whole: medicines, batches, clients, suppliers, staff, roles, branches, banks, insurers, settings, prescriptions,
 // purchase orders, stock counts, drafts, day closes…
 import { hasEntryFrom } from './balances.ts';
+import { isOpenDelivery, feeOwed, saleOwed } from './homedelivery.ts';
 import { clientOwes } from './insurance.ts';
 
 /** The tables that only keep their recent part on a device with a window: the ones that grow every day */
 export const WINDOWED = new Set(['sales', 'movements', 'payments', 'purchases', 'expenses', 'bankTx', 'supplierReturns', 'transfers',
-  'audit', 'messages', 'events', 'tempLogs', 'quizResults', 'anomalies', 'attendance', 'payrolls', 'salaryAdvances', 'proformas', 'shifts', 'cashMoves']);
+  'audit', 'messages', 'events', 'tempLogs', 'quizResults', 'anomalies', 'attendance', 'payrolls', 'salaryAdvances', 'proformas', 'shifts', 'cashMoves', 'homeDeliveries']);
 
 /** The date a record belongs to (its own date, or when it was made) */
 export const recordDate = (r: any) => String(r?.date || r?.at || r?.startedAt || r?.createdAt || '');
@@ -23,7 +24,8 @@ export function isOpenItem(t: any, r: any) {
     case 'sales': return r.status !== 'refunded' && clientOwes(r) > 0.5;
     case 'purchases': return (Number(r.total) || 0) - (Number(r.paid ?? r.total) || 0) > 0.5;
     case 'salaryAdvances': return !r.payrollId;
-    case 'transfers': return /transit|pending|draft/i.test(String(r.status || ''));
+    case 'transfers': return /transit|pending|draft|requested/i.test(String(r.status || ''));
+    case 'homeDeliveries': return isOpenDelivery(r) || feeOwed(r) > 0 || saleOwed(r) > 0;
     case 'shifts': return !r.closedAt && !/closed/i.test(String(r.status || ''));
     default: return false;
   }

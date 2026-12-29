@@ -1,3 +1,4 @@
+import { count as countOf } from '../plural.ts';
 import { showDate } from '../showdate.ts';
 import { soldBy } from '../deskon.ts';
 import { useOlderHistory, olderNote } from '../history.ts';
@@ -8,7 +9,7 @@ import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Trophy, Star, BarC
 import { useStore, MAIN_BRANCH, stockValue, expiryCounts } from '../store.tsx';
 import { whatsappLink } from '../cloud.ts';
 import { weeklyText } from '../weeklytext.ts';
-import { Stat, BarChart, Empty, PdfButton } from '../ui.tsx';
+import { Stat, BarChart, Empty, PdfButton, ExportMenu } from '../ui.tsx';
 import { popup } from '../notify.tsx';
 import { dayOf } from '../dates.ts';
 
@@ -73,7 +74,7 @@ export function WeeklyMini({ w, fmt }: any) {
       <div className="row between"><span className="muted small">{showDate(w.start)} → {showDate(w.end)}</span>
         <span className={'delta ' + (w.total >= w.prevTotal ? 'up' : 'down')}>{w.total >= w.prevTotal ? '▲ +' : '▼ −'}{Math.abs(Math.round(pct(w.total, w.prevTotal)))}%</span></div>
       <strong className="weekly-total">{fmt(w.total)}</strong>
-      <span className="muted small">{w.count} sales · best day {w.best?.label}</span>
+      <span className="muted small">{countOf(w.count, 'sale')} · best day {w.best?.label}</span>
       <div className="mini-bars">{w.byDay.map((d: any) => <i key={d.label} title={`${d.label} ${fmt(d.values[0])}`} style={{ height: `${Math.max(4, (d.values[0] / Math.max(1, ...w.byDay.map((x: any) => x.values[0]))) * 100)}%` }} />)}</div>
       {w.top[0] && <p className="popup-body"><Trophy size={13} /> Top seller: <b>{w.top[0].name}</b> ({fmt(w.top[0].amount)})</p>}
       {w.risers[0] && <p className="popup-body"><Star size={13} /> Stood out: <b>{w.risers[0].name}</b> {w.risers[0].before ? `up ${Math.round(w.risers[0].growth)}%` : 'new this week'}</p>}
@@ -121,7 +122,7 @@ export default function WeeklyReport() {
           {db.branches.length > 1 && <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
           <button data-act="plain" className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
           <button data-act="plain" className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
-          <PdfButton target={weekRef} title="Weekly summary" subtitle={`${showDate(w.start)} → ${showDate(w.end)}`} />
+          <ExportMenu><PdfButton target={weekRef} title="Weekly summary" subtitle={`${showDate(w.start)} → ${showDate(w.end)}`} /></ExportMenu>
           {can('reports') && <a data-act="send" className="btn ghost tool-btn" target="_blank" rel="noreferrer" title="Send the week's summary on WhatsApp"
             href={whatsappLink(db.settings.adminWhatsApp || '', weeklyText(w, { fmt, pharmacy: db.settings.name, stock: stockValue(products.filter((p: any) => p.stock > 0), batchesOf).value, expiring: expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90).soon }))}>
             <MessageCircle size={16} /><span className="tool-label">WhatsApp</span></a>}
@@ -144,7 +145,7 @@ export default function WeeklyReport() {
           {w.fallers.length > 0 && <><h3 className="mt-3"><TrendingDown size={17} />Slowed down</h3><HBars rows={w.fallers} fmt={fmt} value={(r: any) => r.now} note={(r: any) => `↓ ${Math.abs(Math.round(r.growth))}%`} /></>}
         </div>
         <div className="card"><h3><Users size={17} />Team performance</h3>
-          {w.staff.length ? <HBars rows={w.staff} fmt={fmt} note={(r: any) => `· ${r.n} sales`} /> : <Empty>No sales</Empty>}
+          {w.staff.length ? <HBars rows={w.staff} fmt={fmt} note={(r: any) => `· ${countOf(r.n, 'sale')}`} /> : <Empty>No sales</Empty>}
           {w.payments.length > 0 && <><h3 className="mt-3">Payment methods</h3><HBars rows={w.payments.map(([name, amount]) => ({ name, amount }))} fmt={fmt} /></>}
         </div>
       </div>

@@ -25,12 +25,12 @@
   :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:is(.primary, .danger-solid)[data-act]:not([data-act=plain], :disabled) {
     background: var(--act) !important; color: var(--act-on, #fff) !important; border-color: transparent !important;
   }
-  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link)[data-act]:not([data-act=plain], [data-act=page]) {
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link, .export-drop *)[data-act]:not([data-act=plain], [data-act=page]) {
     background: color-mix(in srgb, var(--act) 10%, var(--surface)) !important;
     color: color-mix(in srgb, var(--act-ink, var(--act)) 55%, var(--text)) !important;
     border: 1px solid color-mix(in srgb, var(--act) 50%, var(--border)) !important;
   }
-  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link)[data-act]:not([data-act=plain], [data-act=page], :disabled):hover {
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link, .export-drop *)[data-act]:not([data-act=plain], [data-act=page], :disabled):hover {
     background: color-mix(in srgb, var(--act) 20%, var(--surface)) !important;
   }
   :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn[data-act]:not([data-act=plain]) svg { color: inherit; }

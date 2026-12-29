@@ -118,7 +118,7 @@ await p.evaluate(() => { const s = document.querySelector('.bar-pick select[data
 await wait(200);
 await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
 await p.reload({ waitUntil: 'networkidle2' }); await wait(2000);
-const tabs = await p.evaluate(() => [...document.querySelectorAll('.bottom-nav a, .bottom-nav button')].map((x) => x.innerText.trim()).filter(Boolean));
+const tabs = await p.evaluate(() => [...document.querySelectorAll('.bottom-nav a, .bottom-nav button')].map((x) => x.innerText.replace(/\d+\+?/g, '').trim()).filter(Boolean));
 check('F8 phone: the chosen pages in the bottom bar, More last', tabs[0] === 'Expiry' && tabs[1] === 'Sales' && /More/.test(tabs.at(-1)), JSON.stringify(tabs));
 check('no page errors', !errors.length, errors.join(' | '));
 

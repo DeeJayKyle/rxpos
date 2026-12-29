@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, CalendarPlus, Copy, Download, Repeat, CalendarClock, Trash2, Link2 } from 'lucide-react';
 import { useStore, today, uid, put, del, audit, downloadFile } from '../store.tsx';
-import { Modal, Empty } from '../ui.tsx';
+import { Modal, Empty, FoldCard } from '../ui.tsx';
 import { toast, ask } from '../feedback.tsx';
 import { calendarLink, calendarPrivacy } from '../cloud.ts';
 import { dateLocale } from '../showdate.ts';
@@ -149,8 +149,7 @@ export default function Calendar() {
               {!agenda.length && <Empty>Nothing on this day</Empty>}
             </div>
           </div>
-          <div className="card">
-            <h3><Link2 size={17} />Sync with your calendar</h3>
+          <FoldCard icon={Link2} title="Sync with your calendar">
             {link ? (
               <>
                 <p className="muted small">Subscribe once and all events, refills and expiries appear in your calendar and update by themselves (Google checks every few hours).</p>
@@ -165,7 +164,7 @@ export default function Calendar() {
               </>
             ) : <p className="muted small">{navigator.onLine ? 'Connecting to the cloud…' : 'Go online to get your calendar subscription link.'}</p>}
             <button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`rxpos-calendar-${today()}.ics`, icsFile([...db.events, ...auto.filter((e) => e.date >= today())], db.settings.name + ' · RxPOS'), 'text/calendar')}><Download size={14} />Download .ics file</button>
-          </div>
+          </FoldCard>
           <div className="legend row gap small"><span className="cal-ev teal">Event</span><span className="cal-ev violet">Refill due</span><span className="cal-ev amber"><CalendarClock size={11} /> Expiry</span></div>
         </div>
       </div>

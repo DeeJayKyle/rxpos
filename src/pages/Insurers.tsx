@@ -47,7 +47,7 @@ export default function Insurers() {
         {editable && <button data-act="go" className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', phone: '', email: '', schemes: [blankScheme()] })}><Plus size={16} />Add insurer</button>}
       </div>
       <div className="card table-wrap">
-        <DataTable id="insurers" wrapClass="dt-inner" rows={rows} csv="insurers" empty="No insurers yet. Add one to bill insured clients at the till." rowProps={(r: any) => ({ className: r.archived ? 'muted' : undefined })} columns={[
+        <DataTable id="insurers" wrapClass="dt-inner" inHead rows={rows} csv="insurers" empty="No insurers yet. Add one to bill insured clients at the till." rowProps={(r: any) => ({ className: r.archived ? 'muted' : undefined })} columns={[
           { id: 'name', label: 'Insurer', key: 'name', render: (r: any) => <><strong>{r.name}</strong>{r.archived && <small> · archived</small>}<br /><small className="muted">{[r.phone, r.email].filter(Boolean).join(' · ')}</small></> },
           { id: 'schemes', label: 'Schemes', sortBy: (r: any) => (r.schemes || []).length, csv: (r: any) => (r.schemes || []).map((x: any) => x.name).join(', '), render: (r: any) => (r.schemes || []).map((x: any) => <div key={x.id}>{x.name}: <span className="muted">{describe(x, fmt)}{x.limit > 0 ? ` · cover up to ${fmt(x.limit)}` : ''}</span></div>) },
           { id: 'owed', label: 'Owes', num: true, sortBy: (r: any) => r.owed, render: (r: any) => <strong className={r.owed > 0.5 ? 'text-warn' : ''}>{fmt(r.owed)}</strong> },

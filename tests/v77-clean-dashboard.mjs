@@ -7,6 +7,7 @@ import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CHROME } from './chrome.mjs';
+import { allCards } from './allcards.mjs';
 import { WHATS_NEW } from '../src/whatsnew.ts';
 const [base, ownerKey, out = '.output/v77'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -39,7 +40,7 @@ await owner('/tenants/' + tid + '/records', { records: [
   sale('s5', 5, 45, 'p1', 'Amoxil 500mg Caps', 10, 500, 200),
 ] });
 const b = await puppeteer.launch({ executablePath: CHROME, headless: true });
-const p = await (await b.createBrowserContext()).newPage();
+const p = await (await b.createBrowserContext()).newPage(); await allCards(p);
 await p.setViewport({ width: 1440, height: 1000 });
 const errors = []; p.on('pageerror', (e) => errors.push(e.message));
 await p.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(500);
@@ -93,8 +94,8 @@ check('latest sales: an Owing pill', await p.evaluate(() => /Owing/.test(documen
 const hit = await p.$$('.trend-hit');
 await hit[hit.length - 2].hover(); await wait(400);
 check('chart: pointing at a day shows a tooltip', await p.evaluate(() => /Sales/.test(document.querySelector('.chart-tip')?.innerText || '')));
-await p.evaluate(() => [...document.querySelectorAll('.chart-card .seg button')].find((x) => x.textContent === 'Monthly').click()); await wait(600);
-check('chart: Monthly shows money in and out', /month by month/.test(await p.evaluate(() => document.querySelector('.chart-card h3').innerText)));
+await p.evaluate(() => [...document.querySelectorAll('.period-chips button')].find((x) => x.textContent === '6M').click()); await wait(900);
+check('chart: 6M shows money in and out', /month by month/.test(await p.evaluate(() => document.querySelector('.chart-card h3').innerText)));
 await p.evaluate(() => document.querySelector('.chart-export button').click()); await wait(200);
 check('chart: Export offers figures (CSV) and a picture (PNG)', await p.evaluate(() => /CSV/.test(document.querySelector('.chart-export-menu')?.innerText || '') && /PNG/.test(document.querySelector('.chart-export-menu').innerText)));
 await p.keyboard.press('Escape');
@@ -114,7 +115,8 @@ check('…kept on this device after a reload', w.includes('alerts') && !w.includ
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Choose cards/.test(x.textContent)).click()); await wait(300);
 await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /standard dashboard/.test(x.textContent)).click()); await wait(300);
 await p.keyboard.press('Escape'); await wait(400);
-check('…and "Back to the standard dashboard" restores the clean layout', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'totals', 'monthly', 'salesexp', 'chart', 'top', 'bento', 'health', 'recent', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard']));
+check('…and "Back to the standard dashboard" restores the main cards', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'totals', 'monthly', 'salesexp', 'chart', 'top']), JSON.stringify(await widgets()));
+await p.reload({ waitUntil: 'networkidle2' }); await wait(2000); // every card again (tests/allcards.mjs) for the checks below
 // sidebar groups: a count, a + quick add, opening and closing
 // 1.16.0 (the owner's clean-up): group titles carry alert counts only, no page counts; one group open at a time
 check('sidebar group titles show no page counts', await p.evaluate(() => document.querySelectorAll('.nav-title .nav-count').length === 0 && document.querySelectorAll('.nav-title').length >= 4));
@@ -122,7 +124,7 @@ await p.evaluate(() => [...document.querySelectorAll('.nav-title')].find((x) => 
 check('a group opens with its pages', await p.evaluate(() => { const g = [...document.querySelectorAll('.nav-group')].find((x) => /Money/.test(x.querySelector('.nav-title')?.textContent || '')); return g.classList.contains('open') && [...g.querySelectorAll('a')].some((a) => !a.hidden); }));
 check('…and the other groups fold (one open at a time)', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick)')].filter((g) => g.querySelector('.nav-title') && g.classList.contains('open')).length === 1));
 // 1.22.0 (the owner's clean-up): six headings; overlapping pages share one entry and open with tabs
-check('six headings: Sell, Stock, People, Money, Reports, Settings', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join() === 'Sell,Stock,People,Money,Reports,Settings'), await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join()));
+check('five headings: Sell, Stock, People, Money, Reports (Settings is at the foot)', await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join() === 'Sell,Stock,People,Money,Reports'), await p.evaluate(() => [...document.querySelectorAll('.nav-group:not(.nav-quick) .nav-name')].map((x) => x.textContent).join()));
 // 1.42 (item 6): Kits and Shelves are not everyday pages for an administrator: All pages shows them
 await p.evaluate(() => document.querySelector('.sidebar .nav-all[aria-expanded="false"]')?.click()); await wait(300);
 // 1.44 walk-through: Kits is a tab of Medicines, Shelves shares an entry with Barcode Labels
@@ -152,7 +154,7 @@ check('...leaving the menu puts the chosen theme back', await p.evaluate((x) => 
 await p.mouse.click(700, 980); await wait(300);
 check('...and closing keeps it', await p.evaluate((x) => document.documentElement.dataset.palette === x, before));
 const compact = () => p.evaluate(() => [...document.querySelectorAll('.toggle-row, label')].find((x) => /^Compact\b/.test(x.innerText.trim()) && /Shorter rows/.test(x.innerText))?.querySelector('input')?.click());
-await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1200);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1200); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 await compact(); await wait(300);
 check('This device: Compact', await p.evaluate(() => document.documentElement.dataset.density === 'compact'));
 await p.evaluate(() => { location.hash = '#/sales'; }); await wait(1500);
@@ -160,7 +162,7 @@ const rowH = await p.evaluate(() => Math.round(document.querySelector('table tbo
 const tallest = await p.evaluate(() => [...document.querySelector('table tbody tr').children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return (c.dataset.label || '?') + ':' + Math.round(r.getBoundingClientRect().height) + ':' + getComputedStyle(c).paddingTop; }).join(' '));
 check('...a sales row is about 36 px', rowH > 0 && rowH <= 44, rowH + ' ' + tallest); // tallest: each cell's label:content height:padding
 check('Sales History: no "completed" pill on ordinary sales', await p.evaluate(() => ![...document.querySelectorAll('td[data-label=Status] .badge')].some((x) => /completed/i.test(x.innerText))));
-await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1000);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1000); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 await compact(); await wait(300);
 check('...and off again', await p.evaluate(() => !document.documentElement.dataset.density));
 await p.evaluate(() => { location.hash = '#/'; }); await wait(1200);

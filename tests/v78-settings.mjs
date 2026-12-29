@@ -32,7 +32,7 @@ const go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); aw
 
 await go('#/settings');
 const groups = await p.evaluate(() => [...document.querySelectorAll('.settings-group-label')].map((x) => x.textContent));
-check('settings in labelled groups, with quick switches and a danger zone', ['Quick switches', 'Pharmacy', 'Selling & stock', 'Alerts & messages', 'Online & data', 'More', 'Danger zone'].every((g) => groups.includes(g)), groups.join(' | '));
+check('settings in three labelled groups, with quick switches', ['Quick switches', 'Pharmacy', 'Staff and devices', 'Data and online'].every((g) => groups.includes(g)), groups.join(' | '));
 check('every section row has an icon and a line on what it is for', await p.evaluate(() => [...document.querySelectorAll('.settings-row.tab')].every((r) => r.querySelector('.settings-icon svg') && r.querySelector('small')?.textContent.length > 8)));
 check('on a PC the first section shows beside the list', /Pharmacy details/.test(await p.evaluate(() => document.querySelector('.settings-main').innerText)));
 await p.screenshot({ path: path.join(out, 'settings.png') });
@@ -48,6 +48,7 @@ await p.keyboard.press('Enter'); await wait(1200);
 check('…and opens Receipts & stock with Advanced unfolded at that setting', await p.evaluate(() => /Receipts & stock/.test(document.querySelector('.settings-section-head')?.innerText || '') && document.querySelector('details.advanced')?.open));
 await p.screenshot({ path: path.join(out, 'settings-search.png') });
 // danger zone: warning screen, then a second confirmation; cancel keeps everything
+await p.evaluate(() => [...document.querySelectorAll('.settings-row')].find((x) => /Data & backup/.test(x.innerText)).click()); await wait(700);
 await p.evaluate(() => [...document.querySelectorAll('.settings-row.danger')].find((x) => /Restore default settings/.test(x.innerText)).click()); await wait(500);
 check('Danger zone: a warning screen first', await p.evaluate(() => /Restore every setting/.test(document.querySelector('.danger-sheet')?.innerText || '')));
 await p.screenshot({ path: path.join(out, 'danger.png') });

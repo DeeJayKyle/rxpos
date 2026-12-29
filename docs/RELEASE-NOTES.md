@@ -1,5 +1,40 @@
 # RxPOS release notes
 
+## RxPOS 1.56.0 · clients, branches and deliveries
+
+- **A tidier side menu:** small headings that are always open. **Buying** holds Add Stock, Purchase History, Returns,
+  Reorder and Suppliers; **Money** holds expenses, cash, banks, debts and loans. Sales History is under Sell, Branches
+  shows only with two or more, and Settings, This Device and Get help stay at the foot. Every page keeps its address,
+  its keys and its place in search. A pharmacy that chose folding headings keeps them.
+  - Money and Reports sit under **Office**; Money's pages come in three sets of tabs, and Expense Categories is a button
+    on Expenses. A number says what it counts, and is red only when stock has expired.
+  - An administrator chooses what each role sees first (Settings, Menu), with a preview. It never gives access to a page.
+  - A line above Settings says whether your shift is open. Small laptops fit the menu without scrolling, and tablets
+    start with the icon menu.
+  - Phones: **More** has a box to find a page and ends with Settings and help; the bottom buttons show what needs attention.
+- **Tidier pages:**
+  - Lists keep their tools in one row beside the title, with one **Download** button for PDF and spreadsheet. An empty list
+    shows one line and its button. Table, Board and Gallery are inside the Columns button.
+  - Each row keeps its main button; the rest (Selling units, Password, Disable and others) are under the three dots.
+  - Every date follows the style chosen in Appearance. Spreadsheets keep 2026-12-29 so they sort.
+  - The dashboard starts with its main cards, and the period buttons set every card. The others are under **Choose cards**;
+    a dashboard someone arranged keeps its cards. Staff who don't see sales figures start with the stock cards.
+  - This Device, Appearance, Branches, Reorder, the calendar link and the voucher form fold until they are needed.
+    Settings has three headings, and **Restore default settings** is at the end of Data & backup.
+  - The till's tour opens only from its help button. Branches counts as low only medicines the branch has stocked.
+- **The same client saved twice:** Customers shows **Saved twice?** to managers. Both records are shown side by side, and
+  nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no
+  sale or payment is rewritten, and **Separate** undoes it. The cloud refuses a merge by anyone who can't approve.
+- **Text me when a medicine runs low** (Settings, Alerts): one SMS when a chosen medicine reaches its alert level at a
+  branch, between 7 am and 9 pm, and not again until it is restocked. It needs the pharmacy's SMS account.
+- **Cashier desk report:** waiting times, tokens not paid in time, medicine paid for and not collected, and each cashier.
+- **Ask another branch for stock** (Stock Transfers): the other branch sends it or declines with a reason. No stock moves
+  until it is sent.
+- **All branches on one screen** (All Branches): sales, cash, stock and who is working, today, yesterday or 7 days. It can
+  be one of the phone's bottom buttons.
+- **Home deliveries** (off until switched on in Settings): address, rider, fee, and what is still to be paid. A cash fee
+  goes into the drawer as a pay-in, and a debt is recorded as the client's payment, each once.
+
 ## RxPOS 1.55.0 · deliveries saved without their stock
 
 - **Deliveries without their stock:** Purchase History marks them **No stock**, the dashboard lists them under Sales and

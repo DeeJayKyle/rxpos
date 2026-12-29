@@ -49,10 +49,10 @@ const B = await signIn('ben@test.rx', 'ben-pass-123');
 
 // ---------- This device ----------
 await A.goto(base + '/' + slug + '#/device', { waitUntil: 'networkidle2' }); await wait(1000);
-check('"This device" opens for everyone and shows the version', /RxPOS 1\.\d/.test(await A.evaluate(() => document.querySelector('.update-card')?.innerText || '')));
+check('"This device" opens for everyone and shows the version', /RxPOS 1\.\d/.test(await A.evaluate(() => document.querySelector('.update-card')?.textContent || '')));
 check('…with an "Update to the latest version" button', await A.evaluate(() => [...document.querySelectorAll('button')].some((x) => /Update to the latest version/.test(x.textContent))));
 await B.goto(base + '/' + slug + '#/device', { waitUntil: 'networkidle2' }); await wait(800);
-check('a cashier (no Settings access) can reach it too', /Update to the latest version/.test(await B.evaluate(() => document.body.innerText)));
+check('a cashier (no Settings access) can reach it too', /Update to the latest version/.test(await B.evaluate(() => document.querySelector('.update-card').textContent)));
 await A.goto(base + '/' + slug + '#/appearance', { waitUntil: 'networkidle2' }); await wait(800);
 await A.evaluate(() => { const r = document.querySelector('.device-page input[type=range]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(r, '1.2'); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); }); await wait(300);
 check('the size slider zooms the whole app', await A.evaluate(() => document.documentElement.style.zoom === '1.2'));

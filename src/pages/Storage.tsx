@@ -5,7 +5,7 @@ import { useStore, uid, put, del, audit, now, today, dayOf } from '../store.tsx'
 import { Modal, Stat } from '../ui.tsx';
 import { toast, ask } from '../feedback.tsx';
 import { useWeather, describe, storageLimits, storageAdvice } from '../weather.ts';
-import { showDateTime, dateLocale } from '../showdate.ts';
+import { showDateTime } from '../showdate.ts';
 
 const PLACES: any[] = [['Room', Warehouse], ['Fridge', Snowflake], ['Store', Warehouse], ['Outside', SunIcon]];
 
@@ -92,7 +92,7 @@ export default function Storage() {
       <div className="grid2">
         <WeatherCard />
         <div className="stats tight">
-          {PLACES.map(([p, Icon]) => { const r = last(p); return <Stat key={p} label={`${p} · last reading`} value={r ? `${r.temp}°C` : '—'} sub={r ? `${new Date(r.at).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' })}${r.humidity != null ? ` · ${r.humidity}% RH` : ''}` : 'no readings yet'} tone={r && !inRange(r) ? 'red' : 'teal'} icon={Icon} />; })}
+          {PLACES.map(([p, Icon]) => { const r = last(p); return <Stat key={p} label={`${p} · last reading`} value={r ? `${r.temp}°C` : '—'} sub={r ? `${showDateTime(r.at)}${r.humidity != null ? ` · ${r.humidity}% RH` : ''}` : 'no readings yet'} tone={r && !inRange(r) ? 'red' : 'teal'} icon={Icon} />; })}
           <Stat label="Readings today" value={todays.length} sub={bad ? `${bad} out of range in total` : 'all within range'} tone={bad ? 'amber' : 'violet'} icon={Thermometer} />
         </div>
       </div>
@@ -106,7 +106,7 @@ export default function Storage() {
       {/* every reading, newest first (no longer the newest 200: the shared table, 2026-11-26) */}
       <DataTable id="temp-logs" rows={logs} sort={['at', -1]} csv="temperature-log" empty="No readings yet. Record the fridge and room temperature twice a day."
         rowProps={(r: any) => ({ className: inRange(r) ? undefined : 'row-bad' })} columns={[
-          { id: 'at', label: 'When', key: 'at', render: (r: any) => new Date(r.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) },
+          { id: 'at', label: 'When', key: 'at', render: (r: any) => showDateTime(r.at) },
           { id: 'place', label: 'Where', key: 'place' },
           { id: 'temp', label: 'Temp', num: true, sortBy: (r: any) => Number(r.temp), render: (r: any) => `${r.temp}°C` },
           { id: 'humidity', label: 'Humidity', num: true, sortBy: (r: any) => r.humidity ?? null, render: (r: any) => (r.humidity != null ? r.humidity + '%' : '—') },

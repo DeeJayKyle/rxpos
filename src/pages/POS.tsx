@@ -8,7 +8,7 @@ import { packPrice, startPack, soldLoose } from '../packs.ts';
 import { useState, useRef, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import FKeyBar, { fkeyItems, fkeysShown, showFkeys } from '../components/FKeyBar.tsx';
-import Tour, { knewPage } from '../components/Tour.tsx';
+import Tour, { startTour } from '../components/Tour.tsx';
 import { DISPLAY_CHANNEL } from '../components/CustomerDisplay.tsx';
 import { ScanText, Settings2, ShoppingCart, Trash2, X, FileText, Printer, AlertTriangle, ScanBarcode, Smartphone, UserPlus, Tag, BookMarked, Repeat, PauseCircle, Keyboard, Plus, ClipboardList, Star, Search, Command, LayoutGrid, Users, GraduationCap, Monitor, Pencil, Clock , ChevronDown } from 'lucide-react';
 import { DrugInfoPanel, genericKey } from './DrugInfo.tsx';
@@ -174,6 +174,7 @@ export default function POS({ mode = 'retail' }) {
   // 2026-11-29 (src/loyalty.ts): points the client spends on this sale, and a voucher taken off it
   const [usePts, setUsePts] = useState(0);
   const [voucher, setVoucher] = useState<any>(null);
+  useEffect(() => { const to = db._alias?.get(customerId); if (to) setCustomerId(to); }, [customerId, db._alias]); // merged since this sale was held (1.56)
   useEffect(() => { setUsePts(0); setVoucher((v: any) => (v?.customerId && v.customerId !== customerId ? null : v)); }, [customerId]);
   // The sale being rung up is kept on this device so a reload loses nothing. Sales on hold (one per waiting customer)
   // are synced drafts (src/drafts.ts): they belong to the person who held them and follow them to another device.
@@ -1268,11 +1269,12 @@ export default function POS({ mode = 'retail' }) {
             <PageTip id="pos" title="Selling quickly">
               {touch ? 'Tap a medicine to add it. The sale waits at the bottom with the total and Charge; tap it to see the lines, swipe a line left to remove it. The camera button scans barcodes.'
                 : 'Type or scan to add, ↑↓←→ and Enter to pick. Alt+H holds a sale while you serve the next customer, F9 charges. Press ? for every shortcut.'}
+              <br /><button data-act="view" type="button" className="btn sm ghost mt-2" onClick={() => startTour('pos')}>Show me the till, step by step</button>
             </PageTip>
           </div>
         </div>
-        {/* the first visit: a 5-step tour (people who already saw the till's tip know it) */}
-        <Tour id="pos" user={user?.id} skipIf={knewPage('pos')} steps={[
+        {/* a 5-step tour, only when asked for from the help button */}
+        <Tour id="pos" steps={[
           { sel: '.pos-products input.search', title: 'Find or scan', text: 'Type a medicine’s name, or scan its barcode: it goes straight on the sale.' },
           { sel: '.pos-cart select[aria-label="Client"]', title: 'The client', text: 'Choose the client for loyalty, credit, allergies and their history. Walk-in is fine too.' },
           { sel: '.pay-methods', title: 'How they pay', text: 'Pick Cash, Mobile Money, Card… For cash, type what they give you to see the change.' },
