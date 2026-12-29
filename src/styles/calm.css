@@ -1,4 +1,4 @@
-/* 1.46 calmer dashboard (Appearance → Look → Dashboard tiles: Colour, or Calm, the default since 1.52). Calm: the four figure
+/* 1.46 calmer dashboard (Appearance → Look → Dashboard tiles: Colour, the default, or Calm). Calm: the four figure
    tiles are plain cards with their colour as a band along the top and on the icon, dark text on the theme's surface,
    and labels in full. Colour keeps the solid colour tiles (styles/pro.css). Loaded after pro.css. */
 :root[data-ui=pro][data-surface][data-tiles=calm] .shell .content[data-page='/'] .stats.kpis .stat:is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(4)) {
@@ -85,3 +85,19 @@
    rows' icon boxes are lighter, so a page of switches reads quietly; the words carry the meaning */
 :root[data-ui=pro][data-surface] .shell input.switch:checked { background-color: var(--pill, var(--primary)) !important; }
 :root[data-tiles=calm] .shell .settings-row .settings-icon { background: color-mix(in srgb, var(--surface-2, #eef2f7) 70%, var(--surface)); color: var(--muted); }
+/* 1.52.1 the colour cards keep the owner's four colours (29 Dec 2026, from the RxTera dashboard) in every theme: blue
+   sales, green expenses, red soon expiring, yellow staff; white or dark words, whichever reads (at least 4.5:1) */
+@media screen {
+  :root[data-tiles=bold] .shell .content[data-page='/'] .stats.kpis .stat.stat.stat[data-card] { background: var(--card-bg) !important; color: var(--card-on) !important; border: 0 !important; border-radius: 6px; }
+  :root[data-tiles=bold] .shell .content[data-page='/'] .stats.kpis .stat.stat.stat[data-card] :is(small, strong, b, .money-cur, .stat-icon, .stat-sub, .stat-sub.muted, .x-match.x-match) { color: var(--card-on) !important; opacity: 1; }
+  :root[data-tiles=bold] .shell .content[data-page='/'] .stats.kpis .stat.stat.stat[data-card]::after { color: var(--card-on) !important; background: rgba(0, 0, 0, .1) !important; }
+  .stats.kpis .stat[data-card=sales] { --card-bg: #0069d9; --card-on: #fff; }
+  .stats.kpis .stat[data-card=expenses] { --card-bg: #1e7e34; --card-on: #fff; }
+  .stats.kpis .stat[data-card=expiring] { --card-bg: #c82333; --card-on: #fff; }
+  .stats.kpis .stat[data-card=staff] { --card-bg: #ffc107; --card-on: #1f2d3d; }
+}
+/* the four cards are equally wide; the months scroll inside their card, as tall as the chart beside them */
+@media screen and (min-width: 1200px) { :root .shell .content[data-page='/'] .stats.kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.month-scroll { max-height: 270px; overflow-y: auto; }
+.month-scroll thead th { position: sticky; top: 0; z-index: 1; }
+@media (max-width: 700px) { .month-scroll .month-table :is(th, td):nth-child(4) { display: none; } }

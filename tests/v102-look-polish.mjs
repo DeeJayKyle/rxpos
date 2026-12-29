@@ -72,10 +72,14 @@ const tiles = () => p.evaluate(() => [...document.querySelectorAll('.kpis .stat'
   const [L1, L2] = [lum(bg), lum(fg)].sort((a, c) => c - a);
   return { bg, ratio: (L1 + 0.05) / (L2 + 0.05), label: sm.scrollWidth <= sm.clientWidth + 1 };
 }));
-// 1.52 (the owner's choice): one main colour by default; the solid colour tiles are an Appearance choice
+// 1.52.1 (the owner's choice, 29 Dec 2026): the four solid colour cards are the standard; Calm is an Appearance choice
 let tl = await tiles();
-check('the dashboard opens with its calm tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm') && tl.length === 4, JSON.stringify(tl));
-check('…each says where it leads, and none has a percentage ring', await p.evaluate(() => [...document.querySelectorAll('.kpis .stat')].map((x) => x.dataset.more).join() === 'See sales,See profit,See expenses,See receipts' && !document.querySelector('.stat-ring')));
+check('the dashboard opens with its four colour cards: blue, green, red, yellow, readable', await p.evaluate(() => document.documentElement.dataset.tiles === 'bold') && tl.map((x) => x.bg).join('|') === 'rgb(0, 105, 217)|rgb(30, 126, 52)|rgb(200, 35, 51)|rgb(255, 193, 7)' && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));
+check('…sales, expenses, soon expiring and staff, each with More info', await p.evaluate(() => { const s = [...document.querySelectorAll('.kpis .stat')]; return s.map((x) => x.dataset.card).join() === 'sales,expenses,expiring,staff' && s.every((x) => /More info/.test(getComputedStyle(x, '::after').content)); }));
+check('…and the monthly table, sales vs expenses and the top 10 under them', await p.evaluate(() => /Total monthly sales/.test(document.querySelector('[data-widget=monthly]')?.innerText || '') && /Sales vs expenses/.test(document.querySelector('[data-widget=salesexp]')?.innerText || '') && /Top 10/.test(document.querySelector('[data-widget=top]')?.innerText || '')));
+await setDevice({ dashTiles: 'calm' }); await reload(); await go('#/');
+tl = await tiles();
+check('…and Calm turns them calm', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm'));
 const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.min(r, g, b) >= 235; };
 // the Clinic look (the standard one) keeps today's sales as its one solid teal card (the owner's 1.37 choice, v41)
 check('calm tiles are light, with readable figures', tl.length === 4 && tl.slice(1).every((x) => light(x.bg)) && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));

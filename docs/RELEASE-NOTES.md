@@ -1,5 +1,12 @@
 # RxPOS release notes
 
+## RxPOS 1.52.1 · the dashboard cards
+
+- The four solid colour cards are the standard again: today's sales (blue), expenses (green), soon expiring (red) and
+  staff accounts (yellow), each with "More info". Calm is still a choice under Appearance → Dashboard tiles.
+- Under them: medicines, stock value, gross profit and receipts; total monthly sales; sales vs expenses for the year;
+  the daily sales trend; the top 10 medicines. A dashboard someone has arranged keeps its own cards.
+
 ## RxPOS 1.52.0 · plainer words, plainer look
 
 **Wording**

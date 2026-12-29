@@ -2,9 +2,9 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.52.0',
+  version: '1.52.1',
   items: [
-    { text: 'The dashboard is plainer: one main colour, and each figure says where it leads', to: '/' },
+    { text: 'The dashboard has its four colour cards, monthly sales, sales vs expenses and the top 10 medicines', to: '/' },
     { text: 'Write your own opening and sign-off for the greeting you share with clients', to: '/settings' },
     { text: 'What RxPOS sends to outside services is listed under Privacy in Get help', to: '/help' },
   ],
