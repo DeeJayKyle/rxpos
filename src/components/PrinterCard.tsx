@@ -43,7 +43,7 @@ export default function PrinterCard() {
   const current = field ? p[field] : '';
   const list = found || [];
   return (
-    <FoldCard icon={Printer} title="Receipt printer" className="printer-">
+    <FoldCard icon={Printer} title="Receipt printer" className="printer-card">
       <p className="muted small">{HELP[p.mode]}</p>
       <label className="field"><span>How this {isAndroid ? 'phone or tablet' : 'computer'} prints receipts</span>
         <select value={p.mode} onChange={(e) => setPrinter({ mode: e.target.value })}>

@@ -218,7 +218,7 @@ function SpeedCard({ d }: any) {
   const s = (ms: any) => (ms == null ? '—' : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
   const verdict = r.median == null ? '' : r.median < 300 ? 'quick' : r.median < 1000 ? 'fine' : 'slow: try Slow connection, or close other programs';
   return (
-    <FoldCard icon={Gauge} title="Speed" className="speed-">
+    <FoldCard icon={Gauge} title="Speed" className="speed-card">
       <ul className="sync-facts">
         <li>The app opened in <b>{s(r.start)}</b></li>
         <li>{r.pages ? <>Pages open in about <b>{s(r.median)}</b> ({r.pages} opened{verdict ? `, ${verdict}` : ''}){r.slowest && r.slowest.ms > 1000 ? <>; slowest {r.slowest.to} {s(r.slowest.ms)}</> : null}</> : 'Open a few pages to see how quickly they open'}</li>
