@@ -1,3 +1,4 @@
+import { RoleMenu } from '../components/RoleMenu.tsx';
 import { LowStockSms } from '../components/LowStockSms.tsx';
 import { deskSince, withDesk } from '../cashierdesk.ts';
 import { LARGE_CASH } from '../entrychecks.ts';
@@ -442,7 +443,7 @@ function MenuSettings({ s, setS, onSave, features }: any) {
   return (
     <form className="card" onSubmit={onSave} data-setting="menu">
       <h3><PanelLeft size={18} />Side menu</h3>
-      <label className="field check"><input type="checkbox" checked={!!s.menuGroups} onChange={(e) => setS({ ...s, menuGroups: e.target.checked })} /><span>Group the pages under headings (Sell, Stock, People…)</span></label>
+      <label className="field check"><input type="checkbox" checked={!!s.menuGroups} onChange={(e) => setS({ ...s, menuGroups: e.target.checked })} /><span>Fold the menu: only one heading open at a time</span></label>
       <p className="muted small">Untick a page to hide it from the menu on every device. Staff still see only the pages their role allows; a hidden page still opens from search (Ctrl K) and links. {hidden.size ? `${hidden.size} hidden.` : 'Nothing hidden.'}</p>
       <div className="menu-pick">
         {groups.map((g) => (
@@ -452,6 +453,7 @@ function MenuSettings({ s, setS, onSave, features }: any) {
           </fieldset>
         ))}
       </div>
+      <RoleMenu s={s} setS={setS} features={features} />
       <div className="form-actions">{hidden.size > 0 && <button data-act="view" type="button" className="btn ghost" onClick={() => setS({ ...s, hiddenMenu: [] })}>Show every page</button>}<button data-act="go" className="btn primary">Save</button></div>
     </form>
   );

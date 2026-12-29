@@ -42,7 +42,7 @@ export function chosenTabs(chosen: any, can: (perm: string) => unknown, has: (pa
 }
 
 /**
- * 1.42 (review item 6): a short menu for each built-in role, the pages that role uses every day. "All pages" at the
+ * 1.42 (review item 6): a short menu for each built-in role, the pages that role uses every day. "More pages" at the
  * foot of the menu shows the rest (remembered on this device); Ctrl K and the "every page" view always find every
  * page, and the page open now always shows. A custom role gets the full menu, since we can't know its day.
  * A page in a shared entry (HUBS) counts if any of its pages is listed.

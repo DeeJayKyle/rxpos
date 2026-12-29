@@ -6,8 +6,8 @@ const OF: Record<string, string> = {
   money: '/expenses /expense-categories /banks /bank-tx /loans /debtors /creditors /cash-book /payroll',
   check: '/expiry /stock-count /controlled /storage /returns',
   staff: '/users',
-  stock: '/inventory /medicines /quick-edit /stock-card /formulations /add-stock /purchases /reorder /kits /shelves /labels /import /branches /transfers',
-  people: '/customers /suppliers /insurers /loyalty /chat /messages /reminders /notes /calendar',
+  stock: '/inventory /medicines /quick-edit /stock-card /formulations /add-stock /purchases /reorder /suppliers /kits /shelves /labels /import /branches /transfers',
+  people: '/customers /insurers /loyalty /chat /messages /reminders /notes /calendar',
   report: '/reports /weekly /audit',
   set: '/settings /device /appearance /help',
 };

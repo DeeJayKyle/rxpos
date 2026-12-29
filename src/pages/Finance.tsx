@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { DateRange, MoneyInput } from '../forms.tsx';
 import { useOlderHistory, olderNote } from '../history.ts';
 import { dateWarning, amountWarning, overpaid } from '../entrychecks.ts';
@@ -30,7 +31,7 @@ export function Expenses() {
       title="Expenses" table="expenses" filter={inMonth} rowLocked={rowLocked}
       totals={{ Amount: (rs: any) => fmt(rs.reduce((a: any, e: any) => a + (Number(e.amount) || 0), 0)) }}
       emptyText={month ? 'No expenses in these dates. Record rent, salaries, transport and other costs here: they come off the profit in reports.' : undefined}
-      headExtra={<><DateRange from={range.from} to={range.to} onChange={setRange} /><span className="muted">Total {fmt(total)}</span></>}
+      headExtra={<><Link data-act="page" className="btn ghost" to="/expense-categories">Categories</Link><DateRange from={range.from} to={range.to} onChange={setRange} /><span className="muted">Total {fmt(total)}</span></>}
       blank={{ date: today(), bankId: CASH, method: 'Cash', recordedBy: user.name }}
       fields={[
         { key: 'date', label: 'Date', type: 'date', required: true, look: (v: any) => dateWarning(v) },

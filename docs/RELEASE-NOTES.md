@@ -2,6 +2,16 @@
 
 ## RxPOS 1.56.0 · clients, branches and deliveries
 
+- **A tidier side menu:** small headings that are always open. **Buying** holds Add Stock, Purchase History, Returns,
+  Reorder and Suppliers; **Money** holds expenses, cash, banks, debts and loans. Sales History is under Sell, Branches
+  shows only with two or more, and Settings, This Device and Get help stay at the foot. Every page keeps its address,
+  its keys and its place in search. A pharmacy that chose folding headings keeps them.
+  - Money and Reports sit under **Office**; Money's pages come in three sets of tabs, and Expense Categories is a button
+    on Expenses. A number says what it counts, and is red only when stock has expired.
+  - An administrator chooses what each role sees first (Settings, Menu), with a preview. It never gives access to a page.
+  - A line above Settings says whether your shift is open. Small laptops fit the menu without scrolling, and tablets
+    start with the icon menu.
+  - Phones: **More** has a box to find a page and ends with Settings and help; the bottom buttons show what needs attention.
 - **The same client saved twice:** Customers shows **Saved twice?** to managers. Both records are shown side by side, and
   nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no
   sale or payment is rewritten, and **Separate** undoes it. The cloud refuses a merge by anyone who can't approve.

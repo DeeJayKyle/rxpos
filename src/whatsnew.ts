@@ -4,6 +4,7 @@
 export const WHATS_NEW = {
   version: '1.56.0',
   items: [
+    { text: 'A tidier menu: Buying holds deliveries, reorder and suppliers; Money holds expenses, banks and debts; Sales History is under Sell', to: '/' },
     { text: 'A client saved twice can be merged by a manager, with their debt and history together, and separated again', to: '/customers' },
     { text: 'All branches on one screen: sales, cash, stock and who is working', to: '/branches' },
     { text: 'Ask another branch for stock; they send it or say why not', to: '/transfers' },

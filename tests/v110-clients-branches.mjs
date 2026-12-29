@@ -83,6 +83,7 @@ check('separated again', l.find((c) => c.id === 'c2')?.mergedInto === ''); await
 check('…and listed with their own debt', /Nakato Sarah[\s\S]*2,000/.test(await text('tbody')), await text('tbody'));
 
 // ---- every branch on one screen
+check('with two branches, Branches is in the menu', /Branches/.test(await text('.sidebar nav')));
 await go('#/branches');
 check('all branches: each one\'s sales today, and together', await has('7,000|7K', '[data-branch=b2]') && await has('Together', '.branches-now'), await text('.branches-now')); await shot('branches');
 await p.setViewport({ width: 390, height: 800, isMobile: true, hasTouch: true }); await wait(800); await has('Together', '.branches-now', 20000); await until(() => !document.querySelector('.splash, .boot-splash, #splash')); await wait(1800); // the size change reloads the page

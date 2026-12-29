@@ -2,9 +2,10 @@
 // mega menu (every page grouped, with what it is for and a featured action) and the top pill navbar for wide
 // screens. Which style a device uses is chosen in Appearance → Navigation (device.js navStyle); the pages, their
 // order and who may open them are the same in every style (App.jsx NAV).
+import { countText, isUrgent } from '../sidemenu.ts';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ChevronDown, ArrowRight, X, LayoutGrid } from 'lucide-react';
+import { Search, ChevronDown, ArrowRight, X, LayoutGrid } from 'lucide-react';
 import { markNav } from '../mobilenav.tsx';
 
 /** A line under each page's name in the mega menu */
@@ -14,7 +15,7 @@ export const PAGE_INFO: Record<string, any> = {
   '/drug-info': 'Uses, doses, interactions', '/quiz': 'Train the team', '/customers': 'Clients, balances, allergies', '/suppliers': 'Who you buy from',
   '/insurers': 'Schemes and claims', '/loyalty': 'Points and vouchers', '/chat': 'Team chat', '/reminders': 'Refill reminders', '/messages': 'SMS and WhatsApp', '/calendar': 'What is coming up',
   '/notes': 'SOPs, handovers, notes', '/medicines': 'The medicine list', '/formulations': 'Dosage forms', '/inventory': 'Stock on hand',
-  '/add-stock': 'Receive a delivery', '/kits': 'Kits sold at the till', '/returns': 'Send stock back', '/purchases': 'Deliveries received', '/shelves': 'Where things are kept',
+  Buying: 'Deliveries, reorder, suppliers', Money: 'Expenses, banks, debts', '/add-stock': 'Receive a delivery', '/kits': 'Kits sold at the till', '/returns': 'Send stock back', '/purchases': 'Deliveries received', '/shelves': 'Where things are kept',
   '/stock-count': 'Count the shelves', '/controlled': 'Register and recalls', '/expiry': 'Expiring and expired', '/reorder': 'What to buy, dead stock',
   '/quick-edit': 'Prices in bulk', '/stock-card': 'One medicine\'s history', '/labels': 'Print barcodes', '/import': 'From a spreadsheet',
   '/storage': 'Temperature and humidity', '/branches': 'Every branch', '/transfers': 'Between branches', '/expenses': 'Money going out',
@@ -29,7 +30,7 @@ export const PAGE_INFO: Record<string, any> = {
  * day's cash-up), as on the sidebar's bottom card and in the mega menu.
  */
 export function featuredAction(counts: any, can: any) {
-  if (counts.expiry > 0 && can('inventory.view')) return { to: '/expiry', title: `${counts.expiry} batch${counts.expiry === 1 ? '' : 'es'} expiring`, text: 'Sell first or return them before they expire.', cta: 'Review' };
+  if (counts.expiry > 0 && can('inventory.view')) return { to: '/expiry', title: `${counts.expiry} medicine${counts.expiry === 1 ? '' : 's'} ${counts.expired > 0 ? 'expired or expiring' : 'expiring'}`, text: 'Sell first or return them before they expire.', cta: 'Review' };
   if (counts.low > 0 && can('stock.receive')) return { to: '/reorder', title: `${counts.low} medicine${counts.low === 1 ? '' : 's'} running low`, text: 'A reorder list is ready from your sales.', cta: 'Reorder' };
   if (can('shifts')) return { to: '/shifts', title: 'Close the day', text: 'Count the cash and close your shift.', cta: 'Cash-up' };
   return { to: '/pos', title: 'Ready to sell', text: 'Open the till and serve the next customer.', cta: 'Open till' };
@@ -53,15 +54,17 @@ function GroupTiles({ g, counts, onPick }: any) {
   return g.items.map(([to, label, Icon, , badge]: any) => (
     <NavLink key={to} to={to} end className="mega-item" onClick={onPick}>
       <span className="mega-icon"><Icon size={18} aria-hidden="true" /></span>
-      <span className="grow"><strong>{label}</strong><small>{PAGE_INFO[to] || ''}</small></span>
-      {badge && counts[badge] > 0 && <span className="count">{counts[badge]}</span>}
+      <span className="grow"><strong>{label}</strong><small>{PAGE_INFO[label] || PAGE_INFO[to] || ''}</small></span>
+      {badge && counts[badge] > 0 && <span className={'count' + (isUrgent(badge, counts) ? ' urgent' : '')} title={countText(badge, counts[badge], counts)}>{counts[badge]}</span>}
     </NavLink>
   ));
 }
 
 /** Every page, grouped, as a bento sheet (phones: More; wide screens: the All pages button of the top navbar) */
-export function MegaMenu({ open, onClose, groups, counts, can, onFullMenu }: any) {
+export function MegaMenu({ open, onClose, groups, pages = [], counts, can, onFullMenu }: any) {
   const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  useEffect(() => { if (!open) setQ(''); }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     const k = (e: any) => e.key === 'Escape' && onClose();
@@ -71,6 +74,7 @@ export function MegaMenu({ open, onClose, groups, counts, can, onFullMenu }: any
   if (!open) return null;
   const f = featuredAction(counts, can);
   const pick = () => { markNav('tab'); onClose(); };
+  const ql = q.trim().toLowerCase(), found = ql ? pages.filter((p: any) => `${p.label} ${PAGE_INFO[p.to] || ''}`.toLowerCase().includes(ql)).sort((a: any, b: any) => Number(!a.label.toLowerCase().includes(ql)) - Number(!b.label.toLowerCase().includes(ql))) : [];
   return (
     <div className="mega-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="mega-sheet" role="dialog" aria-modal="true" aria-label="All pages">
@@ -79,19 +83,21 @@ export function MegaMenu({ open, onClose, groups, counts, can, onFullMenu }: any
           {onFullMenu && <button data-act="plain" type="button" className="btn sm ghost" onClick={() => { onClose(); onFullMenu(); }}>Account &amp; menu</button>}
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>
-        <div className="mega-grid">
+        <label className="mega-search"><Search size={16} aria-hidden="true" /><input type="search" aria-label="Find a page" placeholder="Find a page…" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { pick(); navigate(found[0].to); } }} /></label>
+        {ql ? <div className="mega-found">{found.map((p: any) => <NavLink key={p.to} to={p.to} end className="mega-item" onClick={pick}><span className="mega-icon"><p.Icon size={18} aria-hidden="true" /></span><span className="grow"><strong>{p.label}</strong><small>{PAGE_INFO[p.to] || ''}</small></span></NavLink>)}{!found.length && <p className="muted">No page is called that. To find a medicine or a client, use the search at the top.</p>}</div>
+        : <div className="mega-grid">
           <button type="button" className="mega-featured" onClick={() => { pick(); navigate(f.to); }}>
             <strong>{f.title}</strong>
             <small>{f.text}</small>
             <span className="mega-cta">{f.cta} <ArrowRight size={14} aria-hidden="true" /></span>
           </button>
           {groups.map((g: any, i: any) => (
-            <section key={g.group || i} className="mega-group">
+            <section key={g.group || i} className={'mega-group' + (g.group === 'Settings' ? ' mega-foot' : '')}>
               <h3 className="micro">{g.group || 'Home'}</h3>
               <GroupTiles g={g} counts={counts} onPick={pick} />
             </section>
           ))}
-        </div>
+        </div>}
       </div>
     </div>
   );

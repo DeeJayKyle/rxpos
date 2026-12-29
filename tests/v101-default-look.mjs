@@ -58,28 +58,31 @@ await p.screenshot({ path: path.join(out, 'pc-dashboard.png'), fullPage: true })
 // the simple menu: one list, no headings, no key chips
 const menu = await p.evaluate(() => ({ simple: document.querySelector('.shell').classList.contains('menu-simple'), headings: [...document.querySelectorAll('.sidebar .nav-group:not(.nav-quick) .nav-title-row')].filter((x) => x.offsetParent).length,
   chips: [...document.querySelectorAll('.sidebar nav a kbd')].filter((x) => x.offsetParent).length, links: [...document.querySelectorAll('.sidebar nav a')].filter((x) => x.offsetParent && !x.hidden).map((x) => x.getAttribute('href')) }));
-check('the side menu is simple: no group headings or key chips', menu.simple && menu.headings === 0 && menu.chips === 0, JSON.stringify(menu));
-check('…and every page of the everyday menu shows (none folded away)', ['/pos', '/inventory', '/customers', '/suppliers', '/settings'].every((h) => menu.links.some((l) => l.endsWith(h))), menu.links.join(' '));
+check('the side menu is simple: nothing folds, no key chips', menu.simple && menu.headings === 0 && menu.chips === 0, JSON.stringify(menu));
+const parts = await p.evaluate(() => ({ heads: [...document.querySelectorAll('.nav-head')].filter((x) => x.offsetParent).map((x) => x.textContent).join(), foot: [...document.querySelectorAll('.side-foot a')].map((x) => x.querySelector('.grow').textContent).join(), names: [...document.querySelectorAll('.sidebar nav:not(.side-foot) a .grow')].map((x) => x.textContent), low: Math.round(document.querySelector('.side-foot').getBoundingClientRect().bottom), h: innerHeight }));
+check('…small headings that are always open; Buying and Money are one entry each', parts.heads === 'Sell,Stock,People,Office' && ['Buying', 'Money', 'Reports', 'Sales History'].every((n) => parts.names.includes(n)) && !['Suppliers', 'Add Stock', 'Expenses', 'Settings', 'Branches'].some((n) => parts.names.includes(n)), JSON.stringify(parts));
+check('…Settings, This Device and Get help stay in view at the foot', parts.foot === 'Settings,This Device,Get help' && parts.low <= parts.h, JSON.stringify(parts));
+check('…and every page of the everyday menu shows (none folded away)', ['/pos', '/inventory', '/customers', '/add-stock', '/settings'].every((h) => menu.links.some((l) => l.endsWith(h))), menu.links.join(' '));
 
 // the theme menu: Clinic only, as the old list's retired theme stays retired
 const themesOf = async () => { await p.click('button[aria-label=Theme]'); await wait(300); const l = await p.evaluate(() => [...document.querySelectorAll('.theme-menu .theme-item')].map((x) => x.textContent.split('·')[0].trim())); if (await p.$('.theme-menu')) await p.click('button[aria-label=Theme]'); await wait(200); return l; };
 let list = await themesOf();
 check('the palette offers the RxPOS look only (Light, Dark, High contrast) when the owner hasn\'t turned on more', JSON.stringify(list) === JSON.stringify(['Light', 'Dark', 'High contrast']), JSON.stringify(list));
 
-// Settings → Menu: hide Suppliers, then bring the headings back
+// Settings → Menu: hide Get help, then have the headings fold
 await p.evaluate(() => { location.hash = '#/settings'; }); await wait(1200);
 await p.evaluate(() => [...document.querySelectorAll('.settings-side button, .settings-side [role=button], .settings-side a')].find((x) => /^Menu/.test(x.innerText.trim()))?.click()); await wait(600);
 check('Settings has a Menu section listing the pages by heading', await p.evaluate(() => !!document.querySelector('form[data-setting=menu]') && document.querySelectorAll('.menu-pick-group').length >= 5));
-await p.evaluate(() => { const l = [...document.querySelectorAll('.menu-pick label')].find((x) => x.innerText.trim() === 'Suppliers'); l?.querySelector('input').click(); });
+await p.evaluate(() => { const l = [...document.querySelectorAll('.menu-pick label')].find((x) => x.innerText.trim() === 'Get help'); l?.querySelector('input').click(); });
 await p.evaluate(() => document.querySelector('form[data-setting=menu] .btn.primary').click()); await wait(1200);
-check('an administrator hides a page: it leaves the menu', await until(p, () => ![...document.querySelectorAll('.sidebar nav a')].some((x) => x.getAttribute('href')?.endsWith('/suppliers')), 5000));
-await p.evaluate(() => { location.hash = '#/suppliers'; }); await wait(1200);
-check('…but it still opens, and shows in the menu while it is open', await p.evaluate(() => !!document.querySelector('.page') && [...document.querySelectorAll('.sidebar nav a')].some((x) => x.getAttribute('href')?.endsWith('/suppliers'))));
+check('an administrator hides a page: it leaves the menu', await until(p, () => ![...document.querySelectorAll('.sidebar nav a')].some((x) => x.getAttribute('href')?.endsWith('/help')), 5000));
+await p.evaluate(() => { location.hash = '#/help'; }); await wait(1200);
+check('…but it still opens, and shows in the menu while it is open', await p.evaluate(() => !!document.querySelector('.page') && [...document.querySelectorAll('.sidebar nav a')].some((x) => x.getAttribute('href')?.endsWith('/help'))));
 await p.evaluate(() => { location.hash = '#/settings'; }); await wait(1000);
 await p.evaluate(() => [...document.querySelectorAll('.settings-side button, .settings-side [role=button], .settings-side a')].find((x) => /^Menu/.test(x.innerText.trim()))?.click()); await wait(600);
 await p.evaluate(() => { document.querySelector('form[data-setting=menu] .field.check input').click(); });
 await p.evaluate(() => document.querySelector('form[data-setting=menu] .btn.primary').click()); await wait(1200);
-check('…and can turn the group headings back on', await p.evaluate(() => !document.querySelector('.shell').classList.contains('menu-simple') && [...document.querySelectorAll('.sidebar .nav-title-row')].some((x) => x.offsetParent)));
+check('…and can have the headings fold', await p.evaluate(() => !document.querySelector('.shell').classList.contains('menu-simple') && [...document.querySelectorAll('.sidebar .nav-title-row')].some((x) => x.offsetParent)));
 
 // the owner turns on more themes (the new list carries themesV 2): they join the palette
 j = await owner('/tenants/' + tid, { branding: { themes: ['mint-teal', 'navy-teal', 'high-contrast', 'sage', 'pharmacy-blue'], themesV: 2 } });
