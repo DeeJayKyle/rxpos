@@ -16,6 +16,7 @@
 // Secrets: SYNC_KEY (the original "main" pharmacy), OWNER_KEY (owner console), optional BREVO_API_KEY + BREVO_SENDER_EMAIL
 // (+ BREVO_SENDER_NAME) for password emails, and payment/SMS keys for the main pharmacy (MTN_*, AIRTEL_*, AT_*).
 // Other pharmacies' payment/SMS keys are stored per pharmacy (owner console → client → Payments & SMS).
+import { appFile } from './appfiles.ts';
 import { sync } from './syncpush.ts';
 import CATALOG from '../src/data/catalog.json' with { type: 'json' };
 import { withDatabase } from './database.ts';
@@ -254,23 +255,6 @@ export const cors = {
 export const json = (body: any, status = 200) =>
   new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors } });
 export const httpError = (status: number, message: string | undefined) => Object.assign(new Error(message), { status });
-
-/** One file of the new apps' updates from the APPS bucket; names are plain file names, nothing else is reachable */
-async function appFile(env: any, name: string, method: string) {
-  if (!env.APPS || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(name)) return json({ error: 'Not found' }, 404);
-  const obj = method === 'HEAD' ? await env.APPS.head(name) : await env.APPS.get(name);
-  if (!obj) return json({ error: 'Not found' }, 404);
-  const manifest = name.endsWith('.json');
-  const headers = {
-    ...cors,
-    'Content-Type': manifest ? 'application/json' : name.endsWith('.apk') ? 'application/vnd.android.package-archive' : 'application/octet-stream',
-    'Content-Length': String(obj.size),
-    ETag: obj.httpEtag,
-    // the version files change with every build; an installer's name carries its build, so it never changes
-    'Cache-Control': manifest ? 'no-store' : 'public, max-age=86400',
-  };
-  return new Response(method === 'HEAD' ? null : obj.body, { status: 200, headers });
-}
 
 // ---------- crypto helpers ----------
 export const te = new TextEncoder();
@@ -948,9 +932,8 @@ export default {
       try { const m = JSON.parse(text); if (m && (m.androidShell || 1) > (m.shell || 1)) return json({ ...m, shell: m.androidShell }); } catch { /* not JSON: as it is */ }
       return json(text);
     }
-    // Public: the new (Flutter) apps' update files in the APPS bucket (R2): flutter-windows.json / flutter-android.json
-    // ({ build, label, file, size, sha256 }) and the installers they name. Read only; uploaded by flutter-apps.yml.
-    if (path.startsWith('/api/app/') && (req.method === 'GET' || req.method === 'HEAD')) return await appFile(rawEnv, path.slice(9), req.method);
+    // Public: the Windows installer and the Android app of the newest release (worker/appfiles.ts)
+    if (path.startsWith('/api/app/') && (req.method === 'GET' || req.method === 'HEAD')) return await appFile(rawEnv, path.slice(9), req, cors);
     try {
       env = withDatabase(rawEnv);
       await ensureSchema(env.DB);

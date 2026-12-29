@@ -39,7 +39,7 @@ check('…says what the browser is for (online only, nothing kept) and what the 
 check('…same account and data in the app', /Same account and data/.test(txt));
 let l = await links(p);
 check('Windows browser: Windows first and highlighted', l[0].k === 'windows' && l[0].primary && /this device/.test(l[0].text) && /newest release/.test(l[0].text), JSON.stringify(l[0]));
-check('…direct links to the React app\'s installer and Android app in the newest release', l.find((x) => x.k === 'windows').href === 'https://github.com/DeeJayKyle/rxpos/releases/latest/download/RxPOS-Setup.exe' && l.find((x) => x.k === 'android').href === 'https://github.com/DeeJayKyle/rxpos/releases/latest/download/RxPOS-Android.apk', JSON.stringify(l));
+check('…direct links to the React app\'s installer and Android app in the newest release', l.find((x) => x.k === 'windows').href === 'https://api.rxposug.com/api/app/RxPOS-Setup.exe' && l.find((x) => x.k === 'android').href === 'https://api.rxposug.com/api/app/RxPOS-Android.apk', JSON.stringify(l));
 await p.screenshot({ path: path.join(out, 'signin-windows.png') });
 await p.setOfflineMode(true); await p.evaluate(() => dispatchEvent(new Event('offline'))); await wait(300);
 check('offline: the sign-in says so before Sign in is pressed', /You are offline/.test(await p.evaluate(() => document.querySelector('.auth-offline')?.innerText || '')));

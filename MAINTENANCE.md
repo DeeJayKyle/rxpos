@@ -126,6 +126,12 @@ GitHub Actions then builds and attaches `RxPOS-Setup.exe`, `RxPOS-Portable-1.0.0
 `RxPOS-GooglePlay.aab` and `RxPOS-Hub.zip` (about 10 minutes: GitHub → Actions). Install them on the pharmacy devices.
 For a real new version instead, change `"version"` in `package.json` and tag `v1.8.0` (the next number after the last release).
 
+**Where people download them.** The repository is private, so the release page only works for us. The deploy that goes with
+a release also puts `RxPOS-Setup.exe` and `RxPOS-Android.apk` in the R2 bucket `rxpos-apps` and checks each by downloading it
+again; the site's buttons use `https://api.rxposug.com/api/app/<file>` (`worker/appfiles.ts`, `src/appDownloads.ts`). A test
+build (*prerelease*) or *deploy = now* leaves the published files alone. By hand: `npx wrangler r2 object put
+rxpos-apps/RxPOS-Setup.exe --remote --file RxPOS-Setup.exe`.
+
 **The installer number (`shell`).** A change to the Windows program itself (`electron/`) or the Android project reaches a
 device only with a new installer or APK. For Windows there are two numbers: raise `SHELL` in `electron/updater.cts` and
 `WINDOWS_SHELL` in `src/update.ts` by 1 with every such change, but raise `WINDOWS_SHELL_NEEDED` in

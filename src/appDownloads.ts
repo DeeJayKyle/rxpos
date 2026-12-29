@@ -1,8 +1,8 @@
-// Download links for the RxPOS apps, shown on the web sign-in page: the React app's own Windows installer and Android
-// app from the newest GitHub release (.github/workflows/build.yml publishes RxPOS-Setup.exe and RxPOS-Android.apk
-// under these fixed names), so the links always point at the newest release without a new web build.
+// Download links for the RxPOS apps (sign-in page, Devices and downloads): the Windows installer and the Android app of
+// the newest release, from our own cloud (worker/appfiles.ts). Each release replaces them under these fixed names, so the
+// links never change. Always the live cloud: a pharmacy's own hub does not hold the installers.
+import { LIVE_CLOUD } from './cloud.ts';
 
-export const RELEASES_PAGE = 'https://github.com/DeeJayKyle/rxpos/releases/latest';
 export const WINDOWS_FILE = 'RxPOS-Setup.exe';
 export const ANDROID_FILE = 'RxPOS-Android.apk';
 
@@ -15,7 +15,7 @@ export function deviceOf(ua = '') {
 }
 
 /** The two downloads: direct links to the newest release's files */
-export function downloadLinks(releases = RELEASES_PAGE): any {
-  const one = (file: string, name: string) => ({ name, url: `${releases}/download/${file}`, direct: true });
+export function downloadLinks(): any {
+  const one = (file: string, name: string) => ({ name, url: `${LIVE_CLOUD}/api/app/${file}`, direct: true });
   return { windows: one(WINDOWS_FILE, 'Windows'), android: one(ANDROID_FILE, 'Android') };
 }

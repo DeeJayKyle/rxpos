@@ -1,5 +1,11 @@
 # RxPOS release notes
 
+## RxPOS 1.53.1 · downloads that work for everyone
+
+- The Windows and Android download buttons on the sign-in page and on Devices and downloads now get the apps from our own
+  cloud. They pointed at a private page, so new pharmacies saw "not found".
+- A download that stops when the internet drops can go on from where it was.
+
 ## RxPOS 1.53.0 · colour with a meaning
 
 - **Buttons by what they do:** green adds, saves and confirms; blue takes money; yellow edits and changes; red removes;

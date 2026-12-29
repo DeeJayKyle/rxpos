@@ -125,7 +125,7 @@ export function Updates() {
     const r = await updateNow();
     setBusy(false);
     if (r.status === 'current') toast(`You already have the latest version (${VERSION === 'dev' ? LABEL : VERSION})`, 'success');
-    else if (r.status === 'shell') toast('This version needs the new installer. Ask your RxPOS provider for it.', 'warn');
+    else if (r.status === 'shell') toast('This version needs the new installer: get it at rxposug.com, under Devices and downloads.', 'warn');
     else if (r.status === 'error') toast(r.error || 'Could not reach the update server. Check the internet and try again.', 'error');
   };
   const working = busy || u.status === 'checking' || u.status === 'downloading';

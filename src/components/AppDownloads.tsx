@@ -3,7 +3,7 @@
 // pharmacy on the device and keep selling offline. Same account and data either way.
 import { useState } from 'react';
 import { Download, Globe, Monitor, Smartphone, Info, ChevronDown } from 'lucide-react';
-import { deviceOf, downloadLinks, RELEASES_PAGE } from '../appDownloads.ts';
+import { deviceOf, downloadLinks } from '../appDownloads.ts';
 
 export default function AppDownloads() {
   const links = downloadLinks();
@@ -41,7 +41,7 @@ export default function AppDownloads() {
       <div className="stack app-dl-buttons">{order.map(btn)}</div>
       <p className="muted small app-dl-foot">
         Same account and data in the app: sign in with this email and password. Android may ask you to allow installing apps from your browser (the app is not from the Play Store).{' '}
-        <a href={RELEASES_PAGE} target="_blank" rel="noreferrer">All downloads and release notes</a>
+        <a href="#/learn/downloads">How to install</a>
       </p>
     </section>
   );

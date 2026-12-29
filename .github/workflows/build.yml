@@ -375,6 +375,30 @@ jobs:
         run: npx wrangler r2 bucket info rxpos-apps > /dev/null 2>&1 || npx wrangler r2 bucket create rxpos-apps
       - name: Deploy the cloud (Worker pharmapos → api.rxposug.com)
         run: npx wrangler deploy
+      # 1.53.1: the installers people download at rxposug.com (worker/appfiles.ts). The repository is private, so its release
+      # links only work for us. Only with a real release: a test build or "deploy = now" leaves the published ones alone.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.release != '' && !inputs.prerelease
+        with:
+          path: artifacts
+          pattern: RxPOS-*
+      - name: Put the Windows installer and the Android app on our own cloud (api.rxposug.com/api/app/)
+        if: inputs.release != '' && !inputs.prerelease
+        run: |
+          put() { # <file> <name> <type>; tried 3 times, then downloaded again and compared
+            want=$(sha256sum "$1" | cut -d' ' -f1)
+            for i in 1 2 3; do
+              if npx wrangler r2 object put "rxpos-apps/$2" --remote --file "$1" --content-type "$3"; then
+                got=$(curl -fsS --max-time 300 "https://api.rxposug.com/api/app/$2?t=$(date +%s)" | sha256sum | cut -d' ' -f1 || true)
+                if [ "$got" = "$want" ]; then echo "$2 is live: $(stat -c %s "$1") bytes, sha256 $want"; return 0; fi
+                echo "$2 does not match yet"
+              fi
+              sleep 15
+            done
+            echo "::error::$2 could not be put on api.rxposug.com, so the download buttons may give the version before"; return 1
+          }
+          put "$(find artifacts -name RxPOS-Setup.exe | head -1)" RxPOS-Setup.exe application/octet-stream
+          put "$(find artifacts -name RxPOS-Android.apk | head -1)" RxPOS-Android.apk application/vnd.android.package-archive
       - name: Deploy the website (Pages project rxpos → rxposug.com)
         # with the newest tested RxPOS app for the browser (the site's home page), so this deploy never takes it away
         env:
