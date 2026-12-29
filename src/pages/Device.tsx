@@ -119,7 +119,8 @@ export function Updates() {
     if (!(await ask({ title: 'Repair updates?', message: 'RxPOS forgets the updates it downloaded and restarts on the version installed on this computer. It then downloads the newest version again. Your pharmacy, open sale and held sales are not touched.', confirmText: 'Repair and restart' }))) return;
     await shell.repairUpdates();
   };
-  const when = String(LABEL).replace(/^1\.0 · /, '');
+  // the build's own stamp is in UTC: shown in this device's time and date format
+  const when = String(LABEL).replace(/^1\.0 · /, '').replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC$/, (_, d, t) => showDateTime(`${d}T${t}:00Z`));
   const go = async () => {
     setBusy(true);
     const r = await updateNow();

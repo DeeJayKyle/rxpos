@@ -1,6 +1,7 @@
 // Receipts as ESC/POS bytes for thermal receipt printers (Epson TM, Xprinter, Rongta, most 58 / 80 mm printers), sent
 // straight to the printer by src/printer.ts: no print dialog, and the cash drawer opens through the printer's drawer port.
 // Pure: no browser, no store, so the same bytes are tested in Node (tests/unit-escpos.mjs).
+import { showDate } from './showdate.ts';
 import { kitContents } from './kits.ts';
 import { rewardLines, pointsLine } from './loyalty.ts';
 import { isSplit } from './tenders.ts';
@@ -116,7 +117,7 @@ export function receiptBytes(sale: any, { settings: s = {}, branchName = '', add
     for (const l of twoCols(i.name, fmt(i.qty * i.price), W)) e.line(l);
     const how = [i.pack ? `${i.pack.count} x ${i.pack.name} (${i.pack.size}) @ ${fmt(i.pack.price)}` : `${i.qty} x ${fmt(i.price)}`];
     if (i.alloc?.length === 1 && i.alloc[0].batch) how.push(`B/N ${i.alloc[0].batch}`);
-    if (i.alloc?.[0]?.expiry) how.push(`Exp ${i.alloc[0].expiry}`);
+    if (i.alloc?.[0]?.expiry) how.push(`Exp ${showDate(i.alloc[0].expiry)}`);
     for (const l of wrap('  ' + how.join(' - '), W)) e.line(l);
     if (i.kit) for (const l of wrap('  KIT - ' + kitContents(i), W)) e.line(l);
     if (i.directions) {

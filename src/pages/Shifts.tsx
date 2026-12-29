@@ -351,12 +351,12 @@ function DayClose() {
     const openShifts = (db.shifts || []).filter((x: any) => !x.closedAt && (x.branchId || MAIN_BRANCH) === branchId && dayOf(x.openedAt) <= day);
     const early = day === today() && new Date().getHours() < 17;
     const warn = [early ? 'It is still early: after this nothing more can be sold or recorded for today.' : '', openShifts.length ? `${openShifts.length} shift${openShifts.length === 1 ? ' is' : 's are'} still open (${openShifts.map((x: any) => x.userName || x.user || 'staff').join(', ')}): count and close ${openShifts.length === 1 ? 'it' : 'them'} first.` : ''].filter(Boolean).join(' ');
-    if (!(await ask({ title: `Close ${day}?`, focusCancel: !!warn, message: `${warn ? warn + ' ' : ''}${snap.sales} sale${snap.sales === 1 ? '' : 's'}, ${fmt(snap.total)}${snap.expenses ? `, expenses ${fmt(snap.expenses)}` : ''}. Cash in the drawers on top of the floats: ${fmt(snap.cash.net)} (cash sales ${fmt(snap.cash.sales)}${snap.cash.refunds + snap.cash.returns ? `, refunds ${fmt(snap.cash.refunds + snap.cash.returns)}` : ''}${snap.cash.debts ? `, debts paid ${fmt(snap.cash.debts)}` : ''}${snap.cash.paidIn ? `, paid in ${fmt(snap.cash.paidIn)}` : ''}${snap.cash.paidOut + snap.cash.spent ? `, paid out ${fmt(snap.cash.paidOut + snap.cash.spent)}` : ''}). After closing, this day's sales, expenses, payments and stock can't be changed on any device. Anything recorded for it later is shown to the owner.`, confirmText: 'Close the day' }))) return;
+    if (!(await ask({ title: `Close ${showDate(day)}?`, focusCancel: !!warn, message: `${warn ? warn + ' ' : ''}${snap.sales} sale${snap.sales === 1 ? '' : 's'}, ${fmt(snap.total)}${snap.expenses ? `, expenses ${fmt(snap.expenses)}` : ''}. Cash in the drawers on top of the floats: ${fmt(snap.cash.net)} (cash sales ${fmt(snap.cash.sales)}${snap.cash.refunds + snap.cash.returns ? `, refunds ${fmt(snap.cash.refunds + snap.cash.returns)}` : ''}${snap.cash.debts ? `, debts paid ${fmt(snap.cash.debts)}` : ''}${snap.cash.paidIn ? `, paid in ${fmt(snap.cash.paidIn)}` : ''}${snap.cash.paidOut + snap.cash.spent ? `, paid out ${fmt(snap.cash.paidOut + snap.cash.spent)}` : ''}). After closing, this day's sales, expenses, payments and stock can't be changed on any device. Anything recorded for it later is shown to the owner.`, confirmText: 'Close the day' }))) return;
     await update((d: any) => {
       put(d, 'dayCloses', { id: closeId(branchId, day), branchId, day, open: false, closedBy: user.name, closedAt: now(), snapshot: snap });
       audit(d, user, 'Day closed', `${day}: ${snap.sales} sales, ${fmt(snap.total)}`, branchId);
     });
-    toast(`${day} is closed`);
+    toast(`${showDate(day)} is closed`);
   };
   const reopen = async (c: any) => {
     const reason = await askText({ title: `Reopen ${showDate(c.day)}?`, message: 'Its records can be changed again until it is closed once more. Why reopen it? This is written to the audit log.', confirmText: 'Reopen', minLength: 3 });
@@ -381,7 +381,7 @@ function DayClose() {
           const c = closes.get(day), shut = c && !c.open;
           return (
             <tr key={day} className={shut ? 'closed-day' : ''}>
-              <td><strong>{day}</strong>{day === today() && <small className="muted"> · today</small>}</td>
+              <td><strong>{showDate(day)}</strong>{day === today() && <small className="muted"> · today</small>}</td>
               <td>{shut ? <><span className="badge ok"><Lock size={12} /> Closed</span> <small className="muted">by {c.closedBy} · {String(c.closedAt).slice(11, 16)}</small></> : c?.open ? <small className="muted">Reopened by {c.reopenedBy}: {c.reason}</small> : <small className="muted">Open</small>}</td>
               <td className="num">{shut && c.snapshot ? <small>{c.snapshot.sales} sales · {fmt(c.snapshot.total)}{c.snapshot.cash ? ` · cash ${fmt(c.snapshot.cash.net)}` : ''}</small> : ''}</td>
               <td className="actions">

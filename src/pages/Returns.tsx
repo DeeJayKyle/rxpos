@@ -70,7 +70,7 @@ function ReturnNote({ r }: any) {
         <tbody>{r.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{showDate(i.expiry)}</td><td>{i.reason}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.credit)}</td><td className="num">{fmt(i.qty * i.credit)}</td></tr>)}</tbody>
       </table>
       {r.note && <p className="small">{r.note}</p>}
-      <div className="form-actions"><span className="grow"><strong>Total {fmt(r.total)}</strong></span><PdfButton data={data} title={`Return note ${r.number}`} subtitle={`${db.settings.name} → ${r.supplierName} · ${r.date}`} label="Return note (PDF)" /></div>
+      <div className="form-actions"><span className="grow"><strong>Total {fmt(r.total)}</strong></span><PdfButton data={data} title={`Return note ${r.number}`} subtitle={`${db.settings.name} → ${r.supplierName} · ${showDate(r.date)}`} label="Return note (PDF)" /></div>
     </>
   );
 }

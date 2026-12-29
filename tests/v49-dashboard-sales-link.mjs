@@ -44,7 +44,7 @@ await a.p.screenshot({ path: out + '/admin.png' });
 check('…it opens Reports', /#\/reports/.test(at.hash), at.hash);
 check('…on the Sales lines tab', at.tab === 'Sales lines', at.tab);
 const d = todayLocal();
-check("…for today's date only", at.body.includes(`Sales lines from ${d} to ${d}`), (at.body.match(/Sales lines from [^\n]*/) || [''])[0]);
+check("…for today's date only", at.body.includes(`Sales lines from ${d.split('-').reverse().join('/')} to ${d.split('-').reverse().join('/')}`), (at.body.match(/Sales lines from [^\n]*/) || [''])[0]);
 
 check('…and an administrator sees profit', /profit/i.test(at.body) && /margin/i.test(at.body));
 
@@ -54,7 +54,7 @@ const ct = await c.p.evaluate(() => ({ hash: location.hash, tabs: [...document.q
 await c.p.screenshot({ path: out + '/cashier.png' });
 check("a cashier's Today's sales card opens Reports too", c.clicked && /#\/reports/.test(ct.hash), ct.hash);
 check('…showing only the Sales lines tab', ct.tabs.length === 1 && ct.tabs[0] === 'Sales lines', JSON.stringify(ct.tabs));
-check("…for today's date", ct.body.includes(`Sales lines from ${d} to ${d}`));
+check("…for today's date", ct.body.includes(`Sales lines from ${d.split('-').reverse().join('/')} to ${d.split('-').reverse().join('/')}`));
 check('…with no profit, margin or below-cost figures', !/Profit|Margin|Sold below cost/i.test(ct.body), (ct.body.match(/.{0,30}(Profit|Margin|below cost).{0,30}/i) || [''])[0]);
 check('…and Reports is in the cashier\'s menu', ct.nav.some((x) => /Reports/.test(x)), JSON.stringify(ct.nav));
 

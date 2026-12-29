@@ -68,6 +68,15 @@ for (const [tag, vp, zoom] of [['android-412', { width: 412, height: 915 }, 130]
   check(`${tag}: the open sale starts below the top of the screen`, open.open && open.sheetTop >= 0, JSON.stringify({ top: open.sheetTop }));
   check(`${tag}: Charge is on screen and tappable with the sale open`, !!open.charge?.shown, JSON.stringify(open.charge));
   check(`${tag}: nothing in the sale is cut off or runs off the side`, open.open && !open.wide.length && !open.clipped.length, JSON.stringify({ wide: open.wide, clipped: open.clipped }));
+  // 1.54: the price can be read (it was squeezed to one digit beside a safety badge), Charge and - / + are big, and the plain till hides the rest
+  const till = await P.evaluate(() => {
+    const s = document.querySelector('.pos-cart.sheet.open'), h = (el) => Math.round(el?.getBoundingClientRect().height || 0);
+    const lines = [...s.querySelectorAll('.cart-line')].map((l) => { const i = l.querySelector('.price-input'), q = l.querySelector('.qty'), r = i.getBoundingClientRect(); return { cut: i.scrollWidth > i.clientWidth + 1, over: r.right > q.getBoundingClientRect().left + 1 && r.bottom > q.getBoundingClientRect().top + 1 && r.top < q.getBoundingClientRect().bottom - 1, step: h(l.querySelector('.qty-step')) }; });
+    return { lines, top: h(s.querySelector('.sheet-handle .btn.primary')), end: h(s.querySelector('.charge-dup')), row: [...s.querySelectorAll('.pay-row button')].map((x) => x.textContent.trim()).join('|'), tools: s.querySelectorAll('.line-tools').length };
+  });
+  check(`${tag}: each price is shown in full, clear of the quantity`, till.lines.length === 3 && till.lines.every((l) => !l.cut && !l.over), JSON.stringify(till.lines));
+  check(`${tag}: Charge and the quantity buttons are big`, till.top >= 52 && till.end >= 60 && till.lines.every((l) => l.step >= 48), JSON.stringify(till));
+  check(`${tag}: the plain till hides Proforma, Split pay and the line links until More`, /More/.test(till.row) && !/Proforma|Split/.test(till.row) && till.tools === 0, till.row);
   // 1.42 (item 4): 44 px tap targets make the open line's Directions and Drug info rows taller: 190 → 210 px
   check(`${tag}: each medicine line is compact (≤ 210 px, even a long two-line name at large text)`, open.lines.length === 3 && open.lines.every((h) => h <= 210), JSON.stringify(open.lines));
   await P.screenshot({ path: path.join(out, `${tag}-open.png`) });
