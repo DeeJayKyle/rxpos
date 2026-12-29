@@ -128,7 +128,7 @@ check('the button that adds is green, on a violet page', (await rgb('.content .b
 await go('#/appearance');
 await p.evaluate(() => [...document.querySelectorAll('.look-card button, .look-card label')].find((x) => /Theme colours only/.test(x.textContent))?.click()); await new Promise((r) => setTimeout(r, 400));
 await go('#/customers');
-check('Appearance → Theme colours only turns it off', (await rgb('.content .btn.primary[data-act=go]')) !== 'rgb(30, 126, 52)' && await p.evaluate(() => document.documentElement.dataset.colour === 'theme'));
+check('Appearance → Theme colours only turns it off', (await rgb('.content .btn.primary[data-act=go]')) !== 'rgb(30, 126, 52)' && await p.evaluate(() => document.documentElement.dataset.coded === 'theme'));
 check('no page errors', !errors.length, errors.join(' | '));
 await b.close();
 await owner('/tenants/' + tid + '/delete', { confirm: slug });
