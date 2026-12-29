@@ -63,9 +63,9 @@ export function DrugInfoPanel({ name, generic, compact }: any) {
     <div className="druginfo">
       {state.loading && !info && <div className="druginfo-skeleton" role="status" aria-label={`Looking up ${key}`}><i /><i /><i /><span className="muted small">Looking up {key}…</span></div>}
       {state.offline && <div className="notice info-notice"><WifiOff size={16} /> Offline, and this medicine hasn't been looked up before. Connect to the internet once to save its information on this device.</div>}
-      {state.notFound && <div className="notice info-notice row gap"><span className="grow">No label found for “{key || name}” in the FDA database (common for local brands and sundries). Use the references below.</span>{key && <button className="btn sm ghost" onClick={() => setRetry((n) => n + 1)}><RefreshCw size={14} />Look again</button>}</div>}
-      {state.error && <div className="error row gap"><span className="grow">{state.error}</span><button className="btn sm ghost" onClick={() => setRetry((n) => n + 1)}><RefreshCw size={14} />Try again</button></div>}
-      {state.warning && <div className="notice info-notice row gap"><WifiOff size={16} /><span className="grow">Showing the copy saved on this device. {state.warning}</span><button className="btn sm ghost" onClick={() => setRetry((n) => n + 1)}><RefreshCw size={14} />Try again</button></div>}
+      {state.notFound && <div className="notice info-notice row gap"><span className="grow">No label found for “{key || name}” in the FDA database (common for local brands and sundries). Use the references below.</span>{key && <button data-act="view" className="btn sm ghost" onClick={() => setRetry((n) => n + 1)}><RefreshCw size={14} />Look again</button>}</div>}
+      {state.error && <div className="error row gap"><span className="grow">{state.error}</span><button data-act="change" className="btn sm ghost" onClick={() => setRetry((n) => n + 1)}><RefreshCw size={14} />Try again</button></div>}
+      {state.warning && <div className="notice info-notice row gap"><WifiOff size={16} /><span className="grow">Showing the copy saved on this device. {state.warning}</span><button data-act="change" className="btn sm ghost" onClick={() => setRetry((n) => n + 1)}><RefreshCw size={14} />Try again</button></div>}
       {info && (
         <>
           <div className="row between">
@@ -84,7 +84,7 @@ export function DrugInfoPanel({ name, generic, compact }: any) {
         </>
       )}
       <div className="ref-links">
-        {REFERENCES(key || name).map(([label, url]) => <a key={label} className="btn sm ghost" href={url} target="_blank" rel="noreferrer">{label} <ExternalLink size={12} /></a>)}
+        {REFERENCES(key || name).map(([label, url]) => <a data-act="view" key={label} className="btn sm ghost" href={url} target="_blank" rel="noreferrer">{label} <ExternalLink size={12} /></a>)}
       </div>
     </div>
   );
@@ -103,7 +103,7 @@ export default function DrugInfo() {
     <div className="page">
       <div className="page-head">
         <div><h1>Drug Information</h1><div className="sub"><BookMarked size={14} /> Dispensing information and clinical references, available offline once looked up</div></div>
-        {picked && <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print counselling sheet</button>}
+        {picked && <button data-act="view" className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print counselling sheet</button>}
       </div>
       <div className="card">
         <div className="search-wrap"><Search size={16} /><input className="search big" placeholder="Medicine or generic name, e.g. amoxicillin" value={q} onChange={(e) => setQ(e.target.value)}
@@ -117,7 +117,7 @@ export default function DrugInfo() {
       </div>
       {picked ? (
         <div className="card print-area druginfo-print">
-          <div className="row between no-print"><h3>{picked.name}</h3><button className="btn sm ghost" onClick={() => { setPicked(null); setQ(''); }}>New search</button></div>
+          <div className="row between no-print"><h3>{picked.name}</h3><button data-act="go" className="btn sm ghost" onClick={() => { setPicked(null); setQ(''); }}>New search</button></div>
           <DrugInfoPanel name={picked.name} generic={picked.generic} />
         </div>
       ) : <Empty>Type a medicine name above. The first lookup needs internet; after that it is saved on this device.</Empty>}

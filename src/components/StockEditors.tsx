@@ -92,7 +92,7 @@ export function InventoryEditor({ product, onClose }: any) {
           {editLoss > 0 && <small className="muted">The quantity changes take {fmt(editLoss)} of stock off, at cost. For a stock take, use Stock count instead: it shows every difference for review first.</small>}
           {ap.needed && ap.fields(`A manager must approve taking off more than ${fmt(approval.limit)}`)}
         </>}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={qtyChanges.length > 0 && ap.blocked}>Save</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary" disabled={qtyChanges.length > 0 && ap.blocked}>Save</button></div>
       </form>
     </Modal>
   );
@@ -143,8 +143,8 @@ export function PacksEditor({ product, onClose }: any) {
       <form className="stack" onSubmit={save}>
         <p className="muted small">Stock is counted in <strong>{unit}s</strong> ({fmt(product.price)} each). Add every unit the till may sell it by: a pair, a half strip, a strip, a box. Leave a price blank for {unit.toLowerCase()} price × size.</p>
         <div className="row gap wrap" role="group" aria-label="Add a ready-made unit">
-          {presets.map((k) => <button key={k.name} type="button" className="btn sm ghost" disabled={rows.some((x: any) => String(x.name).trim().toLowerCase() === k.name.toLowerCase())} title={k.note || (k.size ? `${k.size} ${unit.toLowerCase()}s` : 'Set the strip first')} onClick={() => addPreset(k)}>+ {k.name}{k.size ? ` (${k.size})` : ''}</button>)}
-          <button type="button" className="btn sm ghost" onClick={() => setRows((r: any) => [...r, { name: '', size: '', price: '', wholesale: '' }])}>+ Other</button>
+          {presets.map((k) => <button data-act="plain" key={k.name} type="button" className="btn sm ghost" disabled={rows.some((x: any) => String(x.name).trim().toLowerCase() === k.name.toLowerCase())} title={k.note || (k.size ? `${k.size} ${unit.toLowerCase()}s` : 'Set the strip first')} onClick={() => addPreset(k)}>+ {k.name}{k.size ? ` (${k.size})` : ''}</button>)}
+          <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setRows((r: any) => [...r, { name: '', size: '', price: '', wholesale: '' }])}>+ Other</button>
         </div>
         <table className="lines">
           <thead><tr><th>Till starts on</th><th>Unit</th><th>{unit}s in it</th><th>Retail price</th><th>Wholesale price</th><th /></tr></thead>
@@ -167,8 +167,8 @@ export function PacksEditor({ product, onClose }: any) {
           </tbody>
         </table>
         <label className="row gap small"><input type="radio" name="sellAs" checked={sellAs === null} onChange={() => setSellAs(null)} />Till starts as Settings → Receipts & stock says (single units in retail, the largest pack in wholesale)</label>
-        {can('stock.adjust') && <p className="muted small">Counted in the wrong unit (e.g. boxes when you sell tablets)? <button type="button" className="btn sm ghost" onClick={() => setChanging(true)}>Change unit of issue…</button></p>}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save selling units</button></div>
+        {can('stock.adjust') && <p className="muted small">Counted in the wrong unit (e.g. boxes when you sell tablets)? <button data-act="go" type="button" className="btn sm ghost" onClick={() => setChanging(true)}>Change unit of issue…</button></p>}
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary">Save selling units</button></div>
       </form>
     </Modal>
   );
@@ -230,7 +230,7 @@ export function UnitChange({ product, onClose }: any) {
           <div>Reorder level: {product.reorder || 0} → {(Number(product.reorder) || 0) * f} · packs: {[...packsOf(product).map((k: any) => `${k.name} ${k.size} → ${k.size * f}`), `${from} = ${f} (new)`].join(', ')}</div>
         </div>}
         {!allowed && <p className="text-warn small">Needs the Adjust stock and Medicines permissions.</p>}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || !allowed}>{busy ? 'Changing…' : 'Change unit'}</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="change" className="btn primary" disabled={busy || !allowed}>{busy ? 'Changing…' : 'Change unit'}</button></div>
       </form>
     </Modal>
   );

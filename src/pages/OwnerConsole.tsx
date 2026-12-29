@@ -59,7 +59,7 @@ export default function OwnerConsole() {
     <div className="auth-bg owner-login"><div className="auth-side span-all"><div className="auth-card">
       <div className="brand big"><Logo size={40} /> RxPOS</div>
       <p className="muted center">The owner console is available on the web version only.</p>
-      <a className="btn ghost block" href="#/">← Back to RxPOS</a>
+      <a data-act="plain" className="btn ghost block" href="#/">← Back to RxPOS</a>
     </div></div></div>
   );
   if (!ownerKey) return <OwnerSignIn url={url} onSignedIn={signedIn} />;
@@ -88,13 +88,13 @@ export default function OwnerConsole() {
   const active = tenants?.filter((t: any) => t.status === 'active').length || 0;
   return (
     <div className="owner">
-      <OwnerBar busy={busy} onRefresh={() => load()} onLock={signOut}><button className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button><a className="btn ghost" href="/sign-in" title="The new RxPOS app (rxposug.com)"><ExternalLink size={16} />New RxPOS app</a></OwnerBar>
+      <OwnerBar busy={busy} onRefresh={() => load()} onLock={signOut}><button data-act="plain" className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button data-act="view" className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button><a data-act="go" className="btn ghost" href="/sign-in" title="The new RxPOS app (rxposug.com)"><ExternalLink size={16} />New RxPOS app</a></OwnerBar>
       {account && <OwnerAccount api={api} onClose={() => setAccount(false)} />}
       {supportOpen && <SupportDetails api={api} onClose={() => setSupportOpen(false)} />}
       <div className="page">
         <div className="page-head">
           <div><h1>Client pharmacies</h1><div className="sub">Each has its own address, data and staff</div></div>
-          <button className="btn primary" onClick={() => setCreating({ name: '', slug: '', slugEdited: false, address: '', phone: '', notes: '', branches: '', adminName: '', adminEmail: '', adminPhone: '', adminPassword: genPassword(), mustChange: true, features: { ...DEFAULT_FEATURES } })}><Plus size={16} />New pharmacy</button>
+          <button data-act="go" className="btn primary" onClick={() => setCreating({ name: '', slug: '', slugEdited: false, address: '', phone: '', notes: '', branches: '', adminName: '', adminEmail: '', adminPhone: '', adminPassword: genPassword(), mustChange: true, features: { ...DEFAULT_FEATURES } })}><Plus size={16} />New pharmacy</button>
         </div>
         <div className="stats">
           <Stat label="Pharmacies" value={tenants?.length ?? '…'} icon={Building2} tone="teal" />
@@ -116,7 +116,7 @@ export default function OwnerConsole() {
               <div className="kv"><span>Last activity</span><strong>{t.stats.lastActivity ? new Date(t.stats.lastActivity).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—'}</strong></div>
               {t.plan?.paidUntil && (() => { const st = planState(t.plan, today()); return <div className="kv"><span>{t.plan.name || 'Plan'} · paid until</span><strong className={['grace', 'overdue'].includes(st.state) ? 'warn-text' : ''}>{t.plan.paidUntil}{st.daysLeft < 0 ? ` (${-st.daysLeft} days over)` : st.state === 'due' ? ` (${st.daysLeft} days)` : ''}</strong></div>; })()}
               {t.notes && <p className="muted small">{t.notes}</p>}
-              <button className="btn sm primary">Manage <ArrowLeft size={14} className="flip-180" /></button>
+              <button data-act="page" className="btn sm primary">Manage <ArrowLeft size={14} className="flip-180" /></button>
             </div>
           ))}
           {tenants && !tenants.length && <Empty>No pharmacies yet</Empty>}
@@ -145,7 +145,7 @@ export default function OwnerConsole() {
             </div>
             <h3>Features</h3>
             <FeatureGrid value={creating.features} onChange={(features: any) => setCreating({ ...creating, features })} />
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setCreating(null)}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create pharmacy'}</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setCreating(null)}>Cancel</button><button data-act="go" className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create pharmacy'}</button></div>
           </form>
         </Modal>
       )}
@@ -157,12 +157,12 @@ export default function OwnerConsole() {
             <div className="kv"><span>Administrator</span><strong>{created.email}</strong></div>
             <div className="kv"><span>Temporary password</span><strong>{created.password}</strong></div>
             <div className="row gap">
-              <button className="btn primary" onClick={() => copy(welcome(created))}><Copy size={16} />Copy welcome message</button>
-              {created.phone && <a className="btn ghost" target="_blank" rel="noreferrer" href={whatsappLink(created.phone.replace(/^0/, '256'), welcome(created))}><MessageCircle size={16} />Send on WhatsApp</a>}
+              <button data-act="send" className="btn primary" onClick={() => copy(welcome(created))}><Copy size={16} />Copy welcome message</button>
+              {created.phone && <a data-act="send" className="btn ghost" target="_blank" rel="noreferrer" href={whatsappLink(created.phone.replace(/^0/, '256'), welcome(created))}><MessageCircle size={16} />Send on WhatsApp</a>}
             </div>
             <details><summary className="muted small">Pharmacy sync key (owner only)</summary>
               <div className="notice"><KeyRound size={16} /> Shown only once. Only needed for a LAN hub or integrations; staff never need it.</div>
-              <div className="row gap"><code className="keybox grow">{created.syncKey}</code><button className="btn ghost" onClick={() => copy(created.syncKey)}><Copy size={16} /></button></div></details>
+              <div className="row gap"><code className="keybox grow">{created.syncKey}</code><button data-act="plain" className="btn ghost" onClick={() => copy(created.syncKey)}><Copy size={16} /></button></div></details>
           </div>
         </Modal>
       )}
@@ -176,8 +176,8 @@ export function OwnerBar({ busy, onRefresh, onLock, children }: any) {
       <div className="brand text-ink"><Logo size={30} /> RxPOS <span className="badge"><Crown size={12} /> Owner</span></div>
       {children}
       <div className="spacer grow" />
-      {onRefresh && <button className="btn ghost" onClick={onRefresh} disabled={busy}><RefreshCw size={16} />Refresh</button>}
-      {onLock && <button className="btn ghost" onClick={onLock}><LogOut size={16} />Lock</button>}
+      {onRefresh && <button data-act="change" className="btn ghost" onClick={onRefresh} disabled={busy}><RefreshCw size={16} />Refresh</button>}
+      {onLock && <button data-act="stop" className="btn ghost" onClick={onLock}><LogOut size={16} />Lock</button>}
     </header>
   );
 }

@@ -101,7 +101,7 @@ function CountList({ onOpen }: any) {
     <div className="page">
       <div className="page-head">
         <div><h1>Stock Count</h1><div className="sub">{branch?.name} · posting a count corrects the stock</div></div>
-        {can('stock.count') || can('stock.adjust') ? <button className="btn primary" onClick={() => setStarting(true)}><Plus size={16} />New stock count</button> : null}
+        {can('stock.count') || can('stock.adjust') ? <button data-act="go" className="btn primary" onClick={() => setStarting(true)}><Plus size={16} />New stock count</button> : null}
       </div>
       <div className="count-steps">
         <div><b>1</b><span><strong>Start a count</strong><small>Whole pharmacy, one shelf, a formulation, or a quick spot check</small></span></div>
@@ -134,7 +134,7 @@ function CountList({ onOpen }: any) {
         { id: 'short', label: 'Short', num: true, sortBy: (c: any) => c.summary?.short ?? null, render: (c: any) => (c.summary ? <span className={c.summary.short ? 'text-danger' : ''}>{c.summary.short}</span> : '—') },
         { id: 'over', label: 'Extra', num: true, sortBy: (c: any) => c.summary?.over ?? null, render: (c: any) => c.summary?.over ?? '—' },
         ...(costs ? [{ id: 'net', label: 'Net value', num: true, sortBy: (c: any) => c.summary?.net ?? null, render: (c: any) => (c.summary ? <span className={c.summary.net < 0 ? 'text-danger' : c.summary.net > 0 ? 'text-ok' : ''}>{fmt(c.summary.net)}</span> : '—') }] : []),
-        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (c: any) => <button className="btn sm ghost" onClick={() => onOpen(c.id)}>View</button> },
+        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (c: any) => <button data-act="view" className="btn sm ghost" onClick={() => onOpen(c.id)}>View</button> },
       ]} />
       {starting && <NewCount onClose={() => setStarting(false)} onStarted={(id: any) => { setStarting(false); onOpen(id); }} />}
     </div>
@@ -197,8 +197,8 @@ function NewCount({ onClose, onStarted }: any) {
         <label className="field check"><input type="checkbox" checked={f.blind} onChange={(e) => setF({ ...f, blind: e.target.checked })} /><span>Blind count: hide the system quantities while counting (gives honest counts; differences show at review)</span></label>
         <div className="form-actions">
           <span className="grow muted small">{f.scope === 'empty' ? 'Items are added as you count them.' : `${list.length} items${costs ? ` · ${fmt(list.reduce((a: any, p: any) => a + value(p), 0))} at cost` : ''}`}</span>
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn primary"><ClipboardCheck size={16} />Start counting</button>
+          <button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button data-act="go" className="btn primary"><ClipboardCheck size={16} />Start counting</button>
         </div>
       </form>
     </Modal>
@@ -317,14 +317,14 @@ function CountSheet({ count, onBack }: any) {
           <div className="sub">{count.scopeLabel} · {readOnly ? (count.status === 'posted' ? `posted by ${count.postedBy} ${showDateTime(count.postedAt)}` : 'cancelled') : `started by ${count.startedBy}`}</div>
         </div>
         <div className="row gap">
-          {count.blind && !readOnly && can('stock.adjust') && <button className="btn ghost" onClick={() => setReveal((r) => !r)}>{reveal ? <><EyeOff size={16} />Hide system qty</> : <><Eye size={16} />Show system qty</>}</button>}
+          {count.blind && !readOnly && can('stock.adjust') && <button data-act="view" className="btn ghost" onClick={() => setReveal((r) => !r)}>{reveal ? <><EyeOff size={16} />Hide system qty</> : <><Eye size={16} />Show system qty</>}</button>}
           {/* one header pattern (1.45): downloads sit under the one Export menu, like Sales and every list */}
           <ExportMenu>
             <PdfButton data={sheetData} title={count.name} subtitle={`${count.scopeLabel} · ${all.length} items`} label="Count sheet" />
-            <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>
+            <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportCsv}><Download size={16} /><span className="tool-label">CSV</span></button>
           </ExportMenu>
-          {!readOnly && <button className="btn ghost" onClick={cancel}><Ban size={16} />Cancel</button>}
-          {!readOnly && <button className="btn primary" disabled={!items.length} onClick={() => setReview(true)}><CheckCircle2 size={16} />Review &amp; post</button>}
+          {!readOnly && <button data-act="plain" className="btn ghost" onClick={cancel}><Ban size={16} />Cancel</button>}
+          {!readOnly && <button data-act="view" className="btn primary" disabled={!items.length} onClick={() => setReview(true)}><CheckCircle2 size={16} />Review &amp; post</button>}
         </div>
       </div>
 
@@ -341,8 +341,8 @@ function CountSheet({ count, onBack }: any) {
           <ScanLine size={20} />
           <input ref={searchRef} autoFocus className="search big" placeholder="Scan a barcode or type a medicine name, then Enter" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey} />
           {q && <button className="icon-btn" aria-label="Clear search" onClick={() => { setQ(''); searchRef.current?.focus(); }}>×</button>}
-          <CameraButton className="btn ghost cam-btn" label="Scan to find an item" onClick={() => setCam('find')} />
-          {navigator.mediaDevices?.getUserMedia as any && <button type="button" className="btn ghost cam-count" title="Scan & count: each scan counts one pack" onClick={() => setCam('count')}><ScanLine size={16} />Scan &amp; count</button>}
+          <CameraButton data-act="plain" className="btn ghost cam-btn" label="Scan to find an item" onClick={() => setCam('find')} />
+          {navigator.mediaDevices?.getUserMedia as any && <button data-act="file" type="button" className="btn ghost cam-count" title="Scan & count: each scan counts one pack" onClick={() => setCam('count')}><ScanLine size={16} />Scan &amp; count</button>}
         </div>
       )}
       {cam && <CameraScanner title={tally ? 'Scan & count: each scan counts one pack' : 'Scan to find an item'} onClose={() => setCam(null)} onCode={onCameraCode} continuous={tally}
@@ -364,7 +364,7 @@ function CountSheet({ count, onBack }: any) {
         {groupedRows(rows.slice(0, limit), order, folded).map((r: any) => (r.heading !== undefined
           ? <button key={'g:' + r.heading} type="button" className="count-group link-btn" aria-expanded={!r.folded} onClick={() => toggleFold(r.heading)}><ChevronDown size={14} style={{ transform: r.folded ? 'rotate(-90deg)' : '' }} /><strong>{r.heading}</strong> <span className="muted">({r.count})</span></button>
           : <CountRow key={r.p.id} p={r.p} item={itemBy.get(r.p.id)} blind={blind} readOnly={readOnly} onSave={saveItem} focusNext={focusNext} live={live} />))}
-        {rows.length > limit && <button className="btn ghost block" onClick={() => setLimit((l) => l + 150)}>Show more ({rows.length - limit} left)</button>}
+        {rows.length > limit && <button data-act="view" className="btn ghost block" onClick={() => setLimit((l) => l + 150)}>Show more ({rows.length - limit} left)</button>}
         {!rows.length && <div className="card"><Empty>{tab === 'todo' && all.length ? 'Everything here is counted 🎉 Review & post when ready.' : ql ? 'Nothing matches. Scan or type another name.' : 'Nothing here'}</Empty></div>}
       </div>
 
@@ -464,9 +464,9 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext, live }: any) {
       </div>
       {!readOnly && (
         <div className="row gap count-actions">
-          {!blind && lines.length > 0 && <button type="button" className="btn sm ghost" onClick={matchAll}><Check size={14} />Matches system</button>}
-          {!adding && <button type="button" className="btn sm ghost" onClick={() => setAdding({ batch: '', expiry: '', qty: '' })}><PackagePlus size={14} />Found another batch</button>}
-          {counted && <button type="button" className="btn sm ghost" onClick={() => onSave(p, null)}><Trash2 size={14} />Clear count</button>}
+          {!blind && lines.length > 0 && <button data-act="go" type="button" className="btn sm ghost" onClick={matchAll}><Check size={14} />Matches system</button>}
+          {!adding && <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setAdding({ batch: '', expiry: '', qty: '' })}><PackagePlus size={14} />Found another batch</button>}
+          {counted && <button data-act="change" type="button" className="btn sm ghost" onClick={() => onSave(p, null)}><Trash2 size={14} />Clear count</button>}
           {counted && <small className="muted grow">by {item.by}</small>}
         </div>
       )}
@@ -475,8 +475,8 @@ function CountRow({ p, item, blind, readOnly, onSave, focusNext, live }: any) {
           <input placeholder="Batch no." value={adding.batch} onChange={(e) => setAdding({ ...adding, batch: e.target.value })} aria-label="Batch number" />
           <DateInput monthYear value={adding.expiry} onChange={(v: any) => setAdding({ ...adding, expiry: v })} aria-label="Expiry" />
           <input type="number" min="0" inputMode="numeric" placeholder="Qty" value={adding.qty} onChange={(e) => setAdding({ ...adding, qty: e.target.value })} aria-label="Quantity found" required />
-          <button className="btn sm primary">Add</button>
-          <button type="button" className="btn sm ghost" onClick={() => setAdding(null)}>Cancel</button>
+          <button data-act="go" className="btn sm primary">Add</button>
+          <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setAdding(null)}>Cancel</button>
         </form>
       )}
     </div>
@@ -577,8 +577,8 @@ function ReviewPost({ count, items, all, sum, onClose, onPosted }: any) {
       <div className="form-actions">
         <PdfButton target={ref} title={`${count.name} – differences`} subtitle={`${sum.counted} counted · ${sum.short} short (${fmt(sum.shortValue)}) · ${sum.over} extra (${fmt(sum.overValue)})`} />
         <span className="grow" />
-        <button type="button" className="btn ghost" onClick={onClose}>Keep counting</button>
-        {allowed ? <button type="button" className="btn primary" disabled={busy || ap.blocked} onClick={post}><CheckCircle2 size={16} />Post count</button>
+        <button data-act="go" type="button" className="btn ghost" onClick={onClose}>Keep counting</button>
+        {allowed ? <button data-act="go" type="button" className="btn primary" disabled={busy || ap.blocked} onClick={post}><CheckCircle2 size={16} />Post count</button>
           : <span className="small text-warn">A manager or pharmacist with “Stock counts, adjustments” permission posts the count.</span>}
       </div>
     </Modal>

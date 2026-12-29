@@ -119,12 +119,12 @@ function PlainHome() {
           <h1>{greet}, {user.name.split(' ')[0]}</h1>
           <div className="sub">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </div>
-        {can('pos.sell') && <div className="dash-tools"><Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link></div>}
+        {can('pos.sell') && <div className="dash-tools"><Link data-act="go" className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link></div>}
       </section>
       <div className="card">
         <div className="card-head"><h3>Shortcuts</h3></div>
         <div className="row gap wrap">
-          {links.map(([to, label, Icon]) => <Link key={to} className="btn ghost" to={to}><Icon size={16} />{label}</Link>)}
+          {links.map(([to, label, Icon]) => <Link data-act="plain" key={to} className="btn ghost" to={to}><Icon size={16} />{label}</Link>)}
         </div>
       </div>
     </div>
@@ -379,7 +379,7 @@ function FullDashboard() {
           <div className="sub"><Link className="date-pill" to="/calendar" title="Open the calendar">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</Link>{db.branches.length > 1 && <> · {branch?.name || 'This branch'}</>}{!isToday && <> · {PERIOD_WORDS[period]}</>}{money && <> <span className="muted" title="Sales are completed receipts at this branch (refunds left out), including tax. Gross profit is sales less tax and the cost recorded on each line.">· sales incl. tax, refunds left out</span></>}</div>
         </div>
         <div className="dash-tools">
-          <Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link>
+          <Link data-act="go" className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link>
         </div>
       </section>
 
@@ -387,7 +387,7 @@ function FullDashboard() {
         {money ? <div className="seg period-chips" role="radiogroup" aria-label="Period">
           {PERIODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={period === k} className={period === k ? 'on' : ''} onClick={() => saveDash({ period: k })}>{l}</button>)}
         </div> : <span />}
-        {!behaviour.home && <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Choose cards</button>}
+        {!behaviour.home && <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Choose cards</button>}
       </div>
 
       {(older.state === 'loading' || older.state === 'offline') && <p className={'notice small' + (older.state === 'offline' ? ' warn-notice' : '')} role="status" data-testid="dash-older">{olderNote(older)}. Figures for longer periods are not complete yet.</p>}
@@ -563,8 +563,8 @@ function EditWidgets({ layout, onClose }: any) {
         ); })}
       </ul>
       <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={() => saveDash({ order: undefined, shown: undefined, sizes: undefined })}><X size={15} />Back to the standard dashboard</button>
-        <button type="button" className="btn primary" onClick={onClose}>Done</button>
+        <button data-act="plain" type="button" className="btn ghost" onClick={() => saveDash({ order: undefined, shown: undefined, sizes: undefined })}><X size={15} />Back to the standard dashboard</button>
+        <button data-act="go" type="button" className="btn primary" onClick={onClose}>Done</button>
       </div>
     </Modal>
   );
@@ -593,7 +593,7 @@ function SaleChecks() {
             <td><strong>{a.saleNumber || '—'}</strong><br /><small className="muted">{showDateTime(a.saleDate)} · {a.cashier || a.pushedBy}</small></td>
             <td><span className="badge warn">{CHECK_KINDS[a.kind] || a.kind}</span><br /><small>{a.detail}</small></td>
             <td className="num">{a.amount ? fmt(a.amount) : ''}</td>
-            <td className="actions"><button className="btn sm ghost" onClick={() => checked(a)}>Checked</button></td>
+            <td className="actions"><button data-act="plain" className="btn sm ghost" onClick={() => checked(a)}>Checked</button></td>
           </tr>
         ))}
       </tbody></table>

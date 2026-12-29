@@ -33,7 +33,7 @@ export function useLoadMore(rows: any, { step = 100, resetKey }: Record<string, 
   const footer = left > 0 ? (
     <div className="load-more no-print" ref={sentinel} role="status">
       <span className="muted small">Showing {shown.length.toLocaleString()} of {rows.length.toLocaleString()}</span>
-      <button type="button" className="btn sm ghost" onClick={more}>Show {Math.min(step, left).toLocaleString()} more</button>
+      <button data-act="view" type="button" className="btn sm ghost" onClick={more}>Show {Math.min(step, left).toLocaleString()} more</button>
     </div>
   ) : null;
   return { rows: shown, total: rows.length, footer, more };
@@ -91,7 +91,7 @@ export function useColumns(key: any, defs: any, legacyHidden?: any) {
   const changed = !!(saved.order?.length || saved.hidden?.length || Object.keys(widths).length);
   const button = (
     <span className="col-chooser-wrap" ref={wrap}>
-      <button type="button" className="btn ghost tool-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Choose, order and size the columns shown on this device (or drag a heading, and its right edge)"><Columns3 size={16} /><span className="tool-label">Columns</span></button>
+      <button data-act="plain" type="button" className="btn ghost tool-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Choose, order and size the columns shown on this device (or drag a heading, and its right edge)"><Columns3 size={16} /><span className="tool-label">Columns</span></button>
       {open && (
         <div className="col-chooser" role="group" aria-label="Columns shown">
           {fixed.map((id: any) => <label key={id} className="field check"><input type="checkbox" checked disabled /><span>{label(id)}</span></label>)}
@@ -102,7 +102,7 @@ export function useColumns(key: any, defs: any, legacyHidden?: any) {
               <button type="button" className="icon-btn sm" aria-label={`Move ${label(id)} down`} disabled={i === movable.length - 1} onClick={() => move(id, 1)}><ArrowDown size={14} /></button>
             </div>
           ))}
-          <button type="button" className="btn sm ghost" disabled={!changed} onClick={() => save({})}>Standard columns</button>
+          <button data-act="plain" type="button" className="btn sm ghost" disabled={!changed} onClick={() => save({})}>Standard columns</button>
         </div>
       )}
     </span>
@@ -181,7 +181,7 @@ export function BulkBar({ count, actions, onClear }: any) {
   return (
     <div className="bulk-bar bulk-dock" role="region" aria-label="Ticked rows">
       <strong>{count} selected</strong>
-      {actions.filter(Boolean).map((a: any) => <button key={a.label} type="button" className={'btn sm ' + (a.danger ? 'danger' : '')} onClick={a.run}>{a.Icon && <a.Icon size={14} />}{a.label}</button>)}
+      {actions.filter(Boolean).map((a: any) => <button data-act="stop" key={a.label} type="button" className={'btn sm ' + (a.danger ? 'danger' : '')} onClick={a.run}>{a.Icon && <a.Icon size={14} />}{a.label}</button>)}
       <button type="button" className="icon-btn sm" aria-label="Untick all (Esc)" title="Untick all (Esc)" onClick={onClear}><X size={16} /></button>
     </div>
   );

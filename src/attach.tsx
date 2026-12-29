@@ -75,12 +75,12 @@ export function VoiceRecorder({ onSend, onCancel }: any) {
     <div className="voice-rec">
       {state !== 'ready' ? (
         <><span className="rec-dot" /><span className="grow">Recording… {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>
-          <button type="button" className="btn sm ghost" onClick={() => onCancel()}><X size={14} />Cancel</button>
-          <button type="button" className="btn sm primary" onClick={() => recRef.current?.state === 'recording' && recRef.current.stop()}><Square size={14} />Stop</button></>
+          <button data-act="plain" type="button" className="btn sm ghost" onClick={() => onCancel()}><X size={14} />Cancel</button>
+          <button data-act="page" type="button" className="btn sm primary" onClick={() => recRef.current?.state === 'recording' && recRef.current.stop()}><Square size={14} />Stop</button></>
       ) : (
         <><audio src={url} controls className="grow" />
-          <button type="button" className="btn sm ghost" onClick={() => onCancel()} title="Discard"><Trash2 size={14} /></button>
-          <button type="button" className="btn sm primary" onClick={() => onSend(blob, secs)}><Send size={14} />Send</button></>
+          <button data-act="stop" type="button" className="btn sm ghost" onClick={() => onCancel()} title="Discard"><Trash2 size={14} /></button>
+          <button data-act="send" type="button" className="btn sm primary" onClick={() => onSend(blob, secs)}><Send size={14} />Send</button></>
       )}
     </div>
   );

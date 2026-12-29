@@ -78,8 +78,8 @@ export default function Reports() {
     const payParts = sales.flatMap((s: any) => totalByMethod(s).map(([m, v]) => ({ m, v }))); // a split sale under each method
     const purchases = db.purchases.filter(inRange);
     const expenses = db.expenses.filter(inRange);
-    const revenue = sales.reduce((a: any, s: any) => a + s.total - s.tax, 0);
-    const tax = sales.reduce((a: any, s: any) => a + s.tax, 0);
+    const revenue = sales.reduce((a: any, s: any) => a + s.total - (s.tax || 0), 0);
+    const tax = sales.reduce((a: any, s: any) => a + (s.tax || 0), 0);
     // VAT by category (src/tax.ts): the taxable value and VAT of each category, for the VAT return (and EFRIS later)
     const vatRows = sumBreakdowns(sales.map((s: any) => [s]));
     const cogs = sales.reduce((a: any, s: any) => a + s.items.reduce((b: any, i: any) => b + (i.cost || 0) * i.qty, 0), 0);
@@ -205,7 +205,7 @@ export default function Reports() {
               return (<><table className="by-staff"><thead><tr><th>Staff</th><th className="num">Sales</th><th className="num">Amount</th>{pct > 0 && <th className="num">Commission {pct}%</th>}</tr></thead><tbody>
                 {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="num">{count.get(k) || 0}</td><td className="num">{fmt(v)}</td>{pct > 0 && <td className="num">{fmt(Math.round(v * pct) / 100)}</td>}</tr>)}
               </tbody></table>
-              <button type="button" className="btn sm ghost mt-2" onClick={() => downloadFile('sales-by-staff.csv', toCSV(rows.map(([k, v]) => ({ staff: k, sales: count.get(k) || 0, amount: v, ...(pct > 0 ? { commission: Math.round(v * pct) / 100 } : {}) }))), 'text/csv')}>Export CSV</button></>);
+              <button data-act="file" type="button" className="btn sm ghost mt-2" onClick={() => downloadFile('sales-by-staff.csv', toCSV(rows.map(([k, v]) => ({ staff: k, sales: count.get(k) || 0, amount: v, ...(pct > 0 ? { commission: Math.round(v * pct) / 100 } : {}) }))), 'text/csv')}>Export CSV</button></>);
             })()}
             <h3 className="mt-4">Retail vs wholesale</h3><table><tbody>
               {sumBy(sales, (s: any) => s.type || 'retail', (s: any) => s.total).map(([k, v]) => <tr key={k}><td className="cap">{k}</td><td className="num">{fmt(v)}</td></tr>)}
@@ -217,7 +217,7 @@ export default function Reports() {
 
       {tab === 'products' && (
         <div className="card table-wrap">
-          <div className="row between pad"><h3>Sales by product</h3><button className="btn sm ghost" onClick={() => downloadFile('sales-by-product.csv', toCSV(productRows), 'text/csv')}>Export CSV</button></div>
+          <div className="row between pad"><h3>Sales by product</h3><button data-act="file" className="btn sm ghost" onClick={() => downloadFile('sales-by-product.csv', toCSV(productRows), 'text/csv')}>Export CSV</button></div>
           <table>
             <thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Revenue</th><th className="num">Cost</th><th className="num">Profit</th></tr></thead>
             <tbody>
@@ -419,7 +419,7 @@ function ProfitReport({ sales }: any) {
       <div className="card table-wrap">
         <div className="row between gap"><h3>Profit by {by === 'product' ? 'medicine' : 'category'}</h3>
           <div className="row gap"><Tabs tabs={[['product', 'Medicine'], ['category', 'Category']]} value={by} onChange={setBy} />
-            <button className="btn sm ghost" onClick={() => downloadFile(`profit-by-${by}.csv`, toCSV(rows.map((r) => ({ [by]: r.name, qty: r.qty, revenue: Math.round(r.revenue), cost: Math.round(r.cost), profit: Math.round(r.profit), marginPct: r.margin.toFixed(1) }))), 'text/csv')}>Export CSV</button></div></div>
+            <button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`profit-by-${by}.csv`, toCSV(rows.map((r) => ({ [by]: r.name, qty: r.qty, revenue: Math.round(r.revenue), cost: Math.round(r.cost), profit: Math.round(r.profit), marginPct: r.margin.toFixed(1) }))), 'text/csv')}>Export CSV</button></div></div>
         <DataTable id={'report-profit-' + by} wrapClass="dt-inner" rows={rows} rowKey={(r: any) => r.key} sort={['profit', -1]} csv={false}
           empty="No sales in this period. Choose other dates, or sell at the POS and they show here." columns={[
             { id: 'name', label: by === 'product' ? 'Medicine' : 'Category', key: 'name' },
@@ -499,7 +499,7 @@ function ConsumptionReport({ sales, from, to }: any) {
       <div className="card table-wrap">
         <div className="row between pad gap wrap">
           <h3>Consumption by medicine (A/B/C by value)</h3>
-          <button className="btn sm ghost" onClick={() => downloadFile(`consumption-abc-${from}-to-${to}.csv`, toCSV(exportRows), 'text/csv')}>Export CSV</button>
+          <button data-act="file" className="btn sm ghost" onClick={() => downloadFile(`consumption-abc-${from}-to-${to}.csv`, toCSV(exportRows), 'text/csv')}>Export CSV</button>
         </div>
         <DataTable id="report-consumption" wrapClass="dt-inner" rows={rows} rowKey={(r: any) => r.id || r.name} sort={['value', -1]} csv={false} empty="Nothing was sold in this period" columns={[
           { id: 'cls', label: 'Class', key: 'cls', render: (r: any) => <span className={'abc ' + r.cls.toLowerCase()}>{r.cls}</span> },
@@ -517,7 +517,7 @@ function ConsumptionReport({ sales, from, to }: any) {
       {idle.length > 0 && (
         <div className="card table-wrap">
           <div className="row between pad gap"><h3><PackageX size={17} /> In stock but not sold this period ({idle.length})</h3>
-            <button className="btn sm ghost" onClick={() => setShowIdle((v) => !v)}>{showIdle ? 'Hide' : 'Show'}</button></div>
+            <button data-act="view" className="btn sm ghost" onClick={() => setShowIdle((v) => !v)}>{showIdle ? 'Hide' : 'Show'}</button></div>
           {showIdle && (
             <DataTable id="report-idle" wrapClass="dt-inner" rows={idle} sort={['value', -1]} csv="not-sold" columns={[
               { id: 'name', label: 'Medicine', key: 'name', render: (r: any) => <>{r.name}{r.form ? <> · <small className="muted">{r.form}</small></> : null}</> },

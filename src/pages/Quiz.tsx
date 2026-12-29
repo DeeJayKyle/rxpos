@@ -76,8 +76,8 @@ export default function Quiz() {
               <GraduationCap size={48} />
               <p className="muted">8 questions · about 3 minutes</p>
               <div className="row gap wrap">
-                {features.ai !== false && <button className="btn primary big" disabled={busy || !navigator.onLine} onClick={() => start(true)}>{busy ? <Loader2 size={18} className="spin" /> : <GraduationCap size={18} />}Full quiz: uses, side effects, counselling</button>}
-                <button className="btn ghost" disabled={busy} onClick={() => start(false)}><WifiOff size={16} />Quick quiz (works offline)</button>
+                {features.ai !== false && <button data-act="page" className="btn primary big" disabled={busy || !navigator.onLine} onClick={() => start(true)}>{busy ? <Loader2 size={18} className="spin" /> : <GraduationCap size={18} />}Full quiz: uses, side effects, counselling</button>}
+                <button data-act="plain" className="btn ghost" disabled={busy} onClick={() => start(false)}><WifiOff size={16} />Quick quiz (works offline)</button>
               </div>
             </div>
           )}
@@ -94,7 +94,7 @@ export default function Quiz() {
                 ))}
               </div>
               {picked != null && <div className={'notice ' + (picked === q.answer ? 'ok' : 'warn')}>{picked === q.answer ? 'Correct! ' : `The right answer is ${'ABCD'[q.answer]}: ${q.options[q.answer]}. `}{q.explain}</div>}
-              <div className="form-actions"><button className="btn primary" disabled={picked == null} onClick={next}>{quiz.i + 1 < quiz.questions.length ? 'Next question' : 'See my score'}</button></div>
+              <div className="form-actions"><button data-act="view" className="btn primary" disabled={picked == null} onClick={next}>{quiz.i + 1 < quiz.questions.length ? 'Next question' : 'See my score'}</button></div>
             </>
           )}
           {quiz?.done && (
@@ -108,7 +108,7 @@ export default function Quiz() {
                   <small className="muted">{x.explain}</small>
                 </div>
               ))}
-              <button className="btn primary" onClick={() => setQuiz(null)}><RotateCcw size={16} />Another quiz</button>
+              <button data-act="change" className="btn primary" onClick={() => setQuiz(null)}><RotateCcw size={16} />Another quiz</button>
             </div>
           )}
           <p className="muted small">Questions are for learning and are made automatically, so one can be wrong. Always confirm clinical details in Drug Information or the BNF / WHO references.</p>

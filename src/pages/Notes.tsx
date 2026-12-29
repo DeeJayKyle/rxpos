@@ -81,8 +81,8 @@ export default function Notes() {
         <div className="notes-side-head"><h1><NotebookPen size={20} />Notes &amp; SOPs</h1></div>
         <label className="notes-search"><Search size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages" aria-label="Search pages" /></label>
         <div className="row gap flex-wrap">
-          <button type="button" className="btn sm primary" onClick={() => create()}><FilePlus size={15} />New page</button>
-          <button type="button" className="btn sm ghost" aria-expanded={tplOpen} onClick={() => setTplOpen((o) => !o)}><LayoutTemplate size={15} />Templates</button>
+          <button data-act="go" type="button" className="btn sm primary" onClick={() => create()}><FilePlus size={15} />New page</button>
+          <button data-act="plain" type="button" className="btn sm ghost" aria-expanded={tplOpen} onClick={() => setTplOpen((o) => !o)}><LayoutTemplate size={15} />Templates</button>
         </div>
         {tplOpen && (
           <div className="notes-templates" role="list">
@@ -107,7 +107,7 @@ export default function Notes() {
         {page ? <Editor key={page.id} page={page} notes={notes} update={update} user={user} onOpen={setSel} fav={favs.includes(page.id)} onFav={() => toggleFav(page.id)}
           onDelete={() => remove(page)} onDuplicate={() => duplicate(page)} onSub={() => create({ parentId: page.id })} />
           : <div className="card notes-empty"><NotebookPen size={28} /><h2>Write it down once, for everyone</h2><p className="muted">Procedures, checklists and handover notes, on every device.</p>
-            <div className="row gap"><button type="button" className="btn primary" onClick={() => create()}><FilePlus size={16} />New page</button><button type="button" className="btn ghost" onClick={() => fromTemplate(TEMPLATES[0])}><LayoutTemplate size={16} />Opening checklist</button></div></div>}
+            <div className="row gap"><button data-act="go" type="button" className="btn primary" onClick={() => create()}><FilePlus size={16} />New page</button><button data-act="plain" type="button" className="btn ghost" onClick={() => fromTemplate(TEMPLATES[0])}><LayoutTemplate size={16} />Opening checklist</button></div></div>}
       </section>
     </div>
   );

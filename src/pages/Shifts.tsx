@@ -160,8 +160,8 @@ export default function Shifts() {
       <div className="page-head">
         <div><h1>Shifts & Cash-up</h1><div className="sub"><Clock size={14} /> Open a shift with your float, then count the cash at the end</div></div>
         {open
-          ? <button className="btn primary" onClick={() => setClosing({ mode: 'close', counts: {}, note: '' })}><StopCircle size={16} />Close shift & count cash</button>
-          : <button className="btn primary" onClick={openShift}><PlayCircle size={16} />Start my shift</button>}
+          ? <button data-act="plain" className="btn primary" onClick={() => setClosing({ mode: 'close', counts: {}, note: '' })}><StopCircle size={16} />Close shift & count cash</button>
+          : <button data-act="go" className="btn primary" onClick={openShift}><PlayCircle size={16} />Start my shift</button>}
       </div>
       {open && live && (
         <>
@@ -183,8 +183,8 @@ export default function Shifts() {
           </tbody></table></div>
           </>}
           <div className="row gap">
-            <button type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'in', amount: '', reason: '', note: '' })}><Coins size={16} />Pay cash in</button>
-            <button type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'out', amount: '', reason: '', note: '' })}><Coins size={16} />Pay cash out</button>
+            <button data-act="money" type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'in', amount: '', reason: '', note: '' })}><Coins size={16} />Pay cash in</button>
+            <button data-act="money" type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'out', amount: '', reason: '', note: '' })}><Coins size={16} />Pay cash out</button>
           </div>
         </>
       )}
@@ -192,7 +192,7 @@ export default function Shifts() {
       {isOwner && missing.length > 0 && (
         <div className="notice info-notice row between gap wrap" data-testid="shift-backfill">
           <span>{missing.reduce((a, g) => a + g.sales, 0)} past sale{missing.length === 1 && missing[0].sales === 1 ? ' was' : 's were'} made outside any shift ({missing.length} day{missing.length === 1 ? '' : 's'} of work by {new Set<any>(missing.map((g) => g.user)).size} {new Set<any>(missing.map((g) => g.user)).size === 1 ? 'person' : 'people'}). Nothing changes until you approve.</span>
-          <button type="button" className="btn sm" onClick={() => setBackfill(missing)}>Review and turn into shifts</button>
+          <button data-act="view" type="button" className="btn sm" onClick={() => setBackfill(missing)}>Review and turn into shifts</button>
         </div>
       )}
       {backfill && (
@@ -201,7 +201,7 @@ export default function Shifts() {
           <div className="table-wrap scroll-50"><table><thead><tr><th>Day</th><th>Cashier</th>{db.branches.length > 1 && <th>Branch</th>}<th>From – to</th><th className="num">Sales</th><th className="num">Total</th></tr></thead><tbody>
             {backfill.map((g: any) => <tr key={g.key}><td>{showDate(g.day)}</td><td>{g.user}{!g.userId && <small className="muted"> (no longer a user)</small>}</td>{db.branches.length > 1 && <td>{db.branches.find((b: any) => b.id === g.branchId)?.name || g.branchId}</td>}<td>{new Date(g.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – {new Date(g.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td className="num">{g.sales}</td><td className="num">{fmt(g.total)}</td></tr>)}
           </tbody></table></div>
-          <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setBackfill(null)}>Not now</button><button type="button" className="btn primary" onClick={approveBackfill}>Approve and create {backfill.length} shift{backfill.length === 1 ? '' : 's'}</button></div>
+          <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setBackfill(null)}>Not now</button><button data-act="go" type="button" className="btn primary" onClick={approveBackfill}>Approve and create {backfill.length} shift{backfill.length === 1 ? '' : 's'}</button></div>
         </Modal>
       )}
       {seeAll && <Tabs tabs={[['mine', 'My shifts'], ['all', 'All staff']]} value={tab} onChange={setTab} />}
@@ -221,8 +221,8 @@ export default function Shifts() {
           render: (x: any) => { const v = x.momo?.[k]?.variance; return v == null ? '—' : v === 0 ? 'Balanced' : (v > 0 ? '+' : '') + fmt(v); } })),
         ] : []),
         { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (x: any) => x.closedAt && <>
-          <button className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button>
-          {canEditShift(can, x) ? <button className="btn sm ghost" onClick={() => setEditing({ shift: x, counts: { ...(x.counts || {}) }, momo: { mtn: x.momo?.mtn?.counted ?? '', airtel: x.momo?.airtel?.counted ?? '' }, note: x.note || '', reason: '' })}><Pencil size={14} />Edit</button>
+          <button data-act="view" className="btn sm ghost" onClick={() => setReport(x)}><Printer size={14} />Report</button>
+          {canEditShift(can, x) ? <button data-act="change" className="btn sm ghost" onClick={() => setEditing({ shift: x, counts: { ...(x.counts || {}) }, momo: { mtn: x.momo?.mtn?.counted ?? '', airtel: x.momo?.airtel?.counted ?? '' }, note: x.note || '', reason: '' })}><Pencil size={14} />Edit</button>
             : !x.rebuilt && <span className="muted small" title="Only an administrator, manager or pharmacist can edit a closed shift"><Lock size={12} /> Locked</span>}
           {x.edits?.length ? <small className="muted"> · edited</small> : null}
         </> },
@@ -232,7 +232,7 @@ export default function Shifts() {
         <Modal title="Start shift" onClose={() => { closing.resolve(null); setClosing(null); }}>
           <form onSubmit={(e) => { e.preventDefault(); closing.resolve(closing.float); setClosing(null); }} className="stack">
             <label className="field"><span>Opening float (cash already in the drawer)</span><input autoFocus type="number" min="0" value={closing.float} onChange={(e) => setClosing({ ...closing, float: e.target.value })} /></label>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => { closing.resolve(null); setClosing(null); }}>Cancel</button><button className="btn primary">Start shift</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => { closing.resolve(null); setClosing(null); }}>Cancel</button><button data-act="go" className="btn primary">Start shift</button></div>
           </form>
         </Modal>
       )}
@@ -267,10 +267,10 @@ export default function Shifts() {
             </div>
             <label className="field mt-3"><span>Note (explain any difference)</span><input value={closing.note} onChange={(e) => setClosing({ ...closing, note: e.target.value })} /></label>
             <div className="form-actions">
-              <button className="btn ghost" onClick={() => setClosing(null)}>Cancel</button>
-              {!shown && !seeCash ? <button className="btn primary" onClick={() => closeShift(closing.counts, closing.note, closing.momo)}>Close shift</button>
-              : !shown ? <button className="btn primary" onClick={() => reveal(closing)}>Show the difference</button> : <>
-              <button className="btn primary" onClick={async () => { if ((diff !== 0 || offMomo) && !closing.note.trim() && !(await ask({ title: diff !== 0 ? `Cash is ${diff > 0 ? 'over' : 'short'} by ${fmt(Math.abs(diff))}` : 'Mobile money does not balance', message: 'Close the shift without a note?', confirmText: 'Close anyway' }))) return; closeShift(closing.counts, closing.note, closing.momo); }}>Close shift</button>
+              <button data-act="plain" className="btn ghost" onClick={() => setClosing(null)}>Cancel</button>
+              {!shown && !seeCash ? <button data-act="plain" className="btn primary" onClick={() => closeShift(closing.counts, closing.note, closing.momo)}>Close shift</button>
+              : !shown ? <button data-act="view" className="btn primary" onClick={() => reveal(closing)}>Show the difference</button> : <>
+              <button data-act="plain" className="btn primary" onClick={async () => { if ((diff !== 0 || offMomo) && !closing.note.trim() && !(await ask({ title: diff !== 0 ? `Cash is ${diff > 0 ? 'over' : 'short'} by ${fmt(Math.abs(diff))}` : 'Mobile money does not balance', message: 'Close the shift without a note?', confirmText: 'Close anyway' }))) return; closeShift(closing.counts, closing.note, closing.momo); }}>Close shift</button>
               </>}
             </div>
           </Modal>
@@ -284,7 +284,7 @@ export default function Shifts() {
               <option value="">Choose…</option>{(cashMove.kind === 'out' ? PAY_OUT_REASONS : PAY_IN_REASONS).map((r) => <option key={r}>{r}</option>)}</select></label>
             <label className="field"><span>{cashMove.reason === 'Other' ? 'What was it for?' : 'Note (optional)'}</span><input value={cashMove.note} maxLength={200} onChange={(e) => setCashMove({ ...cashMove, note: e.target.value })} required={cashMove.reason === 'Other'} /></label>
             <small className="muted">Counted in the cash this drawer should hold, and in Cash at hand. An expense or a supplier payment recorded in Finance from Cash at hand is counted too, so record each one only once.</small>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setCashMove(null)}>Cancel</button><button className="btn primary">{cashMove.kind === 'out' ? 'Pay out' : 'Pay in'}</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setCashMove(null)}>Cancel</button><button data-act="money" className="btn primary">{cashMove.kind === 'out' ? 'Pay out' : 'Pay in'}</button></div>
           </form>
         </Modal>
       )}
@@ -301,9 +301,9 @@ export default function Shifts() {
           </div>
           {!canEditShift(can, report) && !report.rebuilt && <p className="muted small no-print"><Lock size={12} /> This closed shift is locked. Only an administrator, manager or pharmacist can change it.</p>}
           <div className="form-actions no-print">
-            {canEditShift(can, report) && <button className="btn ghost" onClick={() => setEditing({ shift: report, counts: { ...(report.counts || {}) }, momo: { mtn: report.momo?.mtn?.counted ?? '', airtel: report.momo?.airtel?.counted ?? '' }, note: report.note || '', reason: '' })}><Pencil size={16} />Edit</button>}
-            <button className="btn ghost" onClick={() => downloadReport(report)}><Download size={16} />Download PDF</button>
-            <button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
+            {canEditShift(can, report) && <button data-act="change" className="btn ghost" onClick={() => setEditing({ shift: report, counts: { ...(report.counts || {}) }, momo: { mtn: report.momo?.mtn?.counted ?? '', airtel: report.momo?.airtel?.counted ?? '' }, note: report.note || '', reason: '' })}><Pencil size={16} />Edit</button>}
+            <button data-act="file" className="btn ghost" onClick={() => downloadReport(report)}><Download size={16} />Download PDF</button>
+            <button data-act="view" className="btn primary" onClick={() => window.print()}><Printer size={16} />Print</button>
           </div>
         </Modal>
       )}
@@ -329,7 +329,7 @@ export default function Shifts() {
               <label className="field"><span>Note on the shift</span><input value={editing.note} maxLength={300} onChange={(e) => setEditing({ ...editing, note: e.target.value })} /></label>
               <label className="field"><span>Why are you changing it? (kept on the report and in the audit log)</span><input autoFocus value={editing.reason} minLength={3} maxLength={200} required onChange={(e) => setEditing({ ...editing, reason: e.target.value })} /></label>
               <small className="muted">The sales and the expected cash stay as they were when the shift closed.</small>
-              <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setEditing(null)}>Cancel</button><button className="btn primary">Save changes</button></div>
+              <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setEditing(null)}>Cancel</button><button data-act="go" className="btn primary">Save changes</button></div>
             </form>
           </Modal>
         );
@@ -385,13 +385,13 @@ function DayClose() {
               <td>{shut ? <><span className="badge ok"><Lock size={12} /> Closed</span> <small className="muted">by {c.closedBy} · {String(c.closedAt).slice(11, 16)}</small></> : c?.open ? <small className="muted">Reopened by {c.reopenedBy}: {c.reason}</small> : <small className="muted">Open</small>}</td>
               <td className="num">{shut && c.snapshot ? <small>{c.snapshot.sales} sales · {fmt(c.snapshot.total)}{c.snapshot.cash ? ` · cash ${fmt(c.snapshot.cash.net)}` : ''}</small> : ''}</td>
               <td className="actions">
-                {!shut && <button className="btn sm" onClick={() => close(day)}><Lock size={14} />Close</button>}
-                {shut && user.role === 'admin' && <button className="btn sm ghost" onClick={() => reopen(c)}><LockOpen size={14} />Reopen</button>}
+                {!shut && <button data-act="change" className="btn sm" onClick={() => close(day)}><Lock size={14} />Close</button>}
+                {shut && user.role === 'admin' && <button data-act="change" className="btn sm ghost" onClick={() => reopen(c)}><LockOpen size={14} />Reopen</button>}
               </td>
             </tr>
           );
         })}
-        {older.length > 0 && <tr className="older-days"><td colSpan={4}><button type="button" className="btn sm ghost" aria-expanded={allDays} onClick={() => setAllDays((x) => !x)}>{allDays ? 'Show fewer days' : `${older.length} earlier day${older.length === 1 ? '' : 's'} not closed: show`}</button></td></tr>}
+        {older.length > 0 && <tr className="older-days"><td colSpan={4}><button data-act="view" type="button" className="btn sm ghost" aria-expanded={allDays} onClick={() => setAllDays((x) => !x)}>{allDays ? 'Show fewer days' : `${older.length} earlier day${older.length === 1 ? '' : 's'} not closed: show`}</button></td></tr>}
       </tbody></table>
     </div>
   );

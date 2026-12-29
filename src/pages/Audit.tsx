@@ -42,7 +42,7 @@ export default function Audit() {
           <select aria-label="Action" value={action} onChange={(e) => setAction(e.target.value)}><option value="">All actions</option>{actions.map((a) => <option key={a}>{a}</option>)}</select>
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           <SearchBox value={q} onChange={setQ} />
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('audit-log.csv', toCSV(rows.map(({ date, user, action, details, branchId }: any) => ({ date, user, action, details, branch: branch(branchId) }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('audit-log.csv', toCSV(rows.map(({ date, user, action, details, branchId }: any) => ({ date, user, action, details, branch: branch(branchId) }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
         </div>
       </div>
       {/* F6: chips by person and by kind of action; each entry as a sentence */}

@@ -69,7 +69,7 @@ function Toast({ t, onClose }: any) {
       onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }}
       onFocus={() => { paused.current = true; }} onBlur={() => { paused.current = false; }}>
       <Icon size={18} /><span>{t.message}{t.sync && <SyncMark />}</span>
-      {t.action && <button type="button" className="btn sm toast-action" onClick={() => { t.acted = true; t.action.run(); onClose(); }}>{t.action.label}</button>}
+      {t.action && <button data-act="plain" type="button" className="btn sm toast-action" onClick={() => { t.acted = true; t.action.run(); onClose(); }}>{t.action.label}</button>}
       <button className="icon-btn" aria-label="Dismiss" onClick={onClose}><X size={16} /></button>
     </div>
   );
@@ -129,9 +129,9 @@ function Dialog({ dialog, value, setValue, inputRef, tooShort, close }: any) {
               : <input ref={inputRef} type={dialog.type || 'text'} value={value} onChange={(e) => setValue(e.target.value)} placeholder={dialog.placeholder} maxLength={dialog.maxLength} />)}
             {dialog.input && dialog.minLength && <small className="muted">At least {dialog.minLength} characters</small>}
             <div className="form-actions">
-              <button type="button" className="btn ghost" autoFocus={cancelFirst} onClick={cancel}>{dialog.cancelText || 'Cancel'}</button>
-              {dialog.altText && <button type="button" className="btn ghost dialog-alt" onClick={() => close('alt')}>{dialog.altText}</button>}
-              <button className={'btn ' + (dialog.danger ? 'danger-solid' : 'primary')} disabled={tooShort} autoFocus={!cancelFirst && !dialog.input}>{dialog.confirmText || 'Confirm'}</button>
+              <button data-act="plain" type="button" className="btn ghost" autoFocus={cancelFirst} onClick={cancel}>{dialog.cancelText || 'Cancel'}</button>
+              {dialog.altText && <button data-act="plain" type="button" className="btn ghost dialog-alt" onClick={() => close('alt')}>{dialog.altText}</button>}
+              <button data-act="stop" className={'btn ' + (dialog.danger ? 'danger-solid' : 'primary')} disabled={tooShort} autoFocus={!cancelFirst && !dialog.input}>{dialog.confirmText || 'Confirm'}</button>
             </div>
           </form>
         </div>

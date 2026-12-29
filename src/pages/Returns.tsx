@@ -33,8 +33,8 @@ export default function Returns() {
         <div><h1>Returns to Supplier</h1><div className="sub">{db.supplierReturns.length} returns · {fmt(db.supplierReturns.reduce((a: any, r: any) => a + (r.total || 0), 0))} credited or refunded</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} />
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('supplier-returns.csv', toCSV(rows.flatMap((r: any) => r.items.map((i: any) => ({ date: r.date, number: r.number, supplier: r.supplierName, creditNote: r.creditNote, settled: r.settle === 'cash' ? 'Refund' : 'Credit note', medicine: i.name, batch: i.batch, expiry: i.expiry, qty: i.qty, credit: i.credit, reason: i.reason })))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
-          <button className="btn primary" onClick={() => setOpen(true)}><Plus size={16} />New return</button>
+          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('supplier-returns.csv', toCSV(rows.flatMap((r: any) => r.items.map((i: any) => ({ date: r.date, number: r.number, supplier: r.supplierName, creditNote: r.creditNote, settled: r.settle === 'cash' ? 'Refund' : 'Credit note', medicine: i.name, batch: i.batch, expiry: i.expiry, qty: i.qty, credit: i.credit, reason: i.reason })))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <button data-act="go" className="btn primary" onClick={() => setOpen(true)}><Plus size={16} />New return</button>
         </div>
       </div>
       <div ref={ref}>
@@ -45,7 +45,7 @@ export default function Returns() {
           { id: 'items', label: 'Items', sortBy: (r: any) => r.items.length, csv: (r: any) => r.items.map((i: any) => i.name).join(', '), render: (r: any) => <>{r.items.map((i: any) => i.name).slice(0, 2).join(', ')}{r.items.length > 2 ? ` +${r.items.length - 2}` : ''}</> },
           { id: 'settle', label: 'Settled by', sortBy: (r: any) => (r.settle === 'cash' ? 'Refund' : 'Credit note'), render: (r: any) => (r.settle === 'cash' ? <span className="badge ok">Refund</span> : <span className="badge">Credit note{r.creditNote ? ' ' + r.creditNote : ''}</span>) },
           { id: 'total', label: 'Value', num: true, sortBy: (r: any) => r.total || 0, render: (r: any) => fmt(r.total) },
-          { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <button className="btn sm ghost" onClick={() => setView(r)}>View</button> },
+          { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <button data-act="view" className="btn sm ghost" onClick={() => setView(r)}>View</button> },
         ]} />
       </div>
       {open && <ReturnForm pre={pre} onClose={() => { setOpen(false); window.history.replaceState({}, ''); }} />}
@@ -158,8 +158,8 @@ function ReturnForm({ pre, onClose }: any) {
         <label className="field"><span>Note (optional)</span><input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="e.g. collected by the supplier's rep" /></label>
         <div className="form-actions">
           <strong className="grow">Total {fmt(total)}</strong>
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn primary"><Undo2 size={16} />Save return</button>
+          <button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button data-act="go" className="btn primary"><Undo2 size={16} />Save return</button>
         </div>
       </form>
     </Modal>

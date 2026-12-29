@@ -18,7 +18,7 @@ export function DeskStrip({ desk, mayPay, open, onOpen, onBack }: any) {
   if (open) return (
     <div className="notice info-notice desk-open" role="status"><Ticket size={16} aria-hidden="true" />
       <span className="grow">Token <strong>{open.token}</strong> from {open.userName}. Take the payment; the medicines and prices are locked.</span>
-      <button type="button" className="btn sm ghost" onClick={onBack}><Undo2 size={14} />Send back</button></div>
+      <button data-act="send" type="button" className="btn sm ghost" onClick={onBack}><Undo2 size={14} />Send back</button></div>
   );
   const paid = desk.paid.filter((x: any) => x.token.userId === user.id);
   const mine = desk.waiting.filter((t: any) => t.userId === user.id).length;
@@ -49,7 +49,7 @@ export function TokenSlip({ token, onClose }: any) {
         <Barcode value={slipCode(token.id)} height={36} />
         <div className="small">Not a receipt · dispensed by {token.userName}</div>
       </div>
-      <div className="form-actions"><button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print slip</button><button className="btn primary" autoFocus onClick={onClose}>Next customer</button></div>
+      <div className="form-actions"><button data-act="view" className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print slip</button><button data-act="go" className="btn primary" autoFocus onClick={onClose}>Next customer</button></div>
     </Modal>
   );
 }
@@ -68,7 +68,7 @@ export function PayApproval({ onApproved, onClose }: any) {
       }}>
         <p>Payments go to the cashier. If the cashier is away, a manager can approve this one sale. The money goes in your drawer and counts in your shift.</p>
         {ap.fields('Manager approval')}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || ap.blocked}>Approve</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary" disabled={busy || ap.blocked}>Approve</button></div>
       </form>
     </Modal>
   );

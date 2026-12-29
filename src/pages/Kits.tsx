@@ -74,8 +74,8 @@ export default function Kits() {
       <div className="page-head">
         <div><h1>Kits</h1><div className="sub">{kits.length} kit{kits.length === 1 ? '' : 's'} · sold at the till as one item, from their medicines' stock</div></div>
         {edit && <div className="row gap">
-          <button className="btn ghost" onClick={() => setPick(true)}><Package size={16} />Ready-made kit</button>
-          <button className="btn primary" onClick={() => open(null)}><Plus size={16} />New kit</button>
+          <button data-act="plain" className="btn ghost" onClick={() => setPick(true)}><Package size={16} />Ready-made kit</button>
+          <button data-act="go" className="btn primary" onClick={() => open(null)}><Plus size={16} />New kit</button>
         </div>}
       </div>
       <PageTip id="kits" title="How kits work">A kit is a list of medicines (and services such as a testing fee) sold together, e.g. an HIV test kit: test strip, lancet, swab and water for injection. It has no stock of its own: the till shows how many can be made from what is on the shelf, and each sale takes every medicine from its own batches. Its cost is what its medicines cost; its price is their retail prices added up, unless you set a price for the kit.</PageTip>
@@ -103,10 +103,10 @@ export default function Kits() {
               {k.kit.warning && <p className="small"><AlertTriangle size={13} aria-hidden="true" /> {k.kit.warning}{k.kit.ack ? ' (the cashier ticks it before charging)' : ''}</p>}
               <p className="small muted">{s ? `Last ${days} days: ${s.n} sold · ${fmt(s.takings)}${costs ? ` · profit ${fmt(s.profit)}` : ''}${s.swaps ? ` · ${s.swaps} with a swap` : ''}` : `None sold in the last ${days} days`}{k.expiry ? ` · earliest expiry ${k.expiry}` : ''}</p>
               {edit && <div className="row gap wrap">
-                <button className="btn sm ghost" onClick={() => open(k)}><Pencil size={14} />Edit</button>
-                <button className="btn sm ghost" onClick={() => navigate('/labels', { state: { kitId: k.id } })}><Tag size={14} />Label</button>
-                <button className="btn sm ghost" onClick={() => toggle(k)}><Power size={14} />{k.active === false ? 'Switch on' : 'Switch off'}</button>
-                <button className="btn sm ghost danger" onClick={() => remove(k)} aria-label={`Delete ${k.name}`}><Trash2 size={14} /></button>
+                <button data-act="change" className="btn sm ghost" onClick={() => open(k)}><Pencil size={14} />Edit</button>
+                <button data-act="view" className="btn sm ghost" onClick={() => navigate('/labels', { state: { kitId: k.id } })}><Tag size={14} />Label</button>
+                <button data-act="plain" className="btn sm ghost" onClick={() => toggle(k)}><Power size={14} />{k.active === false ? 'Switch on' : 'Switch off'}</button>
+                <button data-act="stop" className="btn sm ghost danger" onClick={() => remove(k)} aria-label={`Delete ${k.name}`}><Trash2 size={14} /></button>
               </div>}
             </div>
           );
@@ -220,8 +220,8 @@ function KitEditor({ draft, onClose }: any) {
           </tbody>
         </table>
         <div className="row gap">
-          <button type="button" className="btn sm ghost" onClick={() => setF((x: any) => ({ ...x, items: [...x.items, { key: uid(), productId: '', qty: 1 }] }))}><Plus size={14} />Add a medicine</button>
-          <button type="button" className="btn sm ghost" onClick={() => setF((x: any) => ({ ...x, items: [...x.items, { key: uid(), service: true, name: '', price: '', cost: '' }] }))}><Wrench size={14} />Add a service (not stock)</button>
+          <button data-act="go" type="button" className="btn sm ghost" onClick={() => setF((x: any) => ({ ...x, items: [...x.items, { key: uid(), productId: '', qty: 1 }] }))}><Plus size={14} />Add a medicine</button>
+          <button data-act="go" type="button" className="btn sm ghost" onClick={() => setF((x: any) => ({ ...x, items: [...x.items, { key: uid(), service: true, name: '', price: '', cost: '' }] }))}><Wrench size={14} />Add a service (not stock)</button>
         </div>
         <div className="kit-figures">
           <div><small className="muted">Can make now</small><b>{v.canMake == null ? 'any' : v.canMake}</b></div>
@@ -237,7 +237,7 @@ function KitEditor({ draft, onClose }: any) {
         <label className="field check"><input type="checkbox" checked={f.ack} disabled={!f.warning.trim()} onChange={(e) => set({ ack: e.target.checked })} /><span>The cashier must tick that the client was told before charging (written to the audit log)</span></label>
         <label className="field check"><input type="checkbox" checked={f.active} onChange={(e) => set({ active: e.target.checked })} /><span>Sold at the till</span></label>
         {(v.rx || v.controlled) && <p className="small"><AlertTriangle size={13} aria-hidden="true" /> Holds {v.controlled ? 'a controlled drug: the register is filled in at the till' : 'a prescription-only medicine: the till asks for the prescription'}.</p>}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save kit</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary">Save kit</button></div>
       </form>
     </Modal>
   );

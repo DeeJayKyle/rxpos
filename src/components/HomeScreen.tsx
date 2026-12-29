@@ -65,9 +65,9 @@ export function HomeScreen({ catalogue, cards, dock }: any) {
   return (
     <div className={'home-screen' + (editing ? ' arranging' : '')} onPointerDown={pressStart} onPointerUp={pressEnd} onPointerLeave={pressEnd} onPointerCancel={pressEnd}>
       <div className="home-bar">
-        {editing && <button type="button" className="btn sm ghost" onClick={() => setGallery(true)} disabled={!hidden.length}><Plus size={15} />Add a widget</button>}
+        {editing && <button data-act="go" type="button" className="btn sm ghost" onClick={() => setGallery(true)} disabled={!hidden.length}><Plus size={15} />Add a widget</button>}
         <span className="grow" />
-        <button type="button" className={'btn sm ' + (editing ? 'primary' : 'ghost')} onClick={() => { setEditing((x) => !x); setGallery(false); }}>{editing ? <><Check size={15} />Done</> : 'Edit home screen'}</button>
+        <button data-act="go" type="button" className={'btn sm ' + (editing ? 'primary' : 'ghost')} onClick={() => { setEditing((x) => !x); setGallery(false); }}>{editing ? <><Check size={15} />Done</> : 'Edit home screen'}</button>
       </div>
       <div className="home-grid">
         {lay.order.map((id: any, i: any) => {
@@ -93,7 +93,7 @@ export function HomeScreen({ catalogue, cards, dock }: any) {
         <div className="widget-gallery card" role="region" aria-label="Widget gallery">
           <h3>Add a widget</h3>
           <div className="gallery-list">
-            {hidden.map((w: any) => <button key={w.id} type="button" className="btn ghost" onClick={() => { save({ order: [...lay.order, w.id] }); if (hidden.length === 1) setGallery(false); }}><Plus size={14} />{w.name}</button>)}
+            {hidden.map((w: any) => <button data-act="go" key={w.id} type="button" className="btn ghost" onClick={() => { save({ order: [...lay.order, w.id] }); if (hidden.length === 1) setGallery(false); }}><Plus size={14} />{w.name}</button>)}
           </div>
         </div>
       )}

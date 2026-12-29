@@ -40,7 +40,7 @@ export function WeatherCard({ compact }: any) {
           </div>
           {advice.map(([tone, text], i) => <div key={i} className={'advice ' + tone}><AlertTriangle size={14} />{text}</div>)}
         </>
-      ) : err ? <div className="row gap"><p className="muted small grow">{err}</p><button className="btn sm ghost" onClick={load}><RefreshCw size={14} />Try again</button></div> : <div className="skeleton h-64" role="status" aria-label="Loading weather" />}
+      ) : err ? <div className="row gap"><p className="muted small grow">{err}</p><button data-act="change" className="btn sm ghost" onClick={load}><RefreshCw size={14} />Try again</button></div> : <div className="skeleton h-64" role="status" aria-label="Loading weather" />}
       {err && cur && <p className="muted small">{err}</p>}
     </div>
   );
@@ -87,7 +87,7 @@ export default function Storage() {
     <div className="page">
       <div className="page-head">
         <div><h1>Weather & Storage</h1><div className="sub">Fridge and room readings, and today’s weather</div></div>
-        <button className="btn primary" onClick={() => setAdding({ place, temp: '', humidity: '', note: '' })}><Plus size={16} />Record reading</button>
+        <button data-act="go" className="btn primary" onClick={() => setAdding({ place, temp: '', humidity: '', note: '' })}><Plus size={16} />Record reading</button>
       </div>
       <div className="grid2">
         <WeatherCard />
@@ -123,7 +123,7 @@ export default function Storage() {
               <label className="field"><span>Humidity (%) – optional</span><input type="number" step="1" min="0" max="100" value={adding.humidity} onChange={(e) => setAdding({ ...adding, humidity: e.target.value })} /></label>
               <label className="field"><span>Note</span><input value={adding.note} onChange={(e) => setAdding({ ...adding, note: e.target.value })} placeholder="e.g. power cut 2 h" /></label>
             </div>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setAdding(null)}>Cancel</button><button className="btn primary">Save reading</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setAdding(null)}>Cancel</button><button data-act="go" className="btn primary">Save reading</button></div>
           </form>
         </Modal>
       )}

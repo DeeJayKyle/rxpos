@@ -57,8 +57,8 @@ export default function Prescriptions() {
       ]}
       extraActions={(r: any) => (
         <>
-          {r.status === 'Pending' && <button className="btn sm primary" onClick={() => upsert('prescriptions', { ...r, status: 'Dispensed', dispensedOn: today() })}>Dispense</button>}
-          {r.status === 'Dispensed' && <button className="btn sm ghost" onClick={() => refill(r)}><Repeat size={14} />Refill</button>}
+          {r.status === 'Pending' && <button data-act="go" className="btn sm primary" onClick={() => upsert('prescriptions', { ...r, status: 'Dispensed', dispensedOn: today() })}>Dispense</button>}
+          {r.status === 'Dispensed' && <button data-act="go" className="btn sm ghost" onClick={() => refill(r)}><Repeat size={14} />Refill</button>}
         </>
       )}
     />

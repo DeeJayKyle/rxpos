@@ -76,7 +76,7 @@ export function MegaMenu({ open, onClose, groups, counts, can, onFullMenu }: any
       <div className="mega-sheet" role="dialog" aria-modal="true" aria-label="All pages">
         <div className="mega-head">
           <span className="micro">All pages</span>
-          {onFullMenu && <button type="button" className="btn sm ghost" onClick={() => { onClose(); onFullMenu(); }}>Account &amp; menu</button>}
+          {onFullMenu && <button data-act="plain" type="button" className="btn sm ghost" onClick={() => { onClose(); onFullMenu(); }}>Account &amp; menu</button>}
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>
         <div className="mega-grid">

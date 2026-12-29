@@ -30,7 +30,7 @@ export default function PendingPayments({ syncCfg, fmt }: any) {
             <span><strong>{fmt(p.amount)}</strong> · {p.provider === 'airtel' ? 'Airtel Money' : 'MTN MoMo'} · {p.phone}<br /><small className="muted">{showDateTime(p.createdAt)}{p.cashier ? ` · ${p.cashier}` : ''}</small></span>
             {p.status === 'SUCCESSFUL' ? <span className="text-ok">Paid{p.saleNumber ? ` · sale ${p.saleNumber}` : <>. <Link to="/pos">Record it at the till</Link></>}</span>
               : p.status === 'FAILED' ? <span className="text-danger">Not paid{p.reason ? `: ${p.reason}` : ''}</span>
-                : <span className="row gap">{p.looked && <small className="muted">Not approved yet</small>}<button type="button" className="btn sm" disabled={!!busy} onClick={() => verify(p)}>{busy === p.ref ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}Verify payment now</button></span>}
+                : <span className="row gap">{p.looked && <small className="muted">Not approved yet</small>}<button data-act="money" type="button" className="btn sm" disabled={!!busy} onClick={() => verify(p)}>{busy === p.ref ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}Verify payment now</button></span>}
           </div>
         ))}
       </div>

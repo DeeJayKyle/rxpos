@@ -177,11 +177,11 @@ export function MedicineList() {
       subtitle={review ? `${issueCount.toLocaleString()} records need a look. Open one to fix it; nothing is changed automatically.` : `${products.length.toLocaleString()} medicines and items`}
       filter={review ? (p: any) => recordIssues(p, dupBarcodes).length > 0 : undefined}
       headExtra={<>
-        <button type="button" className={'btn ' + (review ? 'primary' : 'ghost')} aria-pressed={review} onClick={() => setReview((r) => !r)} title="Records with missing or inconsistent details">Needs review{issueCount ? ` (${issueCount})` : ''}</button>
-        {manage && <button type="button" className="btn ghost" onClick={() => setTidy(true)} title="Suggestions for consistent names; nothing changes until you approve"><SpellCheck size={16} />Tidy names</button>}
+        <button data-act="page" type="button" className={'btn ' + (review ? 'primary' : 'ghost')} aria-pressed={review} onClick={() => setReview((r) => !r)} title="Records with missing or inconsistent details">Needs review{issueCount ? ` (${issueCount})` : ''}</button>
+        {manage && <button data-act="plain" type="button" className="btn ghost" onClick={() => setTidy(true)} title="Suggestions for consistent names; nothing changes until you approve"><SpellCheck size={16} />Tidy names</button>}
       </>}
       blank={{ form: 'Tablets', unit: 'Piece', reorder: 10, rx: false }}
-      extraActions={(p: any) => manage && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={() => setPacksFor(p)}>Selling units{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}
+      extraActions={(p: any) => manage && <button data-act="plain" className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={() => setPacksFor(p)}>Selling units{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}
       bulk={manage ? () => [can('prices.edit') && { label: 'Change price…', run: bulkPrice }, { label: 'Set category…', run: bulkField('category', 'Category') }, { label: 'Set reorder level…', run: bulkField('reorder', 'Reorder level') }, ...TAX_CATEGORIES.map((c) => ({ label: `VAT: ${c.label.toLowerCase()}…`, run: bulkTax(c.id) }))].filter(Boolean) : undefined}
       rowMenu={(p: any) => [
         { label: 'Stock card', Icon: ScrollText, run: () => navigate('/stock-card', { state: { productId: p.id } }) },
@@ -339,7 +339,7 @@ export function StockLevels() {
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} />
           {colsK.button}
           <ExportMenu>
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('inventory.csv', csvOf(rows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('inventory.csv', csvOf(rows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
           <PdfButton target={listRef} title={{ instock: 'Stock in hand', low: 'Low stock', out: 'Out of stock', all: 'All medicines' }[filter as 'instock']} subtitle={`${branch?.name || ''} · ${rows.length} items${costs ? ` · ${fmt(total)} at cost` : ''} · ${fmt(retail)} at retail${costs && sv.expired > 0 ? ` · ${fmt(sv.expired)} expired (not included)` : ''}`} />
           </ExportMenu>
         </div>
@@ -358,7 +358,7 @@ export function StockLevels() {
                 <td className="tick" onClick={(e) => e.stopPropagation()}><input {...lc.tickProps(p, i)} /></td>
                 <td className="row-title"><strong>{p.name}</strong><br /><small className="muted">{p.form}</small><StockStatus p={p} warn={warn} /></td>
                 {colsK.shown.filter((id) => id !== 'name').map((id: any) => c[id as keyof typeof c])}
-                {(can('inventory.edit') || can('prices.edit')) && <td className="actions">{can('inventory.edit') && <button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button>}{can('medicines.manage') && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={(e) => { e.stopPropagation(); setUnitsFor(p); }}><Boxes size={14} />Units</button>}</td>}
+                {(can('inventory.edit') || can('prices.edit')) && <td className="actions">{can('inventory.edit') && <button data-act="change" className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(p); }}><Pencil size={14} />Edit</button>}{can('medicines.manage') && <button data-act="plain" className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={(e) => { e.stopPropagation(); setUnitsFor(p); }}><Boxes size={14} />Units</button>}</td>}
               </tr>
             ); })(r)} />
             {!rows.length && <Empty colSpan={cols} action={!products.length && can('medicines.manage') ? { label: 'Add a medicine', to: '/medicines' } : can('stock.receive') && filter !== 'low' ? { label: 'Add stock', to: '/add-stock' } : undefined}>
@@ -449,9 +449,9 @@ export function QuickEdit() {
         <div><h1>Medicines</h1><div className="sub">{stocked.length.toLocaleString()} in stock · {products.length.toLocaleString()} medicines · edit many prices at once, then save</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} />
-          {can('medicines.manage') && <button className="btn ghost" onClick={fillBarcodes}><BarcodeIcon size={16} />Generate missing barcodes</button>}
-          <button className="btn ghost" disabled={!count} onClick={() => setEdits({})}><Undo2 size={16} />Discard</button>
-          <button className="btn primary" disabled={!count} onClick={save}><Save size={16} />Save {count || ''} change{count === 1 ? '' : 's'}</button>
+          {can('medicines.manage') && <button data-act="plain" className="btn ghost" onClick={fillBarcodes}><BarcodeIcon size={16} />Generate missing barcodes</button>}
+          <button data-act="stop" className="btn ghost" disabled={!count} onClick={() => setEdits({})}><Undo2 size={16} />Discard</button>
+          <button data-act="go" className="btn primary" disabled={!count} onClick={save}><Save size={16} />Save {count || ''} change{count === 1 ? '' : 's'}</button>
         </div>
       </div>
       <MedicineViews q={q} unsaved={count} />

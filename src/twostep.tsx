@@ -29,7 +29,7 @@ export function TwoStepModal({ onClose }: any) {
       {state.stage === 'off' && (
         <div className="stack">
           <p>Protect your account even if someone learns your password: signing in on a new device also asks for a 6-digit code from an app on your phone (Google Authenticator, Microsoft Authenticator, Authy…).</p>
-          <div className="form-actions"><button className="btn ghost" onClick={onClose}>Not now</button><button className="btn primary" disabled={busy} onClick={start}><ShieldCheck size={16} />Set it up</button></div>
+          <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={onClose}>Not now</button><button data-act="change" className="btn primary" disabled={busy} onClick={start}><ShieldCheck size={16} />Set it up</button></div>
         </div>
       )}
       {state.stage === 'setup' && (
@@ -39,7 +39,7 @@ export function TwoStepModal({ onClose }: any) {
           <p className="small muted center">On this phone? <a href={state.uri}>Open in the authenticator app</a> · or type the key: <code className="key">{state.secret.replace(/(.{4})/g, '$1 ').trim()}</code></p>
           <p className="small">2. Type the 6-digit code the app shows:</p>
           {codeBox}
-          <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || code.length !== 6}>Switch on</button></div>
+          <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="page" className="btn primary" disabled={busy || code.length !== 6}>Switch on</button></div>
         </form>
       )}
       {state.stage === 'codes' && (
@@ -47,8 +47,8 @@ export function TwoStepModal({ onClose }: any) {
           <p className="notice"><ShieldCheck size={15} /> Two-step sign-in is on. Keep these recovery codes somewhere safe (print them or write them down): each one signs you in once if you lose your phone. They are shown only now.</p>
           <pre className="keybox lead-center" aria-label="Recovery codes">{(state.codes || []).join('\n')}</pre>
           <div className="form-actions">
-            <button type="button" className="btn ghost" onClick={() => navigator.clipboard?.writeText((state.codes || []).join('\n')).then(() => toast('Recovery codes copied'), () => {})}>Copy</button>
-            <button type="button" className="btn primary" onClick={() => setState({ stage: 'on', left: (state.codes || []).length })}>I have kept them</button>
+            <button data-act="change" type="button" className="btn ghost" onClick={() => navigator.clipboard?.writeText((state.codes || []).join('\n')).then(() => toast('Recovery codes copied'), () => {})}>Copy</button>
+            <button data-act="page" type="button" className="btn primary" onClick={() => setState({ stage: 'on', left: (state.codes || []).length })}>I have kept them</button>
           </div>
         </div>
       )}
@@ -58,7 +58,7 @@ export function TwoStepModal({ onClose }: any) {
           {state.left != null && <p className="small muted">{state.left} recovery code{state.left === 1 ? '' : 's'} left.</p>}
           <p className="small muted">To switch it off (or move it to a new phone), or to get new recovery codes, type a current code from the app:</p>
           {codeBox}
-          <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Close</button><button type="button" className="btn ghost" disabled={busy || code.length !== 6} onClick={renew}>New recovery codes</button><button className="btn danger" disabled={busy || code.length !== 6}><ShieldOff size={16} />Switch off</button></div>
+          <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Close</button><button data-act="go" type="button" className="btn ghost" disabled={busy || code.length !== 6} onClick={renew}>New recovery codes</button><button data-act="stop" className="btn danger" disabled={busy || code.length !== 6}><ShieldOff size={16} />Switch off</button></div>
         </form>
       )}
     </Modal>

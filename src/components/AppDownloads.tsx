@@ -14,7 +14,7 @@ export default function AppDownloads() {
   const btn = (k: any) => {
     const l = links[k], mine = device === k;
     return (
-      <a key={k} className={'btn block app-dl ' + (mine ? 'primary' : 'ghost')} href={l.url} rel="noreferrer" data-platform={k}>
+      <a data-act="file" key={k} className={'btn block app-dl ' + (mine ? 'primary' : 'ghost')} href={l.url} rel="noreferrer" data-platform={k}>
         {k === 'windows' ? <Monitor size={16} /> : <Smartphone size={16} />}
         <span className="grow app-dl-label"><span>Download for {l.name}</span>
           <small>{[mine && 'this device', 'newest release'].filter(Boolean).join(' · ')}</small></span>

@@ -276,9 +276,9 @@ export default function Chat() {
             <div className="chat-compose">
               <textarea rows={2} placeholder={`Message to ${client?.name || 'client'}…`} value={text} onChange={(e) => setText(e.target.value)} />
               <div className="row gap">
-                <button className="btn primary" disabled={phone.length < 12 || !text.trim()} onClick={sendWhatsApp}><MessageCircle size={16} />WhatsApp</button>
-                <button className="btn ghost" disabled={!smsReady || phone.length < 12 || !text.trim()} title={smsReady ? '' : 'SMS is not set up yet'} onClick={sendViaSms}><MessageSquareText size={16} />SMS</button>
-                <button className="btn ghost" disabled={!text.trim()} title="Paste the client's WhatsApp/SMS reply to keep the history together" onClick={recordReply}><NotebookPen size={16} />Record their reply</button>
+                <button data-act="send" className="btn primary" disabled={phone.length < 12 || !text.trim()} onClick={sendWhatsApp}><MessageCircle size={16} />WhatsApp</button>
+                <button data-act="send" className="btn ghost" disabled={!smsReady || phone.length < 12 || !text.trim()} title={smsReady ? '' : 'SMS is not set up yet'} onClick={sendViaSms}><MessageSquareText size={16} />SMS</button>
+                <button data-act="send" className="btn ghost" disabled={!text.trim()} title="Paste the client's WhatsApp/SMS reply to keep the history together" onClick={recordReply}><NotebookPen size={16} />Record their reply</button>
               </div>
             </div>
           ) : (
@@ -302,8 +302,8 @@ export default function Chat() {
                     onChange={(e) => { setText(e.target.value); sayTyping(); e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendTeam(e); } if (e.key === 'Escape') { setReplyTo(null); if (editing) { setEditing(null); setText(''); } } }}
                     onPaste={(e) => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length && !editing) { e.preventDefault(); sendFiles(fs); } }} />
-                  {text.trim() || editing ? <button className="btn primary send-btn" aria-label={editing ? 'Save' : 'Send'}>{editing ? <Check size={17} /> : <Send size={17} />}</button>
-                    : <button type="button" className="btn primary send-btn" title="Hold a voice note" aria-label="Record a voice note" disabled={!!uploading || !navigator.mediaDevices?.getUserMedia} onClick={() => setRecording(true)}><Mic size={17} /></button>}
+                  {text.trim() || editing ? <button data-act="send" className="btn primary send-btn" aria-label={editing ? 'Save' : 'Send'}>{editing ? <Check size={17} /> : <Send size={17} />}</button>
+                    : <button data-act="go" type="button" className="btn primary send-btn" title="Hold a voice note" aria-label="Record a voice note" disabled={!!uploading || !navigator.mediaDevices?.getUserMedia} onClick={() => setRecording(true)}><Mic size={17} /></button>}
                 </form>
               )}
             </>
@@ -384,7 +384,7 @@ function ForwardModal({ m, staff, me, onClose, onSend }: any) {
     <Modal title="Forward to…" onClose={onClose}>
       <p className="muted small fwd-preview">{messagePreview(m).slice(0, 160)}</p>
       <div className="fwd-list">{opts.map(([id, name]) => <label key={id} className={'fwd-row' + (pick.includes(id) ? ' on' : '')}><input type="checkbox" checked={pick.includes(id)} onChange={() => toggle(id)} />{id === 'team' ? <Hash size={16} /> : <UserIcon size={16} />}<span>{name}</span></label>)}</div>
-      <div className="form-actions"><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!pick.length} onClick={() => onSend(pick)}><Forward size={16} />Forward{pick.length > 1 ? ` to ${pick.length}` : ''}</button></div>
+      <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="send" className="btn primary" disabled={!pick.length} onClick={() => onSend(pick)}><Forward size={16} />Forward{pick.length > 1 ? ` to ${pick.length}` : ''}</button></div>
     </Modal>
   );
 }

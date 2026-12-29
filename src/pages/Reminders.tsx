@@ -86,7 +86,7 @@ export default function Reminders() {
       <div className="page-head">
         <div><h1>Reminders</h1><div className="sub"><BellRing size={14} /> Bring patients back on time and collect what is owed</div></div>
         <div className="row gap">
-          {chosen.length > 0 && <button className="btn primary" disabled={!smsReady || sending} onClick={() => smsTo(chosen)}><Send size={16} />SMS {chosen.length} selected</button>}
+          {chosen.length > 0 && <button data-act="send" className="btn primary" disabled={!smsReady || sending} onClick={() => smsTo(chosen)}><Send size={16} />SMS {chosen.length} selected</button>}
         </div>
       </div>
       {!smsReady && <div className="notice info-notice">WhatsApp reminders work now. SMS is not switched on for your pharmacy yet: ask your RxPOS provider (Help → Talk to RxPOS support).</div>}
@@ -103,8 +103,8 @@ export default function Reminders() {
             : { id: 'owes', label: 'Owes', num: true, sortBy: (r: any) => r.amount, render: (r: any) => <strong className="text-warn">{fmt(r.amount)}</strong> },
           { id: 'last', label: 'Last reminded', className: 'muted small', sortBy: (r: any) => r.customer.lastReminderAt || '', render: (r: any) => (r.customer.lastReminderAt ? showDate(r.customer.lastReminderAt) : '—') },
           { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => { const phone = normalizePhone(r.customer.phone); return <>
-                    <a className={'btn sm ghost' + (phone.length < 12 ? ' disabled-link' : '')} href={phone.length >= 12 ? whatsappLink(phone, message(r)) : undefined} target="_blank" rel="noreferrer" onClick={() => phone.length >= 12 && markSent([r], 'WhatsApp')}><MessageCircle size={14} />WhatsApp</a>
-                    <button className="btn sm ghost" disabled={!smsReady || sending || phone.length < 12} onClick={() => smsTo([r])}><MessageSquareText size={14} />SMS</button>
+                    <a data-act="send" className={'btn sm ghost' + (phone.length < 12 ? ' disabled-link' : '')} href={phone.length >= 12 ? whatsappLink(phone, message(r)) : undefined} target="_blank" rel="noreferrer" onClick={() => phone.length >= 12 && markSent([r], 'WhatsApp')}><MessageCircle size={14} />WhatsApp</a>
+                    <button data-act="send" className="btn sm ghost" disabled={!smsReady || sending || phone.length < 12} onClick={() => smsTo([r])}><MessageSquareText size={14} />SMS</button>
           </>; } },
         ]} />
       <p className="muted small">Edit the message wording in Settings → Messages. Placeholders: {'{name} {pharmacy} {medicine} {date} {amount}'}.</p>

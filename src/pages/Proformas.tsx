@@ -33,15 +33,15 @@ export default function Proformas() {
           { id: 'status', label: 'Status', key: 'status', render: (p: any) => <span className={'badge ' + (p.status === 'Converted' ? 'ok' : 'warn')}>{p.status}{p.saleNumber ? ' → ' + p.saleNumber : ''}</span> },
           { id: 'total', label: 'Total', num: true, sortBy: (p: any) => p.total || 0, render: (p: any) => fmt(p.total) },
           { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (p: any) => <>
-            <button className="btn sm ghost" onClick={() => setView(p)}>View</button>
-            {p.status !== 'Converted' && <button className="btn sm primary" onClick={() => sell(p)}>Sell</button>}
-            <button className="btn sm danger" onClick={async () => (await ask({ title: 'Delete this proforma?', confirmText: 'Delete', danger: true })) && remove('proformas', p.id)}>Delete</button>
+            <button data-act="view" className="btn sm ghost" onClick={() => setView(p)}>View</button>
+            {p.status !== 'Converted' && <button data-act="go" className="btn sm primary" onClick={() => sell(p)}>Sell</button>}
+            <button data-act="stop" className="btn sm danger" onClick={async () => (await ask({ title: 'Delete this proforma?', confirmText: 'Delete', danger: true })) && remove('proformas', p.id)}>Delete</button>
           </> },
         ]} />
       {view && (
         <Modal title={`Proforma ${view.number}`} onClose={() => setView(null)}>
           <Receipt sale={{ ...view, proforma: true }} />
-          <div className="form-actions no-print"><ReceiptPdfButton sale={{ ...view, proforma: true }} /><button className="btn primary" onClick={() => printReceiptNow({ ...view, proforma: true })}>Print</button></div>
+          <div className="form-actions no-print"><ReceiptPdfButton sale={{ ...view, proforma: true }} /><button data-act="view" className="btn primary" onClick={() => printReceiptNow({ ...view, proforma: true })}>Print</button></div>
         </Modal>
       )}
     </div>

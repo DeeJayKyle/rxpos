@@ -91,7 +91,7 @@ export default function AiSystemDoctor({ remote }: any) {
     <section className="card bento-card ai-doctor">
       <h3><Stethoscope size={18} />Device check-up</h3>
       <p className="muted small">{remote ? 'Summarises the errors this pharmacy\'s devices reported and what to do about them.' : 'Checks this device\'s sync, storage and recent errors and explains what to do. Only counts and error locations are sent, never sales or patient details.'}</p>
-      <button className="btn primary" disabled={!!busy || !canAsk} onClick={diagnose}>
+      <button data-act="change" className="btn primary" disabled={!!busy || !canAsk} onClick={diagnose}>
         {busy === 'diagnose' ? <><Loader2 size={16} className="spin" />Checking…</> : <><Stethoscope size={16} />{remote ? 'Summarise the errors' : 'Check this device'}</>}
       </button>
       {!canAsk && <p className="muted small">Link this device to the cloud to run the check. The repairs below work without it.</p>}
@@ -111,7 +111,7 @@ export default function AiSystemDoctor({ remote }: any) {
         {[...(dx?.actions || []), ...Object.keys(REPAIRS).filter((k) => !dx?.actions?.includes(k))].map((id) => {
           const { label, Icon } = REPAIRS[id];
           return (
-            <button key={id} className={'btn ' + (dx?.actions?.includes(id) ? 'primary' : 'ghost')} disabled={!!busy || (id === 'compact-snapshots' && !keepsData())} onClick={() => repair(id)}>
+            <button data-act="page" key={id} className={'btn ' + (dx?.actions?.includes(id) ? 'primary' : 'ghost')} disabled={!!busy || (id === 'compact-snapshots' && !keepsData())} onClick={() => repair(id)}>
               {busy === id ? <Loader2 size={16} className="spin" /> : <Icon size={16} />}{label}
             </button>
           );

@@ -78,9 +78,9 @@ export function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
     <Modal title="Scan supplier invoices" onClose={busy ? () => {} : onClose} wide>
       <p className="muted small">Photograph each invoice or delivery note (typed or handwritten), or choose images or PDFs. Every page is read twice and compared: each invoice is saved as a <strong>delivery draft waiting for review</strong>, with the lines to check marked. Nothing goes into stock until someone checks it and presses <strong>Receive stock</strong>.</p>
       <div className="row gap wrap">
-        <label className="btn ghost"><Camera size={16} />{invoices[cur] ? 'Add a page (photo)' : 'Take photo'}<input hidden type="file" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
-        <label className="btn ghost"><FileUp size={16} />Choose images or PDFs<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
-        {invoices.length > 0 && <label className="btn ghost"><Plus size={16} />Another invoice<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" capture="environment" onChange={(e) => { addFiles(e.target.files, true); e.target.value = ''; }} /></label>}
+        <label data-act="file" className="btn ghost"><Camera size={16} />{invoices[cur] ? 'Add a page (photo)' : 'Take photo'}<input hidden type="file" accept="image/*" capture="environment" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
+        <label data-act="file" className="btn ghost"><FileUp size={16} />Choose images or PDFs<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} /></label>
+        {invoices.length > 0 && <label data-act="go" className="btn ghost"><Plus size={16} />Another invoice<input hidden type="file" multiple accept="image/*,application/pdf,.pdf" capture="environment" onChange={(e) => { addFiles(e.target.files, true); e.target.value = ''; }} /></label>}
       </div>
       <p className="muted small">Photos taken one after another are pages of the same invoice; use <strong>Another invoice</strong> to start the next one. Flat, straight, in good light, the whole page in the picture.</p>
       {invoices.map((inv: any, k: any) => (
@@ -90,7 +90,7 @@ export function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
             <span className="row gap">
               {inv.status === 'failed' && <span className="badge danger"><AlertTriangle size={11} /> {inv.error}</span>}
               {inv.status === 'read' && <span className="badge ok"><CheckCircle2 size={11} /> read</span>}
-              <button type="button" className="btn sm ghost" disabled={!!busy} onClick={(e) => { e.stopPropagation(); removeInvoice(inv.id); }}><X size={14} />Remove</button>
+              <button data-act="stop" type="button" className="btn sm ghost" disabled={!!busy} onClick={(e) => { e.stopPropagation(); removeInvoice(inv.id); }}><X size={14} />Remove</button>
             </span>
           </div>
           {inv.note && <p className="small text-warn">{inv.note}</p>}
@@ -98,9 +98,9 @@ export function InvoiceScanner({ cfg, onClose, onRead, onDrafts }: any) {
         </div>
       ))}
       <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={onClose} disabled={!!busy}>Cancel</button>
-        {invoices.length === 1 && <button type="button" className="btn ghost" disabled={!pageCount || !!busy} onClick={fillNow}><ScanText size={16} />Read and fill in now</button>}
-        <button type="button" className="btn primary" disabled={!pageCount || !!busy} onClick={toDrafts}>{busy ? <><Loader2 size={16} className="spin" />{busy}</> : <><ScanText size={16} />Read {invoices.length > 1 ? `${invoices.length} invoices` : 'invoice'} into draft{invoices.length > 1 ? 's' : ''} for review</>}</button>
+        <button data-act="plain" type="button" className="btn ghost" onClick={onClose} disabled={!!busy}>Cancel</button>
+        {invoices.length === 1 && <button data-act="plain" type="button" className="btn ghost" disabled={!pageCount || !!busy} onClick={fillNow}><ScanText size={16} />Read and fill in now</button>}
+        <button data-act="page" type="button" className="btn primary" disabled={!pageCount || !!busy} onClick={toDrafts}>{busy ? <><Loader2 size={16} className="spin" />{busy}</> : <><ScanText size={16} />Read {invoices.length > 1 ? `${invoices.length} invoices` : 'invoice'} into draft{invoices.length > 1 ? 's' : ''} for review</>}</button>
       </div>
     </Modal>
   );

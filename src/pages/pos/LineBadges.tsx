@@ -44,7 +44,7 @@ export function ClearanceApproval({ line, offer, onApproved, onClose }: any) {
       <form className="stack" onSubmit={submit}>
         <p>This stock expires in {offer.days} day{offer.days === 1 ? '' : 's'}. Your role can't change prices, so a manager approves the offer.</p>
         {ap.needed && ap.fields('Manager approval')}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy || ap.blocked}>Give the offer</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="page" className="btn primary" disabled={busy || ap.blocked}>Give the offer</button></div>
       </form>
     </Modal>
   );

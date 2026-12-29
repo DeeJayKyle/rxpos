@@ -40,9 +40,9 @@ export default function Help() {
           <>
             {support?.hours && <p className="muted small">Open {support.hours}</p>}
             <div className="row gap wrap">
-              {phone && <a className="btn primary" href={wa('')} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp support</a>}
-              {phone && <a className="btn ghost" href={`tel:+${phone}`}><Phone size={16} />Call +{phone}</a>}
-              {support?.email && <a className="btn ghost" href={`mailto:${support.email}?subject=${encodeURIComponent(`RxPOS help: ${db.settings.name || ''}`)}&body=${encodeURIComponent(msg(''))}`}><Mail size={16} />{support.email}</a>}
+              {phone && <a data-act="send" className="btn primary" href={wa('')} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp support</a>}
+              {phone && <a data-act="send" className="btn ghost" href={`tel:+${phone}`}><Phone size={16} />Call +{phone}</a>}
+              {support?.email && <a data-act="send" className="btn ghost" href={`mailto:${support.email}?subject=${encodeURIComponent(`RxPOS help: ${db.settings.name || ''}`)}&body=${encodeURIComponent(msg(''))}`}><Mail size={16} />{support.email}</a>}
             </div>
             <p className="muted small">The message says only your name, your pharmacy and the RxPOS version. Add a photo of the screen if it helps.</p>
           </>

@@ -185,7 +185,7 @@ export default function Welcome({ onSignIn, page = '' }: any) {
           </nav>
           <SiteSearch />
           <div className="wl-top-actions">
-            <button type="button" className="btn ghost sm" onClick={onSignIn}><LogIn size={16} />Sign in</button>
+            <button data-act="go" type="button" className="btn ghost sm" onClick={onSignIn}><LogIn size={16} />Sign in</button>
             {demoBtn('Book a free demo', 'btn primary sm wl-top-demo')}
           </div>
           </div>
@@ -217,7 +217,7 @@ function Home() {
           <p className="wl-kicker">Pharmacy point of sale · Made in Uganda</p>
           <h1 id="wl-h-title">The till and stock book for your pharmacy.</h1>
           <p className="wl-lead">Batches and expiry, the controlled drugs register, MTN MoMo and Airtel Money, and every branch in one view. It keeps selling when the internet drops.</p>
-          <div className="wl-cta">{demoBtn()}<a className="btn ghost" href="#/learn/videos"><PlayCircle size={17} aria-hidden="true" />Watch the videos</a></div>
+          <div className="wl-cta">{demoBtn()}<a data-act="go" className="btn ghost" href="#/learn/videos"><PlayCircle size={17} aria-hidden="true" />Watch the videos</a></div>
           <ul className="wl-ticks"><li><Check size={15} aria-hidden="true" />Works offline</li><li><Check size={15} aria-hidden="true" />9,700 Ugandan medicines ready</li><li><Check size={15} aria-hidden="true" />Selling the same day</li></ul>
         </div>
         <div className="wl-hello-shot" aria-hidden="true"><img src={dashShot} alt="" width="1440" height="900" /></div>
@@ -246,7 +246,7 @@ function Home() {
           <p className="wl-kicker">Pricing</p>
           <h2 id="wl-p-title" className="wl-amount">{PRICE_FROM}<small> / year</small></h2>
           <p className="muted">Setting up, loading your medicines, training, updates and help are all included.</p>
-          <div className="wl-cta">{demoBtn('Get my exact price')}<a className="btn ghost" href="#/learn/pricing">What is included</a></div>
+          <div className="wl-cta">{demoBtn('Get my exact price')}<a data-act="plain" className="btn ghost" href="#/learn/pricing">What is included</a></div>
         </section>
       </div>
 
@@ -309,7 +309,7 @@ function FeaturesPage() {
           <div><b>Pay any way</b>Cash, MoMo, Airtel Money, card, insurance or credit on one receipt.</div>
           <div><b>Safe by default</b>Expired batches are blocked unless the pharmacist says why.</div>
         </div>
-        <p className="wl-tour-more"><a className="btn ghost" href="#/learn/videos">Watch the how-to videos <ArrowRight size={16} aria-hidden="true" /></a></p>
+        <p className="wl-tour-more"><a data-act="plain" className="btn ghost" href="#/learn/videos">Watch the how-to videos <ArrowRight size={16} aria-hidden="true" /></a></p>
       </section>
 
       <Learn page="features" />
@@ -328,7 +328,7 @@ function HowPage() {
       <section className="wl-section wl-split" aria-labelledby="wl-d-title">
         <div>
           <Head id="wl-d-title" kicker="Devices" title="Runs on what you already have." lead="One account and the same data everywhere. Barcode scanners and receipt printers plug straight in, and the phone camera scans too." />
-          <div className="wl-cta"><a className="btn primary" href="#/learn/downloads">Devices and downloads <ArrowRight size={16} aria-hidden="true" /></a><a className="btn ghost" href="#/learn/videos"><PlayCircle size={17} aria-hidden="true" />Watch the videos</a></div>
+          <div className="wl-cta"><a data-act="page" className="btn primary" href="#/learn/downloads">Devices and downloads <ArrowRight size={16} aria-hidden="true" /></a><a data-act="go" className="btn ghost" href="#/learn/videos"><PlayCircle size={17} aria-hidden="true" />Watch the videos</a></div>
         </div>
         <div className="wl-shot small" aria-hidden="true">
           <div className="wl-frame light"><i /><img src={dashShot} alt="" width="1440" height="900" loading="lazy" /></div>
@@ -371,7 +371,7 @@ function FaqPage() {
     <section className="wl-section wl-faq-grid" id="wl-faq" aria-labelledby="wl-q-title">
       <div>
         <Head h1 id="wl-q-title" kicker="Questions" title="Questions pharmacies ask." lead="Something else? Call or WhatsApp us and a person answers." />
-        <div className="wl-cta"><a className="btn ghost" href={CONTACT.whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp us</a>{demoBtn()}</div>
+        <div className="wl-cta"><a data-act="send" className="btn ghost" href={CONTACT.whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={16} />WhatsApp us</a>{demoBtn()}</div>
       </div>
       <div className="wl-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
     </section>
@@ -427,7 +427,7 @@ function DemoPage() {
             <label className="field wl-wide"><span>Anything we should know? (optional)</span><textarea rows={3} value={form.message} onChange={set('message')} maxLength={1500} /></label>
             <label className="wl-trap" aria-hidden="true">Leave this empty<input tabIndex={-1} autoComplete="off" value={form.website} onChange={set('website')} /></label>
             {state.error && <div className="error wl-wide" role="alert">{state.error}</div>}
-            <div className="wl-wide"><button className="btn primary block" disabled={state.busy}><Send size={16} />{state.busy ? 'Sending…' : 'Book my free demo'}</button>
+            <div className="wl-wide"><button data-act="go" className="btn primary block" disabled={state.busy}><Send size={16} />{state.busy ? 'Sending…' : 'Book my free demo'}</button>
               <small className="muted">We use these details only to contact you about RxPOS.</small></div>
           </form>
         )}

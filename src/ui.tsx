@@ -1,4 +1,5 @@
 
+import { figureLevel } from './pagecolour.ts';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, useId, startTransition } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -154,8 +155,8 @@ export function RecordForm({ fields, initial, onSave, onCancel, saveLabel = 'Sav
         ))}
       </div>
       <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
-        <button className="btn primary">{saveLabel}</button>
+        <button data-act="plain" type="button" className="btn ghost" onClick={onCancel}>Cancel</button>
+        <button data-act="page" className="btn primary">{saveLabel}</button>
       </div>
     </form>
   );
@@ -188,7 +189,7 @@ export function Empty({ children = 'Nothing here yet', colSpan, action, icon: Ic
   const body = (
     <div className="cart-empty">
       <span className="empty-art" aria-hidden="true"><i /><i /><Icon size={30} /></span><span>{children}</span>
-      {action && <button type="button" className="btn sm primary" onClick={() => (action.to ? navigate(action.to) : action.onClick?.())}>{action.label}</button>}
+      {action && <button data-act="page" type="button" className="btn sm primary" onClick={() => (action.to ? navigate(action.to) : action.onClick?.())}>{action.label}</button>}
     </div>
   );
   return colSpan ? <tr><td colSpan={colSpan} className="empty">{body}</td></tr> : body;
@@ -271,7 +272,7 @@ export function Stat({ label, value, full, sub, tone, icon: Icon, delta, to, sta
   const short = full && full !== value;
   const d = delta != null && isFinite(delta) ? `${delta >= 0 ? '▲ +' : '▼ −'}${Math.abs(Math.round(delta))}%` : '';
   return (
-    <div className={'card stat ' + (tone || '') + (to ? ' link' : '') + (/\balert\b/.test(tone || '') && Number(value) > 0 ? ' flagged' : '')} data-more={more} data-card={card} onClick={go} role={to ? 'link' : undefined} tabIndex={to ? 0 : undefined} onKeyDown={to ? (e) => e.key === 'Enter' && go!() : undefined} title={hint}>
+    <div className={'card stat ' + (tone || '') + (to ? ' link' : '') + (/\balert\b/.test(tone || '') && Number(value) > 0 ? ' flagged' : '')} data-more={more} data-card={card} data-level={figureLevel(value, tone)} onClick={go} role={to ? 'link' : undefined} tabIndex={to ? 0 : undefined} onKeyDown={to ? (e) => e.key === 'Enter' && go!() : undefined} title={hint}>
       {Icon && <span className="stat-icon"><Icon size={20} /></span>}
       <small>{label}</small>
       <strong title={short ? full : undefined} aria-label={short ? full : undefined} data-full={short ? full : undefined}>{short ? value : <Money value={value} ms={700} />}</strong>
@@ -290,13 +291,13 @@ export function SubViews({ value, main, mainLabel, views, onChange }: any) {
   const cur = views.find(([k]: any) => k === value);
   if (value !== main && cur) return (
     <div className="subview-bar">
-      <button type="button" className="btn ghost sm" onClick={() => onChange(main)}><ChevronLeft size={16} />{mainLabel}</button>
+      <button data-act="plain" type="button" className="btn ghost sm" onClick={() => onChange(main)}><ChevronLeft size={16} />{mainLabel}</button>
       <h2>{cur[1]}</h2>
     </div>
   );
   return (
     <div className="list-filters end">
-      {views.map(([k, label, n, Icon]: any) => <button key={k} type="button" className={'btn sm ghost subview-btn' + (n > 0 ? ' has-count' : '')} onClick={() => onChange(k)}>{Icon && <Icon size={15} />}{label}{n > 0 && <span className="badge-count">{n}</span>}</button>)}
+      {views.map(([k, label, n, Icon]: any) => <button data-act="plain" key={k} type="button" className={'btn sm ghost subview-btn' + (n > 0 ? ' has-count' : '')} onClick={() => onChange(k)}>{Icon && <Icon size={15} />}{label}{n > 0 && <span className="badge-count">{n}</span>}</button>)}
     </div>
   );
 }
@@ -383,7 +384,7 @@ export function ExportMenu({ children, label = 'Export' }: any) {
   }, [open]);
   return (
     <div className="export-menu" ref={box}>
-      <button type="button" className="btn ghost export-btn tool-btn" title="Export: CSV, PDF and more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} /><span className="tool-label">{label}</span><ChevronDown size={14} aria-hidden="true" /></button>
+      <button data-act="file" type="button" className="btn ghost export-btn tool-btn" title="Export: CSV, PDF and more" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}><Download size={16} /><span className="tool-label">{label}</span><ChevronDown size={14} aria-hidden="true" /></button>
       <div className="export-drop" role="menu" hidden={!open} onClick={() => setOpen(false)}>{children}</div>
     </div>
   );
@@ -404,7 +405,7 @@ export function PageTip({ id, title, children }: any) {
         <div className="page-tip" role="note">
           <Lightbulb size={18} />
           <div className="grow"><strong>{title}</strong><div className="small">{children}</div></div>
-          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Close</button>
+          <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Close</button>
         </div>
       )}
     </span>
@@ -442,9 +443,9 @@ export function Pager({ p, sizes = [25, 50, 100] }: any) {
     <div className="pager no-print">
       <label className="muted small">Show <select value={p.size} onChange={(e) => p.setSize(Number(e.target.value))}>{sizes.map((n: any) => <option key={n}>{n}</option>)}</select> per page · {((p.page - 1) * p.size + 1).toLocaleString()}–{Math.min(p.page * p.size, p.total).toLocaleString()} of {p.total.toLocaleString()}</label>
       <span className="pager-btns">
-        <button className="btn sm ghost" disabled={p.page === 1} onClick={() => p.setPage(p.page - 1)} aria-label="Previous page">‹</button>
-        {nums.map((n, i) => <span key={n}>{i && n - nums[i - 1] > 1 ? <span className="muted"> … </span> : null}<button className={'btn sm ' + (n === p.page ? 'primary' : 'ghost')} aria-current={n === p.page ? 'page' : undefined} onClick={() => p.setPage(n)}>{n}</button></span>)}
-        <button className="btn sm ghost" disabled={p.page === p.pages} onClick={() => p.setPage(p.page + 1)} aria-label="Next page">›</button>
+        <button data-act="plain" className="btn sm ghost" disabled={p.page === 1} onClick={() => p.setPage(p.page - 1)} aria-label="Previous page">‹</button>
+        {nums.map((n, i) => <span key={n}>{i && n - nums[i - 1] > 1 ? <span className="muted"> … </span> : null}<button data-act="page" className={'btn sm ' + (n === p.page ? 'primary' : 'ghost')} aria-current={n === p.page ? 'page' : undefined} onClick={() => p.setPage(n)}>{n}</button></span>)}
+        <button data-act="plain" className="btn sm ghost" disabled={p.page === p.pages} onClick={() => p.setPage(p.page + 1)} aria-label="Next page">›</button>
       </span>
     </div>
   );

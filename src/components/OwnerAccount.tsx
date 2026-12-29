@@ -57,10 +57,10 @@ export function OwnerSignIn({ url, onSignedIn }: any) {
           <label className="field"><span>{cfg?.password ? 'Owner password' : 'Owner key'}</span>
             <PasswordInput autoFocus autoComplete="current-password" value={pw} onChange={(e: any) => setPw(e.target.value)} required /></label>
           {error && <div className="error">{error}</div>}
-          <button className="btn primary block" disabled={busy}><LockKeyhole size={16} />{busy ? 'Checking…' : 'Sign in'}</button>
+          <button data-act="go" className="btn primary block" disabled={busy}><LockKeyhole size={16} />{busy ? 'Checking…' : 'Sign in'}</button>
           {(cfg?.google || cfg?.github) && <div className="or-line"><span>or</span></div>}
           {cfg?.google && <div className="google-btn" ref={googleRef} />}
-          {cfg?.github && <a className="btn ghost block" href={url + '/api/owner-auth/github/start'}><Github size={16} />Continue with GitHub</a>}
+          {cfg?.github && <a data-act="go" className="btn ghost block" href={url + '/api/owner-auth/github/start'}><Github size={16} />Continue with GitHub</a>}
           <details className="muted small"><summary>Forgot the password?</summary>
             <p>{cfg?.google || cfg?.github ? 'Sign in with your linked Google or GitHub account above, then set a new password in Owner account. ' : ''}
               You can always sign in with the master key saved in <b>Documents\RxPOS-Data\RxPOS-OWNER-KEY.txt</b> on the setup PC (paste it in the box above).</p></details>
@@ -89,7 +89,7 @@ export function SupportDetails({ api, onClose }: any) {
             <label className="field full"><span>Opening hours</span><input value={s.hours} onChange={(e) => setS({ ...s, hours: e.target.value })} placeholder="Mon to Sat, 8 am to 8 pm" /></label>
             <label className="field check full"><input type="checkbox" checked={s.remote !== false} onChange={(e) => setS({ ...s, remote: e.target.checked })} /><span>Show how to let support see the screen (AnyDesk)</span></label>
           </div>
-          <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
+          <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary" disabled={busy}>Save</button></div>
         </form>
       )}
     </Modal>
@@ -116,7 +116,7 @@ export function OwnerAccount({ api, onClose }: any) {
         <h3><Mail size={17} />Owner email {a.email ? <span className="badge ok">on</span> : <span className="badge">off</span>}</h3>
         <p className="muted small">With this email and your owner password you can sign in on the main page ({location.host}) and go straight to managing your pharmacies. If you also work at a pharmacy with the same email, your password decides where you go (or you choose when they are the same).</p>
         <div className="form-grid">{f('email', 'Owner email', { type: 'email', placeholder: 'you@gmail.com' })}</div>
-        <div className="form-actions"><button className="btn primary" disabled={busy}>Save email</button></div>
+        <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save email</button></div>
       </form>
 
       <form className="stack" onSubmit={async (e) => {
@@ -130,7 +130,7 @@ export function OwnerAccount({ api, onClose }: any) {
           <label className="field"><span>New password (10+ characters)</span><PasswordInput autoComplete="new-password" minLength={10} value={pw.password} onChange={(e: any) => setPw({ ...pw, password: e.target.value })} required /></label>
           <label className="field"><span>Type it again</span><PasswordInput autoComplete="new-password" minLength={10} value={pw.confirm} onChange={(e: any) => setPw({ ...pw, confirm: e.target.value })} required /></label>
         </div>
-        <div className="form-actions"><button className="btn primary" disabled={busy}>Save password</button></div>
+        <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save password</button></div>
       </form>
 
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save({ googleEmail: links.googleEmail, googleClientId: links.googleClientId }, 'Google sign-in saved'); }}>
@@ -144,7 +144,7 @@ export function OwnerAccount({ api, onClose }: any) {
             <li>OAuth consent screen: External, app name RxPOS, your email. Add yourself as a test user (or publish the app).</li>
             <li>Create credentials → OAuth client ID → Web application. Authorised JavaScript origins: <code>{a.origin}</code> <button type="button" className="link-btn" onClick={() => copy(a.origin)}>copy</button></li>
             <li>Copy the Client ID into the box above and save.</li></ol></details>
-        <div className="form-actions"><button className="btn primary" disabled={busy}>Save Google sign-in</button></div>
+        <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save Google sign-in</button></div>
       </form>
 
       <form className="stack" onSubmit={(e) => {
@@ -163,7 +163,7 @@ export function OwnerAccount({ api, onClose }: any) {
           <ol><li>Open <a href="https://github.com/settings/developers" target="_blank" rel="noreferrer">GitHub → Settings → Developer settings → OAuth Apps</a> → New OAuth App.</li>
             <li>Name RxPOS, Homepage URL <code>{a.origin}</code>, Authorization callback URL <code>{a.githubCallback}</code> <button type="button" className="link-btn" onClick={() => copy(a.githubCallback)}>copy</button></li>
             <li>Register, copy the Client ID, then Generate a new client secret and paste both above.</li></ol></details>
-        <div className="form-actions"><button className="btn primary" disabled={busy}>Save GitHub sign-in</button></div>
+        <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save GitHub sign-in</button></div>
       </form>
       <p className="muted small">The master key in <b>RxPOS-OWNER-KEY.txt</b> always works as an emergency key. Keep that file somewhere safe.</p>
     </Modal>

@@ -176,7 +176,7 @@ export function Spotlight() {
                 <span className="spot-kind"><HeartPulse size={15} />{hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening'} health tip</span>
                 <h2 className="spot-tip">{s.text}</h2>
                 <p className="spot-note">{s.ai ? 'General advice for this season. Ask the pharmacist before acting on it.' : `Source: ${s.source}. Ask the pharmacist if you have questions.`}</p>
-                <div className="row gap"><a className="btn primary" target="_blank" rel="noreferrer" href={whatsappLink('', `Health tip from ${db.settings.name || 'your pharmacy'}: ${s.text}${s.source ? ` (${s.source})` : ''}`)}><Share2 size={16} />Share this tip</a></div>
+                <div className="row gap"><a data-act="send" className="btn primary" target="_blank" rel="noreferrer" href={whatsappLink('', `Health tip from ${db.settings.name || 'your pharmacy'}: ${s.text}${s.source ? ` (${s.source})` : ''}`)}><Share2 size={16} />Share this tip</a></div>
               </div>
             ) : (() => { const k = KIND[s.kind]; return (
               <div className="spot-body">
@@ -186,7 +186,7 @@ export function Spotlight() {
                 {s.p.generic && s.p.generic !== s.p.name && <p className="spot-generic">{s.p.generic}{s.p.form ? ` · ${s.p.form}` : ''}</p>}
                 <div className="spot-price">{fmt(s.p.price)}</div>
                 <p className="spot-note">In stock at {db.settings.name || 'our pharmacy'} — ask our pharmacist for advice.</p>
-                <div className="row gap"><a className="btn primary" target="_blank" rel="noreferrer" href={whatsappLink('', shareText(s.p, db.settings, fmt))}><Share2 size={16} />Share on WhatsApp</a></div>
+                <div className="row gap"><a data-act="send" className="btn primary" target="_blank" rel="noreferrer" href={whatsappLink('', shareText(s.p, db.settings, fmt))}><Share2 size={16} />Share on WhatsApp</a></div>
               </div>
             ); })()}
           </div>

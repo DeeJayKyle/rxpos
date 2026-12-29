@@ -51,7 +51,7 @@ export function StockControlsCard({ db, branchId, fmt, exp, lowCount }: any) {
             <ul className="oversold-list">
               {short.slice(0, 5).map((o) => <li key={o.productId + (o.batchId || '')}><strong>{o.name}</strong>{o.lot ? ` batch ${o.lot}` : ''} is at {formatQty(o.balance)}: {soldByText(o.sales)}</li>)}
             </ul>
-            <button type="button" className="btn sm" onClick={() => setConflicts(true)}>Review and put right</button> <Link to="/stock-count">Count stock</Link></span>
+            <button data-act="view" type="button" className="btn sm" onClick={() => setConflicts(true)}>Review and put right</button> <Link to="/stock-count">Count stock</Link></span>
         </div>
       )}
       {conflicts && <StockConflicts list={short} onClose={() => setConflicts(false)} />}

@@ -56,9 +56,9 @@ export default function DraftsList({ kind }: any) {
                   {d.scan.total > 0 && d.scan.totalMatches === false ? <span className="text-warn"> · lines don&apos;t add up to the invoice total</span> : null}</span>
               </div>); })()}
             <div className="row-acts justify-start mt-3">
-              <button className="btn sm primary act-edit" onClick={() => carryOn(d)}><Play size={14} />{isMine(d, user) ? 'Continue' : 'Take over'}</button>
-              <button className="btn sm ghost" onClick={() => setView(d)}><Eye size={14} />View</button>
-              <button className="btn sm ghost act-danger" onClick={() => discard(d)}><Trash2 size={14} />Discard</button>
+              <button data-act="go" className="btn sm primary act-edit" onClick={() => carryOn(d)}><Play size={14} />{isMine(d, user) ? 'Continue' : 'Take over'}</button>
+              <button data-act="view" className="btn sm ghost" onClick={() => setView(d)}><Eye size={14} />View</button>
+              <button data-act="stop" className="btn sm ghost act-danger" onClick={() => discard(d)}><Trash2 size={14} />Discard</button>
             </div>
           </div>
         ))}
@@ -68,7 +68,7 @@ export default function DraftsList({ kind }: any) {
           <p className="muted">{view.userName} · {ageText(view)} · {fmt(view.total)}</p>
           <table><thead><tr><th>Medicine</th><th className="num">Qty</th>{view.scan && <th>To check</th>}</tr></thead>
             <tbody>{lines(view).map((l: any, i: any) => <tr key={i}><td>{lineName(l) === '—' && l.read ? l.read.name : lineName(l)}</td><td className="num">{l.qty}</td>{view.scan && <td className="small text-warn">{!l.productId && l.read ? 'choose the medicine' : checkText(l.read)}</td>}</tr>)}</tbody></table>
-          <div className="form-actions"><button className="btn primary" onClick={() => { carryOn(view); setView(null); }}><Play size={16} />{isMine(view, user) ? 'Continue' : 'Take over'}</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary" onClick={() => { carryOn(view); setView(null); }}><Play size={16} />{isMine(view, user) ? 'Continue' : 'Take over'}</button></div>
         </Modal>
       )}
     </div>

@@ -200,6 +200,7 @@ const NAV = [
 MENU_PAGES.push(...NAV.map((g: any) => ({ group: g.group || 'Home', items: g.items.map(([to, label, , , , , perm, feat]: any) => [to, label, perm, feat]) })));
 
 import { HUBS, VIEW_OF } from './hubs.ts';
+import { pageColour } from './pagecolour.ts';
 import { useTheme, useSurface, ThemePicker } from './components/ThemePicker.tsx';
 export { HUBS };
 const hubOf = (to: any) => HUBS.find(([, , list]) => list.includes(to));
@@ -240,7 +241,7 @@ function NotForYou({ path }: any) {
     <div className="page"><div className="card stack" role="status" data-testid="no-access">
       <h1>{page[1]}</h1>
       <p>Your role can’t open this page, or it is switched off for this pharmacy. If you need it, ask your administrator (Users &amp; Roles).</p>
-      <div className="row gap"><NavLink className="btn primary" to="/">Go to the dashboard</NavLink></div>
+      <div className="row gap"><NavLink data-act="page" className="btn primary" to="/">Go to the dashboard</NavLink></div>
     </div></div>
   );
 }
@@ -286,9 +287,9 @@ function PlanNotice() {
     <div className={'plan-notice ' + state} role="status">
       <CalendarClock size={18} aria-hidden="true" />
       <span className="grow">{planLine(plan, day)}</span>
-      <NavLink className="btn sm" to="/settings" state={{ tab: 'online' }}>Renew</NavLink>
-      <NavLink className="btn sm ghost" to="/help">Contact support</NavLink>
-      <button type="button" className="btn sm ghost" onClick={later}>Later</button>
+      <NavLink data-act="go" className="btn sm" to="/settings" state={{ tab: 'online' }}>Renew</NavLink>
+      <NavLink data-act="plain" className="btn sm ghost" to="/help">Contact support</NavLink>
+      <button data-act="plain" type="button" className="btn sm ghost" onClick={later}>Later</button>
     </div>
   );
 }
@@ -427,7 +428,7 @@ function KeysHelp({ onClose, pages }: any) {
           <p className="muted small">The till has its own keys: press ? there.</p>
         </section>
       </div>
-      <div className="form-actions"><button className="btn" onClick={() => { onClose(); navigate('/device', { state: { tab: 'keyboard' } }); }}>Change the keys</button><button className="btn primary" onClick={onClose}>Close</button></div>
+      <div className="form-actions"><button data-act="change" className="btn" onClick={() => { onClose(); navigate('/device', { state: { tab: 'keyboard' } }); }}>Change the keys</button><button data-act="plain" className="btn primary" onClick={onClose}>Close</button></div>
     </Modal>
   );
 }
@@ -815,7 +816,7 @@ function Shell() {
             return pinned.length > 0 && (
               <div className={'nav-group nav-quick' + (shut ? ' collapsed' : ' open')}>
                 <div className="nav-title-row"><button className="nav-title" aria-expanded={!shut} onClick={() => toggleGroup('Pinned')}><ChevronDown size={13} className="nav-chev" />Pinned</button></div>
-                {pinned.map((pg: any, n: any) => <NavLink key={'pin' + pg.to} to={pg.to} end style={{ '--i': n }} hidden={shut && pg.to !== location.pathname} title={rail ? pg.label : undefined} className="nav-pin"><pg.Icon size={17} /><span className="grow">{pg.label}</span></NavLink>)}
+                {pinned.map((pg: any, n: any) => <NavLink key={'pin' + pg.to} to={pg.to} end data-sec={pageColour(pg.to)} style={{ '--i': n }} hidden={shut && pg.to !== location.pathname} title={rail ? pg.label : undefined} className="nav-pin"><pg.Icon size={17} /><span className="grow">{pg.label}</span></NavLink>)}
               </div>
             );
           })()}
@@ -830,7 +831,7 @@ function Shell() {
                 {add && <button type="button" className="nav-add" title={add[0]} aria-label={add[0]} onClick={() => navigate(add[1], add[3] ? { state: add[3] } : undefined)}><Plus size={14} /></button>}
               </div>}
               {g.items.map(([to, label, Icon, , badge, , , , hub]: any, n: any) => { const key = keyOf('go:' + to) && showKey(keyOf('go:' + to)); const on = hub ? hub.includes(here) : to === here; return (
-                <NavLink key={to} to={to} end style={{ '--i': n }} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '')} hidden={!rail && !simpleMenu && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(badge && newCount(counts[badge], navSeen[badge]) > 0)}>
+                <NavLink key={to} to={to} end data-sec={pageColour(to)} style={{ '--i': n }} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined} title={label + (key ? ` (${key})` : '')} hidden={!rail && !simpleMenu && collapsed[g.group] && !g.items.some(([t, , , , , , , , h]: any) => t === here || h?.includes(here)) && !(badge && newCount(counts[badge], navSeen[badge]) > 0)}>
                   <Icon size={17} /><span className="grow" data-short={shortLabel(label)}>{label}</span>
                   {badge && newCount(counts[badge], navSeen[badge]) > 0 && <span className="count">{counts[badge]}</span>}
                   {key && <kbd>{key}</kbd>}
@@ -892,14 +893,14 @@ function Shell() {
         {pageMenu.node}
         {(() => {
           const content = (
-            <main className="content" ref={contentRef} data-page={here} onContextMenu={openPageMenu}>
+            <main className="content" ref={contentRef} data-page={here} data-sec={pageColour(here)} onContextMenu={openPageMenu}>
               <HubTabs groups={groups} here={here} />
               {!here.startsWith('/pos') && <PlanNotice />}
               {/* 2026-12 audit: an administrator can change everything, so two-step sign-in is suggested (once every 30 days) */}
               {here === '/' && user?.role === 'admin' && syncCfg?.key?.startsWith('u.') && me && !me.twoFactor && !tfLater && !navigator.webdriver && (
                 <div className="notice info-notice row gap wrap" role="status"><span className="grow">Protect the pharmacy’s records: turn on two-step sign-in for your administrator account.</span>
-                  <button type="button" className="btn sm primary" onClick={() => setTwoStepOpen(true)}>Turn it on</button>
-                  <button type="button" className="btn sm ghost" onClick={() => { setTfLater(true); try { localStorage.setItem('rxpos-2fa-later', String(Date.now())); } catch { /* storage blocked */ } }}>Later</button></div>
+                  <button data-act="page" type="button" className="btn sm primary" onClick={() => setTwoStepOpen(true)}>Turn it on</button>
+                  <button data-act="plain" type="button" className="btn sm ghost" onClick={() => { setTfLater(true); try { localStorage.setItem('rxpos-2fa-later', String(Date.now())); } catch { /* storage blocked */ } }}>Later</button></div>
               )}
               <LayoutSync />
               <ErrorBoundary page={here}><Suspense fallback={<PageSkeleton />}>

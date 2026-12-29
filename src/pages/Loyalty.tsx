@@ -79,7 +79,7 @@ export default function Loyalty() {
             <label className="field"><span>Fewest points a client can spend</span><input type="number" min="1" step="1" value={rules.minRedeem} onChange={(e) => setRules({ ...rules, minRedeem: e.target.value })} /></label>
           </div>
           <p className="muted small">With these rates a client paying {fmt(100000)} earns {Math.floor(100000 / (Number(rules.spend) || LOYALTY_DEFAULTS.spend))} points, worth {fmt(Math.floor(100000 / (Number(rules.spend) || LOYALTY_DEFAULTS.spend)) * (Number(rules.worth) || 0))} off a later sale. Walk-in sales earn nothing. A refund takes back the points the sale earned and gives back any it spent.</p>
-          <div className="form-actions"><button className="btn primary">Save</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary">Save</button></div>
         </form>
       )}
 
@@ -106,7 +106,7 @@ export default function Loyalty() {
             <label className="field full"><span>Note (why it was given)</span><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="e.g. December promotion" /></label>
           </div>
           <p className="muted small">Each voucher gets its own code and is used once, on one sale. If the sale is smaller than the voucher, the rest is not kept.</p>
-          <div className="form-actions"><button className="btn primary"><Plus size={16} />Issue</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary"><Plus size={16} />Issue</button></div>
         </form>
       )}
 

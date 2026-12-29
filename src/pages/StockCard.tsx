@@ -88,7 +88,7 @@ export function StockCard() {
         <div><h1>Stock Card</h1><div className="sub">{branch?.name} · {stocked.length.toLocaleString()} medicines in stock</div></div>
         <div className="row gap">
           <div className="card-find"><MedicinePicker products={choices} value={id} onPick={(x: any) => setId(x)} placeholder="Find medicine…" /></div>
-          {p && p.stock > 0 && can('stock.adjust') && <button className="btn primary" onClick={() => { const first = batches.find((x: any) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: 'count', note: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
+          {p && p.stock > 0 && can('stock.adjust') && <button data-act="change" className="btn primary" onClick={() => { const first = batches.find((x: any) => x.qty > 0) || batches[0]; setAdjust({ mode: 'count', batchId: first?.id || 'new', counted: first?.qty || 0, qty: 1, reason: 'count', note: '', newBatch: '', newExpiry: '' }); }}><SlidersHorizontal size={16} />Count / adjust</button>}
         </div>
       </div>
       {burst >= BURST_ADJUSTMENTS && (
@@ -148,7 +148,7 @@ export function StockCard() {
             <ReasonFields reason={adjust.reason} note={adjust.note} onChange={(patch: any) => setAdjust({ ...adjust, ...patch })} />
             {adjLoss > 0 && <small className="muted">Takes {fmt(adjLoss)} of stock off, at cost.</small>}
             {ap.needed && ap.fields(`A manager must approve taking off more than ${fmt(approval.limit)}`)}
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setAdjust(null)}>Cancel</button><button className="btn primary" disabled={ap.blocked}>Save</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setAdjust(null)}>Cancel</button><button data-act="go" className="btn primary" disabled={ap.blocked}>Save</button></div>
           </form>
         </Modal>
       )}

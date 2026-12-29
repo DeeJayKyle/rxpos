@@ -80,7 +80,7 @@ export function DeviceErrors({ t, api }: any) {
     {list.length > 0 && <AiSystemDoctor remote={() => api('/tenants/' + t.id + '/errors', { diagnose: true })} />}
     <div className="card table-wrap">
       <div className="row between gap"><p className="muted small">Errors on this pharmacy's devices, reported privately to the RxPOS cloud (no sales or patient data). The same error is one row.</p>
-        {list.length > 0 && <button className="btn sm ghost" onClick={() => clear()}>Clear all</button>}</div>
+        {list.length > 0 && <button data-act="plain" className="btn sm ghost" onClick={() => clear()}>Clear all</button>}</div>
       <table>
         <thead><tr><th>Error</th><th>Page</th><th>Device</th><th className="num">Times</th><th>Last seen</th><th /></tr></thead>
         <tbody>
@@ -90,7 +90,7 @@ export function DeviceErrors({ t, api }: any) {
                 {open === e.k && <pre className="error-stack">{e.stack || 'No stack'}</pre>}</td>
               <td>{e.page}</td><td>{e.platform}</td><td className="num">{e.count}</td>
               <td>{showDateTime(e.last_at)}<br /><small className="muted">first {showDate(e.first_at)}</small></td>
-              <td className="actions"><button className="btn sm ghost" onClick={() => setOpen(open === e.k ? null : e.k)}>{open === e.k ? 'Hide' : 'Details'}</button><button className="btn sm ghost" onClick={() => clear(e.k)}>Fixed</button></td>
+              <td className="actions"><button data-act="view" className="btn sm ghost" onClick={() => setOpen(open === e.k ? null : e.k)}>{open === e.k ? 'Hide' : 'Details'}</button><button data-act="plain" className="btn sm ghost" onClick={() => clear(e.k)}>Fixed</button></td>
             </tr>
           ))}
           {!list.length && <tr><td colSpan={6} className="empty">No errors reported. 🎉</td></tr>}

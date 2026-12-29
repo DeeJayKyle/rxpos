@@ -45,14 +45,14 @@ export class ErrorBoundary extends React.Component<any, any> {
           <h1>Something went wrong on this page</h1>
           <p>Nothing you saved is lost: your sales and stock are kept on this device. {this.props.page ? 'The other pages still work: open one from the menu, or try this one again.' : 'Try the page again, or go back to the dashboard.'}</p>
           <div className="row gap wrap">
-            <button className="btn primary" onClick={again}>Try again</button>
-            {this.props.page !== '/' && <button className="btn ghost" onClick={() => { location.hash = '#/'; if (!this.props.page) again(); }}>Go to the dashboard</button>}
-            <button className="btn ghost" disabled={this.state.sent} onClick={() => { reportError(this.state.error, { kind: 'crash', page: location.hash, sentByUser: true }); flush().catch(() => {}); this.setState({ sent: true }); }}>{this.state.sent ? 'Report sent' : 'Send report'}</button>
+            <button data-act="change" className="btn primary" onClick={again}>Try again</button>
+            {this.props.page !== '/' && <button data-act="plain" className="btn ghost" onClick={() => { location.hash = '#/'; if (!this.props.page) again(); }}>Go to the dashboard</button>}
+            <button data-act="send" className="btn ghost" disabled={this.state.sent} onClick={() => { reportError(this.state.error, { kind: 'crash', page: location.hash, sentByUser: true }); flush().catch(() => {}); this.setState({ sent: true }); }}>{this.state.sent ? 'Report sent' : 'Send report'}</button>
           </div>
           <details className="crash-more"><summary>Details for support</summary>
             <pre>{String(this.state.error?.message || this.state.error)}</pre>
-            {this.state.admin && <button className="btn ghost sm" onClick={() => this.exportData()}>Download my data</button>}
-            <button className="btn ghost sm" onClick={() => location.reload()}>Reload RxPOS</button>
+            {this.state.admin && <button data-act="file" className="btn ghost sm" onClick={() => this.exportData()}>Download my data</button>}
+            <button data-act="plain" className="btn ghost sm" onClick={() => location.reload()}>Reload RxPOS</button>
           </details>
         </div>
       </div>

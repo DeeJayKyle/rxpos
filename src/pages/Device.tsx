@@ -48,10 +48,10 @@ function AccountCard() {
         <div className="grow"><strong className="account-name">{user.name}</strong><span className="muted small">{[me?.email || user.email, user.role].filter(Boolean).join(' · ')}</span></div>
       </div>
       <div className="account-actions">
-        <button type="button" className="btn ghost" onClick={() => account('password')}><KeyRound size={16} />Change password</button>
-        {(isElectron || isAndroid) && <button type="button" className="btn ghost" onClick={() => account('pin')}><LockKeyhole size={16} />{pin ? 'Quick PIN is set' : 'Set a quick PIN'}</button>}
-        {syncCfg?.key?.startsWith('u.') && <button type="button" className="btn ghost" onClick={() => account('others')}><LogOut size={16} />Sign out everywhere else</button>}
-        {syncCfg?.key?.startsWith('u.') && <button type="button" className="btn ghost" onClick={() => account('twostep')}><ShieldCheck size={16} />{me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'}</button>}
+        <button data-act="change" type="button" className="btn ghost" onClick={() => account('password')}><KeyRound size={16} />Change password</button>
+        {(isElectron || isAndroid) && <button data-act="change" type="button" className="btn ghost" onClick={() => account('pin')}><LockKeyhole size={16} />{pin ? 'Quick PIN is set' : 'Set a quick PIN'}</button>}
+        {syncCfg?.key?.startsWith('u.') && <button data-act="stop" type="button" className="btn ghost" onClick={() => account('others')}><LogOut size={16} />Sign out everywhere else</button>}
+        {syncCfg?.key?.startsWith('u.') && <button data-act="plain" type="button" className="btn ghost" onClick={() => account('twostep')}><ShieldCheck size={16} />{me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'}</button>}
       </div>
       <button type="button" className="account-logout" onClick={() => account('logout')}><LogOut size={17} />Log out</button>
     </section>
@@ -143,11 +143,11 @@ export function Updates() {
           <div className={'small ' + (u.status === 'error' || u.status === 'shell' ? 'text-warn' : 'muted')}>{line}</div>
         </div>
       </div>
-      <button className="btn primary big" disabled={working} onClick={go}>
+      <button data-act="go" className="btn primary big" disabled={working} onClick={go}>
         {working ? <><span className="spinner sm" />{u.status === 'downloading' ? 'Downloading…' : 'Checking…'}</> : u.status === 'ready' ? <><RefreshCw size={17} />Restart into the new version</> : <><Download size={17} />Update to the latest version</>}
       </button>
       <p className="muted small">Your open sale, Add Stock drafts and held sales stay put through the update.</p>
-      {shell?.repairUpdates && <button type="button" className={'btn ' + (stale ? 'primary' : 'ghost') + ' update-repair'} onClick={repair}><Wrench size={16} />Repair updates</button>}
+      {shell?.repairUpdates && <button data-act="page" type="button" className={'btn ' + (stale ? 'primary' : 'ghost') + ' update-repair'} onClick={repair}><Wrench size={16} />Repair updates</button>}
     </section>
   );
 }
@@ -202,7 +202,7 @@ function Notices({ d }: any) {
       <p className="muted small">New messages, calls and stock alerts pop up {isAndroid ? 'in the phone’s notification shade and as a dot on the app icon' : isElectron ? 'in the corner of the screen and as a number on the taskbar icon' : 'as system notifications, with a number on the app icon if RxPOS is installed'}.</p>
       {perm === 'granted'
         ? <div className="status-line ok"><CheckCircle2 size={16} />Notifications are allowed</div>
-        : <button className="btn ghost" onClick={async () => setPerm(await askNotifyPermission())}><BellRing size={16} />{perm === 'denied' ? 'Notifications are blocked: allow them in the system settings' : 'Allow notifications'}</button>}
+        : <button data-act="plain" className="btn ghost" onClick={async () => setPerm(await askNotifyPermission())}><BellRing size={16} />{perm === 'denied' ? 'Notifications are blocked: allow them in the system settings' : 'Allow notifications'}</button>}
       <label className="field check mt-3"><input type="checkbox" checked={d.badges} onChange={(e) => setDevice({ badges: e.target.checked })} /><span>Show the unread count on the app icon</span></label>
       {hasTray && <label className="field check"><input type="checkbox" checked={d.tray} onChange={(e) => setDevice({ tray: e.target.checked })} /><span><PanelBottom size={14} /> Offer to keep running in the system tray when the window is closed, so messages and calls still come through</span></label>}
     </section>
@@ -276,7 +276,7 @@ function SyncStorage() {
           <strong>{rejected.length} change{rejected.length === 1 ? ' was' : 's were'} not applied by the cloud</strong>
           <p className="small">They are kept here so nothing disappears silently. Usually the person who made them didn't have permission (ask an administrator to make the change), the record was too large, or the cloud already had a newer copy (then the cloud's copy is now on this device, and the owner can see the version that was not applied under sale checks).</p>
           <ul className="small">{rejected.slice(-8).map((r: any, i: any) => <li key={i}>{r.t} · {r.id} · {showDateTime(r.at || Date.now())} — {r.reason}</li>)}</ul>
-          <button className="btn sm ghost" onClick={() => run(async () => { if (await ask({ title: 'Clear the refused changes?', message: 'Only clear them once someone has made them again with the right permission. They are not sent anywhere.', confirmText: 'Clear' })) { await storage().clearRejected(); setRejected([]); } })}>Reviewed: clear the list</button>
+          <button data-act="view" className="btn sm ghost" onClick={() => run(async () => { if (await ask({ title: 'Clear the refused changes?', message: 'Only clear them once someone has made them again with the right permission. They are not sent anywhere.', confirmText: 'Clear' })) { await storage().clearRejected(); setRejected([]); } })}>Reviewed: clear the list</button>
         </div>
       )}
       {app && (
@@ -291,7 +291,7 @@ function SyncStorage() {
       )}
       {app && syncCfg?.url && (
         <div className="row gap mt-3">
-          <button className="btn ghost" disabled={busy || syncStatus?.state === 'syncing'} onClick={() => run(async () => {
+          <button data-act="file" className="btn ghost" disabled={busy || syncStatus?.state === 'syncing'} onClick={() => run(async () => {
             if (!(await ask({ title: 'Download everything again?', message: 'This device downloads the whole pharmacy from the cloud again and adds anything it is missing. Nothing is deleted and unsent sales are sent first. It can take a few minutes and uses about as much data as the first download, so use Wi-Fi on a phone.', confirmText: 'Download everything' }))) return;
             const r = await pullAll();
             if (r?.state === 'ok') toast(`Done: ${(r.pulled || 0).toLocaleString()} records checked against the cloud`, 'success');
@@ -315,7 +315,7 @@ function SyncStorage() {
       )}
       {legacy && (
         <div className="row gap">
-          <button className="btn ghost" disabled={busy} onClick={() => run(async () => {
+          <button data-act="change" className="btn ghost" disabled={busy} onClick={() => run(async () => {
             if (await ask({ title: 'Restore the copy from before the 1.6 upgrade?', message: 'Use this only if something is missing after the upgrade. The device goes back to that copy and then downloads everything again from the cloud.', confirmText: 'Restore', danger: true })) { await restoreLegacyCopy(); reloadForMode(); }
           })}><Undo2 size={16} />Restore the copy from before the upgrade</button>
         </div>
@@ -364,16 +364,16 @@ function KeyboardCard({ d }: any) {
                 <td>{label}</td>
                 <td><kbd>{rec === id ? 'Press a key…' : showKey(keyOf(id))}</kbd>{!isDefault(id) && <small className="muted"> changed</small>}</td>
                 <td className="actions">
-                  <button className="btn sm" aria-label={`Change the key for ${label}`} onClick={() => setRec(rec === id ? null : id)}>{rec === id ? 'Cancel' : 'Change'}</button>
-                  {!isDefault(id) && <button className="btn sm ghost" onClick={() => { setKey(id, ACTIONS.find(([x]) => x === id)[3]); }}>Default</button>}
-                  {keyOf(id) && <button className="btn sm ghost" title="No key for this" onClick={() => setKey(id, '')}>Off</button>}
+                  <button data-act="change" className="btn sm" aria-label={`Change the key for ${label}`} onClick={() => setRec(rec === id ? null : id)}>{rec === id ? 'Cancel' : 'Change'}</button>
+                  {!isDefault(id) && <button data-act="plain" className="btn sm ghost" onClick={() => { setKey(id, ACTIONS.find(([x]) => x === id)[3]); }}>Default</button>}
+                  {keyOf(id) && <button data-act="plain" className="btn sm ghost" title="No key for this" onClick={() => setKey(id, '')}>Off</button>}
                 </td>
               </tr>
             ))}
           </tbody></table>
         </div>
       ))}
-      {Object.keys(d.keymap || {}).length > 0 && <button className="btn" onClick={async () => { if (await ask({ title: 'Put every key back as it was?', message: 'All the shortcuts on this device go back to the standard keys.', confirmText: 'Reset' })) resetKeys(); }}>Reset all keys</button>}
+      {Object.keys(d.keymap || {}).length > 0 && <button data-act="stop" className="btn" onClick={async () => { if (await ask({ title: 'Put every key back as it was?', message: 'All the shortcuts on this device go back to the standard keys.', confirmText: 'Reset' })) resetKeys(); }}>Reset all keys</button>}
     </section>
   );
 }

@@ -87,9 +87,9 @@ export default function NameCheck({ onClose }: any) {
     <Modal wide title="Tidy medicine names" onClose={busy ? () => {} : onClose}>
       <p className="muted small">Suggestions for one consistent style (“Paracetamol 500mg Tablets”). Nothing changes until you tick the ones you agree with and approve. You can correct a suggestion before approving. Strengths and pack numbers are never changed.</p>
       <div className="row gap wrap">
-        {features.ai !== false && <button type="button" className="btn ghost" disabled={!!busy} onClick={askAi}>{busy ? <><Loader2 size={16} className="spin" />{busy}</> : <><SpellCheck size={16} />Suggest names ({aiFrom ? 'next 60 names' : 'first 60 names'})</>}</button>}
-        {rows.length > 0 && <button type="button" className="btn ghost" onClick={() => setRows((r) => r.map((x) => ({ ...x, on: true })))}>Tick all</button>}
-        {rows.some((x) => x.on) && <button type="button" className="btn ghost" onClick={() => setRows((r) => r.map((x) => ({ ...x, on: false })))}>Untick all</button>}
+        {features.ai !== false && <button data-act="plain" type="button" className="btn ghost" disabled={!!busy} onClick={askAi}>{busy ? <><Loader2 size={16} className="spin" />{busy}</> : <><SpellCheck size={16} />Suggest names ({aiFrom ? 'next 60 names' : 'first 60 names'})</>}</button>}
+        {rows.length > 0 && <button data-act="plain" type="button" className="btn ghost" onClick={() => setRows((r) => r.map((x) => ({ ...x, on: true })))}>Tick all</button>}
+        {rows.some((x) => x.on) && <button data-act="plain" type="button" className="btn ghost" onClick={() => setRows((r) => r.map((x) => ({ ...x, on: false })))}>Untick all</button>}
       </div>
       <div className="table-wrap scroll-55 mt-3">
         <table className="name-check">
@@ -121,12 +121,12 @@ export default function NameCheck({ onClose }: any) {
               </div>
             </div>
           ))}
-          {canMerge && <div className="row end"><button type="button" className="btn primary" disabled={!groups.some((g) => g.on)} onClick={merge}>Approve and merge {groups.filter((g) => g.on).length || ''}</button></div>}
+          {canMerge && <div className="row end"><button data-act="go" type="button" className="btn primary" disabled={!groups.some((g) => g.on)} onClick={merge}>Approve and merge {groups.filter((g) => g.on).length || ''}</button></div>}
         </div>
       )}
       <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={onClose} disabled={!!busy}>Close</button>
-        <button type="button" className="btn primary" disabled={!ticked.length || !!busy} onClick={apply}>Approve and rename {ticked.length || ''}</button>
+        <button data-act="plain" type="button" className="btn ghost" onClick={onClose} disabled={!!busy}>Close</button>
+        <button data-act="go" type="button" className="btn primary" disabled={!ticked.length || !!busy} onClick={apply}>Approve and rename {ticked.length || ''}</button>
       </div>
     </Modal>
   );

@@ -43,7 +43,7 @@ export default function Insurers() {
     <div className="page">
       <div className="page-head">
         <div><h1>Insurers</h1><div className="sub">The patient pays the co-pay; the insurer owes the rest</div></div>
-        {editable && <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', phone: '', email: '', schemes: [blankScheme()] })}><Plus size={16} />Add insurer</button>}
+        {editable && <button data-act="go" className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', phone: '', email: '', schemes: [blankScheme()] })}><Plus size={16} />Add insurer</button>}
       </div>
       <div className="card table-wrap">
         <DataTable id="insurers" wrapClass="dt-inner" rows={rows} csv="insurers" empty="No insurers yet. Add one to bill insured clients at the till." rowProps={(r: any) => ({ className: r.archived ? 'muted' : undefined })} columns={[
@@ -51,9 +51,9 @@ export default function Insurers() {
           { id: 'schemes', label: 'Schemes', sortBy: (r: any) => (r.schemes || []).length, csv: (r: any) => (r.schemes || []).map((x: any) => x.name).join(', '), render: (r: any) => (r.schemes || []).map((x: any) => <div key={x.id}>{x.name}: <span className="muted">{describe(x, fmt)}{x.limit > 0 ? ` · cover up to ${fmt(x.limit)}` : ''}</span></div>) },
           { id: 'owed', label: 'Owes', num: true, sortBy: (r: any) => r.owed, render: (r: any) => <strong className={r.owed > 0.5 ? 'text-warn' : ''}>{fmt(r.owed)}</strong> },
           { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <>
-            <button className="btn sm" onClick={() => setShow(show === r.id ? '' : r.id)}>{show === r.id ? 'All sales' : 'Sales'}</button>
-            {editable && <button className="btn sm" onClick={() => setEdit({ ...r, schemes: (r.schemes || []).map((x: any) => ({ ...x })) })}>Edit</button>}
-            {r.owed > 0.5 && (can('finance') || can('customers')) && <button className="btn sm primary" onClick={() => setPay(r)}>Receive payment</button>}
+            <button data-act="plain" className="btn sm" onClick={() => setShow(show === r.id ? '' : r.id)}>{show === r.id ? 'All sales' : 'Sales'}</button>
+            {editable && <button data-act="change" className="btn sm" onClick={() => setEdit({ ...r, schemes: (r.schemes || []).map((x: any) => ({ ...x })) })}>Edit</button>}
+            {r.owed > 0.5 && (can('finance') || can('customers')) && <button data-act="money" className="btn sm primary" onClick={() => setPay(r)}>Receive payment</button>}
           </> },
         ]} />
       </div>
@@ -94,10 +94,10 @@ export default function Insurers() {
               ))}
             </tbody>
           </table></div>
-          <button className="btn sm" onClick={() => setEdit({ ...edit, schemes: [...edit.schemes, blankScheme()] })}><Plus size={14} />Add scheme</button>
+          <button data-act="go" className="btn sm" onClick={() => setEdit({ ...edit, schemes: [...edit.schemes, blankScheme()] })}><Plus size={14} />Add scheme</button>
           <div className="form-actions">
-            <button className="btn" onClick={() => setEdit(null)}>Cancel</button>
-            <button className="btn primary" onClick={save}>Save</button>
+            <button data-act="plain" className="btn" onClick={() => setEdit(null)}>Cancel</button>
+            <button data-act="go" className="btn primary" onClick={save}>Save</button>
           </div>
         </Modal>
       )}

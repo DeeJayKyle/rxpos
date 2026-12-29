@@ -120,6 +120,15 @@ await go('#/reports');
 const axis = await p.evaluate(() => [...document.querySelectorAll('.chart-x span')].map((x) => x.innerText));
 check('Reports\' chart: days written as "Tue 1 Dec", not 2026-12-01', axis.length >= 2 && axis.every((x) => !/^\d{4}-\d{2}-\d{2}$/.test(x)) && axis.some((x) => /[A-Za-z]{3}/.test(x)), JSON.stringify(axis));
 check('the best day stands out', await p.evaluate(() => document.querySelectorAll('.chart .bar-group.best').length >= 1));
+// 1.53 colours that mean something: pages by section, buttons by what they do, and the choice that turns it off
+const rgb = (sel) => p.evaluate((q) => { const e = document.querySelector(q); return e && getComputedStyle(e).backgroundColor; }, sel);
+check('Reports: the open menu entry and the figures are in solid colours', (await rgb('.sidebar nav a.active[data-sec=report]')) === 'rgb(67, 56, 202)' && (await rgb('.content .stats .stat.teal')) === 'rgb(30, 126, 52)', await rgb('.content .stats .stat.teal'));
+await go('#/customers');
+check('the button that adds is green, on a violet page', (await rgb('.content .btn.primary[data-act=go]')) === 'rgb(30, 126, 52)' && await p.evaluate(() => document.querySelector('.content').dataset.sec === 'people'), await rgb('.content .btn.primary[data-act=go]'));
+await go('#/appearance');
+await p.evaluate(() => [...document.querySelectorAll('.look-card button, .look-card label')].find((x) => /Theme colours only/.test(x.textContent))?.click()); await new Promise((r) => setTimeout(r, 400));
+await go('#/customers');
+check('Appearance → Theme colours only turns it off', (await rgb('.content .btn.primary[data-act=go]')) !== 'rgb(30, 126, 52)' && await p.evaluate(() => document.documentElement.dataset.colour === 'theme'));
 check('no page errors', !errors.length, errors.join(' | '));
 await b.close();
 await owner('/tenants/' + tid + '/delete', { confirm: slug });
