@@ -96,7 +96,7 @@ export function DailyTrend({ byDay, fmt, onDay, extra, days }: any) {
 /**
  * Month by month: several series as lines over the last 6 or 12 months. series: [{ name, cls, values: {YYYY-MM: n} }]
  */
-export function MonthLines({ series, fmt, extra, months: fixed }: any) {
+export function MonthLines({ series, fmt, extra, months: fixed, title = 'Money in & out, month by month' }: any) {
   const [own, setMonths] = useState(6);
   const months = fixed || own;
   const [hover, setHover] = useState<any>(null);
@@ -110,7 +110,7 @@ export function MonthLines({ series, fmt, extra, months: fixed }: any) {
   return (
     <div className="trend">
       <div className="card-head">
-        <h3>Money in &amp; out, month by month</h3>
+        <h3>{title}</h3>
         <div className="chart-tools">
           {extra}
           {!fixed && <div className="seg" role="radiogroup" aria-label="Chart period">

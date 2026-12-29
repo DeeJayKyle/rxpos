@@ -143,10 +143,10 @@ export default function AiOmnibar({ open, onClose, pages, commands = [] }: any) 
                 <div className="ai-reorder">
                   <span className="micro">Reorder draft</span>
                   <ul>{ai.reorder.map((r: any) => <li key={r.name}><span>{r.name}</span><span className="num">{r.qty}</span></li>)}</ul>
-                  <button className="btn sm primary" onClick={() => { navigate('/reorder', { state: { draft: ai.reorder } }); onClose(); }}>Open Reorder</button>
+                  <button data-act="view" className="btn sm primary" onClick={() => { navigate('/reorder', { state: { draft: ai.reorder } }); onClose(); }}>Open Reorder</button>
                 </div>
               )}
-              {ai.repairs?.length > 0 && <button className="btn sm ghost" onClick={() => { navigate('/device', { state: { doctor: true } }); onClose(); }}>Open the device check-up ({ai.repairs.length} fix{ai.repairs.length === 1 ? '' : 'es'})</button>}
+              {ai.repairs?.length > 0 && <button data-act="view" className="btn sm ghost" onClick={() => { navigate('/device', { state: { doctor: true } }); onClose(); }}>Open the device check-up ({ai.repairs.length} fix{ai.repairs.length === 1 ? '' : 'es'})</button>}
             </>}
           </div>
         )}

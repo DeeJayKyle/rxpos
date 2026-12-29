@@ -86,9 +86,9 @@ export function SetupChecklist({ db, products, can }: any) {
       <div className="card-head">
         <h3><ListChecks size={17} />Set up your pharmacy <small className="muted">{steps.length - left} of {steps.length} done</small></h3>
         {!open && <div className="setup-meter inline" aria-hidden="true"><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>}
-        {!open && next && <Link className="btn sm" to={next.to} state={next.state}>Continue: {next.label} <ArrowRight size={13} aria-hidden="true" /></Link>}
-        <button type="button" className="btn sm ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? 'Fewer' : 'All steps'}</button>
-        <button type="button" className="btn sm ghost" onClick={() => { setDevice({ setupHidden: true }); }}><X size={15} />Hide</button>
+        {!open && next && <Link data-act="go" className="btn sm" to={next.to} state={next.state}>Continue: {next.label} <ArrowRight size={13} aria-hidden="true" /></Link>}
+        <button data-act="plain" type="button" className="btn sm ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? 'Fewer' : 'All steps'}</button>
+        <button data-act="plain" type="button" className="btn sm ghost" onClick={() => { setDevice({ setupHidden: true }); }}><X size={15} />Hide</button>
       </div>
       {open && <div className="setup-meter" aria-hidden="true"><i style={{ width: `${((steps.length - left) / steps.length) * 100}%` }} /></div>}
       <ul className="setup-steps" hidden={!open}>

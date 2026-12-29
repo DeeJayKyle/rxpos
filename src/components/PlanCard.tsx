@@ -49,7 +49,7 @@ export default function PlanCard() {
       {plan && <p><strong>{plan.name || 'RxPOS'}</strong>{price ? ` · ${price}` : ''}{plan.paidUntil ? <> · paid until <strong>{showDate(plan.paidUntil)}</strong></> : ''}<br /><small className="muted">{planLine(plan, localDate())}</small></p>}
       {waiting && (
         <div className={'notice ' + (waiting.status === 'PAID' ? 'ok' : waiting.status === 'PENDING' ? 'info-notice' : 'warn')} role="status">
-          {waiting.status === 'PENDING' && <><Loader2 size={16} className="spin" /> <span>{NET[waiting.provider]} is asking {waiting.phone} to pay {waiting.currency} {Number(waiting.amount).toLocaleString('en-US')}. Enter the PIN on that phone. <button type="button" className="btn sm" onClick={() => look(waiting.id).catch((e) => setError(e.message))}><RefreshCw size={14} />Check now</button></span></>}
+          {waiting.status === 'PENDING' && <><Loader2 size={16} className="spin" /> <span>{NET[waiting.provider]} is asking {waiting.phone} to pay {waiting.currency} {Number(waiting.amount).toLocaleString('en-US')}. Enter the PIN on that phone. <button data-act="change" type="button" className="btn sm" onClick={() => look(waiting.id).catch((e) => setError(e.message))}><RefreshCw size={14} />Check now</button></span></>}
           {waiting.status === 'PAID' && <span>Paid, thank you. Your plan now runs until <strong>{showDate(waiting.paidUntil)}</strong>.</span>}
           {['FAILED', 'EXPIRED'].includes(waiting.status) && <span>The payment did not go through{waiting.reason ? `: ${waiting.reason}` : ''}. Nothing was charged for it; you can try again.</span>}
         </div>
@@ -59,7 +59,7 @@ export default function PlanCard() {
         <form className="row gap wrap" onSubmit={renew}>
           <label className="field"><span>Number that pays</span><input inputMode="tel" required placeholder="0772 123456" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
           <label className="field"><span>Network</span><select value={net} onChange={(e) => setNetwork(e.target.value)}>{on.map((k) => <option key={k} value={k}>{NET[k]}</option>)}</select></label>
-          <button className="btn primary" disabled={busy}><Smartphone size={16} />{busy ? 'Sending…' : `Renew plan with ${NET[net]}`}</button>
+          <button data-act="go" className="btn primary" disabled={busy}><Smartphone size={16} />{busy ? 'Sending…' : `Renew plan with ${NET[net]}`}</button>
         </form>
       )}
       {d && !(plan?.price > 0 && on.length) && <p className="muted small">To renew, contact your RxPOS provider{plan?.contactPhone ? ` on ${plan.contactPhone}` : ''}. Paying here is not switched on for this pharmacy yet.</p>}

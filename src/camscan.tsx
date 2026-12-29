@@ -113,7 +113,7 @@ export function CameraScanner({ title = 'Scan a barcode', onCode, onClose, conti
       {extra}
       <div className="form-actions">
         <span className="grow muted small">{continuous ? 'Hold each barcode inside the frame. The camera stays on for the next one.' : 'Hold the barcode inside the frame.'}</span>
-        <button type="button" className="btn primary" onClick={onClose}><X size={16} />Done</button>
+        <button data-act="go" type="button" className="btn primary" onClick={onClose}><X size={16} />Done</button>
       </div>
     </Modal>
   );

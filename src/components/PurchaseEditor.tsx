@@ -163,17 +163,17 @@ export function PurchaseEditor({ purchase, onClose }: any) {
                   total: <td key="total" data-label="Line total" className="col-total"><input type="number" min="0" step="any" inputMode="decimal" placeholder="Total amount" className={i.by === 'total' ? 'typed' : ''} value={i.total} disabled={i.removed} onChange={(e) => setItem(i.key, { total: e.target.value })} aria-label="Line total" /></td>,
                 }[k as 'medicine']))}
                 <td className="line-x">{i.removed
-                  ? <button type="button" className="btn sm ghost nowrap" onClick={() => setItem(i.key, { removed: false })}><RotateCcw size={13} />Undo</button>
+                  ? <button data-act="change" type="button" className="btn sm ghost nowrap" onClick={() => setItem(i.key, { removed: false })}><RotateCcw size={13} />Undo</button>
                   : <button type="button" className="icon-btn" title="Remove this line" aria-label="Remove line" onClick={() => (i.orig == null ? setF((x) => ({ ...x, items: x.items.filter((y: any) => y.key !== i.key) })) : setItem(i.key, { removed: true }))}><Trash2 size={15} /></button>}</td>
               </tr>
             ))}
           </tbody>
         </table>
         </div>
-        <div><button type="button" className="btn sm ghost" onClick={addItem}><Plus size={14} />Add an item</button> <small className="muted">A removed line takes its stock back out; an added line puts stock in. Stock already sold can't be taken back.</small></div>
+        <div><button data-act="go" type="button" className="btn sm ghost" onClick={addItem}><Plus size={14} />Add an item</button> <small className="muted">A removed line takes its stock back out; an added line puts stock in. Stock already sold can't be taken back.</small></div>
         <label className="field"><span>Reason for the change (kept in the audit log)</span><input required value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="e.g. invoice quantity was 50 not 60; 2 items were missed" /></label>
         <div className="totals"><div className="row between"><span className="muted">Was</span><span className="num">{fmt(purchase.total)}</span></div><div className="row between grand"><span>New total</span><span className="num">{fmt(total)}</span></div></div>
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save changes</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary">Save changes</button></div>
       </form>
     </Modal>
   );

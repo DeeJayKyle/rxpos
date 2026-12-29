@@ -82,7 +82,7 @@ export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
             {waiting.map((w) => (
               <div key={w.id} className="row gap notice info-notice">
                 <Clock size={14} /><span className="grow">{mode === 'invoice' ? 'Invoice' : 'Prescription'} scanned {new Date(w.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}: {w.state === 'ready' ? 'read, ready to check' : w.state === 'failed' ? `could not be read (${w.error})` : 'waiting to be read'}</span>
-                {w.state === 'ready' && <button type="button" className="btn sm primary" onClick={() => { fromWaiting.current = w.id; setRead(withMatches(scanResult(w))); }}>Check it</button>}
+                {w.state === 'ready' && <button data-act="change" type="button" className="btn sm primary" onClick={() => { fromWaiting.current = w.id; setRead(withMatches(scanResult(w))); }}>Check it</button>}
                 <button type="button" className="icon-btn sm" title="Remove this scan" aria-label="Remove this scan" onClick={() => dropScan(syncCfg?.tenant, w.id)}><Trash2 size={14} /></button>
               </div>
             ))}
@@ -96,8 +96,8 @@ export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
               <p className="micro">{mode === 'invoice' ? 'Supplier invoice or delivery note' : 'Prescription (typed or handwritten)'}</p>
               <p className="muted small">Take a photo, or choose or drop an image or PDF here. A clear, flat, well-lit photo reads best.</p>
               <div className="row gap wrap center">
-                <button type="button" className="btn primary" onClick={() => camRef.current?.click()}><Camera size={16} />Take photo</button>
-                <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}><FileUp size={16} />Choose image or PDF</button>
+                <button data-act="file" type="button" className="btn primary" onClick={() => camRef.current?.click()}><Camera size={16} />Take photo</button>
+                <button data-act="file" type="button" className="btn ghost" onClick={() => fileRef.current?.click()}><FileUp size={16} />Choose image or PDF</button>
               </div>
             </>}
             <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => scan(e.target.files?.[0])} />
@@ -154,8 +154,8 @@ export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
         )}
         {read && (
           <div className="row gap end modal-foot">
-            <button className="btn ghost" onClick={() => { fromWaiting.current = null; setRead(null); }}>Scan again</button>
-            <button className="btn primary" disabled={!chosen.length} onClick={() => { onConfirm(mode === 'invoice' ? chosen : { ...read, items: chosen.filter((x: any) => x.productId) }); if (fromWaiting.current) dropScan(syncCfg?.tenant, fromWaiting.current).catch(() => {}); onClose(); }}>
+            <button data-act="file" className="btn ghost" onClick={() => { fromWaiting.current = null; setRead(null); }}>Scan again</button>
+            <button data-act="go" className="btn primary" disabled={!chosen.length} onClick={() => { onConfirm(mode === 'invoice' ? chosen : { ...read, items: chosen.filter((x: any) => x.productId) }); if (fromWaiting.current) dropScan(syncCfg?.tenant, fromWaiting.current).catch(() => {}); onClose(); }}>
               <CheckCircle2 size={16} />{mode === 'invoice' ? `Use ${chosen.length} line${chosen.length === 1 ? '' : 's'} in Add Stock` : `Add ${chosen.filter((x: any) => x.productId).length} to the sale`}
             </button>
           </div>

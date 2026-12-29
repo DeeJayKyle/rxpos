@@ -71,9 +71,9 @@ export default function SalesLines({ from, to, branch, initial = {}, money = tru
         <PdfButton title={title} subtitle={filtersText || 'All sales lines'} data={() => [{ head: ['Date & time', 'Customer', 'Dispenser', 'Receipt', 'Trade name', 'Generic name', 'Qty', 'Payment', 'Amount', ...(money ? ['Profit'] : [])], numeric: money ? [6, 8, 9] : [6, 8],
           body: s.rows.map((l) => [when(l.date), l.customer, l.cashier, l.number, l.name, l.generic, formatQty(l.qty), l.payment, fmt(l.amount), ...(money ? [fmt(l.profit)] : [])]),
           foot: ['Total', '', '', '', '', '', formatQty(sum.qty), '', fmt(sum.amount), ...(money ? [fmt(sum.profit)] : [])] }]} />
-        <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={csv}><Download size={16} /><span className="tool-label">CSV</span></button>
+        <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={csv}><Download size={16} /><span className="tool-label">CSV</span></button>
         </ExportMenu>
-        <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button>
+        <button data-act="view" className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button>
       </div>
       <div className="stats kpis">
         <Stat label="Amount" value={fmt(sum.amount)} sub={`${rows.length.toLocaleString()} lines · ${receipts.toLocaleString()} receipts`} tone="teal" icon={Banknote} />

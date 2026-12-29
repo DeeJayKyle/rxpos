@@ -342,12 +342,12 @@ export default function Sales() {
           <Receipt sale={view} />
           <EditHistory sale={view} />
           <div className="form-actions no-print">
-            {canEditSale(view) && <button className="btn ghost" onClick={() => { setEditing(view); setView(null); }}><Pencil size={16} />Edit sale</button>}
+            {canEditSale(view) && <button data-act="change" className="btn ghost" onClick={() => { setEditing(view); setView(null); }}><Pencil size={16} />Edit sale</button>}
             {view.imported && <small className="muted">Copied from {view.imported}</small>}
-            {canRefund(view) && <button className="btn danger" onClick={() => refund(view)}><Undo2 size={16} />{returnsOf(view, db.sales).length ? 'Return more' : 'Refund or return'}</button>}
+            {canRefund(view) && <button data-act="stop" className="btn danger" onClick={() => refund(view)}><Undo2 size={16} />{returnsOf(view, db.sales).length ? 'Return more' : 'Refund or return'}</button>}
             <ReceiptPdfButton sale={view} />
-            <button className="btn ghost act-invoice" onClick={() => { printSale(view, 'invoice'); }}><FileText size={16} />Invoice</button>
-            <button className="btn primary" onClick={() => printReceiptNow(view)}><Printer size={16} />Print</button>
+            <button data-act="plain" className="btn ghost act-invoice" onClick={() => { printSale(view, 'invoice'); }}><FileText size={16} />Invoice</button>
+            <button data-act="view" className="btn primary" onClick={() => printReceiptNow(view)}><Printer size={16} />Print</button>
           </div>
     </DetailsPane>
   );
@@ -367,9 +367,9 @@ export default function Sales() {
           {dv === 'table' && colsK.button}
           <SearchBox value={q} onChange={setQ} placeholder="Receipt, customer, medicine…" inputRef={searchRef} />
           <DateRange from={from} to={to} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
-          {tab === 'sales' && <button type="button" className={'btn ghost filters-btn' + (activeFilters ? ' on' : '')} aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)}><SlidersHorizontal size={16} />Filters{activeFilters > 0 && <span className="badge-count">{activeFilters}</span>}</button>}
+          {tab === 'sales' && <button data-act="plain" type="button" className={'btn ghost filters-btn' + (activeFilters ? ' on' : '')} aria-expanded={showFilters} onClick={() => setShowFilters((x) => !x)}><SlidersHorizontal size={16} />Filters{activeFilters > 0 && <span className="badge-count">{activeFilters}</span>}</button>}
           {allSales && <ExportMenu>
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('sales.csv', toCSV(exportRows), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
           <PdfButton title="Sales history" subtitle={[from || to ? `${from || 'start'} to ${to || 'today'}` : 'All dates', q && `search "${q}"`, onlyEdited && 'edited sales only', `${saleCount} sales · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}`].filter(Boolean).join(' · ')}
             data={() => [{ head: ['Receipt', 'Date', 'Customer', 'Cashier', 'Payment', 'Status', 'Total'], numeric: [6],
               body: rows.map((s: any) => [s.number, new Date(s.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }), s.customerName, s.cashier, payLabel(s), (s.returnOf ? `return of ${s.returnOfNumber}` : s.status) + (s.edits?.length ? ' (edited)' : ''), fmt(s.total)]),
@@ -412,15 +412,15 @@ export default function Sales() {
                 <td className="tick"><input {...lc.tickProps(s, i)} /></td>
                 {shownCols.map((id: any) => cell[id])}
                 <td className="actions"><div className="row-acts">
-                  <button className="btn sm ghost" onClick={() => setView(s)}><Eye size={14} />View</button>
-                  <button className="btn sm ghost act-print" onClick={() => printSale(s, 'receipt')} title="Print the till receipt"><Printer size={14} />Receipt</button>
-                  <button className="btn sm ghost act-invoice" onClick={() => printSale(s, 'invoice')} title="Print a full-page invoice"><FileText size={14} />Invoice</button>
-                  {canEditSale(s) && <button className="btn sm ghost act-edit" onClick={() => setEditing(s)}><Pencil size={14} />Edit</button>}
+                  <button data-act="view" className="btn sm ghost" onClick={() => setView(s)}><Eye size={14} />View</button>
+                  <button data-act="view" className="btn sm ghost act-print" onClick={() => printSale(s, 'receipt')} title="Print the till receipt"><Printer size={14} />Receipt</button>
+                  <button data-act="plain" className="btn sm ghost act-invoice" onClick={() => printSale(s, 'invoice')} title="Print a full-page invoice"><FileText size={14} />Invoice</button>
+                  {canEditSale(s) && <button data-act="change" className="btn sm ghost act-edit" onClick={() => setEditing(s)}><Pencil size={14} />Edit</button>}
                   <button type="button" className="icon-btn sm row-more" title="More actions" aria-label="More actions" onClick={(e) => saleMenu(e, s)}><Ellipsis size={16} /></button>
                 </div>
                 {swipe.openId === s.id && <div className="swipe-acts">
-                  <button type="button" className="btn sm" onClick={() => { swipe.close(); printSale(s, 'receipt'); }}><Printer size={14} />Print</button>
-                  {canRefund(s) && <button type="button" className="btn sm danger" onClick={() => { swipe.close(); refund(s); }}><Undo2 size={14} />Refund</button>}
+                  <button data-act="view" type="button" className="btn sm" onClick={() => { swipe.close(); printSale(s, 'receipt'); }}><Printer size={14} />Print</button>
+                  {canRefund(s) && <button data-act="stop" type="button" className="btn sm danger" onClick={() => { swipe.close(); refund(s); }}><Undo2 size={14} />Refund</button>}
                 </div>}</td>
               </tr>
             ); }} />
@@ -567,7 +567,7 @@ function SaleEditor({ sale, onClose }: any) {
         <div className="totals"><div className="row between"><span className="muted">Was</span><span className="num">{fmt(sale.total)}</span></div><div className="row between grand"><span>New total</span><span className="num">{fmt(total)}</span></div></div>
         {recordOnly && <div className="notice small">This sale was copied from {sale.imported}. Changes correct the record only; stock is not moved.</div>}
         {sale.edits?.length > 0 && <details className="small"><summary className="muted">Earlier changes ({sale.edits.length})</summary><EditHistory sale={sale} bare /></details>}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary">Save changes</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary">Save changes</button></div>
       </form>
     </Modal>
   );

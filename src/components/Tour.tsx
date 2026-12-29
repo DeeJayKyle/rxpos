@@ -53,8 +53,8 @@ export default function Tour({ id, user, steps, skipIf = false }: any) {
       <strong>{step.title}</strong>
       <p className="small">{step.text}</p>
       <div className="row gap">
-        <button type="button" className="btn sm ghost" onClick={close}>Skip</button>
-        <button type="button" className="btn sm primary" onClick={() => (last ? close() : setI(i + 1))}>{last ? 'Done' : 'Next'}</button>
+        <button data-act="plain" type="button" className="btn sm ghost" onClick={close}>Skip</button>
+        <button data-act="go" type="button" className="btn sm primary" onClick={() => (last ? close() : setI(i + 1))}>{last ? 'Done' : 'Next'}</button>
       </div>
     </div>
   );

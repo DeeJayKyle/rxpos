@@ -535,8 +535,8 @@ export function AddStock() {
     <div className="page">
       <div className="page-head"><div><h1>Add Stock</h1>{draftAt && <div className="sub draft-saved" role="status" title="This delivery is kept on this device while you work; Save as draft keeps it for other devices too">Draft saved {draftAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>}</div><div className="row gap wrap">
         {/* recommendation 8 (1.44 walk-through): while the delivery is empty the start card below has these two */}
-        {!scanFirst && <><button type="button" className="btn primary" onClick={() => setAiScan(true)}><Camera size={16} />Scan one invoice</button>
-        <button type="button" className="btn ghost" onClick={() => setScanOpen(true)}><ScanText size={16} />Scan invoices</button></>}
+        {!scanFirst && <><button data-act="file" type="button" className="btn primary" onClick={() => setAiScan(true)}><Camera size={16} />Scan one invoice</button>
+        <button data-act="file" type="button" className="btn ghost" onClick={() => setScanOpen(true)}><ScanText size={16} />Scan invoices</button></>}
       </div></div>
       {cam && <CameraScanner title="Scan medicines into the delivery" onClose={() => setCam(false)} onCode={(code: any) => {
         const g = parseGs1(code);
@@ -551,7 +551,7 @@ export function AddStock() {
         <div className="card dcheck">
           <div className="row between gap wrap">
             <strong><ScanText size={15} /> Check the delivery by scan</strong>
-            {!dcheck ? <button type="button" className="btn sm ghost" onClick={() => { setDcheck(emptyCheck()); setDmsg('Scan each pack (or type its barcode and press Enter)'); }}>Start checking</button>
+            {!dcheck ? <button data-act="go" type="button" className="btn sm ghost" onClick={() => { setDcheck(emptyCheck()); setDmsg('Scan each pack (or type its barcode and press Enter)'); }}>Start checking</button>
               : <button type="button" className="link-btn small" onClick={() => { setDcheck(null); setDmsg(''); }}>Stop checking</button>}
           </div>
           {dcheck && <>
@@ -575,7 +575,7 @@ export function AddStock() {
               <label className="field"><span>Contact person</span><input value={newSupplier.contact} onChange={(e) => setNewSupplier({ ...newSupplier, contact: e.target.value })} /></label>
               <label className="field"><span>Email</span><input type="email" value={newSupplier.email} onChange={(e) => setNewSupplier({ ...newSupplier, email: e.target.value })} /></label>
             </div>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setNewSupplier(null)}>Cancel</button><button className="btn primary"><Plus size={16} />Add supplier</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setNewSupplier(null)}>Cancel</button><button data-act="go" className="btn primary"><Plus size={16} />Add supplier</button></div>
           </form>
         </Modal>
       )}
@@ -584,7 +584,7 @@ export function AddStock() {
           <form onSubmit={saveRename}>
             <p className="muted small">The new name is used everywhere: the medicine list, the till, reports and every device. Its stock, prices and history stay as they are.</p>
             <label className="field"><span>Medicine name</span><input autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} required /></label>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setRenaming(null)}>Cancel</button><button className="btn primary"><Pencil size={16} />Save name</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setRenaming(null)}>Cancel</button><button data-act="go" className="btn primary"><Pencil size={16} />Save name</button></div>
           </form>
         </Modal>
       )}
@@ -595,15 +595,15 @@ export function AddStock() {
         <div className="card scan-first" data-testid="scan-first">
           <div className="grow"><strong><ScanText size={18} /> Start with the supplier's invoice</strong><div className="small">Take a photo or choose a PDF: the lines are read and matched to your medicines for you to check. Or search below to type them.</div></div>
           <div className="row gap wrap">
-            <button type="button" className="btn primary big" onClick={() => setScanOpen(true)}><ScanText size={18} />Scan invoices</button>
-            <button type="button" className="btn ghost" onClick={() => setAiScan(true)}><Camera size={16} />Scan one invoice</button>
+            <button data-act="file" type="button" className="btn primary big" onClick={() => setScanOpen(true)}><ScanText size={18} />Scan invoices</button>
+            <button data-act="file" type="button" className="btn ghost" onClick={() => setAiScan(true)}><Camera size={16} />Scan one invoice</button>
           </div>
         </div>
       )}
       {restored && !scanned && (
         <div className="notice info-notice row between gap wrap">
           <span><RotateCcw size={15} /> Your unfinished delivery was kept on this device. Carry on, or start again.</span>
-          <span className="row gap"><button type="button" className="btn sm ghost" onClick={() => setRestored(false)}>Carry on</button><button type="button" className="btn sm ghost" onClick={discard}>Start again</button></span>
+          <span className="row gap"><button data-act="plain" type="button" className="btn sm ghost" onClick={() => setRestored(false)}>Carry on</button><button data-act="go" type="button" className="btn sm ghost" onClick={discard}>Start again</button></span>
         </div>
       )}
       {scanned && (
@@ -618,7 +618,7 @@ export function AddStock() {
             {scanned.unmatched > 0 && <span className="text-warn"> · {scanned.unmatched} not matched to a medicine: choose one or add it as new</span>}
             {toCheck(form.lines) > 0 && <span className="text-warn"> · {toCheck(form.lines)} line{toCheck(form.lines) === 1 ? '' : 's'} to check (marked below)</span>}
           </div>
-          {scanned.supplier && !scanned.supplierMatched && <div className="small">Supplier on the invoice: <strong>{scanned.supplier}</strong> (not in your list) <button type="button" className="btn sm ghost" onClick={addScannedSupplier}>Add this supplier</button></div>}
+          {scanned.supplier && !scanned.supplierMatched && <div className="small">Supplier on the invoice: <strong>{scanned.supplier}</strong> (not in your list) <button data-act="go" type="button" className="btn sm ghost" onClick={addScannedSupplier}>Add this supplier</button></div>}
           <div className="scan-thumbs">{scanned.pages.map((src: any, n: any) => <a key={n} href={src} target="_blank" rel="noreferrer" title={`Page ${n + 1}: open to compare`}><img src={src} alt={`Invoice page ${n + 1}`} /></a>)}</div>
         </div>
       )}
@@ -668,7 +668,7 @@ export function AddStock() {
           </div>
         </div>
         <div className="picker row gap search-row">
-          <CameraButton className="btn ghost cam-btn" onClick={() => setCam(true)} />
+          <CameraButton data-act="plain" className="btn ghost cam-btn" onClick={() => setCam(true)} />
           <input ref={searchRef} className="search big" role="combobox" aria-expanded={!!ql} aria-autocomplete="list" placeholder="Search or scan a medicine to add… (↑ ↓ to choose, Enter adds it)" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onSearchKey} />
           {/* drops down from the search line itself, over the page (scrolls inside; never pushes the lines down) */}
           {ql && (
@@ -712,7 +712,7 @@ export function AddStock() {
                           <span className="scan-suggest small" role="group" aria-label="Medicines it could be">{l.productId ? 'Or is it' : 'Is it'}: {opts.map((x: any) => <button key={x.id} type="button" className="chip-btn" title={x.why} onClick={() => chooseProduct(l, x.id)}>{x.p.name}</button>)}</span>
                         ) : null;
                       })()}
-                      {needsCheck(l) && l.productId && <button type="button" className="btn sm ghost line-checked" onClick={() => replaceLine(l.key, { ...l, read: { ...l.read, ok: true } })} title="I compared this line with the invoice">✓ Checked</button>}
+                      {needsCheck(l) && l.productId && <button data-act="plain" type="button" className="btn sm ghost line-checked" onClick={() => replaceLine(l.key, { ...l, read: { ...l.read, ok: true } })} title="I compared this line with the invoice">✓ Checked</button>}
                       {l.read?.ok && <small className="muted"> · checked</small>}
                       {l.productId && <button type="button" className="link-btn small more-toggle" aria-expanded={moreOpen.has(l.key)} onClick={() => setMoreOpen((m) => { const n = new Set<any>(m); n.has(l.key) ? n.delete(l.key) : n.add(l.key); return n; })}>{moreOpen.has(l.key) ? 'Fewer details' : 'Batch, expiry, price…'}</button>}
                     </td>
@@ -796,8 +796,8 @@ export function AddStock() {
           </table>
         </div>
         <div className="row gap">
-          <button type="button" className="btn sm ghost" onClick={() => setForm((f: any) => ({ ...f, lines: [...f.lines, blankLine()] }))}>+ Add line</button>
-          <button type="button" className="btn sm ghost" onClick={() => addNew('')}><Plus size={14} />New medicine</button>
+          <button data-act="go" type="button" className="btn sm ghost" onClick={() => setForm((f: any) => ({ ...f, lines: [...f.lines, blankLine()] }))}>+ Add line</button>
+          <button data-act="go" type="button" className="btn sm ghost" onClick={() => addNew('')}><Plus size={14} />New medicine</button>
           <small className="muted grow line-help">Quantity and line total from the invoice; the unit cost is worked out. Enter: next line.{colsK.changed ? <> · <button type="button" className="link-btn small" onClick={colsK.reset}>reset column order</button></> : null}</small>
         </div>
         <div className="invoice-foot">
@@ -828,8 +828,8 @@ export function AddStock() {
         {scanned && <label className="field check scan-confirm"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>I have checked every line against the invoice (medicine, quantity, cost, batch and expiry)</span></label>}
         <div className="form-actions">
           <div className="grow muted small">{form.lines.some((l: any) => l.productId) ? 'Check the lines against the supplier\'s invoice, then receive.' : 'Add the medicines on the invoice.'}</div>
-          <button type="button" className="btn ghost" onClick={saveDraft} title="Keep this delivery to finish later (also from another device)">Save as draft</button>
-          <button className="btn primary" disabled={(!!scanned && !checked) || toCheck(form.lines) > 0 || receiving} title={toCheck(form.lines) > 0 ? 'Check the marked lines first' : undefined}>{receiving ? <><Loader2 size={16} className="spin" />Receiving…</> : toCheck(form.lines) > 0 ? `Receive stock · ${toCheck(form.lines)} of ${form.lines.filter((l: any) => l.read).length} to check` : 'Receive stock'}</button>
+          <button data-act="go" type="button" className="btn ghost" onClick={saveDraft} title="Keep this delivery to finish later (also from another device)">Save as draft</button>
+          <button data-act="go" className="btn primary" disabled={(!!scanned && !checked) || toCheck(form.lines) > 0 || receiving} title={toCheck(form.lines) > 0 ? 'Check the marked lines first' : undefined}>{receiving ? <><Loader2 size={16} className="spin" />Receiving…</> : toCheck(form.lines) > 0 ? `Receive stock · ${toCheck(form.lines)} of ${form.lines.filter((l: any) => l.read).length} to check` : 'Receive stock'}</button>
         </div>
       </form>
       </div>
@@ -866,7 +866,7 @@ export default function Purchases() {
           {tab === 'history' && colsK.button}
           <ExportMenu>
           <PdfButton target={histRef} title="Purchase history" subtitle={`${rows.length} deliveries · ${fmt(rows.reduce((a: any, p: any) => a + (p.total || 0), 0))}`} />
-          <button className="btn ghost" onClick={() => downloadFile('purchases.csv', toCSV(rows.map((p: any) => ({ date: p.date, number: p.number, supplier: p.supplierName, invoice: p.invoice, paymentType: payType(p), items: p.items.length, total: p.total, paid: p.paid ?? p.total, receivedBy: p.receivedBy, notes: p.notes || '' }))), 'text/csv')}>Export CSV</button>
+          <button data-act="file" className="btn ghost" onClick={() => downloadFile('purchases.csv', toCSV(rows.map((p: any) => ({ date: p.date, number: p.number, supplier: p.supplierName, invoice: p.invoice, paymentType: payType(p), items: p.items.length, total: p.total, paid: p.paid ?? p.total, receivedBy: p.receivedBy, notes: p.notes || '' }))), 'text/csv')}>Export CSV</button>
           </ExportMenu>
         </div>
       </div>
@@ -889,7 +889,7 @@ export default function Purchases() {
             }; return (
               <tr key={p.id} {...lc.rowProps(p, i)}>
                 {colsK.shown.map((id) => c[id])}
-                <td className="actions"><div className="row-acts"><button className="btn sm ghost" onClick={() => setView(p)}>View</button>{can('purchases.edit') && !p.imported && <button className="btn sm ghost act-edit" onClick={() => setEditing(p)}><Pencil size={14} />Edit</button>}</div></td>
+                <td className="actions"><div className="row-acts"><button data-act="view" className="btn sm ghost" onClick={() => setView(p)}>View</button>{can('purchases.edit') && !p.imported && <button data-act="change" className="btn sm ghost act-edit" onClick={() => setEditing(p)}><Pencil size={14} />Edit</button>}</div></td>
               </tr>
             ); }} />
             {!rows.length && (db.purchases.length ? <Empty colSpan={colsK.shown.length + 1}>No deliveries match. Try another supplier, invoice number or dates.</Empty> : <Empty colSpan={colsK.shown.length + 1} action={{ label: 'Add stock', to: '/add-stock' }}>No deliveries yet. Each delivery you receive in Add Stock is kept here with its invoice, to view, correct or pay.</Empty>)}

@@ -69,17 +69,17 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
 
   return (
     <div className="owner">
-      <OwnerBar busy={busy} onRefresh={load}><button className="btn ghost" onClick={onBack}><ArrowLeft size={16} />All pharmacies</button></OwnerBar>
+      <OwnerBar busy={busy} onRefresh={load}><button data-act="plain" className="btn ghost" onClick={onBack}><ArrowLeft size={16} />All pharmacies</button></OwnerBar>
       <div className="page">
         <div className="page-head">
           <div><h1>{t.name} <span className={'badge ' + (t.status === 'active' ? 'ok' : 'danger')}>{t.status}</span></h1>
             <div className="sub"><a href={address} target="_blank" rel="noreferrer"><Globe size={12} /> {address}</a> · <button className="link-btn" onClick={() => navigator.clipboard?.writeText(address).then(() => toast('Address copied'))}>copy</button></div></div>
           <div className="row gap">
             {t.status === 'active'
-              ? <button className="btn ghost" onClick={async () => (await ask({ title: `Suspend ${t.name}?`, message: 'Its staff cannot sign in or sync until you reactivate it. Data is kept.', danger: true, confirmText: 'Suspend' })) && doing(() => api('/tenants/' + t.id, { status: 'suspended' }), 'Suspended')}><PauseCircle size={16} />Suspend</button>
-              : <button className="btn primary" onClick={() => doing(() => api('/tenants/' + t.id, { status: 'active' }), 'Reactivated')}><PlayCircle size={16} />Reactivate</button>}
-            <a className="btn ghost" href={address} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open</a>
-            <button className="btn danger" onClick={deletePharmacy}><Trash2 size={16} />Delete</button>
+              ? <button data-act="stop" className="btn ghost" onClick={async () => (await ask({ title: `Suspend ${t.name}?`, message: 'Its staff cannot sign in or sync until you reactivate it. Data is kept.', danger: true, confirmText: 'Suspend' })) && doing(() => api('/tenants/' + t.id, { status: 'suspended' }), 'Suspended')}><PauseCircle size={16} />Suspend</button>
+              : <button data-act="go" className="btn primary" onClick={() => doing(() => api('/tenants/' + t.id, { status: 'active' }), 'Reactivated')}><PlayCircle size={16} />Reactivate</button>}
+            <a data-act="view" className="btn ghost" href={address} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open</a>
+            <button data-act="stop" className="btn danger" onClick={deletePharmacy}><Trash2 size={16} />Delete</button>
           </div>
         </div>
         <Tabs value={tab} onChange={setTab} tabs={[['overview', 'Overview'], ['features', 'Features'], ['brand', 'Look & logo'], ['staff', `Staff (${d.users.length})`], ['branches', `Branches (${d.branches.length})`], ['data', 'Data'], ['payments', 'Payments & SMS'], ['devices', 'Devices'], ['errors', 'Device errors'], ['danger', 'Reset / delete']]} />
@@ -105,7 +105,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
                 <label className="field full"><span>Notes</span><input value={info.notes} onChange={(e) => setInfo({ ...info, notes: e.target.value })} /></label>
               </div>
               {info.slug !== t.slug && <p className="text-warn small">Changing the address means old links stop working; staff simply sign in at the new one. Installed apps are not affected.</p>}
-              <div className="form-actions"><button className="btn primary" disabled={busy}>Save</button></div>
+              <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save</button></div>
             </form>
           </>
         )}
@@ -118,14 +118,14 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
           <div className="card">
             <p className="muted small">Choose what this pharmacy can use. Switched-off parts disappear from every device at its next sync (within seconds).</p>
             <FeatureGrid value={features} onChange={setFeatures} />
-            <div className="form-actions"><button className="btn primary" disabled={busy} onClick={() => doing(() => api('/tenants/' + t.id, { features }), 'Features saved')}>Save features</button></div>
+            <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy} onClick={() => doing(() => api('/tenants/' + t.id, { features }), 'Features saved')}>Save features</button></div>
           </div>
         )}
 
         {tab === 'staff' && (
           <>
             <div className="row between"><p className="muted small">Create the pharmacy's administrators here. Administrators then add their other staff themselves.</p>
-              <button className="btn primary" onClick={() => setUserEdit({ _new: true, name: '', email: '', phone: '', role: 'admin', password: genPassword(), mustChange: true, branchId: '' })}><Plus size={16} />Add user</button></div>
+              <button data-act="go" className="btn primary" onClick={() => setUserEdit({ _new: true, name: '', email: '', phone: '', role: 'admin', password: genPassword(), mustChange: true, branchId: '' })}><Plus size={16} />Add user</button></div>
             <div className="card table-wrap">
               <table>
                 <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th /></tr></thead>
@@ -135,11 +135,11 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
                       <td><strong>{u.name}</strong>{u.mustChangePassword && <span className="badge warn">temp password</span>}</td><td>{u.email}</td><td>{u.phone || '—'}</td>
                       <td><span className="badge">{u.role}</span></td><td>{u.disabled ? 'Disabled' : 'Active'}</td>
                       <td className="actions">
-                        <button className="btn sm ghost" onClick={() => setUserEdit({ ...u, password: '' })}>Edit</button>
-                        <button className="btn sm ghost" onClick={async () => { const pw = await askText({ title: `New password for ${u.name}`, minLength: 10, confirmText: 'Set password', placeholder: genPassword() }); if (pw) doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, password: pw, mustChange: true } }), 'Password set. They choose their own at next sign-in.'); }}><KeyRound size={14} />Password</button>
-                        <button className="btn sm ghost" onClick={() => doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, disabled: !u.disabled } }), u.disabled ? 'Enabled' : 'Disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
-                        {u.twoFactor && <button className="btn sm ghost" title="Switch off two-step sign-in (lost phone)" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
-                        <button className="btn sm danger" onClick={() => deleteUser(u)}><Trash2 size={14} /></button>
+                        <button data-act="change" className="btn sm ghost" onClick={() => setUserEdit({ ...u, password: '' })}>Edit</button>
+                        <button data-act="plain" className="btn sm ghost" onClick={async () => { const pw = await askText({ title: `New password for ${u.name}`, minLength: 10, confirmText: 'Set password', placeholder: genPassword() }); if (pw) doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, password: pw, mustChange: true } }), 'Password set. They choose their own at next sign-in.'); }}><KeyRound size={14} />Password</button>
+                        <button data-act="plain" className="btn sm ghost" onClick={() => doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, disabled: !u.disabled } }), u.disabled ? 'Enabled' : 'Disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
+                        {u.twoFactor && <button data-act="change" className="btn sm ghost" title="Switch off two-step sign-in (lost phone)" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
+                        <button data-act="stop" className="btn sm danger" onClick={() => deleteUser(u)}><Trash2 size={14} /></button>
                       </td>
                     </tr>
                   ))}
@@ -153,7 +153,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
         {tab === 'branches' && (
           <>
             <div className="row between"><p className="muted small">Branches appear on the pharmacy's devices at their next sync. Each device chooses which branch it works as.</p>
-              <button className="btn primary" onClick={() => setBranchEdit({ name: '', address: '', phone: '', manager: '' })}><Plus size={16} />Add branch</button></div>
+              <button data-act="go" className="btn primary" onClick={() => setBranchEdit({ name: '', address: '', phone: '', manager: '' })}><Plus size={16} />Add branch</button></div>
             <div className="branch-grid">
               {d.branches.map((b: any) => (
                 <div key={b.id} className="card branch-card">
@@ -183,14 +183,14 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
                   {fields.map(([k, l]: any) => <label key={k} className={'field' + (k === 'EFRIS_PRIVATE_KEY' ? ' full' : '')}><span>{l}</span>{k === 'EFRIS_PRIVATE_KEY' ? <textarea rows={4} autoComplete="off" spellCheck={false} placeholder="-----BEGIN PRIVATE KEY----- … (left empty: kept as it is)" value={secrets[k] ?? ''} onChange={(e) => setSecrets({ ...secrets, [k]: e.target.value })} /> : /KEY|SECRET/.test(k) ? <PasswordInput autoComplete="off" value={secrets[k] ?? ''} onChange={(e: any) => setSecrets({ ...secrets, [k]: e.target.value })} /> : <input type="text" autoComplete="off" value={secrets[k] ?? ''} onChange={(e) => setSecrets({ ...secrets, [k]: e.target.value })} />}</label>)}
                 </div></div>
               ))}
-              <div className="form-actions"><button className="btn primary" disabled={busy}>Save keys</button></div>
+              <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save keys</button></div>
               <div className="notice small">
                 <b>Africa's Talking (SMS):</b> create a free account at africastalking.com → open your team → Create App (the app's name is the <b>Username</b>) → Settings → API Key → generate, then paste both above and save.
                 New accounts start in "sandbox" (use the username <code>sandbox</code> for testing); top up and go live to text real phones. A Sender ID is optional (it needs approval).
               </div>
               <div className="row gap">
                 <input placeholder="Your phone, e.g. 0772 123456" value={testTo} onChange={(e) => setTestTo(e.target.value)} />
-                <button type="button" className="btn ghost" disabled={busy || !t.payments.sms} title={t.payments.sms ? '' : 'Save the Africa’s Talking keys first'} onClick={async () => { setBusy(true); try { const j = await api(`/tenants/${t.id}/test-sms`, { to: testTo }); toast(j.sent ? 'Test SMS sent' : 'SMS provider answered: ' + (j.recipients?.[0]?.status || 'not sent'), j.sent ? 'success' : 'warn'); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } }}>Send test SMS</button>
+                <button data-act="send" type="button" className="btn ghost" disabled={busy || !t.payments.sms} title={t.payments.sms ? '' : 'Save the Africa’s Talking keys first'} onClick={async () => { setBusy(true); try { const j = await api(`/tenants/${t.id}/test-sms`, { to: testTo }); toast(j.sent ? 'Test SMS sent' : 'SMS provider answered: ' + (j.recipients?.[0]?.status || 'not sent'), j.sent ? 'success' : 'warn'); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } }}>Send test SMS</button>
               </div>
             </form>
           )
@@ -202,13 +202,13 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
             {t.id !== 'main' && (
               <div className="row between gap">
                 <div><strong>Sync key</strong><p className="muted small">Owner-only key for a LAN hub or integrations. Staff never need it. Issuing a new one stops the old one.</p>
-                  {shownKey && <div className="row gap"><code className="keybox grow">{shownKey}</code><button className="btn ghost" onClick={() => navigator.clipboard?.writeText(shownKey).then(() => toast('Copied'))}><Copy size={16} /></button></div>}</div>
-                <button className="btn ghost" onClick={async () => (await ask({ title: 'Issue a new sync key?', danger: true, confirmText: 'New key' })) && doing(async () => { const j = await api(`/tenants/${t.id}/rotate-key`, {}); setShownKey(j.syncKey); }, 'New key issued')}><KeyRound size={16} />New sync key</button>
+                  {shownKey && <div className="row gap"><code className="keybox grow">{shownKey}</code><button data-act="plain" className="btn ghost" onClick={() => navigator.clipboard?.writeText(shownKey).then(() => toast('Copied'))}><Copy size={16} /></button></div>}</div>
+                <button data-act="go" className="btn ghost" onClick={async () => (await ask({ title: 'Issue a new sync key?', danger: true, confirmText: 'New key' })) && doing(async () => { const j = await api(`/tenants/${t.id}/rotate-key`, {}); setShownKey(j.syncKey); }, 'New key issued')}><KeyRound size={16} />New sync key</button>
               </div>
             )}
             <div className="row between gap">
               <div><strong>Reset data</strong><p className="muted small">Erases sales, stock, customers, suppliers, finance, prescriptions, messages and logs on every device. Staff accounts, branches, settings and (optionally) medicines are kept. Download a backup first (Data tab).</p></div>
-              <button className="btn ghost" onClick={async () => {
+              <button data-act="stop" className="btn ghost" onClick={async () => {
                 const keepMedicines = await ask({ title: 'Keep the medicine list?', message: 'Keep medicines and prices (stock goes to zero)? Choose Cancel to erase medicines too.', confirmText: 'Keep medicines' });
                 const typed: any = await askText({ title: `Type "${t.slug}" to erase ${t.name}'s data`, confirmText: 'Erase data' });
                 if (typed) doing(async () => { const j = await api(`/tenants/${t.id}/reset`, { confirm: typed.trim(), keepMedicines }); toast(`${j.cleared} records erased`); });
@@ -216,7 +216,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
             </div>
             <div className="row between gap">
               <div><strong>Delete pharmacy</strong><p className="muted small">Removes the pharmacy, its web address, staff and all its data from the cloud. Cannot be undone. Download a backup first (Data tab → Export all).</p></div>
-              <button className="btn danger-solid" onClick={deletePharmacy}><Trash2 size={16} />Delete pharmacy</button>
+              <button data-act="stop" className="btn danger-solid" onClick={deletePharmacy}><Trash2 size={16} />Delete pharmacy</button>
             </div>
           </div>
         )}
@@ -234,7 +234,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
               {userEdit._new && <label className="field"><span>Temporary password</span><input required minLength={10} value={userEdit.password} onChange={(e) => setUserEdit({ ...userEdit, password: e.target.value })} /></label>}
             </div>
             {userEdit._new && <p className="muted small">Share the password privately. They will choose their own at first sign-in.</p>}
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setUserEdit(null)}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setUserEdit(null)}>Cancel</button><button data-act="go" className="btn primary" disabled={busy}>Save</button></div>
           </form>
         </Modal>
       )}
@@ -245,7 +245,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
               {[['name', 'Branch name', true], ['code', 'Code on receipts (e.g. NTD; empty = from the name)'], ['address', 'Address / town'], ['phone', 'Phone'], ['manager', 'Manager']].map(([k, l, req]: any) => (
                 <label key={k} className="field"><span>{l}</span><input required={!!req} value={branchEdit[k] || ''} onChange={(e) => setBranchEdit({ ...branchEdit, [k]: e.target.value })} /></label>))}
             </div>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setBranchEdit(null)}>Cancel</button><button className="btn primary" disabled={busy}>Save</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setBranchEdit(null)}>Cancel</button><button data-act="go" className="btn primary" disabled={busy}>Save</button></div>
           </form>
         </Modal>
       )}
@@ -316,12 +316,12 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
             <select value={table} onChange={(e) => { setTable(e.target.value); setOffset(0); setQ(''); }}>
               {[...new Set<any>([...tables.map((x: any) => x.t), 'products', 'customers', 'suppliers', 'sales', 'users', 'settings'])].sort().map((x) => <option key={x} value={x}>{x} ({tables.find((y: any) => y.t === x)?.n || 0})</option>)}
             </select>
-            <form className="row gap" onSubmit={(e) => { e.preventDefault(); setOffset(0); load(); }}><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><button className="btn ghost"><Search size={16} /></button></form>
+            <form className="row gap" onSubmit={(e) => { e.preventDefault(); setOffset(0); load(); }}><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><button data-act="view" className="btn ghost"><Search size={16} /></button></form>
           </div>
           <div className="row gap">
-            <button className="btn ghost" onClick={() => setEdit({ id: '', text: '{\n  \n}' })}><Plus size={16} />New record</button>
-            <button className="btn ghost" onClick={exportAll}><Download size={16} />Export all</button>
-            <label className="btn ghost"><Upload size={16} />Import<input type="file" accept=".json" hidden onChange={(e) => e.target.files![0] && importFile(e.target.files![0])} /></label>
+            <button data-act="go" className="btn ghost" onClick={() => setEdit({ id: '', text: '{\n  \n}' })}><Plus size={16} />New record</button>
+            <button data-act="file" className="btn ghost" onClick={exportAll}><Download size={16} />Export all</button>
+            <label data-act="file" className="btn ghost"><Upload size={16} />Import<input type="file" accept=".json" hidden onChange={(e) => e.target.files![0] && importFile(e.target.files![0])} /></label>
           </div>
         </div>
         {progress && <div className="notice">{progress}</div>}
@@ -336,8 +336,8 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
                 {cols.map((c) => <td key={c} className="clip">{typeof r.rec?.[c] === 'object' ? JSON.stringify(r.rec[c]).slice(0, 40) : String(r.rec?.[c] ?? '')}</td>)}
                 <td><small>{new Date(r.at).toLocaleString(dateLocale(), { dateStyle: 'short', timeStyle: 'short' })}</small></td>
                 <td className="actions">
-                  <button className="btn sm ghost" onClick={() => { const { hash, salt, algo, iter, ...rest } = r.rec || {}; setEdit({ id: r.id, text: JSON.stringify(table === 'users' ? rest : r.rec, null, 2), hidden: table === 'users' ? { hash, salt, algo, iter } : null }); }}><Eye size={14} />Open</button>
-                  <button className="btn sm danger" onClick={() => deleteRecord(r)}><Trash2 size={14} /></button>
+                  <button data-act="view" className="btn sm ghost" onClick={() => { const { hash, salt, algo, iter, ...rest } = r.rec || {}; setEdit({ id: r.id, text: JSON.stringify(table === 'users' ? rest : r.rec, null, 2), hidden: table === 'users' ? { hash, salt, algo, iter } : null }); }}><Eye size={14} />Open</button>
+                  <button data-act="stop" className="btn sm danger" onClick={() => deleteRecord(r)}><Trash2 size={14} /></button>
                 </td>
               </tr>
             ))}
@@ -348,7 +348,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
         {res && res.total > 50 && (
           <div className="row between p-3">
             <span className="muted small">{offset + 1}–{Math.min(offset + 50, res.total)} of {res.total.toLocaleString()}</span>
-            <div className="row gap"><button className="btn sm ghost" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous</button><button className="btn sm ghost" disabled={offset + 50 >= res.total} onClick={() => setOffset(offset + 50)}>Next</button></div>
+            <div className="row gap"><button data-act="plain" className="btn sm ghost" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 50))}>Previous</button><button data-act="plain" className="btn sm ghost" disabled={offset + 50 >= res.total} onClick={() => setOffset(offset + 50)}>Next</button></div>
           </div>
         )}
       </div>
@@ -357,7 +357,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
           <form onSubmit={(e) => { if (edit.hidden) { try { const rec = JSON.parse(edit.text); edit.text = JSON.stringify({ ...rec, ...edit.hidden }); } catch {} } saveRecord(e); }}>
             <textarea className="json-edit" rows={18} spellCheck={false} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
             {table === 'users' && <p className="muted small">Password fields are hidden. To change a password, add <code>"password": "new-password"</code> or use the Staff tab.</p>}
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary">Save record</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button><button data-act="go" className="btn primary">Save record</button></div>
           </form>
         </Modal>
       )}
@@ -394,7 +394,7 @@ function PlanCard({ t, busy, onSave }: any) {
         <label className="field check"><input type="checkbox" checked={p.reminders !== false} onChange={set('reminders')} /><span>Send reminders</span></label>
       </div>
       {line && <p className="small">{line}</p>}
-      <div className="form-actions"><button type="button" className="btn ghost" onClick={extend}>Paid: add {PLAN_PERIODS.find(([k]) => k === p.period)?.[1]}</button><button className="btn primary" disabled={busy}>Save plan</button></div>
+      <div className="form-actions"><button data-act="money" type="button" className="btn ghost" onClick={extend}>Paid: add {PLAN_PERIODS.find(([k]) => k === p.period)?.[1]}</button><button data-act="go" className="btn primary" disabled={busy}>Save plan</button></div>
     </form>
   );
 }
@@ -439,16 +439,16 @@ function BrandingTab({ t, onSave, busy }: any) {
           <div className="stack">
             <p className="muted small">Shown on the pharmacy's sign-in page, the app menu and printed receipts. PNG, JPG or SVG; square works best.</p>
             <div className="row gap">
-              <label className="btn ghost"><Upload size={16} />Choose image<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => e.target.files![0] && pick(e.target.files![0])} /></label>
-              {logo && <button className="btn ghost" onClick={() => setLogo('')}><Trash2 size={16} />Use the RxPOS logo</button>}
+              <label data-act="file" className="btn ghost"><Upload size={16} />Choose image<input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={(e) => e.target.files![0] && pick(e.target.files![0])} /></label>
+              {logo && <button data-act="go" className="btn ghost" onClick={() => setLogo('')}><Trash2 size={16} />Use the RxPOS logo</button>}
             </div>
           </div>
         </div>
-        <div className="form-actions"><button className="btn primary" disabled={busy || logo === (b.logo || '')} onClick={() => onSave({ logo }, 'Logo saved. Devices show it at their next sync.')}>Save logo</button></div>
+        <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy || logo === (b.logo || '')} onClick={() => onSave({ logo }, 'Logo saved. Devices show it at their next sync.')}>Save logo</button></div>
       </div>
       <div className="card">
         <div className="row between"><h3>Themes this pharmacy can use</h3>
-          <button className="btn sm ghost" onClick={() => setThemes(all ? new Set<any>(DEFAULT_THEMES) : new Set<any>(THEMES.map((x) => x.id)))}>{all ? 'Only the RxPOS look' : 'Allow all'}</button></div>
+          <button data-act="view" className="btn sm ghost" onClick={() => setThemes(all ? new Set<any>(DEFAULT_THEMES) : new Set<any>(THEMES.map((x) => x.id)))}>{all ? 'Only the RxPOS look' : 'Allow all'}</button></div>
         <p className="muted small">Staff pick from these with the palette button. Every pharmacy has the RxPOS look (Light, Dark and High contrast); tick more themes to offer them too. Allow at least 3. {themes.size} of {THEMES.length} allowed.</p>
         <div className="theme-grid">
           {THEMES.map((x) => (
@@ -465,7 +465,7 @@ function BrandingTab({ t, onSave, busy }: any) {
           <label className="field"><span>Default theme for new devices</span>
             <select value={def} onChange={(e) => setDef(e.target.value)}><option value="">Device decides (light / dark)</option>{THEMES.filter((x) => themes.has(x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         </div>
-        <div className="form-actions"><button className="btn primary" disabled={busy || themes.size < 3} onClick={() => onSave({ themes: onlyDefault ? [] : [...themes], themesV: 2, defaultTheme: themes.has(def) ? def : '' }, 'Themes saved')}>Save themes</button></div>
+        <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy || themes.size < 3} onClick={() => onSave({ themes: onlyDefault ? [] : [...themes], themesV: 2, defaultTheme: themes.has(def) ? def : '' }, 'Themes saved')}>Save themes</button></div>
       </div>
     </div>
   );

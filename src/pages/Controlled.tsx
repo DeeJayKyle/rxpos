@@ -47,7 +47,7 @@ function Register() {
         <select value={id} onChange={(e) => setId(e.target.value)} aria-label="Controlled medicine">{list.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         <span className="muted small">{branch?.name} · balance now <strong>{p?.stock ?? 0}</strong></span>
         <span className="grow" />
-        <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={csv}><Download size={16} /><span className="tool-label">CSV</span></button>
+        <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={csv}><Download size={16} /><span className="tool-label">CSV</span></button>
       </div>
       {W && <p className="muted small" role="status">{whole ? olderNote(older) : <>Lines from {showDate(W)}, starting from the balance brought forward. <button type="button" className="link-btn" onClick={() => setWhole(true)}>Show every line</button></>}</p>}
       {/* the shared table (2026-11-26): every movement, 100 at a time as it scrolls; the PDF has all of them */}

@@ -119,10 +119,10 @@ export default function WeeklyReport() {
         <div><h1>Weekly summary</h1><div className="sub">{showDate(w.start)} → {showDate(w.end)} · compared with the week before</div></div>
         <div className="row gap">
           {db.branches.length > 1 && <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
-          <button className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
-          <button className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
+          <button data-act="plain" className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
+          <button data-act="plain" className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
           <PdfButton target={weekRef} title="Weekly summary" subtitle={`${showDate(w.start)} → ${showDate(w.end)}`} />
-          {can('reports') && <a className="btn ghost tool-btn" target="_blank" rel="noreferrer" title="Send the week's summary on WhatsApp"
+          {can('reports') && <a data-act="send" className="btn ghost tool-btn" target="_blank" rel="noreferrer" title="Send the week's summary on WhatsApp"
             href={whatsappLink(db.settings.adminWhatsApp || '', weeklyText(w, { fmt, pharmacy: db.settings.name, stock: stockValue(products.filter((p: any) => p.stock > 0), batchesOf).value, expiring: expiryCounts(products, batchesOf, db.settings.expiryWarnDays || 90).soon }))}>
             <MessageCircle size={16} /><span className="tool-label">WhatsApp</span></a>}
         </div>

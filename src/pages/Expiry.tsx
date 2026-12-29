@@ -84,7 +84,7 @@ export function Expiry() {
   return (
     <div className="page">
       <div className="page-head"><div><h1>Expiring / Expired</h1><div className="sub">{rows.length} batches{costs && <> · {fmt(rows.reduce((a: any, r: any) => a + r.qty * (r.cost || r.p.cost), 0))} at cost</>}</div></div>
-        {can('stock.adjust') && expiredRows.length > 0 && <div className="row gap"><button type="button" className="btn danger" disabled={!!busy} onClick={() => setWriting(expiredRows)} title="The monthly expiry check: every expired batch in stock here">Write off all expired ({expiredRows.length})</button></div>}
+        {can('stock.adjust') && expiredRows.length > 0 && <div className="row gap"><button data-act="stop" type="button" className="btn danger" disabled={!!busy} onClick={() => setWriting(expiredRows)} title="The monthly expiry check: every expired batch in stock here">Write off all expired ({expiredRows.length})</button></div>}
       </div>
       {writing && <WriteOffSheet rows={writing} busy={busy === 'all'} onCancel={() => setWriting(null)} onConfirm={doWriteOff} />}
       {costs && <ExpiryMonths batches={allBatches} fmt={fmt} onPick={(y: number, m: number) => { setCalStart([y, m]); setView('calendar'); }} />}
@@ -103,8 +103,8 @@ export function Expiry() {
           { id: 'qty', label: 'Qty', num: true, sortBy: (r: any) => r.qty, render: (r: any) => formatQty(r.qty) },
           ...(costs ? [{ id: 'value', label: 'Value', num: true, sortBy: (r: any) => r.qty * (r.cost || r.p.cost || 0), render: (r: any) => fmt(r.qty * (r.cost || r.p.cost)) }] : []),
           { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <>
-            {(can('stock.receive') || can('stock.adjust')) && <button className="btn sm ghost" title="Send it back to the supplier for a credit note or refund" onClick={() => navigate('/returns', { state: { returnBatch: { productId: r.p.id, batchId: r.id, reason: r.days < 0 ? 'Expired' : 'Short expiry' } } })}>Return</button>}
-            {tab === 'expired' && can('stock.adjust') && <button className="btn sm danger" disabled={!!busy} onClick={() => writeOff(r)}>Write off</button>}
+            {(can('stock.receive') || can('stock.adjust')) && <button data-act="change" className="btn sm ghost" title="Send it back to the supplier for a credit note or refund" onClick={() => navigate('/returns', { state: { returnBatch: { productId: r.p.id, batchId: r.id, reason: r.days < 0 ? 'Expired' : 'Short expiry' } } })}>Return</button>}
+            {tab === 'expired' && can('stock.adjust') && <button data-act="stop" className="btn sm danger" disabled={!!busy} onClick={() => writeOff(r)}>Write off</button>}
           </> },
         ]} />}
     </div>
@@ -138,7 +138,7 @@ function WriteOffSheet({ rows, busy, onCancel, onConfirm }: any) {
           </div>
         )}
         {ap.needed && ap.fields(`A manager must approve a write-off over ${fmt(approval.limit)}`)}
-        <div className="form-actions"><button type="button" className="btn ghost" onClick={onCancel}>Cancel</button><button className="btn danger" disabled={busy || ap.blocked}>{busy ? 'Writing off…' : `Write off ${fmt(value)}`}</button></div>
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={onCancel}>Cancel</button><button data-act="stop" className="btn danger" disabled={busy || ap.blocked}>{busy ? 'Writing off…' : `Write off ${fmt(value)}`}</button></div>
       </form>
     </Modal>
   );

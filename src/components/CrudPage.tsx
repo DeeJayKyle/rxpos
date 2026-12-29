@@ -112,8 +112,8 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
           <SearchBox value={q} onChange={setQ} inputRef={searchRef} hint={`Search (${showKey(keyOf('list:search'))})`} />
           {card && <ViewSwitch value={shownView} onChange={setView} board={!!board} />}
           {shownView === 'table' && colsK.button}
-          <ExportMenu><button className="btn ghost tool-btn" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
-          {!readOnly && <button className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
+          <ExportMenu><button data-act="file" className="btn ghost tool-btn" title="Export CSV (the ticked rows, or all shown)" onClick={() => exportRows(lc.tickedRows.length ? lc.tickedRows : rows)}><Download size={16} /><span className="tool-label">CSV</span></button></ExportMenu>
+          {!readOnly && <button data-act="go" className="btn primary pro-fab" onClick={startNew} title={`Add ${name.toLowerCase()} (${showKey(keyOf('list:new'))})`}><Plus size={16} />Add {name.toLowerCase()}</button>}
         </div>
       </div>
       {views?.(q)}
@@ -139,12 +139,12 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
                 <td className="actions">
                   {extraActions?.(r)}
                   {!readOnly && rowLocked?.(r) && <span className="muted" title="This day is closed: it can't be changed">Day closed</span>}
-                  {!readOnly && !rowLocked?.(r) && <button className="btn sm ghost" onClick={() => setEditing(r)}><Pencil size={14} />Edit</button>}
-                  {deletable(r) && <button className="btn sm danger" title="Delete" aria-label="Delete" onClick={() => del([r])}><Trash2 size={14} /></button>}
+                  {!readOnly && !rowLocked?.(r) && <button data-act="change" className="btn sm ghost" onClick={() => setEditing(r)}><Pencil size={14} />Edit</button>}
+                  {deletable(r) && <button data-act="stop" className="btn sm danger" title="Delete" aria-label="Delete" onClick={() => del([r])}><Trash2 size={14} /></button>}
                   <button type="button" className="icon-btn sm row-more" title="More actions" aria-label="More actions" onClick={(e) => rowMenuFor(e, r, i)}><Ellipsis size={16} /></button>
                   {swipeActions && swipe.openId === r.id && <span className="swipe-acts">{swipeActions(r).filter(Boolean).map((a: any) => (a.href
-                    ? <a key={a.label} className="btn sm" href={a.href} target={a.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" onClick={swipe.close}>{a.Icon && <a.Icon size={14} />}{a.label}</a>
-                    : <button key={a.label} type="button" className="btn sm" onClick={() => { swipe.close(); a.run(); }}>{a.Icon && <a.Icon size={14} />}{a.label}</button>))}</span>}
+                    ? <a data-act="plain" key={a.label} className="btn sm" href={a.href} target={a.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" onClick={swipe.close}>{a.Icon && <a.Icon size={14} />}{a.label}</a>
+                    : <button data-act="plain" key={a.label} type="button" className="btn sm" onClick={() => { swipe.close(); a.run(); }}>{a.Icon && <a.Icon size={14} />}{a.label}</button>))}</span>}
                 </td>
               </tr>
               );

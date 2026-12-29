@@ -35,17 +35,17 @@ export function SaleDone({ done, fmt, onClose, onPrint }: any) {
             <div className="sale-done-banner no-print" role="status">
               <CheckCircle2 size={22} aria-hidden="true" />
               <span className="grow"><strong>{done.training ? 'Practice sale done' : 'Sale complete'}</strong> · {done.training ? 'nothing was saved' : `Receipt ${done.number}`}{done.payment === 'Cash' && done.tendered > done.total ? <> · change <b className="num">{fmt(done.tendered - done.total)}</b></> : done.payment === SPLIT && done.tendered > done.paid ? <> · change <b className="num">{fmt(done.tendered - done.paid)}</b></> : null}</span>
-              <button className="btn primary" onClick={() => onPrint(done)}><Printer size={16} />Print</button>
-              <button className="btn ghost" autoFocus onClick={onClose}>New sale</button>
+              <button data-act="view" className="btn primary" onClick={() => onPrint(done)}><Printer size={16} />Print</button>
+              <button data-act="go" className="btn ghost" autoFocus onClick={onClose}>New sale</button>
             </div>
           )}
           {!done.proforma && !done.reprint && !done.training && <SaleSaved />}
           <Receipt sale={done} />
           {!done.proforma && !done.training && <SendReceipt sale={done} />}
           <div className="form-actions no-print">
-            {(done.proforma || done.reprint) && <button className="btn ghost" onClick={onClose}>New sale</button>}
+            {(done.proforma || done.reprint) && <button data-act="go" className="btn ghost" onClick={onClose}>New sale</button>}
             <ReceiptPdfButton sale={done} />
-            {(done.proforma || done.reprint) && <button className="btn primary" onClick={() => onPrint(done)}><Printer size={16} />Print</button>}
+            {(done.proforma || done.reprint) && <button data-act="view" className="btn primary" onClick={() => onPrint(done)}><Printer size={16} />Print</button>}
           </div>
         </Modal>
   );
@@ -69,9 +69,9 @@ function SendReceipt({ sale }: any) {
       <span className="muted small">Send the receipt to the customer</span>
       <div className="row gap wrap">
         <input className="grow" inputMode="tel" placeholder="Customer phone e.g. 0772 123 456" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ minWidth: 180 }} />
-        <a className={'btn sm ' + (wa.length >= 12 ? 'primary' : 'ghost disabled-link')} target="_blank" rel="noreferrer"
+        <a data-act="send" className={'btn sm ' + (wa.length >= 12 ? 'primary' : 'ghost disabled-link')} target="_blank" rel="noreferrer"
           href={wa.length >= 12 ? whatsappLink(wa, text) : undefined} onClick={() => wa.length >= 12 && setSent('wa')}><MessageCircle size={15} />WhatsApp</a>
-        <button type="button" className="btn sm ghost" disabled={!smsReady || wa.length < 12} title={smsReady ? '' : 'SMS is not set up yet (Settings → Online & Mobile Money)'} onClick={sms}><MessageSquareText size={15} />SMS</button>
+        <button data-act="send" type="button" className="btn sm ghost" disabled={!smsReady || wa.length < 12} title={smsReady ? '' : 'SMS is not set up yet (Settings → Online & Mobile Money)'} onClick={sms}><MessageSquareText size={15} />SMS</button>
       </div>
       {sent && <span className="text-ok small">{sent === 'sms' ? '✓ Sent by SMS' : '✓ Opened WhatsApp with the receipt'}</span>}
     </div>

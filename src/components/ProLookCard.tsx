@@ -80,8 +80,8 @@ export default function ProLookCard() {
       {me && <label className="field check"><input type="checkbox" checked={!!me.look} onChange={(e) => keepMine(e.target.checked)} /><span>Keep my look: it follows me to any till I sign in to</span></label>}
       {me && <div className="row gap mt-3 photo-row">
         {me.photo ? <img className="staff-face" src={me.photo} alt="" width={44} height={44} /> : null}
-        <label className="btn ghost sm"><Camera size={15} />{me.photo ? 'Change my photo' : 'Add my photo'}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const photo = await smallPhoto(f); await update((d: any) => { put(d, 'users', { ...me, photo }); }); toast('Your photo shows beside your name'); } catch { toast('Could not read that picture', 'warn'); } }} /></label>
-        {me.photo && <button type="button" className="btn ghost sm" onClick={() => update((d: any) => { put(d, 'users', { ...me, photo: null }); })}>Remove</button>}
+        <label data-act="file" className="btn ghost sm"><Camera size={15} />{me.photo ? 'Change my photo' : 'Add my photo'}<input type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const photo = await smallPhoto(f); await update((d: any) => { put(d, 'users', { ...me, photo }); }); toast('Your photo shows beside your name'); } catch { toast('Could not read that picture', 'warn'); } }} /></label>
+        {me.photo && <button data-act="stop" type="button" className="btn ghost sm" onClick={() => update((d: any) => { put(d, 'users', { ...me, photo: null }); })}>Remove</button>}
       </div>}
       {can?.('settings.manage') && <>
         <p className="small sub-label mt-3">The day (for the whole pharmacy)</p>

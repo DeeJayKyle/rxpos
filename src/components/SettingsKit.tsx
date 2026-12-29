@@ -160,8 +160,8 @@ function DangerSheet({ a, onClose }: any) {
         <span className="danger-art" aria-hidden="true"><AlertTriangle size={54} /></span>
         <h3 id="danger-title">{a.title}</h3>
         <p className="muted">{a.text}</p>
-        <button type="button" className="btn danger-outline" onClick={go}>Yes, {a.confirm.toLowerCase()}</button>
-        <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+        <button data-act="stop" type="button" className="btn danger-outline" onClick={go}>Yes, {a.confirm.toLowerCase()}</button>
+        <button data-act="plain" type="button" className="btn ghost" onClick={onClose}>Cancel</button>
         {a.note && <small className="muted">{a.note}</small>}
       </div>
     </div>

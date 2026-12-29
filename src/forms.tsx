@@ -136,9 +136,9 @@ export function PhotoField({ value, onChange, cfg, name }: any) {
   return (
     <span className="photo-field">
       <MedThumb p={{ name, photo: value }} base={cfg?.url} size={56} />
-      <label className="btn sm ghost">{busy ? 'Saving…' : value ? 'Change photo' : 'Add a photo'}
+      <label data-act="file" className="btn sm ghost">{busy ? 'Saving…' : value ? 'Change photo' : 'Add a photo'}
         <input type="file" accept="image/*" capture="environment" hidden disabled={busy} onChange={(e) => pick(e.target.files?.[0])} aria-label="Photo of the medicine" /></label>
-      {value && !busy && <button type="button" className="btn sm ghost" onClick={() => onChange('')}>Remove</button>}
+      {value && !busy && <button data-act="stop" type="button" className="btn sm ghost" onClick={() => onChange('')}>Remove</button>}
       {err && <small className="field-error" role="alert">{err}</small>}
     </span>
   );
@@ -178,7 +178,7 @@ export function DateRange({ from = '', to = '', onChange, allowAll = true, label
   };
   return (
     <div className="date-range" role="group" aria-label={label} ref={box}>
-      <button type="button" className="btn range-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={label}>
+      <button data-act="view" type="button" className="btn range-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={label}>
         <CalendarDays size={16} aria-hidden="true" /><span>{shown}</span><ChevronDown size={15} aria-hidden="true" />
       </button>
       <div className="range-pop" hidden={!open} role="dialog" aria-label={label}>

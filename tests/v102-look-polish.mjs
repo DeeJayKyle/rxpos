@@ -72,10 +72,14 @@ const tiles = () => p.evaluate(() => [...document.querySelectorAll('.kpis .stat'
   const [L1, L2] = [lum(bg), lum(fg)].sort((a, c) => c - a);
   return { bg, ratio: (L1 + 0.05) / (L2 + 0.05), label: sm.scrollWidth <= sm.clientWidth + 1 };
 }));
-// 1.52 (the owner's choice): one main colour by default; the solid colour tiles are an Appearance choice
+// 1.52.1 (the owner's choice, 29 Dec 2026): the four solid colour cards are the standard; Calm is an Appearance choice
 let tl = await tiles();
-check('the dashboard opens with its calm tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm') && tl.length === 4, JSON.stringify(tl));
-check('…each says where it leads, and none has a percentage ring', await p.evaluate(() => [...document.querySelectorAll('.kpis .stat')].map((x) => x.dataset.more).join() === 'See sales,See profit,See expenses,See receipts' && !document.querySelector('.stat-ring')));
+check('the dashboard opens with its four colour cards: blue, green, red, yellow, readable', await p.evaluate(() => document.documentElement.dataset.tiles === 'bold') && tl.map((x) => x.bg).join('|') === 'rgb(0, 105, 217)|rgb(30, 126, 52)|rgb(200, 35, 51)|rgb(255, 193, 7)' && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));
+check('…sales, expenses, soon expiring and staff, each with More info', await p.evaluate(() => { const s = [...document.querySelectorAll('.kpis .stat')]; return s.map((x) => x.dataset.card).join() === 'sales,expenses,expiring,staff' && s.every((x) => /More info/.test(getComputedStyle(x, '::after').content)); }));
+check('…and the monthly table, sales vs expenses and the top 10 under them', await p.evaluate(() => /Total monthly sales/.test(document.querySelector('[data-widget=monthly]')?.innerText || '') && /Sales vs expenses/.test(document.querySelector('[data-widget=salesexp]')?.innerText || '') && /Top 10/.test(document.querySelector('[data-widget=top]')?.innerText || '')));
+await setDevice({ dashTiles: 'calm' }); await reload(); await go('#/');
+tl = await tiles();
+check('…and Calm turns them calm', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm'));
 const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.min(r, g, b) >= 235; };
 // the Clinic look (the standard one) keeps today's sales as its one solid teal card (the owner's 1.37 choice, v41)
 check('calm tiles are light, with readable figures', tl.length === 4 && tl.slice(1).every((x) => light(x.bg)) && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));
@@ -116,6 +120,15 @@ await go('#/reports');
 const axis = await p.evaluate(() => [...document.querySelectorAll('.chart-x span')].map((x) => x.innerText));
 check('Reports\' chart: days written as "Tue 1 Dec", not 2026-12-01', axis.length >= 2 && axis.every((x) => !/^\d{4}-\d{2}-\d{2}$/.test(x)) && axis.some((x) => /[A-Za-z]{3}/.test(x)), JSON.stringify(axis));
 check('the best day stands out', await p.evaluate(() => document.querySelectorAll('.chart .bar-group.best').length >= 1));
+// 1.53 colours that mean something: pages by section, buttons by what they do, and the choice that turns it off
+const rgb = (sel) => p.evaluate((q) => { const e = document.querySelector(q); return e && getComputedStyle(e).backgroundColor; }, sel);
+check('Reports: the open menu entry and the figures are in solid colours', (await rgb('.sidebar nav a.active[data-sec=report]')) === 'rgb(67, 56, 202)' && (await rgb('.content .stats .stat.teal')) === 'rgb(30, 126, 52)', await rgb('.content .stats .stat.teal'));
+await go('#/customers');
+check('the button that adds is green, on a violet page', (await rgb('.content .btn.primary[data-act=go]')) === 'rgb(30, 126, 52)' && await p.evaluate(() => document.querySelector('.content').dataset.sec === 'people'), await rgb('.content .btn.primary[data-act=go]'));
+await go('#/appearance');
+await p.evaluate(() => [...document.querySelectorAll('.look-card button, .look-card label')].find((x) => /Theme colours only/.test(x.textContent))?.click()); await new Promise((r) => setTimeout(r, 400));
+await go('#/customers');
+check('Appearance → Theme colours only turns it off', (await rgb('.content .btn.primary[data-act=go]')) !== 'rgb(30, 126, 52)' && await p.evaluate(() => document.documentElement.dataset.coded === 'theme'));
 check('no page errors', !errors.length, errors.join(' | '));
 await b.close();
 await owner('/tenants/' + tid + '/delete', { confirm: slug });

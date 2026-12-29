@@ -159,9 +159,9 @@ export default function Reorder() {
             <label className="field"><span>Supplier lead time (days)</span><input type="number" min="0" value={lead} onChange={(e) => setLead(e.target.value)} /></label>
             <label className="field"><span>Order enough for (days)</span><input type="number" min="1" value={cover} onChange={(e) => setCover(e.target.value)} /></label>
             <div className="grow" />
-            <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
-            {can('medicines.manage') && <button className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><SlidersHorizontal size={16} />Set reorder levels from sales</button>}
-            <button className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
+            <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
+            {can('medicines.manage') && <button data-act="change" className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><SlidersHorizontal size={16} />Set reorder levels from sales</button>}
+            <button data-act="view" className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
           </div>
           {levels && (() => { const c = reorderSettings(db.settings); return (
             <Modal title="Reorder levels from sales" onClose={() => setLevels(null)} wide>
@@ -175,8 +175,8 @@ export default function Reorder() {
                   </tbody>
                 </table>
               </div>
-              <div className="form-actions"><button className="btn ghost" onClick={() => setLevels(null)}>Cancel</button>
-                <button className="btn primary" disabled={!levels.length} onClick={() => { applyReorderLevels(update, user, branchId, levels); toast(`${levels.length} reorder levels updated`); setLevels(null); }}>Apply {levels.length} change{levels.length === 1 ? '' : 's'}</button></div>
+              <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setLevels(null)}>Cancel</button>
+                <button data-act="go" className="btn primary" disabled={!levels.length} onClick={() => { applyReorderLevels(update, user, branchId, levels); toast(`${levels.length} reorder levels updated`); setLevels(null); }}>Apply {levels.length} change{levels.length === 1 ? '' : 's'}</button></div>
             </Modal>); })()}
           {plan && (
             <Modal title={`Review ${plan.length} purchase order${plan.length === 1 ? '' : 's'}`} onClose={() => setPlan(null)} wide>
@@ -194,8 +194,8 @@ export default function Reorder() {
                 ))}
               </div>
               <p className="num"><strong>Estimated total {fmt(plan.reduce((a: any, o: any) => a + o.total, 0))}</strong></p>
-              <div className="form-actions"><button className="btn ghost" onClick={() => setPlan(null)}>Back</button>
-                <button className="btn primary" onClick={createPOs}><ClipboardList size={16} />{approver ? `Create ${plan.length} draft order${plan.length === 1 ? '' : 's'}` : `Send ${plan.length} request${plan.length === 1 ? '' : 's'} to the manager`}</button></div>
+              <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setPlan(null)}>Back</button>
+                <button data-act="send" className="btn primary" onClick={createPOs}><ClipboardList size={16} />{approver ? `Create ${plan.length} draft order${plan.length === 1 ? '' : 's'}` : `Send ${plan.length} request${plan.length === 1 ? '' : 's'} to the manager`}</button></div>
             </Modal>
           )}
           <details className="explain">
@@ -284,9 +284,9 @@ export default function Reorder() {
               { id: 'status', label: 'Status', key: 'status', render: (po: any) => <StatusPill status={po.status} /> },
               { id: 'value', label: 'Est. value', num: true, sortBy: (po: any) => po.items.reduce((a: any, i: any) => a + i.qty * (i.cost || 0), 0), render: (po: any) => fmt(po.items.reduce((a: any, i: any) => a + i.qty * (i.cost || 0), 0)) },
               { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (po: any) => <>
-                <button className="btn sm ghost" onClick={() => setViewPo(po)}>Open</button>
-                {po.status === 'Requested' && approver && <button className="btn sm primary" onClick={() => approvePo(po)}>Approve</button>}
-                {po.status !== 'Received' && po.status !== 'Requested' && <button className="btn sm primary" onClick={() => navigate('/add-stock', { state: { po } })}><PackageCheck size={14} />Receive</button>}
+                <button data-act="view" className="btn sm ghost" onClick={() => setViewPo(po)}>Open</button>
+                {po.status === 'Requested' && approver && <button data-act="go" className="btn sm primary" onClick={() => approvePo(po)}>Approve</button>}
+                {po.status !== 'Received' && po.status !== 'Requested' && <button data-act="go" className="btn sm primary" onClick={() => navigate('/add-stock', { state: { po } })}><PackageCheck size={14} />Receive</button>}
               </> },
             ]} />
         </div>
@@ -326,11 +326,11 @@ export default function Reorder() {
             </ol>
             <p className="muted small no-print">Status: <StatusPill status={viewPo.status} />{viewPo.requestedBy ? ` · requested by ${viewPo.requestedBy}` : ''}{viewPo.approvedBy ? ` · approved by ${viewPo.approvedBy}` : ''}{viewPo.sentAt ? ` · marked sent ${showDateTime(viewPo.sentAt)}${viewPo.sentBy ? ' by ' + viewPo.sentBy : ''}` : ''}. Printing or opening WhatsApp does not change the status.</p>
             <div className="form-actions no-print">
-              {viewPo.status !== 'Received' && <button className="btn danger" onClick={async () => (await ask({ title: 'Delete this purchase order?', danger: true, confirmText: 'Delete' })) && (update((d: any) => del(d, 'purchaseOrders', viewPo.id)), setViewPo(null))}>Delete</button>}
-              <a className={'btn ghost' + (phone.length < 12 ? ' disabled-link' : '')} href={phone.length >= 12 ? whatsappLink(phone, poText(viewPo)) : undefined} target="_blank" rel="noreferrer" title={phone.length < 12 ? 'Add the supplier’s phone number first' : ''}><MessageCircle size={16} />WhatsApp to supplier</a>
-              <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button>
-              {viewPo.status === 'Requested' && approver && <button className="btn primary" onClick={() => approvePo(viewPo)}>Approve</button>}
-              {next && <button className="btn primary" onClick={markSent}>Mark as sent</button>}
+              {viewPo.status !== 'Received' && <button data-act="stop" className="btn danger" onClick={async () => (await ask({ title: 'Delete this purchase order?', danger: true, confirmText: 'Delete' })) && (update((d: any) => del(d, 'purchaseOrders', viewPo.id)), setViewPo(null))}>Delete</button>}
+              <a data-act="send" className={'btn ghost' + (phone.length < 12 ? ' disabled-link' : '')} href={phone.length >= 12 ? whatsappLink(phone, poText(viewPo)) : undefined} target="_blank" rel="noreferrer" title={phone.length < 12 ? 'Add the supplier’s phone number first' : ''}><MessageCircle size={16} />WhatsApp to supplier</a>
+              <button data-act="view" className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print</button>
+              {viewPo.status === 'Requested' && approver && <button data-act="go" className="btn primary" onClick={() => approvePo(viewPo)}>Approve</button>}
+              {next && <button data-act="send" className="btn primary" onClick={markSent}>Mark as sent</button>}
             </div>
           </Modal>
         );

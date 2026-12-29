@@ -135,8 +135,8 @@ export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, bat
           </fieldset>
         )}
         <div className="form-actions">
-          <button type="button" className="btn ghost" onClick={onCancel}>Keep the sale</button>
-          <button type="submit" className="btn danger" disabled={!ready || busy || (needApproval && !approval.approvers.length)}><Undo2 size={16} />{whole ? `Refund ${fmt(back)}` : `Return and give back ${fmt(back)}`}</button>
+          <button data-act="go" type="button" className="btn ghost" onClick={onCancel}>Keep the sale</button>
+          <button data-act="stop" type="submit" className="btn danger" disabled={!ready || busy || (needApproval && !approval.approvers.length)}><Undo2 size={16} />{whole ? `Refund ${fmt(back)}` : `Return and give back ${fmt(back)}`}</button>
         </div>
       </form>
     </Modal>

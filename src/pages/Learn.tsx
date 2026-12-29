@@ -96,7 +96,7 @@ const MOVING = [
   ['Your data stays yours', 'Every list can be downloaded as a spreadsheet at any time (Settings → Backup), and a full backup in one file.'],
 ];
 
-const demoLink = (label: any) => <a className="btn primary" href="#/learn/demo">{label} <ArrowRight size={16} aria-hidden="true" /></a>;
+const demoLink = (label: any) => <a data-act="page" className="btn primary" href="#/learn/demo">{label} <ArrowRight size={16} aria-hidden="true" /></a>;
 function PostCard({ a }: any) {
   return <a className="wl-card learn-card blog-card" href={`#/learn/articles/${a[0]}`}><span className="wl-tag">{a[4]} · {readMins(a)} min read</span><h3>{a[1]}</h3><p>{a[2]}</p><span className="blog-read">Read <ArrowRight size={14} aria-hidden="true" /></span></a>;
 }
@@ -168,7 +168,7 @@ export default function Learn({ page }: any) {
         {device === k && <span className="dl-mine">This device</span>}
         <span className="wl-ic"><Icon size={22} aria-hidden="true" /></span>
         <h2>{title}</h2><p className="dl-needs">{needs}</p>
-        <a className="btn primary block" href={links[k].url} rel="noreferrer" data-platform={k}><Download size={17} />Download for {links[k].name}</a>
+        <a data-act="file" className="btn primary block" href={links[k].url} rel="noreferrer" data-platform={k}><Download size={17} />Download for {links[k].name}</a>
         <h3>How to install</h3>
         <ol>{steps.map((x: any) => <li key={x}>{x}</li>)}</ol>
       </article>

@@ -40,26 +40,26 @@ export default function CashierDesk() {
     </div>
   );
   const own = (t: any) => (t.userId === user.id || can('approve')) && (
-    <><button className="btn sm ghost" onClick={() => reopen(t)}><Pencil size={14} />Change</button><button className="btn sm ghost" onClick={() => cancel(t)}><Trash2 size={14} />Cancel</button></>);
+    <><button data-act="change" className="btn sm ghost" onClick={() => reopen(t)}><Pencil size={14} />Change</button><button data-act="plain" className="btn sm ghost" onClick={() => cancel(t)}><Trash2 size={14} />Cancel</button></>);
   const Section = ({ title, empty, rows, children }: any) => (rows.length || empty) ? <section className="card desk-card"><h3>{title} {rows.length > 0 && <span className="badge">{rows.length}</span>}</h3>{rows.length ? children : <p className="muted">{empty}</p>}</section> : null;
   const waiting = (
     <Section title="Waiting to pay" rows={desk.waiting} empty="Nobody is waiting to pay.">
-      {desk.waiting.map((t: any) => <Row key={t.id} t={t}>{mayPay && <><button className="btn sm primary" disabled={!!takenBy(t, user)} onClick={() => pay(t)}><Banknote size={14} />Take payment</button><button className="btn sm ghost" onClick={() => back(t)}><Undo2 size={14} />Send back</button></>}{own(t)}</Row>)}
+      {desk.waiting.map((t: any) => <Row key={t.id} t={t}>{mayPay && <><button data-act="money" className="btn sm primary" disabled={!!takenBy(t, user)} onClick={() => pay(t)}><Banknote size={14} />Take payment</button><button data-act="send" className="btn sm ghost" onClick={() => back(t)}><Undo2 size={14} />Send back</button></>}{own(t)}</Row>)}
     </Section>);
   const paid = (
     <Section title="Paid: hand over the medicine" rows={desk.paid} empty={mayPay ? '' : 'Nothing to hand over yet.'}>
-      {desk.paid.map((x: any) => <Row key={x.token.id} t={x.token} sale={x.sale}><span className="badge ok">PAID</span><button className="btn sm primary" onClick={() => act.handOver(x)}><PackageCheck size={14} />Hand over</button></Row>)}
+      {desk.paid.map((x: any) => <Row key={x.token.id} t={x.token} sale={x.sale}><span className="badge ok">PAID</span><button data-act="go" className="btn sm primary" onClick={() => act.handOver(x)}><PackageCheck size={14} />Hand over</button></Row>)}
     </Section>);
   return (
     <div className="page stack desk-page">
       <div className="page-head"><div><h1>Cashier Desk</h1><div className="sub">Sales waiting to be paid, and paid ones to hand over</div></div></div>
       <form className="card row gap" onSubmit={find}>
         <input className="grow" aria-label="Token number" placeholder="Token (A12) or scan the slip" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        <button className="btn primary">Open</button>
+        <button data-act="view" className="btn primary">Open</button>
       </form>
       {mayPay ? <>{waiting}{paid}</> : <>{paid}{waiting}</>}
-      <Section title="Sent back by the cashier" rows={desk.returned}>{desk.returned.map((t: any) => <Row key={t.id} t={t}><button className="btn sm ghost" onClick={() => act.sendAgain(t)}><RotateCcw size={14} />Send again</button>{own(t)}</Row>)}</Section>
-      <Section title="Not paid in time (stock released)" rows={desk.expired}>{desk.expired.map((t: any) => <Row key={t.id} t={t}><button className="btn sm ghost" onClick={() => act.sendAgain(t)}><RotateCcw size={14} />Send again</button>{own(t)}</Row>)}</Section>
+      <Section title="Sent back by the cashier" rows={desk.returned}>{desk.returned.map((t: any) => <Row key={t.id} t={t}><button data-act="send" className="btn sm ghost" onClick={() => act.sendAgain(t)}><RotateCcw size={14} />Send again</button>{own(t)}</Row>)}</Section>
+      <Section title="Not paid in time (stock released)" rows={desk.expired}>{desk.expired.map((t: any) => <Row key={t.id} t={t}><button data-act="send" className="btn sm ghost" onClick={() => act.sendAgain(t)}><RotateCcw size={14} />Send again</button>{own(t)}</Row>)}</Section>
     </div>
   );
 }

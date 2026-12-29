@@ -132,7 +132,7 @@ export default function Settings() {
           <DangerZone actions={[can('data.reset') && { icon: RotateCcw, label: 'Restore default settings', desc: 'Every setting except the pharmacy details', title: 'Restore every setting to its default?', text: 'Receipt, stock, message, alert and payment-method settings go back to factory defaults on every device. Pharmacy name, address, phone, TIN and licence are kept. Sales, stock and records are not touched.', confirm: 'Restore defaults', final: 'All settings except your pharmacy details go back to factory defaults on every device.', note: 'To erase or restore a pharmacy\'s data, contact your RxPOS provider.', run: restoreDefaults }]} />
         </aside>
         <div className="settings-main">
-          {section && <button type="button" className="btn ghost sm settings-back" onClick={() => setTab(null)}><ChevronLeft size={16} />All settings</button>}
+          {section && <button data-act="plain" type="button" className="btn ghost sm settings-back" onClick={() => setTab(null)}><ChevronLeft size={16} />All settings</button>}
           {section && <div className="settings-section-head"><span className="settings-icon big"><SecIcon size={20} /></span><div><h2>{section[1]}</h2><small className="muted">{section[2]}</small></div></div>}
 
       {tab === 'general' && can('settings.manage') && (
@@ -141,13 +141,13 @@ export default function Settings() {
           <h3><Store size={18} />Pharmacy logo</h3>
           <div className="row gap wrap">
             {pharmacyLogo(db) ? <img className="logo-preview" src={pharmacyLogo(db)} alt="The pharmacy's logo" /> : <span className="logo-preview none muted small">No logo yet</span>}
-            <label className="btn ghost">{db.settings.logo ? 'Change logo' : 'Upload a logo'}
+            <label data-act="file" className="btn ghost">{db.settings.logo ? 'Change logo' : 'Upload a logo'}
               <input type="file" accept="image/*" hidden aria-label="Pharmacy logo" onChange={async (e) => {
                 const f = e.target.files?.[0]; if (!f) return;
                 try { const small = await smallPicture(f, 512); const up = await uploadAttachment(syncCfg, small, 'logo.' + small.name.split('.').pop()); await quick('logo', up.path); toast('Logo saved for every device', 'success', { sync: true }); }
                 catch (err: any) { toast(err.message || 'The logo could not be saved', 'error'); }
               }} /></label>
-            {db.settings.logo && <button type="button" className="btn ghost" onClick={() => quick('logo', '')}>Remove</button>}
+            {db.settings.logo && <button data-act="stop" type="button" className="btn ghost" onClick={() => quick('logo', '')}>Remove</button>}
           </div>
           <small className="muted">Shown on the sign-in page, at the top of the menu, on receipts and invoices and on the customer display. {db.license?.[0]?.branding?.logo ? 'Your RxPOS provider has set a logo too: theirs is shown.' : ''}</small>
         </div>
@@ -189,7 +189,7 @@ export default function Settings() {
             )}
           </div>
           <p className="muted small">Branches, features and administrator accounts are managed by your RxPOS provider.</p>
-          <div className="form-actions"><button type="button" className="btn ghost" onClick={() => { try { resetPharmacyOverrides(); setS({ ...db.settings, ...pharmacyDefaults(sharedSettings) }); toast('Owner defaults restored on this device.'); } catch (e: any) { toast(e.message, 'error'); } }} disabled={!Object.keys(pharmacyOverrides).length}><RotateCcw size={16} />Use Owner defaults</button><button className="btn primary">Save for this device</button></div>
+          <div className="form-actions"><button data-act="go" type="button" className="btn ghost" onClick={() => { try { resetPharmacyOverrides(); setS({ ...db.settings, ...pharmacyDefaults(sharedSettings) }); toast('Owner defaults restored on this device.'); } catch (e: any) { toast(e.message, 'error'); } }} disabled={!Object.keys(pharmacyOverrides).length}><RotateCcw size={16} />Use Owner defaults</button><button data-act="go" className="btn primary">Save for this device</button></div>
         </form>
       )}
 
@@ -262,7 +262,7 @@ export default function Settings() {
             </div>
           </details>
           <p className="muted small">Tip: in the print dialog choose your thermal printer, set margins to “None” and scale to 100%. For silent printing on the desktop app, set the thermal printer as the Windows default printer.</p>
-          <div className="form-actions"><button className="btn primary">Save</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary">Save</button></div>
         </form>
       )}
 
@@ -282,7 +282,7 @@ export default function Settings() {
                 <option value="required">Required: every sale needs a client</option>
               </select></label>
           </div>
-          <div className="form-actions"><button className="btn primary">Save</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary">Save</button></div>
         </form>
       )}
 
@@ -297,7 +297,7 @@ export default function Settings() {
             </label>
           </div>
           <p className="muted small">For every device of the pharmacy, so a shared till does not stay signed in as the last person. It never signs out during a sale or while a window is open; it waits until that is done. The next person signs in with their own password or quick PIN. Shifts stay open and held sales stay saved. Off: nobody is signed out by themselves.</p>
-          <div className="form-actions"><button className="btn primary">Save</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary">Save</button></div>
         </form>
       )}
       {tab === 'menu' && <MenuSettings s={s} setS={setS} onSave={submitSettings} features={features} />}
@@ -333,7 +333,7 @@ export default function Settings() {
             {s.weatherMode === 'fixed' && <p className="muted small">Town: <strong>{(s.weatherPlace || DEFAULT_PLACE).name}</strong>. Weather from Open-Meteo (free, no account).</p>}
             {s.weatherMode === 'fixed' && <div className="picker"><div className="row gap">
               <input placeholder="Search your town, e.g. Mbarara" value={placeQ} onChange={(e) => setPlaceQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && findPlace(e)} />
-              <button type="button" className="btn ghost" onClick={findPlace}><Search size={16} />Find</button>
+              <button data-act="view" type="button" className="btn ghost" onClick={findPlace}><Search size={16} />Find</button>
             </div>
             {places && <div className="picker-list">{places.map((p: any) => <button type="button" key={p.name + p.lat} onClick={() => { setS({ ...s, weatherPlace: p }); setPlaces(null); setPlaceQ(''); }}>{p.name}</button>)}{!places.length && <span className="muted small">No place found</span>}</div>}</div>}
             <h3 className="mt-4"><Thermometer size={18} />Storage limits</h3>
@@ -346,7 +346,7 @@ export default function Settings() {
               <label className="field"><span>Humidity: highest (%)</span><input type="number" value={s.humidityMax ?? lim.humidityMax} onChange={(e) => setS({ ...s, humidityMax: e.target.value })} /></label>
             </div>
           </>}
-          <div className="form-actions"><button className="btn primary">Save</button></div>
+          <div className="form-actions"><button data-act="go" className="btn primary">Save</button></div>
         </form>
       )}
 
@@ -372,10 +372,10 @@ export default function Settings() {
               </tbody>
             </table>
             <div className="row gap mt-3">
-              <button type="button" className="btn sm ghost" onClick={() => setMethods([...methods, { id: uid(), name: '', type: 'other' }])}><Plus size={14} />Add payment method</button>
-              <button type="button" className="btn sm ghost" onClick={() => setMethods(DEFAULT_PAYMENT_METHODS)}><RotateCcw size={14} />Defaults</button>
+              <button data-act="money" type="button" className="btn sm ghost" onClick={() => setMethods([...methods, { id: uid(), name: '', type: 'other' }])}><Plus size={14} />Add payment method</button>
+              <button data-act="change" type="button" className="btn sm ghost" onClick={() => setMethods(DEFAULT_PAYMENT_METHODS)}><RotateCcw size={14} />Defaults</button>
             </div>
-            <div className="form-actions"><button className="btn primary">Save</button></div>
+            <div className="form-actions"><button data-act="go" className="btn primary">Save</button></div>
           </form>
         );
       })()}
@@ -392,7 +392,7 @@ export default function Settings() {
               <span>Status: <strong className={syncStatus.state === 'error' ? 'text-danger' : syncStatus.state === 'ok' ? 'text-ok' : ''}>{syncStatus.state}</strong>{syncCfg.lastSync && <> · last sync {showDateTime(syncCfg.lastSync)}</>}</span>
               {syncStatus.error && <span className="text-danger">{syncStatus.error}</span>}
             </div>
-            <div className="form-actions"><button type="button" className="btn primary" onClick={syncNow}>Sync now</button></div>
+            <div className="form-actions"><button data-act="change" type="button" className="btn primary" onClick={syncNow}>Sync now</button></div>
           </div>
           <div className="card">
             <h3><Smartphone size={18} />Mobile Money & SMS</h3>
@@ -415,7 +415,7 @@ export default function Settings() {
           <h3><DatabaseBackup size={18} />Backup</h3>
           <p className="muted">All data is kept on this device and in the RxPOS cloud. You can also download a copy to keep on a USB stick or Google Drive.</p>
           <div className="row gap">
-            <button className="btn primary" onClick={() => downloadFile(`rxpos-backup-${today()}.json`, JSON.stringify({ ...db, settings: sharedSettings }), 'application/json')}>Download a backup</button>
+            <button data-act="file" className="btn primary" onClick={() => downloadFile(`rxpos-backup-${today()}.json`, JSON.stringify({ ...db, settings: sharedSettings }), 'application/json')}>Download a backup</button>
           </div>
           {can('settings.manage') && syncCfg?.url && <DailyStockSheet syncCfg={syncCfg} />}
         </div>
@@ -449,7 +449,7 @@ function MenuSettings({ s, setS, onSave, features }: any) {
           </fieldset>
         ))}
       </div>
-      <div className="form-actions">{hidden.size > 0 && <button type="button" className="btn ghost" onClick={() => setS({ ...s, hiddenMenu: [] })}>Show every page</button>}<button className="btn primary">Save</button></div>
+      <div className="form-actions">{hidden.size > 0 && <button data-act="view" type="button" className="btn ghost" onClick={() => setS({ ...s, hiddenMenu: [] })}>Show every page</button>}<button data-act="go" className="btn primary">Save</button></div>
     </form>
   );
 }
@@ -484,10 +484,10 @@ function DailySummary({ s, setS, onSave }: any) {
         <label className="field check full"><input type="checkbox" checked={!!s.morningLowStock} onChange={(e) => setS({ ...s, morningLowStock: e.target.checked })} /><span>Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)</span></label>
       </div>
       <div className="row gap">
-        <button className="btn primary">Save</button>
-        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(false)}>{busy === 'preview' ? 'Loading…' : "Preview today's summary"}</button>
-        <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Send it now'}</button>
-        {preview && <a className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(preview)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
+        <button data-act="go" className="btn primary">Save</button>
+        <button data-act="view" type="button" className="btn ghost" disabled={!!busy} onClick={() => run(false)}>{busy === 'preview' ? 'Loading…' : "Preview today's summary"}</button>
+        <button data-act="send" type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Send it now'}</button>
+        {preview && <a data-act="send" className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(preview)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
       </div>
       {preview && <pre className="summary-preview">{preview}</pre>}
       {smsPreview && <p className="muted small">The SMS reads: <q>{smsPreview}</q> ({smsPreview.length} characters)</p>}
@@ -515,15 +515,15 @@ function DailyStockSheet({ syncCfg }: any) {
         <>
           <code className="small break-all">{formula}</code>
           <div className="row gap">
-            <button type="button" className="btn primary" onClick={() => copy(formula, 'Formula')}><Copy size={16} />Copy formula</button>
-            <button type="button" className="btn ghost" disabled={busy} onClick={renew}><RefreshCw size={16} />Make a new link</button>
+            <button data-act="change" type="button" className="btn primary" onClick={() => copy(formula, 'Formula')}><Copy size={16} />Copy formula</button>
+            <button data-act="go" type="button" className="btn ghost" disabled={busy} onClick={renew}><RefreshCw size={16} />Make a new link</button>
           </div>
           <p className="muted small">Want it fresher than once an hour? Name the tab <b>RxPos</b>, paste the formula into A1, then in the sheet open Extensions → Apps Script, paste the refresh script, Save and run <b>installRefresh</b> once. It refreshes every 15 minutes, adds an RxPOS → Refresh now menu, and shows Last updated beside the figures.</p>
           <div className="row gap">
-            <button type="button" className="btn ghost" onClick={() => copy(refreshScript, 'Refresh script')}><Copy size={16} />Copy the refresh script</button>
+            <button data-act="change" type="button" className="btn ghost" onClick={() => copy(refreshScript, 'Refresh script')}><Copy size={16} />Copy the refresh script</button>
           </div>
         </>
-      ) : <button type="button" className="btn primary" disabled={busy} onClick={renew}><Sheet size={16} />Create the link</button>}
+      ) : <button data-act="go" type="button" className="btn primary" disabled={busy} onClick={renew}><Sheet size={16} />Create the link</button>}
     </div>
   );
 }
@@ -561,8 +561,8 @@ function EfrisSettings() {
         : st && !st.ready ? <p className="notice small">Not set up yet: your RxPOS provider adds the pharmacy&apos;s TIN, EFRIS device number and private key in the Owner console (Payments &amp; keys).</p>
         : st ? <p className="small">Keys are set ({st.env === 'production' ? 'live URA EFRIS' : st.env === 'custom' ? 'offline enabler / custom address' : 'URA TEST environment'}).</p> : <p className="muted small">Checking…</p>}
       <div className="row gap">
-        <button type="button" className={'btn ' + (on ? 'ghost' : 'primary')} disabled={busy || (!on && !st?.ready)} onClick={toggle}>{on ? 'Switch off' : 'Switch on'}</button>
-        <button type="button" className="btn ghost" disabled={busy || !st?.ready} onClick={test}>Test the connection</button>
+        <button data-act="page" type="button" className={'btn ' + (on ? 'ghost' : 'primary')} disabled={busy || (!on && !st?.ready)} onClick={toggle}>{on ? 'Switch off' : 'Switch on'}</button>
+        <button data-act="plain" type="button" className="btn ghost" disabled={busy || !st?.ready} onClick={test}>Test the connection</button>
       </div>
       {on && <p className="small">On since {showDateTime(db.settings.efrisFrom)}.</p>}
     </div>
@@ -584,7 +584,7 @@ function YourData() {
       <p className="muted">Your pharmacy's records belong to you. Download any list as a CSV file that opens in Excel, as often as you like. The backup above keeps everything in one file.</p>
       <div className="row gap wrap">
         {DATA_LISTS.map(([t, label]) => (
-          <button key={t} type="button" className="btn sm ghost" disabled={!(db[t] || []).length} onClick={() => downloadFile(`rxpos-${t}-${today()}.csv`, toCSV(rowsOf(t)), 'text/csv')}>{label} ({(db[t] || []).length})</button>
+          <button data-act="plain" key={t} type="button" className="btn sm ghost" disabled={!(db[t] || []).length} onClick={() => downloadFile(`rxpos-${t}-${today()}.csv`, toCSV(rowsOf(t)), 'text/csv')}>{label} ({(db[t] || []).length})</button>
         ))}
       </div>
     </div>

@@ -70,9 +70,9 @@ export default function Branches() {
             {b.coming > 0 && <div className="kv"><span>On its way here</span><strong>{fmt(b.coming)}</strong><small className="muted">not in the stock value yet</small></div>}
             <div className="kv"><span>Low / out of stock</span><strong className={b.low ? 'text-warn' : ''}>{b.low}</strong></div>
             <BranchHours settings={db.settings} b={b} onEdit={can('settings.manage') ? () => setHoursFor({ b, ...hoursOf({ branchHours: db.settings.branchHours }, b.id) }) : null} />
-            {mayRules && <button className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}
+            {mayRules && <button data-act="plain" className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}
             {b.id === branchId ? <span className="badge ok">This device</span>
-              : <button className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
+              : <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
           </div>
         ))}
       </div>
@@ -89,7 +89,7 @@ export default function Branches() {
             <label className="field"><span>Opens</span><input type="time" value={hoursFor.open} onChange={(e) => setHoursFor({ ...hoursFor, open: e.target.value })} /></label>
             <label className="field"><span>Closes</span><input type="time" value={hoursFor.close} onChange={(e) => setHoursFor({ ...hoursFor, close: e.target.value })} /></label>
           </div>
-          <div className="form-actions"><button className="btn ghost" onClick={() => setHoursFor(null)}>Cancel</button><button className="btn primary" onClick={saveHours}>Save hours</button></div>
+          <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setHoursFor(null)}>Cancel</button><button data-act="go" className="btn primary" onClick={saveHours}>Save hours</button></div>
         </Modal>
       )}
       {rulesFor && <BranchRules b={rulesFor} onClose={() => setRulesFor(null)} />}
@@ -106,7 +106,7 @@ function BranchHours({ settings, b, onEdit }: any) {
       <strong>{h.open || h.close ? `${h.open || '—'} to ${h.close || '—'}` : 'Not set'}</strong>
       {open != null && <small className={'badge ' + (open ? 'ok' : 'warn')}>{open ? 'Open now' : 'Closed now'}</small>}
       {!own && h.close && <small className="muted">pharmacy closing time</small>}
-      {onEdit && <button className="btn sm ghost" aria-label={`Opening hours for ${b.name}`} onClick={onEdit}>Edit</button>}
+      {onEdit && <button data-act="change" className="btn sm ghost" aria-label={`Opening hours for ${b.name}`} onClick={onEdit}>Edit</button>}
     </div>
   );
 }
@@ -177,7 +177,7 @@ function BranchRules({ b, onClose }: any) {
           {!own.length && <Empty colSpan={5}>No medicine has its own price or alert level at {b.name}. Search above to set one.</Empty>}
         </tbody>
       </table>
-      <div className="form-actions"><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></div>
+      <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={onClose}>Cancel</button><button data-act="go" className="btn primary" onClick={save}>Save</button></div>
     </Modal>
   );
 }
@@ -250,7 +250,7 @@ export function Transfers() {
     <div className="page">
       <div className="page-head">
         <div><h1>Stock Transfers</h1><div className="sub">{incoming.filter((t: any) => t.status === 'In transit').length} incoming waiting to be received</div></div>
-        <button className="btn primary" disabled={!others.length} onClick={() => setCreating({ toId: others[0]?.id || '', note: '', lines: [] })}><Send size={16} />New transfer</button>
+        <button data-act="go" className="btn primary" disabled={!others.length} onClick={() => setCreating({ toId: others[0]?.id || '', note: '', lines: [] })}><Send size={16} />New transfer</button>
       </div>
       {!others.length && <div className="notice">Transfers need a second branch. Ask your RxPOS provider to add one.</div>}
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent']]} value={tab} onChange={setTab} />
@@ -260,7 +260,7 @@ export function Transfers() {
         { id: 'branch', label: tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId) },
         { id: 'items', label: 'Items', sortBy: (t: any) => t.items.length, csv: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', '), render: (t: any) => t.items.map((i: any) => `${i.name} ×${i.qty}`).join(', ') },
         { id: 'status', label: 'Status', key: 'status', render: (t: any) => <span className={'badge ' + (t.status === 'In transit' ? 'warn' : t.status === 'Received' ? 'ok' : 'danger')}>{t.status}</span> },
-        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (t: any) => tab === 'incoming' && t.status === 'In transit' && <button className="btn sm primary" onClick={() => receive(t)}><PackageCheck size={14} />Receive</button> },
+        { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (t: any) => tab === 'incoming' && t.status === 'In transit' && <button data-act="go" className="btn sm primary" onClick={() => receive(t)}><PackageCheck size={14} />Receive</button> },
       ]} />
 
       {creating && (
@@ -289,7 +289,7 @@ export function Transfers() {
               {!creating.lines.length && <Empty colSpan={4}>Search above to add the medicines to send</Empty>}
             </tbody>
           </table>
-          <div className="form-actions"><button className="btn ghost" onClick={() => setCreating(null)}>Cancel</button><button className="btn primary" onClick={send}><Send size={16} />Send stock</button></div>
+          <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setCreating(null)}>Cancel</button><button data-act="send" className="btn primary" onClick={send}><Send size={16} />Send stock</button></div>
         </Modal>
       )}
 
@@ -304,8 +304,8 @@ export function Transfers() {
             ))}</tbody>
           </table>
           <div className="form-actions">
-            <button className="btn ghost" onClick={() => { receiving.resolve(null); setReceiving(null); }}>Cancel</button>
-            <button className="btn primary" onClick={() => { receiving.resolve(receiving.qty); setReceiving(null); }}><PackageCheck size={16} />Receive into stock</button>
+            <button data-act="plain" className="btn ghost" onClick={() => { receiving.resolve(null); setReceiving(null); }}>Cancel</button>
+            <button data-act="go" className="btn primary" onClick={() => { receiving.resolve(receiving.qty); setReceiving(null); }}><PackageCheck size={16} />Receive into stock</button>
           </div>
         </Modal>
       )}

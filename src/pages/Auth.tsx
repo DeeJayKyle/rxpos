@@ -181,7 +181,7 @@ export default function Auth() {
 
   const forgotPanel = () => (
     <div className="stack">
-      <button type="button" className="btn sm ghost self-start" onClick={() => { setForgot(null); setError(''); }}><ArrowLeft size={14} />Back to sign in</button>
+      <button data-act="plain" type="button" className="btn sm ghost self-start" onClick={() => { setForgot(null); setError(''); }}><ArrowLeft size={14} />Back to sign in</button>
       {forgot.stage === 'ask' ? (
         <>
           <p className="muted center">We'll send a 6-digit code to the email or phone saved on your account.</p>
@@ -189,9 +189,9 @@ export default function Auth() {
           {(needCode || !slug) && codeField}
           {error && <div className="error" role="alert">{error}</div>}
           <GoogleReset url={url} code={form.code.trim().toLowerCase()} slug={slug || syncCfg.slug} onDone={(email: any) => { setForm((x) => ({ ...x, email, password: '' })); setForgot(null); toast('Password changed with Google. Sign in with the new password.', 'success'); }} />
-          <button type="button" className="btn ghost block" disabled={busy || !navigator.onLine} onClick={() => sendCode('email')}><Mail size={16} />Email me a code</button>
-          <button type="button" className="btn ghost block" disabled={busy || !navigator.onLine} onClick={() => sendCode('sms')}><MessageSquareText size={16} />Send a code by SMS</button>
-          <a className={'btn ghost block' + (adminPhone.length < 12 ? ' disabled-link' : '')} target="_blank" rel="noreferrer"
+          <button data-act="send" type="button" className="btn ghost block" disabled={busy || !navigator.onLine} onClick={() => sendCode('email')}><Mail size={16} />Email me a code</button>
+          <button data-act="send" type="button" className="btn ghost block" disabled={busy || !navigator.onLine} onClick={() => sendCode('sms')}><MessageSquareText size={16} />Send a code by SMS</button>
+          <a data-act="send" className={'btn ghost block' + (adminPhone.length < 12 ? ' disabled-link' : '')} target="_blank" rel="noreferrer"
             href={adminPhone.length >= 12 ? whatsappLink(adminPhone, `Hello, this is ${form.email || '(my email)'}. I forgot my RxPOS password at ${db.settings.name}. Please reset it for me.`) : undefined}>
             <MessageCircle size={16} />Ask my administrator on WhatsApp</a>
           {!navigator.onLine && <p className="muted small center">You're offline. Ask your administrator to reset your password (Users & Roles → Password).</p>}
@@ -202,8 +202,8 @@ export default function Auth() {
           <label className="field"><span>6-digit code</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={form.otp} onChange={set('otp')} required autoFocus /></label>
           <label className="field"><span>New password (10+ characters)</span><PasswordInput autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} required /></label>
           {error && <div className="error" role="alert">{error}</div>}
-          <button className="btn primary block" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
-          <button type="button" className="btn sm ghost" onClick={() => setForgot({ stage: 'ask' })}>Didn't get it? Try again</button>
+          <button data-act="go" className="btn primary block" disabled={busy}>{busy ? 'Saving…' : 'Set new password'}</button>
+          <button data-act="change" type="button" className="btn sm ghost" onClick={() => setForgot({ stage: 'ask' })}>Didn't get it? Try again</button>
         </form>
       )}
     </div>
@@ -231,7 +231,7 @@ export default function Auth() {
           <AuthClock />
           {choices ? (
             <div className="stack">
-              <button type="button" className="btn sm ghost self-start" onClick={() => { setChoices(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
+              <button data-act="plain" type="button" className="btn sm ghost self-start" onClick={() => { setChoices(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
               <p className="center auth-title"><strong>{choices.some((c: any) => c.code === '__owner__') ? 'Where to?' : 'Which pharmacy?'}</strong><br /><span className="muted small">{choices.some((c: any) => c.code === '__owner__') ? `Choose where to sign in as ${form.email}` : `${form.email} works at ${choices.length} pharmacies`}</span></p>
               <div className="pharmacy-choices">
                 {choices.map((c: any) => (
@@ -247,19 +247,19 @@ export default function Auth() {
             </div>
           ) : twoStep ? (
             <form onSubmit={signIn} className="stack">
-              <button type="button" className="btn sm ghost self-start" onClick={() => { setTwoStep(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
+              <button data-act="plain" type="button" className="btn sm ghost self-start" onClick={() => { setTwoStep(null); setError(''); }} disabled={busy}><ArrowLeft size={14} />Back</button>
               <div className="center twostep-head"><ShieldCheck size={26} /><strong>Two-step sign-in</strong><span className="muted small">{useRc ? 'Type one of the recovery codes you kept when you switched two-step sign-in on (each works once)' : 'Type the 6-digit code from the authenticator app on your phone'}</span></div>
               {useRc
                 ? <input className="otp-input" key="rc" value={totp} onChange={(e) => setTotp(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 11))} autoComplete="off" autoCapitalize="characters" placeholder="XXXXX-XXXXX" autoFocus aria-label="Recovery code" required />
                 : <input className="otp-input" key="otp" value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="000000" autoFocus aria-label="Authenticator code" required minLength={6} />}
               {error && <div className="error" role="alert">{error}</div>}
-              <button className="btn primary block" disabled={busy || (useRc ? totp.replace(/-/g, '').length !== 10 : totp.length !== 6)}><LogIn size={16} />{busy ? 'Checking…' : 'Sign in'}</button>
-              <button type="button" className="btn sm ghost" onClick={() => { setUseRc((x) => !x); setTotp(''); setError(''); }}>{useRc ? 'Use the code from the app instead' : 'Lost your phone? Use a recovery code'}</button>
+              <button data-act="go" className="btn primary block" disabled={busy || (useRc ? totp.replace(/-/g, '').length !== 10 : totp.length !== 6)}><LogIn size={16} />{busy ? 'Checking…' : 'Sign in'}</button>
+              <button data-act="go" type="button" className="btn sm ghost" onClick={() => { setUseRc((x) => !x); setTotp(''); setError(''); }}>{useRc ? 'Use the code from the app instead' : 'Lost your phone? Use a recovery code'}</button>
               <p className="muted small center">No recovery codes? Your administrator can switch two-step sign-in off for you (Users &amp; Roles).</p>
             </form>
           ) : forgot ? forgotPanel() : pinMode ? (
             <form onSubmit={signInPin} className="stack">
-              <button type="button" className="btn sm ghost self-start" onClick={() => { setPinMode(false); setPin(''); setError(''); }} disabled={busy}><ArrowLeft size={14} />Use password instead</button>
+              <button data-act="go" type="button" className="btn sm ghost self-start" onClick={() => { setPinMode(false); setPin(''); setError(''); }} disabled={busy}><ArrowLeft size={14} />Use password instead</button>
               <div className="center twostep-head"><ShieldCheck size={26} /><strong>Quick PIN</strong><span className="muted small">Enter the PIN set on this device{pinUser?.name ? ` for ${pinUser.name}` : ''}</span></div>
               <input className="otp-input" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 8))} inputMode="numeric" autoComplete="off" placeholder="PIN" autoFocus aria-label="Device PIN" required minLength={4} />
               {/* E7: a clear PIN pad for touch screens (the keyboard still types) */}
@@ -270,7 +270,7 @@ export default function Auth() {
                 ))}
               </div>
               {error && <div className="error" role="alert">{error}</div>}
-              <button className="btn primary block" disabled={busy || pin.length < 4}><LogIn size={16} />{busy ? 'Checking…' : 'Sign in'}</button>
+              <button data-act="go" className="btn primary block" disabled={busy || pin.length < 4}><LogIn size={16} />{busy ? 'Checking…' : 'Sign in'}</button>
             </form>
           ) : (
             <form onSubmit={signIn} className="stack">
@@ -299,9 +299,9 @@ export default function Auth() {
               </div>
               {isNative && remember && <p className="muted small remember-note">Stays signed in on this device. Leave it off on a shared computer.</p>}
               {error && <div className="error" role="alert">{error}{fails >= 3 && <> <button type="button" className="link-btn" onClick={() => { setForgot({ stage: 'ask' }); setError(''); setFails(0); }}>Reset your password</button></>}</div>}
-              <button className="btn primary block auth-submit" disabled={busy}>{busy ? 'Signing in…' : <>Sign in <ArrowRight size={18} /></>}</button>
+              <button data-act="go" className="btn primary block auth-submit" disabled={busy}>{busy ? 'Signing in…' : <>Sign in <ArrowRight size={18} /></>}</button>
               {pinUser && <><div className="or-line"><span>or</span></div>
-                <button type="button" className="btn ghost block auth-alt" onClick={() => { setPinMode(true); setError(''); }}><ShieldCheck size={16} />Use the PIN for this device</button></>}
+                <button data-act="go" type="button" className="btn ghost block auth-alt" onClick={() => { setPinMode(true); setError(''); }}><ShieldCheck size={16} />Use the PIN for this device</button></>}
             </form>
           )}
         </div>
@@ -336,7 +336,7 @@ function GoogleReset({ url, code, slug, onDone }: any) {
     const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = render; document.head.appendChild(sc);
   }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!clientId) return null;
-  if (isNative) return <a className="btn ghost block" href={DEFAULT_CLOUD + '/' + (slug || '') + '#/forgot'} target="_blank" rel="noreferrer">Reset with Google (opens the web page)</a>;
+  if (isNative) return <a data-act="change" className="btn ghost block" href={DEFAULT_CLOUD + '/' + (slug || '') + '#/forgot'} target="_blank" rel="noreferrer">Reset with Google (opens the web page)</a>;
   return (
     <div className="google-reset">
       <p className="muted small center">Reset with the Google (Gmail) account on your RxPOS profile:</p>

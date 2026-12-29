@@ -191,7 +191,7 @@ export default function Import() {
           </div>
           {features.catalog !== false
             ? <span className="badge ok">Already included: built into RxPOS</span>
-            : <button className="btn primary big" disabled={busy} onClick={importCatalog}>{busy ? 'Loading…' : 'Add standard catalog'}</button>}
+            : <button data-act="go" className="btn primary big" disabled={busy} onClick={importCatalog}>{busy ? 'Loading…' : 'Add standard catalog'}</button>}
         </div>
       )}
 
@@ -201,14 +201,14 @@ export default function Import() {
           <strong>Drop your Excel (.xlsx) or CSV file here, or click to choose</strong>
           <span className="muted">Any column order works. You’ll match the columns next.</span>
           <input type="file" hidden accept=".xlsx,.csv,.txt" onChange={(e) => e.target.files![0] && onFile(e.target.files![0])} />
-          <button type="button" className="btn sm ghost" onClick={(e) => { e.preventDefault(); template(); }}><Download size={14} />Download a template</button>
+          <button data-act="file" type="button" className="btn sm ghost" onClick={(e) => { e.preventDefault(); template(); }}><Download size={14} />Download a template</button>
         </label>
       )}
 
       {tab === 'file' && sheet && (
         <>
           <div className="card">
-            <div className="row between"><h3><FileSpreadsheet size={18} />{sheet.fileName} · {sheet.rows.length.toLocaleString()} rows</h3><button className="btn sm ghost" onClick={() => setSheet(null)}>Choose another file</button></div>
+            <div className="row between"><h3><FileSpreadsheet size={18} />{sheet.fileName} · {sheet.rows.length.toLocaleString()} rows</h3><button data-act="plain" className="btn sm ghost" onClick={() => setSheet(null)}>Choose another file</button></div>
             <div className="form-grid">
               {TARGETS.map(([key, label, , required]) => (
                 <label key={key} className="field"><span>{label}{required && <b className="text-danger"> *</b>}</span>
@@ -236,7 +236,7 @@ export default function Import() {
               </tbody>
             </table>
           </div>
-          <div className="form-actions"><button className="btn primary big" onClick={runImport}><Upload size={18} />Import {sheet.rows.length.toLocaleString()} rows</button></div>
+          <div className="form-actions"><button data-act="file" className="btn primary big" onClick={runImport}><Upload size={18} />Import {sheet.rows.length.toLocaleString()} rows</button></div>
         </>
       )}
     </div>

@@ -1,0 +1,83 @@
+/* 1.53 colours that mean something (the owner, 29 Dec 2026): pages by section, buttons by what they do, figures by their
+   value, in the dashboard cards' colours. Buttons carry data-act (scripts/tag-buttons.mjs), pages and menu entries
+   data-sec (src/pagecolour.ts), figures data-level. Appearance → Look → Pages and buttons turns it off; the High
+   contrast theme and printed pages keep their own look. White (or dark, on yellow) words read at 4.5:1 or better. */
+@media screen {
+  [data-sec=home], [data-sec=sell] { --sec: #0069d9; }
+  [data-sec=money] { --sec: #1e7e34; }
+  [data-sec=check] { --sec: #c82333; }
+  [data-sec=staff] { --sec: #a15c00; }
+  [data-sec=stock] { --sec: #0e7490; }
+  [data-sec=people] { --sec: #6f42c1; }
+  [data-sec=report] { --sec: #4338ca; }
+  [data-sec=set] { --sec: #475569; }
+
+  [data-act=go] { --act: #1e7e34; }
+  [data-act=money] { --act: #0069d9; }
+  [data-act=view] { --act: #0e7490; }
+  [data-act=change] { --act: #ffc107; --act-on: #1f2d3d; --act-ink: #8a5a00; }
+  [data-act=send] { --act: #6f42c1; }
+  [data-act=file] { --act: #4338ca; }
+  [data-act=stop] { --act: #c82333; }
+  [data-act=page] { --act: var(--sec, var(--primary)); }
+
+  /* solid: the main button of a page or form; tinted: the others */
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:is(.primary, .danger-solid)[data-act]:not([data-act=plain], :disabled) {
+    background: var(--act) !important; color: var(--act-on, #fff) !important; border-color: transparent !important;
+  }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link)[data-act]:not([data-act=plain], [data-act=page]) {
+    background: color-mix(in srgb, var(--act) 10%, var(--surface)) !important;
+    color: color-mix(in srgb, var(--act-ink, var(--act)) 55%, var(--text)) !important;
+    border: 1px solid color-mix(in srgb, var(--act) 50%, var(--border)) !important;
+  }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link)[data-act]:not([data-act=plain], [data-act=page], :disabled):hover {
+    background: color-mix(in srgb, var(--act) 20%, var(--surface)) !important;
+  }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn[data-act]:not([data-act=plain]) svg { color: inherit; }
+
+  /* the page: its title band, open tab and the top edge of its lists in the section's colour */
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content:not([data-page='/'], [data-page^='/pos']) .page > .page-head:first-child {
+    background: color-mix(in srgb, var(--sec) 9%, var(--surface)) !important; border-radius: 10px; padding: 12px 16px;
+    box-shadow: inset 6px 0 0 var(--sec);
+  }
+  @media (max-width: 760px) { :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content:not([data-page='/'], [data-page^='/pos']) .page > .page-head:first-child { padding: 10px 10px 10px 14px; } }
+  .content[data-sec] .page > .page-head:first-child > *, .content[data-sec] .page > .page-head:first-child .field { max-width: 100%; min-width: 0; }
+  .content[data-sec] .page > .page-head:first-child .field.inline { flex-wrap: wrap; }
+  .content[data-sec] .page > .page-head:first-child select { max-width: 100%; min-width: 0; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .page-head h1 { color: color-mix(in srgb, var(--sec) 52%, var(--text)) !important; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content .hub-tabs .hub-tab.active { color: color-mix(in srgb, var(--sec) 52%, var(--text)) !important; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content .hub-tabs::after { background: var(--sec) !important; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content .tabs .tab.active { background: var(--sec) !important; color: #fff !important; border-color: transparent !important; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content .page .card:has(> table, > .table-wrap > table), :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .content .page .card.table-wrap { border-top: 4px solid var(--sec) !important; }
+
+  /* figures on every page: solid cards as on the dashboard, by what they count */
+  :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat {
+    --fig: var(--sec); --fig-on: #fff; background: var(--fig) !important; color: var(--fig-on) !important; border: 0 !important; border-radius: 8px !important;
+  }
+  :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat :is(small, strong, b, .money-cur, .stat-icon, .stat-sub, .stat-sub.muted, .muted, .delta, .delta.up, .delta.down, .x-match.x-match) { background-color: transparent; color: var(--fig-on) !important; opacity: 1; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat .stat-icon { background: color-mix(in srgb, var(--fig-on) 16%, transparent) !important; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat.blue { --fig: #0069d9; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat:is(.teal, .green) { --fig: #1e7e34; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat.violet { --fig: #6f42c1; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat:is(.amber, .orange) { --fig: #ffc107; --fig-on: #1f2d3d; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat.red { --fig: #c82333; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat.stat[data-level=good] { --fig: #1e7e34; --fig-on: #fff; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat.stat[data-level=bad] { --fig: #c82333; --fig-on: #fff; }
+
+  /* how they pay: each method its own colour, solid when chosen (credit is red: it is owed) */
+  :root[data-coded=meaning][data-coded][data-coded] .shell .pay-methods .chip.chip.chip { --pay: #0069d9; --pay-on: #fff; }
+  :root[data-coded=meaning][data-coded][data-coded] .shell .pay-methods .chip.chip.chip.pay-cash { --pay: #1e7e34; }
+  :root[data-coded=meaning][data-coded][data-coded] .shell .pay-methods .chip.chip.chip.pay-momo { --pay: #ffc107; --pay-on: #1f2d3d; }
+  :root[data-coded=meaning][data-coded][data-coded] .shell .pay-methods .chip.chip.chip.pay-bank { --pay: #4338ca; }
+  :root[data-coded=meaning][data-coded][data-coded] .shell .pay-methods .chip.chip.chip.pay-insurance { --pay: #0e7490; }
+  :root[data-coded=meaning][data-coded][data-coded] .shell .pay-methods .chip.chip.chip.pay-credit { --pay: #c82333; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .pay-methods .chip.chip.chip:not(.active) { background: color-mix(in srgb, var(--pay) 10%, var(--surface)) !important; border-color: color-mix(in srgb, var(--pay) 50%, var(--border)) !important; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .pay-methods .chip.chip.chip.active { background: var(--pay) !important; color: var(--pay-on) !important; border-color: transparent !important; }
+
+  /* the menu: each entry's icon on a small square of its page's colour */
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .sidebar nav a[data-sec] > svg:first-child {
+    background: var(--sec); color: #fff !important; opacity: 1; border-radius: 6px; padding: 4px; width: 25px; height: 25px; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18);
+  }
+  :root[data-coded=meaning][data-surface][data-palette]:not([data-palette=high-contrast]) .shell .sidebar nav a.active[data-sec] { background: var(--sec) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 0 0 1px rgba(255, 255, 255, .22) !important; }
+  :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) .shell .sidebar nav a.active[data-sec] > svg:first-child { background: rgba(255, 255, 255, .2); }
+}

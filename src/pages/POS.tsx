@@ -1279,7 +1279,7 @@ export default function POS({ mode = 'retail' }) {
         {unrec.length > 0 && !training && (
           <div className="error momo-unrec row between gap" role="alert">
             <span><Smartphone size={16} aria-hidden="true" /> {unrec.length === 1 ? `A Mobile Money payment of ${fmt(unrec[0].amount)} was received but no sale was recorded.` : `${unrec.length} Mobile Money payments were received but no sale was recorded.`}</span>
-            <button type="button" className="btn sm" onClick={() => setUnrecOpen(true)}>Review</button>
+            <button data-act="view" type="button" className="btn sm" onClick={() => setUnrecOpen(true)}>Review</button>
           </div>
         )}
         <div className="row gap search-row">
@@ -1293,8 +1293,8 @@ export default function POS({ mode = 'retail' }) {
               </div>
             )}
           </div>
-          <CameraButton className="btn ghost big cam-btn" onClick={() => setCam(true)} />
-          {aiHere && <button type="button" className="btn ghost big cam-btn rx-scan-btn" title="Scan a prescription: its medicines go on the sale for you to check" aria-label="Scan Rx" onClick={() => setRxScan(true)}><ScanText size={18} /></button>}
+          <CameraButton data-act="plain" className="btn ghost big cam-btn" onClick={() => setCam(true)} />
+          {aiHere && <button data-act="file" type="button" className="btn ghost big cam-btn rx-scan-btn" title="Scan a prescription: its medicines go on the sale for you to check" aria-label="Scan Rx" onClick={() => setRxScan(true)}><ScanText size={18} /></button>}
         </div>
         <div className="chips-row" role="toolbar" aria-label="Filter medicines">
           {[['instock', 'In stock'], ['', 'All'], ['fav', `Favourites${favs.size ? ` · ${favs.size}` : ''}`]].map(([k, label]) => (
@@ -1373,7 +1373,7 @@ export default function POS({ mode = 'retail' }) {
           <div className="sheet-handle" role="button" tabIndex={0} aria-expanded={sheet} aria-label={sheet ? 'Hide the sale' : 'Show the sale'} onClick={() => setSheet((x) => !x)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSheet((x) => !x)}>
             <ShoppingCart size={18} />
             <span className="grow"><strong>{items ? `${items} item${items === 1 ? '' : 's'}` : 'No items yet'}</strong>{held.length > 0 && <small className="muted"> · {held.length} on hold</small>}<br /><span className="sheet-total bump" key={total}>{fmt(total)}</span></span>
-            <button className="btn primary" disabled={!cart.length} onClick={(e) => { e.stopPropagation(); if (!sheet) setSheet(true); checkout(); }}>{mustSend ? 'Send to cashier' : 'Charge'}</button>
+            <button data-act="money" className="btn primary" disabled={!cart.length} onClick={(e) => { e.stopPropagation(); if (!sheet) setSheet(true); checkout(); }}>{mustSend ? 'Send to cashier' : 'Charge'}</button>
           </div>
         )}
         <div className="pos-ledger">
@@ -1381,7 +1381,7 @@ export default function POS({ mode = 'retail' }) {
         {deskAt.on && !training && <DeskStrip desk={deskAt} mayPay={mayPay} open={desk} onOpen={payToken} onBack={sendBack} />}
         {!training && !mustSend && needsShiftToSell(db, user, branchId, features) && (
           <div className="notice shift-needed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">Your shift has not started. Sales need a shift.</span>
-            <button type="button" className="btn sm primary" onClick={async () => {
+            <button data-act="go" type="button" className="btn sm primary" onClick={async () => {
               const float = await askText({ title: 'Start your shift', message: 'Type the cash already in the drawer (the float), or leave it empty for none.', type: 'number', placeholder: 'Opening float', confirmText: 'Start shift', minLength: 0 });
               if (float != null) { await startShift(update, user, branchId, float, fmt); toast('Shift started'); }
             }}>Start shift</button></div>
@@ -1396,8 +1396,8 @@ export default function POS({ mode = 'retail' }) {
             <div className="row gap cart-tools">
               {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set<any>(cart.map((l: any) => l.id)) : new Set<any>())} /><span>All</span></label>}
               {picked.size > 0
-                ? <button className="btn sm danger" onClick={() => removeLines([...picked])}><Trash2 size={14} />Remove {picked.size === 1 ? 'item' : `${picked.size} items`}</button>
-                : <button className="btn sm ghost" onClick={() => { const was = cart; setCart([]); setPicked(new Set<any>()); toast(`Sale cleared · ${was.length} line${was.length === 1 ? '' : 's'}`, 'info', { action: { label: 'Undo', run: () => setCart(was) } }); }}><Trash2 size={14} />Clear all</button>}
+                ? <button data-act="stop" className="btn sm danger" onClick={() => removeLines([...picked])}><Trash2 size={14} />Remove {picked.size === 1 ? 'item' : `${picked.size} items`}</button>
+                : <button data-act="stop" className="btn sm ghost" onClick={() => { const was = cart; setCart([]); setPicked(new Set<any>()); toast(`Sale cleared · ${was.length} line${was.length === 1 ? '' : 's'}`, 'info', { action: { label: 'Undo', run: () => setCart(was) } }); }}><Trash2 size={14} />Clear all</button>}
             </div>
           )}
         </div>
@@ -1419,7 +1419,7 @@ export default function POS({ mode = 'retail' }) {
             <select className="grow" value={customerId} onChange={(e) => setCustomerId(e.target.value)} aria-label="Client">
               {db.customers.map((c: any) => <option key={c.id} value={c.id}>{c.id === 'walk-in' ? (capture === 'required' ? '— choose a client —' : 'Walk-in (no client details)') : `${c.name}${c.phone ? ' · ' + c.phone : ''}`}</option>)}
             </select>
-            {can('customers') && <button className="btn ghost" title="Add a new client" onClick={() => setNewClient({ name: '', phone: '', allergies: '' })}><UserPlus size={16} /></button>}
+            {can('customers') && <button data-act="go" className="btn ghost" title="Add a new client" onClick={() => setNewClient({ name: '', phone: '', allergies: '' })}><UserPlus size={16} /></button>}
           </div>
         )}
         {customer?.allergies && <div className="error" role="alert"><AlertTriangle size={14} /> Allergies: {customer.allergies}</div>}
@@ -1505,8 +1505,8 @@ export default function POS({ mode = 'retail' }) {
           {cart.length > 0 && ((isMember && loyalty.on && (canRedeem > 0 || rew.points > 0)) || hasVouchers) && (
             <div className="row gap wrap loyalty-row">
               {isMember && loyalty.on && <span className="muted small" data-points={ptsBalance}>{ptsBalance.toLocaleString()} points{earns > 0 ? ` · earns ${earns.toLocaleString()}` : ''}</span>}
-              {isMember && loyalty.on && !rew.points && canRedeem > 0 && <button type="button" className="btn ghost sm" onClick={() => setUsePts(canRedeem)}>Use {canRedeem.toLocaleString()} points (− {fmt(canRedeem * loyalty.worth)})</button>}
-              {!voucher && <button type="button" className="btn ghost sm" onClick={askVoucher}>Voucher</button>}
+              {isMember && loyalty.on && !rew.points && canRedeem > 0 && <button data-act="go" type="button" className="btn ghost sm" onClick={() => setUsePts(canRedeem)}>Use {canRedeem.toLocaleString()} points (− {fmt(canRedeem * loyalty.worth)})</button>}
+              {!voucher && <button data-act="money" type="button" className="btn ghost sm" onClick={askVoucher}>Voucher</button>}
             </div>
           )}
           {tax > 0 && <div className="row between" title={vat.breakdown.map((r) => `${breakdownLabel(r)}: ${fmt(r.net)}${r.tax ? ' → VAT ' + fmt(r.tax) : ''}`).join('\n')}><span className="muted">VAT ({db.settings.taxRate}% on {fmt(vat.breakdown.find((r) => r.category === 'standard')?.net || 0)})</span><span className="num">{fmt(tax)}</span></div>}
@@ -1536,12 +1536,12 @@ export default function POS({ mode = 'retail' }) {
                   {methods.map((m: any) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
                 <MoneyInput aria-label={`Part ${n + 1} amount`} currency={db.settings.currency || ''} value={p.amount} onChange={(v: any) => setParts(parts.map((x: any) => (x.key === p.key ? { ...x, amount: v === '' ? '' : String(v) } : x)))} />
-                <button type="button" className="btn sm ghost" title="The rest of what is due" onClick={() => { const rest = Math.max(0, due - parts.filter((x: any) => x.key !== p.key).reduce((a: any, x: any) => a + (Number(x.amount) || 0), 0)); setParts(parts.map((x: any) => (x.key === p.key ? { ...x, amount: String(rest) } : x))); }}>Rest</button>
+                <button data-act="plain" type="button" className="btn sm ghost" title="The rest of what is due" onClick={() => { const rest = Math.max(0, due - parts.filter((x: any) => x.key !== p.key).reduce((a: any, x: any) => a + (Number(x.amount) || 0), 0)); setParts(parts.map((x: any) => (x.key === p.key ? { ...x, amount: String(rest) } : x))); }}>Rest</button>
                 {parts.length > 2 && <button type="button" className="icon-btn sm" aria-label={`Remove part ${n + 1}`} onClick={() => setParts(parts.filter((x: any) => x.key !== p.key))}><X size={14} /></button>}
               </div>
             ))}
             <div className="row between gap">
-              <button type="button" className="btn sm ghost" onClick={() => setParts([...parts, { key: uid(), method: methods.find((m: any) => !parts.some((x: any) => x.method === m.name))?.name || methods[0].name, amount: String(Math.max(0, due - partsGiven)) }])}><Plus size={14} />Add a part</button>
+              <button data-act="go" type="button" className="btn sm ghost" onClick={() => setParts([...parts, { key: uid(), method: methods.find((m: any) => !parts.some((x: any) => x.method === m.name))?.name || methods[0].name, amount: String(Math.max(0, due - partsGiven)) }])}><Plus size={14} />Add a part</button>
               {settled?.ok
                 ? <span className="small">{settled.change > 0 ? <>Change <strong className="num">{fmt(settled.change)}</strong></> : 'Paid in full'}{settled.credit > 0 && <> · <span className="text-warn">on credit {fmt(settled.credit)}</span></>}</span>
                 : <span className="small text-warn">{partsGiven < due ? `Still due ${fmt(due - partsGiven)}` : settled?.error}</span>}
@@ -1559,12 +1559,12 @@ export default function POS({ mode = 'retail' }) {
         )}
         </>}
         <div className="row gap pay-row">
-          <button className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
-          <button className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
-          {mustSend && <button type="button" className="btn ghost" disabled={!cart.length} title="The cashier is away: a manager approves this one payment" onClick={() => setPayAsk(true)}>Take payment here</button>}
-          {deskAt.on && !training && !mustSend && !desk && <button type="button" className="btn ghost" disabled={!cart.length} onClick={() => checkout(true)}>Send to cashier</button>}
-          {methods.length > 1 && !mustSend && <button type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
-          <button ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={() => checkout()} disabled={!cart.length} title="F9"><span>{mustSend ? 'Send to cashier' : <>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}</>}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
+          <button data-act="plain" className="btn ghost" onClick={saveProforma} disabled={!cart.length} title="F10"><FileText size={16} />Proforma</button>
+          <button data-act="change" className="btn ghost" onClick={holdSale} disabled={!cart.length} title="Alt+H"><PauseCircle size={16} />Hold</button>
+          {mustSend && <button data-act="money" type="button" className="btn ghost" disabled={!cart.length} title="The cashier is away: a manager approves this one payment" onClick={() => setPayAsk(true)}>Take payment here</button>}
+          {deskAt.on && !training && !mustSend && !desk && <button data-act="send" type="button" className="btn ghost" disabled={!cart.length} onClick={() => checkout(true)}>Send to cashier</button>}
+          {methods.length > 1 && !mustSend && <button data-act="money" type="button" className={'btn ghost split-btn' + (payment === SPLIT ? ' active' : '')} aria-pressed={payment === SPLIT} onClick={payment === SPLIT ? () => setPayment(methods[0].name) : startSplit} title="Pay part one way and part another (cash and card, part on credit…)">Split pay</button>}
+          <button data-act="money" ref={chargeRef} className={'btn primary grow big' + (narrow ? ' charge-dup' : '')} onClick={() => checkout()} disabled={!cart.length} title="F9"><span>{mustSend ? 'Send to cashier' : <>{useAdvancedLayout ? 'Process checkout' : 'Charge'} {fmt(due)}</>}{!touch && <small className="kbd-sub">[F9]</small>}</span></button>
         </div>
         </div>
       </section>
@@ -1579,8 +1579,8 @@ export default function POS({ mode = 'retail' }) {
               <span className="muted">{showDateTime(p.createdAt)}{p.cashier ? ` · ${p.cashier}` : ''}{p.txid ? ` · transaction ${p.txid}` : ''}</span>
               {p.basket?.cart?.length ? <span>{p.basket.cart.map((l: any) => `${l.qty} × ${l.name}`).join(', ')}</span> : <span className="muted">No basket was saved with this payment.</span>}
               <div className="row gap">
-                <button type="button" className="btn primary" disabled={!p.basket?.cart?.length} onClick={() => recoverPayment(p)}>Load the basket to record the sale</button>
-                <button type="button" className="btn ghost" onClick={() => handledElsewhere(p)}>Handled another way…</button>
+                <button data-act="go" type="button" className="btn primary" disabled={!p.basket?.cart?.length} onClick={() => recoverPayment(p)}>Load the basket to record the sale</button>
+                <button data-act="plain" type="button" className="btn ghost" onClick={() => handledElsewhere(p)}>Handled another way…</button>
               </div>
             </div>
           ))}
@@ -1601,7 +1601,7 @@ export default function POS({ mode = 'retail' }) {
             <label className="field"><span>Name</span><input autoFocus required value={newClient.name} onChange={(e) => setNewClient({ ...newClient, name: e.target.value })} /></label>
             <label className="field"><span>Phone / WhatsApp (optional)</span><input inputMode="tel" placeholder="07XX XXX XXX" value={newClient.phone} onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })} /></label>
             <label className="field"><span>Allergies (optional)</span><input value={newClient.allergies} onChange={(e) => setNewClient({ ...newClient, allergies: e.target.value })} /></label>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setNewClient(null)}>Cancel</button><button className="btn primary">Add & select</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setNewClient(null)}>Cancel</button><button data-act="go" className="btn primary">Add & select</button></div>
           </form>
         </Modal>
       )}
@@ -1622,7 +1622,7 @@ export default function POS({ mode = 'retail' }) {
           <Modal title={<><Repeat size={18} /> Swap {from?.name || 'a medicine'} in {k?.name}</>} onClose={() => setSwapFor(null)}>
             <p className="muted">For this sale only: the kit stays as it is. The swap is written on the receipt and in the audit log.</p>
             <div className="stack">
-              {(cart.find((l: any) => l.id === k?.id)?.swaps || {})[swapFor.from] && <button className="btn ghost" onClick={() => swapComponent(swapFor.from)}>Back to {from?.name}</button>}
+              {(cart.find((l: any) => l.id === k?.id)?.swaps || {})[swapFor.from] && <button data-act="plain" className="btn ghost" onClick={() => swapComponent(swapFor.from)}>Back to {from?.name}</button>}
               {list.map((x) => (
                 <button key={x.id} className="product" onClick={() => swapComponent(x.id)}>
                   <strong>{x.name}</strong>
@@ -1648,7 +1648,7 @@ export default function POS({ mode = 'retail' }) {
             <div className="row between"><strong>Total</strong><strong>{fmt(slip.cart.reduce((a: any, l: any) => a + l.price * l.qty, 0) - (Number(slip.discount) || 0))}</strong></div>
             <div className="small">Not a receipt · prepared by {user.name}</div>
           </div>
-          <div className="form-actions"><button className="btn ghost" onClick={() => setSlip(null)}>Close</button><button className="btn primary" onClick={() => window.print()}><Printer size={16} />Print slip</button></div>
+          <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setSlip(null)}>Close</button><button data-act="view" className="btn primary" onClick={() => window.print()}><Printer size={16} />Print slip</button></div>
         </Modal>
       )}
 
@@ -1663,7 +1663,7 @@ export default function POS({ mode = 'retail' }) {
               </button>
             ))}
           </div>
-          <div className="form-actions"><button type="button" className="btn ghost" onClick={() => { noteMissed({ productId: subs.p.id, name: subs.p.name }); setSubs(null); }}>None of these: note that the customer asked for it</button></div>
+          <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => { noteMissed({ productId: subs.p.id, name: subs.p.name }); setSubs(null); }}>None of these: note that the customer asked for it</button></div>
         </Modal>
       )}
 
@@ -1692,9 +1692,9 @@ export default function POS({ mode = 'retail' }) {
               <div className="dl-foot"><span>{d.patient || 'Patient'}</span><span>{showDate(new Date())}</span></div>
             </div>
             <div className="form-actions">
-              <button className="btn ghost" onClick={() => { setLine(line.id, { directions: undefined }); setLabelFor(null); }}>Clear</button>
-              <button className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print label</button>
-              <button className="btn primary" onClick={() => setLabelFor(null)}>Done</button>
+              <button data-act="plain" className="btn ghost" onClick={() => { setLine(line.id, { directions: undefined }); setLabelFor(null); }}>Clear</button>
+              <button data-act="view" className="btn ghost" onClick={() => window.print()}><Printer size={16} />Print label</button>
+              <button data-act="go" className="btn primary" onClick={() => setLabelFor(null)}>Done</button>
             </div>
           </Modal>
         );
@@ -1732,7 +1732,7 @@ export default function POS({ mode = 'retail' }) {
               <label className="field"><span>Prescriber's registration no.</span><input value={cdForm.prescriberReg} onChange={(e) => setCdForm({ ...cdForm, prescriberReg: e.target.value })} /></label>
               <label className="field"><span>Prescription no.</span><input required value={cdForm.rxNo} onChange={(e) => setCdForm({ ...cdForm, rxNo: e.target.value })} /></label>
             </div>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setCdForm(null)}>Cancel</button><button className="btn primary">Record &amp; continue</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setCdForm(null)}>Cancel</button><button data-act="go" className="btn primary">Record &amp; continue</button></div>
           </form>
         </Modal>
       )}

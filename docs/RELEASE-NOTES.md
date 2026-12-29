@@ -1,5 +1,23 @@
 # RxPOS release notes
 
+## RxPOS 1.53.0 · colour with a meaning
+
+- **Buttons by what they do:** green adds, saves and confirms; blue takes money; yellow edits and changes; red removes;
+  teal views and prints; violet sends messages; indigo is for files (scan, import, export). Cancel and Close stay plain.
+- **Pages by section:** selling blue, stock teal, expiry and checks red, money green, people violet, reports indigo,
+  staff amber, settings slate: on the menu icon, the open tab, the title band and the lists.
+- **Figures by value:** solid cards on every page as on the dashboard; a figure below zero is red, and a warning figure
+  at zero is green. Each payment method at the till has its own colour.
+- Appearance → Look → Pages and buttons switches back to the theme's colours only. High contrast is unchanged.
+- Reports: a sale saved without a tax amount no longer makes the sales total show 0.
+
+## RxPOS 1.52.1 · the dashboard cards
+
+- The four solid colour cards are the standard again: today's sales (blue), expenses (green), soon expiring (red) and
+  staff accounts (yellow), each with "More info". Calm is still a choice under Appearance → Dashboard tiles.
+- Under them: medicines, stock value, gross profit and receipts; total monthly sales; sales vs expenses for the year;
+  the daily sales trend; the top 10 medicines. A dashboard someone has arranged keeps its own cards.
+
 ## RxPOS 1.52.0 · plainer words, plainer look
 
 **Wording**

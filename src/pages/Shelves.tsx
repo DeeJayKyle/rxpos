@@ -60,7 +60,7 @@ export default function Shelves() {
         <div><h1>Shelves</h1><div className="sub">{names.length} shelves · {unshelved} medicines without a shelf</div></div>
         <div className="row gap">
           <SearchBox value={q} onChange={setQ} placeholder="Medicine, generic, barcode…" />
-          <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportList}><Download size={16} /><span className="tool-label">CSV</span></button>
+          <button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={exportList}><Download size={16} /><span className="tool-label">CSV</span></button>
         </div>
       </div>
       {/* F2: the shelves as a picture; tap one for its medicines */}
@@ -75,9 +75,9 @@ export default function Shelves() {
       {edit && (tickedList.length ? (
         <div className="bulk-bar" role="region" aria-label="Ticked medicines">
           <strong>{tickedList.length} ticked</strong>
-          <button className="btn sm primary" onClick={() => { setName(''); setAsk({ ps: tickedList }); }}><Archive size={14} />Put on a shelf…</button>
-          <button className="btn sm" onClick={() => save(tickedList, '')}>Take off the shelf</button>
-          <button className="btn sm ghost" onClick={() => setPicked(new Set<any>())}>Untick all</button>
+          <button data-act="go" className="btn sm primary" onClick={() => { setName(''); setAsk({ ps: tickedList }); }}><Archive size={14} />Put on a shelf…</button>
+          <button data-act="plain" className="btn sm" onClick={() => save(tickedList, '')}>Take off the shelf</button>
+          <button data-act="plain" className="btn sm ghost" onClick={() => setPicked(new Set<any>())}>Untick all</button>
         </div>
       ) : <p className="muted small">Tick medicines, or use the shelf button on a group, to put them on a shelf.</p>)}
       <div className="card table-wrap">
@@ -87,8 +87,8 @@ export default function Shelves() {
             {rows.map((r: any) => r.heading !== undefined ? (
               <GroupHeadingRow key={'g:' + r.heading} row={r} colSpan={edit ? 5 : 4} onToggle={() => toggleFold(r.heading)}>
                 {edit && <span className="row gap">
-                  <button type="button" className="btn sm ghost" title={`Tick all in ${r.heading}`} onClick={() => setPicked((s) => new Set<any>([...s, ...r.members.map((p: any) => p.id)]))}><CheckCheck size={14} />Tick all</button>
-                  {by !== 'shelf' && <button type="button" className="btn sm" title={`Put all of ${r.heading} on a shelf`} onClick={() => { setName(''); setAsk({ ps: r.members, what: r.heading }); }}><Archive size={14} />Shelf all</button>}
+                  <button data-act="plain" type="button" className="btn sm ghost" title={`Tick all in ${r.heading}`} onClick={() => setPicked((s) => new Set<any>([...s, ...r.members.map((p: any) => p.id)]))}><CheckCheck size={14} />Tick all</button>
+                  {by !== 'shelf' && <button data-act="plain" type="button" className="btn sm" title={`Put all of ${r.heading} on a shelf`} onClick={() => { setName(''); setAsk({ ps: r.members, what: r.heading }); }}><Archive size={14} />Shelf all</button>}
                 </span>}
               </GroupHeadingRow>
             ) : (() => {
@@ -112,7 +112,7 @@ export default function Shelves() {
         <Modal title={`Put ${ask.what ? `all of ${ask.what}` : `${ask.ps.length} medicine${ask.ps.length === 1 ? '' : 's'}`} on a shelf`} onClose={() => setAsk(null)}>
           <label className="field"><span>Shelf</span><input autoFocus aria-label="Shelf" value={name} placeholder="e.g. A1, Fridge, Antibiotics bay" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) { e.preventDefault(); save(ask.ps, name, ask.what); setAsk(null); } }} /></label>
           {names.length > 0 && <><p className="muted small">Or one already in use:</p><div className="row gap wrap">{names.map((n) => <button type="button" key={n} className="chip" onClick={() => { save(ask.ps, n, ask.what); setAsk(null); }}>{n}</button>)}</div></>}
-          <div className="form-actions"><button className="btn" onClick={() => setAsk(null)}>Cancel</button><button className="btn primary" disabled={!name.trim()} onClick={() => { save(ask.ps, name, ask.what); setAsk(null); }}>Put on shelf</button></div>
+          <div className="form-actions"><button data-act="plain" className="btn" onClick={() => setAsk(null)}>Cancel</button><button data-act="go" className="btn primary" disabled={!name.trim()} onClick={() => { save(ask.ps, name, ask.what); setAsk(null); }}>Put on shelf</button></div>
         </Modal>
       )}
     </div>

@@ -47,7 +47,7 @@ export default function Labels() {
         <div><h1>Barcode Labels</h1><div className="sub"><Tag size={14} /> Price and barcode labels for shelves and products</div></div>
         <div className="row gap">
           <select aria-label="Label size" value={size} onChange={(e) => setSize(e.target.value)}>{Object.entries(SIZES).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select>
-          <button className="btn primary" disabled={!labels.length} onClick={() => window.print()}><Printer size={16} />Print {labels.length} label{labels.length === 1 ? '' : 's'}</button>
+          <button data-act="view" className="btn primary" disabled={!labels.length} onClick={() => window.print()}><Printer size={16} />Print {labels.length} label{labels.length === 1 ? '' : 's'}</button>
         </div>
       </div>
       <div className="grid2">
@@ -58,8 +58,8 @@ export default function Labels() {
             {matches.length > 0 && <div className="picker-list">{matches.map((p) => <button key={p.id} onClick={() => add(p)}>{p.isKit && <span className="kit-badge" style={{ '--kit': p.kit.color }}>KIT</span>} {p.name} <small className="muted">{fmt(p.price)} · {p.barcode || 'no barcode yet'}</small></button>)}</div>}
           </div>
           <div className="row gap mb-3">
-            <button className="btn sm ghost" onClick={addLowStock}>Add all in-stock items</button>
-            {items.length > 0 && <button className="btn sm ghost" onClick={() => setItems([])}><Trash2 size={14} />Clear</button>}
+            <button data-act="go" className="btn sm ghost" onClick={addLowStock}>Add all in-stock items</button>
+            {items.length > 0 && <button data-act="stop" className="btn sm ghost" onClick={() => setItems([])}><Trash2 size={14} />Clear</button>}
           </div>
           <table className="lines">
             <thead><tr><th>Medicine</th><th>Barcode</th><th>Labels</th><th /></tr></thead>

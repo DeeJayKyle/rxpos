@@ -52,15 +52,15 @@ export default function ReportEmails() {
   return (
     <section className="card" id="report-emails">
       <div className="row between"><h3><MailPlus size={18} />Scheduled report emails (Excel)</h3>
-        <button type="button" className="btn sm" onClick={() => setEdit({ _new: true, id: uid(), name: '', emails: '', frequency: 'weekly', reports: REPORT_KINDS.map(([k]) => k), active: true })}><Plus size={14} />Add</button></div>
+        <button data-act="go" type="button" className="btn sm" onClick={() => setEdit({ _new: true, id: uid(), name: '', emails: '', frequency: 'weekly', reports: REPORT_KINDS.map(([k]) => k), active: true })}><Plus size={14} />Add</button></div>
       <p className="muted small">An Excel workbook by email, at 9 pm: every evening, every Sunday for the week, or on the last day of the month for the month.</p>
       <table className="keys-table"><tbody>
         {rows.map((s) => (
           <tr key={s.id}>
             <td><button type="button" className="link-btn" onClick={() => setEdit({ ...s, reports: s.reports || [] })}><strong>{s.name}</strong></button>{s.active === false && <span className="muted"> (paused)</span>}<br /><small className="muted">{when(s.frequency)} → {s.emails}</small></td>
             <td className="actions">
-              <button type="button" className="btn sm ghost" disabled={!!busy} onClick={() => send(s, false)}>Preview</button>
-              <button type="button" className="btn sm" disabled={!!busy} onClick={() => send(s, true)}>{busy === s.id ? 'Sending…' : 'Send now'}</button>
+              <button data-act="view" type="button" className="btn sm ghost" disabled={!!busy} onClick={() => send(s, false)}>Preview</button>
+              <button data-act="send" type="button" className="btn sm" disabled={!!busy} onClick={() => send(s, true)}>{busy === s.id ? 'Sending…' : 'Send now'}</button>
             </td>
           </tr>
         ))}
@@ -76,9 +76,9 @@ export default function ReportEmails() {
           {REPORT_KINDS.map(([k, l]) => <label key={k} className="field check"><input type="checkbox" checked={edit.reports.includes(k)} onChange={(e) => setEdit({ ...edit, reports: e.target.checked ? [...edit.reports, k] : edit.reports.filter((x: any) => x !== k) })} /><span>{l}</span></label>)}
           <label className="field check"><input type="checkbox" checked={edit.active !== false} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /><span>Send it</span></label>
           <div className="form-actions">
-            {!edit._new && <button type="button" className="btn danger" onClick={() => remove(edit)}>Remove</button>}
-            <button type="button" className="btn" onClick={() => setEdit(null)}>Cancel</button>
-            <button type="button" className="btn primary" onClick={save}>Save</button>
+            {!edit._new && <button data-act="stop" type="button" className="btn danger" onClick={() => remove(edit)}>Remove</button>}
+            <button data-act="plain" type="button" className="btn" onClick={() => setEdit(null)}>Cancel</button>
+            <button data-act="go" type="button" className="btn primary" onClick={save}>Save</button>
           </div>
         </Modal>
       )}

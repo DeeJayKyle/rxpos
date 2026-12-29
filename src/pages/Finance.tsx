@@ -157,7 +157,7 @@ function BalancesPage({ title, kind, parties, balanceOf, note }: any) {
             { id: 'name', label: 'Name', key: 'name' },
             { id: 'phone', label: 'Phone', key: 'phone' },
             { id: 'bal', label: 'Balance', num: true, sortBy: (r: any) => r.bal, render: (r: any) => (r.bal < 0 ? <span className="text-ok">{fmt(-r.bal)} credit</span> : <strong>{fmt(r.bal)}</strong>) },
-            { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <button className="btn sm primary" onClick={() => setPay(r)}>{kind === 'customer' ? 'Receive payment' : 'Pay'}</button> },
+            { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (r: any) => <button data-act="money" className="btn sm primary" onClick={() => setPay(r)}>{kind === 'customer' ? 'Receive payment' : 'Pay'}</button> },
           ]} />
       </div>
       <div className="card table-wrap">
@@ -210,7 +210,7 @@ export function Loans() {
           { label: 'Repaid', num: true, sortBy: (l: any) => loanBalance(db, l).repaid, render: (l: any) => fmt(loanBalance(db, l).repaid) },
           { label: 'Balance', num: true, sortBy: (l: any) => loanBalance(db, l).balance, render: (l: any) => <strong>{fmt(loanBalance(db, l).balance)}</strong> },
         ]}
-        extraActions={(l: any) => loanBalance(db, l).balance > 0 && <button className="btn sm primary" onClick={() => setPay(l)}>Repay</button>}
+        extraActions={(l: any) => loanBalance(db, l).balance > 0 && <button data-act="money" className="btn sm primary" onClick={() => setPay(l)}>Repay</button>}
       />
       {pay && <PaymentModal title={`Repay ${pay.lender}`} kind="loan" partyId={pay.id} max={loanBalance(db, pay).balance} onClose={() => setPay(null)} />}
     </>
@@ -239,8 +239,8 @@ export function CashBook() {
           <select aria-label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>{db.banks.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <DateRange from={from} to={to} allowAll={false} onChange={(r: any) => { setFrom(r.from); setTo(r.to); }} />
           <PdfButton title={`Cash book · ${bank?.name || 'Cash at hand'}`} subtitle={`${from} to ${to} · opening ${fmt(opening)}`} data={() => [{ head: ['Date', 'Description', 'Type', 'Money in', 'Money out', 'Balance'], numeric: [3, 4, 5], body: rows.map((e) => [showDate(e.date), e.desc, e.kind, e.in ? fmt(e.in) : '', e.out ? fmt(e.out) : '', fmt(e.bal)]), foot: ['Totals', '', '', fmt(rows.reduce((a, e) => a + e.in, 0)), fmt(rows.reduce((a, e) => a + e.out, 0)), fmt(rows.length ? rows[rows.length - 1].bal : opening)] }]} />
-          <button className="btn ghost" title="Every account in this period, as debits and credits" onClick={() => downloadFile(`journal-${from}-${to}.csv`, toCSV(journal(older.db, from, to, dayOf)), 'text/csv')}>For the accountant</button>
-          <button className="btn ghost" onClick={() => downloadFile('cash-book.csv', toCSV(rows.map(({ date, desc, kind, in: i, out, bal: b }) => ({ date, description: desc, type: kind, in: i, out, balance: b }))), 'text/csv')}>Export CSV</button>
+          <button data-act="plain" className="btn ghost" title="Every account in this period, as debits and credits" onClick={() => downloadFile(`journal-${from}-${to}.csv`, toCSV(journal(older.db, from, to, dayOf)), 'text/csv')}>For the accountant</button>
+          <button data-act="file" className="btn ghost" onClick={() => downloadFile('cash-book.csv', toCSV(rows.map(({ date, desc, kind, in: i, out, bal: b }) => ({ date, description: desc, type: kind, in: i, out, balance: b }))), 'text/csv')}>Export CSV</button>
         </div>
       </div>
       {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}

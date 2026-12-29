@@ -34,7 +34,7 @@ export function CallMenu({ person, label = 'Call', compact }: any) {
   const stop = (e: any) => e.stopPropagation();
   return (
     <span className="call-menu" ref={ref} onClick={stop}>
-      <button type="button" className={compact ? 'icon-btn sm' : 'btn sm ghost'} title={`Call ${person.name}`} onClick={() => setOpen((o) => !o)}><Phone size={14} />{!compact && label}</button>
+      <button data-act="send" type="button" className={compact ? 'icon-btn sm' : 'btn sm ghost'} title={`Call ${person.name}`} onClick={() => setOpen((o) => !o)}><Phone size={14} />{!compact && label}</button>
       {open && (
         <span className="call-pop">
           {inApp && <button type="button" onClick={() => { setOpen(false); startCall({ id: person.id, name: person.name }); }}><Wifi size={15} /><span><b>In-app call</b><small>Free, over the internet</small></span></button>}
@@ -335,9 +335,9 @@ export function CallManager() {
               <div className="call-reason" role="alert">
                 <span>{call.reason}</span>
                 <div className="row gap call-fallback">
-                  {peerWa.length >= 12 && <a className="btn sm" href={whatsappLink(peerWa, '')} target="_blank" rel="noreferrer" onClick={close}><MessageCircle size={15} /> WhatsApp</a>}
-                  {peerPhone && <a className="btn sm" href={telLink(peerPhone)} onClick={close}><Phone size={15} /> Phone call</a>}
-                  <button type="button" className="btn sm ghost" onClick={close}>Close</button>
+                  {peerWa.length >= 12 && <a data-act="send" className="btn sm" href={whatsappLink(peerWa, '')} target="_blank" rel="noreferrer" onClick={close}><MessageCircle size={15} /> WhatsApp</a>}
+                  {peerPhone && <a data-act="send" className="btn sm" href={telLink(peerPhone)} onClick={close}><Phone size={15} /> Phone call</a>}
+                  <button data-act="plain" type="button" className="btn sm ghost" onClick={close}>Close</button>
                 </div>
               </div>
             )}

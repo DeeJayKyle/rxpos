@@ -37,16 +37,21 @@ const chartDays = (period: any) => {
   if (period === '6m') return 182;
   if (period === '12m') return 365;
   if (period === 'ytd') { const n: any = new Date(), j: any = new Date(n.getFullYear(), 0, 1); return Math.max(7, Math.round((n - j) / 864e5) + 1); }
-  return 7;
+  return 30;
 };
 const WIDGETS = [
-  { id: 'figures', name: 'Figures for the period', span: 12, on: true },
+  // 29 Dec 2026 (the owner: "Maintain these dashboard cards"): four solid cards (sales, expenses, soon expiring, staff),
+  // the medicines and stock value, monthly sales, sales against expenses, the daily trend and the ten best sellers
+  { id: 'figures', name: 'Sales, expenses, soon expiring, staff accounts', span: 12, on: true },
+  { id: 'totals', name: 'Medicines, stock value, gross profit, receipts', span: 12, on: true },
+  { id: 'monthly', name: 'Total monthly sales', span: 6, on: true },
+  { id: 'salesexp', name: 'Sales vs expenses (this year)', span: 6, on: true },
+  { id: 'chart', name: 'Sales chart', span: 6, on: true },
+  { id: 'top', name: 'Top 10 medicines', span: 6, on: true },
   // the bento row stays (the owner's request, 2026-11-15: "Maintain the bento UI")
   { id: 'bento', name: 'Last 7 days and the next step (dark card)', span: 12, on: true },
-  { id: 'chart', name: 'Sales chart', span: 8, on: true },
   { id: 'health', name: 'Stock health', span: 4, on: true },
-  { id: 'top', name: 'Top medicines', span: 6, on: true },
-  { id: 'recent', name: 'Latest sales', span: 6, on: true },
+  { id: 'recent', name: 'Latest sales', span: 8, on: true },
   // UI batch 3, B5: sales by weekday and hour
   { id: 'busy', name: 'Busy hours (sales by day and hour)', span: 12, on: false },
   { id: 'checks', name: 'Sales and stock to check (when there are some)', span: 12, on: true },
@@ -61,14 +66,12 @@ const WIDGETS = [
   { id: 'alerts', name: 'Stock alert tiles', span: 12, on: false },
   { id: 'promote', name: 'Promote today', span: 6, on: false },
   { id: 'weather', name: 'Weather and storage', span: 6, on: false },
-  { id: 'totals', name: 'Medicines, stock value, customers, this month', span: 12, on: false },
-  { id: 'monthly', name: 'Monthly sales table', span: 6, on: false },
 ];
 // 1.18.0 Home screen: every widget with its starting size there, and the small ones made for it (clock, figures)
-const HOME_SIZES: Record<string, any> = { stockctl: 'l', sellfirst: 'm', figures: 'l', bento: 'l', chart: 'l', health: 'm', top: 'm', recent: 'm', busy: 'l', checks: 'l', alerts: 'l', promote: 'm', weather: 'm', totals: 'l', monthly: 'm' };
+const HOME_SIZES: Record<string, any> = { stockctl: 'l', sellfirst: 'm', figures: 'l', bento: 'l', chart: 'l', health: 'm', top: 'm', recent: 'm', busy: 'l', checks: 'l', alerts: 'l', promote: 'm', weather: 'm', totals: 'l', monthly: 'm', salesexp: 'm' };
 const HOME_ON = ['clock', 'w-sales', 'w-low', 'w-expiry', 'chart', 'health', 'top', 'recent'];
 // 30 Nov 2026 (the owner): the cards about sales and money show only with "Sales and money on the Dashboard"
-const SALES_CARDS = new Set<any>(['staffboard', 'momo', 'figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'w-sales']);
+const SALES_CARDS = new Set<any>(['staffboard', 'momo', 'figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'salesexp', 'w-sales']);
 const HOME_WIDGETS = [
   { id: 'clock', name: 'Clock', size: 's' },
   { id: 'w-sales', name: "Today's sales", size: 's' },
@@ -87,6 +90,8 @@ export function dashLayout(d = deviceSettings()) {
   // sizes: each card's width in the 12-column grid, changed by dragging its edge or from its menu (2026-11-20)
   return { period: PERIODS.some(([k]) => k === saved.period) ? saved.period : 'today', order, shown, sizes: saved.sizes || {} };
 }
+/** Sales vs expenses runs from January to now; in the first months of a year it goes back six months */
+const yearMonths = () => Math.max(6, Number(today().slice(5, 7)));
 const saveDash = (patch: any) => setDevice({ dash: { ...(deviceSettings().dash || {}), ...patch } });
 
 /**
@@ -114,12 +119,12 @@ function PlainHome() {
           <h1>{greet}, {user.name.split(' ')[0]}</h1>
           <div className="sub">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</div>
         </div>
-        {can('pos.sell') && <div className="dash-tools"><Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link></div>}
+        {can('pos.sell') && <div className="dash-tools"><Link data-act="go" className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link></div>}
       </section>
       <div className="card">
         <div className="card-head"><h3>Shortcuts</h3></div>
         <div className="row gap wrap">
-          {links.map(([to, label, Icon]) => <Link key={to} className="btn ghost" to={to}><Icon size={16} />{label}</Link>)}
+          {links.map(([to, label, Icon]) => <Link data-act="plain" key={to} className="btn ghost" to={to}><Icon size={16} />{label}</Link>)}
         </div>
       </div>
     </div>
@@ -150,7 +155,7 @@ function FullDashboard() {
   // count only what the device holds. The older part now comes from the cloud, and the page says so while it is missing.
   const need = useMemo(() => {
     if (!money) return '';
-    const from = [period === 'today' ? '' : periodRange(period).prevFrom, layout.shown.has('monthly') ? `${today().slice(0, 4)}-01-01` : '',
+    const from = [period === 'today' ? '' : periodRange(period).prevFrom, layout.shown.has('monthly') ? `${today().slice(0, 4)}-01-01` : '', layout.shown.has('salesexp') ? monthsBack(yearMonths() - 1) : '',
       layout.shown.has('chart') && chart === 'monthly' ? monthsBack(period === '12m' || period === 'ytd' ? 11 : 5) : ''].filter(Boolean).sort()[0];
     return from || '';
   }, [money, period, chart, layout, day]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -184,7 +189,7 @@ function FullDashboard() {
   const fig = useMemo(() => periodFigures(m.byDay, period), [m.byDay, period, day]); // eslint-disable-line react-hooks/exhaustive-deps
   // the top medicines of the period (today's are few: this month's then)
   const topRange = period === 'today' ? { from: today().slice(0, 8) + '01', to: today(), words: 'this month' } : { from: fig.range.from, to: fig.range.to, words: PERIOD_WORDS[period] };
-  const top = useMemo(() => topMedicines(m.valid, topRange.from, topRange.to, topBy, 5), [m.valid, topRange.from, topRange.to, topBy]);
+  const top = useMemo(() => topMedicines(m.valid, topRange.from, topRange.to, topBy, 10), [m.valid, topRange.from, topRange.to, topBy]);
   const topMax = Math.max(1, ...top.map((x) => x[topBy]));
   const perMonth = (f: any) => Object.fromEntries(Object.entries(m.byMonth).map(([k, v]) => [k, v[f]]));
 
@@ -210,14 +215,25 @@ function FullDashboard() {
   const rangeState = { from: fig.range.from, to: fig.range.to };
   const salesTo = can('reports') || can('reports.lines') ? { to: '/reports', state: { tab: 'lines', ...rangeState } } : { to: '/sales', state: rangeState };
 
+  const moneySeries = () => [
+    { name: 'Sales', cls: 'in', values: perMonth('total') },
+    ...(can('reports') ? [{ name: 'Purchases', cls: 'purch', values: perMonth('purch') }] : []),
+    ...((can('finance') || can('reports')) ? [{ name: 'Expenses', cls: 'exp', values: perMonth('exp') }] : []),
+    ...(can('reports') ? [{ name: 'Gross profit', cls: 'profit', values: perMonth('gp') }] : []),
+  ];
   const cards: Record<string, any> = {
     figures: () => (
       <div className="stats kpis">
         {/* sales open Reports → Sales lines for the period (every medicine sold); staff without it get the sales list */}
-        <Stat {...salesTo} label={isToday ? "Today's sales" : 'Sales'} value={fmtShort(c.total)} full={fmt(c.total)} tone="teal" icon={Banknote} hint={before(pv.total, fmt)} more="See sales" />
-        {can('reports') && <Stat to="/reports" state={{ tab: 'profit', ...rangeState }} label={isToday ? 'Gross profit today' : 'Gross profit'} value={fmtShort(c.gp)} full={fmt(c.gp)} tone="violet" icon={TrendingUp} hint={c.total > 0 ? `${Math.round((c.gp / c.total) * 100)}% of sales` : undefined} more="See profit" />}
-        {(can('finance') || can('reports')) && <Stat to="/expenses" label={isToday ? "Today's expenses" : 'Expenses'} value={fmtShort(c.exp)} full={fmt(c.exp)} tone="orange" icon={Wallet} hint={db.branches.length > 1 ? 'Whole pharmacy: expenses have no branch' : undefined} more="See expenses" />}
-        <Stat to="/sales" state={rangeState} label="Transactions" value={c.n.toLocaleString()} tone="blue" icon={ReceiptText} hint={before(pv.n, (n: any) => n.toLocaleString())} more="See receipts" />
+        <Stat {...salesTo} label={isToday ? "Today's sales" : 'Sales'} value={fmtShort(c.total)} full={fmt(c.total)} tone="teal" icon={Banknote} hint={before(pv.total, fmt)} more="More info" card="sales" />
+        {(can('finance') || can('reports')) && <Stat to="/expenses" label={isToday ? "Today's expenses" : 'Expenses'} value={fmtShort(c.exp)} full={fmt(c.exp)} tone="orange" icon={Wallet} hint={db.branches.length > 1 ? 'Whole pharmacy: expenses have no branch' : undefined} more="More info" card="expenses" />}
+        <Stat to="/expiry" label="Soon expiring" value={exp.soon} tone="red" icon={CalendarClock} hint={`Batches that expire within ${warn} days; ${exp.expired} already expired`} more="More info" card="expiring" />
+        {can('users.manage') && <Stat to="/users" label="Staff accounts" value={db.users.length.toLocaleString()} tone="amber" icon={Users} hint="People who can sign in to this pharmacy" more="More info" card="staff" />}
+      </div>
+    ),
+    salesexp: () => (
+      <div className="card">
+        <MonthLines title="Sales vs expenses" fmt={fmt} months={yearMonths()} series={moneySeries()} />
       </div>
     ),
     chart: () => {
@@ -230,12 +246,7 @@ function FullDashboard() {
         <div className="card chart-card">
           {chart === 'daily'
             ? <DailyTrend byDay={m.byDay} fmt={fmt} extra={pick} days={chartDays(period)} onDay={(k: any) => navigate('/sales', { state: { from: k, to: k } })} />
-            : <MonthLines fmt={fmt} extra={pick} months={period === '12m' || period === 'ytd' ? 12 : 6} series={[
-              { name: 'Sales', cls: 'in', values: perMonth('total') },
-              ...(can('reports') ? [{ name: 'Purchases', cls: 'purch', values: perMonth('purch') }] : []),
-              ...((can('finance') || can('reports')) ? [{ name: 'Expenses', cls: 'exp', values: perMonth('exp') }] : []),
-              ...(can('reports') ? [{ name: 'Gross profit', cls: 'profit', values: perMonth('gp') }] : []),
-            ]} />}
+            : <MonthLines fmt={fmt} extra={pick} months={period === '12m' || period === 'ytd' ? 12 : 6} series={moneySeries()} />}
         </div>
       );
     },
@@ -243,7 +254,7 @@ function FullDashboard() {
     top: () => (
       <div className="card">
         <div className="card-head">
-          <h3>Top medicines · {topRange.words}</h3>
+          <h3>Top 10 medicines · {topRange.words}</h3>
           <div className="seg" role="radiogroup" aria-label="Rank by">
             {TOP_BY.filter(([k]) => k !== 'profit' || can('reports')).map(([k, label]) => <button key={k} role="radio" aria-checked={topBy === k} className={topBy === k ? 'on' : ''} onClick={() => setTopBy(k)}>{label}</button>)}
           </div>
@@ -304,19 +315,21 @@ function FullDashboard() {
       <div className="stats">
         <Stat to="/medicines" label="Products" value={products.length.toLocaleString()} icon={Pill} />
         {money && <Stat to="/inventory" label="Inventory value" value={fmtShort(sv.value)} full={fmt(sv.value)} sub={`at cost · expired ${fmt(sv.expired)} not included`} icon={Coins} />}
-        <Stat to="/customers" label="Customers" value={db.customers.length.toLocaleString()} icon={Users} />
-        {money && <Stat to="/sales" state={{ from: today().slice(0, 7) + '-01', to: today() }} label="This month" value={fmtShort(m.byMonth[today().slice(0, 7)]?.total)} full={fmt(m.byMonth[today().slice(0, 7)]?.total)} sub={`${m.byMonth[today().slice(0, 7)]?.n || 0} sales`} icon={ReceiptText} />}
+        {money && <>
+          {can('reports') && <Stat to="/reports" state={{ tab: 'profit', ...rangeState }} label={isToday ? 'Gross profit today' : 'Gross profit'} value={fmtShort(c.gp)} full={fmt(c.gp)} tone="violet" icon={TrendingUp} hint={c.total > 0 ? `${Math.round((c.gp / c.total) * 100)}% of sales` : undefined} />}
+          <Stat to="/sales" state={rangeState} label="Transactions" value={c.n.toLocaleString()} tone="blue" icon={ReceiptText} hint={before(pv.n, (n: any) => n.toLocaleString())} />
+        </>}
       </div>
     ),
     monthly: () => (
       <div className="card">
-        <h3>Monthly sales – {year}</h3>
-        <table className="month-table">
-          <thead><tr><th>Month</th><th className="num">Sales</th><th className="num">Total</th><th /></tr></thead>
+        <h3>Total monthly sales · {year}</h3>
+        <div className="month-scroll" tabIndex={0} role="region" aria-label="Sales of each month"><table className="month-table">
+          <thead><tr><th>Month</th><th className="num">No. of sales</th><th className="num">Total sales</th><th /></tr></thead>
           <tbody>
             {monthRows.map(({ name, k }) => <tr key={k}><td>{name}</td><td className="num">{(m.byMonth[k]?.n || 0).toLocaleString()}</td><td className="num">{fmt(m.byMonth[k]?.total)}</td><td className="w-28"><div className="meter"><i style={{ width: `${((m.byMonth[k]?.total || 0) / monthMax) * 100}%` }} /></div></td></tr>)}
           </tbody>
-        </table>
+        </table></div>
       </div>
     ),
   };
@@ -366,7 +379,7 @@ function FullDashboard() {
           <div className="sub"><Link className="date-pill" to="/calendar" title="Open the calendar">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</Link>{db.branches.length > 1 && <> · {branch?.name || 'This branch'}</>}{!isToday && <> · {PERIOD_WORDS[period]}</>}{money && <> <span className="muted" title="Sales are completed receipts at this branch (refunds left out), including tax. Gross profit is sales less tax and the cost recorded on each line.">· sales incl. tax, refunds left out</span></>}</div>
         </div>
         <div className="dash-tools">
-          <Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link>
+          <Link data-act="go" className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link>
         </div>
       </section>
 
@@ -374,7 +387,7 @@ function FullDashboard() {
         {money ? <div className="seg period-chips" role="radiogroup" aria-label="Period">
           {PERIODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={period === k} className={period === k ? 'on' : ''} onClick={() => saveDash({ period: k })}>{l}</button>)}
         </div> : <span />}
-        {!behaviour.home && <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Choose cards</button>}
+        {!behaviour.home && <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Choose cards</button>}
       </div>
 
       {(older.state === 'loading' || older.state === 'offline') && <p className={'notice small' + (older.state === 'offline' ? ' warn-notice' : '')} role="status" data-testid="dash-older">{olderNote(older)}. Figures for longer periods are not complete yet.</p>}
@@ -550,8 +563,8 @@ function EditWidgets({ layout, onClose }: any) {
         ); })}
       </ul>
       <div className="form-actions">
-        <button type="button" className="btn ghost" onClick={() => saveDash({ order: undefined, shown: undefined, sizes: undefined })}><X size={15} />Back to the standard dashboard</button>
-        <button type="button" className="btn primary" onClick={onClose}>Done</button>
+        <button data-act="plain" type="button" className="btn ghost" onClick={() => saveDash({ order: undefined, shown: undefined, sizes: undefined })}><X size={15} />Back to the standard dashboard</button>
+        <button data-act="go" type="button" className="btn primary" onClick={onClose}>Done</button>
       </div>
     </Modal>
   );
@@ -580,7 +593,7 @@ function SaleChecks() {
             <td><strong>{a.saleNumber || '—'}</strong><br /><small className="muted">{showDateTime(a.saleDate)} · {a.cashier || a.pushedBy}</small></td>
             <td><span className="badge warn">{CHECK_KINDS[a.kind] || a.kind}</span><br /><small>{a.detail}</small></td>
             <td className="num">{a.amount ? fmt(a.amount) : ''}</td>
-            <td className="actions"><button className="btn sm ghost" onClick={() => checked(a)}>Checked</button></td>
+            <td className="actions"><button data-act="plain" className="btn sm ghost" onClick={() => checked(a)}>Checked</button></td>
           </tr>
         ))}
       </tbody></table>

@@ -100,14 +100,14 @@ export default function Scan() {
           {camera ? (
             <>
               <video ref={videoRef} className="scan-video" playsInline muted />
-              <div className="row gap"><button className="btn primary big" onClick={snap}><Camera size={18} />Take photo</button><button className="btn ghost" onClick={stopCamera}>Cancel</button></div>
+              <div className="row gap"><button data-act="file" className="btn primary big" onClick={snap}><Camera size={18} />Take photo</button><button data-act="plain" className="btn ghost" onClick={stopCamera}>Cancel</button></div>
             </>
           ) : photo ? (
             <>
               <img className="scan-photo" src={photo} alt="Prescription" />
               <div className="row gap wrap">
-                <button className="btn primary" disabled={busy} onClick={read}>{busy ? <><Loader2 size={16} className="spin" />Reading…</> : <><ScanText size={16} />Read prescription</>}</button>
-                <button className="btn ghost" onClick={() => { setPhoto(''); setResult(null); }}><RefreshCw size={16} />New photo</button>
+                <button data-act="page" className="btn primary" disabled={busy} onClick={read}>{busy ? <><Loader2 size={16} className="spin" />Reading…</> : <><ScanText size={16} />Read prescription</>}</button>
+                <button data-act="file" className="btn ghost" onClick={() => { setPhoto(''); setResult(null); }}><RefreshCw size={16} />New photo</button>
               </div>
             </>
           ) : (
@@ -115,9 +115,9 @@ export default function Scan() {
               <ScanText size={48} />
               <p className="muted">Lay the prescription flat in good light and fill the frame.</p>
               <div className="row gap wrap">
-                <label className="btn primary big"><Camera size={18} />Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => e.target.files![0] && fromFile(e.target.files![0])} /></label>
-                {navigator.mediaDevices?.getUserMedia as any && <button className="btn ghost" onClick={openCamera}><Camera size={16} />Use this computer's camera</button>}
-                <label className="btn ghost"><ImageUp size={16} />Choose a picture<input type="file" accept="image/*" hidden onChange={(e) => e.target.files![0] && fromFile(e.target.files![0])} /></label>
+                <label data-act="file" className="btn primary big"><Camera size={18} />Take a photo<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => e.target.files![0] && fromFile(e.target.files![0])} /></label>
+                {navigator.mediaDevices?.getUserMedia as any && <button data-act="go" className="btn ghost" onClick={openCamera}><Camera size={16} />Use this computer's camera</button>}
+                <label data-act="file" className="btn ghost"><ImageUp size={16} />Choose a picture<input type="file" accept="image/*" hidden onChange={(e) => e.target.files![0] && fromFile(e.target.files![0])} /></label>
               </div>
             </div>
           )}
@@ -152,8 +152,8 @@ export default function Scan() {
               ))}
               {!matches.length && <Empty>No medicines could be read. Try a clearer photo.</Empty>}
               <div className="row gap wrap">
-                <button className="btn primary" onClick={toSale}><ShoppingCart size={16} />Add to a sale</button>
-                <button className="btn ghost" onClick={saveRx}><ClipboardPlus size={16} />Save as prescription</button>
+                <button data-act="go" className="btn primary" onClick={toSale}><ShoppingCart size={16} />Add to a sale</button>
+                <button data-act="go" className="btn ghost" onClick={saveRx}><ClipboardPlus size={16} />Save as prescription</button>
               </div>
             </>
           )}

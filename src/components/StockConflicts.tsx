@@ -55,7 +55,7 @@ function Conflict({ o }: any) {
             <select value={target.id} onChange={(e) => setPick(e.target.value)} aria-label={`Batch the extra ${o.name} came from`}>
               {targets.map((b: any) => <option key={b.id} value={b.id}>{b.batch || 'No batch'}{b.expiry ? ` · expires ${showDate(b.expiry)}` : ''} · {formatQty(b.qty)} in stock</option>)}
             </select></label>
-          <button type="button" className="btn primary" disabled={busy} onClick={reassign}><ArrowRightLeft size={16} />Reassign batch</button>
+          <button data-act="page" type="button" className="btn primary" disabled={busy} onClick={reassign}><ArrowRightLeft size={16} />Reassign batch</button>
         </div>
       ) : <small className="muted">No other batch of this medicine has stock. <Link to="/stock-count">Count it</Link> to put the stock right.</small>}
     </div>

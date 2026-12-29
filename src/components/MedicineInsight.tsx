@@ -52,7 +52,7 @@ export default function MedicineInsight({ p }: any) {
       {(live || offer) && <div className="mi-block mi-offer">
         <h4>Near expiry</h4>
         {live ? <p>Offer on: <strong>{fmt(live.price)}</strong> ({live.pct}% off) until {live.until}{can('prices.edit') && <> · <button type="button" className="link-btn" onClick={remove}>Take off</button></>}</p>
-          : <p>About {offer!.qty} may expire before they sell. Idea: <strong>{fmt(offer!.price)}</strong> ({offer!.pct}% off){can('prices.edit') ? <> · <button type="button" className="btn sm" onClick={approve}>Approve…</button></> : ' · a manager can approve it'}</p>}
+          : <p>About {offer!.qty} may expire before they sell. Idea: <strong>{fmt(offer!.price)}</strong> ({offer!.pct}% off){can('prices.edit') ? <> · <button data-act="go" type="button" className="btn sm" onClick={approve}>Approve…</button></> : ' · a manager can approve it'}</p>}
       </div>}
     </div>
   );

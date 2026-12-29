@@ -130,9 +130,9 @@ export function PopupHost() {
           {(p.to || p.actions?.length) && (
             <div className="popup-actions">
               {p.actions?.map((a: any, i: any) => a.href
-                ? <a key={i} className={'btn sm ' + (a.primary ? 'primary' : 'ghost')} href={a.href} target="_blank" rel="noreferrer" onClick={() => !a.keep && close(p)}>{a.icon && <a.icon size={14} />}{a.label}</a>
-                : <button key={i} className={'btn sm ' + (a.primary ? 'primary' : 'ghost')} onClick={() => { a.onClick?.(); if (a.to) navigate(a.to); if (!a.keep) close(p); }}>{a.icon && <a.icon size={14} />}{a.label}</button>)}
-              {p.to && <button className="btn sm ghost" onClick={() => { navigate(p.to); close(p); }}>Open</button>}
+                ? <a data-act="page" key={i} className={'btn sm ' + (a.primary ? 'primary' : 'ghost')} href={a.href} target="_blank" rel="noreferrer" onClick={() => !a.keep && close(p)}>{a.icon && <a.icon size={14} />}{a.label}</a>
+                : <button data-act="page" key={i} className={'btn sm ' + (a.primary ? 'primary' : 'ghost')} onClick={() => { a.onClick?.(); if (a.to) navigate(a.to); if (!a.keep) close(p); }}>{a.icon && <a.icon size={14} />}{a.label}</button>)}
+              {p.to && <button data-act="view" className="btn sm ghost" onClick={() => { navigate(p.to); close(p); }}>Open</button>}
             </div>
           )}
         </div>

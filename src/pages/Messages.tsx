@@ -98,13 +98,13 @@ export default function Messages() {
             {queue ? (
               <div className="notice">
                 <p>WhatsApp {queue.i + 1} of {list.length}: <b>{list[queue.i].name}</b></p>
-                <div className="row gap"><button className="btn primary" onClick={sendNext}><MessageCircle size={16} />Open WhatsApp<ChevronRight size={14} /></button><button className="btn ghost" onClick={() => setQueue(null)}>Stop</button></div>
+                <div className="row gap"><button data-act="send" className="btn primary" onClick={sendNext}><MessageCircle size={16} />Open WhatsApp<ChevronRight size={14} /></button><button data-act="plain" className="btn ghost" onClick={() => setQueue(null)}>Stop</button></div>
               </div>
             ) : (
               <div className="row gap wrap">
-                <button className="btn primary" onClick={startWhatsApp}><MessageCircle size={16} />Send by WhatsApp</button>
-                <button className="btn ghost" disabled={!smsReady} title={smsReady ? '' : 'SMS is not set up for this pharmacy'} onClick={sendAllSms}><MessageSquareText size={16} />Send by SMS</button>
-                <a className="btn ghost" href={whatsappLink('', fillTemplate(text, { name: 'there', pharmacy: s.name, amount: '', date: today() }))} target="_blank" rel="noreferrer">Share to a WhatsApp group / status</a>
+                <button data-act="send" className="btn primary" onClick={startWhatsApp}><MessageCircle size={16} />Send by WhatsApp</button>
+                <button data-act="send" className="btn ghost" disabled={!smsReady} title={smsReady ? '' : 'SMS is not set up for this pharmacy'} onClick={sendAllSms}><MessageSquareText size={16} />Send by SMS</button>
+                <a data-act="send" className="btn ghost" href={whatsappLink('', fillTemplate(text, { name: 'there', pharmacy: s.name, amount: '', date: today() }))} target="_blank" rel="noreferrer">Share to a WhatsApp group / status</a>
               </div>
             )}
           </div>
@@ -112,15 +112,15 @@ export default function Messages() {
       )}
       {tab === 'templates' && (
         <div className="stack">
-          {can('settings.manage') && <div className="row gap"><button className="btn primary" onClick={() => setEdit({ id: 'tpl-' + uid(), name: '', text: '', _new: true })}><Plus size={16} />New template</button></div>}
+          {can('settings.manage') && <div className="row gap"><button data-act="go" className="btn primary" onClick={() => setEdit({ id: 'tpl-' + uid(), name: '', text: '', _new: true })}><Plus size={16} />New template</button></div>}
           <div className="branch-grid">
             {templates.map((t: any) => (
               <div key={t.id} className="card branch-card">
                 <h3>{t.name}</h3><p className="muted small">{t.text}</p>
                 <div className="row gap">
-                  <button className="btn sm ghost" onClick={() => { setTab('send'); setTplId(t.id); setText(t.text); }}>Use</button>
-                  {can('settings.manage') && <><button className="btn sm ghost" onClick={() => setEdit(t)}>Edit</button>
-                    <button className="btn sm danger" onClick={async () => (await ask({ title: `Delete "${t.name}"?`, danger: true, confirmText: 'Delete' })) && saveTemplates(templates.filter((x: any) => x.id !== t.id))}><Trash2 size={14} /></button></>}
+                  <button data-act="go" className="btn sm ghost" onClick={() => { setTab('send'); setTplId(t.id); setText(t.text); }}>Use</button>
+                  {can('settings.manage') && <><button data-act="change" className="btn sm ghost" onClick={() => setEdit(t)}>Edit</button>
+                    <button data-act="stop" className="btn sm danger" onClick={async () => (await ask({ title: `Delete "${t.name}"?`, danger: true, confirmText: 'Delete' })) && saveTemplates(templates.filter((x: any) => x.id !== t.id))}><Trash2 size={14} /></button></>}
                 </div>
               </div>
             ))}
@@ -130,7 +130,7 @@ export default function Messages() {
               <h3>{edit._new ? 'New template' : 'Edit template'}</h3>
               <label className="field"><span>Name</span><input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
               <label className="field"><span>Message ({'{name} {pharmacy} {amount} {date}'})</span><textarea rows={4} value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} /></label>
-              <div className="row gap"><button className="btn primary" disabled={!edit.name.trim() || !edit.text.trim()} onClick={() => { const { _new, ...t } = edit; saveTemplates(_new ? [...templates, t] : templates.map((x: any) => (x.id === t.id ? t : x))); setEdit(null); toast('Template saved'); }}><Save size={16} />Save</button><button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button></div>
+              <div className="row gap"><button data-act="go" className="btn primary" disabled={!edit.name.trim() || !edit.text.trim()} onClick={() => { const { _new, ...t } = edit; saveTemplates(_new ? [...templates, t] : templates.map((x: any) => (x.id === t.id ? t : x))); setEdit(null); toast('Template saved'); }}><Save size={16} />Save</button><button data-act="plain" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button></div>
             </div>
           )}
         </div>

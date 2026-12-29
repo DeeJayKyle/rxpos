@@ -57,7 +57,7 @@ export default function PrinterCard() {
               {current && !list.some((x: any) => x.id === current) && <option value={current}>{current}</option>}
               {[...list].sort((a, b) => (b.likely ? 1 : 0) - (a.likely ? 1 : 0)).map((x) => <option key={x.id} value={x.id}>{x.name}{x.isDefault ? ' (default)' : ''}</option>)}
             </select></label>
-          <button type="button" className="btn ghost" disabled={busy === 'find'} onClick={() => find()}><RefreshCw size={16} />Look again</button>
+          <button data-act="view" type="button" className="btn ghost" disabled={busy === 'find'} onClick={() => find()}><RefreshCw size={16} />Look again</button>
         </div>
       )}
       {p.mode === 'serial' && (
@@ -87,8 +87,8 @@ export default function PrinterCard() {
           </select></label>}
         <label className="field check"><input type="checkbox" checked={p.cut !== false} onChange={(e) => setPrinter({ cut: e.target.checked })} /><span>Cut the paper after each receipt</span></label>
         <div className="row gap wrap mt-3">
-          <button type="button" className="btn primary" disabled={!!busy} onClick={() => run('test', () => testPrint({ settings: db.settings }), 'Test page sent to the printer')}><Printer size={16} />{busy === 'test' ? 'Printing…' : 'Test print'}</button>
-          <button type="button" className="btn ghost" disabled={!!busy} onClick={() => run('drawer', async () => { await openDrawer({ always: true }); await update((d: any) => audit(d, user, 'Cash drawer opened', 'From This device (no sale)', branchId)); }, 'Cash drawer opened')}><Archive size={16} />Open the drawer</button>
+          <button data-act="view" type="button" className="btn primary" disabled={!!busy} onClick={() => run('test', () => testPrint({ settings: db.settings }), 'Test page sent to the printer')}><Printer size={16} />{busy === 'test' ? 'Printing…' : 'Test print'}</button>
+          <button data-act="view" type="button" className="btn ghost" disabled={!!busy} onClick={() => run('drawer', async () => { await openDrawer({ always: true }); await update((d: any) => audit(d, user, 'Cash drawer opened', 'From This device (no sale)', branchId)); }, 'Cash drawer opened')}><Archive size={16} />Open the drawer</button>
         </div>
         <p className="muted small mt-3">If a receipt can&apos;t reach the printer, the print dialog opens instead, so no receipt is lost.</p>
       </>}

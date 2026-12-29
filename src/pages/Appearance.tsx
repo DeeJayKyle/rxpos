@@ -50,7 +50,8 @@ export default function Appearance() {
           <ToggleRow icon={Contrast} label="High contrast" desc="Black words on white with strong borders: easiest to read in bright light" checked={hc} onChange={setHighContrast} />
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
           <ProLookCard />
-          <Choice label="Dashboard tiles" value={d.dashTiles === 'bold' ? 'bold' : 'calm'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['bold', 'Colour (solid colours)'], ['calm', 'Calm (white, a colour edge)']]} />
+          <Choice label="Pages and buttons" value={d.colours === 'theme' ? 'theme' : 'meaning'} onChange={(colours: any) => setDevice({ colours })} options={[['meaning', 'Colour coded'], ['theme', 'Theme colours only']]} />
+          <Choice label="Dashboard tiles" value={d.dashTiles === 'calm' ? 'calm' : 'bold'} onChange={(dashTiles: any) => setDevice({ dashTiles })} options={[['bold', 'Colour (solid colours)'], ['calm', 'Calm (white, a colour edge)']]} />
         </section>
         <section className="card">
           <h3><MonitorSmartphone size={18} />Screen</h3>

@@ -92,8 +92,8 @@ export default function Users() {
       <div className="page-head">
         <div><h1>Users & Roles</h1><div className="sub">Who can sign in, and what they can do</div></div>
         {tab === 'users'
-          ? <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', email: '', username: '', phone: '', whatsapp: '', role: 'cashier', branchId, password: '' })}><UserPlus size={16} />Add user</button>
-          : rolesAdmin && <button className="btn primary" onClick={() => setRoleEdit({ _new: true, name: '', permissions: new Set<any>(['pos.sell', 'sales.view', 'shifts', 'customers', 'chat']) })}><Plus size={16} />New role</button>}
+          ? <button data-act="go" className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', email: '', username: '', phone: '', whatsapp: '', role: 'cashier', branchId, password: '' })}><UserPlus size={16} />Add user</button>
+          : rolesAdmin && <button data-act="go" className="btn primary" onClick={() => setRoleEdit({ _new: true, name: '', permissions: new Set<any>(['pos.sell', 'sales.view', 'shifts', 'customers', 'chat']) })}><Plus size={16} />New role</button>}
       </div>
       <Tabs tabs={[['users', `Users (${db.users.length})`], ['roles', `Roles & permissions (${allRoles.length})`]]} value={tab} onChange={setTab} />
 
@@ -108,13 +108,13 @@ export default function Users() {
             { id: 'status', label: 'Status', sortBy: (u: any) => (u.disabled ? 'Disabled' : 'Active'), render: (u: any) => (u.disabled ? 'Disabled' : 'Active') },
             { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (u: any) => <>
                     {isAdminRow(u) ? <small className="muted">Managed by RxPOS provider</small> : <>
-                    <button className="btn sm ghost" onClick={() => setEdit({ ...u, password: '' })}>Edit</button>
-                    <button className="btn sm ghost" onClick={() => resetPassword(u)}><KeyRound size={14} />Password</button>
+                    <button data-act="change" className="btn sm ghost" onClick={() => setEdit({ ...u, password: '' })}>Edit</button>
+                    <button data-act="plain" className="btn sm ghost" onClick={() => resetPassword(u)}><KeyRound size={14} />Password</button>
                     </>}
-                    {u.id !== user.id && !isAdminRow(u) && <button className="btn sm ghost" onClick={() => update((d: any) => { put(d, 'users', { ...u, disabled: !u.disabled }); audit(d, user, u.disabled ? 'User enabled' : 'User disabled', u.name, branchId); })}>{u.disabled ? 'Enable' : 'Disable'}</button>}
-                    {u.id !== user.id && syncCfg?.key?.startsWith('u.') && (!isAdminRow(u) || user.role === 'admin') && <button className="btn sm ghost" title="Sign out on every device" onClick={() => signOutEverywhere(u)}><LogOut size={14} /></button>}
-                    {u.twoFactor && u.id !== user.id && (!isAdminRow(u) || user.role === 'admin') && <button className="btn sm ghost" title="They lost their phone: switch two-step sign-in off so they can sign in with the password, then set it up again" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
-                    {u.id !== user.id && !isAdminRow(u) && <button className="btn sm danger" title="Delete" onClick={() => removeUser(u)}><Trash2 size={14} /></button>}
+                    {u.id !== user.id && !isAdminRow(u) && <button data-act="plain" className="btn sm ghost" onClick={() => update((d: any) => { put(d, 'users', { ...u, disabled: !u.disabled }); audit(d, user, u.disabled ? 'User enabled' : 'User disabled', u.name, branchId); })}>{u.disabled ? 'Enable' : 'Disable'}</button>}
+                    {u.id !== user.id && syncCfg?.key?.startsWith('u.') && (!isAdminRow(u) || user.role === 'admin') && <button data-act="stop" className="btn sm ghost" title="Sign out on every device" onClick={() => signOutEverywhere(u)}><LogOut size={14} /></button>}
+                    {u.twoFactor && u.id !== user.id && (!isAdminRow(u) || user.role === 'admin') && <button data-act="change" className="btn sm ghost" title="They lost their phone: switch two-step sign-in off so they can sign in with the password, then set it up again" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
+                    {u.id !== user.id && !isAdminRow(u) && <button data-act="stop" className="btn sm danger" title="Delete" onClick={() => removeUser(u)}><Trash2 size={14} /></button>}
             </> },
           ]} />
       )}
@@ -130,11 +130,11 @@ export default function Users() {
               )}
               {!rolesAdmin && <p className="muted small">Only an administrator changes roles.</p>}
               {rolesAdmin && <div className="row gap">
-                {r.id !== 'admin' && <button className="btn sm ghost" onClick={() => setRoleEdit({ ...r, permissions: new Set<any>(r.permissions) })}>Edit permissions</button>}
-                <button className="btn sm ghost" title="Copy as a new role" onClick={() => setRoleEdit({ _new: true, name: r.name + ' (copy)', permissions: new Set<any>(r.permissions) })}><Copy size={14} /></button>
-                {!r.builtIn && <button className="btn sm danger" onClick={() => deleteRole(r)}><Trash2 size={14} /></button>}
+                {r.id !== 'admin' && <button data-act="change" className="btn sm ghost" onClick={() => setRoleEdit({ ...r, permissions: new Set<any>(r.permissions) })}>Edit permissions</button>}
+                <button data-act="go" className="btn sm ghost" title="Copy as a new role" onClick={() => setRoleEdit({ _new: true, name: r.name + ' (copy)', permissions: new Set<any>(r.permissions) })}><Copy size={14} /></button>
+                {!r.builtIn && <button data-act="stop" className="btn sm danger" onClick={() => deleteRole(r)}><Trash2 size={14} /></button>}
                 {r.builtIn && r.id !== 'admin' && db.roles.some((x: any) => x.id === r.id) && (
-                  <button className="btn sm ghost" onClick={() => resetRole(r)}>Reset to default</button>
+                  <button data-act="change" className="btn sm ghost" onClick={() => resetRole(r)}>Reset to default</button>
                 )}
               </div>}
             </div>
@@ -160,7 +160,7 @@ export default function Users() {
               {edit._new && <label className="field"><span>Password (10+ characters)</span><PasswordInput autoComplete="new-password" required value={edit.password} onChange={(e: any) => setEdit({ ...edit, password: e.target.value })} /></label>}
             </div>
             {edit.phone && normalizePhone(edit.phone).length < 12 && <p className="text-warn small">Check the phone number. It should look like 0772 123 456.</p>}
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary">{edit._new ? 'Add user' : 'Save'}</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button><button data-act="go" className="btn primary">{edit._new ? 'Add user' : 'Save'}</button></div>
           </form>
         </Modal>
       )}
@@ -174,7 +174,7 @@ export default function Users() {
               {PERMISSIONS.map(([group, list]) => (
                 <div key={group} className="perm-group">
                   <div className="row between"><strong>{group}</strong>
-                    <button type="button" className="btn sm ghost" onClick={() => { const all = list.every(([k]) => roleEdit.permissions.has(k)); const s = new Set<any>(roleEdit.permissions); list.forEach(([k]) => (all ? s.delete(k) : s.add(k))); setRoleEdit({ ...roleEdit, permissions: s }); }}>{list.every(([k]) => roleEdit.permissions.has(k)) ? 'None' : 'All'}</button>
+                    <button data-act="plain" type="button" className="btn sm ghost" onClick={() => { const all = list.every(([k]) => roleEdit.permissions.has(k)); const s = new Set<any>(roleEdit.permissions); list.forEach(([k]) => (all ? s.delete(k) : s.add(k))); setRoleEdit({ ...roleEdit, permissions: s }); }}>{list.every(([k]) => roleEdit.permissions.has(k)) ? 'None' : 'All'}</button>
                   </div>
                   {list.map(([k, label]) => (
                     <label key={k} className="field check"><input type="checkbox" checked={roleEdit.permissions.has(k)} onChange={(e) => { const s = new Set<any>(roleEdit.permissions); e.target.checked ? s.add(k) : s.delete(k); setRoleEdit({ ...roleEdit, permissions: s }); }} /><span>{label}</span></label>
@@ -182,7 +182,7 @@ export default function Users() {
                 </div>
               ))}
             </div>
-            <div className="form-actions"><button type="button" className="btn ghost" onClick={() => setRoleEdit(null)}>Cancel</button><button className="btn primary">Save role</button></div>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setRoleEdit(null)}>Cancel</button><button data-act="go" className="btn primary">Save role</button></div>
           </form>
         </Modal>
       )}
