@@ -41,11 +41,21 @@
   .pos-cart.sheet .price-input { flex: 0 1 5.8em; min-width: 4.6em; }
   /* the plain till: no tick boxes on a phone (✕ or a swipe left removes a line; Clear all stays) */
   .pos-cart.sheet.till-plain :is(.line-check, .cart-tools .check) { display: none; }
+  /* one row above the medicines (1.55): the safety badges and a bin for Clear all. "Current sale" and the number of items
+     are in the bar just above, so here they are only read out */
+  .pos-cart.sheet .cart-head { flex-wrap: nowrap; }
+  .pos-cart.sheet .cart-head h3 { flex: 1; }
+  .pos-cart.sheet .cart-title, .pos-cart.sheet .clear-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pos-cart.sheet .cart-head .ai-check { padding-inline: 9px; }
+  .pos-cart.sheet .cart-tools { flex: none; margin-left: auto; }
+  .pos-cart.sheet .clear-sale { width: 44px; padding: 0; justify-content: center; }
   .pos-cart.sheet:not(.open) { transform: translateY(calc(100% - 82px)); }
   .pos-cart.sheet.till-plain .cart-line { grid-template-columns: 0 1fr auto auto; column-gap: 8px; }
 }
 /* a small phone: the price and the line total share a row, the quantity has its own, so nothing is squeezed */
 @media (max-width: 380px) {
+  .pos-cart.sheet .cart-head :is(.ai-check, .safety-badge) svg { display: none; }
+  .pos-cart.sheet .cart-head .ai-check { padding-inline: 7px; }
   .pos-cart.sheet .cart-line { grid-template-areas: 'check name name x' 'check info total total' 'check qty qty qty'; }
   .pos-cart.sheet .cart-line .qty { justify-self: start; }
   .pos-cart.sheet .price-input { flex: none; width: 5.8em; }

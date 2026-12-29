@@ -75,6 +75,9 @@ for (const [tag, vp, zoom] of [['android-412', { width: 412, height: 915 }, 130]
     return { lines, top: h(s.querySelector('.sheet-handle .btn.primary')), end: h(s.querySelector('.charge-dup')), row: [...s.querySelectorAll('.pay-row button')].map((x) => x.textContent.trim()).join('|'), tools: s.querySelectorAll('.line-tools').length };
   });
   check(`${tag}: each price is shown in full, clear of the quantity`, till.lines.length === 3 && till.lines.every((l) => !l.cut && !l.over), JSON.stringify(till.lines));
+  // 1.55: the badges and the bin for Clear all share one row (two at most with large text), so the medicines start higher
+  const head = await P.evaluate(() => { const h = document.querySelector('.pos-cart.sheet.open .cart-head'), c = h.querySelector('.clear-sale').getBoundingClientRect(); return { h: Math.round(h.getBoundingClientRect().height), w: Math.round(c.width), ch: Math.round(c.height), name: h.querySelector('.clear-sale').getAttribute('aria-label') }; });
+  check(`${tag}: Clear all is a bin beside the badges, big enough to press`, head.w >= 44 && head.ch >= 44 && head.name === 'Clear all' && head.h <= (zoom > 100 ? 90 : 60), JSON.stringify(head));
   check(`${tag}: Charge and the quantity buttons are big`, till.top >= 52 && till.end >= 60 && till.lines.every((l) => l.step >= 48), JSON.stringify(till));
   check(`${tag}: the plain till hides Proforma, Split pay and the line links until More`, /More/.test(till.row) && !/Proforma|Split/.test(till.row) && till.tools === 0, till.row);
   // 1.42 (item 4): 44 px tap targets make the open line's Directions and Drug info rows taller: 190 → 210 px

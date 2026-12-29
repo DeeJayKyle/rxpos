@@ -38,6 +38,6 @@ check('…discounts well above the pharmacy\'s rate, many refunds and many chang
 check('…too few sales, or one person only: nothing flagged', staffPerformance(mk('Solo', 20, { discount: 900, total: 100 }))[0].flags.length === 0 && staffPerformance([...mk('A', 10), ...mk('B', 3, { discount: 900, total: 100 })]).find((r) => r.name === 'B').flags.length === 0);
 
 const wt = weeklyText({ start: '2026-12-07', end: '2026-12-13', total: 1200000, prevTotal: 1000000, count: 80, profit: 300000, prevProfit: 0, top: [{ name: 'Amoxil' }, { name: 'Panadol' }, { name: 'ORS' }, { name: 'Zinc' }] }, { fmt: (v) => 'UGX ' + v.toLocaleString('en-US'), pharmacy: 'Kampala Road', stock: 5000000, expiring: 3 });
-check('weekly summary for WhatsApp: sales and change, profit, top 3, stock value, expiring', wt === ['Kampala Road · week 2026-12-07 to 2026-12-13', 'Sales: UGX 1,200,000 (+20% on the week before), 80 transactions', 'Profit: UGX 300,000', 'Top medicines: Amoxil, Panadol, ORS', 'Stock value at cost: UGX 5,000,000', 'Expiring within the warning period: 3 batches'].join('\n'), wt);
+check('weekly summary for WhatsApp: sales and change, profit, top 3, stock value, expiring', wt === ['Kampala Road · week 07/12/2026 to 13/12/2026', 'Sales: UGX 1,200,000 (+20% on the week before), 80 transactions', 'Profit: UGX 300,000', 'Top medicines: Amoxil, Panadol, ORS', 'Stock value at cost: UGX 5,000,000', 'Expiring within the warning period: 3 batches'].join('\n'), wt);
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

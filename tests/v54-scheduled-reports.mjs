@@ -14,11 +14,11 @@ const at = () => new Date().toISOString();
 const sync = (tok, changes = []) => call('/api/sync', { auth: tok, body: { deviceId: 'dev-' + Math.random(), since: 0, changes } });
 
 // when each frequency is due (21:00 in Uganda = 18:00 UTC)
-check('daily: every day', periodFor('daily', new Date('2026-11-04T18:00:00Z'))?.label === '2026-11-04');
+check('daily: every day', periodFor('daily', new Date('2026-11-04T18:00:00Z'))?.label === '04/11/2026');
 check('weekly: only on Sundays, the last 7 days', periodFor('weekly', new Date('2026-11-04T18:00:00Z')) === null && periodFor('weekly', new Date('2026-11-08T18:00:00Z'))?.from === '2026-11-02');
 check('monthly: only on the last day, the whole month', periodFor('monthly', new Date('2026-11-29T18:00:00Z')) === null && periodFor('monthly', new Date('2026-11-30T18:00:00Z'))?.from === '2026-11-01');
 const td = periodToDate('monthly', new Date('2026-11-07T18:00:00Z'));
-check('"send now" covers the period up to today', td.from === '2026-11-01' && td.to === '2026-11-07' && td.startIso === '2026-10-31T21:00:00.000Z');
+check('"send now" covers the period up to today', td.from === '2026-11-01' && td.to === '2026-11-07' && td.startIso === '2026-10-31T21:00:00.000Z' && td.label === 'November 2026 to date');
 
 // the workbook itself
 const sales = [{ id: 's1', number: 'R1', date: '2026-11-07T08:00:00.000Z', total: 3000, paid: 3000, payment: 'Cash', cashier: 'Ann Admin', branchId: 'main',

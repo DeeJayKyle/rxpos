@@ -1,5 +1,15 @@
 # RxPOS release notes
 
+## RxPOS 1.55.0 · deliveries saved without their stock
+
+- **Deliveries without their stock:** Purchase History marks them **No stock**, the dashboard lists them under Sales and
+  stock to check, and the evening summary names them. **Put the stock back** shows every medicine first and adds nothing
+  without a yes. The device syncs first, and the same stock put back on two devices counts once. A medicine whose stock
+  was raised by hand since the delivery is pointed out. **Stock is right already** clears the flag and adds nothing.
+- **Phone sale screen:** the safety badges and Clear all (now a bin) share one row, so the medicines start higher up.
+- **Dates in messages:** the evening summary, morning order list, weekly WhatsApp summary and scheduled report emails
+  write 29/12/2026. Report file names and the rows inside spreadsheets keep 2026-12-29, which sorts correctly.
+
 ## RxPOS 1.54.0 · an easier till, and dates written one way
 
 - **Simpler till:** it starts with what every sale needs: the medicines, the payment method, Hold and Charge. **More**,

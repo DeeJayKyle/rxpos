@@ -1394,13 +1394,13 @@ export default function POS({ mode = 'retail' }) {
           return !training && openNow(h) === false && <div className="notice branch-closed" role="status"><Clock size={16} aria-hidden="true" /><span className="grow">This branch is closed now (open {h.open} to {h.close}).</span></div>;
         })()}
         <div className="cart-head">
-          <h3>Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>} <SafetyBadge cart={cart} products={products} customer={customer} />{aiHere && cart.length > 1 && <InteractionBadge cart={cart} products={products} syncCfg={syncCfg} answerIn={aiSlot} />}</h3>
+          <h3><span className="cart-title">Current sale {items > 0 && <span className="badge bump" key={items}>{items} item{items === 1 ? '' : 's'}</span>}</span> <SafetyBadge cart={cart} products={products} customer={customer} />{aiHere && cart.length > 1 && <InteractionBadge cart={cart} products={products} syncCfg={syncCfg} answerIn={aiSlot} />}</h3>
           {cart.length > 0 && !desk && (
             <div className="row gap cart-tools">
               {cart.length > 1 && <label className="check small" title="Tick every line"><input type="checkbox" checked={picked.size === cart.length} onChange={(e) => setPicked(e.target.checked ? new Set<any>(cart.map((l: any) => l.id)) : new Set<any>())} /><span>All</span></label>}
               {picked.size > 0
                 ? <button data-act="stop" className="btn sm danger" onClick={() => removeLines([...picked])}><Trash2 size={14} />Remove {picked.size === 1 ? 'item' : `${picked.size} items`}</button>
-                : <button data-act="stop" className="btn sm ghost" onClick={() => { const was = cart; setCart([]); setPicked(new Set<any>()); toast(`Sale cleared · ${was.length} line${was.length === 1 ? '' : 's'}`, 'info', { action: { label: 'Undo', run: () => setCart(was) } }); }}><Trash2 size={14} />Clear all</button>}
+                : <button data-act="stop" className="btn sm ghost clear-sale" title="Clear all" aria-label="Clear all" onClick={() => { const was = cart; setCart([]); setPicked(new Set<any>()); toast(`Sale cleared · ${was.length} line${was.length === 1 ? '' : 's'}`, 'info', { action: { label: 'Undo', run: () => setCart(was) } }); }}><Trash2 size={14} /><span className="clear-word">Clear all</span></button>}
             </div>
           )}
         </div>

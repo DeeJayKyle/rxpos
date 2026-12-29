@@ -3,12 +3,16 @@
 // sends each schedule that is due an email with an Excel workbook attached: daily (that day), weekly (on Sundays: the
 // last 7 days) or monthly (on the last day: the month). Sheets: summary, sales, sales by medicine, expenses, and stock
 // that needs attention. Sent through Brevo like the daily summary. The workbook is written here, with no dependency.
+import { formatDate } from '../src/dateformat.ts';
 import { tryAgain } from './nightly.ts';
 import { eatDay, summarise, attention, refundedOn, REFUNDS_SQL } from './summary.ts';
 import { breakdownLabel } from '../src/tax.ts';
 import { payLabel } from '../src/tenders.ts';
 /** A sale's time on the pharmacy's clock (East Africa, UTC+3), 'YYYY-MM-DD HH:MM' (2026-11-17 audit: it showed UTC) */
 const eatClock = (d: string) => { const ms = Date.parse(d); return Number.isFinite(ms) ? new Date(ms + 3 * 3600e3).toISOString().replace('T', ' ').slice(0, 16) : String(d || ''); };
+
+/** 'December 2026' */
+const monthName = (day: string) => new Date(day.slice(0, 7) + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const REPORT_KINDS = ['summary', 'sales', 'items', 'expenses', 'stock'];
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -21,14 +25,14 @@ export function periodFor(frequency: string, now = new Date()) {
   if (frequency === 'weekly') {
     if (d.getUTCDay() !== 0) return null; // Sundays
     const from = back(6).toISOString().slice(0, 10);
-    return { from, to: day, startIso: new Date(Date.parse(startIso) - 6 * 864e5).toISOString(), endIso, label: `week ${from} to ${day}` };
+    return { from, to: day, startIso: new Date(Date.parse(startIso) - 6 * 864e5).toISOString(), endIso, label: `week ${formatDate(from)} to ${formatDate(day)}` };
   }
   if (frequency === 'monthly') {
     if (new Date(d.getTime() + 864e5).getUTCDate() !== 1) return null; // the last day of the month
     const from = day.slice(0, 8) + '01';
-    return { from, to: day, startIso: new Date(Date.parse(from + 'T00:00:00Z') - 3 * 3600e3).toISOString(), endIso, label: day.slice(0, 7) };
+    return { from, to: day, startIso: new Date(Date.parse(from + 'T00:00:00Z') - 3 * 3600e3).toISOString(), endIso, label: monthName(day) };
   }
-  return { from: day, to: day, startIso, endIso, label: day };
+  return { from: day, to: day, startIso, endIso, label: formatDate(day) };
 }
 
 /** "Send now": the schedule's period up to today (today; the last 7 days; the month so far). */
@@ -36,7 +40,7 @@ export function periodToDate(frequency: string, now = new Date()) {
   const { day, startIso, endIso } = eatDay(now);
   const days = frequency === 'weekly' ? 6 : frequency === 'monthly' ? Number(day.slice(8)) - 1 : 0;
   const from = new Date(Date.parse(day + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10);
-  const label = frequency === 'weekly' ? `last 7 days to ${day}` : frequency === 'monthly' ? `${day.slice(0, 7)} to date` : day;
+  const label = frequency === 'weekly' ? `last 7 days to ${formatDate(day)}` : frequency === 'monthly' ? `${monthName(day)} to date` : formatDate(day);
   return { from, to: day, startIso: new Date(Date.parse(startIso) - days * 864e5).toISOString(), endIso, label };
 }
 
@@ -205,7 +209,7 @@ export async function scheduledReports(env: any, { now = new Date(), dry = false
       const branches = await rows("SELECT rec FROM records WHERE tenant = ?1 AND t = 'branches' AND deleted = 0");
       const att = !kinds.length || kinds.includes('stock') ? await attention(db, t.id, p.to) : undefined;
       const { sheets, figures } = reportSheets({ kinds, sales, refunds, expenses, categories, branches, attention: att, label: p.label });
-      const file = `${name.replace(/[^\w -]+/g, '').trim() || 'RxPOS'} ${s.name || 'report'} ${p.label}.xlsx`.replace(/\s+/g, ' ');
+      const file = `${name.replace(/[^\w -]+/g, '').trim() || 'RxPOS'} ${s.name || 'report'} ${p.from === p.to ? p.to : `${p.from} to ${p.to}`}.xlsx`.replace(/\s+/g, ' ');
       const money = (v: number) => `${settings.currency || 'UGX'} ${Math.round(n(v)).toLocaleString('en-US')}`;
       const text = [`${name}: ${s.name || 'report'} for ${p.label}`, '', `Sales: ${money(figures.gross)} (${figures.count})`, ...(figures.refunds ? [`Refunds: ${money(figures.refundValue)} (${figures.refunds})`, `Sales after refunds: ${money(figures.total)}`] : []), `Gross profit: ${money(figures.profit)}`,
         `Expenses: ${money(figures.expenses)}`, `Net: ${money(figures.net)}`, '', `The full report is in the attached workbook (${sheets.map((x) => x.name).join(', ')}).`, '', '— RxPOS'].join('\n');

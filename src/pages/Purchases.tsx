@@ -35,9 +35,11 @@ import InvoiceView from '../components/InvoiceView.tsx';
 import { deliveryReview, packCostSlips, guessPackSize, farFrom, costUp } from '../deliverychecks.ts';
 import { emptyCheck, scanInto, checkSummary } from '../deliverycheck.ts';
 import { usePageMenu } from '../pagemenu.ts';
+import { deliveriesMissing } from '../deliverystock.ts';
 import { unitForForm, numOrBlank, unitCost, baseCost, lineTotal, editLine } from '../purchaselines.ts';
 import { PurchaseEditor } from '../components/PurchaseEditor.tsx';
 import { InvoiceScanner } from '../components/InvoiceScanner.tsx';
+import { MissingStock } from '../components/MissingStock.tsx';
 import { SupplierPrices } from '../components/SupplierPrices.tsx';
 
 const AiVisionScanner = extra(() => import('../components/AiVisionScanner.tsx')); // loaded when it is opened
@@ -853,6 +855,8 @@ export default function Purchases() {
   const sorted = useSort(rows, { date: (p: any) => p.date + (p.number || ''), number: (p: any) => p.number || '', supplier: (p: any) => p.supplierName || '', invoice: (p: any) => p.invoice || '', total: (p: any) => p.total, by: (p: any) => p.receivedBy || '', pay: (p: any) => payType(p), items: (p: any) => p.items.length, notes: (p: any) => p.notes || '', unpaid: (p: any) => Math.max(0, (p.total || 0) - (p.paid ?? p.total)) }, 'date', -1, 'purchases');
   // UI batch 3: 100 rows then more (C7), columns (C2), arrow keys / Enter (C6)
   const page = useLoadMore(sorted.rows, { resetKey: [q, pf.from, pf.to, pf.supplier, sorted.by, sorted.dir].join('|') });
+  // deliveries whose stock never went in (src/deliverystock.ts), flagged on their row
+  const short = useMemo(() => deliveriesMissing(db.purchases, db.movements, db._window?.W), [db.purchases, db.movements, db._window?.W]);
   const histRef = useRef<any>(null);
   const searchRef = useRef<any>(null);
   const lc = useListControls({ rows: page.rows, onOpen: (p: any) => setView(p), onEdit: can('purchases.edit') ? (p: any) => !p.imported && setEditing(p) : null, searchRef, onClearSearch: () => setQ(''), enabled: tab === 'history' });
@@ -883,7 +887,7 @@ export default function Purchases() {
             invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th /></tr></thead>
           <tbody>
             <VirtualRows rows={page.rows} active={lc.active} render={(p: any, i: any) => { const c: Record<string, any> = {
-              date: <td key="date" title={showDate(p.date)}>{friendlyWord(p.date) || showDate(p.date)}</td>, number: <td key="number">{p.number}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
+              date: <td key="date" title={showDate(p.date)}>{friendlyWord(p.date) || showDate(p.date)}</td>, number: <td key="number">{p.number}{short.has(p.id) && <span className="badge danger no-stock" style={{ marginLeft: 6 }} title="Some of this delivery's stock never went in. Open it to put the stock back."><AlertTriangle size={12} aria-hidden="true" />No stock</span>}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,
               notes: <td key="notes" className="muted notes-cell" title={p.notes || undefined}>{p.notes || '—'}</td>,
               total: <td key="total" className="num"><strong>{fmt(p.total)}</strong></td>, unpaid: <td key="unpaid" className="num">{p.total - (p.paid ?? p.total) > 0 ? <span className="text-warn">{fmt(p.total - p.paid)}</span> : '—'}</td>,
             }; return (
@@ -906,6 +910,7 @@ export default function Purchases() {
           <WhoChanged keyText={view.number} />
           <p className="muted">{view.supplierName} · invoice {view.invoice || '—'} · {showDate(view.date)} · {payType(view)}</p>
           {view.notes && <p><strong>Notes:</strong> {view.notes}</p>}
+          <MissingStock purchase={view} />
           <table>
             <thead><tr><th>Medicine</th><th>Batch</th><th>Expiry</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Total</th></tr></thead>
             <tbody>{view.items.map((i: any, n: any) => <tr key={n}><td>{i.name}</td><td>{i.batch}</td><td>{showDate(i.expiry)}</td><td className="num">{i.qty}</td><td className="num">{fmt(i.cost)}</td><td className="num">{fmt(i.qty * i.cost)}</td></tr>)}</tbody>
