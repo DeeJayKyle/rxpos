@@ -20,6 +20,7 @@ const tid = T.tenant.id, slug = T.tenant.slug;
 await owner('/tenants/' + tid, { features: { catalog: false, weather: false, promos: false } });
 const at = (n) => { const d = new Date(); d.setMonth(d.getMonth() - n); d.setHours(10, 0, 0, 0); return d.toISOString(); };
 await owner('/tenants/' + tid + '/records', { records: [
+  { t: 'purchases', id: 'lpu1', rec: { number: 'GRN-1', date: at(1), branchId: 'main', supplierName: 'Sample Supplier', items: [], total: 0, paid: 0 } },
   { t: 'products', id: 'lp1', rec: { name: 'Calmex 500mg Tabs', generic: 'Calmex', form: 'Tablets', price: 500, cost: 300, reorder: 0 } },
   ...[0, 1, 2, 3].map((n) => ({ t: 'sales', id: 'ls' + n, rec: { number: 'R' + n, date: at(n), type: 'retail', branchId: 'main', items: [{ id: 'lp1', name: 'Calmex 500mg Tabs', qty: 2, price: 500, cost: 300, alloc: [] }], subtotal: 1000, discount: 0, tax: 0, total: 1000, paid: 1000, payment: 'Cash', cashier: 'Lee Admin', status: 'completed' } })),
 ] });

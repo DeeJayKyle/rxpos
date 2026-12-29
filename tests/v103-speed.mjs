@@ -52,7 +52,7 @@ check('the web version adds no preconnect of its own', await p.evaluate(() => !d
 
 // the speed report
 for (const h of ['#/pos', '#/sales', '#/inventory', '#/expenses', '#/']) await go(h);
-await go('#/device');
+await go('#/device'); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 const card = await p.evaluate(() => document.querySelector('.speed-card')?.innerText || '');
 check('This device → Speed: how fast the app opened', /The app opened in \d/.test(card), card);
 check('…and how fast pages open', /Pages open in about \d+/.test(card), card);

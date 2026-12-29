@@ -400,6 +400,8 @@ function FullDashboard() {
         </div>
       )}
 
+      {/* the card itself is under Choose cards; what needs action always shows */}
+      {!myLayout.shown.has('stockctl') && !deviceSettings().dash?.shown && (can('reports') || can('stock.adjust')) && <StockControlsCard db={db} branchId={branchId} fmt={fmt} exp={exp} lowCount={lowStock.length} noticesOnly />}
       {behaviour.home ? <HomeScreen catalogue={homeCatalogue} cards={cards} dock={dock} /> : <DashGrid layout={myLayout} spans={spans} cards={cards} onEdit={() => setEditing(true)} />}
       {editing && <EditWidgets layout={myLayout} onClose={() => setEditing(false)} />}
     </div>

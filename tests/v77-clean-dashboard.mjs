@@ -115,7 +115,8 @@ check('…kept on this device after a reload', w.includes('alerts') && !w.includ
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Choose cards/.test(x.textContent)).click()); await wait(300);
 await p.evaluate(() => [...document.querySelectorAll('.modal button')].find((x) => /standard dashboard/.test(x.textContent)).click()); await wait(300);
 await p.keyboard.press('Escape'); await wait(400);
-check('…and "Back to the standard dashboard" restores the clean layout', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'totals', 'monthly', 'salesexp', 'chart', 'top', 'bento', 'health', 'recent', 'stockctl', 'sellfirst', 'alertcentre', 'staffboard']));
+check('…and "Back to the standard dashboard" restores the main cards', JSON.stringify(await widgets()) === JSON.stringify(['figures', 'totals', 'monthly', 'salesexp', 'chart', 'top']), JSON.stringify(await widgets()));
+await p.reload({ waitUntil: 'networkidle2' }); await wait(2000); // every card again (tests/allcards.mjs) for the checks below
 // sidebar groups: a count, a + quick add, opening and closing
 // 1.16.0 (the owner's clean-up): group titles carry alert counts only, no page counts; one group open at a time
 check('sidebar group titles show no page counts', await p.evaluate(() => document.querySelectorAll('.nav-title .nav-count').length === 0 && document.querySelectorAll('.nav-title').length >= 4));
@@ -153,7 +154,7 @@ check('...leaving the menu puts the chosen theme back', await p.evaluate((x) => 
 await p.mouse.click(700, 980); await wait(300);
 check('...and closing keeps it', await p.evaluate((x) => document.documentElement.dataset.palette === x, before));
 const compact = () => p.evaluate(() => [...document.querySelectorAll('.toggle-row, label')].find((x) => /^Compact\b/.test(x.innerText.trim()) && /Shorter rows/.test(x.innerText))?.querySelector('input')?.click());
-await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1200);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1200); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 await compact(); await wait(300);
 check('This device: Compact', await p.evaluate(() => document.documentElement.dataset.density === 'compact'));
 await p.evaluate(() => { location.hash = '#/sales'; }); await wait(1500);
@@ -161,7 +162,7 @@ const rowH = await p.evaluate(() => Math.round(document.querySelector('table tbo
 const tallest = await p.evaluate(() => [...document.querySelector('table tbody tr').children].map((c) => { const r = document.createRange(); r.selectNodeContents(c); return (c.dataset.label || '?') + ':' + Math.round(r.getBoundingClientRect().height) + ':' + getComputedStyle(c).paddingTop; }).join(' '));
 check('...a sales row is about 36 px', rowH > 0 && rowH <= 44, rowH + ' ' + tallest); // tallest: each cell's label:content height:padding
 check('Sales History: no "completed" pill on ordinary sales', await p.evaluate(() => ![...document.querySelectorAll('td[data-label=Status] .badge')].some((x) => /completed/i.test(x.innerText))));
-await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1000);
+await p.evaluate(() => { location.hash = '#/appearance'; }); await wait(1000); await p.evaluate(() => document.querySelectorAll('.page details').forEach((d) => { d.open = true; })); await wait(300);
 await compact(); await wait(300);
 check('...and off again', await p.evaluate(() => !document.documentElement.dataset.density));
 await p.evaluate(() => { location.hash = '#/'; }); await wait(1200);

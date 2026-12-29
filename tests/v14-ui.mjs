@@ -126,7 +126,7 @@ await p.goto(base + '/mukono-health-pharmacy#/settings', { waitUntil: 'networkid
 await clickText(p, 'Alerts & storage', '.tab'); await wait(300);
 await fill(p, 'Show product promotions', '0.5');
 await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Save').click()); await wait(500);
-await p.goto(base + '/mukono-health-pharmacy#/', { waitUntil: 'networkidle2' });
+await p.goto(base + '/mukono-health-pharmacy#/inventory', { waitUntil: 'networkidle2' });
 check('owner-written stock reaches the device', await until(p, () => /Augmentin/.test(document.body.innerText), 25000));
 await p.screenshot({ path: out + '/07-dashboard-promote.png' });
 await p.bringToFront(); console.log('  visibility:', await p.evaluate(() => document.visibilityState), 'idleMinutes:', await p.evaluate(() => 0));

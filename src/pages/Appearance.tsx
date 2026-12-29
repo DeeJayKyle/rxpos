@@ -70,7 +70,7 @@ export default function Appearance() {
       <details className="more-choices">
         <summary><SlidersHorizontal size={17} />More choices<small className="muted">Layout, menus, tiles, amounts</small><ChevronDown size={18} className="fold-chev" aria-hidden="true" /></summary>
         <div className="grid-2">
-        <section className="card">
+        <section className="card look-card">
           <h3><Palette size={18} />More looks</h3>
           <ToggleRow icon={Rows3} label="Compact" desc="Shorter rows in tables and a tighter till: more on the screen (also in the till options)" checked={!!d.compactTables} onChange={(v: any) => setDevice({ compactTables: v })} />
           <ProLookCard />

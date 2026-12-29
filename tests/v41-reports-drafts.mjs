@@ -72,7 +72,7 @@ const text = (p, sel = 'body') => p.evaluate((s) => document.querySelector(s)?.i
 const clickText = (p, sel, re) => p.evaluate((s, src) => { const r = new RegExp(src); const el = [...document.querySelectorAll(s)].find((x) => r.test(x.textContent.trim())); el?.click(); return !!el; }, sel, re.source);
 const select = (p, label, value) => p.evaluate((l, v) => {
   const lab = [...document.querySelectorAll('.report-filters label')].find((x) => x.firstChild?.textContent.trim() === l);
-  const s = lab?.querySelector('select'); if (!s) return false;
+  const s = lab?.querySelector('select') || document.querySelector(`.page-head select[aria-label="${l}"]`); if (!s) return false;
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, v); s.dispatchEvent(new Event('change', { bubbles: true })); return true;
 }, label, value);
 const setDate = (p, sel, v) => p.evaluate((s, val) => { const i = document.querySelector(s); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, val); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, sel, v);
@@ -106,6 +106,7 @@ check('money in & out month by month: sales, purchases, expenses, gross profit',
 check('top 10 ranks by amount, with quantity and profit under each name', /Sample Tabs 500mg/.test(await text(A, '.top-list')) && /sold · profit/.test(await text(A, '.top-list')));
 await clickText(A, '.seg button', /^Quantity$/); await wait(200);
 check('…and can rank by quantity', /^1\s*Sample Tabs/.test((await text(A, '.top-list')).trim()));
+await clickText(A, '.period-chips button', /^Today$/); await wait(500);
 await A.evaluate(() => { const hits = document.querySelectorAll('.trend-hit'); hits[hits.length - 1].dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await wait(900);
 const today = new Date(); const tk = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 check('clicking a day opens that day\'s sales', await A.evaluate((k) => /#\/sales/.test(location.hash) && [...document.querySelectorAll('input[type=date]')].filter((i) => i.value === k).length === 2, tk));

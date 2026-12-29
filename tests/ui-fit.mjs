@@ -122,7 +122,7 @@ check('the admin\'s menu starts short, with More pages at its foot', everyday.le
 // 1.44: pages that share a menu entry (HUBS in src/App.tsx) are tabs of that entry's page: they are checked too
 const hubPages = (await import('../src/hubs.ts')).HUBS.flatMap((h) => h[2]);
 const menuRoutes = await menuLinks();
-check('the menu lists the admin\'s pages (shared entries folded)', menuRoutes.length >= 20, menuRoutes.length);
+check('the menu lists the admin\'s pages (shared entries folded; 16 or more since Buying and Money hold their pages)', menuRoutes.length >= 16, menuRoutes.length);
 const routes = [...new Set([...menuRoutes, ...hubPages])];
 check('…and with their tabs, every page', routes.length >= 50, routes.length);
 const backShown = () => P.evaluate(() => { const b = document.querySelector('.topbar .back-btn'); if (!b) return null; const r = b.getBoundingClientRect(); return r.width >= 40 && r.height >= 40 && r.left >= 0; });

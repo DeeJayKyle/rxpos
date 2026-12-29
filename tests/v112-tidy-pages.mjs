@@ -44,6 +44,7 @@ const mine = await cards(p);
 check('the dashboard starts with its main cards', mine.length >= 5 && mine.length <= 7 && mine.includes('figures') && !mine.includes('bento'), mine.join());
 await go('#/', dee); const hers = await cards(dee);
 check('…and staff without sales figures start with the stock cards', hers.includes('health') && !hers.includes('figures'), hers.join());
+check('nothing needs action: no stock warning card', !(await p.$('.stock-controls')));
 check('the set-up card is one line; its title opens the steps', await p.evaluate(() => { const c = document.querySelector('.setup-card'), l = c.querySelector('.setup-steps'); const was = l.hidden; c.querySelector('.setup-open').click(); return was && /of 6 done/.test(c.innerText); }) && await until(p, () => !document.querySelector('.setup-steps').hidden, 2000));
 await press('.period-chips button', /^6M$/); await wait(700);
 check('one period for the page: 6M shows the chart by month and the top 10 of 6 months', await p.evaluate(() => /month by month/.test(document.querySelector('.chart-card h3').innerText) && /last 6 months/.test(document.querySelector('[data-widget=top] h3').innerText) && !document.querySelector('.chart-card .seg')), await p.evaluate(() => document.querySelector('.chart-card').innerText.slice(0, 200)));

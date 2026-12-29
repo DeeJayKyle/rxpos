@@ -32,7 +32,7 @@ const go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); aw
 
 await go('#/settings');
 const groups = await p.evaluate(() => [...document.querySelectorAll('.settings-group-label')].map((x) => x.textContent));
-check('settings in labelled groups, with quick switches and a danger zone', ['Quick switches', 'Pharmacy', 'Selling & stock', 'Alerts & messages', 'Online & data', 'More', 'Danger zone'].every((g) => groups.includes(g)), groups.join(' | '));
+check('settings in three labelled groups, with quick switches', ['Quick switches', 'Pharmacy', 'Staff and devices', 'Data and online'].every((g) => groups.includes(g)), groups.join(' | '));
 check('every section row has an icon and a line on what it is for', await p.evaluate(() => [...document.querySelectorAll('.settings-row.tab')].every((r) => r.querySelector('.settings-icon svg') && r.querySelector('small')?.textContent.length > 8)));
 check('on a PC the first section shows beside the list', /Pharmacy details/.test(await p.evaluate(() => document.querySelector('.settings-main').innerText)));
 await p.screenshot({ path: path.join(out, 'settings.png') });
