@@ -8,7 +8,7 @@ import { useOlderHistory } from '../history.ts';
 import { localDate } from '../dates.ts';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Tag, Sparkles, AlertTriangle, Power, Wrench } from 'lucide-react';
+import { Plus, Pencil, Trash2, Tag, Package, AlertTriangle, Power, Wrench } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, put, del, audit, now } from '../store.tsx';
 import { Modal, Empty, PageTip } from '../ui.tsx';
@@ -74,7 +74,7 @@ export default function Kits() {
       <div className="page-head">
         <div><h1>Kits</h1><div className="sub">{kits.length} kit{kits.length === 1 ? '' : 's'} · sold at the till as one item, from their medicines' stock</div></div>
         {edit && <div className="row gap">
-          <button className="btn ghost" onClick={() => setPick(true)}><Sparkles size={16} />Ready-made kit</button>
+          <button className="btn ghost" onClick={() => setPick(true)}><Package size={16} />Ready-made kit</button>
           <button className="btn primary" onClick={() => open(null)}><Plus size={16} />New kit</button>
         </div>}
       </div>
@@ -128,7 +128,7 @@ export default function Kits() {
         </div>
       )}
       {pick && (
-        <Modal title={<><Sparkles size={18} /> Start from a ready-made kit</>} onClose={() => setPick(false)}>
+        <Modal title="Start from a ready-made kit" onClose={() => setPick(false)}>
           <p className="muted">Each line is matched to your own medicines by name; check them before saving.</p>
           <div className="stack">
             {KIT_TEMPLATES.map((t) => (

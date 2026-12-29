@@ -28,7 +28,7 @@ export function StaffBoard() {
     if (!hit || sessionStorage.getItem(k)) return;
     sessionStorage.setItem(k, '1');
     document.documentElement.classList.add('target-moment'); setTimeout(() => document.documentElement.classList.remove('target-moment'), 2600);
-    toast(`Today's target of ${fmt(target)} is reached. Well done, everyone!`, 'success');
+    toast(`Today's target of ${fmt(target)} is reached.`, 'success');
   }, [hit, target, fmt]);
   return (
     <div className="card staff-board">
@@ -67,7 +67,7 @@ export function AlertCentre({ items }: any) {
       <div className="card-head"><h3><BellRing size={17} />Needs a look{shown.length > 0 && <span className="badge warn">{shown.reduce((a: any, x: any) => a + x[1], 0)}</span>}</h3></div>
       {shown.length ? <ul className="alert-rows">{shown.map(([label, n, to, tone, state]: any) => <li key={label}>
         <Link to={to} state={state}><span className={'alert-n ' + (tone || 'warn')}>{n}</span><span className="grow">{label}</span><ArrowRight size={14} /></Link>
-      </li>)}</ul> : <p className="muted"><CheckCircle2 size={15} /> All clear. Nothing needs a look right now.</p>}
+      </li>)}</ul> : <p className="muted"><CheckCircle2 size={15} /> Nothing needs a look right now.</p>}
     </div>
   );
 }

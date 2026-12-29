@@ -15,7 +15,7 @@ const KEY = 'rxpos-behaviour';
 export const DEFAULTS = { sheets: false, island: false, home: false, tiling: false, tile: '', cc: false, library: false, dock: false };
 export const BEHAVIOURS = [
   ['sheets', 'Sheets & gestures', 'Pop-ups rise from the bottom; drag them down to close'],
-  ['island', 'Dynamic Island', 'Messages in a black pill at the top that grows to show them'],
+  ['island', 'Message pill', 'Messages in a black pill at the top that grows to show them'],
   ['home', 'Home screen', 'The dashboard as widgets in three sizes, with a dock of pages'],
   ['tiling', 'Tiling', 'A second page tiled beside this one (wide screens)'],
 ];

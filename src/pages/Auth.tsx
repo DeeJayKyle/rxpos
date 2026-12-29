@@ -1,7 +1,7 @@
 import { dateLocale } from '../showdate.ts';
 import { staffColours } from '../prolook.ts';
 import { useEffect, useRef, useState } from 'react';
-import { Zap, WifiOff, MonitorSmartphone, ShieldCheck, Mail, Lock, MessageSquareText, MessageCircle, ArrowLeft, ArrowRight, Crown, Building2, LogIn } from 'lucide-react';
+import { WifiOff, ShieldCheck, Mail, Lock, MessageSquareText, MessageCircle, ArrowLeft, ArrowRight, Crown, Building2, LogIn } from 'lucide-react';
 import { useStore, verifyPassword, normalizePhone } from '../store.tsx';
 import { rememberOffline, verifyOffline, hasOffline, hasPin, verifyPin } from '../offline.ts';
 import { rememberStaff, recentStaff, rememberLogin, findLogin, loginOf } from '../offline.ts';
@@ -220,9 +220,8 @@ export default function Auth() {
         <div className="brand"><Logo size={34} /> <span className="wordmark">Rx<span className="brand-accent">POS</span></span></div>
         {pharmacy?.logo && pharmacy?.name && <div className="auth-pharmacy"><BrandLogo src={pharmacy.logo} size={40} /><strong>{pharmacy.name}</strong></div>}
         <div className="auth-pitch">
-          <h1>Your whole pharmacy, <em>live on one screen.</em></h1>
-          <p>Fast sales, safe stock and clear figures. The Windows and Android apps keep selling offline.</p>
-          <div className="auth-chips"><span><WifiOff size={14} />Offline on Windows &amp; Android</span><span><ShieldCheck size={14} />Batch &amp; expiry</span><span><Zap size={14} />Mobile Money</span><span><MonitorSmartphone size={14} />PC, phone, web</span></div>
+          <h1>The till and stock book for your pharmacy.</h1>
+          <p>On Windows and Android you can keep selling when the internet is off.</p>
         </div>
         <small>© {new Date().getFullYear()} RxPOS</small>
       </section>

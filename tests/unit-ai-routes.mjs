@@ -250,7 +250,7 @@ await ok('cloud: the copilot and vision answer through the worker for a signed-i
 await ok('cloud: without AI (a self-hosted hub) the routes say so with 503, nothing crashes', async () => {
   const r = await req(baseEnv, '/api/ai/copilot', { mode: 'command', text: 'open add stock' }, token);
   assert.equal(r.status, 503);
-  assert.match((await r.json()).error, /AI is not set up/);
+  assert.match((await r.json()).error, /not set up on this cloud/);
 });
 await ok('cloud: with Claude set up, an invoice page is read by Claude and Mistral and cross-checked; a prescription by Claude', async () => {
   const MISTRAL = '@cf/mistralai/mistral-small-3.1-24b-instruct';

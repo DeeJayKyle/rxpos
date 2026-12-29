@@ -56,7 +56,7 @@ await p.waitForSelector('.sidebar', { timeout: 30000 }); await wait(2500);
 
 // two invoices in one go
 await p.evaluate(() => { location.hash = '#/add-stock'; }); await wait(1500);
-await click(p, /^Scan invoice$/);
+await click(p, /^Scan invoices$/);
 await p.waitForSelector('.modal input[type=file][multiple]');
 const multi = await p.$$('.modal input[type=file][multiple]');
 await multi[0].uploadFile(img); await wait(1200);
@@ -78,7 +78,7 @@ await p.screenshot({ path: path.join(out, 'drafts.png') });
 // review one
 await click(p, /^Continue/); await wait(2000);
 const page = await text(p);
-check('Add Stock opens the draft with what was read', /Filled from a scanned invoice \(no\. LV-2041\d\)/.test(page) && /cross-checked by two AI readings/.test(page));
+check('Add Stock opens the draft with what was read', /Filled from a scanned invoice \(no\. LV-2041\d\)/.test(page) && /read twice and compared/.test(page));
 check('the flagged line says what to check, with the other reading', /check quantity \(other reading: 30\)/.test(page) && /printed 30 crossed out/.test(page));
 check('the line only one reading saw asks for the medicine', /Zinc Sulphate 20mg Dispersible/.test(page) && /not matched to a medicine/.test(page));
 check('the invoice page is shown to compare', await p.evaluate(() => [...document.querySelectorAll('.scan-thumbs img')].some((i) => /\/api\/files\//.test(i.src))));

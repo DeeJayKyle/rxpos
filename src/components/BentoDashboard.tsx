@@ -4,7 +4,7 @@
 // Dashboard already worked out (one pass over the sales), so it adds no work of its own beyond the last receipts.
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { localDate, MAIN_BRANCH, today } from '../store.tsx';
 import { featuredAction } from './NavMenus.tsx';
 import { dateLocale } from '../showdate.ts';
@@ -46,7 +46,7 @@ export default function BentoDashboard({ byDay, db, branchId, fmt, fmtShort = fm
   const avg = cur.count ? cur.total / cur.count : 0;
 
   return (
-    <section className="bento-dash slim" aria-label="This week at a glance">
+    <section className="bento-dash slim" aria-label="Sales in the last 7 days">
       <div className="bento-grid">
         <Link className="bento-hero" to="/sales" state={{ from: keyFor(n - 1), to: today() }}>
           <span className="micro">Sales · last 7 days</span>
@@ -65,7 +65,6 @@ export default function BentoDashboard({ byDay, db, branchId, fmt, fmtShort = fm
           )}
         </Link>
         <Link className="bento-action" to={f.to}>
-          <Sparkles size={18} aria-hidden="true" />
           <strong>{f.title}</strong>
           <small>{f.text}</small>
           <span className="mega-cta">{f.cta} <ArrowRight size={14} aria-hidden="true" /></span>

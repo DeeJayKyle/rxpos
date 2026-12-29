@@ -69,7 +69,7 @@ export default function Messages() {
 
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Messages & SMS</h1><div className="sub">Send your clients a note on WhatsApp (free, one tap each) or by SMS</div></div></div>
+      <div className="page-head"><div><h1>Messages & SMS</h1><div className="sub">WhatsApp is free; SMS is charged</div></div></div>
       <Tabs tabs={[['send', 'Send a message'], ['templates', `Templates (${templates.length})`]]} value={tab} onChange={setTab} />
       {tab === 'send' && (
         <div className="grid2">

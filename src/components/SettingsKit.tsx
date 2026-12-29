@@ -35,7 +35,7 @@ export const SETTINGS_INDEX = [
   ['Screen', 'Phone or desktop view, text size', '/appearance', 'Screen'], ['Text and button size', 'Zoom, text size (Ctrl + and Ctrl −)', '/appearance', 'Screen'], ['Rotation', 'Upright or sideways', '/appearance', 'Screen'],
   ['Navigation', 'Sidebar or top bar', '/appearance', 'Navigation'], ['Dates', 'Date format', '/appearance', 'Dates'], ['Top bar', 'Search in the middle or on the left', '/appearance', 'Navigation'], ['Speed', 'Slow connection, how fast pages open', '/device', 'Speed'], ['Names under the icons', 'Folded menu labels', '/appearance', 'Navigation'], ['Dashboard tiles', 'Colour or calm figure cards', '/appearance', 'Look'], ['Today and Yesterday in lists', 'Friendly dates, relative days', '/appearance', 'Dates'], ['Notification sounds', 'Tones and volume', '/device', 'Notification sounds'],
   ['When RxPOS is in the background', 'Desktop notifications, badges', '/device', 'When RxPOS is in the background'], ['Sync & storage', 'What is saved on this device', '/device', 'Sync & storage'],
-  ['Keyboard', 'Shortcuts', '/device', 'Keyboard'], ['AI System Doctor', 'Check this device', '/device', 'AI System Doctor'],
+  ['Keyboard', 'Shortcuts', '/device', 'Keyboard'], ['Device check-up', 'Find and fix sync or storage problems', '/device', 'Device check-up'],
   // 16 Dec 2026: what the list was missing, and the words people search with (theme, dark, contrast, printer…)
   ['Look', 'Style and colours: RxPos Pro or Clinic; theme, dark mode, high contrast (the palette button)', '/appearance', 'Look'],
   ['Amounts', 'Full or short amounts on the dashboard', '/appearance', 'Amounts'], ['Receipt printer', 'Which printer, test print, cash drawer', '/device', 'Receipt printer'],

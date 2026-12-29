@@ -100,7 +100,7 @@ function CountList({ onOpen }: any) {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Stock Count</h1><div className="sub">{branch?.name} · count the shelves, then post: RxPOS stock is corrected to what you counted</div></div>
+        <div><h1>Stock Count</h1><div className="sub">{branch?.name} · posting a count corrects the stock</div></div>
         {can('stock.count') || can('stock.adjust') ? <button className="btn primary" onClick={() => setStarting(true)}><Plus size={16} />New stock count</button> : null}
       </div>
       <div className="count-steps">

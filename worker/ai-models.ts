@@ -19,17 +19,17 @@ const INVOICE_MODELS = [VISION, '@cf/meta/llama-4-scout-17b-16e-instruct'];
 
 export async function ai(env: any, path: string, body: any, who: any) {
   const lic = JSON.parse(who.tenantRow.features || '{}');
-  if (lic.ai === false) return json({ error: 'AI features are switched off for this pharmacy.' }, 403);
+  if (lic.ai === false) return json({ error: 'This is switched off for this pharmacy.' }, 403);
   // Gemini (worker/gemini.ts): its own daily allowance, and it needs no Workers AI, so a pharmacy's hub can have it too
   const g = await geminiRoutes(env, path, body, who.tenant, async (perm: any) => who.viaKey || roleCan(env, who.tenant, who.role, perm), json);
   if (g) return g;
-  if (!env.AI) return json({ error: 'AI is not set up on this cloud.' }, 503);
+  if (!env.AI) return json({ error: 'This is not set up on this cloud.' }, 503);
   // 2026-11 audit: AI costs the cloud's allowance on every call (an invoice page runs two models), and any signed-in
   // pass could call it without limit: now an hourly allowance per pharmacy, and the permission of the screen using it
   const need = { '/api/ai/prescription': ['pos.sell', 'prescriptions'], '/api/ai/invoice': ['stock.receive', 'purchases.edit'], '/api/ai/names': ['medicines.manage'] }[path];
   if (need && !(await anyPerm(env, who, need))) return json({ error: need.includes('stock.receive') ? 'Only staff who receive stock can read invoices.' : 'Only staff who sell or dispense can read prescriptions.' }, 403);
   const quota = Number(env.AI_PER_HOUR) || 400;
-  if (!(await takeHourly(env, '__ai__:' + who.tenant, quota))) return json({ error: 'The AI has been used a lot in the last hour at this pharmacy. Try again a little later.' }, 429);
+  if (!(await takeHourly(env, '__ai__:' + who.tenant, quota))) return json({ error: 'This has been used a lot in the last hour at this pharmacy. Try again a little later.' }, 429);
   if (path === '/api/ai/prescription') {
     const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(body.image || ''));
     if (!m || m[2].length > 2_000_000) return json({ error: 'Send a JPG or PNG photo under 1.5 MB.' }, 400);
@@ -46,7 +46,7 @@ export async function ai(env: any, path: string, body: any, who: any) {
     if (!parsed) {
       const out = await runAi(env, VISION, { messages: [{ role: 'user', content: [{ type: 'text', text: withTextLayer(prompt, text) }, { type: 'image_url', image_url: { url: body.image } }] }], max_tokens: 900, temperature: 0.1 });
       // 1 Dec 2026 audit: an answer with no JSON in it is a clear "try again" (502), not a crash (500)
-      try { parsed = firstJson(out.response); } catch { return json({ error: 'The AI answer could not be read. Try again.' }, 502); }
+      try { parsed = firstJson(out.response); } catch { return json({ error: 'The answer could not be read. Try again.' }, 502); }
     }
     parsed.medicines = (Array.isArray(parsed.medicines) ? parsed.medicines : []).filter((x: any) => x && x.name).slice(0, 15);
     return json({ ...parsed, model });
@@ -103,7 +103,7 @@ export async function ai(env: any, path: string, body: any, who: any) {
     const out = await runAi(env, TEXT, { messages: [{ role: 'system', content: 'You are a careful clinical pharmacist and educator.' }, { role: 'user', content: prompt }], max_tokens: 2200, temperature: 0.4 });
     let qs; try { qs = firstJson(out.response, '['); } catch { qs = []; } // no JSON in the answer: the 502 below
     qs = qs.filter((x: any) => x && x.q && Array.isArray(x.options) && x.options.length === 4 && x.answer >= 0 && x.answer < 4).slice(0, n);
-    if (!qs.length) return json({ error: 'The AI did not produce a usable quiz. Try again.' }, 502);
+    if (!qs.length) return json({ error: 'The quiz could not be made. Try again.' }, 502);
     return json({ questions: qs, model: TEXT });
   }
   // the copilot (till commands, owner questions, device diagnosis) and vision (invoice / prescription) routes

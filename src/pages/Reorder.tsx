@@ -4,7 +4,7 @@ import { useOlderHistory, olderNote } from '../history.ts';
 import { localDate } from '../dates.ts';
 import { deadStock } from '../deadstock.ts';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { ShoppingBag, PackageX, ClipboardList, MessageCircle, Printer, PackageCheck, Download, Wand2 } from 'lucide-react';
+import { ShoppingBag, PackageX, ClipboardList, MessageCircle, Printer, PackageCheck, Download, SlidersHorizontal } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { lostDemand, unstockedAsks } from '../missed.ts';
 import { useStore, uid, now, put, del, audit, downloadFile, toCSV, normalizePhone, supplierPrices, MAIN_BRANCH } from '../store.tsx';
@@ -142,7 +142,7 @@ export default function Reorder() {
 
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Reorder & dead stock</h1><div className="sub">{branch?.name} · based on how fast each item really sells</div></div></div>
+      <div className="page-head"><div><h1>Reorder & dead stock</h1><div className="sub">{branch?.name} · worked out from your sales</div></div></div>
       <div className="stats">
         <Stat label="Need reordering" value={suggestions.length} icon={ShoppingBag} tone="amber" sub={`cover ${Number(lead) + Number(cover)} days`} />
         <Stat label="Est. order value" value={fmt(chosen.reduce((a: any, r: any) => a + (qtyOf(r) || 0) * (r.buy?.cost || r.p.cost || 0), 0))} sub={`${chosen.length} picked · estimate`} />
@@ -160,7 +160,7 @@ export default function Reorder() {
             <label className="field"><span>Order enough for (days)</span><input type="number" min="1" value={cover} onChange={(e) => setCover(e.target.value)} /></label>
             <div className="grow" />
             <button className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>
-            {can('medicines.manage') && <button className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><Wand2 size={16} />Set reorder levels from sales</button>}
+            {can('medicines.manage') && <button className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><SlidersHorizontal size={16} />Set reorder levels from sales</button>}
             <button className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
           </div>
           {levels && (() => { const c = reorderSettings(db.settings); return (

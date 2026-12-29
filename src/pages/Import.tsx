@@ -178,7 +178,7 @@ export default function Import() {
 
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Import medicines</h1><div className="sub">Fill your medicine list in minutes</div></div></div>
+      <div className="page-head"><div><h1>Import medicines</h1><div className="sub">From a spreadsheet or the ready-made list</div></div></div>
       <Tabs tabs={[['catalog', 'Standard catalog'], ['file', 'Excel / CSV file']]} value={tab} onChange={(t: any) => { setTab(t); setResult(null); }} />
       {result && <div className="notice"><CheckCircle2 size={16} /> {result.added.toLocaleString()} added · {result.updated.toLocaleString()} updated · {result.skipped.toLocaleString()} skipped{result.stocked ? ` · ${result.stocked} with opening stock` : ''}</div>}
 

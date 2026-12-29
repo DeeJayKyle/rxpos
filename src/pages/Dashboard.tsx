@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useContextMenu } from '../listcontrols.tsx';
 import { usePageMenu } from '../pagemenu.ts';
 import { Link, useNavigate } from 'react-router-dom';
-import { ClipboardList, Clock, Banknote, Wallet, CalendarClock, PackageX, Pill, Coins, Users, ShoppingCart, ReceiptText, Share2, Megaphone, TrendingUp, ShieldAlert, PauseCircle, SearchCheck, SlidersHorizontal, ArrowUp, ArrowDown, ArrowRight, Sparkles, X, GripVertical, EyeOff, Maximize2, Minimize2, RotateCcw } from 'lucide-react';
+import { ClipboardList, Clock, Banknote, Wallet, CalendarClock, PackageX, Pill, Coins, Users, ShoppingCart, ReceiptText, Share2, Megaphone, TrendingUp, ShieldAlert, PauseCircle, SearchCheck, SlidersHorizontal, ArrowUp, ArrowDown, ArrowRight, X, GripVertical, EyeOff, Maximize2, Minimize2, RotateCcw } from 'lucide-react';
 import { draftsFor, seesAllDrafts, isOld, ageText } from '../drafts.ts';
 import { localDate, useStore, today, dayOf, isLowStock, expiryCounts, stockValue, MAIN_BRANCH, put, audit, now } from '../store.tsx';
 import { Stat, Empty, Modal } from '../ui.tsx';
@@ -29,7 +29,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const TOP_BY = [['amount', 'Amount'], ['qty', 'Quantity'], ['profit', 'Profit']];
 
 // The dashboard's cards. The owner's choice (2026-11-15): a clean dashboard shows the figures, one sales chart, stock
-// health, the top medicines and the latest sales; the rest are widgets that can be switched back on (Edit widgets).
+// health, the top medicines and the latest sales; the rest are widgets that can be switched back on (Choose cards).
 // span: of 12 columns on wide screens
 /** The daily chart's days for the dashboard's period (1.16.0: one period picker for the whole dashboard) */
 const chartDays = (period: any) => {
@@ -42,7 +42,7 @@ const chartDays = (period: any) => {
 const WIDGETS = [
   { id: 'figures', name: 'Figures for the period', span: 12, on: true },
   // the bento row stays (the owner's request, 2026-11-15: "Maintain the bento UI")
-  { id: 'bento', name: 'Sales at a glance (dark card, daily bars, latest receipts, next step)', span: 12, on: true },
+  { id: 'bento', name: 'Last 7 days and the next step (dark card)', span: 12, on: true },
   { id: 'chart', name: 'Sales chart', span: 8, on: true },
   { id: 'health', name: 'Stock health', span: 4, on: true },
   { id: 'top', name: 'Top medicines', span: 6, on: true },
@@ -204,8 +204,8 @@ function FullDashboard() {
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const isToday = period === 'today';
   const c = fig.cur, pv = fig.prev;
-  // each figure's ring (1.15.0): sales and receipts against the period before, profit and expenses as a share of sales
-  const share = (a: any, b: any) => (b > 0 ? Math.round((a / b) * 100) : null);
+  // the period before, in a figure's tooltip (1.52 took the percentage rings off: "500%" said little)
+  const before = (n: any, f: any) => (n > 0 ? `${f(n)} ${vsWords}` : undefined);
   const vsWords = VS_WORDS[period].replace(/^vs /, '');
   const rangeState = { from: fig.range.from, to: fig.range.to };
   const salesTo = can('reports') || can('reports.lines') ? { to: '/reports', state: { tab: 'lines', ...rangeState } } : { to: '/sales', state: rangeState };
@@ -214,10 +214,10 @@ function FullDashboard() {
     figures: () => (
       <div className="stats kpis">
         {/* sales open Reports → Sales lines for the period (every medicine sold); staff without it get the sales list */}
-        <Stat {...salesTo} label={isToday ? "Today's sales" : 'Sales'} value={fmtShort(c.total)} full={fmt(c.total)} tone="teal" icon={Banknote} ring={{ pct: share(c.total, pv.total), title: `of the sales ${vsWords}` }} />
-        {can('reports') && <Stat to="/reports" state={{ tab: 'profit', ...rangeState }} label={isToday ? 'Gross profit today' : 'Gross profit'} value={fmtShort(c.gp)} full={fmt(c.gp)} tone="violet" icon={TrendingUp} ring={{ pct: share(c.gp, c.total), title: 'gross margin (profit ÷ sales)' }} />}
-        {(can('finance') || can('reports')) && <Stat to="/expenses" label={isToday ? "Today's expenses" : 'Expenses'} value={fmtShort(c.exp)} full={fmt(c.exp)} tone="orange" icon={Wallet} hint={db.branches.length > 1 ? 'Whole pharmacy: expenses have no branch' : undefined} ring={{ pct: share(c.exp, c.total), title: 'of sales spent on expenses' }} />}
-        <Stat to="/sales" state={rangeState} label="Transactions" value={c.n.toLocaleString()} tone="blue" icon={ReceiptText} ring={{ pct: share(c.n, pv.n), title: `of the receipts ${vsWords}` }} />
+        <Stat {...salesTo} label={isToday ? "Today's sales" : 'Sales'} value={fmtShort(c.total)} full={fmt(c.total)} tone="teal" icon={Banknote} hint={before(pv.total, fmt)} more="See sales" />
+        {can('reports') && <Stat to="/reports" state={{ tab: 'profit', ...rangeState }} label={isToday ? 'Gross profit today' : 'Gross profit'} value={fmtShort(c.gp)} full={fmt(c.gp)} tone="violet" icon={TrendingUp} hint={c.total > 0 ? `${Math.round((c.gp / c.total) * 100)}% of sales` : undefined} more="See profit" />}
+        {(can('finance') || can('reports')) && <Stat to="/expenses" label={isToday ? "Today's expenses" : 'Expenses'} value={fmtShort(c.exp)} full={fmt(c.exp)} tone="orange" icon={Wallet} hint={db.branches.length > 1 ? 'Whole pharmacy: expenses have no branch' : undefined} more="See expenses" />}
+        <Stat to="/sales" state={rangeState} label="Transactions" value={c.n.toLocaleString()} tone="blue" icon={ReceiptText} hint={before(pv.n, (n: any) => n.toLocaleString())} more="See receipts" />
       </div>
     ),
     chart: () => {
@@ -351,7 +351,7 @@ function FullDashboard() {
   const homeCatalogue = money ? HOME_WIDGETS : HOME_WIDGETS.filter((w) => !SALES_CARDS.has(w.id));
   const spans = Object.fromEntries(WIDGETS.map((w) => [w.id, w.span]));
   usePageMenu([
-    !behaviour.home && { label: 'Edit widgets…', Icon: SlidersHorizontal, run: () => setEditing(true) },
+    !behaviour.home && { label: 'Choose cards…', Icon: SlidersHorizontal, run: () => setEditing(true) },
     !behaviour.home && Object.keys(layout.sizes || {}).length > 0 && { label: 'Cards back to their usual sizes', Icon: RotateCcw, run: () => saveDash({ sizes: undefined }) },
     { label: 'New sale', Icon: ShoppingCart, run: () => navigate('/pos') },
   ]);
@@ -363,7 +363,7 @@ function FullDashboard() {
         <div className="welcome-text">
           {/* 1.16.0 (the owner's clean-up): the pharmacy's name is in the menu; today's date is in the line under the greeting */}
           <h1>{greet}, {user.name.split(' ')[0]}</h1>
-          <div className="sub"><Link className="date-pill" to="/calendar" title="Open the calendar">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</Link> · Here&apos;s {db.branches.length > 1 ? (branch?.name || 'this branch') : 'your pharmacy'} {isToday ? 'today' : PERIOD_WORDS[period]}{money && <> <span className="muted" title="Sales are completed receipts at this branch (refunds left out), including tax. Gross profit is sales less tax and the cost recorded on each line.">· sales incl. tax, refunds left out</span></>}</div>
+          <div className="sub"><Link className="date-pill" to="/calendar" title="Open the calendar">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</Link>{db.branches.length > 1 && <> · {branch?.name || 'This branch'}</>}{!isToday && <> · {PERIOD_WORDS[period]}</>}{money && <> <span className="muted" title="Sales are completed receipts at this branch (refunds left out), including tax. Gross profit is sales less tax and the cost recorded on each line.">· sales incl. tax, refunds left out</span></>}</div>
         </div>
         <div className="dash-tools">
           <Link className="btn primary" to="/pos"><ShoppingCart size={18} />New sale</Link>
@@ -374,7 +374,7 @@ function FullDashboard() {
         {money ? <div className="seg period-chips" role="radiogroup" aria-label="Period">
           {PERIODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={period === k} className={period === k ? 'on' : ''} onClick={() => saveDash({ period: k })}>{l}</button>)}
         </div> : <span />}
-        {!behaviour.home && <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Edit widgets</button>}
+        {!behaviour.home && <button type="button" className="btn sm ghost" onClick={() => setEditing(true)}><SlidersHorizontal size={15} />Choose cards</button>}
       </div>
 
       {(older.state === 'loading' || older.state === 'offline') && <p className={'notice small' + (older.state === 'offline' ? ' warn-notice' : '')} role="status" data-testid="dash-older">{olderNote(older)}. Figures for longer periods are not complete yet.</p>}
@@ -505,7 +505,7 @@ function DashGrid({ layout, spans, cards, onEdit }: any) {
     { label: 'Move later', Icon: ArrowDown, disabled: ids.at(-1) === id, run: () => step(id, 1) },
     { label: `Hide ${name}`, Icon: EyeOff, run: () => hide(id) },
     '-',
-    { label: 'Edit widgets…', Icon: SlidersHorizontal, run: onEdit },
+    { label: 'Choose cards…', Icon: SlidersHorizontal, run: onEdit },
   ]);
   let n = 0;
   return (
@@ -533,12 +533,12 @@ function DashGrid({ layout, spans, cards, onEdit }: any) {
   );
 }
 
-/** Edit widgets: show or hide each card and move it up or down; kept on this device */
+/** Choose cards: show or hide each card and move it up or down; kept on this device */
 function EditWidgets({ layout, onClose }: any) {
   const move = (i: any, d: any) => { const o = [...layout.order]; [o[i], o[i + d]] = [o[i + d], o[i]]; saveDash({ order: o }); };
   const toggle = (id: any) => { const s = new Set<any>(layout.shown); s.has(id) ? s.delete(id) : s.add(id); saveDash({ shown: [...s] }); };
   return (
-    <Modal title="Edit widgets" onClose={onClose} size="sm">
+    <Modal title="Choose cards" onClose={onClose} size="sm">
       <p className="muted small">Choose the cards on your dashboard and their order. Only this device changes.</p>
       <ul className="widget-list">
         {layout.order.map((id: any, i: any) => { const w = WIDGETS.find((x) => x.id === id)!; return (
@@ -551,7 +551,7 @@ function EditWidgets({ layout, onClose }: any) {
       </ul>
       <div className="form-actions">
         <button type="button" className="btn ghost" onClick={() => saveDash({ order: undefined, shown: undefined, sizes: undefined })}><X size={15} />Back to the standard dashboard</button>
-        <button type="button" className="btn primary" onClick={onClose}><Sparkles size={15} />Done</button>
+        <button type="button" className="btn primary" onClick={onClose}>Done</button>
       </div>
     </Modal>
   );

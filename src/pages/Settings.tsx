@@ -311,7 +311,9 @@ export default function Settings() {
             {features.hourly !== false && <>
               <label className="field check"><input type="checkbox" checked={s.hourlyChime !== false} onChange={(e) => setS({ ...s, hourlyChime: e.target.checked })} /><span>Hourly time reminder with today's to-dos</span></label>
               <label className="field check"><input type="checkbox" checked={s.hourlySound !== false} onChange={(e) => setS({ ...s, hourlySound: e.target.checked })} /><span>Play a soft chime</span></label>
-              <label className="field check"><input type="checkbox" checked={s.dailyGreetings !== false} onChange={(e) => setS({ ...s, dailyGreetings: e.target.checked })} /><span>Daily greeting, health tip and WHO health alerts to the team at 8 am, 2 pm and 4 pm (with one-tap sharing to clients on WhatsApp)</span></label>
+              <label className="field check"><input type="checkbox" checked={s.dailyGreetings !== false} onChange={(e) => setS({ ...s, dailyGreetings: e.target.checked })} /><span>Daily greeting, health tip and WHO health alerts to the team at 8 am, 2 pm and 4 pm (you can share it with clients on WhatsApp)</span></label>
+              <label className="field"><span>How the client greeting starts</span><input maxLength={160} value={s.greetingHello ?? ''} placeholder={`Good morning from ${s.name || 'your pharmacy'}.`} onChange={(e) => setS({ ...s, greetingHello: e.target.value })} /></label>
+              <label className="field"><span>How the client greeting ends</span><input maxLength={160} value={s.greetingBye ?? ''} placeholder="e.g. Sarah and the team" onChange={(e) => setS({ ...s, greetingBye: e.target.value })} /></label>
               <label className="field"><span>Quiet from (hour, 0-23)</span><input type="number" min="0" max="23" value={s.quietFrom ?? 21} onChange={(e) => setS({ ...s, quietFrom: e.target.value })} /></label>
               <label className="field"><span>Quiet until (hour, 0-23)</span><input type="number" min="0" max="23" value={s.quietTo ?? 7} onChange={(e) => setS({ ...s, quietTo: e.target.value })} /></label>
             </>}

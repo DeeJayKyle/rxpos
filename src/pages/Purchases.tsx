@@ -6,7 +6,7 @@ import { showDate, friendlyWord } from '../showdate.ts';
 import { nextHue, lineStyle, COL_VARS as COL_HUES } from '../linecolors.ts';
 import { parseGs1, findByGtin } from '../gs1.ts';
 import { useLocation } from 'react-router-dom';
-import { Pencil, ScanText, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Sparkles, PauseCircle, Tags, Save } from 'lucide-react';
+import { Pencil, ScanText, Loader2, AlertTriangle, CheckCircle2, X, Plus, RotateCcw, Camera, PauseCircle, Tags, Save } from 'lucide-react';
 import { DateInput, MedicinePicker, useDateFormat } from '../fields.tsx';
 import { DATE_FORMATS } from '../dateformat.ts';
 import { mainPack, packsOf, receiveInPacks } from '../packs.ts';
@@ -343,8 +343,8 @@ export function AddStock() {
   // @ts-expect-error: an extra argument the function never reads (the live code passes it; kept as it was)
   const pick = (p: any) => placeLine(lineFor(p, habitPack(p), form.markup));
   usePageMenu([
-    { label: 'Scan invoice', Icon: ScanText, run: () => setScanOpen(true) },
-    { label: 'Scan invoice with AI', Icon: Sparkles, run: () => setAiScan(true) },
+    { label: 'Scan invoices', Icon: ScanText, run: () => setScanOpen(true) },
+    { label: 'Scan one invoice', Icon: Camera, run: () => setAiScan(true) },
     { label: 'New medicine', Icon: Plus, run: () => addNew('') },
     { label: 'Save as draft', Icon: Save, run: () => saveDraft() },
     form.supplierId && { label: 'Change supplier, invoice no., date', Icon: Pencil, run: () => setHeadOpen(true) },
@@ -535,8 +535,8 @@ export function AddStock() {
     <div className="page">
       <div className="page-head"><div><h1>Add Stock</h1>{draftAt && <div className="sub draft-saved" role="status" title="This delivery is kept on this device while you work; Save as draft keeps it for other devices too">Draft saved {draftAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>}</div><div className="row gap wrap">
         {/* recommendation 8 (1.44 walk-through): while the delivery is empty the start card below has these two */}
-        {!scanFirst && <><button type="button" className="btn primary" onClick={() => setAiScan(true)}><Sparkles size={16} />Scan Invoice with AI</button>
-        <button type="button" className="btn ghost" onClick={() => setScanOpen(true)}><ScanText size={16} />Scan invoice</button></>}
+        {!scanFirst && <><button type="button" className="btn primary" onClick={() => setAiScan(true)}><Camera size={16} />Scan one invoice</button>
+        <button type="button" className="btn ghost" onClick={() => setScanOpen(true)}><ScanText size={16} />Scan invoices</button></>}
       </div></div>
       {cam && <CameraScanner title="Scan medicines into the delivery" onClose={() => setCam(false)} onCode={(code: any) => {
         const g = parseGs1(code);
@@ -565,7 +565,7 @@ export function AddStock() {
       )}
       {form.draftId && <div className="notice info-notice">Continuing a saved draft. Receiving it removes it from Drafts; "Save as draft" keeps your changes in it.</div>}
       {myDrafts.length > 0 && <div className="notice info-notice row gap wrap">You have {myDrafts.length} saved deliver{myDrafts.length === 1 ? 'y' : 'ies'}{myDrafts.some((x: any) => isOld(x)) ? ', one waiting over a day' : ''}.<Link to="/purchases" state={{ tab: 'drafts' }}>Open drafts</Link></div>}
-      <PageTip id="add-stock" title="Receiving a delivery">Search or scan each medicine (not in the list? type its name and choose “Add as a new medicine”). Type the line total from the invoice: the unit cost is worked out from it. The retail price changes only when you type a new one (tap “Use” for cost + markup). Scan invoice reads a photo for you.</PageTip>
+      <PageTip id="add-stock" title="Receiving a delivery">Search or scan each medicine (not in the list? type its name and choose “Add as a new medicine”). Type the line total from the invoice: the unit cost is worked out from it. The retail price changes only when you type a new one (tap “Use” for cost + markup). Scan invoices reads a photo for you.</PageTip>
       {newSupplier && (
         <Modal title="New supplier" onClose={() => setNewSupplier(null)}>
           <form onSubmit={saveSupplier}>
@@ -595,8 +595,8 @@ export function AddStock() {
         <div className="card scan-first" data-testid="scan-first">
           <div className="grow"><strong><ScanText size={18} /> Start with the supplier's invoice</strong><div className="small">Take a photo or choose a PDF: the lines are read and matched to your medicines for you to check. Or search below to type them.</div></div>
           <div className="row gap wrap">
-            <button type="button" className="btn primary big" onClick={() => setScanOpen(true)}><ScanText size={18} />Scan invoice</button>
-            <button type="button" className="btn ghost" onClick={() => setAiScan(true)}><Sparkles size={16} />Scan with AI</button>
+            <button type="button" className="btn primary big" onClick={() => setScanOpen(true)}><ScanText size={18} />Scan invoices</button>
+            <button type="button" className="btn ghost" onClick={() => setAiScan(true)}><Camera size={16} />Scan one invoice</button>
           </div>
         </div>
       )}
@@ -613,7 +613,7 @@ export function AddStock() {
             <button type="button" className="link-btn small" onClick={discard}>Discard</button>
           </div>
           <div className="small">
-            {scanned.lines} line{scanned.lines === 1 ? '' : 's'} read{scanned.readings > 1 ? ' and cross-checked by two AI readings' : ''}{scanned.readBy ? ` · scanned by ${scanned.readBy}` : ''}{scanned.total ? ` · invoice total ${fmt(scanned.total)} (here ${fmt(total)})` : ''}
+            {scanned.lines} line{scanned.lines === 1 ? '' : 's'} read{scanned.readings > 1 ? ' twice and compared' : ''}{scanned.readBy ? ` · scanned by ${scanned.readBy}` : ''}{scanned.total ? ` · invoice total ${fmt(scanned.total)} (here ${fmt(total)})` : ''}
             {scanned.total > 0 && scanned.totalMatches === false && <span className="text-warn"> · the lines read add up to {fmt(scanned.linesTotal)}, not the invoice total: a line may be missing or misread</span>}
             {scanned.unmatched > 0 && <span className="text-warn"> · {scanned.unmatched} not matched to a medicine: choose one or add it as new</span>}
             {toCheck(form.lines) > 0 && <span className="text-warn"> · {toCheck(form.lines)} line{toCheck(form.lines) === 1 ? '' : 's'} to check (marked below)</span>}
@@ -694,7 +694,7 @@ export function AddStock() {
                     <td key="medicine" data-label="Medicine" className={'line-med' + (l.read && (!l.productId || l.read.unclear) ? ' scan-check' : '')}>
                       {l.productId === NEW ? (
                         <div className="new-med">
-                          <div className="row gap"><span className="badge ok"><Sparkles size={11} />New</span><button type="button" className="link-btn small" onClick={() => replaceLine(l.key, { ...l, productId: '' })}>choose existing</button></div>
+                          <div className="row gap"><span className="badge ok">New</span><button type="button" className="link-btn small" onClick={() => replaceLine(l.key, { ...l, productId: '' })}>choose existing</button></div>
                           <input ref={(el) => (nameRefs.current[l.key] = el)} placeholder="New medicine name, e.g. Action Tabs 4s" value={l.name} onChange={(e) => replaceLine(l.key, { ...l, name: e.target.value })} aria-label="New medicine name" />
                           <select value={l.form} onChange={(e) => replaceLine(l.key, { ...l, form: e.target.value })} aria-label="Formulation">{FORMS.map((f) => <option key={f}>{f}</option>)}</select>
                         </div>
@@ -797,7 +797,7 @@ export function AddStock() {
         </div>
         <div className="row gap">
           <button type="button" className="btn sm ghost" onClick={() => setForm((f: any) => ({ ...f, lines: [...f.lines, blankLine()] }))}>+ Add line</button>
-          <button type="button" className="btn sm ghost" onClick={() => addNew('')}><Sparkles size={14} />New medicine</button>
+          <button type="button" className="btn sm ghost" onClick={() => addNew('')}><Plus size={14} />New medicine</button>
           <small className="muted grow line-help">Quantity and line total from the invoice; the unit cost is worked out. Enter: next line.{colsK.changed ? <> · <button type="button" className="link-btn small" onClick={colsK.reset}>reset column order</button></> : null}</small>
         </div>
         <div className="invoice-foot">

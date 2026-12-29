@@ -72,12 +72,10 @@ const tiles = () => p.evaluate(() => [...document.querySelectorAll('.kpis .stat'
   const [L1, L2] = [lum(bg), lum(fg)].sort((a, c) => c - a);
   return { bg, ratio: (L1 + 0.05) / (L2 + 0.05), label: sm.scrollWidth <= sm.clientWidth + 1 };
 }));
-// 1.47 (the owner's choice): the solid colour tiles are the default again; Calm is a This device choice
+// 1.52 (the owner's choice): one main colour by default; the solid colour tiles are an Appearance choice
 let tl = await tiles();
-check('the dashboard opens with its colour tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'bold') && tl.length === 4 && tl.every((x) => !/255, 255, 255/.test(x.bg)) && tl[0].ratio >= 4.5, JSON.stringify(tl));
-await setDevice({ dashTiles: 'calm' }); await reload(); await go('#/');
-tl = await tiles();
-check('…and Calm turns them calm', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm'));
+check('the dashboard opens with its calm tiles', await p.evaluate(() => document.documentElement.dataset.tiles === 'calm') && tl.length === 4, JSON.stringify(tl));
+check('…each says where it leads, and none has a percentage ring', await p.evaluate(() => [...document.querySelectorAll('.kpis .stat')].map((x) => x.dataset.more).join() === 'See sales,See profit,See expenses,See receipts' && !document.querySelector('.stat-ring')));
 const light = (c) => { const [r, g, b] = c.match(/[\d.]+/g).map(Number); return Math.min(r, g, b) >= 235; };
 // the Clinic look (the standard one) keeps today's sales as its one solid teal card (the owner's 1.37 choice, v41)
 check('calm tiles are light, with readable figures', tl.length === 4 && tl.slice(1).every((x) => light(x.bg)) && tl.every((x) => x.ratio >= 4.5), JSON.stringify(tl));

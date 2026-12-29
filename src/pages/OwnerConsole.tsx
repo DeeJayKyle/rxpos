@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Crown, Plus, RefreshCw, KeyRound, Copy, LogOut, Building2, ArrowLeft, Users, Globe, MessageCircle, ExternalLink, Wand2, UserCog, CalendarClock, LifeBuoy } from 'lucide-react';
+import { Crown, Plus, RefreshCw, KeyRound, Copy, LogOut, Building2, ArrowLeft, Users, Globe, MessageCircle, ExternalLink, UserCog, CalendarClock, LifeBuoy } from 'lucide-react';
 import { planState } from '../plan.ts';
 import { DEFAULT_FEATURES } from '../access.ts';
 import { ownerApi, cleanUrl, cloudUrl, whatsappLink } from '../cloud.ts';
@@ -93,7 +93,7 @@ export default function OwnerConsole() {
       {supportOpen && <SupportDetails api={api} onClose={() => setSupportOpen(false)} />}
       <div className="page">
         <div className="page-head">
-          <div><h1>Client pharmacies</h1><div className="sub">Each pharmacy has its own web address, data, staff, branches, features and payment keys.</div></div>
+          <div><h1>Client pharmacies</h1><div className="sub">Each has its own address, data and staff</div></div>
           <button className="btn primary" onClick={() => setCreating({ name: '', slug: '', slugEdited: false, address: '', phone: '', notes: '', branches: '', adminName: '', adminEmail: '', adminPhone: '', adminPassword: genPassword(), mustChange: true, features: { ...DEFAULT_FEATURES } })}><Plus size={16} />New pharmacy</button>
         </div>
         <div className="stats">
@@ -140,7 +140,7 @@ export default function OwnerConsole() {
               <label className="field"><span>Full name</span><input required value={creating.adminName} onChange={(e) => setCreating({ ...creating, adminName: e.target.value })} /></label>
               <label className="field"><span>Email (Gmail works)</span><input type="email" required value={creating.adminEmail} onChange={(e) => setCreating({ ...creating, adminEmail: e.target.value })} /></label>
               <label className="field"><span>Phone / WhatsApp</span><input value={creating.adminPhone} onChange={(e) => setCreating({ ...creating, adminPhone: e.target.value })} placeholder="07XX XXX XXX" /></label>
-              <label className="field"><span>Temporary password</span><div className="row gap"><input required minLength={10} value={creating.adminPassword} onChange={(e) => setCreating({ ...creating, adminPassword: e.target.value })} /><button type="button" className="icon-btn" title="New password" onClick={() => setCreating({ ...creating, adminPassword: genPassword() })}><Wand2 size={16} /></button></div></label>
+              <label className="field"><span>Temporary password</span><div className="row gap"><input required minLength={10} value={creating.adminPassword} onChange={(e) => setCreating({ ...creating, adminPassword: e.target.value })} /><button type="button" className="icon-btn" title="New password" onClick={() => setCreating({ ...creating, adminPassword: genPassword() })}><RefreshCw size={16} /></button></div></label>
               <label className="field check full"><input type="checkbox" checked={creating.mustChange} onChange={(e) => setCreating({ ...creating, mustChange: e.target.checked })} /><span>Ask them to choose their own password at first sign-in</span></label>
             </div>
             <h3>Features</h3>

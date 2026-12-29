@@ -2639,10 +2639,6 @@ tr.group-head > td { background: var(--surface-2); padding: 6px 10px; }
 .auth-page .auth-hero h1 { color: var(--text); font-size: clamp(34px, 3.4vw, 46px); line-height: 1.05; letter-spacing: -.035em; font-weight: 800; max-width: 380px; margin: 0; }
 .auth-page .auth-hero h1 em { font-style: normal; background: none; -webkit-text-fill-color: currentColor; color: var(--primary-text); }
 .auth-page .auth-hero p { margin: 14px 0 0; color: var(--text); font-size: 15px; max-width: 320px; }
-.auth-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; max-width: 360px; }
-.auth-chips span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 99px; font-size: 14px; font-weight: 600;
-  background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--text); border: 1px solid color-mix(in srgb, var(--primary) 18%, transparent); }
-.auth-chips svg { color: var(--primary-text); }
 .auth-page .auth-hero small { color: var(--text); opacity: 1; position: relative; }
 .auth-page .blob { position: absolute; z-index: 0; background: var(--primary); }
 .auth-page .blob.b1 { width: 44px; height: 44px; border-radius: 50%; top: 18px; left: 18px; }
@@ -3156,15 +3152,13 @@ table.sell-first td:nth-child(3) { width: 22%; }
 }
 .auth-page { background: radial-gradient(900px 520px at 12% -10%, rgba(45, 212, 191, .16), transparent 60%), radial-gradient(800px 600px at 100% 110%, rgba(30, 58, 138, .35), transparent 60%), #050b16; }
 .auth-page .auth-bg { background: var(--surface); box-shadow: 0 40px 120px -40px rgba(45, 212, 191, .35), 0 0 0 1px rgba(195, 208, 222, .08); }
-.auth-page .auth-hero { background: radial-gradient(520px 360px at 0% 0%, rgba(45, 212, 191, .28), transparent 65%), radial-gradient(480px 420px at 100% 100%, rgba(125, 249, 255, .10), transparent 60%), linear-gradient(180deg, #0b1830, #081223); color: #c3d0de; padding: 48px 44px; }
+.auth-page .auth-hero { background: linear-gradient(180deg, #0b1830, #081223); color: #c3d0de; padding: 48px 44px; }
 .auth-page .auth-hero .blob, .auth-page .auth-hero .auth-wave { display: none; }
 .auth-page .auth-hero .brand, .auth-page .auth-hero h1 { color: #f6fafb; }
 .auth-page .auth-hero .brand-accent { color: #5eead4; }
 .auth-page .auth-hero h1 { font-size: clamp(36px, 3.6vw, 50px); line-height: 1.04; letter-spacing: -.035em; max-width: 420px; }
 .auth-page .auth-hero h1 em { background: linear-gradient(90deg, #5eead4, #7df9ff 50%, #2dd4bf); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; }
 .auth-page .auth-hero p { color: #c3d0de; font-size: 16px; line-height: 1.55; max-width: 360px; }
-.auth-page .auth-chips span { background: rgba(255, 255, 255, .05); color: #e2ebf3; border-color: rgba(94, 234, 212, .22); }
-.auth-page .auth-chips svg { color: #5eead4; }
 .auth-page .auth-hero small { color: #8ea2bb; }
 .auth-page .btn.auth-submit { box-shadow: 0 14px 34px -14px rgba(45, 212, 191, .75); }
 @media (max-width: 900px) {
@@ -3188,7 +3182,7 @@ table.sell-first td:nth-child(3) { width: 22%; }
 @media (max-width: 900px) {
   /* on a phone the sign-in form comes first: the brand panel is a short band with the headline only */
   .auth-page .auth-hero { padding: 26px 20px 8px; background: transparent; gap: 0; }
-  .auth-page .auth-hero .brand, .auth-page .auth-hero p, .auth-page .auth-chips, .auth-page .auth-hero small { display: none; }
+  .auth-page .auth-hero .brand, .auth-page .auth-hero p, .auth-page .auth-hero small { display: none; }
   .auth-page .auth-hero h1 { font-size: 28px; max-width: none; text-align: center; }
   /* the owner console's top bar wraps instead of pushing the page sideways */
   .owner { overflow-x: clip; }

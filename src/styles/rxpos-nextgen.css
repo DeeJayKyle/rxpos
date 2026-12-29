@@ -81,7 +81,6 @@ h1, .page-head h1, .pos-title { font-family: var(--font-display); letter-spacing
 
 /* ---------- AI omnibar ---------- */
 .ai-omnibar { border-radius: var(--radius-bento-lg); max-width: 680px; }
-.ai-omnibar .ai-mark { color: var(--primary-text); flex-shrink: 0; }
 .ai-omnibar .palette-item.ai-row svg { color: var(--primary-text); }
 .ai-omnibar .palette-item:disabled { opacity: .7; cursor: default; }
 .ai-answer { margin: 10px 12px 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: var(--hairline); font-size: 14px; display: grid; gap: 10px; }

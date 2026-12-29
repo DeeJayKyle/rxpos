@@ -107,7 +107,7 @@ export default function Calendar() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Calendar</h1><div className="sub">Team events, refills due and expiring stock, synced to every device and to Google / Outlook / phone calendars</div></div>
+        <div><h1>Calendar</h1><div className="sub">Events, refills due and expiring stock</div></div>
         <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), title: '', date: day, time: '', endTime: '', repeat: 'none', notes: '' })}><Plus size={16} />Add event</button>
       </div>
       <div className="cal-layout">

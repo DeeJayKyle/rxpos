@@ -52,7 +52,7 @@ export default function Branches() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Branches</h1><div className="sub">All branches at a glance · this device works as <strong>{db.branches.find((b: any) => b.id === branchId)?.name}</strong></div></div>
+        <div><h1>Branches</h1><div className="sub">This device works as <strong>{db.branches.find((b: any) => b.id === branchId)?.name}</strong></div></div>
       </div>
       <div className="stats">
         <Stat label="Sales today – all branches" value={fmt(totals.today)} icon={Building2} tone="teal" />

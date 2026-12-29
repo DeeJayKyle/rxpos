@@ -98,7 +98,7 @@ export const FEATURES = [
   ['hourly', 'Hourly time reminders'],
   ['calendar', 'Calendar & calendar sync', 'Google / Outlook / phone'],
   ['weather', 'Weather & storage temperature log'],
-  ['ai', 'AI prescription reading & drug quizzes', 'Cloudflare Workers AI'],
+  ['ai', 'Scanning, name suggestions and the full quiz', 'Read by AI (Cloudflare Workers AI)'],
   ['cashierDesk', 'Cashier desk (the dispenser sends sales to a cashier)', 'Off unless ticked; the pharmacy then switches it on per branch in Settings'],
   ['aiPremium', 'High-accuracy reading of invoices & prescriptions (Claude)', 'Printed, scanned or handwritten pages; used only when the cloud has an Anthropic key, and pages are then sent to Anthropic'],
 ];

@@ -7,7 +7,7 @@ import MedicineViews from '../components/MedicineViews.tsx';
 import MedicineInsight from '../components/MedicineInsight.tsx';
 import { useState, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Download, Barcode as BarcodeIcon, Save, Undo2, Pencil, ScrollText, Boxes, Tag, Wand2 } from 'lucide-react';
+import { Download, Barcode as BarcodeIcon, Save, Undo2, Pencil, ScrollText, Boxes, Tag, SpellCheck } from 'lucide-react';
 import { CrudPage, SearchBox, Empty, PdfButton, FilterChips, ExportMenu, useSort } from '../ui.tsx';
 import { useStore, today, daysUntil, put, move, addBatch, audit, downloadFile, toCSV, batchValue, stockValue, markupPrice, putMany } from '../store.tsx';
 import { ask, askText, toast } from '../feedback.tsx';
@@ -116,7 +116,7 @@ export function MedicineList() {
   const manage = can('medicines.manage');
   const [packsFor, setPacksFor] = useState<any>(null);
   const [tidy, setTidy] = useState(false);
-  usePageMenu([manage && { label: 'Tidy names and merge look-alikes…', Icon: Wand2, run: () => setTidy(true) }, { label: 'Stock card', Icon: ScrollText, run: () => navigate('/stock-card') }]); // Tidy names: suggestions approved one by one (components/NameCheck.jsx)
+  usePageMenu([manage && { label: 'Tidy names and merge look-alikes…', Icon: SpellCheck, run: () => setTidy(true) }, { label: 'Stock card', Icon: ScrollText, run: () => navigate('/stock-card') }]); // Tidy names: suggestions approved one by one (components/NameCheck.jsx)
   const [review, setReview] = useState(false);
   const dupBarcodes = useMemo(() => { const seen = new Set<any>(), dup = new Set<any>(); for (const p of products) if (p.barcode) (seen.has(p.barcode) ? dup : seen).add(p.barcode); return dup; }, [products]);
   const issueCount = useMemo(() => products.filter((p: any) => recordIssues(p, dupBarcodes).length).length, [products, dupBarcodes]);
@@ -178,7 +178,7 @@ export function MedicineList() {
       filter={review ? (p: any) => recordIssues(p, dupBarcodes).length > 0 : undefined}
       headExtra={<>
         <button type="button" className={'btn ' + (review ? 'primary' : 'ghost')} aria-pressed={review} onClick={() => setReview((r) => !r)} title="Records with missing or inconsistent details">Needs review{issueCount ? ` (${issueCount})` : ''}</button>
-        {manage && <button type="button" className="btn ghost" onClick={() => setTidy(true)} title="Suggestions for consistent names (house style and AI); nothing changes until you approve"><Wand2 size={16} />Tidy names</button>}
+        {manage && <button type="button" className="btn ghost" onClick={() => setTidy(true)} title="Suggestions for consistent names; nothing changes until you approve"><SpellCheck size={16} />Tidy names</button>}
       </>}
       blank={{ form: 'Tablets', unit: 'Piece', reorder: 10, rx: false }}
       extraActions={(p: any) => manage && <button className="btn sm ghost" title="Sell by tablet, pair, half strip, strip, box…" onClick={() => setPacksFor(p)}>Selling units{p.packs?.length ? ` (${p.packs.length})` : ''}</button>}

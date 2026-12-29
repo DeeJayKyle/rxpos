@@ -18,7 +18,7 @@ import { expiryLevel } from '../fefo.ts';
 import { FefoPill } from './FefoPill.tsx';
 import { DateInput, MedicinePicker } from '../fields.tsx';
 
-const TITLES: Record<string, any> = { invoice: 'Scan Invoice with AI', prescription: 'Scan Prescription (Rx)' };
+const TITLES: Record<string, any> = { invoice: 'Scan one invoice', prescription: 'Scan Prescription (Rx)' };
 
 export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
   const { syncCfg, products, batchesOf, fmt, db, user } = useStore();
@@ -47,14 +47,14 @@ export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
   };
   const readPages = async (pages: any, texts: any = []) => {
     const parts: any[] = []; // pages read so far: kept with the scan if the rest has to wait
-    setBusy('Reading with AI…');
+    setBusy('Reading the page…');
     try {
       setRead(withMatches(await readScan(syncCfg, mode, pages, texts, { parts, onPage: (n, of) => of > 1 && setBusy(`Reading page ${n} of ${of}…`) })));
     } catch (e: any) {
       if (!e.later) { setError(e.message || String(e)); setBusy(''); return; }
       try {
         await keepScan(syncCfg?.tenant, { kind: mode, pages, texts, parts, by: user?.name });
-        toast(`The AI can't read it just now. The ${mode} is kept ${keepsData() ? 'on this device' : 'while this tab stays open'} and read as soon as it can. Carry on meanwhile.`, 'info');
+        toast(`It can't be read just now. The ${mode} is kept ${keepsData() ? 'on this device' : 'while this tab stays open'} and read as soon as it can. Carry on meanwhile.`, 'info');
       } catch (x: any) { setError(x.message || String(x)); }
     }
     setBusy('');
@@ -81,7 +81,7 @@ export default function AiVisionScanner({ mode, onClose, onConfirm }: any) {
           <div className="stack" data-testid="waiting-scans">
             {waiting.map((w) => (
               <div key={w.id} className="row gap notice info-notice">
-                <Clock size={14} /><span className="grow">{mode === 'invoice' ? 'Invoice' : 'Prescription'} scanned {new Date(w.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}: {w.state === 'ready' ? 'read, ready to check' : w.state === 'failed' ? `could not be read (${w.error})` : 'waiting for the AI'}</span>
+                <Clock size={14} /><span className="grow">{mode === 'invoice' ? 'Invoice' : 'Prescription'} scanned {new Date(w.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}: {w.state === 'ready' ? 'read, ready to check' : w.state === 'failed' ? `could not be read (${w.error})` : 'waiting to be read'}</span>
                 {w.state === 'ready' && <button type="button" className="btn sm primary" onClick={() => { fromWaiting.current = w.id; setRead(withMatches(scanResult(w))); }}>Check it</button>}
                 <button type="button" className="icon-btn sm" title="Remove this scan" aria-label="Remove this scan" onClick={() => dropScan(syncCfg?.tenant, w.id)}><Trash2 size={14} /></button>
               </div>

@@ -42,7 +42,7 @@ export default function Insurers() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Insurers</h1><div className="sub">Insurers and their schemes. At the till the patient pays the co-pay; the rest is owed by the insurer until it pays.</div></div>
+        <div><h1>Insurers</h1><div className="sub">The patient pays the co-pay; the insurer owes the rest</div></div>
         {editable && <button className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', phone: '', email: '', schemes: [blankScheme()] })}><Plus size={16} />Add insurer</button>}
       </div>
       <div className="card table-wrap">

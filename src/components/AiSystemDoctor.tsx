@@ -7,7 +7,7 @@
 //   test-connection    reach the cloud or the pharmacy's hub (/api/health)
 //   reload-app         restart the app (open sales and drafts survive, as with an update)
 import { useState } from 'react';
-import { Stethoscope, Loader2, HardDrive, RefreshCcw, Wifi, RotateCw, Sparkles, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Stethoscope, Loader2, HardDrive, RefreshCcw, Wifi, RotateCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { useStore, useSyncState } from '../store.tsx';
 import { aiCopilot } from '../cloud.ts';
 import { idbKeys, idbDel } from '../idb.ts';
@@ -89,12 +89,12 @@ export default function AiSystemDoctor({ remote }: any) {
 
   return (
     <section className="card bento-card ai-doctor">
-      <h3><Stethoscope size={18} />AI System Doctor</h3>
+      <h3><Stethoscope size={18} />Device check-up</h3>
       <p className="muted small">{remote ? 'Summarises the errors this pharmacy\'s devices reported and what to do about them.' : 'Checks this device\'s sync, storage and recent errors and explains what to do. Only counts and error locations are sent, never sales or patient details.'}</p>
       <button className="btn primary" disabled={!!busy || !canAsk} onClick={diagnose}>
-        {busy === 'diagnose' ? <><Loader2 size={16} className="spin" />Checking…</> : <><Sparkles size={16} />{remote ? 'Summarise with AI' : 'Diagnose this device'}</>}
+        {busy === 'diagnose' ? <><Loader2 size={16} className="spin" />Checking…</> : <><Stethoscope size={16} />{remote ? 'Summarise the errors' : 'Check this device'}</>}
       </button>
-      {!canAsk && <p className="muted small">Link this device to the cloud to use the AI. The repairs below work without it.</p>}
+      {!canAsk && <p className="muted small">Link this device to the cloud to run the check. The repairs below work without it.</p>}
       {error && <div className="error"><AlertTriangle size={14} /> {error}</div>}
       {dx && (
         <div className="ai-answer" role="status" aria-live="polite">
@@ -103,7 +103,7 @@ export default function AiSystemDoctor({ remote }: any) {
         </div>
       )}
       {remote ? (dx?.actions?.length > 0 && <>
-        <span className="micro">On the affected device: This device → AI System Doctor</span>
+        <span className="micro">On the affected device: This device → Device check-up</span>
         <ol className="small">{dx.actions.map((id: any) => <li key={id}>{REPAIRS[id].label}</li>)}</ol>
       </>) : <>
       <span className="micro">One-tap repairs{dx?.actions?.length ? ' · suggested first' : ''}</span>

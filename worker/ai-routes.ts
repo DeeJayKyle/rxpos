@@ -36,7 +36,7 @@ export const firstJson = (text: any, open = '{') => {
   text = String(text || '');
   const close = open === '{' ? '}' : ']';
   const a = text.indexOf(open), b = text.lastIndexOf(close);
-  if (a < 0 || b < a) throw new Error('The AI answer could not be read. Try again.');
+  if (a < 0 || b < a) throw new Error('The answer could not be read. Try again.');
   return JSON.parse(text.slice(a, b + 1));
 };
 

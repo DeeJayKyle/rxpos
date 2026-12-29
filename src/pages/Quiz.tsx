@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { GraduationCap, Sparkles, CheckCircle2, XCircle, Trophy, RotateCcw, Loader2, WifiOff } from 'lucide-react';
+import { GraduationCap, CheckCircle2, XCircle, Trophy, RotateCcw, Loader2, WifiOff } from 'lucide-react';
 import { useStore, uid, now, put, today, dayOf } from '../store.tsx';
 import { Empty } from '../ui.tsx';
 import { toast } from '../feedback.tsx';
@@ -43,7 +43,7 @@ export default function Quiz() {
       if (useAi) {
         const drugs = [...new Set<any>(shuffle(base).map(genericOf).filter((g) => g && g.length > 3))].slice(0, 8);
         const j = await aiQuiz(syncCfg, drugs, 8);
-        questions = j.questions; source = 'AI (Mistral) about medicines in your stock';
+        questions = j.questions; source = 'Medicines in your stock';
       } else questions = offlineQuiz(base, products, 8);
       if (!questions.length) throw new Error('Not enough medicines with generic names to make a quiz yet.');
       setQuiz({ questions, i: 0, picked: [], source });
@@ -68,7 +68,7 @@ export default function Quiz() {
   const picked = quiz?.picked[quiz?.i];
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Drug quiz</h1><div className="sub">Quick quizzes on the medicines you stock. Learn the right answers and see who tops the team board.</div></div></div>
+      <div className="page-head"><div><h1>Drug quiz</h1><div className="sub">Questions on the medicines you stock</div></div></div>
       <div className="grid2">
         <div className="card stack quiz">
           {!quiz && (
@@ -76,7 +76,7 @@ export default function Quiz() {
               <GraduationCap size={48} />
               <p className="muted">8 questions · about 3 minutes</p>
               <div className="row gap wrap">
-                {features.ai !== false && <button className="btn primary big" disabled={busy || !navigator.onLine} onClick={() => start(true)}>{busy ? <Loader2 size={18} className="spin" /> : <Sparkles size={18} />}AI quiz: uses, side effects, counselling</button>}
+                {features.ai !== false && <button className="btn primary big" disabled={busy || !navigator.onLine} onClick={() => start(true)}>{busy ? <Loader2 size={18} className="spin" /> : <GraduationCap size={18} />}Full quiz: uses, side effects, counselling</button>}
                 <button className="btn ghost" disabled={busy} onClick={() => start(false)}><WifiOff size={16} />Quick quiz (works offline)</button>
               </div>
             </div>
@@ -99,7 +99,7 @@ export default function Quiz() {
           )}
           {quiz?.done && (
             <div className="stack">
-              <div className="quiz-score"><Trophy size={36} /><strong>{quiz.score} / {quiz.questions.length}</strong><span className="muted">{quiz.score === quiz.questions.length ? 'Perfect!' : quiz.score >= quiz.questions.length * 0.7 ? 'Well done!' : 'Keep learning. Review the answers below.'}</span></div>
+              <div className="quiz-score"><Trophy size={36} /><strong>{quiz.score} / {quiz.questions.length}</strong><span className="muted">{quiz.score === quiz.questions.length ? 'All correct' : quiz.score >= quiz.questions.length * 0.7 ? 'Good score' : 'Review the answers below.'}</span></div>
               <h3>Answers</h3>
               {quiz.questions.map((x: any, i: any) => (
                 <div key={i} className={'rx-line ' + (quiz.picked[i] === x.answer ? 'ok' : 'danger')}>
@@ -111,7 +111,7 @@ export default function Quiz() {
               <button className="btn primary" onClick={() => setQuiz(null)}><RotateCcw size={16} />Another quiz</button>
             </div>
           )}
-          <p className="muted small">Questions are for learning. Always confirm clinical details in Drug Information or the BNF / WHO references.</p>
+          <p className="muted small">Questions are for learning and are made automatically, so one can be wrong. Always confirm clinical details in Drug Information or the BNF / WHO references.</p>
         </div>
         <div className="card">
           <h3><Trophy size={17} />Team board · this month</h3>

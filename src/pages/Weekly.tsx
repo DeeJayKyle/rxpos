@@ -94,7 +94,7 @@ export function WeeklyPopup() {
       const w = weeklyStats(db, start);
       if (!w.count && !w.prevCount) return;
       try { localStorage.setItem(key, '1'); } catch {}
-      popup({ id: 'weekly', tone: 'ok', icon: BarChart3, title: 'Last week at a glance', sound: 'report', wide: true, sticky: true,
+      popup({ id: 'weekly', tone: 'ok', icon: BarChart3, title: 'Last week’s figures', sound: 'report', wide: true, sticky: true,
         render: () => <WeeklyMini w={w} fmt={fmt} />, actions: [{ label: 'Full weekly report', primary: true, to: '/weekly' }] });
     }, 9000);
     return () => clearTimeout(t);

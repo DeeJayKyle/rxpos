@@ -20,6 +20,7 @@ export const FAQ = [
   ['summary', 'How does the owner get the day\'s figures?', 'In Settings, under the daily summary, add the owner\'s email and phone. Every evening at 9 the summary is emailed in full and sent by SMS in short. Preview it there to share it on WhatsApp.'],
   ['statements', 'Where are the balance sheet and cash flow statement?', 'Reports, then Money: Balance sheet (as at today) and Cash flow (for the dates you choose). Each report downloads as a PDF.'],
   ['remote', 'How can support look at my screen?', 'Install AnyDesk (the link is on this page), open it and send support the 9-digit address it shows. Only accept a connection you asked for. RxPOS support never asks for your password.'],
+  ['privacy', 'Who reads my scans and questions?', 'A computer, not a person. Scans, name suggestions, interaction checks and stock questions go to an outside AI service (Google, Anthropic or Cloudflare). It can be wrong, so check every line. What is sent is listed under Privacy on this page.'],
 ];
 
 /** The questions that match [q] (every word, in the question or the answer), best first; all of them for an empty search */
