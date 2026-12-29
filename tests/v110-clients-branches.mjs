@@ -120,6 +120,17 @@ await press('^Medicine paid', '.hd-row'); await press('^Yes, record'); await pre
 l = await waitCloud((x) => x.some((d) => d.t === 'homeDeliveries' && d.feeTo && d.collectedAt));
 const hd = l.find((d) => d.t === 'homeDeliveries'), pays = l.filter((x) => x.t === 'payments');
 check('delivered and paid: the debt is recorded once, the rider kept the fee', hd?.status === 'Delivered' && hd.feeTo === 'rider' && pays.length === 1 && pays[0].amount === 3000 && pays[0].partyId === 'c1' && !l.some((x) => x.t === 'cashMoves'), JSON.stringify([hd, pays])); await press('^All$', '.filter-chips'); await shot('deliveries');
+// a fee paid in cash goes into the open shift's drawer, once; without a shift it is refused
+const me = l.find((u) => u.t === 'users' && u.email === 'ada@two.rx');
+await press('^New delivery'); await type('.modal input', 'R-S4'); await press('R-S4', '.modal .picker-list');
+await type('.modal input[inputmode=tel]', '0772000111'); await type('.modal textarea', 'Kira Road'); await type('.modal input[aria-label="Delivery fee"]', '4000'); await press('^Save delivery', '.modal');
+await press('^Fee paid', '[data-delivery=R-S4]'); await press('^Cash, into my drawer', '.modal');
+check('a cash fee needs an open shift', await has('Start your shift first'));
+await push(ada, [{ t: 'shifts', id: 'sh1', at: at(), rec: { user: me.name, userId: me.id, branchId: 'main', openedAt: at(), float: 0, openingFloat: 0 } }]);
+for (let i = 0; i < 20 && !(await has('Paid', '[data-delivery=R-S4]', 300)); i++) { await press('^Cash, into my drawer', '.modal'); await wait(700); }
+l = await waitCloud((x) => x.some((c) => c.t === 'cashMoves'));
+const fees = l.filter((c) => c.t === 'cashMoves');
+check('…then it is one pay-in on that shift', fees.length === 1 && fees[0].amount === 4000 && fees[0].kind === 'in' && fees[0].shiftId === 'sh1' && l.some((d) => d.t === 'homeDeliveries' && d.saleNumber === 'R-S4' && d.feeTo === 'drawer'), JSON.stringify(fees));
 await go('#/settings'); await press('^Alerts'); check('Settings has the low-stock text', await has('Text me when a medicine runs low', '[data-testid=low-sms]')); await shot('low-sms');
 check('no page error', !errors.length, errors.join(' | '));
 await b.close();
