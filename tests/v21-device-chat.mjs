@@ -139,6 +139,9 @@ await A.screenshot({ path: out + '/chat.png' });
 // phones: the list, then one chat full screen with a back button
 // (switching to a phone reloads the page; an outside service the page uses, e.g. the weather, can keep the network busy
 // past 30 s on a CI machine, so wait for the page itself rather than for the network to go quiet)
+// …and the app asks "Leave site?" while a change (here, the message just read) is still on its way to the cloud, which
+// stops the reload on a slow machine: wait until it has been sent, as a person would
+check('the message just read is sent, so the page can be left without a warning', await until(B, () => window.dispatchEvent(new Event('beforeunload', { cancelable: true })), 30000));
 await B.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }).catch((e) => { if (!/Navigation timeout/.test(e.message)) throw e; });
 await B.reload({ waitUntil: 'domcontentloaded' }); await B.waitForSelector('.chat-conv', { timeout: 30000 }); await wait(1200);
 check('phone: the chat list fills the screen', await B.evaluate(() => getComputedStyle(document.querySelector('.chat-main')).display === 'none' && getComputedStyle(document.querySelector('.chat-list')).display !== 'none'));
