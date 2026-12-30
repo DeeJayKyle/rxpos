@@ -314,11 +314,32 @@ Future<void> inventoryEdit(RecordStore store, Product product, Rec details, List
   });
 }
 
-/// Write off an expired batch: all of it leaves stock, and the audit log says what it was worth.
-Future<void> writeOffBatch(RecordStore store, Product p, BatchStock b, {required PharmacySettings settings, required String user, String branchId = mainBranch}) =>
-    store.update((d) {
-      d.move(productId: p.id, qty: -b.qty, type: 'Expired write-off', ref: b.batch, user: user, batchId: b.legacy ? null : b.id, branchId: branchId);
-      d.audit(user, 'Expired write-off', '${p.name} batch ${b.batch}: ${formatQty(b.qty)} units (${settings.money(b.qty * (b.cost != 0 ? b.cost : p.cost))})', branchId);
+/// Write off expired batches: what each still holds leaves stock, and the audit log says what it was worth. What another
+/// till sold or wrote off since the list was drawn counts, so a batch never goes below zero.
+Future<({int done, int gone, double value})> writeOffBatches(RecordStore store, List<(Product, BatchStock)> list,
+    {required PharmacySettings settings, required String user, String? approvedBy, String branchId = mainBranch}) => store.update((d) async {
+      final now = await store.stock();
+      var done = 0, gone = 0, value = 0.0;
+      for (final (p, b) in list) {
+        final qty = jsRound(now.ofBatch(branchId, b.id) * 1e6) / 1e6;
+        if (!(qty > 0)) {
+          gone++;
+          continue;
+        }
+        final worth = qty * (b.cost != 0 ? b.cost : p.cost);
+        d.move(productId: p.id, qty: -qty, type: 'Expired write-off', ref: b.batch, user: user, batchId: b.legacy ? null : b.id, branchId: branchId,
+            extra: {'reason': 'expired', 'approvedBy': ?approvedBy});
+        d.audit(user, 'Expired write-off', '${p.name} batch ${b.batch}: ${formatQty(qty)} units (${settings.money(worth)})${approvedBy == null ? '' : ' · approved by $approvedBy'}', branchId);
+        done++;
+        value += worth;
+      }
+      return (done: done, gone: gone, value: value);
+    });
+
+/// The near-expiry price a person approved for a medicine (null takes it off). The till shows it; the price stays.
+Future<void> setExpiryOffer(RecordStore store, Product p, Map<String, Object?>? offer, {required String user}) => store.update((d) async {
+      final now = await store.get('products', p.id) ?? p.toRecord();
+      d.put('products', {...now, 'nearExpiryOffer': offer == null ? null : {...offer, 'by': user, 'at': d.now}});
     });
 
 /// Put medicines on a shelf (or take them off one with ''): writes each medicine's "Shelf / location" (the React

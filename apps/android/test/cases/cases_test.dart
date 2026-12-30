@@ -65,12 +65,16 @@ import 'package:rxpos/core/rules/price_log.dart' as prices;
 import 'package:rxpos/core/rules/clearance.dart' as clearance;
 import 'package:rxpos/core/rules/stock_ledger.dart' as ledger;
 import 'package:rxpos/core/rules/staff_checks.dart' as checks;
+import 'package:rxpos/core/rules/pro_insight.dart' as insight;
 import 'package:rxpos/features/finance/domain/ledger.dart' as finance;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/core/entities/sale.dart' as sales show Allocation;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
 
 /// Today's pages that this app has no page for yet, each with its place in the menu; the list only gets shorter
+final _clock = DateTime.utc(2026, 12, 30, 9);
+List<BatchStock> _lots(Object? l) => [for (final b in recs(l)) BatchStock(id: '${b['id']}', batch: '${b['batch']}', expiry: '${b['expiry']}', qty: num0(b['qty']).toDouble(), cost: num0(b['cost']).toDouble())];
+
 final _deskAt = DateTime.utc(2026, 12, 30, 9);
 
 const _notYet = {
@@ -365,6 +369,23 @@ final Map<String, Map<String, Rule>> rules = {
     'withBranchHours': (a) => branches.withBranchHours(rec(a[0]), '${a[1]}', '${a[2]}', '${a[3]}'),
     'validQty': (a) => reorder.validOrderQty('${a[0]}'),
     'roundToPack': (a) => reorder.roundToPack(num0(a[0]).toDouble(), a[1] as num?),
+  },
+  'insight': {
+    'expiryLine': (a) => [for (final x in insight.expiryLine(_lots(a[0]), now: _clock)) {'id': x.id, 'batch': x.batch, 'expiry': x.expiry, 'qty': x.qty, 'days': x.days, 'at': x.at, 'tone': x.tone}],
+    'expiryByMonth': (a) => [for (final x in insight.expiryByMonth([for (final b in _lots(a[0])) (expiry: b.expiry, qty: b.qty, cost: b.cost != 0 ? b.cost : 50.0)], from: _clock)) {'y': x.y, 'm': x.m, 'value': x.value, 'batches': x.batches}],
+    'expiryOffer': (a) {
+      final o = insight.expiryOffer(rec(a[0]), _lots(a[1]), num0(a[2]).toDouble(), now: _clock);
+      return o == null ? null : {'pct': o.pct, 'price': o.price, 'qty': o.qty, 'batch': o.batch, 'until': o.until};
+    },
+    'marginOf': (a) {
+      final m = insight.marginOf(rec(a[0]));
+      return m == null ? null : {'pct': m.pct, 'each': m.each, 'thin': m.thin, 'loss': m.loss};
+    },
+    'priceTrend': (a) {
+      final t = insight.priceTrend(recs(a[0]), 'p1');
+      return t == null ? null : {'points': [for (final p in t.points) {'date': p.date, 'cost': p.cost, 'supplier': p.supplier}], 'change': t.change, 'min': t.min, 'max': t.max};
+    },
+    'soldPerDay': (a) => insight.soldPerDay(recs(a[0]), 'p1', branchId: '${a[1]}', now: _clock),
   },
   'checks': {
     'removedBy': (a) {

@@ -36,6 +36,7 @@ import '../../features/reports/presentation/weekly_screen.dart';
 import '../../features/people/presentation/messages_screens.dart';
 import '../../features/people/presentation/people_screens.dart';
 import '../../features/purchases/presentation/purchases_screens.dart';
+import '../../features/inventory/presentation/expiry_screen.dart';
 import '../../features/purchases/presentation/reorder_screen.dart';
 import '../../features/returns/presentation/returns_screen.dart';
 import '../../features/shifts/presentation/shifts_screen.dart';

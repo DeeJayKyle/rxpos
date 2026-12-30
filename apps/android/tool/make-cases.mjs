@@ -779,6 +779,23 @@ area('checks', (add) => {
   for (const v of ['0700000001', '+256 700 000001', '700000001', '12', '', null, '0700000002']) for (const id of ['a', 'z', undefined]) add('samePhone', (p, i, l) => samePhone(p, i, l) || null, v, id, [{ id: 'a', name: 'Pretend Pharma', phone: '0700 000 001' }, { id: 'b', name: 'No phone' }]);
 });
 
+// One medicine: when its batches expire, its margin, what suppliers charged, and a price for what would expire
+area('insight', (add) => {
+  const exp = () => pick(['', '2026-12-01', '2026-12-30', '2027-01-15', '2027-02-10', '2027-03-31', '2027-06', '2028-05-31']);
+  const lots = () => times(int(0, 5), (n) => ({ id: `t${n}`, batch: pick([`B${n}`, '']), expiry: exp(), qty: pick([0, 4, 25, 60.5, -2]), cost: pick([0, 80, 120]) }));
+  const med = () => ({ id: 'p1', price: pick([0, 200, 155, '250']), cost: pick([0, 100, 190, '240']) });
+  times(80, () => {
+    const l = lots();
+    add('expiryLine', (x) => board.expiryLine(x), l);
+    add('expiryByMonth', (x) => morning.expiryByMonth(x.map((b) => ({ ...b, p: { cost: 50 } })), new Date('2026-12-30T09:00:00Z')).map(({ y, m, value, batches }) => ({ y, m: m + 1, value, batches })), l);
+    add('expiryOffer', (p, b, d) => board.expiryOffer(p, b, d), med(), l, pick([0, 0.5, 3]));
+    add('marginOf', board.marginOf, med());
+    add('priceTrend', (x) => board.priceTrend(x, 'p1'), times(int(0, 11), (n) => ({ date: pick(['2026-06-01', '2026-07-15', '2026-12-01', '']), supplierName: pick(['Pretend Pharma', '']), items: times(int(0, 2), () => ({ productId: pick(['p1', 'p2']), cost: pick([0, 90, 100, 115.5]) })) })));
+    add('soldPerDay', (x, b) => board.soldPerDay(x, 'p1', { branchId: b, now: Date.parse('2026-12-30T09:00:00Z') }), times(int(0, 7), () => ({ date: `2026-${pick(['11-29', '12-01', '12-20'])}T10:00:00.000Z`, status: pick(['completed', 'completed', 'refunded']), branchId: pick(['main', 'b2', '']),
+      items: times(int(0, 3), () => (chance(0.3) ? { id: 'k', qty: 1, kit: { components: [{ id: 'p1', qty: 2 }] } } : { id: pick(['p1', 'p2']), qty: pick([5, 1.5, -2]) })) })), pick(['main', 'b2']));
+  });
+});
+
 fs.mkdirSync(out, { recursive: true });
 let total = 0;
 for (const [name, cases] of Object.entries(areas)) {

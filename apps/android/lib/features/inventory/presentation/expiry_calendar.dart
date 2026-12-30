@@ -22,7 +22,9 @@ List<List<String?>> monthGrid(int year, int month) {
 }
 
 class ExpiryCalendar extends StatefulWidget {
-  const ExpiryCalendar({super.key, required this.batches, required this.warn});
+  const ExpiryCalendar({super.key, required this.batches, required this.warn, this.start});
+  /// the month to open; the next one with an expiry when null
+  final DateTime? start;
   /// every batch in stock with an expiry: (medicine, batch, days left)
   final List<(Product, BatchStock, int)> batches;
   final int warn;
@@ -31,7 +33,7 @@ class ExpiryCalendar extends StatefulWidget {
 }
 
 class _ExpiryCalendarState extends State<ExpiryCalendar> {
-  late DateTime _month = () {
+  late DateTime _month = widget.start ?? () {
     final next = widget.batches.where((x) => x.$3 >= 0).toList()..sort((a, b) => a.$2.expiry.compareTo(b.$2.expiry));
     final d = next.isEmpty ? DateTime.now() : DateTime.tryParse(next.first.$2.expiry.length == 7 ? '${next.first.$2.expiry}-01' : next.first.$2.expiry) ?? DateTime.now();
     return DateTime(d.year, d.month);

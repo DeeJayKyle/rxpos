@@ -96,7 +96,9 @@ void main() {
         throwsA(isA<MedicineProblem>()));
     await inventoryEdit(store, p, const {'price': '120'}, [const BatchEdit(b, batch: 'C1X', expiry: '2029-02-28', qty: 8)], reason: 'damaged', settings: st, user: 'T');
     expect((await store.rows('batches')).single['batch'], 'C1X');
-    await writeOffBatch(store, p, const BatchStock(id: 'b1', productId: 'a', batch: 'C1X', qty: 8), settings: st, user: 'T');
+    const gone = BatchStock(id: 'b1', productId: 'a', batch: 'C1X', qty: 8);
+    expect(await writeOffBatches(store, [(p, gone)], settings: st, user: 'T'), (done: 1, gone: 0, value: 480.0));
+    expect(await writeOffBatches(store, [(p, gone)], settings: st, user: 'T'), (done: 0, gone: 1, value: 0.0), reason: 'written off on another till meanwhile: never below zero');
     final moves = await store.rows('movements');
     expect(stockLedger(moves, productId: 'a', branchId: 'main').map((x) => (x['type'], x['bal'])), [('Opening stock', 10), ('Inventory edit', 8), ('Expired write-off', 0)]);
     expect((await store.rows('audit')).map((a) => a['action']), ['Price changed', 'Inventory edited', 'Expired write-off']);

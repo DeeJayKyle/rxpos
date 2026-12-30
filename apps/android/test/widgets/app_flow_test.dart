@@ -1977,7 +1977,7 @@ void main() {
     expect(find.text('Zinco Syrup 100ml'), findsOneWidget);
     await tester.tap(find.text('Write off'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Write off'));
+    await tester.tap(find.byKey(const Key('write-off')));
     await settle(tester);
     final wo = (await tester.runAsync(() => store.rows('movements')))!.where((m) => m['type'] == 'Expired write-off').single;
     expect((wo['qty'], wo['batchId']), (-2, 'bx'));

@@ -27,6 +27,7 @@ import '../../../core/theme/line_colors.dart';
 import '../../auth/application/session_controller.dart';
 import '../domain/medicines.dart' show MedicineProblem, changePrices, saveCell, sellsNext;
 import 'medicine_screens.dart' show editMedicine;
+import 'medicine_insight.dart';
 import 'medicine_views.dart';
 import 'stock_editors.dart';
 
@@ -367,6 +368,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   ]),
                 ),
               if (batches.isEmpty) const Text('No stock of this medicine at this branch. Receive it with Add Stock.'),
+              if (costs) MedicineInsight(p.id),
               const SizedBox(height: 8),
               Wrap(spacing: 4, children: [
                 TextButton(onPressed: () => then(() => context.go('/stock-card?id=${Uri.encodeComponent(p.id)}')), child: const Text('Stock card')),

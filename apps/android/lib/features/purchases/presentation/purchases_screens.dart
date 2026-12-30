@@ -11,16 +11,13 @@ import '../../../core/entities/product.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/presentation/sub_views.dart';
-import '../../../core/rules/fefo.dart';
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/show_date.dart';
 import '../../../core/presentation/date_cell.dart';
-import '../../inventory/domain/medicines.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/stock.dart';
 import '../../auth/application/session_controller.dart';
-import '../../returns/presentation/returns_screen.dart';
 import '../../../core/entities/batch.dart';
 import '../../../core/entities/draft.dart';
 import '../../../core/rules/search.dart';
@@ -29,7 +26,6 @@ import '../../stock/domain/delivery.dart';
 import '../../stock/domain/purchase_edit.dart';
 import '../domain/reorder.dart';
 import 'missing_stock.dart';
-import '../../inventory/presentation/expiry_calendar.dart';
 
 /// Purchase History (src/pages/Purchases.jsx): deliveries with dates / supplier filters, payment type and what is
 /// unpaid, CSV and PDF, view, edit a delivery (purchases.edit); the Drafts tab (deliveries to finish, scanned invoices
@@ -482,106 +478,6 @@ class _PickMedicineState extends State<_PickMedicine> {
       content: SizedBox(width: 440, height: 380, child: ListView(children: [
         for (final p in found) ListTile(title: Text(p.name), trailing: Text('${formatQty(d.stockOf(p.id))} in stock'), onTap: () => Navigator.pop(context, p)),
       ])),
-    );
-  }
-}
-
-/// Expiring / Expired (src/pages/Inventory.jsx Expiry): batches in stock expiring within the warning days, or expired,
-/// earliest first; return one to the supplier, or write off an expired one; PDF.
-class ExpiryScreen extends ConsumerStatefulWidget {
-  const ExpiryScreen({super.key, this.tab = 'soon'});
-  /// 'soon' or 'expired'
-  final String tab;
-  @override
-  ConsumerState<ExpiryScreen> createState() => _ExpiryScreenState();
-}
-
-class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
-  late String _tab = widget.tab;
-  bool _calendar = false; // F1: List | Calendar
-
-  @override
-  Widget build(BuildContext context) {
-    final d = ref.watch(pharmacyProvider).value;
-    final can = ref.watch(permissionsProvider).value ?? const <String>{};
-    final session = ref.watch(sessionControllerProvider).value;
-    if (d == null) return const PageSkeleton();
-    final st = d.settings;
-    final warn = st.expiryWarnDays.round();
-    final e = expiryBatches(d.products.where((p) => d.stockOf(p.id) > 0), d.stock.batchesOf, d.stockOf, warn);
-    final rows = _tab == 'expired' ? e.expired : e.soon;
-    double worth((Product, BatchStock, int) x) => x.$2.qty * (x.$2.cost != 0 ? x.$2.cost : x.$1.cost);
-    final value = rows.fold(0.0, (a, x) => a + worth(x));
-    final title = _tab == 'expired' ? 'Expired stock' : 'Expiring within $warn days';
-    return PageFrame(
-      title: 'Expiring / Expired',
-      subtitle: '${rows.length} batches · ${st.money(value)} at cost',
-      actions: [
-        ExportButtons(
-          name: _tab == 'expired' ? 'expired-stock' : 'expiring-stock',
-          settings: st,
-          title: title,
-          subtitle: '${rows.length} batches in stock · ${st.money(value)} at cost',
-          pdf: () => [
-            PdfTable(head: const ['Medicine', 'Batch', 'Expiry', 'When', 'Qty', 'Value'], numeric: const [4, 5], body: [
-              for (final (p, b, days) in rows) [p.name, b.batch, b.expiry, days < 0 ? '${-days} days ago' : days == 0 ? 'today' : 'in $days days', formatQty(b.qty), st.money(b.qty * (b.cost != 0 ? b.cost : p.cost))],
-            ]),
-          ],
-        ),
-      ],
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (!_calendar)
-            SegmentedButton<String>(
-              segments: [ButtonSegment(value: 'soon', tooltip: 'Expiring within $warn days', label: Text('Expiring (${e.soon.length})')), ButtonSegment(value: 'expired', label: Text('Expired (${e.expired.length})'))],
-              selected: {_tab},
-              onSelectionChanged: (v) => setState(() => _tab = v.first),
-            ),
-          SegmentedButton<bool>(
-            key: const Key('expiry-view'),
-            segments: const [ButtonSegment(value: false, label: Text('List')), ButtonSegment(value: true, label: Text('Calendar'))],
-            selected: {_calendar},
-            onSelectionChanged: (v) => setState(() => _calendar = v.first),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        Expanded(
-          child: _calendar
-              ? SingleChildScrollView(child: ExpiryCalendar(warn: warn, batches: [
-                  for (final p in d.products.where((p) => d.stockOf(p.id) > 0))
-                    for (final b in d.stock.batchesOf(p.id))
-                      if (b.qty > 0 && b.expiry.isNotEmpty) (p, b, daysUntil(b.expiry)),
-                ]))
-              : rows.isEmpty
-              ? EmptyState(_tab == 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉')
-              : ListView.separated(
-                  itemCount: rows.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: hued((_, i) {
-                    final (p, b, days) = rows[i];
-                    return ListTile(
-                      title: Text(p.name),
-                      subtitle: Text('batch ${b.batch} · ${formatQty(b.qty)} in stock · ${st.money(b.qty * (b.cost != 0 ? b.cost : p.cost))} · expires ${b.expiry} (${days < 0 ? '${-days} days ago' : days == 0 ? 'today' : 'in $days days'})'),
-                      leading: Icon(days < 0 ? Icons.error_outline : Icons.schedule, color: days < 0 ? Theme.of(context).colorScheme.error : context.tones.warn),
-                      trailing: Wrap(spacing: 4, children: [
-                        if (can.contains('stock.receive') || can.contains('stock.adjust'))
-                          TextButton(onPressed: () => returnDialog(context, ref, p, b, days < 0 ? 'Expired' : 'Short expiry'), child: const Text('Return')),
-                        if (_tab == 'expired' && can.contains('stock.adjust'))
-                          TextButton(
-                            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-                            onPressed: () async {
-                              if (!await confirmAction(context, 'Write off expired stock?', '${formatQty(b.qty)} × ${p.name} (batch ${b.batch}) will be removed from stock.', 'Write off')) return;
-                              await writeOffBatch(ref.read(recordStoreProvider), p, b, settings: st, user: session?.userName ?? '', branchId: d.branch);
-                              if (context.mounted) say(context, '${p.name} batch ${b.batch} written off');
-                            },
-                            child: const Text('Write off'),
-                          ),
-                      ]),
-                    );
-                  }),
-                ),
-        ),
-      ]),
     );
   }
 }

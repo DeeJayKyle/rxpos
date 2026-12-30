@@ -1248,8 +1248,8 @@
   "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
  ],
  "note:1.57.0-3": [
-  "TODO",
-  "the report is built (test/suppliers); the medicine's own panel comes with the medicine pages"
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, test/features/expiry_page_test.dart, shared cases (insight)"
  ],
  "note:1.57.0-4": [
   "BUILT",
@@ -1270,5 +1270,13 @@
  "page:/suppliers": [
   "BUILT",
   "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "stock/expiry": [
+  "BUILT",
+  "test/features/expiry_page_test.dart, shared cases (insight)"
+ ],
+ "page:/expiry": [
+  "BUILT",
+  "test/features/expiry_page_test.dart, shared cases (insight)"
  ]
 }
