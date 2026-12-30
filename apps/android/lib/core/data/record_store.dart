@@ -13,6 +13,7 @@ import '../rules/dates.dart';
 import '../rules/balances.dart';
 import '../rules/doc_numbers.dart';
 import '../rules/ids.dart';
+import '../rules/price_log.dart';
 import '../sync/field_merge.dart';
 import '../sync/sync_config.dart';
 import '../rules/stock.dart';
@@ -20,7 +21,7 @@ import '../rules/stock.dart';
 part 'record_store.g.dart';
 
 /// Tables that only ever grow: a row is never changed or deleted (the cloud refuses it too).
-const appendOnlyTables = {'movements', 'audit', 'controlled'};
+const appendOnlyTables = {'movements', 'audit', 'controlled', 'priceChanges'};
 
 const settingsKey = 'settings';
 
@@ -62,8 +63,8 @@ class Edit {
 
   /// Record a stock movement (+ in, − out). Stock is always the sum of movements.
   Map<String, Object?> move({required String productId, required double qty, required String type, String ref = '',
-      String note = '', String user = '', String? batchId, String branchId = mainBranch}) =>
-      put('movements', {'id': uid(), 'productId': productId, 'qty': qty == qty.roundToDouble() ? qty.toInt() : qty,
+      String note = '', String user = '', String? batchId, String branchId = mainBranch, Map<String, Object?> extra = const {}}) =>
+      put('movements', {...extra, 'id': uid(), 'productId': productId, 'qty': qty == qty.roundToDouble() ? qty.toInt() : qty,
         'type': type, 'ref': ref, 'note': note, 'user': user, 'batchId': batchId, 'branchId': branchId, 'date': now});
 
   /// Write an audit log line.
@@ -111,6 +112,10 @@ class RecordStore {
   final AppDatabase db;
   final String Function() _clock;
   final _saved = StreamController<void>.broadcast();
+
+  /// Who is signed in, on which page and at which branch: kept with every price that changes (core/rules/price_log.dart).
+  /// Set by the app; a change nobody made (a download, a test) notes nothing.
+  ({String by, String how, String branch}) Function()? who;
 
   /// Fires after every saved action (sync sends it straight away).
   Stream<void> get saved => _saved.stream;
@@ -270,17 +275,31 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
         final d = Edit(this, _clock());
         final result = await change(d);
         if (d.isEmpty) return result;
-        final txn = uid();
-        for (final p in d._puts.values) {
+        final txn = uid(), priced = <Map<String, Object?>>[];
+        Future<void> save(({String t, Map<String, Object?> rec}) p) async {
           final id = p.rec['id'] as String;
+          final before = fieldTables.contains(p.t) ? await get(p.t, id) : null;
+          if (p.t == 'products' && priced.length < 2000) priced.addAll(priceDiff(before, p.rec));
           if (appendOnlyTables.contains(p.t) && await get(p.t, id) != null) {
             throw StoreRefused('${p.t} can only be added to, never changed ($id).');
           }
           // step 14: a medicine, client, supplier or batch remembers when each field changed (core/sync/field_merge.dart)
-          final rec = fieldTables.contains(p.t) ? stampFields(await get(p.t, id), p.rec, d.now) : p.rec;
+          final rec = fieldTables.contains(p.t) ? stampFields(before, p.rec, d.now) : p.rec;
           await db.into(db.records).insertOnConflictUpdate(
               RecordsCompanion.insert(t: p.t, id: id, json: jsonEncode(rec), updatedAt: Value(d.now)));
           await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: p.t, id: id, at: d.now));
+        }
+
+        for (final p in d._puts.values) {
+          await save(p);
+        }
+        // 1.57: one line for each price that changed, saved and sent with the change itself
+        final w = priced.isEmpty ? null : who?.call();
+        if (w != null && w.by.isNotEmpty) {
+          for (final c in priced) {
+            final id = uid();
+            await save((t: 'priceChanges', rec: {'id': id, 'date': d.now, ...c, 'by': w.by, 'how': w.how, 'branchId': w.branch, 'updatedAt': d.now}));
+          }
         }
         for (final x in d._dels.values) {
           if (appendOnlyTables.contains(x.t)) throw StoreRefused('${x.t} can never be deleted (${x.id}).');

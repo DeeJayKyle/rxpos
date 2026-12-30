@@ -23,7 +23,8 @@ import 'package:rxpos/features/drug_info/domain/drug_label.dart';
 import 'package:rxpos/features/extras/domain/extras.dart';
 import 'package:rxpos/features/people/domain/reminders.dart';
 import 'package:rxpos/features/prescriptions/domain/prescriptions.dart';
-import 'package:rxpos/features/stock/domain/stock_form.dart' show showDate, parseTypedDate;
+import 'package:rxpos/features/stock/domain/stock_form.dart' show showDate;
+import 'package:rxpos/core/rules/typed_dates.dart' show parseTypedDate;
 import 'package:rxpos/features/stock/presentation/invoice_scan.dart';
 import 'package:rxpos/features/storage/domain/weather.dart';
 

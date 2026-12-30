@@ -658,5 +658,45 @@
  "note:react-classic-app-1.10.5-1": [
   "PROVED",
   "flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026)"
+ ],
+ "page:/inventory": [
+  "BUILT",
+  "the Stock view, with batches, count, edit and selling units: `flutter test test/inventory`"
+ ],
+ "page:/medicines": [
+  "BUILT",
+  "the Details view and the medicine form: `flutter test test/inventory`"
+ ],
+ "page:/quick-edit": [
+  "BUILT",
+  "Edit prices: `flutter test test/inventory`"
+ ],
+ "page:/stock-card": [
+  "BUILT",
+  "every movement with its balance, older ones from the cloud: `flutter test test/inventory`"
+ ],
+ "stock/stock-card": [
+  "BUILT",
+  "as the page"
+ ],
+ "stock/unit-of-issue": [
+  "BUILT",
+  "selling units and changing the unit, rules proved by shared cases: `flutter test test/inventory`"
+ ],
+ "stock/prices-and-rounding": [
+  "BUILT",
+  "medicine form, stock editor and Edit prices; Add Stock follows in 2.7b, the settings fields in Stage 7"
+ ],
+ "stock/formulations": [
+  "BUILT",
+  "the page, as today"
+ ],
+ "page:/formulations": [
+  "BUILT",
+  "as today"
+ ],
+ "note:1.22.0-2": [
+  "BUILT",
+  "change unit of issue: `flutter test test/inventory`"
  ]
 }

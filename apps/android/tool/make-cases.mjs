@@ -35,6 +35,9 @@ import * as dash from '../../../src/dashboard.ts';
 import * as branchRules from '../../../src/branchrules.ts';
 import { largeCash } from '../../../src/entrychecks.ts';
 import * as missed from '../../../src/missed.ts';
+import * as pricelog from '../../../src/pricelog.ts';
+import * as ledger from '../../../src/stockledger.ts';
+import * as counting from '../../../src/stockcount.ts';
 import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
@@ -454,6 +457,37 @@ area('till', (add) => {
     add('lostDemand', (n, x) => [...missed.lostDemand(n, x)], notes, o);
     add('unstockedAsks', missed.unstockedAsks, notes, o);
   });
+});
+
+area('medicines', (add) => {
+  const money = [0, 95, 100, 130, 1249, 1250, 1251, 1275.5, '1300', '', null, 'x', -50];
+  for (const v of money) for (const c of [0, 1200, 1299, '1400']) for (const s of [{}, { priceRound: 50 }, { priceRound: 50, roundTyped: true }, { priceRound: '500', roundTyped: true }, { priceRound: 1, roundTyped: true }])
+    add('typedPrice', pricelog.typedPrice, v, s, c);
+  const med = () => ({ id: 'p1', name: pick(['Calmex', '']), price: pick(money), wholesale: pick(money), cost: pick(money) });
+  times(80, () => add('priceDiff', pricelog.priceDiff, pick([null, med(), med(), med()]), pick([null, med(), med(), med()])));
+  for (const h of ['', '#/', '#/add-stock', '/quick-edit?q=a', '#/inventory', 'stock-card', '/branches/x', '#/shelves']) add('howOf', pricelog.howOf, h);
+  times(60, () => {
+    const p = { id: 'p1', price: 500, reorder: pick([0, 10]), ...pick([{}, { branchReorder: { kla: pick([0, 5, '7', '']) } }, { branchReorder: { main: 3, kla: 4 } }]), ...pick([{}, { branchPrice: { kla: 700 } }]) };
+    const b = pick(['main', 'kla']), v = pick([0, 5, 12, '', null, 'x', -1, '30']);
+    add('withBranchReorder', branchRules.withBranchReorder, p, b, v);
+    add('withBranchPrice', branchRules.withBranchPrice, p, b, v);
+    add('setReorderHere', branchRules.setReorderHere, p, b, int(0, 40));
+  });
+  const packsList = [[], [{ name: 'Strip', size: 10 }], [{ name: 'strip', size: 15 }, { name: 'Box', size: 100 }], [{ name: 'Box', size: 30 }, { name: 'Bunch', size: 7 }], [{ name: 'Glass', size: 6 }], [{ name: '', size: 20 }, { name: 'One', size: 1 }]];
+  for (const list of packsList) {
+    const p = { unit: pick(['Tablet', 'Box', '']), packs: list };
+    add('unitPresets', (x) => packs.unitPresets(x).map((k) => ({ name: k.name, size: k.size || 0, note: k.note || '' })), p);
+    for (const q of [0, 1, 3, 5, 6, 7, 29, 30, 31, 100, 101, 250.5, 300, -45]) add('packText', counting.packText, p, q);
+    for (const c of [0, 1, 3, 4, 12, 30, 150]) for (const s of [0, 5, 28, 90, 300, 310, 420, 1000]) add('packSlip', (x, a, b) => { const r = counting.packSlip(x, a, b); return r && { pack: r.pack.name, units: r.units }; }, p, c, s);
+  }
+  times(40, () => {
+    const moves = times(int(0, 12), (i) => ({ id: 'm' + i, productId: pick(['p1', 'p1', 'p2']), branchId: pick(['main', 'kla', undefined]), qty: pick([5, -2, -1.5, 0.1, 0.2, 30]), date: `2026-12-${int(10, 28)}T08:00:00.000Z`, type: 'Sale' }));
+    const db = { movements: moves, ...pick([{}, { _window: { W: '2026-12-15', stock: [{ product: 'p1', branch: 'main', qty: 12.5 }, { product: 'p1', branch: 'kla', qty: '4' }, { product: 'p1', qty: 0.1 }, { product: 'p2', qty: 9 }] } }]) };
+    add('stockLedger', ledger.stockLedger, db, { productId: 'p1', branchId: pick(['main', 'kla']), whole: chance(0.2) });
+  });
+  for (const [code] of control.STOCK_REASONS) for (const n of ['', '  fell ', null]) { add('reasonNote', control.reasonNote, code, n); add('reasonReady', control.reasonReady, code, n); }
+  times(30, () => add('lossOf', control.lossOf, times(int(0, 5), () => ({ qty: int(-20, 10), cost: pick([0, 50, 120.5, 900]) }))));
+  times(20, () => add('adjustmentBurst', control.adjustmentBurst, times(int(0, 15), () => ({ type: pick(['Adjustment', 'Adjustment', 'Sale']), user: pick(['Amina', 'Joel']), date: `2026-12-30T0${int(7, 8)}:${int(10, 59)}:00.000Z` })), 'Amina', '2026-12-30T09:00:00.000Z'));
 });
 
 fs.mkdirSync(out, { recursive: true });

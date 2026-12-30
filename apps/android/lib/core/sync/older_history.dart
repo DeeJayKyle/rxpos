@@ -12,16 +12,17 @@ typedef Rec = Map<String, Object?>;
 /// local: nothing older is needed. The others say what became of the older part.
 enum OlderState { local, loading, cloud, offline }
 
-typedef OlderAsk = ({String from, String tables});
+/// [has]: only records that mention this id (a medicine), '' for all of them
+typedef OlderAsk = ({String from, String tables, String has});
 const _keep = Duration(minutes: 10), _most = 4;
 final _keptProvider = Provider((_) => <String, ({DateTime at, Map<String, List<Rec>> recs})>{});
 
 /// Every record of [t] dated in [from, to) from the cloud, page by page.
-Future<List<Rec>> fetchOlder(CloudApi api, String deviceId, String t, String from, String to) async {
+Future<List<Rec>> fetchOlder(CloudApi api, String deviceId, String t, String from, String to, [String has = '']) async {
   final out = <Rec>[];
   Object? after = 0;
   for (var n = 0; n < 200; n++) {
-    final j = await api.post('/api/history', {'t': t, 'from': from, 'to': to, 'after': after, 'deviceId': deviceId});
+    final j = await api.post('/api/history', {'t': t, 'from': from, 'to': to, 'after': after, 'deviceId': deviceId, if (has.isNotEmpty) 'has': has});
     final page = j['records'];
     if (page is! List) throw Exception('${j['error'] ?? 'The cloud did not send the older records'}');
     out.addAll(page.whereType<Map>().map((r) => r.cast<String, Object?>()));
@@ -34,10 +35,10 @@ Future<List<Rec>> fetchOlder(CloudApi api, String deviceId, String t, String fro
 final _olderProvider = FutureProvider.autoDispose.family<Map<String, List<Rec>>, (OlderAsk, String)>((ref, key) async {
   final (ask, window) = key;
   final kept = ref.watch(_keptProvider), cfg = await SyncConfig.load(ref.watch(appDatabaseProvider));
-  final id = '${cfg.deviceId}|${cfg.epoch}|$window|${ask.from}|${ask.tables}', had = kept[id], now = DateTime.now();
+  final id = '${cfg.deviceId}|${cfg.epoch}|$window|${ask.from}|${ask.tables}|${ask.has}', had = kept[id], now = DateTime.now();
   if (had != null && now.difference(had.at) < _keep) return had.recs;
   final api = ref.watch(cloudApiProvider), tables = ask.tables.split(',');
-  final lists = await Future.wait([for (final t in tables) fetchOlder(api, cfg.deviceId, t, ask.from.isEmpty ? '0000-00-00' : ask.from, window)]);
+  final lists = await Future.wait([for (final t in tables) fetchOlder(api, cfg.deviceId, t, ask.from.isEmpty ? '0000-00-00' : ask.from, window, ask.has)]);
   final recs = {for (final (i, t) in tables.indexed) t: lists[i]};
   kept
     ..remove(id)

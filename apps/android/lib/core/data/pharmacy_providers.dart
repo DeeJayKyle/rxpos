@@ -98,7 +98,8 @@ class MedicineList {
 final medicineListProvider = FutureProvider<MedicineList>((ref) async {
   // kits (1.10.0) are recipes sold by the React app, not stock: kept out of this app's medicine lists (rules/kits.dart)
   final rows = await ref.watch(tableProvider('products').future);
-  final own = rows.where((r) => !isKitRecord(r)).map(Product.fromRecord).toList();
+  final branch = await ref.watch(deviceBranchProvider.future);
+  final own = rows.where((r) => !isKitRecord(r)).map((r) => Product.fromRecord(r).atBranch(branch)).toList();
   final kits = rows.where(isKitRecord).toList()..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
   final license = await ref.watch(tableProvider('license').future);
   final features = featureSet((license.firstOrNull?['features'] as Map?)?.cast<String, Object?>());

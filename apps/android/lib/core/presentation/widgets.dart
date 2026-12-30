@@ -9,6 +9,8 @@ import '../../features/sync_status/application/sync_controller.dart';
 import '../entities/settings.dart';
 import '../theme/themes.dart';
 import '../rules/money.dart';
+import '../rules/show_date.dart' show dateOrder, formatDate;
+import '../rules/typed_dates.dart';
 import 'app_dialog.dart';
 import 'form_kit.dart';
 import 'package:flutter/services.dart';
@@ -483,7 +485,7 @@ class EmptyState extends StatelessWidget {
 
 /// One field of a [RecordForm].
 class FormFieldSpec {
-  const FormFieldSpec(this.key, this.label, {this.kind = FieldKind.text, this.required = false, this.options = const [], this.hint, this.help, this.validate});
+  const FormFieldSpec(this.key, this.label, {this.kind = FieldKind.text, this.required = false, this.options = const [], this.hint, this.help, this.validate, this.look, this.monthYear = false});
   final String key, label;
   final FieldKind kind;
   final bool required;
@@ -494,6 +496,10 @@ class FormFieldSpec {
   final String? help;
   /// D1: a check of its own: the message, or null when fine (value as typed, the form's values so far)
   final String? Function(String value, Map<String, Object?> values)? validate;
+  /// What is unusual about the value: a question asked once before saving, the person decides (src/entrychecks.ts)
+  final String? Function(Object? value, Map<String, Object?> values)? look;
+  /// a date for which the month and year are enough (an expiry)
+  final bool monthYear;
 }
 
 /// money (D5): the currency in front and commas while typing, kept as a number; phone (D6): formatted as typed
@@ -505,13 +511,16 @@ const deleteRecord = {'_delete': true};
 /// A dialog that edits a record's fields and returns the edited values (null when cancelled). With [delete] (the
 /// record's name, e.g. 'medicine'), a Delete button asks "Delete this medicine?" and then returns [deleteRecord].
 Future<Map<String, Object?>?> editRecord(BuildContext context, {required String title, required List<FormFieldSpec> fields,
-    Map<String, Object?> initial = const {}, String save = 'Save', String? delete, bool side = false, String currency = 'UGX', Future<String?> Function()? pickPhoto, String note = ''}) {
+    Map<String, Object?> initial = const {}, String save = 'Save', String? delete, bool side = false, String currency = 'UGX', Future<String?> Function()? pickPhoto, String note = '',
+    List<String> deleteEffects = const []}) {
   final values = Map<String, Object?>.of(initial);
   final ctl = {
     for (final f in fields)
       if (f.kind != FieldKind.choice && f.kind != FieldKind.flag && f.kind != FieldKind.photo)
-        f.key: TextEditingController(text: f.kind == FieldKind.money ? groupDigits(_show(initial[f.key])) : f.kind == FieldKind.phone ? formatPhone(_show(initial[f.key])) : _show(initial[f.key])),
+        f.key: TextEditingController(text: f.kind == FieldKind.money ? groupDigits(_show(initial[f.key])) : f.kind == FieldKind.phone ? formatPhone(_show(initial[f.key])) : f.kind == FieldKind.date ? formatDate(_show(initial[f.key]), dateOrder) : _show(initial[f.key])),
   };
+  final first = {for (final e in ctl.entries) e.key: e.value.text};
+  String dateOf(FormFieldSpec f, String t) => f.monthYear ? (parseExpiry(t, dateOrder) ?? '') : parseTypedDate(t, dateOrder);
   final formKey = GlobalKey<FormState>();
   final texts = [for (final f in fields) if (ctl.containsKey(f.key)) f.key];
   // the values as typed so far, for the checks that compare fields (a price under the cost)
@@ -521,15 +530,19 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) {
-        void submit() {
+        Future<void> submit() async {
           if (!(formKey.currentState?.validate() ?? false)) return;
           for (final f in fields) {
             final x = ctl[f.key];
             if (x == null) continue;
             final s = x.text.trim();
-            values[f.key] = f.kind == FieldKind.number || f.kind == FieldKind.money ? (s.isEmpty ? 0 : _num(moneyValue(s))) : s;
+            // left as it was: the exact figure stays (a cost of 33.3333 shows as 33.33)
+            if (x.text == first[f.key] && initial[f.key] != null) continue;
+            values[f.key] = f.kind == FieldKind.number || f.kind == FieldKind.money ? (s.isEmpty ? 0 : _num(moneyValue(s))) : f.kind == FieldKind.date ? dateOf(f, s) : s;
           }
-          Navigator.pop(c, values);
+          final odd = [for (final f in fields) if (f.look?.call(values[f.key], values) case final q? when q.isNotEmpty) q];
+          if (odd.isNotEmpty && !await confirmAction(c, 'Is this right?', odd.join('\n'), 'Yes, save it')) return;
+          if (c.mounted) Navigator.pop(c, values);
         }
 
         return CallbackShortcuts(
@@ -576,7 +589,8 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                               // the field's full width; a long choice ends in "…" instead of running off the edge
                               isExpanded: true,
                               items: [for (final o in f.options) DropdownMenuItem(value: o.$1, child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis))],
-                              validator: (v) => f.required && v == null ? 'Choose ${f.label.toLowerCase()}' : null,
+                              validator: (v) => f.required && v == null ? 'Choose ${f.label.toLowerCase()}' : f.validate?.call(v ?? '', now()),
+                              errorBuilder: (_, e) => Text(e, maxLines: 4),
                               onChanged: (v) => values[f.key] = v,
                             ),
                           _ => TextFormField(
@@ -589,7 +603,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                               onFieldSubmitted: f.kind == FieldKind.multiline || texts.last != f.key ? null : (_) => submit(),
                               decoration: InputDecoration(
                                 labelText: f.label,
-                                hintText: f.hint ?? (f.kind == FieldKind.date ? 'YYYY-MM-DD' : f.kind == FieldKind.phone ? '0772 123 456' : null),
+                                hintText: f.hint ?? (f.kind == FieldKind.date ? (f.monthYear ? 'e.g. 06/2028' : dateFormats.firstWhere((x) => x.$1 == dateOrder, orElse: () => dateFormats.first).$2) : f.kind == FieldKind.phone ? '0772 123 456' : null),
                                 prefixText: f.kind == FieldKind.money && currency.isNotEmpty ? '$currency ' : null,
                                 suffixIcon: f.kind == FieldKind.phone && phoneOk(ctl[f.key]!.text)
                                     ? Icon(Icons.check_circle, key: ValueKey('phone-ok-${f.key}'), color: c.tones.ok, semanticLabel: 'Valid for WhatsApp and SMS')
@@ -605,10 +619,10 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                                 final s = (v ?? '').trim();
                                 if (f.required && s.isEmpty) return '${f.label} is needed';
                                 if ((f.kind == FieldKind.number || f.kind == FieldKind.money) && s.isNotEmpty && double.tryParse(s.replaceAll(',', '')) == null) return 'A number';
-                                if (f.kind == FieldKind.date && s.isNotEmpty && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) return 'YYYY-MM-DD';
+                                if (f.kind == FieldKind.date && s.isNotEmpty && dateOf(f, s).isEmpty) return f.monthYear ? 'Try 06/2028 or JUN 2028' : 'Not a date';
                                 if (f.kind == FieldKind.phone && s.isNotEmpty && !phoneOk(s)) return 'Not a full phone number (e.g. 0772 123 456)';
                                 if (s.isNotEmpty && f.key == 'email' && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(s)) return 'Not an email address';
-                                return s.isEmpty ? null : f.validate?.call(s, now());
+                                return s.isEmpty ? null : f.validate?.call(f.kind == FieldKind.date ? dateOf(f, s) : s, now());
                               },
                             ),
                         },
@@ -623,7 +637,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                   key: const Key('record-delete'),
                   style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
                   onPressed: () async {
-                    if (!await confirmAction(c, 'Delete this $delete?', 'This cannot be undone.', 'Delete', danger: true, effects: ['this $delete removed on every device'])) return;
+                    if (!await confirmAction(c, 'Delete this $delete?', 'This cannot be undone.', 'Delete', danger: true, effects: ['this $delete removed on every device', ...deleteEffects])) return;
                     if (c.mounted) Navigator.pop(c, deleteRecord);
                   },
                   child: const Text('Delete'),
@@ -648,7 +662,7 @@ void say(BuildContext context, String message, {bool error = false}) => Scaffold
 
 /// Yes / no question; true when confirmed. danger (D10): what will happen listed ([effects]), Cancel has the focus, the
 /// one real red on the button at the right.
-Future<bool> confirmAction(BuildContext context, String title, String message, String yes, {bool danger = false, List<String> effects = const []}) async =>
+Future<bool> confirmAction(BuildContext context, String title, String message, String yes, {bool danger = false, List<String> effects = const [], String no = 'Cancel'}) async =>
     await showAppDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -672,7 +686,7 @@ Future<bool> confirmAction(BuildContext context, String title, String message, S
           ]),
         ),
         actions: [
-          TextButton(autofocus: danger, onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(autofocus: danger, onPressed: () => Navigator.pop(c, false), child: Text(no)),
           FilledButton(
             key: const Key('confirm-yes'),
             style: danger ? FilledButton.styleFrom(backgroundColor: c.tones.block, foregroundColor: Colors.white) : null,

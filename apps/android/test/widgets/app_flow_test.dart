@@ -71,6 +71,8 @@ import 'package:rxpos/features/auth/data/auth_repository.dart' show AuthReposito
 import '../auth/device_unlock_test.dart' show FakeUnlock;
 import '../sync/fake_cloud.dart';
 import 'package:rxpos/features/shifts/presentation/shift_prompts.dart' show shiftQuestions;
+import 'package:rxpos/core/theme/line_colors.dart' show ColourTableRow;
+import 'package:rxpos/features/inventory/presentation/medicine_views.dart' show StockPill;
 
 void main() {
   setUpAll(() {
@@ -202,6 +204,12 @@ void main() {
     if (set != null && !set.$2.contains(whereNow(tester))) {
       await press(find.byKey(const Key('hub-sets')));
       await press(find.byKey(ValueKey('hub-set-${set.$1}')));
+    }
+    // the views of Medicines are changed on the page itself
+    if (whereNow(tester) != path && viewOf[path] == '/inventory') {
+      final view = {'/medicines': 'Details', '/quick-edit': 'Edit prices'}[path]!;
+      if (find.byKey(const Key('medicine-views')).evaluate().isEmpty) await press(find.byKey(const ValueKey('hub-/inventory')));
+      await press(find.descendant(of: find.byKey(const Key('medicine-views')), matching: find.text(view)));
     }
     if (whereNow(tester) != path && viewOf[path] != null && find.byKey(ValueKey('hub-$path')).evaluate().isEmpty) await press(find.byKey(ValueKey('hub-${viewOf[path]}')));
     if (whereNow(tester) != path) await press(find.byKey(ValueKey('hub-$path')));
@@ -1284,16 +1292,19 @@ void main() {
     await start(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.f7);
     await settle(tester);
-    expect(find.text('100 tablets'), findsOneWidget);
+    Finder inStock(String n) => find.descendant(of: find.ancestor(of: find.text('Calmex 500mg Tabs'), matching: find.byType(ColourTableRow)), matching: find.widgetWithText(StockPill, n));
+    expect(inStock('100'), findsOneWidget);
     await tester.tap(find.text('Calmex 500mg Tabs'));
     await settle(tester);
     await tester.tap(find.text('Count / adjust'));
     await settle(tester);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Quantity (counted, added or removed)'), '97');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Reason'), 'stock take');
+    await tester.enterText(find.byKey(const Key('adjust-qty')), '97');
+    await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await settle(tester);
-    expect(find.text('97 tablets'), findsOneWidget);
+    final counted = (await tester.runAsync(() => RecordStore(db).rows('movements')))!.where((m) => m['type'] == 'Stock count').single;
+    expect((counted['qty'], counted['reason']), (-3, 'count'), reason: 'a count starts with its own reason, as today');
+    expect(inStock('97'), findsOneWidget);
     await navTo(tester, 'Customers');
     await tester.tap(find.text('Add client'));
     await settle(tester);
@@ -1305,7 +1316,7 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('inventory: hundreds of matches are counted and exported in full, drawn 100 at a time as the list scrolls; per-batch expiry filters', (tester) async {
+  testWidgets('inventory: hundreds of matches are counted and exported in full, drawn 100 at a time as the list scrolls; an expired batch is marked and never sells next', (tester) async {
     await tester.runAsync(signedIn);
     String day(int n) => DateTime.now().add(Duration(days: n)).toIso8601String().substring(0, 10);
     await tester.runAsync(() => RecordStore(db).update((d) {
@@ -1327,27 +1338,23 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Bulkmed');
     await settle(tester);
     // UI batch 3, C7: 100 drawn, more as the list scrolls; the count covers all 320
-    expect(find.textContaining('Showing 100 of 320 items'), findsOneWidget);
-    for (var k = 0; k < 6; k++) {
+    expect(find.textContaining('320 items'), findsWidgets);
+    expect(tester.widgetList<ListView>(find.byType(ListView)).map((l) => l.semanticChildCount), contains(101), reason: '100 medicines and the line under them');
+    for (var k = 0; k < 12; k++) {
       await tester.drag(find.byType(ListView).last, const Offset(0, -6000));
       await settle(tester, 4);
     }
+    expect(find.text('Bulkmed 319 Tabs'), findsOneWidget, reason: 'the last one is reached');
     expect(find.textContaining('Showing'), findsNothing);
-    expect(find.textContaining('320 items'), findsWidgets);
-    await tester.enterText(find.byType(TextField).first, '');
+    await tester.enterText(find.byType(TextField).first, 'Mixdate');
     await settle(tester);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Expired'));
-    await settle(tester);
-    expect(find.text('Mixdate Syrup'), findsOneWidget, reason: 'it has an expired batch');
-    expect(find.textContaining('has an EXPIRED batch · next sells, expires in'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Expiring'));
-    await settle(tester);
-    expect(find.text('Mixdate Syrup'), findsOneWidget, reason: 'it also has a batch expiring soon');
+    expect(find.text('Has an expired batch'), findsOneWidget);
+    expect(find.text('Expiring soon'), findsOneWidget, reason: 'the batch that sells next expires soon');
     await tester.tap(find.text('Mixdate Syrup'));
     await settle(tester);
-    expect(find.textContaining('(EXPIRED, not sold)'), findsOneWidget);
-    final next = find.ancestor(of: find.byKey(const Key('sells-next')), matching: find.byType(Row));
-    expect(find.descendant(of: next.first, matching: find.textContaining('Batch NEW')), findsOneWidget, reason: 'the expired batch never sells next');
+    final next = find.ancestor(of: find.text('Sells next'), matching: find.byType(Wrap));
+    expect(find.descendant(of: next.first, matching: find.textContaining('NEW')), findsOneWidget, reason: 'the expired batch never sells next');
+    expect(find.textContaining('OLD'), findsOneWidget);
     await done(tester);
   });
 
@@ -1941,8 +1948,10 @@ void main() {
     // packs
     await tester.tap(find.byKey(Key('packs-${fer['id']}')));
     await settle(tester);
+    await tester.tap(find.byKey(const Key('preset-Strip')));
+    await settle(tester);
     await tester.enterText(find.byKey(const Key('pack-size-0')), '10');
-    await tester.tap(find.text('Save packs'));
+    await tester.tap(find.text('Save selling units'));
     await settle(tester);
     final withPacks = (await tester.runAsync(() => store.rows('products')))!.firstWhere((p) => p['id'] == fer['id']);
     expect(withPacks['packs'], [{'name': 'Strip', 'size': 10, 'price': null}]);
@@ -1963,7 +1972,8 @@ void main() {
 
     // Stock card: the opening stock and its balance
     await navTo(tester, 'Stock Card');
-    expect(find.text('Balance 100'), findsOneWidget, reason: 'Calmex, the first in stock');
+    expect(tester.widget<Text>(find.byKey(const Key('stock-here'))).data, startsWith('100 '), reason: 'Calmex, the first in stock');
+    expect(find.descendant(of: find.byType(ColourTableRow), matching: find.text('100')), findsNWidgets(2), reason: 'its opening stock came in, and the balance after it');
 
     // Expiring / Expired: write off Zinco's expired batch
     await navTo(tester, 'Expiring / Expired');
@@ -1987,7 +1997,12 @@ void main() {
     await tester.tap(find.text('Edit stock'));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('inv-qty-b1')), '90');
-    await tester.enterText(find.byKey(const Key('inv-reason')), 'damaged');
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('stock-reason')));
+    await tester.tap(find.byKey(const Key('stock-reason')));
+    await settle(tester);
+    await tester.tap(find.text('Damaged or broken').last);
+    await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await settle(tester);
     final ie = (await tester.runAsync(() => store.rows('movements')))!.where((m) => m['type'] == 'Inventory edit').single;

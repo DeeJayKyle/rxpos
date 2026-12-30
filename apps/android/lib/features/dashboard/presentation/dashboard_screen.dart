@@ -94,7 +94,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             if (layout.shown.contains('salesexp')) '${lastMonths(yearMonths).first}-01',
             if (layout.shown.contains('chart') && monthly) '${lastMonths(chartMonths).first}-01',
           ]..sort());
-    final older = asked.isEmpty ? null : ref.watch(olderHistoryProvider((from: asked.first, tables: 'sales,expenses,purchases')));
+    final older = asked.isEmpty ? null : ref.watch(olderHistoryProvider((from: asked.first, tables: 'sales,expenses,purchases', has: '')));
     final f = _figuresOf(saleList, expenses, purchases, older?.records ?? const {}, data.branch);
     final pf = periodFigures(f.byDay, period);
     final c = pf.cur, pv = pf.prev, vs = vsWords[period]!.replaceFirst('vs ', '');
@@ -153,8 +153,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           'health' => HealthCard(health: stockHealth(data.products, data.stock.batchesOf, data.stockOf, warn: warn), rows: [
               if (canMoney) ('Stock value', s.money(value.value), 'at cost, expired not included', '/inventory'),
               ('Low stock', '$low', 'at or below the reorder level', '/inventory?filter=low'),
-              ('Soon expiring', '$soonN', 'within $warn days', '/inventory?filter=expiring'),
-              ('Expired', '$expiredN', expiredN == 0 ? 'nothing expired in stock' : 'in stock: return or write off', '/inventory?filter=expired'),
+              ('Soon expiring', '$soonN', 'within $warn days', '/expiry'),
+              ('Expired', '$expiredN', expiredN == 0 ? 'nothing expired in stock' : 'in stock: return or write off', '/expiry?tab=expired'),
               if (drafts.isNotEmpty) ('Open drafts', '${drafts.length}', oldDrafts.isNotEmpty ? '${oldDrafts.length} waiting too long · oldest ${ageText(oldest!.startedAt)}' : 'held sales and deliveries', draftsTo),
             ]),
           'top' => TopMedicinesCard(top: topMedicines(_long, range.from, range.to, branch: data.branch, by: _topBy, limit: 10), words: words, by: _topBy, onBy: (v) => setState(() => _topBy = v), money: s.money, canProfit: reports,

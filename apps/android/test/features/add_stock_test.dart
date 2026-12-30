@@ -1,6 +1,7 @@
 // Add Stock parity: the line rules (the line total typed, the unit cost worked out; the retail price only typed), typed dates,
 // invoice scanning (dates, matching, lines), receiving a purchase order / a draft, and correcting a past delivery.
 import 'package:drift/native.dart';
+import 'package:rxpos/core/rules/typed_dates.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/data/pharmacy_providers.dart';
 import 'package:rxpos/core/data/record_store.dart';

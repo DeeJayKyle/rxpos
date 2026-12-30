@@ -121,21 +121,21 @@ StockHealth stockHealth(Iterable<Product> products, List<BatchStock> Function(St
   final score = (valueShare * (1 - 0.5 * shortShare) * 100).round().clamp(0, 100);
   int pct(double v) => all > 0 ? (v / all * 100).round() : 0;
   final drivers = [
-    if (expired > 0) HealthDriver('expired', 'Expired ${pct(expired)}%', true, '/inventory?filter=expired'),
-    if (soon > 0) HealthDriver('expiring', 'Expiring ${pct(soon)}%', false, '/inventory?filter=expiring'),
+    if (expired > 0) HealthDriver('expired', 'Expired ${pct(expired)}%', true, '/expiry?tab=expired'),
+    if (soon > 0) HealthDriver('expiring', 'Expiring ${pct(soon)}%', false, '/expiry'),
     if (out > 0) HealthDriver('out', '$out out of stock', false, '/inventory?filter=out'),
     if (low > 0) HealthDriver('low', '$low low', false, '/inventory?filter=low'),
   ];
   String title, text, to;
   final topSoon = soonBy.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   if (expired > 0 && expired >= soon) {
-    (title, text, to) = ('Expired stock is the biggest loss', '${pct(expired)}% of the stock\'s value has expired. Return it to the supplier or write it off.', '/inventory?filter=expired');
+    (title, text, to) = ('Expired stock is the biggest loss', '${pct(expired)}% of the stock\'s value has expired. Return it to the supplier or write it off.', '/expiry?tab=expired');
   } else if (soon > 0 && pct(soon) >= 5) {
     final three = topSoon.take(3).toList();
     final share = (three.fold<double>(0, (a, e) => a + e.value) / soon * 100).round();
     final who = three.length == 1 ? '${three.first.key} holds' : '${three.length} medicines hold';
     text = '${pct(soon)}% of the stock\'s value expires within $warn days; $who $share% of it${three.length > 1 ? ' (${three.map((e) => e.key).join(', ')})' : ''}. Sell them first or return them.';
-    (title, to) = ('Expiring stock is the biggest risk', '/inventory?filter=expiring');
+    (title, to) = ('Expiring stock is the biggest risk', '/expiry');
   } else if (low + out > 0) {
     (title, text, to) = ('Running short', '${low + out} of the $tracked medicines with a reorder level are low or out of stock. Order them before customers are turned away.', '/reorder');
   } else {

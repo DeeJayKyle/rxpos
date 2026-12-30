@@ -5,10 +5,11 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/data/record_store.dart';
 import 'package:rxpos/core/database/app_database.dart';
-import 'package:rxpos/core/entities/movement.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
+import 'package:rxpos/core/rules/entry_checks.dart';
 import 'package:rxpos/core/rules/fefo.dart';
+import 'package:rxpos/core/rules/stock_ledger.dart';
 import 'package:rxpos/features/inventory/domain/medicines.dart';
 
 void main() {
@@ -35,7 +36,7 @@ void main() {
     expect(recordIssues(b, dup), ['Barcode used twice']);
   });
 
-  test('saving: markup prices rounded up to the step, generated barcode, opening stock batch; duplicates refused; price change audited', () async {
+  test('saving: markup prices rounded up to the step, generated barcode, opening stock batch; a barcode used twice refused; price change audited', () async {
     final rec = await saveMedicine(store, {'name': 'Ferrozin', 'cost': 130, 'openingStock': 20, 'openingBatch': 'F1', 'openingExpiry': '2030-01-31'},
         all: const [], settings: st, user: 'Tia');
     expect((rec['price'], rec['wholesale']), (200, 200));
@@ -43,17 +44,36 @@ void main() {
     expect((batch['batch'], batch['expiry']), ('F1', '2030-01-31'));
     expect((await store.rows('movements')).single['qty'], 20);
     final p = Product.fromRecord(rec);
-    await expectLater(saveMedicine(store, {'name': 'ferrozin', 'cost': 1}, all: [p], settings: st, user: 'Tia'), throwsA(isA<MedicineProblem>()));
+    await expectLater(saveMedicine(store, {'name': 'Zinco', 'barcode': p.barcode, 'cost': 1}, all: [p], settings: st, user: 'Tia'), throwsA(isA<MedicineProblem>()));
+    // the same name is asked about by the form (entry_checks.dart sameName), as in today's app; a name is still needed
+    expect(sameName('ferrozin', null, [rec], 'A medicine called'), 'A medicine called “Ferrozin” is already in the list.');
+    await expectLater(saveMedicine(store, {'name': ' ', 'cost': 1}, all: [p], settings: st, user: 'Tia'), throwsA(isA<MedicineProblem>()));
     await saveMedicine(store, {...rec, 'price': 250}, before: p, all: [p], settings: st, user: 'Tia');
     expect((await store.rows('audit')).map((a) => a['action']), ['Medicine added', 'Price changed']);
   });
 
-  test('packs: named and more than one unit; names must differ', () async {
-    final p = Product.fromRecord({'id': 'a', 'name': 'Calmex', 'unit': 'Tablet'});
-    await expectLater(savePacks(store, p, const [(name: 'Strip', size: '10', price: ''), (name: 'strip', size: '20', price: '')], user: 'T'), throwsA(isA<MedicineProblem>()));
-    final packs = await savePacks(store, p, const [(name: 'Strip', size: '10', price: '550'), (name: 'Box', size: '1', price: ''), (name: '', size: '5', price: '')], user: 'T');
-    expect(packs, [{'name': 'Strip', 'size': 10, 'price': 550.0}]);
-    expect((await store.rows('audit')).single['details'], 'Calmex: Strip = 10 Tablet');
+  test('selling units: named, a whole number of 2 or more; names must differ; what the till starts on', () async {
+    final p = Product.fromRecord({'id': 'a', 'name': 'Calmex', 'unit': 'Tablet', 'price': 60});
+    UnitRow row(String name, String size, [String price = '', String wholesale = '']) => (name: name, size: size, price: price, wholesale: wholesale);
+    Future<String> refused(List<UnitRow> rows, {String? sellAs, bool loose = true}) async {
+      try {
+        await saveSellingUnits(store, p, rows, sellAs: sellAs, loose: loose, user: 'T');
+      } on MedicineProblem catch (e) {
+        return e.message;
+      }
+      return '';
+    }
+
+    expect(await refused([row('Strip', '10'), row('strip', '20')]), 'Each selling unit needs its own name');
+    expect(await refused([row('Box', '1')]), 'Box: how many tablets are in it? A whole number, 2 or more');
+    expect(await refused([row('tablet', '10')]), contains('is the stock unit itself'));
+    expect(await refused([], loose: false), contains('Sold loose'));
+    expect(await refused([row('Strip', '10')], loose: false, sellAs: ''), contains("can't start on one"));
+    final packs = await saveSellingUnits(store, p, [row('Box', '100', '', '4,500'), row('Strip', '10', '550'), row('', '5')], sellAs: 'Strip', loose: false, user: 'T');
+    expect(packs, [{'name': 'Strip', 'size': 10, 'price': 550}, {'name': 'Box', 'size': 100, 'price': null, 'wholesale': 4500}]);
+    final saved = (await store.get('products', 'a'))!;
+    expect((saved['sellAs'], saved['loose']), ('Strip', false));
+    expect((await store.rows('audit')).single['details'], 'Calmex: Strip = 10 Tablet, Box = 100 Tablet; the till starts on Strip; not sold loose');
   });
 
   test('quick edit and missing barcodes', () async {
@@ -77,8 +97,8 @@ void main() {
     await inventoryEdit(store, p, const {'price': '120'}, [const BatchEdit(b, batch: 'C1X', expiry: '2029-02-28', qty: 8)], reason: 'damaged', settings: st, user: 'T');
     expect((await store.rows('batches')).single['batch'], 'C1X');
     await writeOffBatch(store, p, const BatchStock(id: 'b1', productId: 'a', batch: 'C1X', qty: 8), settings: st, user: 'T');
-    final moves = (await store.rows('movements')).map(Movement.fromRecord);
-    expect(stockCard(moves, 'a', 'main').map((x) => (x.$1.type, x.$2)), [('Opening stock', 10.0), ('Inventory edit', 8.0), ('Expired write-off', 0.0)]);
+    final moves = await store.rows('movements');
+    expect(stockLedger(moves, productId: 'a', branchId: 'main').map((x) => (x['type'], x['bal'])), [('Opening stock', 10), ('Inventory edit', 8), ('Expired write-off', 0)]);
     expect((await store.rows('audit')).map((a) => a['action']), ['Price changed', 'Inventory edited', 'Expired write-off']);
   });
 

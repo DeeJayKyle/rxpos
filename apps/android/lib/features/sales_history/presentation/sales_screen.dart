@@ -76,7 +76,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final data = ref.watch(pharmacyProvider).value;
     // a "From" day before what this device keeps brings those sales from the cloud; without one the list is what is here
     final window = ref.watch(balanceWindowProvider).value?.w ?? '';
-    final older = ref.watch(olderHistoryProvider((from: _from.isEmpty ? window : _from, tables: 'sales')));
+    final older = ref.watch(olderHistoryProvider((from: _from.isEmpty ? window : _from, tables: 'sales', has: '')));
     if (here == null) return const PageSkeleton();
     final rows = [...here, ...?older.records['sales']];
     _returns = {};

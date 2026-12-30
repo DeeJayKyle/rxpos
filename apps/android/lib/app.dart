@@ -1,4 +1,7 @@
 import 'core/rules/show_date.dart';
+import 'core/rules/price_log.dart' show howOf;
+import 'core/rules/stock.dart' show mainBranch;
+import 'core/data/record_store.dart' show recordStoreProvider;
 import 'core/presentation/pharmacy_logo.dart' show PharmacyLogo;
 import 'dart:io';
 
@@ -31,6 +34,12 @@ class RxposApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(syncControllerProvider); // sync runs while the app is open
     ref.watch(liveProvider); // and the live line brings other devices' changes at once
+    // who changes a price, where and from which page: noted with every change (price_log.dart)
+    ref.watch(recordStoreProvider).who = () => (
+          by: ref.read(sessionControllerProvider).value?.userName ?? '',
+          how: howOf(ref.read(appRouterProvider).state.uri.path),
+          branch: ref.read(deviceBranchProvider).value ?? mainBranch,
+        );
     dateOrder = ref.watch(deviceValueProvider('dateFormat')).value ?? 'dmy';
     final look = ref.watch(lookProvider).value ?? const Look();
     final allowed = allowedPalettes(ref.watch(brandingProvider));

@@ -21,6 +21,8 @@ import '../../../core/rules/gs1.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/search.dart';
+import '../../../core/rules/typed_dates.dart';
+import '../../../core/presentation/date_cell.dart';
 import '../../auth/application/session_controller.dart';
 import '../../purchases/domain/reorder.dart' show supplierPrices, SupplierPrice;
 import '../../sales_pos/presentation/camera_scan.dart';
@@ -457,7 +459,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
             ]),
           ]),
         'batch' => box('batch-$key', 'Batch', l['batch'], (v) => _replaceLine(key, {...l, 'batch': v}), w: 110, number: false),
-        'expiry' => _DateCell(
+        'expiry' => DateCell(
             key: Key('expiry-$key-$_round'),
             label: 'Expiry',
             value: '${l['expiry'] ?? ''}',
@@ -642,7 +644,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                       style: TextStyle(color: context.tones.warn, fontSize: 12),
                     ),
                   Row(children: [
-                    Expanded(child: _DateCell(key: Key('date-$_round-$dateFmt'), label: 'Date', value: '${f['date'] ?? ''}', format: dateFmt, onChanged: (v) => _set({...f, 'date': v.isEmpty ? today() : v, 'dateRead': false}))),
+                    Expanded(child: DateCell(key: Key('date-$_round-$dateFmt'), label: 'Date', value: '${f['date'] ?? ''}', format: dateFmt, onChanged: (v) => _set({...f, 'date': v.isEmpty ? today() : v, 'dateRead': false}))),
                     DropdownButton<String>(
                       value: dateFmt,
                       items: [for (final (k, l) in dateFormats) DropdownMenuItem(value: k, child: Text(l))],
@@ -925,69 +927,6 @@ class _Notice extends StatelessWidget {
           ]),
         ),
       );
-}
-
-/// A date typed in this device's format (dd/mm/yyyy …), or picked; month/year is enough for an expiry.
-class _DateCell extends StatefulWidget {
-  const _DateCell({super.key, required this.label, required this.value, required this.format, required this.onChanged, this.monthYear = false});
-  final String label, value, format;
-  final bool monthYear;
-  final ValueChanged<String> onChanged;
-  @override
-  State<_DateCell> createState() => _DateCellState();
-}
-
-class _DateCellState extends State<_DateCell> {
-  late final _c = TextEditingController(text: widget.value.isEmpty ? '' : showDate(widget.value, widget.format));
-  bool _bad = false;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  /// An expiry (monthYear) is read whatever its format: 06/2028, JUN 2028, 30/06/2028, 062028… (parseExpiry)
-  String _read(String t) => widget.monthYear ? (parseExpiry(t, widget.format) ?? '') : parseTypedDate(t, widget.format);
-
-  @override
-  Widget build(BuildContext context) {
-    final iso = _read(_c.text);
-    final past = widget.monthYear && iso.isNotEmpty && daysUntil(iso) < 0;
-    // how a typed expiry was read, when it was typed another way (JUN 2028 → 30/06/2028)
-    final readAs = widget.monthYear && iso.isNotEmpty && _c.text.trim() != showDate(iso, widget.format) ? 'Read as ${showDate(iso, widget.format)}' : null;
-    return SizedBox(
-      width: 170,
-      child: TextField(
-        controller: _c,
-        decoration: InputDecoration(
-          labelText: widget.label,
-          isDense: true,
-          hintText: dateFormats.firstWhere((x) => x.$1 == widget.format).$2,
-          errorText: _bad ? (widget.monthYear ? 'Try 06/2028 or JUN 2028' : 'Not a date') : past ? 'Already passed' : null,
-          helperText: readAs,
-          suffixIcon: IconButton(
-            tooltip: 'Pick a date',
-            icon: const Icon(Icons.calendar_today, size: 16),
-            onPressed: () async {
-              final now = DateTime.now();
-              final dd = await showDatePicker(context: context, firstDate: DateTime(2015), lastDate: DateTime(now.year + 15), initialDate: DateTime.tryParse(iso) ?? now);
-              if (dd == null) return;
-              final v = localDate(dd);
-              _c.text = showDate(v, widget.format);
-              setState(() => _bad = false);
-              widget.onChanged(v);
-            },
-          ),
-        ),
-        onChanged: (v) {
-          final p = _read(v);
-          setState(() => _bad = v.trim().isNotEmpty && p.isEmpty);
-          if (p.isNotEmpty || v.trim().isEmpty) widget.onChanged(p);
-        },
-      ),
-    );
-  }
 }
 
 /// Choose a medicine by typing (in-stock first), or add a new one by name.

@@ -3,8 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:rxpos/core/rules/typed_dates.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rxpos/features/stock/domain/stock_form.dart';
 
 void main() {
   final cases = (jsonDecode(File('../../tests/expiry-cases.json').readAsStringSync()) as Map)['cases'] as List;

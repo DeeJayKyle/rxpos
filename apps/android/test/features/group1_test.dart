@@ -90,20 +90,21 @@ void main() {
     Future<double> stock() async => StockIndex.of((await store.rows('movements')).map(Movement.fromRecord)).ofProduct(mainBranch, 'p1');
 
     test('a count sets the batch to what was counted', () async {
-      expect(await adjustStock(store, product: p, batches: batches, mode: AdjustMode.count, batchId: 'a', counted: 3, reason: 'stock take', user: 'T'), -2);
+      expect(await adjustStock(store, product: p, batches: batches, mode: AdjustMode.count, batchId: 'a', counted: 3, reason: 'count', user: 'T'), -2);
       final m = (await store.rows('movements')).single;
-      expect((m['type'], m['batchId'], m['note']), ('Stock count', 'a', 'stock take'));
+      expect((m['type'], m['batchId'], m['note']), ('Stock count', 'a', 'Count correction'));
     });
     test('a removal larger than the batch takes the rest from the next one', () async {
       await adjustStock(store, product: p, batches: batches, mode: AdjustMode.remove, batchId: 'a', qty: 8, reason: 'damaged', user: 'T');
       expect((await store.rows('movements')).map((m) => (m['batchId'], m['qty'])).toSet(), {('a', -5), ('b', -3)});
       expect(await stock(), -8);
-      expect(() => adjustStock(store, product: p, batches: batches, mode: AdjustMode.remove, batchId: 'a', qty: 99, reason: 'x', user: 'T'), throwsA(isA<AdjustProblem>()));
+      expect(() => adjustStock(store, product: p, batches: batches, mode: AdjustMode.remove, batchId: 'a', qty: 99, reason: 'damaged', user: 'T'), throwsA(isA<AdjustProblem>()));
     });
     test('adding into a new batch creates it; a reason is required', () async {
       await adjustStock(store, product: p, batches: batches, mode: AdjustMode.add, batchId: 'new', qty: 4, newBatch: 'N1', newExpiry: '2030-01-01', reason: 'found', user: 'T');
       expect((await store.rows('batches')).single['batch'], 'N1');
-      expect(() => adjustStock(store, product: p, batches: batches, mode: AdjustMode.add, batchId: 'a', qty: 1, reason: ' ', user: 'T'), throwsA(isA<AdjustProblem>()));
+      expect(() => adjustStock(store, product: p, batches: batches, mode: AdjustMode.add, batchId: 'a', qty: 1, reason: '', user: 'T'), throwsA(isA<AdjustProblem>()));
+      expect(() => adjustStock(store, product: p, batches: batches, mode: AdjustMode.add, batchId: 'a', qty: 1, reason: 'other', user: 'T'), throwsA(isA<AdjustProblem>()), reason: 'Other needs a note');
     });
   });
 

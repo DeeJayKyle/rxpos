@@ -1,6 +1,7 @@
 // The refund sheet (src/components/RefundSheet.tsx): before a refund, one sheet shows each line, how much of it comes
 // back (whole packs and kits; all of it at first) and the batch its stock goes back to, the money going back and how,
 // whether the sale is in a closed day, and asks why. Null when the sale is kept.
+import '../../auth/presentation/approval_fields.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,16 +40,18 @@ class RefundSheet extends StatefulWidget {
 }
 
 class _RefundSheetState extends State<RefundSheet> {
-  String? _reason, _approver, _approveErr;
+  String? _reason;
+  late final _approval = widget.approval == null ? null : ApprovalBox(widget.approval!);
   bool _busy = false;
-  final _note = TextEditingController(), _secret = TextEditingController();
+  final _note = TextEditingController();
   late final _open = returnable(widget.sale.raw, widget.returns);
   /// how many of each line come back, in the line's own step (packs, kits or units)
   late final _take = {for (final x in _open) x.line: TextEditingController(text: jsText(x.left / x.step))};
 
   @override
   void dispose() {
-    for (final c in [_note, _secret, ..._take.values]) {
+    _approval?.dispose();
+    for (final c in [_note, ..._take.values]) {
       c.dispose();
     }
     super.dispose();
@@ -67,19 +70,12 @@ class _RefundSheetState extends State<RefundSheet> {
   Future<void> _go(Picks? picks, bool ask) async {
     var by = '';
     if (ask) {
-      final a = widget.approval!, who = a.approvers.where((x) => x.$1 == _approver).firstOrNull;
-      if (who == null || _secret.text.isEmpty) return setState(() => _approveErr = 'Choose the manager and enter their PIN or password.');
       setState(() => _busy = true);
-      final ok = await a.verify(who.$1, _secret.text).catchError((_) => false);
+      final who = await _approval!.check();
       if (!mounted) return;
-      if (!ok) {
-        _secret.clear();
-        return setState(() {
-          _busy = false;
-          _approveErr = 'That PIN or password is not right for ${who.$2}.';
-        });
-      }
-      by = who.$2;
+      setState(() => _busy = false);
+      if (who == null) return;
+      by = who;
     }
     Navigator.pop(context, (why: _why, approvedBy: by, picks: picks));
   }
@@ -192,32 +188,7 @@ class _RefundSheetState extends State<RefundSheet> {
           ),
           if (ask) ...[
             const SizedBox(height: 8),
-            Text('A manager must approve a refund over ${money(widget.approval!.limit)}', key: const Key('refund-approve'), style: const TextStyle(fontWeight: FontWeight.w700)),
-            if (widget.approval!.approvers.isEmpty)
-              Text('This pharmacy has no other manager to approve it. Ask a manager to do the refund.', style: quiet)
-            else ...[
-              DropdownButtonFormField<String>(
-                key: const Key('refund-approver'),
-                initialValue: _approver,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Manager'),
-                items: [for (final (id, name) in widget.approval!.approvers) DropdownMenuItem(value: id, child: Text(name))],
-                onChanged: (v) => setState(() {
-                  _approver = v;
-                  _approveErr = null;
-                }),
-              ),
-              TextField(
-                key: const Key('refund-secret'),
-                controller: _secret,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                onChanged: (_) => setState(() => _approveErr = null),
-                decoration: const InputDecoration(labelText: 'Their PIN or password'),
-              ),
-            ],
-            if (_approveErr != null) Text(_approveErr!, style: TextStyle(color: t.colorScheme.error)),
+            ApprovalFields(box: _approval!, name: 'refund', toDo: 'do the refund', onChanged: () => setState(() {}), legend: 'A manager must approve a refund over ${money(widget.approval!.limit)}'),
           ],
         ])),
       ),

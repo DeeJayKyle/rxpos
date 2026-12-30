@@ -2,6 +2,7 @@
 // safety days). Only medicines that sold in the period change.
 import 'dart:math';
 
+import '../../../core/rules/branch_rules.dart' show setReorderHere;
 import '../../../core/rules/kits.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/rules/money.dart';
@@ -57,7 +58,7 @@ Future<void> applyReorderLevels(RecordStore store, List<ReorderChange> changes, 
   final settings = await store.settingsRecord();
   await store.update((d) {
     for (final c in changes) {
-      d.put('products', c.product.copyWith(reorder: c.level.toDouble()).toRecord());
+      d.put('products', setReorderHere(c.product.toRecord(), branchId, c.level));
     }
     d.saveSettings({...settings, 'autoReorderAt': d.now});
     d.audit(user, 'Reorder levels updated from sales', '${changes.length} medicines', branchId);

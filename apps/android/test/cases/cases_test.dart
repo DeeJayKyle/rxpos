@@ -38,6 +38,8 @@ import 'package:rxpos/core/rules/branch_rules.dart' as branches;
 import 'package:rxpos/core/rules/entry_checks.dart' as entry;
 import 'package:rxpos/core/rules/missed.dart' as missed;
 import 'package:rxpos/core/rules/stock_control.dart' as control;
+import 'package:rxpos/core/rules/price_log.dart' as prices;
+import 'package:rxpos/core/rules/stock_ledger.dart' as ledger;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
 
@@ -209,6 +211,28 @@ final Map<String, Map<String, Rule>> rules = {
       return base64Encode(escpos.receiptBytes(rec(a[0]), settings: rec(o['settings']), branchName: '${o['branchName']}', address: '${o['address']}', when: '${o['when']}', paper: _i(o['paper']),
           kick: _i(o['kick']), cut: o['cut'] == true, fiscal: _r(o['fiscal']), fmt: _fmt, date: _dmy));
     },
+  },
+  'medicines': {
+    'stockLedger': (a) {
+      final db = rec(a[0]), o = rec(a[1]), w = rec(db['_window']);
+      return ledger.stockLedger(recs(db['movements']), productId: '${o['productId']}', branchId: '${o['branchId']}', window: o['whole'] == true ? '' : '${w['W'] ?? ''}', stock: recs(w['stock']));
+    },
+    'typedPrice': (a) => prices.typedPrice(a[0], rec(a[1]), a[2]),
+    'priceDiff': (a) => prices.priceDiff(_r(a[0]), _r(a[1])),
+    'howOf': (a) => prices.howOf('${a[0]}'),
+    'withBranchReorder': (a) => branches.withBranchReorder(rec(a[0]), '${a[1]}', a[2]),
+    'withBranchPrice': (a) => branches.withBranchPrice(rec(a[0]), '${a[1]}', a[2]),
+    'setReorderHere': (a) => branches.setReorderHere(rec(a[0]), '${a[1]}', num0(a[2])),
+    'unitPresets': (a) => [for (final k in packs.unitPresets(Product.fromRecord({'id': 'p', ...rec(a[0])}).packs)) {'name': k.name, 'size': k.size, 'note': k.note}],
+    'packText': (a) => packs.packText(Product.fromRecord({'id': 'p', ...rec(a[0])}), num0(a[1])),
+    'packSlip': (a) {
+      final x = packs.packSlip(Product.fromRecord({'id': 'p', ...rec(a[0])}), num0(a[1]), num0(a[2]));
+      return x == null ? null : {'pack': x.pack.name, 'units': x.units};
+    },
+    'reasonNote': (a) => control.reasonNote('${a[0]}', a[1] as String?),
+    'reasonReady': (a) => control.reasonReady('${a[0]}', a[1] as String?),
+    'lossOf': (a) => control.lossOf([for (final x in recs(a[0])) (qty: num0(x['qty']), cost: num0(x['cost']))]),
+    'adjustmentBurst': (a) => control.adjustmentBurst(recs(a[0]), '${a[1]}', '${a[2]}'),
   },
   'till': {
     'retailAt': (a) => branches.retailAt(rec(a[0]), '${a[1]}', rec(a[2])),

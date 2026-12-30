@@ -9,3 +9,11 @@ bool largeCash(num total, Rec settings) {
   final set = settings['cashConfirmAbove'], line = num0(set ?? largeCashFrom);
   return line > 0 && total >= line;
 }
+
+String _plain(Object? v) => '${v ?? ''}'.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), ' ').trim();
+
+/// The record this one repeats: the same name whatever its capitals, spaces and dots; null when none
+String? sameName(Object? name, Object? id, Iterable<Rec> list, String what) {
+  final n = _plain(name), hit = n.isEmpty ? null : list.where((x) => x['id'] != id && _plain(x['name']) == n).firstOrNull;
+  return hit == null ? null : '$what “${hit['name']}” is already in the list.';
+}

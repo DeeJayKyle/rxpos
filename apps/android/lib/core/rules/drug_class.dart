@@ -191,7 +191,8 @@ int _groupRank(String g, MedicineOrder order) => switch (order) {
     };
 
 /// Medicines in groups for [order] (group name → medicines by name); one unnamed group for [MedicineOrder.name].
-List<(String, List<Product>)> groupMedicines(Iterable<Product> list, MedicineOrder order) {
+/// [keep]: the medicines stay in the order given inside each group (a heading was tapped), not by name.
+List<(String, List<Product>)> groupMedicines(Iterable<Product> list, MedicineOrder order, {bool keep = false}) {
   final groups = <String, List<Product>>{};
   for (final p in list) {
     (groups[groupOf(p, order)] ??= []).add(p);
@@ -201,5 +202,5 @@ List<(String, List<Product>)> groupMedicines(Iterable<Product> list, MedicineOrd
       final r = _groupRank(a, order).compareTo(_groupRank(b, order));
       return r != 0 ? r : a.toLowerCase().compareTo(b.toLowerCase());
     });
-  return [for (final k in keys) (k, groups[k]!..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())))];
+  return [for (final k in keys) (k, keep ? groups[k]! : (groups[k]!..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))))];
 }

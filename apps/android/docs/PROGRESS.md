@@ -14,10 +14,10 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `test/widgets`, in 3 parts | 42 + 43 + 35 passed, 2 failed on renamed buttons (Refund or return, Discard, Filters), put right and passed when run again; 9 skipped by the archived app itself |
-| all other tests | 771 passed, 1 skipped |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 10,264 cases match |
-| `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
+| `test/widgets`, in 3 parts | 44 + 43 + 35 passed after three tests were put right for the new Medicines pages; 9 skipped by the archived app itself |
+| all other tests | 797 passed, 1 skipped |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 11,356 cases match |
+| `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine (slice 2.4; run again at the Stage 2 gate) |
 
 ## Slices
 - [x] Stage 0: tools, copy, rename, guard (live cloud refused), TEST marks, made-up pharmacy, feature list, workflow
@@ -44,7 +44,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - Stage 3: split payments, loyalty and vouchers, clearance, cashier desk, Mobile Money recovery, EFRIS, home deliveries, printed slips, printing by itself. Stage 7: settings fields for cash required, large cash, branch prices and hours
 - [x] Stage 2.6: Sales History as today: refund a whole sale once, return part of it with a credit note, a manager's PIN over the limit, corrections refused when the sale changed meanwhile, own receipts from today without "See all sales", older sales from the cloud, filters behind one button, held sales of this branch. One description of the receipt (`receipt_lines.dart`) for the screen and the PDF: `flutter test test/features/returns_flow_test.dart test/sales_history` 14 passed
   - Stage 3: Mobile Money payments waiting for an answer, direct printing. Stage 7: board and gallery views
-- [ ] Stage 2.7: Medicines and Add Stock
+- [x] Stage 2.7a: Medicines as today: Stock, Details and Edit prices as three views of one page, each showing only what the person may see or change; batches, count and adjust with a reason and a manager's PIN, selling units, change of unit, the stock card with its running balance and older history from the cloud, one price-change record for each price changed: `flutter test test/inventory` 12 passed, `flutter test test/cases` (11,356 cases, 1,092 new)
+  - Later: the medicine's insight panel (expiry timeline, margin, supplier prices: Stage 5; clearance offer: Stage 3), the Price changes report (Stage 6), a branch's own alert levels page (Stage 5)
+- [ ] Stage 2.7b: Add Stock
 - [ ] Stage 2.8: camera and external scanners
 - [ ] Stage 2 gate: offline sale, refund and delivery, compared with today's React app in headless Chrome; Build 6
 

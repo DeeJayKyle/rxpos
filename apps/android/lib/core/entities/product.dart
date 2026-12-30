@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../data/json_fields.dart';
 import '../data/record_merge.dart';
+import '../rules/branch_rules.dart';
 
 part 'product.freezed.dart';
 part 'product.g.dart';
@@ -52,7 +53,11 @@ abstract class Product with _$Product {
 
   factory Product.fromRecord(Map<String, Object?> rec) => Product.fromJson(rec).copyWith(raw: rec);
 
-  Map<String, Object?> toRecord() => mergeRecord(raw, toJson());
+  /// The medicine as [branchId] sees it: [reorder] is that branch's own alert level when it has one (src/store.tsx products)
+  Product atBranch(String branchId) => branchReorderOf(raw, branchId) == null ? this : copyWith(reorder: reorderAt(raw, branchId));
+
+  /// The usual level is kept when a branch has its own ([atBranch]); change a level with branch_rules.dart setReorderHere.
+  Map<String, Object?> toRecord() => {...mergeRecord(raw, toJson()), if (raw['branchReorder'] is Map && raw.containsKey('reorder')) 'reorder': raw['reorder']};
 
   bool get isCatalog => RegExp(r'^cat-\d+$').hasMatch(id);
 }

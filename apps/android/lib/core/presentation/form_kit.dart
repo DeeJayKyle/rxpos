@@ -81,6 +81,7 @@ const helpTexts = {
   'blind': 'The cashier counts the cash without seeing what the till expects, so the count is honest; the difference shows after.',
   'wholesale': 'The price for wholesale customers (clinics, other pharmacies); the wholesale till uses it instead of the retail price.',
   'tax': 'VAT added to (or included in) sales. Leave 0 if the pharmacy does not charge VAT.',
+  'taxCategory': 'Most medicines are VAT-exempt in Uganda; sundries such as cosmetics, supplements and devices are standard-rated. Check with URA or your accountant when unsure.',
   'credit': 'The most this client may owe. A sale on credit that would go over it needs a manager.',
   'markup': 'Added to the cost to suggest a selling price when stock is received.',
   'expiryWarn': 'How many days before expiry a batch shows as expiring soon.',

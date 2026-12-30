@@ -46,6 +46,48 @@ Pack? startPack(Product p, PharmacySettings s, double stock, {required bool whol
   return k;
 }
 
+/// Ready-made selling units for the editor, sized from the medicine's strip (0: set the strip first)
+List<({String name, double size, String note})> unitPresets(List<Pack> packs) {
+  final s = packs.where((k) => k.name.toLowerCase() == 'strip' && k.size > 1).firstOrNull?.size ?? 0;
+  final even = s > 0 && s % 2 == 0;
+  return [
+    (name: 'Pair', size: 2, note: ''),
+    (name: 'Half strip', size: even ? s / 2 : 0, note: s > 0 && !even ? 'A strip of ${jsText(s)} has no whole half' : ''),
+    (name: 'Strip', size: s > 0 ? s : 10, note: ''),
+    (name: 'Box', size: s > 0 ? s * 10 : 100, note: ''),
+  ];
+}
+
+// ---- figures typed in packs (src/stockcount.ts) ----
+
+String _plural(num n, String w) => n.abs() == 1 ? w : RegExp(r'(x|s|ch|sh)$', caseSensitive: false).hasMatch(w) ? '${w}es' : '${w}s';
+
+/// "3 Boxes + 20 tablets" for a quantity in stock units (the medicine's largest pack), '' when it has no pack or less
+String packText(Product p, double q) {
+  final k = mainPack(p);
+  if (k == null || q.abs() < k.size) return '';
+  final whole = (q / k.size).truncateToDouble(), rest = jsRound((q - whole * k.size) * 100) / 100;
+  return '${jsText(whole)} ${_plural(whole, k.name)}${rest != 0 ? ' + ${jsText(rest)} ${_plural(rest, (p.unit.isEmpty ? 'unit' : p.unit).toLowerCase())}' : ''}';
+}
+
+/// A count that looks typed in packs instead of stock units: the medicine has 300 tablets in boxes of 100 and 3 was typed.
+/// The pack and the figure in units it probably means, or null.
+({Pack pack, double units})? packSlip(Product p, double c, double s) {
+  if (!(c > 0) || !(s > 0)) return null;
+  ({Pack pack, double units})? best;
+  var off = double.infinity;
+  for (final k in packsOf(p)) {
+    final units = c * k.size;
+    if (s < k.size || c * 2 > s) continue; // less than a pack in stock, or the figure is already near the units
+    final by = (units - s).abs();
+    if (by <= (k.size > s * 0.25 ? k.size : s * 0.25) && by < off) {
+      best = (pack: k, units: units);
+      off = by;
+    }
+  }
+  return best;
+}
+
 // ---- changing the unit of issue: 1 old unit = `factor` new ones ----
 
 const unitChangeMove = 'Unit change';

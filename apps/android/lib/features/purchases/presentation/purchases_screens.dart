@@ -952,13 +952,15 @@ extension _Let<T> on T {
 /// Expiring / Expired (src/pages/Inventory.jsx Expiry): batches in stock expiring within the warning days, or expired,
 /// earliest first; return one to the supplier, or write off an expired one; PDF.
 class ExpiryScreen extends ConsumerStatefulWidget {
-  const ExpiryScreen({super.key});
+  const ExpiryScreen({super.key, this.tab = 'soon'});
+  /// 'soon' or 'expired'
+  final String tab;
   @override
   ConsumerState<ExpiryScreen> createState() => _ExpiryScreenState();
 }
 
 class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
-  String _tab = 'soon';
+  late String _tab = widget.tab;
   bool _calendar = false; // F1: List | Calendar
 
   @override

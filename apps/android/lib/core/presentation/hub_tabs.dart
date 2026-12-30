@@ -84,8 +84,9 @@ class _HubTabsState extends ConsumerState<HubTabs> {
           ),
         ),
       for (final p in hub.tabs) ...[
-        tab(p, on: p == here || (p == hub.under && !byPath.containsKey(here))),
-        if (p == hub.under)
+        tab(p, on: p == here || (p == hub.under && (p == '/inventory' || !byPath.containsKey(here)))),
+        // (Medicines has its own switch between its three views: medicine_views.dart)
+        if (p == hub.under && p != '/inventory')
           for (final e in viewOf.entries)
             if (e.value == p && byPath.containsKey(e.key)) tab(e.key, on: e.key == here, view: true),
       ],

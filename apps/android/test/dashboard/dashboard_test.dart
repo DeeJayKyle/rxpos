@@ -213,7 +213,7 @@ void main() {
       await RecordStore(db).update((d) => d.put('sales', {'id': 's2', 'date': '2026-05-20T08:00:00Z', 'total': 999}));
     });
     Future<({OlderState state, String window, Map<String, List<Rec>> records})> ask(ProviderContainer c, String from) async {
-      final sub = c.listen(olderHistoryProvider((from: from, tables: 'sales,expenses')), (_, _) {});
+      final sub = c.listen(olderHistoryProvider((from: from, tables: 'sales,expenses', has: '')), (_, _) {});
       for (var i = 0; i < 40; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }

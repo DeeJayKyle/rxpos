@@ -138,7 +138,7 @@ void main() {
           await settle();
           await shot(tester, '$name-till');
           go('/medicines');
-          await until(device == 'phone' ? find.textContaining(' in stock') : find.textContaining('Packs'));
+          await until(device == 'phone' ? find.textContaining(' in stock') : find.textContaining('Units'));
           await tester.enterText(find.byWidgetPredicate((w) => w is TextField && (w.decoration?.hintText ?? '').startsWith('Medicine, generic')), 'hilltop');
           await settle();
           await shot(tester, '$name-medicines');

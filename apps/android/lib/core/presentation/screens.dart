@@ -21,6 +21,8 @@ import '../../features/finance/presentation/finance_screen.dart';
 import '../../features/payroll/presentation/payroll_screen.dart';
 import '../../features/inventory/presentation/inventory_screen.dart';
 import '../../features/inventory/presentation/medicine_screens.dart';
+import '../../features/inventory/presentation/quick_edit_screen.dart';
+import '../../features/inventory/presentation/stock_card_screen.dart';
 import '../../features/inventory/presentation/shelves_screen.dart';
 import '../../features/prescriptions/presentation/prescriptions_screen.dart';
 import '../../features/prescriptions/presentation/scan_screen.dart';
@@ -55,17 +57,17 @@ final screens = <Screen>[
   Screen('/drug-info', 'Drug Information', Icons.menu_book_outlined, 'Sell', (_) => const DrugInfoScreen(), feature: 'drugInfo'),
   Screen('/quiz', 'Drug Quiz', Icons.quiz_outlined, 'Sell', (_) => const QuizScreen(), feature: 'drugInfo'),
   // Stock
-  Screen('/inventory', 'Medicines', Icons.inventory_2_outlined, 'Stock', (q) => InventoryScreen(key: ValueKey(q['filter']), filter: q['filter'] ?? 'instock'),
+  Screen('/inventory', 'Medicines', Icons.inventory_2_outlined, 'Stock', (q) => InventoryScreen(key: ValueKey('stock-${q['filter']}-${q['q']}'), filter: q['filter'] ?? 'instock', q: q['q'] ?? ''),
       permission: 'inventory.view', key: LogicalKeyboardKey.f7),
-  Screen('/medicines', 'Medicine List', Icons.medication_liquid_outlined, 'Stock', (_) => const MedicineListScreen(), permission: 'inventory.view'),
-  Screen('/quick-edit', 'Quick Edit', Icons.edit_note, 'Stock', (_) => const QuickEditScreen(), permission: 'medicines.manage|prices.edit|costs.edit'),
+  Screen('/medicines', 'Medicine List', Icons.medication_liquid_outlined, 'Stock', (q) => MedicineListScreen(key: ValueKey('medicines-${q['q']}'), q: q['q'] ?? ''), permission: 'inventory.view'),
+  Screen('/quick-edit', 'Quick Edit', Icons.edit_note, 'Stock', (q) => QuickEditScreen(key: ValueKey('prices-${q['q']}'), q: q['q'] ?? ''), permission: 'medicines.manage|prices.edit|costs.edit'),
   Screen('/stock-card', 'Stock Card', Icons.receipt_outlined, 'Stock', (q) => StockCardScreen(key: ValueKey('card-${q['id']}'), productId: q['id'] ?? ''), permission: 'inventory.view'),
   Screen('/formulations', 'Formulations', Icons.science_outlined, 'Stock', (_) => const FormulationsScreen(), permission: 'medicines.manage'),
   Screen('/add-stock', 'Add Stock', Icons.add_box_outlined, 'Stock', (q) => AddStockScreen(key: ValueKey('stock-${q['po']}-${q['draft']}'), po: q['po'] ?? '', draft: q['draft'] ?? ''), permission: 'stock.receive', key: LogicalKeyboardKey.f4),
   Screen('/purchases', 'Purchase History', Icons.local_shipping_outlined, 'Stock', (q) => PurchasesScreen(key: ValueKey('purchases-${q['tab']}'), tab: q['tab'] ?? 'history'), permission: 'stock.receive'),
   Screen('/returns', 'Returns to Supplier', Icons.assignment_return_outlined, 'Stock', (_) => const ReturnsScreen(), permission: 'stock.receive|stock.adjust'),
   Screen('/stock-count', 'Stock Count', Icons.fact_check_outlined, 'Stock', (_) => const StockCountScreen(), permission: 'stock.count|stock.adjust'),
-  Screen('/expiry', 'Expiring / Expired', Icons.event_busy_outlined, 'Stock', (_) => const ExpiryScreen(), permission: 'inventory.view'),
+  Screen('/expiry', 'Expiring / Expired', Icons.event_busy_outlined, 'Stock', (q) => ExpiryScreen(key: ValueKey('expiry-${q['tab']}'), tab: q['tab'] == 'expired' ? 'expired' : 'soon'), permission: 'inventory.view'),
   Screen('/reorder', 'Reorder & Dead Stock', Icons.shopping_cart_checkout, 'Stock', (q) => ReorderScreen(key: ValueKey('reorder-${q['tab']}'), tab: q['tab'] ?? 'reorder'), permission: 'stock.receive', feature: 'reorder'),
   Screen('/suppliers', 'Suppliers', Icons.factory_outlined, 'Stock', (q) => PeopleScreen(key: ValueKey('suppliers-${q['new']}'), suppliers: true, create: q['new'] == '1'), permission: 'suppliers'),
   Screen('/controlled', 'Controlled Drugs & Recalls', Icons.gpp_good_outlined, 'Stock', (_) => const ControlledScreen(), permission: 'inventory.view'),

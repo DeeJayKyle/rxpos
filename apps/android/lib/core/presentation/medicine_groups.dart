@@ -51,10 +51,10 @@ class GroupedMedicine extends GroupedRow {
 }
 
 /// The rows to show: no headings for [MedicineOrder.name]; the medicines of a [folded] group are left out.
-List<GroupedRow> groupedRows(Iterable<Product> list, MedicineOrder order, Set<String> folded) {
+List<GroupedRow> groupedRows(Iterable<Product> list, MedicineOrder order, Set<String> folded, {bool keep = false}) {
   if (order == MedicineOrder.name) return [for (final p in list) GroupedMedicine(p)];
   return [
-    for (final (g, ps) in groupMedicines(list, order)) ...[
+    for (final (g, ps) in groupMedicines(list, order, keep: keep)) ...[
       GroupHeading(g, ps.length, folded.contains(g)),
       if (!folded.contains(g)) for (final p in ps) GroupedMedicine(p),
     ],

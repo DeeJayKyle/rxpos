@@ -20,7 +20,7 @@ import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/sound/sounds.dart';
-import '../../stock/domain/stock_form.dart' show dateFormats;
+import '../../../core/rules/typed_dates.dart' show dateFormats;
 import '../../../core/sync/sync_config.dart';
 import '../../../core/theme/theme_choice.dart';
 import '../../sync_status/application/sync_controller.dart';

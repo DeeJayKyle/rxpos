@@ -22,6 +22,22 @@ double retailAt(Rec p, String branchId, Rec settings) => (branchPricesOn(setting
 double? branchReorderOf(Rec p, String branchId) => _own(p['branchReorder'], branchId, zero: true);
 double reorderAt(Rec p, String branchId) => branchReorderOf(p, branchId) ?? num0(p['reorder']).toDouble();
 
+Rec _with(Rec p, String key, String branchId, double? v) {
+  final next = {...p[key] is Map ? rec(p[key]) : const <String, Object?>{}};
+  v == null ? next.remove(branchId) : next[branchId] = tidy(v);
+  return next.isEmpty ? ({...p}..remove(key)) : {...p, key: next};
+}
+
+/// The medicine with a branch's own price set (above 0) or cleared
+Rec withBranchPrice(Rec p, String branchId, Object? price) => _with(p, 'branchPrice', branchId, _own({branchId: price}, branchId, zero: false));
+
+/// The medicine with a branch's own alert level set (0 or more) or cleared
+Rec withBranchReorder(Rec p, String branchId, Object? level) => _with(p, 'branchReorder', branchId, _own({branchId: level}, branchId, zero: true));
+
+/// A reorder level typed at a branch: its own level when it has one, else the medicine's usual one. [stored]: the record as saved
+Rec setReorderHere(Rec stored, String branchId, num level) =>
+    branchReorderOf(stored, branchId) != null ? withBranchReorder(stored, branchId, level) : {...stored, 'reorder': tidy(level)};
+
 final _hhmm = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 
 /// Opening hours: a branch without its own closes at the pharmacy's closing time, with no opening time ('' = not known)

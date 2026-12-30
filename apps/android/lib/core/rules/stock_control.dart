@@ -41,6 +41,12 @@ double deliveryGapDays(Rec s) => _setting(s, 'deliveryGapDays', 7);
 /// Does a hand change that loses [lossValue] (at cost) need a manager? [approver]: the person has "Approve with my PIN"
 bool needsApproval(double lossValue, Rec settings, {required bool approver}) => lossLimit(settings) > 0 && lossValue > lossLimit(settings) && !approver;
 
+/// Value lost (0 or more) by planned changes
+double lossOf(Iterable<({double qty, double cost})> changes) => changes.fold(0, (a, c) => a + (c.qty < 0 ? -c.qty : 0) * c.cost);
+
+/// This many adjustments by one person within an hour look like a stock take
+const burstAdjustments = 10;
+
 typedef CostOf = double Function(Rec m);
 
 /// The cost of one unit a movement moved: its batch's cost, else the medicine's

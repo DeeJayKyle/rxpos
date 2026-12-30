@@ -76,3 +76,7 @@ Ordinary choices made without asking, newest first.
 - **A phone shows From and To** only after "Custom" is picked under Dates, on every page with dates, so the list keeps the height.
 - **A sale opened from a list** can still be sent by WhatsApp or SMS ("Send"), which today's app offers only at the till.
 - **Dates on screens, receipts and PDFs** follow the date format chosen on this device; spreadsheets keep 2026-12-30. Other pages follow in their own slices.
+- **A medicine with a name already used** is asked about, not refused, as today.
+- **A medicine form saves only its own fields**, so two people editing different things about one medicine both keep their change.
+- **Ticking many medicines on a phone** is on the Details view; the Stock view on a phone has no ticks.
+- **Dates are typed** in the format chosen on this device, in every form.
