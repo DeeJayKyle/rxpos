@@ -26,6 +26,13 @@ import * as dstock from '../../../src/deliverystock.ts';
 import * as history from '../../../src/historywindow.ts';
 import * as landing from '../../../src/landing.ts';
 import * as side from '../../../src/sidemenu.ts';
+import * as control from '../../../src/stockcontrol.ts';
+import * as over from '../../../src/oversold.ts';
+import * as mini from '../../../src/minicount.ts';
+import * as board from '../../../src/proinsight.ts';
+import * as morning from '../../../src/morning.ts';
+import * as dash from '../../../src/dashboard.ts';
+import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
 import { TABLES } from './tables.mjs';
@@ -367,6 +374,61 @@ area('menu', (add) => {
   });
   for (const b of ['low', 'kits', 'transfers', 'chat', 'desk', 'update', 'expiry', 'junk']) for (const n of [0, 1, 4]) for (const expired of [0, 2]) { add('countText', side.countText, b, n, { expired }); add('isUrgent', side.isUrgent, b, { expired }); }
   times(30, () => add('barBadges', side.barBadges, times(int(1, 4), () => pick(landing.BAR_CHOICES)[0]).filter((x, i, a) => a.indexOf(x) === i), ['low', 'expiry', 'kits', 'chat', 'transfers'].filter(() => chance(0.7))));
+});
+
+area('dashboard', (add) => {
+  const at = (days = 70) => new RealDate(NOW - int(0, days * 24 * 60) * 6e4).toISOString(), who = () => pick(['Amina', 'Ben', 'Cara', '']);
+  const place = () => pick([{}, {}, { branchId: 'main' }, { branchId: 'kla' }]), cost = { m1: 100, m2: 250, m3: 40.5 }, lots = { b1: 90, b2: 0 };
+  const types = ['Sale', 'Sale', 'Sale', 'Sale', 'Purchase', 'Sale edit', 'Refund', 'Purchase edit', 'Adjustment', 'Adjustment', 'Inventory edit', 'Stock count', 'Expired write-off', 'Transfer out'];
+  const moves = (n) => times(n, (i) => {
+    const type = pick(types), qty = ['Purchase', 'Refund'].includes(type) ? int(1, 60) : ['Sale', 'Expired write-off'].includes(type) ? -int(1, 12) : int(-15, 15);
+    return { id: `x${i}`, productId: `m${int(1, 3)}`, batchId: pick([null, 'b1', 'b2']), type, qty, date: at(), user: who(), ref: pick(['', `S-${int(1, 30)}`]), ...place(), ...(chance(0.5) ? { reason: pick([...Object.keys(Object.fromEntries(control.STOCK_REASONS)), '']) } : {}) };
+  });
+  const products = (o) => Object.entries(o).map(([id, c]) => ({ id, cost: c }));
+  const costOf = control.costLookup(products(cost), products(lots));
+  times(60, (i) => {
+    const list = moves(i < 4 ? i : int(5, 60)), branchId = pick([null, 'main', 'kla']), when = '2026-12-30';
+    if (chance(0.5)) for (const qty of [4, chance(0.7) ? -4 : -3]) list.push({ productId: 'm1', batchId: qty > 0 ? 'b1' : 'b2', type: 'Adjustment', reason: 'reassign', ref: 'RA-1', qty, date: at(5), user: 'Ben' });
+    add('shrinkage', (l, from, br) => control.shrinkage(l, { from, costOf, branchId: br }), list, pick(['', '2026-12-01']), branchId);
+    add('weeklyBuySell', (l, d, n, br) => control.weeklyBuySell(l, { costOf, today: d, weeks: n, branchId: br }), list, when, pick([8, 4]), branchId);
+    add('deliveryGap', (l, d, n, br) => control.deliveryGap(l, { today: d, minDays: n, branchId: br }), list, when, pick([7, 1, 0, 30]), branchId);
+    const sums = {}; for (const m of list) if ((m.branchId || 'main') === 'main') { const k = m.batchId || 'lb-' + m.productId; sums[k] = (sums[k] || 0) + m.qty; }
+    for (const k of Object.keys(sums)) if (chance(0.2)) sums[k] -= int(1, 5); // from before this device's records
+    const o = add('oversold', (l, since, bal) => over.oversold(l, { since, balance: (k) => bal[k] || 0 }), list, pick(['', '2026-12-16']), sums);
+    for (const x of o) add('soldByText', over.soldByText, x.sales);
+    add('adjustmentBurst', control.adjustmentBurst, list, 'Ben', new RealDate(NOW).toISOString(), pick([60, 60 * 24 * 20]));
+  });
+  for (const code of ['', 'damaged', 'other', 'reassign', 'found', 'something']) { add('reasonLabel', control.reasonLabel, code); for (const note of [null, '', ' broken ']) { add('reasonNote', control.reasonNote, code, note); add('reasonReady', control.reasonReady, code, note); } }
+  for (const v of [undefined, '', 0, '0', 20000, -5, 'x']) for (const loss of [0, 20001, 50001]) add('needsApproval', (l, s) => control.needsApproval(l, s, { role: 'cashier' }), loss, { stockLossLimit: v });
+  for (const orderDay of [undefined, '', 0, '1', 3, 6, 9]) for (const d of ['2026-12-27', '2026-12-30']) for (const orders of [[], [{ date: '2026-12-28T08:00:00Z' }], [{ createdAt: '2026-12-23' }]]) add('orderDue', control.orderDue, { orderDay }, d, orders);
+
+  for (const v of [undefined, '', 0, 12.5, '7', 90, 'x', -3]) add('miniSize', mini.miniSize, { miniCount: v });
+  times(40, () => {
+    const meds = times(int(0, 25), (i) => ({ id: `p${i}`, name: `Medicine ${String(i).padStart(2, '0')}`, stock: int(-1, 9), sold: int(0, 6) * int(0, 9), value: int(0, 5) * 1000 }));
+    const items = times(int(0, 20), () => ({ productId: `p${int(0, 25)}`, at: at(60), ...place() }));
+    add('miniCount', (m, it, size) => mini.pickMini(m, { sold: new Map(m.map((p) => [p.id, p.sold])), value: (p) => p.value, counted: mini.lastCounted(it, 'main'), today: '2026-12-30', size }).map((p) => p.id), meds, items, pick([10, 5]));
+  });
+
+  const d0 = '2026-12-30', d1 = '2026-12-29';
+  const sale = () => ({ id: `s${int(1, 1e6)}`, date: at(2), total: int(1, 90) * 500, cashier: who(), ...place(), ...(chance(0.1) ? { status: 'refunded' } : {}), ...(chance(0.1) ? { returnOf: 's1' } : {}), ...(chance(0.2) ? { desk: { by: 'Dora' } } : {}),
+    ...pick([{ payment: 'Cash' }, { payment: 'MTN MoMo' }, { payment: 'Split', payments: [{ method: 'Airtel Money', type: 'other' }] }, { payment: 'Card', momo: { txid: 'T1', confirmed: true } }, { payment: 'Mobile Money', momo: { txid: 'T2' } }, { momo: { confirmed: true } }]) });
+  times(50, () => {
+    const sales = times(int(0, 25), sale), br = pick([undefined, 'main', 'kla']);
+    add('staffBoard', board.staffBoard, sales, pick([d0, d1]), br);
+    add('momoCheck', board.momoCheck, sales, pick([d0, d1]));
+    const shifts = times(int(0, 6), () => { const openedAt = at(1); return { user: who(), openedAt, ...place(), ...(chance(0.5) ? { closedAt: new RealDate(Date.parse(openedAt) + 36e5).toISOString() } : {}) }; });
+    add('whoIsIn', board.whoIsIn, shifts, d0, br);
+    add('tempsMissing', (l, b, d) => morning.tempsMissing(l, b, d, dayOf), times(int(0, 3), () => ({ at: at(2), ...place() })), 'main', d0);
+    add('yesterdayOpen', (c, s, b, y) => morning.yesterdayOpen(c, s, b, y, dayOf), times(int(0, 3), () => ({ day: pick([d1, '2026-12-28', '2026-12']), ...pick([{}, { open: true }, { open: false }]), ...place() })), sales, 'main', d1);
+  });
+
+  for (const [p] of dash.PERIODS) for (const d of ['2026-12-30', '2026-01-01', '2026-03-31', '2028-02-29', '2026-08-31', '2026-07-01']) add('periodRange', (x, y) => dash.periodRange(x, new RealDate(`${y}T10:00:00Z`)), p, d);
+  times(40, () => {
+    const sales = times(int(0, 20), () => ({ date: at(20), items: times(int(1, 3), () => ({ name: `Med ${int(1, 9)}`, qty: int(1, 9), price: int(1, 40) * 50, cost: int(0, 30) * 50 })) }));
+    add('topMedicines', dash.topMedicines, sales, '2026-12-15', d0, pick(['amount', 'qty', 'profit']), pick([5, 10]));
+    const meds = times(int(0, 12), (i) => ({ id: `p${i}`, name: `Med ${i}`, stock: int(0, 30), reorder: pick([0, 0, 5, 12]), cost: pick([0, 100, 250]), lots: times(int(0, 3), () => ({ qty: int(-1, 20), cost: int(0, 9) * 20, expiry: pick(['', day(-40, 400), day(-40, 60)]) })) }));
+    add('stockHealth', (list, warn) => dash.stockHealth(list, (id) => list.find((p) => p.id === id).lots, warn), chance(0.3) ? meds.map((p) => ({ ...p, lots: p.lots.filter((b) => !b.expiry || b.expiry > '2027-06') })) : meds, pick([90, 30]));
+  });
 });
 
 fs.mkdirSync(out, { recursive: true });

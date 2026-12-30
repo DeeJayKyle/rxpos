@@ -247,15 +247,18 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           value: ref.watch(deviceValueProvider(compactTablesKey)).value == '1',
           onChanged: (v) => ref.read(deviceValueProvider(compactTablesKey).notifier).set(v ? '1' : null),
         ),
-        // the dashboard's Edit widgets lives here (the owner's choice, 2026-11-20): the dashboard keeps only its period chips
+        // the same as Choose cards on the dashboard
         ListTile(
           key: const Key('edit-widgets-open'),
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.tune),
-          title: const Text('Dashboard widgets'),
+          title: const Text('Dashboard cards'),
           subtitle: const Text('Choose the cards on the dashboard and their order'),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => showEditWidgets(context, DashLayout.parse(ref.read(deviceValueProvider('dash')).value), (v) => ref.read(deviceValueProvider('dash').notifier).set(v)),
+          onTap: () {
+            final money = (ref.read(permissionsProvider).value ?? const <String>{}).contains('dashboard.sales');
+            showEditWidgets(context, DashLayout.parse(ref.read(deviceValueProvider('dash')).value, money: money), (v) => ref.read(deviceValueProvider('dash').notifier).set(v), money: money);
+          },
         ),
         if (onAndroid) ...[
           const SizedBox(height: 8),

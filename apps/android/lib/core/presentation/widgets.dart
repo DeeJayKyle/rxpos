@@ -308,7 +308,7 @@ class FigureLedger extends StatelessWidget {
             Flexible(child: _value(context, first, figure?.copyWith(fontSize: (figure.fontSize ?? 30) * 1.45, fontWeight: FontWeight.w800, height: 1.1, color: first.color))),
             ?_ring(context, first),
           ]),
-          if (first.sub != null) Text(first.sub!, key: const Key('stat-sub'), style: t.textTheme.bodySmall),
+          if (first.sub != null) Text(first.sub!, key: const Key('stat-sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall),
         ]),
       ),
     );
@@ -325,7 +325,7 @@ class FigureLedger extends StatelessWidget {
                 if (f.icon != null) ...[Icon(f.icon, size: 20, color: f.color ?? t.colorScheme.tertiary), const SizedBox(width: 10)],
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(f.label, style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
-                  if (f.sub != null) Text(f.sub!, key: const Key('stat-sub'), style: t.textTheme.bodySmall),
+                  if (f.sub != null) Text(f.sub!, key: const Key('stat-sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall),
                 ])),
                 const SizedBox(width: 8),
                 Flexible(flex: 0, child: _value(context, f, t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: f.color))),
@@ -340,7 +340,7 @@ class FigureLedger extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: wide
-          ? IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: 5, child: big), const VerticalDivider(width: 1), Expanded(flex: 6, child: lines)]))
+          ? IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: big), const VerticalDivider(width: 1), Expanded(child: lines)]))
           : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [big, const Divider(height: 1), lines]),
     );
   }

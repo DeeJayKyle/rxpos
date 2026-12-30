@@ -185,7 +185,7 @@ class _DailyBarsPainter extends CustomPainter {
     }
     final every = n <= 7 ? 1 : n <= 30 ? 5 : 15;
     for (var i = 0; i < n; i++) {
-      if (i % every == 0 || i == n - 1) {
+      if (i == n - 1 || i % every == 0 && cx(n - 1) - cx(i) > 56) {
         _text(c, i == n - 1 ? 'Today' : _day(keys[i]), Offset(cx(i), s.height - 8), align: i == n - 1 ? TextAlign.right : i == 0 ? TextAlign.left : TextAlign.center);
       }
     }
@@ -209,7 +209,6 @@ class _DailyBarsPainter extends CustomPainter {
       for (var xx = l; xx < s.width - r; xx += 8) {
         c.drawLine(Offset(xx, y(avg)), Offset(min(xx + 4, s.width - r), y(avg)), ap);
       }
-      _text(c, 'average', Offset(s.width - r, y(avg) - 8), align: TextAlign.right);
     }
     // the number of sales: a line on its own axis at the right, its values in badges on each day with sales (up to a
     // month); today's part dashed, so far
@@ -234,13 +233,20 @@ class _DailyBarsPainter extends CustomPainter {
         final p = Offset(cx(i), yn(cs[i]));
         c.drawCircle(p, n <= 30 ? 3.2 : 2, Paint()..color = card);
         c.drawCircle(p, n <= 30 ? 3.2 : 2, Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 2);
-        if (n <= 30 && cs[i] > 0) {
+        if (n <= 30 && cs[i] > 0 && slot >= 24) { // no room on a phone: tap a day to read it
           final box = RRect.fromRectAndRadius(Rect.fromCenter(center: p - const Offset(0, 13), width: 22, height: 15), const Radius.circular(4));
           c.drawRRect(box, Paint()..color = line);
-          final tp = TextPainter(text: TextSpan(text: '${cs[i].round()}', style: TextStyle(color: card, fontSize: 9.5, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
+          final tp = TextPainter(text: TextSpan(text: '${cs[i].round()}', style: _axis.copyWith(color: card, fontSize: 9.5, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
           tp.paint(c, box.center - Offset(tp.width / 2, tp.height / 2));
         }
       }
+    }
+    // last, on a patch of the card's colour, so no bar or line covers it
+    if (avg > 0) {
+      final tp = TextPainter(text: TextSpan(text: 'average', style: _axis.copyWith(fontSize: 10)), textDirection: TextDirection.ltr)..layout();
+      final at = Offset(l + 2, y(avg) - tp.height - 1);
+      c.drawRRect(RRect.fromRectAndRadius((at & tp.size).inflate(1.5), const Radius.circular(3)), Paint()..color = card.withValues(alpha: .9));
+      tp.paint(c, at);
     }
   }
 
@@ -250,8 +256,11 @@ class _DailyBarsPainter extends CustomPainter {
 
 /// One line per series over the last 6 or 12 months. [series]: (name, colour, month key → value).
 class MonthLines extends StatefulWidget {
-  const MonthLines({super.key, required this.series, required this.money, required this.monthKeys, this.extra});
+  const MonthLines({super.key, required this.series, required this.money, required this.monthKeys, this.extra, this.months, this.title = 'Money in & out, month by month'});
   final Widget? extra;
+  final String title;
+  /// set by the page's own period: no picker of its own then
+  final int? months;
   final List<(String, Color, Map<String, double>)> series;
   final String Function(num) money;
   /// the last [n] month keys (YYYY-MM), oldest first
@@ -261,7 +270,8 @@ class MonthLines extends StatefulWidget {
 }
 
 class _MonthLinesState extends State<MonthLines> {
-  int _months = 6;
+  int _own = 6;
+  int get _months => widget.months ?? _own;
   @override
   Widget build(BuildContext context) {
     _axisFrom(context);
@@ -269,15 +279,15 @@ class _MonthLinesState extends State<MonthLines> {
     final th = Theme.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text('Money in & out, month by month', style: th.textTheme.titleMedium),
+        Text(widget.title, style: th.textTheme.titleMedium),
         ?widget.extra,
         ChartExportButton(name: 'money-in-out-$_months-months', rows: () => [for (final k in keys) {'month': k, for (final (n, _, v) in widget.series) n: v[k] ?? 0}]),
-        SegmentedButton<int>(
+        if (widget.months == null) SegmentedButton<int>(
           showSelectedIcon: false,
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [ButtonSegment(value: 6, label: Text('6 months')), ButtonSegment(value: 12, label: Text('12 months'))],
           selected: {_months},
-          onSelectionChanged: (v) => setState(() => _months = v.first),
+          onSelectionChanged: (v) => setState(() => _own = v.first),
         ),
       ]),
       Wrap(spacing: 12, children: [
@@ -317,8 +327,9 @@ class _LinesPainter extends CustomPainter {
       _text(c, compact(v), Offset(l - 6, y(v)), align: TextAlign.right);
     }
     for (var i = 0; i < keys.length; i++) {
+      if ((s.width - l - r) / n < 44 && i.isOdd && keys.length > 6) continue; // every second month on a phone
       final m = _monthNames[int.parse(keys[i].substring(5, 7)) - 1];
-      _text(c, keys.length > 6 && i % 3 != 0 ? m : '$m ${keys[i].substring(2, 4)}', Offset(x(i), s.height - 8),
+      _text(c, keys.length > 6 && i != 0 && !keys[i].endsWith('-01') ? m : '$m ${keys[i].substring(2, 4)}', Offset(x(i), s.height - 8),
           align: i == 0 ? TextAlign.left : i == keys.length - 1 ? TextAlign.right : TextAlign.center);
     }
     for (final (k, (_, color, values)) in series.indexed) {

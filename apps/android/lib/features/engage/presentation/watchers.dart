@@ -1,12 +1,11 @@
 // What runs in the background while the app is open (src/engage.jsx AlertWatcher, MessageWatcher, WeatherLogger,
-// HourlyReminder; src/pages/Weekly.jsx WeeklyPopup; src/reorder.js AutoReorder):
+// HourlyReminder; src/pages/Weekly.jsx WeeklyPopup):
 //  • a pop-up with a sound when an alert appears or grows, at most once per kind per day (at the till only urgent ones)
 //  • a pop-up for new team messages and client replies (not while Chat is open)
 //  • the outside temperature and humidity logged every 6 hours from the weather
 //  • at the top of each hour a soft chime with what needs doing; room and fridge readings at 06, 12, 18; greetings with
 //    the day's health tip (and WHO alerts nearby) at 08, 14 and 16, also posted to the team chat
 //  • last week at a glance, once at the start of each week
-//  • reorder levels from sales, automatically once a week
 // Nothing pops up in quiet hours.
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'dart:async';
@@ -21,20 +20,17 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/notify/os_notifications.dart';
-import '../../../core/database/app_database.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/health_tips.dart';
-import '../../../core/sync/sync_config.dart';
 import '../../alerts/application/alerts_provider.dart';
 import '../../alerts/domain/alerts.dart';
 import '../../alerts/presentation/notification_bell.dart';
 import '../../auth/application/session_controller.dart';
 import '../../chat/domain/chat.dart';
 import '../../extras/domain/extras.dart';
-import '../../purchases/domain/reorder.dart';
 import '../../reports/domain/weekly.dart';
 import '../../storage/application/weather_controller.dart';
 import '../application/popups.dart';
@@ -70,7 +66,7 @@ class EngageWatchers extends ConsumerStatefulWidget {
 }
 
 class EngageWatchersState extends ConsumerState<EngageWatchers> {
-  Timer? _alertTimer, _hourTimer, _weeklyTimer, _reorderTimer;
+  Timer? _alertTimer, _hourTimer, _weeklyTimer;
   String? _since; // the newest message seen
   Map<String, Object?>? _who; // WHO alerts, kept for 3 hours
   DateTime? _whoAt;
@@ -101,7 +97,6 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     _subs.add(ref.listenManual<Map<String, int>>(navCountsProvider, (_, next) => ref.read(systemNoticesProvider).countIs((next['chat'] ?? 0) + (next['transfers'] ?? 0))));
     _armHour();
     _weeklyTimer = Timer(const Duration(seconds: 9), _weekly);
-    _reorderTimer = Timer(const Duration(seconds: 20), _autoReorder);
   }
 
   @override
@@ -118,7 +113,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
 
   @override
   void dispose() {
-    for (final t in [_alertTimer, _hourTimer, _weeklyTimer, _reorderTimer]) {
+    for (final t in [_alertTimer, _hourTimer, _weeklyTimer]) {
       t?.cancel();
     }
     for (final s in _subs) {
@@ -351,31 +346,6 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
           ]),
           actions: const [PopupAction('Full weekly report', primary: true, to: '/weekly')],
         ));
-  }
-
-  // ---- reorder levels, once a week ----
-  Future<void> _autoReorder() async {
-    final d = await ref.read(pharmacyProvider.future);
-    final st = d.settings.raw;
-    final can = await ref.read(permissionsProvider.future);
-    if (st['autoReorder'] == false || !can.contains('medicines.manage')) return;
-    // not before this device has the pharmacy (it would stamp the blank defaults as newer than the pharmacy's own)
-    final cfg = await SyncConfig.load(ref.read(appDatabaseProvider));
-    final at = '${st['updatedAt'] ?? ''}';
-    if (cfg.lastSync == null || at.isEmpty || at.startsWith('2000-01-01')) return;
-    final last = DateTime.tryParse('${st['autoReorderAt'] ?? ''}');
-    if (last != null && _now().difference(last) < const Duration(days: 7)) return;
-    final store = ref.read(recordStoreProvider);
-    final sales = (await store.rows('sales')).map(Sale.fromRecord).toList();
-    int n(String k, int def) => (num.tryParse('${st[k] ?? ''}') ?? def).round();
-    final changes = computeReorderLevels(sales, d.products, days: n('autoReorderDays', 30), lead: n('leadDays', 7), safety: n('safetyDays', 7), branch: d.branch);
-    final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-    if (changes.isNotEmpty) {
-      await applyReorderLevels(store, changes, user: user, branchId: d.branch, auto: true);
-    } else {
-      final rec = await store.settingsRecord();
-      await store.update((x) => x.saveSettings({...rec, 'autoReorderAt': x.now}));
-    }
   }
 
   @override

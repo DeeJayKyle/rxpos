@@ -183,6 +183,36 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
 
   Future<BalanceWindow?> balanceWindow() async => _windowOf((await (db.select(db.kv)..where((x) => x.k.equals('sync'))).getSingleOrNull())?.v).win;
 
+  /// Fires when any record of type [t] changes, without reading them.
+  Stream<int> version(String t) => db
+      .customSelect('SELECT COALESCE((SELECT v FROM rec_versions WHERE t = ?1), 0) AS v', variables: [Variable.withString(t)], readsFrom: {db.records})
+      .watchSingle()
+      .map((r) => r.read<int>('v'))
+      .distinct();
+
+  /// Stock movements dated from [from] (ISO text) on, not the whole history.
+  Future<List<Map<String, Object?>>> movementsFrom(String from) async => decodeAll([
+        for (final r in await db.customSelect("SELECT json FROM records WHERE t = 'movements' AND json_extract(json, '\$.date') >= ?1", variables: [Variable.withString(from)], readsFrom: {db.records}).get())
+          r.read<String>('json'),
+      ]);
+
+  static const _atBranch = "t = 'movements' AND COALESCE(NULLIF(json_extract(json, '\$.branchId'), ''), 'main') = ?1";
+
+  /// A branch's last delivery and first movement ('' when none), and how many lines were sold after that moment.
+  Future<({String lastIn, String first, int sales})> deliveryFacts(String branch) async {
+    final r = await db.customSelect(
+      "SELECT COALESCE(MAX(CASE WHEN json_extract(json, '\$.type') = 'Purchase' AND json_extract(json, '\$.qty') > 0 THEN json_extract(json, '\$.date') END), '') AS lastIn, "
+      "COALESCE(MIN(json_extract(json, '\$.date')), '') AS first FROM records WHERE $_atBranch",
+      variables: [Variable.withString(branch)], readsFrom: {db.records},
+    ).getSingle();
+    final lastIn = r.read<String>('lastIn'), first = r.read<String>('first');
+    final n = await db.customSelect(
+      "SELECT COUNT(*) AS n FROM records WHERE $_atBranch AND json_extract(json, '\$.type') = 'Sale' AND json_extract(json, '\$.date') > ?2",
+      variables: [Variable.withString(branch), Variable.withString(lastIn.isEmpty ? first : lastIn)], readsFrom: {db.records},
+    ).getSingle();
+    return (lastIn: lastIn, first: first, sales: n.read<int>('n'));
+  }
+
   Future<Map<String, Object?>?> get(String t, String id) async {
     final r = await (db.select(db.records)..where((x) => x.t.equals(t) & x.id.equals(id))).getSingleOrNull();
     return r == null ? null : _decode(r.json);

@@ -1,5 +1,5 @@
 // The clean dashboard's parts (src/pages/Dashboard.jsx; the owner's choice, 2026-11-15): stock health with a gauge,
-// the top medicines of the period, cards rising in one after another (the reference video) and Edit widgets.
+// the top medicines of the period, cards rising in one after another (the reference video) and Choose cards.
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'dart:convert';
 import 'dart:math' as math;
@@ -11,48 +11,74 @@ import '../../../core/rules/money.dart';
 import '../domain/clean_dashboard.dart';
 import '../domain/figures.dart';
 
-/// The dashboard's cards: id, name, columns of 12 on a wide screen, shown at first
+/// The dashboard's cards: id, name, columns of 12 on a wide screen, shown at first (the owner's choice, 29 Dec 2026:
+/// the figures, stock value, monthly sales, sales against expenses, the daily trend and the ten best sellers)
 const dashWidgets = [
-  ('figures', 'Figures for the period', 12, true),
-  // the bento row stays (the owner's request, 2026-11-15: "Maintain the bento UI")
-  ('bento', 'Sales at a glance (dark card, daily bars, latest receipts, next step)', 12, true),
-  ('chart', 'Sales chart', 8, true),
-  ('health', 'Stock health', 4, true),
-  ('top', 'Top medicines', 6, true),
-  ('recent', 'Latest sales', 6, true),
-  // UI batch 3, B5: sales by weekday and hour
-  ('busy', 'Busy hours (sales by day and hour)', 12, true),
-  ('checks', 'Sales to check (when there are some)', 12, true),
+  ('figures', 'Sales, expenses, soon expiring, staff accounts', 12, true),
+  ('totals', 'Medicines, stock value, gross profit, receipts', 12, true),
+  ('monthly', 'Total monthly sales', 6, true),
+  ('salesexp', 'Sales vs expenses (this year)', 6, true),
+  ('chart', 'Sales chart', 6, true),
+  ('top', 'Top 10 medicines', 6, true),
+  ('bento', 'Last 7 days and the next step (dark card)', 12, false),
+  ('health', 'Stock health', 4, false),
+  ('recent', 'Latest sales', 8, false),
+  ('busy', 'Busy hours (sales by day and hour)', 12, false),
+  ('checks', 'Sales and stock to check (when there are some)', 12, true),
+  ('stockctl', 'Stock controls (shrinkage, deliveries, reminders)', 8, false),
+  ('sellfirst', 'Sell these first (expiring soonest)', 4, false),
+  ('alertcentre', 'Needs a look (alert centre)', 4, false),
+  ('staffboard', 'Sales by staff today (with the day’s target)', 4, false),
+  ('whosin', 'Who is in today', 4, false),
+  ('momo', 'Mobile Money today (to match the statement)', 6, false),
   ('alerts', 'Stock alert tiles', 12, false),
   ('promote', 'Promote today', 6, false),
   ('weather', 'Weather and storage', 6, false),
-  ('totals', 'Medicines, stock value, customers, this month', 12, false),
 ];
 
-/// This device's dashboard (deviceValueProvider 'dash'): the period chip, the cards' order and which are shown
+/// The cards about sales and money: only with "Sales and money on the Dashboard"
+const salesCards = {'staffboard', 'momo', 'figures', 'bento', 'chart', 'top', 'recent', 'busy', 'monthly', 'salesexp'};
+
+/// Who sees no sales figures starts with the stock cards instead, or the page would be almost empty
+const _stockStart = {'health', 'alertcentre', 'sellfirst'};
+
+/// This device's dashboard (deviceValueProvider 'dash'): the period chip, the cards' order and which are shown.
+/// Only what was changed is kept, so a card added in a later version still appears.
 class DashLayout {
-  const DashLayout({this.period = 'today', required this.order, required this.shown, this.sizes = const {}});
+  const DashLayout._({required this.period, required this.order, required this.shown, required this.sizes, required this.chosen, required this._raw});
   final String period;
   final List<String> order;
   final Set<String> shown;
+
+  /// this device chose its cards itself
+  final bool chosen;
+
   /// each card's width in the 12-column grid, changed by dragging its edge or from its menu (2026-11-20)
   final Map<String, int> sizes;
+  final Map<String, Object?> _raw;
 
-  factory DashLayout.parse(String? raw) {
+  /// [money]: the person has "Sales and money on the Dashboard"
+  factory DashLayout.parse(String? raw, {bool money = true}) {
     Map<String, Object?> j = const {};
     try {
       if (raw != null && raw.isNotEmpty) j = (jsonDecode(raw) as Map).cast<String, Object?>();
     } catch (_) {}
-    final ids = [for (final w in dashWidgets) w.$1];
-    final saved = [for (final x in (j['order'] as List? ?? const [])) if (ids.contains('$x')) '$x'];
-    final shown = j['shown'] is List ? {for (final x in j['shown'] as List) '$x'} : {for (final w in dashWidgets) if (w.$4) w.$1};
+    final ids = [for (final w in dashWidgets) if (money || !salesCards.contains(w.$1)) w.$1];
+    final hadOrder = j['order'] is List, had = {for (final x in (j['order'] as List? ?? const [])) '$x'};
+    final order = [...had.where(ids.contains), ...ids.where((i) => !had.contains(i))], chosen = j['shown'] is List;
+    final shown = chosen
+        ? {for (final x in j['shown']! as List) '$x', if (hadOrder) for (final w in dashWidgets) if (w.$4 && !had.contains(w.$1)) w.$1}
+        // without sales and money, the stock tiles stand in for the figures
+        : {for (final w in dashWidgets) if (w.$4 || (!money && (_stockStart.contains(w.$1) || w.$1 == 'alerts'))) w.$1};
     final p = '${j['period'] ?? 'today'}';
-    final sizes = {for (final e in ((j['sizes'] as Map?) ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toInt().clamp(3, 12)};
-    return DashLayout(period: periods.any((x) => x.$1 == p) ? p : 'today', order: [...saved, ...ids.where((i) => !saved.contains(i))], shown: shown, sizes: sizes);
+    return DashLayout._(
+      period: money && periods.any((x) => x.$1 == p) ? p : 'today', order: order, shown: shown, chosen: chosen, raw: j,
+      sizes: {for (final e in ((j['sizes'] as Map?) ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toInt().clamp(3, 12)},
+    );
   }
 
   String encode({String? period, List<String>? order, Set<String>? shown, Map<String, int>? sizes}) =>
-      jsonEncode({'period': period ?? this.period, 'order': order ?? this.order, 'shown': [...(shown ?? this.shown)], 'sizes': sizes ?? this.sizes});
+      jsonEncode({..._raw, 'period': ?period, 'order': ?order, if (shown != null) ...{'shown': [...shown], 'order': order ?? this.order}, 'sizes': ?sizes});
 
   /// [id] moved to just before [before] (to the end when null)
   List<String> moved(String id, String? before) {
@@ -186,13 +212,15 @@ class _GaugePainter extends CustomPainter {
 
 /// The top medicines of the period, with a bar each and View all
 class TopMedicinesCard extends StatelessWidget {
-  const TopMedicinesCard({super.key, required this.top, required this.words, required this.by, required this.onBy, required this.money, required this.canProfit, this.onAll});
+  const TopMedicinesCard({super.key, required this.top, required this.words, required this.by, required this.onBy, required this.money, required this.canProfit, this.onAll, this.onOne});
   final List<TopSeller> top;
   final String words, by;
   final ValueChanged<String> onBy;
   final String Function(num) money;
   final bool canProfit;
   final VoidCallback? onAll;
+  /// a medicine pressed: its sales lines
+  final ValueChanged<String>? onOne;
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +232,7 @@ class TopMedicinesCard extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
-            Text('Top medicines · $words', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            Text('Top 10 medicines · $words', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             SegmentedButton<String>(
               showSelectedIcon: false,
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
@@ -220,11 +248,17 @@ class TopMedicinesCard extends StatelessWidget {
           const SizedBox(height: 6),
           if (top.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text('No sales $words yet', style: t.textTheme.bodySmall)),
           for (final (i, x) in top.indexed)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+            InkWell(
+              onTap: onOne == null ? null : () => onOne!(x.name),
+              child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(children: [
                 SizedBox(width: 22, child: Text('${i + 1}', style: t.textTheme.bodySmall)),
-                Expanded(flex: 5, child: Text(x.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(flex: 5, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(x.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text('${formatQty(x.qty)} sold${canProfit && x.amount > 0 ? ' · profit ${money(x.profit)} (${(x.profit / x.amount * 100).round()}%)' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall),
+                ])),
                 const SizedBox(width: 8),
                 Expanded(flex: 3, child: TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: (v(x) / mx).clamp(0, 1).toDouble()),
@@ -234,7 +268,7 @@ class TopMedicinesCard extends StatelessWidget {
                 )),
                 const SizedBox(width: 10),
                 Text(by == 'qty' ? formatQty(x.qty) : money(v(x)), style: const TextStyle(fontWeight: FontWeight.w700)),
-              ]),
+              ])),
             ),
           if (onAll != null) Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: onAll, iconAlignment: IconAlignment.end, icon: const Icon(Icons.arrow_forward, size: 16), label: const Text('View all'))),
         ]),
@@ -243,18 +277,23 @@ class TopMedicinesCard extends StatelessWidget {
   }
 }
 
-/// Edit widgets: show or hide each card and move it up or down (this device)
-Future<void> showEditWidgets(BuildContext context, DashLayout layout, ValueChanged<String> save) => showModalBottomSheet<void>(
+/// Choose cards: show or hide each card and move it up or down (this device)
+Future<void> showEditWidgets(BuildContext context, DashLayout layout, ValueChanged<String> save, {bool money = true}) => showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => StatefulBuilder(builder: (context, set) {
-        var l = layout;
+        final l = layout;
+        void keep(String v) {
+          save(v);
+          set(() => layout = DashLayout.parse(v, money: money));
+        }
+
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('Edit widgets', style: Theme.of(context).textTheme.titleLarge),
+              Text('Choose cards', style: Theme.of(context).textTheme.titleLarge),
               const Text('Choose the cards on your dashboard and their order. Only this device changes.'),
               const SizedBox(height: 8),
               Flexible(
@@ -266,8 +305,7 @@ Future<void> showEditWidgets(BuildContext context, DashLayout layout, ValueChang
                     final o = [...l.order];
                     final x = o.removeAt(a);
                     o.insert(b, x);
-                    save(l.encode(order: o));
-                    set(() => layout = DashLayout(period: l.period, order: o, shown: l.shown));
+                    keep(l.encode(order: o));
                   },
                   children: [
                     for (final id in l.order)
@@ -279,8 +317,7 @@ Future<void> showEditWidgets(BuildContext context, DashLayout layout, ValueChang
                         onChanged: (v) {
                           final s = {...l.shown};
                           v ? s.add(id) : s.remove(id);
-                          save(l.encode(shown: s));
-                          set(() => layout = DashLayout(period: l.period, order: l.order, shown: s));
+                          keep(l.encode(shown: s));
                         },
                       ),
                   ],
@@ -339,7 +376,7 @@ class _DashCardState extends State<DashCard> {
         PopupMenuItem(enabled: !widget.last, value: () => widget.onStep(1), child: const Text('Move later')),
         PopupMenuItem(value: widget.onHide, child: Text('Hide ${widget.name}')),
         const PopupMenuDivider(),
-        PopupMenuItem(value: widget.onEdit, child: const Text('Edit widgets…')),
+        PopupMenuItem(value: widget.onEdit, child: const Text('Choose cards…')),
       ],
     );
     pick?.call();

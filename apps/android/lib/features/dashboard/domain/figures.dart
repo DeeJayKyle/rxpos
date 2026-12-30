@@ -15,6 +15,9 @@ class DayFigures {
 /// Gross profit of a sale: what was paid for it, less tax, less what its lines cost.
 double grossProfitOf(Sale s) => s.total - s.tax - s.items.fold(0.0, (a, i) => a + i.cost * i.qty);
 
+/// The record a part return makes (src/returns.ts): a sale with minus quantities that points to the first one.
+bool isPartReturn(Sale s) => '${s.raw['returnOf'] ?? ''}'.isNotEmpty;
+
 class TopSeller {
   TopSeller(this.name);
   final String name;
@@ -40,8 +43,9 @@ class Figures {
     for (final s in sales) {
       if (s.status == 'refunded' || (s.branchId.isEmpty ? mainBranch : s.branchId) != branch) continue;
       final d = dayOf(s.date), m = monthOf(s.date), gp = grossProfitOf(s);
-      byDay[d] = (byDay[d] ?? const DayFigures()).add(n: 1, total: s.total, gp: gp);
-      byMonth[m] = (byMonth[m] ?? const DayFigures()).add(n: 1, total: s.total, gp: gp);
+      final n = isPartReturn(s) ? 0 : 1; // a part return takes money off the day; it is not another sale
+      byDay[d] = (byDay[d] ?? const DayFigures()).add(n: n, total: s.total, gp: gp);
+      byMonth[m] = (byMonth[m] ?? const DayFigures()).add(n: n, total: s.total, gp: gp);
       if (m == thisMonth) {
         for (final i in s.items) {
           final t = top.putIfAbsent(i.name, () => TopSeller(i.name));

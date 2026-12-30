@@ -43,6 +43,8 @@ class StockIndex {
 
   double ofBatch(String branch, String batchId) => _batch['$branch|$batchId'] ?? 0;
   double ofProduct(String branch, String productId) => _product['$branch|$productId'] ?? 0;
+  /// The batch keys below zero at a branch, with their quantity: sold on two devices at once, or never received.
+  Map<String, double> belowZero(String branch) => {for (final e in _batch.entries) if (e.value < -1e-9 && e.key.startsWith('$branch|')) e.key.substring(branch.length + 1): e.value};
   double everywhere(String productId) => _total[productId] ?? 0;
 }
 

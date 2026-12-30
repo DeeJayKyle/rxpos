@@ -32,6 +32,11 @@ import 'package:rxpos/core/rules/permissions.dart' as access;
 import 'package:rxpos/core/rules/returns.dart' as returns;
 import 'package:rxpos/core/rules/tax.dart' as tax;
 import 'package:rxpos/core/rules/tenders.dart' as tenders;
+import 'package:rxpos/core/rules/day_board.dart' as board;
+import 'package:rxpos/core/rules/mini_count.dart' as mini;
+import 'package:rxpos/core/rules/stock_control.dart' as control;
+import 'package:rxpos/core/entities/sale.dart' show Sale;
+import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
 
 /// Today's pages that this app has no page for yet, each with its place in the menu; the list only gets shorter
 const _notYet = {
@@ -93,7 +98,54 @@ String _dmy(String iso) => iso.split('-').reversed.join('/');
 
 List<Role> _roles(Object? v) => recs(v).map(Role.fromRecord).toList();
 
+// the costs the dashboard cases are made with (tool/make-cases.mjs)
+final _costOf = control.costLookup({'m1': 100, 'm2': 250, 'm3': 40.5}, {'b1': 90, 'b2': 0});
+String? _text(Object? v) => v == null ? null : '$v';
+
 final Map<String, Map<String, Rule>> rules = {
+  'dashboard': {
+    'shrinkage': (a) {
+      final s = control.shrinkage(recs(a[0]), from: '${a[1]}', costOf: _costOf, branch: _text(a[2]));
+      return {'lost': s.lost, 'found': s.found, 'net': s.net, 'sold': s.sold, 'pct': s.pct, 'byType': s.byType, 'byReason': s.byReason, 'byPerson': s.byPerson};
+    },
+    'weeklyBuySell': (a) => [for (final w in control.weeklyBuySell(recs(a[0]), costOf: _costOf, today: '${a[1]}', weeks: _i(a[2]), branch: _text(a[3]))) {'week': w.week, 'bought': w.bought, 'sold': w.sold}],
+    'deliveryGap': (a) => switch (control.deliveryGap(recs(a[0]), today: '${a[1]}', minDays: num0(a[2]), branch: _text(a[3]))) { null => null, final g => {'days': g.days, 'since': g.since, 'sales': g.sales, 'never': g.never} },
+    'oversold': (a) => [
+          for (final o in control.oversold(recs(a[0]), since: '${a[1]}', balance: (k) => num0(rec(a[2])[k])))
+            {'productId': o.productId, 'batchId': o.batchId, 'balance': o.balance, 'at': o.at, 'sales': [for (final s in o.sales) {'ref': s.ref, 'user': s.user, 'date': s.date, 'qty': s.qty}]},
+        ],
+    'soldByText': (a) => control.soldByText([for (final s in recs(a[0])) (ref: '${s['ref']}', user: '${s['user']}', date: '${s['date']}', qty: num0(s['qty']))]),
+    'adjustmentBurst': (a) => control.adjustmentBurst(recs(a[0]), '${a[1]}', '${a[2]}', minutes: _i(a[3])),
+    'reasonLabel': (a) => control.reasonLabel('${a[0]}'),
+    'reasonNote': (a) => control.reasonNote('${a[0]}', _text(a[1])),
+    'reasonReady': (a) => control.reasonReady('${a[0]}', _text(a[1])),
+    'needsApproval': (a) => control.needsApproval(num0(a[0]), rec(a[1]), approver: false),
+    'orderDue': (a) => switch (control.orderDue(rec(a[0]), '${a[1]}', recs(a[2]))) { null => null, final d => {'since': d} },
+    'miniSize': (a) => mini.miniSize(rec(a[0])),
+    'miniCount': (a) => mini.pickMini([for (final p in recs(a[0])) (id: '${p['id']}', name: '${p['name']}', stock: num0(p['stock']), sold: num0(p['sold']), value: num0(p['value']))],
+        counted: mini.lastCounted(recs(a[1]), 'main'), today: '2026-12-30', size: _i(a[2])),
+    'staffBoard': (a) => [for (final r in board.staffBoard(recs(a[0]), '${a[1]}', branch: _text(a[2]))) {'name': r.name, 'total': r.total, 'n': r.n, 'share': r.share, 'leader': r.leader}],
+    'momoCheck': (a) {
+      final m = board.momoCheck(recs(a[0]), '${a[1]}');
+      return {'n': m.n, 'total': m.total, 'confirmed': m.confirmed, 'typed': m.typed, 'noRef': m.noRef, 'toCheck': m.toCheck};
+    },
+    'whoIsIn': (a) => [for (final w in board.whoIsIn(recs(a[0]), '${a[1]}', branch: _text(a[2]))) {'name': w.name, 'since': w.since, 'in': w.isIn, 'left': w.left}],
+    'tempsMissing': (a) => board.tempsMissing(recs(a[0]), '${a[1]}', '${a[2]}'),
+    'yesterdayOpen': (a) => board.yesterdayOpen(recs(a[0]), recs(a[1]), '${a[2]}', '${a[3]}'),
+    'periodRange': (a) {
+      final r = dash.periodRange('${a[0]}', now: DateTime.parse('${a[1]}T10:00:00'));
+      return {'from': r.from, 'to': r.to, 'prevFrom': r.prevFrom, 'prevTo': r.prevTo};
+    },
+    'topMedicines': (a) => [
+          for (final t in dash.topMedicines(recs(a[0]).map(Sale.fromRecord), '${a[1]}', '${a[2]}', by: '${a[3]}', limit: _i(a[4])))
+            {'name': t.name, 'qty': t.qty, 'amount': t.amount, 'cost': t.cost, 'profit': t.profit},
+        ],
+    'stockHealth': (a) {
+      final list = recs(a[0]), by = {for (final p in list) '${p['id']}': p};
+      final h = dash.stockHealth(list.map(Product.fromRecord), (id) => [for (final b in recs(by[id]!['lots'])) _batch(b)], (id) => num0(by[id]!['stock']), warn: _i(a[1]), now: _now);
+      return {'score': h.score, 'good': h.good, 'soon': h.soon, 'expired': h.expired, 'low': h.low, 'out': h.out, 'tracked': h.tracked, 'drivers': [for (final d in h.drivers) [d.key, d.label, d.danger]], 'insight': {'title': h.title, 'text': h.text}};
+    },
+  },
   'deliveries': {
     'missingStock': (a) => dstock.missingStock(_r(a[0]), recs(a[1])),
     'deliveriesMissing': (a) => [for (final e in dstock.deliveriesMissing(recs(a[0]), recs(a[1]), '${a[2]}').entries) [e.key, e.value]],
@@ -302,7 +354,11 @@ void main() {
       test('$area: $name, ${cases.length} cases', () {
         final rule = rules[area]![name]!, wrong = <String>[];
         for (final c in cases) {
-          final want = jsonEncode(_saved(c['r'])), got = jsonEncode(_saved(rule(c['a']! as List)));
+          final r = c['r'];
+          // where a tap leads is written differently in each app
+          if (name == 'stockHealth') (rec(r)['insight']! as Map).remove('to');
+          if (name == 'stockHealth') rec(r)['drivers'] = [for (final d in recs(rec(r)['drivers'])) [d['key'], d['label'], d['tone'] == 'danger']];
+          final want = jsonEncode(_saved(r)), got = jsonEncode(_saved(rule(c['a']! as List)));
           if (want != got) wrong.add('${jsonEncode(c['a'])}\n  today: $want\n  Dart:  $got');
         }
         expect(wrong, isEmpty, reason: '${wrong.length} of ${cases.length} differ');

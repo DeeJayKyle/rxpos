@@ -17,15 +17,16 @@ import '../domain/sale_edit.dart';
 /// with who sold it and what it earned; filters combine; tap a receipt to open the sale. [money] shows profit and
 /// margins (off for staff who may see the lines but not cost prices).
 class SalesLinesView extends ConsumerStatefulWidget {
-  const SalesLinesView({super.key, required this.from, required this.to, this.branch = 'all', this.money = true});
-  final String from, to, branch;
+  const SalesLinesView({super.key, required this.from, required this.to, this.branch = 'all', this.money = true, this.medicine = ''});
+  final String from, to, branch, medicine;
   final bool money;
   @override
   ConsumerState<SalesLinesView> createState() => _SalesLinesViewState();
 }
 
 class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
-  String _cashier = '', _type = '', _payment = '', _customer = '', _medicine = '';
+  String _cashier = '', _type = '', _payment = '', _customer = '';
+  late String _medicine = widget.medicine;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +68,7 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
         pick('Sales type', _type, const [('retail', 'Retail'), ('wholesale', 'Wholesale')], (v) => _type = v),
         pick('Payment', _payment, [for (final x in opts((l) => l.payment)) (x, x)], (v) => _payment = v),
         pick('Customer', _customer, [for (final x in opts((l) => l.customer)) (x, x)], (v) => _customer = v),
-        SizedBox(width: 200, child: TextField(key: const Key('lines-medicine'), decoration: const InputDecoration(labelText: 'Medicine', hintText: 'Any (type to search)', isDense: true),
+        SizedBox(width: 200, child: TextFormField(key: const Key('lines-medicine'), initialValue: _medicine, decoration: const InputDecoration(labelText: 'Medicine', hintText: 'Any (type to search)', isDense: true),
             onChanged: (v) => setState(() => _medicine = v))),
         ExportButtons(
           name: 'sales-lines-${widget.from}-${widget.to}',

@@ -490,5 +490,41 @@
   "note:1.56.0-4": [
     "BUILT",
     "flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed"
+  ],
+  "page:/": [
+    "BUILT",
+    "`flutter test test/dashboard`"
+  ],
+  "note:1.33.0-1": [
+    "BUILT",
+    "`flutter test test/dashboard`"
+  ],
+  "note:1.33.0-2": [
+    "BUILT",
+    "`flutter test test/dashboard`"
+  ],
+  "note:1.44.0-11": [
+    "BUILT",
+    "`flutter test test/dashboard`"
+  ],
+  "note:1.52.1-2": [
+    "BUILT",
+    "`flutter test test/dashboard`"
+  ],
+  "note:1.56.0-10": [
+    "BUILT",
+    "cards, periods and Choose cards; staff photos later"
+  ],
+  "note:1.25.0-3": [
+    "BUILT",
+    "card and figures; shrinkage goals in Settings with Stage 5"
+  ],
+  "everyday/dashboard-for-each-role": [
+    "PROVED",
+    "`flutter test test/cases test/dashboard`: passed"
+  ],
+  "note:1.27.0-4": [
+    "BUILT",
+    "listed with who sold it; putting it right comes in Stage 5"
   ]
 }

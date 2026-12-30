@@ -37,6 +37,8 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/environments/android-test" --silent 2>/dev/null; then echo "environment=android-test" >> "$GITHUB_OUTPUT"; fi
       - name: Only this app differs from main
         run: node apps/android/tool/check-paths.mjs
+      - run: npm ci --ignore-scripts # the shared cases run today's own TypeScript, which imports its packages
+      - run: npx eslint apps/android/tool --max-warnings 0
       - name: Tools
         run: |
           bash apps/android/tool/setup.sh --no-sdk

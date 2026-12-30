@@ -102,19 +102,26 @@ List<(String, String, bool, String)> setupSteps({required int products, required
     ('medicines', 'Add your medicines', products > 0, '/medicines'),
     ('stock', 'Add stock', stocked, '/add-stock'),
     ('staff', 'Add your staff', users > 1, '/users'),
-    ('payments', 'Set your payment methods', !pmDefault, '/settings'),
+    ('payments', 'Set your payment methods', settings.raw['paymentsChecked'] == true || !pmDefault, '/settings'),
     ('receipt', 'Receipt details (phone and address)', settings.phone.isNotEmpty && settings.address.isNotEmpty, '/settings'),
     ('device', 'Sign in on a second device', tills >= 2, '/device'),
   ];
 }
 
 /// B7: a new pharmacy's checklist at the top of the dashboard; Hide puts it away on this device; gone once all done
-class SetupChecklistCard extends ConsumerWidget {
+class SetupChecklistCard extends ConsumerStatefulWidget {
   const SetupChecklistCard({super.key, required this.steps});
   final List<(String, String, bool, String)> steps;
+  @override
+  ConsumerState<SetupChecklistCard> createState() => _SetupChecklistCardState();
+}
+
+class _SetupChecklistCardState extends ConsumerState<SetupChecklistCard> {
+  bool _open = false; // one line until its title is pressed
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final steps = widget.steps;
     final hidden = ref.watch(deviceValueProvider('setupHidden')).value == '1';
     final done = steps.where((x) => x.$3).length;
     if (hidden || done == steps.length) return const SizedBox.shrink();
@@ -123,22 +130,38 @@ class SetupChecklistCard extends ConsumerWidget {
       key: const Key('setup-checklist'),
       margin: const EdgeInsets.only(top: 12),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.checklist, size: 18, color: t.colorScheme.tertiary),
-            const SizedBox(width: 8),
-            Expanded(child: Text.rich(maxLines: 2, overflow: TextOverflow.ellipsis, TextSpan(children: [
-              TextSpan(text: 'Set up your pharmacy  ', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-              TextSpan(text: '$done of ${steps.length} done', style: t.textTheme.bodySmall),
-            ]))),
+            Expanded(
+              child: Semantics(
+                button: true,
+                expanded: _open,
+                child: InkWell(
+                  key: const Key('setup-open'),
+                  onTap: () => setState(() => _open = !_open),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(children: [
+                      Icon(Icons.checklist, size: 18, color: t.colorScheme.tertiary),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text.rich(maxLines: 2, overflow: TextOverflow.ellipsis, TextSpan(children: [
+                        TextSpan(text: 'Set up your pharmacy  ', style: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        TextSpan(text: '$done of ${steps.length} done', style: t.textTheme.bodySmall),
+                      ]))),
+                      Icon(_open ? Icons.expand_less : Icons.expand_more, size: 20),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
             TextButton.icon(key: const Key('setup-hide'), onPressed: () => ref.read(deviceValueProvider('setupHidden').notifier).set('1'), icon: const Icon(Icons.close, size: 16), label: const Text('Hide')),
           ]),
-          Padding(
+          if (_open) Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: done / steps.length, minHeight: 6)),
           ),
-          Wrap(spacing: 16, runSpacing: 4, children: [
+          if (_open) Wrap(spacing: 16, runSpacing: 4, children: [
             for (final (id, label, ok, to) in steps)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 260),

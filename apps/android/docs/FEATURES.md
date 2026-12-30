@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 882 · BUILT 107 · PROVED 14 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 873 · BUILT 115 · PROVED 15 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -111,7 +111,7 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `money-and-reports/scheduled-and-monthly-emails` | Money and reports: Scheduled and monthly emails | Scheduled report emails (Settings → Alerts & storage), copied from the Flutter app (step 26; its features/settings/presentation/report_schedules.dart, the same records): each schedule emails an… | settings.manage | no | src/pages/ReportEmails.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
 | `money-and-reports/google-sheet-link` | Money and reports: Google Sheet link |  | settings.manage | no | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
 | `money-and-reports/audit-log` | Money and reports: Audit log | The audit log in plain sentences (UI batch 3, F6), and what was last changed on a record (F5). The Flutter app has the same rules in rxpos_flutter/lib/core/rules/audit_text.dart. | audit | yes | src/auditText.ts | v80-po-flow.mjs, v83-tables.mjs | TODO |
-| `everyday/dashboard-for-each-role` | Everyday: Dashboard for each role | The Dashboard's figures (pure, so they can be unit-tested): the period chips, each tile's change against the period before, and the stock health score with what drives it. The owner's choice… | everyone | yes | src/dashboard.ts | - | TODO |
+| `everyday/dashboard-for-each-role` | Everyday: Dashboard for each role | The Dashboard's figures (pure, so they can be unit-tested): the period chips, each tile's change against the period before, and the stock health score with what drives it. The owner's choice… | everyone | yes | src/dashboard.ts | - | PROVED: `flutter test test/cases test/dashboard`: passed |
 | `everyday/chat` | Everyday: Chat | What the rest of the app needs from Chat (the menu's unread badge, a message in one line): kept apart so the Chat page itself loads only when it is opened (2026-12 audit: it was part of every… | chat | part | src/chatlib.ts | unit-landing.mjs, v15.mjs | TODO |
 | `everyday/calls` | Everyday: Calls | In-app voice calls between staff (WebRTC, audio goes directly between the two devices; the RxPOS cloud only passes the short call set-up messages). Calls to clients use the phone's own dialler… | chat | no | src/calls.tsx | unit-landing.mjs, v15.mjs | TODO |
 | `everyday/notes-and-sops` | Everyday: Notes and SOPs | Notes & SOP pages (2026-11-14, the owner's "add Notion UI features"): pages made of blocks (headings, text, to-dos, bullets, toggles, callouts, quotes, dividers), nested under each other, with an… | everyone | yes | src/notes.ts | unit-audit-2026-12.mjs, unit-notes.mjs | TODO |
@@ -148,7 +148,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 
 | Id | What the user sees | The rule | Who | Offline | Source | Today's test | In the copied app | State |
 |---|---|---|---|---|---|---|---|---|
-| `page:/` | Dashboard | - | everyone | yes | src/pages/Dashboard.tsx | - | yes | TODO |
+| `page:/` | Dashboard | - | everyone | yes | src/pages/Dashboard.tsx | - | yes | BUILT: `flutter test test/dashboard` |
 | `page:/pos` | POS – Retail | key F2 | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | yes | TODO |
 | `page:/pos/wholesale` | POS – Wholesale | feature "wholesale", key F3 | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | yes | TODO |
 | `page:/cashier` | Cashier Desk | feature "cashierDesk" | pos.sell or pos.wholesale or pos.pay | yes | src/pages/CashierDesk.tsx | v106-cashier-desk.mjs, v110-clients-branches.mjs | no | TODO |
@@ -592,7 +592,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.56.0-7` | 1.56.0 | Lists keep their tools in one row beside the title, with one Download button for PDF and spreadsheet. An empty list shows one line and its button. Table, Board and Gallery are inside the Columns button. | TODO |
 | `note:1.56.0-8` | 1.56.0 | Each row keeps its main button; the rest (Selling units, Password, Disable and others) are under the three dots. | TODO |
 | `note:1.56.0-9` | 1.56.0 | Every date follows the style chosen in Appearance. Spreadsheets keep 2026-12-29 so they sort. | TODO |
-| `note:1.56.0-10` | 1.56.0 | The dashboard starts with its main cards, and the period buttons set every card. The others are under Choose cards; a dashboard someone arranged keeps its cards. Staff who don't see sales figures start with the stock cards. | TODO |
+| `note:1.56.0-10` | 1.56.0 | The dashboard starts with its main cards, and the period buttons set every card. The others are under Choose cards; a dashboard someone arranged keeps its cards. Staff who don't see sales figures start with the stock cards. | BUILT: cards, periods and Choose cards; staff photos later |
 | `note:1.56.0-11` | 1.56.0 | This Device, Appearance, Branches, Reorder, the calendar link and the voucher form fold until they are needed. Settings has three headings, and Restore default settings is at the end of Data & backup. | TODO |
 | `note:1.56.0-12` | 1.56.0 | The till's tour opens only from its help button. Branches counts as low only medicines the branch has stocked. | TODO |
 | `note:1.56.0-13` | 1.56.0 | The same client saved twice: Customers shows Saved twice? to managers. Both records are shown side by side, and nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no sale or payment is… | TODO |
@@ -616,7 +616,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.53.0-4` | 1.53.0 | Appearance → Look → Pages and buttons switches back to the theme's colours only. High contrast is unchanged. | TODO |
 | `note:1.53.0-5` | 1.53.0 | Reports: a sale saved without a tax amount no longer makes the sales total show 0. | TODO |
 | `note:1.52.1-1` | 1.52.1 | The four solid colour cards are the standard again: today's sales (blue), expenses (green), soon expiring (red) and staff accounts (yellow), each with "More info". Calm is still a choice under Appearance → Dashboard tiles. | TODO |
-| `note:1.52.1-2` | 1.52.1 | Under them: medicines, stock value, gross profit and receipts; total monthly sales; sales vs expenses for the year; the daily sales trend; the top 10 medicines. A dashboard someone has arranged keeps its own cards. | TODO |
+| `note:1.52.1-2` | 1.52.1 | Under them: medicines, stock value, gross profit and receipts; total monthly sales; sales vs expenses for the year; the daily sales trend; the top 10 medicines. A dashboard someone has arranged keeps its own cards. | BUILT: `flutter test test/dashboard` |
 | `note:1.52.0-1` | 1.52.0 | Buttons and messages say what they do in everyday words: Scan one invoice, Suggest names, Check interactions, Device check-up. Page descriptions are one short line. | TODO |
 | `note:1.52.0-2` | 1.52.0 | Automatic readings and checks still say that they can be wrong and that a pharmacist must check them. | TODO |
 | `note:1.52.0-3` | 1.52.0 | The greeting shared with clients is plain, and each pharmacy can write its own opening and sign-off in Settings. | TODO |
@@ -703,7 +703,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.44.0-8` | 1.44.0 | Till: name a held sale, Caps Lock warning, stock and form dots, pack prices, a rolling total, lines that fold away, a low-stock note after a sale, near-expiry offers shown beside the medicine. | TODO |
 | `note:1.44.0-9` | 1.44.0 | Phone and tablet: a floating Add button, a big phone total and navy cart bar, a landscape phone till with the sale beside the medicines, a navy status bar and splash. | TODO |
 | `note:1.44.0-10` | 1.44.0 | Stock: open a medicine in Inventory for its expiry timeline, margin watch, supplier price trend and a near-expiry price idea that a manager approves (the price itself is never changed). | TODO |
-| `note:1.44.0-11` | 1.44.0 | Dashboard: Needs a look (alert centre), sales by staff with the gold leader bar and the day's target, who is in today, Mobile Money to match against the statement (off by default), the pharmacy's logo. | TODO |
+| `note:1.44.0-11` | 1.44.0 | Dashboard: Needs a look (alert centre), sales by staff with the gold leader bar and the day's target, who is in today, Mobile Money to match against the statement (off by default), the pharmacy's logo. | BUILT: `flutter test test/dashboard` |
 | `note:1.44.0-12` | 1.44.0 | People and the day: staff photos, a ten-second warning before an idle sign-out, the sign-in clock, staff colours, yesterday's takings at sign-in, a closing-time reminder, a purchase order's timeline. | TODO |
 | `note:1.44.0-13` | 1.44.0 | Windows app: the customer screen opens full screen on a second monitor (it was blocked in the app), a jump list (New sale, Add stock, Inventory, Reports), a window that snaps to half a screen, the zoom remembered, a sale and waiting records shown on the… | TODO |
 | `note:1.43.0-1` | 1.43.0 | The RxPOS look: Light takes the colours of the website's dashboard picture: a flat deep teal menu with outlined rows and a teal pill for the open page, teal on a pale mint page, white cards, figure names in small capitals and one solid deep-teal figure… | TODO |
@@ -745,8 +745,8 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.34.0-3` | 1.34.0 | No more false "Offline": one dropped or slow request is tried again in 2 seconds without changing the status; Offline shows only when the internet is really off, or the cloud stayed out of reach twice while the live line was down. On the web, the "No… | TODO |
 | `note:1.34.0-4` | 1.34.0 | Faster first downloads: six ready-made chunks are downloaded side by side (was three), which helps most on slow, far mobile links. | TODO |
 | `note:1.34.0-5` | 1.34.0 | Computers: the bottom bar is now a floating macOS-style Dock that magnifies under the mouse; turn it off in This device → Extras. | TODO |
-| `note:1.33.0-1` | 1.33.0 | Dispensers see the Dashboard again, without sales or money: stock health, low stock, expiry, sell-first batches and stock alerts. Sales, receipts, takings, profit, expenses, stock value and the sales charts stay hidden. | TODO |
-| `note:1.33.0-2` | 1.33.0 | New switch "Sales and money on the Dashboard", set by the administrator for any role. Managers and pharmacists have it; dispensers and cashiers don't. Every role that saw the Dashboard before keeps its figures. | TODO |
+| `note:1.33.0-1` | 1.33.0 | Dispensers see the Dashboard again, without sales or money: stock health, low stock, expiry, sell-first batches and stock alerts. Sales, receipts, takings, profit, expenses, stock value and the sales charts stay hidden. | BUILT: `flutter test test/dashboard` |
+| `note:1.33.0-2` | 1.33.0 | New switch "Sales and money on the Dashboard", set by the administrator for any role. Managers and pharmacists have it; dispensers and cashiers don't. Every role that saw the Dashboard before keeps its figures. | BUILT: `flutter test test/dashboard` |
 | `note:1.32.0-1` | 1.32.0 | Every permission is a switch any role can have, and only the administrator turns switches on or off. Built-in roles can be renamed. Managers still add and edit staff, but no longer change roles. | TODO |
 | `note:1.32.0-2` | 1.32.0 | New switches: See the Dashboard, See the cash expected in the drawer, See all sales, Change selling prices, Change cost prices, and Approve with my PIN (big refunds, stock losses, order requests: it was fixed to managers). | TODO |
 | `note:1.32.0-3` | 1.32.0 | Costs and prices: Quick Edit, the medicine form, Inventory edit, selling units and Import change a cost only with "Change cost prices" and a selling price only with "Change selling prices". The cloud refuses either without the switch, unless the change… | TODO |
@@ -771,7 +771,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.27.0-1` | 1.27.0 | Sale slips. Hold a sale and print its slip with a code (S-XXXXXX); at any till, type the code to open it and charge it. The held sale is removed once it is paid. | TODO |
 | `note:1.27.0-2` | 1.27.0 | A pharmacist's order is a request. It goes to a manager, who approves it into an ordinary draft order. The dashboard tells managers what is waiting. | TODO |
 | `note:1.27.0-3` | 1.27.0 | "Customer asked, we had none." Note it from the till; Reorder counts it as demand and lists what customers ask for that you don't stock. | TODO |
-| `note:1.27.0-4` | 1.27.0 | Sold below zero. When two devices sell the last packs of a batch offline, the dashboard lists the batch, who sold it, and links to Stock Count. | TODO |
+| `note:1.27.0-4` | 1.27.0 | Sold below zero. When two devices sell the last packs of a batch offline, the dashboard lists the batch, who sold it, and links to Stock Count. | BUILT: listed with who sold it; putting it right comes in Stage 5 |
 | `note:1.27.0-5` | 1.27.0 | Sync status always in sight: a quiet "Synced 14:05" in the top bar. | TODO |
 | `note:1.27.0-6` | 1.27.0 | Commission and staff sales in Reports; set the percentage in Settings → Receipts. | TODO |
 | `note:1.27.0-7` | 1.27.0 | Your data, as spreadsheets in Settings → Data & backup, and an optional 7 am low-stock email. | TODO |
@@ -780,7 +780,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.26.0-2` | 1.26.0 | No more empty buttons in table rows. On a computer, a row's action buttons shrink to their icons; a button with only words (View on Purchase History, Edit on Users and others) showed as an empty pill. Those now keep their words. | TODO |
 | `note:1.25.0-1` | 1.25.0 | Stock taken off by hand is watched. An adjustment, inventory edit or expired write-off needs a reason from a list (damaged, expired, lost or stolen, count correction, entry mistake, sample, found, other). Above the limit (UGX 50,000 a line by default),… | TODO |
 | `note:1.25.0-2` | 1.25.0 | Stock Count asks for a recount of its big lines before the count is posted, and a count that takes off more than the limit needs a manager's approval. | TODO |
-| `note:1.25.0-3` | 1.25.0 | Stock controls on the dashboard: shrinkage this month (aim for 2% of the cost of sales or less), by reason and by person, deliveries against the cost of sales for the last 8 weeks, and reminders when no delivery has been recorded for a week, when the… | TODO |
+| `note:1.25.0-3` | 1.25.0 | Stock controls on the dashboard: shrinkage this month (aim for 2% of the cost of sales or less), by reason and by person, deliveries against the cost of sales for the last 8 weeks, and reminders when no delivery has been recorded for a week, when the… | BUILT: card and figures; shrinkage goals in Settings with Stage 5 |
 | `note:1.25.0-4` | 1.25.0 | New report: Reports → Stock → Stock losses, every change made by hand with its reason, who made it and who approved it. | TODO |
 | `note:1.25.0-5` | 1.25.0 | Expired stock is caught on the way in: Add Stock warns about an expiry date already passed, and an import asks before adding expired stock. Write off all expired does the monthly clean-up in one step. | TODO |
 | `note:1.25.0-6` | 1.25.0 | Every cost price change is in the audit log: Add Stock, Quick Edit and the inventory editor record the cost before and after, and the weekly stock audit says when and why each cost changed. | TODO |

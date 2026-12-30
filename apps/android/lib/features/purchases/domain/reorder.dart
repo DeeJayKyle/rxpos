@@ -41,9 +41,18 @@ List<ReorderChange> computeReorderLevels(Iterable<Sale> sales, Iterable<Product>
   return out..sort((a, b) => b.perDay.compareTo(a.perDay));
 }
 
-/// Save the new levels (src/reorder.js applyReorderLevels): the products, when it was done (settings.autoReorderAt, so the
-/// weekly automatic update waits a week) and the audit log.
-Future<void> applyReorderLevels(RecordStore store, List<ReorderChange> changes, {required String user, String branchId = mainBranch, bool auto = false}) async {
+/// Only a level that moved enough to matter is offered: over 1 and over 10% (src/reorder.ts worthChanging).
+bool worthChanging(ReorderChange c) => (c.level - c.product.reorder).abs() > (c.product.reorder * .1 > 1 ? c.product.reorder * .1 : 1);
+
+/// "Not this week": the levels are offered again in seven days.
+Future<void> levelsSeen(RecordStore store) async {
+  final settings = await store.settingsRecord();
+  await store.update((d) => d.saveSettings({...settings, 'autoReorderAt': d.now}));
+}
+
+/// Save the levels a person approved (src/reorder.ts applyReorderLevels): the products, when it was done
+/// (settings.autoReorderAt, so the next offer waits a week) and the audit log.
+Future<void> applyReorderLevels(RecordStore store, List<ReorderChange> changes, {required String user, String branchId = mainBranch}) async {
   if (changes.isEmpty) return;
   final settings = await store.settingsRecord();
   await store.update((d) {
@@ -51,7 +60,7 @@ Future<void> applyReorderLevels(RecordStore store, List<ReorderChange> changes, 
       d.put('products', c.product.copyWith(reorder: c.level.toDouble()).toRecord());
     }
     d.saveSettings({...settings, 'autoReorderAt': d.now});
-    d.audit(user, auto ? 'Reorder levels updated automatically' : 'Reorder levels updated from sales', '${changes.length} medicines', branchId);
+    d.audit(user, 'Reorder levels updated from sales', '${changes.length} medicines', branchId);
   });
 }
 

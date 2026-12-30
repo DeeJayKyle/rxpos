@@ -53,7 +53,11 @@ class GreetingCard extends StatelessWidget {
           );
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text('$greet${first.isEmpty ? '' : ', $first'}', style: (phone ? th.textTheme.titleLarge : th.textTheme.headlineMedium)?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.5, color: on)),
-      Text('${_days[t.weekday - 1]}, ${_months[t.month - 1]} ${t.day}, ${t.year}', style: th.textTheme.bodySmall?.copyWith(color: on ?? cs.onSurfaceVariant)),
+      InkWell(
+        key: const Key('greeting-date'),
+        onTap: () => context.go('/calendar'),
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${_days[t.weekday - 1]}, ${t.day} ${_months[t.month - 1]} ${t.year}', semanticsLabel: '${_days[t.weekday - 1]}, ${t.day} ${_months[t.month - 1]} ${t.year}. Open the calendar', style: th.textTheme.bodySmall?.copyWith(color: on ?? cs.onSurfaceVariant))),
+      ),
     ]);
     final sale = canSell
         ? FilledButton.icon(
@@ -81,16 +85,16 @@ class GreetingCard extends StatelessWidget {
           gradient: RadialGradient(center: const Alignment(.95, -1.1), radius: 1.6, colors: [cs.primary.withValues(alpha: .16), cs.primary.withValues(alpha: .04), cs.surface.withValues(alpha: 0)], stops: const [0, .35, .7]),
           borderRadius: BorderRadius.circular(r),
         ),
-        padding: EdgeInsets.symmetric(horizontal: phone ? 14 : 20, vertical: phone ? 12 : 14),
+        padding: EdgeInsets.symmetric(horizontal: phone ? 14 : 20, vertical: phone ? 10 : 14),
         // a slim header: the greeting with New sale beside it; on a very narrow screen New sale goes under it, full width
         // the pharmacy's name on its own line, then the greeting with New sale beside it; when large text leaves the
         // greeting too little room, New sale goes under it, full width
         child: LayoutBuilder(builder: (context, c) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            if (chip != null) ...[Align(alignment: Alignment.centerLeft, child: chip), const SizedBox(height: 6)],
+            if (chip != null) ...[Align(alignment: Alignment.centerLeft, child: chip), const SizedBox(height: 2)],
             if (sale != null && c.maxWidth < 330 * scale)
-              ...[text, const SizedBox(height: 10), sale]
+              ...[text, const SizedBox(height: 6), sale]
             else
               Row(children: [Expanded(child: text), if (sale != null) ...[const SizedBox(width: 12), sale]]),
           ]);
@@ -199,7 +203,7 @@ class _StockAlertsCardState extends State<StockAlertsCard> {
           // the link goes under the heading when both don't fit (large text, narrow screens)
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('Stock alerts', style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            TextButton(onPressed: () => context.go(_expiring ? '/expiry' : '/inventory?filter=low'), child: const Text('View inventory →')),
+            TextButton(onPressed: () => context.go(_expiring ? '/expiry' : '/inventory?filter=low'), child: const Text('View inventory')),
           ]),
           const SizedBox(height: 6),
           SegmentedButton<bool>(
@@ -283,8 +287,8 @@ class RecentSalesCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // the link goes under the heading when both don't fit (large text, narrow screens)
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('Recent transactions', style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            TextButton(onPressed: () => context.go('/sales'), child: const Text('View all sales →')),
+            Text('Latest sales', style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            TextButton.icon(onPressed: () => context.go('/sales'), iconAlignment: IconAlignment.end, icon: const Icon(Icons.arrow_forward, size: 16), label: const Text('View all sales')),
           ]),
           if (sales.isEmpty)
             const Padding(padding: EdgeInsets.all(16), child: Text('No sales yet', textAlign: TextAlign.center))
@@ -305,7 +309,7 @@ class RecentSalesCard extends StatelessWidget {
                       ? [
                           Text(s.number, style: TextStyle(color: th.colorScheme.tertiary, fontWeight: FontWeight.w800)),
                           Text(items(s), maxLines: 2, overflow: TextOverflow.ellipsis),
-                          Text(settings.money(s.total), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: Text(settings.money(s.total), style: const TextStyle(fontWeight: FontWeight.w800))),
                         ]
                       : [
                           Text(time(s.date)),
@@ -314,7 +318,7 @@ class RecentSalesCard extends StatelessWidget {
                           Text(items(s), maxLines: 1, overflow: TextOverflow.ellipsis),
                           Text(s.customerName.isEmpty || s.customerId == 'walk-in' ? 'Walk-in' : s.customerName, maxLines: 1, overflow: TextOverflow.ellipsis),
                           pay(s.payment),
-                          Text(settings.money(s.total), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerEnd, child: Text(settings.money(s.total), style: const TextStyle(fontWeight: FontWeight.w800))),
                         ]),
               ],
             ),

@@ -66,7 +66,7 @@ final screens = <Screen>[
   Screen('/returns', 'Returns to Supplier', Icons.assignment_return_outlined, 'Stock', (_) => const ReturnsScreen(), permission: 'stock.receive|stock.adjust'),
   Screen('/stock-count', 'Stock Count', Icons.fact_check_outlined, 'Stock', (_) => const StockCountScreen(), permission: 'stock.count|stock.adjust'),
   Screen('/expiry', 'Expiring / Expired', Icons.event_busy_outlined, 'Stock', (_) => const ExpiryScreen(), permission: 'inventory.view'),
-  Screen('/reorder', 'Reorder & Dead Stock', Icons.shopping_cart_checkout, 'Stock', (_) => const ReorderScreen(), permission: 'stock.receive', feature: 'reorder'),
+  Screen('/reorder', 'Reorder & Dead Stock', Icons.shopping_cart_checkout, 'Stock', (q) => ReorderScreen(key: ValueKey('reorder-${q['tab']}'), tab: q['tab'] ?? 'reorder'), permission: 'stock.receive', feature: 'reorder'),
   Screen('/suppliers', 'Suppliers', Icons.factory_outlined, 'Stock', (q) => PeopleScreen(key: ValueKey('suppliers-${q['new']}'), suppliers: true, create: q['new'] == '1'), permission: 'suppliers'),
   Screen('/controlled', 'Controlled Drugs & Recalls', Icons.gpp_good_outlined, 'Stock', (_) => const ControlledScreen(), permission: 'inventory.view'),
   Screen('/kits', 'Kits', Icons.medical_services_outlined, 'Stock', (_) => const KitsScreen(), permission: 'inventory.view'),
@@ -95,7 +95,7 @@ final screens = <Screen>[
   Screen('/cash-book', 'Cash Book', Icons.menu_book_outlined, 'Money', (q) => FinanceScreen(key: const ValueKey('finance-cashbook'), tab: 'cashbook'), permission: 'finance', feature: 'finance'),
   Screen('/payroll', 'Payroll & HR', Icons.badge_outlined, 'Money', (q) => PayrollScreen(key: ValueKey('payroll-${q['tab']}'), tab: q['tab'] ?? 'staff'), permission: 'payroll', feature: 'finance'),
   // Reports
-  Screen('/reports', 'Reports', Icons.insights_outlined, 'Reports', (q) => ReportsScreen(key: ValueKey('reports-${q['tab']}-${q['from']}-${q['to']}'), tab: q['tab'] ?? '', from: q['from'] ?? '', to: q['to'] ?? ''), permission: 'reports|reports.lines', feature: 'reports'),
+  Screen('/reports', 'Reports', Icons.insights_outlined, 'Reports', (q) => ReportsScreen(key: ValueKey('reports-${q['tab']}-${q['from']}-${q['to']}-${q['medicine']}'), medicine: q['medicine'] ?? '', tab: q['tab'] ?? '', from: q['from'] ?? '', to: q['to'] ?? ''), permission: 'reports|reports.lines', feature: 'reports'),
   Screen('/weekly', 'Weekly Summary', Icons.date_range_outlined, 'Reports', (_) => const WeeklyScreen(), permission: 'reports', feature: 'reports'),
   Screen('/audit', 'Audit Log', Icons.policy_outlined, 'Reports', (_) => const AuditScreen(), permission: 'audit'),
   // Settings

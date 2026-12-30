@@ -61,3 +61,8 @@ Ordinary choices made without asking, newest first.
 - **On a phone** the themes are in Control Centre, not in the top bar, so the page's name has room.
 - **Holding a finger on a page** for its options is hidden from screen readers (it made the whole page one unnamed button); each option has
   its own button elsewhere.
+- **Reorder levels** are offered once a week and changed only after someone approves them, as today. The archived app changed them by itself.
+- **What's new** lists this test app's own changes by build ("Test 6"), not today's release notes.
+- **Older sales on the dashboard and reports** are asked for in pages, kept in memory for ten minutes and never saved on the phone. Offline
+  the page says which dates are missing.
+- **Daily sales on a phone:** the number of sales is written on the line only where there is room; tapping a day shows it.

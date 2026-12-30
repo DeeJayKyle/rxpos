@@ -43,6 +43,7 @@ import 'package:rxpos/core/sync/sync_config.dart';
 import 'package:rxpos/core/rules/menu.dart' show hubOf, tabSets, viewOf;
 import 'package:rxpos/core/presentation/page_tip.dart';
 import 'package:rxpos/core/presentation/screens.dart';
+import 'package:rxpos/features/purchases/application/levels_due.dart';
 import 'package:rxpos/features/sales_pos/application/sale_controller.dart';
 import 'package:rxpos/features/sales_pos/presentation/pos_screen.dart';
 import 'package:rxpos/core/update/app_updates.dart';
@@ -714,6 +715,8 @@ void main() {
 
   testWidgets('dashboard cards: a card menu sizes them, the right edge resizes, the grip moves; a right-click or long press opens options on every page', (tester) async {
     await tester.runAsync(signedIn);
+    // Stock health is not on the dashboard until someone adds it (Choose cards)
+    await tester.runAsync(() => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:dash', v: jsonEncode({'order': ['figures', 'health', 'chart'], 'shown': ['figures', 'health', 'chart']}))));
     await start(tester);
     Map<String, Object?> dash() => (jsonDecode(ProviderScope.containerOf(tester.element(find.byType(Scaffold).first)).read(deviceValueProvider('dash')).value ?? '{}') as Map).cast<String, Object?>();
     // a right-click on the chart card: its sizes, move, hide
@@ -852,9 +855,11 @@ void main() {
         d.put('sales', sale('R-2', 0, 800, paid: 0, who: 'Henry Example'));
         d.put('sales', sale('R-3', 1, 2000));
       });
-      // this device last saw 1.13.0's highlights, so 1.15.0 is an update to it
+      // this device last saw an older version's highlights
       await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:whatsNewSeen', v: '1.13.0'));
     });
+    // the week at a glance and the busy hours are cards to choose now
+    await tester.runAsync(() => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:dash', v: jsonEncode({'shown': ['figures', 'totals', 'bento', 'busy']}))));
     await start(tester);
     // 1.14.1: the whole amount on the figure card by default (the owner's choice); B6's short form is a setting
     expect(find.descendant(of: find.byType(StatGrid), matching: find.text('UGX 1,250,800')), findsWidgets);
@@ -881,7 +886,7 @@ void main() {
     expect(find.byKey(Key('busy-$wd-10')), findsOneWidget);
     // B8: what's new once
     expect(find.byKey(const Key('whats-new')), findsOneWidget);
-    expect(find.text("What's new in 1.20.0"), findsOneWidget);
+    expect(find.text("What's new in Test 6"), findsOneWidget);
     // B7: the setup checklist, ticked from the data
     expect(find.byKey(const Key('setup-checklist')), findsOneWidget);
     expect(find.textContaining('2 of 6 done', findRichText: true), findsOneWidget);
@@ -1232,14 +1237,14 @@ void main() {
           d.put('anomalies', {'id': 'a2', 'saleId': 's2', 'saleNumber': 'R-OLD', 'saleDate': '2026-11-08T10:00:00Z', 'kind': 'totals', 'detail': 'x', 'amount': 5, 'reviewed': true});
         }));
     await start(tester);
-    expect(find.text('Sales to check'), findsOneWidget);
+    expect(find.text('Sales and stock to check'), findsOneWidget);
     expect(find.text('R-DISC · Discount without permission'), findsOneWidget);
     expect(find.textContaining('R-OLD'), findsNothing); // already checked
     await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Checked'));
     await settle(tester); // the scroll settles before the tap (further down, under the dashboard's bento row)
     await tester.tap(find.widgetWithText(OutlinedButton, 'Checked'));
     await settle(tester);
-    expect(find.text('Sales to check'), findsNothing);
+    expect(find.text('Sales and stock to check'), findsNothing);
     final a1 = (await tester.runAsync(() => RecordStore(db).rows('anomalies')))!.firstWhere((a) => a['id'] == 'a1');
     expect((a1['reviewed'], a1['reviewedBy']), (true, 'Tia Admin'));
     final audit = (await tester.runAsync(() => RecordStore(db).rows('audit')))!;
@@ -2530,6 +2535,7 @@ void main() {
           d.move(productId: 'p9', qty: 5, type: 'Opening stock', batchId: '${b['id']}');
         }));
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.runAsync(() => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:dash', v: jsonEncode({'shown': ['figures', 'health']}))));
     for (final (size, scale) in [(const Size(400, 800), 1.0), (const Size(360, 740), 1.6), (const Size(1100, 800), 1.3)]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       await start(tester, size: size);
@@ -3799,7 +3805,7 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('Monday: last week at a glance, once; reorder levels updated automatically once a week', (tester) async {
+  testWidgets('Monday: last week at a glance, once; reorder levels are never changed by themselves', (tester) async {
     final lastWeek = weekStart(DateTime.now(), -1);
     final saleDay = DateTime(lastWeek.year, lastWeek.month, lastWeek.day + 2, 10);
     await tester.runAsync(signedIn);
@@ -3817,6 +3823,7 @@ void main() {
       final cfg = await SyncConfig.load(db);
       await cfg.copyWith(lastSync: DateTime.now().toUtc().toIso8601String()).save(db);
     });
+    final before = (await tester.runAsync(() => RecordStore(db).get('products', 'p1')))!;
     await engageStart(tester);
     await tester.pump(const Duration(seconds: 10));
     await settle(tester);
@@ -3824,11 +3831,11 @@ void main() {
     expect(find.text('Full weekly report'), findsOneWidget);
     await tester.pump(const Duration(seconds: 11));
     await settle(tester, 20);
-    final p1 = (await tester.runAsync(() => RecordStore(db).get('products', 'p1')))!;
-    expect((p1['reorder'] as num) > 0, isTrue, reason: 'set from sales');
-    final audit = (await tester.runAsync(() => RecordStore(db).rows('audit')))!;
-    expect(audit.map((a) => a['action']), contains('Reorder levels updated automatically'));
-    expect((await tester.runAsync(() => RecordStore(db).settingsRecord()))!['autoReorderAt'], isNotNull);
+    // today's app suggests them and a person approves (test/dashboard proves the approval)
+    final after = (await tester.runAsync(() => RecordStore(db).get('products', 'p1')))!;
+    expect(after['reorder'], before['reorder'], reason: 'nothing changes by itself');
+    expect((await tester.runAsync(() => RecordStore(db).rows('audit')))!.map((a) => '${a['action']}').where((a) => a.startsWith('Reorder levels')), isEmpty);
+    expect(ProviderScope.containerOf(tester.element(find.byType(Scaffold).first)).read(levelsDueProvider).map((x) => x.product.id), contains('p1'), reason: 'offered');
     await done(tester);
     await engageStart(tester);
     await tester.pump(const Duration(seconds: 10));

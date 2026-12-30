@@ -23,6 +23,10 @@ const saleCheckKinds = {
   'proforma': 'Proforma doesn’t match',
   'stock': 'Stock doesn’t match the sale',
   'stale': 'Older change not applied',
+  'desk': 'Cashier desk',
+  'stock-loss': 'Big stock loss by hand',
+  'stock-loss-day': 'Day’s stock losses over the limit',
+  'delivery-no-stock': 'Delivery without its stock',
 };
 
 class SaleChecksCard extends ConsumerWidget {
@@ -45,11 +49,11 @@ class SaleChecksCard extends ConsumerWidget {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('Sales to check', style: theme.textTheme.titleMedium),
+            Flexible(child: Text('Sales and stock to check', style: theme.textTheme.titleMedium)),
             const SizedBox(width: 8),
             Chip(label: Text('${open.length}'), visualDensity: VisualDensity.compact),
           ]),
-          Text('The cloud re-checks every sale. These were kept as sold; look at each one and mark it checked.', style: theme.textTheme.bodySmall),
+          Text('The cloud re-checks every sale and every big stock loss. These were kept as they were made; look at each one and mark it checked.', style: theme.textTheme.bodySmall),
           for (final a in list)
             ListTile(
               dense: true,

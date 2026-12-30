@@ -14,9 +14,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `test/widgets`, in 3 parts | 122 passed; 9 skipped by the archived app itself |
-| all other tests | 704 passed, 1 skipped |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all cases match |
+| `test/widgets`, in 3 parts | 122 passed (one after its card title was put right, run alone); 9 skipped by the archived app itself |
+| all other tests | 736 passed, 1 skipped |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 9,313 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 
 ## Slices
@@ -38,7 +38,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 2.4a: the menu as today: short menu for each role, More pages, tabs at the top of a section, counts (red for expired stock), the page's name on a phone, every page opened at three phone sizes: `flutter test test/cases test/rules` and `test/widgets` passed (492 menu cases)
   - No page here yet: Cashier Desk, Home Deliveries, Loyalty & Vouchers, Appearance, Get help. They come with their own slices
   - For 2.7: on a phone the Medicine List's own heading is cut off at Add medicine
-- [ ] Stage 2.4b: dashboard for each role
+- [x] Stage 2.4b: the dashboard for each role: today's 20 cards with Choose cards, no sales or money without the right, a plain home without the Dashboard, stock warnings (sold below zero, no delivery recorded, reorder day), older sales fetched from the cloud when the period needs them, reorder levels offered and approved: `flutter test test/cases` (9,313 cases) and `test/dashboard` passed
+  - Later: "Review and put right" for a batch sold below zero and the mini count page (rules ready, Stage 5), a branch's own reorder levels (Stage 5), the home screen of tiles (Stage 7), staff photos on the cards
 - [ ] Stage 2.5: retail and wholesale till, as today
 - [ ] Stage 2.6: Sales History, receipt as PDF and share
 - [ ] Stage 2.7: Medicines and Add Stock

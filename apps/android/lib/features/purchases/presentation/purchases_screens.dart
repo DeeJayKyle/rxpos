@@ -30,6 +30,7 @@ import '../../../core/rules/search.dart';
 import '../../sales_history/presentation/sales_screen.dart' show ageText, isOldDraft;
 import '../../stock/domain/delivery.dart';
 import '../../stock/domain/purchase_edit.dart';
+import '../application/levels_due.dart';
 import '../domain/reorder.dart';
 import '../../inventory/presentation/expiry_calendar.dart';
 
@@ -479,13 +480,14 @@ class _PickMedicineState extends State<_PickMedicine> {
 /// cheapest or the last supplier, or pick one), reorder levels from sales, dead stock, purchase orders (create, open,
 /// print, WhatsApp to the supplier, receive, delete).
 class ReorderScreen extends ConsumerStatefulWidget {
-  const ReorderScreen({super.key});
+  const ReorderScreen({super.key, this.tab = 'reorder'});
+  final String tab;
   @override
   ConsumerState<ReorderScreen> createState() => _ReorderScreenState();
 }
 
 class _ReorderScreenState extends ConsumerState<ReorderScreen> {
-  String _tab = 'reorder';
+  late String _tab = widget.tab;
   int _window = 30;
   int? _lead, _cover, _dead;
   bool _cheapest = true;
@@ -549,6 +551,20 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
         ),
         const SizedBox(height: 8),
         if (_tab == 'reorder') ...[
+          if (ref.watch(levelsDueProvider) case final due when due.isNotEmpty)
+            Card(
+              key: const Key('levels-due'),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${due.length == 1 ? '1 reorder level no longer fits' : '${due.length} reorder levels no longer fit'} how fast the medicine sells. Nothing changes until you approve it.'),
+                  Wrap(spacing: 8, children: [
+                    FilledButton(onPressed: () => _levels(due, d), child: const Text('Review')),
+                    TextButton(onPressed: () => levelsSeen(ref.read(recordStoreProvider)), child: const Text('Not this week')),
+                  ]),
+                ]),
+              ),
+            ),
           Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [
             DropdownButton<int>(value: _window, items: const [DropdownMenuItem(value: 30, child: Text('Last 30 days')), DropdownMenuItem(value: 60, child: Text('Last 60 days')), DropdownMenuItem(value: 90, child: Text('Last 90 days'))],
                 onChanged: (x) => setState(() => _window = x ?? 30)),
@@ -560,7 +576,15 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                   'supplier': r.buy?.supplierName ?? '', 'lastCost': (r.buy?.cost ?? 0) > 0 ? r.buy!.cost : r.p.cost},
             ]),
             if (can.contains('medicines.manage'))
-              OutlinedButton.icon(onPressed: () => _levels(saleList, d), icon: const Icon(Icons.auto_fix_high), label: const Text('Set reorder levels from sales')),
+              if (can.contains('medicines.manage'))
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final c = reorderSettings(st.raw);
+                    _levels(computeReorderLevels(saleList, d.products, days: c.days, lead: c.lead, safety: c.safety, branch: d.branch), d);
+                  },
+                  icon: const Icon(Icons.auto_fix_high),
+                  label: const Text('Set reorder levels from sales'),
+                ),
             FilledButton.icon(
               onPressed: chosen.isEmpty ? null : () async {
                 if (badQty.isNotEmpty) {
@@ -778,35 +802,45 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
 
   double _poValue(Map<String, Object?> po) => ((po['items'] as List?) ?? const []).cast<Map>().fold<double>(0, (a, i) => a + ((i['qty'] as num?) ?? 0) * ((i['cost'] as num?) ?? 0));
 
-  Future<void> _levels(List<Sale> sales, PharmacyData d) async {
-    final st = d.settings;
-    final days = (st.raw['autoReorderDays'] as num?)?.round() ?? 30, lead = (st.raw['leadDays'] as num?)?.round() ?? 7, safety = (st.raw['safetyDays'] as num?)?.round() ?? 7;
-    final changes = computeReorderLevels(sales, d.products, days: days, lead: lead, safety: safety, branch: d.branch);
-    final ok = await showAppDialog<bool>(
+  /// The levels worked out from sales, each with a tick: only the ticked ones change, and only when approved.
+  Future<void> _levels(List<ReorderChange> changes, PharmacyData d) async {
+    final c = reorderSettings(d.settings.raw), off = <String>{};
+    final picked = await showAppDialog<List<ReorderChange>>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Reorder levels from sales'),
-        content: SizedBox(
-          width: 520,
-          child: ListView(shrinkWrap: true, children: [
-            Text('Level = average daily sales over the last $days days × (lead time $lead + safety $safety days). Only medicines that sold are changed. '
-                '${st.raw['autoReorder'] == false ? 'Weekly automatic updates are off (Settings → Receipts & stock).' : 'RxPOS also does this automatically every week.'}'),
-            if (changes.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('All reorder levels already match recent sales.')),
-            for (final x in changes)
-              ListTile(dense: true, title: Text(x.product.name), subtitle: Text('sold ${formatQty(x.sold)} · ${x.perDay.toStringAsFixed(1)} a day'),
-                  trailing: Text('${formatQty(x.product.reorder)} → ${x.level}', style: const TextStyle(fontWeight: FontWeight.w700))),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton(onPressed: changes.isEmpty ? null : () => Navigator.pop(c, true), child: Text('Apply ${changes.length} change${changes.length == 1 ? '' : 's'}')),
-        ],
-      ),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final on = [for (final x in changes) if (!off.contains(x.product.id)) x];
+        return AlertDialog(
+          title: const Text('Reorder levels from sales'),
+          content: SizedBox(
+            width: 520,
+            child: ListView(shrinkWrap: true, children: [
+              Text('Level = average daily sales over the last ${c.days} days × (lead time ${c.lead} + safety ${c.safety} days). Only medicines that sold are changed. Untick any you want to leave as they are.'),
+              if (changes.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('All reorder levels already match recent sales.')),
+              for (final x in changes)
+                CheckboxListTile(
+                  key: ValueKey('level-${x.product.id}'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: !off.contains(x.product.id),
+                  onChanged: (v) => set(() => v == true ? off.remove(x.product.id) : off.add(x.product.id)),
+                  title: Text(x.product.name),
+                  subtitle: Text('${formatQty(x.sold)} sold · ${x.perDay.toStringAsFixed(1)} a day'),
+                  secondary: Text('${formatQty(x.product.reorder)} → ${x.level}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: on.isEmpty ? null : () => Navigator.pop(ctx, on), child: Text('Apply ${on.length} change${on.length == 1 ? '' : 's'}')),
+          ],
+        );
+      }),
     );
-    if (ok != true) return;
+    if (picked == null) return;
     final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-    await applyReorderLevels(ref.read(recordStoreProvider), changes, user: user, branchId: d.branch);
-    if (mounted) say(context, '${changes.length} reorder levels updated');
+    await applyReorderLevels(ref.read(recordStoreProvider), picked, user: user, branchId: d.branch);
+    if (mounted) say(context, '${picked.length} reorder level${picked.length == 1 ? '' : 's'} updated');
   }
 
   Future<void> _openPo(Map<String, Object?> po, PharmacyData d) async {

@@ -33,8 +33,8 @@ const reportGroups = [
 /// (ABC), Purchase Report, Expenses Report, Profit & margins, Stock Valuation, Income Statement; every tab prints or
 /// exports. Staff with only "reports.lines" see the Sales lines tab, without profit.
 class ReportsScreen extends ConsumerStatefulWidget {
-  const ReportsScreen({super.key, this.tab = '', this.from = '', this.to = ''});
-  final String tab, from, to;
+  const ReportsScreen({super.key, this.tab = '', this.from = '', this.to = '', this.medicine = ''});
+  final String tab, from, to, medicine;
   @override
   ConsumerState<ReportsScreen> createState() => _ReportsScreenState();
 }
@@ -88,7 +88,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           stockValue: sv.value, expiredValue: sv.expired);
     }();
     final body = switch (tab) {
-      'lines' => SalesLinesView(key: ValueKey('$_from|$_to|$_branch'), from: _from, to: _to, branch: _branch, money: full),
+      'lines' => SalesLinesView(key: ValueKey('$_from|$_to|$_branch'), from: _from, to: _to, branch: _branch, money: full, medicine: widget.medicine),
       'products' => _products(per, st),
       'consumption' => _consumption(per, d, st),
       'purchases' => _purchases(per, st),

@@ -47,7 +47,7 @@ String saleStatusOf(Sale s) {
 (int, int)? busiestHour(List<Sale> sales, String branch, String from) {
   final h = List.filled(24, 0);
   for (final s in sales) {
-    if (s.status == 'refunded' || s.branchId != branch) continue;
+    if (s.status == 'refunded' || isPartReturn(s) || s.branchId != branch) continue;
     final d = DateTime.tryParse(s.date)?.toLocal();
     if (d == null || localDate(d).compareTo(from) < 0) continue;
     h[d.hour]++;
@@ -172,7 +172,7 @@ class _BentoRowState extends State<BentoRow> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), color: Colors.white),
-            child: Text('${f.cta} →', style: const TextStyle(color: Color(0xFF0B0E14), fontWeight: FontWeight.w700, fontSize: 12)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Text(f.cta, style: const TextStyle(color: Color(0xFF0B0E14), fontWeight: FontWeight.w700, fontSize: 12)), const SizedBox(width: 4), const Icon(Icons.arrow_forward, size: 14, color: Color(0xFF0B0E14))]),
           ),
         ]),
       ),
@@ -184,8 +184,8 @@ class _BentoRowState extends State<BentoRow> {
       final two = c.maxWidth >= 640;
       final w = two ? (c.maxWidth - 14) : c.maxWidth;
       return Wrap(spacing: 14, runSpacing: 14, children: [
-        SizedBox(width: two ? w * 2 / 3 : w, child: hero),
-        SizedBox(width: two ? w / 3 : w, child: action),
+        SizedBox(width: two ? w * 2 / 3 : w, child: Material(type: MaterialType.transparency, child: hero)),
+        SizedBox(width: two ? w / 3 : w, child: Material(type: MaterialType.transparency, child: action)),
       ]);
     });
   }
