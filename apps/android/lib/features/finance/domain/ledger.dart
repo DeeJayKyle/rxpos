@@ -121,12 +121,14 @@ Map<String, double> accountBalances(Map<String, List<Map<String, Object?>>> t, {
   return (total: total, repaid: repaid, balance: total - repaid);
 }
 
+typedef CashBook = ({double opening, List<(LedgerEntry, double)> rows, double totalIn, double totalOut, double closing});
+
 /// The cash book of one account between two days: the balance before [from], each entry with the balance after it,
 /// totals in and out, and the closing balance. It starts from the balance the accounts show ([win]: with the money from
-/// before this phone's history) less what is listed.
-({double opening, List<(LedgerEntry, double)> rows, double totalIn, double totalOut, double closing}) cashBook(Map<String, List<Map<String, Object?>>> t, String account,
-    {required String from, required String to, BalanceWindow? win, String Function(String?) day = dayOf}) {
-  final all = ledger(t).where((e) => e.account == account).toList();
+/// before this phone's history) less what is listed. [whole]: the records with older ones added when the dates need them.
+CashBook cashBook(Map<String, List<Map<String, Object?>>> t, String account,
+    {required String from, required String to, BalanceWindow? win, Map<String, List<Map<String, Object?>>>? whole, String Function(String?) day = dayOf}) {
+  final all = ledger(whole ?? t).where((e) => e.account == account).toList();
   var bal = (accountBalances(t, win: win)[account] ?? 0) - all.fold(0.0, (a, e) => a + e.inAmount - e.outAmount);
   var opening = bal;
   final rows = <(LedgerEntry, double)>[];
@@ -140,4 +142,31 @@ Map<String, double> accountBalances(Map<String, List<Map<String, Object?>>> t, {
     }
   }
   return (opening: opening, rows: rows, totalIn: rows.fold(0.0, (a, x) => a + x.$1.inAmount), totalOut: rows.fold(0.0, (a, x) => a + x.$1.outAmount), closing: rows.isEmpty ? opening : rows.last.$2);
+}
+
+/// The record that says a line was seen on the bank's statement
+String matchId(String account, LedgerEntry e) => '$account|${e.ref}|${e.inAmount > 0 ? 'in' : 'out'}';
+
+/// A bank account against its statement: how many lines are not ticked, what they come to, what the statement should
+/// say, and what is left to explain (null until its closing balance is typed).
+({int open, double waiting, double expected, double? difference}) reconcile(CashBook book, Set<String> matched, String account, double? statement) {
+  final open = [for (final (e, _) in book.rows) if (!matched.contains(matchId(account, e))) e];
+  final waiting = open.fold(0.0, (a, e) => a + e.inAmount - e.outAmount), expected = book.closing - waiting;
+  return (open: open.length, waiting: waiting, expected: expected, difference: statement == null ? null : statement - expected);
+}
+
+/// For an accountant: every movement of money as two lines, debit and credit, so the two columns are equal.
+List<Map<String, Object?>> journal(Map<String, List<Map<String, Object?>>> t, String from, String to, {String Function(String?) day = dayOf}) {
+  final names = {for (final b in t['banks'] ?? const <Map<String, Object?>>[]) '${b['id']}': '${b['name'] ?? ''}'}, out = <Map<String, Object?>>[];
+  for (final e in ledger(t)) {
+    final d = day(e.date);
+    if (d.compareTo(from) < 0 || d.compareTo(to) > 0 || (e.inAmount == 0 && e.outAmount == 0)) continue;
+    // a sale's return or a correction can be a minus amount: shown as money the other way
+    final net = e.inAmount - e.outAmount, amount = tidy(net.abs()), bank = names[e.account] ?? '';
+    Map<String, Object?> line(String account, bool debit) => {'date': d, 'reference': e.ref, 'description': e.desc, 'account': account, 'debit': debit ? amount : 0, 'credit': debit ? 0 : amount};
+    out
+      ..add(line(bank.isEmpty ? 'Cash at hand' : bank, net > 0))
+      ..add(line(e.kind == 'Banking' ? 'Transfers between accounts' : e.kind, net <= 0));
+  }
+  return out;
 }

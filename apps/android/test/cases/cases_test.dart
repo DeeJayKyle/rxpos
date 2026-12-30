@@ -371,6 +371,11 @@ final Map<String, Map<String, Rule>> rules = {
     'validQty': (a) => reorder.validOrderQty('${a[0]}'),
     'roundToPack': (a) => reorder.roundToPack(num0(a[0]).toDouble(), a[1] as num?),
   },
+  'entrychecks': {
+    'dateWarning': (a) => entry.dateWarning(a[0], '${a[1]}') ?? '',
+    'amountWarning': (a) => entry.amountWarning(a[0], a[1]! as List, (n) => 'UGX ${jsText(n)}') ?? '',
+    'overpaid': (a) => entry.overpaid(num0(a[0]), num0(a[1])),
+  },
   'custmerge': {
     'clientAliases': (a) => cust.clientAliases(recs(a[0])),
     'duplicateClients': (a) => [for (final g in cust.duplicateClients(recs(a[0]))) {'why': g.why, 'items': [for (final c in g.items) c['id']]}],
@@ -556,6 +561,16 @@ final Map<String, Map<String, Rule>> rules = {
       final b = finance.cashBook(_book(a[0]), '${a[1]}', from: '${a[2]}', to: '${a[3]}', day: _day);
       return {'opening': b.opening, 'rows': [for (final (e, bal) in b.rows) {..._entry(e), 'bal': bal}], 'closing': b.closing};
     },
+    'cashBookWhole': (a) {
+      final b = finance.cashBook(_book(a[0]), '${a[1]}', from: '${a[2]}', to: '${a[3]}', whole: _book(a[4]), day: _day);
+      return {'opening': b.opening, 'rows': [for (final (e, bal) in b.rows) {..._entry(e), 'bal': bal}], 'closing': b.closing};
+    },
+    'reconcile': (a) {
+      final b = finance.cashBook(_book(a[0]), '${a[1]}', from: '${a[2]}', to: '${a[3]}', day: _day);
+      final r = finance.reconcile(b, {for (final x in a[4]! as List) '$x'}, '${a[1]}', (a[5] as num?)?.toDouble());
+      return {'open': r.open, 'waiting': r.waiting, 'expected': r.expected, 'difference': r.difference};
+    },
+    'journal': (a) => finance.journal(_book(a[0]), '${a[1]}', '${a[2]}', day: _day),
     'entriesOf': (a) => [for (final e in balances.entriesOf('${a[0]}', rec(a[1]))) e.toJson()],
     'dayCash': (a) => cash.dayCash(_db(a[0]), a[1] as String?, '${a[2]}', dayOf: _day).toRecord(),
     'daySnapshot': (a) => days.daySnapshot(_db(a[0]), a[1] as String?, '${a[2]}', dayOf: _day),

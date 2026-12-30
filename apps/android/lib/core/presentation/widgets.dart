@@ -516,7 +516,7 @@ class EmptyState extends StatelessWidget {
 
 /// One field of a [RecordForm].
 class FormFieldSpec {
-  const FormFieldSpec(this.key, this.label, {this.kind = FieldKind.text, this.required = false, this.options = const [], this.hint, this.help, this.validate, this.look, this.monthYear = false});
+  const FormFieldSpec(this.key, this.label, {this.kind = FieldKind.text, this.required = false, this.options = const [], this.hint, this.help, this.validate, this.look, this.shown, this.monthYear = false});
   final String key, label;
   final FieldKind kind;
   final bool required;
@@ -531,6 +531,8 @@ class FormFieldSpec {
   final String? Function(Object? value, Map<String, Object?> values)? look;
   /// a date for which the month and year are enough (an expiry)
   final bool monthYear;
+  /// only asked for when this says so (the account a transfer goes to); left empty otherwise
+  final bool Function(Map<String, Object?> values)? shown;
 }
 
 /// money (D5): the currency in front and commas while typing, kept as a number; phone (D6): formatted as typed
@@ -565,6 +567,10 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
         Future<void> submit() async {
           if (!(formKey.currentState?.validate() ?? false)) return;
           for (final f in fields) {
+            if (!(f.shown?.call(values) ?? true)) {
+              if (values.containsKey(f.key)) values[f.key] = '';
+              continue;
+            }
             final x = ctl[f.key];
             if (x == null) continue;
             final s = f.kind == FieldKind.password ? x.text : x.text.trim();
@@ -595,7 +601,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     for (final f in fields)
-                      Padding(
+                      if (f.shown?.call(values) ?? true) Padding(
                         padding: const EdgeInsets.only(bottom: 8),
                         child: switch (f.kind) {
                           // A5: a photo: taken or chosen by [pickPhoto], which returns its address once stored
@@ -623,7 +629,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                               items: [for (final o in f.options) DropdownMenuItem(value: o.$1, child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis))],
                               validator: (v) => f.required && v == null ? 'Choose ${f.label.toLowerCase()}' : f.validate?.call(v ?? '', now()),
                               errorBuilder: (_, e) => Text(e, maxLines: 4),
-                              onChanged: (v) => values[f.key] = v,
+                              onChanged: (v) => fields.any((x) => x.shown != null) ? set(() => values[f.key] = v) : values[f.key] = v,
                             ),
                           _ => TextFormField(
                               key: ValueKey('field-${f.key}'),

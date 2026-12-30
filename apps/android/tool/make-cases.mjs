@@ -63,7 +63,7 @@ import * as asking from '../../../src/branchrequests.ts';
 import { compareBranches } from '../../../src/branchcompare.ts';
 import { supplierScores } from '../../../src/supplierscore.ts';
 import { staffChecks, removedBy } from '../../../src/staffchecks.ts';
-import { samePhone } from '../../../src/entrychecks.ts';
+import { samePhone, dateWarning, amountWarning, overpaid } from '../../../src/entrychecks.ts';
 import * as deadstock from '../../../src/deadstock.ts';
 import * as orders from '../../../src/poPlan.ts';
 import { dayOf } from '../../../src/dates.ts';
@@ -292,6 +292,14 @@ area('cash', (add) => {
     add('ledger', finance.ledger, book);
     add('accountBalances', finance.accountBalances, book);
     for (const account of ['cash-drawer', 'b-mtn']) for (const [from, to] of [[day(-14, 0), day(0, 0)], [day(-9, 0), day(-3, 0)], [day(2, 0), day(5, 0)]]) add('cashBook', finance.cashBook, book, account, from, to);
+    // a phone with recent months only, its older records fetched; a bank statement ticked in part; the accountant's sheet
+    const recent = { ...book, sales: book.sales.slice(1), payments: book.payments.slice(1) };
+    add('cashBookWhole', (d, account, from, to, whole) => finance.cashBook(d, account, from, to, whole), recent, 'cash-drawer', day(-14, 0), day(0, 0), book);
+    for (const account of ['b-mtn', 'cash-drawer']) {
+      const b = finance.cashBook(book, account, day(-9, 0), day(0, 0)), seen = b.rows.filter(() => chance(0.5)).map((e) => finance.matchId(account, e));
+      add('reconcile', (d, x, from, to, ids, said) => finance.reconcile(finance.cashBook(d, x, from, to), new Set(ids), x, said), book, account, day(-9, 0), day(0, 0), seen, pick([null, 0, 12500, -300]));
+    }
+    add('journal', finance.journal, book, day(-9, 0), day(0, 0));
     for (const s of db.sales.slice(0, 5)) add('entriesOf', balances.entriesOf, 'sales', s);
     for (const branchId of [undefined, 'kla']) {
       const d = day(-14, 0), shift = { id: pick(['sh1', 'sh3']), user: 'Amina', branchId, openedAt: `${day(-13, -5)}T07:00:00.000Z`, float: pick([0, 50000]) }, end = `${day(-4, 0)}T20:00:00.000Z`;
@@ -817,6 +825,14 @@ area('custmerge', (add) => {
     add('ownClient', custmerge.ownClient, t, recs[0], { ...recs[0], [f]: cid(), status: 'refunded' }, list);
     add('foldFigures', (m, a) => custmerge.foldFigures(m, new Map(Object.entries(a))), { c0: 100, c1: 250.5, c3: -40 }, links);
   });
+});
+
+// A second look at a date or an amount that is probably a slip
+area('entrychecks', (add) => {
+  for (const v of ['2026-12-30', '2026-12-31', '2025-12-30', '2025-12-29', '1990-01-01', '2026-12-30T08:00:00.000Z', '', null, 'soon', '2026-1-1']) add('dateWarning', dateWarning, v, '2026-12-30');
+  const shs = (n) => `UGX ${n}`;
+  times(60, () => add('amountWarning', (v, others) => amountWarning(v, others, shs), pick([0, 500, 100000, 100001, '2,000,000', 1e9, 999999999, null, '']), times(int(0, 7), () => pick([0, 100, 5000, -4, null, 90000]))));
+  for (const v of [0, 100, 5000, null]) for (const owed of [0, -50, 100, 4000.5, null]) add('overpaid', overpaid, v, owed);
 });
 
 fs.mkdirSync(out, { recursive: true });

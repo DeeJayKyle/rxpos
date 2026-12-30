@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 640 · BUILT 330 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 623 · BUILT 347 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -98,12 +98,12 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `people-and-clinical/staff` | People and clinical: Staff |  | users.manage | part | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | BUILT: staff_messages_test.dart |
 | `people-and-clinical/roles` | People and clinical: Roles | Roles, permissions and feature switches. A user's role (e.g. "dispenser") maps to a list of permission keys. Admin always has everything. Roles review (30 Nov 2026, the owner's choices): every… | users.manage | yes | src/access.ts | unit-anomalies.mjs, unit-cashier-desk.mjs | BUILT: staff_messages_test.dart |
 | `people-and-clinical/payroll-attendance-and-advances` | People and clinical: Payroll, attendance and advances | Payroll & HR rules (step 26, copied from the Flutter app's features/payroll/domain/payroll.dart; both are checked against tests/payroll-cases.json): Uganda PAYE and NSSF, a person's pay for a… | payroll | yes | src/payroll.ts | unit-payroll.mjs, unit-short-menu.mjs | BUILT: payroll_page_test.dart; payroll_cases_test.dart |
-| `money-and-reports/expenses` | Money and reports: Expenses |  | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | TODO |
-| `money-and-reports/banks-deposits-and-withdrawals` | Money and reports: Banks, deposits and withdrawals |  | finance | yes | src/pages/Finance.tsx | - | TODO |
-| `money-and-reports/loans` | Money and reports: Loans |  | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | TODO |
-| `money-and-reports/debtors` | Money and reports: Debtors |  | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | TODO |
-| `money-and-reports/creditors` | Money and reports: Creditors |  | finance | yes | src/pages/Finance.tsx | - | TODO |
-| `money-and-reports/cash-book-and-statement-matching` | Money and reports: Cash book and statement matching | Money ledger derived from the records: every inflow/outflow with the account it hit. Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default. | finance | yes | src/finance.ts | unit-balances.mjs, unit-split-returns.mjs | TODO |
+| `money-and-reports/expenses` | Money and reports: Expenses |  | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `money-and-reports/banks-deposits-and-withdrawals` | Money and reports: Banks, deposits and withdrawals |  | finance | yes | src/pages/Finance.tsx | - | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `money-and-reports/loans` | Money and reports: Loans |  | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `money-and-reports/debtors` | Money and reports: Debtors |  | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `money-and-reports/creditors` | Money and reports: Creditors |  | finance | yes | src/pages/Finance.tsx | - | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `money-and-reports/cash-book-and-statement-matching` | Money and reports: Cash book and statement matching | Money ledger derived from the records: every inflow/outflow with the account it hit. Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default. | finance | yes | src/finance.ts | unit-balances.mjs, unit-split-returns.mjs | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `money-and-reports/every-report-in-today-s-app` | Money and reports: Every report in today's app |  | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | TODO |
 | `money-and-reports/income-statement-balance-sheet-cash-flow` | Money and reports: Income statement, balance sheet, cash flow | Money ledger derived from the records: every inflow/outflow with the account it hit. Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default. | reports or reports.lines | yes | src/finance.ts | unit-balances.mjs, unit-split-returns.mjs | TODO |
 | `money-and-reports/exports-to-pdf-and-csv` | Money and reports: Exports to PDF and CSV | PDF downloads: receipts and reports. jsPDF + jspdf-autotable (MIT), loaded only when someone asks for a PDF. Web / Windows: the file downloads. Android: it is saved and the share sheet opens… | reports or reports.lines | yes | src/pdf.ts | bench.mjs, perf-speed.mjs | TODO |
@@ -188,14 +188,14 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | BUILT: staff_messages_test.dart |
 | `page:/notes` | Notes & SOPs | feature "notes" | everyone | yes | src/pages/Notes.tsx | v108-audit-fixes.mjs, v74-notes.mjs | yes | TODO |
 | `page:/calendar` | Calendar | feature "calendar" | everyone | yes | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | yes | TODO |
-| `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | yes | TODO |
-| `page:/expense-categories` | Expense Categories | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
-| `page:/banks` | Banks | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
-| `page:/bank-tx` | Deposits & Withdrawals | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
-| `page:/loans` | Loans | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | yes | TODO |
-| `page:/debtors` | Debtors | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | yes | TODO |
-| `page:/creditors` | Creditors | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
-| `page:/cash-book` | Cash Book | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v112-tidy-pages.mjs | yes | TODO |
+| `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/expense-categories` | Expense Categories | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/banks` | Banks | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/bank-tx` | Deposits & Withdrawals | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/loans` | Loans | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/debtors` | Debtors | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/creditors` | Creditors | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
+| `page:/cash-book` | Cash Book | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v112-tidy-pages.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `page:/payroll` | Payroll & HR | feature "finance" | payroll | yes | src/pages/Payroll.tsx | unit-short-menu.mjs, unit-site-routes.mjs | yes | BUILT: payroll_page_test.dart |
 | `page:/reports` | Reports | feature "reports" | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | yes | TODO |
 | `page:/weekly` | Weekly Summary | feature "reports" | reports | yes | src/pages/Weekly.tsx | v15.mjs | yes | TODO |
@@ -567,7 +567,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.57.1-2` | 1.57.1 | Phones: large figures on cards (Branches, Reports) wrap instead of being cut off; the numbers on the bottom buttons can be read; the block tools in Notes are big enough to tap; search boxes in Settings and Notes have one frame, not two. | TODO |
 | `note:1.57.1-3` | 1.57.1 | Appearance: choosing Light after Dark turns the screen light again; it stayed dark. | TODO |
 | `note:1.57.1-4` | 1.57.1 | The till's medicine cards are as tall as their own row needs; one long name used to stretch every card. | TODO |
-| `note:1.57.1-5` | 1.57.1 | Cash Book: an expense without a description no longer ends in a stray colon. | TODO |
+| `note:1.57.1-5` | 1.57.1 | Cash Book: an expense without a description no longer ends in a stray colon. | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.57.1-6` | 1.57.1 | A page that is switched off (Cashier Desk, Home Deliveries) tells an administrator where to switch it on. | TODO |
 | `note:1.57.1-7` | 1.57.1 | Screen readers and keyboards: Chat conversations, the audience of a message, the till's sale sheet and table headings are named properly. | TODO |
 | `note:1.57.1-8` | 1.57.1 | Behind the scenes: the pharmacy server in the Windows app and the hub download is now compiled small (minified) like the web app; the website's build tools are updated (0 known faults, from 8); GitHub jobs no longer keep their access pass on disk, and jobs… | TODO |
@@ -637,7 +637,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-5` | 1.50.0 | Payments: the cloud refuses amounts of 0 or less; customer, supplier and loan payments each need their own permission; a payment above the debt is asked about; Debtors shows what is owed and credit held apart. | TODO |
 | `note:1.50.0-6` | 1.50.0 | RxPOS asks before it saves a future or very old date, a far larger amount than usual, or a name or phone already used. | TODO |
 | `note:1.50.0-7` | 1.50.0 | Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required. | TODO |
-| `note:1.50.0-8` | 1.50.0 | Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits). | TODO |
+| `note:1.50.0-8` | 1.50.0 | Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits). | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.50.0-9` | 1.50.0 | Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included. | BUILT: staff_messages_test.dart |
 | `note:1.50.0-10` | 1.50.0 | Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number. | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `note:1.50.0-11` | 1.50.0 | The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar). | TODO |
@@ -763,7 +763,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.29.0-1` | 1.29.0 | Get help (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with AnyDesk, and search the common questions. | TODO |
 | `note:1.29.0-2` | 1.29.0 | The 9 pm summary by SMS too: add up to 3 phones in Settings → Alerts (two SMS at most, through your SMS account). | TODO |
 | `note:1.29.0-3` | 1.29.0 | Balance sheet and cash flow statement in Reports → Money, worked out from your own records, with PDF. | TODO |
-| `note:1.29.0-4` | 1.29.0 | PDF of the Cash Book. | TODO |
+| `note:1.29.0-4` | 1.29.0 | PDF of the Cash Book. | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.29.0-5` | 1.29.0 | Website redesign: a new home page with real screens, the starting price (from UGX 500,000 a year) and WhatsApp +256 777 224809; a downloads page; how-to videos; and the blog with three new guides. | TODO |
 | `note:1.29.0-6` | 1.29.0 | Plans and renewals (owner console): each pharmacy's plan and paid-until date, reminders by email and SMS before and after it, a notice for administrators. Nothing is ever locked or stopped. | TODO |
 | `note:1.28.0-1` | 1.28.0 | Themes grouped by colour again in the theme menu (the palette in the top bar): Blues, Greens & Teals, Purples, Warm, Neutral & Lime, Dark and Multi-colour, as in 1.17. | TODO |

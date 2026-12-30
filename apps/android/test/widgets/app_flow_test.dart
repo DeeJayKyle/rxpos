@@ -1424,7 +1424,7 @@ void main() {
     await navTo(tester, 'Expenses');
     await tester.tap(find.text('Add expense'));
     await settle(tester);
-    await tester.enterText(find.widgetWithText(TextFormField, 'What for'), 'Airtime');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Description'), 'Airtime');
     await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '200');
     await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'Category'));
     await settle(tester, 4);

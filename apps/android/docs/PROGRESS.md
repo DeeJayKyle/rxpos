@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 5 is finished (Build 11). Stage 6.1 to 6.3 (people, clinical, payroll) are built. **Next:** Stage 6.4, the money pages (expenses, banks, loans, debtors, creditors, cash book with the bank statement check); then every report, then the emails, the Google Sheet link and the audit log.
+**Now:** Stage 5 is finished (Build 11). Stage 6.1 to 6.4 (people, clinical, payroll, money pages) are built. **Next:** Stage 6.5, every report in `src/pages/Reports.tsx`, checked to the shilling; then the emails, the Google Sheet link and the audit log.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -88,6 +88,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **6.1** Customers and merging (`src/custmerge.ts`, 1,050 cases), insurers, prescriptions and refills: `flutter test` all passed, 25,307 shared cases match
 - [x] **6.2** Reminders, client messages, prescription scanning, staff and roles: `test/features/staff_messages_test.dart`
 - [x] **6.3** Payroll, attendance and advances, drug quiz, drug information: `test/features/payroll_page_test.dart`
+- [x] **6.4** Expenses, categories, banks, transactions, loans, debtors, creditors, cash book with the bank statement check and the accountant's sheet, one payment form everywhere: `test/features/money_pages_test.dart`, 25,493 shared cases match
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
 - End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge

@@ -1,0 +1,165 @@
+// A page that lists one kind of record (src/components/CrudPage.tsx): a search, columns to sort by, a spreadsheet, and
+// rows held down to tick several, then exported or deleted together. Rows are drawn as they come into view.
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/entities/settings.dart';
+import '../../../core/presentation/export.dart';
+import '../../../core/presentation/widgets.dart';
+import '../../../core/theme/line_colors.dart';
+
+enum RecTone { good, bad }
+
+/// One column: its words and what it sorts by. The first names the row; the one with [figure] stands at its end.
+class RecCol {
+  const RecCol(this.label, this.text, {this.by, this.tone, this.figure = false});
+  final String label;
+  final String Function(Map<String, Object?> r) text;
+  final Comparable<Object?> Function(Map<String, Object?> r)? by;
+  final RecTone? Function(Map<String, Object?> r)? tone;
+  final bool figure;
+}
+
+class RecordsList extends StatefulWidget {
+  const RecordsList({super.key, required this.title, required this.table, required this.settings, required this.rows, required this.cols, required this.empty, this.subtitle, this.header, this.footer,
+      this.addLabel, this.onAdd, this.onOpen, this.onDelete, this.what = 'Row', this.locked, this.action, this.csv, this.total});
+  final String title, table, empty, what;
+  final String? subtitle, addLabel;
+  final PharmacySettings settings;
+  final List<Map<String, Object?>> rows;
+  final List<RecCol> cols;
+  final Widget? header, footer;
+  final VoidCallback? onAdd;
+  final void Function(Map<String, Object?> r)? onOpen;
+  final Future<void> Function(List<Map<String, Object?>> rows)? onDelete;
+  /// a closed day's record: it can't be changed or deleted (the cloud refuses it too)
+  final bool Function(Map<String, Object?> r)? locked;
+  final Widget? Function(Map<String, Object?> r)? action;
+  final Map<String, Object?> Function(Map<String, Object?> r)? csv;
+  /// words about the ticked or found rows, e.g. their total
+  final String Function(List<Map<String, Object?>> rows)? total;
+  @override
+  State<RecordsList> createState() => _RecordsListState();
+}
+
+class _RecordsListState extends State<RecordsList> {
+  final _search = TextEditingController(), _ticked = <String>{};
+  int? _by;
+  bool _up = true;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _id(Map<String, Object?> r) => '${r['id']}';
+
+  List<Map<String, Object?>> _shown() {
+    final w = widget, q = _search.text.trim().toLowerCase();
+    final rows = q.isEmpty ? [...w.rows] : [for (final r in w.rows) if (w.cols.any((c) => c.text(r).toLowerCase().contains(q)) || r.values.any((v) => v is! Map && v is! List && '$v'.toLowerCase().contains(q))) r];
+    final c = _by == null ? null : w.cols[_by!];
+    if (c == null) return rows;
+    Comparable<Object?> key(Map<String, Object?> r) => c.by?.call(r) ?? c.text(r).toLowerCase();
+    // equal rows keep their order, as today's lists do
+    final keyed = [for (final (i, r) in rows.indexed) (key(r), i, r)]..sort((a, b) => switch (Comparable.compare(a.$1, b.$1)) { 0 => a.$2 - b.$2, final x => _up ? x : -x });
+    return [for (final x in keyed) x.$3];
+  }
+
+  Future<void> _delete(List<Map<String, Object?>> list) async {
+    final w = widget, rs = [for (final r in list) if (!(w.locked?.call(r) ?? false)) r], one = rs.length == 1, what = w.what.toLowerCase();
+    if (rs.isEmpty) return say(context, 'These rows can\'t be deleted: their day is closed', error: true);
+    final names = rs.take(5).map(w.cols.first.text).join(', ');
+    if (!await confirmAction(context, one ? 'Delete this $what?' : 'Delete ${rs.length} rows?', '${one ? '' : '$names${rs.length > 5 ? '…' : ''}. '}This cannot be undone.', 'Delete', danger: true,
+        effects: ['${one ? '1 $what' : '${rs.length} rows'} removed on every device', if (rs.length < list.length) '${list.length - rs.length} left: their day is closed'])) {
+      return;
+    }
+    await w.onDelete!(rs);
+    if (mounted) setState(_ticked.clear);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget, rows = _shown(), theme = Theme.of(context), small = theme.textTheme.bodySmall;
+    final ticked = [for (final r in rows) if (_ticked.contains(_id(r))) r];
+    List<Map<String, Object?>> sheet() => [for (final r in ticked.isEmpty ? rows : ticked) w.csv?.call(r) ?? {for (final c in w.cols) c.label: c.by?.call(r) ?? c.text(r)}];
+    void toggle(Map<String, Object?> r) => setState(() => _ticked.contains(_id(r)) ? _ticked.remove(_id(r)) : _ticked.add(_id(r)));
+    Color? colour(RecTone? t) => switch (t) { RecTone.good => context.tones.ok, RecTone.bad => theme.colorScheme.error, null => null };
+
+    Widget row(BuildContext context, int i) {
+      final r = rows[i], locked = w.locked?.call(r) ?? false, act = w.action?.call(r), figure = w.cols.where((c) => c.figure).firstOrNull;
+      final rest = [for (final c in w.cols.skip(1)) if (!c.figure && c.text(r).isNotEmpty) c.by != null && c.label != 'Date' ? '${c.label} ${c.text(r)}' : c.text(r)];
+      final on = _ticked.contains(_id(r));
+      return Material(
+        color: on ? theme.colorScheme.secondaryContainer : Colors.transparent,
+        child: InkWell(
+          key: ValueKey('row-${_id(r)}'),
+          onLongPress: () => toggle(r),
+          onTap: _ticked.isNotEmpty ? () => toggle(r) : locked || w.onOpen == null ? null : () => w.onOpen!(r),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(children: [
+                if (_ticked.isNotEmpty) Checkbox(value: on, onChanged: (_) => toggle(r)),
+                Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(w.cols.first.text(r), style: theme.textTheme.bodyLarge),
+                  if (rest.isNotEmpty || locked) Text([...rest, if (locked) 'Day closed'].join(' · '), style: small),
+                ])),
+                const SizedBox(width: 12),
+                Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  if (figure != null) Text(figure.text(r), style: TextStyle(fontWeight: FontWeight.w700, color: colour(figure.tone?.call(r)))),
+                  if (act != null) Padding(padding: const EdgeInsets.only(top: 4), child: act),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return PageFrame(
+      title: w.title,
+      subtitle: w.subtitle,
+      child: CustomScrollView(slivers: [
+        SliverList.list(children: [
+          if (w.header != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: w.header),
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (w.onAdd != null) FilledButton.icon(key: const Key('add-record'), onPressed: w.onAdd, icon: const Icon(Icons.add), label: Text(w.addLabel ?? 'Add')),
+            if (w.rows.isNotEmpty) SizedBox(width: 220, child: TextField(key: const Key('list-search'), controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true), onChanged: (_) => setState(() {}))),
+            if (w.rows.length > 1)
+              PopupMenuButton<int>(
+                key: const Key('list-sort'),
+                tooltip: 'Sort',
+                icon: const Icon(Icons.sort),
+                onSelected: (i) => setState(() {
+                  _up = _by == i ? !_up : w.cols[i].by == null;
+                  _by = i;
+                }),
+                itemBuilder: (_) => [
+                  for (final (i, c) in w.cols.indexed)
+                    PopupMenuItem(value: i, child: Row(children: [Expanded(child: Text(c.label)), if (_by == i) Icon(_up ? Icons.arrow_upward : Icons.arrow_downward, size: 16)])),
+                ],
+              ),
+            if (rows.isNotEmpty) ExportButtons(name: w.table, settings: w.settings, title: w.title, csv: sheet),
+          ]),
+          if (_ticked.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('${ticked.length} ticked${w.total == null ? '' : ' · ${w.total!(ticked)}'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                TextButton(onPressed: () => setState(_ticked.clear), child: const Text('Clear')),
+                if (w.onDelete != null) TextButton.icon(key: const Key('delete-ticked'), onPressed: ticked.isEmpty ? null : () => _delete(ticked), icon: const Icon(Icons.delete_outline), label: const Text('Delete')),
+              ]),
+            )
+          else if (_search.text.trim().isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text('${rows.length} found${w.total == null ? '' : ' · ${w.total!(rows)}'}', style: small)),
+          const SizedBox(height: 8),
+          if (rows.isEmpty) EmptyState(w.rows.isEmpty ? w.empty : 'Nothing matches “${_search.text.trim()}”'),
+        ]),
+        SliverList.separated(itemCount: rows.length, separatorBuilder: (_, _) => const Divider(height: 1), itemBuilder: hued(row)),
+        if (w.footer != null) SliverToBoxAdapter(child: w.footer),
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      ]),
+    );
+  }
+}

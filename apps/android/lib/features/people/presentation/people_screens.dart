@@ -12,6 +12,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
 import '../../auth/application/session_controller.dart';
+import '../../finance/presentation/payment_dialog.dart' show takePayment;
 import '../domain/balances.dart';
 import 'merge_customers.dart';
 import '../../../core/rules/cust_merge.dart' show duplicateClients;
@@ -26,7 +27,6 @@ import '../../../core/presentation/export.dart';
 import '../../../core/sync/older_history.dart' hide Rec;
 import '../../calls/presentation/call_menu.dart';
 
-String? _positive(String v, Map<String, Object?> _) => moneyValue(v) > 0 ? null : 'More than 0';
 String? _notFuture(String v, Map<String, Object?> _) => v.compareTo(today()) > 0 ? 'A date of birth can’t be in the future' : null;
 
 /// Customers or Suppliers: the list with what each owes, add / edit, record a payment.
@@ -234,22 +234,6 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     if (mounted) saySaved(context, '${v['name']} saved'); // D4: saved here at once, the mark follows the cloud
   }
 
-  Future<void> _pay(Map<String, Object?> r, double owed, PharmacySettings st) async {
-    final v = await editRecord(context, title: widget.suppliers ? 'Pay ${r['name']}' : 'Payment from ${r['name']}', save: 'Record payment',
-        initial: {'amount': owed, 'date': today(), 'method': 'Cash'}, fields: const [
-          FormFieldSpec('amount', 'Amount', kind: FieldKind.money, required: true, validate: _positive),
-          FormFieldSpec('date', 'Date', kind: FieldKind.date, required: true),
-          FormFieldSpec('method', 'Method', kind: FieldKind.choice, options: [('Cash', 'Cash'), ('Mobile Money', 'Mobile Money'), ('Bank', 'Bank'), ('Card', 'Card')]),
-          FormFieldSpec('note', 'Note'),
-        ]);
-    if (v == null) return;
-    final by = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-    try {
-      await recordPayment(ref.read(recordStoreProvider), kind: widget.suppliers ? 'supplier' : 'customer', partyId: '${r['id']}',
-          amount: (v['amount'] as num).toDouble(), date: '${v['date']}', method: '${v['method'] ?? 'Cash'}', note: '${v['note'] ?? ''}', by: by);
-      if (mounted) say(context, 'Payment of ${st.money(v['amount'] as num)} recorded');
-    } catch (e) {
-      if (mounted) say(context, '$e', error: true);
-    }
-  }
+  Future<void> _pay(Map<String, Object?> r, double owed, PharmacySettings st) =>
+      takePayment(context, ref, title: widget.suppliers ? 'Payment to ${r['name']}' : 'Payment from ${r['name']}', kind: widget.suppliers ? 'supplier' : 'customer', partyId: '${r['id']}', owed: owed);
 }

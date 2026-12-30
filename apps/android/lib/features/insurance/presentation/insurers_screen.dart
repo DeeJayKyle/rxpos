@@ -6,7 +6,6 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
-import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/insurance.dart';
 import '../../../core/rules/js.dart' show rec, recs, truthy;
@@ -14,7 +13,7 @@ import '../../../core/rules/show_date.dart';
 import '../../../core/presentation/export.dart';
 import '../../reports/presentation/report_table.dart';
 import '../../auth/application/session_controller.dart';
-import '../../people/domain/balances.dart';
+import '../../finance/presentation/payment_dialog.dart' show takePayment;
 
 /// Insurers and their schemes (workplan step 22, src/pages/Insurers.jsx): what each scheme's patient pays at the till,
 /// what each insurer owes for the sales billed to it, and its payments (kind 'insurer').
@@ -24,7 +23,6 @@ class InsurersScreen extends ConsumerStatefulWidget {
   ConsumerState<InsurersScreen> createState() => _InsurersScreenState();
 }
 
-const _methods = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque', 'Card'];
 
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
@@ -100,32 +98,14 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
 
   Object _numOut(double v) => v == v.roundToDouble() ? v.toInt() : v;
 
-  Future<void> _receive(Map<String, Object?> i, double owed, List<Map<String, Object?>> banks, PharmacySettings st) async {
-    final v = await editRecord(context, title: 'Payment from ${i['name']} (owes ${st.money(owed)})', save: 'Record payment',
-        initial: {'date': today(), 'amount': owed, 'method': 'Cash', 'bankId': 'cash-drawer'}, fields: [
-      const FormFieldSpec('date', 'Date', kind: FieldKind.date, required: true),
-      const FormFieldSpec('amount', 'Amount', kind: FieldKind.money, required: true),
-      FormFieldSpec('method', 'Method', kind: FieldKind.choice, options: [for (final m in _methods) (m, m)]),
-      FormFieldSpec('bankId', 'Received into', kind: FieldKind.choice, options: [for (final b in banks) ('${b['id']}', '${b['name']}')]),
-      const FormFieldSpec('note', 'Note'),
-    ]);
-    if (v == null || !mounted) return;
-    final by = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-    try {
-      await recordPayment(_store, kind: 'insurer', partyId: '${i['id']}', amount: _n(v['amount']), date: '${v['date']}', method: '${v['method'] ?? 'Cash'}',
-          bankId: '${v['bankId'] ?? 'cash-drawer'}', note: '${v['note'] ?? ''}'.trim(), by: by);
-      if (mounted) say(context, 'Payment from ${i['name']} recorded');
-    } on ArgumentError catch (e) {
-      if (mounted) say(context, '${e.message}', error: true);
-    }
-  }
+  Future<void> _receive(Map<String, Object?> i, double owed) =>
+      takePayment(context, ref, title: 'Payment from ${i['name']}', kind: 'insurer', partyId: '${i['id']}', owed: owed);
 
   @override
   Widget build(BuildContext context) {
     final insurers = ref.watch(tableProvider('insurers')).value;
     final sales = ref.watch(tableProvider('sales')).value ?? const [];
     final payments = ref.watch(tableProvider('payments')).value ?? const [];
-    final banks = ref.watch(tableProvider('banks')).value ?? const [];
     final st = ref.watch(settingsProvider).value ?? const PharmacySettings();
     final win = ref.watch(balanceWindowProvider).value; // stage 4: a device keeping recent history
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
@@ -190,7 +170,7 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
                   OutlinedButton(onPressed: () => setState(() => _show = _show == r.i['id'] ? '' : '${r.i['id']}'), child: Text(_show == r.i['id'] ? 'All sales' : 'Sales')),
                   if (editable) OutlinedButton(onPressed: () => _editInsurer(r.i), child: const Text('Edit')),
                   if (editable) OutlinedButton(onPressed: () => _editScheme(r.i, null), child: const Text('Add scheme')),
-                  if (r.owed > 0.5 && editable) FilledButton(onPressed: () => _receive(r.i, r.owed, banks, st), child: const Text('Receive payment')),
+                  if (r.owed > 0.5 && editable) FilledButton(onPressed: () => _receive(r.i, r.owed), child: const Text('Receive payment')),
                 ]),
               ]),
             ),

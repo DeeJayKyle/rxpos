@@ -1458,5 +1458,73 @@
  "note:react-classic-app-1.8.0-20": [
   "BUILT",
   "payroll_page_test.dart"
+ ],
+ "money-and-reports/expenses": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "money-and-reports/banks-deposits-and-withdrawals": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "money-and-reports/loans": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "money-and-reports/debtors": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "money-and-reports/creditors": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "money-and-reports/cash-book-and-statement-matching": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/expenses": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/expense-categories": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/banks": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/bank-tx": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/loans": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/debtors": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/creditors": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "page:/cash-book": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "note:1.50.0-8": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "note:1.57.1-5": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "note:1.29.0-4": [
+  "BUILT",
+  "money_pages_test.dart; cases/cash.json, entrychecks.json"
  ]
 }
