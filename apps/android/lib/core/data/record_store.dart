@@ -221,6 +221,15 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
           r.read<String>('json'),
       ]);
 
+  /// Per medicine, when stock last came in at a branch: [{productId, type, qty: 1, branchId, date}]
+  Future<List<Map<String, Object?>>> lastIns(String branch) async => [
+        for (final r in await db.customSelect(
+            "SELECT json_extract(json, '\$.productId') AS p, json_extract(json, '\$.type') AS ty, MAX(json_extract(json, '\$.date')) AS at FROM records WHERE $_atBranch "
+            "AND json_extract(json, '\$.type') IN ('Purchase', 'Opening stock', 'Transfer in') AND json_extract(json, '\$.qty') > 0 GROUP BY p, ty",
+            variables: [Variable.withString(branch)], readsFrom: {db.records}).get())
+          {'productId': r.readNullable<String>('p'), 'type': r.read<String>('ty'), 'qty': 1, 'branchId': branch, 'date': r.readNullable<String>('at')},
+      ];
+
   static const _atBranch = "t = 'movements' AND COALESCE(NULLIF(json_extract(json, '\$.branchId'), ''), 'main') = ?1";
 
   /// A branch's last delivery and first movement ('' when none), and how many lines were sold after that moment.

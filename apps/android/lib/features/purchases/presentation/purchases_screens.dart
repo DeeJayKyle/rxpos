@@ -2,14 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:printing/printing.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/purchase.dart';
-import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/presentation/export.dart';
@@ -22,7 +18,6 @@ import '../../../core/presentation/date_cell.dart';
 import '../../inventory/domain/medicines.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/money.dart';
-import '../../extras/domain/extras.dart';
 import '../../../core/rules/stock.dart';
 import '../../auth/application/session_controller.dart';
 import '../../returns/presentation/returns_screen.dart';
@@ -32,7 +27,6 @@ import '../../../core/rules/search.dart';
 import '../../sales_history/presentation/held_sales.dart' show ageText, isOldDraft;
 import '../../stock/domain/delivery.dart';
 import '../../stock/domain/purchase_edit.dart';
-import '../application/levels_due.dart';
 import '../domain/reorder.dart';
 import 'missing_stock.dart';
 import '../../inventory/presentation/expiry_calendar.dart';
@@ -492,479 +486,6 @@ class _PickMedicineState extends State<_PickMedicine> {
   }
 }
 
-/// Reorder & dead stock (src/pages/Reorder.jsx): suggestions from how fast each item really sells (buy from the
-/// cheapest or the last supplier, or pick one), reorder levels from sales, dead stock, purchase orders (create, open,
-/// print, WhatsApp to the supplier, receive, delete).
-class ReorderScreen extends ConsumerStatefulWidget {
-  const ReorderScreen({super.key, this.tab = 'reorder'});
-  final String tab;
-  @override
-  ConsumerState<ReorderScreen> createState() => _ReorderScreenState();
-}
-
-class _ReorderScreenState extends ConsumerState<ReorderScreen> {
-  late String _tab = widget.tab;
-  int _window = 30;
-  int? _lead, _cover, _dead;
-  bool _cheapest = true;
-  double _z = 1.65, _orderCost = 20000, _holding = 25;
-  final _picked = <String, bool>{};
-  final _chosen = <String, String>{};
-  final _qty = <String, String>{}; // productId → quantity typed by hand (checked before use)
-  bool _roundPacks = false; // round order quantities up to whole packs
-
-  /// The quantity to order: the suggestion, or what was typed (null when that is not a whole number ≥ 1)
-  double? _qtyOf(Suggestion r) {
-    final typed = _qty[r.p.id];
-    final q = typed == null ? r.qty : validOrderQty(typed)?.toDouble();
-    if (q == null) return null;
-    return _roundPacks ? roundToPack(q, mainPack(r.p)?.size) : q;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final d = ref.watch(pharmacyProvider).value;
-    final sales = ref.watch(tableProvider('sales')).value;
-    final purchases = ref.watch(tableProvider('purchases')).value;
-    final pos = ref.watch(tableProvider('purchaseOrders')).value ?? const [];
-    final can = ref.watch(permissionsProvider).value ?? const <String>{};
-    if (d == null || sales == null || purchases == null) return const PageSkeleton();
-    final st = d.settings;
-    int setting(String k, int def) => (st.raw[k] as num?)?.round() ?? def;
-    final lead = _lead ?? setting('leadDays', 7), cover = _cover ?? setting('coverDays', 30), deadDays = _dead ?? setting('deadDays', 90);
-    final saleList = sales.map(Sale.fromRecord).toList();
-    final v = salesVelocity(saleList, days: _window, branch: d.branch);
-    final prices = supplierPrices(purchases);
-    final method = OrderMethod.values.where((m) => m.name == ref.watch(deviceValueProvider('orderMethod')).value).firstOrNull ?? OrderMethod.cover;
-    final suggestions = orderSuggestions(d.products, d.stockOf, dailyDemand(saleList, days: _window, branch: d.branch), method: method, window: _window, lead: lead,
-        cover: cover, z: _z, orderCost: _orderCost, holdingRate: _holding / 100, prices: prices, last: lastBuys(purchases), fromCheapest: _cheapest, chosen: _chosen);
-    final dead = deadStock(d.products, d.stockOf, v.lastSale, deadDays: deadDays);
-    final chosen = [for (final r in suggestions.where((r) => _picked[r.p.id] ?? true)) if (_qtyOf(r) case final q?) r.withQty(q) else r];
-    final badQty = suggestions.where((r) => (_picked[r.p.id] ?? true) && _qtyOf(r) == null).toList();
-    final orders = pos.where((o) => (o['branchId'] ?? 'main') == d.branch).toList()..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
-    final deadValue = dead.fold<double>(0, (a, r) => a + r.value);
-    Widget numBox(String label, int value, ValueChanged<int> set) => SizedBox(width: 170,
-        child: TextFormField(initialValue: '$value', keyboardType: TextInputType.number, decoration: InputDecoration(labelText: label, isDense: true), onChanged: (x) => setState(() => set(int.tryParse(x) ?? value))));
-    return PageFrame(
-      title: 'Reorder & dead stock',
-      subtitle: 'Based on how fast each item really sells',
-      scroll: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        StatGrid(children: [
-          StatCard(label: 'Need reordering', value: '${suggestions.length}', sub: 'cover ${lead + cover} days', color: context.tones.warn),
-          StatCard(label: 'Est. order value', value: st.money(chosen.fold<double>(0, (a, r) => a + r.cost)), sub: '${chosen.length} picked · estimate'),
-          StatCard(label: 'Dead stock', value: '${dead.length}', sub: '${st.money(deadValue)} tied up', color: Theme.of(context).colorScheme.error),
-          StatCard(label: 'Open purchase orders', value: '${orders.where((o) => o['status'] != 'Received').length}', color: context.tones.violet),
-        ]),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SegmentedButton<String>(
-            segments: const [ButtonSegment(value: 'reorder', label: Text('Suggestions')), ButtonSegment(value: 'dead', label: Text('Dead stock')), ButtonSegment(value: 'orders', tooltip: 'Purchase orders', label: Text('Orders'))],
-            selected: {_tab},
-            onSelectionChanged: (x) => setState(() => _tab = x.first),
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (_tab == 'reorder') ...[
-          if (ref.watch(levelsDueProvider) case final due when due.isNotEmpty)
-            Card(
-              key: const Key('levels-due'),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${due.length == 1 ? '1 reorder level no longer fits' : '${due.length} reorder levels no longer fit'} how fast the medicine sells. Nothing changes until you approve it.'),
-                  Wrap(spacing: 8, children: [
-                    FilledButton(onPressed: () => _levels(due, d), child: const Text('Review')),
-                    TextButton(onPressed: () => levelsSeen(ref.read(recordStoreProvider)), child: const Text('Not this week')),
-                  ]),
-                ]),
-              ),
-            ),
-          Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [
-            DropdownButton<int>(value: _window, items: const [DropdownMenuItem(value: 30, child: Text('Last 30 days')), DropdownMenuItem(value: 60, child: Text('Last 60 days')), DropdownMenuItem(value: 90, child: Text('Last 90 days'))],
-                onChanged: (x) => setState(() => _window = x ?? 30)),
-            numBox('Supplier lead time (days)', lead, (x) => _lead = x),
-            numBox('Order enough for (days)', cover, (x) => _cover = x),
-            ExportButtons(name: 'reorder', settings: st, csv: () => [
-              for (final r in chosen)
-                {'medicine': r.p.name, 'inStock': r.stock, 'soldPerDay': r.perDay.toStringAsFixed(2), 'daysLeft': r.daysLeft.isFinite ? r.daysLeft.floor() : '', 'orderQty': r.qty,
-                  'supplier': r.buy?.supplierName ?? '', 'lastCost': (r.buy?.cost ?? 0) > 0 ? r.buy!.cost : r.p.cost},
-            ]),
-            if (can.contains('medicines.manage'))
-              if (can.contains('medicines.manage'))
-                OutlinedButton.icon(
-                  onPressed: () {
-                    final c = reorderSettings(st.raw);
-                    _levels(computeReorderLevels(saleList, d.products, days: c.days, lead: c.lead, safety: c.safety, branch: d.branch), d);
-                  },
-                  icon: const Icon(Icons.auto_fix_high),
-                  label: const Text('Set reorder levels from sales'),
-                ),
-            FilledButton.icon(
-              onPressed: chosen.isEmpty ? null : () async {
-                if (badQty.isNotEmpty) {
-                  say(context, 'Fix the order quantity for ${badQty.first.p.name}${badQty.length > 1 ? ' and ${badQty.length - 1} more' : ''}');
-                  return;
-                }
-                final names = {for (final x in d.suppliers) x.id: x.name};
-                final plan = planOrders(chosen, names);
-                // the orders are shown first, grouped by the supplier actually chosen for each medicine; nothing is saved until Create
-                if (!await _review(plan, st, supplierRule(cheapest: _cheapest, handPicked: chosen.where((r) => _chosen.containsKey(r.p.id)).length))) return;
-                final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-                final n = await createPurchaseOrders(ref.read(recordStoreProvider), chosen, supplierNames: names, user: user, branchId: d.branch);
-                if (!context.mounted) return;
-                say(context, '$n draft purchase order${n == 1 ? '' : 's'} created. Nothing was sent to suppliers.');
-                setState(() => _tab = 'orders');
-              },
-              icon: const Icon(Icons.assignment_outlined),
-              label: Text('Review orders (${chosen.length})'),
-            ),
-          ]),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  const Text('Order quantity method', style: TextStyle(fontWeight: FontWeight.w700)),
-                  // as wide as its longest method, but never wider than the card (phones)
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 360),
-                    child: IntrinsicWidth(
-                      child: DropdownButton<OrderMethod>(
-                        key: const Key('order-method'),
-                        isExpanded: true,
-                        value: method,
-                        items: [for (final m in OrderMethod.values) DropdownMenuItem(value: m, child: Text(orderMethodInfo[m]!.$1, overflow: TextOverflow.ellipsis))],
-                        onChanged: (m) => ref.read(deviceValueProvider('orderMethod').notifier).set(m?.name),
-                      ),
-                    ),
-                  ),
-                  if (method != OrderMethod.cover && method != OrderMethod.minMax)
-                    DropdownButton<double>(
-                      value: _z,
-                      items: [for (final (l, z) in serviceLevels) DropdownMenuItem(value: z, child: Text('Service level $l'))],
-                      onChanged: (z) => setState(() => _z = z ?? 1.65),
-                    ),
-                  if (method == OrderMethod.eoq) ...[
-                    SizedBox(width: 170, child: TextFormField(initialValue: formatQty(_orderCost), keyboardType: TextInputType.number,
-                        decoration: InputDecoration(labelText: 'Cost of one order (${st.currency})', isDense: true), onChanged: (x) => setState(() => _orderCost = double.tryParse(x) ?? _orderCost))),
-                    SizedBox(width: 170, child: TextFormField(initialValue: formatQty(_holding), keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Holding cost a year (%)', isDense: true), onChanged: (x) => setState(() => _holding = double.tryParse(x) ?? _holding))),
-                  ],
-                ]),
-                const SizedBox(height: 4),
-                Text(orderMethodInfo[method]!.$2, style: Theme.of(context).textTheme.bodySmall),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: const Text('Which method to use?'),
-                  children: [
-                    Text('Recommended: Smart mix. Most medicines in a busy pharmacy sell every day, and a safety stock sized to how much their sales vary '
-                        'protects against stock-outs; slow movers are better kept with a simple Min / Max so money and shelf life are not tied up. '
-                        'Use EOQ when each order is expensive to place (transport from Kampala, a minimum order value); use Order-up-to when you order on '
-                        'fixed days. A higher service level means fewer stock-outs but more stock on the shelf. Whatever the method, the reorder level on '
-                        'each medicine still drives the Low stock alerts.\n', style: Theme.of(context).textTheme.bodySmall),
-                    for (final m in OrderMethod.values)
-                      ListTile(dense: true, contentPadding: EdgeInsets.zero, selected: m == method, title: Text(orderMethodInfo[m]!.$1), subtitle: Text(orderMethodInfo[m]!.$2),
-                          onTap: () => ref.read(deviceValueProvider('orderMethod').notifier).set(m.name)),
-                  ],
-                ),
-              ]),
-            ),
-          ),
-          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            const Text('Order each medicine from'),
-            SegmentedButton<bool>(segments: const [ButtonSegment(value: true, label: Text('Cheapest supplier')), ButtonSegment(value: false, label: Text('Last supplier'))],
-                selected: {_cheapest}, onSelectionChanged: (x) => setState(() {
-                  _cheapest = x.first;
-                  _chosen.clear();
-                })),
-            FilterChip(key: const Key('round-packs'), label: const Text('Round up to whole packs'), selected: _roundPacks, onSelected: (x) => setState(() => _roundPacks = x)),
-          ]),
-          if (suggestions.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Stock levels look healthy. Nothing needs ordering.')),
-          for (final r in suggestions)
-            ListTile(
-              leading: Checkbox(value: _picked[r.p.id] ?? true, onChanged: (x) => setState(() => _picked[r.p.id] = x ?? false)),
-              title: Text(r.p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-                if (r.why.isNotEmpty) SizedBox(width: double.infinity, child: Text(r.why, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.tertiary))),
-                Text('in stock ${formatQty(r.stock)} · sells ${r.perDay.toStringAsFixed(1)}/day · days left ${r.daysLeft.isFinite ? r.daysLeft.floor() : '—'} · buy from'),
-                // G3: each supplier's last price as a chip, the cheapest marked; a tap uses that supplier and price
-                if (r.options.length > 1)
-                  for (final (n, o) in r.options.indexed)
-                    ChoiceChip(
-                      key: Key('price-${r.p.id}-${o.supplierId}'),
-                      label: Text('${o.supplierName} · ${st.money(o.cost)}${n == 0 ? ' · cheapest' : ''}'),
-                      selected: r.buy?.supplierId == o.supplierId,
-                      tooltip: 'Last bought ${o.date.length >= 10 ? o.date.substring(0, 10) : o.date}',
-                      onSelected: (_) => setState(() => _chosen[r.p.id] = o.supplierId),
-                    )
-                else
-                  Text(r.buy?.supplierName ?? '—'),
-                if (r.options.length > 1 && r.buy != null && r.buy!.cost > r.options.first.cost)
-                  Text('${st.money(r.buy!.cost - r.options.first.cost)} more than ${r.options.first.supplierName}', style: TextStyle(color: context.tones.warn, fontSize: 12)),
-                Padding(padding: const EdgeInsets.only(top: 4), child: _qtyBox(r, st)),
-              ]),
-            ),
-        ],
-        if (_tab == 'dead') ...[
-          Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            numBox('Not sold for at least (days)', deadDays, (x) => _dead = x < 7 ? 90 : x),
-            const Text('Consider returning these to the supplier, discounting them, or moving them to a branch where they sell.'),
-          ]),
-          if (dead.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No dead stock. Everything is moving.')),
-          for (final r in dead)
-            ListTile(
-              title: Text(r.p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('last sold ${r.last.isEmpty ? 'never' : '${dayOf(r.last)} (${r.idle} days)'} · in stock ${formatQty(r.stock)}'
-                  '${d.stock.batchesOf(r.p.id).where((b) => b.qty > 0 && b.expiry.isNotEmpty).firstOrNull?.expiry.let((e) => ' · next expiry $e') ?? ''}'),
-              trailing: Text(st.money(r.value), style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-        ],
-        if (_tab == 'orders') ...[
-          if (orders.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No purchase orders yet. Create them from Reorder suggestions.')),
-          for (final po in orders)
-            ListTile(
-              title: Text('${po['number']} · ${po['supplierName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('${dayOf('${po['date']}')} · ${((po['items'] as List?) ?? const []).length} lines'),
-                StatusPill('${po['status']}'),
-              ]),
-              trailing: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text(st.money(_poValue(po))),
-                TextButton(onPressed: () => _openPo(po, d), child: const Text('Open')),
-                if (po['status'] != 'Received') FilledButton.tonal(onPressed: () => context.go('/add-stock?po=${po['id']}'), child: const Text('Receive')),
-              ]),
-            ),
-        ],
-      ]),
-    );
-  }
-
-  /// Order quantity typed by hand, with what it means in packs and its estimated cost
-  Widget _qtyBox(Suggestion r, PharmacySettings st) {
-    final q = _qtyOf(r), pk = mainPack(r.p);
-    final small = Theme.of(context).textTheme.bodySmall;
-    return Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      SizedBox(
-        width: 130,
-        child: TextFormField(
-          key: Key('qty-${r.p.id}'),
-          initialValue: _qty[r.p.id] ?? formatQty(r.qty),
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.right,
-          decoration: InputDecoration(isDense: true, labelText: 'Order qty', errorText: q == null ? 'Whole number ≥ 1' : null),
-          onChanged: (x) => setState(() => _qty[r.p.id] = x),
-        ),
-      ),
-      if (q != null) ...[
-        if (pk != null || q != r.qty) Text([if (q != r.qty) 'suggested ${formatQty(r.qty)}', if (pk != null) packCountText(q, pk.name, pk.size)].join(' · '), style: small),
-        Text('est. ${st.money(q * ((r.buy?.cost ?? 0) > 0 ? r.buy!.cost : r.p.cost))}', style: small?.copyWith(fontWeight: FontWeight.w700)),
-      ],
-    ]);
-  }
-
-  /// The orders about to be created, grouped by supplier, with estimated totals. True when the user chose Create.
-  Future<bool> _review(List<PoPlan> plan, PharmacySettings st, String rule) async {
-    final ok = await showAppDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Review ${plan.length} purchase order${plan.length == 1 ? '' : 's'}'),
-        content: SizedBox(
-          width: 560,
-          child: ListView(shrinkWrap: true, children: [
-            Text('Grouped by $rule. Costs are estimates from past purchases; confirm prices with each supplier. '
-                'The orders are saved as drafts and are not sent to anyone.', style: Theme.of(c).textTheme.bodySmall),
-            for (final o in plan)
-              Card(
-                margin: const EdgeInsets.only(top: 8),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [
-                      Expanded(child: Text(o.supplierName, style: const TextStyle(fontWeight: FontWeight.w800))),
-                      Text('${o.lines.length} line${o.lines.length == 1 ? '' : 's'} · ', style: Theme.of(c).textTheme.bodySmall),
-                      Text(st.money(o.total), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    ]),
-                    if (o.supplierId.isEmpty) const _Warn('These medicines have no past supplier. Choose a supplier on the order before sending it.'),
-                    for (final l in o.lines)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(children: [
-                          Expanded(child: Text(l.p.name, overflow: TextOverflow.ellipsis, maxLines: 2)),
-                          Text('${formatQty(l.qty)} × ${_unitCost(l) > 0 ? st.money(_unitCost(l)) : 'no price yet'} = ${st.money(l.cost)}'),
-                        ]),
-                      ),
-                    if (o.unpriced > 0) _Warn('${o.unpriced} line${o.unpriced == 1 ? ' has' : 's have'} no known price; the total leaves ${o.unpriced == 1 ? 'it' : 'them'} out.'),
-                  ]),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text('Estimated total ${st.money(plan.fold<double>(0, (a, o) => a + o.total))}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800)),
-            ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Back')),
-          FilledButton.icon(onPressed: () => Navigator.pop(c, true), icon: const Icon(Icons.assignment_outlined), label: Text('Create ${plan.length} draft order${plan.length == 1 ? '' : 's'}')),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
-  double _unitCost(Suggestion l) => (l.buy?.cost ?? 0) > 0 ? l.buy!.cost : l.p.cost;
-
-  double _poValue(Map<String, Object?> po) => ((po['items'] as List?) ?? const []).cast<Map>().fold<double>(0, (a, i) => a + ((i['qty'] as num?) ?? 0) * ((i['cost'] as num?) ?? 0));
-
-  /// The levels worked out from sales, each with a tick: only the ticked ones change, and only when approved.
-  Future<void> _levels(List<ReorderChange> changes, PharmacyData d) async {
-    final c = reorderSettings(d.settings.raw), off = <String>{};
-    final picked = await showAppDialog<List<ReorderChange>>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        final on = [for (final x in changes) if (!off.contains(x.product.id)) x];
-        return AlertDialog(
-          title: const Text('Reorder levels from sales'),
-          content: SizedBox(
-            width: 520,
-            child: ListView(shrinkWrap: true, children: [
-              Text('Level = average daily sales over the last ${c.days} days × (lead time ${c.lead} + safety ${c.safety} days). Only medicines that sold are changed. Untick any you want to leave as they are.'),
-              if (changes.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('All reorder levels already match recent sales.')),
-              for (final x in changes)
-                CheckboxListTile(
-                  key: ValueKey('level-${x.product.id}'),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: !off.contains(x.product.id),
-                  onChanged: (v) => set(() => v == true ? off.remove(x.product.id) : off.add(x.product.id)),
-                  title: Text(x.product.name),
-                  subtitle: Text('${formatQty(x.sold)} sold · ${x.perDay.toStringAsFixed(1)} a day'),
-                  secondary: Text('${formatQty(x.product.reorder)} → ${x.level}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-            ]),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(onPressed: on.isEmpty ? null : () => Navigator.pop(ctx, on), child: Text('Apply ${on.length} change${on.length == 1 ? '' : 's'}')),
-          ],
-        );
-      }),
-    );
-    if (picked == null) return;
-    final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-    await applyReorderLevels(ref.read(recordStoreProvider), picked, user: user, branchId: d.branch);
-    if (mounted) say(context, '${picked.length} reorder level${picked.length == 1 ? '' : 's'} updated');
-  }
-
-  Future<void> _openPo(Map<String, Object?> po, PharmacyData d) async {
-    final st = d.settings;
-    final supplier = d.suppliers.where((x) => x.id == po['supplierId']).firstOrNull;
-    final phone = normalizePhone(supplier?.phone ?? '');
-    final items = ((po['items'] as List?) ?? const []).cast<Map>();
-    // Printing or opening WhatsApp does not mean the order reached the supplier: marking it sent is a separate, deliberate step
-    var current = po;
-    await showAppDialog<void>(
-      context: context,
-      builder: (c) => StatefulBuilder(builder: (c, setDialog) => AlertDialog(
-        title: Text('Purchase order ${po['number']}'),
-        content: SizedBox(
-          width: 520,
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${st.name} · ${dayOf('${po['date']}')}\nTo: ${po['supplierName']}'),
-            Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('Status:', style: Theme.of(c).textTheme.bodySmall),
-              StatusPill('${current['status']}'),
-              Text('${current['sentAt'] != null ? 'marked sent ${dayOf('${current['sentAt']}')}${current['sentBy'] != null ? ' by ${current['sentBy']}' : ''} · ' : ''}'
-                  'Printing or opening WhatsApp does not change the status.', key: const Key('po-status'), style: Theme.of(c).textTheme.bodySmall),
-            ]),
-            const Divider(),
-            for (final (n, i) in items.indexed)
-              Row(children: [Expanded(child: Text('${n + 1}. ${i['name']} × ${formatQty(i['qty'] as num? ?? 0)} @ ${st.money(i['cost'] as num? ?? 0)}')), Text(st.money(((i['qty'] as num?) ?? 0) * ((i['cost'] as num?) ?? 0)))]),
-            const Divider(),
-            Text('Estimated total ${st.money(_poValue(po))}', style: const TextStyle(fontWeight: FontWeight.w800), textAlign: TextAlign.right),
-          ])),
-        ),
-        actions: [
-          if (po['status'] != 'Received')
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
-              onPressed: () async {
-                if (!await confirmAction(c, 'Delete this purchase order?', '${po['number']} · ${po['supplierName']}', 'Delete')) return;
-                await ref.read(recordStoreProvider).update((x) => x.del('purchaseOrders', po['id'] as String));
-                if (c.mounted) Navigator.pop(c);
-              },
-              child: const Text('Delete'),
-            ),
-          TextButton.icon(
-            onPressed: phone.length < 12 ? null : () async {
-              await launchUrl(Uri.parse(whatsappLink(phone, poText(po, st.name))), mode: LaunchMode.externalApplication);
-            },
-            icon: const Icon(Icons.chat_outlined),
-            label: Text(phone.length < 12 ? 'Add the supplier’s phone number first' : 'WhatsApp to supplier'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () async {
-              await Printing.layoutPdf(name: '${po['number']}', onLayout: (_) => tablesPdf(st, title: 'Purchase order ${po['number']}', subtitle: 'To: ${po['supplierName']} · ${dayOf('${po['date']}')}', tables: [
-                PdfTable(head: const ['#', 'Medicine', 'Qty', 'Last cost', 'Total'], numeric: const [2, 3, 4], body: [
-                  for (final (n, i) in items.indexed) ['${n + 1}', '${i['name']}', formatQty(i['qty'] as num? ?? 0), st.money(i['cost'] as num? ?? 0), st.money(((i['qty'] as num?) ?? 0) * ((i['cost'] as num?) ?? 0))],
-                ], foot: ['', '', '', 'Estimated total', st.money(_poValue(po))]),
-              ]));
-            },
-            icon: const Icon(Icons.print),
-            label: const Text('Print'),
-          ),
-          if (nextPoStatus(current['status']) != null)
-            FilledButton.icon(
-              key: const Key('po-mark-sent'),
-              onPressed: () async {
-                if (!await confirmAction(c, 'Mark ${po['number']} as sent?', 'Only do this once ${po['supplierName']} has the order.', 'Mark as sent')) return;
-                final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-                final saved = await markPoSent(ref.read(recordStoreProvider), current, user: user, branchId: d.branch);
-                if (saved != null && c.mounted) {
-                  setDialog(() => current = saved);
-                  say(c, '${po['number']} marked as sent');
-                }
-              },
-              icon: const Icon(Icons.outgoing_mail),
-              label: const Text('Mark as sent'),
-            ),
-        ],
-      )),
-    );
-  }
-}
-
-/// A warning with an icon and words (never colour alone)
-class _Warn extends StatelessWidget {
-  const _Warn(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) {
-    final color = context.tones.warn;
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.warning_amber_rounded, size: 16, color: color, semanticLabel: 'Warning'),
-        const SizedBox(width: 4),
-        Expanded(child: Text(text, style: TextStyle(color: color, fontSize: 12))),
-      ]),
-    );
-  }
-}
-
-/// '3 boxes of 10'
-String packCountText(double q, String name, num size) {
-  final n = (q / size).ceil(), w = name.toLowerCase();
-  return '$n ${n == 1 ? w : RegExp(r'(s|x|ch|sh)$').hasMatch(w) ? '${w}es' : '${w}s'} of ${formatQty(size)}';
-}
-
-extension _Let<T> on T {
-  R let<R>(R Function(T) f) => f(this);
-}
-
 /// Expiring / Expired (src/pages/Inventory.jsx Expiry): batches in stock expiring within the warning days, or expired,
 /// earliest first; return one to the supplier, or write off an expired one; PDF.
 class ExpiryScreen extends ConsumerStatefulWidget {
@@ -1069,15 +590,16 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
 class StatusPill extends StatelessWidget {
   const StatusPill(this.status, {super.key});
   final String status;
-  static const _look = <String, (String, String)>{
-    'Draft': ('warn', '✎'), 'Sent': ('info', '➤'), 'Received': ('ok', '✓'), 'Pending': ('warn', '•'), 'Paid': ('ok', '✓'), 'Owing': ('warn', '!'),
-    'Refunded': ('muted', '↺'), 'Cancelled': ('muted', '×'),
+  static const _look = <String, (String, IconData)>{
+    'Requested': ('warn', Icons.pan_tool_outlined), 'Draft': ('warn', Icons.edit_outlined), 'Sent': ('info', Icons.send_outlined), 'Received': ('ok', Icons.check), 'Pending': ('warn', Icons.schedule),
+    'Paid': ('ok', Icons.check), 'Owing': ('warn', Icons.priority_high), 'Refunded': ('muted', Icons.undo), 'Cancelled': ('muted', Icons.close), 'Declined': ('block', Icons.close),
+    'In transit': ('warn', Icons.local_shipping_outlined), 'Received (short)': ('block', Icons.priority_high),
   };
   @override
   Widget build(BuildContext context) {
-    final (tone, mark) = _look[status] ?? ('muted', '•');
+    final (tone, mark) = _look[status] ?? ('muted', Icons.circle_outlined);
     final cs = Theme.of(context).colorScheme;
-    final fg = switch (tone) { 'ok' => context.tones.ok, 'warn' => context.tones.warn, 'info' => context.tones.info, _ => cs.onSurfaceVariant };
+    final fg = switch (tone) { 'ok' => context.tones.ok, 'warn' => context.tones.warn, 'info' => context.tones.info, 'block' => context.tones.block, _ => cs.onSurfaceVariant };
     return Semantics(
       label: 'Status $status',
       excludeSemantics: true,
@@ -1085,7 +607,11 @@ class StatusPill extends StatelessWidget {
         key: Key('status-$status'),
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
         decoration: BoxDecoration(color: fg.withValues(alpha: .13), borderRadius: BorderRadius.circular(999)),
-        child: Text('$mark $status', style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(mark, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Flexible(child: Text(status, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700))),
+        ]),
       ),
     );
   }

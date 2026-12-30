@@ -86,6 +86,9 @@ class StockView {
 
   Product? productOf(String id) => _products[id];
 
+  /// A medicine's batch records, whatever is left of them
+  List<Batch> batchRecords(String id) => _batches[id] ?? const [];
+
   /// A medicine's most recently received batch with a batch number or expiry (null when none): offered on a scanned
   /// invoice line whose batch or expiry could not be read well (src/invoiceMatch.js lastBatchOf).
   Batch? lastReceived(String productId) {

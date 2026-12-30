@@ -2042,7 +2042,7 @@ void main() {
     expect(find.text('No dead stock. Everything is moving.'), findsOneWidget);
     await tester.tap(find.text('Orders'));
     await settle(tester);
-    expect(find.text('No purchase orders yet. Create them from Reorder suggestions.'), findsOneWidget);
+    expect(find.text('No purchase orders yet. Create them from the reorder suggestions and send them to your suppliers.'), findsOneWidget);
     await done(tester);
   });
 
@@ -2066,6 +2066,8 @@ void main() {
     await settle(tester, 4);
     expect(find.textContaining('Review 1 purchase order'), findsNothing, reason: 'a bad quantity blocks the review');
     await tester.enterText(find.byKey(const Key('qty-p7')), '25');
+    await tester.tap(find.byKey(const Key('order-settings')));
+    await settle(tester, 3);
     await tester.tap(find.byKey(const Key('round-packs')));
     await settle(tester, 3);
     expect(find.textContaining('3 boxes of 10'), findsOneWidget);
@@ -4606,7 +4608,9 @@ void main() {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/reorder');
         await settle(tester, 4);
         await tester.enterText(find.byKey(const Key('qty-p7')), '25');
-        await tester.tap(find.byKey(const Key('round-packs')));
+        await tester.tap(find.byKey(const Key('order-settings')));
+    await settle(tester, 3);
+    await tester.tap(find.byKey(const Key('round-packs')));
         await settle(tester, 3);
         await shot(tester, '$tag-01-reorder-quantities');
         await tester.tap(find.textContaining('Review orders'));
