@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Every test of the app, side by side: the widget tests in parts, the others in one. Logs: build/test-logs/.
+#   bash apps/android/tool/test.sh [parts of the widget tests, default 3]
+# Not here: test/cloud (needs a local cloud: tool/cloud-tests.mjs) and integration_test (needs an Android device).
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+PARTS="${1:-3}"
+mkdir -p build/test-logs
+flutter pub get >/dev/null || exit 1
+NAMES=()
+run() { local log="build/test-logs/$1.log"; shift; flutter test --no-pub --reporter expanded "$@" >"$log" 2>&1; echo "exit $?" >>"$log"; }
+mapfile -t OTHERS < <(find test -mindepth 1 -maxdepth 1 -type d ! -name widgets ! -name cloud | sort; find test -maxdepth 1 -name '*_test.dart')
+run others "${OTHERS[@]}" & NAMES+=(others)
+for ((i = 0; i < PARTS; i++)); do run "widgets-$i" test/widgets --total-shards "$PARTS" --shard-index "$i" & NAMES+=("widgets-$i"); done
+wait
+bad=0
+for n in "${NAMES[@]}"; do
+  f="build/test-logs/$n.log"
+  echo "$n: $(grep -E '^[0-9:]+ \+' "$f" | tail -1 | grep -oE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?'), $(tail -1 "$f")"
+  if [ "$(tail -1 "$f")" != "exit 0" ]; then bad=1; grep -E '\[E\]' "$f"; grep -E -A25 'EXCEPTION CAUGHT|^  (Expected|Error)' "$f" | head -120; fi
+done
+exit $bad

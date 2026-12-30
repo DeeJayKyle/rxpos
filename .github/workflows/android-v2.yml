@@ -1,0 +1,169 @@
+# The new Android app (apps/android), only on the branch v2-android: checks on every push, a test build when
+# apps/android/BUILD_NUMBER changes. No deploy and no release. The repository is public, so nothing private is printed.
+name: Android v2
+on:
+  push:
+    branches: [v2-android]
+    paths: ['apps/android/**', '.github/workflows/android-v2.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-v2
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      build: ${{ steps.build.outputs.build }}
+      environment: ${{ steps.build.outputs.environment }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the path check compares with main
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+      - name: Is this a new build, and does the android-test environment exist?
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! git cat-file -e "$BEFORE:apps/android/BUILD_NUMBER" 2>/dev/null || ! git diff --quiet "$BEFORE" HEAD -- apps/android/BUILD_NUMBER; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
+          # naming an environment that doesn't exist would create it, so it is named only when the owner has made it
+          if gh api "repos/$GITHUB_REPOSITORY/environments/android-test" --silent 2>/dev/null; then echo "environment=android-test" >> "$GITHUB_OUTPUT"; fi
+      - name: Only this app differs from main
+        run: node apps/android/tool/check-paths.mjs
+      - name: Tools
+        run: |
+          bash apps/android/tool/setup.sh --no-sdk
+          echo "$HOME/rxpos-tools/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analyze
+        working-directory: apps/android
+        run: flutter analyze
+      - name: Generated files are up to date
+        run: |
+          (cd apps/android && dart run build_runner build)
+          node apps/android/tool/make-madeup.mjs
+          node apps/android/tool/make-features.mjs --check
+          git status --porcelain -- apps/android
+          test -z "$(git status --porcelain -- apps/android)"
+      - name: Tests
+        run: bash apps/android/tool/test.sh 4
+      - name: Keep the test logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-v2-test-logs
+          path: apps/android/build/test-logs/
+          retention-days: 7
+
+  sync:
+    needs: checks
+    if: needs.checks.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tools
+        run: |
+          bash apps/android/tool/setup.sh --no-sdk
+          echo "$HOME/rxpos-tools/flutter/bin" >> "$GITHUB_PATH"
+      - name: Sync with a local, throw-away cloud
+        run: node apps/android/tool/cloud-tests.mjs
+
+  emulator:
+    needs: checks
+    if: needs.checks.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Tools
+        run: |
+          bash apps/android/tool/setup.sh
+          echo "$HOME/rxpos-tools/flutter/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The app as people install it, for the emulator
+        working-directory: apps/android
+        run: flutter build apk --release --target-platform android-x64 && cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/emulator.apk"
+      - name: Open the made-up pharmacy and make a sale
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 3072M
+          disable-animations: true
+          working-directory: apps/android
+          script: bash tool/emulator.sh "$RUNNER_TEMP/emulator.apk"
+      - name: Keep the pictures and the phone's log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: android-v2-emulator
+          path: apps/android/build/emulator/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  apk:
+    needs: checks
+    if: needs.checks.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ needs.checks.outputs.environment }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Tools
+        run: |
+          bash apps/android/tool/setup.sh
+          echo "$HOME/rxpos-tools/flutter/bin" >> "$GITHUB_PATH"
+      - name: The test key, when the owner has saved one
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_TEST_KEYSTORE_B64 }}
+          PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then echo "::notice::No test key: signed with a throw-away debug key. Remove the old test app before installing this build."; exit 0; fi
+          base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/test.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=rxpos-test\nkeyPassword=%s\n' "$RUNNER_TEMP/test.jks" "$PASSWORD" "$PASSWORD" > apps/android/android/key.properties
+      - name: Build
+        env:
+          TEST_PHARMACIES: ${{ vars.TEST_PHARMACIES }}
+        run: |
+          for p in ${TEST_PHARMACIES//,/ }; do echo "::add-mask::$p"; done
+          cd apps/android
+          N="$(cat BUILD_NUMBER)"
+          flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$N" --dart-define=TEST_PHARMACIES="$TEST_PHARMACIES"
+          mkdir -p out && mv build/app/outputs/flutter-apk/app-release.apk "out/RxPOS-Test-$N.apk"
+          (cd out && sha256sum "RxPOS-Test-$N.apk" | tee "RxPOS-Test-$N.apk.sha256" | tee -a "$GITHUB_STEP_SUMMARY")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: RxPOS-Test
+          path: apps/android/out/
+          retention-days: 7

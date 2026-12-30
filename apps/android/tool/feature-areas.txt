@@ -1,0 +1,142 @@
+# Section 8 of the owner's prompt, one line each: item | source file | page (for who may use it) | offline: yes, no (needs the cloud), part
+## Till
+Retail till | pages/POS.tsx | /pos | yes
+Wholesale till | pages/POS.tsx | /pos/wholesale | yes
+Search | search.ts | /pos | yes
+Favourites and quick picks | pages/POS.tsx | /pos | yes
+Camera scanning | camscan.tsx | /pos | yes
+External scanners | pages/POS.tsx | /pos | yes
+GS1 codes | gs1.ts | /pos | yes
+Held sales, printed slips with codes | drafts.ts | /pos | yes
+Kits | kits.ts | /kits | yes
+Packs and selling units | packs.ts | /pos | yes
+Batch choice and split (first expiry first out) | fefo.ts | /pos | yes
+Expired-stock override with a reason | fefo.ts | /pos | yes
+Clearance offers | clearance.ts | /pos | yes
+Discounts and limits | money.ts | /pos | yes
+Allergy and interaction warnings | clinical.ts | /pos | yes
+Prescriptions at the till | rxrules.ts | /prescriptions | yes
+Controlled drugs at the till | drugclass.ts | /pos | yes
+Credit limits | credit.ts | /pos | yes
+Insurers and co-pay | insurance.ts | /insurers | yes
+Loyalty points | loyalty.ts | /loyalty | yes
+Vouchers | loyalty.ts | /loyalty | yes
+Split payments | tenders.ts | /pos | yes
+Mobile Money requests, and payments with no sale | cloud.ts | /pos | no
+Proformas | pages/Proformas.tsx | /proformas | yes
+Refunds and part returns | returns.ts | /sales | yes
+Edited sales | pages/Sales.tsx | /sales | yes
+Cashier desk | cashierdesk.ts | /cashier | yes
+Home deliveries | homedelivery.ts | /deliveries | yes
+Missed sales | missed.ts | /pos | yes
+Keyboard shortcuts on tablets | keymap.ts | /device | yes
+## Cash and tax
+Shifts | shiftstart.ts | /shifts | yes
+No sale outside a shift | shiftstart.ts | /shifts | yes
+Blind cash-up | cashup.ts | /shifts | yes
+Cash in and out | cashmoves.ts | /shifts | yes
+Move cash to the safe | cashmoves.ts | /shifts | yes
+Shift notes | shiftnotes.ts | /shifts | yes
+Shift and day reports | shiftreport.ts | /shifts | yes
+Day close | dayclose.ts | /shifts | yes
+Month lock | dayclose.ts | /shifts | yes
+VAT per item | tax.ts | /pos | yes
+EFRIS receipts and credit notes (written by the cloud only) | efris.ts | /sales | no
+## Stock
+Built-in medicine catalogue | store.tsx | /medicines | yes
+Import from CSV and Excel | pages/Import.tsx | /import | yes
+Formulations | pages/Inventory.tsx | /formulations | yes
+Add Stock | pages/Purchases.tsx | /add-stock | yes
+Invoice scanning | invoiceScan.ts | /add-stock | no
+Delivery checks | deliverychecks.ts | /add-stock | yes
+Delivery check by scan | deliverycheck.ts | /add-stock | yes
+Purchase history and corrections | purchaselines.ts | /purchases | yes
+Deliveries without their stock lines | deliverystock.ts | /purchases | part
+Prices and rounding | money.ts | /quick-edit | yes
+Price changes | pricelog.ts | /reports | yes
+Stock counts | stockcontrol.ts | /stock-count | yes
+Mini counts | minicount.ts | /stock-count | yes
+Counts on several devices | stockcontrol.ts | /stock-count | part
+Reasons and manager approval | stockcontrol.ts | /stock-count | yes
+Expiry | pages/Expiry.tsx | /expiry | yes
+Recalls | recall.ts | /controlled | yes
+Stock card | pages/StockCard.tsx | /stock-card | yes
+Shelves | pages/Shelves.tsx | /shelves | yes
+Labels | pages/Labels.tsx | /labels | yes
+Kits in stock | kits.ts | /kits | yes
+Oversold batches | oversold.ts | /inventory | yes
+Unit of issue | packs.ts | /medicines | yes
+## Buying
+Suppliers | pages/People.tsx | /suppliers | yes
+Supplier scores and price comparison | supplierscore.ts | /suppliers | yes
+Reorder | reorder.ts | /reorder | yes
+Dead stock | deadstock.ts | /reorder | yes
+Order requests and approval | pages/Reorder.tsx | /reorder | yes
+Purchase orders | poPlan.ts | /reorder | yes
+Returns and credit notes | pages/Returns.tsx | /returns | yes
+## Branches
+Transfers | pages/Branches.tsx | /transfers | yes
+Stock requests | branchrequests.ts | /transfers | yes
+Move stock before it expires | branchexpiry.ts | /transfers | yes
+Own hours, prices and alert levels | branchrules.ts | /branches | yes
+Comparison | branchcompare.ts | /reports | yes
+All branches on one screen | pages/Branches.tsx | /branches | yes
+## People and clinical
+Customers | pages/People.tsx | /customers | yes
+Merging customers | custmerge.ts | /customers | yes
+Statements | pages/People.tsx | /customers | yes
+Prescriptions and refills | rxrules.ts | /prescriptions | yes
+Scanning prescriptions | pages/Scan.tsx | /scan | no
+Controlled drugs register | pages/Controlled.tsx | /controlled | yes
+Drug information | druglabel.ts | /drug-info | part
+Quiz | pages/Quiz.tsx | /quiz | part
+Reminders | pages/Reminders.tsx | /reminders | yes
+Messages and SMS | pages/Messages.tsx | /messages | no
+Staff | pages/Users.tsx | /users | part
+Roles | access.ts | /users | yes
+Payroll, attendance and advances | payroll.ts | /payroll | yes
+## Money and reports
+Expenses | pages/Finance.tsx | /expenses | yes
+Banks, deposits and withdrawals | pages/Finance.tsx | /banks | yes
+Loans | pages/Finance.tsx | /loans | yes
+Debtors | pages/Finance.tsx | /debtors | yes
+Creditors | pages/Finance.tsx | /creditors | yes
+Cash book and statement matching | finance.ts | /cash-book | yes
+Every report in today's app | pages/Reports.tsx | /reports | yes
+Income statement, balance sheet, cash flow | finance.ts | /reports | yes
+Exports to PDF and CSV | pdf.ts | /reports | yes
+Weekly summary | pages/Weekly.tsx | /weekly | yes
+Scheduled and monthly emails | pages/ReportEmails.tsx | /settings | no
+Google Sheet link | pages/Settings.tsx | /settings | no
+Audit log | auditText.ts | /audit | yes
+## Everyday
+Dashboard for each role | dashboard.ts | / | yes
+Chat | chatlib.ts | /chat | part
+Calls | calls.tsx | /chat | no
+Notes and SOPs | notes.ts | /notes | yes
+Calendar and its feed | pages/Calendar.tsx | /calendar | part
+Weather and temperature logs | pages/Storage.tsx | /storage | part
+Idle screen | idleart.tsx | / | yes
+Quiet hours | notify.tsx | /device | yes
+Notifications | notify.tsx | /device | part
+Get help | helpfaq.ts | /help | part
+Search across the app | searchindex.ts | / | yes
+Saved table layouts | layoutsync.tsx | / | part
+Themes and looks | themes.ts | /appearance | yes
+Text size | device.ts | /appearance | yes
+High contrast | themes.ts | /appearance | yes
+This Device | pages/Device.tsx | /device | yes
+History kept | historywindow.ts | /device | part
+Download everything again | sync.ts | /device | no
+Crash reports | crash.ts | / | part
+Your data as spreadsheets | pages/Settings.tsx | /settings | yes
+Install beside the live app, TEST mark | - | / | yes
+Try with made-up data | - | / | yes
+Test pharmacy list guard and request counter | - | / | no
+Sign-in: password, pharmacy, two-step code, first password | pages/Auth.tsx | / | part
+Quick PIN, offline sign-in, remember me, idle sign-out | offline.ts | / | yes
+Fingerprint or face | offline.ts | / | yes
+Encrypted database and daily copies | storage.ts | / | yes
+Sync | sync.ts | / | part
+Sign-in passes and renewal | session.ts | / | no
+Live connection | live.ts | / | no
