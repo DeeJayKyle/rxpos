@@ -24,7 +24,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [ ] Stage 0 gate: Build 2 on GitHub's emulator
 - [x] Stage 1.1: shared cases (`tool/make-cases.mjs`) and the money rules: rounding, VAT, discounts, split payments, part returns, loyalty and vouchers: 2,898 cases match
 - [x] Stage 1.2: stock and cash rules: FEFO, packs, selling units, unit change, kits, stock and every balance from its entries, insurance, drawer cash, mobile money cash-up, day close, month lock, numbers: 5,792 cases match. Not used by the screens yet: `allocateBooked` (till), `shiftCash` and `momo_cashup` (shifts), `startPack` and `unitChange` (till, medicines)
-- [ ] Stage 1.3: receipt bytes; the till's sums and the shift close use the new rules
+- [x] Stage 1.3: receipt bytes (6,084 cases in all), VAT per item and batch costs at the till, shifts counted by the drawer rules
 - [ ] Stage 1.4: the 9 missing record types and 9 permissions
 - [ ] Stage 1.5: encrypted database, daily copies
 - [ ] Stage 1.6: sessions (15-minute passes), compressed uploads, "wanted", timings, till number, history window

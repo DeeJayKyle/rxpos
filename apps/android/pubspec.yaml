@@ -36,7 +36,7 @@ dependencies:
   xml: 7.4.0
   package_info_plus: 10.2.2
   geolocator: 14.2.0
-  flutter_local_notifications: 23.2.0
+  flutter_local_notifications: 22.3.3 # 23 and later need compileSdk 37
   flutter_webrtc: 1.8.0
   open_filex: 5.0.0
   sqlite3: 3.9.4

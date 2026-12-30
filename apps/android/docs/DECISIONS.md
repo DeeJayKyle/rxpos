@@ -22,3 +22,4 @@ Ordinary choices made without asking, newest first.
 - **The repository is public:** build files and logs on GitHub can be seen by others. Your test pharmacies' addresses
   are hidden in logs, but they will be readable inside a build made with them.
 - **The android-test environment is only named once it exists**; naming it earlier would create it.
+- **Notifications package kept at 22.3.3** (30 Dec 2026). Version 23 and later need compileSdk 37; the prompt sets 36. Take 23 when compileSdk moves up.
