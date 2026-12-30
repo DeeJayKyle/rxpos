@@ -4,6 +4,7 @@
 // leaves the correcting of a kit sale to the React app (its lines would lose their contents here).
 
 import '../entities/sale.dart';
+import 'search.dart' show plainLetters;
 
 /// Is this stored product record a kit?
 bool isKitRecord(Map<String, Object?> rec) => rec['kit'] is Map;
@@ -177,7 +178,7 @@ List<(String, double)> unitsUsed(Map<String, Object?> item) {
 String kitContents(Map<String, Object?> item) {
   final k = item['kit'];
   if (k is! Map || k['components'] is! List) return '';
-  final n = _num(item['qty']) > 0 ? _num(item['qty']) : 1;
+  final n = _num(item['qty']) == 0 ? 1.0 : _num(item['qty']); // below 0 on a return, like its parts
   final comps = (k['components'] as List).whereType<Map>().toList();
   final parts = [
     for (final c in comps) '${_q(_r2(_num(c['per']) > 0 ? _num(c['per']) : _num(c['qty']) / n))} × ${c['name']}',
@@ -203,7 +204,7 @@ const kitTemplates = <({String key, String name, String icon, String color, Stri
     items: [(find: ['cotton wool'], qty: 1), (find: ['glove'], qty: 2), (find: ['razor', 'blade'], qty: 1), (find: ['cord tie', 'cord clamp', 'thread'], qty: 1), (find: ['plastic sheet', 'mackintosh'], qty: 1), (find: ['sanitary pad', 'maternity pad', 'pad'], qty: 2), (find: ['soap'], qty: 1)]),
 ];
 
-String _fold(String s) => s.toLowerCase().replaceAll(RegExp('[^a-z0-9 ]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+String _fold(String s) => plainLetters(s, mark: ' ').toLowerCase().replaceAll(RegExp('[^a-z0-9 ]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
 
 /// A template's lines matched to the medicines (id, name, generic, in stock): in-stock first, then the shortest name.
 /// Lines with no match come back with productId '' and the words searched.

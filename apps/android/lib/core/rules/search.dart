@@ -9,6 +9,13 @@ const _accents = {
   'ú': 'u', 'û': 'u', 'ü': 'u', 'ý': 'y', 'ÿ': 'y',
 };
 
+/// Accented letters as plain ones ('é' → 'e'), in either case. [mark]: what is left of the accent, as JavaScript's NFKD form
+/// has it after each letter.
+String plainLetters(String s, {String mark = ''}) => s.split('').map((c) {
+      final low = _accents[c.toLowerCase()];
+      return low == null ? c : '${c == c.toLowerCase() ? low : low.toUpperCase()}$mark';
+    }).join();
+
 final _nonWord = RegExp(r'[^a-z0-9%.]+');
 final _strength = RegExp(r'(\d)\s+(mg|mcg|g|ml|iu|%)\b');
 final _doubled = RegExp(r'([a-z])\1+');

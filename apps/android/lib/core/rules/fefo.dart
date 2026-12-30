@@ -1,6 +1,7 @@
 // First-expiry-first-out allocation, ported from src/fefo.js.
 import '../entities/sale.dart';
 import 'dates.dart';
+import 'js.dart' show jsRound;
 
 /// A batch with how much of it is in stock at a branch.
 class BatchStock {
@@ -27,6 +28,26 @@ String _qty(double v) {
 /// The stock that may be sold from [batches]: expired batches only when [allowExpired].
 double sellable(List<BatchStock> batches, {bool allowExpired = false, DateTime? now}) =>
     batches.where((b) => b.qty > 0 && (allowExpired || b.expiry.isEmpty || daysUntil(b.expiry, now: now) >= 0)).fold(0.0, (t, b) => t + b.qty);
+
+/// Split [qty] across [batches] (already in expiry order), as the cloud's rule does (src/fefo.ts allocate): stock not yet
+/// recorded here is booked against the next sellable batch, or untracked when there is none. The till uses [allocate].
+List<Allocation> allocateBooked(List<BatchStock> batches, double qty, {bool allowExpired = false, DateTime? now}) {
+  bool ok(BatchStock b) => allowExpired || b.expiry.isEmpty || daysUntil(b.expiry, now: now) >= 0;
+  final out = <Allocation>[];
+  var left = qty;
+  for (final b in batches) {
+    if (left <= 0) break;
+    if (b.qty <= 0 || !ok(b)) continue;
+    final take = b.qty < left ? b.qty : left;
+    out.add(Allocation(batchId: b.id, qty: take, batch: b.batch, expiry: b.expiry));
+    left -= take;
+  }
+  if (left > 0) {
+    final b = batches.where(ok).firstOrNull;
+    out.add(Allocation(batchId: b?.id, qty: left, batch: b?.batch ?? '', expiry: b?.expiry ?? ''));
+  }
+  return out;
+}
 
 /// Split [qty] across [batches] (already in expiry order). Expired batches are skipped unless [allowExpired].
 /// More than the sellable stock this device knows of is refused with [NotEnoughStock]: an oversale is never booked
@@ -89,4 +110,25 @@ String expiryLevel(String expiry, {DateTime? today}) {
   final t = today ?? DateTime.now();
   final d = DateTime.utc(e.year, e.month, e.day).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
   return d < 0 ? 'expired' : d < 91 ? 'short' : d <= 183 ? 'soon' : 'ok';
+}
+
+/// The cost a unit of what a sale line took, from the batches it took it from (each batch keeps the cost of the delivery it
+/// came in). A batch with no cost counts at the medicine's cost, [fallback].
+double allocCost(Iterable<({String? batchId, double qty})> alloc, double? Function(String? batchId) costOf, double fallback) {
+  var q = 0.0, v = 0.0;
+  for (final a in alloc) {
+    final c = costOf(a.batchId) ?? 0;
+    q += a.qty;
+    v += a.qty * (c > 0 ? c : fallback);
+  }
+  return q > 0 ? jsRound((v / q) * 10000) / 10000 : fallback;
+}
+
+/// A batch's cost a unit after more of the same batch is received at another price: the units still in it at their cost and
+/// the new units at theirs. [onHand] below 0 counts as 0.
+double mixedCost(double onHand, double oldCost, double qty, double cost) {
+  final h = onHand > 0 ? onHand : 0.0;
+  if (!(qty > 0) || !(cost > 0)) return oldCost;
+  if (!(oldCost > 0) || h == 0) return cost;
+  return jsRound(((h * oldCost + qty * cost) / (h + qty)) * 10000) / 10000;
 }

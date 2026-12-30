@@ -1,11 +1,13 @@
-// Document numbers (workplan step 7), the same rules as src/docnumbers.js: R-NTD-03-000412 = kind, branch code,
+// Document numbers (workplan step 7), the same rules as src/docnumbers.ts: R-NTD-03-000412 = kind, branch code,
 // till, count. Each device has a till number in its pharmacy (given by the cloud, /api/till, kept in SyncConfig) and
 // counts each kind of document in a `counters` record saved in the same transaction as the document (Edit.number),
 // so numbers never repeat, even offline. Until a device has a till number the old clock-based style is used.
 import 'ids.dart';
+import 'search.dart' show plainLetters;
 
-/// Receipts, proformas, deliveries, purchase orders, transfers, stock counts, returns to supplier.
-const docKinds = ['R', 'PF', 'GRN', 'PO', 'TR', 'SC', 'RT'];
+/// Receipts, proformas, deliveries, purchase orders, transfers, stock counts, returns to supplier, credit notes (part of a
+/// sale returned).
+const docKinds = ['R', 'PF', 'GRN', 'PO', 'TR', 'SC', 'RT', 'CN'];
 
 final _notCode = RegExp(r'[^A-Z0-9]');
 
@@ -13,7 +15,7 @@ final _notCode = RegExp(r'[^A-Z0-9]');
 String branchCode(Map<String, Object?>? branch) {
   final own = '${branch?['code'] ?? ''}'.toUpperCase().replaceAll(_notCode, '');
   if (own.isNotEmpty) return own.length > 5 ? own.substring(0, 5) : own;
-  final name = '${branch?['name'] ?? ''}'.toUpperCase().replaceAll(_notCode, '');
+  final name = plainLetters('${branch?['name'] ?? ''}').toUpperCase().replaceAll(_notCode, '');
   if (name.isEmpty) return 'BR';
   return name.length > 3 ? name.substring(0, 3) : name;
 }

@@ -4,13 +4,14 @@
 // keeps the split in insurance.share (what the insurer owes) and paid (what the patient paid now). The insurer's share
 // is owed like credit: not the client's debt, and not money in the drawer until the insurer pays.
 import 'balances.dart' show BalanceWindow;
+import 'js.dart' show jsRound, truthy;
 
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
 /// Split a sale between the patient and the insurer.
 ({double copay, double insurer}) copayOf(Map<String, Object?>? scheme, num total, {int decimals = 0}) {
   final f = decimals > 0 ? _pow10(decimals) : 1.0;
-  double r(double x) => (x * f).round() / f;
+  double r(double x) => jsRound(x * f) / f;
   final t = r(total.toDouble()).clamp(0, double.infinity).toDouble();
   final pct = _n(scheme?['copayPct']).clamp(0, 100).toDouble();
   var copay = _max(_n(scheme?['copayFixed']), r(t * pct / 100));
@@ -34,12 +35,12 @@ double _pow10(int n) {
 
 double _max(double a, double b) => a > b ? a : b;
 
-/// What the insurer owes on this sale (0 for an uninsured or refunded sale).
+/// What the insurer owes on this sale (0 for an uninsured or refunded sale; less than 0 for a return).
 double insurerShare(Map<String, Object?> s) {
   final ins = s['insurance'];
   if (s['status'] == 'refunded' || ins is! Map) return 0;
   final v = _n(ins['share']);
-  return v > 0 ? v : 0;
+  return truthy(s['returnOf']) ? (v < 0 ? v : 0) : (v > 0 ? v : 0);
 }
 
 /// What the client still owes on this sale: the total less what they paid and less the insurer's share.

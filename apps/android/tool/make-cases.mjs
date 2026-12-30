@@ -1,7 +1,7 @@
 // Today's pharmacy rules (src/*.ts) run in Node on fictional, repeatable cases; the inputs and answers go to
 // apps/android/cases/<area>.json and test/cases/ checks that the Dart rules give the same answer in every case.
 //   node apps/android/tool/make-cases.mjs      again whenever src/ changes; Dart must then pass
-/* global console */
+/* global console, process */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,20 @@ import * as tax from '../../../src/tax.ts';
 import * as tenders from '../../../src/tenders.ts';
 import * as loyalty from '../../../src/loyalty.ts';
 import * as returns from '../../../src/returns.ts';
+import * as fefo from '../../../src/fefo.ts';
+import * as packs from '../../../src/packs.ts';
+import * as kits from '../../../src/kits.ts';
+import * as insurance from '../../../src/insurance.ts';
+import * as balances from '../../../src/balances.ts';
+import * as cash from '../../../src/cashmoves.ts';
+import * as cashup from '../../../src/cashup.ts';
+import * as days from '../../../src/dayclose.ts';
+import * as numbers from '../../../src/docnumbers.ts';
+
+// "today" in every case is 30 December 2026, whatever day this runs on, and on any computer's clock setting
+process.env.TZ = 'UTC';
+const NOW = Date.parse('2026-12-30T09:00:00Z'), RealDate = Date;
+globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } };
 
 const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'cases');
 let seed = 1;
@@ -135,6 +149,105 @@ area('returns', (add) => {
   add('planReturn', returns.planReturn, { ...s, status: 'refunded' }, [], [{ line: 0, qty: s.items[0].qty }], 0);
   add('planReturn', returns.planReturn, s, [], [], 0);
   add('returnsOf', returns.returnsOf, { id: 'a' }, [{ returnOf: 'a' }, { returnOf: 'b' }, { returnOf: 'a', deleted: true }, null]);
+});
+
+const day = (from, to) => new RealDate(NOW + int(from, to) * 864e5).toISOString().slice(0, 10);
+const attempt = (fn) => { try { return fn(); } catch (e) { return { error: e.message }; } };
+
+area('stock', (add) => {
+  const batch = (k) => ({ id: chance(0.1) ? `lb-m1${k}` : `b${k}`, productId: 'm1', qty: pick([0, int(1, 40), int(1, 40), -int(1, 5), 2.5]), batch: `B${k}`, expiry: chance(0.15) ? '' : day(-60, 500), cost: pick([0, int(50, 900)]) });
+  times(200, () => {
+    const list = times(int(0, 5), batch).sort((a, b) => (a.expiry || '9').localeCompare(b.expiry || '9')), q = pick([int(1, 60), 0.5, 2.5]);
+    const allowExpired = chance(0.2), got = add('allocate', (b, n, x) => fefo.allocate(b, n, { allowExpired: x }), list, q, allowExpired);
+    add('removalSplit', (b, id, n) => attempt(() => fefo.removalSplit(b, id, n)), list, list[1]?.id ?? 'none', q);
+    add('allocCost', (a, costs, fb) => fefo.allocCost(a, (id) => costs[id], fb), got, Object.fromEntries(list.map((b) => [b.id, b.cost])), pick([0, 120, 333.3333]));
+    add('mixedCost', fefo.mixedCost, pick([-3, 0, int(1, 90)]), pick([0, int(1, 900)]), pick([0, int(1, 90)]), pick([0, int(1, 900), 333.3333]));
+  });
+  for (const n of [-1, 0, 1, 90, 91, 92, 183, 184, 400]) add('expiryLevel', fefo.expiryLevel, new RealDate(NOW + n * 864e5).toISOString().slice(0, 10), '2026-12-30');
+  const pack = (name, size) => ({ name, size, ...(chance(0.6) ? { price: int(500, 90000) } : {}), ...(chance(0.4) ? { wholesale: int(400, 80000) } : {}) });
+  const med = () => ({ id: 'm1', name: 'Test med', unit: pick(['Tablet', 'Box', '']), price: int(0, 4000), wholesale: pick([0, int(1, 3000)]), cost: pick([0, int(1, 2500) / 3]), reorder: pick([0, 20]), stock: int(0, 150),
+    packs: [pack('Strip', 10), pack('Box', 100), pack('Pair', 2), pack('', 5), pack('One', 1)].filter(() => chance(0.6)), ...(chance(0.5) ? { sellAs: pick(['', 'Strip', 'Box', 'Gone']) } : {}), ...(chance(0.3) ? { loose: false } : {}),
+    ...(chance(0.3) ? { unitChanges: [{ at: '2026-06-01T00:00:00Z', factor: 10 }, { at: '2026-09-01T00:00:00Z', factor: 3 }] } : {}) });
+  times(150, () => {
+    const p = med(), s = pick([{}, { sellUnitRetail: 'pack' }, { sellUnitWholesale: 'unit' }]), whole = chance(0.5);
+    add('startPack', packs.startPack, p, s, whole);
+    for (const k of packs.packsOf(p)) add('packPrice', packs.packPrice, k, p.price, whole);
+    add('unitScaleAt', packs.unitScaleAt, p, pick(['2026-05-01', '2026-07-01T10:00:00Z', '2026-12-01', null]));
+    const lots = times(int(0, 3), (k) => ({ branchId: 'main', batchId: k ? `b${k}` : null, qty: int(0, 30) })), stored = times(3, (k) => ({ id: `b${k}`, productId: k === 2 ? 'other' : 'm1', cost: pick([0, int(1, 9000)]) }));
+    add('unitChange', (x, o) => attempt(() => packs.unitChange(x, o)), p, { to: pick(['Capsule', 'Tablet', ' ', 'Capsule']), factor: pick([10, 30, 1, 2.5, 100]), lots, batches: stored, at: '2026-12-30T09:00:00Z', by: 'Tia Admin', decimals: pick([0, 0, 2]) });
+  });
+  times(80, () => {
+    const meds = times(6, (k) => ({ id: `k${k}`, name: `Part ${k}`, cost: int(0, 900), price: int(0, 2000), ...(chance(0.6) ? { wholesale: int(0, 1500) } : {}), rx: chance(0.2), controlled: chance(0.1), expiry: chance(0.8) ? day(1, 400) : '', stock: int(0, 40) }));
+    const rec = { id: 'kit1', name: 'Test kit', kit: { items: [...times(int(0, 3), () => ({ productId: `k${int(0, 6)}`, qty: pick([1, 2, 0.5, 0]) })), ...(chance(0.4) ? [{ service: true, name: ' Testing fee ', price: 3000, cost: 500 }] : [])], ...(chance(0.3) ? { price: 9000 } : {}), ...(chance(0.2) ? { wholesale: 7000 } : {}) }, ...(chance(0.1) ? { active: false } : {}) };
+    const swaps = chance(0.3) ? { k0: 'k5' } : {};
+    const view = add('kitView', (r, list, w) => { const v = kits.kitView(r, new Map(list.map((p) => [p.id, p])), { swaps: w }); return { ...Object.fromEntries(['canMake', 'cost', 'listPrice', 'price', 'wholesale', 'margin', 'expiry', 'rx', 'controlled', 'services'].map((k) => [k, v[k]])), components: v.components, short: v.short.map((c) => c.productId), text: kits.shortText(v) }; }, rec, meds, swaps);
+    add('kitActive', kits.kitActive, rec);
+    if (!view.components.length) return;
+    const n = pick([1, 2, 3, -1]), item = { id: 'kit1', name: 'Test kit', qty: n, price: view.price, kit: { components: view.components.map((c) => ({ id: c.productId, name: c.name, ...(chance(0.7) ? { per: c.qty } : {}), qty: c.qty * n, ...(c.swappedFrom ? { swappedFrom: c.swappedFrom, swappedFromName: 'Part 0' } : {}), alloc: chance(0.7) ? [{ batchId: 'x', qty: c.qty * n }] : [] })), services: view.services } };
+    for (const f of ['stockParts', 'unitsUsed', 'kitContents']) add(f, kits[f], item);
+  });
+  const found = [{ id: '1', name: 'Alcohol Swabs 100s', stock: 0 }, { id: '2', name: 'Swab, sterile', stock: 5 }, { id: '3', name: 'Blood Lancets', stock: 3 }, { id: '4', name: 'Lancet', stock: 0 }, { id: '5', name: 'Crêpe bandage', stock: 2 }, { id: '6', name: 'Povidone-Iodine 10%', generic: 'povidone', stock: 1 }, { id: '7', name: 'Glove', stock: 1, kit: { items: [] } }];
+  for (const t of kits.KIT_TEMPLATES) add('matchTemplate', (key, list) => kits.matchTemplate(kits.KIT_TEMPLATES.find((x) => x.key === key), list), t.key, found);
+  for (const b of [null, {}, { code: 'ntd-1' }, { code: 'TOOLONGCODE' }, { name: 'Ntinda' }, { name: 'École 2' }, { name: '--' }]) add('branchCode', numbers.branchCode, b);
+  for (const [t, n] of [[1, 1], [12, 412], [100, 1234567]]) add('formatNumber', numbers.formatNumber, 'R', 'NTD', t, n);
+});
+
+/** A made-up fortnight at two branches: everything that moves cash, debts, points and stock */
+const pharmacy = () => {
+  const at = () => new RealDate(NOW - int(0, 14 * 24 * 60) * 6e4).toISOString(), who = () => pick(['Amina', 'Ben']), branch = () => pick([{}, { branchId: 'main' }, { branchId: 'kla' }]);
+  const account = () => pick([{}, { bankId: 'cash-drawer' }, { bankId: 'b-mtn' }]), some = (n, f) => times(int(0, n), f);
+  const sales = [];
+  for (let k = 0; k < 14; k++) {
+    const s = { ...sale(0), id: `s${k}`, date: at(), cashier: who(), ...branch(), ...(chance(0.4) ? { pointsEarned: int(1, 20) } : {}) };
+    if (s.insurance && chance(0.8)) s.insurance.insurerId = 'i1';
+    if (chance(0.1)) s.imported = true;
+    if (chance(0.15)) Object.assign(s, { status: 'refunded', refundedAt: at(), refundedBy: who() });
+    if (chance(0.2)) s.momo = { provider: pick(['MTN', 'airtel']) };
+    sales.push(s);
+    const open = returns.returnable(s, []);
+    if (s.status !== 'refunded' && open.length && chance(0.3)) {
+      const plan = returns.planReturn(s, [], [{ line: open[0].line, qty: open[0].step }], 0);
+      if (plan.ok) sales.push(JSON.parse(JSON.stringify({ ...returns.returnRecord(s, plan), id: `r${k}`, date: at(), cashier: who(), branchId: s.branchId })));
+    }
+  }
+  return {
+    sales, movements: some(20, () => ({ productId: `m${int(1, 4)}`, batchId: pick([null, 'b1', 'b2']), qty: int(-9, 30), date: at(), ...branch(), ...(chance(0.05) ? { deleted: true } : {}) })),
+    purchases: some(4, () => ({ supplierId: pick(['p1', 'p2', '']), total: int(1, 9) * 10000, ...(chance(0.6) ? { paid: int(0, 9) * 10000 } : {}), date: day(-14, 0), ...account() })),
+    supplierReturns: some(3, () => ({ supplierId: 'p1', settle: pick(['credit', 'cash']), total: int(0, 5) * 1000, date: day(-14, 0), ...account() })),
+    expenses: some(6, () => ({ amount: int(1, 90) * 500, date: day(-14, 0), recordedBy: who(), ...account(), ...branch() })),
+    payments: some(8, () => ({ kind: pick(['customer', 'supplier', 'insurer', 'loan']), partyId: pick(['c1', 'p1', 'i1', 'l1']), amount: int(0, 90) * 500, date: day(-14, 0), by: who(), ...account(), ...branch() })),
+    loans: some(2, () => ({ id: 'l1', amount: 500000, date: day(-14, 0), ...account() })),
+    bankTx: some(4, () => ({ type: pick(['Deposit', 'Withdrawal', 'Transfer']), bankId: 'b-mtn', ...(chance(0.5) ? { fromId: 'b-mtn', toId: 'b-card' } : {}), amount: int(1, 90) * 1000, date: day(-14, 0) })),
+    cashMoves: some(6, () => ({ kind: pick(['in', 'out']), amount: int(1, 90) * 500, reason: pick(['Petty expense', cash.SAFE]), date: at(), user: who(), ...(chance(0.4) ? { shiftId: pick(['sh1', 'sh2']) } : {}), ...branch() })),
+  };
+};
+const plainDay = (v) => String(v || '').slice(0, 10);
+
+area('cash', (add) => {
+  times(60, () => add('copayOf', insurance.copayOf, { copayPct: pick([0, 10, 33.3, 150, -5]), copayFixed: pick([0, 5000]), ...(chance(0.4) ? { limit: 20000 } : {}) }, pick([0, int(1, 90000), int(1, 90000) / 4, -500]), pick([0, 0, 2])));
+  times(24, () => {
+    const db = pharmacy(), W = `${day(-14, 0)}T00:00:00.000Z`;
+    for (const s of db.sales.slice(0, 8)) { add('insurerShare', insurance.insurerShare, s); add('clientOwes', insurance.clientOwes, s); }
+    const lists = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Object.fromEntries([...v].sort(([a], [b]) => (a < b ? -1 : 1)))]));
+    add('sumEntries', (d) => lists(balances.sumEntries(d)), db);
+    add('broughtForward', (d, w) => lists(balances.broughtForward(d, w)), db, W);
+    for (const s of db.sales.slice(0, 5)) add('entriesOf', balances.entriesOf, 'sales', s);
+    for (const branchId of [undefined, 'kla']) {
+      const d = day(-14, 0), shift = { id: pick(['sh1', 'sh3']), user: 'Amina', branchId, openedAt: `${day(-13, -5)}T07:00:00.000Z`, float: pick([0, 50000]) }, end = `${day(-4, 0)}T20:00:00.000Z`;
+      add('dayCash', (x, b, k) => cash.dayCash(x, b, k, plainDay), db, branchId, d);
+      add('daySnapshot', (x, b, k) => days.daySnapshot(x, b, k, plainDay), db, branchId, d);
+      add('shiftCash', (x, s, e) => cash.shiftCash(x, s, e, plainDay), db, shift, end);
+      const want = add('momoExpected', (x, set, s, e) => cashup.momoExpected({ ...x, settings: set }, s, e), db, pick([{}, { paymentMethods: METHODS.map((m) => ({ name: m.method, type: m.type })) }]), shift, end);
+      const done = add('momoCashup', cashup.momoCashup, want, { mtn: pick(['', '0', String(want.mtn), int(0, 90000)]), airtel: pick([null, ' ', 5000]) });
+      add('momoAudit', (m) => cashup.momoAudit(m, fmt), done);
+      for (const show of [true, false]) add('momoRows', (m, x) => cashup.momoRows(m, fmt, x), done, show);
+    }
+  });
+  const closes = [{ day: '2026-12-01' }, { day: '2026-12-02', open: true }, { day: '2026-11', branchId: 'kla' }, { day: '2026-10' }, null, {}];
+  for (const date of ['2026-12-01', '2026-12-01T23:59:00.000Z', '2026-12-02', '2026-11-15', '2026-10-31T10:00:00Z', '2026-09-30', '', null]) for (const branchId of [undefined, '', 'main', 'kla']) add('inClosedDay', (r, c) => days.inClosedDay(r, days.closedSet(c), plainDay), { date, branchId }, closes);
+  for (const v of ['2026-11', '2026-11-01', '', null]) add('isMonth', days.isMonth, v);
+  for (const m of [null, { kind: 'out', reason: cash.SAFE }, { kind: 'in', reason: cash.SAFE }]) add('isSafeMove', cash.isSafeMove, m);
+  for (const s of [null, {}, { drawerLimit: '300000' }, { drawerLimit: -5 }]) add('drawerLimit', cash.drawerLimit, s);
 });
 
 fs.mkdirSync(out, { recursive: true });

@@ -30,7 +30,7 @@ void main() {
       {'date': '2026-11-09', 'branchId': 'kla', 'total': 9999, 'payment': 'Cash'},
       {'date': '2026-11-08', 'total': 9999, 'payment': 'Cash'},
     ];
-    final s = daySnapshot(sales, [{'date': '2026-11-09', 'amount': 4000}, {'date': '2026-11-08', 'amount': 1}], 'main', '2026-11-09');
+    final s = daySnapshot({'sales': sales, 'expenses': [{'date': '2026-11-09', 'amount': 4000}, {'date': '2026-11-08', 'amount': 1}]}, 'main', '2026-11-09');
     expect((s['sales'], s['total'], s['refunded'], s['expenses']), (2, 1200, 1, 4000));
     expect(s['byPayment'], {'Cash': 500, 'MTN MoMo': 700});
   });

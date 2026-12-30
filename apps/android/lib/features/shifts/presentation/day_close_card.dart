@@ -31,7 +31,7 @@ class DayCloseCard extends ConsumerWidget {
 
     Future<void> close(String day) async {
       final store = ref.read(recordStoreProvider);
-      final snap = daySnapshot(await store.rows('sales'), await store.rows('expenses'), branch, day);
+      final snap = daySnapshot({for (final t in const ['sales', 'expenses', 'payments', 'cashMoves']) t: await store.rows(t)}, branch, day);
       if (!context.mounted) return;
       final n = snap['sales'] as int;
       final ok = await confirmAction(context, 'Close $day?',

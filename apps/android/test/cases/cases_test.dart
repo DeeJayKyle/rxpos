@@ -3,9 +3,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/entities/product.dart';
+import 'package:rxpos/core/entities/settings.dart';
+import 'package:rxpos/core/rules/balances.dart' as balances;
+import 'package:rxpos/core/rules/cash_moves.dart' as cash;
+import 'package:rxpos/core/rules/day_close.dart' as days;
+import 'package:rxpos/core/rules/doc_numbers.dart' as numbers;
+import 'package:rxpos/core/rules/fefo.dart' as fefo;
+import 'package:rxpos/core/rules/insurance.dart' as insurance;
 import 'package:rxpos/core/rules/js.dart';
+import 'package:rxpos/core/rules/kits.dart' as kits;
 import 'package:rxpos/core/rules/loyalty.dart' as loyalty;
+import 'package:rxpos/core/rules/momo_cashup.dart' as momo;
 import 'package:rxpos/core/rules/money.dart' as money;
+import 'package:rxpos/core/rules/packs.dart' as packs;
 import 'package:rxpos/core/rules/returns.dart' as returns;
 import 'package:rxpos/core/rules/tax.dart' as tax;
 import 'package:rxpos/core/rules/tenders.dart' as tenders;
@@ -29,7 +40,88 @@ returns.ReturnPlan _planOf(Rec p) => returns.ReturnPlan(
       tenders: [for (final t in recs(p['tenders'])) (method: '${t['method']}', type: '${t['type']}', amount: num0(t['amount']), bankId: t['bankId'])],
       taxRate: p['taxRate'] == null ? null : num0(p['taxRate']), taxBreakdown: p['taxBreakdown'] == null ? null : recs(p['taxBreakdown']));
 
+// "today" in the cases, whatever day the tests run on
+final _now = DateTime.utc(2026, 12, 30, 9);
+String _day(String? v) => (v ?? '').length > 10 ? v!.substring(0, 10) : v ?? '';
+fefo.BatchStock _batch(Rec b) => fefo.BatchStock(id: '${b['id']}', productId: '${b['productId']}', qty: num0(b['qty']), batch: '${b['batch']}', expiry: '${b['expiry']}', cost: num0(b['cost']));
+cash.Tables _db(Object? v) => {for (final e in rec(v).entries) e.key: recs(e.value)};
+Object? _sums(Map<String, Map<String, double>> m) => m;
+({double mtn, double airtel, double unknown}) _momo(Object? v) => (mtn: num0(rec(v)['mtn']), airtel: num0(rec(v)['airtel']), unknown: num0(rec(v)['unknown']));
+Object? _parts(kits.KitComponent c) => {'productId': c.productId, 'name': c.name, 'missing': c.missing, 'qty': c.qty, 'have': c.have, 'makes': c.makes, 'cost': c.cost, 'price': c.price, 'wholesale': c.wholesale,
+      'rx': c.rx, 'controlled': c.controlled, 'expiry': c.expiry, 'swappedFrom': c.swappedFrom};
+Object? _kitView(List<Object?> a) {
+  final meds = {for (final p in recs(a[1])) '${p['id']}': p};
+  final v = kits.kitView(rec(a[0]), {
+    for (final e in meds.entries)
+      e.key: (name: '${e.value['name']}', cost: num0(e.value['cost']), price: num0(e.value['price']), wholesale: num0(e.value['wholesale']), rx: e.value['rx'] == true, controlled: e.value['controlled'] == true, expiry: '${e.value['expiry']}'),
+  }, (id) => num0(meds[id]?['stock']), swaps: {for (final e in rec(a[2]).entries) e.key: '${e.value}'});
+  return {'canMake': v.canMake, 'cost': v.cost, 'listPrice': v.listPrice, 'price': v.price, 'wholesale': v.wholesale, 'margin': v.margin, 'expiry': v.expiry, 'rx': v.rx, 'controlled': v.controlled,
+    'services': [for (final s in v.services) {'name': s.name, 'price': s.price, 'cost': s.cost}], 'components': v.components.map(_parts).toList(), 'short': [for (final c in v.short) c.productId], 'text': kits.kitShortText(v)};
+}
+
 final Map<String, Map<String, Rule>> rules = {
+  'stock': {
+    'allocate': (a) => [for (final x in fefo.allocateBooked(recs(a[0]).map(_batch).toList(), num0(a[1]), allowExpired: a[2] == true, now: _now)) {'batchId': x.batchId, 'qty': x.qty, 'batch': x.batch, 'expiry': x.expiry}],
+    'removalSplit': (a) {
+      try {
+        return [for (final x in fefo.removalSplit(recs(a[0]).map(_batch).toList(), '${a[1]}', num0(a[2]))) {'batchId': x.batchId, 'qty': x.qty, 'batch': x.batch}];
+      } on fefo.NotEnoughStock catch (e) {
+        return {'error': e.message};
+      }
+    },
+    'allocCost': (a) => fefo.allocCost([for (final x in recs(a[0])) (batchId: x['batchId'] as String?, qty: num0(x['qty']))], (id) => num0(rec(a[1])[id]), num0(a[2])),
+    'mixedCost': (a) => fefo.mixedCost(num0(a[0]), num0(a[1]), num0(a[2]), num0(a[3])),
+    'expiryLevel': (a) => fefo.expiryLevel('${a[0]}', today: DateTime.parse('${a[1]}')),
+    'startPack': (a) {
+      final p = Product.fromRecord(rec(a[0]));
+      final k = packs.startPack(p, PharmacySettings.fromJson(rec(a[1])), num0(rec(a[0])['stock']), wholesale: a[2] == true);
+      return k == null ? null : {'name': k.name, 'size': k.size, if (k.price > 0) 'price': k.price, if (k.wholesale > 0) 'wholesale': k.wholesale};
+    },
+    'packPrice': (a) => packs.packPrice(Pack.fromJson(rec(a[0])), num0(a[1]), wholesale: a[2] == true),
+    'unitScaleAt': (a) => packs.unitScaleAt(rec(a[0]), a[1]),
+    'unitChange': (a) {
+      final o = rec(a[1]);
+      try {
+        final x = packs.unitChange(rec(a[0]), to: '${o['to']}', factor: num0(o['factor']), lots: recs(o['lots']), batches: recs(o['batches']), at: '${o['at']}', by: '${o['by']}', decimals: _i(o['decimals']));
+        return {'product': x.product, 'moves': x.moves, 'batches': x.batches};
+      } on packs.UnitChangeProblem catch (e) {
+        return {'error': e.message};
+      }
+    },
+    'kitView': _kitView,
+    'kitActive': (a) => kits.kitActive(rec(a[0])),
+    'stockParts': (a) => [for (final (id, b, q) in kits.kitStockParts(rec(a[0])) ?? const <(String, String?, double)>[]) {'productId': id, 'batchId': b, 'qty': q}],
+    'unitsUsed': (a) => [for (final (id, q) in kits.unitsUsed(rec(a[0]))) [id, q]],
+    'kitContents': (a) => kits.kitContents(rec(a[0])),
+    'matchTemplate': (a) {
+      final meds = [for (final p in recs(a[1])) if (!kits.isKitRecord(p)) (id: '${p['id']}', name: '${p['name']}', generic: '${p['generic'] ?? ''}', inStock: num0(p['stock']) > 0)];
+      return [for (final x in kits.matchTemplate(kits.kitTemplates.firstWhere((t) => t.key == a[0]).items, meds)) {'productId': x.productId, 'qty': x.qty, 'looking': x.looking}];
+    },
+    'branchCode': (a) => numbers.branchCode(_r(a[0])),
+    'formatNumber': (a) => numbers.formatNumber('${a[0]}', '${a[1]}', _i(a[2]), _i(a[3])),
+  },
+  'cash': {
+    'copayOf': (a) { final x = insurance.copayOf(_r(a[0]), num0(a[1]), decimals: _i(a[2])); return {'copay': x.copay, 'insurer': x.insurer}; },
+    'insurerShare': (a) => insurance.insurerShare(rec(a[0])),
+    'clientOwes': (a) => insurance.clientOwes(rec(a[0])),
+    'sumEntries': (a) => _sums(balances.sumEntries(_db(a[0]))),
+    'broughtForward': (a) => _sums(balances.broughtForward(_db(a[0]), '${a[1]}')),
+    'entriesOf': (a) => [for (final e in balances.entriesOf('${a[0]}', rec(a[1]))) e.toJson()],
+    'dayCash': (a) => cash.dayCash(_db(a[0]), a[1] as String?, '${a[2]}', dayOf: _day).toRecord(),
+    'daySnapshot': (a) => days.daySnapshot(_db(a[0]), a[1] as String?, '${a[2]}', dayOf: _day),
+    'shiftCash': (a) {
+      final x = cash.shiftCash(_db(a[0]), rec(a[1]), '${a[2]}', dayOf: _day), float = num0(rec(a[1])['float']);
+      return {...x.toRecord()..remove('net'), 'float': float, 'expected': x.expected(float)};
+    },
+    'momoExpected': (a) { final x = momo.momoExpected(_db(a[0]), rec(a[1]), rec(a[2]), '${a[3]}'); return {'mtn': x.mtn, 'airtel': x.airtel, 'unknown': x.unknown}; },
+    'momoCashup': (a) => momo.momoCashup(_momo(a[0]), mtn: rec(a[1])['mtn'], airtel: rec(a[1])['airtel']),
+    'momoAudit': (a) => momo.momoAudit(a[0], _fmt),
+    'momoRows': (a) => [for (final (l, v) in momo.momoRows(a[0], _fmt, showMoney: a[1] == true)) [l, v]],
+    'inClosedDay': (a) => days.inClosedDay(rec(a[0]), days.closedSet(recs(a[1])), dayOf: _day),
+    'isMonth': (a) => days.isMonth(a[0]),
+    'isSafeMove': (a) => cash.isSafeMove(_r(a[0])),
+    'drawerLimit': (a) => cash.drawerLimit(_r(a[0])),
+  },
   'money': {
     'round': (a) => money.round(num0(a[0]), _i(a[1])),
     'lineTotal': (a) => money.lineTotal(price: _line(rec(a[0])).price, qty: _line(rec(a[0])).qty, discount: _line(rec(a[0])).discount, decimals: _i(a[1])),

@@ -1,17 +1,21 @@
 // Every balance as a sum of dated entries (faster sync, stage 4: docs/SYNC-HISTORY-WINDOW.md). Same rules as the
-// React app's src/balances.js, checked against the shared cases in tests/balance-cases.json.
+// React app's src/balances.ts, checked against the shared cases in tests/balance-cases.json.
 //
 // Stock is the sum of stock movements; what a client, supplier or insurer owes, each cash or bank account and each
 // loan are sums of what sales, purchases, payments, expenses, returns, loans and bank transfers put on them. With
 // recent history on a device (a window starting at W), the cloud adds up the entries dated before W ("brought
 // forward") and the device adds the entries dated from W; splitting by the date of each ENTRY keeps them exact.
+import 'cash_moves.dart' show isSafeMove;
 import 'insurance.dart';
+import 'js.dart' show num0, truthy;
+import 'loyalty.dart' show pointsEntries;
+import 'tenders.dart' show tendersOf;
 
 const cashAccount = 'cash-drawer';
 const _mainBranch = 'main';
 
 /// The tables whose records make entries.
-const entryTables = ['movements', 'sales', 'purchases', 'supplierReturns', 'expenses', 'payments', 'loans', 'bankTx'];
+const entryTables = ['movements', 'sales', 'purchases', 'supplierReturns', 'expenses', 'payments', 'loans', 'bankTx', 'cashMoves'];
 
 /// One entry: what a record puts on a balance at a date. Stock entries also carry the product and branch.
 class Entry {
@@ -23,7 +27,7 @@ class Entry {
   Map<String, Object?> toJson() => {'kind': kind, 'key': key, if (product != null) 'product': product, if (branch != null) 'branch': branch, 'date': date, 'amount': amount};
 }
 
-double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
+double _n(Object? v) => num0(v);
 String _s(Object? v) => v == null ? '' : '$v';
 String _acct(Object? v) => v == null || v == '' ? cashAccount : '$v';
 
@@ -53,10 +57,22 @@ List<Entry> entriesOf(String t, Map<String, Object?>? r) {
         final share = insurerShare(r);
         if (share != 0) out.add(Entry(kind: 'insurer', key: '$insurerId', date: date, amount: share));
       }
+      for (final p in pointsEntries(r)) {
+        out.add(Entry(kind: 'points', key: '${p['key']}', date: _s(p['date']), amount: _n(p['amount']))); // a client's loyalty points
+      }
       if (r['imported'] != true) {
-        final paid = _n(r['paid'] ?? r['total']);
-        if (paid > 0) money(r['bankId'], date, paid);
-        if (r['status'] == 'refunded') money(r['bankId'], r['refundedAt'] == null || r['refundedAt'] == '' ? date : '${r['refundedAt']}', -paid);
+        // each tender into its own account (a split sale); a return (negative) takes money back out
+        final paid = _n(r['paid'] ?? r['total']) > 0;
+        if (paid || truthy(r['returnOf'])) {
+          for (final x in tendersOf(r)) {
+            money(x.bankId, date, x.amount);
+          }
+        }
+        if (paid && r['status'] == 'refunded') {
+          for (final x in tendersOf(r)) {
+            money(x.bankId, truthy(r['refundedAt']) ? '${r['refundedAt']}' : date, -x.amount);
+          }
+        }
       }
     case 'purchases':
       final owed = _n(r['total']) - _n(r['paid'] ?? r['total']);
@@ -86,6 +102,8 @@ List<Entry> entriesOf(String t, Map<String, Object?>? r) {
       money(r['bankId'], date, kind == 'customer' || kind == 'insurer' ? a : -a);
     case 'loans':
       money(r['bankId'], date, _n(r['amount']));
+    case 'cashMoves': // cash paid into or out of the drawer; to the safe it stays the pharmacy's cash
+      if (!isSafeMove(r)) money(cashAccount, date, r['kind'] == 'out' ? -_n(r['amount']) : _n(r['amount']));
     case 'bankTx':
       final type = r['type'];
       final from = type == 'Deposit' ? cashAccount : (r['fromId'] ?? r['bankId']);
@@ -98,7 +116,7 @@ List<Entry> entriesOf(String t, Map<String, Object?>? r) {
 
 /// Totals by kind and key; [keep] chooses which entries count.
 Map<String, Map<String, double>> sumEntries(Map<String, Iterable<Map<String, Object?>>> tables, {bool Function(Entry)? keep}) {
-  final sums = {for (final k in ['stock', 'customer', 'supplier', 'insurer', 'account', 'loan']) k: <String, double>{}};
+  final sums = {for (final k in ['stock', 'customer', 'supplier', 'insurer', 'account', 'loan', 'points']) k: <String, double>{}};
   for (final t in entryTables) {
     for (final r in tables[t] ?? const <Map<String, Object?>>[]) {
       for (final e in entriesOf(t, r)) {
@@ -127,7 +145,7 @@ class BalanceWindow {
     final w = balances?['W'];
     if (w is! String || w.isEmpty) return null;
     return BalanceWindow(w, {
-      for (final kind in const ['customer', 'supplier', 'insurer', 'account', 'loan'])
+      for (final kind in const ['customer', 'supplier', 'insurer', 'account', 'loan', 'points'])
         kind: {for (final MapEntry(:key, :value) in ((balances![kind] as Map?) ?? const {}).entries) '$key': _n(value)},
     });
   }
