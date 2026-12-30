@@ -14,7 +14,7 @@ names or pharmacy data in code, logs, pictures or commits (the repository is pub
 - `cd apps/android && flutter analyze` · one test: `flutter test test/<file> --name "…"`
 - `bash apps/android/tool/test.sh`: every test, side by side (about 5 minutes)
 - `node apps/android/tool/cloud-tests.mjs`: sync against today's cloud code on this machine
-- `dart run build_runner build` after changing a provider, table or Freezed class; commit what it writes
+- `dart run build_runner build` before every push (a rule a provider uses changes its generated hash too); commit what it writes
 - `node apps/android/tool/make-features.mjs`: docs/FEATURES.md from today's code and `docs/features-state.json`
 - `node apps/android/tool/make-cases.mjs`: the shared cases from today's TypeScript rules (`cases/`), then `flutter test test/cases`
 - `node apps/android/tool/make-madeup.mjs`: the made-up pharmacy (`assets/madeup.json`)

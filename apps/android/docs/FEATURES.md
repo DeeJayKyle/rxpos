@@ -210,52 +210,52 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 
 | Id | Record type | Source | In the copied app | State |
 |---|---|---|---|---|
-| `table:products` | products | src/store.tsx | yes | TODO |
-| `table:formulations` | formulations | src/store.tsx | yes | TODO |
-| `table:customers` | customers | src/store.tsx | yes | TODO |
-| `table:suppliers` | suppliers | src/store.tsx | yes | TODO |
-| `table:sales` | sales | src/store.tsx | yes | TODO |
-| `table:proformas` | proformas | src/store.tsx | yes | TODO |
-| `table:purchases` | purchases | src/store.tsx | yes | TODO |
-| `table:movements` | movements | src/store.tsx | yes | TODO |
-| `table:prescriptions` | prescriptions | src/store.tsx | yes | TODO |
-| `table:expenses` | expenses | src/store.tsx | yes | TODO |
-| `table:expenseCategories` | expenseCategories | src/store.tsx | yes | TODO |
-| `table:banks` | banks | src/store.tsx | yes | TODO |
-| `table:bankTx` | bankTx | src/store.tsx | yes | TODO |
-| `table:loans` | loans | src/store.tsx | yes | TODO |
-| `table:payments` | payments | src/store.tsx | yes | TODO |
-| `table:users` | users | src/store.tsx | yes | TODO |
-| `table:batches` | batches | src/store.tsx | yes | TODO |
-| `table:branches` | branches | src/store.tsx | yes | TODO |
-| `table:transfers` | transfers | src/store.tsx | yes | TODO |
-| `table:audit` | audit | src/store.tsx | yes | TODO |
-| `table:purchaseOrders` | purchaseOrders | src/store.tsx | yes | TODO |
-| `table:roles` | roles | src/store.tsx | yes | TODO |
-| `table:messages` | messages | src/store.tsx | yes | TODO |
-| `table:shifts` | shifts | src/store.tsx | yes | TODO |
-| `table:license` | license | src/store.tsx | yes | TODO |
-| `table:events` | events | src/store.tsx | yes | TODO |
-| `table:tempLogs` | tempLogs | src/store.tsx | yes | TODO |
-| `table:catalogHidden` | catalogHidden | src/store.tsx | yes | TODO |
-| `table:quizResults` | quizResults | src/store.tsx | yes | TODO |
-| `table:stockCounts` | stockCounts | src/store.tsx | yes | TODO |
-| `table:countItems` | countItems | src/store.tsx | yes | TODO |
-| `table:supplierReturns` | supplierReturns | src/store.tsx | yes | TODO |
-| `table:chatMarks` | chatMarks | src/store.tsx | yes | TODO |
-| `table:chatPins` | chatPins | src/store.tsx | yes | TODO |
-| `table:chatReads` | chatReads | src/store.tsx | yes | TODO |
-| `table:drafts` | drafts | src/store.tsx | yes | TODO |
-| `table:anomalies` | anomalies | src/store.tsx | yes | TODO |
-| `table:dayCloses` | dayCloses | src/store.tsx | yes | TODO |
-| `table:counters` | counters | src/store.tsx | yes | TODO |
-| `table:insurers` | insurers | src/store.tsx | yes | TODO |
-| `table:employees` | employees | src/store.tsx | yes | TODO |
-| `table:attendance` | attendance | src/store.tsx | yes | TODO |
-| `table:salaryAdvances` | salaryAdvances | src/store.tsx | yes | TODO |
-| `table:payrolls` | payrolls | src/store.tsx | yes | TODO |
-| `table:reportSchedules` | reportSchedules | src/store.tsx | yes | TODO |
-| `table:notes` | notes | src/store.tsx | yes | TODO |
+| `table:products` | products | src/store.tsx | no | TODO |
+| `table:formulations` | formulations | src/store.tsx | no | TODO |
+| `table:customers` | customers | src/store.tsx | no | TODO |
+| `table:suppliers` | suppliers | src/store.tsx | no | TODO |
+| `table:sales` | sales | src/store.tsx | no | TODO |
+| `table:proformas` | proformas | src/store.tsx | no | TODO |
+| `table:purchases` | purchases | src/store.tsx | no | TODO |
+| `table:movements` | movements | src/store.tsx | no | TODO |
+| `table:prescriptions` | prescriptions | src/store.tsx | no | TODO |
+| `table:expenses` | expenses | src/store.tsx | no | TODO |
+| `table:expenseCategories` | expenseCategories | src/store.tsx | no | TODO |
+| `table:banks` | banks | src/store.tsx | no | TODO |
+| `table:bankTx` | bankTx | src/store.tsx | no | TODO |
+| `table:loans` | loans | src/store.tsx | no | TODO |
+| `table:payments` | payments | src/store.tsx | no | TODO |
+| `table:users` | users | src/store.tsx | no | TODO |
+| `table:batches` | batches | src/store.tsx | no | TODO |
+| `table:branches` | branches | src/store.tsx | no | TODO |
+| `table:transfers` | transfers | src/store.tsx | no | TODO |
+| `table:audit` | audit | src/store.tsx | no | TODO |
+| `table:purchaseOrders` | purchaseOrders | src/store.tsx | no | TODO |
+| `table:roles` | roles | src/store.tsx | no | TODO |
+| `table:messages` | messages | src/store.tsx | no | TODO |
+| `table:shifts` | shifts | src/store.tsx | no | TODO |
+| `table:license` | license | src/store.tsx | no | TODO |
+| `table:events` | events | src/store.tsx | no | TODO |
+| `table:tempLogs` | tempLogs | src/store.tsx | no | TODO |
+| `table:catalogHidden` | catalogHidden | src/store.tsx | no | TODO |
+| `table:quizResults` | quizResults | src/store.tsx | no | TODO |
+| `table:stockCounts` | stockCounts | src/store.tsx | no | TODO |
+| `table:countItems` | countItems | src/store.tsx | no | TODO |
+| `table:supplierReturns` | supplierReturns | src/store.tsx | no | TODO |
+| `table:chatMarks` | chatMarks | src/store.tsx | no | TODO |
+| `table:chatPins` | chatPins | src/store.tsx | no | TODO |
+| `table:chatReads` | chatReads | src/store.tsx | no | TODO |
+| `table:drafts` | drafts | src/store.tsx | no | TODO |
+| `table:anomalies` | anomalies | src/store.tsx | no | TODO |
+| `table:dayCloses` | dayCloses | src/store.tsx | no | TODO |
+| `table:counters` | counters | src/store.tsx | no | TODO |
+| `table:insurers` | insurers | src/store.tsx | no | TODO |
+| `table:employees` | employees | src/store.tsx | no | TODO |
+| `table:attendance` | attendance | src/store.tsx | no | TODO |
+| `table:salaryAdvances` | salaryAdvances | src/store.tsx | no | TODO |
+| `table:payrolls` | payrolls | src/store.tsx | no | TODO |
+| `table:reportSchedules` | reportSchedules | src/store.tsx | no | TODO |
+| `table:notes` | notes | src/store.tsx | no | TODO |
 | `table:bankMatches` | bankMatches | src/store.tsx | no | TODO |
 | `table:recalls` | recalls | src/store.tsx | no | TODO |
 | `table:cashMoves` | cashMoves | src/store.tsx | no | TODO |
@@ -272,7 +272,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 |---|---|---|---|---|---|
 | `perm:pos.sell` | pos.sell | Sell at the POS (retail) | src/access.ts | yes | TODO |
 | `perm:pos.wholesale` | pos.wholesale | Sell wholesale | src/access.ts | yes | TODO |
-| `perm:pos.pay` | pos.pay | Accept payments (counts only where the Cashier desk is on: without it, sales go to the cashier) | src/access.ts | no | TODO |
+| `perm:pos.pay` | pos.pay | Accept payments (counts only where the Cashier desk is on: without it, sales go to the cashier) | src/access.ts | yes | TODO |
 | `perm:pos.discount` | pos.discount | Give discounts | src/access.ts | yes | TODO |
 | `perm:pos.price_edit` | pos.price_edit | Change prices at the POS | src/access.ts | yes | TODO |
 | `perm:sales.view` | sales.view | See all sales (without it: only your own receipts from today) | src/access.ts | yes | TODO |
@@ -280,28 +280,28 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `perm:sales.edit` | sales.edit | Edit past sales (items, quantities, prices, payment) | src/access.ts | yes | TODO |
 | `perm:proformas` | proformas | Proformas | src/access.ts | yes | TODO |
 | `perm:shifts` | shifts | Open/close own shift (cash-up) | src/access.ts | yes | TODO |
-| `perm:shifts.expected` | shifts.expected | See the cash expected in the drawer (without it: the cash-up is always blind) | src/access.ts | no | TODO |
+| `perm:shifts.expected` | shifts.expected | See the cash expected in the drawer (without it: the cash-up is always blind) | src/access.ts | yes | TODO |
 | `perm:shifts.all` | shifts.all | See and close everyone's shifts | src/access.ts | yes | TODO |
-| `perm:shifts.edit` | shifts.edit | Edit closed shifts (cash count and note; without it a closed shift and its report are locked) | src/access.ts | no | TODO |
+| `perm:shifts.edit` | shifts.edit | Edit closed shifts (cash count and note; without it a closed shift and its report are locked) | src/access.ts | yes | TODO |
 | `perm:prescriptions` | prescriptions | Record & dispense prescriptions | src/access.ts | yes | TODO |
 | `perm:customers` | customers | Customers (view & add) | src/access.ts | yes | TODO |
 | `perm:suppliers` | suppliers | Suppliers | src/access.ts | yes | TODO |
 | `perm:reminders` | reminders | Send reminders (WhatsApp / SMS) | src/access.ts | yes | TODO |
-| `perm:vouchers` | vouchers | Loyalty vouchers (issue & cancel) | src/access.ts | no | TODO |
+| `perm:vouchers` | vouchers | Loyalty vouchers (issue & cancel) | src/access.ts | yes | TODO |
 | `perm:chat` | chat | Team chat & client messages | src/access.ts | yes | TODO |
 | `perm:inventory.view` | inventory.view | See stock, expiry and stock cards | src/access.ts | yes | TODO |
 | `perm:medicines.manage` | medicines.manage | Add and edit medicines (names, details, shelves, labels, kits, import) | src/access.ts | yes | TODO |
-| `perm:prices.edit` | prices.edit | Change selling prices (retail, wholesale, pack prices) | src/access.ts | no | TODO |
-| `perm:costs.edit` | costs.edit | Change cost prices outside a delivery | src/access.ts | no | TODO |
+| `perm:prices.edit` | prices.edit | Change selling prices (retail, wholesale, pack prices) | src/access.ts | yes | TODO |
+| `perm:costs.edit` | costs.edit | Change cost prices outside a delivery | src/access.ts | yes | TODO |
 | `perm:stock.receive` | stock.receive | Receive stock, purchase orders, reorder | src/access.ts | yes | TODO |
 | `perm:purchases.edit` | purchases.edit | Edit past purchases (quantities, costs, batches) | src/access.ts | yes | TODO |
 | `perm:inventory.edit` | inventory.edit | Edit inventory (batches, expiry, quantities, prices) | src/access.ts | yes | TODO |
 | `perm:stock.count` | stock.count | Count stock (enter counts; cannot post them) | src/access.ts | yes | TODO |
 | `perm:stock.adjust` | stock.adjust | Post stock counts, adjust and write off stock | src/access.ts | yes | TODO |
 | `perm:transfers` | transfers | Stock transfers between branches | src/access.ts | yes | TODO |
-| `perm:dashboard` | dashboard | See the Dashboard (stock, expiry and reminders on Home) | src/access.ts | no | TODO |
-| `perm:dashboard.sales` | dashboard.sales | Sales and money on the Dashboard (sales, receipts, profit, expenses, stock value) | src/access.ts | no | TODO |
-| `perm:approve` | approve | Approve with my PIN (big refunds, stock losses, order requests) | src/access.ts | no | TODO |
+| `perm:dashboard` | dashboard | See the Dashboard (stock, expiry and reminders on Home) | src/access.ts | yes | TODO |
+| `perm:dashboard.sales` | dashboard.sales | Sales and money on the Dashboard (sales, receipts, profit, expenses, stock value) | src/access.ts | yes | TODO |
+| `perm:approve` | approve | Approve with my PIN (big refunds, stock losses, order requests) | src/access.ts | yes | TODO |
 | `perm:finance` | finance | Finance (expenses, banks, loans, cash book) | src/access.ts | yes | TODO |
 | `perm:payroll` | payroll | Payroll & staff (salaries, attendance, advances) | src/access.ts | yes | TODO |
 | `perm:reports` | reports | Reports (and profit and purchases on the Dashboard) | src/access.ts | yes | TODO |

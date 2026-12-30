@@ -23,3 +23,11 @@ Ordinary choices made without asking, newest first.
   are hidden in logs, but they will be readable inside a build made with them.
 - **The android-test environment is only named once it exists**; naming it earlier would create it.
 - **Notifications package kept at 22.3.3** (30 Dec 2026). Version 23 and later need compileSdk 37; the prompt sets 36. Take 23 when compileSdk moves up.
+- **The data on the phone** is encrypted by SQLite3 Multiple Ciphers (MIT licence; ChaCha20) with a random key kept by the
+  Android Keystore. The key store's "erase on error" is on by default and is switched off here: it would lose the data.
+- **When the data can't be opened**, a page says why. It offers Try again, a daily copy (only for a damaged or missing file)
+  and, after a clear warning, setting the phone up again. Files that can't be read are renamed, never deleted.
+- **Daily copies** are made a minute after opening and then as the day changes, on a connection of their own, and are
+  checked before the oldest of the seven is removed.
+- **Background work never creates or upgrades the database.** It only joins one the app has already opened at this version.
+- **A write waits up to 30 seconds** for another writer (it was 5: under heavy load one gave up). It waits off the screen's thread.

@@ -1,10 +1,8 @@
 import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:rxpos/core/web/web_keep_stub.dart';
 
-import '../data/app_dirs.dart';
 import 'defaults.dart';
 
 part 'app_database.g.dart';
@@ -75,8 +73,8 @@ class Kv extends Table {
 
 @DriftDatabase(tables: [Records, Tombstones, Outbox, RejectedOps, Kv])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'rxpos', native: const DriftNativeOptions(databaseDirectory: databaseDir)));
+  /// [executor]: the encrypted file (vault.dart), or a database in memory in the tests.
+  AppDatabase(super.executor);
 
   /// 1: records, tombstones, outbox, rejected_ops, kv. 2: lookup indexes.
   @override
@@ -109,11 +107,7 @@ class AppDatabase extends _$AppDatabase {
 }
 
 @Riverpod(keepAlive: true)
-AppDatabase appDatabase(Ref ref) {
-  final db = AppDatabase();
-  ref.onDispose(db.close);
-  return db;
-}
+AppDatabase appDatabase(Ref ref) => throw StateError('The database is opened by VaultGate (vault_gate.dart)');
 
 /// A version number per record type, counted by SQLite itself on every write to `records` (whoever writes: the till,
 /// sync, sign-out). All record types share one table, and Drift re-runs every watched query on any write to it, so a
