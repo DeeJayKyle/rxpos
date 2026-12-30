@@ -117,6 +117,8 @@ for (let d = START + 3; d < 0; d++) {
 }
 
 const settings = { name: 'Made-up Pharmacy', address: 'Sample Road', phone: '+256700000000', currency: 'UGX', decimals: 0, taxRate: 0, locale: 'en-UG', clientCapture: 'optional' };
+// the licence allows the cashier desk, so it can be tried: it is still switched on in Settings
+put('license', { id: 'license', features: { cashierDesk: true } }, at(-31, 480));
 fs.writeFileSync(out, JSON.stringify({ base, settings, records }) + '\n');
 const count = {};
 for (const [t] of records) count[t] = (count[t] || 0) + 1;

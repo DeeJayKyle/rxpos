@@ -2,6 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../features/cashier_desk/presentation/cashier_desk_screen.dart';
+import '../../features/deliveries/presentation/deliveries_screen.dart';
 import '../../features/loyalty/presentation/loyalty_screen.dart';
 import '../../features/kits/presentation/kits_screen.dart';
 import '../../features/branches/presentation/branches_screen.dart';
@@ -50,6 +52,8 @@ final screens = <Screen>[
   Screen('/pos', 'POS – Retail', Icons.point_of_sale, 'Sell', (_) => const PosScreen(key: ValueKey('retail')), permission: 'pos.sell', key: LogicalKeyboardKey.f2),
   Screen('/pos/wholesale', 'POS – Wholesale', Icons.local_shipping_outlined, 'Sell', (_) => const PosScreen(key: ValueKey('wholesale'), wholesale: true),
       permission: 'pos.wholesale', feature: 'wholesale', key: LogicalKeyboardKey.f3),
+  Screen('/cashier', 'Cashier Desk', Icons.point_of_sale_outlined, 'Sell', (_) => const CashierDeskScreen(), permission: 'pos.sell|pos.wholesale|pos.pay', feature: 'cashierDesk'),
+  Screen('/deliveries', 'Home Deliveries', Icons.delivery_dining_outlined, 'Sell', (q) => DeliveriesScreen(key: ValueKey('deliveries-${q['sale']}'), saleId: q['sale'] ?? ''), permission: 'pos.sell|pos.wholesale|pos.pay', feature: 'homeDeliveries'),
   Screen('/sales', 'Sales History', Icons.receipt_long_outlined, 'Sell', (q) => SalesScreen(key: ValueKey('sales-${q['q']}-${q['from']}-${q['to']}'), q: q['q'] ?? '', from: q['from'] ?? '', to: q['to'] ?? ''), permission: 'sales.view|pos.sell|pos.wholesale', key: LogicalKeyboardKey.f6),
   Screen('/shifts', 'Shifts & Cash-up', Icons.schedule_outlined, 'Sell', (_) => const ShiftsScreen(), permission: 'shifts', feature: 'shifts'),
   Screen('/proformas', 'Proformas', Icons.description_outlined, 'Sell', (_) => const ProformasScreen(), permission: 'proformas', feature: 'proformas'),

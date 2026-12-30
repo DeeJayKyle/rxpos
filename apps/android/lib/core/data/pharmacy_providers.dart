@@ -79,6 +79,10 @@ class PharmacyData {
 
   double stockOf(String id) => stock.stockOf(id);
 
+  /// The same pharmacy with other stock figures (what tokens at the cashier have set aside).
+  PharmacyData withStock(StockView s) => PharmacyData(settings: settings, products: products, stock: s, customers: customers, suppliers: suppliers, drafts: drafts,
+      features: features, branch: branch, kits: kits, byId: byId, byBarcode: byBarcode);
+
   /// Payment methods in use (Mobile Money only when the pharmacy has it).
   List<PaymentMethod> get methods => settings.methods.where((m) => m.type != 'momo' || features['momo'] != false).toList();
 }

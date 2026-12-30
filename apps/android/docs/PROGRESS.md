@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 2. Stage 1's gate passed with Build 5 (GitHub run 52682420028: checks, sync, emulator, APK). **Next slice:** the first open one below.
+**Now:** Stage 3. Stage 2's gate passed with Build 6 (GitHub run 52727192196: checks, sync, emulator, APK). **Next slice:** the first open one below.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -15,8 +15,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 44 + 43 + 35 passed, 9 skipped by the archived app itself |
-| the same: all other tests | 856 passed, 1 skipped |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 14,084 cases match |
+| the same: all other tests | all passed, 1 skipped (its log: build/test-logs) |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 16,019 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 19 figures the same in both apps |
 
@@ -52,12 +52,16 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 2.8: scanning: the camera with a frame, torch, beep, and a clear answer for each code; a Bluetooth or USB scanner works on a phone or tablet with no box chosen, and never presses a dialog's button (`lib/core/scan`): `flutter test test/scan` passed. A real camera and scanner: DEVICE_TESTS.md
   - Found on the way: Scan & count added one tablet for each box scanned; it adds the box, as today since 26 Nov
   - Stage 5, before anyone relies on a stock count here: posting still uses the archived app's rule (today's `countDiff`, `packSlip`, recounts over the limit and a manager's approval are not ported)
-- [ ] Stage 2 gate: `tool/gate-stage2.mjs` passed: a sale, a credit sale, a refund, a part return and a delivery made offline, the app stopped and opened, then sent; today's React app in headless Chrome shows the same stock, prices, stock value, cash and debts. Build 6: GitHub run still to pass
+- [x] Stage 2 gate: Build 6, GitHub run 52727192196, all four jobs passed; `RxPOS-Test-6.apk` SHA-256 `4f626770624925d348cbfafe17db62635575294c6d0f15295af828fafc9f1ca9`. `tool/gate-stage2.mjs` passed: a sale, a credit sale, a refund, a part return and a delivery made offline, the app stopped and opened, then sent; today's React app in headless Chrome shows the same stock, prices, stock value, cash and debts.
   - Found by the gate: the cash account and cash book left out part returns, split payments and cash paid in or out of the till; today's rules are ported now (192 shared cases)
 
 - [x] Stage 3.1: split payments, loyalty points, vouchers and short-expiry offers at the till, the page Loyalty & Vouchers, the offer's settings: `flutter test test/till test/loyalty test/cases` passed (14,084 shared cases)
   - The next sale starts on the first payment method again, as today; a held sale comes back with its method, parts and amount tendered
-- [ ] Stage 3.2: cashier desk, home deliveries, Mobile Money recovery
+- [x] Stage 3.2: cashier desk (tokens, stock kept for them, locked at the cashier, sent back, handed over, report), home deliveries, Mobile Money (asked again with "Verify payment now", received with no sale recorded once from its basket, waiting for an answer in Sales History), slips for held sales: `flutter test test/cashier_desk test/deliveries test/features/momo_recovery_test.dart` 12 passed, `flutter test test/cases` (16,019 cases)
+  - Left: insurance boxes behind "Insured client?" as today
+- [ ] Stage 3.3: shifts and cash: blind cash-up, cash in and out, safe, notes, shift and day reports, day close, month lock
+- [ ] Stage 3.4: printing in Kotlin (Bluetooth, USB, network), drawer, labels, printing by itself
+- [ ] Stage 3.5: EFRIS receipts and credit notes, VAT per item, the customer's second screen
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

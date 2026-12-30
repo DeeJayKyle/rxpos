@@ -105,8 +105,8 @@ Future<Map<String, Object?>?> askNewClient(BuildContext context) {
   );
 }
 
-/// A reason of at least 3 letters, written to the audit log; null when cancelled.
-Future<String?> askReason(BuildContext context, {required String title, required String message, required String yes}) {
+/// A reason of at least [min] letters, written to the audit log; null when cancelled.
+Future<String?> askReason(BuildContext context, {required String title, required String message, required String yes, int min = 3}) {
   final why = TextEditingController();
   return showAppDialog<String>(
     context: context,
@@ -118,7 +118,7 @@ Future<String?> askReason(BuildContext context, {required String title, required
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-            FilledButton(onPressed: why.text.trim().length < 3 ? null : () => Navigator.pop(c, why.text.trim()), child: Text(yes)),
+            FilledButton(onPressed: why.text.trim().length < min ? null : () => Navigator.pop(c, why.text.trim()), child: Text(yes)),
           ],
         )),
   );

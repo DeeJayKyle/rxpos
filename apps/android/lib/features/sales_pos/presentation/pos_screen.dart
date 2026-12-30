@@ -30,7 +30,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/draft.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/sale.dart';
-import '../../../core/entities/settings.dart' show PharmacySettings;
+import '../../../core/entities/settings.dart' show PaymentMethod, PharmacySettings;
 import '../../../core/presentation/backdrop.dart';
 import '../../../core/presentation/hardware_hud.dart';
 import '../../../core/presentation/resizable.dart';
@@ -43,7 +43,7 @@ import '../../../core/rules/branch_rules.dart';
 import '../../../core/rules/clinical.dart';
 import '../../../core/rules/entry_checks.dart';
 import '../../../core/rules/ids.dart';
-import '../../../core/rules/js.dart' show num0, rec, recs;
+import '../../../core/rules/js.dart' show num0, rec, recs, truthy;
 import '../../../core/rules/missed.dart';
 import '../../drug_info/domain/drug_label.dart' show genericKey;
 import '../../people/domain/balances.dart' show customerBalance;
@@ -57,7 +57,15 @@ import '../../../core/scan/camera_scan.dart';
 import '../../../core/scan/scan_catcher.dart';
 import 'checkout_dialogs.dart';
 import 'fkey_bar.dart';
+import '../../cashier_desk/application/desk.dart';
+import '../../cashier_desk/presentation/desk_parts.dart';
 import 'payment_parts.dart';
+import 'momo_parts.dart';
+import 'sale_slip.dart';
+import '../application/momo_recovery.dart';
+import '../../../core/database/app_database.dart' show appDatabaseProvider;
+import '../../../core/rules/slip_code.dart';
+import '../../../core/sync/sync_config.dart';
 import 'pos_dialogs.dart';
 import 'receipt.dart';
 import '../../../core/presentation/page_tip.dart';
@@ -139,7 +147,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   /// Note that a customer asked for something we had none of (`missedSales`); Reorder shows it.
   Future<void> _noteMissed({String? productId, String name = ''}) async {
     try {
-      final who = ref.read(sessionControllerProvider).value?.userName ?? '', branch = (await ref.read(pharmacyProvider.future)).branch;
+      final who = ref.read(sessionControllerProvider).value?.userName ?? '', branch = (await _sale.tillData()).branch;
       final rec = await ref.read(recordStoreProvider).update((d) => d.put('missedSales', missedNote(id: uid(), date: d.now, productId: productId, name: name, user: who, branchId: branch)));
       if (mounted) _say('Noted: a customer asked for ${rec['name']}. Reorder shows it.');
     } on NothingAsked catch (e) {
@@ -195,7 +203,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Add a medicine; when only expired stock is left, the pharmacist may sell it with a reason. True when it was added.
   Future<bool> _add(Product p) async {
-    final d = await ref.read(pharmacyProvider.future);
+    final d = await _sale.tillData();
     if (!mounted) return false;
     if (d.stockOf(p.id) <= 0) {
       await _outOfStock(d, p);
@@ -239,7 +247,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Alt+→ / Alt+←: carry on with the next / previous held sale (the current one is held).
   Future<void> _switchHeld(int by) async {
-    final d = await ref.read(pharmacyProvider.future);
+    final d = await _sale.tillData();
     final held = heldSales(d, widget.wholesale, ref.read(sessionControllerProvider).value?.userId ?? '');
     if (held.isEmpty) return;
     await _try(() => _sale.resume(by > 0 ? held.first : held.last, back: by < 0));
@@ -267,6 +275,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       return;
     }
     if (code.startsWith('/')) return _slash(code.substring(1));
+    final slip = asSlipCode(code);
+    if (slip.isNotEmpty && await _openSlip(d, slip)) return _clearSearch();
     final g = parseGs1(code);
     if (g != null) {
       final r = await _scanPack(d, g);
@@ -373,6 +383,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// + / −: one more or one less of the chosen line (from the empty search box); Delete removes it.
   KeyEventResult _lineKey(KeyEvent e) {
+    if (ref.read(saleControllerProvider(widget.wholesale)).desk != null) return KeyEventResult.ignored; // a token's lines are locked
     if (e is! KeyDownEvent || _typingElsewhere) return KeyEventResult.ignored;
     final l = _lineAt();
     if (l == null) return KeyEventResult.ignored;
@@ -396,25 +407,112 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Alt+1…9: the payment method in that place.
   Future<void> _methodKey(int n) async {
-    final d = await ref.read(pharmacyProvider.future);
+    final d = await _sale.tillData();
     if (n <= d.methods.length) _sale.method(d.methods[n - 1]);
   }
 
   /// F10: save the sale as a proforma (staff who may).
   Future<void> _proformaKey() async {
-    final d = await ref.read(pharmacyProvider.future);
+    final d = await _sale.tillData();
     final can = ref.read(permissionsProvider).value ?? const <String>{};
     if (!can.contains('proformas') || d.features['proformas'] == false || ref.read(saleControllerProvider(widget.wholesale)).lines.isEmpty) return;
     if (!mounted) return;
     await _proforma(context, ref, widget.wholesale, _say);
   }
 
+  // ---- cashier desk ----
+  /// With the desk on, only a role with "Accept payments" charges (or this one sale, once a manager approves).
+  bool _mustSend(PharmacyData d, SaleState s) =>
+      deskOnAt(d) && !ref.read(tillTrainingProvider) && s.payOk == null && !(ref.read(permissionsProvider).value ?? const <String>{}).contains('pos.pay');
+
+  Future<void> _openToken(Map<String, Object?> t) async {
+    final wholesale = t['mode'] == 'wholesale';
+    try {
+      await ref.read(saleControllerProvider(wholesale).notifier).openToken(t);
+      if (mounted && wholesale != widget.wholesale) context.go(wholesale ? '/pos/wholesale' : '/pos');
+    } on CartProblem catch (e) {
+      _say(e.message, error: true);
+    } on DeskProblem catch (e) {
+      _say(e.message, error: true);
+    }
+  }
+
+  Future<void> _tokenBack() async {
+    final t = ref.read(saleControllerProvider(widget.wholesale)).desk;
+    if (t == null) return;
+    final why = await askReason(context, title: 'Send ${t['token']} back?', message: '${t['userName']} can then change it or cancel it. Say why, e.g. "customer wants fewer tablets".', yes: 'Send back', min: 0);
+    if (why == null || !mounted) return;
+    if (await deskTry(context, () => _sale.sendTokenBack(why))) _say('${t['token']} sent back to ${t['userName']}');
+  }
+
+  Future<void> _payHere() async {
+    final ok = await askPayApproval(context, ref);
+    if (ok == null) return;
+    _sale.payApproved(ok.by, ok.byId);
+    _say('${ok.by} approved taking this payment here');
+  }
+
   Future<void> _hold() => _try(() async {
     final h = await _sale.hold();
     if (h == null) return _say('Nothing to hold: the sale is empty');
-    _say('Sale on hold. Tap it above the sale to carry on (also in Sales History, Held sales).');
+    if (!mounted) return;
+    final st = ref.read(pharmacyProvider).value!.settings;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: const Text('Sale on hold. Tap it above the sale to carry on (also in Sales History, Held sales).'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(label: 'Print a slip', onPressed: () => mounted ? showHeldSlip(context, h, st) : null),
+      ));
     _focusSearch();
   });
+
+  /// A slip's code: opens the token at the cashier, or the held sale (whoever held it). False when nothing has it.
+  Future<bool> _openSlip(PharmacyData d, String code) async {
+    final desk = ref.read(deskProvider), token = desk.on ? desk.lists.waiting.where((t) => slipCode(t['id']) == code).firstOrNull : null;
+    if (token != null) {
+      if ((ref.read(permissionsProvider).value ?? const <String>{}).contains('pos.pay')) {
+        await _openToken(token);
+      } else {
+        _say('${token['token']} is waiting at the cashier');
+      }
+      return true;
+    }
+    final h = d.drafts.where((x) => x.kind == 'sale' && slipCode(x.id) == code).firstOrNull;
+    if (h == null) return false;
+    final mode = h.mode.isEmpty ? 'retail' : h.mode;
+    if (mode != (widget.wholesale ? 'wholesale' : 'retail')) {
+      _say('Slip $code is a $mode sale: open it on the $mode till', error: true);
+      return true;
+    }
+    await _try(() async {
+      await _sale.resume(h);
+      _say('Slip $code opened: ${h.userName.isEmpty ? '' : 'held by ${h.userName}, '}check the items and charge it');
+    });
+    return true;
+  }
+
+  /// The basket of a payment received with no sale, on the till: Charge records it and never asks the phone again.
+  Future<bool> _loadPayment(Map<String, Object?> p) async {
+    if (!(ref.read(permissionsProvider).value ?? const <String>{}).contains('pos.pay')) {
+      _say('Only someone who accepts payments can record it: ask the cashier.', error: true);
+      return false;
+    }
+    final st = ref.read(pharmacyProvider).value!, basket = rec(p['basket']), mode = widget.wholesale ? 'wholesale' : 'retail';
+    try {
+      await _sale.loadPayment(p);
+    } on CartProblem catch (e) {
+      _say(e.message, error: true);
+      return false;
+    }
+    final other = truthy(basket['mode']) && basket['mode'] != mode;
+    if (other || (truthy(basket['branchId']) && basket['branchId'] != st.branch)) {
+      _say('This sale was rung up ${other ? 'as ${basket['mode']}' : 'at another branch'}. Check the basket before charging.', error: true);
+    } else {
+      _say('Basket loaded for the ${st.settings.money(num0(p['amount']))} payment. Check it, then Charge: the phone is not asked again.');
+    }
+    return true;
+  }
 
   /// Alt+D: the discount (staff who may).
   Future<void> _discountKey() async {
@@ -426,7 +524,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Alt+R: the last receipt at this branch again.
   Future<void> _lastReceipt() async {
-    final d = await ref.read(pharmacyProvider.future);
+    final d = await _sale.tillData();
     final sales = (await ref.read(recordStoreProvider).rows('sales')).where((x) => '${x['branchId'] ?? mainBranch}' == d.branch).toList()
       ..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     if (!mounted) return;
@@ -442,31 +540,40 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   }
 
   /// Charge once: a second F9, Ctrl+Enter or tap while a sale is being charged is ignored.
-  Future<void> _charge() async {
+  Future<void> _charge({bool send = false}) async {
     if (_charging.value) return;
     _charging.value = true;
     try {
-      await _chargeNow();
+      await _chargeNow(send: send);
     } finally {
       _charging.value = false;
     }
   }
 
-  Future<void> _chargeNow() async {
-    final d = await ref.read(pharmacyProvider.future);
+  Future<void> _chargeNow({bool send = false}) async {
+    final d = await _sale.tillData();
     await _endOffers();
     if (!mounted) return;
     final s = ref.read(saleControllerProvider(widget.wholesale));
     if (s.lines.isEmpty) return;
     if (blankCounts[widget.wholesale]?.isNotEmpty ?? false) return _say('Type the quantity first', error: true);
+    send = s.desk == null && (send || _mustSend(d, s));
+    if (s.desk != null) {
+      final gone = (ref.read(permissionsProvider).value ?? const <String>{}).contains('pos.pay') ? await _sale.tokenGone() : 'Your role does not accept payments.';
+      if (gone.isNotEmpty) {
+        _sale.clear();
+        return _say(gone, error: true);
+      }
+    }
     final training = ref.read(tillTrainingProvider), session0 = ref.read(sessionControllerProvider).value;
     final store = ref.read(recordStoreProvider);
     // the owner's rule (16 Dec 2026): never a sale outside a shift. None open: start one here, then the sale goes on
-    if (!training && needsShiftToSell(await store.rows('shifts'), userId: session0?.userId ?? '', branch: d.branch, features: d.features)) {
+    if (!training && !send && needsShiftToSell(await store.rows('shifts'), userId: session0?.userId ?? '', branch: d.branch, features: d.features)) {
       if (!mounted) return;
       if (!await startShiftHere(context, ref, charging: true)) return _say('No sale without a shift: start your shift to charge.', error: true);
     }
-    final method = s.method ?? d.methods.first, ins = s.insured, t0 = s.totals(d.settings);
+    // sent to the cashier: how it is paid is asked there
+    final method = send ? _asked : s.method ?? d.methods.first, ins = s.insured, t0 = s.totals(d.settings);
     final lines = asNow(s.lines, d); // Rx and controlled as the medicines are now
     final due = dueOf(ins, t0.total, d.settings);
     // what needs no question first: the kit's tick, the client, the member number, enough cash
@@ -476,6 +583,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     } on CartProblem catch (e) {
       return _say(e.message, error: true);
     }
+    if (send && (s.points > 0 || s.voucher != null)) return _say('Points and vouchers are taken by the cashier: remove them, then send the sale.', error: true);
     // no cash amount typed: the pharmacy may require it, and a large sale is asked about once
     if (method.type == 'cash' && s.tendered == null && due > 0) {
       if (d.settings.raw['cashRequired'] == true) return _say('Type the cash the customer gave', error: true);
@@ -491,14 +599,21 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     // step 20: the role's discount ceiling (a proforma's discount was set by whoever made the quotation)
     final maxDisc = maxDiscountOf((await store.rows('roles')).map(Role.fromRecord), session0?.role ?? '');
     if (!mounted) return;
-    if (maxDisc != null && t0.discount > 0 && t0.subtotal > 0 && s.proforma == null && t0.discount / t0.subtotal * 100 > maxDisc + 1e-9) {
+    if (maxDisc != null && t0.discount > 0 && t0.subtotal > 0 && s.proforma == null && s.desk == null && t0.discount / t0.subtotal * 100 > maxDisc + 1e-9) {
       _say('Your role may give at most ${maxDisc % 1 == 0 ? maxDisc.toInt() : maxDisc}% discount (${d.settings.money((t0.subtotal * maxDisc / 100).floorToDouble())} on this sale)', error: true);
       return;
     }
     ControlledEntry? cd;
-    MomoPaid? momo;
     var rx = false;
-    if (lines.any((l) => l.controlled)) {
+    // a token's prescriptions and warnings were checked by its dispenser
+    final asked = rec(s.desk?['data']);
+    if (s.desk != null) {
+      rx = true;
+      if (truthy(asked['cd'])) cd = ControlledEntry.fromJson(rec(asked['cd']));
+    }
+    if (s.desk != null && (cd != null || !lines.any((l) => l.controlled))) {
+      // nothing to ask
+    } else if (lines.any((l) => l.controlled)) {
       final scanned = rxScanFor[widget.wholesale];
       cd = await askControlled(context, patient: scanned != null && scanned.patient.isNotEmpty ? scanned.patient : s.customerId == walkIn ? '' : s.customerName, prescriber: scanned?.prescriber ?? '');
       if (cd == null) return;
@@ -513,12 +628,27 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       for (final f in safetyCheck([for (final l in lines) l.id], d.products, customerName: who?.name ?? '', allergies: who?.allergies ?? '').findings)
         if (f.level == 'major') f.text,
     ];
-    if (major.isNotEmpty) {
+    if (s.desk != null) {
+      if (truthy(asked['safety'])) safety = (findings: [for (final x in (rec(asked['safety'])['findings'] as List? ?? const [])) '$x'], reason: '${rec(asked['safety'])['reason'] ?? ''}');
+    } else if (major.isNotEmpty) {
       if (!mounted) return;
       if (!await confirm(context, 'Major allergy or interaction', '${major.join('\n')}\n\nSell anyway?', 'Sell anyway', danger: true, focusCancel: true) || !mounted) return;
       final why = await askReason(context, title: 'Why sell despite the warning?', message: 'This is written to the audit log with the sale.', yes: 'Confirm');
       if (why == null) return;
       safety = (findings: major, reason: why);
+    }
+    if (send) {
+      try {
+        final token = await _sale.sendToCashier(controlled: cd, safety: safety);
+        rxScanFor.remove(widget.wholesale);
+        if (mounted) await showTokenSlip(context, token, d.settings);
+        _focusSearch();
+      } on CartProblem catch (e) {
+        _say(e.message, error: true);
+      } catch (e) {
+        _say('Not sent to the cashier. $e', error: true);
+      }
+      return;
     }
     // training mode: a practice receipt, nothing saved, no phone ever asked to pay
     if (training) {
@@ -527,17 +657,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       await showReceipt(context, rec, d.settings);
       _focusSearch();
       return;
-    }
-    if (method.type == 'momo' && due > 0 && mounted) {
-      final total = due; // the client's part of an insured sale
-      final phone = d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull?.phone ?? '';
-      momo = await askMomo(
-        context,
-        total: total,
-        amount: formatMoney(total, currency: d.settings.currency),
-        phone: phone,
-      );
-      if (momo == null) return;
     }
     final client = d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull;
     // step 8: a credit sale over the client's limit: Finance roles go on; others give a reason (audited, flagged)
@@ -558,20 +677,74 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         }
       }
     }
-    try {
-      final sale = await _sale.complete(controlled: cd, momo: momo?.momo, rxChecked: rx, creditOver: creditOver, safety: safety);
-      if (displayChannelAvailable) displaySend(_lastDisplay = displayDone(sale, d.settings, logo: ref.read(pharmacyLogoProvider) ?? ''));
-      if (!mounted) return;
-      rxScanFor.remove(widget.wholesale);
-      await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint);
-      if (!mounted) return;
-      _reorderNote(d, sale);
-      _focusSearch();
-    } on CartProblem catch (e) {
-      _say(e.message, error: true);
-    } catch (e) {
-      _say('The sale was NOT recorded. $e', error: true); // the sale stays on the screen to charge again
+    // Mobile Money: a payment already received is claimed for this sale first (another till may have recorded it);
+    // otherwise the customer's phone is asked
+    Map<String, Object?>? momo;
+    String? saleId;
+    final got = s.recover, payments = ref.read(momoOpenProvider.notifier);
+    if (method.type == 'momo' && due > 0) {
+      if (got != null) {
+        if (due.round() != num0(got['amount']).round()) {
+          return _say('This sale comes to ${d.settings.money(due)} but the payment received was ${d.settings.money(num0(got['amount']))}. Make the sale match the payment, or mark the payment handled instead.', error: true);
+        }
+        saleId = '${got['saleId']}';
+        try {
+          await payments.claim(got, saleId);
+        } catch (e) {
+          return _say('$e', error: true);
+        }
+        momo = {'provider': got['provider'], 'phone': got['phone'], 'ref': got['ref'], 'txid': got['txid'] ?? '', 'recovered': true};
+      } else {
+        if (!mounted) return;
+        final device = await SyncConfig.load(ref.read(appDatabaseProvider));
+        if (!mounted) return;
+        momo = await askMomo(
+          context,
+          total: due, // the client's part of an insured sale
+          amount: formatMoney(due, currency: d.settings.currency),
+          phone: client?.phone ?? '',
+          // the basket goes with the request: if this till closes after the customer approves, any till can record it
+          basket: {...s.toSnapshot(), 'branchId': d.branch, 'mode': widget.wholesale ? 'wholesale' : 'retail'},
+          deviceId: device.deviceId,
+        );
+        if (momo == null) return;
+        saleId = uid();
+      }
     }
+    final confirmed = momo != null && momo['manual'] != true;
+    Map<String, Object?> sale;
+    while (true) {
+      try {
+        sale = await _sale.complete(controlled: cd, momo: momo, rxChecked: rx, creditOver: creditOver, safety: safety, saleId: saleId);
+        break;
+      } catch (e) {
+        final why = e is CartProblem ? e.message : 'The sale was NOT recorded. $e';
+        // the customer has paid: offer to save it again, never a second charge to the phone
+        if (confirmed && got == null && mounted) {
+          if (await askSaveAgain(context, momo: momo, why: why)) continue;
+          return;
+        }
+        return _say(why, error: true); // the sale stays on the screen to charge again
+      }
+    }
+    if (confirmed) {
+      final link = {'provider': momo['provider'], 'ref': momo['ref'], 'saleId': sale['id'], 'saleNumber': sale['number']};
+      unawaited(payments.link(link).then((said) {
+        if (said != null) _say(said, error: true);
+      }));
+    }
+    if (got != null && confirmed) {
+      payments.done(got);
+      await store.update((x) => x.audit(session0?.userName ?? '', 'Mobile Money payment recorded later',
+          '${sale['number']}: ${momoName(got['provider'])} ${d.settings.money(num0(got['amount']))} from ${got['phone']}, paid ${showDateTime('${got['createdAt']}')}${truthy(got['txid']) ? ', transaction ${got['txid']}' : ''}', d.branch));
+    }
+    if (displayChannelAvailable) displaySend(_lastDisplay = displayDone(sale, d.settings, logo: ref.read(pharmacyLogoProvider) ?? ''));
+    if (!mounted) return;
+    rxScanFor.remove(widget.wholesale);
+    await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint);
+    if (!mounted) return;
+    _reorderNote(d, sale);
+    _focusSearch();
   }
 
   /// A quiet note when this sale took a medicine down to its reorder level (it is on the reorder list now).
@@ -635,7 +808,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       skipLoadingOnReload: true, // a sync refreshing the data keeps the till (and the sale on it) on screen
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => Center(child: Text('Could not open the pharmacy on this device: $e')),
-      data: (d) {
+      data: (all) {
+        final desk = ref.watch(deskProvider), token = ref.watch(saleControllerProvider(widget.wholesale).select((s) => s.desk));
+        final d = desk.on ? lessTokens(all, desk.lists.waiting, '${token?['id'] ?? ''}') : all;
         final favs = _favs(ref.watch(deviceValueProvider('pos-favs')).value);
         // a typed search looks through every medicine (an out-of-stock one is found and says so); before typing, the
         // list follows the chip, A–Z
@@ -696,9 +871,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           onCamera: canScan
               ? () async {
                   await scanWithCamera(context, title: 'Scan items into the sale', onCode: (code) async {
-                    final d = await ref.read(pharmacyProvider.future);
+                    final d = await _sale.tillData();
                     final g = parseGs1(code);
                     if (g != null) return _scanPack(d, g);
+                    final slip = asSlipCode(code);
+                    if (slip.isNotEmpty && await _openSlip(d, slip)) return Scanned('Slip $slip');
                     final kc = d.tillKits.where((k) => k.barcode.isNotEmpty && k.barcode == code).firstOrNull;
                     final p = kc == null ? d.byBarcode[code] : null;
                     if (kc == null && p == null) return Scanned.none(code);
@@ -733,11 +910,16 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                   : 'Type or scan to add, ↑↓ and Enter to pick. Alt+H holds a sale while you serve the next customer, F9 charges. Press ? for every shortcut.',
             )),
           ),
+          // a token open on a wide screen: the sale beside the list says so
+          if (desk.on && !ref.watch(tillTrainingProvider) && (token == null || !wide))
+            DeskStrip(settings: d.settings, mayPay: (ref.watch(permissionsProvider).value ?? const <String>{}).contains('pos.pay'), open: token, onOpen: _openToken, onBack: _tokenBack),
+          if (!ref.watch(tillTrainingProvider) && d.methods.any((m) => m.type == 'momo')) MomoBanner(settings: d.settings, onLoad: _loadPayment),
           Expanded(child: productPanel),
         ]);
         final hasStrip = wide && d.settings.clientCapture != 'off';
         // 1.14.0: one place to choose the client: with the client strip on screen the sale panel has no second picker
-        final sale = _SalePanel(wholesale: widget.wholesale, data: d, onCharge: _charge, charging: _charging, onError: (m) => _say(m, error: true), onHold: _hold, clientStrip: hasStrip);
+        final sale = _SalePanel(wholesale: widget.wholesale, data: d, onCharge: _charge, charging: _charging, onError: (m) => _say(m, error: true), onHold: _hold, clientStrip: hasStrip,
+            deskOn: desk.on, onSend: () => _charge(send: true), onPayHere: _payHere, onTokenBack: _tokenBack);
         final client = hasStrip
             ? _ClientStrip(wholesale: widget.wholesale, data: d, focus: _clientFocus, onDone: _focusSearch)
             : null;
@@ -784,7 +966,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 : Column(
                     children: [
                       Expanded(child: products),
-                      _SaleBar(wholesale: widget.wholesale, data: d, open: () => _openSale(sale), onCharge: _charge),
+                      _SaleBar(wholesale: widget.wholesale, data: d, open: () => _openSale(sale), onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
                     ],
                   ),
           ),
@@ -863,6 +1045,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     ),
   );
 }
+
+/// The payment method of a sale sent to the cashier: asked there.
+const _asked = PaymentMethod(id: 'desk', type: 'desk');
 
 /// Quantity boxes left empty on each till (retail / wholesale): Charge asks for the number, it never guesses.
 final blankCounts = <bool, Set<String>>{};
@@ -1523,7 +1708,9 @@ void withUndo(BuildContext context, SaleController c, String message, VoidCallba
 
 /// Phones: the sale's count and total, tap to open it; Charge always in reach (2026-11-18).
 class _SaleBar extends ConsumerWidget {
-  const _SaleBar({required this.wholesale, required this.data, required this.open, required this.onCharge});
+  const _SaleBar({required this.wholesale, required this.data, required this.open, required this.onCharge, required this.send});
+  /// this person sends the sale to the cashier instead of charging it
+  final bool send;
   final bool wholesale;
   final PharmacyData data;
   final VoidCallback open, onCharge;
@@ -1556,7 +1743,7 @@ class _SaleBar extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              FilledButton(key: const Key('bar-charge'), onPressed: s.lines.isEmpty ? null : onCharge, child: const Text('Charge')),
+              FilledButton(key: const Key('bar-charge'), onPressed: s.lines.isEmpty ? null : onCharge, child: Text(send ? 'Send' : 'Charge')),
             ],
           ),
         ),
@@ -1582,7 +1769,10 @@ Future<void> _scanRx(BuildContext context, WidgetRef ref, {bool wholesale = fals
 final rxScanFor = <bool, ({String patient, String prescriber})>{};
 
 class _SalePanel extends ConsumerWidget {
-  const _SalePanel({required this.wholesale, required this.data, required this.onCharge, required this.charging, required this.onError, required this.onHold, this.clientStrip = false});
+  const _SalePanel({required this.wholesale, required this.data, required this.onCharge, required this.charging, required this.onError, required this.onHold, required this.onSend, required this.onPayHere, required this.onTokenBack, this.deskOn = false, this.clientStrip = false});
+  /// the cashier desk is on at this branch: send the sale there, take this one payment here (a manager approves), send the open token back
+  final bool deskOn;
+  final VoidCallback onSend, onPayHere, onTokenBack;
   final VoidCallback onHold;
   /// the client strip is on screen (Standard and Advanced layouts on a wide screen): no second client picker here
   final bool clientStrip;
@@ -1614,6 +1804,7 @@ class _SalePanel extends ConsumerWidget {
     final training = ref.watch(tillTrainingProvider), more = ref.watch(deviceValueProvider('tillMore')).value == '1';
     final hours = hoursOf(st.raw, data.branch);
     final customer = data.customers.where((x) => x.id == s.customerId).firstOrNull;
+    final locked = s.desk != null, mayPay = !deskOn || training || can.contains('pos.pay'), mustSend = !mayPay && s.payOk == null;
     void guard(void Function() f) {
       try {
         f();
@@ -1636,13 +1827,14 @@ class _SalePanel extends ConsumerWidget {
                 action: TextButton(onPressed: () => startShiftHere(context, ref), child: const Text('Start shift')),
               ),
             if (!training && openNow(hours, DateTime.now()) == false) _Notice(key: const Key('branch-closed'), text: 'This branch is closed now (open ${hours.open} to ${hours.close}).'),
+            if (locked) _Notice(key: const Key('token-locked'), text: 'Token ${s.desk!['token']} from ${s.desk!['userName']}: locked. Take the payment.', action: TextButton(onPressed: onTokenBack, child: const Text('Send back'))),
             if (s.proforma != null) Text('Selling proforma ${s.proforma!['number']}', style: TextStyle(color: th.colorScheme.tertiary)),
             Row(
               children: [
                 Flexible(child: Text('Current sale', maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                 SafetyBadge(productIds: [for (final l in s.lines) l.id], products: data.products, customerName: customer?.name ?? '', allergies: customer?.allergies ?? ''),
                 const Spacer(),
-                if (data.features['ai'] != false && (can.contains('pos.sell') || can.contains('prescriptions')))
+                if (!locked && data.features['ai'] != false && (can.contains('pos.sell') || can.contains('prescriptions')))
                   IconButton(
                     key: const Key('scan-rx'),
                     tooltip: 'Scan Prescription (Rx)',
@@ -1650,13 +1842,13 @@ class _SalePanel extends ConsumerWidget {
                     onPressed: () => _scanRx(context, ref, wholesale: wholesale),
                   ),
                 // a phone: the bin alone, so the title, the safety badge and Scan Rx keep their room
-                if (s.lines.isNotEmpty)
+                if (s.lines.isNotEmpty && !locked)
                   narrow
                       ? IconButton(onPressed: () => withUndo(context, c, 'Sale cleared', c.clear), icon: const Icon(Icons.delete_outline), tooltip: 'Clear all')
                       : TextButton.icon(onPressed: () => withUndo(context, c, 'Sale cleared', c.clear), icon: const Icon(Icons.delete_outline, size: 18), label: const Text('Clear all')),
               ],
             ),
-            if (s.lines.length > (narrow ? 1 : 0))
+            if (!locked && s.lines.length > (narrow ? 1 : 0))
               Row(
                 children: [
                   Checkbox(
@@ -1784,9 +1976,9 @@ class _SalePanel extends ConsumerWidget {
                                   ),
                                 ),
                         ];
-                        return Dismissible(
+                        return IgnorePointer(ignoring: locked, child: Dismissible(
                           key: ValueKey('line-${l.id}'),
-                          direction: DismissDirection.endToStart,
+                          direction: locked ? DismissDirection.none : DismissDirection.endToStart,
                           background: Container(
                             alignment: Alignment.centerRight,
                             color: th.colorScheme.errorContainer,
@@ -1945,7 +2137,7 @@ class _SalePanel extends ConsumerWidget {
                               ],
                             ),
                           ),
-                        );
+                        ));
                       }),
                     ),
             ),
@@ -1962,7 +2154,7 @@ class _SalePanel extends ConsumerWidget {
                 icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 18),
                 label: Text(more ? 'Fewer' : 'More'),
               );
-              final proforma = more && can.contains('proformas') && data.features['proformas'] != false
+              final proforma = !locked && more && can.contains('proformas') && data.features['proformas'] != false
                   ? OutlinedButton.icon(
                       onPressed: s.lines.isEmpty || training
                           ? null
@@ -1976,14 +2168,20 @@ class _SalePanel extends ConsumerWidget {
                 builder: (_, busy, _) => FilledButton(
                   onPressed: s.lines.isEmpty || busy ? null : onCharge,
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16)),
-                  child: Text('${busy ? 'Charging…' : 'Charge'} ${fmt(due)}${narrow ? '' : '   [F9]'}',
+                  child: Text('${mustSend ? busy ? 'Sending…' : 'Send to cashier' : '${busy ? 'Charging…' : 'Charge'} ${fmt(due)}'}${narrow ? '' : '   [F9]'}',
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               );
+              final desk = !deskOn || training || locked || s.lines.isEmpty
+                  ? null
+                  : mustSend
+                      ? OutlinedButton(key: const Key('pay-here'), onPressed: onPayHere, child: const Text('Take payment here'))
+                      : OutlinedButton(key: const Key('send-cashier'), onPressed: onSend, child: const Text('Send to cashier'));
               // on a phone, and with everything shown (More): the small buttons first, then Charge across the whole width
-              if (narrow || proforma != null) {
+              if (narrow || proforma != null || desk != null) {
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [moreButton, const SizedBox(width: 8), Expanded(child: hold), if (proforma != null) ...[const SizedBox(width: 8), Expanded(child: proforma)]]),
+                  if (desk != null) Padding(padding: const EdgeInsets.only(top: 8), child: desk),
                   const SizedBox(height: 8),
                   charge,
                 ]);
@@ -2000,7 +2198,8 @@ class _SalePanel extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(child: Text('Subtotal ${fmt(t.subtotal)}')),
-                  if (can.contains('pos.discount'))
+                  if (locked && t.discount > 0) Text('Discount − ${fmt(t.discount)}'),
+                  if (!locked && can.contains('pos.discount'))
                     TextButton(
                       onPressed: () async {
                         final v = await askNumber(context, 'Discount (amount)', s.discount);
@@ -2072,8 +2271,10 @@ class _SalePanel extends ConsumerWidget {
                 ]),
               ],
               const SizedBox(height: 8),
+              if (mustSend)
+                Text('The customer pays at the cashier.', style: th.textTheme.bodyMedium)
               // on a phone the payment methods scroll sideways in one row, so the sale lines keep their room
-              if (narrow)
+              else if (narrow)
                 SingleChildScrollView(
                   key: const Key('pay-methods'),
                   scrollDirection: Axis.horizontal,
@@ -2088,7 +2289,7 @@ class _SalePanel extends ConsumerWidget {
                   runSpacing: 6,
                   children: [for (final m in data.methods) ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m))],
                 ),
-              if ((more || method == splitMethod) && data.methods.length > 1)
+              if (!mustSend && (more || method == splitMethod) && data.methods.length > 1)
                 Container(
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.only(top: 6),
@@ -2101,8 +2302,8 @@ class _SalePanel extends ConsumerWidget {
                     onSelected: (on) => on ? c.startSplit(data) : c.method(data.methods.first),
                   ),
                 ),
-              if (method == splitMethod) SplitParts(sale: s, controller: c, data: data, due: due),
-              if (method.type == 'cash' || method.type == 'credit') ...[
+              if (!mustSend && method == splitMethod) SplitParts(sale: s, controller: c, data: data, due: due),
+              if (!mustSend && (method.type == 'cash' || method.type == 'credit')) ...[
                 const SizedBox(height: 8),
                 Row(
                   children: [

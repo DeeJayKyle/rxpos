@@ -16,6 +16,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/sound/sounds.dart';
+import '../../../core/rules/js.dart' show num0, truthy;
+import '../../cashier_desk/application/desk.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
@@ -95,6 +98,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     }, fireImmediately: true));
     _subs.add(ref.listenManual<WeatherState>(weatherProvider, (_, next) => _logWeather(next), fireImmediately: true));
     _subs.add(ref.listenManual<Map<String, int>>(navCountsProvider, (_, next) => ref.read(systemNoticesProvider).countIs((next['chat'] ?? 0) + (next['transfers'] ?? 0))));
+    _subs.add(ref.listenManual<Desk>(deskProvider, (_, next) => _desk(next), fireImmediately: true));
     _armHour();
     _weeklyTimer = Timer(const Duration(seconds: 9), _weekly);
   }
@@ -128,6 +132,44 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
       return v == null ? null : (jsonDecode(v) as Map).cast<String, Object?>();
     } catch (_) {
       return null;
+    }
+  }
+
+  // ---- cashier desk (src/components/DeskWatcher.tsx) ----
+  ({String who, Set<String> ids})? _deskSeen;
+
+  /// The dispenser hears their token PAID or sent back; whoever takes payments hears a new one arrive. On a till or the
+  /// desk page the lists show it, so only the sound is given there.
+  void _desk(Desk desk) {
+    final me = ref.read(sessionControllerProvider).value, d = ref.read(pharmacyProvider).value;
+    if (!desk.on || me == null || d == null) {
+      _deskSeen = null;
+      return;
+    }
+    final who = '${me.userId}|${d.branch}', shown = _selling || widget.location.startsWith('/cashier');
+    final mayPay = (ref.read(permissionsProvider).value ?? const <String>{}).contains('pos.pay');
+    final facts = <String, (String, String)>{
+      for (final x in desk.lists.paid)
+        if (x.token['userId'] == me.userId && x.sale['cashier'] != me.userName) 'paid|${x.token['id']}': ('${x.token['token']} is PAID', '${d.settings.money(num0(x.sale['total']))} to ${x.sale['cashier']}. Hand over the medicine.'),
+      for (final t in desk.lists.returned)
+        if (t['userId'] == me.userId) 'back|${t['id']}': ('${t['token']} was sent back', truthy(t['returnedWhy']) ? '${t['returnedWhy']}' : 'By ${truthy(t['returnedBy']) ? t['returnedBy'] : 'the cashier'}'),
+      if (mayPay)
+        for (final t in desk.lists.waiting)
+          if (t['userId'] != me.userId) 'wait|${t['id']}': ('${t['token']} to pay: ${d.settings.money(num0(t['total']))}', 'From ${t['userName']}'),
+    };
+    final first = _deskSeen?.who != who, known = first ? const <String>{} : _deskSeen!.ids;
+    _deskSeen = (who: who, ids: facts.keys.toSet());
+    if (!first) {
+      for (final e in facts.entries.where((e) => !known.contains(e.key))) {
+        if (shown) {
+          unawaited(ref.read(soundsProvider).play('message'));
+        } else {
+          ref.read(popupsProvider.notifier).show(Popup(id: 'desk-${e.key}', title: e.value.$1, body: e.value.$2, tone: e.key.startsWith('back') ? 'warn' : 'info', icon: Icons.point_of_sale_outlined, to: '/cashier', sound: 'message'));
+        }
+      }
+    }
+    for (final id in known) {
+      if (shown || !facts.containsKey(id)) ref.read(popupsProvider.notifier).closeId('desk-$id');
     }
   }
 

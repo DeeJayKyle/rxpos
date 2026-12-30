@@ -14,6 +14,7 @@ import '../../auth/application/session_controller.dart';
 import '../../auth/domain/session.dart';
 import '../../sales_pos/presentation/checkout_dialogs.dart' show confirm;
 import '../../sales_pos/application/sale_controller.dart';
+import '../../sales_pos/domain/cart.dart' show CartProblem;
 
 /// The held sales a person sees at this branch: their own, or everyone's for a supervisor when [all] (src/drafts.ts
 /// draftsFor), oldest first.
@@ -109,7 +110,12 @@ class _HeldSalesListState extends ConsumerState<HeldSalesList> {
 
   Future<void> _carryOn(Draft x) async {
     final wholesale = x.mode == 'wholesale';
-    await ref.read(saleControllerProvider(wholesale).notifier).resume(x);
+    try {
+      await ref.read(saleControllerProvider(wholesale).notifier).resume(x);
+    } on CartProblem catch (e) {
+      if (mounted) say(context, e.message, error: true); // a token is being paid on that till
+      return;
+    }
     if (mounted) context.go(wholesale ? '/pos/wholesale' : '/pos');
   }
 

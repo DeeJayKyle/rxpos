@@ -15,12 +15,13 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/rules/balances.dart' show BalanceWindow;
+import '../../../core/rules/cashier_desk.dart' show deskLists, deskSales;
 import '../../../core/rules/clearance.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/fefo.dart' show preferFirst;
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/insurance.dart';
-import '../../../core/rules/js.dart' show num0, recs;
+import '../../../core/rules/js.dart' show num0, rec, recs;
 import '../../../core/rules/loyalty.dart';
 import '../../../core/rules/money.dart' as money;
 import '../../../core/rules/packs.dart';
@@ -30,6 +31,7 @@ import '../../../core/sync/sync_config.dart';
 import '../../auth/application/session_controller.dart';
 import '../../people/domain/balances.dart';
 import '../../proformas/domain/proformas.dart';
+import '../../cashier_desk/application/desk.dart';
 import '../domain/cart.dart';
 
 part 'sale_controller.g.dart';
@@ -84,7 +86,16 @@ class SaleState {
     this.parts = const [],
     this.points = 0,
     this.voucher,
+    this.desk,
+    this.payOk,
+    this.recover,
   });
+  /// a Mobile Money payment already received, which this sale (its saved basket) records
+  final Map<String, Object?>? recover;
+  /// the token being paid here (cashier desk): its medicines, prices and discount are locked
+  final Map<String, Object?>? desk;
+  /// a manager let this one payment be taken without the cashier: { by, byId }
+  final Map<String, Object?>? payOk;
   /// the parts of a split payment (used while [method] is [splitMethod])
   final List<SplitPart> parts;
   /// points the client spends, and the voucher taken off: never held or kept, they are used when the sale is charged
@@ -123,8 +134,10 @@ class SaleState {
     int? points,
     Map<String, Object?>? voucher,
     bool clearVoucher = false,
+    Map<String, Object?>? payOk,
   }) {
     final l = lines ?? this.lines;
+    final same = identical(l, this.lines) && (discount == null || discount == this.discount); // approved for the sale the manager saw
     return SaleState(
       lines: l,
       customerId: customerId ?? this.customerId,
@@ -138,6 +151,9 @@ class SaleState {
       parts: parts ?? this.parts,
       points: points ?? this.points,
       voucher: clearVoucher ? null : (voucher ?? this.voucher),
+      desk: desk,
+      recover: recover,
+      payOk: payOk ?? (same ? this.payOk : null),
       ticked: {
         for (final id in ticked ?? this.ticked)
           if (l.any((x) => x.id == id)) id,
@@ -159,6 +175,7 @@ class SaleState {
     'methodId': method?.id ?? '',
     'tendered': tendered,
     if (method == splitMethod) 'parts': [for (final p in parts) {'key': p.key, 'method': p.method, 'amount': p.amount == null ? '' : '${numOut(p.amount!)}'}],
+    'desk': ?desk,
     if (insured != null) 'insKey': insured!.key,
     if (insured != null) 'memberNo': insured!.memberNo,
   };
@@ -222,6 +239,21 @@ class SaleController extends _$SaleController {
     return const SaleState();
   }
 
+  /// A token is paid exactly as its dispenser sent it: nothing on this till may change its lines or discount.
+  @override
+  set state(SaleState v) {
+    final now = _restored ? super.state : null;
+    if (now?.desk != null && now!.desk!['id'] == v.desk?['id'] && (!identical(v.lines, now.lines) || v.discount != now.discount)) _unlocked();
+    super.state = v;
+  }
+
+  void _unlocked() {
+    final t = _restored ? super.state.desk : null;
+    if (t != null) {
+      throw CartProblem('Token ${t['token']} is locked: only ${'${t['userName'] ?? ''}'.isEmpty ? 'the dispenser' : t['userName']} changes it. Take the payment or send it back.');
+    }
+  }
+
   bool _restored = false;
   String get _key => 'pos-sale-${wholesale ? 'wholesale' : 'retail'}';
 
@@ -250,6 +282,7 @@ class SaleController extends _$SaleController {
             parts: _partsIn(snap, d),
             tendered: (snap['tendered'] as num?)?.toDouble(),
             insured: await _insuredOf(snap),
+            desk: snap['desk'] is Map ? rec(snap['desk']) : null,
           );
         }
       }
@@ -284,7 +317,90 @@ class SaleController extends _$SaleController {
       }(),
   ];
 
-  Future<PharmacyData> get _data => ref.read(pharmacyProvider.future);
+  /// The pharmacy as this till may sell from it: what waiting tokens have reserved is not offered to anyone else.
+  Future<PharmacyData> get _data async {
+    final d = await ref.read(pharmacyProvider.future);
+    if (!deskOnAt(d)) return d;
+    final paid = deskSales(await ref.read(tableProvider('sales').future));
+    return lessTokens(d, deskLists(await ref.read(tableProvider('drafts').future), d.branch, paid).waiting, '${super.state.desk?['id'] ?? ''}');
+  }
+
+  // ---- cashier desk (src/cashierdesk.ts) ----
+  /// A token opened here to be paid: held for this cashier; the sale in progress goes on hold first.
+  Future<void> openToken(Map<String, Object?> t) async {
+    if (state.desk?['id'] == t['id']) return;
+    _unlocked();
+    if (state.lines.isNotEmpty) await hold();
+    final taken = await ref.read(deskActionsProvider).take(t);
+    state = await _loaded(rec(t['data']), desk: taken);
+  }
+
+  /// The basket saved with a received Mobile Money payment, to record its sale.
+  Future<void> loadPayment(Map<String, Object?> p) async {
+    _unlocked();
+    if (state.lines.isNotEmpty) throw CartProblem('Finish or hold the sale on the till first.');
+    final d = await _data, s = await _loaded(rec(p['basket']));
+    state = SaleState(lines: s.lines, customerId: s.customerId, customerName: s.customerName, discount: s.discount, insured: s.insured,
+        method: d.methods.where((m) => m.type == 'momo').firstOrNull, recover: {...p, 'saleId': uid()});
+  }
+
+  /// A token its dispenser took back: on the till again, or on hold when another sale is in progress (then true).
+  Future<bool> takeBack(Map<String, Object?> t) async {
+    _unlocked();
+    final data = {...rec(t['data'])}..removeWhere((k, _) => k == 'cd' || k == 'safety');
+    if (state.lines.isEmpty) {
+      state = await _loaded(data);
+      return false;
+    }
+    final busy = state;
+    state = await _loaded(data);
+    await hold();
+    state = busy;
+    return true;
+  }
+
+  /// Throws when a token is being paid here.
+  void mustBeFree() => _unlocked();
+
+  /// The pharmacy as this till may sell from it.
+  Future<PharmacyData> tillData() => _data;
+
+  Future<SaleState> _loaded(Map<String, Object?> data, {Map<String, Object?>? desk}) async {
+    final d = await _data, c = d.customers.where((x) => x.id == data['customerId']).firstOrNull;
+    return SaleState(lines: _linesOf(data, d), customerId: c?.id ?? walkIn, customerName: c?.name ?? 'Walk-in Customer', discount: num0(data['discount']), insured: await _insuredOf(data), desk: desk);
+  }
+
+  /// The sale goes to the cashier as a token; the till is cleared for the next customer.
+  Future<Map<String, Object?>> sendToCashier({ControlledEntry? controlled, ({List<String> findings, String reason})? safety}) async {
+    _unlocked();
+    if (ref.read(tillTrainingProvider)) throw CartProblem('Training mode is on: nothing is sent to the cashier.');
+    final d = await _data, s = state;
+    checkStock(s.lines, d.stock, branchId: d.branch);
+    final snap = {...s.toSnapshot(), 'payment': '', 'methodId': '', 'tendered': '', 'cd': controlled?.toJson(), 'safety': safety == null ? null : {'findings': safety.findings, 'reason': safety.reason}, 'proformaId': ?s.proforma?['id']}..remove('parts');
+    final t = await ref.read(deskActionsProvider).send(snap, mode: wholesale ? 'wholesale' : 'retail', total: totalsOf(s.lines, discount: s.discount, settings: d.settings).total, customerName: s.customerId == walkIn ? '' : s.customerName);
+    clear();
+    return t;
+  }
+
+  /// The token on this till goes back to its dispenser.
+  Future<void> sendTokenBack(String why) async {
+    final t = state.desk;
+    if (t == null) return;
+    final desk = ref.read(deskActionsProvider);
+    if (!(await desk.now()).sales.containsKey('${t['id']}')) await desk.sendBack(t, why);
+    clear();
+  }
+
+  /// Why the token on this till can no longer be paid, or ''.
+  Future<String> tokenGone() async {
+    final t = state.desk;
+    if (t == null) return '';
+    final now = await ref.read(deskActionsProvider).now(), sale = now.sales['${t['id']}'];
+    if (sale != null) return 'Token ${t['token']} is already paid (${sale['number']}).';
+    return now.lists.waiting.any((x) => x['id'] == t['id']) ? '' : 'Token ${t['token']} was taken back, sent back or ran out. The dispenser must send it again.';
+  }
+
+  void payApproved(String by, String byId) => state = state.copyWith(payOk: {'by': by, 'byId': byId});
 
   /// Add a medicine. Throws [OnlyExpiredLeft] when only expired stock is left; call again with the pharmacist's
   /// [expiredReason] to sell it anyway (recorded in the audit log).
@@ -577,6 +693,7 @@ class SaleController extends _$SaleController {
 
   /// More of a line than expires soon: its full price is back. The names of the lines this happened to.
   Future<List<String>> endStaleOffers() async {
+    if (state.desk != null) return const []; // paid as it was sent
     if (!state.lines.any((l) => l.clearance != null)) return const [];
     final d = await _data, rule = clearanceRule(d.settings.raw), takes = takesOf(d);
     final stale = [for (final l in state.lines) if (l.clearance != null && clearanceFor(rule, takes[l.id] ?? const [])?.all != true) l];
@@ -661,6 +778,7 @@ class SaleController extends _$SaleController {
   /// Carry on with a held sale (it leaves the held list; the current sale, if any, is held first).
   /// [back]: going round the held sales the other way, so the current one goes to the front of the list.
   Future<void> resume(Draft h, {bool back = false}) async {
+    _unlocked();
     final data = h.data ?? const {};
     final d = await _data;
     final lines = _linesOf(data, d);
@@ -686,6 +804,7 @@ class SaleController extends _$SaleController {
       parts: _partsIn(data, d),
       tendered: data['tendered'] == null || data['tendered'] == '' ? null : num0(data['tendered']),
       insured: await _insuredOf(data),
+      desk: data['desk'] is Map ? rec(data['desk']) : null,
     );
   }
 
@@ -737,7 +856,7 @@ class SaleController extends _$SaleController {
 
   static int _practiceCount = 0;
 
-  Future<Map<String, Object?>> complete({ControlledEntry? controlled, String? momoRef, Map<String, Object?>? momo, bool rxChecked = false, Map<String, Object?>? creditOver, ({List<String> findings, String reason})? safety}) async {
+  Future<Map<String, Object?>> complete({ControlledEntry? controlled, String? momoRef, Map<String, Object?>? momo, bool rxChecked = false, Map<String, Object?>? creditOver, ({List<String> findings, String reason})? safety, String? saleId}) async {
     if (ref.read(tillTrainingProvider)) throw CartProblem('Training mode is on: this sale would not be real.'); // never saved while training
     // the sale as it is now: a line scanned while the sale is being saved is not part of it, and stays on the till
     final d = await _data;
@@ -772,7 +891,10 @@ class SaleController extends _$SaleController {
       wholesale: wholesale,
       cashier: session?.userName ?? '',
       branchId: d.branch,
-      proformaId: s.proforma?['id']?.toString(),
+      saleId: saleId,
+      desk: s.desk,
+      payApproval: s.payOk,
+      proformaId: s.desk != null ? rec(s.desk!['data'])['proformaId']?.toString() : s.proforma?['id']?.toString(),
       also: s.proforma == null ? null : (x, sale) => x.put('proformas', {...s.proforma!, 'status': 'Converted', 'saleNumber': sale['number']}),
     );
     // clear only what was sold (by line, so a sold medicine is never left on to be sold twice)
@@ -805,6 +927,7 @@ class SaleController extends _$SaleController {
 
   /// Load a proforma into this till to sell it (prices as quoted, quantities up to what is in stock).
   Future<void> loadProforma(Map<String, Object?> pf) async {
+    _unlocked();
     final d = await _data;
     final kitRecs = {for (final k in d.kits) '${k['id']}': k};
     final lines = <CartLine>[

@@ -89,6 +89,6 @@ Map<String, Object?> defaultSettings() => {
 /// "Restore default settings": everything back to factory defaults except the pharmacy's details.
 Map<String, Object?> restoredSettings(Map<String, Object?> current) => {
       ...defaultSettings(),
-      for (final k in [...pharmacyDefaults().keys, 'adminWhatsApp', 'weatherPlace'])
+      for (final k in [...pharmacyDefaults().keys, 'adminWhatsApp', 'weatherPlace', 'cashierDesk'])
         if (current[k] != null) k: current[k],
     };

@@ -3,6 +3,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../rules/js.dart' show rec, recs;
 import '../sync/sync_engine.dart';
 import 'api_failure.dart';
 import 'dio_client.dart';
@@ -22,8 +23,9 @@ class CloudApi {
   final Dio _dio;
   final String _base;
 
+  /// [plain]: every failure comes out as the [ApiFailure] itself, with its status.
   /// [passRefusals]: "sign in again" and "refused" come out as the [ApiFailure] itself (no point asking again).
-  Future<Map<String, Object?>> _call(String path, {Object? body, Duration timeout = const Duration(seconds: 20), bool passRefusals = false}) async {
+  Future<Map<String, Object?>> _call(String path, {Object? body, Duration timeout = const Duration(seconds: 20), bool passRefusals = false, bool plain = false}) async {
     if (personalCall(path, post: body != null)) await personGuard?.call();
     try {
       final o = Options(sendTimeout: timeout, receiveTimeout: timeout);
@@ -32,6 +34,7 @@ class CloudApi {
       return j is Map ? j.cast<String, Object?>() : const {};
     } on DioException catch (e) {
       final f = e.error;
+      if (plain && f is ApiFailure) throw f;
       if (passRefusals && f is ApiFailure && (f.kind == ApiFailureKind.signInAgain || f.kind == ApiFailureKind.refused)) throw f;
       throw Exception(e.message ?? 'No connection to the RxPOS cloud.');
     }
@@ -41,10 +44,10 @@ class CloudApi {
   Future<Map<String, Object?>> config() => _call('/api/config', timeout: const Duration(seconds: 8));
 
   /// Ask the customer's phone to approve a payment; returns the provider's reference to poll.
-  Future<String> payRequest({required String provider, required String phone, required double amount, required String reference, required String note}) async {
+  Future<String> payRequest({required String provider, required String phone, required double amount, required String reference, required String note, Map<String, Object?>? basket, String? deviceId}) async {
     final j = await _call(
       '/api/pay/request',
-      body: {'provider': provider, 'phone': phone, 'amount': amount, 'reference': reference, 'note': note},
+      body: {'provider': provider, 'phone': phone, 'amount': amount, 'reference': reference, 'note': note, 'basket': ?basket, 'deviceId': ?deviceId},
       timeout: const Duration(seconds: 30),
     );
     return '${j['ref'] ?? ''}';
@@ -53,6 +56,18 @@ class CloudApi {
   /// PENDING, SUCCESSFUL or FAILED, with txid / reason. Throws [ApiFailure] when the cloud says sign in again or refuses.
   Future<Map<String, Object?>> payStatus(String provider, String ref) =>
       _call('/api/pay/status?provider=$provider&ref=${Uri.encodeComponent(ref)}', passRefusals: true);
+
+  /// The network asked about one request again, now: the payment as the cloud knows it.
+  Future<Map<String, Object?>> payVerify(String provider, String ref) async =>
+      rec((await _call('/api/payments/verify-status', body: {'provider': provider, 'ref': ref}, timeout: const Duration(seconds: 30), plain: true))['payment']);
+
+  /// Requests the network has not settled yet; payments received with no sale.
+  Future<List<Map<String, Object?>>> payPending() async => recs((await _call('/api/payments/pending', timeout: const Duration(seconds: 15)))['payments']);
+  Future<List<Map<String, Object?>>> payOpen() async => recs((await _call('/api/pay/open'))['payments']);
+
+  /// Which sale records a payment ({provider, ref, saleId, saleNumber}), or how it was handled ({…, note}). Refused (409)
+  /// when the payment is already another sale's.
+  Future<void> payLink(Map<String, Object?> body) => _call('/api/pay/link', body: body, plain: true);
 
   Future<void> sendSms(List<String> to, String message) => _call('/api/sms', body: {'to': to, 'message': message});
 
@@ -90,9 +105,11 @@ Future<Map<String, Object?>> requestMomo(
   int tries = 45,
   bool Function()? cancelled,
   void Function(String ref)? onRef,
+  Map<String, Object?>? basket,
+  String? deviceId,
 }) async {
   final reference = 'PP${DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()}';
-  final ref = await api.payRequest(provider: provider, phone: phone, amount: amount, reference: reference, note: '$pharmacy payment');
+  final ref = await api.payRequest(provider: provider, phone: phone, amount: amount, reference: reference, note: '$pharmacy payment', basket: basket, deviceId: deviceId);
   onRef?.call(ref);
   var failures = 0;
   for (var i = 0; i < tries; i++) {
@@ -111,12 +128,29 @@ Future<Map<String, Object?>> requestMomo(
       }
       continue;
     }
-    if (s['status'] == 'SUCCESSFUL') return {'provider': provider, 'phone': phone, 'ref': ref, 'txid': '${s['txid'] ?? ''}'};
-    if (s['status'] == 'FAILED') {
-      throw Exception('The customer declined or the payment failed${(s['reason'] ?? '') == '' ? '' : ': ${s['reason']}'}');
-    }
+    final paid = momoAnswer(s, provider: provider, phone: phone, ref: ref);
+    if (paid != null) return paid;
   }
   throw Exception('No answer from the customer’s phone. Try again or record the payment manually.');
+}
+
+/// What the network says about a request: the confirmed payment, or null while it waits. Throws [MomoOver] when that
+/// request can no longer pay for this sale.
+Map<String, Object?>? momoAnswer(Map<String, Object?> s, {required String provider, required String phone, required String ref}) {
+  if (s['status'] == 'SUCCESSFUL') {
+    if ('${s['saleId'] ?? ''}'.isNotEmpty) throw MomoOver('This payment is already recorded as sale ${s['saleNumber'] ?? s['saleId']} on another till.');
+    return {'provider': provider, 'phone': phone, 'ref': ref, 'txid': '${s['txid'] ?? ''}'};
+  }
+  if (s['status'] == 'FAILED') throw MomoOver('The customer declined or the payment failed${(s['reason'] ?? '') == '' ? '' : ': ${s['reason']}'}');
+  return null;
+}
+
+/// The request is settled and cannot pay for this sale: a new one may be sent.
+class MomoOver implements Exception {
+  const MomoOver(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }
 
 /// Status checks that may fail in a row before the cashier is told the status couldn't be checked.

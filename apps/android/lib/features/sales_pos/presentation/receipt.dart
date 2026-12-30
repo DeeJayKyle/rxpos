@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:barcode/barcode.dart' as bc;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -231,6 +232,17 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                       icon: const Icon(Icons.print, size: 18),
                       label: const Text('Print'),
                     ),
+                    if (!training && st.raw['homeDeliveries'] == true)
+                      OutlinedButton.icon(
+                        key: const Key('sale-deliver'),
+                        onPressed: () {
+                          final go = GoRouter.of(context);
+                          Navigator.pop(context);
+                          go.go('/deliveries?sale=${s.id}');
+                        },
+                        icon: const Icon(Icons.delivery_dining_outlined, size: 18),
+                        label: const Text('Deliver'),
+                      ),
                     OutlinedButton(autofocus: true, onPressed: () => Navigator.pop(context), child: const Text('New sale')),
                   ]),
                 ]),

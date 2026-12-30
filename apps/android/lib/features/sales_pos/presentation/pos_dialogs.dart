@@ -17,24 +17,41 @@ import '../../../core/entities/settings.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/show_date.dart';
 import '../../extras/domain/extras.dart';
 import '../domain/cart.dart';
 
-/// How a Mobile Money sale was paid: confirmed by the network ([momo]) or a transaction ID typed by staff ([txid]).
-typedef MomoPaid = ({Map<String, Object?>? momo, String? txid});
-
 /// Mobile Money: send a payment request to the customer's phone and wait for approval, or record the payment by
-/// its transaction ID. Null when cancelled.
-Future<MomoPaid?> askMomo(BuildContext context, {required double total, required String amount, String phone = ''}) => showAppDialog<MomoPaid>(
-  context: context,
-  barrierDismissible: false,
-  builder: (_) => _MomoDialog(total: total, amount: amount, phone: phone),
-);
+/// its transaction ID. The payment as the sale keeps it ('manual' when typed by staff); null when cancelled.
+Future<Map<String, Object?>?> askMomo(BuildContext context, {required double total, required String amount, String phone = '', Map<String, Object?>? basket, String? deviceId}) =>
+    showAppDialog<Map<String, Object?>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _MomoDialog(total: total, amount: amount, phone: phone, basket: basket, deviceId: deviceId),
+    );
+
+/// The customer paid but the sale could not be saved: true to save it again.
+Future<bool> askSaveAgain(BuildContext context, {required Map<String, Object?> momo, required String why}) async =>
+    await showAppDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        title: const Text('Payment received, but the sale was not saved'),
+        content: Text('$why\n\nReference ${momo['ref']}${'${momo['txid'] ?? ''}'.isEmpty ? '' : ' · transaction ${momo['txid']}'}. Do not charge the customer again. If you close this, the payment shows at the till in a few minutes so its sale can be recorded.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Close')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Retry saving this sale')),
+        ],
+      ),
+    ) ??
+    false;
 
 class _MomoDialog extends ConsumerStatefulWidget {
-  const _MomoDialog({required this.total, required this.amount, required this.phone});
+  const _MomoDialog({required this.total, required this.amount, required this.phone, this.basket, this.deviceId});
   final double total;
   final String amount, phone;
+  final Map<String, Object?>? basket;
+  final String? deviceId;
   @override
   ConsumerState<_MomoDialog> createState() => _MomoDialogState();
 }
@@ -44,133 +61,177 @@ class _MomoDialogState extends ConsumerState<_MomoDialog> {
   final _txid = TextEditingController();
   late String _network = guessNetwork(normalizePhone(widget.phone));
   Map<String, Object?>? _cfg;
-  bool _waiting = false, _gone = false;
-  String _error = '';
+  bool _waiting = false, _closed = false, _checking = false;
+  int _run = 0; // a stopped wait never answers for the next one
+  String _error = '', _checked = '';
+  ({String provider, String phone, String ref})? _sent; // the last request, which may still be approved
 
   @override
   void initState() {
     super.initState();
-    ref
-        .read(cloudApiProvider)
-        .config()
-        .then(
-          (c) {
-            if (mounted) setState(() => _cfg = c);
-          },
-          onError: (_) {
-            if (mounted) setState(() => _cfg = const {});
-          },
-        );
+    ref.read(cloudApiProvider).config().then((c) {
+      if (mounted) setState(() => _cfg = c);
+    }, onError: (_) {
+      if (mounted) setState(() => _cfg = const {});
+    });
   }
 
   @override
   void dispose() {
-    _gone = true;
+    _closed = true;
+    _phone.dispose();
+    _txid.dispose();
     super.dispose();
   }
 
+  void _paid(Map<String, Object?> m) {
+    if (_closed || !mounted) return; // the wait and "Verify" may both see it
+    _closed = true;
+    Navigator.pop(context, m);
+  }
+
+  void _failed(Object e) {
+    if (!mounted || _closed) return;
+    setState(() {
+      _waiting = false;
+      _error = '$e'.replaceFirst('Exception: ', '');
+      if (e is MomoOver) {
+        _sent = null;
+        _run++;
+      }
+    });
+  }
+
   Future<void> _send() async {
-    final phone = normalizePhone(_phone.text);
+    final phone = normalizePhone(_phone.text), provider = _network;
     if (phone.length < 12) return setState(() => _error = 'Enter the customer’s mobile money number');
+    final run = ++_run;
     setState(() {
       _waiting = true;
-      _error = '';
+      _sent = null;
+      _error = _checked = '';
     });
     try {
-      final m = await requestMomo(
+      _paid(await requestMomo(
         ref.read(cloudApiProvider),
-        provider: _network,
+        provider: provider,
         phone: phone,
         amount: widget.total,
         pharmacy: ref.read(pharmacyProvider).value?.settings.name ?? 'RxPOS',
-        cancelled: () => _gone || !_waiting,
-      );
-      if (mounted) Navigator.pop(context, (momo: m, txid: null));
+        basket: widget.basket,
+        deviceId: widget.deviceId,
+        onRef: (r) {
+          if (mounted) setState(() => _sent = (provider: provider, phone: phone, ref: r));
+        },
+        cancelled: () => _closed || run != _run,
+      ));
     } on MomoCancelled {
       return;
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _waiting = false;
-          _error = '$e'.replaceFirst('Exception: ', '');
-        });
-      }
+      if (run == _run) _failed(e);
+    }
+  }
+
+  /// One tap: ask the network again now, while waiting or after the wait ran out (the customer approved late).
+  Future<void> _verify() async {
+    final s = _sent!;
+    setState(() => _checking = true);
+    try {
+      final paid = momoAnswer(await ref.read(cloudApiProvider).payVerify(s.provider, s.ref), provider: s.provider, phone: s.phone, ref: s.ref);
+      if (paid != null) return _paid(paid);
+      _checked = 'Not approved yet (checked ${showDateTime(DateTime.now().toIso8601String()).split(' ').last}).';
+    } on MomoOver catch (e) {
+      _failed(e);
+    } catch (e) {
+      _checked = 'Could not check: ${'$e'.replaceFirst('Exception: ', '')}';
+    } finally {
+      if (mounted) setState(() => _checking = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final ready = _cfg?[_network] == true;
+    final ready = _cfg?[_network] == true, t = Theme.of(context);
+    final verify = OutlinedButton.icon(onPressed: _checking ? null : _verify, icon: const Icon(Icons.refresh, size: 18), label: Text(_checking ? 'Checking…' : 'Verify payment now'));
     return AlertDialog(
       title: Text('Mobile Money – ${widget.amount}'),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _phone,
-              enabled: !_waiting,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Customer’s mobile money number', hintText: 'e.g. 0772 123 456'),
-              onChanged: (v) => setState(() => _network = guessNetwork(normalizePhone(v))),
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'mtn', label: Text('MTN')),
-                ButtonSegment(value: 'airtel', label: Text('Airtel')),
-              ],
-              selected: {_network},
-              onSelectionChanged: _waiting ? null : (v) => setState(() => _network = v.first),
-            ),
-            const SizedBox(height: 10),
-            if (_waiting)
-              const Row(
-                children: [
-                  SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Waiting for the customer to approve on their phone…')),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 6),
+              TextField(
+                controller: _phone,
+                enabled: !_waiting,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Customer’s mobile money number', hintText: 'e.g. 0772 123 456'),
+                onChanged: (v) => setState(() => _network = guessNetwork(normalizePhone(v))),
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'mtn', label: Text('MTN MoMo')),
+                  ButtonSegment(value: 'airtel', label: Text('Airtel Money')),
                 ],
-              )
-            else
-              FilledButton.icon(
-                onPressed: ready ? _send : null,
-                icon: const Icon(Icons.send_to_mobile),
-                label: Text(
-                  _cfg == null
-                      ? 'Checking the cloud…'
-                      : ready
-                      ? 'Send payment request to the phone'
-                      : '${_network == 'mtn' ? 'MTN' : 'Airtel'} requests are not set up (Settings → Online & Mobile Money)',
+                selected: {_network},
+                onSelectionChanged: _waiting ? null : (v) => setState(() => _network = v.first),
+              ),
+              const SizedBox(height: 10),
+              if (_error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(_error, style: TextStyle(color: t.colorScheme.error)),
                 ),
+              if (_waiting) ...[
+                Row(children: [
+                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Waiting for the customer to approve on their phone. They should see a prompt to enter their ${_network == 'airtel' ? 'Airtel Money' : 'MTN MoMo'} PIN.')),
+                ]),
+                if (_checked.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_checked, style: t.textTheme.bodySmall)),
+                if (_sent != null) Padding(padding: const EdgeInsets.only(top: 8), child: verify),
+              ] else ...[
+                if (_sent != null) ...[
+                  Text(_checked.isNotEmpty ? _checked : 'The last request may still be approved. Check it before asking the customer to pay again.'),
+                  const SizedBox(height: 6),
+                  verify,
+                  const SizedBox(height: 8),
+                ],
+                if (_cfg != null && !ready)
+                  Text('${_network == 'airtel' ? 'Airtel Money' : 'MTN MoMo'} can’t be asked for automatically now. Ask the customer to pay to your merchant number, then enter the transaction ID from their SMS below.')
+                else
+                  FilledButton.icon(onPressed: ready ? _send : null, icon: const Icon(Icons.send_to_mobile), label: Text(_cfg == null ? 'Checking the cloud…' : 'Send payment request to the phone')),
+              ],
+              const Divider(height: 28),
+              const Text('Or the customer already paid: type the transaction ID from their SMS.'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _txid,
+                enabled: !_waiting,
+                decoration: const InputDecoration(labelText: 'Transaction ID'),
+                onChanged: (_) => setState(() {}),
               ),
-            if (_error.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
-            const Divider(height: 28),
-            const Text('Or: the customer paid to your merchant number — type the transaction ID from their SMS.'),
-            TextField(
-              controller: _txid,
-              enabled: !_waiting,
-              decoration: const InputDecoration(labelText: 'Transaction ID'),
-              onChanged: (_) => setState(() {}),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => _waiting ? setState(() => _waiting = false) : Navigator.pop(context), child: Text(_waiting ? 'Stop waiting' : 'Cancel')),
+        TextButton(
+          onPressed: () => _waiting
+              ? setState(() {
+                  _run++;
+                  _waiting = false;
+                })
+              : Navigator.pop(context),
+          child: Text(_waiting ? 'Stop waiting' : 'Cancel'),
+        ),
         FilledButton(
-          onPressed: _waiting || _txid.text.trim().isEmpty
+          onPressed: _waiting || _txid.text.trim().length < 4
               ? null
-              : () => Navigator.pop(context, (
-                  momo: {'provider': _network, 'phone': normalizePhone(_phone.text), 'txid': _txid.text.trim(), 'manual': true},
-                  txid: _txid.text.trim(),
-                )),
+              : () => _paid({'provider': _network, 'phone': normalizePhone(_phone.text), 'txid': _txid.text.trim(), 'manual': true}),
           child: const Text('Record payment'),
         ),
       ],

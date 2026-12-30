@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +63,7 @@ class AppOnScreen {
   Future<List<Map<String, Object?>>> rows(String t) => live(() => store.rows(t));
 
   /// Opens [page] of the made-up pharmacy after [change]; [can]: only these permissions
-  Future<void> open(String page, {FutureOr<void> Function(Edit d)? change, Size size = const Size(1280, 900), Set<String>? can}) async {
+  Future<void> open(String page, {FutureOr<void> Function(Edit d)? change, Size size = const Size(1280, 900), Set<String>? can, List<Override> overrides = const []}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -73,6 +74,7 @@ class AppOnScreen {
       soundsProvider.overrideWith(SilentSounds.new),
       engageOnProvider.overrideWithValue(false),
       gpsPositionProvider.overrideWithValue(() async => null),
+      ...overrides,
       if (can != null) permissionsProvider.overrideWith((ref) => Stream.value(can)),
     ], child: const RxposApp()));
     await until(find.byKey(const Key('made-up')), 'the sign-in screen');

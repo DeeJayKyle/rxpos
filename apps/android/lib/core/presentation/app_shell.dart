@@ -59,7 +59,8 @@ class AppShell extends ConsumerWidget {
     personGuard = () => confirmPersonIfBorrowed(context, ref);
     final session = ref.watch(sessionControllerProvider).value;
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
-    final features = ref.watch(pharmacyProvider).value?.features ?? const {};
+    final pharmacy = ref.watch(pharmacyProvider).value;
+    final features = pharmacy == null ? const {'cashierDesk': false, 'homeDeliveries': false} : menuFeatures(pharmacy.features, pharmacy.settings.raw, pharmacy.branch);
     final visible = screens.where((s) => s.allowed(can, features)).toList();
     final size = windowClass(context);
     final wide = size == WindowClass.expanded;

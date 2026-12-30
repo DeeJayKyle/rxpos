@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../cashier_desk/application/desk.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/sale.dart';
@@ -55,7 +56,10 @@ final navCountsProvider = Provider.autoDispose<Map<String, int>>((ref) {
   } catch (_) {
     read = const {};
   }
+  final desk = ref.watch(deskProvider), can = ref.watch(permissionsProvider).value ?? const <String>{};
   return {
+    // tokens to be paid (whoever takes payments), and this person's own that are paid: hand them over
+    'desk': (can.contains('pos.pay') ? desk.lists.waiting.length : 0) + desk.lists.paid.where((x) => x.token['userId'] == me?.userId).length,
     'expiry': e.soon + e.expired,
     'expired': e.expired,
     'low': d.products.where((p) => d.stockOf(p.id) > 0 && p.reorder > 0 && d.stockOf(p.id) <= p.reorder).length,

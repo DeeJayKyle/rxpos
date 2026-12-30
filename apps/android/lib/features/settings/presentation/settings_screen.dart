@@ -1,5 +1,6 @@
 // Settings (src/pages/Settings.jsx): Pharmacy (this device's overrides of the Owner's details), Payment methods,
 // Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup.
+import '../../../core/rules/cashier_desk.dart' show withDesk;
 import '../../../core/data/tables.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/presentation/pharmacy_logo.dart' show LogoField;
@@ -21,6 +22,7 @@ import '../../../core/rules/ids.dart';
 import '../../../core/rules/pharmacy_settings.dart';
 import '../../../core/sync/merge.dart' show pharmacyFields;
 import '../../../core/presentation/widgets.dart';
+import '../../cashier_desk/application/desk.dart' show deskOnAt;
 import '../../auth/domain/idle_sign_out.dart';
 import '../../auth/application/session_controller.dart';
 import '../../sync_status/application/sync_controller.dart';
@@ -123,6 +125,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (!_dirty.contains(e.key)) _s[e.key] = e.value;
     }
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
+    final branches = ref.watch(tableProvider('branches')).value ?? const [];
+    final branchName = '${branches.where((b) => b['id'] == d.branch).firstOrNull?['name'] ?? 'this branch'}';
     return PageFrame(
       title: 'Settings',
       subtitle: '${d.settings.name} · shared by every device (This device holds the per-device options)',
@@ -153,9 +157,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ('Print receipts automatically', 'After each sale', Icons.print_outlined, 'autoPrint', _s['autoPrint'] == true),
             ('Blind cash-up', 'Count the cash before seeing the total', Icons.visibility_off_outlined, 'blindCashUp', _s['blindCashUp'] == true),
             ('Suggest reorder levels', 'Checked every week; you approve the changes', Icons.autorenew, 'autoReorder', _s['autoReorder'] != false),
+            if (can.contains('settings.manage')) ...[
+              if (d.features['cashierDesk'] == true)
+                ('Cashier desk${branches.length > 1 ? ': $branchName' : ''}', 'Dispensers send sales to the cashier, who takes the payment', Icons.point_of_sale_outlined, 'cashierDesk', deskOnAt(d)),
+              ('Home deliveries', 'Address, rider, fee and what is still to be paid', Icons.delivery_dining_outlined, 'homeDeliveries', _s['homeDeliveries'] == true),
+            ],
             if (d.features['hourly'] != false) ('Hourly reminder', 'Time and today\'s to-dos', Icons.schedule, 'hourlyChime', _s['hourlyChime'] != false),
           ],
           onQuick: (k, v) async {
+            if (k == 'cashierDesk') return _setDesk(d.branch, branchName, v);
             final store = ref.read(recordStoreProvider);
             final me = await ref.read(sessionControllerProvider.future);
             await store.update((x) async {
@@ -179,6 +189,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ]);
       }),
     );
+  }
+
+  Future<void> _setDesk(String branch, String name, bool on) async {
+    final yes = await confirmAction(
+      context,
+      on ? 'Switch the cashier desk on at $name?' : 'Switch the cashier desk off at $name?',
+      on
+          ? 'Only roles with "Accept payments" (Users & Roles) can then charge a sale there: cashiers, managers and administrators to begin with. Everyone else sends the sale to the cashier with a token.'
+          : 'Everyone who sells takes payments again. Tokens still waiting to be paid can no longer be opened.',
+      on ? 'Switch on' : 'Switch off',
+    );
+    if (!yes) return;
+    final store = ref.read(recordStoreProvider), me = await ref.read(sessionControllerProvider.future);
+    late final Map<String, Object?> next;
+    await store.update((x) async {
+      next = withDesk(await store.settingsRecord(), branch, on: on, at: x.now);
+      x.saveSettings(next);
+      x.audit(me?.userName ?? '', 'Settings changed', 'Cashier desk at $name: ${on ? 'on' : 'off'}', branch);
+    });
+    if (mounted) setState(() => _s['cashierDesk'] = next['cashierDesk']);
   }
 
   Widget _card(String title, IconData icon, List<Widget> children, {bool save = true}) => Card(

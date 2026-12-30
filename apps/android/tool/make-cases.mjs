@@ -22,6 +22,9 @@ import * as numbers from '../../../src/docnumbers.ts';
 import * as escpos from '../../../src/escpos.ts';
 import * as access from '../../../src/access.ts';
 import * as home from '../../../src/homedelivery.ts';
+import * as desk from '../../../src/cashierdesk.ts';
+import { deskReport, minutesText } from '../../../src/deskreport.ts';
+import { slipCode, asSlipCode } from '../../../src/drafts.ts';
 import * as dstock from '../../../src/deliverystock.ts';
 import * as history from '../../../src/historywindow.ts';
 import * as landing from '../../../src/landing.ts';
@@ -328,6 +331,47 @@ area('history', (add) => {
     add('deliveryProblem', home.deliveryProblem, form);
     add('riderText', (x) => home.riderText(x, 'Test Pharmacy', fmt), { ...d, ...pick([{}, { feeTo: 'till' }, { status: 'Came back' }]) });
   });
+});
+
+area('desk', (add) => {
+  const now = '2026-12-30T09:00:00.000Z', at = Date.parse(now), ago = (min) => new Date(at - min * 60000).toISOString();
+  const branch = [null, 'main', 'kla'], tills = ['t-1', 'b7f0c1d2-aaaa', 'zz9'];
+  const some = (k) => {
+    const ids = Array.from({ length: int(0, 8) }, (_, i) => `k${k}-${i}`), when = () => ago(pick([1, 9, 11, 45, 130, 700, 1500, 9000, 46000]));
+    const drafts = ids.map((id) => {
+      const sentAt = when(), status = pick(['waiting', 'waiting', 'returned', 'paid', 'handed']);
+      return { id, kind: chance(0.9) ? 'desk' : 'sale', status, branchId: pick(branch), token: `${pick(['A', 'B', 'K'])}${int(1, 14)}`, till: pick(tills), userId: pick(['u1', 'u2']), userName: pick(['Amina', 'Ben']), sentAt, startedAt: sentAt,
+        expiresAt: new Date(Date.parse(sentAt) + 2 * 36e5).toISOString(), total: pick([1000, 2500.5, 12000]), count: 1, ...(chance(0.3) ? { taking: { byId: pick(['u1', 'u3']), by: pick(['Cate', '']), at: when() } } : {}),
+        ...(status === 'handed' ? { handedAt: when() } : {}), data: chance(0.9) ? { cart: [{ id: 'p1', qty: int(1, 5) }, ...(chance(0.4) ? [{ id: 'p2', qty: 2, allowExpired: chance(0.3) }] : []), ...(chance(0.4) ? [{ id: 'kit1', qty: 2, kit: { components: [{ productId: 'p1', qty: 3 }, { productId: 'p3', qty: 0.5 }] } }] : [])] } : null };
+    });
+    const sales = [...ids, `gone${k}`].filter(() => chance(0.45)).map((id, i) => {
+      const t = drafts.find((d) => d.id === id), date = ago(pick([0, 3, 50, 800, 2000]));
+      return { id: `s${k}-${i}`, number: `R-${i}`, date, branchId: pick(branch), cashier: pick(['Cate', 'Dan']), status: pick(['completed', 'completed', 'refunded']), total: pick([1000, 12000]), items: [{ id: 'p1' }], ...(chance(0.1) ? { returnOf: 's0' } : {}),
+        desk: { id, token: t?.token || 'C9', till: t?.till || 't-1', by: t?.userName || 'Eva', byId: t?.userId || 'u1', sentAt: t?.sentAt || ago(60) } };
+    });
+    return { drafts, sales };
+  };
+  times(160, (k) => {
+    const db = some(k), b = pick(branch), sales = desk.deskSales(db.sales);
+    add('deskSales', (l) => [...desk.deskSales(l)].map(([id, s]) => [id, s.id]), db.sales);
+    const lists = add('deskLists', (d, l, br) => desk.deskLists({ drafts: d, sales: l }, br, desk.deskSales(l), at), db.drafts, db.sales, b);
+    const kept = add('reservedUnits', (w, x) => Object.fromEntries(desk.reservedUnits(w, x)), lists.waiting, pick(['', lists.waiting[0]?.id || '']));
+    add('lessReserved', (q, r) => desk.lessReserved(q.map((n) => ({ qty: n })), r).map((x) => x.qty), Array.from({ length: int(0, 4) }, () => pick([0, 2, 5, 10.5, -1])), kept.p1 || pick([0, 3, 100]));
+    add('nextToken', (d, l, br, till, last) => desk.nextToken({ drafts: d, sales: l }, { branchId: br, till, last, at: now }), db.drafts, db.sales, b, pick(tills), pick([null, desk.lastToken('A7', now), desk.lastToken('B3', ago(1500))]));
+    for (const t of db.drafts.slice(0, 2)) { add('takenBy', (x, u) => desk.takenBy(x, { id: u }, at), t, pick(['u1', 'u9'])); add('isExpired', (x) => desk.isExpired(x, at), t); }
+    add('oldTokens', (d) => desk.oldTokens({ drafts: d }, at).map((x) => x.id), db.drafts);
+    add('deskReport', (d, l, br, from) => { const r = deskReport({ drafts: d, sales: l }, br, from, at); return { ...r, byCashier: r.byCashier.map(({ cashier, paid, total, average }) => ({ cashier, paid, total, average })) }; }, db.drafts, db.sales, b, ago(pick([540, 2000, 50000])));
+    for (const s of [...sales.values()].slice(0, 1)) add('soldBy', desk.soldBy, s);
+  });
+  for (const s of [null, {}, { cashierDesk: {} }, { cashierDesk: { hours: 3, branches: { main: now } } }, { cashierDesk: { hours: '1.5', branches: { kla: now } } }, { cashierDesk: { hours: 30 } }]) {
+    add('deskHours', desk.deskHours, s);
+    for (const b of branch) for (const f of [{ cashierDesk: true }, {}]) add('deskOn', desk.deskOn, f, s, b);
+    if (s) for (const b of branch) for (const on of [true, false]) add('withDesk', (x, br, o) => desk.withDesk(x, br, o, now), s, b, on);
+  }
+  for (const q of ['a12', ' A 012 ', 'I3', 'b-7', 'A12345', '', null, 'S-ABC234', 's abc234', 'SABC234', 'S-ABC10I', 'A0']) { add('asToken', desk.asToken, q); add('asSlipCode', asSlipCode, q); }
+  for (const m of [null, 0, 0.4, 1, 59.4, 59.6, 60, 135.5, 1439, 1440, 3000, 90000]) add('minutesText', minutesText, m);
+  times(60, (k) => add('slipCode', slipCode, pick([`k${k}`, `${k}f3c1a9e-7b2d-4c11-9a0e-${k * 7919}`, 'é✓']) ));
+  add('deskRecord', (snap, o) => desk.deskRecord(snap, o), { id: 'd1', cart: [{ id: 'p1', qty: 2 }], discount: 500 }, { user: { id: 'u1', name: 'Amina' }, branchId: null, mode: 'retail', token: 'A1', till: 't-1', total: 1500, customerName: '', hours: 2, at: now });
 });
 
 area('deliveries', (add) => {

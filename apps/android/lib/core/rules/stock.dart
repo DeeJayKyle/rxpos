@@ -1,5 +1,6 @@
 // Stock is never stored: it is the sum of stock movements, per branch and per batch (src/store.jsx stockIndex,
 // batchesOf, products; src/stockvalue.js). Two devices selling offline both deduct, so nothing is lost or doubled.
+import 'cashier_desk.dart' show lessReserved;
 import '../entities/batch.dart';
 import '../entities/movement.dart';
 import '../entities/product.dart';
@@ -54,7 +55,8 @@ class StockView {
   /// are unchanged (1.14.1, speed): a sale changes only the stock [index], so the till need not rebuild them.
   StockView({required Iterable<Product> products, required Iterable<Batch> batches, required this.index, this.branch = mainBranch,
       Map<String, Product>? productsById, Map<String, List<Batch>>? batchesByProduct})
-      : _products = productsById ?? {for (final p in products) p.id: p},
+      : kept = const {},
+        _products = productsById ?? {for (final p in products) p.id: p},
         _batches = batchesByProduct ?? groupBatches(batches);
 
   /// A medicine's batches by its id
@@ -66,6 +68,17 @@ class StockView {
     return out;
   }
 
+  StockView._(StockView v, this.kept)
+      : index = v.index,
+        branch = v.branch,
+        _products = v._products,
+        _batches = v._batches;
+
+  /// The same stock with these units set aside at this branch (tokens waiting at the cashier, core/rules/cashier_desk.dart).
+  StockView less(Map<String, double> units) => StockView._(this, units);
+
+  /// Units set aside at this branch, by medicine: taken from the batches in the order they would be sold.
+  final Map<String, double> kept;
   final StockIndex index;
   final String branch;
   final Map<String, Product> _products;
@@ -101,10 +114,19 @@ class StockView {
     }
     String key(BatchStock b) => b.expiry.isEmpty ? '9999' : b.expiry;
     list.sort((a, b) => key(a).compareTo(key(b)));
-    return list;
+    final aside = br == branch ? kept[productId] ?? 0 : 0.0;
+    if (!(aside > 0)) return list;
+    final left = lessReserved([for (final b in list) b.qty], aside);
+    return [
+      for (final (i, b) in list.indexed)
+        BatchStock(id: b.id, productId: b.productId, batch: b.batch, expiry: b.expiry, cost: b.cost, legacy: b.legacy, qty: left[i]),
+    ];
   }
 
-  double stockOf(String productId) => index.ofProduct(branch, productId);
+  double stockOf(String productId) {
+    final n = index.ofProduct(branch, productId), aside = kept[productId] ?? 0;
+    return aside > 0 ? (n > aside ? n - aside : 0) : n;
+  }
 }
 
 /// Low stock: in stock, but at or below its reorder level (never-stocked medicines are not "low").

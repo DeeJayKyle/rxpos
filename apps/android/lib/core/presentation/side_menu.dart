@@ -30,7 +30,7 @@ const navRailKey = 'navRail';
 const navAllKey = 'navAll';
 
 /// The pages with a number, and which number (alerts_provider.dart navCountsProvider)
-const menuBadges = {'/chat': 'chat', '/inventory': 'low', '/expiry': 'expiry', '/kits': 'kits', '/transfers': 'transfers'};
+const menuBadges = {'/chat': 'chat', '/cashier': 'desk', '/inventory': 'low', '/expiry': 'expiry', '/kits': 'kits', '/transfers': 'transfers'};
 
 /// The pharmacy's settings record: the menu an administrator set for everyone (hiddenMenu, roleMenus, menuGroups)
 final menuSettingsProvider = StreamProvider<Map<String, Object?>>((ref) => ref.watch(recordStoreProvider).watchSettingsRecord());

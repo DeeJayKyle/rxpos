@@ -561,7 +561,7 @@
  ],
  "till/held-sales-printed-slips-with-codes": [
   "BUILT",
-  "one's own, named, none lost: flutter test test/till: 13 passed (30 Dec 2026); printed slips with codes: Stage 3"
+  "one's own, named, none lost; a slip's code opens it at any till of the branch: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026)"
  ],
  "till/proformas": [
   "BUILT",
@@ -818,5 +818,65 @@
  "note:1.23.0-7": [
   "BUILT",
   "test/till/payments_test.dart"
+ ],
+ "till/cashier-desk": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "page:/cashier": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "feature:cashierDesk": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "setting:cashierDesk": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "note:1.56.0-15": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "note:1.49.0-2": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "note:1.49.0-3": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "note:1.49.0-4": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "till/home-deliveries": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "page:/deliveries": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "note:1.56.0-18": [
+  "BUILT",
+  "flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026)"
+ ],
+ "till/mobile-money-requests-and-payments-with-no-sale": [
+  "BUILT",
+  "against a pretend cloud, no real network: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026)"
+ ],
+ "feature:momo": [
+  "BUILT",
+  "against a pretend cloud, no real network: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026)"
+ ],
+ "note:1.31.0-2": [
+  "BUILT",
+  "against a pretend cloud, no real network: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026)"
+ ],
+ "note:1.27.0-1": [
+  "BUILT",
+  "flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026)"
  ]
 }

@@ -4,6 +4,7 @@ import '../../../core/data/json_fields.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/rules/cashier_desk.dart' show deskSales;
 import '../../../core/rules/branch_rules.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/insurance.dart';
@@ -387,6 +388,7 @@ Totals totalsOf(List<CartLine> cart, {required double discount, required Pharmac
 class ControlledEntry {
   const ControlledEntry({required this.patient, this.idNo = '', required this.prescriber, this.prescriberReg = '', this.rxNo = ''});
   final String patient, idNo, prescriber, prescriberReg, rxNo;
+  factory ControlledEntry.fromJson(Map<String, Object?> j) => ControlledEntry(patient: '${j['patient'] ?? ''}', idNo: '${j['idNo'] ?? ''}', prescriber: '${j['prescriber'] ?? ''}', prescriberReg: '${j['prescriberReg'] ?? ''}', rxNo: '${j['rxNo'] ?? ''}');
   Map<String, Object?> toJson() => {'patient': patient, 'idNo': idNo, 'prescriber': prescriber, 'prescriberReg': prescriberReg, 'rxNo': rxNo};
 }
 
@@ -513,6 +515,8 @@ void checkStock(List<CartLine> cart, StockView stock, {required String branchId,
     final name = l?.name ?? cart.expand((x) => x.kit?.components ?? const <Map<String, Object?>>[]).firstWhere((c) => '${c['productId']}' == e.key)['name'];
     final have = sellable(stock.batchesOf(e.key, atBranch: branchId), allowExpired: cart.any((x) => x.id == e.key && x.allowExpired), now: now);
     if (e.value > have + stockTolerance) {
+      final aside = stock.kept[e.key] ?? 0;
+      if (aside > 0) throw CartProblem('$name: this sale needs ${formatQty(e.value)} but only ${formatQty(have)} can be sold (${formatQty(aside)} kept for customers at the cashier)');
       throw CartProblem(kitIds.contains(e.key)
           ? '$name: this sale needs ${formatQty(e.value)} (kits included) but only ${formatQty(have)} can be sold'
           : 'Only ${formatQty(have)} $name in stock here: lower the quantity or remove it.');
@@ -534,6 +538,9 @@ Future<Map<String, Object?>> completeSale(
   DateTime? now,
   void Function(Edit d, Map<String, Object?> sale)? also,
   String? proformaId,
+  Rec? desk,
+  Rec? payApproval,
+  String? saleId,
 }) async {
   final points = c.customerId == walkIn ? 0 : c.points < c.pointsHave ? c.points : c.pointsHave.floor();
   final t = totalsOf(cart, discount: c.discount, settings: settings, points: points, voucher: c.voucher), rw = t.rewards;
@@ -550,6 +557,7 @@ Future<Map<String, Object?>> completeSale(
   final paid = settled?.paid ?? (credit ? [c.tendered ?? 0, due].reduce((a, b) => a < b ? a : b) : due);
   final loyalty = loyaltyOf(settings.raw), earns = pointsFor(due, loyalty, c.customerId);
   return store.update((d) async {
+    if (desk != null && deskSales(await store.rows('sales')).containsKey('${desk['id']}')) throw CartProblem('Token ${desk['token']} has just been paid at another till.');
     final number = await d.number('R', branchId: branchId);
     // the voucher as it is now on this device: another till may have used it since it was entered
     Rec? voucher;
@@ -627,7 +635,7 @@ Future<Map<String, Object?>> completeSale(
         },
     ];
     final sale = d.put('sales', {
-      'id': uid(),
+      'id': saleId ?? uid(),
       'number': number,
       'date': d.now,
       'type': wholesale ? 'wholesale' : 'retail',
@@ -655,6 +663,8 @@ Future<Map<String, Object?>> completeSale(
       if (cart.any((l) => l.allowExpired)) 'expiredOverride': true,
       // the cloud does not flag a proforma's discount and prices: they were set by whoever made the quotation
       'proformaId': ?proformaId,
+      if (desk != null) 'desk': {'id': desk['id'], 'token': desk['token'], 'till': desk['till'], 'by': desk['userName'], 'byId': desk['userId'], 'sentAt': desk['sentAt']},
+      'payApproval': ?payApproval,
       'creditOver': ?c.creditOver,
       if (ins != null)
         'insurance': {
@@ -702,6 +712,14 @@ Future<Map<String, Object?>> completeSale(
       }
     }
     also?.call(d, sale);
+    if (desk != null) {
+      final token = await store.get('drafts', '${desk['id']}');
+      if (token != null) d.put('drafts', {...token, 'status': 'paid', 'taking': null, 'saleId': sale['id'], 'saleNumber': number, 'paidBy': cashier, 'paidAt': sale['date']});
+      d.audit(cashier, 'Token paid', '$number: token ${desk['token']} from ${desk['userName']}, ${_money(settings, t.total)}', branchId);
+      final quoted = proformaId == null ? null : await store.get('proformas', proformaId);
+      if (quoted != null) d.put('proformas', {...quoted, 'status': 'Converted', 'saleNumber': number});
+    }
+    if (payApproval != null) d.audit(cashier, 'Payment without the cashier', '$number: ${_money(settings, t.total)}, approved by ${payApproval['by']}', branchId);
     final expired = cart.where((l) => l.allowExpired).toList();
     if (expired.isNotEmpty) {
       d.audit(
@@ -712,7 +730,7 @@ Future<Map<String, Object?>> completeSale(
       );
     }
     if (t.discount > 0) {
-      d.audit(cashier, 'Discount given', '$number: ${formatMoney(t.discount, currency: settings.currency, decimals: settings.decimalPlaces)}', branchId);
+      d.audit(cashier, 'Discount given', '$number: ${formatMoney(t.discount, currency: settings.currency, decimals: settings.decimalPlaces)}${desk == null ? '' : ', by ${desk['userName']}'}', branchId);
     }
     if (rw.points > 0) d.audit(cashier, 'Loyalty points spent', '$number: ${c.customerName}, ${rw.points} points = ${_money(settings, rw.pointsValue)}', branchId);
     if (voucher != null) d.audit(cashier, 'Voucher used', '$number: ${voucher['code']}, ${_money(settings, rw.voucherValue)}', branchId);
@@ -726,7 +744,7 @@ Future<Map<String, Object?>> completeSale(
       d.audit(cashier, 'Credit limit exceeded', '$number: ${c.customerName} owed ${m(over['owed'])}, + ${m(over['adds'])} on credit, limit ${m(over['limit'])}${over['reason'] != null ? ' · ${over['reason']}' : ''}', branchId);
     }
     final safety = c.safety;
-    if (safety != null) d.audit(cashier, 'Clinical warning overridden', '$number: ${safety.findings.join('; ')} · ${safety.reason}', branchId);
+    if (safety != null) d.audit(cashier, 'Clinical warning overridden', '$number: ${safety.findings.join('; ')} · ${safety.reason}${desk == null ? '' : ' (${desk['userName']})'}', branchId);
     return sale;
   });
 }

@@ -35,6 +35,7 @@ import '../../sales_pos/presentation/receipt.dart';
 import '../domain/refund.dart';
 import '../domain/sale_edit.dart';
 import 'held_sales.dart';
+import '../../sales_pos/presentation/momo_parts.dart' show PendingPayments;
 import 'refund_sheet.dart';
 import 'sale_editor.dart';
 
@@ -224,6 +225,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
         if (_tab == 'drafts')
           const Expanded(child: HeldSalesList(kind: 'sale'))
         else ...[
+          if (can.contains('pos.sell')) PendingPayments(settings: st),
           if (_showFilters)
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 8),

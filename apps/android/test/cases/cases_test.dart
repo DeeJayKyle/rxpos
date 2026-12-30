@@ -10,6 +10,8 @@ import 'package:rxpos/core/data/tables.dart' show recordTables;
 import 'package:rxpos/core/printing/escpos.dart' as escpos;
 import 'package:rxpos/core/rules/balances.dart' as balances;
 import 'package:rxpos/core/rules/cash_moves.dart' as cash;
+import 'package:rxpos/core/rules/cashier_desk.dart' as desk;
+import 'package:rxpos/core/rules/slip_code.dart' as slips;
 import 'package:rxpos/core/rules/day_close.dart' as days;
 import 'package:rxpos/core/rules/doc_numbers.dart' as numbers;
 import 'package:rxpos/core/rules/fefo.dart' as fefo;
@@ -53,11 +55,12 @@ import 'package:rxpos/core/entities/sale.dart' as sales show Allocation;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
 
 /// Today's pages that this app has no page for yet, each with its place in the menu; the list only gets shorter
+final _deskAt = DateTime.utc(2026, 12, 30, 9);
+
 const _notYet = {
-  '/cashier': ('Cashier Desk', 'desk', 'pos.sell|pos.wholesale|pos.pay', 'cashierDesk'), '/deliveries': ('Home Deliveries', null, 'pos.sell|pos.wholesale|pos.pay', 'homeDeliveries'),
   '/appearance': ('Appearance', null, '', null), '/help': ('Get help', null, '', null),
 };
-const _before = {'/cashier': '/sales', '/deliveries': '/sales', '/appearance': '/sync', '/help': '/sync'};
+const _before = {'/appearance': '/sync', '/help': '/sync'};
 const _badge = {...menuBadges, '/device': 'update'};
 /// This app's menu with those pages in their places, to compare with today's: (path, label, badge, permission, feature)
 final _nav = [
@@ -448,6 +451,39 @@ final Map<String, Map<String, Rule>> rules = {
     'settleSplit': (a) {
       final s = tenders.settleSplit(recs(a[0]), num0(a[1]), decimals: _i(a[2]), fmt: _fmt);
       return {'ok': s.error == null, if (s.error != null) 'error': s.error, 'payments': s.payments, 'paid': s.paid, 'tendered': s.tendered, 'change': s.change, 'credit': s.credit};
+    },
+  },
+  'desk': {
+    'deskSales': (a) => [for (final e in desk.deskSales(recs(a[0])).entries) [e.key, e.value['id']]],
+    'deskLists': (a) {
+      final l = desk.deskLists(recs(a[0]), a[2], desk.deskSales(recs(a[1])), at: _deskAt);
+      return {'waiting': l.waiting, 'expired': l.expired, 'returned': l.returned, 'paid': [for (final x in l.paid) {'token': x.token, 'sale': x.sale}]};
+    },
+    'reservedUnits': (a) => desk.reservedUnits(recs(a[0]), '${a[1]}'),
+    'lessReserved': (a) => desk.lessReserved([for (final q in a[0]! as List) num0(q)], num0(a[1])),
+    'nextToken': (a) => desk.nextToken(recs(a[0]), recs(a[1]), branch: a[2], till: '${a[3]}', last: a[4] == null ? null : rec(a[4]), at: _deskAt.toIso8601String()),
+    'takenBy': (a) => desk.takenBy(rec(a[0]), '${a[1]}', at: _deskAt),
+    'isExpired': (a) => desk.isExpiredToken(rec(a[0]), at: _deskAt),
+    'oldTokens': (a) => [for (final t in desk.oldTokens(recs(a[0]), at: _deskAt)) t['id']],
+    'deskReport': (a) {
+      final r = desk.deskReport(recs(a[0]), recs(a[1]), a[2], '${a[3]}', at: _deskAt);
+      return {
+        'paid': r.paid, 'average': r.average, 'longest': r.longest, 'slow': r.slow, 'unpaid': r.unpaid, 'unpaidValue': r.unpaidValue, 'collectAverage': r.collectAverage,
+        'byCashier': [for (final c in r.byCashier) {'cashier': c.cashier, 'paid': c.paid, 'total': c.total, 'average': c.average}],
+        'collect': [for (final c in r.collect) {'id': c.id, 'token': c.token, 'sale': c.sale, 'mins': c.mins}],
+      };
+    },
+    'soldBy': (a) => desk.soldBy(rec(a[0])),
+    'deskHours': (a) => desk.deskHours(a[0] == null ? null : rec(a[0])),
+    'deskOn': (a) => desk.deskOn(rec(a[0]), a[1] == null ? null : rec(a[1]), a[2]),
+    'withDesk': (a) => desk.withDesk(rec(a[0]), a[1], on: a[2]! as bool, at: _deskAt.toIso8601String()),
+    'asToken': (a) => desk.asToken(a[0]),
+    'minutesText': (a) => desk.minutesText((a[0] as num?)?.toDouble()),
+    'slipCode': (a) => slips.slipCode(a[0]),
+    'asSlipCode': (a) => slips.asSlipCode(a[0]),
+    'deskRecord': (a) {
+      final o = rec(a[1]), u = rec(o['user']);
+      return desk.deskRecord(rec(a[0]), userId: '${u['id']}', user: '${u['name']}', branch: o['branchId'], mode: '${o['mode']}', token: '${o['token']}', till: '${o['till']}', total: num0(o['total']), customerName: '${o['customerName']}', hours: num0(o['hours']), at: '${o['at']}');
     },
   },
   'loyalty': {

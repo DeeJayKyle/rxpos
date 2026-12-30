@@ -90,3 +90,7 @@ Ordinary choices made without asking, newest first.
 - **Loyalty & Vouchers** issues vouchers from a dialog, and lists each voucher as a card line, so it fits a phone.
 - **Cancelling a voucher** first looks whether a till has used it meanwhile; a used one stays used.
 - **The short-expiry offer's settings** are under Settings → Receipts & stock until the settings pages are finished in Stage 7.
+- **The credit limit is asked about before the phone is asked to pay**, so a refused credit sale never follows a payment.
+- **A payment taken but not saved** offers to save the sale again; closed without saving, it shows at the till within minutes, from the cloud.
+- **A sale slip** can also be read with the camera at the till, because a phone has no scanner.
+- **The made-up pharmacy** may use the cashier desk and home deliveries: switch them on in Settings.
