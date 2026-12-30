@@ -47,6 +47,7 @@ export const TABLE_RULES: Record<string, any> = {
   bankMatches: { write: ['finance'], delete: ['finance'] }, // lines seen on the bank statement
   recalls: { write: ['inventory.view'], delete: ['stock.adjust'] }, // who was reached after a batch recall
   homeDeliveries: { write: [...SELL, 'pos.pay'], delete: ['approve'] }, // sales taken to the customer (src/homedelivery.ts)
+  priceChanges: { write: ['prices.edit', 'costs.edit', 'medicines.manage', 'inventory.edit', 'stock.receive', 'purchases.edit'], delete: [] }, // 1.57: written once, never changed (src/pricelog.ts)
   missedSales: { write: SELL, delete: ['stock.receive', 'purchases.edit'] }, // "asked for, we had none" (src/missed.ts)
   fiscal: { write: [], delete: [] }, // URA EFRIS fiscal receipts: written by the cloud only (worker/efris.ts), never by a device
   // 1 Dec 2026 audit: the old `controlled` register table. The register is built from sales and stock movements
@@ -85,7 +86,7 @@ export const KNOWN_TABLES = new Set<any>([
   'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events', 'tempLogs',
   'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins', 'chatReads', 'drafts',
   'anomalies', 'dayCloses', 'counters', 'insurers', 'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers', 'recalls', 'bankMatches', 'homeDeliveries',
+  'notes', 'settings', 'controlled', 'cashMoves', 'prefs', 'missedSales', 'fiscal', 'vouchers', 'recalls', 'bankMatches', 'homeDeliveries', 'priceChanges',
 ]);
 
 // 2026-11 audit: who RECEIVES which records. Before, every staff role downloaded every table except payroll and the
@@ -100,7 +101,7 @@ export const READ_GROUPS = [
   // Finance, Reports, the dashboard's expense figures (finance|reports), a payroll run's expenses, Close the day
   { code: 'f', tables: ['expenses', 'expenseCategories', 'bankTx', 'loans'], perms: ['finance', 'reports', 'payroll', 'day.close'] },
   // Add stock / Purchases, Returns, Reorder, supplier balances (People → Suppliers), Reports, Close the day
-  { code: 'p', tables: ['purchases', 'supplierReturns', 'purchaseOrders'], perms: ['stock.receive', 'purchases.edit', 'stock.adjust', 'suppliers', 'reports', 'finance', 'day.close'] },
+  { code: 'p', tables: ['purchases', 'supplierReturns', 'purchaseOrders', 'priceChanges'], perms: ['stock.receive', 'purchases.edit', 'stock.adjust', 'suppliers', 'reports', 'finance', 'day.close'] },
   { code: 'a', tables: ['audit'], perms: ['audit'] },
   // 2026-12 audit: fields rather than tables (worker/costs.ts): cost prices, and other staff's emails
   { code: 'k', tables: [], perms: COST_PERMS },

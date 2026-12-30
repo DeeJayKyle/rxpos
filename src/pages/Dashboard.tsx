@@ -1,3 +1,5 @@
+import { useMiniCount } from '../components/MiniCount.tsx';
+import { useLevelsDue } from '../reorder.ts';
 import { pharmacyLogo } from '../logo.tsx';
 import { useOlderHistory, olderNote } from '../history.ts';
 import { AlertCentre, StaffBoard, WhoIsIn, MomoMatch } from '../components/ProDashCards.tsx';
@@ -140,6 +142,7 @@ function FullDashboard() {
   const { db, products, kits, fmt, fmtShort, user, branchId, branch, features, batchesOf, day, can, syncCfg } = useStore();
   // recommendation 6 (1.10.0): kits that can be made 3 times or fewer, with the medicine that holds them back
   const lowKits = kits.filter((k: any) => k.active !== false && k.canMake != null && k.canMake <= 3);
+  const mini = useMiniCount(), levelsDue = useLevelsDue();
   const [topBy, setTopBy] = useState('amount');
   const [layout, setLayout] = useState(() => dashLayout(deviceSettings(), can('dashboard.sales')));
   useEffect(() => onDevice((d: any) => setLayout(dashLayout(d, can('dashboard.sales')))), [can]);
@@ -331,6 +334,7 @@ function FullDashboard() {
       </div>
     ),
   };
+  const miniLeft = mini.on && !mini.done ? mini.total - mini.counted : 0;
   const td = m.byDay[today()] || { n: 0, total: 0 };
   const unpaid = can('stock.receive') || can('finance') ? db.purchases.filter((p: any) => (p.branchId || MAIN_BRANCH) === branchId && Math.max(0, (p.total || 0) - (p.paid ?? p.total)) > 0.5).length : 0;
   Object.assign(cards, {
@@ -342,6 +346,8 @@ function FullDashboard() {
       ['Expiring soon', exp.soon, '/expiry', 'warn'],
       can('stock.receive') && ['At or below the reorder level', lowStock.length, '/reorder', 'warn'],
       ['Sales started over an hour ago, not finished', oldDrafts.length, '/pos', 'warn'],
+      ['To check in today\'s mini stock count', miniLeft, '/stock-count', 'info'],
+      ['Reorder levels to review', levelsDue.length, '/reorder', 'info'],
       ['Supplier invoices not fully paid', unpaid, '/purchases', 'info'],
       ['Kits that can be made 3 times or fewer', lowKits.length, '/kits', 'info'],
     ]} />,

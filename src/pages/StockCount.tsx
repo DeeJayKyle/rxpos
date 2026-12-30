@@ -1,3 +1,4 @@
+import { MiniCountCard } from '../components/MiniCount.tsx';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { ClipboardCheck, Plus, Minus, ArrowLeft, Check, EyeOff, Eye, ScanLine, Trash2, PackagePlus, Download, CheckCircle2, AlertTriangle, Play, Ban } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
@@ -108,6 +109,7 @@ function CountList({ onOpen }: any) {
         <div><b>2</b><span><strong>Count &amp; scan</strong><small>Type or scan what is on the shelf. Several people can count at once</small></span></div>
         <div><b>3</b><span><strong>Review &amp; post</strong><small>See shortages and extras, then post to make stock match</small></span></div>
       </div></PageTip>
+      <MiniCountCard onOpen={onOpen} />
       <h3>In progress</h3>
       {!open.length && <div className="card"><Empty>No count in progress. Start one with “New stock count”.</Empty></div>}
       <div className="count-cards">

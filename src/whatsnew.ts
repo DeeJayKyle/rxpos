@@ -2,14 +2,14 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.56.0',
+  version: '1.57.0',
   items: [
-    { text: 'A tidier menu: Buying holds deliveries, reorder and suppliers; Money holds expenses, banks and debts; Sales History is under Sell', to: '/' },
-    { text: 'Tidier pages: tools in one row beside the title, one Download button, and forms that open when you need them', to: '/appearance' },
-    { text: 'A client saved twice can be merged by a manager, with their debt and history together, and separated again', to: '/customers' },
-    { text: 'All branches on one screen: sales, cash, stock and who is working', to: '/branches' },
-    { text: 'Ask another branch for stock; they send it or say why not', to: '/transfers' },
-    { text: 'A text when a medicine you chose runs low, a cashier desk report, and home deliveries', to: '/settings' },
+    { text: 'A mini stock count each day: about ten medicines, fast sellers and costly ones first', to: '/stock-count' },
+    { text: 'New reports: price changes, suppliers, branches side by side, and refunds and discounts by person', to: '/reports' },
+    { text: 'Leave a note for the next shift, and move cash to the safe during the day', to: '/shifts' },
+    { text: 'Lock a finished month so its records stay as they are', to: '/shifts' },
+    { text: 'See stock that will expire here but sells at another branch, and send it', to: '/transfers' },
+    { text: 'Reorder levels are suggested every week and change only when someone approves them', to: '/reorder' },
   ],
 };
 

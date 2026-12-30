@@ -1,5 +1,33 @@
 # RxPOS release notes
 
+## RxPOS 1.57.0 · checks, locks and comparisons
+
+- **Deliveries keep their stock:** when a device sends everything again (after a restore, or when first linked), a delivery
+  now goes up as one action with its batches and stock lines. Before, they went table by table, so a browser closed
+  part-way could leave a delivery in the cloud without its stock. A delivery also names its stock lines, and the cloud
+  asks the device for any that did not arrive. The **No stock** mark in Purchase History stays as the last check.
+- **Daily mini stock count** (Stock Count): about ten medicines, fast sellers and costly stock first; a medicine counted in
+  the last 30 days waits its turn. Stock changes only when the count is posted. Settings sets how many, or 0 for none.
+- **Price changes** (Reports, Money, and each medicine's panel): who changed a price or cost, when, where, from what to
+  what. It starts with this version; earlier changes are in the Audit Log.
+- **Refunds & discounts** (Reports, Sales): refunds, returns, discounts and items taken off a saved sale, under the person
+  who did it, with each one listed.
+- **Compare branches** (Reports, Sales, with two or more branches): sales, profit, margin, expenses and stock losses.
+- **Suppliers** (Reports, Money): days from sending an order to receiving it, what came short, and how prices moved.
+- **Move stock before it expires** (Stock Transfers): medicine that will expire here but sells at another branch, with a
+  transfer ready to check and send.
+- **Reorder levels are only suggested.** They used to change by themselves every week; now the Reorder page lists them and
+  someone ticks what to apply.
+- **Round typed prices** (Settings): prices people type can follow the rounding already used for worked-out prices, to the
+  nearest step and never below cost. Off until switched on.
+- **Shifts:** a note for the next shift, shown once to whoever opens it; **Move cash to the safe**, which leaves the drawer
+  and stays in Cash at hand; a reminder when the drawer holds more than the limit in Settings; and counting notes and
+  coins for the opening float too.
+- **Lock a finished month** (Shifts): its sales, expenses, payments, stock and deliveries can't be changed or deleted from
+  any device until an administrator unlocks it. Something recorded late on an offline till is kept and shown to managers.
+- **Monthly report by email** (Settings, Alerts; off until switched on): on the 1st at 7 am, last month's sales, profit,
+  expenses, debts and stock value, to the addresses of the daily summary.
+
 ## RxPOS 1.56.0 · clients, branches and deliveries
 
 - **A tidier side menu:** small headings that are always open. **Buying** holds Add Stock, Purchase History, Returns,

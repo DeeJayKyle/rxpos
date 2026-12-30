@@ -1,7 +1,8 @@
 // Correcting a saved delivery (split out, 2026-12; code unchanged)
+import { closedSet, inClosedDay } from '../dayclose.ts';
 import { MissingStock } from './MissingStock.tsx';
 import { useStockCols, EDIT_LABEL, DateFormatChoice } from '../pages/Purchases.tsx';
-import { useStore, MAIN_BRANCH, uid, move, addBatch, put, now, audit, today } from '../store.tsx';
+import { useStore, dayOf, MAIN_BRANCH, uid, move, addBatch, put, now, audit, today } from '../store.tsx';
 import { useDateFormat, DateInput, MedicinePicker } from '../fields.tsx';
 import { useState } from 'react';
 import { numOrBlank } from '../purchaselines.ts';
@@ -60,6 +61,8 @@ export function PurchaseEditor({ purchase, onClose }: any) {
     e.preventDefault();
     const badDate = e.currentTarget.querySelector('.date-input.bad input[type=text]');
     if (badDate) { badDate.focus(); return toast(`${badDate.getAttribute('aria-label') || 'A date'}: ${badDate.title}. Fix the box marked in red.`, 'error'); }
+    const closedDays = closedSet(db.dayCloses);
+    if (inClosedDay(purchase, closedDays, dayOf) || inClosedDay({ ...purchase, date: f.date }, closedDays, dayOf)) return toast('That day or month is closed, so its deliveries can\'t be changed. An administrator can reopen it under Shifts & Cash-up.', 'warn');
     if (!f.reason.trim()) return toast('Say why the delivery is being changed', 'warn');
     const added = f.items.filter((i: any) => !i.removed && (i.orig == null || i.productId !== purchase.items[i.orig].productId) && (i.productId || Number(i.qty) > 0));
     for (const i of added) {

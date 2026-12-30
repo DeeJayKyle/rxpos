@@ -17,7 +17,7 @@ export function tempsMissing(tempLogs: any[], branchId: string, day: string, day
 export function yesterdayOpen(dayCloses: any[], sales: any[], branchId: string, yesterday: string, dayOf: (s: any) => string) {
   const closes = (dayCloses || []).filter((c) => branchOf(c) === branchId);
   if (!closes.length) return false;
-  if (closes.some((c) => c.day === yesterday && c.open === false)) return false;
+  if (closes.some((c) => (c.day === yesterday || c.day === yesterday.slice(0, 7)) && c.open === false)) return false;
   return (sales || []).some((s) => branchOf(s) === branchId && s.status !== 'refunded' && dayOf(s.date) === yesterday);
 }
 

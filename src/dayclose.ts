@@ -22,6 +22,10 @@ type DayCloseRec = { day?: string; branchId?: string | null; open?: boolean; [fi
 const MAIN = 'main';
 export const closeId = (branchId: string | null | undefined, day: string): string => `${branchId || MAIN}:${day}`;
 
+/** 1.57: a whole month locked at once. It is a close whose `day` is the month ('2026-11'), so the cloud, the rules and an
+ *  administrator's unlock are exactly those of a closed day. */
+export const isMonth = (day: unknown) => /^\d{4}-\d{2}$/.test(String(day || ''));
+
 /** The set of closed `${branch}:${day}` keys from the dayCloses records (a reopened day is open again) */
 export const closedSet = (closes: (DayCloseRec | null | undefined)[] | null | undefined): Set<string> => new Set((closes || []).filter((c) => c && c.day && !c.open).map((c) => closeId(c!.branchId, c!.day!)));
 
@@ -38,7 +42,7 @@ export function recordDay(rec: Dated, dayOf: DayOf): string | null {
 /** Is this record in a closed day? */
 export const inClosedDay = (rec: Dated, closed: Set<string>, dayOf: DayOf): boolean => {
   const day = recordDay(rec, dayOf);
-  return !!day && closed.has(closeId(rec!.branchId, day));
+  return !!day && (closed.has(closeId(rec!.branchId, day)) || closed.has(closeId(rec!.branchId, day.slice(0, 7))));
 };
 
 /**

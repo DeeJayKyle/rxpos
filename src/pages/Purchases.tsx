@@ -1,3 +1,4 @@
+import { typedPrice } from '../pricelog.ts';
 import { count as countOf } from '../plural.ts';
 import { extra } from '../extra.tsx';
 import { confidenceOf } from '../ai/client.ts';
@@ -480,6 +481,7 @@ export function AddStock() {
       items: lines.map((l: any) => ({ productId: idOf(l), name: nameOf(l), ...(l.read?.name ? { invoiceName: l.read.name } : {}), qty: Number(l.qty) * (Number(l.recvSize) || 1), cost: baseCost(l), batch: l.batch.trim(), expiry: l.expiry, ...(l.productId === NEW ? { added: true } : {}),
         ...(Number(l.recvSize) > 1 ? { pack: { name: l.recvPack, size: Number(l.recvSize), count: Number(l.qty), cost: unitCost(l) } } : {}) })),
       ...(scanned ? { scanned: true } : {}),
+      stockIds: [] as string[],
       markup: Number(form.markup) || 0, // 5: offered again next time with this supplier
     };
     try { await update((d: any) => {
@@ -494,7 +496,7 @@ export function AddStock() {
         used.add(barcode);
         // received by the box: the medicine is sold by the unit (tablets, capsules…) and keeps the box as its pack
         const pack = Number(l.recvSize) > 1 ? [{ name: String(l.recvPack || 'Box').trim(), size: Number(l.recvSize) }] : [];
-        put(d, 'products', { id, name: nameOf(l), generic: '', form: l.form || 'Others', unit: unitForForm(l.form), price: Number(l.price), wholesale: markupPrice(cost, s.wholesaleMarkup, s.priceRound) || Number(l.price), cost, reorder: 0, barcode, ...(pack.length ? { packs: pack } : {}) });
+        put(d, 'products', { id, name: nameOf(l), generic: '', form: l.form || 'Others', unit: unitForForm(l.form), price: typedPrice(l.price, s, cost), wholesale: markupPrice(cost, s.wholesaleMarkup, s.priceRound) || typedPrice(l.price, s, cost), cost, reorder: 0, barcode, ...(pack.length ? { packs: pack } : {}) });
         audit(d, user, 'Medicine added', `${nameOf(l)} (on receiving ${purchase.number})`, branchId);
       }
       const costChanges: any[] = [];
@@ -506,8 +508,9 @@ export function AddStock() {
         // the same batch received again at another price: the owner's rule (4 Dec 2026) is the latest bought cost
         if (Number(b.cost) !== cost && cost > 0) put(d, 'batches', { ...b, cost });
         purchase.items[n].batchId = b.id;
-        move(d, { productId: p.id, qty: purchase.items[n].qty, type: 'Purchase', ref: purchase.invoice || purchase.number, user: user.name, batchId: b.id, branchId });
-        const price = Number(l.price) || p.price;
+        // the delivery names its stock lines, so the cloud can ask for one that did not arrive (1.57, worker/syncpush.ts)
+        purchase.stockIds.push(move(d, { productId: p.id, qty: purchase.items[n].qty, type: 'Purchase', ref: purchase.invoice || purchase.number, user: user.name, batchId: b.id, branchId }).id);
+        const typed = Number(l.price) || p.price, price = typed !== p.price ? typedPrice(typed, s, cost) : typed;
         // a pack size the medicine didn't have: it is added, so it can be received (and sold) by it again
         const packName = String(l.recvPack || '').trim(), size = Number(l.recvSize);
         const newPack = l.productId !== NEW && size > 1 && packName && !packsOf(p).some((k) => k.name.toLowerCase() === packName.toLowerCase());

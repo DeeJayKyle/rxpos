@@ -15,6 +15,7 @@
 // Conflicts: sales, stock movements, audit and other records that are only ever added carry unique ids, so two
 // devices never overwrite each other's; stock is the sum of movements. Records that are edited (a medicine's price,
 // settings) follow last writer wins by change time, with the cloud clamping clocks that run ahead (docs/ARCHITECTURE.md).
+import { resendOrder } from './deliverystock.ts';
 import { freshCfg, renewable } from './session.ts';
 import { TABLES, now, isUntouchedBase, BASE_AT } from './store.tsx';
 import { liveUp } from './live.ts';
@@ -243,6 +244,18 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
     if (f.key !== getCfg().key || f.refresh !== getCfg().refresh) await saveCfg({ ...getCfg(), key: f.key, refresh: f.refresh, sid: f.sid, ...(f.swapTried ? { swapTried: true } : {}) });
     return f.key !== cur.key;
   };
+  /** 1.57: the cloud has a delivery but not its stock lines, and names them. The ones this device still holds go up (the
+   *  cloud only ever adds a stock line once, by its id), with their batches; ones already waiting to go are left alone. */
+  const sendWanted = async (keys: any[]) => {
+    const db = getDb(), waiting = new Set((await store.outbox()).map((e: any) => e.t + '|' + e.id));
+    const ids = new Set(keys.map(String).filter((k) => k.startsWith('movements|') && !waiting.has(k)).map((k) => k.slice(10)));
+    const moves = (db.movements || []).filter((m: any) => ids.has(String(m.id)));
+    if (!moves.length) return;
+    const lots = new Set(moves.map((m: any) => m.batchId).filter(Boolean));
+    const txn = crypto.randomUUID(), recs = [...(db.batches || []).filter((b: any) => lots.has(b.id)).map((r: any) => ['batches', r]), ...moves.map((r: any) => ['movements', r])];
+    await store.commit({ puts: [], dels: [], ops: recs.map(([t, r]: any) => ({ op: crypto.randomUUID(), txn, t, id: String(r.id), deleted: false, at: r.updatedAt })) });
+    again = true;
+  };
   let renewedAfter401 = false;
 
   /** Sync now. Resolves with the final status once this device is up to date (or the attempt failed). */
@@ -263,8 +276,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       // linked to a pharmacy, go into the outbox with the rule 1.5 used
       if (!getCfg().outboxV2) {
         const old = collectChanges(getDb(), getCfg().pushedAt);
-        const txn = 'link-' + Date.now();
-        await store.commit({ puts: [], dels: [], ops: old.map((ch) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at })) });
+        await store.commit({ puts: [], dels: [], ops: resendOrder(old).map(({ ch, txn }) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at })) });
         await saveCfg({ ...getCfg(), outboxV2: true });
       }
       // stage 4: the history kept on this device (This device → "History kept on this device"; off: everything).
@@ -371,6 +383,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
             if (gone.size) await store.reject(batch.filter((e: any) => gone.has(e.t + '|' + e.id)), 'record not found on this device');
             await store.ack(batch.filter((e: any) => !no.has(e.t + '|' + e.id) && !late.has(e.t + '|' + e.id) && !gone.has(e.t + '|' + e.id)).map((e: any) => e.key));
             missing = [];
+            if (Array.isArray(r.wanted) && r.wanted.length) await sendWanted(r.wanted);
             sent += batch.length; refused += bad.length; stale += older.length;
           }
           // 1.4 the cloud was restored from a backup: its database epoch changed, so re-pull everything from the start
@@ -434,7 +447,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
         const db = getDb();
         const live = new Set(TABLES.flatMap((t) => (db[t] || []).map((x: any) => t + '|' + x.id)));
         const all = collectChanges(db, null).filter((ch) => !(ch.deleted && live.has(ch.t + '|' + ch.id)));
-        await store.commit({ puts: [], dels: [], ops: all.map((ch) => ({ op: crypto.randomUUID(), txn: crypto.randomUUID(), t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at })) });
+        await store.commit({ puts: [], dels: [], ops: resendOrder(all).map(({ ch, txn }) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at })) });
         await saveCfg({ ...getCfg(), resendAfterRestore: false }); // after the commit: a crash in between only queues it twice
         if (all.length) again = true; // send them straight away
       }

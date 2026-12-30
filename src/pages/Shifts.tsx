@@ -1,15 +1,17 @@
+import { MonthLock } from '../components/MonthLock.tsx';
+import { writeNote } from '../components/ShiftNotes.tsx';
 import { count as countOf } from '../plural.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { shiftsFromSales, rebuiltShift } from '../shiftsfromsales.ts';
 import { startShift, openShiftOf } from '../shiftstart.ts';
 import { clientOwes, insurerShare } from '../insurance.ts';
-import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen, Download, Pencil } from 'lucide-react';
+import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen, Download, Pencil, Vault, StickyNote } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, now, put, audit, MAIN_BRANCH, today, dayOf } from '../store.tsx';
 import { closeId, daySnapshot } from '../dayclose.ts';
 import { byMethod } from '../tenders.ts';
-import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS } from '../cashmoves.ts';
+import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS, SAFE, drawerLimit } from '../cashmoves.ts';
 import { NOTES, countedOf, cashRows, canEditShift, shiftReportRows, editLines, editedShift } from '../shiftreport.ts';
 import { NETWORKS, takesMomo, momoExpected, momoCashup, momoAudit, hasMomo } from '../cashup.ts';
 import { Modal, Stat, Empty, Tabs } from '../ui.tsx';
@@ -105,14 +107,15 @@ export default function Shifts() {
     const m = cashMove, amount = Number(m.amount) || 0;
     if (!(amount > 0)) return toast('Enter an amount more than 0', 'warn');
     if (!m.reason) return toast('Choose a reason', 'warn');
+    if (m.safe && !hideMoney && amount > live!.expectedCash && !(await ask({ title: 'More than the drawer should hold', message: `The drawer should hold ${fmt(live!.expectedCash)}. Move ${fmt(amount)} anyway?`, confirmText: 'Move it', focusCancel: true }))) return;
     if (m.reason === 'Other' && !m.note.trim()) return toast('Say what the cash was for', 'warn');
     try {
       await update((d: any) => {
         put(d, 'cashMoves', { id: uid(), date: now(), branchId, shiftId: open.id, user: user.name, kind: m.kind, amount, reason: m.reason, note: m.note.trim().slice(0, 200) });
-        audit(d, user, m.kind === 'out' ? 'Cash paid out' : 'Cash paid in', `${fmt(amount)} · ${m.reason}${m.note.trim() ? ' · ' + m.note.trim() : ''}`, branchId);
+        audit(d, user, m.safe ? 'Cash moved to the safe' : m.kind === 'out' ? 'Cash paid out' : 'Cash paid in', `${fmt(amount)} · ${m.reason}${m.note.trim() ? ' · ' + m.note.trim() : ''}`, branchId);
       });
     } catch (err: any) { return toast('Nothing was recorded: ' + err.message, 'error'); }
-    toast(m.kind === 'out' ? `${fmt(amount)} paid out of the drawer` : `${fmt(amount)} paid into the drawer`);
+    toast(m.safe ? `${fmt(amount)} moved to the safe` : m.kind === 'out' ? `${fmt(amount)} paid out of the drawer` : `${fmt(amount)} paid into the drawer`);
     setCashMove(null);
   };
 
@@ -123,11 +126,12 @@ export default function Shifts() {
     setClosing({ ...c, revealed: true });
   };
   const closeShift = (counts: any, note: any, typed: any) => {
+    const handover = String(closing.handover ?? open.handover ?? '').trim().slice(0, 300);
     const counted = countedOf(counts);
     const summary = shiftSummary(db, open);
     const blindCount = blind; // step 20: counted before the expected cash was shown
     const momo = momoCashup(momoExpected(db, open, now()), typed);
-    const closed = { ...open, closedAt: now(), counts, counted, expected: summary.expectedCash, variance: counted - summary.expectedCash, note, summary, ...(hasMomo(momo) ? { momo } : {}), ...(blindCount ? { blind: true } : {}) };
+    const closed = { ...open, closedAt: now(), counts, counted, expected: summary.expectedCash, variance: counted - summary.expectedCash, note, ...(handover || open.handover ? { handover, handoverAt: handover === open.handover ? open.handoverAt : now() } : {}), summary, ...(hasMomo(momo) ? { momo } : {}), ...(blindCount ? { blind: true } : {}) };
     update((d: any) => {
       put(d, 'shifts', closed);
       audit(d, user, blindCount ? 'Shift closed (blind count)' : 'Shift closed', [`Expected ${fmt(summary.expectedCash)}, counted ${fmt(counted)}, ${counted - summary.expectedCash >= 0 ? 'over' : 'short'} ${fmt(Math.abs(counted - summary.expectedCash))}`, momoAudit(momo, fmt)].filter(Boolean).join('; '), branchId);
@@ -167,6 +171,7 @@ export default function Shifts() {
       {open && live && (
         <>
           <div className="notice info-notice">Shift open since {new Date(open.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · float {fmt(open.float)}</div>
+          {drawerLimit(db.settings) > 0 && live.expectedCash > drawerLimit(db.settings) && <div className="notice warn-notice" data-testid="drawer-full">The drawer holds more cash than the {fmt(drawerLimit(db.settings))} your pharmacy keeps in it. Move some to the safe.</div>}
           {hideMoney ? <div className="notice">Blind cash-up: count the cash when you close the shift; what the drawer should hold is shown after you count. {live.count} sale{live.count === 1 ? '' : 's'} so far.</div> : <>
           <div className="stats">
             <Stat label="Sales this shift" value={fmt(live.total)} sub={countOf(live.count, 'sale')} tone="teal" icon={Coins} />
@@ -186,6 +191,8 @@ export default function Shifts() {
           <div className="row gap">
             <button data-act="money" type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'in', amount: '', reason: '', note: '' })}><Coins size={16} />Pay cash in</button>
             <button data-act="money" type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'out', amount: '', reason: '', note: '' })}><Coins size={16} />Pay cash out</button>
+            <button data-act="money" type="button" className="btn ghost" onClick={() => setCashMove({ kind: 'out', safe: true, amount: '', reason: SAFE, note: '' })}><Vault size={16} />Move cash to the safe</button>
+            <button data-act="change" type="button" className="btn ghost" onClick={() => writeNote(update, user, open, branchId)}><StickyNote size={16} />{open.handover ? 'Change the note for the next shift' : 'Note for the next shift'}</button>
           </div>
         </>
       )}
@@ -233,6 +240,9 @@ export default function Shifts() {
         <Modal title="Start shift" onClose={() => { closing.resolve(null); setClosing(null); }}>
           <form onSubmit={(e) => { e.preventDefault(); closing.resolve(closing.float); setClosing(null); }} className="stack">
             <label className="field"><span>Opening float (cash already in the drawer)</span><input autoFocus type="number" min="0" value={closing.float} onChange={(e) => setClosing({ ...closing, float: e.target.value })} /></label>
+            <details><summary>Count the notes and coins</summary><div className="cash-count mt-3">
+              {[...NOTES, 'coins'].map((n) => <label key={n} className="field"><span>{n === 'coins' ? 'Other coins (total)' : `${fmt(n)} ×`}</span><input type="number" min="0" inputMode="numeric" value={closing.counts?.[n] || ''} onChange={(e) => { const counts = { ...closing.counts, [n]: e.target.value }; setClosing({ ...closing, counts, float: String(countedOf(counts)) }); }} /></label>)}
+            </div></details>
             <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => { closing.resolve(null); setClosing(null); }}>Cancel</button><button data-act="go" className="btn primary">Start shift</button></div>
           </form>
         </Modal>
@@ -248,7 +258,7 @@ export default function Shifts() {
             <div className="cash-count">
               {NOTES.map((n) => (
                 <label key={n} className="field"><span>{fmt(n)} ×</span>
-                  <input type="number" min="0" inputMode="numeric" disabled={blind && closing.revealed} value={closing.counts[n] || ''} onChange={(e) => setClosing({ ...closing, counts: { ...closing.counts, [n]: e.target.value } })} /></label>
+                  <input type="number" min="0" inputMode="numeric" disabled={blind && closing.revealed} value={closing.counts[n] || ''} onChange={(e) => setClosing({ ...closing, counts: { ...closing.counts, [n]: e.target.value } })} />{Number(closing.counts[n]) > 0 && <small className="muted">= {fmt(n * Number(closing.counts[n]))}</small>}</label>
               ))}
               <label className="field"><span>Other coins (total)</span><input type="number" min="0" disabled={blind && closing.revealed} value={closing.counts.coins || ''} onChange={(e) => setClosing({ ...closing, counts: { ...closing.counts, coins: e.target.value } })} /></label>
             </div>
@@ -267,6 +277,7 @@ export default function Shifts() {
               {!shown && <small className="muted">{seeCash ? 'Blind cash-up: enter what you counted, then see what the drawer should hold. The count can\'t be changed after that.' : 'Enter what you counted. A manager sees whether the drawer balances.'}</small>}
             </div>
             <label className="field mt-3"><span>Note (explain any difference)</span><input value={closing.note} onChange={(e) => setClosing({ ...closing, note: e.target.value })} /></label>
+            <label className="field"><span>Note for the next shift (optional)</span><input value={closing.handover ?? open.handover ?? ''} maxLength={300} placeholder="e.g. Call the supplier about insulin" onChange={(e) => setClosing({ ...closing, handover: e.target.value })} /></label>
             <div className="form-actions">
               <button data-act="plain" className="btn ghost" onClick={() => setClosing(null)}>Cancel</button>
               {!shown && !seeCash ? <button data-act="plain" className="btn primary" onClick={() => closeShift(closing.counts, closing.note, closing.momo)}>Close shift</button>
@@ -278,14 +289,14 @@ export default function Shifts() {
         );
       })()}
       {cashMove && (
-        <Modal title={cashMove.kind === 'out' ? 'Pay cash out of the drawer' : 'Pay cash into the drawer'} onClose={() => setCashMove(null)}>
+        <Modal title={cashMove.safe ? 'Move cash to the safe' : cashMove.kind === 'out' ? 'Pay cash out of the drawer' : 'Pay cash into the drawer'} onClose={() => setCashMove(null)}>
           <form className="stack" onSubmit={saveCashMove}>
             <label className="field"><span>Amount</span><input autoFocus type="number" min="0" step="any" value={cashMove.amount} onChange={(e) => setCashMove({ ...cashMove, amount: e.target.value })} required /></label>
-            <label className="field"><span>Reason</span><select value={cashMove.reason} onChange={(e) => setCashMove({ ...cashMove, reason: e.target.value })} required>
-              <option value="">Choose…</option>{(cashMove.kind === 'out' ? PAY_OUT_REASONS : PAY_IN_REASONS).map((r) => <option key={r}>{r}</option>)}</select></label>
+            {!cashMove.safe && <label className="field"><span>Reason</span><select value={cashMove.reason} onChange={(e) => setCashMove({ ...cashMove, reason: e.target.value })} required>
+              <option value="">Choose…</option>{(cashMove.kind === 'out' ? PAY_OUT_REASONS : PAY_IN_REASONS).map((r) => <option key={r}>{r}</option>)}</select></label>}
             <label className="field"><span>{cashMove.reason === 'Other' ? 'What was it for?' : 'Note (optional)'}</span><input value={cashMove.note} maxLength={200} onChange={(e) => setCashMove({ ...cashMove, note: e.target.value })} required={cashMove.reason === 'Other'} /></label>
-            <small className="muted">Counted in the cash this drawer should hold, and in Cash at hand. An expense or a supplier payment recorded in Finance from Cash at hand is counted too, so record each one only once.</small>
-            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setCashMove(null)}>Cancel</button><button data-act="money" className="btn primary">{cashMove.kind === 'out' ? 'Pay out' : 'Pay in'}</button></div>
+            <small className="muted">{cashMove.safe ? 'It leaves this drawer and stays in Cash at hand. When it goes to the bank, record that under Money → Cash & Banks.' : 'Counted in the cash this drawer should hold, and in Cash at hand. An expense or a supplier payment recorded in Finance from Cash at hand is counted too, so record each one only once.'}</small>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setCashMove(null)}>Cancel</button><button data-act="money" className="btn primary">{cashMove.safe ? 'Move to the safe' : cashMove.kind === 'out' ? 'Pay out' : 'Pay in'}</button></div>
           </form>
         </Modal>
       )}
@@ -394,6 +405,7 @@ function DayClose() {
         })}
         {older.length > 0 && <tr className="older-days"><td colSpan={4}><button data-act="view" type="button" className="btn sm ghost" aria-expanded={allDays} onClick={() => setAllDays((x) => !x)}>{allDays ? 'Show fewer days' : `${older.length} earlier day${older.length === 1 ? '' : 's'} not closed: show`}</button></td></tr>}
       </tbody></table>
+      <MonthLock />
     </div>
   );
 }

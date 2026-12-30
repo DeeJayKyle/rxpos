@@ -11,7 +11,7 @@ import { useStore, uid, now, put, del, audit, downloadFile, toCSV, normalizePhon
 import { Tabs, Empty, Modal, Stat, StatusPill } from '../ui.tsx';
 import { toast, ask } from '../feedback.tsx';
 import { whatsappLink } from '../cloud.ts';
-import { computeReorderLevels, applyReorderLevels, reorderSettings } from '../reorder.ts';
+import { computeReorderLevels, useLevelsDue, levelsSeen, applyReorderLevels, reorderSettings } from '../reorder.ts';
 import { validQty, roundToPack, supplierRule, planOrders, nextStatus } from '../poPlan.ts';
 import { mainPack } from '../packs.ts';
 import { unitsUsed } from '../kits.ts';
@@ -33,6 +33,8 @@ export default function Reorder() {
   const [deadDays, setDeadDays] = useState(s.deadDays || 90);
   const [picked, setPicked] = useState<any>({});
   const [viewPo, setViewPo] = useState<any>(null);
+  const levelsDue = useLevelsDue();
+  const [levelsOff, setLevelsOff] = useState<Set<string>>(new Set()); // medicines left out of the preview
   const [levels, setLevels] = useState<any>(null); // preview of automatic reorder levels
   const [from, setFrom] = useState('cheapest'); // buy each medicine from its cheapest or its last supplier
   const [chosenSup, setChosenSup] = useState<any>({}); // productId → supplierId picked by hand
@@ -159,23 +161,25 @@ export default function Reorder() {
             <button data-act="plain" type="button" className="btn ghost" aria-expanded={setup} aria-controls="order-settings" onClick={() => setSetup((x) => !x)}><Settings2 size={16} />Order settings</button>
             <small className="muted">{window_} days of sales · arrives in {Number(lead) || 0} days · enough for {Number(cover) || 0} days</small>
             <span className="grow" />
-            {can('medicines.manage') && <button data-act="change" className="btn ghost" onClick={() => setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId))}><SlidersHorizontal size={16} />Set reorder levels from sales</button>}
+            {can('medicines.manage') && <button data-act="change" className="btn ghost" onClick={() => { setLevelsOff(new Set()); setLevels(computeReorderLevels({ ...db, sales: salesList }, products, db.settings, branchId)); }}><SlidersHorizontal size={16} />Set reorder levels from sales</button>}
             <button data-act="view" className="btn primary" disabled={!chosen.length} onClick={reviewPOs}><ClipboardList size={16} />{approver ? 'Review orders' : 'Review the request'} ({chosen.length})</button>
           </div>
-          {levels && (() => { const c = reorderSettings(db.settings); return (
+          {levelsDue.length > 0 && !levels && <div className="notice info-notice row between gap wrap" data-testid="levels-due"><span>{levelsDue.length === 1 ? '1 reorder level no longer fits' : `${levelsDue.length} reorder levels no longer fit`} how fast the medicine sells. Nothing changes until you approve it.</span>
+            <span className="row gap"><button data-act="view" type="button" className="btn sm" onClick={() => { setLevelsOff(new Set()); setLevels(levelsDue); }}>Review</button><button data-act="plain" type="button" className="btn sm ghost" onClick={() => levelsSeen(update)}>Not this week</button></span></div>}
+          {levels && (() => { const c = reorderSettings(db.settings); const picked = levels.filter((r: any) => !levelsOff.has(r.p.id)); return (
             <Modal title="Reorder levels from sales" onClose={() => setLevels(null)} wide>
-              <p className="muted small">Level = average daily sales over the last {c.days} days × (lead time {c.lead} + safety {c.safety} days). Only medicines that sold are changed. {c.on ? 'RxPOS also does this automatically every week.' : 'Weekly automatic updates are off (Settings → Receipts & stock).'}</p>
+              <p className="muted small">Level = average daily sales over the last {c.days} days × (lead time {c.lead} + safety {c.safety} days). Only medicines that sold are changed. Untick any you want to leave as they are.</p>
               <div className="table-wrap max-h-50">
                 <table>
-                  <thead><tr><th>Medicine</th><th className="num">Sold ({c.days} d)</th><th className="num">Per day</th><th className="num">Now</th><th className="num">New level</th></tr></thead>
+                  <thead><tr><th><input type="checkbox" aria-label="All medicines" checked={!levelsOff.size} onChange={(e) => setLevelsOff(new Set(e.target.checked ? [] : levels.map((r: any) => r.p.id)))} /></th><th>Medicine</th><th className="num">Sold ({c.days} d)</th><th className="num">Per day</th><th className="num">Now</th><th className="num">New level</th></tr></thead>
                   <tbody>
-                    {levels.map((r: any) => <tr key={r.p.id}><td>{r.p.name}</td><td className="num">{r.sold}</td><td className="num">{r.perDay.toFixed(1)}</td><td className="num">{r.p.reorder || 0}</td><td className="num"><strong>{r.level}</strong></td></tr>)}
-                    {!levels.length && <Empty colSpan={5}>All reorder levels already match recent sales.</Empty>}
+                    {levels.map((r: any) => <tr key={r.p.id}><td><input type="checkbox" aria-label={`Change ${r.p.name}`} checked={!levelsOff.has(r.p.id)} onChange={(e) => setLevelsOff((o) => { const n = new Set(o); if (e.target.checked) n.delete(r.p.id); else n.add(r.p.id); return n; })} /></td><td>{r.p.name}</td><td className="num">{r.sold}</td><td className="num">{r.perDay.toFixed(1)}</td><td className="num">{r.p.reorder || 0}</td><td className="num"><strong>{r.level}</strong></td></tr>)}
+                    {!levels.length && <Empty colSpan={6}>All reorder levels already match recent sales.</Empty>}
                   </tbody>
                 </table>
               </div>
               <div className="form-actions"><button data-act="plain" className="btn ghost" onClick={() => setLevels(null)}>Cancel</button>
-                <button data-act="go" className="btn primary" disabled={!levels.length} onClick={() => { applyReorderLevels(update, user, branchId, levels); toast(`${levels.length} reorder levels updated`); setLevels(null); }}>Apply {levels.length} change{levels.length === 1 ? '' : 's'}</button></div>
+                <button data-act="go" className="btn primary" disabled={!picked.length} onClick={() => { applyReorderLevels(update, user, branchId, picked); toast(`${picked.length} reorder level${picked.length === 1 ? '' : 's'} updated`); setLevels(null); }}>Apply {picked.length} change{picked.length === 1 ? '' : 's'}</button></div>
             </Modal>); })()}
           {plan && (
             <Modal title={`Review ${plan.length} purchase order${plan.length === 1 ? '' : 's'}`} onClose={() => setPlan(null)} wide>

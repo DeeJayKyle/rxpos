@@ -14,6 +14,7 @@
 // its refund entry after.
 import { clientOwes, insurerShare } from './insurance.ts';
 import { tendersOf } from './tenders.ts';
+import { isSafeMove } from './cashmoves.ts';
 import { pointsEntries } from './loyalty.ts';
 
 export const CASH = 'cash-drawer'; // finance.js CASH
@@ -69,7 +70,7 @@ export function entriesOf(t: string, r: any) {
     }
     case 'loans': money(r.bankId, r.date || '', n(r.amount)); break;
     // cash paid into or out of the till drawer during a shift (src/cashmoves.ts): the cash account
-    case 'cashMoves': money(CASH, r.date || '', r.kind === 'out' ? -n(r.amount) : n(r.amount)); break;
+    case 'cashMoves': if (!isSafeMove(r)) money(CASH, r.date || '', r.kind === 'out' ? -n(r.amount) : n(r.amount)); break;
     case 'bankTx': {
       const from = r.type === 'Deposit' ? CASH : r.fromId || r.bankId;
       const to = r.type === 'Withdrawal' ? CASH : r.type === 'Deposit' ? r.bankId : r.toId;

@@ -1,4 +1,5 @@
 // Correcting stock, selling units and changing a medicine's unit (split out, 2026-12; code unchanged)
+import { typedPrice } from '../pricelog.ts';
 import { useStore, put, audit, move } from '../store.tsx';
 import { useEffect, useState, useMemo } from 'react';
 import { lossOf, lossLimit, needsApproval, reasonReady, reasonNote } from '../stockcontrol.ts';
@@ -40,6 +41,7 @@ export function InventoryEditor({ product, onClose }: any) {
       const cur = d.products.find((x: any) => x.id === product.id) || product;
       const num = (v: any) => Number(v) || 0;
       const next = { ...cur, ...p, cost: num(p.cost), wholesale: num(p.wholesale), price: num(p.price), reorder: num(p.reorder) };
+      for (const k of ['price', 'wholesale']) if (next[k] !== (Number(cur[k]) || 0)) next[k] = typedPrice(next[k], db.settings, next.cost);
       put(d, 'products', next);
       if (next.price !== cur.price) audit(d, user, 'Price changed', `${cur.name}: ${fmt(cur.price)} → ${fmt(next.price)} (inventory edit)`, branchId);
       if (next.cost !== (Number(cur.cost) || 0)) audit(d, user, 'Cost changed', `${cur.name}: ${fmt(cur.cost || 0)} → ${fmt(next.cost)} (inventory edit)`, branchId);
