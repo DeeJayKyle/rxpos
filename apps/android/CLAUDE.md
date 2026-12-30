@@ -10,7 +10,7 @@ names or pharmacy data in code, logs, pictures or commits (the repository is pub
 
 ## Commands (from the root)
 - `bash apps/android/tool/setup.sh`, then `source ~/rxpos-tools/env.sh`: the pinned tools
-- `node apps/android/tool/check-paths.mjs` and `npx eslint apps/android/tool --max-warnings 0` (after `npm ci`)
+- `git add -A apps/android` then `bash apps/android/tool/before-push.sh`: paths, lint, generated files, analyze; before every push
 - `cd apps/android && flutter analyze` · one test: `flutter test test/<file> --name "…"`
 - `bash apps/android/tool/test.sh`: every test, side by side (about 5 minutes)
 - `node apps/android/tool/cloud-tests.mjs`: sync against today's cloud code on this machine

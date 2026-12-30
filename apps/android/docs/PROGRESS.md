@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 3's work is done and Build 7 is running on GitHub. **Next slice:** Stage 4.1, calls as today's protocol with ringing on a locked phone (`CallLink.kt`).
+**Now:** Stage 3's work is done and Build 8 is running on GitHub. **Next slice:** Stage 4.1, calls as today's protocol with ringing on a locked phone (`CallLink.kt`).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
