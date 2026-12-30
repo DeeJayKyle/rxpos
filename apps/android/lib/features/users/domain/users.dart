@@ -1,5 +1,6 @@
 // Users and roles (src/pages/Users.jsx): sign-in by email or username; new users get a password hashed as the React
 // app and the cloud expect; custom roles with their permissions.
+import '../../../core/rules/permissions.dart' show permsVersion;
 import '../../../core/data/record_store.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/passwords.dart';
@@ -42,7 +43,7 @@ Future<Map<String, Object?>> saveRole(RecordStore store, {String? id, required S
   if (id == null && existingIds.contains(rid)) throw UserProblem('A role with that name exists');
   return store.update((d) {
     // step 20: the role's discount ceiling (% of the sale; null = no limit)
-    final r = d.put('roles', {'id': rid, 'name': name.trim(), 'permissions': permissions, 'maxDiscount': maxDiscount?.clamp(0, 100)});
+    final r = d.put('roles', {'id': rid, 'name': name.trim(), 'permissions': permissions, 'maxDiscount': maxDiscount?.clamp(0, 100), 'permsVersion': permsVersion});
     d.audit(by, id == null ? 'Role created' : 'Role permissions changed', '${r['name']}: ${permissions.length} permissions');
     return r;
   });

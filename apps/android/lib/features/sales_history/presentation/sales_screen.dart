@@ -65,14 +65,16 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final deviceBranch = ref.watch(deviceBranchProvider).value ?? mainBranch;
     final data = ref.watch(pharmacyProvider).value;
     if (rows == null) return const PageSkeleton();
-    final cashier = session?.role == 'cashier';
-    final branch = _branch ?? (cashier ? deviceBranch : 'all');
+    // without "See all sales" a person sees only their own receipts from today (to reprint one)
+    final all = (ref.watch(permissionsProvider).value ?? const <String>{}).contains('sales.view'), me = session?.userName, day = today();
+    bool mine(Sale s) => (s.cashier == me || s.raw['createdBy'] == me || (s.raw['desk'] as Map?)?['by'] == me) && dayOf(s.date) == day;
+    final branch = _branch ?? (all ? 'all' : deviceBranch);
     String branchName(String id) => '${branches.where((b) => b['id'] == (id.isEmpty ? mainBranch : id)).firstOrNull?['name'] ?? '—'}';
     final phoneOf = {for (final c in [...?data?.customers]) c.id: c.phone};
 
     final inScope = rows.map(Sale.fromRecord).where((s) {
       final d = dayOf(s.date);
-      return (branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == branch) &&
+      return (all || mine(s)) && (branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == branch) &&
           (_from.isEmpty || d.compareTo(_from) >= 0) && (_to.isEmpty || d.compareTo(_to) <= 0);
     }).toList();
     List<String> opts(String Function(Sale) f) => ({for (final s in inScope) f(s)}..remove('')).toList()..sort();
@@ -99,7 +101,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               'tax': s.tax, 'total': s.total, 'paid': s.paid, 'status': s.status,
             },
         ];
-    bool canRefund(Sale s) => s.status != 'refunded' && '${s.raw['imported'] ?? ''}'.isEmpty && session?.role != 'cashier' && _can('sales.refund');
+    bool canRefund(Sale s) => s.status != 'refunded' && '${s.raw['imported'] ?? ''}'.isEmpty && _can('sales.refund');
 
     Widget pick(String label, String value, List<String> options, ValueChanged<String> set, {List<(String, String)>? labelled}) => SizedBox(
           width: 170,
@@ -117,9 +119,9 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
 
     return PageFrame(
       title: 'Sales History',
-      subtitle: '${valid.length} sales · ${st.money(sum)}',
+      subtitle: all ? '${valid.length} sales · ${st.money(sum)}' : 'Your receipts from today',
       actions: [
-        if (branches.length > 1 && !cashier)
+        if (branches.length > 1 && all)
           DropdownButton<String>(
             value: branch,
             items: [const DropdownMenuItem(value: 'all', child: Text('All branches')), for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],

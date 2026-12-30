@@ -3,14 +3,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/entities/people.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
+import 'package:rxpos/core/data/tables.dart' show recordTables;
 import 'package:rxpos/core/printing/escpos.dart' as escpos;
 import 'package:rxpos/core/rules/balances.dart' as balances;
 import 'package:rxpos/core/rules/cash_moves.dart' as cash;
 import 'package:rxpos/core/rules/day_close.dart' as days;
 import 'package:rxpos/core/rules/doc_numbers.dart' as numbers;
 import 'package:rxpos/core/rules/fefo.dart' as fefo;
+import 'package:rxpos/core/rules/history_window.dart' as history;
+import 'package:rxpos/core/rules/home_delivery.dart' as home;
 import 'package:rxpos/core/rules/insurance.dart' as insurance;
 import 'package:rxpos/core/rules/js.dart';
 import 'package:rxpos/core/rules/kits.dart' as kits;
@@ -18,6 +22,7 @@ import 'package:rxpos/core/rules/loyalty.dart' as loyalty;
 import 'package:rxpos/core/rules/momo_cashup.dart' as momo;
 import 'package:rxpos/core/rules/money.dart' as money;
 import 'package:rxpos/core/rules/packs.dart' as packs;
+import 'package:rxpos/core/rules/permissions.dart' as access;
 import 'package:rxpos/core/rules/returns.dart' as returns;
 import 'package:rxpos/core/rules/tax.dart' as tax;
 import 'package:rxpos/core/rules/tenders.dart' as tenders;
@@ -62,7 +67,27 @@ Object? _kitView(List<Object?> a) {
 
 String _dmy(String iso) => iso.split('-').reversed.join('/');
 
+List<Role> _roles(Object? v) => recs(v).map(Role.fromRecord).toList();
+
 final Map<String, Map<String, Rule>> rules = {
+  'history': {
+    'keeps': (a) => history.keeps('${a[0]}', _r(a[1]), '${a[2]}'),
+    'deliveryOf': (a) => home.deliveryOf(rec(a[0]), rec(a[1]), id: 'd1', user: 'Amina', userId: 'u1', branchId: 'main', at: '2026-01-05T08:00:00.000Z'),
+    'deliveryProblem': (a) => home.deliveryProblem(rec(a[0])),
+    'riderText': (a) => home.riderText(rec(a[0]), 'Test Pharmacy', _fmt),
+  },
+  'access': {
+    'tables': (a) => recordTables,
+    'groups': (a) => [for (final (g, l) in access.permissionGroups) [g, [for (final (k, t) in l) [k, t]]]],
+    'costPermissions': (a) => access.costPermissions,
+    'features': (a) => [for (final (k, l) in access.features) [k, l]],
+    'permsVersion': (a) => access.permsVersion,
+    'featureSet': (a) => access.featureSet(_r(a[0])),
+    'permissionsOf': (a) => access.permissionsOf(_roles(a[0]), '${a[1]}').toList()..sort(),
+    'rolesOf': (a) => [for (final r in access.rolesOf(_roles(a[0]))) [r.id, r.name, r.builtIn]],
+    'maxDiscountOf': (a) => access.maxDiscountOf(_roles(a[0]), '${a[1]}'),
+    'seesCosts': (a) => access.seesCosts(access.permissionsOf(_roles(a[0]), '${a[1]}')),
+  },
   'receipt': {
     'ascii': (a) => escpos.ascii(a[0]),
     'wrap': (a) => escpos.wrap(a[0], _i(a[1])),

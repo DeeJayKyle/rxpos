@@ -90,8 +90,11 @@ void main() {
     });
     test('the pharmacy\'s own role records override and extend the defaults', () {
       final own = [const Role(id: 'cashier', permissions: ['pos.sell', 'pos.discount']), const Role(id: 'night', name: 'Night shift', permissions: ['pos.sell'])];
-      expect(permissionsOf(own, 'cashier'), {'pos.sell', 'pos.discount'});
-      expect(permissionsOf(own, 'night'), {'pos.sell'});
+      // saved before newer permissions existed: read with what they could already do (src/access.ts upgradeRole)
+      expect(permissionsOf(own, 'cashier'), {'pos.sell', 'pos.discount', 'pos.pay'});
+      expect(permissionsOf(own, 'night'), {'pos.sell', 'pos.pay', 'dashboard', 'dashboard.sales', 'shifts.expected'});
+      final now = [Role.fromRecord({'id': 'night', 'name': 'Night shift', 'permissions': ['pos.sell'], 'permsVersion': permsVersion})];
+      expect(permissionsOf(now, 'night'), {'pos.sell'});
       expect(permissionsOf(own, 'nobody'), isEmpty);
     });
     test('features are on unless switched off', () {

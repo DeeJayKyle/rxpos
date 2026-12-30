@@ -19,22 +19,6 @@ import '../rules/stock.dart';
 
 part 'record_store.g.dart';
 
-/// Every synced table (src/store.jsx TABLES), so this app and the React app agree on what exists.
-const syncedTables = [
-  'products', 'formulations', 'customers', 'suppliers', 'sales', 'proformas', 'purchases', 'movements',
-  'prescriptions', 'expenses', 'expenseCategories', 'banks', 'bankTx', 'loans', 'payments', 'users',
-  'batches', 'branches', 'transfers', 'audit', 'purchaseOrders', 'roles', 'messages', 'shifts', 'license', 'events',
-  'tempLogs', 'catalogHidden', 'quizResults', 'stockCounts', 'countItems', 'supplierReturns', 'chatMarks', 'chatPins',
-  'chatReads', 'drafts',
-  'dayCloses', // step 18: closed days per branch (core/rules/day_close.dart)
-  'counters', // step 7: each till's document counts (core/rules/doc_numbers.dart), saved with the documents
-  'anomalies', // sale checks written by the cloud (worker/anomalies.js); only roles with the audit log receive them
-  'insurers', // step 22: insurers and their schemes (core/rules/insurance.dart)
-  // only this app (Payroll & HR, scheduled report emails); the React app skips tables it does not know
-  'employees', 'attendance', 'salaryAdvances', 'payrolls', 'reportSchedules',
-  'notes', // 2026-11-14: Notes & SOP pages (features/notes, src/notes.js)
-];
-
 /// Tables that only ever grow: a row is never changed or deleted (the cloud refuses it too).
 const appendOnlyTables = {'movements', 'audit', 'controlled'};
 

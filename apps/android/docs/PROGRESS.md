@@ -25,7 +25,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 1.1: shared cases (`tool/make-cases.mjs`) and the money rules: rounding, VAT, discounts, split payments, part returns, loyalty and vouchers: 2,898 cases match
 - [x] Stage 1.2: stock and cash rules: FEFO, packs, selling units, unit change, kits, stock and every balance from its entries, insurance, drawer cash, mobile money cash-up, day close, month lock, numbers: 5,792 cases match. Not used by the screens yet: `allocateBooked` (till), `shiftCash` and `momo_cashup` (shifts), `startPack` and `unitChange` (till, medicines)
 - [x] Stage 1.3: receipt bytes (6,084 cases in all), VAT per item and batch costs at the till, shifts counted by the drawer rules
-- [ ] Stage 1.4: the 9 missing record types and 9 permissions
+- [x] Stage 1.4: all 55 record types (`lib/core/data/tables.dart`, checked against store.tsx), all 42 permissions with the upgrade of older roles, page rights as today, own receipts from today without "See all sales", home delivery rules: 7,373 cases match. Still by page, in stages 2 to 6: hiding costs (`seesCosts`), role editing by administrators only
 - [ ] Stage 1.5: encrypted database, daily copies
 - [ ] Stage 1.6: sessions (15-minute passes), compressed uploads, "wanted", timings, till number, history window
 - [ ] Stage 1.7: the list guard, the request counter, one simulated day, LIVE_TEST.md

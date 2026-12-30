@@ -2706,10 +2706,14 @@
    "admin"
   ],
   "out": [
+   "approve",
    "audit",
    "branches.view",
    "chat",
+   "costs.edit",
    "customers",
+   "dashboard",
+   "dashboard.sales",
    "data.reset",
    "day.close",
    "finance",
@@ -2718,10 +2722,12 @@
    "medicines.manage",
    "payroll",
    "pos.discount",
+   "pos.pay",
    "pos.price_edit",
    "pos.sell",
    "pos.wholesale",
    "prescriptions",
+   "prices.edit",
    "proformas",
    "purchases.edit",
    "reminders",
@@ -2733,12 +2739,15 @@
    "settings.manage",
    "shifts",
    "shifts.all",
+   "shifts.edit",
+   "shifts.expected",
    "stock.adjust",
    "stock.count",
    "stock.receive",
    "suppliers",
    "transfers",
-   "users.manage"
+   "users.manage",
+   "vouchers"
   ]
  },
  {
@@ -2764,6 +2773,7 @@
    "cashier"
   ],
   "out": [
+   "pos.pay",
    "pos.sell"
   ]
  },
@@ -2792,21 +2802,22 @@
   "out": [
    "chat",
    "customers",
+   "dashboard",
+   "dashboard.sales",
    "inventory.view",
    "medicines.manage",
    "pos.discount",
    "pos.sell",
    "pos.wholesale",
    "prescriptions",
+   "prices.edit",
    "proformas",
-   "purchases.edit",
    "reminders",
    "reports",
-   "sales.edit",
    "sales.refund",
    "sales.view",
    "shifts",
-   "stock.adjust",
+   "shifts.edit",
    "stock.count",
    "stock.receive",
    "suppliers",
@@ -2836,8 +2847,12 @@
    "counter"
   ],
   "out": [
+   "dashboard",
+   "dashboard.sales",
+   "pos.pay",
    "pos.sell",
-   "sales.view"
+   "sales.view",
+   "shifts.expected"
   ]
  },
  {

@@ -1,5 +1,5 @@
 // Which records a device keeping recent history holds (faster sync, stage 4: docs/SYNC-HISTORY-WINDOW.md).
-// The Dart copy of the React app's src/historywindow.js: the cloud sends a windowed device exactly the records this
+// The Dart copy of the React app's src/historywindow.ts: the cloud sends a windowed device exactly the records this
 // rule keeps, and the device drops the rest when its window moves forward, so the two must never disagree. Checked
 // against the React app on the shared cases (../../tests/window-cases.json, test/rules/history_window_test.dart).
 //
@@ -10,12 +10,14 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'balances.dart';
+import 'home_delivery.dart';
 import 'insurance.dart';
 
 /// The tables that only keep their recent part on a device with a window: the ones that grow every day
 const windowed = {
   'sales', 'movements', 'payments', 'purchases', 'expenses', 'bankTx', 'supplierReturns', 'transfers', 'audit', //
   'messages', 'events', 'tempLogs', 'quizResults', 'anomalies', 'attendance', 'payrolls', 'salaryAdvances', 'proformas', 'shifts',
+  'cashMoves', 'homeDeliveries', 'priceChanges',
 };
 
 /// Whether a device keeps only recent history unless the owner chose otherwise on This device. Off while the Flutter
@@ -54,7 +56,9 @@ bool isOpenItem(String t, Map<String, Object?> r) {
     case 'salaryAdvances':
       return _s(r['payrollId']).isEmpty;
     case 'transfers':
-      return RegExp('transit|pending|draft', caseSensitive: false).hasMatch(status);
+      return RegExp('transit|pending|draft|requested', caseSensitive: false).hasMatch(status);
+    case 'homeDeliveries':
+      return isOpenDelivery(r) || feeOwed(r) > 0 || saleOwed(r) > 0;
     case 'shifts':
       return _s(r['closedAt']).isEmpty && !RegExp('closed', caseSensitive: false).hasMatch(status);
     default:

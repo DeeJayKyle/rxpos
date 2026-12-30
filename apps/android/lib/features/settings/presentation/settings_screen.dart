@@ -1,5 +1,6 @@
 // Settings (src/pages/Settings.jsx): Pharmacy (this device's overrides of the Owner's details), Payment methods,
 // Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup.
+import '../../../core/data/tables.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/presentation/pharmacy_logo.dart' show LogoField;
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
@@ -542,7 +543,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _downloadBackup(Map<String, Object?> shared) async {
     final store = ref.read(recordStoreProvider);
-    final out = <String, Object?>{for (final t in syncedTables) t: await store.rows(t), 'settings': shared};
+    final out = <String, Object?>{for (final t in recordTables) t: await store.rows(t), 'settings': shared};
     final day = DateTime.now().toIso8601String().substring(0, 10);
     final f = await saveDownload('rxpos-backup-$day.json', utf8.encode(jsonEncode(out)));
     if (mounted) say(context, 'Backup saved: ${f.path}');

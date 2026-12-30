@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/tables.dart';
 import '../data/record_store.dart';
 import '../presentation/export.dart';
 import 'crash_reports.dart';
@@ -51,7 +52,7 @@ void watchErrors(ProviderContainer c) {
 /// Everything on this device as JSON: {table: [records]} (src/main.jsx exportData).
 Future<String> rescueJson(RecordStore store) async {
   final out = <String, Object?>{};
-  for (final t in syncedTables) {
+  for (final t in recordTables) {
     out[t] = await store.rows(t);
   }
   out['settings'] = await store.settingsRecord();

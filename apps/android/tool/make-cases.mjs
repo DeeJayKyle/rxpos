@@ -20,6 +20,10 @@ import * as cashup from '../../../src/cashup.ts';
 import * as days from '../../../src/dayclose.ts';
 import * as numbers from '../../../src/docnumbers.ts';
 import * as escpos from '../../../src/escpos.ts';
+import * as access from '../../../src/access.ts';
+import * as home from '../../../src/homedelivery.ts';
+import * as history from '../../../src/historywindow.ts';
+import { TABLES } from './tables.mjs';
 import { fiscalText } from '../../../src/efris.ts';
 
 // "today" in every case is 30 December 2026, whatever day this runs on, and on any computer's clock setting
@@ -271,6 +275,39 @@ area('receipt', (add) => {
     if (s.insurance) Object.assign(s.insurance, { insurer: 'Test Insurer', scheme: 'Gold', memberNo: 'M-1' });
     add('receiptBytes', print, s, { settings: pick([{}, { name: 'Test Pharmacy', phone: '0700 000000', tin: '1000', receiptFooter: 'Thank you.\nGet well soon!' }, { name: 'Made-up Community Pharmacy Limited', efrisOn: true }]),
       branchName: pick(['', 'Main']), address: pick(['', 'Plot 1, Test Road, near the made-up market']), when: pick(['', '26/11/2026 13:00']), paper: pick([58, 80]), kick: pick([false, 2, 5]), cut: chance(0.8), fiscal: pick(fiscals) });
+  });
+});
+
+area('history', (add) => {
+  const old = '2026-01-05T08:00:00.000Z', W = '2026-06-01';
+  times(300, (k) => {
+    const t = pick([...history.WINDOWED, 'products', 'prescriptions']), db = pharmacy(), known = db[t]?.length ? pick(db[t]) : {};
+    const r = { ...known, id: `x${k}`, ...(chance(0.85) ? { date: chance(0.7) ? old : '2026-07-01' } : { date: '', at: pick([old, '2026-08-01']) }), ...(chance(0.6) ? { status: pick(['Requested', 'In transit', 'Received', 'To send', 'On the way', 'Delivered', 'Came back', 'refunded', 'Closed']) } : {}),
+      ...(t === 'homeDeliveries' ? { fee: pick([0, 3000]), collect: pick([0, 9000]), ...(chance(0.5) ? { feeTo: 'till' } : {}), ...(chance(0.5) ? { collectedAt: old } : {}) } : {}), ...(chance(0.3) ? { closedAt: old, payrollId: 'p' } : {}) };
+    add('keeps', history.keeps, t, r, pick([W, W, '']));
+  });
+  times(60, (k) => {
+    const s = { ...sale(0), id: `s${k}`, number: `R-${k}`, customerId: pick(['walk-in', 'c1', null]) }, form = { name: ' Test Patient ', phone: pick(['', '0700 000000']), address: pick(['', 'Plot 1']), fee: pick([0, 3000, '2500', -5]), note: pick(['', 'Call first']) };
+    const d = add('deliveryOf', (x, f) => home.deliveryOf(x, f, { id: 'd1', user: { id: 'u1', name: 'Amina' }, branchId: 'main', at: old }), s, form);
+    add('deliveryProblem', home.deliveryProblem, form);
+    add('riderText', (x) => home.riderText(x, 'Test Pharmacy', fmt), { ...d, ...pick([{}, { feeTo: 'till' }, { status: 'Came back' }]) });
+  });
+});
+
+area('access', (add) => {
+  add('tables', () => TABLES);
+  add('groups', () => access.PERMISSIONS);
+  add('costPermissions', () => access.COST_PERMS);
+  add('features', () => access.FEATURES.map(([k, l]) => [k, l]));
+  add('permsVersion', () => access.PERMS_VERSION);
+  for (const l of [null, {}, { wholesale: false, cashierDesk: true }, { cashierDesk: false, ai: true }]) add('featureSet', (x) => access.featureSet({ license: x ? [{ features: x }] : [] }), l);
+  const role = (id, version) => ({ id, name: pick(['', 'Named role']), permissions: access.ALL_PERMISSIONS.filter(() => chance(pick([0.2, 0.6]))), ...(version ? { permsVersion: version } : {}), ...(chance(0.4) ? { maxDiscount: pick(['', 0, 10, '12.5', -1, 'x']) } : {}) });
+  times(200, () => {
+    const id = pick(['admin', 'manager', 'pharmacist', 'dispenser', 'cashier', 'night']), roles = [role(id, int(0, 6)), ...(chance(0.3) ? [role('other', int(0, 5))] : [])];
+    add('permissionsOf', (r, who) => [...access.permissionsOf({ roles: r }, who)].sort(), roles, pick([id, id, 'other', 'cashier']));
+    add('rolesOf', (r) => access.rolesOf({ roles: r }).map((x) => [x.id, x.name, !!x.builtIn]), roles);
+    add('maxDiscountOf', (r, who) => access.maxDiscountOf({ roles: r }, who), roles, id);
+    add('seesCosts', (r, who) => { const can = access.permissionsOf({ roles: r }, who); return access.seesCosts((p) => can.has(p)); }, roles, id);
   });
 });
 

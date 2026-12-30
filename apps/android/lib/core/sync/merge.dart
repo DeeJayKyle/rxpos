@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../data/tables.dart';
 import '../data/record_store.dart';
 import '../database/app_database.dart';
 import 'field_merge.dart';
@@ -30,7 +31,7 @@ Future<int> applyRemote(AppDatabase db, List<RemoteChange> changes) async {
   final tombs = <String, Map<String, String>>{};
   final ids = <String, Set<String>>{};
   for (final ch in changes) {
-    if (ch.t != 'settings' && syncedTables.contains(ch.t)) (ids[ch.t] ??= <String>{}).add(ch.id);
+    if (ch.t != 'settings' && recordTables.contains(ch.t)) (ids[ch.t] ??= <String>{}).add(ch.id);
   }
   for (final MapEntry(key: t, value: set) in ids.entries) {
     final list = set.toList();
@@ -65,7 +66,7 @@ Future<int> applyRemote(AppDatabase db, List<RemoteChange> changes) async {
       if (await _settings(db, ch)) applied++;
       continue;
     }
-    if (!syncedTables.contains(ch.t)) continue; // a table this app version does not know yet
+    if (!recordTables.contains(ch.t)) continue; // a table this app version does not know yet
     final local = locals[ch.t]![ch.id];
     // step 14: a medicine, client, supplier or batch held here merges field by field (the newer value of each wins)
     if (local != null && !ch.deleted && ch.rec != null && fieldTables.contains(ch.t)) {
