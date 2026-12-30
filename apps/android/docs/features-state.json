@@ -950,5 +950,37 @@
  "note:1.45.0-1": [
   "BUILT",
   "test/till/till_test.dart; the shift questions: test/widgets/app_flow_test.dart"
+ ],
+ "note:1.23.0-1": [
+  "NEEDS DEVICE",
+  "test/printing with a pretend printer; bytes the same as today's (cases/receipt.json); a real printer: DEVICE_TESTS.md"
+ ],
+ "setting:paperWidth": [
+  "BUILT",
+  "test/printing"
+ ],
+ "cash-and-tax/vat-per-item": [
+  "BUILT",
+  "cases tax and receipt; test/reports/vat_screens_test.dart"
+ ],
+ "note:1.31.0-1": [
+  "BUILT",
+  "cases tax and receipt; test/reports/vat_screens_test.dart"
+ ],
+ "cash-and-tax/efris-receipts-and-credit-notes-written-by-the-cloud-only": [
+  "BUILT",
+  "test/efris; cases/efris.json, receipt.json; the cloud is a pretend one, real URA keys are the owner's"
+ ],
+ "note:1.31.0-7": [
+  "BUILT",
+  "test/efris; cases/efris.json, receipt.json; the cloud is a pretend one, real URA keys are the owner's"
+ ],
+ "note:react-classic-app-1.16.0-21": [
+  "BUILT",
+  "test/printing/second_screen_test.dart"
+ ],
+ "note:react-classic-app-1.13.0-6": [
+  "NEEDS DEVICE",
+  "test/printing/second_screen_test.dart; SecondScreen.kt compiles; a real second screen: DEVICE_TESTS.md"
  ]
 }

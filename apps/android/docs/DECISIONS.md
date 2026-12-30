@@ -97,3 +97,12 @@ Ordinary choices made without asking, newest first.
 - **A closed shift's report** opens after closing, but not when closing as part of signing out: the person is leaving, and it stays under Shifts.
 - **Shifts are cards, not a table**, so the report and edit buttons fit a 360 dp phone; the figures are today's.
 - **"More than the drawer should hold"** isn't said to someone on a blind count, because it would tell them the expected cash.
+- **Network printers are reached from Dart**, Bluetooth and USB from Kotlin: a network printer needs nothing from Android, and this way tests print to a pretend one.
+- **A printer that stops half-way** isn't followed by the print dialog, as today's app does, because the customer could get two receipts. The cashier is told and chooses. One that can't be reached at all opens the dialog, as today.
+- **Every print has an end** (at most 30 seconds) and prints one at a time; the sale is saved before any of it.
+- **Bluetooth Low Energy printers** are looked for from Android 12 on. Before that Android wants the location permission for it, so the printer is paired in Android's settings first.
+- **Sunmi terminals** print through the paired device they show for their own printer (InnerPrinter), so no Sunmi library is needed. This isn't confirmed on a real terminal yet.
+- **Nexgo terminals** have no printer library for public download on Nexgo's own site; it comes from Nexgo or a reseller. Until then they use a Bluetooth, USB or network printer, or the print dialog.
+- **EFRIS**: the phone never talks to URA and never writes a fiscal record; it only asks the cloud, once a minute at most and only when a sale or refund waits.
+- **The customer's second screen** is drawn by plain Android views, not a second copy of the app, so a small till with little memory keeps its speed. It replaces the archived app's page that showed the sale inside this app. The menu entry is there only while a second screen is connected.
+- **Default VAT category** is saved at once for every device. In today's app it sits on the card whose Save keeps things on one device only.

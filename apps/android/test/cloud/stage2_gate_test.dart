@@ -19,6 +19,7 @@ import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/entities/shift.dart';
 import 'package:rxpos/core/rules/balances.dart' show entryTables;
 import 'package:rxpos/core/rules/stock.dart';
+import 'package:rxpos/core/rules/tenders.dart' show totalByMethod;
 import 'package:rxpos/core/sync/sync_engine.dart';
 import 'package:rxpos/features/auth/data/auth_repository.dart';
 import 'package:rxpos/features/auth/domain/session.dart';
@@ -83,6 +84,15 @@ void main() {
     final many = await sell({'g3': 3}, const Checkout(method: cash));
     await refundSale(store, Sale.fromRecord(wrong), user: session.userName, settings: settings, reason: 'Wrong medicine');
     await returnPart(store, Sale.fromRecord(many), [(line: 0, qty: 1)], user: session.userName, settings: settings, reason: 'One not needed');
+    // Stage 3: a sale paid three ways, and cash taken out of and put into the drawer
+    await sell({'g1': 9, 'g2': 4}, const Checkout(method: splitMethod, customerId: 'c1', customerName: 'Sample Client', parts: [
+      {'method': 'Cash', 'type': 'cash', 'amount': 3100},
+      {'method': 'Mobile Money', 'type': 'momo', 'amount': 1200},
+      {'method': 'Credit', 'type': 'credit', 'amount': 1000},
+    ]));
+    final open = Shift.fromRecord((await store.rows('shifts')).single);
+    await payCash(store, open, out: true, amount: 2600, reason: 'Transport');
+    await payCash(store, open, out: false, amount: 700, reason: 'Change brought in');
     final products = {for (final p in await medicines()) p.id: p};
     await receiveDelivery(store, products: products, settings: settings, receivedBy: session.userName, supplierId: 's1', supplierName: 'Sample Wholesalers', invoice: 'INV-77', paid: 5000, lines: const [
       DeliveryLine(productId: 'g1', qty: 2, recvPack: 'Box', recvSize: 100, newPack: true, unitCost: 31000, price: 550, batch: 'NEW1', expiry: '2031-06-30'),
@@ -107,6 +117,10 @@ void main() {
     final tables = {for (final t in drawerTables) t: await store.rows(t)};
     final shift = shiftSummary(Shift.fromRecord((await store.rows('shifts')).single), sales, other: tables);
     final balances = accountBalances({...tables, for (final t in ['banks', ...entryTables]) t: await store.rows(t)});
+    final byMethod = <String, double>{};
+    for (final s in sales.where((s) => s.status != 'refunded')) {
+      totalByMethod(s.raw).forEach((k, v) => byMethod[k] = (byMethod[k] ?? 0) + v);
+    }
     File(out!).writeAsStringSync(jsonEncode({
       'slug': t['slug'], 'email': email, 'password': password,
       'stock': {for (final p in list) p.name: view.stockOf(p.id)},
@@ -116,6 +130,7 @@ void main() {
       'supplier': supplierBalance('s1', purchases, payments, await store.rows('returns')),
       'shiftSales': shift.total, 'expectedCash': shift.expectedCash,
       'accounts': balances,
+      'byMethod': byMethod,
       'sales': sales.length, 'numbers': [for (final s in sales) s.number],
     }));
     await db.close();

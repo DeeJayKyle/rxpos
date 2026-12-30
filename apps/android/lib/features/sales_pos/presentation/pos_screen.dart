@@ -1,4 +1,3 @@
-import '../../../core/presentation/pharmacy_logo.dart' show pharmacyLogoProvider;
 import 'dart:async';
 import 'dart:convert';
 
@@ -14,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:rxpos/core/platform.dart';
 
+import '../../../core/display/second_screen.dart';
+import '../application/efris_queue.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/rules/fefo.dart' show sellable;
@@ -738,10 +739,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       await store.update((x) => x.audit(session0?.userName ?? '', 'Mobile Money payment recorded later',
           '${sale['number']}: ${momoName(got['provider'])} ${d.settings.money(num0(got['amount']))} from ${got['phone']}, paid ${showDateTime('${got['createdAt']}')}${truthy(got['txid']) ? ', transaction ${got['txid']}' : ''}', d.branch));
     }
-    if (displayChannelAvailable) displaySend(_lastDisplay = displayDone(sale, d.settings, logo: ref.read(pharmacyLogoProvider) ?? ''));
+    ref.read(efrisQueueProvider.notifier).kick(); // the receipt gets its fiscal number
+    if (_clientSees) ref.read(secondScreenProvider.notifier).show(displayDone(sale, d.settings));
     if (!mounted) return;
     rxScanFor.remove(widget.wholesale);
-    await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint);
+    await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint, cash: sale['payment'] == 'Cash' && sale['training'] != true && recs(sale['payments']).isEmpty);
     if (!mounted) return;
     _reorderNote(d, sale);
     _focusSearch();
@@ -767,20 +769,22 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       ));
   }
 
-  Map<String, Object?>? _lastDisplay;
-  void Function()? _displayHello;
+  /// A second screen is connected and the till shows the sale on it.
+  bool get _clientSees => ref.read(secondScreenProvider) && ref.read(deviceValueProvider(customerScreenKey)).value == '1';
+
+  void _showClient() {
+    final d = ref.read(pharmacyProvider).value;
+    if (d != null && _clientSees) ref.read(secondScreenProvider.notifier).show(displayMessage(ref.read(saleControllerProvider(widget.wholesale)), d.settings, parts: _sale.partsOf(d)));
+  }
 
   @override
   void initState() {
     super.initState();
-    // a customer display opened later asks for the sale as it is now
-    if (displayChannelAvailable) _displayHello = displayListen((m) { if (m['hello'] == true && _lastDisplay != null) displaySend(_lastDisplay!); });
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
   }
 
   @override
   void dispose() {
-    _displayHello?.call();
     blankCounts.remove(widget.wholesale);
     _searchTimer?.cancel();
     _charging.dispose();
@@ -798,12 +802,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     ref.listen(saleControllerProvider(widget.wholesale), (_, _) => _endOffers());
     ref.listen(pharmacyProvider, (_, _) => _endOffers());
     // the customer display in another browser window follows this till's sale
-    if (displayChannelAvailable) {
-      ref.listen(saleControllerProvider(widget.wholesale), (_, s) {
-        final d = data.value;
-        if (d != null) displaySend(_lastDisplay = displayMessage(s, d.settings, logo: ref.read(pharmacyLogoProvider) ?? '', parts: _sale.partsOf(d)));
-      });
-    }
+    ref.listen(saleControllerProvider(widget.wholesale), (_, _) => _showClient());
+    ref.listen(secondScreenProvider, (_, _) => _showClient());
+    ref.listen(deviceValueProvider(customerScreenKey), (_, _) => _showClient());
     return data.when(
       skipLoadingOnReload: true, // a sync refreshing the data keeps the till (and the sale on it) on screen
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -1525,6 +1526,7 @@ class _TillOptions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final training = ref.watch(tillTrainingProvider), compact = ref.watch(deviceValueProvider(compactTablesKey)).value == '1';
+    final client = ref.watch(deviceValueProvider(customerScreenKey)).value == '1', second = ref.watch(secondScreenProvider);
     return PopupMenuButton<VoidCallback>(
       key: const Key('till-options'),
       tooltip: 'Till options',
@@ -1533,7 +1535,16 @@ class _TillOptions extends ConsumerWidget {
       itemBuilder: (_) => [
         CheckedPopupMenuItem(key: const Key('till-compact'), checked: compact, value: () => ref.read(deviceValueProvider(compactTablesKey).notifier).set(compact ? null : '1'), child: const Text('Compact: fit more on the screen')),
         CheckedPopupMenuItem(key: const Key('pos-training'), checked: training, value: () => ref.read(tillTrainingProvider.notifier).set(!training), child: const Text('Training: practise, nothing is saved')),
-        PopupMenuItem(key: const Key('pos-display'), value: () => displayChannelAvailable ? openDisplayWindow() : GoRouter.of(context).push('/display'), child: const Text('Customer display')),
+        // only with a second screen connected
+        if (second)
+          CheckedPopupMenuItem(
+              key: const Key('pos-display'),
+              checked: client,
+              value: () {
+                ref.read(deviceValueProvider(customerScreenKey).notifier).set(client ? null : '1');
+                if (client) ref.read(secondScreenProvider.notifier).hide();
+              },
+              child: const Text("Show the sale on the customer's screen")),
         if (onCommand != null) PopupMenuItem(key: const Key('pos-command'), value: onCommand, child: const Text('Command bar')),
         PopupMenuItem(key: const Key('pos-tour'), value: () => ref.read(tourOpenProvider.notifier).open('pos'), child: const Text('Show me the till')),
         PopupMenuItem(value: () => showKeyboardHelp(context), child: const Text('Keyboard shortcuts')),
@@ -2232,8 +2243,10 @@ class _SalePanel extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (schemes.isNotEmpty)
-                Row(children: [
+              if (schemes.isNotEmpty && !mustSend)
+                _Insured(
+                  show: ins != null || truthy(customer?.raw['insuranceNo']),
+                  child: Row(children: [
                   Expanded(
                     child: DropdownButton<String>(
                       key: const Key('insurance-scheme'),
@@ -2261,7 +2274,7 @@ class _SalePanel extends ConsumerWidget {
                       ),
                     ),
                   ],
-                ]),
+                ])),
               if (ins != null) ...[
                 Row(children: [Expanded(child: Text('${ins.insurer['name']} pays')), Text('− ${fmt(t.total - due)}')]),
                 Row(children: [
@@ -2547,4 +2560,21 @@ class _CountState extends State<_Count> {
       onChanged: _typed,
     ),
   );
+}
+
+/// The insurance boxes: there for an insured client, or when asked for.
+class _Insured extends StatefulWidget {
+  const _Insured({required this.show, required this.child});
+  final bool show;
+  final Widget child;
+  @override
+  State<_Insured> createState() => _InsuredState();
+}
+
+class _InsuredState extends State<_Insured> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) => widget.show || _open
+      ? widget.child
+      : Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('insured-client'), onPressed: () => setState(() => _open = true), child: const Text('Insured client?')));
 }

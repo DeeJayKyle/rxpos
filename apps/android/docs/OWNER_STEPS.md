@@ -34,6 +34,9 @@ a password: give the test staff strong ones.
 2. Download `google-services.json` and save its whole text in `android-test` as the secret `GOOGLE_SERVICES_JSON`.
 3. For calls on mobile data, the relay keys on the cloud: root MAINTENANCE.md, section 1 (`TURN_KEY_ID`, `TURN_KEY_API_TOKEN`).
 
+### Only if you use Nexgo terminals
+Ask Nexgo or your terminal's reseller for the *SmartPos SDK* for Android (an `.aar` file), its manual, and whether an app may include it. Until then those terminals print through a Bluetooth, USB or network printer.
+
 ## 4. After each build
 Follow [LIVE_TEST.md](LIVE_TEST.md). Real phones and printers: [DEVICE_TESTS.md](DEVICE_TESTS.md).
 

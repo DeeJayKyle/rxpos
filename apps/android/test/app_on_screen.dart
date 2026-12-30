@@ -45,6 +45,8 @@ class AppOnScreen {
     expect(f, findsWidgets, reason: what);
   }
 
+  ProviderContainer get container => ProviderScope.containerOf(tester.element(find.byType(Scaffold).first));
+
   /// Something the app's own database does while the app keeps running
   Future<T> live<T>(Future<T> Function() f) async {
     T? out;

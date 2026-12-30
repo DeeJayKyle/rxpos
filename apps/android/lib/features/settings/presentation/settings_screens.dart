@@ -1,4 +1,5 @@
 
+import 'printer_card.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
@@ -379,6 +380,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             ),
           ),
       ]),
+      const PrinterCard(),
       _section('Keyboard', Icons.keyboard_outlined, const [KeyboardSettings()]),
     ];
     return PageFrame(

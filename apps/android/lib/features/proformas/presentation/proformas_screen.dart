@@ -92,7 +92,10 @@ class _ProformasScreenState extends ConsumerState<ProformasScreen> {
         ),
         actions: [
           TextButton.icon(onPressed: () async => Printing.sharePdf(bytes: await receiptPdf(s, st), filename: '${pf['number']}.pdf'), icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('PDF')),
-          FilledButton.icon(onPressed: () => Printing.layoutPdf(name: '${pf['number']}', onLayout: (_) => receiptPdf(s, st)), icon: const Icon(Icons.print), label: const Text('Print')),
+          FilledButton.icon(onPressed: () async {
+                final out = await printReceipt(ref, s, st);
+                if (c.mounted && out.say.isNotEmpty) say(c, out.say, error: out.error);
+              }, icon: const Icon(Icons.print), label: const Text('Print')),
         ],
       ),
     );

@@ -56,7 +56,7 @@ import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
 import { TABLES } from './tables.mjs';
-import { fiscalText } from '../../../src/efris.ts';
+import { fiscalText, unfiscalised, creditsToDo } from '../../../src/efris.ts';
 
 // "today" in every case is 30 December 2026, whatever day this runs on, and on any computer's clock setting
 process.env.TZ = 'UTC';
@@ -324,6 +324,18 @@ area('shifts', (add) => {
     const mine = pick([null, { id: 'me', openedAt: ago(pick([0.5, 10, 60])), ...pick([{}, { branchId: 'kla' }]), ...(chance(0.3) ? { readNotes: keys.slice(0, 2) } : {}), ...(chance(0.1) ? { closedAt: now } : {}) }, ...shifts.slice(0, 1)]);
     for (const s of shifts.slice(0, 1)) add('noteKey', shiftNotes.noteKey, s);
     add('notesFor', (l, m) => shiftNotes.notesFor(l, m, at), shifts, mine);
+  });
+});
+
+area('efris', (add) => {
+  const now = Date.parse('2026-12-30T09:00:00.000Z'), ago = (h) => new Date(now - h * 36e5).toISOString(), ids = (l) => l.map((x) => x.id);
+  times(260, () => {
+    const sales = Array.from({ length: int(0, 7) }, (_, i) => ({ id: `s${i}`, number: chance(0.9) ? `R-${i}` : '', date: ago(pick([1, 5, 30, 400, 900])), status: pick(['completed', 'completed', 'refunded']), ...pick([{}, {}, {}, { training: true }, { proforma: true }, { returnOf: `s${int(0, 3)}` }]) }));
+    const note = () => pick([undefined, null, { status: 'pending', at: ago(1) }, { status: 'pending', at: ago(30), checked: ago(0.1) }, { status: 'failed', lastTry: ago(pick([1, 7])) }, { status: 'failed' }, { status: 'approved', fdn: '9' }]);
+    const fiscal = sales.filter(() => chance(0.5)).map((s) => ({ id: s.id, ...pick([{ status: 'issued' }, { status: 'issued' }, { status: 'failed', lastTry: ago(pick([2, 6.5])) }, { status: 'failed' }, { kind: 'credit' }]), creditNote: note() }));
+    const settings = pick([{ efrisOn: true }, { efrisOn: true, efrisFrom: ago(pick([20, 500])) }, { efrisOn: true, efrisFrom: 'x' }, {}]), db = JSON.parse(JSON.stringify({ settings, sales, fiscal }));
+    add('unfiscalised', (d) => ids(unfiscalised(d, { now })), db);
+    add('creditsToDo', (d) => { const r = creditsToDo(d, { now }); return { apply: ids(r.apply), check: ids(r.check) }; }, db);
   });
 });
 

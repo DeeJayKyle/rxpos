@@ -80,6 +80,7 @@ const helpTexts = {
   'fefo': 'First expiry, first out: the till sells the batch that expires soonest, so older stock goes before it expires.',
   'blind': 'The cashier counts the cash without seeing what the till expects, so the count is honest; the difference shows after.',
   'wholesale': 'The price for wholesale customers (clinics, other pharmacies); the wholesale till uses it instead of the retail price.',
+  'defaultTax': 'The VAT category of medicines not yet given one in Medicines. Standard rate keeps sales as they were before per-item VAT.',
   'tax': 'VAT added to (or included in) sales. Leave 0 if the pharmacy does not charge VAT.',
   'taxCategory': 'Most medicines are VAT-exempt in Uganda; sundries such as cosmetics, supplements and devices are standard-rated. Check with URA or your accountant when unsure.',
   'credit': 'The most this client may owe. A sale on credit that would go over it needs a manager.',

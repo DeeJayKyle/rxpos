@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
 
+import '../../../core/rules/tenders.dart' show totalByMethod;
+import '../../../core/rules/js.dart' show Rec, num0;
+import '../../../core/rules/tax.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/movement.dart';
 import '../../../core/entities/sale.dart';
@@ -199,7 +202,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   Widget _sales(Period p, PharmacySettings st) {
     final all = p.revenue + p.tax;
-    final byPay = sumBy(p.sales, (s) => s.payment, (s) => s.total);
+    final byPay = _byPay(p);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       StatGrid(children: [
         StatCard(label: 'Sales', value: st.money(all), sub: '${p.sales.length} receipts', icon: Icons.payments_outlined),
@@ -218,8 +221,35 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           for (final (k, v) in sumBy(p.sales, (s) => s.type.isEmpty ? 'retail' : s.type, (s) => s.total)) _row(k, st.money(v)),
         ])),
       ]),
+      _card('VAT by category', _vat(p, st)),
     ]);
   }
+
+  /// For the VAT return: the taxable value and VAT of each category (core/rules/tax.dart).
+  List<Widget> _vat(Period p, PharmacySettings st) {
+    final rows = _vatRows(p);
+    Widget line(String a, String b, String c, {bool head = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            for (final (i, x) in [a, b, c].indexed)
+              Expanded(flex: i == 0 ? 3 : 2, child: Text(x, textAlign: i == 0 ? null : TextAlign.end, style: head ? Theme.of(context).textTheme.labelMedium : null)),
+          ]),
+        );
+    return [
+      line('VAT category', 'Sales before VAT', 'VAT', head: true),
+      for (final r in rows) line(breakdownLabel(r), st.money(num0(r['net'])), st.money(num0(r['tax']))),
+      if (rows.isEmpty) const Text('No sales in this period'),
+    ];
+  }
+
+  /// A split sale counts under each of its methods, the insurer's share under its name.
+  static List<(String, double)> _byPay(Period p) => sumBy([for (final s in p.sales) ...totalByMethod(s.raw).entries], (e) => e.key, (e) => e.value);
+
+  static List<Rec> _vatRows(Period p) => sumBreakdowns([for (final s in p.sales) (s.raw, 1)]);
+
+  PdfTable _vatPdf(Period p, PharmacySettings st) => PdfTable(heading: 'VAT by category', head: const ['VAT category', 'Sales before VAT', 'VAT'], numeric: const [1, 2], body: [
+        for (final r in _vatRows(p)) [breakdownLabel(r), st.money(num0(r['net'])), st.money(num0(r['tax']))],
+      ]);
 
   Widget _products(Period p, PharmacySettings st) {
     final rows = salesByProduct(p.sales);
@@ -364,6 +394,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       _row('Total operating expenses', '(${st.money(p.expenseTotal + w)})', bold: true),
       _row('Net profit', st.money(net), bold: true, color: net < 0 ? Theme.of(context).colorScheme.error : context.tones.ok),
       _row('Tax collected (not income)', st.money(p.tax), color: Colors.grey),
+      const SizedBox(height: 16),
+      Text('VAT by category', style: Theme.of(context).textTheme.titleSmall),
+      ..._vat(p, st),
     ]);
   }
 
@@ -401,14 +434,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           for (final (k, v) in sumBy(p.expenses, (e) => cat(e['categoryId']), (e) => n(e['amount']))) ['  $k', '(${st.money(v)})'],
           if (w > 0) ['  Expired stock written off', '(${st.money(w)})'],
           ['Total operating expenses', '(${st.money(p.expenseTotal + w)})'], ['Net profit', st.money(p.revenue - p.cogs - p.expenseTotal - w)], ['Tax collected (not income)', st.money(p.tax)],
-        ])];
+        ]), _vatPdf(p, st)];
       default:
         return [
           pairs('Summary', [('Sales', p.revenue + p.tax), ('Discounts given', p.discounts), ('Refunds', p.refunds.fold<double>(0, (a, s) => a + s.total))]),
-          pairs('By payment method', sumBy(p.sales, (s) => s.payment, (s) => s.total)),
+          pairs('By payment method', _byPay(p)),
           pairs('By cashier', sumBy(p.sales, (s) => s.cashier, (s) => s.total)),
           pairs('Retail vs wholesale', sumBy(p.sales, (s) => s.type.isEmpty ? 'retail' : s.type, (s) => s.total)),
           pairs('Daily sales', p.daily()),
+          _vatPdf(p, st),
         ];
     }
   }

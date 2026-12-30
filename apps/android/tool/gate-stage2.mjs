@@ -1,4 +1,4 @@
-// The Stage 2 gate: a sale, a refund and a delivery made offline in the new app, sent to a local, throw-away cloud, then
+// The gate of Stages 2 and 3: sales (one paid three ways), a refund, a part return, cash in and out, and a delivery made offline in the new app, sent to a local, throw-away cloud, then
 // today's React app (built from this commit) in headless Chrome on the same fictional pharmacy must show the same stock,
 // money and debts, to the shilling. It never talks to the live cloud.
 //   npm ci, then:  node apps/android/tool/gate-stage2.mjs      (CHROME_PATH when Chrome is somewhere unusual)
@@ -58,6 +58,15 @@ try {
   same('sales of the shift', money(await stat('Sales this shift')), mine.shiftSales);
   same('cash expected in the drawer', money(await stat('Cash expected in drawer')), mine.expectedCash);
 
+  // Stage 3: each way of paying, from the sales report (a split sale counts under each of its methods)
+  await page('#/reports?tab=sales', () => /By payment method/i.test(document.querySelector('.page')?.innerText || ''));
+  const report = await p.evaluate(() => document.querySelector('.page').innerText.replace(/\s+/g, ' '));
+  for (const [name, amount] of Object.entries(mine.byMethod)) {
+    const shown = report.includes(`${name} `) && report.includes(Number(amount).toLocaleString('en-US'));
+    if (!shown) failed++;
+    console.log(`${shown ? 'SAME' : 'DIFFERENT'}  paid by ${name}: new app ${amount}`);
+  }
+
   await page('#/inventory', () => /Dolo Gel/.test(document.querySelector('.page')?.innerText || ''));
   const heads = await p.evaluate(() => [...document.querySelectorAll('.page th')].map((x) => x.innerText.trim())), list = await tables();
   const col = (re) => heads.findIndex((h) => re.test(h));
@@ -77,5 +86,5 @@ try {
   await browser?.close();
   cloud.stop();
 }
-console.log(failed ? `\n${failed} differences` : '\nStage 2 gate: the two apps agree to the shilling');
+console.log(failed ? `\n${failed} differences` : '\nStage 3 gate: the two apps agree to the shilling');
 process.exit(failed ? 1 : 0);

@@ -14,3 +14,11 @@ Filled in as features are built; the full page comes in Stage 9.
 | ☐ | 6 | A cheap phone | Till, the camera button: scan three boxes, one twice, one expired pack with a 2D code, and turn the torch on | Each box is added once with a beep; the expired one is refused in words |
 | ☐ | 6 | The same phone | Refuse the camera when Android asks | It says where to allow it |
 | ☐ | 6 | A Bluetooth scanner with a phone, a USB one with a tablet | On the till, tap an empty place, then scan. Scan again while a dialog is open | The medicine is added; with the dialog open nothing happens and nothing is confirmed |
+| ☐ | 7 | A phone and a paired Bluetooth receipt printer | This device → Receipt printer → Bluetooth, choose it, *Test print* | The ruler line fits the paper, and the page is cut |
+| ☐ | 7 | The same, with *Print receipts automatically* on | Sell for cash | One receipt with TEST on it, and the drawer opens |
+| ☐ | 7 | The same | Switch the printer off and sell; then open its paper lid and sell | The sale is saved once each time, and the message says what is wrong |
+| ☐ | 7 | A tablet and a USB printer (OTG cable) | The same three steps with *USB printer* | The same; Android asks once to allow the printer |
+| ☐ | 7 | A network printer | The same with its IP address, 58 and 80 mm if you have both | The same |
+| ☐ | 7 | A Bluetooth Low Energy printer | *Bluetooth Low Energy printer*, *Look again*, *Test print* | It appears within 5 seconds and prints |
+| ☐ | 7 | A Sunmi terminal | *Bluetooth printer*, choose InnerPrinter, *Test print* | Its own printer prints |
+| ☐ | 7 | A till with a customer screen, or a tablet with an HDMI or USB-C screen that isn't only mirroring | Till → ⋮ → *Show the sale on the customer's screen*, sell something, pull the cable out and put it back | The sale in large text with TEST on it, then *Thank you!*. Without the screen the menu entry is gone and selling goes on |

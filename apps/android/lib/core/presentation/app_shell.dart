@@ -34,6 +34,7 @@ import 'side_menu.dart';
 import '../rules/landing.dart';
 import '../rules/menu.dart';
 import '../rules/seen.dart';
+import '../../features/sales_pos/application/efris_queue.dart';
 import '../../features/shifts/presentation/shift_dialogs.dart' show NextShiftNotes;
 import '../../features/shifts/presentation/shift_prompts.dart' show ShiftOnSignIn;
 import 'page_menu.dart' show PageOptions;
@@ -58,6 +59,7 @@ class AppShell extends ConsumerWidget {
     ref.read(crashReportsProvider).page = location.split('?').first; // never the query (receipt numbers, ids)
     // audit P2-7: a borrowed sign-in confirms with its own password before a personal cloud call (person_guard.dart)
     personGuard = () => confirmPersonIfBorrowed(context, ref);
+    ref.listen(efrisQueueProvider, (_, _) {}); // URA EFRIS: kept working while someone is signed in
     final session = ref.watch(sessionControllerProvider).value;
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
     final pharmacy = ref.watch(pharmacyProvider).value;

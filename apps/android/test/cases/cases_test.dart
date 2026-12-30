@@ -14,6 +14,7 @@ import 'package:rxpos/core/rules/cashier_desk.dart' as desk;
 import 'package:rxpos/core/rules/slip_code.dart' as slips;
 import 'package:rxpos/core/rules/day_close.dart' as days;
 import 'package:rxpos/core/rules/doc_numbers.dart' as numbers;
+import 'package:rxpos/core/rules/efris.dart' as efris;
 import 'package:rxpos/core/rules/fefo.dart' as fefo;
 import 'package:rxpos/core/rules/delivery_stock.dart' as dstock;
 import 'package:rxpos/core/rules/history_window.dart' as history;
@@ -389,6 +390,16 @@ final Map<String, Map<String, Rule>> rules = {
     'branchCode': (a) => numbers.branchCode(_r(a[0])),
     'formatNumber': (a) => numbers.formatNumber('${a[0]}', '${a[1]}', _i(a[2]), _i(a[3])),
   },
+  'efris': {
+    'unfiscalised': (a) {
+      final d = rec(a[0]);
+      return [for (final x in efris.unfiscalised(settings: rec(d['settings']), sales: recs(d['sales']), fiscal: recs(d['fiscal']), now: _efrisNow)) x['id']];
+    },
+    'creditsToDo': (a) {
+      final d = rec(a[0]), r = efris.creditsToDo(settings: rec(d['settings']), sales: recs(d['sales']), fiscal: recs(d['fiscal']), now: _efrisNow);
+      return {'apply': [for (final x in r.apply) x['id']], 'check': [for (final x in r.check) x['id']]};
+    },
+  },
   'shifts': {
     'countedOf': (a) => report.countedOf(a[0]),
     'cashRows': (a) => [for (final (k, v) in report.cashRows(rec(a[0]))) [k, v]],
@@ -565,3 +576,5 @@ void main() {
     }
   }
 }
+
+final _efrisNow = DateTime.parse('2026-12-30T09:00:00Z').millisecondsSinceEpoch;

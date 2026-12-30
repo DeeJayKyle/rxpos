@@ -69,6 +69,11 @@ class CloudApi {
   /// when the payment is already another sale's.
   Future<void> payLink(Map<String, Object?> body) => _call('/api/pay/link', body: body, plain: true);
 
+  /// URA EFRIS: [what] is 'sale' (its fiscal receipt), 'refund' (apply for its credit note) or 'credit' (is it approved?).
+  Future<Map<String, Object?>> efris(String what, String id) => _call('/api/efris/$what', body: {'id': id}, timeout: const Duration(seconds: 45), plain: true);
+  Future<Map<String, Object?>> efrisStatus() => _call('/api/efris/status', timeout: const Duration(seconds: 10));
+  Future<Map<String, Object?>> efrisTest() => _call('/api/efris/test', body: const {}, timeout: const Duration(seconds: 45));
+
   Future<void> sendSms(List<String> to, String message) => _call('/api/sms', body: {'to': to, 'message': message});
 
   /// Any other call: POST [body] to [path].

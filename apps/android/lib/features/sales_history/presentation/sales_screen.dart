@@ -34,6 +34,7 @@ import '../../sales_pos/domain/receipt_lines.dart' show noExtras, receiptExtras;
 import '../../sales_pos/presentation/receipt.dart';
 import '../domain/refund.dart';
 import '../domain/sale_edit.dart';
+import '../../sales_pos/application/efris_queue.dart';
 import 'held_sales.dart';
 import '../../sales_pos/presentation/momo_parts.dart' show PendingPayments;
 import 'refund_sheet.dart';
@@ -454,6 +455,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       }
       if (dialog != null && dialog.mounted) Navigator.pop(dialog);
       if (!mounted) return;
+      ref.read(efrisQueueProvider.notifier).kick(); // the credit note to URA
       say(context, note == null ? '${s.number} refunded and items returned to stock' : '${note['number']}: returned and put back into stock');
       if (note != null) await _open(Sale.fromRecord(note), st, canEdit: false, canRefund: false); // its credit note, to print
     } catch (e) {

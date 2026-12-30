@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 767 · BUILT 212 · PROVED 22 · NEEDS DEVICE 4 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 759 · BUILT 218 · PROVED 22 · NEEDS DEVICE 6 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -47,8 +47,8 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `cash-and-tax/shift-and-day-reports` | Cash and tax: Shift and day reports | Shift reports (11 Dec 2026, the owner: "after closing the shift, allow for auto generation of shift report that the user can view, download, print and access anytime. But the dispenser can't edit… | shifts | yes | src/shiftreport.ts | unit-cashup.mjs, unit-shift-reports.mjs | BUILT: test/shifts/shifts_screen_test.dart |
 | `cash-and-tax/day-close` | Cash and tax: Day close | Closing a day (workplan step 18). An admin or manager closes a day for a branch; after that its money and stock records can't be changed or deleted from any device (the cloud refuses it). Owner's… | shifts | yes | src/dayclose.ts | unit-1-57.mjs, unit-split-returns.mjs | BUILT: test/shifts/shifts_screen_test.dart |
 | `cash-and-tax/month-lock` | Cash and tax: Month lock | Closing a day (workplan step 18). An admin or manager closes a day for a branch; after that its money and stock records can't be changed or deleted from any device (the cloud refuses it). Owner's… | shifts | yes | src/dayclose.ts | unit-1-57.mjs, unit-split-returns.mjs | BUILT: test/shifts/shifts_screen_test.dart |
-| `cash-and-tax/vat-per-item` | Cash and tax: VAT per item | VAT per item (Uganda, Nov 2026 audit): one rate on the whole sale over-charged VAT on medicines, most of which are exempt, while sundries (cosmetics, supplements, devices…) carry the standard… | pos.sell | yes | src/tax.ts | unit-efris.mjs, unit-loyalty.mjs | TODO |
-| `cash-and-tax/efris-receipts-and-credit-notes-written-by-the-cloud-only` | Cash and tax: EFRIS receipts and credit notes (written by the cloud only) | URA EFRIS (Electronic Fiscal Receipting and Invoicing System): what a sale or a refund is in EFRIS's own words. Pure functions shared by the app (the receipt, the queue that fiscalises sales) and… | sales.view or pos.sell or pos.wholesale | no | src/efris.ts | unit-efris.mjs, unit-loyalty.mjs | TODO |
+| `cash-and-tax/vat-per-item` | Cash and tax: VAT per item | VAT per item (Uganda, Nov 2026 audit): one rate on the whole sale over-charged VAT on medicines, most of which are exempt, while sundries (cosmetics, supplements, devices…) carry the standard… | pos.sell | yes | src/tax.ts | unit-efris.mjs, unit-loyalty.mjs | BUILT: cases tax and receipt; test/reports/vat_screens_test.dart |
+| `cash-and-tax/efris-receipts-and-credit-notes-written-by-the-cloud-only` | Cash and tax: EFRIS receipts and credit notes (written by the cloud only) | URA EFRIS (Electronic Fiscal Receipting and Invoicing System): what a sale or a refund is in EFRIS's own words. Pure functions shared by the app (the receipt, the queue that fiscalises sales) and… | sales.view or pos.sell or pos.wholesale | no | src/efris.ts | unit-efris.mjs, unit-loyalty.mjs | BUILT: test/efris; cases/efris.json, receipt.json; the cloud is a pretend one, real URA keys are the owner's |
 | `stock/built-in-medicine-catalogue` | Stock: Built-in medicine catalogue |  | inventory.view | yes | src/store.tsx | unit-balances.mjs, unit-csv.mjs | TODO |
 | `stock/import-from-csv-and-excel` | Stock: Import from CSV and Excel | Columns RxPOS understands, with the header names people commonly use for them | medicines.manage | yes | src/pages/Import.tsx | - | TODO |
 | `stock/formulations` | Stock: Formulations |  | medicines.manage | yes | src/pages/Inventory.tsx | screen-fit.mjs, v69-controls.mjs | BUILT: the page, as today |
@@ -389,7 +389,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:name` | name | src/App.tsx | TODO |
 | `setting:nonCashBankId` | nonCashBankId | src/pages/POS.tsx | TODO |
 | `setting:orderDay` | orderDay | src/stockcontrol.ts | TODO |
-| `setting:paperWidth` | paperWidth | src/components/PrinterCard.tsx | TODO |
+| `setting:paperWidth` | paperWidth | src/components/PrinterCard.tsx | BUILT: test/printing |
 | `setting:paymentMethods` | paymentMethods | src/cashup.ts | TODO |
 | `setting:phone` | phone | src/components/PlanCard.tsx | TODO |
 | `setting:priceRound` | priceRound | src/pricelog.ts | TODO |
@@ -753,13 +753,13 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.32.0-4` | 1.32.0 | Dispensers and cashiers land on the till and no longer see the Dashboard, the day's takings, other people's receipts (only their own from today, to reprint one) or the cash the drawer should hold: the cash-up is blind. | BUILT: own receipts from today without a total; landing pages and drawer cash are checked with their own pages |
 | `note:1.32.0-5` | 1.32.0 | Pharmacists count stock and a manager posts the count; they no longer change costs, write off stock, or edit past sales and purchases. Refunds and selling prices stay. | TODO |
 | `note:1.32.0-6` | 1.32.0 | A role a pharmacy saved before this keeps its ticks; the new switches start as the new defaults (built-in roles) or as before (the pharmacy's own roles). The administrator sees "Reset to default" with a note on a built-in role saved earlier. | TODO |
-| `note:1.31.0-1` | 1.31.0 | VAT per item: each medicine is standard, zero-rated or exempt (a pharmacy default for unclassified ones, standard so no total changes until you classify). Receipts, Reports and the emailed summary show VAT by category. | TODO |
+| `note:1.31.0-1` | 1.31.0 | VAT per item: each medicine is standard, zero-rated or exempt (a pharmacy default for unclassified ones, standard so no total changes until you classify). Receipts, Reports and the emailed summary show VAT by category. | BUILT: cases tax and receipt; test/reports/vat_screens_test.dart |
 | `note:1.31.0-2` | 1.31.0 | Mobile Money never lost: every MTN / Airtel request is kept in the cloud with the basket, and settled by the till, the network's callback or a 5-minute check. A payment that came in with no sale shows on every till, and a person records the sale from the… | BUILT: against a pretend cloud, no real network: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026) |
 | `note:1.31.0-3` | 1.31.0 | Calls: a call rings closed Android apps by push; a failed call says why and offers WhatsApp or a phone call. | TODO |
 | `note:1.31.0-4` | 1.31.0 | Loyalty points and vouchers: registered clients earn points on what they pay and spend them at the till; vouchers with a code, value and expiry, used once. The owner sets the rates or turns it off. | BUILT: test/till/payments_test.dart, test/loyalty |
 | `note:1.31.0-5` | 1.31.0 | No lock screen (the owner's choice): the till no longer locks itself, Ctrl+Shift+L and Control Centre's Lock the till are gone, and "Remember me" opens straight in. The quick PIN still signs in. | TODO |
 | `note:1.31.0-6` | 1.31.0 | Idle sign-out (Settings → Alerts & storage → Idle sign-out, Off until set, 15 minutes to 4 hours): a shared till signs itself out when nobody uses it, never during a sale or while a dialog is open. | TODO |
-| `note:1.31.0-7` | 1.31.0 | URA EFRIS fiscal receipts (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made offline is fiscalised when… | TODO |
+| `note:1.31.0-7` | 1.31.0 | URA EFRIS fiscal receipts (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made offline is fiscalised when… | BUILT: test/efris; cases/efris.json, receipt.json; the cloud is a pretend one, real URA keys are the owner's |
 | `note:1.29.0-1` | 1.29.0 | Get help (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with AnyDesk, and search the common questions. | TODO |
 | `note:1.29.0-2` | 1.29.0 | The 9 pm summary by SMS too: add up to 3 phones in Settings → Alerts (two SMS at most, through your SMS account). | TODO |
 | `note:1.29.0-3` | 1.29.0 | Balance sheet and cash flow statement in Reports → Money, worked out from your own records, with PDF. | TODO |
@@ -791,7 +791,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.24.0-4` | 1.24.0 | Your layout follows you: the columns, sorting and tabs you set are kept with your sign-in and show on every device you use. Only you receive your layout. | TODO |
 | `note:1.24.0-5` | 1.24.0 | Stock stays right (stock audit): a count no longer takes off a sale twice, Scan & count adds a box per scan, counts typed in boxes are caught, a transfer is received once, a delivery edit can't be applied twice, part-returned sales can't also be refunded… | TODO |
 | `note:1.24.0-6` | 1.24.0 | Administrators can turn the till's idle lock off (Settings), for a till that should stay open. | TODO |
-| `note:1.23.0-1` | 1.23.0 | Receipts print straight to the thermal receipt printer (ESC/POS, USB, network or Bluetooth) and the cash drawer opens on a cash sale. Set it up at This device → Receipt printer, then press Test print to check the printer and the drawer before the first… | TODO |
+| `note:1.23.0-1` | 1.23.0 | Receipts print straight to the thermal receipt printer (ESC/POS, USB, network or Bluetooth) and the cash drawer opens on a cash sale. Set it up at This device → Receipt printer, then press Test print to check the printer and the drawer before the first… | NEEDS DEVICE: test/printing with a pretend printer; bytes the same as today's (cases/receipt.json); a real printer: DEVICE_TESTS.md |
 | `note:1.23.0-2` | 1.23.0 | Signing the Windows app is coming. The release build is ready to sign it with SSL.com eSigner, so Windows will show RxPOS as the publisher, once the certificate is bought and its secrets are added. 1.23.0's installer is not signed yet. | TODO |
 | `note:1.23.0-3` | 1.23.0 | Sign-ins renew themselves every 15 minutes instead of lasting 30 days; a sign-out, a new password or "Sign out everywhere" ends them in the cloud at once (docs/SIGN-IN-AND-UNLOCK.md). | TODO |
 | `note:1.23.0-4` | 1.23.0 | The till locks after 5 idle minutes and opens with the quick PIN; "Remember me" is 7 days and reopens locked. | TODO |
@@ -866,7 +866,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.16.0-18` | react-classic-app-1.16.0 | Columns empty on every row are left out (Medicine List: Strength, Category, Wholesale). | TODO |
 | `note:react-classic-app-1.16.0-19` | react-classic-app-1.16.0 | Inventory tags only what needs a look, and the Walk-in Customer is not in Customers. | TODO |
 | `note:react-classic-app-1.16.0-20` | react-classic-app-1.16.0 | Money columns carry the currency in their heading. | TODO |
-| `note:react-classic-app-1.16.0-21` | react-classic-app-1.16.0 | Till: the layout, the customer display, Training and the keys are in one ⚙ menu. | TODO |
+| `note:react-classic-app-1.16.0-21` | react-classic-app-1.16.0 | Till: the layout, the customer display, Training and the keys are in one ⚙ menu. | BUILT: test/printing/second_screen_test.dart |
 | `note:react-classic-app-1.16.0-22` | react-classic-app-1.16.0 | Reports: the groups and their reports sit on one row, with no shortcut cards. | TODO |
 | `note:react-classic-app-1.16.0-23` | react-classic-app-1.16.0 | This device: Log out is a normal button, and the app version and the AI doctor are at the end. | TODO |
 | `note:react-classic-app-1.16.0-24` | react-classic-app-1.16.0 | Forms: help sits under each field, the buttons stay in view, and dialogs use two columns on a PC. | TODO |
@@ -895,7 +895,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.13.0-3` | react-classic-app-1.13.0 | Phones: the total and Charge always in view; the sale opens as a pull-up sheet. | TODO |
 | `note:react-classic-app-1.13.0-4` | react-classic-app-1.13.0 | Bigger − / + on each line; Enter in a quantity goes back to the search; a short pulse and a light tap on add. | TODO |
 | `note:react-classic-app-1.13.0-5` | react-classic-app-1.13.0 | Medicine photos on the tiles (camera or file in the medicine form), the first letter when there is none. | TODO |
-| `note:react-classic-app-1.13.0-6` | react-classic-app-1.13.0 | A customer display for a second screen; training mode that saves nothing; a short tour on the first visit. | TODO |
+| `note:react-classic-app-1.13.0-6` | react-classic-app-1.13.0 | A customer display for a second screen; training mode that saves nothing; a short tour on the first visit. | NEEDS DEVICE: test/printing/second_screen_test.dart; SecondScreen.kt compiles; a real second screen: DEVICE_TESTS.md |
 | `note:react-classic-app-1.13.0-7` | react-classic-app-1.13.0 | Refunds over a set amount need a manager's PIN or password; the approver is kept with the refund. | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
 | `note:react-classic-app-1.13.0-8` | react-classic-app-1.13.0 | The dashboard | TODO |
 | `note:react-classic-app-1.13.0-9` | react-classic-app-1.13.0 | Daily bars with their amounts and an average line; tighter figure cards with short amounts (UGX 1.2M); the best day and busiest hour; a busy-hours chart; a setup checklist for a new pharmacy; "What's new" after an update. | TODO |

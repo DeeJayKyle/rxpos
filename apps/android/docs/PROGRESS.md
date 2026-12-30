@@ -16,9 +16,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 44 + 43 + 35 passed, 9 skipped by the archived app itself |
 | the same: all other tests | 899 passed, 1 skipped; widgets 44 + 43 + 35 (9 skipped by the archived app itself) |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 16,019 cases match |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 19,750 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
-| `node apps/android/tool/gate-stage2.mjs` | passed: 19 figures the same in both apps |
+| `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
 
 ## Slices
 - [x] Stage 0: tools, copy, rename, guard (live cloud refused), TEST marks, made-up pharmacy, feature list, workflow
@@ -60,8 +60,12 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 3.2: cashier desk (tokens, stock kept for them, locked at the cashier, sent back, handed over, report), home deliveries, Mobile Money (asked again with "Verify payment now", received with no sale recorded once from its basket, waiting for an answer in Sales History), slips for held sales: `flutter test test/cashier_desk test/deliveries test/features/momo_recovery_test.dart` 12 passed, `flutter test test/cases` (16,019 cases)
   - Left: insurance boxes behind "Insured client?" as today
 - [x] Stage 3.3: shifts and cash: float typed or counted, blind cash-up, Mobile Money totals, cash in and out, safe, notes for the next shift, reports (view, print, PDF), corrections with a reason, day close, month lock: `flutter test test/shifts` 5 passed, shared cases 19,230 the same
-- [ ] Stage 3.4: printing in Kotlin (Bluetooth, USB, network), drawer, labels, printing by itself
-- [ ] Stage 3.5: EFRIS receipts and credit notes, VAT per item, the customer's second screen
+- [x] Stage 3.4: receipts straight to a paired Bluetooth, Bluetooth Low Energy, USB or network printer, the drawer, printing by itself, test page: `flutter test test/printing` 8 passed; `PrinterLink.kt` compiles here against Android 36, and the whole app on GitHub at the stage's build
+  - Real printers: DEVICE_TESTS.md. Nexgo's built-in printer needs Nexgo's own file: OWNER_STEPS.md
+- [x] Stage 3.5: EFRIS (the queue that asks the cloud for each sale's fiscal receipt and each refund's credit note, the automatic print waiting at most 15 seconds for it, the switch and test in Settings), VAT per item (the default category in Settings, VAT by category in Reports), the customer's second screen, insurance boxes only for an insured client: `flutter test test/efris test/reports test/printing/second_screen_test.dart` 7 passed
+  - Cloud change prepared, not applied: `docs/cloud/ring-closed-phones.patch` (Stage 4)
+  - Found on the way: the Reports page counted a split sale under one method; it now counts under each, as today
+- [ ] Stage 3.6: what is still open in Till: favourites and quick picks, kits, discounts and limits, prescriptions, controlled drugs, credit limits, insurers and co-pay, and the Proformas page
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

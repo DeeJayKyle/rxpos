@@ -13,6 +13,10 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **4b.** Change the same price on A, then on B | B's price, the later one, on both |
 | ☐ | **5.** Refund a whole sale on B | Refunded on A too; the stock is back |
 | ☐ | **5b.** On B, return part of another sale (Build 6 on) | A credit note (CN-…) on both; only that part is back in stock; the sale itself unchanged |
+| ☐ | **5c.** On B, one sale paid part cash, part credit (Build 7 on) | On both: the same split, and the client owes the credit part |
+| ☐ | **5d.** Switch the cashier desk on (A, Settings). On B, a seller sends a sale to the cashier; on A, open its token and take the money (Build 7 on) | One sale, stock down once on both |
+| ☐ | **5e.** On B, a sale for home delivery; on A, mark it delivered (Build 7 on) | The same state on both |
+| ☐ | **5f.** On B, take cash out of the till, then close the shift (Build 7 on) | The same expected cash, counted cash and difference on both |
 | ☐ | **6.** B in flight mode: three sales and a price change, close the app, open it, go online | Each arrives on A **once** |
 | ☐ | **6b.** B in flight mode: make a sale, swipe the app away, go online, wait 30 minutes without opening it | The sale is on A. Android decides when: some phones delay it longer |
 | ☐ | **7.** Both in flight mode: both sell the last pack of one medicine, then both go online | Both sales stay, and both show the same stock below zero |
@@ -24,5 +28,5 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 
 From Build 6, start a shift on B before selling: like today, it sells nothing outside a shift.
 
-Not in this build yet: split payments, printing, ringing calls. Don't post a stock count on B yet: its newer rules come in Stage 5.
+Not in this build yet: ringing calls. Don't post a stock count on B yet: its newer rules come in Stage 5.
 If a step fails, write down the time and the receipt number.

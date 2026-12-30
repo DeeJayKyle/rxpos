@@ -18,6 +18,12 @@
     <!-- in-app voice calls between staff: speaker / earpiece and Bluetooth headsets -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <!-- receipt printers: up to Android 11 the older Bluetooth permissions; from 12 "Nearby devices", never used for location -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s"/>
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+    <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
     <!-- weather for where the device is (approximate is enough; asked once, the connection's location otherwise) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- new messages, calls and stock alerts while RxPOS is in the background (Android 13+ asks first) -->

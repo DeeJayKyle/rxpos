@@ -17,6 +17,8 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/app_dialog.dart';
+import '../../../core/printing/escpos.dart' show receiptBytes;
+import '../../../core/printing/receipt_printer.dart';
 import '../../../core/presentation/pharmacy_logo.dart' show pharmacyLogoBytes;
 import '../../../core/rules/js.dart';
 import '../../../core/rules/kits.dart';
@@ -27,6 +29,7 @@ import '../../../core/rules/tax.dart';
 import '../../../core/rules/tenders.dart' show payLabel;
 import '../../extras/domain/extras.dart';
 import '../../sync_status/application/sync_controller.dart';
+import '../application/efris_queue.dart';
 import '../domain/receipt_lines.dart' hide receiptText;
 import '../domain/receipt_lines.dart' as lines show receiptText;
 
@@ -145,10 +148,31 @@ class _CodePainter extends CustomPainter {
   bool shouldRepaint(_CodePainter old) => old.data != data || old.qr != qr;
 }
 
-/// Print a receipt from a list, a sale just made or the receipt on screen.
-Future<void> printReceipt(WidgetRef ref, Sale s, PharmacySettings st) async {
-  final extras = await receiptExtras(ref.read(recordStoreProvider), s.raw);
-  await Printing.layoutPdf(onLayout: (_) => receiptPdf(s, st, extras: extras), name: s.number);
+/// Print a receipt the way This device → Receipt printer says (src/printer.ts printReceipt): straight to the thermal
+/// printer, with the drawer on a cash sale ([cash]), or the print dialog. A printer that can't be reached opens the
+/// dialog instead; one that stopped half-way is only told, so a customer never gets two receipts unasked. The sale is
+/// saved before this and never waits for it. Returns what to tell the cashier.
+Future<({String say, bool error})> printReceipt(WidgetRef ref, Sale s, PharmacySettings st, {bool cash = false}) async {
+  final printer = ref.read(receiptPrinterProvider), store = ref.read(recordStoreProvider);
+  final extras = await receiptExtras(store, s.raw), p = await printer.settings(), paper = p.paperOf(num0(st.raw['paperWidth']));
+  Future<void> dialog() => Printing.layoutPdf(onLayout: (_) => receiptPdf(s, st, extras: extras), name: s.number);
+  // an A4 page is for the dialog, not a till slip
+  if (!p.direct || paper == 210) {
+    if (cash) printer.openDrawer().ignore();
+    await dialog();
+    return (say: '', error: false);
+  }
+  try {
+    await printer.send(
+        receiptBytes({...s.raw, if (isProforma(s.raw)) 'proforma': true}, settings: st.raw, branchName: extras.branch, address: extras.address.isNotEmpty ? extras.address : st.address, fmt: (n) => formatMoney(n, currency: st.currency, decimals: st.decimalPlaces),
+            date: (d) => showDate(d), when: showDateTime(s.date), paper: paper, kick: cash && p.kick ? p.kickPin : 0, cut: p.cut, fiscal: extras.fiscal, mark: testLine),
+        to: p);
+    return (say: 'Receipt sent to the printer', error: false);
+  } on PrintProblem catch (e) {
+    if (e.started) return (say: '${e.message}. Part of the receipt may be on paper: press Print to print it again.', error: true);
+    dialog().ignore();
+    return (say: 'Receipt printer: ${e.message}. The print dialog opened instead.', error: true);
+  }
 }
 
 Future<void> shareReceipt(WidgetRef ref, Sale s, PharmacySettings st) async {
@@ -159,15 +183,15 @@ Future<void> shareReceipt(WidgetRef ref, Sale s, PharmacySettings st) async {
 /// After a sale: the receipt, with Print, PDF and WhatsApp / SMS to the client's phone. Prints by itself when the
 /// pharmacy has "Print the receipt automatically" on (like the React till). [again]: a past sale's receipt, to
 /// print or send again; [fromTill]: the till's last receipt.
-Future<void> showReceipt(BuildContext context, Rec record, PharmacySettings st, {String phone = '', bool autoPrint = false, bool again = false, bool fromTill = false}) =>
-    showAppDialog<void>(context: context, builder: (c) => _ReceiptDialog(s: Sale.fromRecord(record), st: st, phone: phone, autoPrint: autoPrint, again: again, fromTill: fromTill));
+Future<void> showReceipt(BuildContext context, Rec record, PharmacySettings st, {String phone = '', bool autoPrint = false, bool cash = false, bool again = false, bool fromTill = false}) =>
+    showAppDialog<void>(context: context, builder: (c) => _ReceiptDialog(s: Sale.fromRecord(record), st: st, phone: phone, autoPrint: autoPrint, cash: cash, again: again, fromTill: fromTill));
 
 class _ReceiptDialog extends ConsumerStatefulWidget {
-  const _ReceiptDialog({required this.s, required this.st, required this.phone, required this.autoPrint, required this.again, required this.fromTill});
+  const _ReceiptDialog({required this.s, required this.st, required this.phone, required this.autoPrint, required this.cash, required this.again, required this.fromTill});
   final Sale s;
   final PharmacySettings st;
   final String phone;
-  final bool autoPrint, again, fromTill;
+  final bool autoPrint, cash, again, fromTill;
   @override
   ConsumerState<_ReceiptDialog> createState() => _ReceiptDialogState();
 }
@@ -176,11 +200,39 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
   late final _phone = TextEditingController(text: widget.phone);
   bool _sms = false;
   String _sent = '';
+  ({String say, bool error}) _print = (say: '', error: false);
+  bool _printing = false;
+
+  Future<void> _go({bool cash = false, bool automatic = false}) async {
+    if (_printing) return;
+    setState(() => _printing = true);
+    var out = (say: '', error: false);
+    try {
+      if (automatic) await ref.read(efrisQueueProvider.notifier).waitFor(widget.s.id);
+      if (!mounted) return;
+      out = await printReceipt(ref, widget.s, widget.st, cash: cash);
+    } catch (e) {
+      out = (say: 'Not printed: $e', error: true);
+    }
+    if (mounted) {
+      setState(() {
+        _print = out;
+        _printing = false;
+      });
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.autoPrint) printReceipt(ref, widget.s, widget.st).ignore();
+    if (widget.autoPrint) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _go(cash: widget.cash, automatic: true) : null);
+    } else if (widget.cash) {
+      // the receipt isn't printed, the drawer still opens
+      ref.read(receiptPrinterProvider).openDrawer().then((_) {}, onError: (Object e) {
+        if (mounted) setState(() => _print = (say: 'Cash drawer: $e', error: true));
+      });
+    }
     ref.read(cloudApiProvider).config().then((c) {
       if (mounted) setState(() => _sms = c['sms'] == true);
     }, onError: (_) {});
@@ -228,9 +280,9 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     FilledButton.icon(
-                      onPressed: () => printReceipt(ref, s, st),
+                      onPressed: _printing ? null : _go,
                       icon: const Icon(Icons.print, size: 18),
-                      label: const Text('Print'),
+                      label: Text(_printing ? 'Printing…' : 'Print'),
                     ),
                     if (!training && st.raw['homeDeliveries'] == true)
                       OutlinedButton.icon(
@@ -247,6 +299,11 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                   ]),
                 ]),
               ),
+              if (_print.say.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(_print.say, key: const Key('print-note'), style: TextStyle(color: _print.error ? Theme.of(context).colorScheme.error : context.tones.ok, fontWeight: FontWeight.w600)),
+                ),
               if (!training && !widget.again) const SaleSavedNote(),
               if (!widget.again && s.tendered > s.paid && s.paid >= 0)
                 Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Change ${formatMoney(s.tendered - s.paid, currency: st.currency, decimals: st.decimalPlaces)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
@@ -309,7 +366,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
           icon: const Icon(Icons.picture_as_pdf),
           label: const Text('PDF'),
         ),
-        if (widget.again) FilledButton.icon(onPressed: () => printReceipt(ref, s, st), icon: const Icon(Icons.print), label: const Text('Print')),
+        if (widget.again) FilledButton.icon(onPressed: _printing ? null : _go, icon: const Icon(Icons.print), label: Text(_printing ? 'Printing…' : 'Print')),
       ],
     );
   }

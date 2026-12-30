@@ -1,5 +1,6 @@
 // Settings (src/pages/Settings.jsx): Pharmacy (this device's overrides of the Owner's details), Payment methods,
 // Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup.
+import '../../../core/rules/tax.dart';
 import '../../../core/rules/cashier_desk.dart' show withDesk;
 import '../../../core/data/tables.dart';
 import '../../../core/network/dio_client.dart';
@@ -28,6 +29,7 @@ import '../../auth/application/session_controller.dart';
 import '../../sync_status/application/sync_controller.dart';
 import 'report_schedules.dart';
 import '../../../core/rules/entry_checks.dart' show largeCashFrom;
+import 'efris_card.dart';
 import 'settings_kit.dart';
 
 const defaultPlace = {'name': 'Kampala, Uganda', 'lat': 0.3476, 'lon': 32.5825};
@@ -118,6 +120,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) say(context, 'Settings saved. Shared preferences sync to other devices.');
     } on FormatException catch (e) {
       if (mounted) say(context, e.message);
+    }
+  }
+
+  Future<void> _defaultVat(String category) async {
+    final store = ref.read(recordStoreProvider), who = ref.read(sessionControllerProvider).value?.userName ?? '';
+    try {
+      await store.update((d) async {
+        d.saveSettings({...await store.settingsRecord(), 'defaultTaxCategory': category});
+        d.audit(who, 'Settings changed', 'Default VAT category: ${taxCategory(category)!.label}');
+      });
+      if (mounted) say(context, 'Settings saved. Shared preferences sync to other devices.');
+    } catch (e) {
+      if (mounted) say(context, 'Not saved: $e', error: true);
     }
   }
 
@@ -284,6 +299,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: 10),
         _grid([
           for (final (k, label, number, _) in pharmacyFieldSpecs.where((f) => f.$1 != 'priceRound' && f.$1 != 'nonCashBankId')) _field(k, label, number: number),
+          // shared, so it is saved at once for every device; the rest of this card is this device's own
+          DropdownButtonFormField<String>(
+            key: ValueKey('set-defaultTaxCategory-${categoryOf(null, shared)}'),
+            initialValue: categoryOf(null, shared),
+            isExpanded: true,
+            decoration: InputDecoration(
+                labelText: 'VAT category of medicines not yet classified',
+                helperText: 'Saved at once, for every device',
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: HelpTip(helpTexts['defaultTax']!)),
+            items: [for (final o in categoryOptions(shared['taxRate'])) DropdownMenuItem(value: o.value, child: Text(o.label, overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => _defaultVat(v!),
+          ),
           _choice<num>('priceRound', 'Round worked-out prices', num.tryParse('${_s['priceRound'] ?? 0}') ?? 0, [(0, 'To the nearest unit'), for (final n in [10, 50, 100, 500]) (n, 'Up to the next $n')]),
           if (banks.isNotEmpty)
             _choice<String>('nonCashBankId', 'Non-cash sales go to', '${_s['nonCashBankId'] ?? 'cash-drawer'}', [for (final b in banks) ('${b['id']}', '${b['name']}')]),
@@ -450,6 +479,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 6),
           _muted('Tip: in the print dialog choose your thermal printer, set margins to “None” and scale to 100%.'),
         ]),
+        const EfrisCard(),
       ];
 
   List<Widget> _messages() => [
