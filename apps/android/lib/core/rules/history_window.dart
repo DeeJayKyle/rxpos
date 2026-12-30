@@ -7,7 +7,10 @@
 // dated from W (an old sale refunded since), when it is an open item (an unpaid sale or purchase, an advance not yet
 // deducted, a transfer on its way, a shift still open), or when it has no date at all. Every other table is kept
 // whole: medicines, batches, clients, suppliers, staff, roles, branches, banks, insurers, settings…
+import 'dart:io' show File;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:rxpos/core/platform.dart' show onAndroid;
 
 import 'balances.dart';
 import 'home_delivery.dart';
@@ -20,9 +23,8 @@ const windowed = {
   'cashMoves', 'homeDeliveries', 'priceChanges',
 };
 
-/// Whether a device keeps only recent history unless the owner chose otherwise on This device. Off while the Flutter
-/// apps' figures with a window are checked against real pharmacies, as the React app's were (docs/SYNC-SPEED-PLAN.md).
-const windowByDefault = false;
+/// Whether a device keeps only recent history unless someone chose otherwise on This device: as today's app (src/sync.ts historyMonthsOf).
+const windowByDefault = true;
 
 /// How many months of history a device keeps unless the owner chose otherwise (0 = everything): with the window on,
 /// the apps keep 12 months and the web app 1 (docs/SYNC-SPEED-PLAN.md, the owner's decisions G and H)
@@ -30,7 +32,30 @@ int defaultHistoryMonths() => !windowByDefault
     ? 0
     : kIsWeb
     ? 1
+    : smallPhone(phoneMemoryGB())
+    ? 6
     : 12;
+
+/// A phone with under 3 GB of memory keeps 6 months (src/sync.ts smallPhone). Android counts a little less than what is on
+/// the box: a "3 GB" phone says about 2.8 and a "2 GB" one about 1.9, so the line is at 2.5.
+bool smallPhone(double? gb) => gb != null && gb > 0 && gb < 2.5;
+
+/// The phone's memory in GB, as Android itself counts it; null when it can't be read, or not a phone.
+double? phoneMemoryGB() => _memory ??= _readMemory();
+double? _memory;
+double? _readMemory() {
+  if (!onAndroid) return null;
+  try {
+    return memoryGBOf(File('/proc/meminfo').readAsStringSync());
+  } catch (_) {
+    return null;
+  }
+}
+
+double? memoryGBOf(String meminfo) {
+  final kb = RegExp(r'^MemTotal:\s+(\d+) kB', multiLine: true).firstMatch(meminfo)?[1];
+  return kb == null ? null : int.parse(kb) / (1024 * 1024);
+}
 
 String _s(Object? v) => (v == null || v == false || v == '' || v == 0) ? '' : '$v';
 

@@ -3355,7 +3355,12 @@ void main() {
     await start(tester);
     expect(find.byKey(const Key('branch-pill')), findsOneWidget);
     expect(find.text('Kampala Road'), findsWidgets);
-    // sync now (the sync pill hides while all is well; F5 syncs, as the account menu's Sync now)
+    // sync now (the sync pill hides while all is well; F5 syncs, as the account menu's Sync now). One miss alone is not
+    // "Offline" (a phone changing networks): the banner comes with the second one
+    await tester.sendKeyEvent(LogicalKeyboardKey.f5);
+    await settle(tester);
+    expect(find.byKey(const Key('offline-banner')), findsNothing);
+    cloud.failOnRequest = 2;
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
     await settle(tester);
     expect(find.byKey(const Key('offline-banner')), findsOneWidget);

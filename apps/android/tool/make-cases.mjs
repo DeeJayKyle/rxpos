@@ -22,6 +22,7 @@ import * as numbers from '../../../src/docnumbers.ts';
 import * as escpos from '../../../src/escpos.ts';
 import * as access from '../../../src/access.ts';
 import * as home from '../../../src/homedelivery.ts';
+import * as dstock from '../../../src/deliverystock.ts';
 import * as history from '../../../src/historywindow.ts';
 import { TABLES } from './tables.mjs';
 import { fiscalText } from '../../../src/efris.ts';
@@ -291,6 +292,30 @@ area('history', (add) => {
     const d = add('deliveryOf', (x, f) => home.deliveryOf(x, f, { id: 'd1', user: { id: 'u1', name: 'Amina' }, branchId: 'main', at: old }), s, form);
     add('deliveryProblem', home.deliveryProblem, form);
     add('riderText', (x) => home.riderText(x, 'Test Pharmacy', fmt), { ...d, ...pick([{}, { feeTo: 'till' }, { status: 'Came back' }]) });
+  });
+});
+
+area('deliveries', (add) => {
+  times(260, (k) => {
+    const ids = ['p1', 'p2', 'p3'], lot = () => pick(['b1', 'b2', 'b3', '']), moves = [], purchases = [];
+    times(1 + (k % 3), (n) => {
+      const number = `GRN-${n}`, invoice = pick(['', `INV ${n}`, ' 77 ']), items = times(1 + (n % 3) + 1, () => ({ productId: pick([...ids, '']), name: 'Test medicine', qty: pick([10, 2.5, '4', 0, 0.1]), cost: pick([100, '50', null]), batch: pick([' A1 ', null]), expiry: pick(['2027-01-01', '']), batchId: lot() })) || [];
+      const p = { id: `d${n}`, number, invoice, date: pick(['2026-12-01', '2025-01-01']), branchId: pick(['main', '', 'kla']), items: Array.isArray(items) ? items : [], ...(chance(0.1) ? { imported: true } : {}), ...(chance(0.1) ? { stockChecked: 'Amina' } : {}), stockIds: [] };
+      p.items.forEach((i, j) => {
+        if (chance(0.3)) return;
+        const m = { id: `m${n}-${j}`, productId: i.productId, batchId: i.batchId, qty: pick([Number(i.qty), 1, 0.2]), type: pick(['Purchase', 'Purchase', 'Purchase edit', 'Sale']), ref: pick([invoice || number, number, 'old']), branchId: p.branchId };
+        moves.push(m);
+        if (chance(0.6)) p.stockIds.push(m.id);
+      });
+      purchases.push(p);
+    });
+    add('missingStock', dstock.missingStock, purchases[0], moves);
+    add('deliveriesMissing', (p, m, w) => [...dstock.deliveriesMissing(p, m, w)], purchases, moves, pick(['', '2026-06-01']));
+    if (k % 3) return;
+    const ch = (t) => (r) => ({ t, id: r.id, at: '2026-12-01', ...(chance(0.05) ? { deleted: true } : { rec: r }) });
+    const all = [...['b1', 'b2', 'b3'].map((id) => ({ id })).map(ch('batches')), ...purchases.map(ch('purchases')), ...moves.map(ch('movements')), ch('sales')({ id: 's1' })];
+    let n = 0;
+    add('resendOrder', (c) => { n = 0; return dstock.resendOrder(c, () => `x${++n}`).map((x) => [x.ch.t, x.ch.id, x.txn]); }, all);
   });
 });
 

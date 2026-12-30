@@ -146,12 +146,13 @@ Future<Map<String, Object?>> receiveDelivery(RecordStore store, {required List<D
       d.audit(receivedBy, 'Medicine added', '${nameOf(l)} (on receiving $number)', branchId);
     }
     final items = (purchase['items'] as List).cast<Map<String, Object?>>();
+    final stockIds = <Object?>[]; // named on the delivery, so the cloud can ask for a stock line that never arrived
     for (var n = 0; n < use.length; n++) {
       final l = use[n];
       final id = idOf(l);
       final b = await d.addBatch(productId: id, batch: l.batch, expiry: l.expiry, cost: l.baseCost);
       items[n]['batchId'] = b['id'];
-      d.move(productId: id, qty: l.units, type: 'Purchase', ref: invoice.trim().isEmpty ? number : invoice.trim(), user: receivedBy, batchId: b['id'] as String, branchId: branchId);
+      stockIds.add(d.move(productId: id, qty: l.units, type: 'Purchase', ref: invoice.trim().isEmpty ? number : invoice.trim(), user: receivedBy, batchId: b['id'] as String, branchId: branchId)['id']);
       final p = products[id];
       if (p == null) continue; // a new medicine: created above with this cost and price
       final price = l.price > 0 ? l.price : p.price;
@@ -174,7 +175,7 @@ Future<Map<String, Object?>> receiveDelivery(RecordStore store, {required List<D
       final po = await store.get('purchaseOrders', poId);
       if (po != null) d.put('purchaseOrders', {...po, 'status': 'Received', 'receivedAt': today(now), 'purchaseId': purchase['id']});
     }
-    final rec = d.put('purchases', purchase);
+    final rec = d.put('purchases', {...purchase, 'stockIds': stockIds});
     d.audit(receivedBy, 'Stock received',
         '$number from ${purchase['supplierName']}: ${use.length} lines, ${formatMoney(total, currency: settings.currency, decimals: settings.decimalPlaces)}${scanned ? ' (scanned invoice, checked by $receivedBy)' : ''}${created.isNotEmpty ? ', ${created.length} new medicine${created.length > 1 ? 's' : ''}' : ''}',
         branchId);

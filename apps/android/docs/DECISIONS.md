@@ -31,3 +31,9 @@ Ordinary choices made without asking, newest first.
   checked before the oldest of the seven is removed.
 - **Background work never creates or upgrades the database.** It only joins one the app has already opened at this version.
 - **A write waits up to 30 seconds** for another writer (it was 5: under heavy load one gave up). It waits off the screen's thread.
+- **One missed request is not "Offline"** (as today's app): it is tried again after 2 seconds, and the banner comes with the second miss.
+- **A phone whose clock runs ahead** would see every 15-minute pass as ended and renew before each request. It renews at most every 12
+  minutes on its own, and otherwise when the cloud refuses a pass.
+- **A refused sign-in stops sync and the live line** until the person signs in. Today's app keeps asking every 5 seconds.
+- **"Under 3 GB of memory"** is measured as under 2.5, because Android reports less than what is sold: a 3 GB phone says about 2.8.
+- **After a cloud restore** untouched built-in defaults are not sent again, and each delivery goes with its stock lines as one action.

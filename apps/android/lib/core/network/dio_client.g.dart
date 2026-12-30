@@ -107,6 +107,52 @@ abstract class _$AuthToken extends $Notifier<String?> {
   }
 }
 
+/// Keeps the phone's 15-minute pass fresh (pass.dart).
+
+@ProviderFor(passKeeper)
+final passKeeperProvider = PassKeeperProvider._();
+
+/// Keeps the phone's 15-minute pass fresh (pass.dart).
+
+final class PassKeeperProvider
+    extends $FunctionalProvider<PassKeeper, PassKeeper, PassKeeper>
+    with $Provider<PassKeeper> {
+  /// Keeps the phone's 15-minute pass fresh (pass.dart).
+  PassKeeperProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'passKeeperProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$passKeeperHash();
+
+  @$internal
+  @override
+  $ProviderElement<PassKeeper> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  PassKeeper create(Ref ref) {
+    return passKeeper(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(PassKeeper value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<PassKeeper>(value),
+    );
+  }
+}
+
+String _$passKeeperHash() => r'1c1628297d95e23d99d7746b4a75965bbf5a9317';
+
 /// The one HTTP client for the RxPOS cloud.
 
 @ProviderFor(dio)
@@ -150,4 +196,4 @@ final class DioProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$dioHash() => r'e3a0bf511e417c9a2caf475d2a443dd9ababb8e6';
+String _$dioHash() => r'c860e695b8b37663929d8aafddf6c00956fdfa0d';

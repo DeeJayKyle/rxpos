@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../config/app_config.dart';
+import '../database/app_database.dart';
+import '../sync/sync_engine.dart' show syncBase;
 import 'cloud_guard.dart';
 import 'interceptors.dart';
+import 'pass.dart';
 
 part 'dio_client.g.dart';
 
@@ -20,6 +23,17 @@ class AuthToken extends _$AuthToken {
   void set(String? token) => state = token;
 }
 
+/// Keeps the phone's 15-minute pass fresh (pass.dart).
+@Riverpod(keepAlive: true)
+PassKeeper passKeeper(Ref ref) => PassKeeper(
+      db: ref.watch(appDatabaseProvider),
+      dio: () => ref.read(dioProvider),
+      address: syncBase(ref.watch(appConfigProvider).cloudUrl),
+      onRenewed: (key) {
+        if (ref.read(authTokenProvider) != null) ref.read(authTokenProvider.notifier).set(key);
+      },
+    );
+
 /// The one HTTP client for the RxPOS cloud.
 @Riverpod(keepAlive: true)
 Dio dio(Ref ref) {
@@ -33,8 +47,7 @@ Dio dio(Ref ref) {
   ));
   dio.interceptors.addAll([
     CloudGuard(() => ref.read(authTokenProvider)), // first: a refused request never leaves the phone
-    AuthInterceptor(() => ref.read(authTokenProvider)),
-    RetryInterceptor(dio),
+    PassInterceptor(ref.watch(passKeeperProvider), dio, () => (ref.read(authTokenProvider) ?? '').isNotEmpty),
     FailureInterceptor(),
   ]);
   return dio;

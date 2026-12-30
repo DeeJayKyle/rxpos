@@ -10,6 +10,7 @@ import 'package:rxpos/core/web/web_keep_stub.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/data/record_store.dart';
+import '../../../core/network/pass.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_config.dart';
 import '../../../core/sync/sync_engine.dart';
@@ -72,6 +73,11 @@ class AuthRepository {
   final KeyVault vault;
   final DateTime Function() _now;
 
+  late final _passes = PassKeeper(db: db, dio: () => dio, address: syncBase(cloudUrl));
+
+  /// A sign-in goes out without the pass this phone already holds.
+  static final _signInCall = Options(validateStatus: (_) => true, extra: const {withoutPass: true});
+
   Future<String?> _kv(String k) async => (await (db.select(db.kv)..where((x) => x.k.equals(k))).getSingleOrNull())?.v;
   Future<void> _put(String k, String v) async {
     await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: k, v: v));
@@ -122,8 +128,8 @@ class AuthRepository {
     final Response<Object?> res;
     try {
       res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login',
-          data: {'email': login, 'password': password, if (pharmacy != null && pharmacy.isNotEmpty) 'tenant': pharmacy.trim().toLowerCase(), if (code != null && code.isNotEmpty) 'otp': code.trim()},
-          options: Options(validateStatus: (_) => true));
+          data: {'email': login, 'password': password, if (pharmacy != null && pharmacy.isNotEmpty) 'tenant': pharmacy.trim().toLowerCase(), if (code != null && code.isNotEmpty) 'otp': code.trim(), 'session': sessionVersion},
+          options: _signInCall);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) return SignInFailed(e.message ?? 'This build does not connect to that cloud.');
       return _offline(login, password, remember);
@@ -158,11 +164,17 @@ class AuthRepository {
       final session = Session.fromLogin(j).copyWith(remember: remember);
       final held = await link();
       if (!allowSwitch && held != null && held['tenant'] != null && held['tenant'] != session.tenant) {
+        unawaited(_passes.end(session.refresh)); // not used: asked again once the person has said yes
         return ConfirmSwitch(pharmacy: session.pharmacy.isNotEmpty ? session.pharmacy : session.slug, current: '${held['pharmacy'] ?? held['slug'] ?? 'another pharmacy'}');
       }
       final problem = await _switchTo(session);
-      if (problem != null) return SignInFailed(problem);
+      if (problem != null) {
+        unawaited(_passes.end(session.refresh));
+        return SignInFailed(problem);
+      }
       await _put(_sessionKey, jsonEncode(session.toJson()));
+      // the sign-in this phone held before ends in the cloud (its renewal key would stay valid for 14 days)
+      if (held != null && '${held['refresh'] ?? ''}'.isNotEmpty && held['sid'] != session.sid) unawaited(_passes.end('${held['refresh']}'));
       await _put(_tokenUserKey, session.userId); // whose sign-in token the device now holds (audit P2-7)
       await secrets.remember(session.tenant, session.userId, password); // this device can now sign them in offline
       await pruneRevoked(session.tenant, keep: session.userId);
@@ -177,7 +189,7 @@ class AuthRepository {
   Session _sessionFor(Map<String, Object?> held, Map<String, Object?> u, bool remember) => Session(
         token: '${held['token'] ?? ''}', tenant: '${held['tenant'] ?? ''}', slug: '${held['slug'] ?? held['tenant'] ?? ''}', pharmacy: '${held['pharmacy'] ?? ''}',
         userId: '${u['id']}', userName: '${u['name'] ?? ''}', email: '${u['email'] ?? ''}', role: '${u['role'] ?? 'cashier'}',
-        signedInAt: _now().toUtc().toIso8601String(), remember: remember,
+        signedInAt: _now().toUtc().toIso8601String(), remember: remember, refresh: '${held['refresh'] ?? ''}', sid: '${held['sid'] ?? ''}',
       );
 
   /// No internet: this device's copy of the account and its own verifier (never the first sign-in on a device).
@@ -399,7 +411,7 @@ class AuthRepository {
     final v = await _kv(_sessionKey);
     if (v != null) {
       final s = (jsonDecode(v) as Map).cast<String, Object?>();
-      await _put(_linkKey, jsonEncode({'token': s['token'], 'tenant': s['tenant'], 'slug': s['slug'], 'pharmacy': s['pharmacy']}));
+      await _put(_linkKey, jsonEncode({'token': s['token'], 'tenant': s['tenant'], 'slug': s['slug'], 'pharmacy': s['pharmacy'], 'refresh': s['refresh'], 'sid': s['sid']}));
     }
     await (db.delete(db.kv)..where((x) => x.k.equals(_sessionKey))).go();
     webKeep(_sessionKey, null);
@@ -419,7 +431,7 @@ class AuthRepository {
     final login = s.email.isNotEmpty ? s.email : '${u?['username'] ?? ''}';
     final Response<Object?> res;
     try {
-      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': password, 'tenant': s.tenant}, options: Options(validateStatus: (_) => true));
+      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': password, 'tenant': s.tenant, 'session': sessionVersion}, options: _signInCall);
     } on DioException {
       throw const OfflineError('No connection to the RxPOS cloud. Check the internet.');
     }
@@ -429,7 +441,11 @@ class AuthRepository {
     if (res.statusCode != 200 || token is! String) throw OfflineError('${j['error'] ?? 'Wrong password. Nothing was done.'}');
     if (user is! Map || '${user['id']}' != s.userId) throw const OfflineError('That password signed in a different account. Nothing was done.');
     final stored = await _kv(_sessionKey);
-    if (stored != null) await _put(_sessionKey, jsonEncode({...(jsonDecode(stored) as Map).cast<String, Object?>(), 'token': token}));
+    if (stored != null) {
+      final was = (jsonDecode(stored) as Map).cast<String, Object?>();
+      await _put(_sessionKey, jsonEncode({...was, 'token': token, 'refresh': '${j['refresh'] ?? ''}', 'sid': '${j['sid'] ?? ''}'}));
+      if ('${was['refresh'] ?? ''}'.isNotEmpty && was['sid'] != j['sid']) unawaited(_passes.end('${was['refresh']}')); // the other person's sign-in ends on this phone
+    }
     await _put(_tokenUserKey, s.userId);
     return token;
   }
@@ -448,7 +464,7 @@ class AuthRepository {
     final login = '${u?['email'] ?? ''}'.isNotEmpty ? '${u!['email']}' : '${u?['username'] ?? ''}';
     if (login.isEmpty) return false;
     try {
-      final res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': secret, 'tenant': tenant}, options: Options(validateStatus: (_) => true));
+      final res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': secret, 'tenant': tenant, 'session': sessionVersion}, options: _signInCall);
       final j = res.data is Map ? (res.data as Map).cast<String, Object?>() : const <String, Object?>{};
       final token = j['token'], user = j['user'];
       if (res.statusCode != 200 || token is! String || user is! Map || '${user['id']}' != userId) return false;

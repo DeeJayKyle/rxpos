@@ -8,12 +8,15 @@
 //   (deduplicated) or a re-download (idempotent), never a loss;
 // - a full download starts from the beginning once and, if interrupted, resumes from where it stopped.
 import 'dart:convert';
+import 'dart:io' show gzip;
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../database/defaults.dart' show baseAt;
 import '../network/api_failure.dart';
+import '../rules/delivery_stock.dart';
 import '../rules/history_window.dart';
 import '../rules/ids.dart';
 import 'merge.dart';
@@ -72,9 +75,11 @@ class SyncProgress {
 }
 
 class SyncResult {
-  const SyncResult({required this.sent, required this.refused, required this.received, required this.applied, required this.full, this.complete = true, this.requeued = 0});
+  const SyncResult({required this.sent, required this.refused, required this.received, required this.applied, required this.full, this.complete = true, this.requeued = 0, this.clockSkew = Duration.zero});
   final int sent, refused, received, applied;
-  /// After a cloud restore: how many records were queued to go up again.
+  /// How far this phone's clock is ahead of the cloud's (its changes are timed by it: one far behind loses them).
+  final Duration clockSkew;
+  /// Queued during this run and still to be sent: everything after a cloud restore, or stock lines the cloud asked for.
   final int requeued;
   final bool full;
   /// false when the run stopped at its request limit with more to send or to fetch: the next run carries on.
@@ -88,20 +93,29 @@ const pullLimit = 10000;
 const coreDays = 3;
 
 /// Stage 3: ready-made chunks downloaded side by side (src/sync.js CHUNKS_AT_ONCE).
-const chunksAtOnce = 3;
+const chunksAtOnce = 6;
+
+/// A push bigger than this goes compressed, to a cloud that says it reads that (src/sync.ts GZIP_FROM).
+const gzipFrom = 16 * 1024;
 
 class SyncEngine {
-  SyncEngine({required this.dio, required this.db, required this.cloudUrl, this.maxRequests = 100000});
+  SyncEngine({required this.dio, required this.db, required this.cloudUrl, this.maxRequests = 100000, this.client});
 
   final Dio dio;
   final AppDatabase db;
   final String cloudUrl;
   final int maxRequests;
 
+  /// Which app this is, for the owner's list of devices: {build, version, platform}.
+  final Future<Map<String, Object?>> Function()? client;
+  bool _gzipOk = false;
+
   /// Send everything waiting and download everything new. Throws [ApiFailure] (offline, sign in again, refused,
   /// cloud problem); everything confirmed before the failure stays done, and the next run continues from there.
   Future<SyncResult> run({void Function(SyncProgress)? onProgress}) async {
     var cfg = await SyncConfig.load(db);
+    final tenant = await _tenant(), about = await client?.call();
+    var clockSkew = Duration.zero, asked = 0, widerNow = false;
     // Faster sync, stage 4: the history kept on this device (This device → history kept; 0: everything). A longer
     // window downloads the pharmacy again with it (the older records arrive and merge); a shorter one, or the window
     // moving on at a new month, removes the older records from this device only, never in the cloud (src/sync.js).
@@ -122,6 +136,9 @@ class SyncEngine {
           cutoff: '${DateTime.now().toUtc().subtract(const Duration(days: coreDays)).toIso8601String().substring(0, 10)}T00:00:00.000Z'); // whole days (stage 3 chunks)
       await cfg.save(db);
     }
+    // the figures brought forward are asked for at once, side by side with the records, so stock, debts and cash are right on
+    // the first screen; asked for again at the end, for a change to an old record made meanwhile
+    var early = full && cfg.window.isNotEmpty && cfg.windowBalances == null ? _balances(cfg.window, cfg.deviceId) : null, earlyUsed = false;
     var phase = full ? cfg.phase : null; // a download begun by an older version carries on without phases
     final batches = groupOutbox(await (db.select(db.outbox)..orderBy([(o) => OrderingTerm(expression: o.seq)])).get());
     final toSend = batches.fold(0, (a, b) => a + b.length);
@@ -131,8 +148,9 @@ class SyncEngine {
     var complete = false;
     // Faster sync, stage 1 (docs/SYNC-SPEED-PLAN.md): bigger pages (a cloud before it sends 2,500), and while one page
     // is being saved the next one is already on its way. The cursor is still saved with each page's records.
+    var gone = <String>{}; // of the batch being sent: its record is no longer on this device
     Future<SyncReply> ask(int since, List<OutboxRow> batch) async => _post({
-          'deviceId': cfg.deviceId, 'since': since, 'changes': await _toChanges(batch), 'v': 2, 'limit': pullLimit, if (full) 'all': true,
+          'deviceId': cfg.deviceId, 'client': ?about, 'since': since, 'changes': await _toChanges(batch, batch.isEmpty ? null : gone = {}), 'v': 2, 'limit': pullLimit, if (full) 'all': true,
           if (phase == 'core' || phase == 'history') ...{'phase': phase, 'cutoff': cfg.cutoff},
           if (full && cfg.window.isNotEmpty) 'window': cfg.window, // stage 4: the cloud leaves out older history
         });
@@ -167,6 +185,7 @@ class SyncEngine {
               cursor = todo[k].$2;
               noteOld(changes);
               await db.transaction(() async {
+                await _still(tenant);
                 applied += await applyRemote(db, changes);
                 cfg = cfg.copyWith(cursor: cursor, epoch: epoch);
                 await cfg.save(db);
@@ -184,6 +203,10 @@ class SyncEngine {
         if (i >= batches.length && reply.more && reply.epoch == epoch && requests < maxRequests) {
           ahead = ask(reply.cursor, const []);
         }
+        if (tenant != null && reply.tenant != null && reply.tenant != tenant) {
+          throw const ApiFailure(ApiFailureKind.refused, 'The cloud answered for another pharmacy, so nothing was saved. Sign out and sign in again.');
+        }
+        if (reply.serverTime case final t?) clockSkew = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(t));
         final restored = reply.epoch != null && epoch != null && reply.epoch != epoch;
         // a cloud without phases ignored the phase and sent everything in order: carry on as one plain download
         final plain = !restored && (phase == 'core' || phase == 'history') && reply.phase != phase;
@@ -192,6 +215,7 @@ class SyncEngine {
         final staleKeys = reply.staleKeys.toSet();
         var moved = false;
         await db.transaction(() async {
+          await _still(tenant);
           if (batch.isNotEmpty) {
             for (final e in batch) {
               if (refusedKeys.contains('${e.t}|${e.id}')) {
@@ -204,10 +228,14 @@ class SyncEngine {
                 await db.into(db.rejectedOps).insert(RejectedOpsCompanion.insert(op: e.op, t: e.t, id: e.id, at: e.at,
                     reason: const Value("Not applied: the cloud has a newer copy of this record (is this device's clock behind?). The cloud's copy is now on this device.")));
                 refused++;
+              } else if (gone.contains('${e.t}|${e.id}')) {
+                await db.into(db.rejectedOps).insert(RejectedOpsCompanion.insert(op: e.op, t: e.t, id: e.id, at: e.at, reason: const Value('record not found on this device')));
+                refused++;
               }
               await (db.delete(db.outbox)..where((o) => o.seq.equals(e.seq))).go();
             }
             sent += batch.length;
+            if (reply.wanted.isNotEmpty) asked += await _queueWanted(reply.wanted);
           }
           if (restored) {
             // the cloud was restored from a backup: download everything again from the start and merge
@@ -228,6 +256,7 @@ class SyncEngine {
           // it): their older records are behind the cursor, so the next run downloads everything again and merges
           if (reply.view != null && reply.view != cfg.view) {
             final wider = cfg.view != null && SyncConfig.widened(cfg.view, reply.view);
+            widerNow |= wider;
             cfg = cfg.copyWith(view: reply.view, fullPull: wider ? 0 : null, fullInProgress: wider ? false : null, clearBalances: wider);
           }
           // the core is in: the history next, from the start; then what changed since the core ended
@@ -247,6 +276,15 @@ class SyncEngine {
         });
         onProgress?.call(SyncProgress(sent: sent, toSend: toSend, received: received, first: first, history: phase == 'history' || phase == 'tail'));
         if (restored) continue;
+        if (early != null && i >= batches.length && !reply.more) {
+          final bf = await early; // the core (or everything) is in
+          early = null;
+          if (bf != null && bf.isNotEmpty && bf['W'] == cfg.window) {
+            cfg = cfg.copyWith(balances: bf);
+            await cfg.save(db);
+            earlyUsed = true;
+          }
+        }
         if (i >= batches.length && !reply.more) {
           if (moved) continue; // on to the next phase
           complete = true;
@@ -259,11 +297,12 @@ class SyncEngine {
     // Stopped at the request limit with more to send or fetch: what arrived and the cursor are saved (after every
     // batch above), but the run is not finished, so it must not be recorded as done: no lastSync, and a full download
     // stays in progress so the next run resumes it instead of starting a normal sync from a half-downloaded pharmacy.
-    if (!complete) return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, complete: false);
-    cfg = cfg.copyWith(lastSync: DateTime.now().toUtc().toIso8601String(), lastError: '', fullPull: full ? fullPullVersion : null, fullInProgress: false, clearPhase: true);
+    if (!complete) return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, complete: false, requeued: asked, clockSkew: clockSkew);
+    cfg = cfg.copyWith(lastSync: DateTime.now().toUtc().toIso8601String(), lastError: '', fullPull: full && !widerNow ? fullPullVersion : null, // (a role given more part-way: the next run downloads it all)
+        fullInProgress: false, clearPhase: true);
     // stage 4: brought-forward figures for the window, when there are none yet or an old record changed
-    if (cfg.window.isNotEmpty && (needBalances || cfg.windowBalances == null)) {
-      final bf = await _balances(cfg.window);
+    if (cfg.window.isNotEmpty && (needBalances || earlyUsed || cfg.windowBalances == null)) {
+      final bf = await _balances(cfg.window, cfg.deviceId);
       if (bf != null && bf.isNotEmpty) {
         cfg = cfg.copyWith(balances: bf);
       } else if (bf != null) {
@@ -287,10 +326,41 @@ class SyncEngine {
       // with clearing the flag. Each goes with its own updatedAt, so the cloud keeps whichever copy is newer
       // (last writer wins), and add-only rows are never changed: resending what the cloud already has does nothing.
       final queued = await _resendEverything(cfg);
-      return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, complete: queued == 0, requeued: queued);
+      return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, complete: queued == 0, requeued: queued + asked, clockSkew: clockSkew);
     }
     await cfg.save(db);
-    return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full);
+    return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, requeued: asked, clockSkew: clockSkew);
+  }
+
+  Future<String?> _tenant() async => (await (db.select(db.kv)..where((x) => x.k.equals('tenant'))).getSingleOrNull())?.v;
+
+  /// Does this phone still hold the pharmacy this run began with? What arrives late is never saved in another one's data.
+  Future<void> _still(String? tenant) async {
+    if (await _tenant() != tenant) throw const ApiFailure(ApiFailureKind.refused, 'This phone changed pharmacy while it was syncing. Nothing was mixed; it starts again.');
+  }
+
+  /// The cloud has a delivery but not its stock lines, and names them. The ones this phone still holds go up again (the cloud
+  /// adds a stock line once, by its id) as one action, their batches first; ones already waiting are left alone.
+  Future<int> _queueWanted(List<String> keys) async {
+    final ids = {for (final k in keys) if (k.startsWith('movements|')) k.substring(10)}.toList();
+    final waiting = {for (final o in await (db.select(db.outbox)..where((o) => o.t.equals('movements'))).get()) o.id};
+    final moves = <RecordRow>[];
+    for (var i = 0; i < ids.length; i += 500) {
+      final part = ids.sublist(i, i + 500 > ids.length ? ids.length : i + 500);
+      moves.addAll([for (final r in await (db.select(db.records)..where((x) => x.t.equals('movements') & x.id.isIn(part))).get()) if (!waiting.contains(r.id)) r]);
+    }
+    if (moves.isEmpty) return 0;
+    final lots = {for (final m in moves) '${(jsonDecode(m.json) as Map)['batchId'] ?? ''}'}..remove('');
+    final batches = <RecordRow>[];
+    for (final id in lots) {
+      final b = await (db.select(db.records)..where((x) => x.t.equals('batches') & x.id.equals(id))).getSingleOrNull();
+      if (b != null) batches.add(b);
+    }
+    final txn = uid();
+    for (final r in [...batches, ...moves]) {
+      await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: r.t, id: r.id, at: r.updatedAt ?? DateTime.now().toUtc().toIso8601String()));
+    }
+    return batches.length + moves.length;
   }
 
   static const _resendPage = 1000;
@@ -298,13 +368,26 @@ class SyncEngine {
   /// Everything this device holds, into the outbox (one action per record), and [cfg] saved with the flag cleared.
   Future<int> _resendEverything(SyncConfig cfg) => db.transaction(() async {
         var n = 0;
-        Future<void> queue(String t, String id, String at, {bool deleted = false}) async {
-          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: uid(), t: t, id: id, at: at, deleted: Value(deleted)));
+        Future<void> queue(String t, String id, String at, {bool deleted = false, String? txn}) async {
+          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn ?? uid(), t: t, id: id, at: at, deleted: Value(deleted)));
           n++;
         }
 
         final now = DateTime.now().toUtc().toIso8601String();
         final live = <String>{};
+        // deliveries first, each as one action with its batches and stock lines (src/deliverystock.ts resendOrder): cut off
+        // part-way, the cloud never has a delivery whose stock did not go in. Only the few fields that match them are read.
+        final parts = <Map<String, Object?>>[
+          for (final r in await db.customSelect(
+            "SELECT t, id, updated_at, CASE t WHEN 'purchases' THEN json ELSE json_object('type', json_extract(json, '\$.type'), 'ref', json_extract(json, '\$.ref'), "
+            "'productId', json_extract(json, '\$.productId'), 'batchId', json_extract(json, '\$.batchId')) END rec FROM records "
+            "WHERE t IN ('purchases', 'batches') OR (t = 'movements' AND json_extract(json, '\$.type') IN ('Purchase', 'Purchase edit')) ORDER BY t, id").get())
+            {'t': r.read<String>('t'), 'id': r.read<String>('id'), 'at': r.readNullable<String>('updated_at') ?? now, 'rec': jsonDecode(r.read<String>('rec'))},
+        ];
+        for (final (ch, txn) in resendOrder(parts, uid)) {
+          live.add('${ch['t']}|${ch['id']}');
+          await queue('${ch['t']}', '${ch['id']}', '${ch['at']}', txn: txn);
+        }
         // read in pages (by primary key) so a large pharmacy is never loaded into memory at once
         for (var after = (t: '', id: ''), first = true;; first = false) {
           final q = db.select(db.records)
@@ -314,8 +397,8 @@ class SyncEngine {
           if (!first) q.where((x) => x.t.isBiggerThanValue(a.t) | (x.t.equals(a.t) & x.id.isBiggerThanValue(a.id)));
           final page = await q.get();
           for (final r in page) {
-            live.add('${r.t}|${r.id}');
-            if ((jsonDecode(r.json) as Map)['_base'] == true) continue; // an untouched built-in catalogue row
+            if (!live.add('${r.t}|${r.id}')) continue; // went with its delivery
+            if (r.updatedAt == baseAt || (jsonDecode(r.json) as Map)['_base'] == true) continue; // an untouched built-in default or catalogue row
             await queue(r.t, r.id, r.updatedAt ?? now);
           }
           if (page.length < _resendPage) break;
@@ -343,7 +426,9 @@ class SyncEngine {
 
   /// The changes to send for a group of outbox entries: one per record, its current version, with the latest op id
   /// (src/sync.js toChanges).
-  Future<List<Map<String, Object?>>> _toChanges(List<OutboxRow> entries) async {
+  /// [gone] is given the entries whose record is no longer here with no delete of it waiting: they can't be sent, and are
+  /// listed for review, never counted as if the cloud had them.
+  Future<List<Map<String, Object?>>> _toChanges(List<OutboxRow> entries, [Set<String>? gone]) async {
     final latest = <String, OutboxRow>{};
     for (final e in entries) {
       latest['${e.t}|${e.id}'] = e;
@@ -359,7 +444,11 @@ class SyncEngine {
         out.add({'t': 'settings', 'id': 'settings', 'rec': rec, 'at': rec['updatedAt'] ?? e.at, 'op': e.op});
       } else {
         final r = await (db.select(db.records)..where((x) => x.t.equals(e.t) & x.id.equals(e.id))).getSingleOrNull();
-        if (r == null) continue; // removed since: its delete is a later entry
+        if (r == null) {
+          final later = await (db.select(db.outbox)..where((o) => o.t.equals(e.t) & o.id.equals(e.id) & o.seq.isBiggerThanValue(e.seq))..limit(1)).get();
+          if (later.isEmpty) gone?.add('${e.t}|${e.id}');
+          continue; // removed since: its delete is a later entry
+        }
         final rec = (jsonDecode(r.json) as Map).cast<String, Object?>()..remove('_base');
         out.add({'t': e.t, 'id': e.id, 'rec': rec, 'at': rec['updatedAt'] ?? e.at, 'op': e.op});
       }
@@ -369,9 +458,9 @@ class SyncEngine {
 
   /// Stage 4: the cloud's brought-forward figures at window start [w]; {} when it has none (a hub or an older cloud:
   /// 404), null when there was no good answer this time (src/sync.js fetchBalances).
-  Future<Map<String, Object?>?> _balances(String w) async {
+  Future<Map<String, Object?>?> _balances(String w, String deviceId) async {
     try {
-      final res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/balances', data: {'window': w},
+      final res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/balances', data: {'window': w, 'deviceId': deviceId},
           options: Options(validateStatus: (code) => code != null && (code < 300 || code == 404)));
       if (res.statusCode == 404) return const {};
       final d = res.data;
@@ -401,7 +490,7 @@ class SyncEngine {
   Future<List<RemoteChange>> _snapshotChunk(Map<String, Object?> body) async {
     final Response<Object?> res;
     try {
-      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/snapshot/chunk', data: body, options: Options(extra: {'retry': true}));
+      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/snapshot/chunk', data: body, options: Options(receiveTimeout: const Duration(seconds: 90)));
     } on DioException catch (e) {
       final f = e.error;
       throw f is ApiFailure ? f : const ApiFailure(ApiFailureKind.offline, 'No connection to the RxPOS cloud.');
@@ -411,11 +500,20 @@ class SyncEngine {
     return [for (final x in d['changes'] as List) ?RemoteChange.tryParse(x)];
   }
 
-  Future<SyncReply> _post(Map<String, Object?> body) async {
+  Future<SyncReply> _post(Map<String, Object?> body, {bool plain = false}) async {
     final Response<Object?> res;
+    // a big push goes compressed, as plain bytes: the cloud recognises gzip itself (worker/body.ts)
+    final text = !plain && _gzipOk && (body['changes']! as List).isNotEmpty ? utf8.encode(jsonEncode(body)) : const <int>[];
+    final packed = text.length > gzipFrom;
     try {
-      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/sync', data: body, options: Options(extra: {'retry': true}));
+      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/sync', data: packed ? Uint8List.fromList(gzip.encode(text)) : body,
+          options: Options(receiveTimeout: const Duration(seconds: 45), contentType: packed ? 'application/octet-stream' : null));
+      _gzipOk = res.data is Map && (res.data! as Map)['gzipUploads'] == true;
     } on DioException catch (e) {
+      if (packed && const {400, 415}.contains(e.response?.statusCode)) {
+        _gzipOk = false; // it turned out not to read it: this push again, as plain JSON
+        return _post(body, plain: true);
+      }
       final f = e.error;
       throw f is ApiFailure ? f : const ApiFailure(ApiFailureKind.offline, 'No connection to the RxPOS cloud.');
     }

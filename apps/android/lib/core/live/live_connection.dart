@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/application/session_controller.dart';
@@ -15,6 +16,7 @@ import '../network/cloud_guard.dart';
 import '../network/dio_client.dart';
 import '../sync/sync_config.dart';
 import '../sync/sync_engine.dart';
+import 'live_up.dart';
 import '../database/app_database.dart';
 
 /// How the line is opened (replaced in tests).
@@ -67,12 +69,16 @@ class LiveConnection extends Notifier<LiveState> {
   @override
   LiveState build() {
     ref.onDispose(_close);
+    // back to the app: look at the line at once
+    final life = AppLifecycleListener(onResume: reconnectNow);
+    ref.onDispose(life.dispose);
     final session = ref.watch(sessionControllerProvider).value;
     if (!ref.watch(liveOnProvider) || session == null || !session.token.startsWith('u.')) {
       _close();
       return const LiveState();
     }
-    final key = '${session.tenant}|${session.token}';
+    // a renewed pass of the same sign-in keeps the line; another sign-in opens a new one (src/live.ts)
+    final key = '${session.tenant}|${session.sid.isNotEmpty ? session.sid : session.token}';
     if (key != _key) {
       _key = key;
       _close();
@@ -96,20 +102,25 @@ class LiveConnection extends Notifier<LiveState> {
     final cloud = ref.read(appConfigProvider).cloudUrl;
     // the socket does not go through the cloud client, so it asks the same guard
     if (cloudRefusal(Uri.parse(syncBase(cloud)), token: session.token) != null) return;
-    var auth = 'token=${Uri.encodeComponent(session.token)}';
+    String? ticket;
+    int? status;
     try {
       final r = await ref.read(dioProvider).post<Object?>('${syncBase(cloud)}/api/live-ticket', options: Options(validateStatus: (_) => true, receiveTimeout: const Duration(seconds: 10)));
       final t = r.data is Map ? (r.data as Map)['ticket'] : null;
-      if (t is String && t.isNotEmpty) auth = 'ticket=${Uri.encodeComponent(t)}';
+      status = r.statusCode;
+      if (t is String && t.isNotEmpty) ticket = t;
     } catch (_) {
       // offline or an older cloud: the token below
     }
+    if (status == 401 || status == 403) return; // the sign-in ended: the person signs in again; never tried over and over
+    final auth = ticket != null ? 'ticket=${Uri.encodeComponent(ticket)}' : 'token=${Uri.encodeComponent(await ref.read(passKeeperProvider).fresh() ?? session.token)}';
     final device = (await SyncConfig.load(ref.read(appDatabaseProvider))).deviceId;
     try {
       final stream = await ref.read(liveConnectProvider)(Uri.parse('${liveAddress(cloud)}/api/live?$auth&device=${Uri.encodeComponent(device)}'), (s) => _send = s);
       _attempt = 0;
       _heard = DateTime.now();
       state = LiveState(up: true, changes: state.changes);
+      _tell(true);
       _ping = Timer.periodic(const Duration(seconds: 20), (_) {
         if (DateTime.now().difference(_heard) > const Duration(seconds: 35)) return _drop(); // a silent line: replace it
         try {
@@ -120,6 +131,11 @@ class LiveConnection extends Notifier<LiveState> {
     } catch (_) {
       _drop();
     }
+  }
+
+  void _tell(bool up) {
+    ref.read(liveUpProvider.notifier).set(up);
+    if (up) ref.read(syncControllerProvider.notifier).pull(); // what changed while the line was down
   }
 
   void _message(Object? data) {
@@ -141,7 +157,7 @@ class LiveConnection extends Notifier<LiveState> {
     }
     if (m is Map && m['type'] == 'changed') {
       state = LiveState(up: true, changes: state.changes + 1);
-      ref.read(syncControllerProvider.notifier).runNow(); // pull now instead of waiting for the next sync
+      ref.read(syncControllerProvider.notifier).pull(); // pull now instead of waiting for the next sync
     }
   }
 
@@ -151,6 +167,7 @@ class LiveConnection extends Notifier<LiveState> {
     _ping?.cancel();
     _send = null;
     state = LiveState(changes: state.changes);
+    _tell(false);
     if (_key.isEmpty) return;
     final wait = Duration(milliseconds: (1000 * (1 << _attempt.clamp(0, 5))).clamp(1000, 30000));
     _attempt++;
@@ -159,7 +176,8 @@ class LiveConnection extends Notifier<LiveState> {
 
   /// The internet is back or the app came to the front: try at once instead of waiting.
   void reconnectNow() {
-    if (state.up || _key.isEmpty) return;
+    if (_key.isEmpty) return;
+    if (state.up && DateTime.now().difference(_heard) < const Duration(seconds: 35)) return _send?.call('ping');
     _attempt = 0;
     _close();
     _open();

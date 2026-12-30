@@ -1,9 +1,12 @@
 // Against the REAL RxPOS cloud code (worker/index.js run locally with wrangler, fictional data only), a React-style
 // device and this app work on the same pharmacy. Skipped unless a local cloud is given:
 //   RXPOS_CLOUD=http://127.0.0.1:8791 RXPOS_OWNER_KEY=<owner key> flutter test test/cloud
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,12 +17,27 @@ import 'package:rxpos/core/entities/movement.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/network/interceptors.dart';
+import 'package:rxpos/core/network/pass.dart';
 import 'package:rxpos/core/rules/kits.dart';
 import 'package:rxpos/core/rules/stock.dart';
 import 'package:rxpos/core/sync/sync_engine.dart';
 import 'package:rxpos/features/auth/data/auth_repository.dart';
 import 'package:rxpos/features/auth/domain/session.dart';
 import 'package:rxpos/features/sales_pos/domain/cart.dart';
+
+/// The real network, counting what goes out compressed.
+class _Counting implements HttpClientAdapter {
+  final _wire = IOHttpClientAdapter();
+  int compressed = 0;
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) {
+    if (options.data is List<int>) compressed++;
+    return _wire.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) => _wire.close(force: force);
+}
 
 void main() {
   final base = Platform.environment['RXPOS_CLOUD'];
@@ -34,6 +52,7 @@ void main() {
   late Dio app;
   late SyncEngine sync;
   String? token;
+  late PassKeeper keeper;
 
   Future<Map<String, Object?>> own(String path, [Map<String, Object?>? body]) async =>
       ((await (body == null ? owner.get<Object?>('/api/owner$path') : owner.post<Object?>('/api/owner$path', data: body))).data as Map).cast<String, Object?>();
@@ -56,7 +75,9 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     store = RecordStore(db);
     app = Dio(BaseOptions(baseUrl: base))
-      ..interceptors.addAll([AuthInterceptor(() => token), FailureInterceptor()]);
+      ..httpClientAdapter = _Counting();
+    keeper = PassKeeper(db: db, dio: () => app, address: base);
+    app.interceptors.addAll([PassInterceptor(keeper, app, () => token != null), FailureInterceptor()]); // as the app itself
     sync = SyncEngine(dio: app, db: db, cloudUrl: base);
   });
 
@@ -76,6 +97,22 @@ void main() {
     expect(out.session.role, 'admin');
     final wrong = await AuthRepository(dio: app, db: db, cloudUrl: base).signIn(email: email, password: 'nope');
     expect(wrong, isA<SignInFailed>());
+  }, skip: skip);
+
+  test('the sign-in is a renewable one: a new pass and key each time, and a refused pass is renewed by itself', () async {
+    final a = (await keeper.held())!;
+    expect(a.refresh, isNotEmpty);
+    expect(a.sid, isNotEmpty);
+    final left = DateTime.fromMillisecondsSinceEpoch(passExpiry(a.key)).difference(DateTime.now());
+    expect(left.inMinutes, inInclusiveRange(13, 15));
+    await keeper.fresh(refused: a.key);
+    final b = (await keeper.held())!;
+    expect(b.sid, a.sid);
+    expect({a.key, b.key, a.refresh, b.refresh}.length, 4);
+    // a pass the cloud does not accept: renewed and the call sent again, without the person noticing
+    await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'session', v: jsonEncode({'token': '${b.key}x', 'refresh': b.refresh, 'sid': b.sid, 'tenant': tenantId})));
+    expect((await app.get<Object?>('/api/config')).statusCode, 200);
+    expect((await keeper.held())!.refresh, isNot(b.refresh));
   }, skip: skip);
 
   test('the first download brings the pharmacy', () async {
@@ -119,6 +156,36 @@ void main() {
     expect(await stock(), 93, reason: '100 − 4 here − 3 on the other device');
   }, skip: skip);
 
+  test('a big upload goes compressed and is saved by the real cloud', () async {
+    await store.update((d) {
+      for (var i = 0; i < 150; i++) {
+        d.put('customers', {'id': 'fl-many-$i', 'name': 'Test customer $i', 'phone': '', 'notes': 'made up ' * 20});
+      }
+    });
+    final wire = app.httpClientAdapter as _Counting..compressed = 0;
+    final r = await sync.run();
+    expect((r.sent, r.refused, wire.compressed), (150, 0, 1));
+    expect(((await own('/tenants/$tenantId/export'))['customers'] as List).where((c) => '${(c as Map)['id']}'.startsWith('fl-many-')).length, 150);
+  }, skip: skip);
+
+  test('a delivery that reached the cloud without its stock line: the cloud asks, and it goes up', () async {
+    await store.update((d) {
+      d.put('batches', {'id': 'fl-b2', 'productId': 'fl-amox', 'batch': 'AX2', 'expiry': '2029-06-30', 'cost': 300});
+      d.put('movements', {'id': 'fl-in', 'productId': 'fl-amox', 'batchId': 'fl-b2', 'qty': 50, 'type': 'Purchase', 'ref': 'GRN-T-1', 'user': 'Fiona Admin', 'branchId': 'main', 'date': DateTime.now().toUtc().toIso8601String()});
+      d.put('purchases', {'id': 'fl-grn', 'number': 'GRN-T-1', 'date': DateTime.now().toUtc().toIso8601String(), 'branchId': 'main', 'supplierName': 'Test supplier', 'total': 15000, 'paid': 15000, 'status': 'received',
+        'items': [{'productId': 'fl-amox', 'name': 'Amoxa', 'qty': 50, 'cost': 300, 'batchId': 'fl-b2'}], 'stockIds': ['fl-in']});
+    });
+    // as if an earlier version had taken the stock line off the list without sending it
+    await (db.delete(db.outbox)..where((o) => o.t.isIn(const ['movements', 'batches']))).go();
+    expect((await sync.run()).requeued, 2);
+    await sync.run();
+    final ex = await own('/tenants/$tenantId/export');
+    expect((ex['movements'] as List).cast<Map>().where((m) => m['id'] == 'fl-in').single['qty'], 50);
+    // its opposite, so the counts below stay as they were
+    await store.update((d) => d.put('movements', {'id': 'fl-out', 'productId': 'fl-amox', 'batchId': 'fl-b2', 'qty': -50, 'type': 'Adjustment', 'user': 'Fiona Admin', 'branchId': 'main', 'date': DateTime.now().toUtc().toIso8601String()}));
+    await sync.run();
+  }, skip: skip);
+
   test('a resend after a lost reply is applied once by the real cloud', () async {
     final view = StockView(products: [Product.fromRecord((await store.get('products', 'fl-amox'))!)],
         batches: (await store.rows('batches')).map(Batch.fromRecord), index: StockIndex.of((await store.rows('movements')).map(Movement.fromRecord)));
@@ -150,7 +217,9 @@ void main() {
 
   // 2026-11 audit, as the account card and the calendar screen call them (cloudApi.post): the same routes as the React app
   test('"sign out everywhere else" ends the other sign-ins and keeps this one', () async {
-    final other = await AuthRepository(dio: app, db: db, cloudUrl: base!).signIn(email: email, password: password);
+    final otherDb = AppDatabase(NativeDatabase.memory()); // another device
+    addTearDown(otherDb.close);
+    final other = await AuthRepository(dio: Dio(BaseOptions(baseUrl: base!)), db: otherDb, cloudUrl: base).signIn(email: email, password: password);
     final otherToken = (other as SignedIn).session.token;
     final res = await app.post<Object?>('/api/sessions/others', data: const {});
     expect(res.statusCode, 200);

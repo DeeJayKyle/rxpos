@@ -1,7 +1,9 @@
 // What this build may talk to: nothing with made-up data, a local cloud, and never the live cloud (Stage 0).
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/database/app_database.dart';
 import 'package:rxpos/core/config/app_config.dart';
 import 'package:rxpos/core/network/api_failure.dart';
 import 'package:rxpos/core/network/cloud_guard.dart';
@@ -30,13 +32,15 @@ void main() {
   });
 
   test('every request of the real cloud client is judged before it leaves', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
     Future<(Object?, List<Uri>)> send(String cloud, {String? token, String path = '/api/login'}) async {
-      final c = ProviderContainer(overrides: [appConfigProvider.overrideWithValue(AppConfig(cloudUrl: cloud))]);
+      final c = ProviderContainer(overrides: [appConfigProvider.overrideWithValue(AppConfig(cloudUrl: cloud)), appDatabaseProvider.overrideWithValue(db)]);
       addTearDown(c.dispose);
       final wire = _Wire(), dio = c.read(dioProvider)..httpClientAdapter = wire;
       if (token != null) c.read(authTokenProvider.notifier).set(token);
       try {
-        await dio.post<Object?>('$cloud$path', options: Options(extra: {'retry': true}));
+        await dio.post<Object?>('$cloud$path');
         return (null, wire.sent);
       } on DioException catch (e) {
         return (e.error, wire.sent);

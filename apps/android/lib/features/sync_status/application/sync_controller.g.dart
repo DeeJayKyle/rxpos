@@ -93,20 +93,23 @@ final class SyncEngineProvider
   }
 }
 
-String _$syncEngineHash() => r'348cae9e5ca6f5d28246aa8bd09b1ca7dd35a7ed';
+String _$syncEngineHash() => r'3d59e6c0a009442cadcef32634bdf236745d9195';
 
-/// Runs sync: about every 5 s while the app is in use (60 s in the background), straight after every change, at once
-/// when the app comes back to the front, and after a failure with growing pauses (1 s doubling to 60 s, ± half).
+/// Runs sync (src/sync.ts, src/store.tsx): 0.4 s after a change, 1.5 s at most while changes keep coming; every 30 s while the
+/// live connection works, every 5 s without it, every 60 s in the background; at once when the app comes back; after a
+/// failure 2 s, doubling to 60 s, ± half. A refused sign-in stops it until the person signs in again.
 
 @ProviderFor(SyncController)
 final syncControllerProvider = SyncControllerProvider._();
 
-/// Runs sync: about every 5 s while the app is in use (60 s in the background), straight after every change, at once
-/// when the app comes back to the front, and after a failure with growing pauses (1 s doubling to 60 s, ± half).
+/// Runs sync (src/sync.ts, src/store.tsx): 0.4 s after a change, 1.5 s at most while changes keep coming; every 30 s while the
+/// live connection works, every 5 s without it, every 60 s in the background; at once when the app comes back; after a
+/// failure 2 s, doubling to 60 s, ± half. A refused sign-in stops it until the person signs in again.
 final class SyncControllerProvider
     extends $NotifierProvider<SyncController, SyncStatus> {
-  /// Runs sync: about every 5 s while the app is in use (60 s in the background), straight after every change, at once
-  /// when the app comes back to the front, and after a failure with growing pauses (1 s doubling to 60 s, ± half).
+  /// Runs sync (src/sync.ts, src/store.tsx): 0.4 s after a change, 1.5 s at most while changes keep coming; every 30 s while the
+  /// live connection works, every 5 s without it, every 60 s in the background; at once when the app comes back; after a
+  /// failure 2 s, doubling to 60 s, ± half. A refused sign-in stops it until the person signs in again.
   SyncControllerProvider._()
     : super(
         from: null,
@@ -134,10 +137,11 @@ final class SyncControllerProvider
   }
 }
 
-String _$syncControllerHash() => r'36112f1a327749729e25cd71d19b4e867af5bfc7';
+String _$syncControllerHash() => r'383a8a116980b21a10437b9c37527a6789e5175c';
 
-/// Runs sync: about every 5 s while the app is in use (60 s in the background), straight after every change, at once
-/// when the app comes back to the front, and after a failure with growing pauses (1 s doubling to 60 s, ± half).
+/// Runs sync (src/sync.ts, src/store.tsx): 0.4 s after a change, 1.5 s at most while changes keep coming; every 30 s while the
+/// live connection works, every 5 s without it, every 60 s in the background; at once when the app comes back; after a
+/// failure 2 s, doubling to 60 s, ± half. A refused sign-in stops it until the person signs in again.
 
 abstract class _$SyncController extends $Notifier<SyncStatus> {
   SyncStatus build();

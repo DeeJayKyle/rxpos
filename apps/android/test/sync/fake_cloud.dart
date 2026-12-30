@@ -1,6 +1,7 @@
 // A fake RxPOS cloud for tests: answers POST /api/sync like worker/index.js (pages by sequence number, a device is not
 // sent its own records unless it asks for everything, an epoch that changes on a restore).
 import 'dart:convert';
+import 'dart:io' show gzip;
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -42,6 +43,15 @@ class FakeCloud implements HttpClientAdapter {
   /// 2026-11 audit: the role view the cloud reports (worker/policy.js READ_GROUPS); null = not sent, as an older cloud
   String? view;
 
+  /// This cloud reads compressed uploads, and says so; [readsGzip] false: it says so but then refuses one.
+  bool gzipUploads = false, readsGzip = true;
+  int compressed = 0;
+
+  /// Asks for the stock lines a delivery names but came without (worker/syncpush.ts).
+  bool asksForStock = false;
+  int? serverTime;
+  String? tenant = 't-sample';
+
   /// op ids already applied (the cloud's sync_ops ledger)
   final applied = <String>{};
   int dupes = 0;
@@ -72,7 +82,10 @@ class FakeCloud implements HttpClientAdapter {
   final logins = <Map<String, Object?>>[];
 
   /// Answers for other endpoints, e.g. 'config', 'pay/request', 'pay/status', 'sms'.
-  final api = <String, (int, Map<String, Object?>) Function(Map<String, Object?> body)>{};
+  final api = <String, (int, Map<String, Object?>) Function(Map<String, Object?> body)>{
+    // as today's cloud: the figures brought forward to a window (a hub or an older cloud has none: remove it)
+    'balances': (b) => (200, {'W': b['window'], 'asOf': 1, 'stock': const [], 'customer': const {}}),
+  };
   final calls = <(String, Map<String, Object?>)>[];
 
   @override
@@ -87,7 +100,14 @@ class FakeCloud implements HttpClientAdapter {
       final (status, reply) = answer(calls.last.$2);
       return ResponseBody.fromString(jsonEncode(reply), status, headers: _json);
     }
-    final body = (options.data as Map).cast<String, Object?>();
+    final Map<String, Object?> body;
+    if (options.data is List<int>) {
+      if (!readsGzip) return ResponseBody.fromString('{"error":"Bad request"}', 400, headers: _json);
+      compressed++;
+      body = (jsonDecode(utf8.decode(gzip.decode(options.data as List<int>))) as Map).cast<String, Object?>();
+    } else {
+      body = (options.data as Map).cast<String, Object?>();
+    }
     if (options.path.endsWith('/api/login')) {
       logins.add(body);
       final answer = login;
@@ -154,6 +174,14 @@ class FakeCloud implements HttpClientAdapter {
         for (final r in [...page, ...staleRows]) {'t': r.t, 'id': r.id, 'at': r.at, if (r.deleted) 'deleted': true else 'rec': r.rec},
       ],
       'staleKeys': staleKeys,
+      if (gzipUploads) 'gzipUploads': true,
+      'serverTime': ?serverTime,
+      if (asksForStock)
+        'wanted': [
+          for (final ch in (body['changes'] as List? ?? const []))
+            if ((ch as Map)['t'] == 'purchases')
+              for (final id in ((ch['rec'] as Map?)?['stockIds'] as List?) ?? const []) if (!current.containsKey('movements|$id')) 'movements|$id',
+        ],
       if (view != null) 'view': view,
       'cursor': cursor,
       'more': next.length > page.length,
@@ -162,7 +190,7 @@ class FakeCloud implements HttpClientAdapter {
       'refusedKeys': refusedKeys,
       'dupes': dupes,
       'epoch': epoch,
-      'tenant': 't-sample',
+      'tenant': ?tenant,
       'protocol': 2,
       if (phases) 'phase': phase,
     };

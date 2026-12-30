@@ -1,6 +1,6 @@
 import 'dart:math';
 
-/// Retry delay after [failures] failures: min(60 s, 1 s · 2ⁿ) × a random 0.5–1.5 (the same rule as src/sync.js, so
+/// The wait after [failures] failures in a row: 2 s, 4 s, 8 s … up to 60 s, × a random 0.5 to 1.5 (src/sync.ts backoff, so
 /// many devices coming back online at once do not all retry together).
 Duration backoff(int failures, {Random? random}) {
   final base = min(60000, 1000 * pow(2, max(0, failures)).toInt());

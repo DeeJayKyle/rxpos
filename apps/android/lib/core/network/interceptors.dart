@@ -1,11 +1,8 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 
-import '../utils/backoff.dart';
 import 'api_failure.dart';
 
-/// Adds the signed-in device's token to every cloud call.
+/// Adds a fixed token to every call (the tests against a local cloud; the app itself uses pass.dart).
 class AuthInterceptor extends Interceptor {
   AuthInterceptor(this.token);
 
@@ -16,37 +13,6 @@ class AuthInterceptor extends Interceptor {
     final t = token();
     if (t != null && t.isNotEmpty) options.headers['Authorization'] = 'Bearer $t';
     handler.next(options);
-  }
-}
-
-/// Retries calls marked safe to repeat (`extra: {'retry': true}`; sync is, because the cloud applies each change
-/// once) when the network drops or the cloud is briefly unavailable, with the shared backoff.
-class RetryInterceptor extends Interceptor {
-  RetryInterceptor(this.dio, {this.maxRetries = 3});
-
-  final Dio dio;
-  final int maxRetries;
-
-  static bool _transient(DioException e) =>
-      e.type == DioExceptionType.connectionError ||
-      e.type == DioExceptionType.connectionTimeout ||
-      e.type == DioExceptionType.receiveTimeout ||
-      const {502, 503, 504}.contains(e.response?.statusCode);
-
-  @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
-    final o = err.requestOptions;
-    final tries = (o.extra['tries'] as int?) ?? 0;
-    if (o.extra['retry'] == true && tries < maxRetries && _transient(err)) {
-      await Future<void>.delayed(backoff(tries));
-      o.extra['tries'] = tries + 1;
-      try {
-        return handler.resolve(await dio.fetch<dynamic>(o));
-      } on DioException catch (e) {
-        return handler.next(e);
-      }
-    }
-    handler.next(err);
   }
 }
 

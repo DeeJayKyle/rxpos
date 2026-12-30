@@ -32,7 +32,7 @@ class RemoteChange {
 
 /// The cloud's reply to POST /api/sync (src/contracts.d.ts SyncResponse).
 class SyncReply {
-  const SyncReply({required this.changes, required this.cursor, required this.more, this.epoch, this.refusedKeys = const [], this.dupes = 0, this.tenant, this.phase, this.staleKeys = const [], this.view});
+  const SyncReply({required this.changes, required this.cursor, required this.more, this.epoch, this.refusedKeys = const [], this.dupes = 0, this.tenant, this.phase, this.staleKeys = const [], this.view, this.wanted = const [], this.serverTime});
 
   final List<RemoteChange> changes;
   final int cursor;
@@ -46,6 +46,10 @@ class SyncReply {
   /// 2026-11 audit: changes the cloud kept its newer copy over (its copy comes in [changes]), and the role view.
   final List<String> staleKeys;
   final String? view;
+  /// Stock lines ("movements|id") of a delivery the cloud has without them: this device sends them again.
+  final List<String> wanted;
+  /// The cloud's clock (milliseconds).
+  final int? serverTime;
 
   /// Null when the reply is not a valid sync reply (then nothing is applied and the sync is tried again).
   static SyncReply? parse(Object? body) {
@@ -64,6 +68,8 @@ class SyncReply {
       phase: body['phase'] is String ? body['phase'] as String : null,
       staleKeys: _keys(body['staleKeys']),
       view: body['view'] is String ? body['view'] as String : null,
+      wanted: _keys(body['wanted']),
+      serverTime: body['serverTime'] is num ? (body['serverTime'] as num).toInt() : null,
     );
   }
 

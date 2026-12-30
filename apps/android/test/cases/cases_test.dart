@@ -13,6 +13,7 @@ import 'package:rxpos/core/rules/cash_moves.dart' as cash;
 import 'package:rxpos/core/rules/day_close.dart' as days;
 import 'package:rxpos/core/rules/doc_numbers.dart' as numbers;
 import 'package:rxpos/core/rules/fefo.dart' as fefo;
+import 'package:rxpos/core/rules/delivery_stock.dart' as dstock;
 import 'package:rxpos/core/rules/history_window.dart' as history;
 import 'package:rxpos/core/rules/home_delivery.dart' as home;
 import 'package:rxpos/core/rules/insurance.dart' as insurance;
@@ -70,6 +71,14 @@ String _dmy(String iso) => iso.split('-').reversed.join('/');
 List<Role> _roles(Object? v) => recs(v).map(Role.fromRecord).toList();
 
 final Map<String, Map<String, Rule>> rules = {
+  'deliveries': {
+    'missingStock': (a) => dstock.missingStock(_r(a[0]), recs(a[1])),
+    'deliveriesMissing': (a) => [for (final e in dstock.deliveriesMissing(recs(a[0]), recs(a[1]), '${a[2]}').entries) [e.key, e.value]],
+    'resendOrder': (a) {
+      var n = 0;
+      return [for (final (ch, txn) in dstock.resendOrder(recs(a[0]), () => 'x${++n}')) [ch['t'], ch['id'], txn]];
+    },
+  },
   'history': {
     'keeps': (a) => history.keeps('${a[0]}', _r(a[1]), '${a[2]}'),
     'deliveryOf': (a) => home.deliveryOf(rec(a[0]), rec(a[1]), id: 'd1', user: 'Amina', userId: 'u1', branchId: 'main', at: '2026-01-05T08:00:00.000Z'),

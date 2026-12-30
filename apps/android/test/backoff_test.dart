@@ -15,7 +15,7 @@ class _Fixed implements Random {
 }
 
 void main() {
-  test('backoff doubles from 1 s and stops at 60 s, with 0.5–1.5 jitter', () {
+  test('backoff after the 1st, 2nd, 3rd failure: 2 s, 4 s, 8 s, up to 60 s, with 0.5–1.5 jitter', () {
     expect(backoff(0, random: _Fixed(0.5)), const Duration(seconds: 1));
     expect(backoff(3, random: _Fixed(0.5)), const Duration(seconds: 8));
     expect(backoff(10, random: _Fixed(0.5)), const Duration(seconds: 60));

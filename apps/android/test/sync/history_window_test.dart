@@ -130,17 +130,19 @@ void main() {
       expect(r.complete, isTrue);
       expect(cloud.requests.first['window'], w12, reason: 'the full download leaves out older history');
       expect(cloud.calls.where((c) => c.$1 == 'snapshot').single.$2['window'], w12, reason: 'the ready-made chunks too');
-      expect(cloud.calls.where((c) => c.$1 == 'balances').single.$2, {'window': w12});
       final cfg = await SyncConfig.load(db);
+      // asked for at once, so the first screen is right, and again at the end for what changed meanwhile
+      expect([for (final c in cloud.calls) if (c.$1 == 'balances') c.$2], [for (var i = 0; i < 2; i++) {'window': w12, 'deviceId': cfg.deviceId}]);
       expect((cfg.window, cfg.windowBalances?['asOf']), (w12, 9));
       expect((await store.stock()).everywhere('p1'), 100, reason: '60 brought forward + 40 since');
       expect((await store.balanceWindow())!.one('customer', 'c1', const {}), 5000);
       await engine.run(); // nothing old changed: the figures are not asked for again
-      expect(cloud.calls.where((c) => c.$1 == 'balances').length, 1);
+      expect(cloud.calls.where((c) => c.$1 == 'balances').length, 2);
       expect(cloud.requests.last['window'], isNull, reason: 'only a full download carries the window');
     });
 
     test('a cloud or hub without brought-forward figures: the device keeps everything', () async {
+      cloud.api.remove('balances');
       await (await SyncConfig.load(db)).copyWith(historyMonths: 12).save(db);
       await engine.run(); // /api/balances answers 404 here
       final cfg = await SyncConfig.load(db);
@@ -153,6 +155,7 @@ void main() {
 
     test('a shorter window removes older history from this device only, keeping open items and unsent changes', () async {
       cloud.api['balances'] = (b) => (200, {'W': b['window'], 'asOf': 1, 'stock': const [], 'customer': const {}});
+      await (await SyncConfig.load(db)).copyWith(historyMonths: 0).save(db);
       await engine.run(); // everything, no window
       final old = '${DateTime.utc(DateTime.now().year - 2, 3, 1).toIso8601String().substring(0, 10)}T09:00:00.000Z';
       await store.update((d) {
@@ -178,7 +181,7 @@ void main() {
       cloud.failOnRequest = null;
       await engine.run();
       expect(cloud.current['sales|old-edited']!.rec!['note'], 'not sent yet');
-      expect(cloud.calls.where((c) => c.$1 == 'balances').last.$2, {'window': w1});
+      expect(cloud.calls.where((c) => c.$1 == 'balances').last.$2['window'], w1);
     });
 
     test('a longer window (or everything) downloads the pharmacy again with it', () async {
@@ -197,11 +200,16 @@ void main() {
       expect((await SyncConfig.load(db)).windowBalances, isNull);
     });
 
-    test('off by default for now: a device keeps everything unless the owner chooses', () async {
-      expect(windowByDefault, isFalse);
+    test('unless someone chooses: 12 months, 6 on a phone with under 3 GB of memory (src/sync.ts historyMonthsOf)', () async {
+      expect(windowByDefault, isTrue);
+      expect(defaultHistoryMonths(), 12);
       await engine.run();
-      expect(cloud.requests.first['window'], isNull);
-      expect((await SyncConfig.load(db)).window, '');
+      expect(cloud.requests.first['window'], windowStart(12));
+      // what Android itself reports for phones sold with 2, 3 and 4 GB
+      for (final (kb, small) in [(1966080, true), (2883584, false), (3800000, false)]) {
+        expect(smallPhone(memoryGBOf('MemTotal:        $kb kB\nMemFree:  1 kB\n')), small);
+      }
+      expect(smallPhone(memoryGBOf('nothing useful')), isFalse);
     });
   });
 }

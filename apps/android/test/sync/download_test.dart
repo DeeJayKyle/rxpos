@@ -54,7 +54,7 @@ void main() {
     final dio = cloud.dio()..interceptors.insert(0, InterceptorsWrapper(onRequest: (o, h) { urls.add(o.uri.toString()); h.next(o); }));
     await SyncEngine(dio: dio, db: db, cloudUrl: 'https://rxposug.com/').run();
     expect(urls, contains('https://api.rxposug.com/api/sync'));
-    expect(urls.first, 'https://api.rxposug.com/api/snapshot', reason: 'stage 3: a full download asks for ready-made chunks first');
+    expect(urls.firstWhere((u) => !u.endsWith('/api/balances')), 'https://api.rxposug.com/api/snapshot', reason: 'stage 3: a full download asks for ready-made chunks first');
     expect(urls.every((u) => u.startsWith('https://api.rxposug.com/api/')), isTrue);
   });
 

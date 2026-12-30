@@ -27,7 +27,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 1.3: receipt bytes (6,084 cases in all), VAT per item and batch costs at the till, shifts counted by the drawer rules
 - [x] Stage 1.4: all 55 record types (`lib/core/data/tables.dart`, checked against store.tsx), all 42 permissions with the upgrade of older roles, page rights as today, own receipts from today without "See all sales", home delivery rules: 7,373 cases match. Still by page, in stages 2 to 6: hiding costs (`seesCosts`), role editing by administrators only
 - [x] Stage 1.5: the data on the phone is encrypted (`lib/core/database/vault.dart`, `vault_key.dart`, `vault_gate.dart`), seven daily copies, a page in place of an empty pharmacy when it can't be opened: `flutter test test/database`, 18 passed. The real Keystore: the emulator run, then NEEDS DEVICE. Still to show on This Device: the copies and `copy-problem` (slice 1.7)
-- [ ] Stage 1.6: sessions (15-minute passes), compressed uploads, "wanted", timings, till number, history window
+- [x] Stage 1.6: 15-minute passes renewed with a key that works once (`lib/core/network/pass.dart`), compressed uploads, stock lines the cloud asks for, six chunks at once, brought-forward figures from the start, 12 months of history (6 under 3 GB), today's timings (`sync_controller.dart`), the live line kept through a renewal, never two pharmacies mixed: 7,980 cases, `test/sync` 77 passed, `node tool/cloud-tests.mjs` 12 passed. Still open: background sending with the app closed (WorkManager), in slice 1.7
 - [ ] Stage 1.7: the list guard, the request counter, one simulated day, LIVE_TEST.md
 
 ## Merges of main

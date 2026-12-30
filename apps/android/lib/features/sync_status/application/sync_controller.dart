@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show TableInfo;
 import 'package:flutter/widgets.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/crash/crash_reports.dart';
 import '../../../core/data/record_store.dart';
+import '../../../core/live/live_up.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/dio_client.dart';
@@ -20,13 +23,15 @@ part 'sync_controller.g.dart';
 enum SyncState { signedOut, syncing, synced, offline, needsAttention, signInAgain }
 
 class SyncStatus {
-  const SyncStatus({required this.state, this.pending = 0, this.rejected = 0, this.lastSync, this.error, this.progress, this.first = false, this.history = false});
+  const SyncStatus({required this.state, this.pending = 0, this.rejected = 0, this.lastSync, this.error, this.progress, this.first = false, this.history = false, this.clockSkew = Duration.zero});
   final SyncState state;
   /// The first download of the pharmacy on this device (it has never synced, or that download was interrupted).
   final bool first;
   /// Faster sync, stage 2: the core is in and the app can be used; older records are still downloading.
   final bool history;
   final int pending, rejected;
+  /// How far this phone's clock is ahead of the cloud's.
+  final Duration clockSkew;
   final String? lastSync, error, progress;
 
   String get label => switch (state) {
@@ -45,32 +50,58 @@ bool syncAutomatically(Ref ref) => true;
 
 @Riverpod(keepAlive: true)
 SyncEngine syncEngine(Ref ref) =>
-    SyncEngine(dio: ref.watch(dioProvider), db: ref.watch(appDatabaseProvider), cloudUrl: ref.watch(appConfigProvider).cloudUrl);
+    SyncEngine(dio: ref.watch(dioProvider), db: ref.watch(appDatabaseProvider), cloudUrl: ref.watch(appConfigProvider).cloudUrl, client: thisApp);
 
-/// Runs sync: about every 5 s while the app is in use (60 s in the background), straight after every change, at once
-/// when the app comes back to the front, and after a failure with growing pauses (1 s doubling to 60 s, ± half).
+Map<String, Object?>? _app;
+
+/// This app, for the owner's list of devices (never compared with today's app: its own name).
+Future<Map<String, Object?>> thisApp() async {
+  if (_app != null) return _app!;
+  try {
+    final p = await PackageInfo.fromPlatform();
+    return _app = {'build': int.tryParse(p.buildNumber) ?? 0, 'version': p.version, 'platform': 'Android app (new, test)'};
+  } catch (_) {
+    return const {'build': 0, 'version': '', 'platform': 'Android app (new, test)'};
+  }
+}
+
+/// Runs sync (src/sync.ts, src/store.tsx): 0.4 s after a change, 1.5 s at most while changes keep coming; every 30 s while the
+/// live connection works, every 5 s without it, every 60 s in the background; at once when the app comes back; after a
+/// failure 2 s, doubling to 60 s, ± half. A refused sign-in stops it until the person signs in again.
 @Riverpod(keepAlive: true)
 class SyncController extends _$SyncController {
-  static const active = Duration(seconds: 5), background = Duration(seconds: 60);
-  Timer? _timer;
-  bool _busy = false, _again = false, _inBackground = false;
-  int _failures = 0;
+  static const active = Duration(seconds: 5), live = Duration(seconds: 30), background = Duration(seconds: 60);
+  static const pushSoon = Duration(milliseconds: 400), pushAtMost = Duration(milliseconds: 1500);
+  Timer? _timer, _push;
+  DateTime? _pushSince, _lastRun;
+  Future<SyncStatus>? _current;
+  bool _again = false, _inBackground = false;
+  int _failures = 0, _missed = 0;
 
   @override
   SyncStatus build() {
     final session = ref.watch(sessionControllerProvider).value;
     final auto = ref.watch(syncAutomaticallyProvider);
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _push?.cancel();
+    });
+    _failures = _missed = 0;
     if (session == null || session.madeUp) return const SyncStatus(state: SyncState.signedOut); // made-up data never syncs
     if (auto) {
-      final sub = ref.read(recordStoreProvider).saved.listen((_) => runNow());
+      final sub = ref.read(recordStoreProvider).saved.listen((_) => _changed());
       final life = AppLifecycleListener(
         onResume: () {
           _inBackground = false;
-          runNow();
+          final last = _lastRun;
+          last == null || DateTime.now().difference(last) > const Duration(seconds: 3) ? pull() : _schedule();
         },
-        onHide: () => _inBackground = true,
+        onHide: () {
+          _inBackground = true;
+          _schedule();
+        },
       );
+      ref.listen(liveUpProvider, (_, _) => _schedule());
       ref.onDispose(() {
         sub.cancel();
         life.dispose();
@@ -80,20 +111,51 @@ class SyncController extends _$SyncController {
     return const SyncStatus(state: SyncState.syncing);
   }
 
-  Future<({int pending, int rejected})> _counts() async {
-    final db = ref.read(appDatabaseProvider);
-    return (pending: (await db.select(db.outbox).get()).length, rejected: (await db.select(db.rejectedOps).get()).length);
+  /// Something was saved here: send it soon, together with what follows straight after.
+  void _changed() {
+    final now = DateTime.now(), since = _pushSince ??= now, left = pushAtMost - now.difference(since);
+    _push?.cancel();
+    _push = Timer(left < Duration.zero ? Duration.zero : left < pushSoon ? left : pushSoon, () {
+      _pushSince = null;
+      pull();
+    });
   }
 
-  /// Sync now. A change made while a sync runs gets one more round straight after.
-  Future<SyncStatus> runNow() async {
-    if (ref.read(sessionControllerProvider).value?.madeUp ?? true) return state;
-    if (_busy) {
+  /// Sync without being asked by a person: not while the sign-in is refused (that waits for the person).
+  void pull() {
+    if (state.state != SyncState.signInAgain) unawaited(runNow());
+  }
+
+  Future<({int pending, int rejected})> _counts() async {
+    final db = ref.read(appDatabaseProvider);
+    Future<int> n(TableInfo t) async => (await db.customSelect('SELECT count(*) n FROM ${t.actualTableName}').getSingle()).read<int>('n');
+    return (pending: await n(db.outbox), rejected: await n(db.rejectedOps));
+  }
+
+  /// Sync now. Asked for while a sync runs, it goes round once more and answers when that is done.
+  Future<SyncStatus> runNow() {
+    if (ref.read(sessionControllerProvider).value?.madeUp ?? true) return Future.value(state);
+    if (_current case final c?) {
       _again = true;
-      return state;
+      return c;
     }
-    _busy = true;
+    return _current = _rounds().whenComplete(() => _current = null);
+  }
+
+  Future<SyncStatus> _rounds() async {
     _timer?.cancel();
+    do {
+      _again = false;
+      await _round();
+    } while (_again && _failures == 0);
+    _again = false;
+    _schedule();
+    return state;
+  }
+
+  Future<void> _round() async {
+    _lastRun = DateTime.now();
+    final before = state;
     try {
       final cfg = await SyncConfig.load(ref.read(appDatabaseProvider));
       final first = cfg.lastSync == null || cfg.fullInProgress;
@@ -101,14 +163,22 @@ class SyncController extends _$SyncController {
       state = SyncStatus(state: SyncState.syncing, lastSync: cfg.lastSync, pending: state.pending, rejected: state.rejected, first: first, history: later);
       final result = await ref.read(syncEngineProvider).run(
           onProgress: (p) => state = SyncStatus(state: SyncState.syncing, progress: p.label, lastSync: cfg.lastSync, first: first, history: p.history));
-      if (!result.complete) _again = true; // stopped at its request limit: carry on straight away
-      _failures = 0;
+      if (!result.complete || result.requeued > 0) _again = true; // more to do: carry on straight away
+      _failures = _missed = 0;
       final c = await _counts();
       final done = await SyncConfig.load(ref.read(appDatabaseProvider));
-      state = SyncStatus(state: SyncState.synced, pending: c.pending, rejected: c.rejected, lastSync: done.lastSync);
+      state = SyncStatus(state: SyncState.synced, pending: c.pending, rejected: c.rejected, lastSync: done.lastSync, clockSkew: result.clockSkew);
       unawaited(ref.read(crashReportsProvider).flush()); // crash reports waiting on this device go up too
     } on ApiFailure catch (f) {
       _failures++;
+      _missed = f.kind == ApiFailureKind.offline ? _missed + 1 : 0;
+      // one miss on a working connection (a dropped request, a phone changing networks) is not "Offline": it is tried again
+      // in 2 s and what the bar said stays
+      if (_blip) {
+        final c = await _counts();
+        state = SyncStatus(state: before.state == SyncState.synced ? SyncState.synced : SyncState.syncing, pending: c.pending, rejected: c.rejected, lastSync: before.lastSync, first: before.first, history: before.history);
+        return;
+      }
       await _failed(
           switch (f.kind) {
             ApiFailureKind.offline => SyncState.offline,
@@ -119,19 +189,13 @@ class SyncController extends _$SyncController {
     } catch (e, st) {
       // anything else (a bad record, a database error): show it, report it, and try again later instead of stopping
       _failures++;
+      _missed = 0;
       unawaited(ref.read(crashReportsProvider).report(e, st));
       await _failed(SyncState.needsAttention, 'Sync stopped on an unexpected error; trying again shortly.');
-    } finally {
-      _busy = false;
     }
-    if (_again && state.state == SyncState.synced) {
-      _again = false;
-      return runNow();
-    }
-    _again = false;
-    _schedule();
-    return state;
   }
+
+  bool get _blip => _missed > 0 && (_missed < 2 || ref.read(liveUpProvider));
 
   /// After a failed round: record [message] and show [to]. Never throws, so the next round is always scheduled.
   Future<void> _failed(SyncState to, String message) async {
@@ -148,13 +212,16 @@ class SyncController extends _$SyncController {
   }
 
   void _schedule() {
-    if (!ref.read(syncAutomaticallyProvider) || state.state == SyncState.signInAgain) return;
-    final delay = _failures > 0 ? backoff(_failures) : (_inBackground ? background : active);
-    _timer = Timer(delay, runNow);
+    _timer?.cancel();
+    if (!ref.read(syncAutomaticallyProvider) || state.state == SyncState.signInAgain || state.state == SyncState.signedOut) return;
+    _timer = Timer(_failures == 0 ? nextPull(background: _inBackground, live: ref.read(liveUpProvider)) : _blip ? const Duration(seconds: 2) : backoff(_failures), pull);
   }
+
+  static Duration nextPull({required bool background, required bool live}) => background ? SyncController.background : live ? SyncController.live : active;
 
   /// "Download everything again" (Sync & storage).
   Future<SyncStatus> downloadEverything() async {
+    await _current; // a sync running now saves its position when it ends: ask after that
     await SyncConfig.requestFullPull(ref.read(appDatabaseProvider));
     return runNow();
   }
