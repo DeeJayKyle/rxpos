@@ -119,3 +119,5 @@ Ordinary choices made without asking, newest first.
 - Reorder has today's one way to work out a quantity; the archived app's six other methods were left out.
 - A date that can't be read stops the save and says so, instead of being saved as empty.
 - Receiving a transfer refuses more than was sent, or less than 0; today's app takes the number as typed and puts in no more than was sent.
+- **Writing off expired stock** takes what the batch holds at that moment, not what the page showed, so two people doing the monthly check can't take a batch below zero.
+- **Import**: a row with expired stock brings in the medicine and leaves the stock out, after asking, as today.

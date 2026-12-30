@@ -1278,5 +1278,85 @@
  "page:/expiry": [
   "BUILT",
   "test/features/expiry_page_test.dart, shared cases (insight)"
+ ],
+ "stock/shelves": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "stock/labels": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "stock/kits-in-stock": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "page:/kits": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "page:/shelves": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "page:/labels": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "page:/import": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "feature:labels": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "feature:import": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "stock/import-from-csv-and-excel": [
+  "BUILT",
+  "test/features/stock_pages_test.dart, test/features/import_test.dart"
+ ],
+ "stock/price-changes": [
+  "BUILT",
+  "test/inventory/medicines_store_test.dart, test/suppliers/suppliers_test.dart"
+ ],
+ "stock/built-in-medicine-catalogue": [
+  "BUILT",
+  "test/data/record_store_test.dart, test/inventory/medicines_store_test.dart"
+ ],
+ "stock/deliveries-without-their-stock-lines": [
+  "BUILT",
+  "shared cases (deliveriesMissing), slice 5.3"
+ ],
+ "note:1.55.0-1": [
+  "BUILT",
+  "shared cases (deliveriesMissing), slice 5.3"
+ ],
+ "note:1.45.0-3": [
+  "BUILT",
+  "test/features/expiry_page_test.dart"
+ ],
+ "note:1.44.0-10": [
+  "BUILT",
+  "test/features/expiry_page_test.dart"
+ ],
+ "note:1.25.0-5": [
+  "BUILT",
+  "test/features/stock_pages_test.dart, test/features/expiry_page_test.dart"
+ ],
+ "note:react-classic-app-1.10.0-2": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "note:react-classic-app-1.10.0-5": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
+ ],
+ "note:react-classic-app-1.10.0-6": [
+  "BUILT",
+  "test/features/stock_pages_test.dart"
  ]
 }

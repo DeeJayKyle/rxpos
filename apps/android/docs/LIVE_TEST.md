@@ -11,6 +11,8 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **3.** Receive a delivery on A, then one on B | The stock goes up by the same amount on both |
 | ☐ | **3b.** With two branches: A sends stock to B's branch, B receives it (Build 11 on) | It leaves A when sent and is added at B once; both show the transfer as Received |
 | ☐ | **3c.** B asks A's branch for stock; A sends it or declines (Build 11 on) | Both show the same answer; no stock moves before it is sent |
+| ☐ | **3d.** Count one medicine on B and post the count (Build 11 on) | The new stock on both, once |
+| ☐ | **3e.** On B, write off one expired batch, or import a medicine from a CSV file (Build 11 on) | The same stock on both |
 | ☐ | **4a.** Change a medicine's shelf on A and its reorder level on B | Both changes stay, on both |
 | ☐ | **4b.** Change the same price on A, then on B | B's price, the later one, on both |
 | ☐ | **5.** Refund a whole sale on B | Refunded on A too; the stock is back |
@@ -32,5 +34,5 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 
 From Build 6, start a shift on B before selling: like today, it sells nothing outside a shift.
 
-Calls ring on B while RxPOS is open or behind another app, not yet when it was swiped away. Don't post a stock count on B yet: its newer rules come in Stage 5.
+Calls ring on B while RxPOS is open or behind another app, not yet when it was swiped away.
 If a step fails, write down the time and the receipt number.

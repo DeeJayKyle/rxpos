@@ -1,4 +1,5 @@
 import 'core/rules/show_date.dart';
+import 'core/data/catalog.dart' show isCatalogId;
 import 'core/rules/price_log.dart' show howOf;
 import 'core/rules/stock.dart' show mainBranch;
 import 'core/data/record_store.dart' show recordStoreProvider;
@@ -41,6 +42,7 @@ class RxposApp extends ConsumerWidget {
           how: howOf(ref.read(appRouterProvider).state.uri.path),
           branch: ref.read(deviceBranchProvider).value ?? mainBranch,
         );
+    ref.watch(recordStoreProvider).shipped = (id) => isCatalogId(id) ? ref.read(catalogProvider).value?.where((p) => p.id == id).firstOrNull?.raw : null;
     dateOrder = ref.watch(deviceValueProvider('dateFormat')).value ?? 'dmy';
     final look = ref.watch(lookProvider).value ?? const Look();
     final allowed = allowedPalettes(ref.watch(brandingProvider));

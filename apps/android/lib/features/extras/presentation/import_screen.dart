@@ -11,6 +11,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/network/files.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/show_date.dart';
 import '../../auth/application/session_controller.dart';
 import '../../inventory/domain/medicines.dart' show newInternalBarcode;
 import '../domain/import_sheet.dart';
@@ -52,6 +53,10 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
     final fs = await pickFiles(extensions: const ['xlsx', 'csv', 'txt'], multiple: false);
     if (fs.isEmpty || !mounted) return;
     final f = fs.first;
+    if (!RegExp(r'\.(xlsx|csv|txt)$', caseSensitive: false).hasMatch(f.name)) {
+      say(context, 'Use an Excel (.xlsx) or CSV file. Old .xls files: open in Excel and “Save As” .xlsx first.');
+      return;
+    }
     try {
       final rows = f.name.toLowerCase().endsWith('.xlsx') ? readXlsx(f.bytes) : parseCsv(utf8.decode(f.bytes, allowMalformed: true));
       _open(f.name, rows);
@@ -101,19 +106,38 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       say(context, 'Choose which column holds the medicine name');
       return;
     }
-    final n = sheet.rows.where((r) => '${sheetRecord(r, _map)['name'] ?? ''}'.trim().isNotEmpty).length;
-    if (!await confirmAction(context, 'Import $n rows?', _skip ? 'Existing medicines are skipped; only new ones are added.' : 'Existing medicines (same barcode or name) will be updated; new ones added.', 'Import')) {
+    final rows = importRows(sheet, _map), n = rows.length;
+    if (!await confirmAction(context, 'Import $n row${n == 1 ? '' : 's'}?', _skip ? 'Existing medicines are skipped; only new ones are added.' : 'Existing medicines (same barcode or name) will be updated; new ones added.', 'Import')) {
       return;
     }
+    final gone = rows.where(expiredStock).toList();
+    if (gone.isNotEmpty) {
+      if (!mounted) return;
+      final names = gone.take(5).map((r) => '${'${r['name']}'.trim()} (${showDate(toDate(r['expiry']))})').join(', ');
+      if (!await confirmAction(context, '${gone.length} row${gone.length == 1 ? ' is' : 's are'} already expired',
+          '$names${gone.length > 5 ? ' and ${gone.length - 5} more' : ''}. Their medicines are imported, but their stock is not added.', 'Import without expired stock')) {
+        return;
+      }
+    }
+    final can = await ref.read(permissionsProvider.future);
     final me = await ref.read(sessionControllerProvider.future);
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
     final r = await importSheet(ref.read(recordStoreProvider), sheet, _map,
-        skipExisting: _skip, retailMarkup: d.settings.retailMarkup, wholesaleMarkup: d.settings.wholesaleMarkup, user: me?.userName ?? '', branchId: d.branch);
+        skipExisting: _skip, retailMarkup: d.settings.retailMarkup, wholesaleMarkup: d.settings.wholesaleMarkup, user: me?.userName ?? '', branchId: d.branch, costs: can.contains('costs.edit'), prices: can.contains('prices.edit'));
+    if (!mounted) return;
     setState(() {
       _result = r;
       _sheet = null;
       _paste.clear();
     });
-    if (mounted) say(context, 'Import finished');
+    say(context, 'Import finished');
+    } catch (e) {
+      if (mounted) say(context, 'Nothing was imported: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -220,7 +244,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Expanded(child: Text('${sheet.fileName} · ${sheet.rows.length} rows', style: Theme.of(context).textTheme.titleMedium)),
+              Expanded(child: Text('${sheet.fileName} · ${sheet.rows.length} row${sheet.rows.length == 1 ? '' : 's'}', style: Theme.of(context).textTheme.titleMedium)),
               TextButton(onPressed: () => setState(() => _sheet = null), child: const Text('Choose another file')),
             ]),
             const SizedBox(height: 8),
@@ -271,7 +295,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
                       for (final t in shown)
                         DataCell(Text(() {
                           final v = sheetRecord(row, _map)[t.$1];
-                          return t.$1 == 'expiry' ? toDate(v) : const ['cost', 'price', 'wholesale'].contains(t.$1) ? d.settings.money(toNumber(v)) : '${v ?? ''}';
+                          return t.$1 == 'expiry' ? showDate(toDate(v)) : const ['cost', 'price', 'wholesale'].contains(t.$1) ? d.settings.money(toNumber(v)) : '${v ?? ''}';
                         }())),
                     ]),
                 ],
@@ -282,7 +306,7 @@ class _ImportScreenState extends ConsumerState<ImportScreen> {
       ),
       Align(
         alignment: Alignment.centerRight,
-        child: FilledButton.icon(onPressed: () => _run(d), icon: const Icon(Icons.upload), label: Text('Import ${sheet.rows.length} rows')),
+        child: FilledButton.icon(onPressed: _busy ? null : () => _run(d), icon: const Icon(Icons.upload), label: Text(_busy ? 'Importing…' : 'Import ${sheet.rows.length} row${sheet.rows.length == 1 ? '' : 's'}')),
       ),
     ];
   }

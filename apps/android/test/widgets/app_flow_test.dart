@@ -1646,10 +1646,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('import-paste')), 'Name,Generic,Formulation,Retail price,Cost,Barcode,Unit,Stock,Expiry\nNew Syrup 100ml,Newgen,Syrups,4000,2500,,Bottle,12,06/2028');
     await tester.tap(find.text('Use the pasted rows'));
     await settle(tester);
-    expect(find.text('Pasted rows · 1 rows'), findsOneWidget);
-    expect(find.text('2028-06-30'), findsOneWidget, reason: 'month/year expiry is the last day of the month');
-    await tester.ensureVisible(find.text('Import 1 rows'));
-    await tester.tap(find.text('Import 1 rows'));
+    expect(find.text('Pasted rows · 1 row'), findsOneWidget);
+    expect(find.text('30/06/2028'), findsOneWidget, reason: 'month/year expiry is the last day of the month');
+    await tester.ensureVisible(find.text('Import 1 row'));
+    await tester.tap(find.text('Import 1 row'));
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Import'));
     await settle(tester);
@@ -2761,7 +2761,7 @@ void main() {
     await tester.tap(find.text('Add all in-stock items'));
     await settle(tester);
     expect(find.text('Print 3 labels'), findsOneWidget, reason: 'Calmex is the only one in stock');
-    expect(find.text('Exp 2029-01-31'), findsOneWidget, reason: "Calmex's batch expiry");
+    expect(find.text('Exp 31/01/2029'), findsOneWidget, reason: "Calmex's batch expiry");
     await done(tester);
   });
 
@@ -4848,6 +4848,7 @@ void main() {
       await tester.tap(find.byKey(const Key('shelf-group-Vitamins, minerals & nutrition')));
       await settle(tester);
       await tester.enterText(find.byKey(const Key('shelf-name')), 'B2');
+      await settle(tester, 4); // the button waits for a name
       await tester.tap(find.text('Put on shelf'));
       await settle(tester);
       expect(find.text('1 put on shelf B2'), findsOneWidget);

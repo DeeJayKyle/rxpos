@@ -15,6 +15,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/search.dart';
+import '../../../core/rules/show_date.dart';
 import '../../inventory/domain/medicines.dart' show newInternalBarcode;
 
 /// key → (width mm, height mm, label)
@@ -28,6 +29,9 @@ const labelSizes = {
 /// The earliest expiry of a medicine's batches in stock here ('' when none).
 String labelExpiry(PharmacyData d, String productId) =>
     d.stock.batchesOf(productId).where((b) => b.qty > 0 && b.expiry.isNotEmpty).map((b) => b.expiry).firstOrNull ?? '';
+
+/// What a label calls it: a kit says so
+String _nameOn(Product p) => p.form == 'Kit' ? 'KIT · ${p.name}' : p.name;
 
 class LabelsScreen extends ConsumerStatefulWidget {
   const LabelsScreen({super.key, this.kit = '', this.ids = ''});
@@ -43,6 +47,7 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
   final _items = <({String id, int qty})>[];
   final _search = TextEditingController();
   String _q = '', _size = '50x30';
+  int _stepped = 0;
   bool _price = true, _expiry = true, _pharmacy = true;
 
   @override
@@ -66,20 +71,44 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
     super.dispose();
   }
 
-  Future<void> _add(PharmacyData d, Product p) async {
-    if (p.barcode.isEmpty) {
-      final store = ref.read(recordStoreProvider);
-      final code = newInternalBarcode({for (final x in await store.rows('products')) '${x['barcode'] ?? ''}'});
-      final rec = await store.get('products', p.id) ?? p.toRecord();
-      await store.update((x) => x.put('products', {...rec, 'barcode': code}));
-      if (mounted) say(context, 'Barcode $code created for ${p.name}');
+  /// Add medicines to print; those without a barcode get an internal one, all in one saved change.
+  Future<void> _add(List<Product> ps) async {
+    final bare = [for (final p in ps) if (p.barcode.isEmpty) p];
+    if (bare.isNotEmpty) {
+      final store = ref.read(recordStoreProvider), codes = <String>[];
+      await store.update((x) async {
+        final all = await store.rows('products'), now = {for (final r in all) '${r['id']}': r}, used = {for (final r in all) '${r['barcode'] ?? ''}'};
+        for (final p in bare) {
+          final rec = now[p.id] ?? p.toRecord();
+          if ('${rec['barcode'] ?? ''}'.isNotEmpty) continue; // given one on another device meanwhile
+          final code = newInternalBarcode(used);
+          used.add(code);
+          codes.add(code);
+          x.put('products', {...rec, 'barcode': code});
+        }
+      });
+      if (!mounted) return;
+      if (codes.isNotEmpty) say(context, codes.length == 1 ? 'Barcode ${codes.single} created for ${bare.first.name}' : '${codes.length} barcodes created');
     }
     setState(() {
-      if (!_items.any((i) => i.id == p.id)) _items.add((id: p.id, qty: 1));
+      for (final p in ps) {
+        if (!_items.any((i) => i.id == p.id)) _items.add((id: p.id, qty: 1));
+      }
       _q = '';
       _search.clear();
     });
   }
+
+  /// Fewer and More also put the new number in the box
+  void _step(String id, int qty) {
+    _stepped++;
+    _count(id, qty);
+  }
+
+  void _count(String id, int qty) => setState(() {
+        final n = _items.indexWhere((i) => i.id == id);
+        if (n >= 0) _items[n] = (id: id, qty: qty.clamp(0, 999));
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -105,25 +134,21 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
             decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search medicine or scan barcode…', isDense: true, border: OutlineInputBorder()),
             onChanged: (v) => setState(() => _q = v),
             onSubmitted: (_) {
-              if (matches.isNotEmpty) _add(d, matches.first);
+              if (matches.isNotEmpty) _add([matches.first]);
             },
           ),
           for (final p in matches)
-            ListTile(dense: true, title: Text(p.form == 'Kit' ? '${p.name} (KIT)' : p.name), subtitle: Text('${st.money(p.price)} · ${p.barcode.isEmpty ? 'no barcode yet' : p.barcode}'), onTap: () => _add(d, p)),
+            ListTile(dense: true, title: Text(p.form == 'Kit' ? '${p.name} (KIT)' : p.name), subtitle: Text('${st.money(p.price)} · ${p.barcode.isEmpty ? 'no barcode yet' : p.barcode}'), onTap: () => _add([p])),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             OutlinedButton(
-              onPressed: () async {
-                for (final p in d.products.where((p) => d.stockOf(p.id) > 0).take(60).toList()) {
-                  await _add(d, p);
-                }
-              },
+              onPressed: () => _add(d.products.where((p) => d.stockOf(p.id) > 0).take(60).toList()),
               child: const Text('Add all in-stock items'),
             ),
             if (_items.isNotEmpty) OutlinedButton.icon(onPressed: () => setState(_items.clear), icon: const Icon(Icons.delete_outline), label: const Text('Clear')),
           ]),
           const SizedBox(height: 8),
-          if (items.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Search above to add medicines')),
+          if (items.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Search above to add medicines, then print their labels')),
           for (var n = 0; n < items.length; n++)
             ListTile(
               key: ValueKey('label-${items[n].p.id}'),
@@ -132,10 +157,20 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
               title: Text(items[n].p.name),
               subtitle: Text(items[n].p.barcode),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(tooltip: 'Fewer', onPressed: () => setState(() => _items[n] = (id: _items[n].id, qty: (_items[n].qty - 1).clamp(0, 999))), icon: const Icon(Icons.remove)),
-                Text('${items[n].qty}'),
-                IconButton(tooltip: 'More', onPressed: () => setState(() => _items[n] = (id: _items[n].id, qty: _items[n].qty + 1)), icon: const Icon(Icons.add)),
-                IconButton(tooltip: 'Remove', onPressed: () => setState(() => _items.removeAt(n)), icon: const Icon(Icons.close)),
+                IconButton(tooltip: 'Fewer', onPressed: () => _step(items[n].p.id, items[n].qty - 1), icon: const Icon(Icons.remove)),
+                SizedBox(
+                  width: 52,
+                  child: TextFormField(
+                    key: ValueKey('label-qty-${items[n].p.id}-$_stepped'),
+                    initialValue: '${items[n].qty}',
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(isDense: true),
+                    onChanged: (v) => _count(items[n].p.id, int.tryParse(v) ?? 0),
+                  ),
+                ),
+                IconButton(tooltip: 'More', onPressed: () => _step(items[n].p.id, items[n].qty + 1), icon: const Icon(Icons.add)),
+                IconButton(tooltip: 'Remove', onPressed: () => setState(() => _items.removeWhere((i) => i.id == items[n].p.id)), icon: const Icon(Icons.close)),
               ]),
             ),
           const SizedBox(height: 8),
@@ -155,7 +190,7 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Preview', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          if (labels.isEmpty) const Text('Labels appear here.'),
+          if (labels.isEmpty) const Text('Labels appear here.') else if (labels.length > 200) Text('The first 200 of ${labels.length}; all of them print.', style: Theme.of(context).textTheme.bodySmall),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final p in labels.take(200))
               Container(
@@ -167,12 +202,12 @@ class _LabelsScreenState extends ConsumerState<LabelsScreen> {
                   style: const TextStyle(color: Colors.black, fontSize: 9),
                   child: Column(children: [
                     if (_pharmacy) Text(st.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 7)),
-                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(_nameOn(p), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                     Expanded(child: p.barcode.isEmpty ? const SizedBox() : CustomPaint(size: Size.infinite, painter: _BarcodePainter(p.barcode))),
                     Text(p.barcode, style: const TextStyle(fontSize: 7)),
                     Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                       if (_price) Flexible(child: Text(st.money(p.price), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
-                      if (_expiry && labelExpiry(d, p.id).isNotEmpty) Flexible(child: Text('Exp ${labelExpiry(d, p.id)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 7))),
+                      if (_expiry && labelExpiry(d, p.id).isNotEmpty) Flexible(child: Text('Exp ${showDate(labelExpiry(d, p.id))}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 7))),
                     ]),
                   ]),
                 ),
@@ -246,11 +281,11 @@ Future<Uint8List> labelsPdf(PharmacyData d, List<Product> labels, {String size =
         padding: const pw.EdgeInsets.all(3),
         child: pw.Column(children: [
           if (pharmacy) pw.Text(st.name, maxLines: 1, style: const pw.TextStyle(fontSize: 6)),
-          pw.Text(p.name, maxLines: 1, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+          pw.Text(_nameOn(p), maxLines: 1, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
           pw.Expanded(child: pw.BarcodeWidget(barcode: pw.Barcode.code128(), data: p.barcode.isEmpty ? '-' : p.barcode, textStyle: const pw.TextStyle(fontSize: 6))),
           pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
             if (price) pw.Text(st.money(p.price), style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
-            if (expiry && labelExpiry(d, p.id).isNotEmpty) pw.Text('Exp ${labelExpiry(d, p.id)}', style: const pw.TextStyle(fontSize: 6)),
+            if (expiry && labelExpiry(d, p.id).isNotEmpty) pw.Text('Exp ${showDate(labelExpiry(d, p.id))}', style: const pw.TextStyle(fontSize: 6)),
           ]),
         ]),
       );

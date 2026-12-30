@@ -117,6 +117,10 @@ class RecordStore {
   /// Set by the app; a change nobody made (a download, a test) notes nothing.
   ({String by, String how, String branch}) Function()? who;
 
+  /// A built-in catalogue medicine as it ships, for the first time a pharmacy changes one (it has no record of its own
+  /// until then): its prices then are what the new ones are compared with. Set by the app.
+  Map<String, Object?>? Function(String id)? shipped;
+
   /// Fires after every saved action (sync sends it straight away).
   Stream<void> get saved => _saved.stream;
 
@@ -301,7 +305,7 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
         Future<void> save(({String t, Map<String, Object?> rec}) p) async {
           final id = p.rec['id'] as String;
           final before = fieldTables.contains(p.t) ? await get(p.t, id) : null;
-          if (p.t == 'products' && priced.length < 2000) priced.addAll(priceDiff(before, p.rec));
+          if (p.t == 'products' && priced.length < 2000) priced.addAll(priceDiff(before ?? shipped?.call(id), p.rec));
           if (appendOnlyTables.contains(p.t) && await get(p.t, id) != null) {
             throw StoreRefused('${p.t} can only be added to, never changed ($id).');
           }

@@ -9,17 +9,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/data/device_settings.dart' show deviceBranchProvider;
 import '../../../core/data/json_fields.dart' show numOut;
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/fefo.dart' show sellable;
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/dates.dart' show localDate;
 import '../../../core/rules/kits.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/permissions.dart' show seesCosts;
 import '../../../core/rules/search.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/rules/stock.dart' show mainBranch;
+import '../../../core/sync/older_history.dart' hide Rec;
 import '../../auth/application/session_controller.dart';
 import '../../inventory/domain/medicines.dart' show newInternalBarcode;
+import '../../reports/presentation/report_table.dart';
 import 'kit_widgets.dart';
 
 class KitsScreen extends ConsumerStatefulWidget {
@@ -48,9 +55,10 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
         String fmt(num v) => formatMoney(v, currency: st.currency, decimals: st.decimalPlaces);
         final views = [for (final k in d.kits) d.kitNow(k)];
         // kit sales over the chosen days: kits sold, takings and profit from the components' costs
-        final since = DateTime.now().subtract(Duration(days: _days)).toIso8601String();
+        final since = DateTime.now().subtract(Duration(days: _days)).toUtc().toIso8601String(), costs = seesCosts(can);
+        final older = ref.watch(olderHistoryProvider((from: localDate(DateTime.now().subtract(Duration(days: _days))), tables: 'sales', has: '')));
         final sold = <String, ({double n, double takings, double profit, int swaps})>{};
-        for (final s in sales) {
+        for (final s in [...sales, ...?older.records['sales']]) {
           if (s['status'] == 'refunded' || '${s['date']}'.compareTo(since) < 0) continue;
           for (final i in rawSaleItems(s)) {
             if (i['kit'] is! Map) continue;
@@ -73,7 +81,7 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
             const SizedBox(height: 12),
             if (views.isEmpty) const Padding(padding: EdgeInsets.all(24), child: EmptyState('No kits yet. Build one from medicines in stock, or start from a ready-made kit.')),
             Wrap(spacing: 12, runSpacing: 12, children: [
-              for (final v in views) _KitCard(v: v, fmt: fmt, sold: sold[v.id], days: _days, edit: edit,
+              for (final v in views) _KitCard(v: v, fmt: fmt, sold: sold[v.id], days: _days, edit: edit, costs: costs,
                   onEdit: () => _edit(d, v.rec), onToggle: () => _toggle(v), onDelete: () => _delete(v), onLabel: () => context.go('/labels?kit=${v.id}')),
             ]),
             if (views.isNotEmpty) ...[
@@ -83,17 +91,24 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
                   Expanded(child: Text('Kit sales', style: t.textTheme.titleMedium)),
                   DropdownButton<int>(value: _days, items: [for (final n in const [7, 30, 90, 365]) DropdownMenuItem(value: n, child: Text('Last $n days'))], onChanged: (v) => setState(() => _days = v!)),
                 ]),
-                if (sold.isEmpty) const Text('No kits sold in this period'),
-                for (final v in views)
-                  if (sold[v.id] != null)
-                    Row(children: [
-                      Expanded(child: Text(v.name)),
-                      SizedBox(width: 60, child: Text(formatQty(sold[v.id]!.n), textAlign: TextAlign.right)),
-                      SizedBox(width: 120, child: Text(fmt(sold[v.id]!.takings), textAlign: TextAlign.right)),
-                      SizedBox(width: 120, child: Text(fmt(sold[v.id]!.profit), textAlign: TextAlign.right)),
-                    ]),
+                if (olderNote(older.state, showDate(older.window)) case final note when note.isNotEmpty) Text(note, style: t.textTheme.bodySmall),
+                ReportTable(
+                  () {
+                    final rows = <Map<String, Object?>>[for (final v in views) if (sold[v.id] != null) {'name': v.name, 'n': sold[v.id]!.n, 'takings': sold[v.id]!.takings, 'profit': sold[v.id]!.profit}]..sort((a, b) => (b['takings']! as double).compareTo(a['takings']! as double));
+                    return ReportData<Map<String, Object?>>(name: 'kit-sales', heading: 'Kit sales', cols: [
+                      ReportCol('name', 'Kit', (r) => '${r['name']}'),
+                      ReportCol('n', 'Sold', (r) => formatQty(r['n']! as double), sort: (r) => r['n']! as double, csv: (r) => r['n'], numeric: true),
+                      ReportCol('takings', 'Takings', (r) => fmt(r['takings']! as double), sort: (r) => r['takings']! as double, csv: (r) => r['takings'], numeric: true),
+                      if (costs) ReportCol('profit', 'Profit', (r) => fmt(r['profit']! as double), sort: (r) => r['profit']! as double, csv: (r) => r['profit'], numeric: true),
+                    ], rows: rows, empty: 'No kits sold in this period');
+                  }(),
+                  settings: st,
+                ),
+                if (sold.length > 1)
+                  Text('In all: ${formatQty(sold.values.fold<double>(0, (a, x) => a + x.n))} sold · ${fmt(sold.values.fold<double>(0, (a, x) => a + x.takings))}'
+                      '${costs ? ' · profit ${fmt(sold.values.fold<double>(0, (a, x) => a + x.profit))}' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
-                Text("Profit is the kit's price less what its medicines cost when it was sold.", style: t.textTheme.bodySmall),
+                if (costs) Text("Profit is the kit's price less what its medicines cost when it was sold.", style: t.textTheme.bodySmall),
               ]))),
             ],
           ]),
@@ -105,18 +120,20 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
   Future<void> _toggle(KitView v) async {
     final by = await _by();
     final on = v.rec['active'] == false;
-    await ref.read(recordStoreProvider).update((x) {
-      x.put('products', {...v.rec, 'active': on});
-      x.audit(by, on ? 'Kit switched on' : 'Kit switched off', v.name);
+    final store = ref.read(recordStoreProvider), branch = ref.read(deviceBranchProvider).value ?? mainBranch;
+    await store.update((x) async {
+      x.put('products', {...await store.get('products', v.id) ?? v.rec, 'active': on});
+      x.audit(by, on ? 'Kit switched on' : 'Kit switched off', v.name, branch);
     });
   }
 
   Future<void> _delete(KitView v) async {
     if (!await confirmAction(context, 'Delete ${v.name}?', 'The kit is no longer sold. Its past sales, and the stock its medicines used, stay as they are.', 'Delete kit')) return;
     final by = await _by();
+    final branch = ref.read(deviceBranchProvider).value ?? mainBranch;
     await ref.read(recordStoreProvider).update((x) {
       x.del('products', v.id);
-      x.audit(by, 'Kit deleted', v.name);
+      x.audit(by, 'Kit deleted', v.name, branch);
     });
     if (mounted) say(context, '${v.name} deleted');
   }
@@ -161,13 +178,13 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
 }
 
 class _KitCard extends StatelessWidget {
-  const _KitCard({required this.v, required this.fmt, required this.sold, required this.days, required this.edit, required this.onEdit, required this.onToggle,
+  const _KitCard({required this.v, required this.fmt, required this.sold, required this.days, required this.edit, required this.costs, required this.onEdit, required this.onToggle,
       required this.onDelete, required this.onLabel});
   final KitView v;
   final String Function(num) fmt;
   final ({double n, double takings, double profit, int swaps})? sold;
   final int days;
-  final bool edit;
+  final bool edit, costs;
   final VoidCallback onEdit, onToggle, onDelete, onLabel;
   @override
   Widget build(BuildContext context) {
@@ -204,16 +221,16 @@ class _KitCard extends StatelessWidget {
               const SizedBox(height: 8),
               Wrap(spacing: 18, runSpacing: 6, children: [
                 fig('Can make', v.canMake == null ? 'any' : '${v.canMake}', color: v.canMake == 0 ? t.colorScheme.error : (v.canMake ?? 99) <= 3 ? context.tones.warn : null),
-                fig('Cost', fmt(v.cost)),
+                if (costs) fig('Cost', fmt(v.cost)),
                 fig((v.kit['price'] as num? ?? 0) > 0 ? 'Price (fixed)' : 'Price', fmt(v.price)),
-                fig('Margin', v.margin == null ? '—' : '${v.margin}%', color: (v.margin ?? 0) < 0 ? t.colorScheme.error : null),
+                if (costs) fig('Margin', v.margin == null ? '—' : '${v.margin}%', color: (v.margin ?? 0) < 0 ? t.colorScheme.error : null),
               ]),
               if (short.isNotEmpty && (v.canMake ?? 99) <= 3) Padding(padding: const EdgeInsets.only(top: 6), child: Text('⚠ $short', style: TextStyle(color: context.tones.warn, fontSize: 12.5))),
               if (v.warning.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('⚠ ${v.warning}${v.ack ? ' (the cashier ticks it before charging)' : ''}', style: t.textTheme.bodySmall)),
               const SizedBox(height: 4),
               Text(
-                '${sold == null ? 'None sold in the last $days days' : 'Last $days days: ${formatQty(sold!.n)} sold · ${fmt(sold!.takings)} · profit ${fmt(sold!.profit)}${sold!.swaps > 0 ? ' · ${sold!.swaps} with a swap' : ''}'}'
-                '${v.expiry.isNotEmpty ? ' · earliest expiry ${v.expiry}' : ''}',
+                '${sold == null ? 'None sold in the last $days days' : 'Last $days days: ${formatQty(sold!.n)} sold · ${fmt(sold!.takings)}${costs ? ' · profit ${fmt(sold!.profit)}' : ''}${sold!.swaps > 0 ? ' · ${sold!.swaps} with a swap' : ''}'}'
+                '${v.expiry.isNotEmpty ? ' · earliest expiry ${showDate(v.expiry)}' : ''}',
                 style: t.textTheme.bodySmall,
               ),
               if (edit)
@@ -284,19 +301,21 @@ class _KitEditorState extends ConsumerState<_KitEditor> {
     if (all.any((p) => p.id != id && p.name.trim().toLowerCase() == name.toLowerCase())) return no('There is already a medicine or kit called $name');
     final code = _barcode.text.trim();
     if (code.isNotEmpty && all.any((p) => p.id != id && p.barcode == code)) return no('The barcode $code is already used');
-    if (v.price < v.cost && !await confirmAction(context, 'Below cost', "The kit's price ${v.price} is less than what its medicines cost (${v.cost}). Save it anyway?", 'Save')) return;
+    if (v.price < v.cost && !await confirmAction(context, 'Below cost', "The kit's price ${d.settings.money(v.price)} is less than what its medicines cost (${d.settings.money(v.cost)}). Save it anyway?", 'Save')) return;
     final barcode = code.isNotEmpty ? code : '${widget.rec?['barcode'] ?? ''}'.isNotEmpty ? '${widget.rec!['barcode']}' : newInternalBarcode({for (final p in all) p.barcode});
     final by = await widget.by();
     final generic = 'Kit: ${[for (final c in v.components) c.name, for (final s in v.services) s.name].join(', ')}';
-    await ref.read(recordStoreProvider).update((x) {
+    final store = ref.read(recordStoreProvider);
+    await store.update((x) async {
+      final now = await store.get('products', id) ?? widget.rec;
       // price, cost and wholesale are kept on the record too (as worked out now), as the React app keeps them
       x.put('products', {
-        ...?widget.rec, 'id': id, 'name': name, 'kit': _kit(), 'active': _active, 'barcode': barcode, 'form': 'Kit', 'unit': 'Kit', 'generic': generic,
+        ...?now, 'id': id, 'name': name, 'kit': _kit(), 'active': _active, 'barcode': barcode, 'form': 'Kit', 'unit': 'Kit', 'generic': generic,
         'price': numOut(v.price), 'wholesale': numOut(v.wholesale), 'cost': numOut(v.cost), 'reorder': 0, 'rx': v.rx,
-        if (widget.rec?['createdAt'] == null) 'createdAt': x.now,
+        if (now?['createdAt'] == null) 'createdAt': x.now,
       });
       x.audit(by, widget.rec == null ? 'Kit created' : 'Kit changed',
-          '$name: ${[for (final c in v.components) '${formatQty(c.qty)} × ${c.name}', for (final s in v.services) s.name].join(', ')} · price ${v.price}${_n(_price.text) > 0 ? ' (fixed)' : ''}');
+          '$name: ${[for (final c in v.components) '${formatQty(c.qty)} × ${c.name}', for (final s in v.services) s.name].join(', ')} · price ${d.settings.money(v.price)}${_n(_price.text) > 0 ? ' (fixed)' : ''}', d.branch);
     });
     if (mounted) Navigator.pop(context, true);
   }

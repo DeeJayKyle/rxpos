@@ -349,9 +349,11 @@ Future<int> assignShelf(RecordStore store, Iterable<Product> products, String sh
   final to = shelf.trim();
   final change = [for (final p in products) if ('${p.raw['shelf'] ?? ''}'.trim() != to) p];
   if (change.isEmpty) return 0;
-  await store.update((d) {
+  await store.update((d) async {
+    // the medicines as they are now, so a price changed meanwhile stays
+    final now = {for (final p in await store.rows('products')) '${p['id']}': p};
     for (final p in change) {
-      d.put('products', {...p.toRecord(), 'shelf': to});
+      d.put('products', {...now[p.id] ?? p.toRecord(), 'shelf': to});
     }
     final names = what.isNotEmpty ? what : change.length <= 5 ? change.map((p) => p.name).join(', ') : '${change.length} medicines';
     d.audit(user, 'Shelf assigned', to.isEmpty ? '$names: taken off their shelf' : '$names → shelf $to', branchId);

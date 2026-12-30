@@ -26,6 +26,7 @@ class ShelvesScreen extends ConsumerStatefulWidget {
 class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
   String _q = '', _shelf = '';
   bool _all = false;
+  int _show = 500;
   final _picked = <String>{};
   final _folded = <String>{};
 
@@ -42,7 +43,7 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
       final s = shelfLabel(p);
       if (s.isNotEmpty) shelves[s] = (shelves[s] ?? 0) + 1;
     }
-    final names = shelves.keys.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final names = shelves.keys.toList()..sort(compareCodes);
     final unshelved = mine.where((p) => shelfLabel(p).isEmpty).length;
     var list = _q.trim().isEmpty ? mine : searchProducts(mine, _q, stockOf: (p) => d.stockOf(p.id)).toList();
     if (_shelf == '-') {
@@ -51,33 +52,11 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
       list = list.where((p) => shelfLabel(p) == _shelf).toList();
     }
     final order = medicineOrderOf(ref);
-    final rows = groupedRows(list.take(1500), order == MedicineOrder.name ? MedicineOrder.shelf : order, _folded);
+    final rows = groupedRows(list.take(_show), order == MedicineOrder.name ? MedicineOrder.shelf : order, _folded);
     final byId = {for (final p in list) p.id: p};
     final picked = [for (final id in _picked) ?byId[id]];
 
-    return PageFrame(
-      title: 'Shelves',
-      subtitle: '${names.length} shelves · $unshelved medicines without a shelf · the shelf shows on the till to find a medicine fast',
-      actions: [
-        SearchField(onChanged: (v) => setState(() => _q = v), hint: 'Medicine, generic, barcode…'),
-        ExportButtons(
-          name: 'shelves',
-          settings: d.settings,
-          title: 'Shelf list',
-          subtitle: '${list.length} medicines',
-          csv: () => [
-            for (final (g, ps) in groupMedicines(list, MedicineOrder.shelf))
-              for (final p in ps) {'shelf': g, 'medicine': p.name, 'generic': p.generic, 'form': p.form, 'class': drugClassOf(p).cls, 'inStock': d.stockOf(p.id)},
-          ],
-          pdf: () => [
-            PdfTable(heading: 'Shelf list', head: ['Shelf', 'Medicine', 'Form', 'Class', 'In stock'], body: [
-              for (final (g, ps) in groupMedicines(list, MedicineOrder.shelf))
-                for (final (n, p) in ps.indexed) [n == 0 ? g : '', p.name, p.form, drugClassOf(p).cls, formatQty(d.stockOf(p.id))],
-            ]),
-          ],
-        ),
-      ],
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final head = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // F2: the shelves as a picture; tap one for its medicines
         if (shelves.isNotEmpty) ShelfMap(counts: shelves, value: _shelf, onPick: (s) => setState(() => _shelf = s)),
         Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -106,13 +85,39 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
                   ),
           ),
         const SizedBox(height: 6),
-        Expanded(
-          child: rows.isEmpty
-              ? const EmptyState('No medicines here')
-              : ListView.builder(
-                  itemCount: rows.length,
-                  itemBuilder: hued((_, i) {
-                    final row = rows[i];
+        if (rows.isEmpty) const EmptyState("No medicines on this shelf. Set a medicine's shelf in Medicines and it shows here."),
+    ]);
+    return PageFrame(
+      title: 'Shelves',
+      subtitle: '${names.length} shel${names.length == 1 ? 'f' : 'ves'} · $unshelved medicine${unshelved == 1 ? '' : 's'} without a shelf',
+      actions: [
+        SearchField(onChanged: (v) => setState(() => _q = v), hint: 'Medicine, generic, barcode…'),
+        ExportButtons(
+          name: 'shelves',
+          settings: d.settings,
+          title: 'Shelf list',
+          subtitle: '${list.length} medicines',
+          csv: () => [
+            for (final (g, ps) in groupMedicines(list, MedicineOrder.shelf))
+              for (final p in ps) {'shelf': g, 'medicine': p.name, 'generic': p.generic, 'form': p.form, 'class': drugClassOf(p).cls, 'inStock': d.stockOf(p.id)},
+          ],
+          pdf: () => [
+            PdfTable(heading: 'Shelf list', head: ['Shelf', 'Medicine', 'Form', 'Class', 'In stock'], body: [
+              for (final (g, ps) in groupMedicines(list, MedicineOrder.shelf))
+                for (final (n, p) in ps.indexed) [n == 0 ? g : '', p.name, p.form, drugClassOf(p).cls, formatQty(d.stockOf(p.id))],
+            ]),
+          ],
+        ),
+      ],
+      child: ListView.builder(
+                  itemCount: rows.length + 2,
+                  itemBuilder: (context, n) => n == 0 ? head : hued((_, n) {
+                    if (n == rows.length + 1) {
+                      return list.length <= _show
+                          ? const SizedBox(height: 12)
+                          : Center(child: TextButton(key: const Key('shelf-more'), onPressed: () => setState(() => _show += 500), child: Text('Showing $_show of ${list.length}. Show more')));
+                    }
+                    final row = rows[n - 1];
                     if (row is GroupHeading) {
                       final members = list.where((p) => groupOf(p, order == MedicineOrder.name ? MedicineOrder.shelf : order) == row.name).toList();
                       return GroupHeadingTile(
@@ -139,13 +144,11 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
                       controlAffinity: ListTileControlAffinity.leading,
                       dense: true,
                       title: Text(p.name),
-                      subtitle: Text([p.form, if (c.cls != unclassified) c.cls, c.area].where((x) => x.isNotEmpty).join(' · ')),
+                      subtitle: Text(['${formatQty(d.stockOf(p.id))} in stock', p.form, if (c.cls != unclassified) c.cls, c.area].where((x) => x.isNotEmpty).join(' · ')),
                       secondary: shelf.isEmpty ? null : Chip(avatar: const Icon(Icons.shelves, size: 14), label: Text(shelf), visualDensity: VisualDensity.compact),
                     );
-                  }),
+                  })(context, n),
                 ),
-        ),
-      ]),
     );
   }
 
@@ -171,7 +174,7 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctl.text), child: const Text('Put on shelf')),
+          ListenableBuilder(listenable: ctl, builder: (_, _) => FilledButton(onPressed: ctl.text.trim().isEmpty ? null : () => Navigator.pop(c, ctl.text), child: const Text('Put on shelf'))),
         ],
       ),
     );
@@ -205,7 +208,19 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
     if (c > cols) cols = c;
   }
   final keys = at.keys.toList()..sort();
-  return (rows: [for (final r in keys) (r, [for (var i = 1; i <= cols; i++) at[r]![i]])], other: other..sort());
+  return (rows: [for (final r in keys) (r, [for (var i = 1; i <= cols; i++) at[r]![i]])], other: other..sort(compareCodes));
+}
+
+/// Shelf codes in the order people read them: A2 before A10, capitals or not
+int compareCodes(String a, String b) {
+  final parts = RegExp(r'\d+|[^\d\s.-]+');
+  final x = parts.allMatches(a.toLowerCase()).map((m) => m[0]!).toList(), y = parts.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final m = int.tryParse(x[i]), n = int.tryParse(y[i]);
+    final c = m != null && n != null ? m.compareTo(n) : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
 }
 
 class ShelfMap extends StatelessWidget {
@@ -216,7 +231,7 @@ class ShelfMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = shelfGrid(counts.keys);
-    final t = Theme.of(context);
+    final t = Theme.of(context), scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 2.0);
     Widget cell(String code) => Padding(
           padding: const EdgeInsets.all(3),
           child: Material(
@@ -226,14 +241,14 @@ class ShelfMap extends StatelessWidget {
               key: ValueKey('shelf-cell-$code'),
               borderRadius: BorderRadius.circular(10),
               onTap: () => onPick(value == code ? '' : code),
-              child: SizedBox(
-                width: 64,
-                height: 48,
+              child: Tooltip(message: 'Shelf $code: ${counts[code]} medicine${counts[code] == 1 ? '' : 's'}', child: SizedBox(
+                width: 64 * scale,
+                height: 48 * scale,
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text(code, style: TextStyle(fontWeight: FontWeight.w800, color: value == code ? t.colorScheme.onPrimary : null)),
                   Text('${counts[code]}', style: TextStyle(fontSize: 11, color: value == code ? t.colorScheme.onPrimary : t.hintColor)),
                 ]),
-              ),
+              )),
             ),
           ),
         );
@@ -246,10 +261,10 @@ class ShelfMap extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             for (final (r, cells) in g.rows)
               Row(children: [
-                SizedBox(width: 24, child: Text(r, style: const TextStyle(fontWeight: FontWeight.w800))),
-                for (final c in cells) c == null ? const SizedBox(width: 70, height: 54) : cell(c),
+                SizedBox(width: 24 * scale, child: Text(r, style: const TextStyle(fontWeight: FontWeight.w800))),
+                for (final c in cells) c == null ? SizedBox(width: 64 * scale + 6, height: 48 * scale + 6) : cell(c),
               ]),
-            if (g.other.isNotEmpty) Row(children: [const SizedBox(width: 24), for (final c in g.other) cell(c)]),
+            if (g.other.isNotEmpty) Row(children: [SizedBox(width: 24 * scale), for (final c in g.other) cell(c)]),
           ]),
         ),
       ),

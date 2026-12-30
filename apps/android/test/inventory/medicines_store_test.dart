@@ -48,6 +48,16 @@ void main() {
     expect(await store.rows('priceChanges'), hasLength(2));
   });
 
+  test('the first price change on a built-in medicine is noted too, against the price it ships with', () async {
+    store.who = () => (by: 'Tia', how: 'Medicines', branch: 'main');
+    store.shipped = (id) => id == 'cat-1' ? {'id': 'cat-1', 'name': 'Builtin', 'price': 500, 'wholesale': 400, 'cost': 300} : null;
+    await store.update((d) => d.put('products', {'id': 'cat-1', 'name': 'Builtin', 'price': 650, 'wholesale': 400, 'cost': 300}));
+    final c = (await store.rows('priceChanges')).single;
+    expect((c['k'], c['from'], c['to']), ('price', 500, 650));
+    await store.update((d) => d.put('products', {'id': 'new', 'name': 'New', 'price': 650}));
+    expect(await store.rows('priceChanges'), hasLength(1), reason: 'a price set for the first time is not a change');
+  });
+
   test('prices changed together: a percent, one amount, a slip', () async {
     final p = await medicine();
     Future<Object?> price() async => (await store.get('products', 'a'))!['price'];

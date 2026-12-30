@@ -7,7 +7,9 @@ import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 
 import '../../../core/data/record_store.dart';
+import '../../../core/rules/dates.dart' show daysUntil;
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart' show jsRound;
 import '../../inventory/domain/medicines.dart' show newInternalBarcode;
 
 /// key, label, header pattern, required
@@ -107,7 +109,7 @@ List<List<Object?>> readXlsx(Uint8List bytes) {
   for (final r in XmlDocument.parse(sheet).findAllElements('row')) {
     final row = <Object?>[];
     for (final c in r.findElements('c')) {
-      final i = col(c.getAttribute('r') ?? '');
+      final i = c.getAttribute('r') == null ? row.length : col(c.getAttribute('r')!);
       while (row.length < i) {
         row.add(null);
       }
@@ -182,14 +184,24 @@ Map<String, Object?> sheetRecord(List<Object?> r, Map<String, int> map) => {for 
 
 num _n(double v) => v == v.roundToDouble() ? v.toInt() : v;
 
+/// The rows to import: those with a name
+List<Map<String, Object?>> importRows(Sheet sheet, Map<String, int> map) =>
+    [for (final r in sheet.rows.map((r) => sheetRecord(r, map))) if ('${r['name'] ?? ''}'.trim().isNotEmpty) r];
+
+/// A row bringing in stock that has already expired: its medicine is imported, its stock is not
+bool expiredStock(Map<String, Object?> r) {
+  final expiry = toDate(r['expiry']);
+  return toNumber(r['stock']) > 0 && expiry.isNotEmpty && daysUntil(expiry) < 0;
+}
+
 /// Add or update the medicines in [sheet] ([skipExisting]: only add new ones); stock in the file is opening stock.
+/// A medicine already here keeps its cost without [costs] and its prices without [prices] (the cloud refuses them too).
 Future<({int added, int updated, int skipped, int stocked})> importSheet(RecordStore store, Sheet sheet, Map<String, int> map,
-    {required bool skipExisting, required double retailMarkup, required double wholesaleMarkup, required String user, required String branchId}) async {
-  final recs = sheet.rows.map((r) => sheetRecord(r, map)).where((r) => '${r['name'] ?? ''}'.trim().isNotEmpty).toList();
-  final products = await store.rows('products');
-  final formulations = await store.rows('formulations');
+    {required bool skipExisting, required double retailMarkup, required double wholesaleMarkup, required String user, required String branchId, bool costs = true, bool prices = true}) async {
+  final recs = importRows(sheet, map);
   var added = 0, updated = 0, skipped = 0, stocked = 0;
   await store.update((d) async {
+    final products = await store.rows('products'), formulations = await store.rows('formulations');
     final byCode = {for (final p in products) if ('${p['barcode'] ?? ''}'.isNotEmpty) '${p['barcode']}': p};
     final byName = {for (final p in products) '${p['name']}'.trim().toLowerCase(): p};
     final used = {...byCode.keys};
@@ -204,17 +216,18 @@ Future<({int added, int updated, int skipped, int stocked})> importSheet(RecordS
         continue;
       }
       num old(String k) => (existing?[k] as num?) ?? 0;
-      final cost = r['cost'] != null ? toNumber(r['cost']) : old('cost').toDouble();
-      final price = r['price'] != null && toNumber(r['price']) != 0
+      final keepCost = existing != null && !costs, keepPrice = existing != null && !prices;
+      final cost = keepCost ? old('cost').toDouble() : r['cost'] != null ? toNumber(r['cost']) : old('cost').toDouble();
+      final price = keepPrice ? old('price').toDouble() : r['price'] != null && toNumber(r['price']) != 0
           ? toNumber(r['price'])
           : old('price') != 0
               ? old('price').toDouble()
-              : (cost * (1 + retailMarkup / 100)).roundToDouble();
-      final wholesale = r['wholesale'] != null && toNumber(r['wholesale']) != 0
+              : jsRound(cost * (1 + retailMarkup / 100)).toDouble();
+      final wholesale = keepPrice ? old('wholesale').toDouble() : r['wholesale'] != null && toNumber(r['wholesale']) != 0
           ? toNumber(r['wholesale'])
           : old('wholesale') != 0
               ? old('wholesale').toDouble()
-              : (cost * (1 + wholesaleMarkup / 100)).roundToDouble();
+              : jsRound(cost * (1 + wholesaleMarkup / 100)).toDouble();
       final form = text(r['form'])?.isNotEmpty == true ? text(r['form'])! : '${existing?['form'] ?? 'Others'}';
       if (form.isNotEmpty && forms.add(form.toLowerCase())) {
         d.put('formulations', {'id': 'form-${form.toLowerCase().replaceAll(RegExp(r'\W+'), '-')}', 'name': form});
@@ -236,7 +249,7 @@ Future<({int added, int updated, int skipped, int stocked})> importSheet(RecordS
       byName[name.toLowerCase()] = p;
       existing != null ? updated++ : added++;
       final qty = toNumber(r['stock']);
-      if (qty > 0) {
+      if (qty > 0 && !expiredStock(r)) {
         final b = await d.addBatch(productId: '${p['id']}', batch: text(r['batch'])?.isNotEmpty == true ? text(r['batch'])! : 'IMPORT', expiry: toDate(r['expiry']), cost: cost);
         d.move(productId: '${p['id']}', qty: qty, type: 'Opening stock (import)', ref: sheet.fileName, user: user, batchId: '${b['id']}', branchId: branchId);
         stocked++;
