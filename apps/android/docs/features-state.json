@@ -1118,5 +1118,117 @@
  "stock/reasons-and-manager-approval": [
   "BUILT",
   "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "stock/purchase-history-and-corrections": [
+  "BUILT",
+  "test/purchases/purchase_history_test.dart, shared cases (putback)"
+ ],
+ "page:/purchases": [
+  "BUILT",
+  "test/purchases/purchase_history_test.dart, shared cases (putback)"
+ ],
+ "note:react-classic-app-1.8.8-1": [
+  "BUILT",
+  "test/purchases/purchase_history_test.dart, shared cases (putback)"
+ ],
+ "buying/reorder": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "buying/dead-stock": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "buying/order-requests-and-approval": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "buying/purchase-orders": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "page:/reorder": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "feature:reorder": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "note:1.57.0-8": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "note:1.27.0-2": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "note:1.27.0-3": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "note:react-classic-app-1.9.2-5": [
+  "BUILT",
+  "test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying)"
+ ],
+ "branches/transfers": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "branches/stock-requests": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "branches/move-stock-before-it-expires": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "branches/own-hours-prices-and-alert-levels": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "branches/all-branches-on-one-screen": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "page:/branches": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "page:/transfers": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "feature:branches": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "note:1.57.0-7": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "note:1.56.0-16": [
+  "BUILT",
+  "test/branches/branches_test.dart, shared cases (buying)"
+ ],
+ "stock/recalls": [
+  "BUILT",
+  "test/branches/conflicts_recall_test.dart, shared cases (buying)"
+ ],
+ "stock/oversold-batches": [
+  "BUILT",
+  "test/branches/conflicts_recall_test.dart, shared cases (buying)"
+ ],
+ "people-and-clinical/controlled-drugs-register": [
+  "BUILT",
+  "test/branches/conflicts_recall_test.dart, shared cases (buying)"
+ ],
+ "page:/controlled": [
+  "BUILT",
+  "test/branches/conflicts_recall_test.dart, shared cases (buying)"
+ ],
+ "note:1.50.0-1": [
+  "BUILT",
+  "test/branches/conflicts_recall_test.dart, shared cases (buying)"
  ]
 }

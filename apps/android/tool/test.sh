@@ -10,7 +10,7 @@ flutter pub get >/dev/null || exit 1
 # one quick test first, on its own: it builds the shared test assets, which runs starting together would spoil for each other
 flutter test --no-pub test/rules/money_test.dart >/dev/null 2>&1 || { flutter test --no-pub test/rules/money_test.dart; exit 1; }
 NAMES=()
-run() { local log="build/test-logs/$1.log"; shift; flutter test --no-pub --reporter expanded "$@" >"$log" 2>&1; echo "exit $?" >>"$log"; }
+run() { local log="build/test-logs/$1.log"; shift; timeout -k 10 1200 flutter test --no-pub --reporter expanded "$@" >"$log" 2>&1; echo "exit $?" >>"$log"; }
 mapfile -t OTHERS < <(find test -mindepth 1 -maxdepth 1 -type d ! -name widgets ! -name cloud | sort; find test -maxdepth 1 -name '*_test.dart')
 run others "${OTHERS[@]}" & NAMES+=(others)
 for ((i = 0; i < PARTS; i++)); do run "widgets-$i" test/widgets --total-shards "$PARTS" --shard-index "$i" & NAMES+=("widgets-$i"); done

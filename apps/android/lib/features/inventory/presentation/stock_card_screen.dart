@@ -28,7 +28,7 @@ import 'stock_editors.dart';
 final medicineMovesProvider = StreamProvider.autoDispose.family<List<Rec>, String>((ref, id) => ref.watch(recordStoreProvider).watchWhere('movements', 'productId', id));
 
 /// What the cloud says was in stock when this device's history starts
-final _openingProvider = FutureProvider.autoDispose<List<Rec>>((ref) async {
+final openingStockProvider = FutureProvider.autoDispose<List<Rec>>((ref) async {
   ref.watch(balanceWindowProvider);
   return recs((await SyncConfig.load(ref.watch(appDatabaseProvider))).balances?['stock']);
 });
@@ -79,7 +79,7 @@ class _StockCardScreenState extends ConsumerState<StockCardScreen> {
     final names = {for (final b in ref.watch(tableProvider('batches')).value ?? const <Rec>[]) if (b['productId'] == _id) b['id']: '${b['batch']}'};
     final lines = here == null
         ? null
-        : stockLedger([...here, if (all) ...?older!.records['movements']], productId: _id, branchId: d.branch, window: all ? '' : window, stock: ref.watch(_openingProvider).value ?? const [])
+        : stockLedger([...here, if (all) ...?older!.records['movements']], productId: _id, branchId: d.branch, window: all ? '' : window, stock: ref.watch(openingStockProvider).value ?? const [])
             .reversed.toList();
     final warn = d.settings.expiryWarnDays.round(), err = Theme.of(context).colorScheme.error, quiet = Theme.of(context).textTheme.bodySmall;
     final batches = p == null ? const <Never>[] : d.stock.batchesOf(p.id).where((b) => b.qty != 0).toList();

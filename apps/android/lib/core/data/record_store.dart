@@ -221,6 +221,13 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
           r.read<String>('json'),
       ]);
 
+  /// Sales dated from [from] on, and older ones refunded since then
+  Future<List<Map<String, Object?>>> salesTouchedFrom(String from) async => decodeAll([
+        for (final r in await db.customSelect(
+            "SELECT json FROM records WHERE t = 'sales' AND (json_extract(json, '\$.date') >= ?1 OR json_extract(json, '\$.refundedAt') >= ?1)", variables: [Variable.withString(from)], readsFrom: {db.records}).get())
+          r.read<String>('json'),
+      ]);
+
   /// Per medicine, when stock last came in at a branch: [{productId, type, qty: 1, branchId, date}]
   Future<List<Map<String, Object?>>> lastIns(String branch) async => [
         for (final r in await db.customSelect(

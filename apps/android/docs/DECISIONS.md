@@ -115,3 +115,7 @@ Ordinary choices made without asking, newest first.
 - **Firebase is a part of its own** (`android/push`) that a build has only with the owner's file. Google's build plugin and the Flutter Firebase packages were left out: the app needs four values and one small service.
 - Stock counts: a posted count can no longer be corrected in place (the archived app's own idea; today's posted counts are read-only). A mistake is put right with Count / adjust or another count.
 - Every list has one Download button (PDF, CSV, Excel) instead of three.
+- A delivery can't be deleted, as today; the archived app could. A mistake is corrected with Edit purchase or a return.
+- Reorder has today's one way to work out a quantity; the archived app's six other methods were left out.
+- A date that can't be read stops the save and says so, instead of being saved as empty.
+- Receiving a transfer refuses more than was sent, or less than 0; today's app takes the number as typed and puts in no more than was sent.

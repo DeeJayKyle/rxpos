@@ -1379,7 +1379,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Post count'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(FilledButton, 'Post count'));
+    await tester.tap(find.byKey(const Key('confirm-yes')));
     await settle(tester);
     expect(find.text('History'), findsOneWidget);
     final moves = (await tester.runAsync(() => RecordStore(db).rows('movements')))!;
@@ -1568,10 +1568,15 @@ void main() {
 
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('branches', {'id': 'br-2', 'name': 'Kampala Road'})));
     await navTo(tester, 'All Branches');
-    expect(find.text('Kampala Road'), findsOneWidget);
+    expect(find.byKey(const Key('branch-br-2')), findsOneWidget);
     await navTo(tester, 'Stock Transfers');
-    expect(find.text('Send stock'), findsOneWidget);
+    expect(find.text('New transfer'), findsOneWidget);
     await navTo(tester, 'All Branches');
+    await tester.ensureVisible(find.byKey(const Key('branch-br-2')));
+    await tester.tap(find.descendant(of: find.byKey(const Key('branch-br-2')), matching: find.text('Kampala Road')));
+    await settle(tester);
+    await tester.ensureVisible(find.text('Use on this device'));
+    await settle(tester, 4);
     await tester.tap(find.text('Use on this device'));
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Switch'));
@@ -2277,13 +2282,14 @@ void main() {
 
     await navTo(tester, 'Controlled Drugs & Recalls');
     expect(find.text('Balance 99'), findsOneWidget);
-    expect(find.textContaining('Patient Grace Achieng CM123'), findsOneWidget);
+    expect(find.text('Patient Grace Achieng · CM123'), findsOneWidget);
     await tester.tap(find.text('Batch recall lookup'));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('recall-batch')), 'c1');
     await settle(tester, 4);
     expect(find.text('Sold from this batch: 1 sale'), findsOneWidget);
-    expect(find.text('Grace Achieng · 0772555111'), findsOneWidget);
+    expect(find.text('People to call: 1 · 0 reached'), findsOneWidget);
+    expect(find.text('0772555111'), findsOneWidget);
 
     await navTo(tester, 'Proformas');
     await tester.tap(find.byKey(const Key('proforma-PF1')));

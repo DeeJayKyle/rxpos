@@ -48,6 +48,14 @@ final _hhmm = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
   return (open: at('open'), close: at('close').isNotEmpty ? at('close') : _hhmm.hasMatch(closing) ? closing : '');
 }
 
+/// The settings with this branch's own hours; both empty takes its own hours away
+Rec withBranchHours(Rec settings, String branchId, String open, String close) {
+  String ok(String t) => _hhmm.hasMatch(t) ? t : '';
+  final all = {...?(settings['branchHours'] as Map?)?.cast<String, Object?>()};
+  ok(open).isEmpty && ok(close).isEmpty ? all.remove(branchId) : all[branchId] = {'open': ok(open), 'close': ok(close)};
+  return {...settings, 'branchHours': all};
+}
+
 int _mins(String t) => int.parse(t.substring(0, 2)) * 60 + int.parse(t.substring(3));
 
 /// True or false when both times are set (closing after midnight is allowed), null when the hours are not known

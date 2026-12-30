@@ -50,6 +50,13 @@ import 'package:rxpos/core/rules/day_board.dart' as board;
 import 'package:rxpos/core/rules/mini_count.dart' as mini;
 import 'package:rxpos/core/rules/branch_rules.dart' as branches;
 import 'package:rxpos/core/rules/branch_expiry.dart' as expiring;
+import 'package:rxpos/core/rules/branch_compare.dart' as compare;
+import 'package:rxpos/core/rules/branch_requests.dart' as asking;
+import 'package:rxpos/core/rules/reassign.dart' as swap;
+import 'package:rxpos/core/rules/recall.dart' as recall;
+import 'package:rxpos/core/rules/supplier_score.dart' as score;
+import 'package:rxpos/core/rules/fefo.dart' show BatchStock;
+import 'package:rxpos/features/purchases/domain/reorder.dart' as reorder;
 import 'package:rxpos/core/rules/stock_counting.dart' as counting;
 import 'package:rxpos/core/rules/entry_checks.dart' as entry;
 import 'package:rxpos/core/rules/missed.dart' as missed;
@@ -325,6 +332,38 @@ final Map<String, Map<String, Rule>> rules = {
     'missingValue': (a) => dstock.missingValue(recs(a[0])),
     'restoreId': (a) => dstock.restoreId(rec(a[0]), rec(a[1])),
     'restoreTime': (a) => dstock.restoreTime('${a[0]}', '${a[1]}', '${a[2]}'),
+  },
+  'buying': {
+    'recalledBatches': (a) => recall.recalledBatches(recs(a[0]), recs(a[1]), '${a[2]}'),
+    'recallRows': (a) => [for (final r in recall.recallRows(recs(a[0]), recs(a[1]))) {'s': r.sale['id'], 'qty': r.qty, 'i': r.item['id']}],
+    'callList': (a) => [for (final p in recall.callList(recall.recallRows(recs(a[0]), recs(a[1])), recs(a[2])))
+      {'key': p.key, 'name': p.name, 'phone': p.phone, 'idNo': p.idNo, 'qty': p.qty, 'receipts': p.receipts, 'last': p.last}],
+    'reassignTargets': (a) => [for (final b in swap.reassignTargets([for (final b in recs(a[0])) BatchStock(id: '${b['id']}', batch: '', expiry: '${b['expiry']}', qty: num0(b['qty']).toDouble())], _text(a[1]), '2026-12-30')) b.id],
+    'reassignPlan': (a) {
+      final t = a[2] as Map?, r = swap.reassignPlan(fromId: _text(a[0]), short: num0(a[1]).toDouble(), targetId: t?['id'] as String?, targetQty: num0(t?['qty']).toDouble());
+      return {'error': r.error, 'qty': r.qty, 'left': r.left};
+    },
+    'lowHere': (a) => asking.lowHere(recs(a[0]), (b, id) => num0(rec(a[1])['$b|$id']).toDouble(), 'main', '${a[2]}'),
+    'linesToSend': (a) => asking.linesToSend(rec(a[0]), (id) => num0(rec(a[1])['main|$id']).toDouble()),
+    'moveBeforeExpiry': (a) => [for (final x in expiring.moveBeforeExpiry(products: recs(a[0]), stockOf: (id) => num0(recs(a[0]).firstWhere((p) => p['id'] == id)['stock']).toDouble(),
+        batchesOf: (id) => [for (final b in recs(rec(a[1])[id])) (qty: num0(b['qty']).toDouble(), expiry: '${b['expiry']}')], branch: 'main', others: ['b2', 'b3'],
+        stockAt: (b, id) => num0(rec(a[2])['$b|$id']).toDouble(), sold: expiring.soldByBranch(recs(a[3]), now: DateTime.utc(2026, 12, 30, 9)), now: DateTime.utc(2026, 12, 30, 9)))
+      {'id': x.p['id'], 'toId': x.toId, 'qty': x.qty, 'spare': x.spare, 'expiry': x.expiry, 'days': x.days, 'here': x.here, 'there': x.there}],
+    'compareBranches': (a) {
+      final d = rec(a[0]);
+      return [for (final b in compare.compareBranches(branches: recs(d['branches']), sales: recs(d['sales']), expenses: recs(d['expenses']), movements: recs(d['movements']), costOf: control.costLookup({'p1': 100, 'p2': 250}, const {}),
+          inPeriod: (x) => '$x'.compareTo('${a[1]}') >= 0 && '$x'.compareTo('${a[2]}') < 0, from: '${a[1]}', to: '${a[2]}'))
+        {'id': b.id, 'name': b.name, 'count': b.count, 'revenue': b.revenue, 'average': b.average, 'profit': b.profit, 'margin': b.margin, 'expenses': b.expenses, 'losses': b.losses, 'lossPct': b.lossPct, 'left': b.left}];
+    },
+    'supplierScores': (a) => [for (final r in score.supplierScores(recs(a[0]), recs(a[1])))
+      {'id': r.id, 'name': r.name, 'deliveries': r.deliveries, 'total': r.total, 'timed': r.timed, 'days': r.days, 'ordered': r.ordered, 'short': r.short, 'shortPct': r.shortPct, 'shortLines': r.shortLines,
+        'priced': r.priced, 'move': r.move, 'rises': [for (final x in r.rises) {'name': x.name, 'from': x.from, 'to': x.to, 'pct': x.pct}]}],
+    'deadStock': (a) => [for (final r in reorder.deadStock([for (final p in recs(a[0])) Product.fromRecord(p)], (id) => num0(recs(a[0]).firstWhere((p) => p['id'] == id)['stock']).toDouble(),
+        {for (final e in rec(a[1]).entries) e.key: '${e.value}'}, arrived: reorder.lastArrivals(recs(a[2]), recs(a[3])), deadDays: _i(a[4]), now: DateTime.utc(2026, 12, 30, 9)))
+      {'id': r.p.id, 'last': r.last, 'arrived': r.arrived, 'idle': r.idle, 'value': r.value}],
+    'withBranchHours': (a) => branches.withBranchHours(rec(a[0]), '${a[1]}', '${a[2]}', '${a[3]}'),
+    'validQty': (a) => reorder.validOrderQty('${a[0]}'),
+    'roundToPack': (a) => reorder.roundToPack(num0(a[0]).toDouble(), a[1] as num?),
   },
   'counts': {
     'movedAfter': (a) => counting.movedAfter(recs(a[0]), _lot(a[1]), '${a[2]}'),

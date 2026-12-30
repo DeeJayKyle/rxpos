@@ -15,6 +15,7 @@ import '../../../core/rules/js.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/stock_control.dart';
 import '../../../core/theme/themes.dart' show TonesOfContext;
+import 'stock_conflicts.dart';
 import '../application/stock_watch.dart';
 import '../../auth/application/session_controller.dart';
 
@@ -239,7 +240,7 @@ class StockControlsCard extends ConsumerWidget {
     final by = {for (final r in requests) if ('${r['requestedBy'] ?? ''}'.isNotEmpty) '${r['requestedBy']}'}.join(', ');
     final orderDay = low > 0 && orderDue(data.settings.raw, today(), orders) != null, expiryDue = expired > 0 && !w.expiryActed, gap = w.gap;
     final lots = {for (final o in w.short) o.batchId ?? '': data.stock.batchesOf(o.productId).where((b) => b.id == o.batchId).firstOrNull?.batch ?? ''};
-    Widget notice(String id, IconData icon, String text, String action, String to, {bool info = false}) => Container(
+    Widget notice(String id, IconData icon, String text, String action, String to, {bool info = false, Widget? extra}) => Container(
           key: ValueKey('stock-$id'),
           margin: const EdgeInsets.only(top: 6),
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
@@ -247,7 +248,7 @@ class StockControlsCard extends ConsumerWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(icon, size: 18, color: info ? context.tones.info : context.tones.warn),
             const SizedBox(width: 8),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(text), TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => context.go(to), child: Text(action))])),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(text), ?extra, TextButton(style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => context.go(to), child: Text(action))])),
           ]),
         );
     final notices = [
@@ -255,7 +256,7 @@ class StockControlsCard extends ConsumerWidget {
         notice('oversold', Icons.inventory_2_outlined,
             'Sold more than was in stock (${w.short.length} batch${w.short.length == 1 ? '' : 'es'}). This happens when two devices sell the last packs while one of them is offline. Count ${w.short.length == 1 ? 'it' : 'them'} to put the stock right.\n'
             '${w.short.take(5).map((o) => '${data.byId[o.productId]?.name ?? 'A medicine'}${(lots[o.batchId ?? ''] ?? '').isEmpty ? '' : ' batch ${lots[o.batchId ?? '']}'} is at ${formatQty(o.balance)}: ${soldByText(o.sales)}').join('\n')}',
-            'Count stock', '/stock-count'),
+            'Count stock', '/stock-count', extra: TextButton(key: const Key('conflicts'), onPressed: () => showAppDialog<void>(context: context, builder: (_) => const StockConflictsDialog()), child: const Text('Review and put right'))),
       if (requests.isNotEmpty)
         notice('requests', Icons.assignment_outlined, '${requests.length} stock request${requests.length == 1 ? '' : 's'} waiting for your approval (${by.isEmpty ? 'staff' : by}).', 'Review', '/reorder?tab=orders', info: true),
       if (gap != null)

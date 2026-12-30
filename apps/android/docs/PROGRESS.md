@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 4's work is done; Build 10 proves it on GitHub. **Next slice:** Stage 5.1, stock counts with today's rules (reasons, manager approval, several devices, mini counts).
+**Now:** Stage 4 is finished (Build 10). Stage 5: counts, purchase history, reorder, branches and recalls are done. **Next slice:** Stage 5.5, suppliers with their scores and prices, returns to suppliers and credit notes, the branch comparison in Reports; then expiry, import, shelves, labels and kits.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -77,6 +77,10 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 4.3: a closed phone can ring: the module `android/push` is in the app only with the owner's `google-services.json`; it registers after sign-in and goes silent at sign-out: `flutter test test/calls` 11 passed; the module compiled here on its own (Gradle); GitHub's emulator build has it with a made-up file. Waits for the cloud change and the Firebase file
 
 - [x] Stage 5.1: Stock Count as today: differences worked out on live stock, a big line recounted, a manager's approval, posted once, today's mini count, packs noticed, blind files, costs hidden; Settings, Stock controls; one Download menu on every list: 21,809 shared cases match, `flutter test test/inventory test/features/group2_test.dart` passed
+- [x] Stage 4 gate: Build 10, GitHub run 52793636756, all four jobs passed; `RxPOS-Test-10.apk` SHA-256 `9592bee2b6898b071b4b5895e18da70c55a581b66caa3fb17f17651dde64a4a5`. There is no Build 9: a generated file was out of date
+- [x] Stage 5.2: Purchase History as today: closed days, a delivery changed on another device, the corrected cost, "No stock" deliveries put back once: `flutter test test/purchases` passed
+- [x] Stage 5.3: Reorder & dead stock as today: what customers asked for, order requests a manager approves, the order's steps, dead stock from the last delivery: `flutter test test/purchases test/features/reorder_test.dart` passed
+- [x] Stage 5.4: all branches on one screen, own hours, prices and alert levels, transfers received once, stock requests, stock to move before it expires, batches sold below zero put right, controlled register and recalls with the people to call: `flutter test test/branches` 6 passed, 23,456 shared cases match
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

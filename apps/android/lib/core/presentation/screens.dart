@@ -7,12 +7,13 @@ import '../../features/deliveries/presentation/deliveries_screen.dart';
 import '../../features/loyalty/presentation/loyalty_screen.dart';
 import '../../features/kits/presentation/kits_screen.dart';
 import '../../features/branches/presentation/branches_screen.dart';
+import '../../features/branches/presentation/transfers_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/presentation/settings_screens.dart';
 import '../../features/users/presentation/users_screen.dart';
-import '../../features/extras/presentation/extras_screens.dart';
+import '../../features/controlled/presentation/controlled_screen.dart';
 import '../../features/drug_info/presentation/drug_info_screen.dart';
 import '../../features/calendar/presentation/calendar_screen.dart';
 import '../../features/notes/presentation/notes_screen.dart';
@@ -83,7 +84,7 @@ final screens = <Screen>[
   Screen('/import', 'Import Medicines', Icons.upload_file_outlined, 'Stock', (_) => const ImportScreen(), permission: 'medicines.manage', feature: 'import'),
   Screen('/storage', 'Weather & Storage', Icons.thermostat_outlined, 'Stock', (_) => const StorageScreen(), permission: 'inventory.view', feature: 'weather'),
   Screen('/branches', 'All Branches', Icons.store_mall_directory_outlined, 'Stock', (_) => const BranchesScreen(), permission: 'branches.view', feature: 'branches'),
-  Screen('/transfers', 'Stock Transfers', Icons.send_outlined, 'Stock', (_) => const BranchesScreen(transfers: true), permission: 'transfers', feature: 'branches'),
+  Screen('/transfers', 'Stock Transfers', Icons.send_outlined, 'Stock', (_) => const TransfersScreen(), permission: 'transfers', feature: 'branches'),
   // People
   Screen('/customers', 'Customers', Icons.people_outline, 'People', (q) => PeopleScreen(key: ValueKey('customers-${q['q']}-${q['new']}'), suppliers: false, q: q['q'] ?? '', create: q['new'] == '1'), permission: 'customers'),
   Screen('/insurers', 'Insurers', Icons.health_and_safety_outlined, 'People', (_) => const InsurersScreen(), permission: 'customers|finance'),

@@ -56,6 +56,13 @@ import { normDate, oldDeliveryDays } from '../../../src/invoicedates.ts';
 import { confidenceOf } from '../../../src/ai/client.ts';
 import * as counting from '../../../src/stockcount.ts';
 import * as branchExpiry from '../../../src/branchexpiry.ts';
+import * as recall from '../../../src/recall.ts';
+import * as swap from '../../../src/reassign.ts';
+import * as asking from '../../../src/branchrequests.ts';
+import { compareBranches } from '../../../src/branchcompare.ts';
+import { supplierScores } from '../../../src/supplierscore.ts';
+import * as deadstock from '../../../src/deadstock.ts';
+import * as orders from '../../../src/poPlan.ts';
 import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
@@ -710,6 +717,51 @@ area('counts', (add) => {
   for (const pack of [undefined, null, { name: 'Box', size: 100, count: 5 }, { name: 'Strip', size: '10', count: 2 }, { name: 'One', size: 1, count: 4 }]) for (const q of [500, 450, 0, -100, '200', null, 25]) add('repack', counting.repack, { id: 'p1', qty: 500, pack }, q);
   times(60, () => add('soldByBranch', (l) => Object.fromEntries(branchExpiry.soldByBranch(l, 30, Date.parse('2026-12-30T09:00:00Z'))), times(int(0, 8), () => ({ status: pick(['completed', 'completed', 'refunded', undefined]),
     date: `2026-${pick(['11-29', '11-30', '12-01', '12-20'])}T09:00:00.000Z`, branchId: pick(['main', 'kla', undefined]), items: times(int(0, 3), () => (chance(0.3) ? { id: 'k', qty: 1, kit: { components: [{ id: 'p1', qty: 2 }, { id: 'p3', qty: '1.5' }] } } : { id: pick(['p1', 'p2']), qty: pick([1, 2.5, '3', null]) })) }))));
+});
+
+// Buying and branches: recalls, batches sold below zero, branch requests, moving stock before it expires, comparison, suppliers
+area('buying', (add) => {
+  const day = () => pick(['2026-06-01', '2026-09-15', '2026-11-20', '2026-12-10', '2026-12-29']), at = () => `${day()}T0${int(0, 9)}:15:00.000Z`, br = () => pick(['main', 'b2', '', 'main']);
+  const pid = () => `p${int(1, 4)}`, code = () => pick(['B1', ' b1 ', 'B22', 'x', '']);
+  const batches = () => times(int(0, 6), (n) => ({ id: `t${n}`, productId: pid(), batch: code() }));
+  const alloc = () => times(int(0, 2), () => ({ batchId: pick(['t0', 't1', 't2', null]), qty: pick([1, 2, 10, -1]) }));
+  const sale = (n) => ({ id: `s${n}`, number: `R-${n}`, date: at(), status: pick(['completed', 'completed', 'refunded']), branchId: br(), total: int(1, 90) * 100, tax: pick([0, 180]), ...(rnd() < 0.2 ? { returnOf: 's0' } : {}),
+    customerId: pick(['walk-in', 'c1', 'c2', '']), customerName: pick(['', 'Pretend Person']), customerPhone: pick(['', '0700000000']), ...(rnd() < 0.2 ? { controlled: { patient: 'Made-up Patient', idNo: 'X1' } } : {}),
+    items: times(int(0, 3), () => (rnd() < 0.2 ? { id: 'k', name: 'Kit', qty: 1, cost: 10, kit: { components: [{ id: pid(), qty: 2, alloc: alloc() }] } } : { id: pid(), name: 'M', qty: int(1, 20), cost: pick([50, 12.5]), alloc: alloc() })) });
+  const strip = (r) => ({ s: r.s.id, qty: r.qty, i: r.i.id });
+  times(120, () => {
+    const b = batches(), prods = times(int(0, 4), (n) => ({ id: `p${n + 1}`, batch: code(), expiry: pick(['', '2027-01-31']) })), c = code(), sales = times(int(0, 7), sale), customers = [{ id: 'c1', name: 'Kaya Sample', phone: '0711111111' }, { id: 'c2', name: '', phone: '' }];
+    add('recalledBatches', (x, y, z) => recall.recalledBatches({ batches: x }, y, z), b, prods, c);
+    const hit = [...recall.recalledBatches({ batches: b }, prods, 'b1'), ...recall.recalledBatches({ batches: b }, prods, 'b22')];
+    add('recallRows', (s, h) => recall.recallRows(s, h).map(strip), sales, hit);
+    add('callList', (s, h, cu) => recall.callList(recall.recallRows(s, h), cu), sales, hit, customers);
+  });
+  times(160, () => {
+    add('reassignTargets', (l, f) => swap.reassignTargets(l, f, '2026-12-30').map((x) => x.id), times(int(0, 5), (n) => ({ id: n === 4 ? 'lb-p1' : `t${n}`, legacy: n === 4, qty: pick([0, 3, -1, 8]), expiry: pick(['', '2026-12-30', '2026-01-31', '2028-05-31']) })), pick(['t0', 't1', null]));
+    add('reassignPlan', (f, short, t) => { const r = swap.reassignPlan({ productId: 'p1', fromId: f, short, target: t }); return { error: r.error ?? null, qty: r.qty ?? 0, left: r.left ?? short }; }, pick(['t0', null]), pick([0, 2, 5.5]), pick([null, { id: 't0', qty: 4 }, { id: 't1', qty: 4 }, { id: 't1', qty: 0 }]));
+  });
+  const stockOf = (m) => (b, id) => m[`${b}|${id}`] || 0;
+  times(120, () => {
+    const st = {}; for (const b of ['main', 'b2', 'b3']) for (let n = 1; n < 5; n++) if (rnd() < 0.7) st[`${b}|p${n}`] = pick([0, 3, 12, 60, -2]);
+    const prods = times(4, (n) => ({ id: `p${n + 1}`, name: `M${n + 1}`, reorder: pick([0, 5, 20]), stock: st[`main|p${n + 1}`] || 0, cost: pick([0, 100, 250]), price: 300, ...(rnd() < 0.3 ? { branchReorder: { main: pick([4, 9]), b2: 2 } } : {}), ...(rnd() < 0.1 ? { kit: { components: [] } } : {}) }));
+    add('lowHere', (p, m, o) => asking.lowHere(p, stockOf(m), 'main', o), prods, st, pick(['b2', 'b3']));
+    add('linesToSend', (t, m) => asking.linesToSend(t, (id) => stockOf(m)('main', id)), { items: times(int(0, 3), () => ({ productId: pid(), name: 'M', qty: pick([1, 5, 70]) })) }, st);
+    const lots = Object.fromEntries(prods.map((p) => [p.id, times(int(0, 3), () => ({ qty: pick([0, 4, 25]), expiry: pick(['', '2027-01-05', '2027-01-31', '2027-03-31', '2028-01-31']) }))]));
+    const sales = times(int(0, 8), sale);
+    add('moveBeforeExpiry', (p, l, m, s) => branchExpiry.moveBeforeExpiry({ products: p, batchesOf: (id) => l[id], branchId: 'main', others: [{ id: 'b2' }, { id: 'b3' }], stockAt: stockOf(m), sales: s, now: Date.parse('2026-12-30T09:00:00Z') }).map(({ p: q, ...x }) => ({ id: q.id, ...x })), prods, lots, st, sales);
+    const moves = times(int(0, 8), () => ({ productId: pid(), qty: pick([5, -3, -8]), type: pick(['Sale', 'Adjustment', 'Expired write-off', 'Stock count']), reason: pick(['', 'damaged']), date: at(), branchId: br(), user: 'Tia' }));
+    const db = { branches: [{ id: 'main', name: 'Main' }, { id: 'b2', name: 'Two' }], products: [{ id: 'p1', cost: 100 }, { id: 'p2', cost: 250 }], batches: [], sales, movements: moves, expenses: times(int(0, 4), () => ({ date: day(), amount: pick([500, '700']), branchId: br() })) };
+    add('compareBranches', (d, f, t) => compareBranches(d, (x) => String(x) >= f && String(x) < t, { from: f, to: t }), db, '2026-09-01', '2026-12-20');
+    const items = () => times(int(0, 3), () => ({ productId: pid(), name: 'M', qty: pick([10, 25]), cost: pick([0, 100, 110, 95.5]) }));
+    add('supplierScores', supplierScores, times(int(0, 8), (n) => ({ id: `g${n}`, supplierId: pick(['s1', 's2', '']), supplierName: pick(['Pretend Pharma', '']), date: day(), total: int(1, 9) * 1000, items: items() })),
+      times(int(0, 4), (n) => ({ purchaseId: pick([`g${n}`, null]), sentAt: pick(['2026-06-01T08:00:00Z', '2026-12-01T08:00:00Z', null]), items: items() })));
+    const last = Object.fromEntries(prods.filter(() => rnd() < 0.6).map((p) => [p.id, at()]));
+    add('deadStock', (p, l, b, m, d) => deadstock.deadStock(p, new Map(Object.entries(l)), { batches: b, movements: m, branchId: 'main', days: d }).map((r) => ({ id: r.p.id, last: r.last, arrived: r.arrived, idle: Number.isFinite(r.idle) ? r.idle : null, value: r.value })),
+      prods, last, times(int(0, 4), () => ({ productId: pid(), received: pick([day(), '']) })), times(int(0, 6), () => ({ productId: pid(), qty: pick([5, -5]), type: pick(['Purchase', 'Opening stock', 'Transfer in', 'Sale']), date: at(), branchId: br() })), pick([7, 30, 90]));
+  });
+  for (const o of ['', '08:00', '25:00']) for (const c of ['', '21:30', 'x']) add('withBranchHours', branchRules.withBranchHours, { closingTime: '20:00', branchHours: { main: { open: '07:00', close: '19:00' }, b2: { open: '', close: '22:00' } } }, pick(['main', 'b2', 'b3']), o, c);
+  for (const v of ['12', ' 3 ', '0', '-2', '1.5', 'x', '', '99999999', '10000000']) add('validQty', orders.validQty, v);
+  for (const [q, z] of [[25, 10], [30, 10], [7, 1], [7, null], [0, 10], [2.5, 2]]) add('roundToPack', orders.roundToPack, q, z);
 });
 
 fs.mkdirSync(out, { recursive: true });
