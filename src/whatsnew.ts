@@ -2,8 +2,9 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.57.0',
+  version: '1.57.1',
   items: [
+    { text: 'Large figures no longer get cut off on phones', to: '/branches' },
     { text: 'A mini stock count each day: about ten medicines, fast sellers and costly ones first', to: '/stock-count' },
     { text: 'New reports: price changes, suppliers, branches side by side, and refunds and discounts by person', to: '/reports' },
     { text: 'Leave a note for the next shift, and move cash to the safe during the day', to: '/shifts' },

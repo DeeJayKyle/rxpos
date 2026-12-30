@@ -63,6 +63,8 @@ check('a customer payment above 0 is accepted from whoever keeps customers', awa
 check('a negative or empty payment is refused, from Finance too', !(await seller({ kind: 'customer', amount: -500000 })) && !(await finance({ kind: 'customer', amount: 0 })) && !(await finance({ kind: 'loan', amount: 'x' })));
 check('…and a stored one can\'t be made negative', !(await finance({ kind: 'customer', amount: -5 }, { kind: 'customer', amount: 5 })) && await finance({ kind: 'customer', amount: 6 }, { kind: 'customer', amount: 5 }));
 check('each kind has its own switch', !(await seller({ kind: 'supplier', amount: 5 })) && await buyer({ kind: 'supplier', amount: 5 }) && !(await buyer({ kind: 'customer', amount: 5 })) && !(await seller({ kind: 'loan', amount: 5 })) && await finance({ kind: 'loan', amount: 5 }));
+{ const cash = (rec) => decide({ t: 'cashMoves', id: 'c', rec }, null, 'x', (p) => p === 'shifts').then((v) => v.ok);
+  check('cash in or out of a drawer: above 0, with a direction (30 Dec 2026)', await cash({ kind: 'out', amount: 500 }) && await cash({ kind: 'in', amount: 1 }) && !(await cash({ kind: 'out', amount: -500 })) && !(await cash({ kind: 'out', amount: 0 })) && !(await cash({ amount: 500 }))); }
 check('Finance may still remove a wrong payment', await finance(null, { kind: 'customer', amount: -5 }, true));
 check('a note without its blocks or a delivery without its lines is stored with an empty list, a broken line is dropped', shaped('notes', { title: 'x' }).blocks.length === 0 && shaped('purchases', { total: 1 }).items.length === 0 && shaped('sales', { items: [null, { id: 'a' }] }).items.length === 1);
 const fine = { items: [{ id: 'a' }] };

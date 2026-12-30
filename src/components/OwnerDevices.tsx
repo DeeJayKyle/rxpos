@@ -82,7 +82,7 @@ export function DeviceErrors({ t, api }: any) {
       <div className="row between gap"><p className="muted small">Errors on this pharmacy's devices, reported privately to the RxPOS cloud (no sales or patient data). The same error is one row.</p>
         {list.length > 0 && <button data-act="plain" className="btn sm ghost" onClick={() => clear()}>Clear all</button>}</div>
       <table>
-        <thead><tr><th>Error</th><th>Page</th><th>Device</th><th className="num">Times</th><th>Last seen</th><th /></tr></thead>
+        <thead><tr><th>Error</th><th>Page</th><th>Device</th><th className="num">Times</th><th>Last seen</th><th aria-label="Actions" /></tr></thead>
         <tbody>
           {list.map((e: any) => (
             <tr key={e.k}>

@@ -128,7 +128,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
               <button data-act="go" className="btn primary" onClick={() => setUserEdit({ _new: true, name: '', email: '', phone: '', role: 'admin', password: genPassword(), mustChange: true, branchId: '' })}><Plus size={16} />Add user</button></div>
             <div className="card table-wrap">
               <table>
-                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th aria-label="Actions" /></tr></thead>
                 <tbody>
                   {d.users.map((u: any) => (
                     <tr key={u.id} className={u.disabled ? 'dim' : ''}>
@@ -328,7 +328,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
       </div>
       <div className="card table-wrap">
         <table>
-          <thead><tr><th>Record</th>{cols.map((c) => <th key={c}>{c}</th>)}<th>Changed</th><th /></tr></thead>
+          <thead><tr><th>Record</th>{cols.map((c) => <th key={c}>{c}</th>)}<th>Changed</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {res?.rows.map((r: any) => (
               <tr key={r.id}>

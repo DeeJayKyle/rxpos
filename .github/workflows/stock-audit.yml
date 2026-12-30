@@ -50,6 +50,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
@@ -61,7 +63,7 @@ jobs:
           DAYS: ${{ inputs.days || '7' }}
           ONLY: ${{ inputs.pharmacies }}
           MAIL: ${{ github.event_name == 'schedule' && '--mail' || (inputs.mail && '--mail' || '') }}
-        run: node tools/stock-audit.mjs $ONLY --days "${DAYS:-30}" $MAIL
+        run: node tools/keep-private.mjs node tools/stock-audit.mjs $ONLY --days "${DAYS:-30}" $MAIL
       - name: Latest deliveries traced (read-only)
         if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
@@ -69,14 +71,14 @@ jobs:
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
           ONLY: ${{ inputs.pharmacies }}
           SINCE: ${{ inputs.since }}
-        run: node tools/purchase-trace.mjs $ONLY ${SINCE:+--since "$SINCE"} --last 4
+        run: node tools/keep-private.mjs node tools/purchase-trace.mjs $ONLY ${SINCE:+--since "$SINCE"} --last 4
       - name: Cost prices (when and why each changed)
         if: ${{ inputs.owner_fix == '' }} # an owner fix reads the cloud once, on its own: the busy cloud is spared the full audit
         env:
           RXPOS_API: https://api.rxposug.com
           OWNER_KEY: ${{ secrets.OWNER_KEY }}
           ONLY: ${{ inputs.pharmacies }}
-        run: node tools/cost-check.mjs $ONLY --days 60
+        run: node tools/keep-private.mjs node tools/cost-check.mjs $ONLY --days 60
       - name: Put back costs (dry run unless restore_apply is yes)
         if: ${{ inputs.restore_costs_at != '' }}
         env:
@@ -87,7 +89,7 @@ jobs:
           OWNER_APPROVED: ${{ inputs.restore_apply == 'yes' && 'yes' || 'no' }}
           ONLY: ${{ inputs.pharmacies }}
           AT: ${{ inputs.restore_costs_at }}
-        run: node tools/cost-restore.mjs $ONLY "$AT"
+        run: node tools/keep-private.mjs node tools/cost-restore.mjs $ONLY "$AT"
       - name: Repack a delivery (dry run unless restore_apply is yes)
         if: ${{ inputs.repack_delivery != '' }}
         env:
@@ -99,7 +101,7 @@ jobs:
           ONLY: ${{ inputs.pharmacies }}
           DELIVERY: ${{ inputs.repack_delivery }}
           SIZES: ${{ inputs.repack_sizes }}
-        run: IFS=';' read -ra S <<< "$SIZES"; node tools/delivery-repack.mjs $ONLY "$DELIVERY" "${S[@]}"
+        run: IFS=';' read -ra S <<< "$SIZES"; node tools/keep-private.mjs node tools/delivery-repack.mjs $ONLY "$DELIVERY" "${S[@]}"
       - name: Owner fix (dry run unless restore_apply is yes)
         if: ${{ inputs.owner_fix != '' }}
         env:
@@ -110,4 +112,4 @@ jobs:
           OWNER_APPROVED: ${{ inputs.restore_apply == 'yes' && 'yes' || 'no' }}
           ONLY: ${{ inputs.pharmacies }}
           FIX: ${{ inputs.owner_fix }}
-        run: for t in $ONLY; do node tools/owner-fixes.mjs "$t" $FIX; done
+        run: for t in $ONLY; do node tools/keep-private.mjs node tools/owner-fixes.mjs "$t" $FIX; done

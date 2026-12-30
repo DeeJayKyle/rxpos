@@ -337,7 +337,7 @@ export function Transfers() {
               </button>))}</div>}
           </div>
           <table className="lines">
-            <thead><tr><th>Medicine</th><th>Available</th><th>Send</th><th /></tr></thead>
+            <thead><tr><th>Medicine</th><th>Available</th><th>Send</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {creating.lines.map((l: any, i: any) => (
                 <tr key={l.productId}><td>{l.name}{l.asked != null && <small className="muted"> · asked for {l.asked}</small>}</td><td>{products.find((p: any) => p.id === l.productId)?.stock}</td>
@@ -362,7 +362,7 @@ export function Transfers() {
             {askMatches.length > 0 && <div className="picker-list">{askMatches.map((p: any) => <button key={p.id} type="button" onClick={() => { setAsking((c: any) => ({ ...c, lines: c.lines.some((l: any) => l.productId === p.id) ? c.lines : [...c.lines, { productId: p.id, name: p.name, qty: 1 }] })); setAskQ(''); }}>{p.name} <small className="muted">{p.stock} here · {stockAt(asking.fromId, p.id)} at {name(asking.fromId)}</small></button>)}</div>}
           </div><button type="button" data-act="add" className="btn ghost" onClick={addLow}>Add what is low here</button></div>
           <table className="lines">
-            <thead><tr><th>Medicine</th><th>Here</th><th>At {name(asking.fromId)}</th><th>Ask for</th><th /></tr></thead>
+            <thead><tr><th>Medicine</th><th>Here</th><th>At {name(asking.fromId)}</th><th>Ask for</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {asking.lines.map((l: any, i: any) => <tr key={l.productId}><td>{l.name}</td><td>{stockAt(branchId, l.productId)}</td><td className={Number(l.qty) > stockAt(asking.fromId, l.productId) ? 'text-warn' : ''}>{stockAt(asking.fromId, l.productId)}</td>
                 <td><input type="number" min="1" aria-label={`Ask for ${l.name}`} value={l.qty} onChange={(e) => setAsking((c: any) => ({ ...c, lines: c.lines.map((x: any, j: any) => (j === i ? { ...x, qty: e.target.value } : x)) }))} /></td>

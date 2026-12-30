@@ -194,7 +194,7 @@ function KitEditor({ draft, onClose }: any) {
           <div className="field"><span>Colour</span><div className="kit-swatches" role="group" aria-label="Colour">{KIT_COLORS.map((c) => <button key={c} type="button" className="kit-swatch" style={{ '--kit': c }} aria-pressed={f.color === c} aria-label={`Colour ${c}`} onClick={() => set({ color: c })} />)}</div></div>
         </div>
         <table className="lines kit-items">
-          <thead><tr><th>In the kit</th><th className="num">Qty / price</th><th className="num">In stock</th><th className="num">Cost</th><th /></tr></thead>
+          <thead><tr><th>In the kit</th><th className="num">Qty / price</th><th className="num">In stock</th><th className="num">Cost</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {f.items.map((i: any) => {
               const p = byId.get(i.productId);

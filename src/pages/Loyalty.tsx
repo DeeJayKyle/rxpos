@@ -118,7 +118,7 @@ export default function Loyalty() {
           <FilterChips value={show} onChange={setShow} options={[['active', 'Active'], ['used', 'Used'], ['expired', 'Expired'], ['cancelled', 'Cancelled'], ['all', 'All']]} /></div>
         <div className="table-wrap">
           <table className="table voucher-table">
-            <thead hidden={!shown.length}><tr><th>Code</th><th className="num">Worth</th><th>Valid until</th><th>Client</th><th>Status</th><th>Note</th><th /></tr></thead>
+            <thead hidden={!shown.length}><tr><th>Code</th><th className="num">Worth</th><th>Valid until</th><th>Client</th><th>Status</th><th>Note</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {shown.map((v: any) => {
                 const st = voucherState(v, day);

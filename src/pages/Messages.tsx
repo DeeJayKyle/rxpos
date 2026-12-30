@@ -85,7 +85,7 @@ export default function Messages() {
           </div>
           <div className="card stack">
             <h3><Users size={17} />Who gets it</h3>
-            <select value={audience} onChange={(e) => setAudience(e.target.value)}>{Object.entries(groups).map(([k, [label, l]]) => <option key={k} value={k}>{label}{k !== 'pick' ? ` (${l.length})` : ''}</option>)}</select>
+            <select aria-label="Who gets it" value={audience} onChange={(e) => setAudience(e.target.value)}>{Object.entries(groups).map(([k, [label, l]]) => <option key={k} value={k}>{label}{k !== 'pick' ? ` (${l.length})` : ''}</option>)}</select>
             {audience !== 'debtors' && <label className="field check"><input type="checkbox" checked={unasked} onChange={(e) => setUnasked(e.target.checked)} /><span>Include clients who have not been asked about messages</span></label>}
             {leftOut > 0 && <small className="muted" data-testid="left-out">{leftOut} left out: they have not agreed to messages (Customers → Edit → Offers and news by message)</small>}
             {audience === 'pick' && (

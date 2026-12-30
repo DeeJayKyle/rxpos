@@ -82,7 +82,7 @@ export default function Insurers() {
           <h4>Schemes</h4>
           <p className="muted">The patient pays the co-pay (the percentage, or the fixed amount if that is more). Above the cover limit per sale, the patient pays the rest. 0 = no limit.</p>
           <div className="table-wrap"><table>
-            <thead><tr><th>Scheme</th><th>Co-pay %</th><th>Fixed co-pay</th><th>Cover limit per sale</th><th /></tr></thead>
+            <thead><tr><th>Scheme</th><th>Co-pay %</th><th>Fixed co-pay</th><th>Cover limit per sale</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {edit.schemes.map((s: any) => (
                 <tr key={s.id}>

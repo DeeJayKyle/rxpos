@@ -9,7 +9,7 @@ RxPOS itself needs nothing but the accounts below: apps, sync and the cloud keep
 
 | Part | Where | Account |
 |---|---|---|
-| Code, history, app builds, nightly backups | GitHub `DeeJayKyle/rxpos` (private) | GitHub |
+| Code, history, app builds, nightly backups | GitHub `DeeJayKyle/rxpos` (**public** since 13 Oct 2026; make it private: GitHub → Settings → General → Danger Zone) | GitHub |
 | Website + pharmacy addresses (`rxposug.com/<pharmacy>`) | Cloudflare Pages project **rxpos** (its free rxpos.pages.dev address redirects to rxposug.com; `functions/_middleware.js`) | Cloudflare |
 | Cloud API, sync, live connection, AI | Cloudflare Worker at **api.rxposug.com** (internal name `pharmapos`, kept so no secret has to be re-entered; its free workers.dev address is switched off) | Cloudflare |
 | Database | Turso database **rxpos** (Ireland). Old Cloudflare D1 `pharmapos-db` (empty) kept as a fallback | Turso / Cloudflare |
@@ -126,7 +126,7 @@ GitHub Actions then builds and attaches `RxPOS-Setup.exe`, `RxPOS-Portable-1.0.0
 `RxPOS-GooglePlay.aab` and `RxPOS-Hub.zip` (about 10 minutes: GitHub → Actions). Install them on the pharmacy devices.
 For a real new version instead, change `"version"` in `package.json` and tag `v1.8.0` (the next number after the last release).
 
-**Where people download them.** The repository is private, so the release page only works for us. The deploy that goes with
+**Where people download them.** Nobody should need the GitHub release page (it stops working for others once the repository is private). The deploy that goes with
 a release also puts `RxPOS-Setup.exe` and `RxPOS-Android.apk` in the R2 bucket `rxpos-apps` and checks each by downloading it
 again; the site's buttons use `https://api.rxposug.com/api/app/<file>` (`worker/appfiles.ts`, `src/appDownloads.ts`). A test
 build (*prerelease*) or *deploy = now* leaves the published files alone. By hand: `npx wrangler r2 object put

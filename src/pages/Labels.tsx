@@ -62,7 +62,7 @@ export default function Labels() {
             {items.length > 0 && <button data-act="stop" className="btn sm ghost" onClick={() => setItems([])}><Trash2 size={14} />Clear</button>}
           </div>
           <table className="lines">
-            <thead><tr><th>Medicine</th><th>Barcode</th><th>Labels</th><th /></tr></thead>
+            <thead><tr><th>Medicine</th><th>Barcode</th><th>Labels</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {items.map((i: any, n: any) => (
                 <tr key={i.p.id}><td>{i.p.name}</td><td className="muted small">{i.p.barcode}</td>

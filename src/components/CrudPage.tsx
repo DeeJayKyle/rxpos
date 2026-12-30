@@ -126,7 +126,7 @@ export function CrudPage({ title, subtitle, singular, table, fields, columns, bl
       {shownView === 'table' && <div className={'list-and-details' + (sideDetails && wide && editing && !editing._new ? ' with-details' : '')}><div className="card table-wrap">
         <table className="phone-rows">
           <thead hidden={!rows.length}>
-            <tr><th className="tick"><input {...lc.allProps} /></th>{cols.map((c) => <ColTh key={c.label} cols={colsK} id={c.label} sort={sorted} k={sortKeys[c.label] ? c.label : undefined} className={c.num ? 'num' : ''}>{c.label}{c.num && cur && shown.some((r: any) => isMoney(c.render ? c.render(r) : r[c.key], cur)) && <small className="th-cur"> ({cur})</small>}</ColTh>)}<th /></tr>
+            <tr><th className="tick"><input {...lc.allProps} /></th>{cols.map((c) => <ColTh key={c.label} cols={colsK} id={c.label} sort={sorted} k={sortKeys[c.label] ? c.label : undefined} className={c.num ? 'num' : ''}>{c.label}{c.num && cur && shown.some((r: any) => isMoney(c.render ? c.render(r) : r[c.key], cur)) && <small className="th-cur"> ({cur})</small>}</ColTh>)}<th aria-label="Actions" /></tr>
           </thead>
           <tbody>
             <VirtualRows rows={shown} active={lc.active} render={(r: any, i: any) => {

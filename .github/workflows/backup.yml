@@ -38,6 +38,8 @@ jobs:
           n=$(gh api "repos/${{ github.repository }}/actions/workflows/backup.yml/runs?event=workflow_dispatch&status=success&created=%3E%3D$since" --jq '.total_count' || echo 0)
           if [ "${n:-0}" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "Tonight's backup already ran (started by the cloud): nothing to do."; fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
         if: steps.done.outputs.skip != 'true'
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         if: steps.done.outputs.skip != 'true'

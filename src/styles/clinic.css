@@ -158,7 +158,10 @@
   .mega-item .count:not(.urgent) { background: var(--surface-3, var(--border)) !important; color: var(--text) !important; }
   .bottom-nav :is(a, button) { position: relative; }
   .bar-count { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 18px; padding: 1px 5px; border-radius: 99px; font-size: 11px; line-height: 16px; font-weight: 700; text-align: center; background: var(--text); color: var(--surface); }
-  .bar-count.urgent { background: #c62533; color: #fff; }
+  :root .bottom-nav :is(a, button) .bar-count { color: var(--surface); }
+  :root .bottom-nav :is(a, button) .bar-count.urgent { background: #c62533; color: #fff; }
+  /* a search box draws its own frame: no second one inside it */
+  :root:root:root .shell :is(.settings-search, .notes-search) input { border: 0 !important; background: none !important; box-shadow: none !important; }
   /* the shift line, and "More pages" as a plain entry */
   .sidebar .shift-line { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 10px; font-size: 13px; color: inherit; opacity: .85; text-decoration: none; }
   .sidebar .shift-line.on svg { color: #4ade80; }

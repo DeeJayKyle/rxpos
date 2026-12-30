@@ -135,7 +135,7 @@ function ReturnForm({ pre, onClose }: any) {
         </div>
         <div className="table-wrap">
           <table className="lines">
-            <thead><tr><th>Medicine</th><th>Batch</th><th>Qty</th><th>Credit / unit</th><th>Reason</th><th className="num">Total</th><th /></tr></thead>
+            <thead><tr><th>Medicine</th><th>Batch</th><th>Qty</th><th>Credit / unit</th><th>Reason</th><th className="num">Total</th><th aria-label="Actions" /></tr></thead>
             <tbody>
               {f.lines.map((l) => {
                 const bs = batchesOf(l.productId).filter((b: any) => b.qty > 0);

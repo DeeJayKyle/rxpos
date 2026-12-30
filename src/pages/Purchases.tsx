@@ -688,7 +688,7 @@ export function AddStock() {
         <div className="table-wrap">
           <table className="lines stock-lines" ref={tableRef} onKeyDown={onLinesKey}>
             <thead><tr><th className="line-no">#</th>{cols.map((c) => (
-              <ColTh key={c} cols={colsK} id={c} className={`col-${c}`} style={{ '--col': COL_HUES[c] }}>{COL_LABEL[c]}</ColTh>))}<th /></tr></thead>
+              <ColTh key={c} cols={colsK} id={c} className={`col-${c}`} style={{ '--col': COL_HUES[c] }}>{COL_LABEL[c]}</ColTh>))}<th aria-label="Actions" /></tr></thead>
             <tbody>
               <VirtualRows rows={form.lines} estimate={72} active={focusLine ? form.lines.findIndex((x: any) => x.key === focusLine) : -1} render={(l: any, lineIndex: any) => {
                 const p = l.productId && l.productId !== NEW ? products.find((x: any) => x.id === l.productId) : null;
@@ -886,7 +886,7 @@ export default function Purchases() {
       {tab === 'history' && <div className="card table-wrap" ref={histRef}>
         <table>
           <thead hidden={!rows.length}><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
-            invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th /></tr></thead>
+            invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th aria-label="Actions" /></tr></thead>
           <tbody>
             <VirtualRows rows={page.rows} active={lc.active} render={(p: any, i: any) => { const c: Record<string, any> = {
               date: <td key="date" title={showDate(p.date)}>{friendlyWord(p.date) || showDate(p.date)}</td>, number: <td key="number">{p.number}{short.has(p.id) && <span className="badge danger no-stock" style={{ marginLeft: 6 }} title="Some of this delivery's stock never went in. Open it to put the stock back."><AlertTriangle size={12} aria-hidden="true" />No stock</span>}</td>, supplier: <td key="supplier">{p.supplierName}</td>, pay: <td key="pay">{payType(p)}</td>, invoice: <td key="invoice">{p.invoice}</td>, items: <td key="items">{p.items.length}</td>, by: <td key="by">{p.receivedBy}</td>,

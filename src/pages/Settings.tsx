@@ -364,7 +364,7 @@ export default function Settings() {
             <h3><CreditCard size={18} />Payment methods at the POS</h3>
             <p className="muted small">Add or remove ways customers can pay. The type decides how RxPOS treats it: <b>Cash</b> asks for the amount tendered and gives change; <b>Mobile Money</b> can send a payment request to the customer's phone; <b>Credit</b> puts the balance on the customer's account; <b>Other</b> just records it.</p>
             <table className="lines">
-              <thead><tr><th>Name shown on the POS & receipt</th><th>Type</th><th /></tr></thead>
+              <thead><tr><th>Name shown on the POS & receipt</th><th>Type</th><th aria-label="Actions" /></tr></thead>
               <tbody>
                 {methods.map((m: any, i: any) => (
                   <tr key={m.id}>
