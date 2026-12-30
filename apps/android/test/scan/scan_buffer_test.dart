@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:rxpos/features/sales_pos/domain/scan_buffer.dart';
+import 'package:rxpos/core/scan/scan_buffer.dart';
 import 'package:rxpos/theme/rxpos_theme.dart';
 
 Duration ms(int n) => Duration(milliseconds: n);
@@ -22,6 +22,11 @@ void main() {
 
     test('a person typing (keys over 30 ms apart) is not a scan', () {
       expect(burst(ScanBuffer(), '6001234567890', gap: 120), isNull);
+    });
+
+    test('the separator inside a 2D pack code is kept, one at its start is dropped', () {
+      expect(burst(ScanBuffer(), '0105012345678900\x1d10AB'), '0105012345678900\x1d10AB');
+      expect(cleanScan('\x1d0105012345678900\x1d10AB '), '0105012345678900\x1d10AB');
     });
 
     test('a slow Enter after a fast burst is not a scan', () {

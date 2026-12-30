@@ -36,6 +36,7 @@ import * as branchRules from '../../../src/branchrules.ts';
 import { largeCash } from '../../../src/entrychecks.ts';
 import * as missed from '../../../src/missed.ts';
 import * as pricelog from '../../../src/pricelog.ts';
+import * as finance from '../../../src/finance.ts';
 import * as ledger from '../../../src/stockledger.ts';
 import * as buying from '../../../src/purchaselines.ts';
 import * as review from '../../../src/deliverychecks.ts';
@@ -262,6 +263,15 @@ area('cash', (add) => {
     const lists = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, Object.fromEntries([...v].sort(([a], [b]) => (a < b ? -1 : 1)))]));
     add('sumEntries', (d) => lists(balances.sumEntries(d)), db);
     add('broughtForward', (d, w) => lists(balances.broughtForward(d, w)), db, W);
+    // the cash book: every record numbered and named, some opening money, split payments and returns included
+    const named = Object.fromEntries(Object.entries(db).map(([t, l]) => [t, l.map((r, i) => ({ id: `${t}${i}`, ...(chance(0.5) ? { note: pick(['', 'Sample']) } : {}), ...r }))]));
+    const book = { ...named, sales: named.sales.map((s) => ({ number: 'CN1', ...s })), banks: [{ id: 'cash-drawer', name: 'Cash at hand', opening: int(0, 9) * 1000 }, { id: 'b-mtn', name: 'MTN' }], bankTx: named.bankTx.map((x) => ({ fromId: 'b-mtn', toId: 'b-card', ...x })), customers: [{ id: 'c1', name: 'Client' }], suppliers: [{ id: 'p1', name: 'Supplier' }],
+      insurers: [{ id: 'i1', name: 'Insurer' }], expenseCategories: [{ id: 'x1', name: 'Rent' }],
+      loans: named.loans.map((l) => ({ ...l, lender: 'Lender' })), purchases: named.purchases.map((p) => ({ ...p, supplierName: 'Supplier', invoice: pick(['', 'INV1']) })),
+      supplierReturns: named.supplierReturns.map((r) => ({ ...r, number: 'SR1', supplierName: 'Supplier' })), expenses: named.expenses.map((x) => ({ ...x, ...pick([{}, { categoryId: 'x1' }, { description: 'Airtime' }]) })) };
+    add('ledger', finance.ledger, book);
+    add('accountBalances', finance.accountBalances, book);
+    for (const account of ['cash-drawer', 'b-mtn']) for (const [from, to] of [[day(-14, 0), day(0, 0)], [day(-9, 0), day(-3, 0)], [day(2, 0), day(5, 0)]]) add('cashBook', finance.cashBook, book, account, from, to);
     for (const s of db.sales.slice(0, 5)) add('entriesOf', balances.entriesOf, 'sales', s);
     for (const branchId of [undefined, 'kla']) {
       const d = day(-14, 0), shift = { id: pick(['sh1', 'sh3']), user: 'Amina', branchId, openedAt: `${day(-13, -5)}T07:00:00.000Z`, float: pick([0, 50000]) }, end = `${day(-4, 0)}T20:00:00.000Z`;

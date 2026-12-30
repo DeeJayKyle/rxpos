@@ -46,6 +46,7 @@ import 'package:rxpos/core/rules/missed.dart' as missed;
 import 'package:rxpos/core/rules/stock_control.dart' as control;
 import 'package:rxpos/core/rules/price_log.dart' as prices;
 import 'package:rxpos/core/rules/stock_ledger.dart' as ledger;
+import 'package:rxpos/features/finance/domain/ledger.dart' as finance;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
 
@@ -373,6 +374,12 @@ final Map<String, Map<String, Rule>> rules = {
     'clientOwes': (a) => insurance.clientOwes(rec(a[0])),
     'sumEntries': (a) => _sums(balances.sumEntries(_db(a[0]))),
     'broughtForward': (a) => _sums(balances.broughtForward(_db(a[0]), '${a[1]}')),
+    'ledger': (a) => [for (final e in finance.ledger(_book(a[0]))) _entry(e)],
+    'accountBalances': (a) => finance.accountBalances(_book(a[0])),
+    'cashBook': (a) {
+      final b = finance.cashBook(_book(a[0]), '${a[1]}', from: '${a[2]}', to: '${a[3]}', day: _day);
+      return {'opening': b.opening, 'rows': [for (final (e, bal) in b.rows) {..._entry(e), 'bal': bal}], 'closing': b.closing};
+    },
     'entriesOf': (a) => [for (final e in balances.entriesOf('${a[0]}', rec(a[1]))) e.toJson()],
     'dayCash': (a) => cash.dayCash(_db(a[0]), a[1] as String?, '${a[2]}', dayOf: _day).toRecord(),
     'daySnapshot': (a) => days.daySnapshot(_db(a[0]), a[1] as String?, '${a[2]}', dayOf: _day),
@@ -463,6 +470,9 @@ Object? _saved(Object? v) => switch (v) {
     };
 
 Map<String, Object?> _asked(missed.Asked x) => {'productId': x.productId, 'name': x.name, 'times': x.times, 'qty': x.qty, 'last': x.last};
+
+Map<String, List<Rec>> _book(Object? v) => {for (final MapEntry(:key, :value) in _db(v).entries) key: value.toList()};
+Rec _entry(finance.LedgerEntry e) => {'ref': e.ref, 'date': e.date, 'desc': e.desc, 'in': e.inAmount, 'out': e.outAmount, 'account': e.account, 'kind': e.kind, 'party': ?e.party};
 
 void main() {
   final files = Directory('cases').listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path));

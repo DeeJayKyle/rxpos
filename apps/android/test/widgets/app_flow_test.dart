@@ -482,7 +482,7 @@ void main() {
     await tester.enterText(search, '0104006381333931172001311OLD1');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
-    expect(find.textContaining('expired on 2020-01-31'), findsOneWidget);
+    expect(find.textContaining('expired on 31/01/2020'), findsOneWidget);
     expect(find.text('Calmex 500mg Tabs'), findsOneWidget, reason: 'only in the grid');
     // the pack of batch C2 (not the first to expire): that batch is sold
     await tester.enterText(search, '010400638133393117300630' '10C2');
@@ -507,7 +507,7 @@ void main() {
     await settle(tester);
     expect(find.text('Calmex 500mg Tabs'), findsWidgets);
     expect(find.widgetWithText(TextFormField, 'NEW9'), findsOneWidget);
-    expect(find.textContaining('Calmex 500mg Tabs added · batch NEW9'), findsOneWidget);
+    expect(find.textContaining('Calmex 500mg Tabs added (batch NEW9, expiry 28/02/2031)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('stock-search')), '0109506000134352' '10Z5');
     await settle(tester, 3);
     await tester.testTextInput.receiveAction(TextInputAction.done);

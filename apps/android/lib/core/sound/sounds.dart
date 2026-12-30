@@ -44,9 +44,12 @@ const soundKinds = [
 
 const _rate = 22050;
 
+final _beep = notesWav([(1760, 0, .12, 'sine')], volume: 0.5);
+
 /// A tone as 16-bit mono WAV bytes (the React app's oscillator + gain envelope, worked out sample by sample).
-Uint8List toneWav(String tone, {double volume = 0.7}) {
-  final notes = (tones[tone] ?? tones['alert']!).$2;
+Uint8List toneWav(String tone, {double volume = 0.7}) => notesWav((tones[tone] ?? tones['alert']!).$2, volume: volume);
+
+Uint8List notesWav(List<Note> notes, {double volume = 0.7}) {
   final end = notes.map((n) => n.$2 + n.$3 + 0.05).reduce(max);
   final samples = Float64List((end * _rate).ceil());
   for (final (f, at, len, wave) in notes) {
@@ -114,7 +117,18 @@ const soundPrefsKey = 'sounds';
 class Sounds {
   Sounds(this._ref);
   final Ref _ref;
-  AudioPlayer? _player;
+  AudioPlayer? _player, _beeper;
+
+  /// The short beep of a scan that was taken, whatever the notice sounds are set to (like a scanner's own beep)
+  Future<void> beep() async {
+    try {
+      final p = _beeper ??= AudioPlayer();
+      await p.stop();
+      await p.play(BytesSource(_beep, mimeType: 'audio/wav'));
+    } catch (_) {
+      // no audio on this device
+    }
+  }
 
   Future<SoundPrefs> prefs() async => SoundPrefs.parse(await _ref.read(deviceValueProvider(soundPrefsKey).future));
 

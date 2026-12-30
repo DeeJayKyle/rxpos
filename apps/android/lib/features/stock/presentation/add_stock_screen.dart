@@ -28,7 +28,9 @@ import '../../../core/rules/typed_dates.dart';
 import '../../../core/presentation/date_cell.dart';
 import '../../auth/application/session_controller.dart';
 import '../../purchases/domain/reorder.dart' show supplierPrices, SupplierPrice;
-import '../../sales_pos/presentation/camera_scan.dart';
+import '../../../core/rules/show_date.dart' show dateOrder;
+import '../../../core/scan/camera_scan.dart';
+import '../../../core/scan/scan_catcher.dart';
 import '../domain/delivery.dart';
 import '../domain/delivery_checks.dart';
 import '../domain/stock_form.dart';
@@ -170,15 +172,30 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
 
   /// A GS1 pack code (workplan step 21): the medicine with that product number gets a line with the batch and expiry
   /// filled; an unknown product number starts a new medicine with them filled. Returns what to tell the user.
-  String _receivePack(Gs1 g, PharmacyData d) {
+  Scanned _receivePack(Gs1 g, PharmacyData d) {
     final p = d.byGtin(g.gtin);
     final extra = {if (g.batch.isNotEmpty) 'batch': g.batch, if (g.expiry.isNotEmpty) 'expiry': g.expiry};
     if (p != null) {
       _placeLine(lineFor(p, d.settings, extra: extra));
-      return '${p.name} added${g.batch.isNotEmpty ? ' · batch ${g.batch}' : ''}';
+      final no = [if (g.batch.isNotEmpty) 'batch ${g.batch}', if (g.expiry.isNotEmpty) 'expiry ${formatDate(g.expiry, dateOrder)}'].join(', ');
+      return Scanned('${p.name} added${no.isEmpty ? '' : ' ($no)'}');
     }
     _focusLine(_placeLine({...blankLine(), 'productId': newMedicine, 'name': '', 'barcode': g.gtin, ...extra}));
-    return 'New product number: type the medicine name';
+    return const Scanned('New product number: type the medicine name', close: true);
+  }
+
+  /// A code from the camera or a scanner: the medicine's line, or a new medicine with that barcode to be named.
+  Scanned _scanCode(String code) {
+    final d = ref.read(pharmacyProvider).requireValue;
+    final g = parseGs1(code);
+    if (g != null) return _receivePack(g, d);
+    final p = d.byBarcode[code];
+    if (p != null) {
+      _pick(p, d);
+      return Scanned('${p.name} added');
+    }
+    _addNew('', barcode: code);
+    return const Scanned('New barcode: type the medicine name', close: true);
   }
 
   void _discard(PharmacyData d) {
@@ -801,8 +818,22 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
         : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: from), const SizedBox(width: 16), Expanded(child: about)]));
   }
 
+  /// A scanner's code read while no box has the cursor: a pack of the order being checked, else a line of the delivery.
+  void _onScan(String code) {
+    if (_form == null || !ref.read(pharmacyProvider).hasValue) return;
+    if (_dcheck == null) return say(context, _scanCode(code).text);
+    _checkPack(code);
+  }
+
+  void _checkPack(String code) {
+    final r = scanInto(_dcheck!, lines(_form!), ref.read(pharmacyProvider).requireValue.products, code);
+    setState(() { _dcheck = r.check; _dmsg = r.text; if (r.lineKey != null) _activeLine = r.lineKey; });
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ScanCatcher(onScan: _onScan, child: _screen(context));
+
+  Widget _screen(BuildContext context) {
     final d = ref.watch(pharmacyProvider).value;
     if (d == null) return const PageSkeleton();
     if (_form == null) {
@@ -925,8 +956,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                     decoration: const InputDecoration(labelText: 'Scan a pack', isDense: true),
                     onSubmitted: (v) {
                       if (v.trim().isEmpty) return;
-                      final r = scanInto(_dcheck!, lines(f), d.products, v);
-                      setState(() { _dcheck = r.check; _dmsg = r.text; if (r.lineKey != null) _activeLine = r.lineKey; });
+                      _checkPack(v);
                       _dcode.clear();
                       _dnode.requestFocus(); // ready for the next pack
                     },
@@ -962,18 +992,8 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
             _head(d, can: can, dateFmt: dateFmt, total: total),
             const SizedBox(height: 12),
             Row(children: [
-              if (onAndroid) ...[
-                IconButton.filledTonal(tooltip: 'Scan medicines into the delivery', icon: const Icon(Icons.qr_code_scanner), onPressed: () => scanContinuous(context, title: 'Scan medicines into the delivery', onCode: (code) async {
-                  final g = parseGs1(code);
-                  if (g != null) return _receivePack(g, d);
-                  final p = d.byBarcode[code];
-                  if (p != null) {
-                    _pick(p, d);
-                    return '${p.name} added';
-                  }
-                  _addNew('', barcode: code);
-                  return 'New barcode: type the medicine name';
-                })),
+              if (canScan) ...[
+                IconButton.filledTonal(tooltip: 'Scan medicines into the delivery', icon: const Icon(Icons.qr_code_scanner), onPressed: () => scanWithCamera(context, title: 'Scan medicines into the delivery', onCode: (code) async => _scanCode(code))),
                 const SizedBox(width: 8),
               ],
               Expanded(
@@ -999,7 +1019,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                       if (ql.isEmpty) return;
                       final g = parseGs1(_q);
                       if (g != null) {
-                        say(context, _receivePack(g, d));
+                        say(context, _receivePack(g, d).text);
                         return;
                       }
                       final code = d.byBarcode.entries.where((e) => e.key.toLowerCase() == ql).firstOrNull?.value;

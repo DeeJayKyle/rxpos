@@ -50,8 +50,9 @@ import '../../../core/rules/search.dart';
 import '../../auth/application/session_controller.dart';
 import '../application/sale_controller.dart';
 import '../domain/cart.dart';
-import '../domain/scan_buffer.dart';
-import 'camera_scan.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/scan/camera_scan.dart';
+import '../../../core/scan/scan_catcher.dart';
 import 'checkout_dialogs.dart';
 import 'fkey_bar.dart';
 import 'pos_dialogs.dart';
@@ -83,31 +84,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   static const _searchPause = Duration(milliseconds: 120);
   Timer? _searchTimer;
 
-  /// A keyboard-wedge scanner's burst, caught when nothing (or no text field) has focus; the search box takes its own.
-  final _scan = ScanBuffer();
-
   /// The search box's Enter as last built (it needs the data and the results of this build).
   VoidCallback? _submitNow;
 
-  /// A scan with the search box unfocused goes into the box and through its Enter. Never on a touch screen, never over
-  /// a dialog or while another text field is typed in, and the search box's own typing is left to the box.
-  bool _onScanKey(KeyEvent e) {
-    if (e is! KeyDownEvent || !mounted || tokensOf(context).touch) return false;
-    if (ModalRoute.of(context)?.isCurrent == false) return false;
-    final f = FocusManager.instance.primaryFocus;
-    final fc = f?.context;
-    // a text field's focus node sits on a Focus inside its EditableText, so look up the tree as well
-    if (f == _searchFocus || fc?.widget is EditableText || fc?.findAncestorStateOfType<EditableTextState>() != null) {
-      _scan.reset();
-      return false;
-    }
-    final enter = e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.numpadEnter;
-    final code = _scan.key(character: e.character, enter: enter, at: e.timeStamp);
-    final submit = _submitNow;
-    if (code == null || submit == null) return false;
+  /// A scanner's code read while the search box has no cursor goes into the box and through its Enter.
+  void _onScan(String code) {
+    if (_submitNow == null) return;
     _search.text = code;
-    submit();
-    return true; // the Enter that ended the scan is not passed on (it would press the focused button)
+    _submitNow!();
   }
 
   /// True while a sale is being charged: Charge is disabled and a second F9 / tap does nothing.
@@ -260,21 +244,17 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Step 21 (core/rules/gs1.dart): a scanned pack's 2D code names the medicine and its batch, which is sold from
   /// first; an expired pack is refused at once.
-  Future<Product?> _scanPack(PharmacyData d, Gs1 g) async {
+  Future<Scanned> _scanPack(PharmacyData d, Gs1 g) async {
     final p = d.byGtin(g.gtin);
-    if (p == null) {
-      _say('No medicine has the product number ${g.gtin}', error: true);
-      return null;
-    }
+    if (p == null) return Scanned.no('No medicine has the product number ${g.gtin}');
     if (g.expiry.isNotEmpty && daysUntil(g.expiry) < 0) {
-      _say('This ${p.name} pack expired on ${g.expiry}: take it off the shelf, don\'t sell it', error: true);
-      return null;
+      return Scanned.no('This ${p.name} pack expired on ${showDate(g.expiry)}: take it off the shelf, don’t sell it');
     }
     ref.read(lastScanProvider.notifier).now();
-    await _add(p);
+    if (!await _add(p)) return Scanned.no('${p.name} was not added');
     final b = g.batch.isEmpty ? null : d.stock.batchesOf(p.id).where((x) => x.batch == g.batch && x.qty > 0).firstOrNull;
     if (b != null) _sale.preferBatch(p.id, b.id);
-    return p;
+    return Scanned('${p.name} added${g.batch.isEmpty ? '' : ' (batch ${g.batch})'}');
   }
 
   Future<void> _submitSearch(PharmacyData d, List<Product> results) async {
@@ -286,7 +266,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (code.startsWith('/')) return _slash(code.substring(1));
     final g = parseGs1(code);
     if (g != null) {
-      await _scanPack(d, g);
+      final r = await _scanPack(d, g);
+      if (!r.ok && mounted) _say(r.text, error: true);
       _clearSearch();
       return;
     }
@@ -611,13 +592,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     // a customer display opened later asks for the sale as it is now
     if (displayChannelAvailable) _displayHello = displayListen((m) { if (m['hello'] == true && _lastDisplay != null) displaySend(_lastDisplay!); });
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusSearch());
-    HardwareKeyboard.instance.addHandler(_onScanKey);
   }
 
   @override
   void dispose() {
     _displayHello?.call();
-    HardwareKeyboard.instance.removeHandler(_onScanKey);
     blankCounts.remove(widget.wholesale);
     _searchTimer?.cancel();
     _charging.dispose();
@@ -627,7 +606,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ScanCatcher(onScan: _onScan, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final data = ref.watch(pharmacyProvider);
     // the customer display in another browser window follows this till's sale
     if (displayChannelAvailable) {
@@ -698,23 +679,21 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           }),
           onStar: (p) => _toggleFav(favs, p.id),
           onCommand: () => _openCommandBar(d),
-          onCamera: onAndroid
+          onCamera: canScan
               ? () async {
-                  await scanContinuous(context, title: 'Scan items into the sale', onCode: (code) async {
+                  await scanWithCamera(context, title: 'Scan items into the sale', onCode: (code) async {
+                    final d = await ref.read(pharmacyProvider.future);
                     final g = parseGs1(code);
-                    if (g != null) {
-                      final sp = await _scanPack(d, g);
-                      return sp == null ? null : '${sp.name} added${g.batch.isEmpty ? '' : ' (batch ${g.batch})'}';
-                    }
-                    final kc = d.tillKits.where((k) => k.barcode.isNotEmpty && k.barcode == code.trim()).firstOrNull;
+                    if (g != null) return _scanPack(d, g);
+                    final kc = d.tillKits.where((k) => k.barcode.isNotEmpty && k.barcode == code).firstOrNull;
+                    final p = kc == null ? d.byBarcode[code] : null;
+                    if (kc == null && p == null) return Scanned.none(code);
+                    ref.read(lastScanProvider.notifier).now();
                     if (kc != null) {
                       await _addKit(d, kc);
-                      return '${kc.name} added';
+                      return Scanned('${kc.name} added');
                     }
-                    final p = d.byBarcode[code.trim()];
-                    if (p == null) return null;
-                    ref.read(lastScanProvider.notifier).now();
-                    return await _add(p) ? '${p.name} added' : null;
+                    return await _add(p!) ? Scanned('${p.name} added') : Scanned.no('${p.name} was not added');
                   });
                   _focusSearch();
                 }

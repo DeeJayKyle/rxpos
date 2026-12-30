@@ -15,9 +15,10 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 44 + 43 + 35 passed, 9 skipped by the archived app itself |
-| the same: all other tests | 833 passed, 1 skipped, 2 failed: the simulated day crossed midnight when run after 09:00. It now always starts at 08:00; that file run again: passed (2,013 requests live, 6,778 without) |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 13,657 cases match |
-| `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine (from an earlier slice; run again at the Stage 2 gate) |
+| the same: all other tests | 844 passed, 1 skipped (two of them, cash book cases, after a test record was given its number and run again) |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 13,849 cases match |
+| `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
+| `node apps/android/tool/gate-stage2.mjs` | passed: 19 figures the same in both apps |
 
 ## Slices
 - [x] Stage 0: tools, copy, rename, guard (live cloud refused), TEST marks, made-up pharmacy, feature list, workflow
@@ -48,8 +49,11 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - Later: the medicine's insight panel (expiry timeline, margin, supplier prices: Stage 5; clearance offer: Stage 3), the Price changes report (Stage 6), a branch's own alert levels page (Stage 5)
 - [x] Stage 2.7b: Add Stock as today: a table on a tablet and a card a line on a phone, the supplier's last pack and markup, a pack's price caught before it goes in as one tablet's, cost rises said, the latest cost on a batch, scanned lines matched with names learned before and each checked, scanned drafts carried on: `flutter test test/stock` 15 passed; 2,301 new shared cases (`cases/delivery.json`)
   - Reading a real invoice needs the cloud's AI: the owner's own check. Purchase History, corrections and supplier prices: Stage 5. A delivery of 100 lines draws every line: look at the speed in Stage 8
-- [ ] Stage 2.8: camera and external scanners
-- [ ] Stage 2 gate: offline sale, refund and delivery, compared with today's React app in headless Chrome; Build 6
+- [x] Stage 2.8: scanning: the camera with a frame, torch, beep, and a clear answer for each code; a Bluetooth or USB scanner works on a phone or tablet with no box chosen, and never presses a dialog's button (`lib/core/scan`): `flutter test test/scan` passed. A real camera and scanner: DEVICE_TESTS.md
+  - Found on the way: Scan & count added one tablet for each box scanned; it adds the box, as today since 26 Nov
+  - Stage 5, before anyone relies on a stock count here: posting still uses the archived app's rule (today's `countDiff`, `packSlip`, recounts over the limit and a manager's approval are not ported)
+- [ ] Stage 2 gate: `tool/gate-stage2.mjs` passed: a sale, a credit sale, a refund, a part return and a delivery made offline, the app stopped and opened, then sent; today's React app in headless Chrome shows the same stock, prices, stock value, cash and debts. Build 6: GitHub run still to pass
+  - Found by the gate: the cash account and cash book left out part returns, split payments and cash paid in or out of the till; today's rules are ported now (192 shared cases)
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

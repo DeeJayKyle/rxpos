@@ -14,6 +14,7 @@ import '../../../core/entities/settings.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/packs.dart';
 import '../../../core/rules/stock.dart';
 
 String countItemId(String countId, String productId) => '$countId:$productId';
@@ -23,9 +24,12 @@ double _n(Object? v, [double d = 0]) => v is num ? v.toDouble() : (double.tryPar
 /// One batch line of a counted medicine. [skipped]: left blank (not counted: keeps its system quantity).
 /// [found]: a batch on the shelf that RxPOS did not know ([batchId] null).
 class CountLine {
-  const CountLine({required this.key, this.batchId, required this.batch, this.expiry = '', this.cost = 0, required this.sys, required this.qty, this.skipped = false, this.found = false});
+  const CountLine({required this.key, this.batchId, required this.batch, this.expiry = '', this.cost = 0, required this.sys, required this.qty, this.skipped = false, this.found = false, this.at});
   final String key;
   final String? batchId;
+
+  /// When it was counted (lines from before 26 Nov 2026 have none): posting works out what moved since
+  final String? at;
   final String batch, expiry;
   final double cost, sys, qty;
   final bool skipped, found;
@@ -33,11 +37,11 @@ class CountLine {
 
   Map<String, Object?> toJson() => {
         'key': key, 'batchId': batchId, 'batch': batch, 'expiry': expiry, 'cost': cost, 'sys': sys, 'qty': qty,
-        if (skipped) 'skipped': true, if (found) 'found': true,
+        if (at != null) 'at': at, if (skipped) 'skipped': true, if (found) 'found': true,
       };
   factory CountLine.fromJson(Map<String, Object?> j) => CountLine(
       key: '${j['key'] ?? j['batchId'] ?? j['batch'] ?? ''}', batchId: j['batchId'] as String?, batch: '${j['batch'] ?? ''}', expiry: '${j['expiry'] ?? ''}',
-      cost: _n(j['cost']), sys: _n(j['sys']), qty: _n(j['qty']), skipped: j['skipped'] == true, found: j['found'] == true);
+      cost: _n(j['cost']), sys: _n(j['sys']), qty: _n(j['qty']), skipped: j['skipped'] == true, found: j['found'] == true, at: j['at'] as String?);
 }
 
 /// A counted medicine (a countItems record).
@@ -179,6 +183,7 @@ Future<void> saveCount(RecordStore store, {required Map<String, Object?> count, 
     if (item != null) await store.update((d) => d.del('countItems', countItemId(count['id'] as String, product.id)));
     return;
   }
+  final at = DateTime.now().toUtc().toIso8601String();
   final lines = [
     for (final r in rows)
       () {
@@ -188,7 +193,7 @@ Future<void> saveCount(RecordStore store, {required Map<String, Object?> count, 
         final before = item?.lines.where((x) => (x.batchId != null && x.batchId == r.batchId) || (x.batchId == null && x.key == r.key)).firstOrNull;
         final sysAt = before != null && !before.skipped && !skipped && before.qty == qty ? before.sys : r.sysNow;
         return CountLine(key: r.key, batchId: r.batchId, batch: r.batch, expiry: r.expiry, cost: r.cost, sys: sysAt, qty: qty, skipped: skipped,
-            found: r.saved?.found ?? false);
+            found: r.saved?.found ?? false, at: skipped ? null : before != null && !before.skipped && before.qty == qty ? before.at : at);
       }(),
     ...extra,
   ];
@@ -209,11 +214,15 @@ CountLine foundBatch({required String batch, required String expiry, required do
   return CountLine(key: 'found-${uid()}', batch: batch.trim(), expiry: expiry.trim(), cost: cost, sys: 0, qty: qty < 0 ? 0 : qty.roundToDouble(), found: true);
 }
 
+/// Units one scan counts in Scan & count: the medicine's largest pack (the barcode is on the box), else one unit
+double scanStep(Product p) => mainPack(p)?.size ?? 1;
+
 /// Scan & count: one more pack of this medicine, on its earliest-expiry batch. Returns what to show.
 Future<String> tallyOne(RecordStore store, {required Map<String, Object?> count, required Product p, required List<BatchStock> batches, required CountItem? item,
     required String by, String branchId = mainBranch}) async {
   final bs = batches.where((b) => b.qty != 0).toList();
   if (bs.isEmpty) return '${p.name}: no batch recorded here. Add the batch you find on its card';
+  final step = scanStep(p), k = step > 1 ? mainPack(p) : null, at = DateTime.now().toUtc().toIso8601String();
   final lines = <CountLine>[];
   for (var i = 0; i < bs.length; i++) {
     final b = bs[i];
@@ -224,13 +233,15 @@ Future<String> tallyOne(RecordStore store, {required Map<String, Object?> count,
       continue;
     }
     final counted = saved != null && !saved.skipped ? saved.qty : 0.0;
-    lines.add(CountLine(key: b.id, batchId: b.id, batch: b.batch, expiry: b.expiry, cost: cost, sys: saved != null && !saved.skipped ? saved.sys : b.qty, qty: counted + 1));
+    lines.add(CountLine(key: b.id, batchId: b.id, batch: b.batch, expiry: b.expiry, cost: cost, sys: saved != null && !saved.skipped ? saved.sys : b.qty, qty: counted + step,
+        at: saved != null && !saved.skipped ? saved.at ?? at : at));
   }
   for (final l in item?.lines ?? const <CountLine>[]) {
     if (!lines.any((x) => x.batchId != null && x.batchId == l.batchId)) lines.add(l);
   }
   await _put(store, count, p, lines, by, branchId);
-  return '${p.name}: ${_fmt(lines.first.qty)} counted (batch ${lines.first.batch})';
+  final unit = (p.unit.isEmpty ? 'unit' : p.unit).toLowerCase();
+  return '${p.name}: ${_fmt(lines.first.qty)} counted (batch ${lines.first.batch}), +${k == null ? '1 $unit' : '1 ${k.name} of ${_fmt(step)} ${unit}s'}';
 }
 
 Future<void> clearCount(RecordStore store, Map<String, Object?> count, String productId) => store.update((d) => d.del('countItems', countItemId(count['id'] as String, productId)));

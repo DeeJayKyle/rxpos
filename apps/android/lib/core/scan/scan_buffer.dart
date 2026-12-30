@@ -1,3 +1,6 @@
+/// A code as read, without the separator some 2D packs start with (GS1's "FNC1") and spaces around it
+String cleanScan(String code) => code.replaceFirst(RegExp(r'^[\s\x1d]+'), '').trim();
+
 /// A keyboard-wedge barcode scanner types a whole code in a burst (a few ms per key) and ends it with Enter; a person
 /// types far slower. This collects the characters that arrive close together and hands back the code on the Enter.
 /// Pure: the caller passes each key's time stamp, so it is tested without a clock.
@@ -29,8 +32,8 @@ class ScanBuffer {
       reset();
       return code.length >= minLength ? code : null;
     }
-    if (character == null || character.length != 1 || character.codeUnitAt(0) < 0x20 || character.codeUnitAt(0) == 0x7f) {
-      reset(); // a control or modifier key is not part of a code
+    if (character == null || character.length != 1 || (character.codeUnitAt(0) < 0x20 && character != '\x1d') || character.codeUnitAt(0) == 0x7f) {
+      reset(); // (0x1d separates the fields of a GS1 pack code) a control or modifier key is not part of a code
       return null;
     }
     _chars.write(character);

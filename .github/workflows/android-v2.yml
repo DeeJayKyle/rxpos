@@ -85,6 +85,8 @@ jobs:
           echo "$HOME/rxpos-tools/flutter/bin" >> "$GITHUB_PATH"
       - name: Sync with a local, throw-away cloud
         run: node apps/android/tool/cloud-tests.mjs
+      - name: The same stock, money and debts as today's app
+        run: node apps/android/tool/gate-stage2.mjs
 
   emulator:
     needs: checks

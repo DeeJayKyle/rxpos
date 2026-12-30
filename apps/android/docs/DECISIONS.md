@@ -84,3 +84,6 @@ Ordinary choices made without asking, newest first.
 - **After receiving on a phone** the page goes back to the top, where "Received …" is written, and the keyboard stays away.
 - **Medicines are read again when a delivery goes in**, so a change made meanwhile on another device is kept.
 - **A column of the lines** is moved from its heading's menu (Move left, Move right).
+- **A scanner with no box chosen** is heard on the till, Add Stock and a stock count, also on a phone or tablet (today's app needs the cursor in the search box there). A box being typed in keeps its keys.
+- **An expired pack scanned with the camera** says so under the camera; today's app says "no medicine has the barcode" there.
+- **A stock count reads 2D pack codes** too, by the product number, as the till and Add Stock do.

@@ -15,7 +15,9 @@ import '../../../core/rules/fefo.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/search.dart';
 import '../../auth/application/session_controller.dart';
-import '../../sales_pos/presentation/camera_scan.dart';
+import '../../../core/rules/gs1.dart';
+import '../../../core/scan/camera_scan.dart';
+import '../../../core/scan/scan_catcher.dart';
 import '../domain/stock_count.dart';
 
 /// Stock take (src/pages/StockCount.jsx): start a count (whole pharmacy, a shelf, a formulation, expiring stock, the
@@ -210,8 +212,42 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
 
   Future<String> _by() async => (await ref.read(sessionControllerProvider.future))?.userName ?? '';
 
+  Product? _byCode(PharmacyData d, String code) => d.byBarcode[code] ?? switch (parseGs1(code)) { null => null, final g => d.byGtin(g.gtin) };
+
+  /// A medicine of the count (put on its list when it isn't yet), shown by itself to type its quantity.
+  Future<void> _openOn(Product p) async {
+    await addToCount(ref.read(recordStoreProvider), widget.count, p.id);
+    if (!mounted) return;
+    setState(() {
+      _tab = 'all';
+      _q = p.name;
+      _search.text = p.name;
+    });
+  }
+
+  /// A scanner's code read while no box has the cursor: finds the medicine, as in the search box.
+  Future<void> _onScan(String code) async {
+    final d = ref.read(pharmacyProvider).value;
+    if (d == null || widget.count['status'] != 'open') return;
+    final p = _byCode(d, code);
+    if (p == null) return say(context, 'No medicine has the barcode $code', error: true);
+    await _openOn(p);
+  }
+
+  /// Scan & count: one more pack, on what is saved and in stock at this moment
+  Future<Scanned> _tally(String code) async {
+    final d = await ref.read(pharmacyProvider.future), store = ref.read(recordStoreProvider), id = '${widget.count['id']}';
+    final p = _byCode(d, code);
+    if (p == null) return Scanned.none(code);
+    await addToCount(store, widget.count, p.id);
+    final cur = await store.get('countItems', countItemId(id, p.id));
+    return Scanned(await tallyOne(store, count: widget.count, p: p, batches: d.stock.batchesOf(p.id), item: cur == null ? null : CountItem.fromRecord(cur), by: await _by(), branchId: d.branch));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ScanCatcher(onScan: _onScan, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final d = ref.watch(pharmacyProvider).value;
     final rows = ref.watch(tableProvider('countItems')).value ?? const [];
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
@@ -234,15 +270,6 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
     final outside = !readOnly && ql.length > 1 ? searchProducts(d.products, _q, stockOf: (p) => d.stockOf(p.id)).where((p) => !ids.contains(p.id)).take(6).toList() : const <Product>[];
     final pct = all.isEmpty ? 0 : (items.length / all.length * 100).round();
     final order = medicineOrderOf(ref);
-
-    Future<void> openOn(Product p) async {
-      if (!ids.contains(p.id)) await addToCount(ref.read(recordStoreProvider), count, p.id);
-      setState(() {
-        _tab = 'all';
-        _q = p.name;
-        _search.text = p.name;
-      });
-    }
 
     return PageFrame(
       title: '${count['name']}',
@@ -308,29 +335,25 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
                 onSubmitted: (_) async {
                   if (ql.isEmpty) return;
                   final code = d.byBarcode.entries.where((e) => e.key.toLowerCase() == ql).firstOrNull?.value ?? (shown.length == 1 ? shown.first : shown.isEmpty ? outside.firstOrNull : null);
-                  if (code != null) await openOn(code);
+                  if (code != null) await _openOn(code);
                 },
               ),
             ),
-            if (onAndroid) ...[
-              IconButton(tooltip: 'Scan to find an item', icon: const Icon(Icons.photo_camera_outlined), onPressed: () async {
-                final code = await scanBarcode(context);
-                final p = code == null ? null : d.byBarcode[code];
-                if (p != null) await openOn(p);
-              }),
-              OutlinedButton.icon(onPressed: () => scanContinuous(context, title: 'Scan & count: each scan counts one pack', onCode: (code) async {
-                final p = d.byBarcode[code];
-                if (p == null) return null;
-                await addToCount(ref.read(recordStoreProvider), count, p.id);
-                final cur = (await ref.read(recordStoreProvider).get('countItems', countItemId(count['id'] as String, p.id)));
-                return tallyOne(ref.read(recordStoreProvider), count: count, p: p, batches: d.stock.batchesOf(p.id), item: cur == null ? null : CountItem.fromRecord(cur), by: await _by(), branchId: d.branch);
-              }), icon: const Icon(Icons.qr_code), label: const Text('Scan & count')),
+            if (canScan) ...[
+              IconButton(tooltip: 'Scan to find an item', icon: const Icon(Icons.photo_camera_outlined), onPressed: () => scanWithCamera(context, title: 'Scan to find an item', once: true, onCode: (code) async {
+                final p = _byCode(await ref.read(pharmacyProvider.future), code);
+                if (p == null) return Scanned.none(code);
+                await _openOn(p);
+                return Scanned(p.name);
+              })),
+              OutlinedButton.icon(onPressed: () => scanWithCamera(context, title: 'Scan & count: each scan counts one pack', onCode: _tally,
+                  note: 'Each pack goes on its earliest-expiry batch; set other batches on the item’s card.'), icon: const Icon(Icons.qr_code), label: const Text('Scan & count')),
             ],
           ]),
         if (outside.isNotEmpty)
           Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text("Not on this count's list. Tap to add and count it:", style: Theme.of(context).textTheme.bodySmall),
-            for (final p in outside) ActionChip(avatar: const Icon(Icons.add_box_outlined, size: 16), label: Text(p.name), onPressed: () => openOn(p)),
+            for (final p in outside) ActionChip(avatar: const Icon(Icons.add_box_outlined, size: 16), label: Text(p.name), onPressed: () => _openOn(p)),
           ]),
         const SizedBox(height: 6),
         Row(children: [

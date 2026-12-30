@@ -18,10 +18,11 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **7.** Both in flight mode: both sell the last pack of one medicine, then both go online | Both sales stay, and both show the same stock below zero |
 | ☐ | **8a.** Sign out on B and in again | Everything is still there |
 | ☐ | **8b.** Disable the test staff account on A, then sign in with it on B | Refused |
+| ☐ | **8c.** On B, sign out and in with *Remember me*, then with your fingerprint (Build 6 on) | You are in; a wrong finger never works |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 
 From Build 6, start a shift on B before selling: like today, it sells nothing outside a shift.
 
-Not in this build yet: split payments, printing, ringing calls.
+Not in this build yet: split payments, printing, ringing calls. Don't post a stock count on B yet: its newer rules come in Stage 5.
 If a step fails, write down the time and the receipt number.

@@ -1,0 +1,81 @@
+// The Stage 2 gate: a sale, a refund and a delivery made offline in the new app, sent to a local, throw-away cloud, then
+// today's React app (built from this commit) in headless Chrome on the same fictional pharmacy must show the same stock,
+// money and debts, to the shilling. It never talks to the live cloud.
+//   npm ci, then:  node apps/android/tool/gate-stage2.mjs      (CHROME_PATH when Chrome is somewhere unusual)
+/* global console, document, location, localStorage */
+import process from 'node:process';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { startCloud, root, app } from './local-cloud.mjs';
+
+if (!process.env.CHROME_PATH && fs.existsSync('/opt/pw-browsers/chromium')) process.env.CHROME_PATH = '/opt/pw-browsers/chromium';
+const { CHROME } = await import(path.join(root, 'tests/chrome.mjs'));
+const { default: puppeteer } = await import('puppeteer-core');
+const run = (cmd, args, opts) => { const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts }); if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed`); };
+
+const site = path.join(root, 'dist');
+if (!fs.existsSync(path.join(site, 'assets'))) run(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { cwd: root });
+
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rxpos-gate-')), out = path.join(work, 'new-app.json');
+const cloud = await startCloud('8792');
+let browser, failed = 0;
+try {
+  run('flutter', ['test', 'test/cloud/stage2_gate_test.dart'], { cwd: app, env: { ...cloud.env, RXPOS_GATE_OUT: out } });
+  const mine = JSON.parse(fs.readFileSync(out, 'utf8'));
+
+  browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--no-sandbox', `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1`] });
+  const p = await browser.newPage();
+  await p.setViewport({ width: 1366, height: 1000 });
+  const until = async (fn, what, ms = 30000) => { for (const end = Date.now() + ms; Date.now() < end; await wait(300)) if (await p.evaluate(fn).catch(() => false)) return; throw new Error(`Today's app: waited in vain for ${what}\n${(await p.evaluate(() => document.body.innerText)).slice(0, 1500)}`); };
+  await p.goto(`${cloud.base}/${mine.slug}`, { waitUntil: 'networkidle2' });
+  await p.evaluate(() => { for (const id of ['pos', 'dashboard', 'shifts', 'settings', 'reports', 'inventory']) localStorage.setItem('rxpos-tip:' + id, '1'); });
+  await p.waitForSelector('input[autocomplete=username]');
+  await p.type('input[autocomplete=username]', mine.email);
+  await p.type('input[type=password]', mine.password);
+  await p.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim())).click());
+  await p.waitForSelector('.sidebar', { timeout: 30000 });
+  await until(() => /Synced/.test(document.querySelector('.pill.clock .clock-state')?.innerText || ''), 'Synced');
+  const page = async (hash, ready) => { await p.evaluate((h) => { location.hash = h; }, hash); await until(ready, hash); await wait(800); if (process.env.RXPOS_SHOTS) await p.screenshot({ path: path.join(process.env.RXPOS_SHOTS, `react-${hash.replace(/\W+/g, '-')}.png`) }); };
+  const tables = () => p.evaluate(() => [...document.querySelectorAll('.page tr')].map((r) => [...r.querySelectorAll('th,td')].map((c) => c.innerText.replace(/\s+/g, ' ').trim())));
+  const money = (t) => { const m = /(-)?\s*(?:UGX)?\s*(-)?\s*([\d,]+(?:\.\d+)?)/.exec(String(t).replace(/[−–]/g, '-')); return m ? (m[1] || m[2] ? -1 : 1) * Number(m[3].replace(/,/g, '')) : NaN; };
+  const stat = (label) => p.evaluate((l) => [...document.querySelectorAll('.stat')].find((x) => x.innerText.toLowerCase().includes(l.toLowerCase()))?.querySelector('strong')?.innerText || '', label);
+  const same = (what, react, flutter) => { const ok = Math.abs(react - flutter) < 0.005; if (!ok) failed++; console.log(`${ok ? 'SAME' : 'DIFFERENT'}  ${what}: today's app ${react}, new app ${flutter}`); };
+
+  await page('#/reports?tab=balance', () => document.querySelectorAll('.page button').length > 3);
+  for (const name of ['Money', 'Balance sheet']) { await p.evaluate((n) => [...document.querySelectorAll('.page button, .page [role=tab]')].find((x) => x.textContent.trim().toLowerCase() === n.toLowerCase())?.click(), name); await wait(500); }
+  await until(() => !!document.querySelector('.statement'), 'the balance sheet');
+  const sheet = await tables(), row = (re) => money((sheet.find((r) => re.test(r[0])) || [])[1]);
+  if (process.env.GATE_DEBUG) console.log(sheet);
+  same('stock at cost', row(/^Stock/i), mine.stockValue);
+  same('the client owes', row(/^Sample Client$/), mine.client);
+  same('owed to the supplier', row(/^Sample Wholesalers$/), mine.supplier);
+  same('cash drawer', row(/^Cash at hand/i), mine.accounts['cash-drawer']);
+
+  await page('#/shifts', () => /Cash expected in drawer/i.test(document.body.innerText));
+  same('sales of the shift', money(await stat('Sales this shift')), mine.shiftSales);
+  same('cash expected in the drawer', money(await stat('Cash expected in drawer')), mine.expectedCash);
+
+  await page('#/inventory', () => /Dolo Gel/.test(document.querySelector('.page')?.innerText || ''));
+  const heads = await p.evaluate(() => [...document.querySelectorAll('.page th')].map((x) => x.innerText.trim())), list = await tables();
+  const col = (re) => heads.findIndex((h) => re.test(h));
+  if (process.env.GATE_DEBUG) console.log(heads, list);
+  for (const [name, qty] of Object.entries(mine.stock)) {
+    const r = list.find((x) => x.some((c) => c.startsWith(name))) || [];
+    same(`${name}, in stock`, money(r[col(/stock|qty/i)]), qty);
+    same(`${name}, price`, money(r[col(/^(retail|price)/i)]), mine.prices[name]);
+  }
+
+  await page('#/sales', (() => /Sample Client/.test(document.querySelector('.page')?.innerText || '')));
+  const text = await p.evaluate(() => document.querySelector('.page').innerText);
+  for (const n of mine.numbers) { const times = text.split(n).length - 1; if (times < 1) failed++; console.log(`${times ? 'SAME' : 'DIFFERENT'}  receipt ${n} is listed`); }
+} catch (e) {
+  failed++; console.error(String(e.stack || e));
+} finally {
+  await browser?.close();
+  cloud.stop();
+}
+console.log(failed ? `\n${failed} differences` : '\nStage 2 gate: the two apps agree to the shilling');
+process.exit(failed ? 1 : 0);

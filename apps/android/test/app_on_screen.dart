@@ -20,6 +20,8 @@ class SilentSounds extends Sounds {
   SilentSounds(super.ref);
   @override
   Future<void> play(String kind, {String? tone, double? volume}) async {}
+  @override
+  Future<void> beep() async {}
 }
 
 class AppOnScreen {

@@ -135,9 +135,9 @@ void main() {
     final count = await startCount(store, name: 'Spot', scope: CountScope.empty, label: 'Scan as you go', productIds: const [], user: 'Tia');
     await addToCount(store, count, 'a');
     expect(((await store.get('stockCounts', count['id'] as String))!['productIds'] as List), ['a']);
-    expect(await tallyOne(store, count: count, p: ps[0], batches: of('a'), item: null, by: 'Tia'), 'Amoxa: 1 counted (batch A1)');
+    expect(await tallyOne(store, count: count, p: ps[0], batches: of('a'), item: null, by: 'Tia'), 'Amoxa: 1 counted (batch A1), +1 unit');
     final it = CountItem.fromRecord((await store.get('countItems', countItemId(count['id'] as String, 'a')))!);
-    expect(await tallyOne(store, count: count, p: ps[0], batches: of('a'), item: it, by: 'Tia'), 'Amoxa: 2 counted (batch A1)');
+    expect(await tallyOne(store, count: count, p: ps[0], batches: of('a'), item: it, by: 'Tia'), 'Amoxa: 2 counted (batch A1), +1 unit');
     await clearCount(store, count, 'a');
     expect(await store.rows('countItems'), isEmpty);
   });

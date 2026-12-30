@@ -17,7 +17,7 @@ import '../../auth/application/session_controller.dart';
 import '../../people/domain/balances.dart';
 import '../domain/ledger.dart';
 
-const _tables = ['sales', 'purchases', 'supplierReturns', 'expenses', 'expenseCategories', 'payments', 'loans', 'bankTx', 'banks', 'customers', 'suppliers', 'dayCloses', 'insurers'];
+const _tables = ['sales', 'purchases', 'supplierReturns', 'expenses', 'expenseCategories', 'payments', 'loans', 'bankTx', 'cashMoves', 'banks', 'customers', 'suppliers', 'dayCloses', 'insurers'];
 const payMethods = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque', 'Card'];
 const financeTabs = [
   ('accounts', 'Banks'), ('cashbook', 'Cash Book'), ('expenses', 'Expenses'), ('categories', 'Expense Categories'), ('banking', 'Deposits & Withdrawals'), ('loans', 'Loans'),
@@ -124,7 +124,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   // ---- Cash book ----
   Widget _cashBook(Map<String, List<Map<String, Object?>>> all, List<Map<String, Object?>> banks, PharmacySettings st) {
     final bank = banks.where((b) => b['id'] == _account).firstOrNull;
-    final book = cashBook(all, _account, from: _from, to: _to, opening: (bank?['opening'] as num?)?.toDouble() ?? 0);
+    final book = cashBook(all, _account, from: _from, to: _to, win: _win);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _head([
         DropdownButton<String>(value: banks.any((b) => b['id'] == _account) ? _account : cashDrawer, items: [for (final b in banks) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],

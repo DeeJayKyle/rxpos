@@ -750,5 +750,29 @@
  "note:react-classic-app-1.8.0-15": [
   "BUILT",
   "cases/delivery.json (2,301 cases) and test/stock"
+ ],
+ "till/camera-scanning": [
+  "NEEDS DEVICE",
+  "works in tests with a stand-in camera (test/scan); a real camera: DEVICE_TESTS.md"
+ ],
+ "till/external-scanners": [
+  "NEEDS DEVICE",
+  "a scan with no box chosen, never over a dialog (test/scan); a real Bluetooth or USB scanner: DEVICE_TESTS.md"
+ ],
+ "till/gs1-codes": [
+  "BUILT",
+  "the batch on the pack is sold, an expired pack refused; test/scan and test/widgets/app_flow_test.dart"
+ ],
+ "note:react-classic-app-1.10.6-2": [
+  "BUILT",
+  "test/scan"
+ ],
+ "note:react-classic-app-1.10.0-9": [
+  "BUILT",
+  "the Enter of a scan never presses a dialog: test/scan"
+ ],
+ "note:react-classic-app-1.8.0-13": [
+  "BUILT",
+  "test/scan and test/widgets/app_flow_test.dart"
  ]
 }
