@@ -52,6 +52,7 @@ jobs:
           git status --porcelain -- apps/android
           test -z "$(git status --porcelain -- apps/android)"
       - name: Tests
+        if: ${{ !cancelled() }} # also when a check above failed, so one run shows everything
         run: bash apps/android/tool/test.sh 4
       - name: Keep the test logs
         if: failure()

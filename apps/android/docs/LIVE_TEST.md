@@ -1,6 +1,6 @@
 # Live test, by hand
 
-**Build 1 cannot connect to the RxPOS cloud**, so there is nothing to compare online yet. Steps for two devices start
+**Build 2 (the first one) cannot connect to the RxPOS cloud**, so there is nothing to compare online yet. Steps for two devices start
 with the build at the end of Stage 1.
 
 | | What to do | What you should see |

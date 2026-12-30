@@ -7,7 +7,7 @@ Ordinary choices made without asking, newest first.
 - **Material from `material_ui`.** Flutter 3.50 deprecates its built-in Material library; the official package replaces it.
 - **Every package version is exact.** Licences are MIT, BSD or Apache.
 - **Flutter's own Android versions:** Gradle 9.5.0, Android Gradle plugin 9.3.1, Kotlin 2.4.20.
-- **The live cloud is refused completely in Build 1**, in one place (`cloud_guard.dart`). Local network addresses work.
+- **The live cloud is refused completely in the Stage 0 build**, in one place (`cloud_guard.dart`). Local network addresses work.
 - **Made-up data** opens only on a phone with no real pharmacy, never syncs, and is wiped at sign-out. Its brand names
   are invented; the substances are ordinary ones. Its dates move so that it always ends yesterday.
 - **No self-update**, and no permission to install apps.
