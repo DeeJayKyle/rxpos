@@ -11,7 +11,8 @@ import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/fefo.dart';
-import '../../../core/rules/ids.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/presentation/date_cell.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/search.dart';
 import '../../auth/application/session_controller.dart';
@@ -42,14 +43,14 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       ..sort((a, b) => '${b['date']}${b['at']}'.compareTo('${a['date']}${a['at']}'));
     return PageFrame(
       title: 'Returns to Supplier',
-      subtitle: '${rows.length} returns · ${st.money(rows.fold<double>(0, (a, r) => a + ((r['total'] as num?) ?? 0)))} credited or refunded',
+      subtitle: '${rows.length} return${rows.length == 1 ? '' : 's'} · ${st.money(rows.fold<double>(0, (a, r) => a + ((r['total'] as num?) ?? 0)))} credited or refunded',
       actions: [
         SearchField(onChanged: (v) => setState(() => _q = v)),
         ExportButtons(name: 'supplier-returns', settings: st, csv: () => [
           for (final r in list)
             for (final i in items(r))
               {'date': r['date'], 'number': r['number'], 'supplier': r['supplierName'], 'creditNote': r['creditNote'], 'settled': r['settle'] == 'cash' ? 'Refund' : 'Credit note',
-                'medicine': i['name'], 'batch': i['batch'], 'expiry': i['expiry'], 'qty': i['qty'], 'credit': i['credit'], 'reason': i['reason']},
+                'medicine': i['name'], 'batch': i['batch'], 'expiry': i['expiry'], 'qty': i['qty'], 'credit': i['credit'], 'total': ((i['qty'] as num?) ?? 0) * ((i['credit'] as num?) ?? 0), 'reason': i['reason'], 'by': r['by']},
         ]),
         FilledButton.icon(onPressed: () => showReturnForm(context, ref), icon: const Icon(Icons.add), label: const Text('New return')),
       ],
@@ -63,7 +64,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                 final names = items(r).map((x) => '${x['name']}').toList();
                 return ListTile(
                   title: Text('${r['number']} · ${r['supplierName']}'),
-                  subtitle: Text('${r['date']} · ${names.take(2).join(', ')}${names.length > 2 ? ' +${names.length - 2}' : ''} · '
+                  subtitle: Text('${showDate('${r['date']}')} · ${names.take(2).join(', ')}${names.length > 2 ? ' +${names.length - 2}' : ''} · '
                       '${r['settle'] == 'cash' ? 'Refund' : 'Credit note${'${r['creditNote'] ?? ''}'.isEmpty ? '' : ' ${r['creditNote']}'}'}'),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     Text(st.money((r['total'] as num?) ?? 0), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -81,7 +82,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
     if (!mounted) return;
     final items = ((r['items'] as List?) ?? const []).cast<Map>();
     final bank = banks.where((b) => b['id'] == r['bankId']).firstOrNull?['name'] ?? 'Cash at hand';
-    List<String> row(Map i) => ['${i['name']}', '${i['batch'] ?? ''}', '${i['expiry'] ?? ''}', '${i['reason'] ?? ''}', formatQty(i['qty'] as num? ?? 0), st.money(i['credit'] as num? ?? 0),
+    List<String> row(Map i) => ['${i['name']}', '${i['batch'] ?? ''}', showDate('${i['expiry'] ?? ''}'), '${i['reason'] ?? ''}', formatQty(i['qty'] as num? ?? 0), st.money(i['credit'] as num? ?? 0),
       st.money(((i['qty'] as num?) ?? 0) * ((i['credit'] as num?) ?? 0))];
     await showAppDialog<void>(
       context: context,
@@ -90,10 +91,10 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         content: SizedBox(
           width: 600,
           child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('${r['date']} · ${r['supplierName']} · ${r['settle'] == 'cash' ? 'refund to $bank' : 'credit note ${'${r['creditNote'] ?? ''}'.isEmpty ? '(number to follow)' : r['creditNote']}'} · by ${r['by']}'),
+            Text('${showDate('${r['date']}')} · ${r['supplierName']} · ${r['settle'] == 'cash' ? 'refund to $bank' : 'credit note ${'${r['creditNote'] ?? ''}'.isEmpty ? '(number to follow)' : r['creditNote']}'} · by ${r['by']}'),
             const Divider(),
             for (final i in items)
-              ListTile(dense: true, title: Text('${i['name']} · batch ${i['batch'] ?? '—'}${'${i['expiry'] ?? ''}'.isEmpty ? '' : ' · exp ${i['expiry']}'}'),
+              ListTile(dense: true, title: Text('${i['name']} · batch ${i['batch'] ?? '—'}${'${i['expiry'] ?? ''}'.isEmpty ? '' : ' · exp ${showDate('${i['expiry']}')}'}'),
                   subtitle: Text('${i['reason'] ?? ''} · ${formatQty(i['qty'] as num? ?? 0)} × ${st.money(i['credit'] as num? ?? 0)}'),
                   trailing: Text(st.money(((i['qty'] as num?) ?? 0) * ((i['credit'] as num?) ?? 0)))),
             if ('${r['note'] ?? ''}'.isNotEmpty) Text('${r['note']}'),
@@ -102,7 +103,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
         ),
         actions: [
           TextButton.icon(
-            onPressed: () => Printing.layoutPdf(name: 'Return note ${r['number']}', onLayout: (_) => tablesPdf(st, title: 'Return note ${r['number']}', subtitle: '${st.name} → ${r['supplierName']} · ${r['date']}', tables: [
+            onPressed: () => Printing.layoutPdf(name: 'Return note ${r['number']}', onLayout: (_) => tablesPdf(st, title: 'Return note ${r['number']}', subtitle: '${st.name} to ${r['supplierName']} · ${showDate('${r['date']}')}', tables: [
               PdfTable(heading: 'Return ${r['number']} to ${r['supplierName']}', head: const ['Medicine', 'Batch', 'Expiry', 'Reason', 'Qty', 'Credit / unit', 'Total'], numeric: const [4, 5, 6],
                   body: [for (final i in items) row(i)], foot: ['', '', '', '', '', 'Total', st.money((r['total'] as num?) ?? 0)]),
             ])),
@@ -127,125 +128,199 @@ String supplierOfBatch(List<Map<String, Object?>> purchases, String? batchId) =>
 class _Line {
   _Line(this.p, this.b, {required this.reason}) : qty = TextEditingController(text: formatQty(b == null ? 1 : (b.qty < 1 ? 1 : b.qty))),
       credit = TextEditingController(text: formatQty(b != null && b.cost != 0 ? b.cost : p.cost));
-  final String key = uid();
   final Product p;
   BatchStock? b;
   String reason;
   final TextEditingController qty, credit;
+  double get value => (double.tryParse(qty.text) ?? 0) * (double.tryParse(credit.text) ?? 0);
 }
 
 Future<void> showReturnForm(BuildContext context, WidgetRef ref, {({Product p, BatchStock b, String reason})? pre}) async {
-  final d = await ref.read(pharmacyProvider.future);
-  final purchases = await ref.read(recordStoreProvider).rows('purchases');
-  final banks = await ref.read(recordStoreProvider).rows('banks');
+  final store = ref.read(recordStoreProvider);
+  final d = await ref.read(pharmacyProvider.future), purchases = await store.rows('purchases'), banks = await store.rows('banks');
   if (!context.mounted) return;
-  if (d.suppliers.isEmpty) return say(context, 'Add the supplier first (People → Suppliers)', error: true);
-  String reasonFor(BatchStock? b) => b != null && b.expiry.isNotEmpty && daysUntil(b.expiry) < 0 ? 'Expired' : 'Damaged';
-  final lines = <_Line>[if (pre != null) _Line(pre.p, pre.b, reason: pre.reason)];
-  var supplierId = pre == null ? '' : supplierOfBatch(purchases, pre.b.id);
-  var settle = 'credit', bankId = banks.isEmpty ? 'cash-drawer' : '${banks.first['id']}';
-  var date = today();
-  final creditNote = TextEditingController(), note = TextEditingController();
-  var q = '';
-  final ok = await showAppDialog<bool>(
-    context: context,
-    builder: (c) => StatefulBuilder(builder: (c, set) {
-      final matches = q.trim().isEmpty ? <Product>[] : searchProducts(d.products, q, stockOf: (p) => d.stockOf(p.id)).where((p) => d.stockOf(p.id) > 0).take(8).toList();
-      double total() => lines.fold<double>(0, (a, l) => a + (double.tryParse(l.qty.text) ?? 0) * (double.tryParse(l.credit.text) ?? 0));
-      return AlertDialog(
-        title: const Text('Return stock to a supplier'),
-        content: SizedBox(
-          width: 760,
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(spacing: 12, runSpacing: 8, children: [
-              SizedBox(width: 220, child: DropdownButtonFormField<String>(
-                key: const Key('return-supplier'),
-                initialValue: d.suppliers.any((s) => s.id == supplierId) ? supplierId : null,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Supplier'),
-                items: [for (final s in d.suppliers) DropdownMenuItem(value: s.id, child: Text(s.name))],
-                onChanged: (v) => set(() => supplierId = v ?? ''),
-              )),
-              DateBox(label: 'Date', value: date, onChanged: (v) => set(() => date = v)),
-              SizedBox(width: 230, child: DropdownButtonFormField<String>(
-                initialValue: settle,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Settled by'),
-                items: const [DropdownMenuItem(value: 'credit', child: Text('Credit note (we owe them less)')), DropdownMenuItem(value: 'cash', child: Text('Refund (money back)'))],
-                onChanged: (v) => set(() => settle = v ?? 'credit'),
-              )),
-              if (settle == 'credit')
-                SizedBox(width: 200, child: TextField(controller: creditNote, decoration: const InputDecoration(labelText: 'Credit note no. (if you have it)')))
-              else
-                SizedBox(width: 200, child: DropdownButtonFormField<String>(
-                  initialValue: banks.any((b) => b['id'] == bankId) ? bankId : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Refund received into'),
-                  items: [for (final b in banks) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
-                  onChanged: (v) => set(() => bankId = v ?? bankId),
-                )),
-            ]),
-            const SizedBox(height: 8),
-            TextField(key: const Key('return-search'), decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search a medicine in stock to return…'),
-                onChanged: (v) => set(() => q = v)),
-            for (final p in matches)
-              ListTile(dense: true, title: Text(p.name), subtitle: Text('${formatQty(d.stockOf(p.id))} in stock'), onTap: () => set(() {
-                final b = d.stock.batchesOf(p.id).where((x) => x.qty > 0).firstOrNull;
-                if (supplierId.isEmpty) supplierId = supplierOfBatch(purchases, b?.id);
-                lines.add(_Line(p, b, reason: reasonFor(b)));
-                q = '';
-              })),
-            if (lines.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('Search above to add the medicines going back')),
-            for (final l in lines)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(children: [
-                  SizedBox(width: 150, child: Text(l.p.name, style: const TextStyle(fontWeight: FontWeight.w700))),
-                  Expanded(child: DropdownButton<String>(
-                    isExpanded: true,
-                    value: l.b?.id,
-                    hint: const Text('Batch'),
-                    items: [for (final b in d.stock.batchesOf(l.p.id).where((b) => b.qty > 0)) DropdownMenuItem(value: b.id, child: Text('${b.batch} · exp ${b.expiry.isEmpty ? '—' : b.expiry} · ${formatQty(b.qty)} in stock', overflow: TextOverflow.ellipsis))],
-                    onChanged: (v) => set(() {
-                      l.b = d.stock.batchesOf(l.p.id).firstWhere((b) => b.id == v);
-                      if (l.b!.cost != 0) l.credit.text = formatQty(l.b!.cost);
-                    }),
-                  )),
-                  SizedBox(width: 60, child: TextField(controller: l.qty, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Qty', isDense: true), onChanged: (_) => set(() {}))),
-                  const SizedBox(width: 6),
-                  SizedBox(width: 90, child: TextField(controller: l.credit, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Credit / unit', isDense: true), onChanged: (_) => set(() {}))),
-                  const SizedBox(width: 6),
-                  DropdownButton<String>(value: l.reason, items: [for (final r in returnReasons) DropdownMenuItem(value: r, child: Text(r))], onChanged: (v) => set(() => l.reason = v ?? l.reason)),
-                  IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => set(() => lines.remove(l))),
-                ]),
-              ),
-            TextField(controller: note, decoration: const InputDecoration(labelText: 'Note (optional)', hintText: "e.g. collected by the supplier's rep")),
-            const SizedBox(height: 8),
-            Text('Total ${d.settings.money(total())}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          ])),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          FilledButton.icon(onPressed: () => Navigator.pop(c, true), icon: const Icon(Icons.undo), label: const Text('Save return')),
-        ],
-      );
-    }),
-  );
-  if (ok != true || !context.mounted) return;
-  final sup = d.suppliers.where((s) => s.id == supplierId).firstOrNull;
-  if (sup == null) return say(context, 'Choose the supplier the stock goes back to', error: true);
-  for (final l in lines) {
-    if (l.b == null) return say(context, '${l.p.name}: choose the batch', error: true);
-  }
-  final by = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-  try {
-    final rec = await returnToSupplier(ref.read(recordStoreProvider), supplierId: sup.id, supplierName: sup.name, settle: settle, bankId: bankId, by: by, date: date.isEmpty ? today() : date,
-        creditNote: creditNote.text, note: note.text, settings: d.settings, branchId: d.branch,
-        lines: [for (final l in lines) ReturnLine(productId: l.p.id, name: l.p.name, batch: l.b!, qty: double.tryParse(l.qty.text) ?? 0, credit: double.tryParse(l.credit.text) ?? 0, reason: l.reason)]);
-    if (context.mounted) {
-      say(context, 'Return ${rec['number']} saved: stock taken out, ${d.settings.money(rec['total'] as num)} ${settle == 'cash' ? 'refunded' : 'off what you owe ${sup.name}'}');
+  if (d.suppliers.isEmpty) return say(context, 'Add the supplier first (Suppliers page)', error: true);
+  final said = await showAppDialog<String>(context: context, builder: (_) => ReturnForm(purchases: purchases, banks: banks, pre: pre));
+  if (said != null && context.mounted) say(context, said);
+}
+
+/// The return form. It stays open, with what was typed, until the return is saved or cancelled.
+class ReturnForm extends ConsumerStatefulWidget {
+  const ReturnForm({super.key, required this.purchases, required this.banks, this.pre});
+  final List<Map<String, Object?>> purchases, banks;
+  final ({Product p, BatchStock b, String reason})? pre;
+  @override
+  ConsumerState<ReturnForm> createState() => _ReturnFormState();
+}
+
+class _ReturnFormState extends ConsumerState<ReturnForm> {
+  late final lines = <_Line>[if (widget.pre case final x?) _Line(x.p, x.b, reason: x.reason)];
+  late String _supplier = supplierOfBatch(widget.purchases, widget.pre?.b.id);
+  late String _bank = widget.banks.any((b) => b['id'] == 'cash-drawer') || widget.banks.isEmpty ? 'cash-drawer' : '${widget.banks.first['id']}';
+  String _settle = 'credit', _date = today(), _q = '', _wrong = '';
+  final _creditNote = TextEditingController(), _note = TextEditingController(), _search = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    for (final c in [_creditNote, _note, _search, for (final l in lines) ...[l.qty, l.credit]]) {
+      c.dispose();
     }
-  } on ReturnProblem catch (e) {
-    if (context.mounted) say(context, e.message, error: true);
+    super.dispose();
+  }
+
+  void _add(Product p, PharmacyData d) {
+    final b = d.stock.batchesOf(p.id).where((x) => x.qty > 0).firstOrNull;
+    setState(() {
+      if (_supplier.isEmpty) _supplier = supplierOfBatch(widget.purchases, b?.id);
+      lines.add(_Line(p, b, reason: b != null && b.expiry.isNotEmpty && daysUntil(b.expiry) < 0 ? 'Expired' : 'Damaged'));
+      _q = '';
+      _search.clear();
+    });
+  }
+
+  /// What stops the return, or null. Stock is read again: a sale may have come in since the form opened.
+  String? _check(PharmacyData d) {
+    if (!d.suppliers.any((s) => s.id == _supplier)) return 'Choose the supplier the stock goes back to';
+    if (lines.isEmpty) return 'Add the medicines being returned';
+    final asked = <String, double>{};
+    for (final l in lines) {
+      final b = d.stock.batchesOf(l.p.id).where((x) => x.id == l.b?.id).firstOrNull;
+      if (b == null) return '${l.p.name}: choose the batch';
+      final q = double.tryParse(l.qty.text.trim()) ?? 0;
+      if (!(q > 0) || q != q.roundToDouble()) return '${l.p.name}: type a whole quantity';
+      if ((asked[b.id] = (asked[b.id] ?? 0) + q) > b.qty) return '${l.p.name}: return between 1 and ${formatQty(b.qty)} (in stock in batch ${b.batch})';
+      if ((double.tryParse(l.credit.text.trim()) ?? -1) < 0) return '${l.p.name}: type the credit for one unit';
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    if (DateCell.refuses(context)) return;
+    final d = await ref.read(pharmacyProvider.future);
+    final wrong = _check(d);
+    if (wrong != null) return setState(() => _wrong = wrong);
+    setState(() {
+      _busy = true;
+      _wrong = '';
+    });
+    final sup = d.suppliers.firstWhere((s) => s.id == _supplier);
+    final by = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
+    try {
+      final rec = await returnToSupplier(ref.read(recordStoreProvider), supplierId: sup.id, supplierName: sup.name, settle: _settle, bankId: _bank, by: by, date: _date.isEmpty ? today() : _date,
+          creditNote: _settle == 'credit' ? _creditNote.text : '', note: _note.text, settings: d.settings, branchId: d.branch, lines: [
+            for (final l in lines)
+              ReturnLine(productId: l.p.id, name: l.p.name, batch: d.stock.batchesOf(l.p.id).firstWhere((b) => b.id == l.b!.id), qty: double.parse(l.qty.text.trim()), credit: double.parse(l.credit.text.trim()), reason: l.reason),
+          ]);
+      if (mounted) Navigator.pop(context, 'Return ${rec['number']} saved: stock taken out, ${d.settings.money(rec['total'] as num)} ${_settle == 'cash' ? 'refunded' : 'off what you owe ${sup.name}'}');
+    } on ReturnProblem catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _wrong = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(pharmacyProvider).value;
+    if (d == null) return const PageSkeleton();
+    final st = d.settings, matches = _q.trim().isEmpty ? <Product>[] : searchProducts(d.products, _q, stockOf: (p) => d.stockOf(p.id)).where((p) => d.stockOf(p.id) > 0).take(8).toList();
+    final total = lines.fold<double>(0, (a, l) => a + l.value);
+    Widget number(TextEditingController c, String label, double width, Key key) => SizedBox(width: width,
+        child: TextField(key: key, controller: c, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: label, isDense: true), onChanged: (_) => setState(() {})));
+    return AlertDialog(
+      title: const Text('Return stock to a supplier'),
+      content: SizedBox(
+        width: 760,
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 6),
+          Wrap(spacing: 12, runSpacing: 12, children: [
+            SizedBox(key: const Key('return-supplier'), width: 260, child: DropdownButtonFormField<String>(
+              key: ValueKey('supplier-$_supplier'),
+              initialValue: d.suppliers.any((s) => s.id == _supplier) ? _supplier : null,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Supplier'),
+              items: [for (final s in d.suppliers) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
+              onChanged: (v) => setState(() => _supplier = v ?? ''),
+            )),
+            DateBox(label: 'Date', value: _date, onChanged: (v) => setState(() => _date = v)),
+            SizedBox(width: 260, child: DropdownButtonFormField<String>(
+              key: const Key('return-settle'),
+              initialValue: _settle,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Settled by'),
+              items: const [DropdownMenuItem(value: 'credit', child: Text('Credit note (we owe them less)')), DropdownMenuItem(value: 'cash', child: Text('Refund (money back)'))],
+              onChanged: (v) => setState(() => _settle = v ?? 'credit'),
+            )),
+            if (_settle == 'credit')
+              SizedBox(width: 260, child: TextField(controller: _creditNote, decoration: const InputDecoration(labelText: 'Credit note no. (if you have it)')))
+            else
+              SizedBox(width: 260, child: DropdownButtonFormField<String>(
+                initialValue: widget.banks.any((b) => b['id'] == _bank) ? _bank : null,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Refund received into'),
+                items: [for (final b in widget.banks) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
+                onChanged: (v) => setState(() => _bank = v ?? _bank),
+              )),
+          ]),
+          const SizedBox(height: 12),
+          TextField(
+            key: const Key('return-search'),
+            controller: _search,
+            decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search a medicine in stock to return…'),
+            onChanged: (v) => setState(() => _q = v),
+            onSubmitted: (_) {
+              if (matches.isNotEmpty) _add(matches.first, d);
+            },
+          ),
+          for (final p in matches) ListTile(dense: true, title: Text(p.name), subtitle: Text('${formatQty(d.stockOf(p.id))} in stock'), onTap: () => _add(p, d)),
+          if (lines.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Search above to add the medicines going back')),
+          for (final (i, l) in lines.indexed) ...[
+            const Divider(),
+            Row(children: [
+              Expanded(child: Text(l.p.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+              Text(st.money(l.value)),
+              IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => setState(() => lines.remove(l))),
+            ]),
+            Wrap(spacing: 12, runSpacing: 8, children: [
+              SizedBox(width: 260, child: DropdownButtonFormField<String>(
+                key: ObjectKey(l),
+                isExpanded: true,
+                initialValue: d.stock.batchesOf(l.p.id).any((b) => b.qty > 0 && b.id == l.b?.id) ? l.b?.id : null,
+                decoration: const InputDecoration(labelText: 'Batch', isDense: true),
+                items: [for (final b in d.stock.batchesOf(l.p.id).where((b) => b.qty > 0))
+                  DropdownMenuItem(value: b.id, child: Text('${b.batch} · ${b.expiry.isEmpty ? 'no expiry' : 'exp ${showDate(b.expiry)}'} · ${formatQty(b.qty)} in stock', overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => setState(() {
+                  final b = l.b = d.stock.batchesOf(l.p.id).firstWhere((b) => b.id == v), q = double.tryParse(l.qty.text) ?? 1;
+                  if (b.cost != 0) l.credit.text = formatQty(b.cost);
+                  if (q > b.qty) l.qty.text = formatQty(b.qty);
+                }),
+              )),
+              number(l.qty, 'Qty', 90, Key('return-qty-$i')),
+              number(l.credit, 'Credit / unit', 130, Key('return-credit-$i')),
+              SizedBox(width: 190, child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: l.reason,
+                decoration: const InputDecoration(labelText: 'Reason', isDense: true),
+                items: [for (final r in {...returnReasons, l.reason}) DropdownMenuItem(value: r, child: Text(r))],
+                onChanged: (v) => setState(() => l.reason = v ?? l.reason),
+              )),
+            ]),
+          ],
+          const SizedBox(height: 12),
+          TextField(controller: _note, decoration: const InputDecoration(labelText: 'Note (optional)', hintText: "e.g. collected by the supplier's rep")),
+        ])),
+      ),
+      actions: [
+        SizedBox(width: double.infinity, child: Text('Total ${st.money(total)}', style: const TextStyle(fontWeight: FontWeight.w800))),
+        if (_wrong.isNotEmpty) SizedBox(width: double.infinity, child: Text(_wrong, key: const Key('return-wrong'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton.icon(onPressed: _busy ? null : _save, icon: const Icon(Icons.undo), label: const Text('Save return')),
+      ],
+    );
   }
 }

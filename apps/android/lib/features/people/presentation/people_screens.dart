@@ -18,6 +18,11 @@ import '../../../core/presentation/table_kit.dart';
 import '../../extras/domain/extras.dart' show normalizePhone;
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/rules/audit_text.dart';
+import '../../../core/rules/entry_checks.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/presentation/export.dart';
+import '../../../core/sync/older_history.dart' hide Rec;
+import '../../calls/presentation/call_menu.dart';
 
 String? _positive(String v, Map<String, Object?> _) => moneyValue(v) > 0 ? null : 'More than 0';
 String? _notFuture(String v, Map<String, Object?> _) => v.compareTo(today()) > 0 ? 'A date of birth can’t be in the future' : null;
@@ -53,10 +58,10 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
   String get _t => widget.suppliers ? 'suppliers' : 'customers';
 
-  List<FormFieldSpec> get _fields => widget.suppliers
+  List<FormFieldSpec> _fields(Object? id, List<Map<String, Object?>> list) => widget.suppliers
       // the same fields as the React app (src/pages/People.jsx)
-      ? const [FormFieldSpec('name', 'Company name', required: true), FormFieldSpec('contact', 'Contact person'), FormFieldSpec('phone', 'Phone', kind: FieldKind.phone),
-          FormFieldSpec('email', 'Email'), FormFieldSpec('tin', 'TIN / tax number'), FormFieldSpec('address', 'Address', kind: FieldKind.multiline)]
+      ? [FormFieldSpec('name', 'Company name', required: true, look: (v, _) => sameName(v, id, list, 'A supplier called')), const FormFieldSpec('contact', 'Contact person'),
+          FormFieldSpec('phone', 'Phone', kind: FieldKind.phone, look: (v, _) => samePhone(v, id, list)), const FormFieldSpec('email', 'Email'), const FormFieldSpec('tin', 'TIN / tax number'), const FormFieldSpec('address', 'Address', kind: FieldKind.multiline)]
       : const [
           FormFieldSpec('name', 'Full name / company', required: true), FormFieldSpec('phone', 'Phone', kind: FieldKind.phone), FormFieldSpec('email', 'Email'),
           FormFieldSpec('address', 'Address'), FormFieldSpec('dob', 'Date of birth', kind: FieldKind.date, validate: _notFuture),
@@ -72,6 +77,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   Widget build(BuildContext context) {
     final rows = ref.watch(tableProvider(_t)).value;
     final sales = ref.watch(tableProvider('sales')).value ?? const [];
+    // what was bought counts deliveries before what this phone keeps, from the cloud
+    final older = widget.suppliers ? ref.watch(olderHistoryProvider((from: '', tables: 'purchases', has: ''))) : null;
     final purchases = ref.watch(tableProvider('purchases')).value ?? const [];
     final payments = ref.watch(tableProvider('payments')).value ?? const [];
     final returns = ref.watch(tableProvider('supplierReturns')).value ?? const [];
@@ -83,14 +90,28 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final win = ref.watch(balanceWindowProvider).value; // stage 4: a device keeping recent history
     double owes(String id) => widget.suppliers ? supplierBalance(id, purchaseList, payments, returns, win: win) : customerBalance(id, saleList, payments, win: win);
     final q = _q.trim().toLowerCase();
+    final bought = <String, double>{};
+    if (widget.suppliers) {
+      for (final p in [...purchaseList, ...?older?.records['purchases']?.map(Purchase.fromRecord)]) {
+        bought[p.supplierId] = (bought[p.supplierId] ?? 0) + p.total;
+      }
+    } else {
+      for (final x in saleList) {
+        if (x.status != 'refunded') bought[x.customerId] = (bought[x.customerId] ?? 0) + x.total;
+      }
+    }
     final list = rows.where((r) => r['id'] != 'walk-in' && (q.isEmpty || '${r['name']} ${r['phone'] ?? ''}'.toLowerCase().contains(q))).toList()
       ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
     final total = list.fold(0.0, (a, r) => a + owes('${r['id']}'));
     return PageFrame(
       title: widget.suppliers ? 'Suppliers' : 'Customers',
-      subtitle: '${list.length} · ${widget.suppliers ? 'we owe' : 'they owe'} ${settings.money(total)}',
+      subtitle: '${list.length} · ${widget.suppliers ? 'we owe' : 'they owe'} ${settings.money(total)}${older == null || older.state == OlderState.local ? '' : ' · Total bought: ${olderNote(older.state, showDate(older.window))}'}',
       actions: [
         SearchField(controller: _search, focusNode: _searchFocus, onChanged: (v) => setState(() => _q = v), hint: 'Name or phone…'),
+        if (widget.suppliers && list.isNotEmpty)
+          ExportButtons(name: 'suppliers', settings: settings, csv: () => [
+            for (final r in list) {'company': r['name'], 'contact': r['contact'], 'phone': r['phone'], 'email': r['email'], 'tin': r['tin'], 'address': r['address'], 'totalPurchased': bought['${r['id']}'] ?? 0, 'weOwe': owes('${r['id']}')},
+          ]),
         FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.suppliers ? 'Add supplier' : 'Add client')),
       ],
       // the owner's request: keys, double-click, right-click and ticks, as every list (list_controls.dart)
@@ -128,20 +149,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                 // a computer: the React app's table, each column heading its own colour (src/pages/People.jsx)
                 final table = MediaQuery.sizeOf(context).width >= 1100;
                 final cols = widget.suppliers
-                    ? const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 2), ColourCol('Contact', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('We owe', flex: 2, numeric: true)]
+                    ? const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 3), ColourCol('Contact', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('We owe', flex: 2, numeric: true)]
                     : const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 2), ColourCol('Type', flex: 2), ColourCol('Allergies', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('Owes', flex: 2, numeric: true)];
-                final bought = <String, double>{};
-                if (table) {
-                  if (widget.suppliers) {
-                    for (final p in purchaseList) {
-                      bought[p.supplierId] = (bought[p.supplierId] ?? 0) + p.total;
-                    }
-                  } else {
-                    for (final x in saleList) {
-                      if (x.status != 'refunded') bought[x.customerId] = (bought[x.customerId] ?? 0) + x.total;
-                    }
-                  }
-                }
                 final listView = ListView.separated(
               itemCount: list.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
@@ -163,7 +172,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                     ]),
                     cells: [
                       Row(children: [st.tickBox, const SizedBox(width: 6), Expanded(child: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w600)))]),
-                      Text(or(r['phone'])),
+                      Row(children: [Flexible(child: Text(or(r['phone']))), CallMenu(compact: true, person: r)]),
                       Text(or(widget.suppliers ? r['contact'] : r['type'])),
                       if (!widget.suppliers) Text(or(r['allergies']), maxLines: 2, overflow: TextOverflow.ellipsis),
                       Text((bought['${r['id']}'] ?? 0) == 0 ? '—' : settings.money(bought['${r['id']}']!)),
@@ -182,6 +191,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   subtitle: Text([r['phone'], widget.suppliers ? r['contact'] : r['allergies'] == null || '${r['allergies']}'.isEmpty ? null : 'Allergies: ${r['allergies']}']
                       .where((x) => x != null && '$x'.isNotEmpty).join(' · ')),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (widget.suppliers) CallMenu(compact: true, person: r),
                     if (bal.abs() > 0.5) Text(settings.money(bal), style: TextStyle(fontWeight: FontWeight.w700, color: context.tones.warn)),
                     if (bal > 0.5 && (can.contains('finance') || can.contains('customers')))
                       IconButton(tooltip: widget.suppliers ? 'Pay supplier' : 'Record payment', icon: const Icon(Icons.payments_outlined), onPressed: () => _pay(r, bal, settings)),
@@ -197,7 +207,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   }
 
   Future<void> _edit(Map<String, Object?>? r) async {
-    final v = await editRecord(context, title: r == null ? (widget.suppliers ? 'New supplier' : 'New client') : 'Edit ${r['name']}', fields: _fields, initial: r ?? const {}, side: r != null, note: editedLine(r));
+    final others = await ref.read(recordStoreProvider).rows(_t);
+    if (!mounted) return;
+    final v = await editRecord(context, title: r == null ? (widget.suppliers ? 'New supplier' : 'New client') : 'Edit ${r['name']}', fields: _fields(r?['id'], others), initial: r ?? const {}, side: r != null, note: editedLine(r));
     if (v == null) return;
     final who = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     // F5: an edit says who made it and when

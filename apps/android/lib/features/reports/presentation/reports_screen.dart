@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/rules/tenders.dart' show totalByMethod;
-import '../../../core/rules/js.dart' show Rec, num0;
+import '../../../core/rules/js.dart' show Rec, num0, truthy;
 import '../../../core/rules/tax.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/movement.dart';
@@ -18,17 +18,26 @@ import '../../../core/rules/dates.dart';
 import '../../../core/rules/money.dart';
 import '../../auth/application/session_controller.dart';
 import '../../sales_history/presentation/sales_lines.dart';
+import '../../../core/rules/branch_compare.dart' show BranchFigures;
+import '../../../core/rules/show_date.dart';
+import '../../../core/rules/staff_checks.dart';
+import '../../../core/rules/stock_control.dart' show costLookup;
+import '../../../core/rules/supplier_score.dart' show SupplierScore;
+import '../../../core/sync/older_history.dart' hide Rec;
 import '../domain/report_tabs.dart';
+import 'more_reports.dart';
+import 'report_table.dart';
 import '../domain/report_summary.dart';
 import '../../../core/rules/stock.dart' show stockValue;
 
 const reportTabs = [
-  ('sales', 'Sales Report'), ('lines', 'Sales lines'), ('products', 'Sales by Product'), ('consumption', 'Consumption (ABC)'), ('purchases', 'Purchase Report'),
+  ('sales', 'Sales Report'), ('lines', 'Sales lines'), ('products', 'Sales by Product'), ('checks', 'Refunds & discounts'), ('compare', 'Compare branches'), ('consumption', 'Consumption (ABC)'), ('purchases', 'Purchase Report'),
+  ('suppliers', 'Suppliers'), ('prices', 'Price changes'),
   ('expenses', 'Expenses Report'), ('profit', 'Profit & margins'), ('stock', 'Stock Valuation'), ('income', 'Income Statement'),
 ];
 const reportGroups = [
-  ('sales', 'Sales', ['sales', 'lines', 'products', 'consumption']),
-  ('money', 'Money', ['purchases', 'expenses', 'profit', 'income']),
+  ('sales', 'Sales', ['sales', 'lines', 'products', 'checks', 'compare', 'consumption']),
+  ('money', 'Money', ['purchases', 'suppliers', 'prices', 'expenses', 'profit', 'income']),
   ('stock', 'Stock', ['stock']),
 ];
 
@@ -54,11 +63,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final full = can.contains('reports');
     final tab = !full ? 'lines' : (_tab ?? (widget.tab.isEmpty ? 'sales' : widget.tab));
     final d = ref.watch(pharmacyProvider).value;
-    final sales = ref.watch(tableProvider('sales')).value;
-    final purchases = ref.watch(tableProvider('purchases')).value ?? const [];
-    final expenses = ref.watch(tableProvider('expenses')).value ?? const [];
+    // dates before what this phone keeps come from the cloud
+    final older = ref.watch(olderHistoryProvider((from: _from, tables: 'sales,purchases,expenses,movements,priceChanges', has: '')));
+    List<Rec>? all(String t) {
+      final here = ref.watch(tableProvider(t)).value, more = older.records[t];
+      return more == null || more.isEmpty ? here : [...?here, ...more];
+    }
+
+    final sales = all('sales');
+    final purchases = all('purchases') ?? const [];
+    final expenses = all('expenses') ?? const [];
     final cats = ref.watch(tableProvider('expenseCategories')).value ?? const [];
-    final moves = ref.watch(tableProvider('movements')).value ?? const [];
+    final moves = all('movements') ?? const [];
     final branches = ref.watch(tableProvider('branches')).value ?? const [];
     if (d == null || sales == null) return const PageSkeleton();
     final st = d.settings;
@@ -67,7 +83,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final title = reportTabs.firstWhere((x) => x.$1 == tab).$2;
     // what the figures cover, on the page and the PDF (the figures themselves are unchanged)
     final branchName = branches.length < 2 ? '' : _branch == 'all' ? 'All branches' : '${branches.where((b) => b['id'] == _branch).firstOrNull?['name'] ?? 'Main branch'}';
-    final scope = reportScope(tab: tab, from: _from, to: _to, branchName: branchName, today: today());
+    final scope = reportScope(tab: tab, from: showDate(_from), to: showDate(_to), branchName: branchName, today: showDate(today()));
     final expenseNote = expenseScopeNote(tab: tab, branch: _branch, branches: branches.length);
     final summary = () {
       final f0 = DateTime.parse(_from), t0 = DateTime.parse(_to);
@@ -90,6 +106,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           expenses: per.expenseTotal, topCategory: topOf(byCat), profit: gp, margin: per.revenue == 0 ? null : (gp / per.revenue * 100).round(), prevProfit: prev.sales.isEmpty ? null : prevGp,
           stockValue: sv.value, expiredValue: sv.expired);
     }();
+    bool here(Rec r) => _branch == 'all' || (truthy(r['branchId']) ? r['branchId'] : 'main') == _branch;
+    bool inDates(Object? d) => dayOf('$d').compareTo(_from) >= 0 && dayOf('$d').compareTo(_to) <= 0;
+    ({List<StaffCheck> list, List<StaffChecks> people}) checks() => staffChecks(sales, inDates, here);
+    ReportData<BranchFigures> compare() => compareData(branches: branches, sales: sales, expenses: expenses, movements: moves, from: _from, to: _to, st: st,
+        costOf: costLookup({for (final p in d.products) p.id: p.cost}, {for (final b in ref.watch(tableProvider('batches')).value ?? const <Rec>[]) '${b['id']}': num0(b['cost']).toDouble()}));
+    ReportData<SupplierScore> suppliers() => suppliersData(per.purchases, ref.watch(tableProvider('purchaseOrders')).value ?? const [], st);
+    List<Rec> prices() => [for (final c in all('priceChanges') ?? const <Rec>[]) if (inDates(c['date']) && here(c)) c]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+    // the same rows on paper
+    final paper = switch (tab) {
+      'checks' => [checksData(checks().people, st).pdf(), checksListData(checks().list, st).pdf()],
+      'compare' => [compare().pdf()],
+      'suppliers' => [suppliers().pdf()],
+      'prices' => [pricesData(prices(), st).pdf()],
+      _ => null,
+    };
     final body = switch (tab) {
       'lines' => SalesLinesView(key: ValueKey('$_from|$_to|$_branch'), from: _from, to: _to, branch: _branch, money: full, medicine: widget.medicine),
       'products' => _products(per, st),
@@ -99,6 +130,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       'profit' => _profit(per, d, st),
       'stock' => _stock(d, st),
       'income' => _income(per, d, st, catName),
+      'checks' => ChecksReport(checks: checks(), settings: st),
+      'compare' => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          ReportTable(compare(), settings: st),
+          const SizedBox(height: 8),
+          Text('Left is gross profit less expenses and stock losses. Rent, salaries and other expenses recorded without a branch are all under the main branch, so compare Left with care.', style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      'suppliers' => ReportTable(suppliers(), settings: st),
+      'prices' => PricesReport(changes: prices(), settings: st),
       _ => _sales(per, st),
     };
     return PageFrame(
@@ -119,13 +158,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
         if (tab != 'lines')
           OutlinedButton.icon(
-            onPressed: () => Printing.layoutPdf(name: title, onLayout: (_) => tablesPdf(st, title: title, subtitle: scope, tables: _pdf(tab, per, d, st, catName))),
+            onPressed: () => Printing.layoutPdf(name: title, onLayout: (_) => tablesPdf(st, title: title, subtitle: scope, tables: paper ?? _pdf(tab, per, d, st, catName))),
             icon: const Icon(Icons.print_outlined),
             label: const Text('Print / PDF'),
           ),
       ],
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (older.state != OlderState.local)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('${olderNote(older.state, showDate(older.window))}${older.state == OlderState.offline ? '. Until then these figures leave them out' : ''}', key: const Key('report-older'), style: Theme.of(context).textTheme.bodySmall),
+          ),
         if (full)
           ExpansionTile(
             title: const Text('Reading your figures'),
@@ -153,7 +197,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Wrap(spacing: 6, children: [
-              for (final (k, l) in full ? reportTabs.where((x) => reportGroups.firstWhere((g) => g.$3.contains(tab)).$3.contains(x.$1)) : reportTabs.where((x) => x.$1 == 'lines'))
+              for (final (k, l) in full ? reportTabs.where((x) => reportGroups.firstWhere((g) => g.$3.contains(tab)).$3.contains(x.$1) && (x.$1 != 'compare' || branches.length > 1)) : reportTabs.where((x) => x.$1 == 'lines'))
                 ChoiceChip(label: Text(l), selected: tab == k, onSelected: (_) => setState(() => _tab = k)),
             ]),
           ),

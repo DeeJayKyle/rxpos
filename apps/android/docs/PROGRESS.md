@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 4 is finished (Build 10). Stage 5: counts, purchase history, reorder, branches and recalls are done. **Next slice:** Stage 5.5, suppliers with their scores and prices, returns to suppliers and credit notes, the branch comparison in Reports; then expiry, import, shelves, labels and kits.
+**Now:** Stage 5 up to 5.5 is done. **Next slice:** Stage 5.6, expiry with clearance and returns, and each medicine's own panel (price changes, supplier prices, where it sells); then import, shelves, labels and kits.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -81,7 +81,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 5.2: Purchase History as today: closed days, a delivery changed on another device, the corrected cost, "No stock" deliveries put back once: `flutter test test/purchases` passed
 - [x] Stage 5.3: Reorder & dead stock as today: what customers asked for, order requests a manager approves, the order's steps, dead stock from the last delivery: `flutter test test/purchases test/features/reorder_test.dart` passed
 - [x] Stage 5.4: all branches on one screen, own hours, prices and alert levels, transfers received once, stock requests, stock to move before it expires, batches sold below zero put right, controlled register and recalls with the people to call: `flutter test test/branches` 6 passed, 23,456 shared cases match
-
+- [x] Stage 5.5: returns to suppliers (the form stays open until it can be saved), suppliers with all they delivered, and four reports (refunds and discounts by person, branches compared, suppliers, price changes): `flutter test test/suppliers` 4 passed, 23,777 shared cases match
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
 - End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge

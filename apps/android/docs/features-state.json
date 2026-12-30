@@ -1230,5 +1230,45 @@
  "note:1.50.0-1": [
   "BUILT",
   "test/branches/conflicts_recall_test.dart, shared cases (buying)"
+ ],
+ "buying/supplier-scores-and-price-comparison": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "buying/suppliers": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "buying/returns-and-credit-notes": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "branches/comparison": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "note:1.57.0-3": [
+  "TODO",
+  "the report is built (test/suppliers); the medicine's own panel comes with the medicine pages"
+ ],
+ "note:1.57.0-4": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "note:1.57.0-5": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "note:1.57.0-6": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "page:/returns": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
+ ],
+ "page:/suppliers": [
+  "BUILT",
+  "test/suppliers/suppliers_test.dart, shared cases (buying, checks)"
  ]
 }

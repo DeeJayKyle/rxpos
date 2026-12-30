@@ -17,3 +17,15 @@ String? sameName(Object? name, Object? id, Iterable<Rec> list, String what) {
   final n = _plain(name), hit = n.isEmpty ? null : list.where((x) => x['id'] != id && _plain(x['name']) == n).firstOrNull;
   return hit == null ? null : '$what “${hit['name']}” is already in the list.';
 }
+
+/// The last nine digits, so that 0772 123 456 and +256 772 123456 are the same phone
+String _digits(Object? v) {
+  final t = '${v ?? ''}'.replaceAll(RegExp(r'\D'), '');
+  return t.length > 9 ? t.substring(t.length - 9) : t;
+}
+
+/// Who already has this phone number; null when nobody
+String? samePhone(Object? phone, Object? id, Iterable<Rec> list) {
+  final n = _digits(phone), hit = n.length != 9 ? null : list.where((x) => x['id'] != id && _digits(x['phone']) == n).firstOrNull;
+  return hit == null ? null : '${hit['name']} already has this phone number.';
+}

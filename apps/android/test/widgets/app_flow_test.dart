@@ -3119,7 +3119,7 @@ void main() {
     await tester.tap(find.byKey(const Key("quick-Today's sales")));
     await settle(tester, 4);
     final day = DateTime.now().toIso8601String().substring(0, 10);
-    expect(find.textContaining('$day to $day'), findsWidgets, reason: "today's sales: from and to are today");
+    expect(find.textContaining('${showDate(day)} to ${showDate(day)}'), findsWidgets, reason: "today's sales: from and to are today");
     await tester.tap(find.byKey(const Key('quick-Expenses this month')));
     await settle(tester, 4);
     expect(find.textContaining('Expenses Report'), findsWidgets);

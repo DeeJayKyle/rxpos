@@ -64,6 +64,7 @@ import 'package:rxpos/core/rules/stock_control.dart' as control;
 import 'package:rxpos/core/rules/price_log.dart' as prices;
 import 'package:rxpos/core/rules/clearance.dart' as clearance;
 import 'package:rxpos/core/rules/stock_ledger.dart' as ledger;
+import 'package:rxpos/core/rules/staff_checks.dart' as checks;
 import 'package:rxpos/features/finance/domain/ledger.dart' as finance;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/core/entities/sale.dart' as sales show Allocation;
@@ -364,6 +365,21 @@ final Map<String, Map<String, Rule>> rules = {
     'withBranchHours': (a) => branches.withBranchHours(rec(a[0]), '${a[1]}', '${a[2]}', '${a[3]}'),
     'validQty': (a) => reorder.validOrderQty('${a[0]}'),
     'roundToPack': (a) => reorder.roundToPack(num0(a[0]).toDouble(), a[1] as num?),
+  },
+  'checks': {
+    'removedBy': (a) {
+      final r = checks.removedBy(rec(a[0]));
+      return r == null ? null : {'amount': r.amount, 'text': r.text};
+    },
+    'staffChecks': (a) {
+      final r = checks.staffChecks(recs(a[0]), (d) => '$d'.compareTo('${a[1]}') >= 0 && '$d'.compareTo('${a[2]}') < 0, (s) => a[3] == '' || s['branchId'] == a[3]);
+      return {
+        'list': [for (final c in r.list) {'id': c.id, 'date': c.date, 'who': c.who, 'what': c.what, 'receipt': c.receipt, 'amount': c.amount, 'why': c.why, 'ok': c.ok}],
+        'people': [for (final p in r.people) {'name': p.name, 'sold': p.sold, 'refunds': p.refunds, 'refundValue': p.refundValue, 'discounts': p.discounts, 'discountValue': p.discountValue,
+          'removed': p.removed, 'removedValue': p.removedValue, 'given': p.given, 'share': p.share}],
+      };
+    },
+    'samePhone': (a) => entry.samePhone(a[0], a[1], recs(a[2])),
   },
   'counts': {
     'movedAfter': (a) => counting.movedAfter(recs(a[0]), _lot(a[1]), '${a[2]}'),

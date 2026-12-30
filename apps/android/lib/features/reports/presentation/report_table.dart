@@ -1,0 +1,146 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/entities/settings.dart';
+import '../../../core/presentation/export.dart';
+import '../../../core/theme/themes.dart' show TonesOfContext;
+
+enum ReportTone { good, warn, bad }
+
+/// One column of a report: what it shows, a smaller second line, what it sorts by and what goes into the spreadsheet.
+class ReportCol<T> {
+  const ReportCol(this.key, this.label, this.text, {this.sub, this.sort, this.csv, this.tone, this.numeric = false});
+  final String key, label;
+  final String Function(T r) text;
+  final String? Function(T r)? sub;
+  final Comparable<Object?> Function(T r)? sort;
+  final Object? Function(T r)? csv;
+  final ReportTone? Function(T r)? tone;
+  final bool numeric;
+}
+
+/// A report's rows and columns, for the page, the PDF and the spreadsheet alike. The first column names the row.
+class ReportData<T> {
+  const ReportData({required this.name, required this.heading, required this.cols, required this.rows, required this.empty});
+  final String name, heading, empty;
+  final List<ReportCol<T>> cols;
+  final List<T> rows;
+
+  PdfTable pdf() => PdfTable(heading: heading, head: [for (final c in cols) c.label], numeric: [for (final (i, c) in cols.indexed) if (c.numeric) i],
+      body: [for (final r in rows) [for (final c in cols) _plain(c, r)]]);
+
+  String _plain(ReportCol<T> c, T r) => [c.text(r), c.sub?.call(r) ?? ''].where((x) => x.isNotEmpty).join('\n');
+
+  List<Map<String, Object?>> csv() => [for (final r in rows) {for (final c in cols) c.key: c.csv == null ? c.text(r) : c.csv!(r)}];
+}
+
+/// A report as a table with headings to sort by, or on a phone as one block per row. A hundred rows at a time.
+class ReportTable<T> extends StatefulWidget {
+  const ReportTable(this.data, {super.key, required this.settings, this.title});
+  final ReportData<T> data;
+  final PharmacySettings settings;
+  final String? title;
+  @override
+  State<ReportTable<T>> createState() => _ReportTableState<T>();
+}
+
+class _ReportTableState<T> extends State<ReportTable<T>> {
+  static const _page = 100;
+  int? _by;
+  bool _up = false;
+  int _most = _page;
+
+  Color? _colour(BuildContext context, ReportTone? t) => switch (t) {
+        ReportTone.good => context.tones.ok,
+        ReportTone.warn => context.tones.warn,
+        ReportTone.bad => Theme.of(context).colorScheme.error,
+        null => null,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.data, small = Theme.of(context).textTheme.bodySmall;
+    final rows = [...d.rows];
+    final sort = _by == null ? null : d.cols[_by!].sort;
+    if (sort != null) rows.sort((a, b) => _up ? Comparable.compare(sort(a), sort(b)) : Comparable.compare(sort(b), sort(a)));
+    final shown = rows.take(_most).toList();
+    Widget value(ReportCol<T> c, T r, {bool right = false, bool strong = false}) {
+      final sub = c.sub?.call(r) ?? '';
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
+        Text(c.text(r), textAlign: right ? TextAlign.end : null, style: TextStyle(fontWeight: strong ? FontWeight.w700 : null, color: _colour(context, c.tone?.call(r)))),
+        if (sub.isNotEmpty) Text(sub, textAlign: right ? TextAlign.end : null, style: small),
+      ]);
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text(widget.title ?? d.heading, style: Theme.of(context).textTheme.titleMedium)),
+            if (d.rows.isNotEmpty) ExportButtons(name: d.name, settings: widget.settings, csv: d.csv),
+          ]),
+          const SizedBox(height: 6),
+          if (d.rows.isEmpty)
+            Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(d.empty))
+          else
+            LayoutBuilder(builder: (context, box) {
+              if (box.maxWidth < 640) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, r) in shown.indexed) ...[
+                    if (i > 0) const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        value(d.cols.first, r, strong: true),
+                        const SizedBox(height: 4),
+                        for (final c in d.cols.skip(1))
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Expanded(flex: 2, child: Text(c.label, style: small)),
+                              const SizedBox(width: 8),
+                              Expanded(flex: 3, child: value(c, r, right: true)),
+                            ]),
+                          ),
+                      ]),
+                    ),
+                  ],
+                ]);
+              }
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: box.maxWidth),
+                  child: DataTable(
+                    sortColumnIndex: _by,
+                    sortAscending: _up,
+                    columnSpacing: 20,
+                    horizontalMargin: 8,
+                    dataRowMinHeight: 44,
+                    dataRowMaxHeight: double.infinity,
+                    columns: [
+                      for (final c in d.cols)
+                        DataColumn(label: Text(c.label), numeric: c.numeric, onSort: c.sort == null ? null : (i, _) => setState(() {
+                          // the biggest first, then the other way round
+                          _up = _by == i ? !_up : !d.cols[i].numeric;
+                          _by = i;
+                        })),
+                    ],
+                    rows: [
+                      for (final r in shown)
+                        DataRow(cells: [
+                          for (final (i, c) in d.cols.indexed)
+                            DataCell(Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: value(c, r, right: c.numeric, strong: i == 0)))),
+                        ]),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          if (rows.length > _most)
+            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _most += _page), child: Text('Show more (${rows.length - _most} left)'))),
+        ]),
+      ),
+    );
+  }
+}

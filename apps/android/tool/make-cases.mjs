@@ -61,6 +61,8 @@ import * as swap from '../../../src/reassign.ts';
 import * as asking from '../../../src/branchrequests.ts';
 import { compareBranches } from '../../../src/branchcompare.ts';
 import { supplierScores } from '../../../src/supplierscore.ts';
+import { staffChecks, removedBy } from '../../../src/staffchecks.ts';
+import { samePhone } from '../../../src/entrychecks.ts';
 import * as deadstock from '../../../src/deadstock.ts';
 import * as orders from '../../../src/poPlan.ts';
 import { dayOf } from '../../../src/dates.ts';
@@ -762,6 +764,19 @@ area('buying', (add) => {
   for (const o of ['', '08:00', '25:00']) for (const c of ['', '21:30', 'x']) add('withBranchHours', branchRules.withBranchHours, { closingTime: '20:00', branchHours: { main: { open: '07:00', close: '19:00' }, b2: { open: '', close: '22:00' } } }, pick(['main', 'b2', 'b3']), o, c);
   for (const v of ['12', ' 3 ', '0', '-2', '1.5', 'x', '', '99999999', '10000000']) add('validQty', orders.validQty, v);
   for (const [q, z] of [[25, 10], [30, 10], [7, 1], [7, null], [0, 10], [2.5, 2]]) add('roundToPack', orders.roundToPack, q, z);
+});
+
+// Refunds, discounts and items taken off a saved sale, under the person who did it; a phone number already in the list
+area('checks', (add) => {
+  const at = () => `2026-${pick(['11-20', '12-05', '12-28'])}T0${int(6, 9)}:00:00.000Z`, who = () => pick(['Tia Sample', 'Ivan Pretend', '', undefined]);
+  const line = () => `${pick(['2', '1.5', '10', '-1'])}× ${pick(['Aaquil 500mg', 'Bestazol, 20mg', 'Made @ home', 'Cee × 3'])} @ ${pick(['500', '12.5'])}`, text = () => times(int(0, 3), line).join(', ');
+  const side = () => ({ items: text(), total: pick([1000, 2500, '900', null]) });
+  times(150, () => add('removedBy', removedBy, pick([{ before: side(), after: side() }, { before: side(), after: side() }, { before: side() }, {}, null])));
+  const sale = (n) => ({ id: `s${n}`, number: pick([`R-${n}`, '']), date: at(), cashier: who(), total: pick([1000, 5400, '700', -300]), discount: pick([0, 0, 200, '50']), status: pick(['completed', 'completed', 'refunded']), branchId: pick(['main', 'b2']),
+    ...(chance(0.2) ? { returnOf: 's0' } : {}), ...(chance(0.4) ? { refundedAt: at(), refundedBy: who(), refundReason: pick(['Wrong item', '']), refundApprovedBy: pick(['Tia Sample', '']) } : {}),
+    items: times(int(0, 2), () => ({ name: pick(['Aaquil 500mg', 'Bestazol']) })), ...(chance(0.3) ? { edits: times(int(1, 2), () => ({ at: at(), by: who(), reason: pick(['Miscounted', '']), before: side(), after: side() })) } : {}) });
+  times(150, () => add('staffChecks', (l, f, t, b) => staffChecks(l, (d) => String(d) >= f && String(d) < t, (s) => !b || s.branchId === b), times(int(0, 9), sale), pick(['2026-12-01', '2026-11-01']), '2026-12-31', pick(['', 'main'])));
+  for (const v of ['0700000001', '+256 700 000001', '700000001', '12', '', null, '0700000002']) for (const id of ['a', 'z', undefined]) add('samePhone', (p, i, l) => samePhone(p, i, l) || null, v, id, [{ id: 'a', name: 'Pretend Pharma', phone: '0700 000 001' }, { id: 'b', name: 'No phone' }]);
 });
 
 fs.mkdirSync(out, { recursive: true });

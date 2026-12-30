@@ -189,6 +189,10 @@ List<BatchStock> batchesFor(StockView v, String id) => v.batchesOf(id);
 
 /// What each report counts, said on the page (src/pages/Reports.jsx DEFS).
 const reportDefinitions = <String, String>{
+  'checks': 'Refunds and returns, discounts and items taken off a saved sale, under the person who did it.',
+  'compare': 'Sales less tax; expenses with no branch count under the main branch; losses are counts, adjustments and write-offs at cost. The highest sales and profit are in green. The Branch choice above is not used here.',
+  'suppliers': 'Days run from marking an order as sent to receiving it; short is what was ordered and did not come; prices compare the first and last delivery of each medicine in these dates. Days and shortages need an order: make it on the Reorder page, mark it as sent, then receive the delivery from it.',
+  'prices': 'Every selling price and cost changed since version 1.57; earlier changes are in the Audit Log.',
   'sales': 'Sales include tax and exclude refunded receipts.',
   'lines': 'Every medicine sold; refunded receipts left out.',
   'products': 'Revenue is quantity × price per line, before receipt discounts.',
