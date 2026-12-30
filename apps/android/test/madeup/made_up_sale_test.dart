@@ -13,6 +13,7 @@ import 'package:rxpos/core/sound/sounds.dart';
 import 'package:rxpos/features/auth/application/session_controller.dart';
 import 'package:rxpos/features/engage/presentation/watchers.dart';
 import 'package:rxpos/features/madeup/madeup.dart';
+import 'package:rxpos/features/shifts/presentation/shift_prompts.dart' show shiftQuestions;
 import 'package:rxpos/features/storage/application/weather_controller.dart';
 
 import '../shots.dart';
@@ -26,6 +27,8 @@ class _Silent extends Sounds {
 
 void main() {
   setUpAll(loadShotFonts);
+  setUp(() => shiftQuestions = true); // as on a phone
+  tearDown(() => shiftQuestions = false);
   tearDown(rootBundle.clear); // its cached futures belong to the test that asked for them
   for (final (name, size) in [('phone', const Size(360, 740)), ('tablet', const Size(1280, 800))]) {
     testWidgets('made-up pharmacy on a $name: opens without a password, sells one medicine, sends nothing', (tester) async {

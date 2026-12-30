@@ -29,8 +29,6 @@ List<String> _list(String? v) {
 final navPinsProvider = Provider<List<String>>((ref) => _list(ref.watch(deviceValueProvider(navPinsKey)).value));
 final navRecentProvider = Provider<List<String>>((ref) => _list(ref.watch(deviceValueProvider(navRecentKey)).value));
 
-/// The till in its Advanced layout keeps Ctrl+K for its own command bar (as the React app); set by the till.
-final tillOwnsCtrlK = ValueNotifier<bool>(false);
 
 /// Pin or unpin a page.
 void togglePin(WidgetRef ref, BuildContext context, String path) {
@@ -99,7 +97,6 @@ class _KeysHostState extends ConsumerState<KeysHost> {
     if (id == null) return false;
     final onTill = widget.location.startsWith('/pos');
     if (onTill && (id == 'help' || id == 'back' || id == 'forward')) return false; // the till has its own ? and Alt+←/→
-    if (onTill && id == 'palette' && tillOwnsCtrlK.value) return false;
     if (id.startsWith('go:')) {
       final path = id.substring(3);
       if (!widget.screens.any((s) => s.path == path)) return false;

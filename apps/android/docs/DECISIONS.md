@@ -66,3 +66,9 @@ Ordinary choices made without asking, newest first.
 - **Older sales on the dashboard and reports** are asked for in pages, kept in memory for ten minutes and never saved on the phone. Offline
   the page says which dates are missing.
 - **Daily sales on a phone:** the number of sales is written on the line only where there is room; tapping a day shows it.
+- **The till has one layout**, as today since 1.42.0; the archived app's Classic and Advanced layouts are gone. The command bar opens from the
+  till's menu; Ctrl+K is always the app's search.
+- **A phone held sideways** hides the till's heading and tour, and the whole sale scrolls.
+- **The till's tour** opens only when asked for (from the tip, or the till's menu), as today since 1.56.0.
+- **"Tick every line"** shows on a phone only from two lines up. The chosen card is outlined only after an arrow key is used.
+- **A practice sale** needs no shift and saves nothing.

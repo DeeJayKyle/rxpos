@@ -15,7 +15,11 @@ import '../../inventory/presentation/branch_stock.dart' show BranchStockButton;
 
 class TillMedicine extends StatelessWidget {
   const TillMedicine({super.key, required this.product, required this.style, required this.stock, required this.low, required this.expiry, required this.warnDays, required this.price,
-      required this.favourite, required this.onPick, this.onStar});
+      required this.favourite, required this.onPick, this.onStar, this.notes = '', this.active = false});
+  /// what a pack holds and costs, and an approved near-expiry offer
+  final String notes;
+  /// chosen with the arrow keys: Enter adds it
+  final bool active;
   final Product product;
   final MedicineStyle style;
   final double stock;
@@ -46,7 +50,7 @@ class TillMedicine extends StatelessWidget {
     final about = Text.rich(
       TextSpan(children: [
         if (shelfLabel(p).isNotEmpty) TextSpan(text: '${shelfLabel(p)}  ', style: TextStyle(color: block ? Colors.white : t.colorScheme.tertiary, fontWeight: FontWeight.w700)),
-        TextSpan(text: [p.generic, p.form].where((x) => x.isNotEmpty).join(', ')),
+        TextSpan(text: [p.generic, p.form, notes].where((x) => x.isNotEmpty).join(', ')),
       ]),
       maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: block ? Colors.white : null));
     final left = Container(
@@ -105,9 +109,10 @@ class TillMedicine extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       color: fill,
+      shape: active ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(tk.radius), side: BorderSide(color: t.colorScheme.primary, width: 2.5)) : null,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: out ? null : onPick,
+        onTap: onPick, // out of stock: the till offers one with the same ingredient, or notes that it was asked for
         child: starRight
             ? Stack(children: [
                 Positioned.fill(child: Padding(padding: EdgeInsets.fromLTRB(tk.cardPadding, tk.cardPadding, tk.cardPadding, tk.cardPadding), child: body)),

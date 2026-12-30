@@ -526,5 +526,89 @@
   "note:1.27.0-4": [
     "BUILT",
     "listed with who sold it; putting it right comes in Stage 5"
+  ],
+  "page:/pos": [
+    "BUILT",
+    "one layout for phone, sideways and tablet; Stage 3 adds split payments, clearance, loyalty, cashier desk"
+  ],
+  "page:/pos/wholesale": [
+    "BUILT",
+    "the same till at wholesale prices"
+  ],
+  "till/retail-till": [
+    "BUILT",
+    "see page:/pos"
+  ],
+  "till/wholesale-till": [
+    "BUILT",
+    "see page:/pos/wholesale"
+  ],
+  "till/packs-and-selling-units": [
+    "BUILT",
+    "starting unit, sold only by pack: flutter test test/till: 13 passed (30 Dec 2026)"
+  ],
+  "till/expired-stock-override-with-a-reason": [
+    "BUILT",
+    "asked when a pack would need expired stock; reason of 3 letters or more"
+  ],
+  "till/allergy-and-interaction-warnings": [
+    "PROVED",
+    "a major warning needs a reason, kept in the audit log: flutter test test/till: 13 passed (30 Dec 2026)"
+  ],
+  "till/missed-sales": [
+    "BUILT",
+    "noted at the till: flutter test test/till: 13 passed (30 Dec 2026); the figures on Reorder come in Stage 5"
+  ],
+  "till/held-sales-printed-slips-with-codes": [
+    "BUILT",
+    "one's own, named, none lost: flutter test test/till: 13 passed (30 Dec 2026); printed slips with codes: Stage 3"
+  ],
+  "till/proformas": [
+    "BUILT",
+    "asks first; More or F10"
+  ],
+  "till/keyboard-shortcuts-on-tablets": [
+    "BUILT",
+    "F2, F3, F9, F10, Alt keys, arrows and \"/\""
+  ],
+  "till/search": [
+    "BUILT",
+    "a barcode that matches nothing is never guessed: flutter test test/till: 13 passed (30 Dec 2026)"
+  ],
+  "setting:branchPrices": [
+    "BUILT",
+    "charged at the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7"
+  ],
+  "setting:branchHours": [
+    "BUILT",
+    "notice on the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7"
+  ],
+  "setting:cashRequired": [
+    "BUILT",
+    "asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7"
+  ],
+  "setting:cashConfirmAbove": [
+    "BUILT",
+    "asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7"
+  ],
+  "key:go:/pos": [
+    "BUILT",
+    "F2"
+  ],
+  "key:go:/pos/wholesale": [
+    "BUILT",
+    "F3"
+  ],
+  "note:1.54.0-1": [
+    "BUILT",
+    "More, beside Charge, remembered on the device; Split pay joins it in Stage 3"
+  ],
+  "note:1.50.0-4": [
+    "PROVED",
+    "an empty quantity is asked for: flutter test test/till: 13 passed (30 Dec 2026)"
+  ],
+  "note:1.42.0-5": [
+    "BUILT",
+    "one till, Comfortable or Compact, command bar from its menu"
   ]
 }

@@ -156,3 +156,21 @@ class PastSalesShifts extends ConsumerWidget {
     );
   }
 }
+
+/// The owner's rule (16 Dec 2026): no sale outside a shift. Whether this person must start one before selling here.
+bool needsShiftToSell(Iterable<Map<String, Object?>> shifts, {required String userId, required String branch, required Map<String, bool> features}) =>
+    shiftQuestions && userId.isNotEmpty && features['shifts'] != false && openShiftOf(shifts, userId, branch) == null;
+
+/// Ask for the float and start this person's shift. False when they chose not to.
+Future<bool> startShiftHere(BuildContext context, WidgetRef ref, {bool charging = false}) async {
+  final session = ref.read(sessionControllerProvider).value;
+  if (session == null) return false;
+  final v = await editRecord(context, title: charging ? 'Start your shift to sell' : 'Start your shift', save: charging ? 'Start shift and charge' : 'Start shift',
+      note: '${charging ? 'Every sale belongs to a shift, so the cash can be counted at the end. ' : ''}Type the cash already in the drawer (the float), or leave it empty for none.',
+      fields: const [FormFieldSpec('float', 'Opening float (cash in the drawer)', kind: FieldKind.number)]);
+  if (v == null) return false;
+  final branch = (await ref.read(pharmacyProvider.future)).branch;
+  await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: ((v['float'] as num?) ?? 0).toDouble(), branchId: branch);
+  if (context.mounted) say(context, 'Shift started');
+  return true;
+}

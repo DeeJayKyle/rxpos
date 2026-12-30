@@ -9,8 +9,10 @@ import '../data/device_settings.dart';
 final pageTipsOnProvider = Provider<bool>((_) => true);
 
 class PageTip extends ConsumerStatefulWidget {
-  const PageTip({super.key, required this.id, required this.title, required this.text});
+  const PageTip({super.key, required this.id, required this.title, required this.text, this.tour = ''});
   final String id, title, text;
+  /// words of a button that starts the page's tour ('' without one)
+  final String tour;
 
   @override
   ConsumerState<PageTip> createState() => _PageTipState();
@@ -44,6 +46,8 @@ class _PageTipState extends ConsumerState<PageTip> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer)),
               Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSecondaryContainer)),
+              if (widget.tour.isNotEmpty)
+                TextButton(key: Key('tour-start-$id'), onPressed: () => ref.read(tourOpenProvider.notifier).open(id), child: Text(widget.tour)),
             ]),
           ),
           TextButton(onPressed: () => setState(() => _closed = true), child: const Text('Got it')),
@@ -53,11 +57,23 @@ class _PageTipState extends ConsumerState<PageTip> {
   }
 }
 
-/// A short guided tour (src/components/Tour.jsx): step cards with Next / Skip, shown once per person on this device,
-/// before the page's tip. It never takes the cursor (a scanner still types into the search).
+/// The tour that is open now (a page's id), if any. It opens only when asked for: from the tip or the page's menu.
+final tourOpenProvider = NotifierProvider<TourOpen, String?>(TourOpen.new);
+
+class TourOpen extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void open(String id) => state = id;
+  void close() => state = null;
+}
+
+/// A short guided tour (src/components/Tour.tsx): step cards with Next / Skip, in place of the page's tip while it is
+/// open. It never takes the cursor (a scanner still types into the search).
 class PageTour extends ConsumerStatefulWidget {
-  const PageTour({super.key, required this.id, required this.userId, required this.steps});
-  final String id, userId;
+  const PageTour({super.key, required this.id, required this.steps, this.otherwise = const SizedBox.shrink()});
+  /// shown while the tour isn't open: the page's tip
+  final Widget otherwise;
+  final String id;
   final List<(String title, String text)> steps;
   @override
   ConsumerState<PageTour> createState() => _PageTourState();
@@ -65,28 +81,15 @@ class PageTour extends ConsumerStatefulWidget {
 
 class _PageTourState extends ConsumerState<PageTour> {
   int _i = 0;
-  bool _closed = false;
-  bool? _show;
-
-  String get _key => 'tour:${widget.id}:${widget.userId}';
 
   void _close() {
-    ref.read(deviceValueProvider(_key).notifier).set('1');
-    setState(() => _closed = true);
+    _i = 0;
+    ref.read(tourOpenProvider.notifier).close();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!ref.watch(pageTipsOnProvider) || _closed) return const SizedBox.shrink();
-    // decided once, as the page opens: someone who already saw this page's tip (or the tour) knows the page (the tip
-    // marks itself seen as it shows, so it is not watched after that)
-    if (_show == null) {
-      final seen = ref.watch(deviceValueProvider(_key));
-      final tipSeen = ref.watch(deviceValueProvider('tip:${widget.id}'));
-      if (!seen.hasValue || !tipSeen.hasValue) return const SizedBox.shrink();
-      _show = seen.value == null && tipSeen.value == null;
-    }
-    if (_show != true) return const SizedBox.shrink();
+    if (ref.watch(tourOpenProvider) != widget.id) return widget.otherwise;
     final scheme = Theme.of(context).colorScheme;
     final (title, text) = widget.steps[_i];
     final last = _i == widget.steps.length - 1;

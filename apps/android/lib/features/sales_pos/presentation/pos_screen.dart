@@ -31,13 +31,21 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart' show PharmacySettings;
 import '../../../core/presentation/backdrop.dart';
 import '../../../core/presentation/hardware_hud.dart';
-import '../../../core/presentation/keys_host.dart' show tillOwnsCtrlK;
 import '../../../core/presentation/resizable.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/drug_class.dart';
 import '../../../core/theme/design_tokens.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/packs.dart';
+import '../../../core/rules/branch_rules.dart';
+import '../../../core/rules/clinical.dart';
+import '../../../core/rules/entry_checks.dart';
+import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart' show num0, rec, recs;
+import '../../../core/rules/missed.dart';
+import '../../drug_info/domain/drug_label.dart' show genericKey;
+import '../../people/domain/balances.dart' show customerBalance;
+import '../../shifts/presentation/shift_prompts.dart' show needsShiftToSell, startShiftHere;
 import '../../../core/rules/search.dart';
 import '../../auth/application/session_controller.dart';
 import '../application/sale_controller.dart';
@@ -113,7 +121,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void _searchChanged(String v) {
     _searchTimer?.cancel();
     _searchTimer = Timer(_searchPause, () {
-      if (mounted) setState(() => _q = v);
+      if (!mounted) return;
+      setState(() {
+        _q = v;
+        _active = 0;
+      });
     });
   }
 
@@ -137,17 +149,87 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     }
   }
 
-  /// Add a medicine; when only expired stock is left, the pharmacist may sell it with a reason.
-  Future<void> _add(Product p) => _try(() async {
+  /// Note that a customer asked for something we had none of (`missedSales`); Reorder shows it.
+  Future<void> _noteMissed({String? productId, String name = ''}) async {
     try {
-      await _sale.add(p);
-      HapticFeedback.lightImpact(); // a light tap on phones: it was added (2026-11-18)
-    } on OnlyExpiredLeft {
-      if (!mounted) return;
-      final why = await askExpiredReason(context, p.name);
-      if (why != null) await _sale.add(p, expiredReason: why);
+      final who = ref.read(sessionControllerProvider).value?.userName ?? '', branch = (await ref.read(pharmacyProvider.future)).branch;
+      final rec = await ref.read(recordStoreProvider).update((d) => d.put('missedSales', missedNote(id: uid(), date: d.now, productId: productId, name: name, user: who, branchId: branch)));
+      if (mounted) _say('Noted: a customer asked for ${rec['name']}. Reorder shows it.');
+    } on NothingAsked catch (e) {
+      _say('$e', error: true);
     }
-  });
+  }
+
+  /// Out of stock: offer what is in stock with the same active ingredient, or note that it was asked for.
+  Future<void> _outOfStock(PharmacyData d, Product p) async {
+    final g = genericKey(p.generic.isEmpty ? p.name : p.generic);
+    final list = g.isEmpty ? const <Product>[] : [for (final x in d.products) if (x.id != p.id && d.stockOf(x.id) > 0 && genericKey(x.generic.isEmpty ? x.name : x.generic) == g) x].take(8).toList();
+    if (list.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('${p.name} is out of stock at this branch'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(label: 'Customer asked: note it', textColor: Theme.of(context).colorScheme.onError, onPressed: () => _noteMissed(productId: p.id, name: p.name)),
+        ));
+      return;
+    }
+    final to = await showAppDialog<Object>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('${p.name} is out of stock'),
+        content: SizedBox(
+          width: dialogSm,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('In stock with the same active ingredient:'),
+              for (final x in list)
+                ListTile(
+                  key: Key('substitute-${x.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(x.name),
+                  subtitle: Text('${formatQty(d.stockOf(x.id))} in stock'),
+                  trailing: Text(d.settings.money(priceOf(x, wholesale: widget.wholesale, settings: d.settings.raw, branchId: d.branch))),
+                  onTap: () => Navigator.pop(c, x),
+                ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('None of these: note that the customer asked for it')),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        ],
+      ),
+    );
+    if (to is Product) await _add(to);
+    if (to == true) await _noteMissed(productId: p.id, name: p.name);
+  }
+
+  /// Add a medicine; when only expired stock is left, the pharmacist may sell it with a reason. True when it was added.
+  Future<bool> _add(Product p) async {
+    final d = await ref.read(pharmacyProvider.future);
+    if (!mounted) return false;
+    if (d.stockOf(p.id) <= 0) {
+      await _outOfStock(d, p);
+      return false;
+    }
+    var added = false;
+    await _try(() async {
+      try {
+        await _sale.add(p);
+        added = true;
+        HapticFeedback.lightImpact(); // a light tap on phones: it was added (2026-11-18)
+      } on OnlyExpiredLeft {
+        if (!mounted) return;
+        final why = await askExpiredReason(context, p.name);
+        if (why == null) return;
+        await _sale.add(p, expiredReason: why);
+        added = true;
+      }
+    });
+    return added;
+  }
 
   /// 1.10 a kit (src/pages/POS.jsx addKit): its warning first (once per sale), then one more kit if its medicines (after
   /// any swap) make one; when one is short, offer to swap it for this sale
@@ -171,9 +253,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   /// Alt+→ / Alt+←: carry on with the next / previous held sale (the current one is held).
   Future<void> _switchHeld(int by) async {
     final d = await ref.read(pharmacyProvider.future);
-    final held = heldSales(d, widget.wholesale);
+    final held = heldSales(d, widget.wholesale, ref.read(sessionControllerProvider).value?.userId ?? '');
     if (held.isEmpty) return;
-    await _sale.resume(by > 0 ? held.first : held.last);
+    await _try(() => _sale.resume(by > 0 ? held.first : held.last, back: by < 0));
   }
 
   /// Step 21 (core/rules/gs1.dart): a scanned pack's 2D code names the medicine and its batch, which is sold from
@@ -197,7 +279,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   Future<void> _submitSearch(PharmacyData d, List<Product> results) async {
     final code = _search.text.trim();
-    if (code.isEmpty) return;
+    if (code.isEmpty) {
+      if (_active > 0 && _active < results.length) await _add(results[_active]); // chosen with the arrow keys
+      return;
+    }
+    if (code.startsWith('/')) return _slash(code.substring(1));
     final g = parseGs1(code);
     if (g != null) {
       await _scanPack(d, g);
@@ -218,18 +304,64 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       _clearSearch();
       return;
     }
+    // a scan that matched nothing: never guess
+    if (RegExp(r'^\d{6,}$').hasMatch(code)) return _say('No medicine has the barcode $code', error: true);
     if (results.isNotEmpty) {
-      await _add(results.first);
+      await _add(results[_active.clamp(0, results.length - 1)]);
       _clearSearch();
     } else {
       _say('No medicine matches "$code"');
     }
   }
 
+  /// A command typed in the search box after "/": /hold, /pay, /disc 10, /void 2, /qty 2 5
+  Future<void> _slash(String text) async {
+    final can = ref.read(permissionsProvider).value ?? const <String>{};
+    final got = await _sale.command(text, canEditPrice: can.contains('pos.price_edit'), canDiscount: can.contains('pos.discount'));
+    if (!mounted) return;
+    if (got.error != null) return _say(got.error!, error: true);
+    _clearSearch();
+    if (got.pay) await _charge();
+  }
+
+  /// The medicine chosen with the arrow keys (the first one, until they are used), and how many stand side by side
+  int _active = 0;
+  bool _keys = false; // shown once an arrow key is used
+  int _across = 1;
+  void _choose(int by, int count) {
+    if (count == 0) return;
+    setState(() {
+      _active = _keys ? (_active + by).clamp(0, count - 1) : _active;
+      _keys = true;
+    });
+  }
+
+  /// Arrow keys in the search box: up and down always; left and right only from the end (or an empty box).
+  KeyEventResult _searchKey(KeyEvent e, int count) {
+    final k = e.logicalKey, hw = HardwareKeyboard.instance;
+    if (e is KeyUpEvent || hw.isAltPressed || hw.isControlPressed || !_searchFocus.hasFocus) return KeyEventResult.ignored;
+    final sel = _search.selection, atEnd = _search.text.isEmpty || (sel.isCollapsed && sel.baseOffset == _search.text.length);
+    final by = k == LogicalKeyboardKey.arrowDown
+        ? _across
+        : k == LogicalKeyboardKey.arrowUp
+        ? -_across
+        : k == LogicalKeyboardKey.arrowRight && atEnd
+        ? 1
+        : k == LogicalKeyboardKey.arrowLeft && _search.text.isEmpty
+        ? -1
+        : 0;
+    if (by == 0) return KeyEventResult.ignored;
+    _choose(by, count);
+    return KeyEventResult.handled;
+  }
+
   void _clearSearch() {
     _searchTimer?.cancel();
     _search.clear();
-    setState(() => _q = '');
+    setState(() {
+      _q = '';
+      _active = 0;
+    });
     _focusSearch();
   }
 
@@ -264,11 +396,15 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final plus = ch == '+' || k == LogicalKeyboardKey.numpadAdd || k == LogicalKeyboardKey.add;
     final minus = ch == '-' || k == LogicalKeyboardKey.numpadSubtract || k == LogicalKeyboardKey.minus;
     if ((plus || minus) && _searchEmpty) {
-      _sale.step(l.id, plus ? 1 : -1);
+      if (minus && l.count <= 1) {
+        withUndo(context, _sale, 'Removed ${l.name}', () => _sale.remove(l.id));
+      } else {
+        unawaited(_try(() async => _sale.step(l.id, plus ? 1 : -1)));
+      }
       return KeyEventResult.handled;
     }
     if (e.logicalKey == LogicalKeyboardKey.delete && _searchEmpty) {
-      _sale.remove(l.id);
+      withUndo(context, _sale, 'Removed ${l.name}', () => _sale.remove(l.id));
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -285,11 +421,16 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final d = await ref.read(pharmacyProvider.future);
     final can = ref.read(permissionsProvider).value ?? const <String>{};
     if (!can.contains('proformas') || d.features['proformas'] == false || ref.read(saleControllerProvider(widget.wholesale)).lines.isEmpty) return;
-    await _try(() async {
-      final pf = await _sale.proformaNow();
-      if (mounted) _say('Proforma ${pf['number']} saved (see Proformas)');
-    });
+    if (!mounted) return;
+    await _proforma(context, ref, widget.wholesale, _say);
   }
+
+  Future<void> _hold() => _try(() async {
+    final h = await _sale.hold();
+    if (h == null) return _say('Nothing to hold: the sale is empty');
+    _say('Sale on hold. Tap it above the sale to carry on (also in Sales History, Held sales).');
+    _focusSearch();
+  });
 
   /// Alt+D: the discount (staff who may).
   Future<void> _discountKey() async {
@@ -325,40 +466,70 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final d = await ref.read(pharmacyProvider.future);
     final s = ref.read(saleControllerProvider(widget.wholesale));
     if (s.lines.isEmpty || !mounted) return;
-    final method = s.method ?? d.methods.first;
+    if (blankCounts[widget.wholesale]?.isNotEmpty ?? false) return _say('Type the quantity first', error: true);
+    final training = ref.read(tillTrainingProvider), session0 = ref.read(sessionControllerProvider).value;
+    final store = ref.read(recordStoreProvider);
+    // the owner's rule (16 Dec 2026): never a sale outside a shift. None open: start one here, then the sale goes on
+    if (!training && needsShiftToSell(await store.rows('shifts'), userId: session0?.userId ?? '', branch: d.branch, features: d.features)) {
+      if (!mounted) return;
+      if (!await startShiftHere(context, ref, charging: true)) return _say('No sale without a shift: start your shift to charge.', error: true);
+    }
+    final method = s.method ?? d.methods.first, ins = s.insured, t0 = totalsOf(s.lines, discount: s.discount, settings: d.settings);
+    final lines = asNow(s.lines, d); // Rx and controlled as the medicines are now
+    final due = dueOf(ins, t0.total, d.settings);
+    // what needs no question first: the kit's tick, the client, the member number, enough cash
+    try {
+      checkBasics(lines, Checkout(method: method, tendered: s.tendered, customerId: s.customerId, customerName: s.customerName, discount: s.discount, insured: ins), t0, settings: d.settings);
+      checkStock(lines, d.stock, branchId: d.branch);
+    } on CartProblem catch (e) {
+      return _say(e.message, error: true);
+    }
+    // no cash amount typed: the pharmacy may require it, and a large sale is asked about once
+    if (method.type == 'cash' && s.tendered == null && due > 0) {
+      if (d.settings.raw['cashRequired'] == true) return _say('Type the cash the customer gave', error: true);
+      if (largeCash(due, d.settings.raw)) {
+        if (!mounted) return;
+        final n = lines.length, items = lines.fold<double>(0, (a, l) => a + l.count);
+        if (!await confirm(context, 'Take ${d.settings.money(due)} in cash?',
+            'This is a large cash sale: $n line${n == 1 ? '' : 's'}, ${formatQty(items)} items. Check the quantities before you charge.', 'Cash received', focusCancel: true)) {
+          return;
+        }
+      }
+    }
     // step 20: the role's discount ceiling (a proforma's discount was set by whoever made the quotation)
-    final session0 = ref.read(sessionControllerProvider).value;
-    final roles = (await ref.read(recordStoreProvider).rows('roles')).map(Role.fromRecord); // straight from the device (nothing on the till watches roles)
+    final maxDisc = maxDiscountOf((await store.rows('roles')).map(Role.fromRecord), session0?.role ?? '');
     if (!mounted) return;
-    final maxDisc = maxDiscountOf(roles, session0?.role ?? '');
-    final sub = totalsOf(s.lines, discount: s.discount, settings: d.settings).subtotal;
-    if (maxDisc != null && s.discount > 0 && sub > 0 && s.proforma == null && s.discount / sub * 100 > maxDisc + 1e-9) {
-      _say('Your role may give at most ${maxDisc % 1 == 0 ? maxDisc.toInt() : maxDisc}% discount (${d.settings.money((sub * maxDisc / 100).floorToDouble())} on this sale)', error: true);
+    if (maxDisc != null && t0.discount > 0 && t0.subtotal > 0 && s.proforma == null && t0.discount / t0.subtotal * 100 > maxDisc + 1e-9) {
+      _say('Your role may give at most ${maxDisc % 1 == 0 ? maxDisc.toInt() : maxDisc}% discount (${d.settings.money((t0.subtotal * maxDisc / 100).floorToDouble())} on this sale)', error: true);
       return;
     }
-    // step 22: an insured sale needs the client and their member number before anything is asked
-    final ins = s.insured;
-    if (ins != null && s.customerId == walkIn) return _say('Choose the insured client for this sale', error: true);
-    if (ins != null && ins.memberNo.trim().isEmpty) return _say('Enter the client\'s ${ins.insurerName} member number', error: true);
     ControlledEntry? cd;
     MomoPaid? momo;
     var rx = false;
-    if (s.lines.any((l) => l.controlled)) {
+    if (lines.any((l) => l.controlled)) {
       final scanned = rxScanFor[widget.wholesale];
       cd = await askControlled(context, patient: scanned != null && scanned.patient.isNotEmpty ? scanned.patient : s.customerId == walkIn ? '' : s.customerName, prescriber: scanned?.prescriber ?? '');
       if (cd == null) return;
-    } else if (s.lines.any((l) => l.rx)) {
-      rx = await confirm(
-        context,
-        'Prescription-only medicine',
-        'Confirm that a valid prescription has been checked for the Rx items in this sale.',
-        'Prescription verified',
-      );
+    } else if (lines.any((l) => l.rx)) {
+      rx = await confirm(context, 'Prescription-only medicine', 'Confirm that a valid prescription has been checked for the Rx items in this sale.', 'Prescription verified', focusCancel: true);
       if (!rx) return;
     }
-    final due = dueOf(ins, totalsOf(s.lines, discount: s.discount, settings: d.settings).total, d.settings);
+    // a major allergy or interaction is sold only with a reason, which goes in the audit log
+    ({List<String> findings, String reason})? safety;
+    final who = d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull;
+    final major = [
+      for (final f in safetyCheck([for (final l in lines) l.id], d.products, customerName: who?.name ?? '', allergies: who?.allergies ?? '').findings)
+        if (f.level == 'major') f.text,
+    ];
+    if (major.isNotEmpty) {
+      if (!mounted) return;
+      if (!await confirm(context, 'Major allergy or interaction', '${major.join('\n')}\n\nSell anyway?', 'Sell anyway', danger: true, focusCancel: true) || !mounted) return;
+      final why = await askReason(context, title: 'Why sell despite the warning?', message: 'This is written to the audit log with the sale.', yes: 'Confirm');
+      if (why == null) return;
+      safety = (findings: major, reason: why);
+    }
     // training mode: a practice receipt, nothing saved, no phone ever asked to pay
-    if (ref.read(tillTrainingProvider)) {
+    if (training) {
       final rec = await _sale.practice(method: method.name, paid: due, tendered: s.tendered);
       if (!mounted) return;
       await showReceipt(context, rec, d.settings);
@@ -396,17 +567,39 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       }
     }
     try {
-      final sale = await _sale.complete(controlled: cd, momo: momo?.momo, rxChecked: rx, creditOver: creditOver);
+      final sale = await _sale.complete(controlled: cd, momo: momo?.momo, rxChecked: rx, creditOver: creditOver, safety: safety);
       if (displayChannelAvailable) displaySend(_lastDisplay = displayDone(sale, d.settings, logo: ref.read(pharmacyLogoProvider) ?? ''));
       if (!mounted) return;
       rxScanFor.remove(widget.wholesale);
       await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint);
+      if (!mounted) return;
+      _reorderNote(d, sale);
       _focusSearch();
     } on CartProblem catch (e) {
       _say(e.message, error: true);
     } catch (e) {
       _say('The sale was NOT recorded. $e', error: true); // the sale stays on the screen to charge again
     }
+  }
+
+  /// A quiet note when this sale took a medicine down to its reorder level (it is on the reorder list now).
+  void _reorderNote(PharmacyData before, Map<String, Object?> sale) {
+    if (!(ref.read(permissionsProvider).value ?? const <String>{}).contains('stock.receive') || before.features['reorder'] == false) return;
+    final names = <String>[];
+    for (final i in recs(sale['items'])) {
+      final p = before.byId['${i['id']}'];
+      if (p == null) continue;
+      final level = reorderAt(p.raw, before.branch), had = before.stockOf(p.id);
+      if (level > 0 && had > level && had - num0(i['qty']) <= level) names.add(p.name);
+    }
+    if (names.isEmpty) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${names.join(', ')} ${names.length == 1 ? 'is' : 'are'} now at the reorder level: on the reorder list.'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(label: 'Open the list', onPressed: () => context.go('/reorder')),
+      ));
   }
 
   Map<String, Object?>? _lastDisplay;
@@ -425,7 +618,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void dispose() {
     _displayHello?.call();
     HardwareKeyboard.instance.removeHandler(_onScanKey);
-    tillOwnsCtrlK.value = false;
+    blankCounts.remove(widget.wholesale);
     _searchTimer?.cancel();
     _charging.dispose();
     _search.dispose();
@@ -467,10 +660,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               ]
             : const <KitView>[];
         final wide = windowClass(context) == WindowClass.expanded;
-        final stored = ref.watch(deviceValueProvider('pos-layout')).value;
-        final layout = posLayouts.any((x) => x.$1 == stored) ? stored! : 'standard';
-        final advanced = wide && layout == 'advanced';
-        tillOwnsCtrlK.value = advanced; // Ctrl+K opens the till's command bar, not the app's search
         final productPanel = _ProductPanel(
           wholesale: widget.wholesale,
           data: d,
@@ -486,21 +675,29 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               _submitSearch(d, results);
               return;
             }
-            setState(() => _q = q);
+            setState(() {
+              _q = q;
+              _active = 0;
+            });
             _submitSearch(
                 d, _view == 'kits' || q.trim().isEmpty ? const <Product>[] : searchProducts(searchPool, q, stockOf: (p) => d.stockOf(p.id)).take(120).toList());
           },
           onPick: _add,
+          query: _q.trim(),
+          active: _keys ? _active : -1,
+          onAcross: (n) => _across = n,
+          onAsked: () => _noteMissed(name: _q.trim()),
           kits: kits,
           onKit: (k) => _addKit(d, k),
           view: _view,
           favs: favs,
           categories: categoriesOf(d.products),
-          onView: (v) => setState(() => _view = v),
+          onView: (v) => setState(() {
+            _view = v;
+            _active = 0;
+          }),
           onStar: (p) => _toggleFav(favs, p.id),
-          layout: wide ? layout : null,
-          onLayout: (v) => ref.read(deviceValueProvider('pos-layout').notifier).set(v),
-          onCommand: advanced ? () => _openCommandBar(d) : null,
+          onCommand: () => _openCommandBar(d),
           onCamera: onAndroid
               ? () async {
                   await scanContinuous(context, title: 'Scan items into the sale', onCode: (code) async {
@@ -517,8 +714,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     final p = d.byBarcode[code.trim()];
                     if (p == null) return null;
                     ref.read(lastScanProvider.notifier).now();
-                    await _add(p);
-                    return '${p.name} added';
+                    return await _add(p) ? '${p.name} added' : null;
                   });
                   _focusSearch();
                 }
@@ -526,32 +722,29 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         );
         final touch = Theme.of(context).platform == TargetPlatform.android;
         final products = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          // the first visit: a 5-step tour, then the tip
-          Padding(
+          // the first visit: a tip; the 5-step tour only when asked for (the tip, or the till's menu)
+          if (MediaQuery.sizeOf(context).height >= 480 || ref.watch(tourOpenProvider) == 'pos') Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: PageTour(id: 'pos', userId: ref.watch(sessionControllerProvider).value?.userId ?? '', steps: const [
+            child: PageTour(id: 'pos', steps: const [
               ('Find or scan', 'Type a medicine\'s name, or scan its barcode: it goes straight on the sale.'),
               ('The client', 'Choose the client for loyalty, credit, allergies and their history. Walk-in is fine too.'),
               ('How they pay', 'Pick Cash, Mobile Money, Card… For cash, type what they give you to see the change.'),
               ('Charge', 'Charge (F9) records the sale and takes it from stock. The receipt comes next.'),
               ('Hold', 'Serving someone else? Hold this sale (Alt+H) and pick it up again from its tab.'),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-            child: PageTip(
+            ], otherwise: PageTip(
               id: 'pos',
+              tour: 'Show me the till, step by step',
               title: 'Selling quickly',
               text: touch
                   ? 'Tap a medicine to add it. The sale waits at the bottom with the total and Charge; tap it to see the lines. The camera button scans barcodes.'
                   : 'Type or scan to add, ↑↓ and Enter to pick. Alt+H holds a sale while you serve the next customer, F9 charges. Press ? for every shortcut.',
-            ),
+            )),
           ),
           Expanded(child: productPanel),
         ]);
-        final hasStrip = wide && layout != 'classic' && d.settings.clientCapture != 'off';
+        final hasStrip = wide && d.settings.clientCapture != 'off';
         // 1.14.0: one place to choose the client: with the client strip on screen the sale panel has no second picker
-        final sale = _SalePanel(wholesale: widget.wholesale, data: d, onCharge: _charge, charging: _charging, onError: (m) => _say(m, error: true), advanced: advanced, clientStrip: hasStrip);
+        final sale = _SalePanel(wholesale: widget.wholesale, data: d, onCharge: _charge, charging: _charging, onError: (m) => _say(m, error: true), onHold: _hold, clientStrip: hasStrip);
         final client = hasStrip
             ? _ClientStrip(wholesale: widget.wholesale, data: d, focus: _clientFocus, onDone: _focusSearch)
             : null;
@@ -562,18 +755,18 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               showKeyboardHelp(context);
               return KeyEventResult.handled;
             }
-            return _lineKey(e);
+            final moved = _searchKey(e, results.length);
+            return moved == KeyEventResult.handled ? moved : _lineKey(e);
           },
           child: CallbackShortcuts(
             bindings: {
-              const SingleActivator(LogicalKeyboardKey.f2): _searchFocus.requestFocus,
               const SingleActivator(LogicalKeyboardKey.f1): () => showKeyboardHelp(context),
               const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () => _switchHeld(1),
               const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () => _switchHeld(-1),
               const SingleActivator(LogicalKeyboardKey.f8): _searchFocus.requestFocus,
               const SingleActivator(LogicalKeyboardKey.f9): _charge,
               const SingleActivator(LogicalKeyboardKey.enter, control: true): _charge,
-              const SingleActivator(LogicalKeyboardKey.keyH, alt: true): () => _try(_sale.hold),
+              const SingleActivator(LogicalKeyboardKey.keyH, alt: true): _hold,
               const SingleActivator(LogicalKeyboardKey.keyC, alt: true): _clientFocus.requestFocus,
               const SingleActivator(LogicalKeyboardKey.keyD, alt: true): _discountKey,
               const SingleActivator(LogicalKeyboardKey.keyR, alt: true): _lastReceipt,
@@ -585,22 +778,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 LogicalKeyboardKey.digit6, LogicalKeyboardKey.digit7, LogicalKeyboardKey.digit8, LogicalKeyboardKey.digit9,
               ].indexed)
                 SingleActivator(k, alt: true): () => _methodKey(i + 1),
-              if (advanced) const SingleActivator(LogicalKeyboardKey.keyK, control: true): () => _openCommandBar(d),
             },
             child: wide
                 // the sale panel's width is dragged on the handle beside it (kept on this device)
                 ? ResizableSplit(
                     storeKey: 'pos-sale-w',
                     initial: tokensOf(context).splitPane ? 520 : 460,
-                    leftMin: client != null && advanced ? 630 : 360,
-                    left: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Advanced UI: three columns (client · medicines · sale); Standard: the client strip over the medicines
-                        if (client != null && advanced) SizedBox(width: 270, child: client),
-                        Expanded(child: client != null && !advanced ? Column(children: [client, Expanded(child: products)]) : products),
-                      ],
-                    ),
+                    leftMin: 360,
+                    left: client == null ? products : Column(children: [client, Expanded(child: products)]),
                     right: sale,
                   )
                 : Column(
@@ -686,10 +871,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   );
 }
 
-/// The till's layouts, chosen per device (like the React till).
-const posLayouts = [('classic', 'Classic'), ('standard', 'Standard'), ('advanced', 'Advanced UI')];
+/// Quantity boxes left empty on each till (retail / wholesale): Charge asks for the number, it never guesses.
+final blankCounts = <bool, Set<String>>{};
 
-/// Standard and Advanced layouts: find the client by name or phone (Alt+C), with their loyalty and balance.
+/// Wide screens: find the client by name or phone (Alt+C), with their loyalty and balance.
 class _ClientStrip extends ConsumerStatefulWidget {
   const _ClientStrip({required this.wholesale, required this.data, required this.focus, required this.onDone});
   final bool wholesale;
@@ -730,7 +915,7 @@ class _ClientStripState extends ConsumerState<_ClientStrip> {
             .take(6)
             .toList();
     final c = d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull;
-    final sales = (ref.watch(tableProvider('sales')).value ?? const []).where((x) => c != null && x['customerId'] == c.id).length;
+    final badges = c == null ? const <(bool, String)>[] : ref.watch(clientBadgesProvider(c.id)).value ?? const <(bool, String)>[];
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 12, 0, 0),
       child: Padding(
@@ -759,7 +944,8 @@ class _ClientStripState extends ConsumerState<_ClientStrip> {
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
             Text(c?.name ?? 'Walk-in customer', style: const TextStyle(fontWeight: FontWeight.w700)),
             if (c != null && c.phone.isNotEmpty) Text(c.phone, style: th.textTheme.bodySmall),
-            if (c != null && sales >= 3) const Chip(label: Text('Loyal client'), visualDensity: VisualDensity.compact),
+            for (final (warn, text) in badges)
+              Chip(label: Text(text), backgroundColor: warn ? context.tones.warnSoft : null, visualDensity: VisualDensity.compact),
             if (c != null && c.allergies.isNotEmpty) Chip(label: Text('Allergies: ${c.allergies}'), backgroundColor: th.colorScheme.errorContainer, visualDensity: VisualDensity.compact),
             if (c != null) TextButton(onPressed: () => _pick(walkIn, 'Walk-in Customer'), child: const Text('Back to walk-in')),
             // 1.14.0: the one place to choose the client on this layout, so adding a new one is here too
@@ -782,12 +968,12 @@ class _ClientStripState extends ConsumerState<_ClientStrip> {
   }
 }
 
-/// Advanced UI command bar (Ctrl+K): a command for a numbered line, or a medicine's name to add it. Pops true to charge.
+/// The command bar (Till options): a command for a numbered line, or a medicine's name to add it. Pops true to charge.
 class _CommandBar extends ConsumerStatefulWidget {
   const _CommandBar({required this.wholesale, required this.data, required this.onAdd});
   final bool wholesale;
   final PharmacyData data;
-  final Future<void> Function(Product) onAdd;
+  final Future<bool> Function(Product) onAdd;
   @override
   ConsumerState<_CommandBar> createState() => _CommandBarState();
 }
@@ -808,14 +994,15 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
     final found = _found;
     if (!_isCmd && found.isNotEmpty) {
       final p = found[_hi.clamp(0, found.length - 1)];
-      await widget.onAdd(p);
+      final added = await widget.onAdd(p);
+      if (!mounted) return;
       setState(() {
         _text.clear();
-        _msg = 'Added ${p.name}';
+        _msg = added ? 'Added ${p.name}' : '';
       });
     } else {
       final can = ref.read(permissionsProvider).value ?? const <String>{};
-      final r = await ref.read(saleControllerProvider(widget.wholesale).notifier).command(_text.text, canEditPrice: can.contains('pos.price_edit'));
+      final r = await ref.read(saleControllerProvider(widget.wholesale).notifier).command(_text.text, canEditPrice: can.contains('pos.price_edit'), canDiscount: can.contains('pos.discount'));
       if (!mounted) return;
       if (r.pay) return Navigator.pop(context, true);
       setState(() {
@@ -869,7 +1056,7 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
                   dense: true,
                   selected: i == _hi,
                   title: Text(found[i].name),
-                  trailing: Text('${widget.data.settings.money(priceOf(found[i], wholesale: widget.wholesale))} · ${formatQty(widget.data.stockOf(found[i].id))} in stock'),
+                  trailing: Text('${widget.data.settings.money(priceOf(found[i], wholesale: widget.wholesale, settings: widget.data.settings.raw, branchId: widget.data.branch))} · ${formatQty(widget.data.stockOf(found[i].id))} in stock'),
                   onTap: () {
                     _hi = i;
                     _go();
@@ -891,10 +1078,20 @@ class _CommandBarState extends ConsumerState<_CommandBar> {
   }
 }
 
-/// Held sales at this branch for this till, oldest first.
-List<Draft> heldSales(PharmacyData d, bool wholesale) =>
-    d.drafts.where((x) => x.kind == 'sale' && (x.mode.isEmpty || x.mode == (wholesale ? 'wholesale' : 'retail'))).toList()
+/// This person's held sales at this branch for this till, oldest first (everyone's are in Sales History).
+List<Draft> heldSales(PharmacyData d, bool wholesale, String userId) =>
+    d.drafts.where((x) => x.kind == 'sale' && x.userId == userId && (x.mode.isEmpty ? 'retail' : x.mode) == (wholesale ? 'wholesale' : 'retail')).toList()
       ..sort((a, b) => a.order.compareTo(b.order));
+
+/// A held sale's name on its tab: the one given to it, else the client's first name, else its first medicine.
+String heldLabel(Draft h, PharmacyData d) {
+  final data = h.data ?? const {}, own = '${data['label'] ?? ''}';
+  if (own.isNotEmpty) return own;
+  final c = d.customers.where((x) => x.id == data['customerId'] && x.id != walkIn).firstOrNull;
+  if (c != null && c.name.trim().isNotEmpty) return c.name.trim().split(RegExp(r'\s+')).first;
+  final cart = data['cart'], first = cart is List && cart.isNotEmpty && cart.first is Map ? '${(cart.first as Map)['name'] ?? ''}'.trim() : '';
+  return first.isEmpty ? 'Sale' : first.split(RegExp(r'\s+')).take(2).join(' ');
+}
 
 /// The medicines sold most recently at [branch]: the first 40 distinct, newest first (React: Recent filter).
 List<String> recentIds(List<Map<String, Object?>> sales, String branch) {
@@ -943,18 +1140,23 @@ class _ProductPanel extends StatelessWidget {
     this.categories = const [],
     this.onView,
     this.onStar,
-    this.layout,
-    this.onLayout,
     this.onCommand,
+    this.query = '',
+    this.active = -1,
+    this.onAcross,
+    this.onAsked,
     this.kits = const [],
     this.onKit,
   });
   /// 1.10 kits shown first on the till (core/rules/kits.dart), and what a tap on one does
   final List<KitView> kits;
   final ValueChanged<KitView>? onKit;
-  /// the till's layout on wide screens (null on a phone: no choice)
-  final String? layout;
-  final ValueChanged<String>? onLayout;
+  /// what is typed, the medicine chosen with the arrow keys (-1: none, a touch screen), and how many stand side by side
+  final String query;
+  final int active;
+  final ValueChanged<int>? onAcross;
+  /// nothing matched: note that a customer asked for it
+  final VoidCallback? onAsked;
   final VoidCallback? onCommand;
   final String view;
   final Set<String> favs;
@@ -977,12 +1179,13 @@ class _ProductPanel extends StatelessWidget {
     final t = Theme.of(context);
     final s = data.settings;
     final phone = windowClass(context) == WindowClass.compact;
+    final short = MediaQuery.sizeOf(context).height < 480; // a phone held sideways: the medicines get the room
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 4 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          if (!short) Row(
             children: [
               Expanded(
                 child: Text(
@@ -993,46 +1196,8 @@ class _ProductPanel extends StatelessWidget {
               ),
               // with large text in a narrow panel the count and the layout menu shrink instead of running off the side;
               // on a phone (1.14.0) the count and the second-screen button make way so the title is not cut off
-              if (!phone) Flexible(child: Text('${data.products.length} medicines', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall)),
-              if (!phone) IconButton(
-                key: const Key('pos-display'),
-                tooltip: 'Customer display: a second window or screen facing the client',
-                icon: const Icon(Icons.connected_tv_outlined),
-                onPressed: () => displayChannelAvailable ? openDisplayWindow() : GoRouter.of(context).push('/display'),
-              ),
-              Consumer(builder: (context, ref, _) {
-                final on = ref.watch(tillTrainingProvider);
-                return Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: FilterChip(
-                    key: const Key('pos-training'),
-                    avatar: const Icon(Icons.school_outlined, size: 16),
-                    label: const Text('Training'),
-                    tooltip: 'Practise on the till: nothing is saved',
-                    selected: on,
-                    showCheckmark: false,
-                    onSelected: (v) => ref.read(tillTrainingProvider.notifier).set(v),
-                  ),
-                );
-              }),
-              if (onCommand != null) IconButton(tooltip: 'Command bar (Ctrl+K)', icon: const Icon(Icons.keyboard_command_key), onPressed: onCommand),
-              if (layout != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 170),
-                    child: DropdownButton<String>(
-                      key: const Key('pos-layout'),
-                      value: layout,
-                      isDense: true,
-                      isExpanded: true,
-                      underline: const SizedBox(),
-                      items: [for (final (k, label) in posLayouts) DropdownMenuItem(value: k, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis))],
-                      onChanged: (v) => onLayout?.call(v!),
-                    ),
-                  ),
-                ),
-              ],
+              if (!phone) Text('${data.products.length} medicines', maxLines: 1, style: t.textTheme.bodySmall),
+              _TillOptions(onCommand: onCommand),
             ],
           ),
           Consumer(builder: (context, ref, _) => !ref.watch(tillTrainingProvider)
@@ -1049,7 +1214,7 @@ class _ProductPanel extends StatelessWidget {
                     TextButton(onPressed: () => ref.read(tillTrainingProvider.notifier).set(false), child: const Text('Stop training')),
                   ]),
                 )),
-          const SizedBox(height: 10),
+          if (!short) const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -1070,6 +1235,7 @@ class _ProductPanel extends StatelessWidget {
                 const SizedBox(width: 8),
                 IconButton.filledTonal(onPressed: onCamera, icon: const Icon(Icons.qr_code_scanner), tooltip: 'Scan with the camera'),
               ],
+              if (short) _TillOptions(onCommand: onCommand),
             ],
           ),
           const SizedBox(height: 8),
@@ -1102,13 +1268,19 @@ class _ProductPanel extends StatelessWidget {
           Expanded(
             child: results.isEmpty && kits.isEmpty
                 ? Center(
-                    child: Text(
-                      view == 'fav'
-                          ? 'No favourites yet. Tap the star on a medicine to keep it here.'
-                          : view == 'instock'
-                          ? 'Nothing in stock here yet'
-                          : 'No medicines here',
-                    ),
+                    child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        query.isNotEmpty
+                            ? 'No medicine matches “$query”'
+                            : view == 'fav'
+                            ? 'No favourites yet. Tap the star on a medicine to keep it here.'
+                            : view == 'instock'
+                            ? 'Nothing in stock here yet'
+                            : 'No medicines here',
+                        textAlign: TextAlign.center,
+                      ),
+                      if (query.length > 2 && !RegExp(r'^\d{6,}$').hasMatch(query)) TextButton(key: const Key('note-asked'), onPressed: onAsked, child: const Text('Customer asked for it? Note it')),
+                    ])),
                   )
                 : CustomScrollView(slivers: [
                     if (kits.isNotEmpty)
@@ -1123,11 +1295,14 @@ class _ProductPanel extends StatelessWidget {
                           itemBuilder: (_, i) => _KitTile(v: kits[i], wholesale: wholesale, settings: s, onTap: onKit),
                         ),
                       ),
-                    SliverGrid.builder(
+                    SliverLayoutBuilder(builder: (context, box) {
+                    final widest = MediaQuery.textScalerOf(context).scale(lookOf(context).medicine == MedicineStyle.shelf ? 520 : tokensOf(context).tileWidth);
+                    onAcross?.call((box.crossAxisExtent / (widest + tokensOf(context).gap)).ceil().clamp(1, 20));
+                    return SliverGrid.builder(
                     // taller cards when the phone's text size is larger (accessibility), so nothing is cut off; their
                     // size and spacing come from the look (look.dart)
                     gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: MediaQuery.textScalerOf(context).scale(lookOf(context).medicine == MedicineStyle.shelf ? 520 : tokensOf(context).tileWidth),
+                      maxCrossAxisExtent: widest,
                       mainAxisExtent: MediaQuery.textScalerOf(context).scale(lookOf(context).medicine == MedicineStyle.shelf ? 84 : tokensOf(context).tileHeight + 32 + 20),
                       crossAxisSpacing: tokensOf(context).gap,
                       mainAxisSpacing: tokensOf(context).gap,
@@ -1136,22 +1311,84 @@ class _ProductPanel extends StatelessWidget {
                     itemBuilder: (_, i) {
                       final p = results[i];
                       final stock = data.stockOf(p.id);
-                      final low = stock > 0 && p.reorder > 0 && stock <= p.reorder;
+                      final level = reorderAt(p.raw, data.branch), low = stock > 0 && level > 0 && stock <= level;
                       // the batch the till sells first (FEFO): its expiry as a traffic light
                       final first = data.stock.batchesOf(p.id).where((b) => b.qty > 0 && b.expiry.isNotEmpty).firstOrNull;
                       final style = lookOf(context).medicine;
                       return TillMedicine(
                           product: p, style: style, stock: stock, low: low, expiry: first?.expiry ?? '', warnDays: data.settings.expiryWarnDays.round(),
-                          price: formatMoney(priceOf(p, wholesale: wholesale), currency: s.currency, decimals: s.decimalPlaces),
+                          price: s.money(priceOf(p, wholesale: wholesale, settings: s.raw, branchId: data.branch)), active: i == active,
+                          notes: _cardNotes(p, s, priceOf(p, wholesale: wholesale, settings: s.raw, branchId: data.branch)),
                           favourite: favs.contains(p.id), onPick: () => onPick(p), onStar: onStar == null ? null : () => onStar!(p));
                     },
-                  )]),
+                  );
+                  })]),
           ),
         ],
       ),
     );
   }
 }
+
+/// On a medicine's card: an approved near-expiry offer, and what its packs hold and cost.
+String _cardNotes(Product p, PharmacySettings s, double unit) {
+  final offer = rec(p.raw['nearExpiryOffer']), name = p.unit.isEmpty ? 'unit' : p.unit.toLowerCase();
+  return [
+    if ('${offer['until'] ?? ''}'.compareTo(today()) >= 0) 'Near-expiry offer ${s.money(num0(offer['price']))}',
+    for (final k in packsOf(p)) '1 ${k.name.toLowerCase()} = ${formatQty(k.size)} ${name}s, ${s.money(k.price > 0 ? k.price : unit * k.size)}',
+  ].join(', ');
+}
+
+/// The till's options in one menu: how much fits on the screen, the customer display, training, the command bar, the
+/// keyboard shortcuts.
+class _TillOptions extends ConsumerWidget {
+  const _TillOptions({this.onCommand});
+  final VoidCallback? onCommand;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final training = ref.watch(tillTrainingProvider), compact = ref.watch(deviceValueProvider(compactTablesKey)).value == '1';
+    return PopupMenuButton<VoidCallback>(
+      key: const Key('till-options'),
+      tooltip: 'Till options',
+      icon: Badge(isLabelVisible: training, child: const Icon(Icons.more_vert)),
+      onSelected: (f) => f(),
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem(key: const Key('till-compact'), checked: compact, value: () => ref.read(deviceValueProvider(compactTablesKey).notifier).set(compact ? null : '1'), child: const Text('Compact: fit more on the screen')),
+        CheckedPopupMenuItem(key: const Key('pos-training'), checked: training, value: () => ref.read(tillTrainingProvider.notifier).set(!training), child: const Text('Training: practise, nothing is saved')),
+        PopupMenuItem(key: const Key('pos-display'), value: () => displayChannelAvailable ? openDisplayWindow() : GoRouter.of(context).push('/display'), child: const Text('Customer display')),
+        if (onCommand != null) PopupMenuItem(key: const Key('pos-command'), value: onCommand, child: const Text('Command bar')),
+        PopupMenuItem(key: const Key('pos-tour'), value: () => ref.read(tourOpenProvider.notifier).open('pos'), child: const Text('Show me the till')),
+        PopupMenuItem(value: () => showKeyboardHelp(context), child: const Text('Keyboard shortcuts')),
+      ],
+    );
+  }
+}
+
+/// Save the sale as a quotation, once confirmed (the till is cleared).
+Future<void> _proforma(BuildContext context, WidgetRef ref, bool wholesale, void Function(String msg, {bool error}) say) async {
+  if (!await confirm(context, 'Save as a proforma?', 'The sale is saved as a quotation and the till is cleared.', 'Save proforma')) return;
+  try {
+    final pf = await ref.read(saleControllerProvider(wholesale).notifier).proformaNow();
+    if (context.mounted) say('Proforma ${pf['number']} saved (see Proformas)');
+  } on CartProblem catch (e) {
+    say(e.message, error: true);
+  }
+}
+
+/// What the till shows beside the client: a regular (5 sales or more), and what they owe or have in credit.
+final clientBadgesProvider = StreamProvider.autoDispose.family<List<(bool, String)>, String>((ref, id) async* {
+  final store = ref.watch(recordStoreProvider), st = await ref.watch(settingsProvider.future);
+  final paid = await ref.watch(tableProvider('payments').future);
+  await for (final rows in store.watchWhere('sales', 'customerId', id)) {
+    final sales = rows.map(Sale.fromRecord).toList(), visits = sales.where((x) => x.status != 'refunded').length;
+    final owes = customerBalance(id, sales, paid, win: await store.balanceWindow());
+    final out = [
+      if (visits >= 5) (false, 'Loyal client, $visits visits'),
+      if (owes > 0.5) (true, 'Balance due ${st.money(owes)}') else if (owes < -0.5) (false, 'Store credit ${st.money(-owes)}'),
+    ];
+    yield out.isNotEmpty ? out : [(false, 'Standard account${visits == 0 ? '' : ', $visits visit${visits == 1 ? '' : 's'}'}')];
+  }
+});
 
 /// Swap one of a kit's medicines for another for this sale only (recommendation 3)
 Future<void> kitSwapDialog(BuildContext context, WidgetRef ref, PharmacyData d, Map<String, Object?> rec, String from, bool wholesale,
@@ -1339,11 +1576,10 @@ Future<void> _scanRx(BuildContext context, WidgetRef ref, {bool wholesale = fals
 final rxScanFor = <bool, ({String patient, String prescriber})>{};
 
 class _SalePanel extends ConsumerWidget {
-  const _SalePanel({required this.wholesale, required this.data, required this.onCharge, required this.charging, required this.onError, this.advanced = false, this.clientStrip = false});
+  const _SalePanel({required this.wholesale, required this.data, required this.onCharge, required this.charging, required this.onError, required this.onHold, this.clientStrip = false});
+  final VoidCallback onHold;
   /// the client strip is on screen (Standard and Advanced layouts on a wide screen): no second client picker here
   final bool clientStrip;
-  /// Advanced UI: numbered lines (for the command bar) and "Process checkout"
-  final bool advanced;
   final bool wholesale;
   final PharmacyData data;
   final VoidCallback onCharge;
@@ -1354,7 +1590,8 @@ class _SalePanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final th = Theme.of(context);
-    final narrow = windowClass(context) == WindowClass.compact; // the sale opens as a sheet on a phone
+    final short = MediaQuery.sizeOf(context).height < 480; // a phone held sideways: the whole sale scrolls
+    final narrow = windowClass(context) == WindowClass.compact || short; // the sale opens as a sheet on a phone
     final s = ref.watch(saleControllerProvider(wholesale));
     final c = ref.read(saleControllerProvider(wholesale).notifier);
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
@@ -1366,7 +1603,10 @@ class _SalePanel extends ConsumerWidget {
     final schemes = schemeChoices(ref.watch(tableProvider('insurers')).value ?? const []);
     final ins = s.insured == null ? null : schemes.where((x) => x.key == s.insured!.key).firstOrNull;
     final due = dueOf(ins == null ? null : s.insured, t.total, st);
-    final held = heldSales(data, wholesale);
+    final me = ref.watch(sessionControllerProvider).value;
+    final held = heldSales(data, wholesale, me?.userId ?? '');
+    final training = ref.watch(tillTrainingProvider), more = ref.watch(deviceValueProvider('tillMore')).value == '1';
+    final hours = hoursOf(st.raw, data.branch);
     final customer = data.customers.where((x) => x.id == s.customerId).firstOrNull;
     void guard(void Function() f) {
       try {
@@ -1380,9 +1620,16 @@ class _SalePanel extends ConsumerWidget {
       color: th.colorScheme.surfaceContainerLow.withValues(alpha: auroraOn(context) ? .6 : 1),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Column(
+        child: _scrolls(short, Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!training && needsShiftToSell(ref.watch(tableProvider('shifts')).value ?? const [], userId: me?.userId ?? '', branch: data.branch, features: data.features))
+              _Notice(
+                key: const Key('shift-needed'),
+                text: 'Your shift has not started. Sales need a shift.',
+                action: TextButton(onPressed: () => startShiftHere(context, ref), child: const Text('Start shift')),
+              ),
+            if (!training && openNow(hours, DateTime.now()) == false) _Notice(key: const Key('branch-closed'), text: 'This branch is closed now (open ${hours.open} to ${hours.close}).'),
             if (s.proforma != null) Text('Selling proforma ${s.proforma!['number']}', style: TextStyle(color: th.colorScheme.tertiary)),
             Row(
               children: [
@@ -1403,7 +1650,7 @@ class _SalePanel extends ConsumerWidget {
                       : TextButton.icon(onPressed: () => withUndo(context, c, 'Sale cleared', c.clear), icon: const Icon(Icons.delete_outline, size: 18), label: const Text('Clear all')),
               ],
             ),
-            if (s.lines.isNotEmpty)
+            if (s.lines.length > (narrow ? 1 : 0))
               Row(
                 children: [
                   Checkbox(
@@ -1419,7 +1666,7 @@ class _SalePanel extends ConsumerWidget {
                   const Expanded(child: Text('Tick every line', overflow: TextOverflow.ellipsis)),
                   if (s.ticked.isNotEmpty)
                     TextButton.icon(
-                      onPressed: c.removeTicked,
+                      onPressed: () => withUndo(context, c, 'Removed ${s.ticked.length} item${s.ticked.length == 1 ? '' : 's'}', c.removeTicked),
                       icon: const Icon(Icons.playlist_remove, size: 18),
                       label: Text('Remove ticked (${s.ticked.length})'),
                     ),
@@ -1434,18 +1681,25 @@ class _SalePanel extends ConsumerWidget {
                     for (final h in held)
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: InputChip(
+                        child: GestureDetector(
+                          onLongPress: () async {
+                            final v = await editRecord(context, title: 'Name this held sale', save: 'Save name',
+                                note: 'A short name anyone at the counter will recognise, such as "Lady in blue". Leave it empty for the usual name.',
+                                fields: const [FormFieldSpec('label', 'Name')], initial: {'label': '${h.data?['label'] ?? ''}'});
+                            if (v != null) await c.nameHeld(h, '${v['label'] ?? ''}');
+                          },
+                          child: InputChip(
                           key: Key('held-${h.id}'),
                           avatar: const Icon(Icons.pause_circle_outline, size: 16),
-                          label: Text('${h.title} · ${fmt(h.total)}'),
+                          label: Text('${heldLabel(h, data)}, ${fmt(h.total)}'),
                           onPressed: () => c.resume(h),
                           deleteButtonTooltipMessage: 'Discard this held sale',
                           onDeleted: () async {
-                            if (await confirm(context, 'Discard held sale?', '${h.title} · ${fmt(h.total)} will be thrown away.', 'Discard')) {
+                            if (await confirm(context, 'Discard held sale?', '${heldLabel(h, data)}, ${fmt(h.total)}, will be thrown away.', 'Discard')) {
                               await c.discard(h);
                             }
                           },
-                        ),
+                        )),
                       ),
                   ],
                 ),
@@ -1495,8 +1749,8 @@ class _SalePanel extends ConsumerWidget {
               customerName: customer?.name ?? '',
               allergies: customer?.allergies ?? '',
             ),
-            Expanded(
-              child: s.lines.isEmpty
+            _room(short,
+              s.lines.isEmpty
                   ? const Center(child: Text('Tap a medicine or scan a barcode to start a sale'))
                   : ListView.separated(
                       itemCount: s.lines.length,
@@ -1510,11 +1764,8 @@ class _SalePanel extends ConsumerWidget {
                                 Container(
                                   decoration: BoxDecoration(border: Border.all(color: th.colorScheme.outline), borderRadius: BorderRadius.circular(10)),
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    IconButton(onPressed: () => guard(() => c.step(l.id, -1)), icon: const Icon(Icons.remove, size: 18), tooltip: 'Less', style: _stepperFor(context)),
-                                    SizedBox(
-                                      width: 30,
-                                      child: Text(formatQty(l.count), textAlign: TextAlign.center, style: th.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                                    ),
+                                    IconButton(onPressed: () => l.count <= 1 ? withUndo(context, c, 'Removed ${l.name}', () => c.remove(l.id)) : guard(() => c.step(l.id, -1)), icon: const Icon(Icons.remove, size: 18), tooltip: 'Less', style: _stepperFor(context)),
+                                    _Count(key: ValueKey('count-${l.id}'), line: l, wholesale: wholesale, onCount: (n) => guard(() => c.count(l.id, n))),
                                     IconButton(onPressed: () => guard(() => c.step(l.id, 1)), icon: const Icon(Icons.add, size: 18), tooltip: 'More', style: _stepperFor(context)),
                                   ]),
                                 ),
@@ -1565,11 +1816,11 @@ class _SalePanel extends ConsumerWidget {
                                         Row(children: [
                                           KitIcon(icon: l.kit!.icon, color: l.kit!.color, size: 12),
                                           const SizedBox(width: 6),
-                                          Flexible(child: Text(advanced ? '${i + 1}  ${l.name}' : l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
+                                          Flexible(child: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15))),
                                           KitBadge(color: l.kit!.color),
                                         ])
                                       else
-                                      Text(advanced ? '${i + 1}  ${l.name}' : l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                                      Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                                       // a kit: what it holds per kit (each can be swapped for this sale), how many can be made, its warning
                                       if (l.kit != null) ...[
                                         Wrap(spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -1628,7 +1879,7 @@ class _SalePanel extends ConsumerWidget {
                                               value: l.pack?.name ?? '',
                                               isDense: true,
                                               items: [
-                                                DropdownMenuItem(value: '', child: Text(p!.unit.isEmpty ? 'Unit' : p.unit)),
+                                                if (offersSingles(p!) || l.pack == null) DropdownMenuItem(value: '', child: Text(p.unit.isEmpty ? 'Unit' : p.unit)),
                                                 for (final k in packs) DropdownMenuItem(value: k.name, child: Text('${k.name} (${formatQty(k.size)})')),
                                               ],
                                               onChanged: (v) =>
@@ -1650,7 +1901,7 @@ class _SalePanel extends ConsumerWidget {
                                           ),
                                           if (l.price < l.cost) Text('  below cost', style: TextStyle(color: th.colorScheme.error, fontSize: 12)),
                                           if (p != null && shelfLabel(p).isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6), child: _ShelfTag(shelfLabel(p))),
-                                          if (l.kit == null)
+                                          if (l.kit == null && (more || l.directions != null))
                                           TextButton.icon(
                                             key: Key('directions-${l.id}'),
                                             style: _lineActionFor(context),
@@ -1661,7 +1912,7 @@ class _SalePanel extends ConsumerWidget {
                                             icon: Icon(l.directions == null ? Icons.edit_note : Icons.check_circle, size: 16),
                                             label: Text(l.directions == null ? 'Directions' : 'Edit label'),
                                           ),
-                                          if (p != null && data.features['drugInfo'] != false)
+                                          if (p != null && more && data.features['drugInfo'] != false)
                                             TextButton.icon(
                                               style: _lineActionFor(context),
                                               onPressed: () => showDrugInfo(context, p, data),
@@ -1686,20 +1937,22 @@ class _SalePanel extends ConsumerWidget {
             ),
             () {
               final buttons = () {
-              final training = ref.watch(tillTrainingProvider); // no hold or proforma while practising
               final hold = OutlinedButton.icon(
-                onPressed: s.lines.isEmpty || training ? null : () => c.hold(),
+                onPressed: s.lines.isEmpty || training ? null : onHold, // none while practising
                 icon: const Icon(Icons.pause_circle_outline),
                 label: const Text('Hold'),
               );
-              final proforma = can.contains('proformas') && data.features['proformas'] != false
+              final moreButton = TextButton.icon(
+                key: const Key('till-more'),
+                onPressed: () => ref.read(deviceValueProvider('tillMore').notifier).set(more ? null : '1'),
+                icon: Icon(more ? Icons.expand_less : Icons.expand_more, size: 18),
+                label: Text(more ? 'Fewer' : 'More'),
+              );
+              final proforma = more && can.contains('proformas') && data.features['proformas'] != false
                   ? OutlinedButton.icon(
                       onPressed: s.lines.isEmpty || training
                           ? null
-                          : () async {
-                              final pf = await c.proformaNow();
-                              if (context.mounted) say(context, 'Proforma ${pf['number']} saved (see Proformas)');
-                            },
+                          : () => _proforma(context, ref, wholesale, (m, {bool error = false}) => error ? onError(m) : say(context, m)),
                       icon: const Icon(Icons.description_outlined),
                       label: const Text('Proforma'),
                     )
@@ -1709,21 +1962,21 @@ class _SalePanel extends ConsumerWidget {
                 builder: (_, busy, _) => FilledButton(
                   onPressed: s.lines.isEmpty || busy ? null : onCharge,
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16)),
-                  child: Text('${busy ? 'Charging…' : advanced ? 'Process checkout' : 'Charge'} ${fmt(due)}   [F9]',
+                  child: Text('${busy ? 'Charging…' : 'Charge'} ${fmt(due)}${narrow ? '' : '   [F9]'}',
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 ),
               );
-              // on a phone: Hold and Proforma side by side, then Charge across the whole width
-              if (narrow) {
+              // on a phone, and with everything shown (More): the small buttons first, then Charge across the whole width
+              if (narrow || proforma != null) {
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [Expanded(child: hold), if (proforma != null) ...[const SizedBox(width: 8), Expanded(child: proforma)]]),
+                  Row(children: [moreButton, const SizedBox(width: 8), Expanded(child: hold), if (proforma != null) ...[const SizedBox(width: 8), Expanded(child: proforma)]]),
                   const SizedBox(height: 8),
                   charge,
                 ]);
               }
               return Row(children: [
+                moreButton,
                 hold,
-                if (proforma != null) ...[const SizedBox(width: 8), proforma],
                 const SizedBox(width: 8),
                 Expanded(child: charge),
               ]);
@@ -1901,11 +2154,14 @@ class _SalePanel extends ConsumerWidget {
               );
             }(),
           ],
-        ),
+        )),
       ),
     );
   }
 }
+
+Widget _scrolls(bool on, Widget x) => on ? SingleChildScrollView(child: x) : x;
+Widget _room(bool short, Widget x) => short ? SizedBox(height: 180, child: x) : Expanded(child: x);
 
 extension on String {
   String ifBlank(String other) => trim().isEmpty ? other : this;
@@ -1937,7 +2193,7 @@ class _FoldablePayState extends State<_FoldablePay> {
           key: const Key('pay-options'),
           onPressed: () => setState(() => _open = !_open),
           icon: Icon(_open ? Icons.expand_less : Icons.expand_more),
-          label: Text(_open ? 'Hide payment options' : 'Payment options (method, discount, amount tendered)'),
+          label: Text(_open ? 'Hide payment options' : 'Payment options'),
         ),
       ),
       if (_open)
@@ -1977,4 +2233,88 @@ class _ShelfTag extends StatelessWidget {
       Flexible(child: Text(shelf, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.tertiary, fontWeight: FontWeight.w700))),
     ]);
   }
+}
+
+/// A note above the sale (the shift, the opening hours).
+class _Notice extends StatelessWidget {
+  const _Notice({super.key, required this.text, this.action});
+  final String text;
+  final Widget? action;
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(color: context.tones.warnSoft, borderRadius: BorderRadius.circular(tokensOf(context).chipRadius)),
+    child: Row(children: [
+      Icon(Icons.schedule, size: 18, color: context.tones.warn),
+      const SizedBox(width: 8),
+      Expanded(child: Text(text)),
+      ?action,
+    ]),
+  );
+}
+
+/// How many units or packs, typed or stepped. Left empty it stays empty, and Charge asks for the number.
+class _Count extends StatefulWidget {
+  const _Count({super.key, required this.line, required this.wholesale, required this.onCount});
+  final CartLine line;
+  final bool wholesale;
+  final ValueChanged<double> onCount;
+  @override
+  State<_Count> createState() => _CountState();
+}
+
+class _CountState extends State<_Count> {
+  late final _text = TextEditingController(text: _shown);
+  final _focus = FocusNode();
+  String get _shown => '${widget.line.count.round()}';
+  Set<String> get _blank => blankCounts.putIfAbsent(widget.wholesale, () => {});
+
+  @override
+  void didUpdateWidget(_Count old) {
+    super.didUpdateWidget(old);
+    if (old.line.count != widget.line.count) {
+      _blank.remove(widget.line.id);
+      if (_text.text != _shown) _text.value = TextEditingValue(text: _shown, selection: TextSelection.collapsed(offset: _shown.length));
+    }
+  }
+
+  void _typed(String v) {
+    final n = double.tryParse(v);
+    if (n == null || n < 1) {
+      _blank.add(widget.line.id);
+      return;
+    }
+    _blank.remove(widget.line.id);
+    widget.onCount(n);
+    // more than there are: the box shows what the line really holds
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _text.text.isNotEmpty && double.tryParse(_text.text) != widget.line.count) _text.value = TextEditingValue(text: _shown, selection: TextSelection.collapsed(offset: _shown.length));
+    });
+  }
+
+  @override
+  void dispose() {
+    _blank.remove(widget.line.id);
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 44,
+    child: TextField(
+      key: Key('qty-${widget.line.id}'),
+      controller: _text,
+      focusNode: _focus,
+      textAlign: TextAlign.center,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+      decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 8)),
+      onTap: () => _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length),
+      onChanged: _typed,
+    ),
+  );
 }

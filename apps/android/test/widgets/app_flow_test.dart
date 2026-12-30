@@ -351,6 +351,8 @@ void main() {
     await tester.runAsync(signedIn);
     await start(tester);
     await toTill(tester);
+    await tester.tap(find.byKey(const Key('till-options')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('pos-training')));
     await settle(tester);
     expect(find.byKey(const Key('training-banner')), findsOneWidget);
@@ -377,6 +379,8 @@ void main() {
     await start(tester);
     await toTill(tester);
     await tester.tap(find.text('Calmex 500mg Tabs'));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('till-options')));
     await settle(tester);
     await tester.tap(find.byKey(const Key('pos-display')));
     await settle(tester);
@@ -772,8 +776,8 @@ void main() {
     await tester.tap(find.text('Hold'));
     await settle(tester);
     expect(find.text('Tap a medicine or scan a barcode to start a sale'), findsOneWidget);
-    expect(find.textContaining('Walk-in · 1 item'), findsOneWidget);
-    await tester.tap(find.textContaining('Walk-in · 1 item'));
+    expect(find.text('Calmex 500mg, UGX 500'), findsOneWidget, reason: 'a walk-in sale is named by its first medicine');
+    await tester.tap(find.text('Calmex 500mg, UGX 500'));
     await settle(tester);
     expect(find.text('Calmex 500mg Tabs'), findsNWidgets(2));
     expect(await tester.runAsync(() => RecordStore(db).rows('drafts')), isEmpty);
@@ -805,7 +809,7 @@ void main() {
     expect(find.text('1 item'), findsOneWidget);
     await tester.tap(find.text('1 item'));
     await settle(tester);
-    await tester.tap(find.text('Charge UGX 500   [F9]'));
+    await tester.tap(find.text('Charge UGX 500'));
     await settle(tester);
     expect(find.text('Sale complete'), findsOneWidget);
     await done(tester);
@@ -1398,7 +1402,11 @@ void main() {
     await toTill(tester);
     await tester.tap(find.text('Calmex 500mg Tabs'));
     await settle(tester);
+    await tester.tap(find.byKey(const Key('till-more')));
+    await settle(tester);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Proforma'));
+    await settle(tester);
+    await tester.tap(find.text('Save proforma'));
     await settle(tester);
     await navTo(tester, 'Proformas');
     await tester.tap(find.text('Sell').last); // the menu has a Sell heading and a Sell page
@@ -1695,7 +1703,9 @@ void main() {
     await settle(tester);
     expect(find.text('Expired stock · reason recorded: No alternative in town'), findsOneWidget);
 
-    // directions label
+    // directions label (More shows it)
+    await tester.tap(find.byKey(const Key('till-more')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('directions-p3')));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('dir-dose')), '2 drops');
@@ -1757,27 +1767,21 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('POS layouts: the client strip finds a client; Advanced UI command bar (Ctrl+K) adds, changes and charges', (tester) async {
+  testWidgets('the client strip finds a client; the command bar adds, changes and charges', (tester) async {
     await tester.runAsync(signedIn);
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('customers', {'id': 'c1', 'name': 'Grace Achieng', 'phone': '0772 555 111'})));
     await start(tester);
     await toTill(tester);
-    // Standard (the default): the client strip over the medicines
+    // the client strip over the medicines
     await tester.enterText(find.byKey(const Key('find-client')), '555');
     await settle(tester, 4);
     await tester.tap(find.text('Grace Achieng').last);
     await settle(tester, 4);
     expect(find.text('Back to walk-in'), findsOneWidget);
 
-    // Advanced UI, kept on this device
-    await tester.tap(find.byKey(const Key('pos-layout')));
-    await settle(tester, 4);
-    await tester.tap(find.text('Advanced UI').last);
+    await tester.tap(find.byKey(const Key('till-options')));
     await settle(tester);
-    expect(await tester.runAsync(() => (db.select(db.kv)..where((x) => x.k.equals('device:pos-layout'))).getSingleOrNull()), isNotNull);
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.byKey(const Key('pos-command')));
     await settle(tester, 4);
     Future<void> cmd(String text) async {
       await tester.enterText(find.byKey(const Key('command-bar')), text);
@@ -4382,6 +4386,8 @@ void main() {
       expect(sale().lines.map((l) => l.name), ['Zinco Syrup 100ml']);
       await tester.sendKeyEvent(LogicalKeyboardKey.f10);
       await settle(tester);
+      await tester.tap(find.text('Save proforma'));
+      await settle(tester);
       expect(find.textContaining('saved (see Proformas)'), findsOneWidget);
       expect((await tester.runAsync(() => RecordStore(db).rows('proformas')))!, hasLength(1));
       await alt(LogicalKeyboardKey.digit1);
@@ -4417,11 +4423,15 @@ void main() {
       await done(tester);
     });
 
-    testWidgets('the till tour on the first visit: Next through 5 steps, Done, not shown again', (tester) async {
+    testWidgets('the till tour opens only when asked for, from the tip or the till\'s menu: Next through 5 steps, Done', (tester) async {
       await tester.runAsync(signedIn);
       await start(tester, tips: true);
       await toTill(tester);
+      expect(find.byKey(const Key('tour-pos')), findsNothing, reason: 'the tip alone at first');
+      await tester.tap(find.text('Show me the till, step by step'));
+      await settle(tester);
       expect(find.byKey(const Key('tour-pos')), findsOneWidget);
+      expect(find.text('Selling quickly'), findsNothing, reason: 'never both at once');
       expect(find.text('1 of 5'), findsOneWidget);
       expect(find.text('Find or scan'), findsOneWidget);
       for (var i = 0; i < 4; i++) {
@@ -4435,7 +4445,12 @@ void main() {
       await done(tester);
       await start(tester, tips: true);
       await toTill(tester);
-      expect(find.byKey(const Key('tour-pos')), findsNothing, reason: 'once only');
+      expect(find.byKey(const Key('tour-pos')), findsNothing);
+      await tester.tap(find.byKey(const Key('till-options')));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('pos-tour')));
+      await settle(tester);
+      expect(find.text('1 of 5'), findsOneWidget);
       await done(tester);
     });
 

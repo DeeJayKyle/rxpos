@@ -23,10 +23,16 @@ Future<void> madeUpSale(
   await real(() => Future<void>.delayed(const Duration(milliseconds: 1500)));
   await until(find.byType(Scaffold), 'the first page');
   // the shift question, when it is asked: not now
-  final no = find.text('Cancel');
-  if (no.evaluate().isNotEmpty) await tester.tap(no.first);
+  await _notNow(tester);
   await picture?.call('2-first-page');
   await _sell(tester, store, until, real, picture);
+}
+
+Future<void> _notNow(WidgetTester tester) async {
+  final no = find.text('Cancel');
+  if (no.evaluate().isEmpty) return;
+  await tester.tap(no.first);
+  await tester.pump(const Duration(milliseconds: 600));
 }
 
 Future<void> _sell(WidgetTester tester, RecordStore store, Future<void> Function(Finder, String) until, Future<T> Function<T>(Future<T> Function()) real,
@@ -36,6 +42,7 @@ Future<void> _sell(WidgetTester tester, RecordStore store, Future<void> Function
   const name = 'Calmex Kintu 500mg Tabs';
   final search = find.byWidgetPredicate((w) => w is TextField && (w.decoration?.hintText ?? '').startsWith('Search medicine or scan'));
   await until(search, 'the till');
+  await _notNow(tester); // asked late on a slow phone
   await picture?.call('3-till-empty');
   await tester.enterText(search, 'calmex kintu 500');
   await until(find.text(name), 'the medicine');
@@ -47,8 +54,13 @@ Future<void> _sell(WidgetTester tester, RecordStore store, Future<void> Function
   await until(find.textContaining('Charge UGX'), 'the charge button');
   await picture?.call('4-till');
   await tester.tap(find.textContaining('Charge UGX').last);
+  // no sale outside a shift: the till asks to start one first
+  await until(find.text('Start shift and charge'), 'the shift question');
+  await tester.enterText(find.widgetWithText(TextField, 'Opening float (cash in the drawer)'), '20000');
+  await picture?.call('5-shift');
+  await tester.tap(find.text('Start shift and charge'));
   await until(find.text('Sale complete'), 'the receipt');
-  await picture?.call('5-receipt');
+  await picture?.call('6-receipt');
   final after = await real(() => store.rows('sales'));
   expect(after.length, sales + 1);
   after.sort((a, b) => '${a['date']}'.compareTo('${b['date']}'));

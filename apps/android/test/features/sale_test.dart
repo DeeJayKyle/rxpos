@@ -29,9 +29,9 @@ void main() {
       expect(lineNumbered([a, b], '3'), isNull);
       expect(lineNumbered([a, b], '99999999999999999999999'), isNull);
     });
-    test('a line discount rounds the unit and the pack price the same way, as money, to the pharmacy\'s places', () {
+    test('a line discount rounds the unit to 2 decimals and the pack price to the pharmacy\'s places (src/pages/POS.tsx runCommand)', () {
       final whole = discounted(a, 10, 0);
-      expect((whole.price, whole.pack!.price, whole.pack!.name, whole.pack!.size), (59.0, 500.0, 'Strip', 10.0));
+      expect((whole.price, whole.pack!.price, whole.pack!.name, whole.pack!.size), (58.5, 500.0, 'Strip', 10.0));
       final cents = discounted(a, 10, 2);
       expect((cents.price, cents.pack!.price), (58.5, 499.5));
       expect(discounted(b, 25, 0).pack, isNull);
@@ -63,7 +63,8 @@ void main() {
       final strip = choosePack(l, para, para.packs[0], wholesale: false);
       expect((strip.qty, strip.pack?.price, strip.total), (10.0, 550.0, 550.0));
       expect(setCount(strip, 3).qty, 30);
-      expect(() => setCount(strip, 16), throwsA(isA<CartProblem>()));
+      expect(setCount(strip, 16).qty, 150, reason: 'the most there are (src/pages/POS.tsx setCount), and it is said');
+      expect((countWarning(strip, 16), countWarning(strip, 15)), ('Only 15 strips in stock', ''));
       expect(choosePack(strip, para, null, wholesale: false).price, 60);
     });
   });

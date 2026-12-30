@@ -2,27 +2,27 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 873 · BUILT 115 · PROVED 15 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 852 · BUILT 134 · PROVED 17 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
 | Id | What the user sees | The rule | Who | Offline | Source | Today's test | State |
 |---|---|---|---|---|---|---|---|
-| `till/retail-till` | Till: Retail till |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | TODO |
-| `till/wholesale-till` | Till: Wholesale till |  | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | TODO |
-| `till/search` | Till: Search | Medicine search for the POS: every word typed must appear somewhere in the medicine's brand, generic name, form, category, strength or barcode. Matching ignores case, accents, punctuation and… | pos.sell | yes | src/search.ts | unit-medmerge.mjs, unit-search-index.mjs | TODO |
+| `till/retail-till` | Till: Retail till |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | BUILT: see page:/pos |
+| `till/wholesale-till` | Till: Wholesale till |  | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | BUILT: see page:/pos/wholesale |
+| `till/search` | Till: Search | Medicine search for the POS: every word typed must appear somewhere in the medicine's brand, generic name, form, category, strength or barcode. Matching ignores case, accents, punctuation and… | pos.sell | yes | src/search.ts | unit-medmerge.mjs, unit-search-index.mjs | BUILT: a barcode that matches nothing is never guessed: flutter test test/till: 13 passed (30 Dec 2026) |
 | `till/favourites-and-quick-picks` | Till: Favourites and quick picks |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | TODO |
 | `till/camera-scanning` | Till: Camera scanning | Barcode scanning with the device camera (phones, tablets, laptop webcams): no USB scanner needed. Uses the browser's own BarcodeDetector where it exists (Chrome on Android) and otherwise the… | pos.sell | yes | src/camscan.tsx | bench.mjs, catalog-test.mjs | TODO |
 | `till/external-scanners` | Till: External scanners |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | TODO |
 | `till/gs1-codes` | Till: GS1 codes | GS1 codes on medicine packs (workplan step 21): the 2D DataMatrix on a box carries the product number (GTIN, AI 01), the expiry (AI 17, YYMMDD), the batch (AI 10) and often a serial number (AI… | pos.sell | yes | src/gs1.ts | unit-gs1.mjs, v65-gs1.mjs | TODO |
-| `till/held-sales-printed-slips-with-codes` | Till: Held sales, printed slips with codes | Drafts (1.7): held sales and unfinished deliveries, kept as synced records in the `drafts` table so they belong to a person and a branch rather than to one computer: they follow the person to… | pos.sell | yes | src/drafts.ts | unit-shop-window.mjs, bench.mjs | TODO |
+| `till/held-sales-printed-slips-with-codes` | Till: Held sales, printed slips with codes | Drafts (1.7): held sales and unfinished deliveries, kept as synced records in the `drafts` table so they belong to a person and a branch rather than to one computer: they follow the person to… | pos.sell | yes | src/drafts.ts | unit-shop-window.mjs, bench.mjs | BUILT: one's own, named, none lost: flutter test test/till: 13 passed (30 Dec 2026); printed slips with codes: Stage 3 |
 | `till/kits` | Till: Kits | Kits (1.10.0): a kit is a RECIPE sold from its components' stock, not stock of its own. It is a `products` record with a `kit` field and no movements: kit: { items: [{ productId, qty } \| {… | inventory.view | yes | src/kits.ts | contrast-test.mjs, unit-kits.mjs | TODO |
-| `till/packs-and-selling-units` | Till: Packs and selling units | Packs (strip, box, bottle…): stock is always counted in the medicine's smallest unit; a pack is a number of them. Settings → Receipts & stock decides what a line starts as (each line can still be… | pos.sell | yes | src/packs.ts | unit-packs.mjs, bench.mjs | TODO |
+| `till/packs-and-selling-units` | Till: Packs and selling units | Packs (strip, box, bottle…): stock is always counted in the medicine's smallest unit; a pack is a number of them. Settings → Receipts & stock decides what a line starts as (each line can still be… | pos.sell | yes | src/packs.ts | unit-packs.mjs, bench.mjs | BUILT: starting unit, sold only by pack: flutter test test/till: 13 passed (30 Dec 2026) |
 | `till/batch-choice-and-split-first-expiry-first-out` | Till: Batch choice and split (first expiry first out) | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | TODO |
-| `till/expired-stock-override-with-a-reason` | Till: Expired-stock override with a reason | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | TODO |
+| `till/expired-stock-override-with-a-reason` | Till: Expired-stock override with a reason | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | BUILT: asked when a pack would need expired stock; reason of 3 letters or more |
 | `till/clearance-offers` | Till: Clearance offers | Short-expiry clearance (23 Dec 2026, Settings → Stock controls, off until switched on): when what a sale line takes expires within the chosen days, the till suggests the chosen discount. It only… | pos.sell | yes | src/clearance.ts | unit-batches.mjs, bench.mjs | TODO |
 | `till/discounts-and-limits` | Till: Discounts and limits | Money math for RxPOS (review Phase 1.5). Amounts are whole currency units. Ugandan shillings have no minor unit in day-to-day use, so the pharmacy's `decimals` setting (default 0) sets the… | pos.sell | yes | src/money.ts | unit-money.mjs, bench.mjs | TODO |
-| `till/allergy-and-interaction-warnings` | Till: Allergy and interaction warnings | Live clinical safety check of a sale (the pill above the cart): the customer's recorded allergies, the same medicine or class twice, and a short list of well-established, clinically important… | pos.sell | yes | src/clinical.ts | unit-clinical.mjs, bench.mjs | TODO |
+| `till/allergy-and-interaction-warnings` | Till: Allergy and interaction warnings | Live clinical safety check of a sale (the pill above the cart): the customer's recorded allergies, the same medicine or class twice, and a short list of well-established, clinically important… | pos.sell | yes | src/clinical.ts | unit-clinical.mjs, bench.mjs | PROVED: a major warning needs a reason, kept in the audit log: flutter test test/till: 13 passed (30 Dec 2026) |
 | `till/prescriptions-at-the-till` | Till: Prescriptions at the till | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | TODO |
 | `till/controlled-drugs-at-the-till` | Till: Controlled drugs at the till | Drug classes for sorting, grouping and shelving (step 26, copied from the Flutter app's core/rules/drug_class.dart, the same rules: tool/parity checks both give the same class): the… | pos.sell | yes | src/drugclass.ts | bench.mjs, catalog-test.mjs | TODO |
 | `till/credit-limits` | Till: Credit limits | Credit limits (review 2.2, workplan step 8). Same rule as rxpos_flutter/lib/features/sales_pos/domain/cart.dart overLimit: a credit sale may not take a client over their limit without a reason.… | pos.sell | yes | src/credit.ts | unit-anomalies.mjs, bench.mjs | TODO |
@@ -31,13 +31,13 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `till/vouchers` | Till: Vouchers | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | TODO |
 | `till/split-payments` | Till: Split payments | How a sale was paid (Nov 2026 audit item 5: split tender). Used by the React app and the cloud (worker/). A sale paid one way keeps `payment` (the method's name) and `paid` (what was taken now;… | pos.sell | yes | src/tenders.ts | unit-efris.mjs, unit-split-returns.mjs | TODO |
 | `till/mobile-money-requests-and-payments-with-no-sale` | Till: Mobile Money requests, and payments with no sale | Calls to the RxPOS cloud (Cloudflare Worker) for things that need the internet: staff sign-in, Mobile Money payment requests and SMS. Sync itself lives in sync.js. | pos.sell | no | src/cloud.ts | unit-person-guard.mjs, bench.mjs | TODO |
-| `till/proformas` | Till: Proformas |  | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | TODO |
+| `till/proformas` | Till: Proformas |  | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | BUILT: asks first; More or F10 |
 | `till/refunds-and-part-returns` | Till: Refunds and part returns | Returning part of a sale (Nov 2026 audit item 6: partial refunds). Used by the React app and the cloud (worker/). A whole sale is still refunded as before (its status becomes "refunded"). A return… | sales.view or pos.sell or pos.wholesale | yes | src/returns.ts | unit-efris.mjs, unit-loyalty.mjs | TODO |
 | `till/edited-sales` | Till: Edited sales |  | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | TODO |
 | `till/cashier-desk` | Till: Cashier desk | Cashier desk (25 Dec 2026, the owner's request): the dispenser rings up the medicines and sends the sale to the cashier with a token number; only someone who may "Accept payments" takes the money;… | pos.sell or pos.wholesale or pos.pay | yes | src/cashierdesk.ts | unit-cashier-desk.mjs, v106-cashier-desk.mjs | TODO |
 | `till/home-deliveries` | Till: Home deliveries | Home deliveries (1.56): a sale taken to the customer. Off until the pharmacy switches it on (Settings → Quick switches). homeDeliveries: { id, date, branchId, saleId, saleNumber, customerId,… | pos.sell or pos.wholesale or pos.pay | yes | src/homedelivery.ts | unit-1-56.mjs, v110-clients-branches.mjs | TODO |
-| `till/missed-sales` | Till: Missed sales | "Asked for, we had none" (27 Nov 2026, from the SmarterPOS review). Reorder only sees what sold; a customer turned away because a medicine was out of stock (or never stocked) leaves no trace. The… | pos.sell | yes | src/missed.ts | unit-shop-window.mjs, bench.mjs | TODO |
-| `till/keyboard-shortcuts-on-tablets` | Till: Keyboard shortcuts on tablets | The keyboard map (the owner's request, 2026-11-10: "map keyboard shortcuts"). Every shortcut of the app is an action with a default key; a person can change any of them for this device (This… | everyone | yes | src/keymap.ts | unit-short-menu.mjs, v103-speed.mjs | TODO |
+| `till/missed-sales` | Till: Missed sales | "Asked for, we had none" (27 Nov 2026, from the SmarterPOS review). Reorder only sees what sold; a customer turned away because a medicine was out of stock (or never stocked) leaves no trace. The… | pos.sell | yes | src/missed.ts | unit-shop-window.mjs, bench.mjs | BUILT: noted at the till: flutter test test/till: 13 passed (30 Dec 2026); the figures on Reorder come in Stage 5 |
+| `till/keyboard-shortcuts-on-tablets` | Till: Keyboard shortcuts on tablets | The keyboard map (the owner's request, 2026-11-10: "map keyboard shortcuts"). Every shortcut of the app is an action with a default key; a person can change any of them for this device (This… | everyone | yes | src/keymap.ts | unit-short-menu.mjs, v103-speed.mjs | BUILT: F2, F3, F9, F10, Alt keys, arrows and "/" |
 | `cash-and-tax/shifts` | Cash and tax: Shifts | Starting a shift and finding one's open shift: the Shifts page and the questions on signing in and out (App.jsx). | shifts | yes | src/shiftstart.ts | v88-owner-rules.mjs, unit-short-menu.mjs | TODO |
 | `cash-and-tax/no-sale-outside-a-shift` | Cash and tax: No sale outside a shift | Starting a shift and finding one's open shift: the Shifts page and the questions on signing in and out (App.jsx). | shifts | yes | src/shiftstart.ts | v88-owner-rules.mjs, unit-short-menu.mjs | TODO |
 | `cash-and-tax/blind-cash-up` | Cash and tax: Blind cash-up | Mobile money at cash-up (23 Dec 2026): when a shift closes, the cashier types the MTN MoMo and Airtel Money totals from the till's phones, the same way the cash is counted: before seeing what the… | shifts | yes | src/cashup.ts | unit-cashup.mjs, unit-short-menu.mjs | TODO |
@@ -149,8 +149,8 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | Id | What the user sees | The rule | Who | Offline | Source | Today's test | In the copied app | State |
 |---|---|---|---|---|---|---|---|---|
 | `page:/` | Dashboard | - | everyone | yes | src/pages/Dashboard.tsx | - | yes | BUILT: `flutter test test/dashboard` |
-| `page:/pos` | POS – Retail | key F2 | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | yes | TODO |
-| `page:/pos/wholesale` | POS – Wholesale | feature "wholesale", key F3 | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | yes | TODO |
+| `page:/pos` | POS – Retail | key F2 | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | yes | BUILT: one layout for phone, sideways and tablet; Stage 3 adds split payments, clearance, loyalty, cashier desk |
+| `page:/pos/wholesale` | POS – Wholesale | feature "wholesale", key F3 | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | yes | BUILT: the same till at wholesale prices |
 | `page:/cashier` | Cashier Desk | feature "cashierDesk" | pos.sell or pos.wholesale or pos.pay | yes | src/pages/CashierDesk.tsx | v106-cashier-desk.mjs, v110-clients-branches.mjs | no | TODO |
 | `page:/deliveries` | Home Deliveries | feature "homeDeliveries" | pos.sell or pos.wholesale or pos.pay | yes | src/pages/Deliveries.tsx | v110-clients-branches.mjs | no | TODO |
 | `page:/sales` | Sales History | key F6 | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | yes | TODO |
@@ -352,11 +352,11 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:autoReorder` | autoReorder | src/pages/Settings.tsx | TODO |
 | `setting:autoReorderAt` | autoReorderAt | src/reorder.ts | TODO |
 | `setting:blindCashUp` | blindCashUp | src/pages/Settings.tsx | TODO |
-| `setting:branchHours` | branchHours | src/branchrules.ts | TODO |
-| `setting:branchPrices` | branchPrices | src/branchrules.ts | TODO |
+| `setting:branchHours` | branchHours | src/branchrules.ts | BUILT: notice on the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
+| `setting:branchPrices` | branchPrices | src/branchrules.ts | BUILT: charged at the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
 | `setting:brandColor` | brandColor | src/App.tsx | TODO |
-| `setting:cashConfirmAbove` | cashConfirmAbove | src/entrychecks.ts | TODO |
-| `setting:cashRequired` | cashRequired | src/pages/POS.tsx | TODO |
+| `setting:cashConfirmAbove` | cashConfirmAbove | src/entrychecks.ts | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
+| `setting:cashRequired` | cashRequired | src/pages/POS.tsx | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashierDesk` | cashierDesk | src/cashierdesk.ts | TODO |
 | `setting:clearance` | clearance | src/clearance.ts | TODO |
 | `setting:clientCapture` | clientCapture | src/pages/POS.tsx | TODO |
@@ -410,8 +410,8 @@ Who: Settings & payment methods (`settings.manage`).
 
 | Id | Action | Group | Default key | Source | State |
 |---|---|---|---|---|---|
-| `key:go:/pos` | Till (retail) | Pages | F2 | src/keymap.ts | TODO |
-| `key:go:/pos/wholesale` | Till (wholesale) | Pages | F3 | src/keymap.ts | TODO |
+| `key:go:/pos` | Till (retail) | Pages | F2 | src/keymap.ts | BUILT: F2 |
+| `key:go:/pos/wholesale` | Till (wholesale) | Pages | F3 | src/keymap.ts | BUILT: F3 |
 | `key:go:/add-stock` | Add Stock | Pages | F4 | src/keymap.ts | TODO |
 | `key:go:/sales` | Sales History | Pages | F6 | src/keymap.ts | TODO |
 | `key:go:/inventory` | Inventory | Pages | F7 | src/keymap.ts | TODO |
@@ -604,7 +604,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.55.0-1` | 1.55.0 | Deliveries without their stock: Purchase History marks them No stock, the dashboard lists them under Sales and stock to check, and the evening summary names them. Put the stock back shows every medicine first and adds nothing without a yes. The device… | TODO |
 | `note:1.55.0-2` | 1.55.0 | Phone sale screen: the safety badges and Clear all (now a bin) share one row, so the medicines start higher up. | TODO |
 | `note:1.55.0-3` | 1.55.0 | Dates in messages: the evening summary, morning order list, weekly WhatsApp summary and scheduled report emails write 29/12/2026. Report file names and the rows inside spreadsheets keep 2026-12-29, which sorts correctly. | TODO |
-| `note:1.54.0-1` | 1.54.0 | Simpler till: it starts with what every sale needs: the medicines, the payment method, Hold and Charge. More, beside Charge, shows Proforma, Split pay and each line's label and drug information. The device remembers it. F10 still makes a proforma. | TODO |
+| `note:1.54.0-1` | 1.54.0 | Simpler till: it starts with what every sale needs: the medicines, the payment method, Hold and Charge. More, beside Charge, shows Proforma, Split pay and each line's label and drug information. The device remembers it. F10 still makes a proforma. | BUILT: More, beside Charge, remembered on the device; Split pay joins it in Stage 3 |
 | `note:1.54.0-2` | 1.54.0 | On a phone: Charge and the quantity buttons are bigger, the medicines start higher up, and each price shows in full. Beside an "Rx only" or controlled drug badge the price box used to shrink until 2500 looked like "2". | TODO |
 | `note:1.54.0-3` | 1.54.0 | Dates: Expiry, Shifts, Reports, returns, payments, salary advances, insurers, PDFs and printed receipts follow the chosen date format (29/12/2026) like the other pages. CSV downloads keep 2026-12-29, which spreadsheets sort correctly. | TODO |
 | `note:1.53.1-1` | 1.53.1 | The Windows and Android download buttons on the sign-in page and on Devices and downloads now get the apps from our own cloud. They pointed at a private page, so new pharmacies saw "not found". | TODO |
@@ -633,7 +633,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-1` | 1.50.0 | Batch recall finds every sale of a batch, also from before the months a device keeps, and lists the people to call. Without internet it says that the list is not complete. | TODO |
 | `note:1.50.0-2` | 1.50.0 | Stock card, controlled drugs register and cash book start from the balance brought forward. On the web they started at zero, so the running balance was wrong (it could go below zero). | TODO |
 | `note:1.50.0-3` | 1.50.0 | Dashboard periods, Weekly, customer and supplier totals, dead stock include older sales, or say what is missing. | TODO |
-| `note:1.50.0-4` | 1.50.0 | Quantity box: a click selects the number, so typing 25 makes 25 (it made 125). An empty box can't be charged. | TODO |
+| `note:1.50.0-4` | 1.50.0 | Quantity box: a click selects the number, so typing 25 makes 25 (it made 125). An empty box can't be charged. | PROVED: an empty quantity is asked for: flutter test test/till: 13 passed (30 Dec 2026) |
 | `note:1.50.0-5` | 1.50.0 | Payments: the cloud refuses amounts of 0 or less; customer, supplier and loan payments each need their own permission; a payment above the debt is asked about; Debtors shows what is owed and credit held apart. | TODO |
 | `note:1.50.0-6` | 1.50.0 | RxPOS asks before it saves a future or very old date, a far larger amount than usual, or a name or phone already used. | TODO |
 | `note:1.50.0-7` | 1.50.0 | Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required. | TODO |
@@ -713,7 +713,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.42.0-2` | 1.42.0 | Restores stay with one pharmacy: restoring a pharmacy from a backup makes only that pharmacy's devices download everything again; other pharmacies carry on as they were (1 Dec 2026 audit). | TODO |
 | `note:1.42.0-3` | 1.42.0 | The nightly backup on time: the cloud starts the backup at 01:40 Uganda time (GitHub had queued it by 3 to 19 hours). Needs the cloud secret `GITHUB_BACKUP_TOKEN` (MAINTENANCE.md); without it the backup runs as before. The 30-day GitHub copy is now kept… | TODO |
 | `note:1.42.0-4` | 1.42.0 | Faster cloud from Uganda: Smart Placement runs the cloud next to its database. | TODO |
-| `note:1.42.0-5` | 1.42.0 | One till: the Standard till on every device, fitting itself to the screen, with Comfortable or Compact (the till's menu, or This device). Classic and Advanced UI are retired; the command bar stays on its button. | TODO |
+| `note:1.42.0-5` | 1.42.0 | One till: the Standard till on every device, fitting itself to the screen, with Comfortable or Compact (the till's menu, or This device). Classic and Advanced UI are retired; the command bar stays on its button. | BUILT: one till, Comfortable or Compact, command bar from its menu |
 | `note:1.42.0-6` | 1.42.0 | One look: Clinic, in Light, Dark and High contrast. The other looks, colour themes, gradients and colour levels are retired; a device that used one moves to the nearest of the three. 48 KB less style to download. | TODO |
 | `note:1.42.0-7` | 1.42.0 | Easier on touch screens: buttons, tabs, links and table rows at least 44 px tall on phones and tablets; − and + beside the till's quantity; the quantity box takes digits only and the mouse wheel no longer changes a number. Text at least 14 px (13 px for… | TODO |
 | `note:1.42.0-8` | 1.42.0 | A short menu for each role: the menu shows the pages the role uses every day (cashier, dispenser, pharmacist, manager, administrator); *All pages* at its foot shows the rest, remembered on the device. Custom roles keep the full menu. Ctrl K still finds… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |

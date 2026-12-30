@@ -344,7 +344,7 @@ Future<String?> askExpiredReason(BuildContext context, String name) {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-          FilledButton(onPressed: why.text.trim().isEmpty ? null : () => Navigator.pop(c, why.text.trim()), child: const Text('Sell expired')),
+          FilledButton(onPressed: why.text.trim().length < 3 ? null : () => Navigator.pop(c, why.text.trim()), child: const Text('Sell expired')),
         ],
       ),
     ),
@@ -421,9 +421,10 @@ extension on String {
 }
 
 const posShortcuts = [
-  ('F2', 'Search medicines'),
+  ('F2 / F3', 'Retail till / wholesale till'),
   ('F8', 'Back to the search box'),
-  ('Enter', 'Add the scanned barcode or the first match'),
+  ('Arrows, Enter', 'Choose a medicine and add it (Enter after a scan adds that one)'),
+  ('/', 'A command in the search box: /pay, /hold, /disc 10, /void 2, /qty 2 5'),
   ('F9 / Ctrl+Enter', 'Charge'),
   ('Alt+H', 'Hold the sale'),
   ('Alt+← / Alt+→', 'Switch between held sales'),

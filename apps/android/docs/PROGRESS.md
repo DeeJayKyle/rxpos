@@ -14,9 +14,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `test/widgets`, in 3 parts | 122 passed (one after its card title was put right, run alone); 9 skipped by the archived app itself |
-| all other tests | 736 passed, 1 skipped |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 9,313 cases match |
+| `test/widgets`, in 3 parts | 44 + 43 + 35 passed (two put right after the first run and those parts run again); 9 skipped by the archived app itself |
+| all other tests | 757 passed, 1 skipped |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 10,264 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 
 ## Slices
@@ -40,7 +40,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - For 2.7: on a phone the Medicine List's own heading is cut off at Add medicine
 - [x] Stage 2.4b: the dashboard for each role: today's 20 cards with Choose cards, no sales or money without the right, a plain home without the Dashboard, stock warnings (sold below zero, no delivery recorded, reorder day), older sales fetched from the cloud when the period needs them, reorder levels offered and approved: `flutter test test/cases` (9,313 cases) and `test/dashboard` passed
   - Later: "Review and put right" for a batch sold below zero and the mini count page (rules ready, Stage 5), a branch's own reorder levels (Stage 5), the home screen of tiles (Stage 7), staff photos on the cards
-- [ ] Stage 2.5: retail and wholesale till, as today
+- [x] Stage 2.5: retail and wholesale till as today: one layout, no sale outside a shift, starting unit and sold only by pack, branch prices and hours, substitutes and "Customer asked", major warnings with a reason, large cash, held sales of one's own, "/" commands, More/Fewer: `flutter test test/till` 13 passed, `flutter test test/cases` (10,264 cases, 951 new)
+  - Stage 3: split payments, loyalty and vouchers, clearance, cashier desk, Mobile Money recovery, EFRIS, home deliveries, printed slips, printing by itself. Stage 7: settings fields for cash required, large cash, branch prices and hours
 - [ ] Stage 2.6: Sales History, receipt as PDF and share
 - [ ] Stage 2.7: Medicines and Add Stock
 - [ ] Stage 2.8: camera and external scanners

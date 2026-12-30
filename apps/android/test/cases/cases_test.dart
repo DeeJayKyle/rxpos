@@ -34,6 +34,9 @@ import 'package:rxpos/core/rules/tax.dart' as tax;
 import 'package:rxpos/core/rules/tenders.dart' as tenders;
 import 'package:rxpos/core/rules/day_board.dart' as board;
 import 'package:rxpos/core/rules/mini_count.dart' as mini;
+import 'package:rxpos/core/rules/branch_rules.dart' as branches;
+import 'package:rxpos/core/rules/entry_checks.dart' as entry;
+import 'package:rxpos/core/rules/missed.dart' as missed;
 import 'package:rxpos/core/rules/stock_control.dart' as control;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
@@ -207,6 +210,27 @@ final Map<String, Map<String, Rule>> rules = {
           kick: _i(o['kick']), cut: o['cut'] == true, fiscal: _r(o['fiscal']), fmt: _fmt, date: _dmy));
     },
   },
+  'till': {
+    'retailAt': (a) => branches.retailAt(rec(a[0]), '${a[1]}', rec(a[2])),
+    'reorderAt': (a) => branches.reorderAt(rec(a[0]), '${a[1]}'),
+    'hoursOf': (a) {
+      final h = branches.hoursOf(rec(a[0]), '${a[1]}');
+      return {'open': h.open, 'close': h.close};
+    },
+    'openNow': (a) => branches.openNow((open: '${rec(a[0])['open']}', close: '${rec(a[0])['close']}'), DateTime.parse('2026-12-30T${a[1]}:00')),
+    'largeCash': (a) => entry.largeCash(num0(a[0]), rec(a[1])),
+    'missedNote': (a) {
+      final o = rec(a[0]);
+      try {
+        return missed.missedNote(id: '', date: '', productId: o['productId'] as String?, name: '${o['name'] ?? ''}', qty: o['qty'] ?? 1, user: '${o['user'] ?? ''}',
+            branchId: '${o['branchId'] ?? 'main'}', reason: '${o['reason'] ?? 'out'}')..remove('id')..remove('date');
+      } on missed.NothingAsked catch (e) {
+        return {'error': '$e'};
+      }
+    },
+    'lostDemand': (a) => [for (final e in missed.lostDemand(recs(a[0]), since: '${rec(a[1])['since']}', branchId: rec(a[1])['branchId'] as String?).entries) [e.key, _asked(e.value)]],
+    'unstockedAsks': (a) => missed.unstockedAsks(recs(a[0]), since: '${rec(a[1])['since']}', branchId: rec(a[1])['branchId'] as String?).map(_asked).toList(),
+  },
   'stock': {
     'allocate': (a) => [for (final x in fefo.allocateBooked(recs(a[0]).map(_batch).toList(), num0(a[1]), allowExpired: a[2] == true, now: _now)) {'batchId': x.batchId, 'qty': x.qty, 'batch': x.batch, 'expiry': x.expiry}],
     'removalSplit': (a) {
@@ -341,6 +365,8 @@ Object? _saved(Object? v) => switch (v) {
       List() => [for (final x in v) _saved(x)],
       _ => v,
     };
+
+Map<String, Object?> _asked(missed.Asked x) => {'productId': x.productId, 'name': x.name, 'times': x.times, 'qty': x.qty, 'last': x.last};
 
 void main() {
   final files = Directory('cases').listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path));

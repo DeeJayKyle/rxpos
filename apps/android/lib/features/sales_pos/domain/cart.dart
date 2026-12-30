@@ -4,9 +4,10 @@ import '../../../core/data/json_fields.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/rules/branch_rules.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/insurance.dart';
-import '../../../core/rules/js.dart' show Rec;
+import '../../../core/rules/js.dart' show Rec, jsRound;
 import '../../../core/rules/kits.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/money.dart';
@@ -108,6 +109,8 @@ class CartLine {
     String? preferBatch,
     KitLine? kit,
     bool? acked,
+    bool? rx,
+    bool? controlled,
   }) => CartLine(
     id: id,
     name: name,
@@ -116,8 +119,8 @@ class CartLine {
     qty: qty ?? this.qty,
     max: max ?? this.max,
     pack: clearPack ? null : (pack ?? this.pack),
-    rx: rx,
-    controlled: controlled,
+    rx: rx ?? this.rx,
+    controlled: controlled ?? this.controlled,
     directions: clearDirections ? null : (directions ?? this.directions),
     allowExpired: allowExpired ?? this.allowExpired,
     expiredReason: expiredReason ?? this.expiredReason,
@@ -266,10 +269,15 @@ class CartProblem implements Exception {
   String toString() => message;
 }
 
-double priceOf(Product p, {required bool wholesale}) => wholesale && p.wholesale > 0 ? p.wholesale : p.price;
+/// The price of one unit: wholesale when it has one, else the branch's own retail price, else the usual one.
+double priceOf(Product p, {required bool wholesale, Rec settings = const {}, String branchId = mainBranch}) =>
+    wholesale && p.wholesale > 0 ? p.wholesale : retailAt({...p.raw, 'price': p.price}, branchId, settings);
 
-/// Add one of [p] (one more unit or pack if it is already in the sale). Retail starts in units and wholesale in
-/// whole packs, as the pharmacy chose (Settings → Receipts & stock), when a whole pack is in stock.
+String _units(Product p) => '${p.unit.isEmpty ? 'unit' : p.unit.toLowerCase()}s';
+
+/// Add one of [p] (one more unit or pack if it is already in the sale). A new line starts on the unit set for the
+/// medicine (Selling units), else retail in units and wholesale in whole packs as the pharmacy chose; one not sold loose
+/// starts on its smallest pack, and is refused when no whole one is in stock.
 /// [sellable] is the stock that has not expired; past it, [expiredReason] must be given (the pharmacist's reason).
 List<CartLine> addToCart(
   List<CartLine> cart,
@@ -279,57 +287,59 @@ List<CartLine> addToCart(
   required PharmacySettings settings,
   double? sellable,
   String? expiredReason,
+  String branchId = mainBranch,
 }) {
+  if (stock <= 0) throw CartProblem('${p.name} is out of stock');
   final i = cart.indexWhere((l) => l.id == p.id);
   final inCart = i >= 0 ? cart[i] : null;
+  final asked = (inCart?.qty ?? 0) + (inCart?.step ?? 1);
+  if (inCart != null && asked > stock) throw CartProblem('Only ${formatQty(stock)} ${_units(p)} of ${p.name} in stock');
   final allowed = (inCart?.allowExpired ?? false) || (expiredReason ?? '').trim().isNotEmpty;
-  if (!allowed && sellable != null && (inCart?.qty ?? 0) >= sellable && stock > (inCart?.qty ?? 0)) throw OnlyExpiredLeft(p.name);
+  // asked only when what is added now must come from expired batches
+  if (!allowed && sellable != null && asked > sellable) throw OnlyExpiredLeft(p.name);
   CartLine mark(CartLine l) => allowed && !l.allowExpired ? l.copyWith(allowExpired: true, expiredReason: expiredReason!.trim()) : l;
-  if (i >= 0) {
-    final l = cart[i];
-    if (l.qty + l.step > stock) throw CartProblem('Only ${formatQty(stock)} ${p.unit.isEmpty ? 'units' : '${p.unit.toLowerCase()}s'} of ${p.name} in stock');
-    return [...cart]..[i] = mark(l.copyWith(qty: l.qty + l.step));
+  if (inCart != null) return [...cart]..[i] = mark(inCart.copyWith(qty: asked));
+  final k = startPack(p, settings, stock, wholesale: wholesale), packs = packsOf(p);
+  if (k == null && !soldLoose(p) && packs.isNotEmpty) {
+    throw CartProblem('${p.name} is sold only by ${packs.map((x) => x.name.toLowerCase()).join(' or ')}: not a whole one in stock (${formatQty(stock)} ${_units(p)})');
   }
-  if (stock <= 0) throw CartProblem('${p.name} is out of stock');
-  final unit = priceOf(p, wholesale: wholesale);
-  final k = sellInPacks(settings, wholesale: wholesale) ? mainPack(p) : null;
+  final unit = priceOf(p, wholesale: wholesale, settings: settings.raw, branchId: branchId);
   final first = CartLine(id: p.id, name: p.name, price: unit, cost: p.cost, qty: 1, max: stock, rx: p.rx, controlled: p.controlled, taxCategory: p.raw['taxCategory'] as String?);
-  if (k != null && k.size <= stock) {
-    final pp = packPrice(k, unit, wholesale: wholesale);
-    return [
-      ...cart,
-      mark(
-        first.copyWith(
-          pack: LinePack(name: k.name, size: k.size, price: pp),
-          price: pp / k.size,
-          qty: k.size,
-        ),
-      ),
-    ];
-  }
-  return [...cart, mark(first)];
+  if (k == null) return [...cart, mark(first)];
+  final pp = packPrice(k, unit, wholesale: wholesale);
+  return [...cart, mark(first.copyWith(pack: LinePack(name: k.name, size: k.size, price: pp), price: pp / k.size, qty: k.size))];
 }
 
-/// Set a line to [count] units or packs (kept between 1 and what is in stock).
-CartLine setCount(CartLine l, double count) {
-  final most = (l.max / l.step).floorToDouble();
-  if (count > most) {
-    throw CartProblem('Only ${formatQty(most)} ${l.pack != null ? '${l.pack!.name.toLowerCase()}${most == 1 ? '' : 's'}' : 'in stock'} in stock');
-  }
-  return l.copyWith(qty: (count < 1 ? 1 : count.roundToDouble()) * l.step);
+double _most(CartLine l) => (l.max / l.step + 1e-9).floorToDouble();
+
+/// What to say when [count] units or packs are more than there are ('' when they are not).
+String countWarning(CartLine l, double count) {
+  final most = _most(l);
+  if (count <= most) return '';
+  if (l.kit != null) return 'Only ${formatQty(most)} ${l.name} can be made from the stock';
+  return 'Only ${formatQty(most)} ${l.pack == null ? '' : '${l.pack!.name.toLowerCase()}${most == 1 ? '' : 's'} '}in stock';
 }
+
+/// Set a line to [count] units or packs, kept between 1 and what is in stock (say [countWarning] when it was more).
+CartLine setCount(CartLine l, double count) {
+  final most = _most(l) < 1 ? 1.0 : _most(l), n = jsRound(count).toDouble();
+  return l.copyWith(qty: (n < 1 ? 1.0 : n > most ? most : n) * l.step);
+}
+
+/// Single units are offered for this medicine: it has no packs, or it is sold loose (Selling units).
+bool offersSingles(Product p) => packsOf(p).isEmpty || soldLoose(p);
 
 /// Sell a line by [pack] (a pack of the medicine) or by single units (null).
-CartLine choosePack(CartLine l, Product p, Pack? pack, {required bool wholesale}) {
-  final unit = priceOf(p, wholesale: wholesale);
-  if (pack == null) return l.copyWith(clearPack: true, price: unit, qty: l.qty < l.max ? l.qty : l.max);
+CartLine choosePack(CartLine l, Product p, Pack? pack, {required bool wholesale, Rec settings = const {}, String branchId = mainBranch}) {
+  final unit = priceOf(p, wholesale: wholesale, settings: settings, branchId: branchId);
+  if (pack == null) {
+    if (!soldLoose(p)) throw CartProblem("${p.name} isn't sold as single ${_units(p)} (Selling units)");
+    final q = l.qty < l.max ? l.qty : l.max;
+    return l.copyWith(clearPack: true, price: unit, qty: q < 1 ? 1 : q);
+  }
   if (pack.size > l.max) throw CartProblem('Not a whole ${pack.name.toLowerCase()} in stock (${formatQty(l.max)} left)');
   final pp = packPrice(pack, unit, wholesale: wholesale);
-  return l.copyWith(
-    pack: LinePack(name: pack.name, size: pack.size, price: pp),
-    price: pp / pack.size,
-    qty: pack.size,
-  );
+  return l.copyWith(pack: LinePack(name: pack.name, size: pack.size, price: pp), price: pp / pack.size, qty: pack.size);
 }
 
 /// The sale's figures, each rounded once (src/pages/POS.jsx).
@@ -345,7 +355,8 @@ class Totals {
 Totals totalsOf(List<CartLine> cart, {required double discount, required PharmacySettings settings}) {
   final d = settings.decimalPlaces;
   final subtotal = cartSubtotal([for (final l in cart) (price: l.price, qty: l.qty, discount: 0)], d);
-  final disc = [round(discount, d), subtotal].reduce((a, b) => a < b ? a : b);
+  final given = round(discount, d);
+  final disc = given < 0 ? 0.0 : given < subtotal ? given : subtotal; // a negative discount would raise the total
   // VAT line by line: exempt and zero-rated medicines carry none (src/pages/POS.tsx vat)
   final t = vat.saleTax([
     for (final l in cart) {'price': l.price, 'qty': l.qty, 'taxCategory': vat.categoryOf({'taxCategory': l.taxCategory}, settings.raw)},
@@ -398,7 +409,10 @@ class Checkout {
     this.rxChecked = false,
     this.creditOver,
     this.insured,
+    this.safety,
   });
+  /// A major allergy or interaction sold despite the warning: what was found, and why (audit log).
+  final ({List<String> findings, String reason})? safety;
   /// Step 22: billed to an insurer (the patient pays the co-pay).
   final Insured? insured;
   /// Step 8: over the client's credit limit: {limit, owed, adds, reason?, finance?} (saved on the sale, audited).
@@ -417,8 +431,8 @@ class Checkout {
   final bool rxChecked;
 }
 
-/// Check the sale can be completed; throws [CartProblem] with what to fix (src/pages/POS.jsx checkout()).
-void checkCheckout(List<CartLine> cart, Checkout c, Totals t, {required PharmacySettings settings}) {
+/// What can be checked before anything is asked; throws [CartProblem] with what to fix.
+void checkBasics(List<CartLine> cart, Checkout c, Totals t, {required PharmacySettings settings}) {
   if (cart.isEmpty) throw CartProblem('The sale is empty');
   // recommendation 5: a kit whose warning must be given: the cashier ticks it on the line before charging
   final unticked = cart.where((l) => l.kit != null && l.kit!.ack && !l.acked).firstOrNull;
@@ -431,10 +445,32 @@ void checkCheckout(List<CartLine> cart, Checkout c, Totals t, {required Pharmacy
   if (ins != null && ins.memberNo.trim().isEmpty) throw CartProblem('Enter the client\'s ${ins.insurerName} member number');
   final due = dueOf(ins, t.total, settings);
   if (type == 'cash' && c.tendered != null && c.tendered! < due - 1e-9) throw CartProblem('Amount tendered is less than ${ins != null ? 'the client pays' : 'the total'}');
+}
+
+/// Check the sale can be completed; throws [CartProblem] with what to fix (src/pages/POS.jsx checkout()).
+void checkCheckout(List<CartLine> cart, Checkout c, Totals t, {required PharmacySettings settings}) {
+  checkBasics(cart, c, t, settings: settings);
+  final type = c.method.type;
   if (cart.any((l) => l.controlled) && c.controlled == null) throw CartProblem('Fill in the controlled-drugs register for this sale');
   if (cart.any((l) => l.rx) && !cart.any((l) => l.controlled) && !c.rxChecked) throw CartProblem('Confirm that a valid prescription was checked');
   if (type == 'momo' && c.momo == null && (c.momoRef ?? '').trim().isEmpty) {
     throw CartProblem('Type the Mobile Money transaction ID from the customer\'s message');
+  }
+}
+
+/// Every medicine of the sale (kits included) must be in stock at [branchId]; throws [CartProblem] with the first short one.
+void checkStock(List<CartLine> cart, StockView stock, {required String branchId, DateTime? now}) {
+  final want = basketDemand(cart);
+  final kitIds = {for (final l in cart) if (l.kit != null) for (final c in l.kit!.components) '${c['productId']}'};
+  for (final e in want.entries) {
+    final l = cart.where((x) => x.id == e.key).firstOrNull;
+    final name = l?.name ?? cart.expand((x) => x.kit?.components ?? const <Map<String, Object?>>[]).firstWhere((c) => '${c['productId']}' == e.key)['name'];
+    final have = sellable(stock.batchesOf(e.key, atBranch: branchId), allowExpired: cart.any((x) => x.id == e.key && x.allowExpired), now: now);
+    if (e.value > have + stockTolerance) {
+      throw CartProblem(kitIds.contains(e.key)
+          ? '$name: this sale needs ${formatQty(e.value)} (kits included) but only ${formatQty(have)} can be sold'
+          : 'Only ${formatQty(have)} $name in stock here: lower the quantity or remove it.');
+    }
   }
 }
 
@@ -458,18 +494,7 @@ Future<Map<String, Object?>> completeSale(
   // The stock may have changed since a line was added (another device's sale arrived by sync, a held sale resumed
   // later): a sale can't go beyond the stock this device knows of. Checked per medicine, before anything is saved.
   // (a kit's medicines count too: a kit and a plain line, or two kits, may share a medicine)
-  final want = basketDemand(cart);
-  final kitIds = {for (final l in cart) if (l.kit != null) for (final c in l.kit!.components) '${c['productId']}'};
-  for (final e in want.entries) {
-    final l = cart.where((x) => x.id == e.key).firstOrNull;
-    final name = l?.name ?? cart.expand((x) => x.kit?.components ?? const <Map<String, Object?>>[]).firstWhere((c) => '${c['productId']}' == e.key)['name'];
-    final have = sellable(stock.batchesOf(e.key, atBranch: branchId), allowExpired: cart.any((x) => x.id == e.key && x.allowExpired), now: now);
-    if (e.value > have + stockTolerance) {
-      throw CartProblem(kitIds.contains(e.key)
-          ? '$name: this sale needs ${formatQty(e.value)} (kits included) but only ${formatQty(have)} can be sold'
-          : 'Only ${formatQty(have)} $name in stock here: lower the quantity or remove it.');
-    }
-  }
+  checkStock(cart, stock, branchId: branchId, now: now);
   final type = c.method.type;
   final credit = type == 'credit';
   final ins = c.insured;
@@ -627,6 +652,8 @@ Future<Map<String, Object?>> completeSale(
       String m(Object? v) => formatMoney((v as num?) ?? 0, currency: settings.currency, decimals: settings.decimalPlaces);
       d.audit(cashier, 'Credit limit exceeded', '$number: ${c.customerName} owed ${m(over['owed'])}, + ${m(over['adds'])} on credit, limit ${m(over['limit'])}${over['reason'] != null ? ' · ${over['reason']}' : ''}', branchId);
     }
+    final safety = c.safety;
+    if (safety != null) d.audit(cashier, 'Clinical warning overridden', '$number: ${safety.findings.join('; ')} · ${safety.reason}', branchId);
     return sale;
   });
 }

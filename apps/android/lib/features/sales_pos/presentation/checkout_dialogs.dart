@@ -4,12 +4,15 @@ import '../../../core/presentation/app_dialog.dart';
 import '../domain/cart.dart';
 
 /// Yes / no question; true when confirmed.
-Future<bool> confirm(BuildContext context, String title, String message, String yes) async =>
+/// [focusCancel]: Cancel has the focus, so the Enter a barcode scanner sends can't confirm it.
+Future<bool> confirm(BuildContext context, String title, String message, String yes, {bool focusCancel = false, bool danger = false}) async =>
     await showAppDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(title: Text(title), content: Text(message), actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+        TextButton(autofocus: focusCancel, onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+        FilledButton(
+          style: danger ? FilledButton.styleFrom(backgroundColor: Theme.of(c).colorScheme.error, foregroundColor: Theme.of(c).colorScheme.onError) : null,
+          onPressed: () => Navigator.pop(c, true), child: Text(yes)),
       ]),
     ) ??
     false;
@@ -99,5 +102,24 @@ Future<Map<String, Object?>?> askNewClient(BuildContext context) {
         ),
       ],
     ),
+  );
+}
+
+/// A reason of at least 3 letters, written to the audit log; null when cancelled.
+Future<String?> askReason(BuildContext context, {required String title, required String message, required String yes}) {
+  final why = TextEditingController();
+  return showAppDialog<String>(
+    context: context,
+    builder: (c) => StatefulBuilder(builder: (c, set) => AlertDialog(
+          title: Text(title),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(message),
+            TextField(key: const Key('reason'), controller: why, autofocus: true, decoration: const InputDecoration(labelText: 'Reason'), onChanged: (_) => set(() {})),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+            FilledButton(onPressed: why.text.trim().length < 3 ? null : () => Navigator.pop(c, why.text.trim()), child: Text(yes)),
+          ],
+        )),
   );
 }

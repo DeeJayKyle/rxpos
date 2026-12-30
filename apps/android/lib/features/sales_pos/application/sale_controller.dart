@@ -121,6 +121,23 @@ double sellableOf(PharmacyData d, String id, {DateTime? now}) {
   return left < 0 ? 0 : left;
 }
 
+/// Rx and controlled as the medicines are now (a line may have been rung up, or held, before one was changed).
+List<CartLine> asNow(List<CartLine> lines, PharmacyData d) => [
+  for (final l in lines)
+    if (l.kit != null)
+      l.copyWith(controlled: l.controlled || l.kit!.components.any((c) => d.byId['${c['productId']}']?.controlled ?? false))
+    else if (d.byId[l.id] case final p?)
+      l.copyWith(rx: p.rx, controlled: p.controlled)
+    else
+      l,
+];
+
+/// The place before every sale held on this till.
+int heldOrderBefore(PharmacyData d, bool wholesale) {
+  final mine = d.drafts.where((x) => x.kind == 'sale' && (x.mode.isEmpty || x.mode == (wholesale ? 'wholesale' : 'retail'))).map((x) => x.order.round());
+  return mine.isEmpty ? DateTime.now().millisecondsSinceEpoch : mine.reduce((a, b) => a < b ? a : b) - 1;
+}
+
 /// Line [n] of [lines] as the command bar numbers them (from 1); null when there is none, or [n] is not a number
 /// that can be read (too long).
 CartLine? lineNumbered(List<CartLine> lines, String n) {
@@ -128,12 +145,12 @@ CartLine? lineNumbered(List<CartLine> lines, String n) {
   return i >= 0 && i < lines.length ? lines[i] : null;
 }
 
-/// [l] with [pct]% off its unit and its pack price, both rounded as money (half up) to the pharmacy's [decimals].
+/// [l] with [pct]% off: its unit price to 2 decimals (a pack's share of a shilling), its pack price to the pharmacy's [decimals].
 CartLine discounted(CartLine l, double pct, int decimals) {
   final f = 1 - pct / 100;
   double r(double v) => money.round(v, decimals);
   final k = l.pack;
-  return l.copyWith(price: r(l.price * f), pack: k == null ? null : LinePack(name: k.name, size: k.size, price: r(k.price * f)));
+  return l.copyWith(price: money.round(l.price * f, 2), pack: k == null ? null : LinePack(name: k.name, size: k.size, price: r(k.price * f)));
 }
 
 @Riverpod(keepAlive: true)
@@ -216,6 +233,7 @@ class SaleController extends _$SaleController {
       settings: d.settings,
       sellable: sellableOf(d, p.id),
       expiredReason: expiredReason,
+      branchId: d.branch,
     );
     state = state.copyWith(lines: lines, cursor: lines.indexWhere((l) => l.id == p.id));
   }
@@ -261,8 +279,20 @@ class SaleController extends _$SaleController {
         continue;
       }
       final k = it.unit == 'tablet' ? null : packsOf(p).where((x) => x.name.toLowerCase().contains(it.unit)).firstOrNull;
-      if (k != null) await pack(p.id, k);
-      if (it.qty > 1) count(p.id, it.qty.toDouble());
+      if (k != null) {
+        try {
+          await pack(p.id, k);
+        } on CartProblem {
+          /* not a whole one in stock: it stays in the unit it started on */
+        }
+      }
+      if (it.qty > 1) {
+        try {
+          count(p.id, it.qty.toDouble());
+        } on CartProblem {
+          /* fewer in stock: as many as there are */
+        }
+      }
       added++;
     }
     return (added: added, missed: missed);
@@ -271,7 +301,7 @@ class SaleController extends _$SaleController {
   /// The Advanced UI command bar (Ctrl+K), like the React till: "+qty 2", "-qty 2 3", "qty 2 5", "void 2",
   /// "disc 2 10" (10% off line 2), "disc 10" (10% off the sale), "hold", "pay". Lines are numbered from 1.
   /// Returns what went wrong (null when done) and whether to charge now.
-  Future<({String? error, bool pay})> command(String text, {required bool canEditPrice}) async {
+  Future<({String? error, bool pay})> command(String text, {required bool canEditPrice, required bool canDiscount}) async {
     final t = text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
     final lines = state.lines;
     CartLine? rowOf(String n) => lineNumbered(lines, n);
@@ -322,6 +352,7 @@ class SaleController extends _$SaleController {
         return ok;
       }
       if ((m = RegExp(r'^disc (\d+(?:\.\d+)?)%?$').firstMatch(t)) != null) {
+        if (!canDiscount) return err('You are not allowed to give discounts');
         final pct = double.parse(m![1]!);
         if (!(pct > 0 && pct < 100)) return err('A discount is between 1 and 99%');
         discount(round(totalsOf(lines, discount: 0, settings: st).subtotal * pct / 100));
@@ -372,14 +403,21 @@ class SaleController extends _$SaleController {
   void step(String id, int by) {
     final l = state.lines.firstWhere((x) => x.id == id);
     if (l.count + by < 1) return remove(id);
-    _replace(id, (x) => setCount(x, x.count + by));
+    count(id, l.count + by);
   }
 
-  void count(String id, double n) => _replace(id, (x) => setCount(x, n));
+  /// Set how many. More than there are: the most there are, and [CartProblem] says so.
+  void count(String id, double n) {
+    final l = state.lines.where((x) => x.id == id).firstOrNull;
+    if (l == null) return;
+    _replace(id, (x) => setCount(x, n));
+    final warn = countWarning(l, n);
+    if (warn.isNotEmpty) throw CartProblem(warn);
+  }
 
   Future<void> pack(String id, Pack? k) async {
-    final p = (await _data).byId[id];
-    if (p != null) _replace(id, (x) => choosePack(x, p, k, wholesale: wholesale));
+    final d = await _data, p = d.byId[id];
+    if (p != null) _replace(id, (x) => choosePack(x, p, k, wholesale: wholesale, settings: d.settings.raw, branchId: d.branch));
   }
 
   /// A new price for a line (only staff who may change prices: pos.price_edit).
@@ -410,40 +448,74 @@ class SaleController extends _$SaleController {
   void memberNo(String v) => state.insured == null ? null : state = state.copyWith(insured: state.insured!.withMember(v));
 
   /// Put the sale on hold (a draft, on every device) and start a new one.
-  Future<void> hold() async {
+  Future<Draft?> hold() async {
     if (ref.read(tillTrainingProvider)) throw CartProblem('Training mode: sales are not held. Turn training off to hold a real sale.');
-    if (state.lines.isEmpty) return;
+    if (state.lines.isEmpty) return null;
     final session = await ref.read(sessionControllerProvider.future);
     final data = await _data;
     final t = totalsOf(state.lines, discount: state.discount, settings: data.settings);
-    await ref
-        .read(recordStoreProvider)
-        .update(
-          (d) => d.put('drafts', {
-            'id': uid(),
-            'kind': 'sale',
-            'branchId': data.branch,
-            'mode': wholesale ? 'wholesale' : 'retail',
-            'userId': session?.userId ?? '',
-            'userName': session?.userName ?? '',
-            'order': DateTime.now().millisecondsSinceEpoch,
-            'startedAt': d.now,
-            'title': state.customerId == walkIn ? 'Walk-in · ${state.lines.length} item${state.lines.length == 1 ? '' : 's'}' : state.customerName,
-            'count': state.lines.length,
-            'total': t.total,
-            'data': state.toSnapshot(),
-          }),
-        );
+    final id = uid();
+    final rec = await ref.read(recordStoreProvider).update((d) {
+      final open = _resuming;
+      if (open != null) d.del('drafts', open);
+      return d.put('drafts', {
+        'id': id,
+        'kind': 'sale',
+        'branchId': data.branch,
+        'mode': wholesale ? 'wholesale' : 'retail',
+        'userId': session?.userId ?? '',
+        'userName': session?.userName ?? '',
+        'order': _holdFirst ? heldOrderBefore(data, wholesale) : DateTime.now().millisecondsSinceEpoch,
+        'startedAt': d.now,
+        'title': state.customerId != walkIn ? state.customerName : state.lines.first.name,
+        'count': state.lines.length,
+        'total': t.total,
+        'data': {...state.toSnapshot(), 'id': id},
+      });
+    });
     clear();
+    return Draft.fromRecord(rec);
+  }
+
+  /// The held sale being opened leaves the list in the same step that holds the current one.
+  String? _resuming;
+  bool _holdFirst = false;
+
+  /// Give a held sale a name anyone at the counter will recognise ("Lady in blue"); empty: the usual one.
+  Future<void> nameHeld(Draft h, String label) async {
+    final v = label.trim();
+    final store = ref.read(recordStoreProvider);
+    await store.update((d) async {
+      final rec = await store.get('drafts', h.id);
+      if (rec == null) return;
+      final data = {...?(rec['data'] as Map?)?.cast<String, Object?>()};
+      if (v.isEmpty) {
+        data.remove('label');
+      } else {
+        data['label'] = v;
+      }
+      d.put('drafts', {...rec, if (v.isNotEmpty) 'title': v, 'data': data});
+    });
   }
 
   /// Carry on with a held sale (it leaves the held list; the current sale, if any, is held first).
-  Future<void> resume(Draft h) async {
-    if (state.lines.isNotEmpty) await hold();
+  /// [back]: going round the held sales the other way, so the current one goes to the front of the list.
+  Future<void> resume(Draft h, {bool back = false}) async {
     final data = h.data ?? const {};
     final d = await _data;
     final lines = _linesOf(data, d);
-    await ref.read(recordStoreProvider).update((x) => x.del('drafts', h.id));
+    if (state.lines.isNotEmpty) {
+      _resuming = h.id;
+      _holdFirst = back;
+      try {
+        await hold();
+      } finally {
+        _resuming = null;
+        _holdFirst = false;
+      }
+    } else {
+      await ref.read(recordStoreProvider).update((x) => x.del('drafts', h.id));
+    }
     final c = d.customers.where((x) => x.id == data['customerId']).firstOrNull;
     state = SaleState(
       lines: lines,
@@ -473,7 +545,7 @@ class SaleController extends _$SaleController {
     final limit = (c?.raw['creditLimit'] as num?)?.toDouble() ?? 0;
     if (!(limit > 0)) return null;
     final store = ref.read(recordStoreProvider);
-    final owed = customerBalance(state.customerId, (await store.rows('sales')).map(Sale.fromRecord), await store.rows('payments'), win: await store.balanceWindow());
+    final owed = customerBalance(state.customerId, (await store.watchWhere('sales', 'customerId', state.customerId).first).map(Sale.fromRecord), await store.rows('payments'), win: await store.balanceWindow());
     final total = totalsOf(state.lines, discount: state.discount, settings: d.settings).total;
     return overLimit(limit: limit, owed: owed, total: dueOf(state.insured, total, d.settings), tendered: state.tendered);
   }
@@ -486,7 +558,11 @@ class SaleController extends _$SaleController {
     _practiceCount++;
     final rec = <String, Object?>{
       'id': 'training-$_practiceCount', 'number': 'TRAINING-$_practiceCount', 'date': DateTime.now().toIso8601String(), 'training': true,
-      'items': [for (final l in state.lines) {'id': l.id, 'name': l.name, 'qty': l.qty, 'price': l.price}],
+      'items': [
+        for (final (k, l) in state.lines.indexed)
+          {'id': l.id, 'name': l.name, 'qty': l.qty, 'price': l.price, 'taxCategory': t.lines[k].taxCategory, 'tax': t.lines[k].tax,
+            if (l.pack != null) 'pack': {'name': l.pack!.name, 'size': l.pack!.size, 'count': l.count, 'price': l.pack!.price}, if (l.directions != null) 'directions': l.directions},
+      ], 'taxRate': d.settings.taxRate, 'taxBreakdown': t.breakdown,
       'subtotal': t.subtotal, 'discount': t.discount, 'tax': t.tax, 'total': t.total, 'paid': paid, 'tendered': tendered ?? paid,
       'payment': method, 'customerId': state.customerId, 'customerName': state.customerName, 'cashier': session?.userName ?? '', 'status': 'completed',
     };
@@ -496,11 +572,11 @@ class SaleController extends _$SaleController {
 
   static int _practiceCount = 0;
 
-  Future<Map<String, Object?>> complete({ControlledEntry? controlled, String? momoRef, Map<String, Object?>? momo, bool rxChecked = false, Map<String, Object?>? creditOver}) async {
+  Future<Map<String, Object?>> complete({ControlledEntry? controlled, String? momoRef, Map<String, Object?>? momo, bool rxChecked = false, Map<String, Object?>? creditOver, ({List<String> findings, String reason})? safety}) async {
     if (ref.read(tillTrainingProvider)) throw CartProblem('Training mode is on: this sale would not be real.'); // never saved while training
     // the sale as it is now: a line scanned while the sale is being saved is not part of it, and stays on the till
-    final s = state;
     final d = await _data;
+    final s = state.copyWith(lines: asNow(state.lines, d));
     final session = await ref.read(sessionControllerProvider.future);
     final method = s.method ?? d.methods.first;
     final sale = await completeSale(
@@ -518,6 +594,7 @@ class SaleController extends _$SaleController {
         rxChecked: rxChecked,
         creditOver: creditOver,
         insured: s.insured,
+        safety: safety,
       ),
       settings: d.settings,
       stock: d.stock,

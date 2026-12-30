@@ -32,6 +32,9 @@ import * as mini from '../../../src/minicount.ts';
 import * as board from '../../../src/proinsight.ts';
 import * as morning from '../../../src/morning.ts';
 import * as dash from '../../../src/dashboard.ts';
+import * as branchRules from '../../../src/branchrules.ts';
+import { largeCash } from '../../../src/entrychecks.ts';
+import * as missed from '../../../src/missed.ts';
 import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
@@ -428,6 +431,28 @@ area('dashboard', (add) => {
     add('topMedicines', dash.topMedicines, sales, '2026-12-15', d0, pick(['amount', 'qty', 'profit']), pick([5, 10]));
     const meds = times(int(0, 12), (i) => ({ id: `p${i}`, name: `Med ${i}`, stock: int(0, 30), reorder: pick([0, 0, 5, 12]), cost: pick([0, 100, 250]), lots: times(int(0, 3), () => ({ qty: int(-1, 20), cost: int(0, 9) * 20, expiry: pick(['', day(-40, 400), day(-40, 60)]) })) }));
     add('stockHealth', (list, warn) => dash.stockHealth(list, (id) => list.find((p) => p.id === id).lots, warn), chance(0.3) ? meds.map((p) => ({ ...p, lots: p.lots.filter((b) => !b.expiry || b.expiry > '2027-06') })) : meds, pick([90, 30]));
+  });
+});
+
+area('till', (add) => {
+  const ids = ['main', 'kla', 'none'];
+  times(60, () => {
+    const p = { price: pick([0, 500, 1250.5, '900', null]), reorder: pick([0, 10, '5', null]), ...(chance(0.7) ? { branchPrice: { kla: pick([0, 700, '650', '', -5, 'x', null]) }, branchReorder: { kla: pick([0, 3, '8', '', -1, 'x', null]) } } : {}) };
+    const s = { branchPrices: pick([true, false, undefined]) };
+    for (const b of ids) { add('retailAt', branchRules.retailAt, p, b, s); add('reorderAt', branchRules.reorderAt, p, b); }
+  });
+  for (const own of [undefined, {}, { open: '08:00', close: '20:00' }, { open: '18:00', close: '02:00' }, { open: '8:00', close: '25:00' }, { open: '09:30' }, { open: '10:00', close: '10:00' }]) for (const closingTime of [undefined, '', '21:00', 'late']) {
+    const s = { closingTime, branchHours: { kla: own } };
+    for (const b of ['main', 'kla']) { const h = add('hoursOf', branchRules.hoursOf, s, b); for (const t of ['01:59', '02:00', '08:00', '13:15', '19:59', '20:00', '23:30']) add('openNow', (x, at) => branchRules.openNow(x, new RealDate(`2026-12-30T${at}:00Z`)), h, t); }
+  }
+  for (const v of [undefined, null, '', 0, 'x', 100000, '250000', -1]) for (const total of [0, 99999, 100000, 250000, 4999999, 5000000, 9e6]) add('largeCash', largeCash, total, { cashConfirmAbove: v });
+  for (const o of [{ productId: 'p1', name: 'Coartem' }, { name: '  zinc syrup ' }, { name: '' }, { productId: '', name: ' ' }, { name: 'x'.repeat(150), qty: 0 }, { productId: 'p2', qty: '3', user: 'Amina', branchId: 'kla', reason: 'none' }, { name: 'a', qty: -4 }])
+    add('missedNote', (x) => { try { const r = { ...missed.missedNote(x) }; delete r.id; delete r.date; return r; } catch (e) { return { error: e.message }; } }, o);
+  times(40, () => {
+    const notes = times(int(0, 25), () => ({ productId: pick([null, null, 'p1', 'p2']), name: pick(['Zinc', 'zinc ', 'ORS', 'Eye drops']), qty: pick([1, 2, '3', 0, null]), date: `2026-12-${int(10, 30)}T08:00:00.000Z`, ...pick([{}, { branchId: 'main' }, { branchId: 'kla' }]), ...(chance(0.1) ? { deleted: true } : {}) }));
+    const o = { since: pick(['', '2026-12-20']), branchId: pick([null, 'main', 'kla']) };
+    add('lostDemand', (n, x) => [...missed.lostDemand(n, x)], notes, o);
+    add('unstockedAsks', missed.unstockedAsks, notes, o);
   });
 });
 
