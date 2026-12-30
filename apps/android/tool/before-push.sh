@@ -2,6 +2,7 @@
 # The quick checks GitHub makes on every push, run before one (the tests are tool/test.sh). Add the files to git first:
 #   git add -A apps/android .github/workflows/android-v2.yml && bash apps/android/tool/before-push.sh
 set -euo pipefail
+[ -f "$HOME/rxpos-tools/env.sh" ] && source "$HOME/rxpos-tools/env.sh"
 cd "$(dirname "$0")/../../.."
 fresh() { git diff --name-only -- apps/android; }
 before="$(fresh)"

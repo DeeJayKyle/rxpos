@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 4's work is done; Build 9 proves it on GitHub. **Next slice:** Stage 5.1, stock counts with today's rules (reasons, manager approval, several devices, mini counts).
+**Now:** Stage 4's work is done; Build 10 proves it on GitHub. **Next slice:** Stage 5.1, stock counts with today's rules (reasons, manager approval, several devices, mini counts).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
