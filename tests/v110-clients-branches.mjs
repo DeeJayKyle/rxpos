@@ -107,7 +107,7 @@ check('sent: the same record, on its way, its stock taken once', l.find((q) => q
 await go('#/branches'); await until(() => { const c = [...document.querySelectorAll('.branch-card')].find((x) => !/Ntinda/.test(x.innerText)); const y = [...(c?.querySelectorAll('button') || [])].find((x) => /Switch|Use|Work/.test(x.textContent)); y?.click(); return !!y; }); await press('^Switch$'); await wait(500);
 
 // ---- the cashier desk's report
-await go('#/cashier'); await press('^Report$');
+await go('#/cashier'); await press('^Report$'); await press('^7 days$', '[data-testid=desk-report]'); // not "Today": just after midnight the tokens are yesterday's
 check('the desk report: the wait, one not collected, one not paid in time', await has('20 min', '[data-testid=desk-report]') && /A1/.test(await text('[data-testid=desk-report]')) && /A2/.test(await text('[data-testid=desk-report]')), await text('[data-testid=desk-report]')); await shot('desk-report');
 
 // ---- home deliveries

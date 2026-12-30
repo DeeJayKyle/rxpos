@@ -1,8 +1,8 @@
 // Automatic reorder levels from real consumption:
 //   reorder level = average daily sales over the period × (supplier lead time + safety days)
-// Only medicines that sold in the period are changed. Runs weekly (Settings → Receipts & stock) or on demand (Reorder page).
-import { useEffect } from 'react';
-import { useStore, putMany, whenQuiet, audit, now, MAIN_BRANCH, BASE_AT } from './store.tsx';
+// Only medicines that sold in the period are changed. Offered weekly (Settings → Receipts & stock) or on demand on the Reorder page; a person approves them.
+import { useMemo } from 'react';
+import { useStore, putMany, audit, now, MAIN_BRANCH } from './store.tsx';
 import { unitsUsed } from './kits.ts';
 import { setReorderHere } from './branchrules.ts';
 
@@ -33,13 +33,13 @@ export function computeReorderLevels(db: any, products: any, settings: any, bran
   return out.sort((a, b) => b.perDay - a.perDay);
 }
 
-export function applyReorderLevels(update: (arg0: (d: any) => void) => void, user: any, branchId: string | undefined, changes: any[], auto = false) {
+export function applyReorderLevels(update: (arg0: (d: any) => void) => void, user: any, branchId: string | undefined, changes: any[]) {
   if (!changes.length) return;
   update((d) => {
     const byId = new Map(d.products.map((x: any) => [x.id, x]));
     putMany(d, 'products', changes.map((c) => byId.get(c.p.id)).map((cur: any, k: any) => cur && setReorderHere(cur, branchId || MAIN_BRANCH, changes[k].level)).filter(Boolean));
     d.settings = { ...d.settings, autoReorderAt: now(), updatedAt: now() };
-    audit(d, user, auto ? 'Reorder levels updated automatically' : 'Reorder levels updated from sales', `${changes.length} medicines`, branchId);
+    audit(d, user, 'Reorder levels updated from sales', `${changes.length} medicines`, branchId);
   });
 }
 
@@ -50,31 +50,14 @@ export const holdsDays = (db: any, days: number, nowMs = Date.now()) => !db?._wi
  *  runs used to nudge levels up and down and fill the audit log */
 export const worthChanging = (c: any) => { const now = Number(c.p.reorder || 0); return Math.abs(c.level - now) > Math.max(1, now * 0.1); };
 
-/** Once a week, on a device used by someone allowed to manage medicines */
-export function AutoReorder() {
-  const { db, products, update, user, branchId, can, syncCfg }: any = useStore();
-  useEffect(() => {
-    const cfg = reorderSettings(db.settings);
-    if (!cfg.on || !can('medicines.manage')) return;
-    // 2026-12 audit: a browser that keeps two months would work out levels for 90 days from part of the sales, too low,
-    // and save them for everyone. Another device (or the Reorder page, which fetches the older sales) does it instead.
-    if (!holdsDays(db, cfg.days)) return;
-    // Not before this device has the pharmacy: on the web (which downloads everything on every visit) it used to stamp
-    // the blank default settings as newer than the pharmacy's own, so the web showed "My Pharmacy" and the cloud refused
-    // the defaults it then sent ("Needs attention").
-    if (!syncCfg?.lastSync || !db.settings.updatedAt || db.settings.updatedAt === BASE_AT) return;
-    const last = db.settings.autoReorderAt ? new Date(db.settings.autoReorderAt).getTime() : 0;
-    if (Date.now() - last < 7 * 864e5) return;
-    // after the first sync has settled, and only in a quiet moment (it goes through every sale)
-    let gone = false;
-    const t = setTimeout(async () => {
-      await whenQuiet();
-      if (gone) return;
-      const changes = computeReorderLevels(db, products, db.settings, branchId).filter(worthChanging);
-      if (changes.length) applyReorderLevels(update, user, branchId, changes, true);
-      else update((d: any) => { d.settings = { ...d.settings, autoReorderAt: now(), updatedAt: now() }; });
-    }, 20000);
-    return () => { gone = true; clearTimeout(t); };
-  }, [db.settings.autoReorderAt, db.settings.autoReorder, db.settings.updatedAt, !!syncCfg?.lastSync, db._window?.W]); // eslint-disable-line react-hooks/exhaustive-deps
-  return null;
+/** 1.57: once a week the levels that moved enough are offered, and nothing changes until someone allowed to manage
+ *  medicines approves them (before, a device changed them by itself). → the changes waiting, or [] */
+export function useLevelsDue(): any[] {
+  const { db, products, branchId, can }: any = useStore();
+  const cfg = reorderSettings(db.settings), last = db.settings.autoReorderAt ? new Date(db.settings.autoReorderAt).getTime() : 0;
+  // 2026-12 audit: a browser that keeps two months would work out levels for 90 days from part of the sales, too low
+  const due = cfg.on && can('medicines.manage') && holdsDays(db, cfg.days) && Date.now() - last >= 7 * 864e5;
+  return useMemo(() => (due ? computeReorderLevels(db, products, db.settings, branchId).filter(worthChanging) : []), [due, db.sales, products, db.settings, branchId]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+/** Looked at, nothing to change: asked again in a week */
+export const levelsSeen = (update: any) => update((d: any) => { d.settings = { ...d.settings, autoReorderAt: now(), updatedAt: now() }; });

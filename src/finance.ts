@@ -1,5 +1,6 @@
 // Money ledger derived from the records: every inflow/outflow with the account it hit.
 // Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default.
+import { isSafeMove } from './cashmoves.ts';
 import { windowSums } from './balances.ts';
 import { tendersOf } from './tenders.ts';
 
@@ -37,7 +38,7 @@ export function ledger(db: any) {
     const label = { customer: 'Payment from', insurer: 'Payment from', supplier: 'Payment to', loan: 'Loan repayment to' }[p.kind as 'loan'];
     e.push({ ref: `payment:${p.id}`, date: p.date, desc: `${label} ${who || ''}`, in: incoming ? p.amount : 0, out: incoming ? 0 : p.amount, account: acct(p.bankId), kind: 'Payments', party: p.kind });
   }
-  for (const m of db.cashMoves || []) e.push({ ref: `cash:${m.id}`, date: m.date, desc: `Cash ${m.kind === 'out' ? 'paid out of' : 'paid into'} the till: ${m.reason || ''}${m.note ? ' – ' + m.note : ''} (${m.user || ''})`, in: m.kind === 'out' ? 0 : Number(m.amount) || 0, out: m.kind === 'out' ? Number(m.amount) || 0 : 0, account: CASH, kind: 'Till cash in/out' });
+  for (const m of db.cashMoves || []) if (!isSafeMove(m)) e.push({ ref: `cash:${m.id}`, date: m.date, desc: `Cash ${m.kind === 'out' ? 'paid out of' : 'paid into'} the till: ${m.reason || ''}${m.note ? ' – ' + m.note : ''} (${m.user || ''})`, in: m.kind === 'out' ? 0 : Number(m.amount) || 0, out: m.kind === 'out' ? Number(m.amount) || 0 : 0, account: CASH, kind: 'Till cash in/out' });
   for (const l of db.loans) e.push({ ref: `loan:${l.id}`, date: l.date, desc: `Loan received from ${l.lender}`, in: l.amount, out: 0, account: acct(l.bankId), kind: 'Loans' });
   for (const t of db.bankTx) {
     // deposit: cash → bank; withdrawal: bank → cash; transfer: from → to

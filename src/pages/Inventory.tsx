@@ -1,3 +1,4 @@
+import { typedPrice } from '../pricelog.ts';
 import { count as countOf } from '../plural.ts';
 import { branchReorderOf, withBranchReorder, reorderAt, setReorderHere } from '../branchrules.ts';
 
@@ -94,7 +95,7 @@ export function MedicineList() {
     if (!m) return toast('Type +10%, -5% or an amount', 'warn');
     const n = Number(m[1]), pct = m[2] === '%';
     if (!pct && !(n > 0)) return toast('A price is above 0', 'warn');
-    const priceOf = (p: any) => (pct ? markupPrice(p.price || 0, n, s.priceRound) : n);
+    const priceOf = (p: any) => (pct ? markupPrice(p.price || 0, n, s.priceRound) : typedPrice(n, s, p.cost));
     await update((d: any) => { for (const p of rows) { const price = priceOf(p); if (!(price > 0) || price === p.price) continue; put(d, 'products', { ...d.products.find((x: any) => x.id === p.id) || p, price }); audit(d, user, 'Price changed', `${p.name}: retail ${fmt(p.price)} → ${fmt(price)} (${rows.length} changed together)`, branchId); } });
     toast(`Prices changed for ${rows.length} medicine${rows.length > 1 ? 's' : ''}`); done();
   };
@@ -154,6 +155,8 @@ export function MedicineList() {
     p.batch = orig?.batch; p.expiry = orig?.expiry;
     // the form shows this branch's alert level (1.46): a branch with its own level keeps the usual one unchanged
     if (orig && branchReorderOf(orig, branchId) != null) { const lvl = Number(p.reorder) || 0; Object.assign(p, withBranchReorder({ ...p, reorder: orig.reorder }, branchId, lvl)); }
+    if (p.price && p.price !== orig?.price) p.price = typedPrice(p.price, s, p.cost);
+    if (p.wholesale && p.wholesale !== orig?.wholesale) p.wholesale = typedPrice(p.wholesale, s, p.cost);
     if (!p.price) p.price = markupPrice(p.cost, s.retailMarkup, s.priceRound);
     if (!p.wholesale) p.wholesale = markupPrice(p.cost, s.wholesaleMarkup, s.priceRound);
     if (!p.barcode) p.barcode = newInternalBarcode(new Set<any>(db.products.map((x: any) => x.barcode)));
@@ -265,7 +268,8 @@ export function StockLevels() {
   const saveCell = () => {
     const c = cellEdit; setCellEdit(null);
     if (!c) return;
-    const v = Number(String(c.v).replace(/,/g, ''));
+    const typed = Number(String(c.v).replace(/,/g, '')), was = db.products.find((x: any) => x.id === c.id);
+    const v = c.k === 'price' && typed !== was?.price ? typedPrice(typed, db.settings, was?.cost) : typed;
     if (!isFinite(v) || v < 0) return toast('Type a number of 0 or more', 'warn');
     update((d: any) => {
       const cur = d.products.find((x: any) => x.id === c.id);
@@ -298,7 +302,7 @@ export function StockLevels() {
       for (const x of list) {
         const cur = d.products.find((y: any) => y.id === x.id);
         if (!cur) continue;
-        const next = m ? Math.round((cur.price || 0) * (1 + Number(m[1]) / 100) * f10) / f10 : amount;
+        const next = typedPrice(m ? Math.round((cur.price || 0) * (1 + Number(m[1]) / 100) * f10) / f10 : amount, db.settings, cur.cost);
         if (next === cur.price) continue;
         put(d, 'products', { ...cur, price: next });
         audit(d, user, 'Price changed', `${cur.name}: ${fmt(cur.price)} → ${fmt(next)} (several at once)`, branchId);
@@ -409,6 +413,7 @@ export function QuickEdit() {
         if (!p) continue;
         const clean = { ...patch };
         ['cost', 'wholesale', 'price', 'reorder'].forEach((k) => k in clean && (clean[k] = Number(clean[k]) || 0));
+        for (const k of ['price', 'wholesale']) if (k in clean && clean[k] !== p[k]) clean[k] = typedPrice(clean[k], db.settings, clean.cost ?? p.cost);
         const { reorder: lvl, ...rest } = clean; // a branch with its own alert level keeps the usual one (1.46)
         put(d, 'products', 'reorder' in clean ? setReorderHere({ ...p, ...rest }, branchId, lvl) : { ...p, ...clean });
         if ('price' in clean && clean.price !== p.price) changes.push(`${p.name}: ${fmt(p.price)} → ${fmt(clean.price)}`);

@@ -1,3 +1,5 @@
+import { moveBeforeExpiry } from '../branchexpiry.ts';
+import { friendlyDate } from '../showdate.ts';
 import { count as countOf } from '../plural.ts';
 import { useMemo, useState } from 'react';
 import { HandHelping, Building2, Truck, PackageCheck, Send, MapPin, Clock, Tag, ChevronDown } from 'lucide-react';
@@ -285,6 +287,10 @@ export function Transfers() {
   };
   const [receiving, setReceiving] = useState<any>(null);
 
+  // 1.57: stock that will expire here but would sell at another branch (src/branchexpiry.ts); only a suggestion
+  const toMove = useMemo(() => (others.length ? moveBeforeExpiry({ products, batchesOf, branchId, others, stockAt, sales: db.sales }) : []), [products, db.sales, branchId, stockIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sendAll = (toId: string) => setCreating({ toId, note: 'Moved before it expires', lines: toMove.filter((x: any) => x.toId === toId).map((x: any) => ({ productId: x.p.id, name: x.p.name, qty: x.qty })) });
+
   const matches = q ? products.filter((p: any) => p.stock > 0 && `${p.name} ${p.barcode}`.toLowerCase().includes(q.toLowerCase())).slice(0, 8) : [];
 
   return (
@@ -295,6 +301,13 @@ export function Transfers() {
         <button data-act="go" className="btn primary" disabled={!others.length} onClick={() => setCreating({ toId: others[0]?.id || '', note: '', lines: [] })}><Send size={16} />New transfer</button></div>
       </div>
       {!others.length && <div className="notice">Transfers need a second branch. Ask your RxPOS provider to add one.</div>}
+      {toMove.length > 0 && <details className="card" data-testid="move-before-expiry" open={toMove.length <= 5}>
+        <summary><strong>{toMove.length === 1 ? '1 medicine will expire here but sells' : `${toMove.length} medicines will expire here but sell`} at another branch</strong></summary>
+        <div className="table-wrap"><table><thead><tr><th>Medicine</th><th>Expires</th><th>Better at</th><th className="num">Send</th></tr></thead>
+          <tbody>{toMove.slice(0, 30).map((x: any) => <tr key={x.p.id}><td>{x.p.name}<br /><small className="muted">{x.spare} likely left over here</small></td><td>{friendlyDate(x.expiry)}</td><td>{name(x.toId)}<br /><small className="muted">sells about {Math.round(x.there * 30)} a month there, {Math.round(x.here * 30)} here</small></td><td className="num">{x.qty}</td></tr>)}</tbody></table></div>
+        <div className="form-actions">{[...new Set<string>(toMove.map((x: any) => x.toId))].map((id) => <button key={id} data-act="send" type="button" className="btn sm" onClick={() => sendAll(id)}><Send size={14} />Send to {name(id)}…</button>)}</div>
+        <small className="muted">Worked out from the last 60 days of sales. You can change the quantities before sending.</small>
+      </details>}
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent'], ['requests', toAnswer ? `Requests (${toAnswer})` : 'Requests']]} value={tab} onChange={setTab} />
       <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'requests' ? 'No branch has asked for stock. Press Ask for stock to request some from another branch.' : tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
         { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy || t.requestedBy}</small></> },

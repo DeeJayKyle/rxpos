@@ -2,9 +2,10 @@ import { count as countOf } from '../plural.ts';
 import { soldBy } from '../deskon.ts';
 import { DateRange } from '../forms.tsx';
 import { totalByMethod } from '../tenders.ts';
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import SalesLines from './SalesLines.tsx';
+import { ChecksReport, CompareReport, SuppliersReport, PricesReport } from '../components/MoreReports.tsx';
 import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt, Percent, Undo2 } from 'lucide-react';
 import { PageTip, ExportMenu, HeadDownload } from '../ui.tsx';
 import { formatQty } from '../money.ts';
@@ -50,8 +51,8 @@ function Donut({ parts, fmt }: any) {
   );
 }
 
-const REPORT_GROUPS: any[] = [['sales', 'Sales', ['sales', 'lines', 'products', 'staff', 'consumption']], ['money', 'Money', ['purchases', 'expenses', 'profit', 'income', 'balance', 'cashflow']], ['stock', 'Stock', ['stock', 'losses']]];
-const VIEW_NAMES: Record<string, any> = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', staff: 'By staff', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
+const REPORT_GROUPS: any[] = [['sales', 'Sales', ['sales', 'lines', 'products', 'staff', 'checks', 'compare', 'consumption']], ['money', 'Money', ['purchases', 'suppliers', 'prices', 'expenses', 'profit', 'income', 'balance', 'cashflow']], ['stock', 'Stock', ['stock', 'losses']]];
+const VIEW_NAMES: Record<string, any> = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', staff: 'By staff', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses', checks: 'Refunds & discounts', compare: 'Compare branches', suppliers: 'Suppliers', prices: 'Price changes' };
 
 export default function Reports() {
   const { db: localDb, syncCfg, products, fmt, batchesOf, can } = useStore();
@@ -59,14 +60,14 @@ export default function Reports() {
   const full = can('reports'); // otherwise 'reports.lines' only (e.g. cashiers): just the Sales lines tab, no profit
   const [tab, setTab] = useState(full ? location.state?.tab || 'sales' : 'lines');
   const pageRef = useRef<any>(null);
-  const TAB_NAMES: Record<string, any> = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses' };
+  const TAB_NAMES: Record<string, any> = { profit: 'Profit & Margins', sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses', checks: 'Refunds & discounts', compare: 'Compare branches', suppliers: 'Suppliers', prices: 'Price changes' };
   const [from, setFrom] = useState(location.state?.from || today().slice(0, 8) + '01');
   const [to, setTo] = useState(location.state?.to || today());
   // stage 4 of the faster sync: dates before this device's window come from the cloud (src/history.ts)
   const older = useOlderHistory(localDb, syncCfg, from, ['sales', 'purchases', 'expenses', 'movements']);
   const db = older.db;
   const [branch, setBranch] = useState('all');
-  const inBranch = (x: any) => branch === 'all' || (x.branchId || MAIN_BRANCH) === branch;
+  const inBranch = useCallback((x: any) => branch === 'all' || (x.branchId || MAIN_BRANCH) === branch, [branch]);
   const inRange = (x: any) => dayOf(x.date) >= from && dayOf(x.date) <= to && inBranch(x);
 
   // 1.47 fast reports: the figures are worked out once for these dates, branch and records, not on every screen update
@@ -131,7 +132,7 @@ export default function Reports() {
   const expenseNote = multi && branch !== 'all' && ['expenses', 'income'].includes(tab)
     ? (branch === MAIN_BRANCH ? 'Expenses are recorded for the whole pharmacy, not per branch; all of them are counted under the main branch.' : 'Expenses are recorded for the whole pharmacy, not per branch, so none are counted for this branch. Choose All branches or the main branch to see them.')
     : '';
-  const DEFS: Record<string, any> = { sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', balance: 'What the pharmacy owns and owes today, for the whole pharmacy; stock is this device\'s branch, at cost.', cashflow: 'Money that came in and went out of the cash drawer and banks, for the whole pharmacy; moves between your own accounts are left out.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.', losses: 'Counts, adjustments, inventory edits and expired write-offs, at cost; shrinkage is the net loss as a share of the cost of sales.' };
+  const DEFS: Record<string, any> = { checks: 'Refunds and returns, discounts and items taken off a saved sale, under the person who did it.', compare: 'Sales less tax; expenses with no branch count under the main branch; losses are counts, adjustments and write-offs at cost.', suppliers: 'Days run from marking an order as sent to receiving it; short is what was ordered and did not come; prices compare the first and last delivery of each medicine in these dates.', prices: 'Every selling price and cost changed since version 1.57; earlier changes are in the Audit Log.', sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', balance: 'What the pharmacy owns and owes today, for the whole pharmacy; stock is this device\'s branch, at cost.', cashflow: 'Money that came in and went out of the cash drawer and banks, for the whole pharmacy; moves between your own accounts are left out.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.', losses: 'Counts, adjustments, inventory edits and expired write-offs, at cost; shrinkage is the net loss as a share of the cost of sales.' };
 
 
   return (
@@ -149,7 +150,8 @@ export default function Reports() {
       )}
       {(() => {
         const views = !full ? ['lines'] : REPORT_GROUPS.find(([, , v]) => v.includes(tab))[2];
-        return views.length > 1 || !full ? <Tabs value={tab} onChange={setTab} tabs={views.map((v: any) => [v, VIEW_NAMES[v]])} /> : null;
+        const shown = views.filter((v: any) => v !== 'compare' || db.branches.length > 1);
+        return views.length > 1 || !full ? <Tabs value={tab} onChange={setTab} tabs={shown.map((v: any) => [v, VIEW_NAMES[v]])} /> : null;
       })()}
       </div>
 
@@ -233,6 +235,11 @@ export default function Reports() {
 
       {tab === 'consumption' && <ConsumptionReport sales={sales} from={from} to={to} />}
       {tab === 'staff' && <StaffReport sales={[...sales, ...refunds]} fmt={fmt} from={from} to={to} />}
+
+      {tab === 'checks' && <ChecksReport db={db} fmt={fmt} from={from} to={to} here={inBranch} />}
+      {tab === 'compare' && <CompareReport db={db} fmt={fmt} from={from} to={to} />}
+      {tab === 'suppliers' && <SuppliersReport purchases={purchases} orders={db.purchaseOrders} fmt={fmt} from={from} to={to} />}
+      {tab === 'prices' && <PricesReport fmt={fmt} from={from} to={to} here={inBranch} />}
 
       {tab === 'purchases' && (
         <>

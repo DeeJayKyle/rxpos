@@ -128,6 +128,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   // a delivery whose stock lines did not come with it (Pharmcare, 11 Dec 2026, src/deliverystock.ts): new deliveries of
   // this push and the delivery stock lines that came with them, checked after the loop
   const newDeliveries: any[] = [], deliveryMoves: any[] = [];
+  let wanted: string[] = [];
   const pfCheck = new Map<any, any>(); // proforma key → a new quotation pushed by someone without the Proformas permission
   const upsertMerged = db.prepare(
     `INSERT INTO records (tenant, k, t, id, rec, deleted, at, origin, seq) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6, ?7, (SELECT COALESCE(MAX(seq), 0) + 1 FROM records))
@@ -428,6 +429,14 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     const pushedIds = new Set<string>(deliveryMoves.map((m) => String(m.id)));
     const deliveries = [...newDeliveries, ...waiting.map((x) => x.p)];
     const all = deliveries.length ? [...deliveryMoves, ...(await storedDeliveryMoves(db, tenant, deliveries, localDay(nowIso))).filter((m: any) => !pushedIds.has(String(m.id)))] : [];
+    // 1.57: a new delivery names its stock lines (stockIds); the ones neither in this push nor stored are asked for, and
+    // the device that sent it sends them again (src/sync.ts sendWanted)
+    const named = [...new Set<string>(newDeliveries.flatMap((p) => (Array.isArray(p.stockIds) ? p.stockIds : []).slice(0, 500).map(String)))].filter((id) => !pushedIds.has(id));
+    if (named.length) {
+      const { results } = await db.prepare('SELECT k FROM records WHERE tenant = ?1 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(named.map((id) => 'movements|' + id))).all();
+      const have = new Set((results || []).map((r: any) => r.k));
+      wanted = named.map((id) => 'movements|' + id).filter((k) => !have.has(k));
+    }
     for (const p of newDeliveries) {
       const lines = missingStock(p, all);
       if (!lines.length) continue;
@@ -534,6 +543,6 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const back = staleRows.filter((r: any) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid));
   // Build the response by hand so records stored as JSON text are not parsed and re-serialised (keeps CPU low)
   const items = [...shown, ...back].map((r: any) => itemJson(r, view.key, String(uid || '')));
-  return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()},"gzipUploads":true}`); // 1.47: this cloud (and Hub) reads compressed uploads (worker/body.ts)
+  return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},${wanted.length ? `"wanted":${JSON.stringify(wanted)},` : ''}"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()},"gzipUploads":true}`); // 1.47: this cloud (and Hub) reads compressed uploads (worker/body.ts)
 }
 

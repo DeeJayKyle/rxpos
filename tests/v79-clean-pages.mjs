@@ -48,11 +48,11 @@ for (const [w, h, tag] of [[1440, 900, ''], [390, 844, '-phone']]) {
   await go('#/reports');
   if (!tag) {
     check('Reports: three groups instead of nine tabs', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].map((x) => x.textContent))) === '["Sales","Money","Stock"]');
-    check('…Sales holds its five views (By staff added in 1.45)', JSON.stringify(await views()) === JSON.stringify(['Sales Report', 'Sales lines', 'Sales by Product', 'By staff', 'Consumption (ABC)']), JSON.stringify(await views()));
+    check('…Sales holds its views (Refunds & discounts added in 1.57; Compare branches needs two branches)', JSON.stringify(await views()) === JSON.stringify(['Sales Report', 'Sales lines', 'Sales by Product', 'By staff', 'Refunds & discounts', 'Consumption (ABC)']), JSON.stringify(await views()));
   }
   await shot('reports' + tag);
   await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].find((x) => x.textContent === 'Money').click()); await wait(500);
-  if (!tag) check('…Money: purchases, expenses, profit, income statement, balance sheet, cash flow', JSON.stringify(await views()) === JSON.stringify(['Purchase Report', 'Expenses Report', 'Profit & margins', 'Income Statement', 'Balance sheet', 'Cash flow']), JSON.stringify(await views()));
+  if (!tag) check('…Money: purchases, expenses, profit, income statement, balance sheet, cash flow', JSON.stringify(await views()) === JSON.stringify(['Purchase Report', 'Suppliers', 'Price changes', 'Expenses Report', 'Profit & margins', 'Income Statement', 'Balance sheet', 'Cash flow']), JSON.stringify(await views()));
   await shot('reports-money' + tag);
   await go('#/inventory');
   if (!tag) {

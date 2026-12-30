@@ -27,6 +27,7 @@ import { scrubText, scrubPage } from './crashscrub.ts';
 import { uptimeCheck } from './uptime.ts';
 import { watchdog } from './watchdog.ts';
 import { dailySummaries, morningLowStock, eatDay } from './summary.ts';
+import { monthlyReports, monthlyDue, lastMonth } from './monthly.ts';
 import { planReminders, planOf, readSupport } from './plans.ts';
 
 import { lowStockTexts } from './lowstock.ts';
@@ -106,7 +107,7 @@ export const SERVER_ONLY = new Set<any>(['license', 'branches']);
 // movement or a controlled-drug entry cannot be rewritten or erased from a device. Corrections are new rows (a
 // reversing movement, a fresh audit line). `tempLogs` and `sales` stay editable — the app has a Delete-reading
 // button and an "Edit past sales" permission, so forcing them append-only would break shipped features.
-export const INSERT_ONLY = new Set<any>(['audit', 'movements', 'controlled']);
+export const INSERT_ONLY = new Set<any>(['audit', 'movements', 'controlled', 'priceChanges']);
 export const MAX_REC_BYTES = 256 * 1024; // one record's JSON (file chunks are stored elsewhere); rejects absurd payloads
 export const MAX_TENANT_RECORDS = 2_000_000; // a safety ceiling per pharmacy so one device can't fill the database
 // step 15: the ceiling is checked against a cached count: a push adds its new records to it, a real COUNT(*) runs at
@@ -907,6 +908,8 @@ export default {
       // 22:40–22:59 UTC: start tonight's backup on time instead of waiting for GitHub's queued schedule (worker/backupstart.ts)
       if (inBackupWindow(at)) ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return startBackup(env, e.DB, { now: at }); })().then((r) => console.log('backup start', JSON.stringify(r))).catch((e) => console.log('backup start failed', e.message)));
       if (at.getUTCHours() === 4 && at.getUTCMinutes() < 5) ctx.waitUntil(morningLowStock(withDatabase(env)).then((r) => console.log('morning lists', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('morning lists failed', e.message)));
+      // 1.57: the 1st of the month, 7 to 9 am in Uganda: last month in one email (worker/monthly.ts)
+      if (monthlyDue(at)) ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return monthlyReports(e, { now: at, epochOf, ledger: nightlyLedger(e.DB, 'month', lastMonth(at).ym) }); })().then((r) => { if (r.length) console.log('monthly reports', r.map((x) => `${x.tenant}:${x.sent ?? ''}${x.error ? ' ' + x.error : ''}`).join(', ')); }).catch((e) => console.log('monthly reports failed', e.message)));
       // 1.56: a chosen medicine ran low: a text now, not in the evening (worker/lowstock.ts); every 10 minutes
       if (at.getUTCMinutes() % 10 < 5) ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); return lowStockTexts(e, { now: at, sms: summarySmsSender(env) }); })().then((r) => { if (r.length) console.log('low stock texts', r.map((x) => `${x.tenant}:${x.sent}${x.error ? ' ' + x.error : ''}`).join(', ')); }).catch((e) => console.log('low stock texts failed', e.message)));
       ctx.waitUntil(uptimeCheck(withDatabase(env), { sync }).then((r) => console.log('uptime', JSON.stringify(r))).catch((e) => console.log('uptime check failed', e.message)));
@@ -1125,6 +1128,10 @@ export default {
       // Today's owner summary for this pharmacy: preview (GET) or email it now to the addresses in Settings (POST)
       if (path === '/api/summary') {
         if (!who.viaKey && !(await roleCan(env, who.tenant, who.role, 'reports'))) return json({ error: 'Only staff who can see reports' }, 403);
+        if (body?.month || url.searchParams.get('month')) {
+          const [m] = await monthlyReports(env, { tenantId: who.tenant, dry: req.method !== 'POST', epochOf });
+          return json(m ? { month: m.day, text: m.text, to: m.to, sent: m.sent, error: m.error } : { error: 'No pharmacy' }, m ? 200 : 404);
+        }
         const [r] = await dailySummaries(env, { tenantId: who.tenant, dry: req.method !== 'POST', sms: summarySmsSender(env) });
         return json(r ? { day: r.day, text: r.text, to: r.to, sent: r.sent, error: r.error, phones: r.phones, smsSent: r.smsSent, smsError: r.smsError, smsText: r.smsText } : { error: 'No pharmacy' }, r ? 200 : 404);
       }

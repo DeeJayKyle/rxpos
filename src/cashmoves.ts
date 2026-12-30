@@ -12,7 +12,13 @@ import type { Sale } from './types.ts';
 
 export const CASH_ACCOUNT = 'cash-drawer'; // finance.js CASH
 export const PAY_IN_REASONS = ['Float top-up', 'Change brought in', 'Owner put cash in', 'Delivery fee', 'Other'];
-export const PAY_OUT_REASONS = ['Petty expense', 'Supplier paid in cash', 'Cash taken to the bank or safe', 'Staff advance', 'Other'];
+/** 1.57: cash moved from the drawer to the safe. It leaves the drawer but stays the pharmacy's cash at hand, so it is a
+ *  move of the drawer only (src/balances.ts, src/finance.ts leave it out of the cash account); banking it is a deposit. */
+export const SAFE = 'Moved to the safe';
+export const isSafeMove = (m: any) => m?.kind === 'out' && m.reason === SAFE;
+/** The most cash a drawer should hold (Settings → Alerts); 0: no reminder */
+export const drawerLimit = (s: any) => Math.max(0, Number(s?.drawerLimit) || 0);
+export const PAY_OUT_REASONS = ['Petty expense', 'Supplier paid in cash', 'Cash taken to the bank', 'Staff advance', 'Other'];
 
 const num = (v: any) => Number(v) || 0;
 const MAIN = 'main';

@@ -7,6 +7,7 @@ import { useStore, put } from '../store.tsx';
 import { ask, toast } from '../feedback.tsx';
 import { expiryLine, marginOf, priceTrend, expiryOffer, soldPerDay } from '../proinsight.ts';
 import { daysUntil } from '../dates.ts';
+import { PriceHistory } from './MoreReports.tsx';
 
 export default function MedicineInsight({ p }: any) {
   const { db, fmt, batchesOf, can, update, user, branchId } = useStore();
@@ -49,6 +50,7 @@ export default function MedicineInsight({ p }: any) {
           <small>{fmt(trend.points[trend.points.length - 1].cost)} last ({trend.points[trend.points.length - 1].supplier || 'supplier'}){trend.points.length > 1 && <> · <span className={trend.change > 0 ? 'text-danger' : trend.change < 0 ? 'text-ok' : ''}>{trend.change > 0 ? '+' : ''}{trend.change}%</span> over {trend.points.length} invoices</>}</small>
         </div> : <p className="muted">No invoices yet.</p>}
       </div>
+      <PriceHistory p={p} />
       {(live || offer) && <div className="mi-block mi-offer">
         <h4>Near expiry</h4>
         {live ? <p>Offer on: <strong>{fmt(live.price)}</strong> ({live.pct}% off) until {live.until}{can('prices.edit') && <> · <button type="button" className="link-btn" onClick={remove}>Take off</button></>}</p>

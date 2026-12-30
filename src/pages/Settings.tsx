@@ -1,3 +1,4 @@
+import { miniSize } from '../minicount.ts';
 import { RoleMenu } from '../components/RoleMenu.tsx';
 import { LowStockSms } from '../components/LowStockSms.tsx';
 import { deskSince, withDesk } from '../cashierdesk.ts';
@@ -17,7 +18,7 @@ import { Help, HELP, smallPicture } from '../forms.tsx';
 import { categoryOf, categoryOptions } from '../tax.ts';
 import { pharmacyLogo } from '../logo.tsx';
 import { uploadAttachment } from '../attach.tsx';
-import { cloudConfig, daySummary, dailyStockLink, efrisStatus, efrisTest } from '../cloud.ts';
+import { cloudConfig, daySummary, monthReport, dailyStockLink, efrisStatus, efrisTest } from '../cloud.ts';
 import { searchPlaces, DEFAULT_PLACE, storageLimits } from '../weather.ts';
 import { isWeb, platformName } from '../platform.ts';
 import { pharmacyDefaults, validatePharmacyDefaults } from '../pharmacy-settings.ts';
@@ -119,7 +120,7 @@ export default function Settings() {
           <SettingsGroup label="Quick switches">
             <ToggleRow icon={Printer} label="Print receipts automatically" desc="After each sale" checked={!!db.settings.autoPrint} onChange={(v: any) => quick('autoPrint', v)} />
             <ToggleRow icon={ScanBarcode} label="Blind cash-up" desc="Count the cash before seeing the total" checked={!!db.settings.blindCashUp} onChange={(v: any) => quick('blindCashUp', v)} />
-            <ToggleRow icon={Repeat} label="Automatic reorder levels" desc="Set every week from sales" checked={db.settings.autoReorder !== false} onChange={(v: any) => quick('autoReorder', v)} />
+            <ToggleRow icon={Repeat} label="Suggest reorder levels" desc="Checked every week; you approve the changes" checked={db.settings.autoReorder !== false} onChange={(v: any) => quick('autoReorder', v)} />
             {features.cashierDesk && can('settings.manage') && db.branches.map((b: any) => <ToggleRow key={b.id} icon={Banknote} label={db.branches.length > 1 ? `Cashier desk: ${b.name}` : 'Cashier desk'} desc="Dispensers send sales to the cashier, who takes the payment" checked={!!deskSince(db.settings, b.id)} onChange={(v: any) => setDesk(b, v)} />)}
             {can('settings.manage') && <ToggleRow icon={Bike} label="Home deliveries" desc="Address, rider, fee and what is still to be paid" checked={db.settings.homeDeliveries === true} onChange={(v: any) => quick('homeDeliveries', v)} />}
             {features.hourly !== false && <ToggleRow icon={Clock} label="Hourly reminder" desc="Time and today's to-dos" checked={db.settings.hourlyChime !== false} onChange={(v: any) => quick('hourlyChime', v)} />}
@@ -178,6 +179,7 @@ export default function Settings() {
                 {[10, 50, 100, 500].map((n) => <option key={n} value={n}>Up to the next {n}</option>)}
               </select>
             </label>
+            <label className="field check"><input type="checkbox" disabled={!(Number(s.priceRound) > 1)} checked={!!s.roundTyped && Number(s.priceRound) > 1} onChange={(e) => setS({ ...s, roundTyped: e.target.checked })} /><span>Also round the prices people type, to the nearest {Number(s.priceRound) > 1 ? s.priceRound : '50 or 100'}{Number(s.priceRound) > 1 ? '' : ' (choose a rounding first)'}</span></label>
             <label className="field"><span>Non-cash sales go to</span>
               <select value={s.nonCashBankId || 'cash-drawer'} onChange={(e) => setS({ ...s, nonCashBankId: e.target.value })}>{db.banks.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
             </label>
@@ -208,6 +210,8 @@ export default function Settings() {
             {/* 2026-12 audit (src/entrychecks.ts) */}
             <label className="field"><span>Ask before a cash sale of this much or more (0 = never)</span>
               <input type="number" min="0" step="100000" value={s.cashConfirmAbove ?? LARGE_CASH} onChange={(e) => setS({ ...s, cashConfirmAbove: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <label className="field"><span>Most cash a drawer should hold; above it, a reminder to move some to the safe (0 = never)</span>
+              <input type="number" min="0" step="50000" value={s.drawerLimit ?? 0} onChange={(e) => setS({ ...s, drawerLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
             <label className="field check"><input type="checkbox" checked={!!s.cashRequired} onChange={(e) => setS({ ...s, cashRequired: e.target.checked })} /><span>Cash sales: the amount the customer gave must be typed</span></label>
             {/* stock review (27 Nov 2026, src/stockcontrol.ts) */}
             <h4 className="full">Stock controls</h4>
@@ -215,6 +219,8 @@ export default function Settings() {
               <input type="number" min="0" step="1000" value={s.stockLossLimit ?? LOSS_LIMIT} onChange={(e) => setS({ ...s, stockLossLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
             <label className="field"><span>Tell the owner when a day's stock losses by hand pass (0 = never)</span>
               <input type="number" min="0" step="10000" value={s.stockLossDayLimit ?? LOSS_DAY_LIMIT} onChange={(e) => setS({ ...s, stockLossDayLimit: Math.max(0, Number(e.target.value) || 0) })} /></label>
+            <label className="field"><span>Medicines in the daily mini stock count (0 = off)</span>
+              <input type="number" min="0" max="50" value={s.miniCount ?? miniSize(s)} onChange={(e) => setS({ ...s, miniCount: e.target.value })} /></label>
             {/* 23 Dec 2026 (src/clearance.ts): the till suggests a discount on short-dated stock; it never changes a price by itself */}
             <label className="field check full"><input type="checkbox" checked={!!s.clearance?.on} onChange={(e) => setS({ ...s, clearance: { ...CLEARANCE_DEFAULT, ...s.clearance, on: e.target.checked } })} /><span>Suggest a discount at the till on stock that expires soon. The cashier taps the offer to give it; no price changes by itself</span></label>
             {s.clearance?.on && <>
@@ -248,7 +254,7 @@ export default function Settings() {
             </label>
             <p className="muted small full">Stock is always counted in single units. A medicine's packs are set in Medicine List → Packs; each line in Add Stock or at the till can still be switched between packs and units.</p>
             {field('expiryWarnDays', 'Warn about expiry (days before)', 'number')}
-            <label className="field check"><input type="checkbox" checked={s.autoReorder !== false} onChange={(e) => setS({ ...s, autoReorder: e.target.checked })} /><span>Set reorder levels automatically every week from sales</span></label>
+            <label className="field check"><input type="checkbox" checked={s.autoReorder !== false} onChange={(e) => setS({ ...s, autoReorder: e.target.checked })} /><span>Suggest new reorder levels every week from sales (someone approves them on the Reorder page)</span></label>
           </div>
           <details className="advanced">
             <summary>Advanced reordering</summary>
@@ -461,6 +467,10 @@ function DailySummary({ s, setS, onSave }: any) {
   const [preview, setPreview] = useState<any>(null);
   const [smsPreview, setSmsPreview] = useState('');
   const [busy, setBusy] = useState('');
+  const month = async () => {
+    setBusy('month');
+    try { const r = await monthReport(syncCfg); setPreview(r.text); setSmsPreview(''); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(''); }
+  };
   const run = async (send: any) => {
     setBusy(send ? 'send' : 'preview');
     try {
@@ -484,11 +494,13 @@ function DailySummary({ s, setS, onSave }: any) {
         <label className="field full"><span>Email it to (up to 5 addresses, separated by commas)</span><input type="text" inputMode="email" value={s.summaryEmails || ''} onChange={(e) => setS({ ...s, summaryEmails: e.target.value })} placeholder="owner@example.com" /></label>
         <label className="field full"><span>And send it by SMS to (up to 3 phones, separated by commas; uses this pharmacy&apos;s SMS account)</span><input type="text" inputMode="tel" value={s.summaryPhones || ''} onChange={(e) => setS({ ...s, summaryPhones: e.target.value })} placeholder="0772 123 456" /></label>
         <label className="field check full"><input type="checkbox" checked={!!s.morningLowStock} onChange={(e) => setS({ ...s, morningLowStock: e.target.checked })} /><span>Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)</span></label>
+        <label className="field check full"><input type="checkbox" checked={!!s.monthlyReport} onChange={(e) => setS({ ...s, monthlyReport: e.target.checked })} /><span>Also email last month's report on the 1st, at 7 in the morning: sales, profit, expenses, debts and stock value</span></label>
       </div>
       <div className="row gap">
         <button data-act="go" className="btn primary">Save</button>
         <button data-act="view" type="button" className="btn ghost" disabled={!!busy} onClick={() => run(false)}>{busy === 'preview' ? 'Loading…' : "Preview today's summary"}</button>
         <button data-act="send" type="button" className="btn ghost" disabled={!!busy} onClick={() => run(true)}>{busy === 'send' ? 'Sending…' : 'Send it now'}</button>
+        <button data-act="view" type="button" className="btn ghost" disabled={!!busy} onClick={month}>{busy === 'month' ? 'Loading…' : "Preview last month's report"}</button>
         {preview && <a data-act="send" className="btn ghost" href={`https://wa.me/?text=${encodeURIComponent(preview)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>}
       </div>
       {preview && <pre className="summary-preview">{preview}</pre>}

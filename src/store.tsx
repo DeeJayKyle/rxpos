@@ -3,6 +3,7 @@ import { rememberCloud } from './connectearly.ts';
 import { draftOf, sealDraft } from './draft.ts';
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, startTransition } from 'react';
 import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
+import { notePrices, takePrices, howOf } from './pricelog.ts';
 import { createSync, collectChanges, startCoreEarly } from './sync.ts';
 import { storage, diff, storageError, STORAGE_VERSION, openBuckets } from './storage.ts';
 import { featureSet, permissionsOf, seesCosts } from './access.ts';
@@ -47,6 +48,7 @@ export const TABLES = [
   'missedSales', // 2026-11-27: customers turned away because a medicine was out of stock (src/missed.ts)
   'vouchers', // 2026-11-29: loyalty vouchers (src/loyalty.ts)
   'homeDeliveries', // 1.56: sales taken to the customer (src/homedelivery.ts)
+  'priceChanges', // 1.57: every price changed on a medicine (src/pricelog.ts)
   'prefs', // 2026-11-26: each person's table and tab layouts, on every device they sign in on (src/layoutsync.tsx)
   'fiscal', // URA EFRIS fiscal receipts, one per sale, written by the cloud only (worker/efris.ts, src/efris.ts)
 ];
@@ -128,6 +130,7 @@ export function put(d: any, table: any, rec: any) {
   if (i >= 0 && CLIENT_FIELD[table]) r = ownClient(table, d[table][i], r, d.customers); // 1.56: a merged client's record keeps its own id
   // step 14: medicines, clients, suppliers and batches remember when each field changed, so edits from two devices merge
   if (i >= 0 && FIELD_TABLES.has(table)) r = stampFields(d[table][i], r, r.updatedAt);
+  if (i >= 0 && table === 'products') notePrices(d, d[table][i], r); // 1.57: who changed a price (src/pricelog.ts)
   if (i >= 0) d[table][i] = r;
   else d[table].unshift(r);
   return r;
@@ -142,6 +145,7 @@ export function putMany(d: any, table: any, recs: any) {
     const i = index.get(r.id);
     if (i !== undefined && i >= 0 && CLIENT_FIELD[table]) r = ownClient(table, d[table][i], r, d.customers);
     if (i !== undefined && FIELD_TABLES.has(table)) r = stampFields(d[table][i], r, at);
+    if (i !== undefined && i >= 0 && table === 'products') notePrices(d, d[table][i], r);
     if (i !== undefined) d[table][i] = r; else { added.push(r); index.set(r.id, -1); }
     return r;
   });
@@ -593,10 +597,16 @@ export function StoreProvider({ children }: any) {
    * "saved" or "complete" (a sale, a delivery) waits for it. If the write fails and nothing changed since, the change
    * is taken back so the screen never shows something the device doesn't hold.
    */
+  const userRef = useRef<any>(null); userRef.current = user;
   const update = useCallback((fn: any) => {
     const prev = dbRef.current;
     const d = draft(prev);
     fn(d);
+    const priced = takePrices(d);
+    if (priced.length && userRef.current) {
+      const at = now(), how = howOf(window.location.hash), by = userRef.current.name || '';
+      putMany(d, 'priceChanges', priced.map((c) => ({ id: uid(), date: at, ...c, by, how, branchId: cfgRef.current?.branchId || MAIN_BRANCH })));
+    }
     seal(d, prev);
     setState(d);
     changedAt.current = Date.now();

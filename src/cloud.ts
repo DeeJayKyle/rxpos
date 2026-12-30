@@ -122,6 +122,8 @@ export const whatsappLink = (phone: any, text: string | number | boolean) => `ht
 /** Today's owner summary (worker/summary.ts): preview, or email it now to the addresses in Settings */
 // step 26: a scheduled report email, previewed (what would be sent) or sent now (worker/reports.ts)
 export const reportSend = (cfg: any, id: string | number | boolean, send = false) => call(cfg, '/api/reports/send' + (send ? '' : '?id=' + encodeURIComponent(id)), { method: send ? 'POST' : 'GET', body: send ? { id } : undefined, personal: send, timeout: 60000 });
+/** 1.57: last month's report: its text, or emailed now (worker/monthly.ts) */
+export const monthReport = (cfg: any, send = false) => call(cfg, '/api/summary' + (send ? '' : '?month=1'), { method: send ? 'POST' : 'GET', body: send ? { month: true } : undefined, personal: send, timeout: 60000 });
 export const daySummary = (cfg: any, send = false) => call(cfg, '/api/summary', { method: send ? 'POST' : 'GET', body: send ? {} : undefined, personal: send });
 
 /** Two-step sign-in for the signed-in person (worker/twostep.ts) */

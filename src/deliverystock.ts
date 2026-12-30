@@ -81,3 +81,33 @@ export function restoreTime(purchaseDate: string, nowIso: string, todayDay: stri
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(purchaseDate || '')) || purchaseDate >= todayDay) return nowIso;
   return new Date(Date.parse(purchaseDate + 'T12:00:00+03:00')).toISOString();
 }
+
+/**
+ * Everything this device holds, queued to be sent again (after the cloud was restored, or a first link). A delivery goes
+ * as ONE action with its batches and stock lines, those first: they used to go table by table, so a browser closed part-way
+ * left the cloud with deliveries whose stock never went in (Pharmcare, 11 Dec 2026). → [{ ch, txn }]
+ */
+export function resendOrder(changes: any[], txnId: () => string = () => crypto.randomUUID()) {
+  const batch = new Map<string, any>(), lines = new Map<string, any[]>(), byId = new Map<string, any>();
+  for (const ch of changes) {
+    if (ch.deleted) continue;
+    if (ch.t === 'batches') batch.set(String(ch.id), ch);
+    if (ch.t !== 'movements' || (ch.rec?.type !== 'Purchase' && ch.rec?.type !== 'Purchase edit')) continue;
+    byId.set(String(ch.id), ch);
+    for (const k of new Set([`ref|${String(ch.rec.ref ?? '').trim()}`, `lot|${ch.rec.productId}|${ch.rec.batchId}`])) lines.set(k, [...(lines.get(k) || []), ch]);
+  }
+  const used = new Set<any>(), out: { ch: any; txn: string }[] = [];
+  for (const p of changes) {
+    if (p.t !== 'purchases' || p.deleted) continue;
+    const mine: any[] = [], add = (ch: any) => { if (ch && !used.has(ch)) { used.add(ch); mine.push(ch); } };
+    const moves = [...(p.rec?.stockIds || []).map((id: any) => byId.get(String(id))), ...[...deliveryRefs(p.rec)].flatMap((r) => lines.get(`ref|${r}`) || []),
+      ...(p.rec?.items || []).flatMap((i: any) => (i?.batchId ? lines.get(`lot|${i.productId}|${i.batchId}`) || [] : []))].filter(Boolean);
+    for (const i of p.rec?.items || []) if (i?.batchId) add(batch.get(String(i.batchId)));
+    for (const m of moves) { add(batch.get(String(m.rec.batchId))); add(m); }
+    add(p);
+    const txn = txnId();
+    out.push(...mine.map((ch) => ({ ch, txn })));
+  }
+  for (const ch of changes) if (!used.has(ch)) out.push({ ch, txn: txnId() });
+  return out;
+}

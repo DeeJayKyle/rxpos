@@ -21,7 +21,7 @@ import { Spotlight, HourlyReminder, NotificationBell, AlertWatcher, MessageWatch
 import { PopupHost } from './notify.tsx';
 import { CallManager } from './calls.tsx';
 import { deskOn } from './deskon.ts';
-import { AutoReorder } from './reorder.ts';
+import { ShiftNotes } from './components/ShiftNotes.tsx';
 import { EfrisQueue } from './efrisqueue.tsx';
 import { isWeb, isNative } from './platform.ts';
 import { openInNewWindow, shortLabel, canFullScreen, isMainWindow } from './screenfit.ts';
@@ -981,7 +981,7 @@ function Shell() {
         <PopupHost />
         <CallManager />
         <Suspense fallback={null}><WeeklyPopup /></Suspense>
-        <AutoReorder />
+        <ShiftNotes />
         <EfrisQueue />
         <FirstDownload />
         <HistoryLoading />
