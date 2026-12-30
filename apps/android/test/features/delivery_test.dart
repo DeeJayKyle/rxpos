@@ -21,7 +21,12 @@ void main() {
   final now = DateTime(2026, 11, 5);
   final products = {'p1': Product.fromRecord({'id': 'p1', 'name': 'Paramol', 'price': 60, 'cost': 30, 'reorder': 0})};
 
+  /// the medicines are read from the store when the delivery goes in, not from what the page showed
+  Future<void> inStore() => store.update((d) => d.put('products', products['p1']!.toRecord()));
+
   test('two boxes of 100: 200 tablets in stock, cost per tablet, batch, audit, one transaction', () async {
+    await inStore();
+    final first = (await db.select(db.outbox).get()).single.txn;
     final rec = await receiveDelivery(store, lines: const [DeliveryLine(productId: 'p1', qty: 2, recvPack: 'Box', recvSize: 100, unitCost: 3200, price: 70, batch: 'PM2', expiry: '2030-12-31')],
         products: products, settings: s, receivedBy: 'Tia', supplierId: 's1', supplierName: 'Sample Wholesalers', invoice: 'INV-9', now: now);
     expect(rec['total'], 6400);
@@ -34,11 +39,12 @@ void main() {
     expect((batch['batch'], batch['expiry'], batch['cost'], item['batchId']), ('PM2', '2030-12-31', 32, batch['id']));
     final p = (await store.get('products', 'p1'))!;
     expect((p['cost'], p['price']), (32, 70));
-    expect((await store.rows('audit')).map((a) => a['action']).toSet(), {'Price changed', 'Pack added', 'Stock received'}, reason: 'Paramol had no Box: it gains one');
-    expect((await db.select(db.outbox).get()).map((o) => o.txn).toSet(), hasLength(1));
+    expect((await store.rows('audit')).map((a) => a['action']).toSet(), {'Price changed', 'Cost changed', 'Pack added', 'Stock received'}, reason: 'Paramol had no Box: it gains one');
+    expect((await db.select(db.outbox).get()).where((o) => o.txn != first).map((o) => o.txn).toSet(), hasLength(1));
   });
 
   test('received by the box, sold by the tablet: a new medicine keeps the box as its pack; an existing one gains a new pack size', () async {
+    await inStore();
     await receiveDelivery(store, lines: const [
       DeliveryLine(newName: 'Amoxil 500mg', form: 'Capsules', qty: 3, recvPack: 'Box', recvSize: 100, newPack: true, unitCost: 5000, price: 100, batch: 'A1', expiry: '2029-01-31'),
       DeliveryLine(productId: 'p1', qty: 2, recvPack: 'Carton', recvSize: 500, newPack: true, unitCost: 15000, batch: 'C1', expiry: '2030-01-31'),
@@ -84,6 +90,7 @@ void main() {
   });
 
   test('the same batch received again is reused', () async {
+    await inStore();
     for (var i = 0; i < 2; i++) {
       await receiveDelivery(store, lines: const [DeliveryLine(productId: 'p1', qty: 5, unitCost: 30, batch: 'X', expiry: '2030-01-01')], products: products, settings: s, receivedBy: 'T', now: now);
     }

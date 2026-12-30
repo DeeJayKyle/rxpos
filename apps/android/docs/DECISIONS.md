@@ -80,3 +80,7 @@ Ordinary choices made without asking, newest first.
 - **A medicine form saves only its own fields**, so two people editing different things about one medicine both keep their change.
 - **Ticking many medicines on a phone** is on the Details view; the Stock view on a phone has no ticks.
 - **Dates are typed** in the format chosen on this device, in every form.
+- **Add Stock's lines** are a table only when every column fits (a tablet held sideways); otherwise each line is a card, so nothing scrolls sideways. On a phone the line just added is open, because its batch and expiry are always needed; the others fold.
+- **After receiving on a phone** the page goes back to the top, where "Received …" is written, and the keyboard stays away.
+- **Medicines are read again when a delivery goes in**, so a change made meanwhile on another device is kept.
+- **A column of the lines** is moved from its heading's menu (Move left, Move right).

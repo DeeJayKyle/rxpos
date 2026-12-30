@@ -29,7 +29,7 @@ void main() {
   });
 
   test('a delivery with nothing unusual: the summary only', () {
-    final r = review([const ReviewLine(productId: 'pcm', name: 'Paracetamol 500mg', qty: 100, cost: 55, price: 100, expiry: '2028-06-30')]);
+    final r = review([const ReviewLine(productId: 'pcm', name: 'Paracetamol 500mg', qty: 100, cost: 52, price: 100, expiry: '2028-06-30')]);
     expect(r.warnings, isEmpty);
     expect(r.summary, ['Lakeview Medical · invoice 5667 · dated 2026-11-22', '1 line, 100 units, total UGX 5,500']);
   });
@@ -55,9 +55,14 @@ void main() {
 
   test('limits: just inside them is not asked about', () {
     final r = review([
-      const ReviewLine(productId: 'pcm', name: 'P', qty: 999, cost: 99, price: 100, expiry: '2027-05-21'),
+      const ReviewLine(productId: 'pcm', name: 'P', qty: 999, cost: 52, price: 100, expiry: '2027-05-21'),
       const ReviewLine(productId: 'amx', name: 'A', qty: 19, cost: 151, price: 500, expiry: ''),
     ], date0: '2026-11-19', invoiceTotal: '5500.4');
     expect(r.warnings, isEmpty);
+  });
+
+  test('a cost up by 5% or more is said, with what it leaves of the margin', () {
+    final r = review([const ReviewLine(productId: 'pcm', name: 'P', qty: 100, cost: 55, price: 100, expiry: '2028-06-30')]);
+    expect(r.warnings, ['P: the cost went up 10%, UGX 50 → UGX 55 a unit. At UGX 100 the margin is 45% (was 50%). Raise the retail price?']);
   });
 }

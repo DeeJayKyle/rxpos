@@ -42,19 +42,28 @@ Product? productForCode(String code, List<Product> products) {
 
 String _n(num v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
-/// What doesn't match: lines short of their quantity, lines over it, and extra packs (as lines of text).
-List<String> checkProblems(DeliveryCheck c, List<Map<String, Object?>> lines, String Function(Map<String, Object?>) nameOf) {
-  final out = <String>[];
-  for (final l in lines) {
-    final id = '${l['productId'] ?? ''}';
-    final want = num.tryParse('${l['qty'] ?? ''}') ?? 0;
-    if (id.isEmpty || want <= 0) continue;
-    final got = c.counts[id] ?? 0;
-    if (got < want) out.add('${nameOf(l)}: $got of ${_n(want)} scanned');
-    if (got > want) out.add('${nameOf(l)}: $got scanned, ${_n(want)} on the order');
-  }
-  for (final x in c.extra) {
-    out.add('Extra: ${x.name.isEmpty ? x.code : x.name}');
-  }
-  return out;
+typedef CheckLine = ({String name, int got, num want});
+
+/// What doesn't match before "Receive stock": lines short of their quantity, lines over it, and extra packs.
+({List<CheckLine> missing, List<CheckLine> over, List<({String code, String name})> extra}) checkSummary(DeliveryCheck c, List<Map<String, Object?>> lines, String Function(Map<String, Object?>) nameOf) {
+  final ls = <CheckLine>[
+    for (final l in lines)
+      if ('${l['productId'] ?? ''}'.isNotEmpty && (num.tryParse('${l['qty'] ?? ''}') ?? 0) > 0)
+        (name: nameOf(l), got: c.counts['${l['productId']}'] ?? 0, want: num.parse('${l['qty']}')),
+  ];
+  return (missing: [for (final l in ls) if (l.got < l.want) l], over: [for (final l in ls) if (l.got > l.want) l], extra: c.extra);
 }
+
+/// The same as lines of text, for the question before receiving.
+List<String> checkProblems(DeliveryCheck c, List<Map<String, Object?>> lines, String Function(Map<String, Object?>) nameOf) {
+  final s = checkSummary(c, lines, nameOf);
+  return [
+    for (final x in s.missing) '${x.name}: ${x.got} of ${_n(x.want)} scanned',
+    for (final x in s.over) '${x.name}: ${x.got} scanned, ${_n(x.want)} on the order',
+    for (final x in s.extra) 'Extra: ${x.name.isEmpty ? x.code : x.name}',
+  ];
+}
+
+/// Still to scan: "Calmex (2), Zinc (1)".
+String leftToScan(DeliveryCheck c, List<Map<String, Object?>> lines, String Function(Map<String, Object?>) nameOf) =>
+    [for (final x in checkSummary(c, lines, nameOf).missing) '${x.name} (${_n(x.want - x.got)})'].join(', ');

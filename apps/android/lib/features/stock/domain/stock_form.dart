@@ -13,6 +13,8 @@ import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart';
+import '../../../core/rules/money.dart' show round;
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/pricing.dart';
 import '../../../core/rules/stock.dart';
@@ -32,8 +34,8 @@ typedef Line = Map<String, Object?>;
 
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}'.trim()) ?? 0;
 bool _blank(Object? v) => v == null || '$v'.trim().isEmpty;
-String _r2(double n) => _txt((n * 100).roundToDouble() / 100);
-String _txt(double n) => n == n.roundToDouble() ? '${n.toInt()}' : '$n';
+String _r2(double n) => _txt(jsRound(n * 100) / 100);
+String _txt(num n) => jsText(n);
 String numOrBlank(Object? v) => _blank(v) || double.tryParse('$v') == null ? '' : _r2(_n(v));
 
 /// Unit cost exactly as entered: a line typed as a total keeps total ÷ qty unrounded, so qty × cost = the total.
@@ -44,7 +46,8 @@ double baseCost(Line l) => unitCost(l) / (_n(l['recvSize']) > 0 ? _n(l['recvSize
 
 double lineTotal(Line l) => l['by'] == 'total' && !_blank(l['total']) ? _n(l['total']) : _n(l['qty']) * _n(l['cost']);
 
-double formTotal(Map<String, Object?> form) => lines(form).fold<double>(0, (a, l) => a + (_blank(l['productId']) ? 0 : lineTotal(l)));
+/// The delivery's total, rounded once to the currency's decimals.
+double formTotal(Map<String, Object?> form, [int decimals = 0]) => round(lines(form).fold<double>(0, (a, l) => a + (_blank(l['productId']) ? 0 : lineTotal(l))), decimals);
 
 List<Line> lines(Map<String, Object?> form) => [for (final l in (form['lines'] as List?) ?? const []) (l as Map).cast<String, Object?>()];
 
@@ -110,6 +113,29 @@ Line lineFor(Product p, PharmacySettings s, {Map<String, Object?> extra = const 
   return {...l, 'total': !_blank(l['cost']) ? numOrBlank(_n(l['cost']) * _n(l['qty'])) : ''};
 }
 
+/// Deliveries as today's app keeps them: the newest first.
+List<Rec> newestFirst(Iterable<Rec> purchases) => [...purchases]..sort((a, b) {
+      final day = '${b['date'] ?? ''}'.compareTo('${a['date'] ?? ''}');
+      return day != 0 ? day : '${b['number'] ?? ''}'.compareTo('${a['number'] ?? ''}');
+    });
+
+/// What was done last time with this supplier: the pack this medicine came in, and the markup used. [purchases] newest first.
+({Rec? pack, Object? markup})? lastFrom(Iterable<Rec> purchases, String supplierId, [String? productId]) {
+  if (supplierId.isEmpty) return null;
+  for (final pu in purchases) {
+    if (pu['supplierId'] != supplierId) continue;
+    final it = productId == null ? null : recs(pu['items']).where((x) => x['productId'] == productId).firstOrNull;
+    if (productId == null || it != null) return (pack: it == null || it['pack'] == null ? null : rec(it['pack']), markup: pu['markup']);
+  }
+  return null;
+}
+
+/// The pack this medicine came in last time from this supplier, when it still has it (the cost then per pack too).
+Map<String, Object?> habitPack(Product p, Iterable<Rec> purchases, String supplierId) {
+  final k = lastFrom(purchases, supplierId, p.id)?.pack, size = num0(k?['size']);
+  return size > 1 && p.packs.any((x) => x.name == k!['name'] && x.size == size) ? {'recvPack': k!['name'], 'recvSize': size, if (p.cost != 0) 'cost': numOrBlank(p.cost * size)} : const {};
+}
+
 /// Lines of a purchase order (Reorder → Receive): its quantities and costs, in single units.
 List<Line> linesFromPo(Map<String, Object?> po, Map<String, Product> byId, PharmacySettings s) => [
       for (final i in ((po['items'] as List?) ?? const []).cast<Map>())
@@ -124,6 +150,15 @@ List<Line> linesFromPo(Map<String, Object?> po, Map<String, Product> byId, Pharm
 String lineName(Line l, Map<String, Product> byId) =>
     l['productId'] == newMedicine ? '${l['name'] ?? ''}'.trim().replaceAll(RegExp(r'\s+'), ' ') : byId['${l['productId']}']?.name ?? '${l['name'] ?? ''}';
 
+/// A scanned line still to check (src/drafts.ts): no medicine yet, or something to check, until the person ticks "Checked".
+bool needsCheck(Line l) {
+  final r = l['read'];
+  return r is Map && !truthy(r['ok']) && (_blank(l['productId']) || ((r['check'] as List?)?.isNotEmpty ?? false) || truthy(r['unclear']));
+}
+
+/// How many lines of a scanned delivery still need a person's eye.
+int toCheck(List<Line> ls) => ls.where(needsCheck).length;
+
 /// The checks before receiving that need the person (the rest are in [receiveDelivery]): lines read off an invoice
 /// still without a medicine; "checked" not ticked on a scanned invoice. Returns what to fix, or null.
 String? checkForm(Map<String, Object?> form, {bool scanned = false, bool checked = false}) {
@@ -131,6 +166,8 @@ String? checkForm(Map<String, Object?> form, {bool scanned = false, bool checked
   if (unpicked > 0) {
     return 'Choose the medicine for $unpicked line${unpicked > 1 ? 's' : ''} read from the invoice, add ${unpicked > 1 ? 'them' : 'it'} as new, or remove ${unpicked > 1 ? 'them' : 'it'}';
   }
+  final check = toCheck(lines(form));
+  if (check > 0) return '$check line${check == 1 ? '' : 's'} still to check: compare ${check == 1 ? 'it' : 'each'} with the invoice and tap “Checked”';
   if (scanned && !checked) return 'Tick "I have checked every line against the invoice" before saving';
   return null;
 }
@@ -171,7 +208,7 @@ Future<Map<String, Object?>> receiveForm(RecordStore store, Map<String, Object?>
   return receiveDelivery(store, lines: deliveryLines(form), products: data.byId, settings: data.settings, receivedBy: user, supplierId: sup?.id ?? '',
       supplierName: sup?.name ?? '', invoice: '${form['invoice'] ?? ''}', notes: '${form['notes'] ?? ''}', date: _blank(form['date']) ? null : '${form['date']}',
       paid: _blank(form['paid']) ? null : _n(form['paid']), bankId: '${form['bankId'] ?? 'cash-drawer'}', branchId: data.branch, now: now,
-      poId: _blank(form['poId']) ? null : '${form['poId']}', draftId: _blank(form['draftId']) ? null : '${form['draftId']}', scanned: scanned);
+      poId: _blank(form['poId']) ? null : '${form['poId']}', draftId: _blank(form['draftId']) ? null : '${form['draftId']}', scanned: scanned, markup: _n(form['markup']));
 }
 
 /// An unfinished delivery as a draft record (the React app's deliveryDraft).
@@ -193,7 +230,7 @@ Future<Map<String, Object?>> saveDeliveryDraft(RecordStore store, Map<String, Ob
   if (!lines(form).any((l) => !_blank(l['productId']))) throw DeliveryProblem('Add at least one medicine before saving a draft');
   final sup = data.suppliers.where((x) => x.id == form['supplierId']).firstOrNull;
   final rec = deliveryDraft(form, id: _blank(form['draftId']) ? uid() : '${form['draftId']}', userId: userId, userName: userName, branchId: data.branch,
-      supplierName: sup?.name, total: formTotal(form), startedAt: _blank(form['draftStartedAt']) ? null : '${form['draftStartedAt']}', scan: scan);
+      supplierName: sup?.name, total: formTotal(form, data.settings.decimalPlaces), startedAt: _blank(form['draftStartedAt']) ? null : '${form['draftStartedAt']}', scan: scan);
   await store.update((d) => d.put('drafts', rec));
   return rec;
 }

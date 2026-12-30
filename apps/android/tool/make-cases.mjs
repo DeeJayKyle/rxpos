@@ -37,6 +37,13 @@ import { largeCash } from '../../../src/entrychecks.ts';
 import * as missed from '../../../src/missed.ts';
 import * as pricelog from '../../../src/pricelog.ts';
 import * as ledger from '../../../src/stockledger.ts';
+import * as buying from '../../../src/purchaselines.ts';
+import * as review from '../../../src/deliverychecks.ts';
+import * as scanCheck from '../../../src/deliverycheck.ts';
+import * as naming from '../../../src/invoiceMatch.ts';
+import * as drafts from '../../../src/drafts.ts';
+import { normDate, oldDeliveryDays } from '../../../src/invoicedates.ts';
+import { confidenceOf } from '../../../src/ai/client.ts';
 import * as counting from '../../../src/stockcount.ts';
 import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
@@ -488,6 +495,51 @@ area('medicines', (add) => {
   for (const [code] of control.STOCK_REASONS) for (const n of ['', '  fell ', null]) { add('reasonNote', control.reasonNote, code, n); add('reasonReady', control.reasonReady, code, n); }
   times(30, () => add('lossOf', control.lossOf, times(int(0, 5), () => ({ qty: int(-20, 10), cost: pick([0, 50, 120.5, 900]) }))));
   times(20, () => add('adjustmentBurst', control.adjustmentBurst, times(int(0, 15), () => ({ type: pick(['Adjustment', 'Adjustment', 'Sale']), user: pick(['Amina', 'Joel']), date: `2026-12-30T0${int(7, 8)}:${int(10, 59)}:00.000Z` })), 'Amina', '2026-12-30T09:00:00.000Z'));
+});
+
+area('delivery', (add) => {
+  for (const f of ['Tablets', 'Capsules', 'Sachets', 'Syrups', 'Suspensions', 'Injectables', 'Drops', 'Creams', 'Ointments', 'Others', '', null]) add('unitForForm', buying.unitForForm, f);
+  const amount = ['', '0', '1', '3', '10', '2.5', '7', '1200', '11500', '9300.505', '0.335'];
+  for (const n of [...amount, null, 4333.3333, 1.005, -2.5, 1000000]) add('numOrBlank', buying.numOrBlank, n);
+  const line = () => ({ productId: pick(['p1', 'p2', '__new__', '']), qty: pick(amount), cost: pick(amount), total: pick(amount), price: pick(['', '500', '60']), was: pick(['', '450']), by: pick(['total', 'unit']), auto: chance(0.5), recvSize: pick([1, 10, '30', '', 100]), recvPack: '' });
+  const money = (l) => ({ qty: String(l.qty ?? ''), cost: String(l.cost ?? ''), total: String(l.total ?? ''), by: l.by });
+  times(150, () => { const l = line(); add('unitCost', buying.unitCost, l); add('baseCost', buying.baseCost, l); add('lineTotal', buying.lineTotal, l); });
+  times(250, () => add('editLine', (l, x) => money(buying.editLine(l, x)), line(), pick([{ qty: pick(amount) }, { total: pick(amount) }, { cost: pick(amount) }, { recvPack: 'Box', recvSize: pick([10, 30, 100]) }, { price: pick(['', '700']) }])));
+  const names = ['Losacar-H Tabs 30s', 'Furosemide 40mg 10x10', "Panadol 100's", 'Amoxil 500mg caps', 'Zinc 20mg 10 x 14 tabs', 'Drip 5x2 ml', 'ORS 1s', 'Syrup 100ml', '', null, '3 X 4mg', 'Pack 2000s', '12 x 100 pcs'];
+  for (const n of names) add('packSizeInName', review.packSizeInName, n);
+  const costs = [0, 28, 40, 60, 95, 100, 104.9, 105, 106, 199, 200, 383, 1200, 3100, 11500];
+  for (const a of costs) for (const b of costs) { add('costUp', review.costUp, a, b); add('farFrom', review.farFrom, a, b); add('guessPackSize', review.guessPackSize, { cost: a, lastCost: b, sizes: pick([[], [1], [10, 100], [30], [7]]), names: [pick(names), pick(names)] }); }
+  const meds = [{ id: 'p1', name: 'Losacar-H Tabs', unit: 'Tablet', cost: 383, price: 600, packs: [] }, { id: 'p2', name: 'Calmex 10x10', unit: '', cost: 30, price: 60, packs: [{ name: 'Strip', size: '10' }, { name: 'Box', size: 100 }] }, { id: 'p3', name: 'Zinco', cost: 4000, price: 0 }];
+  const recv = () => ({ productId: pick([null, 'p1', 'p2', 'p3', 'gone']), name: pick(['Losacar', 'Calmex', '']), invoiceName: pick([undefined, 'Tabs 30s']), cost: pick(costs), price: pick([0, 60, 600, 15000]) });
+  times(120, () => add('packCostSlips', (ls, ms) => review.packCostSlips(ls, new Map(ms.map((x) => [x.id, x]))), times(int(1, 4), recv), meds));
+  const bought = () => ({ id: 'g' + int(1, 9), supplierId: pick(['s1', 's2']), invoice: pick(['INV-1', 'inv 1', '', 'A/22']), number: 'GRN-' + int(1, 9), date: `2026-1${int(0, 2)}-${int(10, 28)}`, markup: pick([undefined, 0, 25, '40', '']),
+    items: times(int(0, 3), () => ({ productId: pick(['p1', 'p2', 'p3']), name: 'x', qty: pick([5, 10, 60, '100']), invoiceName: pick([undefined, 'Calmx tab', 'LOSACAR H']), pack: pick([undefined, { name: 'Box', size: 100 }, { name: 'Strip', size: '10' }]) })) });
+  times(200, () => {
+    const lines = times(int(1, 4), () => ({ productId: pick([null, 'p1', 'p2', 'p3']), name: pick(['Losacar', 'Calmex', 'Zinco']), qty: pick([1, 20, 60, 500, 1500]), cost: pick(costs), price: pick([0, 60, 600, 6000]), expiry: pick(['', '2026-12-29', '2027-02-28', '2028-06-30']) }));
+    const x = { lines, purchases: times(int(0, 4), bought), supplierId: pick(['', 's1', 's2']), supplierName: pick(['', 'Alpha Medics']), invoice: pick(['', 'INV 1', 'a22']), date: pick(['2026-12-30', '2026-12-20', '2026-12-29', '2027-01-02']), today: '2026-12-30', total: pick([0, 9300, 11500]), invoiceTotal: pick([undefined, '', '9300', 12000]), dateRead: chance(0.4) };
+    add('deliveryReview', (o, ms) => review.deliveryReview({ ...o, products: new Map(ms.map((p) => [p.id, p])) }, { money: (n) => 'UGX ' + Math.round(n), date: (d) => d }), x, meds);
+  });
+  times(100, () => {
+    const list = meds.map((m, i) => ({ ...m, barcode: ['7010001', '4006381333931', ''][i] })), lines = [{ key: 'a', productId: 'p1', name: 'Losacar', qty: pick(['2', 3]) }, { key: 'b', productId: 'p2', name: 'Calmex', qty: pick(['1', '', 2.5]) }, { key: 'c', productId: '', name: 'n', qty: '4' }];
+    add('scans', (ls, ps, codes) => { let state = scanCheck.emptyCheck(); const said = []; for (const c of codes) { const r = scanCheck.scanInto(state, ls, ps, c); state = r.state; said.push([r.text, r.line ? r.line.key : null]); } return { said, sum: scanCheck.checkSummary(state, ls) }; },
+      lines, list, times(int(0, 6), () => pick(['7010001', '4006381333931', '(01)04006381333931(17)310200(10)NEW9', '999000', ' 7010001 '])));
+  });
+  const shelf = ['Paramol 500mg Tabs', 'Paramol 250mg Syrup', 'Calmex 500mg Tabs', 'Amoxicillin 500mg Caps', 'Amoxicillin 250mg Caps', 'Losartan 50mg', 'Coartem 80/480', 'Zinco Syrup 100ml', 'Diclofenac Gel'].map((name, i) => ({ id: 'm' + i, name, generic: pick(['', 'paracetamol']), stock: pick([0, 10, 50]), ...(i === 2 ? { aliases: ['Kalmex'] } : {}) }));
+  for (const n of ['PARAMOL 500MG TABLETS x100', 'Paramol', 'Paramol 125mg', 'Amox 500', 'amoxyl caps 250mg', 'Calmx 500 tabs', 'Kalmex 500mg', 'Coartem 80/480 6x4', 'coartem 20/120', 'Losartan 50 mg', 'Losatran 50mg', 'Zinco syr', 'Diklofenac gel', 'Unknown Cream', '', 'pcm 500mg'])
+    for (const o of [{}, { learned: { 'unknown|': 'm8' } }, { alt: 'Paramol 500mg' }]) add('rankProducts', (name, ps, x) => naming.rankProducts(name, ps, { ...x, ...(x.learned ? { learned: new Map(Object.entries(x.learned)) } : {}) }).map((r) => ({ id: r.p.id, sure: !!r.sure, why: r.why || '' })), n, shelf, o);
+  const sups = ['Sample Wholesalers Ltd', 'Alpha Medics (U) Limited', 'Beta Pharmaceuticals', 'Joint Medical Store', 'JMS'].map((name, i) => ({ id: 's' + i, name }));
+  for (const n of ['SAMPLE WHOLESALERS (U) LIMITED', 'Sampel Wholesaler', 'Alfa Medics', 'beta pharm', 'Beta', 'JMS', 'Joint Medical Stores', 'Medical', 'Uganda Ltd', '', 'Gamma']) add('matchSupplier', (a, b) => naming.matchSupplier(a, b)?.id ?? null, n, sups);
+  times(30, () => add('learnedNames', (l) => Object.fromEntries(naming.learnedNames(l)), times(int(0, 6), bought)));
+  for (const batch of ['', 'PC2405', 'PC24O5', 'NEW77']) for (const expiry of ['', '2028-03-30', '2029-05-30']) for (const check of [[], ['batch'], ['expiry'], ['batch', 'expiry']]) for (const last of [null, { batch: 'PC2405', expiry: '2028-03-30' }, { batch: 'Y', expiry: '2025-01-30' }, { batch: 'Z', expiry: '' }])
+    add('fillFromLast', naming.fillFromLast, { batch, expiry, check }, last, '2026-12-30');
+  for (const d of ['2028-06', '06/28', 'Jun 2028', '30 Jun 2028', '15/07/2027', '2028-6-3', '', '02/2028', 'Dec-27', '31.01.2028', '13/2028', 'sept 28', '2028/6', 'SEPTEMBER 2029', null]) add('normDate', (x) => normDate(x), d);
+  for (const d of ['2026-12-20', '2026-12-27', '2026-12-26', '2026-12-30', '2027-01-04', '', 'x']) add('oldDeliveryDays', (x, t) => oldDeliveryDays(x, t), d, '2026-12-30');
+  for (const v of [undefined, null, '', 'x', 0, 0.3, 0.6, 0.849, 0.85, '0.9', 1]) add('confidenceOf', confidenceOf, v);
+  times(80, () => {
+    const l = { productId: pick(['', 'p1']), ...(chance(0.85) ? { read: { name: 'x', ...(chance(0.3) ? { ok: true } : {}), check: pick([undefined, [], ['qty'], ['batch', 'expiry'], ['pack', 'name']]), unclear: chance(0.3), alt: pick([undefined, { qty: 2 }, { name: 'Calmex', batch: 'B7' }]), why: pick([undefined, { batch: 'read 2 ways' }]) } } : {}) };
+    add('needsCheck', drafts.needsCheck, l);
+    if (l.read) add('checkText', drafts.checkText, l.read);
+  });
 });
 
 fs.mkdirSync(out, { recursive: true });

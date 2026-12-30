@@ -17,6 +17,12 @@ import 'package:rxpos/core/rules/delivery_stock.dart' as dstock;
 import 'package:rxpos/core/rules/history_window.dart' as history;
 import 'package:rxpos/core/rules/home_delivery.dart' as home;
 import 'package:rxpos/core/rules/insurance.dart' as insurance;
+import 'package:rxpos/core/rules/invoice_match.dart' as naming;
+import 'package:rxpos/features/stock/domain/delivery_check.dart' as scans;
+import 'package:rxpos/features/stock/domain/delivery_checks.dart' as review;
+import 'package:rxpos/features/stock/domain/stock_form.dart' as buying;
+import 'package:rxpos/features/stock/domain/delivery.dart' as receiving;
+import 'package:rxpos/features/stock/presentation/invoice_scan.dart' as reading;
 import 'package:rxpos/core/rules/js.dart';
 import 'package:rxpos/core/rules/kits.dart' as kits;
 import 'package:rxpos/core/presentation/nav.dart' show navGroups;
@@ -211,6 +217,72 @@ final Map<String, Map<String, Rule>> rules = {
       return base64Encode(escpos.receiptBytes(rec(a[0]), settings: rec(o['settings']), branchName: '${o['branchName']}', address: '${o['address']}', when: '${o['when']}', paper: _i(o['paper']),
           kick: _i(o['kick']), cut: o['cut'] == true, fiscal: _r(o['fiscal']), fmt: _fmt, date: _dmy));
     },
+  },
+  'delivery': {
+    'unitForForm': (a) => receiving.unitForForm('${a[0] ?? ''}'),
+    'numOrBlank': (a) => buying.numOrBlank(a[0]),
+    'unitCost': (a) => buying.unitCost(rec(a[0])),
+    'baseCost': (a) => buying.baseCost(rec(a[0])),
+    'lineTotal': (a) => buying.lineTotal(rec(a[0])),
+    'editLine': (a) {
+      final l = buying.editLine(rec(a[0]), rec(a[1]));
+      return {for (final k in ['qty', 'cost', 'total']) k: '${l[k] ?? ''}', 'by': l['by']};
+    },
+    'packSizeInName': (a) => review.packSizeInName(a[0]),
+    'costUp': (a) => review.costUp(num0(a[0]), num0(a[1])),
+    'farFrom': (a) => review.farFrom(num0(a[0]), num0(a[1])),
+    'guessPackSize': (a) {
+      final o = rec(a[0]);
+      return review.guessPackSize(cost: num0(o['cost']), lastCost: num0(o['lastCost']), sizes: [for (final x in o['sizes']! as List) num0(x)], names: (o['names']! as List).cast());
+    },
+    'packCostSlips': (a) {
+      final meds = {for (final m in recs(a[1])) '${m['id']}': m};
+      return [
+        for (final x in review.packCostSlips([for (final l in recs(a[0])) (productId: l['productId'] as String?, name: '${l['name']}', invoiceName: '${l['invoiceName'] ?? ''}', cost: num0(l['cost']), price: num0(l['price']))], (id) => meds[id]))
+          {'name': x.name, 'cost': x.cost, 'last': x.last, 'price': x.price, 'unit': x.unit, 'size': x.size},
+      ];
+    },
+    'deliveryReview': (a) {
+      final o = rec(a[0]);
+      final r = review.deliveryReview(
+        lines: [for (final l in recs(o['lines'])) review.ReviewLine(productId: l['productId'] as String?, name: '${l['name']}', qty: num0(l['qty']), cost: num0(l['cost']), price: num0(l['price']), expiry: '${l['expiry']}')],
+        known: {for (final m in recs(a[1])) '${m['id']}': (cost: num0(m['cost']), price: num0(m['price']))},
+        purchases: recs(o['purchases']), supplierId: '${o['supplierId']}', supplierName: '${o['supplierName']}', invoice: '${o['invoice']}', date: '${o['date']}', today: '${o['today']}',
+        total: num0(o['total']), invoiceTotal: o['invoiceTotal'], dateRead: o['dateRead'] == true, money: (n) => 'UGX ${jsText(jsRound(n))}', showDate: (d) => d,
+      );
+      return {'summary': r.summary, 'warnings': r.warnings};
+    },
+    'scans': (a) {
+      var c = const scans.DeliveryCheck();
+      final ls = recs(a[0]), ps = [for (final p in recs(a[1])) Product.fromRecord(p)], said = <Object>[];
+      for (final code in a[2] as List) {
+        final r = scans.scanInto(c, ls, ps, '$code');
+        c = r.check;
+        said.add([r.text, r.lineKey]);
+      }
+      final s = scans.checkSummary(c, ls, (l) => '${l['name']}');
+      Object line(scans.CheckLine l) => {'name': l.name, 'got': l.got, 'want': l.want};
+      return {'said': said, 'sum': {'missing': s.missing.map(line).toList(), 'over': s.over.map(line).toList(), 'extra': [for (final x in s.extra) {'code': x.code, 'name': x.name}]}};
+    },
+    'rankProducts': (a) {
+      final ps = [for (final p in recs(a[1])) Product.fromRecord(p)], o = rec(a[2]), stock = {for (final p in recs(a[1])) '${p['id']}': num0(p['stock'])};
+      return [for (final r in naming.rankProducts('${a[0]}', ps, learned: o['learned'] == null ? null : rec(o['learned']).cast(), alt: o['alt'] as String?, stockOf: (p) => stock[p.id] ?? 0)) {'id': r.p.id, 'sure': r.sure, 'why': r.why}];
+    },
+    'matchSupplier': (a) {
+      final l = recs(a[1]), i = naming.matchSupplierName('${a[0]}', [for (final x in l) '${x['name']}']);
+      return i == null ? null : l[i]['id'];
+    },
+    'learnedNames': (a) => naming.learnedNames(recs(a[0])),
+    'fillFromLast': (a) {
+      final o = rec(a[0]), last = rec(a[1]);
+      final r = reading.fillFromLast(batch: '${o['batch']}', expiry: '${o['expiry']}', check: o['check']! as List, lastBatch: last['batch'] as String?, lastExpiry: last['expiry'] as String?, today: '${a[2]}');
+      return {'batch': r.batch, 'expiry': r.expiry, 'used': r.used};
+    },
+    'normDate': (a) => reading.normDate(a[0]),
+    'oldDeliveryDays': (a) => buying.oldDeliveryDays('${a[0]}', '${a[1]}'),
+    'confidenceOf': (a) => switch (reading.confidenceOf(a[0])) { (final x, final y) => [x, y], _ => null },
+    'needsCheck': (a) => buying.needsCheck(rec(a[0])),
+    'checkText': (a) => reading.checkTextOf(rec(a[0])),
   },
   'medicines': {
     'stockLedger': (a) {

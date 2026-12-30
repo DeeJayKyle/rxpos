@@ -88,6 +88,10 @@ void main() {
       await c.read(requestCounterProvider).flush();
       c.dispose();
     });
+    // on to 08:00 the next morning, whatever the time this runs at: the counter starts again at midnight
+    final t = clock.now();
+    await tester.pump(DateTime(t.year, t.month, t.day + 1, 8).difference(t));
+    cloud.calls.clear();
     final c = app(auto: true);
     await c.read(sessionControllerProvider.future);
     c

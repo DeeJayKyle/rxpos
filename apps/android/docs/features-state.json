@@ -698,5 +698,57 @@
  "note:1.22.0-2": [
   "BUILT",
   "change unit of issue: `flutter test test/inventory`"
+ ],
+ "stock/add-stock": [
+  "BUILT",
+  "every rule of the page as today; cases/delivery.json (2,301 cases) and test/stock"
+ ],
+ "stock/invoice-scanning": [
+  "BUILT",
+  "lines matched, learned names, pack guess, suggestions, each line checked, drafts carried on; reading a real invoice needs the cloud's AI: LIVE_TEST.md"
+ ],
+ "stock/delivery-checks": [
+  "BUILT",
+  "cases/delivery.json (2,301 cases) and test/stock"
+ ],
+ "stock/delivery-check-by-scan": [
+  "BUILT",
+  "counts, extra packs and what is still to scan; cases/delivery.json (2,301 cases) and test/stock"
+ ],
+ "page:/add-stock": [
+  "BUILT",
+  "phone: a card a line; tablet: a table that fits; test/stock/add_stock_screen_test.dart"
+ ],
+ "key:go:/add-stock": [
+  "BUILT",
+  "F4; test/widgets/app_flow_test.dart"
+ ],
+ "note:1.45.0-4": [
+  "BUILT",
+  "on the line and in the review"
+ ],
+ "note:1.25.0-6": [
+  "BUILT",
+  "on receiving, and on every price page (2.7a)"
+ ],
+ "note:react-classic-app-1.20.0-1": [
+  "BUILT",
+  "cases/delivery.json (2,301 cases) and test/stock"
+ ],
+ "note:react-classic-app-1.19.0-2": [
+  "BUILT",
+  "test/stock/add_stock_screen_test.dart"
+ ],
+ "note:react-classic-app-1.10.0-1": [
+  "BUILT",
+  "colours follow the chosen look"
+ ],
+ "note:react-classic-app-1.8.2-5": [
+  "BUILT",
+  "cases/delivery.json (2,301 cases) and test/stock"
+ ],
+ "note:react-classic-app-1.8.0-15": [
+  "BUILT",
+  "cases/delivery.json (2,301 cases) and test/stock"
  ]
 }

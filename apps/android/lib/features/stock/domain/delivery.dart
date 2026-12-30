@@ -8,9 +8,15 @@ import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart';
+import '../../../core/presentation/widgets.dart' show Money;
 import '../../../core/rules/money.dart';
+import '../../../core/rules/price_log.dart';
+import '../../../core/rules/show_date.dart';
 import '../../../core/rules/pricing.dart';
 import '../../../core/rules/stock.dart';
+import '../../inventory/domain/medicines.dart' show newInternalBarcode;
+import 'delivery_checks.dart';
 
 /// What a new medicine is sold by, from its formulation (src/pages/Purchases.jsx unitForForm): received by the box,
 /// sold by these.
@@ -63,7 +69,7 @@ String _clean(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
 
 /// What would stop a delivery being received, said before anything is saved (and before the review before receiving,
 /// delivery_checks.dart): throws [DeliveryProblem] with what to fix. Returns the lines to receive and each new medicine's id.
-({List<DeliveryLine> use, Map<String, String> freshIds}) checkDelivery(List<DeliveryLine> lines, Map<String, Product> products, {DateTime? now}) {
+({List<DeliveryLine> use, Map<String, String> freshIds}) checkDelivery(List<DeliveryLine> lines, Map<String, Product> products, {DateTime? now, required PharmacySettings settings}) {
   final use = lines.where((l) => (l.productId != null || l.newName.trim().isNotEmpty) && l.qty > 0).toList();
   if (use.isEmpty) throw DeliveryProblem('Add at least one medicine');
   if (lines.any((l) => (l.productId != null || l.newName.trim().isNotEmpty) && !(l.qty > 0))) {
@@ -92,9 +98,18 @@ String _clean(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
       throw DeliveryProblem('${nameOf(l)} already has a ${same.name} of ${formatQty(same.size)}. Choose it, or call the new pack something else (e.g. "${same.name} of ${formatQty(l.recvSize)}")');
     }
   }
+  // a pack's cost on a line received in single units: the medicine would cost more a unit than it sells for
+  final slip = packCostSlips([
+    for (final l in use) (productId: l.productId, name: nameOf(l), invoiceName: l.invoiceName, cost: l.baseCost, price: l.price),
+  ], (id) => products[id]?.toRecord()).firstOrNull;
+  if (slip != null) {
+    final m = settings.money, u = slip.unit;
+    throw DeliveryProblem('${slip.name}: ${m(slip.cost)} a $u is more than its retail price of ${m(slip.price)} a $u (last cost ${m(slip.last)}). If ${m(slip.cost)} is the price of a box or pack, set “Received as” under the quantity to the pack'
+        '${slip.size > 0 ? ' (it looks like a pack of ${formatQty(slip.size)})' : ''} and type the number of packs. If the cost really went up, raise the retail price first. Nothing was received.');
+  }
   for (final l in use) {
     if (l.expiry.isEmpty) throw DeliveryProblem('Enter the expiry date for ${nameOf(l)} (needed for first-expiry-first-out)');
-    if (daysUntil(l.expiry, now: now) < 0) throw DeliveryProblem('${nameOf(l)}: the expiry date ${l.expiry} has already passed. Check the date on the pack.');
+    if (daysUntil(l.expiry, now: now) < 0) throw DeliveryProblem('${nameOf(l)}: the expiry date ${showDate(l.expiry)} has already passed. Check the date on the pack.');
   }
   return (use: use, freshIds: freshIds);
 }
@@ -103,8 +118,8 @@ String _clean(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
 Future<Map<String, Object?>> receiveDelivery(RecordStore store, {required List<DeliveryLine> lines, required Map<String, Product> products,
     required PharmacySettings settings, required String receivedBy, String supplierId = '', String supplierName = '',
     String invoice = '', String notes = '', String? date, double? paid, String bankId = 'cash-drawer', String branchId = mainBranch, DateTime? now,
-    String? poId, String? draftId, bool scanned = false}) async {
-  final checked = checkDelivery(lines, products, now: now);
+    String? poId, String? draftId, bool scanned = false, double markup = 0}) async {
+  final checked = checkDelivery(lines, products, now: now, settings: settings);
   final use = checked.use, freshIds = checked.freshIds;
   String nameOf(DeliveryLine l) => l.isNew ? _clean(l.newName) : (products[l.productId]?.name ?? '');
   String idOf(DeliveryLine l) => l.isNew ? freshIds[_clean(l.newName).toLowerCase()]! : l.productId!;
@@ -125,51 +140,53 @@ Future<Map<String, Object?>> receiveDelivery(RecordStore store, {required List<D
           },
       ],
       if (scanned) 'scanned': true,
+      'markup': numOut(markup), // offered again next time with this supplier
     };
     if (draftId != null && await store.get('drafts', draftId) != null) d.del('drafts', draftId);
-    final used = {for (final p in products.values) if (p.barcode.isNotEmpty) p.barcode};
-    final created = <String>{};
+    // each medicine as it is now, not as it was when the page was drawn
+    final now0 = {for (final p in await store.rows('products')) '${p['id']}': p};
+    final used = {for (final p in now0.values) if (truthy(p['barcode'])) '${p['barcode']}'};
+    final raw = settings.raw, money = settings.money, created = <String>{};
     for (final l in use.where((x) => x.isNew)) {
       final id = idOf(l);
       if (!created.add(id)) continue;
-      final rnd = Random.secure();
-      var code = l.barcode.trim();
-      while (code.isEmpty || used.contains(code)) {
-        code = '20${(rnd.nextInt(100000) * 100000 + rnd.nextInt(100000)).toString().padLeft(10, '0')}';
-      }
+      final typed = l.barcode.trim(), code = typed.isNotEmpty && !used.contains(typed) ? typed : newInternalBarcode(used);
       used.add(code);
+      final price = typedPrice(l.price, raw, l.baseCost), wholesale = markupPrice(l.baseCost, settings.wholesaleMarkup, settings.priceRound);
       // received by the box: the medicine is sold by the unit (tablets, capsules…) and keeps the box as its pack
-      d.put('products', {'id': id, 'name': nameOf(l), 'generic': '', 'form': l.form, 'unit': unitForForm(l.form), 'price': numOut(l.price),
-        if (l.recvSize > 1) 'packs': [{'name': l.recvPack.trim().isEmpty ? 'Box' : l.recvPack.trim(), 'size': numOut(l.recvSize)}],
-        'wholesale': numOut(markupPrice(l.baseCost, settings.wholesaleMarkup, settings.priceRound) > 0 ? markupPrice(l.baseCost, settings.wholesaleMarkup, settings.priceRound) : l.price),
-        'cost': numOut(l.baseCost), 'reorder': 0, 'barcode': code});
+      now0[id] = d.put('products', {'id': id, 'name': nameOf(l), 'generic': '', 'form': l.form, 'unit': unitForForm(l.form), 'price': numOut(price),
+        'wholesale': numOut(wholesale > 0 ? wholesale : price), 'cost': numOut(l.baseCost), 'reorder': 0, 'barcode': code,
+        if (l.recvSize > 1) 'packs': [{'name': l.recvPack.trim().isEmpty ? 'Box' : l.recvPack.trim(), 'size': numOut(l.recvSize)}]});
       d.audit(receivedBy, 'Medicine added', '${nameOf(l)} (on receiving $number)', branchId);
     }
     final items = (purchase['items'] as List).cast<Map<String, Object?>>();
     final stockIds = <Object?>[]; // named on the delivery, so the cloud can ask for a stock line that never arrived
-    for (var n = 0; n < use.length; n++) {
-      final l = use[n];
-      final id = idOf(l);
+    final costs = <String>[];
+    for (final (n, l) in use.indexed) {
+      final id = idOf(l), p = now0[id];
+      if (p == null) throw DeliveryProblem('${nameOf(l)} is no longer in your medicine list. Choose it again on its line.');
       final b = await d.addBatch(productId: id, batch: l.batch, expiry: l.expiry, cost: l.baseCost);
+      // the same batch received again at another price: the latest bought cost
+      if (num0(b['cost']) != l.baseCost && l.baseCost > 0) d.put('batches', {...b, 'cost': numOut(l.baseCost)});
       items[n]['batchId'] = b['id'];
       stockIds.add(d.move(productId: id, qty: l.units, type: 'Purchase', ref: invoice.trim().isEmpty ? number : invoice.trim(), user: receivedBy, batchId: b['id'] as String, branchId: branchId)['id']);
-      final p = products[id];
-      if (p == null) continue; // a new medicine: created above with this cost and price
-      final price = l.price > 0 ? l.price : p.price;
+      final wasPrice = num0(p['price']), wasCost = num0(p['cost']), typed = l.price > 0 ? l.price : wasPrice;
+      final price = typed != wasPrice ? typedPrice(typed, raw, l.baseCost) : typed;
       // a pack size the medicine didn't have: it is added, so it can be received (and sold) by it again
-      final packName = l.recvPack.trim();
-      final newPack = l.recvSize > 1 && packName.isNotEmpty && !p.packs.any((k) => k.name.toLowerCase() == packName.toLowerCase());
-      if (l.baseCost != p.cost || price != p.price || newPack) {
-        final rec = p.copyWith(cost: l.baseCost != 0 ? l.baseCost : p.cost, price: price).toRecord();
-        d.put('products', {
-          ...rec,
-          if (newPack) 'packs': [...((rec['packs'] as List?) ?? const []), {'name': packName, 'size': numOut(l.recvSize)}],
-        });
-        if (newPack) d.audit(receivedBy, 'Pack added', '${p.name}: $packName of ${formatQty(l.recvSize)} (on receiving)', branchId);
-        if (price != p.price) {
-          d.audit(receivedBy, 'Price changed', '${p.name}: ${formatMoney(p.price, currency: settings.currency)} → ${formatMoney(price, currency: settings.currency)} (on receiving)', branchId);
-        }
-      }
+      final packs = recs(p['packs']), packName = l.recvPack.trim();
+      final newPack = !l.isNew && l.recvSize > 1 && packName.isNotEmpty && !packs.any((k) => '${k['name'] ?? ''}'.toLowerCase() == packName.toLowerCase() && num0(k['size']) > 1);
+      if (l.baseCost == wasCost && price == wasPrice && !newPack) continue;
+      now0[id] = d.put('products', {
+        ...p, 'cost': l.baseCost != 0 ? numOut(l.baseCost) : p['cost'], 'price': numOut(price),
+        if (newPack) 'packs': [...packs, {'name': packName, 'size': numOut(l.recvSize)}],
+      });
+      if (newPack) d.audit(receivedBy, 'Pack added', '${p['name']}: $packName of ${formatQty(l.recvSize)} (on receiving)', branchId);
+      if (price != wasPrice && !l.isNew) d.audit(receivedBy, 'Price changed', '${p['name']}: ${money(wasPrice)} → ${money(price)} (on receiving)', branchId);
+      if (l.baseCost != 0 && l.baseCost != wasCost && !l.isNew) costs.add('${p['name']}: ${money(wasCost)} → ${money(l.baseCost)} a ${(truthy(p['unit']) ? '${p['unit']}' : 'unit').toLowerCase()}');
+    }
+    if (costs.isNotEmpty) {
+      final text = '${costs.join('; ')} (on receiving $number)';
+      d.audit(receivedBy, 'Cost changed', text.length > 1000 ? text.substring(0, 1000) : text, branchId);
     }
     if (poId != null) {
       final po = await store.get('purchaseOrders', poId);

@@ -18,7 +18,10 @@ import '../../../core/network/files.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
-import '../../../core/rules/invoice_match.dart' show rankProducts;
+import '../../../core/rules/invoice_match.dart' show learnedNames, matchSupplierName, rankProducts;
+import '../../../core/network/cloud_picture.dart';
+import '../../../core/rules/js.dart';
+import '../domain/delivery_checks.dart' show farFrom, guessPackSize;
 import '../../../core/rules/packs.dart';
 import '../../auth/application/session_controller.dart';
 import '../domain/stock_form.dart';
@@ -50,11 +53,6 @@ String normDate(Object? v, {bool endOfMonth = true}) {
   return d == null ? '' : localDate(d);
 }
 
-const _stop = {'tablet', 'tablets', 'tabs', 'tab', 'capsule', 'capsules', 'caps', 'cap', 'syrup', 'suspension', 'susp', 'cream', 'injection', 'inj', 'drops', 'the', 'and',
-  'with', 'for', 'pack', 'pcs', 'box', 'bottle', 'btl'};
-List<String> _tokens(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9.]+'), ' ').split(' ').where((w) => w.isNotEmpty && !_stop.contains(w)).toList();
-
-/// Best match for a name read off an invoice among this pharmacy's medicines (null when nothing is close).
 /// Best match for a name read off an invoice among this pharmacy's medicines, only when it is safe to choose (same
 /// strength, nothing as likely): core/rules/invoice_match.dart, as the web app.
 Product? matchProduct(String name, Iterable<Product> products, double Function(String) stockOf, {Map<String, String>? learned, String? alt}) {
@@ -64,21 +62,11 @@ Product? matchProduct(String name, Iterable<Product> products, double Function(S
 
 /// The supplier named on the invoice → one of the pharmacy's suppliers (or null).
 Supplier? matchSupplier(String name, Iterable<Supplier> suppliers) {
-  final want = _tokens(name).where((w) => !const {'ltd', 'limited', 'co', 'company', 'u', 'uganda', 'pharma', 'pharmaceuticals', 'pharmacy'}.contains(w)).toList();
-  if (want.isEmpty) return null;
-  Supplier? best;
-  var bestScore = 0.0;
-  for (final s in suppliers) {
-    final have = _tokens(s.name).toSet();
-    final score = want.where(have.contains).length / want.length;
-    if (score >= 0.6 && (best == null || score > bestScore)) {
-      best = s;
-      bestScore = score;
-    }
-  }
-  return best;
+  final list = suppliers.toList(), i = matchSupplierName(name, [for (final x in list) x.name]);
+  return i == null ? null : list[i];
 }
 
+String? _blankText(Object? v) => '${v ?? ''}'.trim().isEmpty ? null : '$v';
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
 /// Read every page and merge them into one invoice.
@@ -90,7 +78,7 @@ Future<Map<String, Object?>> readInvoice(CloudApi api, List<String> pages, {void
     for (final k in ['supplier', 'invoiceNo', 'date']) {
       if ('${merged[k]}'.isEmpty) merged[k] = '${r[k] ?? ''}';
     }
-    if (_n(merged['total']) == 0) merged['total'] = _n(r['total']);
+    if (_n(r['total']) > 0) merged['total'] = _n(r['total']); // printed once, usually on the last page
     (merged['items'] as List).addAll([for (final it in ((r['items'] as List?) ?? const []).cast<Map>()) {...it.cast<String, Object?>(), 'page': i + 1}]);
     merged['linesTotal'] = _n(merged['linesTotal']) + _n(r['linesTotal']);
     merged['readings'] = max(_n(merged['readings']).round(), _n(r['readings'] ?? 1).round());
@@ -104,19 +92,17 @@ Future<Map<String, Object?>> readInvoice(CloudApi api, List<String> pages, {void
 String checkTextOf(Map read) {
   final check = ((read['check'] as List?) ?? const []).cast<Object?>();
   if (check.isEmpty) return read['unclear'] == true ? 'hard to read' : '';
-  const field = {'qty': 'quantity', 'unitCost': 'cost', 'batch': 'batch', 'expiry': 'expiry', 'name': 'medicine name'};
+  const field = {'qty': 'quantity', 'unitCost': 'cost', 'batch': 'batch', 'expiry': 'expiry', 'name': 'medicine name', 'pack': 'pack size'};
   final alt = (read['alt'] as Map?) ?? const {};
   return check.map((f) => '${field[f] ?? f}${alt[f] != null && '${alt[f]}'.isNotEmpty ? ' (other reading: ${alt[f]})' : ''}').join(', ');
 }
 
-/// How many lines of a scanned delivery still need a person's eye.
-int toCheck(List<Line> ls) => ls.where(needsCheck).length;
-
-/// A scanned line still to check (src/drafts.js needsCheck): no medicine yet, or something to check, until the person
-/// ticks "Checked" (read.ok).
-bool needsCheck(Line l) {
-  final r = l['read'] as Map?;
-  return r != null && r['ok'] != true && ('${l['productId'] ?? ''}'.isEmpty || ((r['check'] as List?)?.isNotEmpty ?? false) || r['unclear'] == true);
+/// How sure the AI was of a line, for its badge (src/ai/client.ts): (ok / warn / danger, words); null when it didn't say.
+(String, String)? confidenceOf(Object? v) {
+  final n = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+  if (n == null || !n.isFinite) return null;
+  final pct = '${jsText(jsRound(n * 100))}%';
+  return n >= .85 ? ('ok', 'Read clearly $pct') : n >= .6 ? ('warn', 'Check $pct') : ('danger', 'Hard to read $pct');
 }
 
 /// A scanned line whose batch or expiry was missing or doubtful (listed in `check`): the medicine's last delivery's,
@@ -142,37 +128,53 @@ Map<String, Object?> withLast(Map<String, Object?> base, String? productId, Phar
   return {...base, 'batch': f.batch, 'expiry': f.expiry, 'read': {...read, 'check': check, 'fromLast': f.used, 'note': note}};
 }
 
-/// What was read off an invoice → Add Stock lines (medicines matched, packs or units chosen by the nearest cost,
-/// the invoice's line total preferred over its unit cost; retail prices are not touched: a medicine already in the list
-/// keeps its price, a new one waits for the person to type one) and a summary.
-({Supplier? sup, List<Line> lines, Map<String, Object?> summary, String invoice, String date}) fromScan(Map<String, Object?> r, PharmacyData d, String user) {
-  final s = d.settings;
-  final sup = matchSupplier('${r['supplier'] ?? ''}', d.suppliers);
-  final out = <Line>[];
-  for (final it in ((r['items'] as List?) ?? const []).cast<Map>()) {
-    final p = matchProduct('${it['name'] ?? ''}', d.products, d.stockOf);
-    final qty = _n(it['qty']) > 0 ? _n(it['qty']) : 1.0;
+/// What was read off an invoice → Add Stock lines and a summary. A medicine goes on a line only when it is a safe match
+/// (same strength, nothing as likely, or received as this before: [purchases]); the others are offered on the line. The
+/// pack is the one whose price a unit is nearest the medicine's last cost; a price still far from it is a pack's, and the
+/// size guessed is marked to check. Retail prices are not touched.
+({Supplier? sup, List<Line> lines, Map<String, Object?> summary, String invoice, String date}) fromScan(Map<String, Object?> r, PharmacyData d, String user,
+    {Iterable<Map<String, Object?>> purchases = const []}) {
+  final s = d.settings, sup = matchSupplier('${r['supplier'] ?? ''}', d.suppliers), learned = learnedNames(purchases), out = <Line>[];
+  for (final it in recs(r['items'])) {
+    final ranked = rankProducts('${it['name'] ?? ''}', d.products, stockOf: (p) => d.stockOf(p.id), learned: learned, alt: _blankText(rec(it['alt'])['name']));
+    final p = ranked.isNotEmpty && ranked.first.sure ? ranked.first.p : null;
+    final suggest = [for (final x in ranked) if (x.p.id != p?.id) {'id': x.p.id, 'why': x.why}].take(3).toList();
+    final qty = _n(it['qty']) != 0 ? _n(it['qty']) : 1.0;
     final read = <String, Object?>{
-      'name': it['name'], 'unclear': it['unclear'] == true, 'matched': p != null,
-      if ((it['check'] as List?)?.isNotEmpty ?? false) 'check': it['check'], if (it['alt'] != null) 'alt': it['alt'], if (it['why'] != null) 'why': it['why'],
-      if (it['note'] != null) 'note': it['note'], if (it['page'] != null) 'page': it['page'],
+      'name': it['name'], 'unclear': truthy(it['unclear']), 'matched': p != null, if (p != null) 'matchWhy': ranked.first.why, if (suggest.isNotEmpty) 'suggest': suggest,
+      if ((it['check'] as List?)?.isNotEmpty ?? false) 'check': it['check'], for (final k in ['alt', 'why', 'note', 'page', 'confidence']) if (truthy(it[k]) || (k == 'confidence' && it[k] != null)) k: it[k],
     };
     // G1: where the line was on the invoice, when the reading gave it (page and x, y, w, h as fractions)
     final bx = it['box'] is Map ? (it['box'] as Map).cast<String, Object?>() : null;
     final okBox = bx != null && ['x', 'y', 'w', 'h'].every((k) => bx[k] is num && (bx[k] as num) >= 0 && (bx[k] as num) <= 1);
-    final base = withLast({'qty': numOrBlank(qty), 'batch': '${it['batch'] ?? ''}', 'expiry': normDate(it['expiry']), 'read': read,
+    final base = withLast({'qty': jsText(qty), 'batch': '${it['batch'] ?? ''}', 'expiry': normDate(it['expiry']), 'read': read,
       if (okBox) 'box': {'page': (bx['page'] as num?)?.toInt() ?? 0, for (final k in ['x', 'y', 'w', 'h']) k: (bx[k] as num).toDouble()}}, p?.id, d);
-    final cost = _n(it['lineTotal']) > 0 ? _n(it['lineTotal']) / qty : _n(it['unitCost']);
-    var size = 0.0;
-    Pack? k;
-    if (p != null && cost > 0 && p.cost > 0) {
-      size = [1.0, ...packsOf(p).map((k) => k.size)].reduce((b, z) => (log(cost / z / p.cost)).abs() < (log(cost / b / p.cost)).abs() ? z : b);
-      k = size > 1 ? packsOf(p).where((x) => x.size == size).firstOrNull : null;
+    final cost = _n(it['unitCost']) != 0 ? _n(it['unitCost']) : _n(it['lineTotal']) / qty;
+    final Line l;
+    if (p == null) {
+      l = {...blankLine(), ...base, 'name': '${it['name'] ?? ''}'};
+    } else {
+      final packs = packsOf(p);
+      var pack = <String, Object?>{};
+      if (cost > 0 && p.cost > 0) {
+        // packs or single units? whichever makes the invoice's price nearest the medicine's known cost per unit
+        final size = [1.0, ...packs.map((k) => k.size)].reduce((b, z) => log(cost / z / p.cost).abs() < log(cost / b / p.cost).abs() ? z : b);
+        pack = {'recvPack': packs.where((x) => x.size == size && size > 1).firstOrNull?.name ?? '', 'recvSize': size};
+        final guess = farFrom(cost / size, p.cost) ? guessPackSize(cost: cost, lastCost: p.cost, sizes: [for (final k in packs) k.size], names: [p.name, it['name']]) : 0.0;
+        if (guess > 1) {
+          final k = packs.where((x) => x.size == guess).firstOrNull, taken = packs.any((x) => x.name.toLowerCase() == 'box');
+          pack = k != null ? {'recvPack': k.name, 'recvSize': guess} : {'newPack': true, 'recvPack': taken ? 'Box of ${jsText(guess)}' : 'Box', 'recvSize': guess};
+          final was = base['read'] as Map;
+          base['read'] = {
+            ...was,
+            'check': {...((was['check'] as List?) ?? const []), 'pack'}.toList(),
+            'note': [if (truthy(was['note'])) '${was['note']}', 'priced as a pack of ${jsText(guess)}? check how many are in one pack'].join(' · '),
+          };
+        }
+      }
+      l = lineFor(p, s, extra: {...base, ...pack});
     }
-    final l = p != null
-        ? lineFor(p, s, extra: {...base, if (size > 0) 'recvPack': k?.name ?? '', if (size > 0) 'recvSize': k != null ? size : 1})
-        : {...blankLine(), ...base, 'name': '${it['name'] ?? ''}'};
-    out.add(_n(it['lineTotal']) > 0 ? editLine(l, {'total': numOrBlank(it['lineTotal'])}) : editLine(l, {'cost': numOrBlank(cost)}));
+    out.add(_n(it['lineTotal']) != 0 && _n(it['unitCost']) == 0 ? editLine(l, {'total': jsText(_n(it['lineTotal']))}) : editLine(l, {'cost': numOrBlank(cost)}));
   }
   final summary = <String, Object?>{
     'supplier': r['supplier'], 'supplierMatched': sup != null, 'invoiceNo': r['invoiceNo'], 'total': r['total'], 'linesTotal': r['linesTotal'] ?? 0,
@@ -183,8 +185,8 @@ Map<String, Object?> withLast(Map<String, Object?> base, String? productId, Phar
 }
 
 /// Put what was read on the Add Stock panel (nothing is saved until "Receive stock").
-({Map<String, Object?> form, Map<String, Object?> summary}) applyScan(Map<String, Object?> r, Map<String, Object?> form, PharmacyData d, {String user = ''}) {
-  final x = fromScan(r, d, user);
+({Map<String, Object?> form, Map<String, Object?> summary}) applyScan(Map<String, Object?> r, Map<String, Object?> form, PharmacyData d, {String user = '', Iterable<Map<String, Object?>> purchases = const []}) {
+  final x = fromScan(r, d, user, purchases: purchases);
   final keep = lines(form).where((l) => '${l['productId'] ?? ''}'.isNotEmpty).toList();
   return (
     form: {
@@ -201,10 +203,11 @@ Map<String, Object?> withLast(Map<String, Object?> base, String? productId, Phar
 /// Several invoices read in one go: each becomes a delivery draft waiting for review.
 Future<List<Map<String, Object?>>> scansToDrafts(RecordStore store, List<({Map<String, Object?> r, List<String> pagePaths})> results, PharmacyData d,
     {required String userId, required String userName}) async {
+  final purchases = newestFirst(await store.rows('purchases'));
   final recs = [
     for (final x in results)
       () {
-        final f = fromScan(x.r, d, userName);
+        final f = fromScan(x.r, d, userName, purchases: purchases);
         final form = {...blankForm(d.settings), 'supplierId': f.sup?.id ?? '', 'invoice': f.invoice, 'date': f.date.isEmpty ? today() : f.date,
           if (f.date.isNotEmpty) 'dateRead': true, if (_n(x.r['total']) > 0) 'invoiceTotal': '${x.r['total']}', 'lines': f.lines};
         final sum = f.lines.fold<double>(0, (a, l) => a + ('${l['productId']}'.isNotEmpty ? lineTotal(l) : _n(l['total'])));
@@ -393,8 +396,10 @@ class _ScannerState extends ConsumerState<_Scanner> {
 
 /// The notice over a delivery filled from a scanned invoice: what was read, what to check, the pages to compare.
 class ScanNotice extends StatelessWidget {
-  const ScanNotice({super.key, required this.scanned, required this.form, required this.total, required this.settings, required this.onDiscard, required this.onAddSupplier});
+  const ScanNotice({super.key, required this.scanned, this.pages = const [], required this.form, required this.total, required this.settings, required this.onDiscard, required this.onAddSupplier});
   final Map<String, Object?> scanned, form;
+  /// the invoice's pages: pictures on this phone, or their addresses in the cloud
+  final List<String> pages;
   final double total;
   final PharmacySettings settings;
   final VoidCallback onDiscard, onAddSupplier;
@@ -404,9 +409,8 @@ class ScanNotice extends StatelessWidget {
     final s = scanned;
     final warn = TextStyle(color: context.tones.warn);
     final check = toCheck(lines(form));
-    final images = ((s['pageImages'] as List?) ?? const []).cast<String>();
     return Card(
-      color: Colors.amber.withValues(alpha: .12),
+      color: context.tones.warnSoft,
       child: Padding(
         padding: const EdgeInsets.all(10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -414,24 +418,35 @@ class ScanNotice extends StatelessWidget {
             Expanded(child: Text('Filled from a scanned invoice${'${s['invoiceNo'] ?? ''}'.isEmpty ? '' : ' (no. ${s['invoiceNo']})'}: check every line before saving', style: const TextStyle(fontWeight: FontWeight.w700))),
             TextButton(onPressed: onDiscard, child: const Text('Discard')),
           ]),
-          Text('${s['lines']} line${s['lines'] == 1 ? '' : 's'} read${_n(s['readings']) > 1 ? ' and cross-checked by two AI readings' : ''}${'${s['readBy'] ?? ''}'.isEmpty ? '' : ' · scanned by ${s['readBy']}'}'
+          Text('${s['lines']} line${s['lines'] == 1 ? '' : 's'} read${_n(s['readings']) > 1 ? ' twice and compared' : ''}${'${s['readBy'] ?? ''}'.isEmpty ? '' : ' · scanned by ${s['readBy']}'}'
               '${_n(s['total']) > 0 ? ' · invoice total ${settings.money(_n(s['total']))} (here ${settings.money(total)})' : ''}'),
           if (_n(s['total']) > 0 && s['totalMatches'] == false)
             Text('The lines read add up to ${settings.money(_n(s['linesTotal']))}, not the invoice total: a line may be missing or misread', style: warn),
           if (_n(s['unmatched']) > 0) Text('${s['unmatched']} not matched to a medicine: choose one or add it as new', style: warn),
           if (check > 0) Text('$check line${check == 1 ? '' : 's'} to check (marked below)', style: warn),
           if ('${s['supplier'] ?? ''}'.isNotEmpty && s['supplierMatched'] != true)
-            Row(children: [Text('Supplier on the invoice: ${s['supplier']} (not in your list) '), TextButton(onPressed: onAddSupplier, child: const Text('Add this supplier'))]),
-          if (images.isNotEmpty)
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [Text('Supplier on the invoice: ${s['supplier']} (not in your list) '), TextButton(onPressed: onAddSupplier, child: const Text('Add this supplier'))]),
+          if (pages.isNotEmpty)
             Wrap(spacing: 6, children: [
-              for (final (n, src) in images.indexed)
+              for (final (n, src) in pages.indexed)
                 InkWell(
-                  onTap: () => showAppDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: Image.memory(dataUrlBytes(src))))),
-                  child: Tooltip(message: 'Page ${n + 1}: open to compare', child: Image.memory(dataUrlBytes(src), height: 70)),
+                  onTap: () => showAppDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: InvoicePage(src)))),
+                  child: Tooltip(message: 'Page ${n + 1}: open to compare', child: SizedBox(height: 70, child: InvoicePage(src))),
                 ),
             ]),
         ]),
       ),
     );
   }
+}
+
+/// One page of an invoice: a picture on this phone, or one kept in the pharmacy's cloud.
+class InvoicePage extends ConsumerWidget {
+  const InvoicePage(this.src, {super.key, this.fit = BoxFit.contain});
+  final String src;
+  final BoxFit fit;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => src.startsWith('data:')
+      ? Image.memory(dataUrlBytes(src), fit: fit)
+      : Image(image: ref.read(pictureProvider)(src), fit: fit, errorBuilder: (_, _, _) => const Padding(padding: EdgeInsets.all(16), child: Text('This page could not be opened. It needs the internet.')));
 }

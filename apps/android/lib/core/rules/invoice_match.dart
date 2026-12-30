@@ -246,3 +246,33 @@ Map<String, Object?> mergedRecord(Map<String, Object?> keep, List<Map<String, Ob
   };
   return {...keep, ...fill, 'aliases': aliases.toList(), if (packs.isNotEmpty) 'packs': packs};
 }
+
+const _supplierNoise = {'ltd', 'limited', 'co', 'company', 'u', 'uganda', 'pharma', 'pharmaceuticals', 'pharmaceutical', 'pharmacy', 'pharmacie', 'enterprises', 'enterprise', 'distributors', 'distributor', 'investments', 'smc', 'wholesale', 'wholesalers', 'the', 'and', 'drug', 'drugs', 'shop'};
+
+/// Supplier named on the invoice → which of the pharmacy's suppliers (its place in [names]), or null; misread letters allowed.
+int? matchSupplierName(String name, List<String> names) {
+  List<String> words(String s) => [for (final w in fold(s).split(' ')) if (w.isNotEmpty && !_supplierNoise.contains(w)) w];
+  final want = words(name);
+  if (want.isEmpty) return null;
+  int? best;
+  var top = 0.0;
+  for (final (i, n) in names.indexed) {
+    final have = words(n);
+    if (have.isEmpty) continue;
+    var sum = 0.0;
+    for (final w in want) {
+      var b = 0.0;
+      for (final h in have) {
+        final x = w.length < 4 || h.length < 4 ? (w == h ? 1.0 : 0.0) : wordLike(w, h);
+        if (x > b) b = x;
+      }
+      sum += b;
+    }
+    final score = sum / (want.length > have.length ? want.length : have.length);
+    if (score >= 0.6 && (best == null || score > top)) {
+      best = i;
+      top = score;
+    }
+  }
+  return best;
+}

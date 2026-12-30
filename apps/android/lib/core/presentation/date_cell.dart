@@ -6,9 +6,11 @@ import '../rules/typed_dates.dart';
 
 /// A date typed in this device's format (dd/mm/yyyy …), or picked; month/year is enough for an expiry.
 class DateCell extends StatefulWidget {
-  const DateCell({super.key, required this.label, required this.value, required this.format, this.enabled = true, this.width = 170, required this.onChanged, this.monthYear = false});
+  const DateCell({super.key, required this.label, required this.value, required this.format, this.enabled = true, this.tight = false, this.width = 170, required this.onChanged, this.monthYear = false});
   final String label, value, format;
   final bool monthYear, enabled;
+  /// in a table's narrow column: less room around the date and its button
+  final bool tight;
   final double width;
   final ValueChanged<String> onChanged;
   @override
@@ -42,6 +44,10 @@ class _DateCellState extends State<DateCell> {
         decoration: InputDecoration(
           labelText: widget.label,
           isDense: true,
+          contentPadding: widget.tight ? const EdgeInsets.fromLTRB(8, 14, 0, 14) : null,
+          suffixIconConstraints: widget.tight ? const BoxConstraints(maxWidth: 40, minHeight: 40) : null,
+          helperMaxLines: 2,
+          errorMaxLines: 2,
           hintText: dateFormats.firstWhere((x) => x.$1 == widget.format).$2,
           errorText: _bad ? (widget.monthYear ? 'Try 06/2028 or JUN 2028' : 'Not a date') : past ? 'Already passed' : null,
           helperText: readAs,

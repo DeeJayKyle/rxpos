@@ -116,7 +116,7 @@ void main() {
       const sup = Supplier(id: 's1', name: 'Sample Wholesalers Ltd');
       expect(matchSupplier('SAMPLE WHOLESALERS (U) LIMITED', [sup])?.id, 's1');
     });
-    test('what was read becomes lines: the box chosen by the nearest cost, the line total preferred, no price set, what to check', () {
+    test('what was read becomes lines: the box chosen by the nearest cost, no price set, what to check', () {
       final d = PharmacyData(settings: s, products: [para, zinc], stock: StockView(products: [para, zinc], batches: const [], index: StockIndex.of(const [])),
           customers: const [], suppliers: const [Supplier(id: 's1', name: 'Sample Wholesalers')], drafts: const [], features: const {});
       final r = {'supplier': 'Sample Wholesalers', 'invoiceNo': 'INV-9', 'date': '05/11/2026', 'total': 9300, 'linesTotal': 9300, 'totalMatches': true, 'readings': 2, 'items': [
@@ -130,8 +130,8 @@ void main() {
       expect((x.form['invoiceTotal'], x.form['dateRead']), ('9300', true), reason: 'the invoice total to compare with, the date marked as read (2026-11-22)');
       // the line to check comes first (2026-11-20), then the lines read well in invoice order
       expect((ls[1]['productId'], ls[1]['recvPack'], ls[1]['cost'], ls[1]['expiry'], ls[1]['price']), ('p1', 'Box', '3100', '2027-12-30', '60'));
-      expect((ls[0]['price'], ls[2]['by'], ls[2]['total'], ls[2]['cost'], ls[2]['price']), ('', 'total', '6000', '3000', '60'),
-          reason: 'no price from the invoice for a new medicine; the line total preferred over the unit cost');
+      expect((ls[0]['price'], ls[2]['by'], ls[2]['total'], ls[2]['cost'], ls[2]['price']), ('', 'unit', '6200', '3100', '60'),
+          reason: 'no price from the invoice for a new medicine; the unit cost read is used, the line total only without one');
       expect((ls[0]['productId'], ls[0]['total'], checkTextOf(ls[0]['read'] as Map)), ('', '3100', 'quantity (other reading: 2)'));
       expect(needsCheck(ls[0]), isTrue);
       expect(needsCheck({...ls[0], 'productId': 'p1', 'read': {...(ls[0]['read'] as Map), 'ok': true}}), isFalse, reason: 'ticked Checked');
@@ -152,6 +152,7 @@ void main() {
       await store.update((d) {
         d.put('purchaseOrders', {'id': 'po1', 'number': 'PO1', 'status': 'Sent', 'items': []});
         d.put('drafts', {'id': 'dr1', 'kind': 'delivery'});
+        d.put('products', zinc.toRecord());
       });
       final rec = await receiveDelivery(store, lines: const [DeliveryLine(productId: 'p2', qty: 2, unitCost: 4000, batch: 'Z', expiry: '2030-01-31')], products: {'p2': zinc},
           settings: s, receivedBy: 'Tia', poId: 'po1', draftId: 'dr1', scanned: true);

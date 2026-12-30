@@ -147,3 +147,6 @@ class UnitChangeProblem implements Exception {
     batches: [for (final b in batches) if (b['productId'] == p['id'] && num0(b['cost']) > 0) {...b, 'cost': tidy(cost4(b['cost']))}],
   );
 }
+
+/// More than one of a pack: "Boxes", "Strips", "Glasses".
+String manyOf(String w) => RegExp(r'(s|x|z|ch|sh)$', caseSensitive: false).hasMatch(w) ? '${w}es' : '${w}s';
