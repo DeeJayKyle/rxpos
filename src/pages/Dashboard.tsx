@@ -326,7 +326,7 @@ function FullDashboard() {
       <div className="card">
         <h3>Total monthly sales · {year}</h3>
         <div className="month-scroll" tabIndex={0} role="region" aria-label="Sales of each month"><table className="month-table">
-          <thead><tr><th>Month</th><th className="num">No. of sales</th><th className="num">Total sales</th><th /></tr></thead>
+          <thead><tr><th>Month</th><th className="num">No. of sales</th><th className="num">Total sales</th><th aria-label="Compared" /></tr></thead>
           <tbody>
             {monthRows.map(({ name, k }) => <tr key={k}><td>{name}</td><td className="num">{(m.byMonth[k]?.n || 0).toLocaleString()}</td><td className="num">{fmt(m.byMonth[k]?.total)}</td><td className="w-28"><div className="meter"><i style={{ width: `${((m.byMonth[k]?.total || 0) / monthMax) * 100}%` }} /></div></td></tr>)}
           </tbody>

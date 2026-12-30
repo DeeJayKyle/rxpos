@@ -1,5 +1,21 @@
 # RxPOS release notes
 
+## RxPOS 1.57.1 · a check of every page and button
+
+- **Cash in and out of a drawer:** the cloud refuses an amount of 0 or less. A negative "cash out" sent by a tampered device
+  raised what the drawer should hold.
+- **Phones:** large figures on cards (Branches, Reports) wrap instead of being cut off; the numbers on the bottom buttons can be
+  read; the block tools in Notes are big enough to tap; search boxes in Settings and Notes have one frame, not two.
+- **Appearance:** choosing Light after Dark turns the screen light again; it stayed dark.
+- **The till's medicine cards** are as tall as their own row needs; one long name used to stretch every card.
+- **Cash Book:** an expense without a description no longer ends in a stray colon.
+- **A page that is switched off** (Cashier Desk, Home Deliveries) tells an administrator where to switch it on.
+- **Screen readers and keyboards:** Chat conversations, the audience of a message, the till's sale sheet and table headings are
+  named properly.
+- **Behind the scenes:** the pharmacy server in the Windows app and the hub download is now compiled small (minified) like the
+  web app; the website's build tools are updated (0 known faults, from 8); GitHub jobs no longer keep their access pass on disk,
+  and jobs that read pharmacies' data print no figures in a public log (tools/keep-private.mjs).
+
 ## RxPOS 1.57.0 · checks, locks and comparisons
 
 - **Deliveries keep their stock:** when a device sends everything again (after a restore, or when first linked), a delivery

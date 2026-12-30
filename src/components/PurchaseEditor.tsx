@@ -149,7 +149,7 @@ export function PurchaseEditor({ purchase, onClose }: any) {
         </div>
         <div className="table-wrap invoice-sheet flat">
         <table className="lines stock-lines edit-lines">
-          <thead><tr><th className="line-no">#</th>{editCols.map((k) => <ColTh key={k} cols={stockCols} id={k} className={`col-${k}${k === 'cost' ? ' num' : ''}`} style={{ '--col': COL_HUES[k] }}>{EDIT_LABEL[k]}</ColTh>)}<th /></tr></thead>
+          <thead><tr><th className="line-no">#</th>{editCols.map((k) => <ColTh key={k} cols={stockCols} id={k} className={`col-${k}${k === 'cost' ? ' num' : ''}`} style={{ '--col': COL_HUES[k] }}>{EDIT_LABEL[k]}</ColTh>)}<th aria-label="Actions" /></tr></thead>
           <tbody>
             {f.items.map((i: any, n: any) => (
               <tr key={i.key} className={'hued' + (i.removed ? ' line-removed' : i.orig == null ? ' new-line' : '')} style={lineStyle(i, n)}>

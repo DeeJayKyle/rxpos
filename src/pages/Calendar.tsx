@@ -59,7 +59,7 @@ export default function Calendar() {
   const [privateFeed, setPrivateFeed] = useState(false);
 
   useEffect(() => {
-    if (!syncCfg.url || !syncCfg.key || !navigator.onLine) return;
+    if (!syncCfg.url || !syncCfg.key || !navigator.onLine || !['prescriptions', 'reminders', 'settings.manage'].some((p) => can(p))) return; // the cloud gives it to these only
     calendarLink(syncCfg).then((j) => { setLink(j.url); setPrivateFeed(!!j.private); }).catch(() => setLink(null));
   }, [syncCfg.url, syncCfg.key]); // eslint-disable-line react-hooks/exhaustive-deps
 

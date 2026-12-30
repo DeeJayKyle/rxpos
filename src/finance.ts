@@ -27,7 +27,7 @@ export function ledger(db: any) {
   }
   for (const x of db.expenses) {
     const cat = db.expenseCategories.find((c: any) => c.id === x.categoryId)?.name || 'Expense';
-    e.push({ ref: `expense:${x.id}`, date: x.date, desc: `${cat}: ${x.description || ''}`, in: 0, out: x.amount, account: acct(x.bankId), kind: 'Expenses' });
+    e.push({ ref: `expense:${x.id}`, date: x.date, desc: x.description ? `${cat}: ${x.description}` : cat, in: 0, out: x.amount, account: acct(x.bankId), kind: 'Expenses' });
   }
   for (const p of db.payments) {
     const who = p.kind === 'customer' ? db.customers.find((c: any) => c.id === p.partyId)?.name

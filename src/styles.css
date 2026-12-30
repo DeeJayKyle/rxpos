@@ -573,6 +573,8 @@ details input { width: 100%; }
 .chat-convs { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 .chat-conv { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: var(--text); background: none; border: 0; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
 .chat-conv:hover { background: var(--surface-2); }
+.conv-open { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.chat-convs .nav-title { opacity: 1; color: var(--muted); }
 .chat-conv.active { background: var(--primary-soft); color: var(--primary-ink); }
 .chat-conv svg { color: var(--muted); flex-shrink: 0; }
 .chat-main { display: flex; flex-direction: column; min-height: 0; gap: 10px; padding: 14px; }
@@ -1112,7 +1114,7 @@ code.key { font-size: 14px; background: var(--surface-2); padding: 2px 6px; bord
     background: var(--surface); border-bottom: 1px solid var(--border); border-radius: 20px 20px 0 0; cursor: pointer; line-height: 1.25;
   }
   .sheet-handle::before { content: ''; position: absolute; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 9px; background: var(--border-strong); }
-  .sheet-handle > svg { color: var(--primary-text); flex: none; }
+  .sheet-open { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--primary-text); flex: none; }
   .sheet-total { font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; }
   .sheet-handle .btn { padding: 11px 20px; font-size: 15px; }
   .sheet-bg { display: block; position: fixed; inset: 0; z-index: 38; background: rgba(2, 6, 23, .35); animation: fade .2s ease-out; }

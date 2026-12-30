@@ -9,19 +9,24 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/react": "4.4.2",
+    "@astrojs/react": "^7.1.11",
     "@fontsource-variable/inter": "^5.2.8",
-    "astro": "5.16.0",
+    "astro": "^7.5.5",
     "motion": "12.23.24",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "@astrojs/check": "0.9.4",
+    "@astrojs/check": "^0.9.12",
     "@tailwindcss/vite": "4.1.17",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.0.1",
+    "domutils": "^4.0.3"
   }
 }

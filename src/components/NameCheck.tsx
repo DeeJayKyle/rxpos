@@ -93,7 +93,7 @@ export default function NameCheck({ onClose }: any) {
       </div>
       <div className="table-wrap scroll-55 mt-3">
         <table className="name-check">
-          <thead><tr><th /><th>Now</th><th>Suggested</th><th>Why</th></tr></thead>
+          <thead><tr><th aria-label="Actions" /><th>Now</th><th>Suggested</th><th>Why</th></tr></thead>
           <tbody>
             {rows.map((x) => (
               <tr key={x.id} className={x.on ? 'on' : ''}>

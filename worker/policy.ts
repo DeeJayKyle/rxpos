@@ -221,6 +221,9 @@ export async function decide(ch: any, old: Voucher | null | undefined, role: str
     const perms = deleted || old ? ['finance'] : ['finance', ...(rec.kind === 'customer' || rec.kind === 'insurer' ? ['customers'] : rec.kind === 'supplier' ? ['suppliers'] : [])];
     return (await anyOf(can, perms)) ? { ok: true } : { ok: false, need: perms.join('|') };
   }
+  // 30 Dec 2026 audit: cash into or out of a drawer is more than 0 and has a direction. A negative "out" raised what
+  // the drawer should hold, so a shortage could be hidden or put on someone else.
+  if (t === 'cashMoves' && !deleted && !(Number(rec?.amount) > 0 && (rec.kind === 'in' || rec.kind === 'out'))) return { ok: false, need: 'an amount above 0, in or out' };
   if (t === 'movements') {
     if (deleted) return { ok: true }; // refused anyway as append-only, with its own reason
     if (!movementSignOk(rec)) return { ok: false, need: `a ${rec.type === 'Sale' ? 'negative' : 'positive'} quantity for a ${rec.type}` };

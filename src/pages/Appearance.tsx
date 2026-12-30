@@ -28,7 +28,7 @@ export default function Appearance() {
   }, []);
   const colours = allowedThemes(db.license?.[0]?.branding).filter((t: any) => !t.twinOf && t.id !== 'high-contrast');
   const pickColour = (id: string) => {
-    const dark = id !== 'system' && themeById(theme)?.base === 'dark' && twinFor(id, 'dark'); // stays dark where the colours have a dark version
+    const dark = id !== 'system' && id !== 'mint-teal' && themeById(theme)?.base === 'dark' && twinFor(id, 'dark'); // stays dark where the colours have a dark version; the one named Light is always light
     setTheme(dark || id); setMode(id === 'system' ? 'system' : '');
   };
   const hc = theme === 'high-contrast';

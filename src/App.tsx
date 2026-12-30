@@ -242,12 +242,15 @@ MENU.nav = NAV; MENU.fold = menuOf; // for Settings → Menu
 /** 2026-12 audit: a page this person's role can't open used to turn into the dashboard without a word */
 function NotForYou({ path }: any) {
   const page = NAV.flatMap((g) => g.items).find(([to]: any) => to === path);
+  const { can, db, features } = useStore();
   if (!page) return <Navigate to="/" />;
+  // switched off here, and this person can switch it on: say where instead of "ask your administrator"
+  const off = can('settings.manage') && (path === '/deliveries' ? db.settings.homeDeliveries !== true : path === '/cashier' && features.cashierDesk === true);
   return (
     <div className="page"><div className="card stack" role="status" data-testid="no-access">
       <h1>{page[1]}</h1>
-      <p>Your role can’t open this page, or it is switched off for this pharmacy. If you need it, ask your administrator (Users &amp; Roles).</p>
-      <div className="row gap"><NavLink data-act="page" className="btn primary" to="/">Go to the dashboard</NavLink></div>
+      {off ? <p>This page is switched off. You can switch it on in Settings, under Quick switches.</p> : <p>Your role can’t open this page, or it is switched off for this pharmacy. If you need it, ask your administrator (Users &amp; Roles).</p>}
+      <div className="row gap">{off && <NavLink data-act="page" className="btn primary" to="/settings">Open Settings</NavLink>}<NavLink data-act="page" className="btn primary" to="/">Go to the dashboard</NavLink></div>
     </div></div>
   );
 }

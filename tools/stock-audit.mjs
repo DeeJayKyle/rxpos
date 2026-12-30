@@ -439,10 +439,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   }
   if (args.includes('--mail')) {
     const API = (process.env.RXPOS_API || 'https://api.rxposug.com').replace(/\/+$/, '');
-    const text = [`RxPOS weekly stock audit, ${today} (last ${days} days). Read-only: nothing was changed.`, '', ...mail.flatMap((m) => [m, '']), 'The full report is in GitHub → Actions → Stock audit.', '— RxPOS'].join('\n');
+    const text = [`RxPOS weekly stock audit, ${today} (last ${days} days). Read-only: nothing was changed.`, '', ...mail.flatMap((m) => [m, '']), process.env.RXPOS_LOG_HIDDEN ? 'The full report was kept out of GitHub, because the repository is public.' : 'The full report is in GitHub → Actions → Stock audit.', '— RxPOS'].join('\n');
     const r = await fetch(`${API}/api/owner/stock-audit-mail`, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.OWNER_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ subject: `RxPOS stock audit, ${today}`, text }) });
     const j = await r.json().catch(() => ({}));
-    console.log(j.mailed ? `Summary emailed to ${j.to}` : `The summary was NOT emailed: ${j.error || 'set ALERT_EMAIL or the owner-console email, and Brevo'}`);
+    console.log(j.mailed ? 'Summary emailed' : `The summary was NOT emailed: ${j.error || 'set ALERT_EMAIL or the owner-console email, and Brevo'}`);
     if (!j.mailed) process.exitCode = 1;
   }
 }

@@ -180,10 +180,10 @@ export default function Chat() {
   const convRow = ({ id, name, icon, extra }: any) => {
     const last = lastOf(id), n = unread(id);
     return (
-      <div key={id} role="button" tabIndex={0} className={'chat-conv' + (conv === id ? ' active' : '')} onClick={() => openConv(id)} onKeyDown={(e) => e.key === 'Enter' && openConv(id)}>
-        {icon || avatar(name)}
+      <div key={id} className={'chat-conv' + (conv === id ? ' active' : '')} onClick={() => openConv(id)}>
+        <button type="button" className="conv-open" aria-current={conv === id || undefined} onClick={(e) => { e.stopPropagation(); openConv(id); }}>{icon || avatar(name)}
         <span className="grow conv-text"><b>{name}</b><small className="muted">{last ? (last.fromId === user.id ? 'You: ' : '') + messagePreview(last).slice(0, 48) : 'No messages yet'}</small></span>
-        <span className="conv-side">{last && <small className="muted">{new Date(last.date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>}{n > 0 && <span className="count">{n}</span>}</span>
+        <span className="conv-side">{last && <small className="muted">{new Date(last.date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>}{n > 0 && <span className="count">{n}</span>}</span></button>
         {extra}
       </div>
     );
@@ -199,7 +199,7 @@ export default function Chat() {
           {tab === 'team' ? (
             <div className="chat-convs">
               {convRow({ id: 'team', name: 'General', icon: <span className="chat-avatar group"><Hash size={16} /></span> })}
-              {staff.length > 0 && <div className="nav-title">Private chats</div>}
+              {staff.length > 0 && <div className="nav-title static">Private chats</div>}
               {staff.map((u: any) => convRow({ id: dmId(user.id, u.id), name: u.name, extra: <CallMenu compact person={{ ...u, staff: true }} /> }))}
               {!staff.length && <p className="muted small">Add your colleagues under Users &amp; Roles and you can message them here.</p>}
             </div>

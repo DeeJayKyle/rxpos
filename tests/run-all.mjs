@@ -120,6 +120,7 @@ const SUITES = [
   ['blind cash-up with mobile money (unit)', 'unit-cashup.mjs', []],
   ['batch split, short-expiry offer, batch reassigned (unit)', 'unit-batches.mjs', []],
   ['side menu rules: Office, what numbers count, role menus, Money tabs, bottom buttons (unit)', 'unit-side-menu.mjs', []],
+  ['pharmacy figures stay out of public logs (unit)', 'unit-keep-private.mjs', []],
   ['deliveries with their stock, price history, mini count, supplier scores, month lock and email (unit)', 'unit-1-57.mjs', []],
   ['clients merged, home deliveries, desk report, branch requests, low-stock texts (unit)', 'unit-1-56.mjs', []],
   ['no server secret in the app (unit)', 'unit-secret-scan.mjs', []],

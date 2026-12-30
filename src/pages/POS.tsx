@@ -1241,7 +1241,7 @@ export default function POS({ mode = 'retail' }) {
       {training && <div className="training-banner" role="status"><GraduationCap size={16} aria-hidden="true" /> <strong>Training mode</strong> · practice only: nothing is saved (no sale, stock, money or sync) <button type="button" className="link-btn small" onClick={() => { setTraining(false); setTimeout(focusSearch, 0); }}>Stop training</button></div>}
       <section className="pos-products">
         <div className="row between gap">
-          <h2 className="pos-title"><ShoppingCart size={22} /> Point of sale</h2>
+          <h1 className="pos-title"><ShoppingCart size={22} /> Point of sale</h1>
           <div className="row gap">
             {features.wholesale !== false && can('pos.wholesale') && (
               <div className="mode-switch">
@@ -1375,8 +1375,8 @@ export default function POS({ mode = 'retail' }) {
       <section className={'pos-cart card' + (more ? '' : ' till-plain') + (narrow ? ' sheet' + (sheet ? ' open' : '') : '')} ref={cartRef}>
         {resizable && <div className="split-handle" role="separator" aria-orientation="vertical" aria-label="Drag to widen or narrow the sale (double-click: standard size)" title="Drag to widen or narrow the sale · double-click: standard size" onPointerDown={dragTo('w')} onDoubleClick={() => resetSize('w')} />}
         {narrow && (
-          <div className="sheet-handle" role="button" tabIndex={0} aria-expanded={sheet} aria-label={sheet ? 'Hide the sale' : 'Show the sale'} onClick={() => setSheet((x) => !x)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setSheet((x) => !x)}>
-            <ShoppingCart size={18} />
+          <div className="sheet-handle" onClick={() => setSheet((x) => !x)}>
+            <button type="button" className="sheet-open" aria-expanded={sheet} aria-label={sheet ? 'Hide the sale' : 'Show the sale'} onClick={(e) => { e.stopPropagation(); setSheet((x) => !x); }}><ShoppingCart size={18} /></button>
             <span className="grow"><strong>{items ? `${items} item${items === 1 ? '' : 's'}` : 'No items yet'}</strong>{held.length > 0 && <small className="muted"> · {held.length} on hold</small>}<br /><span className="sheet-total bump" key={total}>{fmt(total)}</span></span>
             <button data-act="money" className="btn primary" disabled={!cart.length} onClick={(e) => { e.stopPropagation(); if (!sheet) setSheet(true); checkout(); }}>{mustSend ? 'Send to cashier' : 'Charge'}</button>
           </div>

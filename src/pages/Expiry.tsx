@@ -24,9 +24,9 @@ function ExpiryMonths({ batches, fmt, onPick }: any) {
   const top = Math.max(1, ...months.map((x) => x.value));
   if (!months.some((x) => x.batches)) return null;
   return (
-    <div className="expiry-months" role="list" aria-label="What expires each month, at cost">
+    <div className="expiry-months" role="group" aria-label="What expires each month, at cost">
       {months.map((x) => (
-        <button key={x.ym} type="button" role="listitem" className={'expiry-month' + (x.batches ? '' : ' none')} style={{ '--risk': x.value / top } as any} disabled={!x.batches}
+        <button key={x.ym} type="button" className={'expiry-month' + (x.batches ? '' : ' none')} style={{ '--risk': x.value / top } as any} disabled={!x.batches}
           onClick={() => onPick(x.y, x.m)} title={x.batches ? `${x.batches} batch${x.batches === 1 ? '' : 'es'}, ${fmt(x.value)} at cost: open the calendar` : 'Nothing expires'}>
           <span className="em-name">{new Date(Date.UTC(x.y, x.m, 1)).toLocaleDateString(dateLocale(), { month: 'short', timeZone: 'UTC' })}{x.m === 0 || x.ym === months[0].ym ? ` ${String(x.y).slice(2)}` : ''}</span>
           <strong className="em-value">{x.batches ? fmtShortMoney(x.value) : '—'}</strong>

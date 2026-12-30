@@ -76,6 +76,16 @@ await openMenu(p); await wait(200);
 await pickMode(p, 'Light'); await wait(300);
 check('Light from a dark palette goes to RxPos Pro', (await html(p)).palette === 'pro');
 
+// 30 Dec 2026: on the Appearance page, Light after Dark left the screen dark
+const onPage = (name) => p.evaluate((n) => [...document.querySelectorAll('.page [role=radio]')].find((x) => x.textContent.trim() === n)?.click(), name);
+const was = await p.evaluate(() => location.hash);
+await p.evaluate(() => { location.hash = '/appearance'; }); await wait(1200);
+await onPage('Dark'); await wait(400); const dark = (await html(p)).theme;
+await onPage('Light'); await wait(400); const light = (await html(p)).theme;
+check('Appearance page: Dark is dark, then Light is light', dark === 'dark' && light === 'light', `${dark} → ${light}`);
+await onPage('RxPos Pro'); await wait(300);
+await p.evaluate((h) => { location.hash = h; }, was); await wait(1200);
+
 // ---- only the 15 themes (17 Nov 2026): no accent presets; an accent saved before is ignored ----
 await openMenu(p); await wait(200);
 check('the theme menu offers no accent presets', await p.evaluate(() => !document.querySelector('.accent-row, .accent-opt')));

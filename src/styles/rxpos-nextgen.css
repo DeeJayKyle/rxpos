@@ -286,9 +286,10 @@ h1, .page-head h1, .pos-title { font-family: var(--font-display); letter-spacing
 .note-block.drop { box-shadow: inset 0 2px 0 var(--primary); }
 .nb-tools { position: absolute; left: -46px; top: 3px; display: flex; gap: 0; opacity: 0; transition: opacity .1s; }
 .note-block:hover .nb-tools, .note-block.menu-on .nb-tools, .nb-tools:focus-within { opacity: 1; }
-@media (max-width: 700px) { .nb-tools { position: static; opacity: .55; order: 9; } }
 .nb-tool { display: grid; place-items: center; width: 22px; height: 24px; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: grab; padding: 0; }
 .nb-tool:hover { background: var(--surface-2); color: var(--text); }
+/* on a phone: big enough to tap (24 px at least) */
+@media (max-width: 700px) { .nb-tools { position: static; opacity: .75; order: 9; } .nb-tool { width: 30px; height: 32px; } }
 .nb-body { flex: 1; min-width: 0; display: grid; }
 .nb-text { width: 100%; resize: none; overflow: hidden; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 15px; line-height: 1.6; padding: 2px 2px; }
 .nb-text::placeholder { color: color-mix(in srgb, var(--muted) 70%, transparent); }

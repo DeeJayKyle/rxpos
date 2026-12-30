@@ -149,7 +149,7 @@ export function PacksEditor({ product, onClose }: any) {
           <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setRows((r: any) => [...r, { name: '', size: '', price: '', wholesale: '' }])}>+ Other</button>
         </div>
         <table className="lines">
-          <thead><tr><th>Till starts on</th><th>Unit</th><th>{unit}s in it</th><th>Retail price</th><th>Wholesale price</th><th /></tr></thead>
+          <thead><tr><th>Till starts on</th><th>Unit</th><th>{unit}s in it</th><th>Retail price</th><th>Wholesale price</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             <tr>
               <td><input type="radio" name="sellAs" checked={sellAs === ''} disabled={!loose} onChange={() => setSellAs('')} aria-label={`Till starts on one ${unit}`} /></td>
