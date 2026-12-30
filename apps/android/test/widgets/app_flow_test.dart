@@ -784,7 +784,7 @@ void main() {
   testWidgets('dashboard figures; sales history refund puts stock back', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
-    expect(find.text('TODAY\'S SALES'), findsOneWidget);
+    expect(find.text('Today\'s sales'), findsOneWidget);
     await toTill(tester);
     await tester.tap(find.text('Calmex 500mg Tabs'));
     await settle(tester);
@@ -830,13 +830,13 @@ void main() {
     });
     await start(tester);
     // 1.14.1: the whole amount on the figure card by default (the owner's choice); B6's short form is a setting
-    expect(find.descendant(of: find.byType(StatCard), matching: find.text('UGX 1,250,800')), findsWidgets);
-    expect(find.descendant(of: find.byType(StatCard), matching: find.text('UGX 1.3M')), findsNothing);
+    expect(find.descendant(of: find.byType(StatGrid), matching: find.text('UGX 1,250,800')), findsWidgets);
+    expect(find.descendant(of: find.byType(StatGrid), matching: find.text('UGX 1.3M')), findsNothing);
     expect(find.byKey(const Key('stat-full')), findsNothing, reason: 'the whole amount is on the card: no tooltip needed');
     // B6 as a setting: This device → Amounts → Short says it short, the whole amount in its tooltip
-    await tester.runAsync(() => ProviderScope.containerOf(tester.element(find.byType(StatCard).first)).read(deviceValueProvider(amountStyleKey).notifier).set('short'));
+    await tester.runAsync(() => ProviderScope.containerOf(tester.element(find.byType(StatGrid).first)).read(deviceValueProvider(amountStyleKey).notifier).set('short'));
     await settle(tester, 4);
-    expect(find.descendant(of: find.byType(StatCard), matching: find.text('UGX 1.3M')), findsWidgets);
+    expect(find.descendant(of: find.byType(StatGrid), matching: find.text('UGX 1.3M')), findsWidgets);
     expect(tester.widget<Tooltip>(find.byKey(const Key('stat-full')).first).message, 'UGX 1,250,800');
     // B2: the change and "vs yesterday" stay on one line
     expect(tester.widgetList<Text>(find.byKey(const Key('stat-sub'))).every((t) => t.maxLines == 1 && t.overflow == TextOverflow.ellipsis), isTrue);
@@ -1066,7 +1066,9 @@ void main() {
     // the till opens on In stock (the owner's rule, 2026-11-20): Zinco has none, so it shows under All
     await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
     await settle(tester);
-    expect(find.descendant(of: find.byKey(const ValueKey('thumb-p2')), matching: find.byKey(const Key('med-initial'))), findsOneWidget);
+    // in a till row the name keeps the room of a letter (look.dart); a wide row shows the letter (test/look)
+    expect(find.byKey(const Key('star-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('thumb-p2')), findsNothing);
     await done(tester);
   });
 
@@ -2265,6 +2267,8 @@ void main() {
     expect(shared['name'], 'Sample Pharmacy', reason: 'an override never changes the shared record');
     expect(await tester.runAsync(() => db.select(db.outbox).get()), isEmpty, reason: 'nor is it sent to the cloud');
     expect(find.text('Sample Pharmacy Kireka'), findsWidgets, reason: 'this device shows its own name');
+    await tester.ensureVisible(find.text('Use Owner defaults'));
+    await settle(tester, 3);
     await tester.tap(find.text('Use Owner defaults'));
     await settle(tester);
     expect(find.text('0 local override(s) · Owner pharmacy name: Sample Pharmacy'), findsOneWidget);
@@ -2842,6 +2846,7 @@ void main() {
     noSnackBars(tester);
     final room = (await tester.runAsync(() => RecordStore(db).rows('tempLogs')))!.firstWhere((r) => r['place'] == 'Room');
     expect((room['temp'], room['humidity'], room['note'], room['by'], room['branchId']), (24, 80, 'rain all day', 'Tia Admin', 'main'));
+    await tester.scrollUntilVisible(find.text('Room · 24°C · 80%'), 120, scrollable: find.byType(Scrollable).hitTestable().last);
     expect(find.text('Room · 24°C · 80%'), findsOneWidget);
 
     // a fridge reading without humidity keeps it empty
@@ -2949,6 +2954,7 @@ void main() {
     await settle(tester, 3);
     expect(find.text('09:30–10:30 · Staff meeting'), findsOneWidget);
     await tester.ensureVisible(find.text('Today'));
+    await settle(tester, 3);
     await tester.tap(find.text('Today'));
     await settle(tester, 3);
     expect(find.text(longDay(day)), findsOneWidget);
@@ -4744,7 +4750,7 @@ void main() {
           'payment': 'Cash', 'customerId': 'walk-in', 'customerName': 'Walk-in Customer', 'status': 'completed'})));
     await start(tester);
     expect(find.byKey(const Key('spark')), findsNothing, reason: 'the owner took the trend line off the figure cards (2026-11-20)');
-    expect(find.descendant(of: find.byType(StatCard).first, matching: find.byIcon(Icons.arrow_outward)), findsNothing);
+    expect(find.descendant(of: find.byType(StatGrid).first, matching: find.byIcon(Icons.arrow_outward)), findsNothing);
     await navTo(tester, 'This device');
     await tester.ensureVisible(find.byKey(const Key('compact-tables')));
     await settle(tester, 2);

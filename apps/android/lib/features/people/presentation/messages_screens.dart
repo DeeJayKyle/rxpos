@@ -99,6 +99,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     }
 
     final chosen = rows.where((r) => _selected.contains(r.key)).toList();
+    // scrolls with the list, so a small phone with large text keeps its room
+    final notice = [if (!smsReady) const Card(child: Padding(padding: EdgeInsets.all(10), child: Text('WhatsApp reminders work now. To send SMS automatically, add your Africa’s Talking keys to the cloud.')))];
     return PageFrame(
       title: 'Reminders',
       subtitle: 'Bring patients back on time and collect what is owed',
@@ -106,7 +108,6 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         if (chosen.isNotEmpty) FilledButton.icon(onPressed: !smsReady || _sending ? null : () => smsTo(chosen), icon: const Icon(Icons.send), label: Text('SMS ${chosen.length} selected')),
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (!smsReady) const Card(child: Padding(padding: EdgeInsets.all(10), child: Text('WhatsApp reminders work now. To send SMS automatically, add your Africa’s Talking keys to the cloud.'))),
         // the tabs and Select all side by side, or under one another on a phone
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
           SegmentedButton<String>(
@@ -125,8 +126,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         ]),
         Expanded(
           child: rows.isEmpty
-              ? EmptyState(_tab == 'refills' ? 'No refills due in the next 7 days. Mark medicines as “Chronic” or set a refill interval on prescriptions.' : 'Nobody owes you money 🎉')
+              ? ListView(children: [...notice, EmptyState(_tab == 'refills' ? 'No refills due in the next 7 days. Mark medicines as “Chronic” or set a refill interval on prescriptions.' : 'Nobody owes you money 🎉')])
               : ListView(children: [
+                  ...notice,
                   for (final r in rows)
                     () {
                       final phone = normalizePhone('${r.c['phone'] ?? ''}');

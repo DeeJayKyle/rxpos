@@ -1,6 +1,7 @@
 // Pieces every screen uses: a page with a title and actions, figure cards, a search box, an empty state, a record form,
 // money formatted in the pharmacy's currency.
 import 'package:material_ui/material_ui.dart';
+import 'package:rxpos/core/theme/look.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/sync_status/application/sync_controller.dart';
@@ -278,14 +279,84 @@ class _RingPainter extends CustomPainter {
 
 /// Figures side by side that fill the row: each [StatCard] gets an equal share of the width (at least [minWidth]),
 /// so a row never ends in a gap; anything else in the grid keeps its own size.
+/// Figures as one panel (look.dart, FigureStyle.ledger): the first one large, the others in ruled lines beside it (under
+/// it on a phone), as a day is written up in a cash book.
+class FigureLedger extends StatelessWidget {
+  const FigureLedger(this.figures, {super.key, required this.wide});
+  final List<StatCard> figures;
+  final bool wide;
+
+  Widget _value(BuildContext context, StatCard f, TextStyle? style) {
+    final txt = Text(f.value, maxLines: 1, semanticsLabel: f.full, style: style);
+    return FittedBox(fit: BoxFit.scaleDown, child: f.full != null && f.full != f.value ? Tooltip(key: const Key('stat-full'), message: f.full!, child: txt) : txt);
+  }
+
+  Widget? _ring(BuildContext context, StatCard f) => f.ring == null ? null : Padding(padding: const EdgeInsets.only(left: 10), child: StatRing(key: const Key('stat-ring'), pct: f.ring!, title: f.ringTitle, color: Theme.of(context).colorScheme.tertiary));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context), first = figures.first, rest = figures.skip(1).toList();
+    final figure = t.textTheme.headlineSmall;
+    final big = InkWell(
+      onTap: first.onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+          Text(first.label, style: t.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Row(children: [
+            Flexible(child: _value(context, first, figure?.copyWith(fontSize: (figure.fontSize ?? 30) * 1.45, fontWeight: FontWeight.w800, height: 1.1, color: first.color))),
+            ?_ring(context, first),
+          ]),
+          if (first.sub != null) Text(first.sub!, key: const Key('stat-sub'), style: t.textTheme.bodySmall),
+        ]),
+      ),
+    );
+    final lines = Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final (i, f) in rest.indexed) ...[
+        if (i > 0) const Divider(height: 1),
+        InkWell(
+          onTap: f.onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(children: [
+                if (f.icon != null) ...[Icon(f.icon, size: 20, color: f.color ?? t.colorScheme.tertiary), const SizedBox(width: 10)],
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(f.label, style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  if (f.sub != null) Text(f.sub!, key: const Key('stat-sub'), style: t.textTheme.bodySmall),
+                ])),
+                const SizedBox(width: 8),
+                Flexible(flex: 0, child: _value(context, f, t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: f.color))),
+                ?_ring(context, f),
+              ]),
+            ),
+          ),
+        ),
+      ],
+    ]);
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: wide
+          ? IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: 5, child: big), const VerticalDivider(width: 1), Expanded(flex: 6, child: lines)]))
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [big, const Divider(height: 1), lines]),
+    );
+  }
+}
+
 class StatGrid extends StatelessWidget {
-  const StatGrid({super.key, required this.children, this.minWidth = 230, this.spacing = 12});
+  const StatGrid({super.key, required this.children, this.minWidth = 230, this.spacing = 12, this.ledger = false});
+  /// the page's main figures: one panel in a look that draws them so (look.dart, FigureStyle.ledger)
+  final bool ledger;
   final List<Widget> children;
   final double minWidth, spacing;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final cards = children.whereType<StatCard>().length;
+        if (ledger && lookOf(context).figures == FigureStyle.ledger && !(Theme.of(context).extension<LookLevel>()?.vivid ?? false) && cards > 1 && cards == children.length) return FigureLedger(children.cast<StatCard>(), wide: c.maxWidth >= 700);
         final w = c.maxWidth.isFinite ? c.maxWidth : minWidth * 4;
         // phones: two figures to a row while each still gets 150 px (amounts stay readable), else one
         final min = w < 600 ? 150.0 : minWidth;

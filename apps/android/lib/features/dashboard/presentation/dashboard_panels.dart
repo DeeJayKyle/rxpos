@@ -3,6 +3,7 @@
 // every look and design system draws them its own way.
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext, Glossy;
 import 'package:material_ui/material_ui.dart';
+import 'package:rxpos/core/theme/look.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/entities/product.dart';
@@ -35,7 +36,9 @@ class GreetingCard extends StatelessWidget {
     final phone = MediaQuery.sizeOf(context).width < 600;
     // a Pharmacy theme: the welcome banner in the menu's colour into the theme's, with its own readable words (glossy.css)
     final g = th.extension<Glossy>();
-    final on = g == null ? null : Color(g.hero[2]);
+    // the look's banner: the brand colour, New sale on it in the label's colour (or white)
+    final look = lookOf(context), dark = th.brightness == Brightness.dark, band = g == null && look.banner;
+    final on = g != null ? Color(g.hero[2]) : band ? (dark ? Colors.white : cs.onPrimary) : null;
     final chip = pharmacy.isEmpty
         ? null
         : Container(
@@ -49,7 +52,7 @@ class GreetingCard extends StatelessWidget {
             ]),
           );
     final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text('$greet${first.isEmpty ? '' : ', $first'} 👋', style: (phone ? th.textTheme.titleLarge : th.textTheme.headlineMedium)?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.5, color: on)),
+      Text('$greet${first.isEmpty ? '' : ', $first'}', style: (phone ? th.textTheme.titleLarge : th.textTheme.headlineMedium)?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.5, color: on)),
       Text('${_days[t.weekday - 1]}, ${_months[t.month - 1]} ${t.day}, ${t.year}', style: th.textTheme.bodySmall?.copyWith(color: on ?? cs.onSurfaceVariant)),
     ]);
     final sale = canSell
@@ -57,7 +60,7 @@ class GreetingCard extends StatelessWidget {
             key: const Key('greeting-new-sale'),
             style: FilledButton.styleFrom(minimumSize: const Size(0, 46), padding: EdgeInsets.symmetric(horizontal: phone ? 14 : 20),
                 // on the banner: a button in the banner's words colour, its words in the banner's colour
-                backgroundColor: on, foregroundColor: g == null ? null : Color(g.hero[0]), shape: g == null ? null : const StadiumBorder()),
+                backgroundColor: band && look.label != null ? look.label : on, foregroundColor: g != null ? Color(g.hero[0]) : band ? (look.label != null ? look.onLabel : dark ? cs.primaryContainer : cs.primary) : null, shape: g == null ? null : const StadiumBorder()),
             onPressed: () => context.go('/pos'),
             icon: const Icon(Icons.shopping_cart_outlined),
             label: const Text('New sale'),
@@ -71,6 +74,8 @@ class GreetingCard extends StatelessWidget {
       child: Container(
         decoration: g != null
             ? BoxDecoration(gradient: LinearGradient(colors: [Color(g.hero[0]), Color(g.hero[1])], begin: Alignment.centerLeft, end: Alignment.centerRight), borderRadius: BorderRadius.circular(24))
+            : band
+                ? BoxDecoration(color: dark ? cs.primaryContainer : cs.primary)
             : BoxDecoration(
           // as the React app's hero (src/styles/dashboard.css .dash-hero): a white card with a soft brand glow at its right
           gradient: RadialGradient(center: const Alignment(.95, -1.1), radius: 1.6, colors: [cs.primary.withValues(alpha: .16), cs.primary.withValues(alpha: .04), cs.surface.withValues(alpha: 0)], stops: const [0, .35, .7]),

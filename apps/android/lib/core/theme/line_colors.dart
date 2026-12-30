@@ -2,6 +2,7 @@
 // tint), each column heading its own colour band. The colour belongs to the line (`hue` kept on it), not its place.
 import 'package:material_ui/material_ui.dart';
 
+import 'look.dart';
 import 'themes.dart';
 
 export 'themes.dart' show Tones, TonesOfContext;
@@ -51,7 +52,7 @@ class Hued extends StatelessWidget {
         cardTheme: th.cardTheme.copyWith(color: bg, surfaceTintColor: Colors.transparent),
       ),
       // a Material (not a coloured box), so a tile's ink splash still shows on the tint
-      child: Material(color: bg, shape: Border(left: BorderSide(color: c, width: 4)), child: child),
+      child: Material(color: bg, shape: lookOf(context).medicine == MedicineStyle.block ? null : Border(left: BorderSide(color: c, width: 4)), child: child),
     );
   }
 }

@@ -71,3 +71,12 @@ flutter:
     - assets/catalog.json
     - assets/icon.png
     - assets/madeup.json
+  fonts:
+    # the look's own font (SIL Open Font License, assets/fonts/BarlowSemiCondensed-OFL.txt), so it is there offline
+    - family: Barlow Semi Condensed
+      fonts:
+        - { asset: assets/fonts/BarlowSemiCondensed-Regular.ttf, weight: 400 }
+        - { asset: assets/fonts/BarlowSemiCondensed-Medium.ttf, weight: 500 }
+        - { asset: assets/fonts/BarlowSemiCondensed-SemiBold.ttf, weight: 600 }
+        - { asset: assets/fonts/BarlowSemiCondensed-Bold.ttf, weight: 700 }
+        - { asset: assets/fonts/BarlowSemiCondensed-ExtraBold.ttf, weight: 800 }

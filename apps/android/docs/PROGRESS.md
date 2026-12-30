@@ -33,7 +33,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 1 gate: main merged (nothing new since the start), Build 5: GitHub run 52682420028, all four jobs passed
 - [x] Stage 2.1: sign-in as today: no lock screen, idle sign-out with ten seconds of warning, "Remember me" for 7 days, passwords of 10 characters, hold / close / stay with an open shift, sign-ins in the audit log, a till that isn't told staff emails: `flutter test test/auth` passed, widget tests passed
 - [x] Stage 2.2: fingerprint or face (`FingerprintKey.kt`, `device_unlock.dart`): `flutter test test/auth/device_unlock_test.dart` passed. The real check: DEVICE_TESTS.md
-- [ ] Stage 2.3: the look in one shared file, three directions on one page of pictures
+- [x] Stage 2.3: the look in one shared file (`lib/core/theme/look.dart`), three directions sent to the owner on one page; 1, Shelf label, in use until they answer (docs/LOOK.md): `flutter test test/look` passed
+  - Left for each page's own slice: sizes and corners still written in the screens (81 colours, 147 text sizes, 127 corners on 30 Dec); the phone's top bar cuts the pharmacy's name; the old "What's new in 1.20.0" card
 - [ ] Stage 2.4: frame and menu, dashboard for each role
 - [ ] Stage 2.5: retail and wholesale till, as today
 - [ ] Stage 2.6: Sales History, receipt as PDF and share

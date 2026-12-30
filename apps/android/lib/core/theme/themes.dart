@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import 'design_tokens.dart';
+import 'look.dart';
 import '../../theme/rxpos_theme.dart';
 
 export 'design_tokens.dart';
@@ -508,7 +509,12 @@ const gradientPresets = [
 }
 
 ThemeData buildTheme(Palette base, {String accent = '', String surface = 'flat', bool vivid = false, DesignTokens? tokens, bool touch = false,
-    String? headingFont, String? bodyFont, String gradient = 'off', bool gradAccents = false, String preset = '', bool island = false}) {
+    String? headingFont, String? bodyFont, String gradient = 'off', bool gradAccents = false, String preset = '', bool island = false, AppLook? look}) {
+  tokens ??= surface == 'flat' ? look?.tokens : null; // another surface style keeps its own corners and spacing
+  vivid = vivid || (look?.vivid ?? false);
+  headingFont ??= look?.font;
+  bodyFont ??= look?.font;
+  final sizes = look?.sizes ?? const TextSizes();
   final p = withAccent(base, accent);
   // the next-gen palettes keep their flat bento cards whatever surface style is chosen (no glow on OLED black)
   // the two default themes keep their flat bento cards; the others follow the chosen surface style (as the React app)
@@ -598,13 +604,13 @@ ThemeData buildTheme(Palette base, {String accent = '', String surface = 'flat',
     displaySmall: head(m3.displaySmall, FontWeight.w700),
     headlineLarge: head(m3.headlineLarge),
     headlineMedium: head(m3.headlineMedium),
-    headlineSmall: sz(head(m3.headlineSmall), 28),
-    titleLarge: sz(head(m3.titleLarge, tk.headingWeight == FontWeight.w800 ? FontWeight.w700 : tk.headingWeight), 20),
-    titleMedium: sz(tab(m3.titleMedium, FontWeight.w600), 16),
-    titleSmall: sz(tab(m3.titleSmall, FontWeight.w600), 14),
-    bodyLarge: sz(body(m3.bodyLarge), 16 * tk.textScale),
-    bodyMedium: sz(body(m3.bodyMedium), 14 * tk.textScale),
-    bodySmall: sz(body(m3.bodySmall)?.copyWith(color: Color(muted)), 12 * tk.textScale),
+    headlineSmall: sz(head(m3.headlineSmall), sizes.figure),
+    titleLarge: sz(head(m3.titleLarge, tk.headingWeight == FontWeight.w800 ? FontWeight.w700 : tk.headingWeight), sizes.title),
+    titleMedium: sz(tab(m3.titleMedium, FontWeight.w600), sizes.heading),
+    titleSmall: sz(tab(m3.titleSmall, FontWeight.w600), sizes.body),
+    bodyLarge: sz(body(m3.bodyLarge), sizes.heading * tk.textScale),
+    bodyMedium: sz(body(m3.bodyMedium), sizes.body * tk.textScale),
+    bodySmall: sz(body(m3.bodySmall)?.copyWith(color: Color(muted)), sizes.small * tk.textScale),
     labelLarge: sz(tab(m3.labelLarge, FontWeight.w600), 14),
     labelMedium: sz(tab(m3.labelMedium, FontWeight.w600), 12),
     labelSmall: sz(tab(m3.labelSmall), 12),
@@ -644,7 +650,7 @@ ThemeData buildTheme(Palette base, {String accent = '', String surface = 'flat',
           Color(p.primary).withValues(alpha: gradient == 'bold' ? .34 : .16),
           Color(p.glossy != null ? p.glossy!.kpi[6] : p.primary2).withValues(alpha: gradient == 'bold' ? .30 : .14),
           Color(p.glossy != null ? p.glossy!.kpi[18] : p.primary2).withValues(alpha: gradient == 'bold' ? .16 : .07),
-        ]), sideColorsOf(p), tonesOf(p), if (p.glossy != null) p.glossy!],
+        ]), sideColorsOf(p), tonesOf(p), ?look, if (p.glossy != null) p.glossy!],
     scaffoldBackgroundColor: Color(p.bg),
     dividerColor: Color(p.border),
     cardTheme: CardThemeData(

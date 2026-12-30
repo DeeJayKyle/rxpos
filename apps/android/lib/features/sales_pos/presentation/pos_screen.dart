@@ -1,4 +1,3 @@
-import '../../inventory/presentation/branch_stock.dart' show BranchStockButton;
 import '../../../core/presentation/pharmacy_logo.dart' show pharmacyLogoProvider;
 import 'dart:async';
 import 'dart:convert';
@@ -6,6 +5,9 @@ import 'dart:convert';
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
+import 'package:rxpos/core/theme/look.dart';
+import 'package:rxpos/core/presentation/medicine_look.dart';
+import 'till_medicine.dart';
 import 'package:flutter/services.dart';
 import 'customer_display.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,7 +53,6 @@ import '../../../core/rules/stock.dart' show mainBranch;
 import '../../../screens/ai_vision_scanner_screen.dart';
 import '../../../theme/rxpos_theme.dart';
 import '../../../widgets/clinical_safety_pill.dart';
-import '../../../widgets/fefo_batch_badge.dart';
 import '../../../widgets/glow_status_chip.dart';
 
 /// The till. Type or scan to add (Enter adds the exact barcode, or the first match); F8 back to the search, F9
@@ -1109,133 +1110,42 @@ class _ProductPanel extends StatelessWidget {
                           : 'No medicines here',
                     ),
                   )
-                : GridView.builder(
-                    // taller cards when the phone's text size is larger (accessibility), so nothing is cut off
-                    // card size and spacing come from the design tokens (Target Tap: big cards, Split-Pane: dense)
+                : CustomScrollView(slivers: [
+                    if (kits.isNotEmpty)
+                      SliverPadding(
+                        padding: EdgeInsets.only(bottom: tokensOf(context).gap),
+                        sliver: SliverGrid.builder(
+                          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: MediaQuery.textScalerOf(context).scale(250),
+                            mainAxisExtent: MediaQuery.textScalerOf(context).scale(142),
+                            crossAxisSpacing: tokensOf(context).gap, mainAxisSpacing: tokensOf(context).gap),
+                          itemCount: kits.length,
+                          itemBuilder: (_, i) => _KitTile(v: kits[i], wholesale: wholesale, settings: s, onTap: onKit),
+                        ),
+                      ),
+                    SliverGrid.builder(
+                    // taller cards when the phone's text size is larger (accessibility), so nothing is cut off; their
+                    // size and spacing come from the look (look.dart)
                     gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: tokensOf(context).tileWidth,
-                      // + a row for the FEFO expiry badge, + 8 for the React look's roomier card padding (#66: the price,
-                      // a tag and the stock note wrapping to two lines overflowed by 6 px)
-                      mainAxisExtent: MediaQuery.textScalerOf(context).scale(tokensOf(context).tileHeight + 32 + 20), // + a third line for a long name (1.14.0)
+                      maxCrossAxisExtent: MediaQuery.textScalerOf(context).scale(lookOf(context).medicine == MedicineStyle.shelf ? 520 : tokensOf(context).tileWidth),
+                      mainAxisExtent: MediaQuery.textScalerOf(context).scale(lookOf(context).medicine == MedicineStyle.shelf ? 84 : tokensOf(context).tileHeight + 32 + 20),
                       crossAxisSpacing: tokensOf(context).gap,
                       mainAxisSpacing: tokensOf(context).gap,
                     ),
-                    itemCount: kits.length + results.length,
+                    itemCount: results.length,
                     itemBuilder: (_, i) {
-                      if (i < kits.length) return _KitTile(v: kits[i], wholesale: wholesale, settings: s, onTap: onKit);
-                      final p = results[i - kits.length];
+                      final p = results[i];
                       final stock = data.stockOf(p.id);
-                      final out = stock <= 0;
-                      final low = !out && p.reorder > 0 && stock <= p.reorder;
+                      final low = stock > 0 && p.reorder > 0 && stock <= p.reorder;
                       // the batch the till sells first (FEFO): its expiry as a traffic light
                       final first = data.stock.batchesOf(p.id).where((b) => b.qty > 0 && b.expiry.isNotEmpty).firstOrNull;
-                      final tk = tokensOf(context);
-                      // Target Tap: a stripe in the colour of the medicine's therapeutic area (the name keeps full contrast)
-                      final area = tk.colorCoded ? areaColors[drugClassOf(p).area] : null;
-                      return Card(
-                        margin: tk.hardShadow > 0 ? EdgeInsets.only(right: tk.hardShadow, bottom: tk.hardShadow) : EdgeInsets.zero,
-                        clipBehavior: area != null ? Clip.antiAlias : Clip.none,
-                        child: InkWell(
-                          onTap: out ? null : () => onPick(p),
-                          borderRadius: BorderRadius.circular(tk.radius),
-                          child: Container(
-                            decoration: area == null ? null : BoxDecoration(border: Border(left: BorderSide(color: area, width: 8))),
-                            padding: EdgeInsets.all(tk.cardPadding),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // A5: the medicine's photo, or its first letter
-                                    Padding(padding: const EdgeInsets.only(right: 8, top: 2), child: MedThumb(key: ValueKey('thumb-${p.id}'), name: p.name, photo: '${p.raw['photo'] ?? ''}')),
-                                    Expanded(
-                                      child: Text(
-                                        p.name,
-                                        maxLines: 3, // 1.14.0: the tile has room for a long name's third line
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                    // step 24: a screen reader (and the tooltip) says what the star does; a full 48 px target
-                                    IconButton(
-                                      key: Key('star-${p.id}'),
-                                      tooltip: favs.contains(p.id) ? 'Remove ${p.name} from favourites' : 'Add ${p.name} to favourites',
-                                      onPressed: onStar == null ? null : () => onStar!(p),
-                                      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-                                      padding: EdgeInsets.zero,
-                                      icon: Icon(
-                                        favs.contains(p.id) ? Icons.star : Icons.star_border,
-                                        size: 20,
-                                        color: favs.contains(p.id) ? context.tones.warn : t.hintColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Text.rich(
-                                  TextSpan(children: [
-                                    if (shelfLabel(p).isNotEmpty) ...[
-                                      WidgetSpan(alignment: PlaceholderAlignment.middle, child: Icon(Icons.shelves, size: 12, color: t.colorScheme.tertiary)),
-                                      TextSpan(text: ' ${shelfLabel(p)}  ', style: TextStyle(color: t.colorScheme.tertiary, fontWeight: FontWeight.w700)),
-                                    ],
-                                    TextSpan(text: [p.generic, p.form].where((x) => x.isNotEmpty).join(' · ')),
-                                  ]),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: t.textTheme.bodySmall,
-                                ),
-                                // the stock pill beside the expiry pill (2026-11-18); out of stock in the one real red
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                                    if (first != null) FefoBatchBadge(expiry: first.expiry, warnDays: data.settings.expiryWarnDays.round()),
-                                    if (out) BranchStockButton(product: p, label: false), // G4: out here: in the other branches?
-                                    Container(
-                                      key: Key('stock-pill-${p.id}'),
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.circular(8),
-                                        color: out ? context.tones.blockSoft : t.colorScheme.surfaceContainerHighest,
-                                        border: out ? Border.all(color: context.tones.block) : null,
-                                      ),
-                                      child: Text(
-                                        out ? 'Out of stock' : '${formatQty(stock)} left',
-                                        maxLines: 1,
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: out ? context.tones.block : low ? context.tones.warn : t.colorScheme.onSurfaceVariant),
-                                      ),
-                                    ),
-                                  ]),
-                                ),
-                                const Spacer(),
-                                // the price is never cut: when the stock note doesn't fit beside it, it goes under it
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: Wrap(
-                                  alignment: WrapAlignment.spaceBetween,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 4,
-                                  children: [
-                                    Text(
-                                        formatMoney(
-                                          priceOf(p, wholesale: wholesale),
-                                          currency: s.currency,
-                                          decimals: s.decimalPlaces,
-                                        ),
-                                        maxLines: 1,
-                                        // in the text colour: solid colour is kept for Charge (one strong button per area, 18 Nov 2026)
-                                        style: TextStyle(color: t.colorScheme.onSurface, fontWeight: FontWeight.w800),
-                                      ),
-                                    if (p.controlled) const _Tag('CD · NDA', danger: true) else if (p.rx) const _Tag('Rx only'),
-                                  ],
-                                ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
+                      final style = lookOf(context).medicine;
+                      return TillMedicine(
+                          product: p, style: style, stock: stock, low: low, expiry: first?.expiry ?? '', warnDays: data.settings.expiryWarnDays.round(),
+                          price: formatMoney(priceOf(p, wholesale: wholesale), currency: s.currency, decimals: s.decimalPlaces),
+                          favourite: favs.contains(p.id), onPick: () => onPick(p), onStar: onStar == null ? null : () => onStar!(p));
                     },
-                  ),
+                  )]),
           ),
         ],
       ),
@@ -1964,7 +1874,7 @@ class _SalePanel extends ConsumerWidget {
                     Expanded(
                       child: Align(
                         alignment: Alignment.centerRight,
-                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(due), style: th.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, color: th.colorScheme.tertiary))),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: PriceLabel(fmt(due), size: 22)),
                       ),
                     ),
                   ]),
@@ -1982,7 +1892,7 @@ class _SalePanel extends ConsumerWidget {
                     Text('Total', style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                     const Spacer(),
                     Text('${method.name} · ', style: th.textTheme.bodySmall),
-                    Text(fmt(t.total), style: th.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, color: th.colorScheme.tertiary)),
+                    PriceLabel(fmt(t.total), size: 22),
                   ]),
                   const SizedBox(height: 6),
                   buttons,

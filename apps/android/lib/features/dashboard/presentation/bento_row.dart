@@ -1,6 +1,7 @@
 // The bento row of the Dashboard (src/components/BentoDashboard.jsx; slimmed in 1.16.0): a dark hero card with the
 // last 7 days' sales against the 7 before, the best day and busiest hour, and the pharmacy's next step.
-import 'package:rxpos/core/theme/themes.dart' show SideColors;
+import 'package:rxpos/core/theme/themes.dart' show SideColors, mix;
+import 'package:rxpos/core/theme/design_tokens.dart' show tokensOf;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -87,6 +88,9 @@ class _BentoRowState extends State<BentoRow> {
     final f = featuredAction(expiring: widget.expiring, low: widget.low, can: widget.can);
     final from = localDate(now.subtract(Duration(days: _n - 1)));
     const white = Colors.white;
+    // the menu's deep colour; a light menu (white words can't sit on it) gives the brand colour, deepened
+    final side = t.extension<SideColors>();
+    final deep = side == null || side.dark ? side?.top : Color(mix(t.colorScheme.primary.toARGB32(), 0xFF000000, t.brightness == Brightness.dark ? .7 : .45));
     final short = widget.moneyShort ?? widget.money;
     // B1: the average of the bars shown; B4: the period's best day and busiest hour
     final bestDay = [for (var i = 0; i < _n; i++) localDate(now.subtract(Duration(days: i)))].reduce((b, k) => (widget.byDay[k]?.total ?? 0) > (widget.byDay[b]?.total ?? 0) ? k : b);
@@ -94,13 +98,13 @@ class _BentoRowState extends State<BentoRow> {
 
     final hero = InkWell(
       key: const Key('bento-hero'),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(tokensOf(context).radius),
       onTap: () => context.go('/sales?from=$from&to=${today()}'),
       child: Ink(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: RadialGradient(center: Alignment.topRight, radius: 1.3, colors: [t.colorScheme.primary.withValues(alpha: .45), t.extension<SideColors>()?.top ?? const Color(0xFF05070B)], stops: const [0, .7]),
+          borderRadius: BorderRadius.circular(tokensOf(context).radius),
+          gradient: RadialGradient(center: Alignment.topRight, radius: 1.3, colors: [t.colorScheme.primary.withValues(alpha: .45), deep ?? const Color(0xFF05070B)], stops: const [0, .7]),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text('SALES · ${_n == 1 ? 'TODAY' : '$_n DAYS'}', style: t.textTheme.labelSmall?.copyWith(color: white.withValues(alpha: .7), letterSpacing: .8)),
@@ -112,7 +116,7 @@ class _BentoRowState extends State<BentoRow> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(99), color: Colors.white.withValues(alpha: .2)),
-                child: Text('${delta >= 0 ? '▲ +' : '▼ −'}${delta.abs().toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                child: Text('${delta >= 0 ? '+' : '−'}${delta.abs().toStringAsFixed(1)}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
               ),
             Text(delta != null ? 'vs the ${_n == 1 ? 'day' : '$_n days'} before' : 'nothing to compare with yet', style: TextStyle(color: white.withValues(alpha: .7), fontSize: 12)),
           ]),
@@ -154,11 +158,11 @@ class _BentoRowState extends State<BentoRow> {
 
     final action = InkWell(
       key: const Key('bento-action'),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(tokensOf(context).radius),
       onTap: () => context.go(f.to),
       child: Ink(
         padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: LinearGradient(colors: [t.colorScheme.primary, Color.lerp(t.colorScheme.primary, Colors.black, .45)!], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(tokensOf(context).radius), gradient: LinearGradient(colors: [t.colorScheme.primary, Color.lerp(t.colorScheme.primary, Colors.black, .45)!], begin: Alignment.topLeft, end: Alignment.bottomRight)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.auto_awesome, color: t.colorScheme.onPrimary),
           const SizedBox(height: 8),

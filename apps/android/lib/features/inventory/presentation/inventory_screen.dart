@@ -246,11 +246,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                           if (days != null) days >= 0 ? 'expires in $days days' : _expiredNote(d.stock.batchesOf(p.id))].where((x) => x.isNotEmpty).join(' · ')),
                         HealthBar(stock: st, reorder: p.reorder, width: 110), // C9
                       ]),
-                      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      trailing: FittedBox(fit: BoxFit.scaleDown, child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Text(formatQty(st, '${p.unit.isEmpty ? 'unit' : p.unit.toLowerCase()}s'),
                             style: TextStyle(fontWeight: FontWeight.w700, color: st <= 0 ? Theme.of(context).colorScheme.error : isLowStock(p, st) ? context.tones.warn : null)),
                         Text(s.money(p.price), style: Theme.of(context).textTheme.bodySmall),
-                      ]),
+                      ])),
                       onTap: () => _open(p),
                     ));
                   }),

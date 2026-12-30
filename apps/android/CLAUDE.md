@@ -25,6 +25,7 @@ names or pharmacy data in code, logs, pictures or commits (the repository is pub
 ## Layout
 - `lib/core`: database, sync, network, rules, theme, shared widgets · `lib/features/<area>/{domain,data,application,presentation}`
 - `lib/core/network/cloud_guard.dart`: the one place that decides which cloud may be reached. Every request passes it
+- `lib/core/theme/look.dart`: the one look (colours, text, corners, how a medicine is drawn); see docs/LOOK.md
 - `lib/core/presentation/test_mark.dart`: TEST on screens, PDFs (`TestPdf`, never `pw.Document`) and text receipts
 - `test/` mirrors `lib/`; `test/cloud` needs a local cloud; `integration_test/` runs on an emulator
 

@@ -15,6 +15,7 @@ import 'core/live/live_connection.dart';
 import 'core/data/pharmacy_providers.dart';
 import 'core/theme/themes.dart';
 import 'core/theme/fonts.dart';
+import 'core/theme/look.dart';
 import 'core/theme/theme_choice.dart';
 import 'core/theme/behaviour.dart';
 import 'features/sync_status/application/sync_controller.dart';
@@ -54,9 +55,12 @@ class RxposApp extends ConsumerWidget {
     final touch = kIsWeb
         ? defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS
         : onAndroid || Platform.isIOS;
+    // the app's look (look.dart): its corners, spacing, text and layout everywhere; its colours until a theme is chosen
+    final style = ref.watch(appLookProvider);
+    final own = preview == null && look.system && chosen == const Look().theme && look.accent.isEmpty;
     var theme = design != null
         ? buildTheme(paletteById(design.palette), surface: design.surface, vivid: look.level == 'vivid', tokens: design.tokens, island: behaviour.island, touch: touch, headingFont: headingFont, bodyFont: bodyFont)
-        : buildTheme(paletteById(look.system && preview == null ? (twinOf(chosen, false) ?? paletteFor(false, allowed)) : chosen), accent: look.accent, surface: look.surface, vivid: look.level == 'vivid', gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: touch,
+        : buildTheme(own ? style.light : paletteById(look.system && preview == null ? (twinOf(chosen, false) ?? paletteFor(false, allowed)) : chosen), look: style, accent: look.accent, surface: look.surface, vivid: look.level == 'vivid', gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: touch,
             headingFont: headingFont, bodyFont: bodyFont);
     // compact tables (This device): 36 px rows in lists and tables
     final compact = ref.watch(deviceValueProvider(compactTablesKey)).value == '1';
@@ -74,7 +78,7 @@ class RxposApp extends ConsumerWidget {
       // following the system: its light and dark themes, live when it changes
       theme: theme,
       // 1.17.0: the chosen theme's own dark twin at night, else the pharmacy's dark theme
-      darkTheme: followSystem ? dense(buildTheme(paletteById(twinOf(chosen, true) ?? paletteFor(true, allowed)), accent: look.accent, surface: look.surface, vivid: look.level == 'vivid', gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: touch,
+      darkTheme: followSystem ? dense(buildTheme(own ? style.dark : paletteById(twinOf(chosen, true) ?? paletteFor(true, allowed)), look: style, accent: look.accent, surface: look.surface, vivid: look.level == 'vivid', gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: touch,
           headingFont: headingFont, bodyFont: bodyFont)) : null,
       themeMode: followSystem ? ThemeMode.system : ThemeMode.light,
       routerConfig: ref.watch(appRouterProvider),

@@ -20,6 +20,15 @@ Future<void> loadShotFonts() async {
     roboto.addFont(read('Roboto-$w.ttf'));
   }
   await roboto.load();
+  // the look's own font, and those of the other two directions
+  ByteData own(String f) => ByteData.sublistView(File(f).readAsBytesSync());
+  final barlow = FontLoader('Barlow Semi Condensed');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+    barlow.addFont(Future.value(own('assets/fonts/BarlowSemiCondensed-$w.ttf')));
+  }
+  await barlow.load();
+  await (FontLoader('Figtree')..addFont(Future.value(own('test/fonts/Figtree.ttf')))).load();
+  await (FontLoader('Bricolage Grotesque')..addFont(Future.value(own('test/fonts/Bricolage.ttf')))).load();
 }
 
 /// Saves what is on the screen as `folder/name.png`, at twice the size.

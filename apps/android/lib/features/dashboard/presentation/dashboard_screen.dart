@@ -88,7 +88,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     int? share(double a, double b) => b > 0 ? (a / b * 100).round() : null;
     final vsRing = vs.replaceFirst(RegExp(r'^\s*·?\s*vs '), '');
     Widget? card(String id) => switch (id) {
-          'figures' => StatGrid(children: [
+          'figures' => StatGrid(ledger: true, children: [
               StatCard(slot: 0, ring: share(c.total, pv.total), ringTitle: 'of the sales $vsRing', label: isToday ? 'Today\'s sales' : 'Sales', value: cardAmount(c.total), full: s.money(c.total), icon: Icons.payments_outlined, foot: false,
                   onTap: can.contains('sales.view') ? () => context.go('/sales?from=${range.from}&to=${range.to}') : null),
               if (can.contains('reports'))

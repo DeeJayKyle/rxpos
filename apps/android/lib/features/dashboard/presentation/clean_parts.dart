@@ -366,9 +366,11 @@ class _DashCardState extends State<DashCard> {
               child: widget.child,
             ),
             Positioned(
-              top: 6,
-              left: 6,
-              child: Draggable<String>(
+              // in the middle of the top edge, clear of the card's title
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Align(alignment: Alignment.topCenter, child: Draggable<String>(
                 data: widget.id,
                 feedback: Material(
                   elevation: 8,
@@ -381,10 +383,10 @@ class _DashCardState extends State<DashCard> {
                     key: ValueKey('grip-${widget.id}'),
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(color: t.colorScheme.surface.withValues(alpha: .8), borderRadius: BorderRadius.circular(7)),
-                    child: Icon(Icons.drag_indicator, size: 16, color: t.colorScheme.onSurfaceVariant),
+                    child: Icon(Icons.drag_handle, size: 16, color: t.colorScheme.onSurfaceVariant),
                   ),
                 ),
-              ),
+              )),
             ),
             if (widget.colWidth > 0)
               Positioned(

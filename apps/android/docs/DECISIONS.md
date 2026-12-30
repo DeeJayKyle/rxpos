@@ -53,3 +53,6 @@ Ordinary choices made without asking, newest first.
 - **Offline sign-in** counts 30 days from the last sign-in with the internet, as root docs/SIGN-IN-AND-UNLOCK.md says. Today's code starts the
   30 days again at each offline sign-in; the document is stricter, so the document wins here.
 - **Changing your password** asks for the current one first, as the same document says; today's page doesn't.
+- **The look** lives in one file (`lib/core/theme/look.dart`). A theme chosen on This Device changes the colours and keeps the look's corners,
+  spacing, font and layout. The font of direction 1 (Barlow Semi Condensed, SIL Open Font License) is in the app, so it works offline.
+- **Till rows** show a letter for a medicine without a photo only where there is room; today's app shows it always. Kits keep their own cards.

@@ -683,8 +683,8 @@ class _NavItem extends StatelessWidget {
                     Container(
                       margin: const EdgeInsets.only(left: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(border: Border.all(color: sc.text.withValues(alpha: .28)), borderRadius: BorderRadius.circular(5)),
-                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: sc.text.withValues(alpha: .85))),
+                      decoration: BoxDecoration(border: Border.all(color: (selected ? sc.pillOn : sc.text).withValues(alpha: .28)), borderRadius: BorderRadius.circular(5)),
+                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: (selected ? sc.pillOn : sc.text).withValues(alpha: .85))),
                     ),
                   const SizedBox(width: 8),
                 ]),

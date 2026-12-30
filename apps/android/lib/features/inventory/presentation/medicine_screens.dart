@@ -4,6 +4,9 @@ import 'branch_stock.dart' show BranchStockButton;
 import 'name_check.dart' show showNameCheck;
 import '../../../core/theme/line_colors.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rxpos/core/theme/look.dart';
+import 'package:rxpos/core/rules/drug_class.dart';
+import 'package:rxpos/core/presentation/medicine_look.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -163,8 +166,9 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
               builder: (context, row) {
                 // a computer: the React app's table, each column heading its own colour (src/pages/Products.jsx)
                 final table = MediaQuery.sizeOf(context).width >= 1100;
-                const cols = [ColourCol('Medicine', flex: 4), ColourCol('Generic', flex: 2), ColourCol('Form · unit', flex: 2), ColourCol('Category', flex: 2),
+                const cols = [ColourCol('Medicine', flex: 4), ColourCol('Generic', flex: 2), ColourCol('Form · unit', flex: 3), ColourCol('Category', flex: 2),
                   ColourCol('Cost', flex: 2, numeric: true), ColourCol('Wholesale', flex: 2, numeric: true), ColourCol('Retail', flex: 2, numeric: true), ColourCol('Stock', flex: 2, numeric: true)];
+                final look = lookOf(context);
                 final listView = ListView.separated(
               itemCount: shown.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
@@ -198,11 +202,17 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                       Text(p.generic.isEmpty ? '—' : p.generic),
                       Text([[p.strength, p.form].where((x) => x.isNotEmpty).join(' '), p.unit.isEmpty ? '' : 'sold as ${p.unit}${packs.isEmpty ? '' : ' (${packs.map((k) => '1 ${k.name.toLowerCase()} = ${formatQty(k.size)}').join(', ')})'}']
                           .where((x) => x.isNotEmpty).join('\n')),
-                      Text(p.category.isEmpty ? '—' : p.category),
+                      if (look.medicine == MedicineStyle.block) Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        color: areaBlock(drugClassOf(p).area, dark: Theme.of(context).brightness == Brightness.dark),
+                        child: Text(p.category.isEmpty ? '—' : p.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      ) else Text(p.category.isEmpty ? '—' : p.category),
                       Text(s.money(p.cost)),
                       Text(s.money(p.wholesale)),
-                      Text(s.money(p.price), style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Container(
+                      PriceLabel(s.money(p.price), size: 14),
+                      if (look.medicine == MedicineStyle.blister) Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(formatQty(st), style: TextStyle(fontWeight: FontWeight.w800, color: stockC)), const SizedBox(height: 3), BlisterStrip(stock: st, reorder: p.reorder, size: 7),
+                      ]) else Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                         decoration: BoxDecoration(color: tint(stockC, Theme.of(context).colorScheme.surface, 16), borderRadius: BorderRadius.circular(99)),
                         child: Text(formatQty(st), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: stockC)),
@@ -210,24 +220,22 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                     ],
                   ));
                 }
-                return rs.wrap(ListTile(
-                  leading: manage ? rs.tickBox : null,
-                  title: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                return rs.wrap(MedicineRow(
+                  key: ValueKey('medicine-${p.id}'),
+                  product: p, stock: st, low: isLowStock(p, st), tick: manage ? rs.tickBox : null,
+                  price: s.money(p.price), costs: 'Cost ${s.money(p.cost)} · wholesale ${s.money(p.wholesale)}',
+                  tags: [
                     if (p.rx) const _Tag('Rx'),
                     if (p.raw['chronic'] == true) const _Tag('Chronic'),
                     if (p.controlled) const _Tag('CD'),
                     if (_review) for (final x in recordIssues(p, dup)) _Tag(x, warn: true),
-                  ]),
-                  subtitle: Text([
+                  ],
+                  about: [
                     [p.generic, p.barcode].where((x) => x.isNotEmpty).join(' · '),
                     [p.strength, p.form, p.category].where((x) => x.isNotEmpty).join(' · '),
                     'Sold as ${p.unit.isEmpty ? '—' : p.unit}${packs.isEmpty ? '' : ' (${packs.map((k) => '1 ${k.name.toLowerCase()} = ${formatQty(k.size)}').join(', ')})'}',
-                    'Cost ${s.money(p.cost)} · wholesale ${s.money(p.wholesale)} · retail ${s.money(p.price)}',
-                  ].where((x) => x.isNotEmpty).join('\n')),
-                  isThreeLine: true,
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(formatQty(st), style: TextStyle(fontWeight: FontWeight.w700, color: st <= 0 ? Theme.of(context).colorScheme.error : isLowStock(p, st) ? context.tones.warn : null)),
+                  ],
+                  actions: [
                     BranchStockButton(product: p, label: false), // G4
                     if (manage)
                       TextButton(
@@ -235,7 +243,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                         onPressed: () => editPacks(context, ref, p),
                         child: Text('Packs${p.packs.isEmpty ? '' : ' (${p.packs.length})'}'),
                       ),
-                  ]),
+                  ],
                   onTap: manage ? () => editMedicine(context, ref, p) : null,
                 ));
               }),
