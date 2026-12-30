@@ -4,7 +4,7 @@
 /* global console, process */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import * as money from '../../../src/money.ts';
 import * as tax from '../../../src/tax.ts';
 import * as tenders from '../../../src/tenders.ts';
@@ -24,6 +24,10 @@ import * as access from '../../../src/access.ts';
 import * as home from '../../../src/homedelivery.ts';
 import * as dstock from '../../../src/deliverystock.ts';
 import * as history from '../../../src/historywindow.ts';
+import * as landing from '../../../src/landing.ts';
+import * as side from '../../../src/sidemenu.ts';
+import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
+import { stripTypeScriptTypes } from 'node:module';
 import { TABLES } from './tables.mjs';
 import { fiscalText } from '../../../src/efris.ts';
 
@@ -334,6 +338,35 @@ area('access', (add) => {
     add('maxDiscountOf', (r, who) => access.maxDiscountOf({ roles: r }, who), roles, id);
     add('seesCosts', (r, who) => { const can = access.permissionsOf({ roles: r }, who); return access.seesCosts((p) => can.has(p)); }, roles, id);
   });
+});
+
+// The menu's pages and how they fold are inside src/App.tsx, which Node can't import: read from its text
+const app = fs.readFileSync(new URL('../../../src/App.tsx', import.meta.url), 'utf8');
+const nav = app.slice(app.indexOf('const NAV = ['), app.indexOf('MENU_PAGES.push(')).replace(/<P\.[^\n]*?\/>/g, 'null').replace(/(\['\/[^']*', '[^']*'), \w+/g, '$1, null');
+const NAV = new Function(`${stripTypeScriptTypes(nav)}; return NAV;`)();
+const fold = app.slice(app.indexOf('export function menuOf('), app.indexOf('MENU.nav = NAV')).replace('export ', '');
+const menuOf = new Function('hubOf', 'ACCOUNT_ONLY', `${stripTypeScriptTypes(fold)}; return menuOf;`)((to) => HUBS.find(([, , l]) => l.includes(to)), ['/device', '/appearance']);
+
+area('menu', (add) => {
+  const pages = NAV.flatMap((g) => g.items.map(([to]) => to));
+  add('nav', () => NAV.map((g) => [g.group || '', g.items.map(([to, label, , , badge, , perm, feat]) => [to, label, badge, [].concat(perm || []).join('|'), feat || null])]));
+  add('hubs', () => HUBS.map(([n, , l]) => [n, l]));
+  add('viewOf', () => VIEW_OF);
+  add('tabSets', () => side.TAB_SETS);
+  add('barPages', () => landing.BAR_CHOICES.map(([to, label, perm]) => [to, label, [].concat(perm || []).join('|')]));
+  add('everyday', () => landing.EVERYDAY);
+  const flat = (menu) => menu.map((g) => [g.group || '', g.items.map((it) => [it[0], it[1], it[4] || null, it[8] || [it[0]]])]);
+  const mine = (can) => NAV.map((g) => ({ ...g, items: g.items.filter((it) => !it[6] || [].concat(it[6]).some((p) => can.includes(p))) })).filter((g) => g.items.length);
+  times(120, () => {
+    const role = pick(['admin', 'manager', 'pharmacist', 'dispenser', 'cashier', 'night']), built = access.DEFAULT_ROLES.find((r) => r.id === role);
+    const can = built && chance(0.6) ? built.permissions : access.ALL_PERMISSIONS.filter(() => chance(0.5));
+    const here = pick(pages), settings = pick([{}, {}, { roleMenus: { [role]: times(int(0, 5), () => pick(pages)) } }]);
+    add('homeFor', (r, c) => landing.homeFor(r, (p) => c.includes(p)), role, can);
+    add('chosenTabs', (ch, c, off) => { const t = landing.chosenTabs(ch, (p) => c.includes(p), (p) => p !== off); return [t.left.map((x) => x[0]), t.sell, t.right.map((x) => x[0])]; }, chance(0.4) ? [] : times(int(1, 5), () => pick(landing.BAR_CHOICES)[0]), can, pick(pages));
+    add('menu', (c, r, st, at) => { const x = landing.shortMenu(side.officeMenu(menuOf(mine(c), (p) => c.includes(p))), side.firstPages(r, st), at); return [flat(x.menu), x.hidden]; }, can, role, settings, here);
+  });
+  for (const b of ['low', 'kits', 'transfers', 'chat', 'desk', 'update', 'expiry', 'junk']) for (const n of [0, 1, 4]) for (const expired of [0, 2]) { add('countText', side.countText, b, n, { expired }); add('isUrgent', side.isUrgent, b, { expired }); }
+  times(30, () => add('barBadges', side.barBadges, times(int(1, 4), () => pick(landing.BAR_CHOICES)[0]).filter((x, i, a) => a.indexOf(x) === i), ['low', 'expiry', 'kits', 'chat', 'transfers'].filter(() => chance(0.7))));
 });
 
 fs.mkdirSync(out, { recursive: true });

@@ -13,6 +13,7 @@ import '../theme/theme_choice.dart';
 import '../theme/themes.dart';
 import 'app_dialog.dart';
 import 'nav.dart';
+import 'theme_menu.dart';
 
 class ControlCentreButton extends ConsumerWidget {
   const ControlCentreButton({super.key, required this.screens});
@@ -85,6 +86,7 @@ class ControlCentre extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(child: Text('Control Centre', style: t.textTheme.titleMedium)),
+              if (MediaQuery.sizeOf(context).width < 600) const ThemeMenuButton(), // on wider screens it is in the top bar
               IconButton(tooltip: 'Close', onPressed: close, icon: const Icon(Icons.close)),
             ]),
             Row(children: [
@@ -165,7 +167,7 @@ class _AppLibraryState extends State<AppLibrary> {
         );
     final q = _q.trim().toLowerCase();
     final found = q.isEmpty ? null : (widget.screens.where((s) => s.label.toLowerCase().contains(q)).toList()..sort((a, b) => a.label.compareTo(b.label)));
-    final groups = [for (final g in ['Home', ...navGroups]) if (widget.screens.any((s) => (s.group.isEmpty ? 'Home' : s.group) == g)) g];
+    final groups = [for (final g in ['Home', ...navGroups.skip(1)]) if (widget.screens.any((s) => (s.group.isEmpty ? 'Home' : s.group) == g)) g];
     List<Screen> of(String g) => widget.screens.where((s) => (s.group.isEmpty ? 'Home' : s.group) == g).toList();
     return Dialog(
       key: const Key('app-library'),

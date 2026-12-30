@@ -40,7 +40,7 @@ import 'package:rxpos/core/notify/os_notifications.dart';
 import 'package:rxpos/core/rules/dates.dart';
 import 'package:rxpos/core/sound/sounds.dart';
 import 'package:rxpos/core/sync/sync_config.dart';
-import 'package:rxpos/core/presentation/app_shell.dart' show sidebarStartsCollapsedProvider;
+import 'package:rxpos/core/rules/menu.dart' show hubOf, tabSets, viewOf;
 import 'package:rxpos/core/presentation/page_tip.dart';
 import 'package:rxpos/core/presentation/screens.dart';
 import 'package:rxpos/features/sales_pos/application/sale_controller.dart';
@@ -126,7 +126,7 @@ void main() {
     }
   }
 
-  Future<void> start(WidgetTester tester, {Size size = const Size(1440, 900), List<Override> extra = const [], bool engage = false, bool live = false, bool foreground = true, bool calls = false, bool tips = false, bool foldedNav = false}) async {
+  Future<void> start(WidgetTester tester, {Size size = const Size(1440, 900), List<Override> extra = const [], bool engage = false, bool live = false, bool foreground = true, bool calls = false, bool tips = false}) async {
     tester.view.physicalSize = Size(size.width, size.height + 18); // [size] is for the app: the TEST strip above it is 18 high
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -162,7 +162,6 @@ void main() {
           liveOnProvider.overrideWithValue(live), // no real connection to the cloud in tests
           callsOnProvider.overrideWithValue(calls), // voice calls: only in the tests about them
           pageTipsOnProvider.overrideWithValue(tips), // first-visit tips: only in the test about them
-          sidebarStartsCollapsedProvider.overrideWithValue(foldedNav), // sidebar groups open, so pages are found by name
           if (!extra.any((o) => o.origin == updatePlatformProvider)) updatePlatformProvider.overrideWithValue(null), // no self-updates unless a test asks
           osNotifyProvider.overrideWithValue(osNotify),
           appInForegroundProvider.overrideWithValue(() => foreground),
@@ -174,17 +173,45 @@ void main() {
     await settle(tester, 20);
   }
 
-  /// Open a screen from the sidebar, scrolling it until the item is there (a long list builds items as they come into view).
+  String whereNow(WidgetTester tester) => GoRouter.of(tester.element(find.byType(Scaffold).first)).routerDelegate.currentConfiguration.uri.toString();
+
+  /// Open a page as a person does: its entry in the menu (behind "More pages" if need be), then its tab.
   Future<void> navTo(WidgetTester tester, String label) async {
-    final item = find.descendant(of: find.byKey(const Key('sidebar')), matching: find.text(label));
-    final list = find.descendant(of: find.byKey(const Key('sidebar')), matching: find.byType(Scrollable));
-    // the sidebar keeps its scroll position between screens: start from the top, then scroll down to the item
-    await tester.drag(list, const Offset(0, 4000));
-    await settle(tester, 2);
-    await tester.scrollUntilVisible(item, 120, scrollable: list);
-    await settle(tester, 2);
-    await tester.tap(item);
+    final path = screens.firstWhere((s) => s.label == label, orElse: () => throw 'no page called $label').path;
+    final menu = find.byKey(const Key('sidebar'));
+    Finder entry() {
+      for (final p in hubOf(path)?.$2 ?? [path]) {
+        final f = find.descendant(of: menu, matching: find.byKey(ValueKey('nav-$p')));
+        if (f.evaluate().isNotEmpty) return f;
+      }
+      return find.byKey(const Key('no-entry'));
+    }
+
+    Future<void> press(Finder f) async {
+      await tester.ensureVisible(f);
+      await settle(tester, 2);
+      await tester.tap(f);
+      await settle(tester);
+    }
+
+    if (entry().evaluate().isEmpty) await press(find.byKey(const Key('nav-more')));
+    await press(path == '/pos/wholesale' ? find.byKey(const ValueKey('nav-/pos')) : entry());
+    if (whereNow(tester) == path) return;
+    final set = tabSets.values.expand((x) => x).where((x) => x.$2.contains(path)).firstOrNull;
+    if (set != null && !set.$2.contains(whereNow(tester))) {
+      await press(find.byKey(const Key('hub-sets')));
+      await press(find.byKey(ValueKey('hub-set-${set.$1}')));
+    }
+    if (whereNow(tester) != path && viewOf[path] != null && find.byKey(ValueKey('hub-$path')).evaluate().isEmpty) await press(find.byKey(ValueKey('hub-${viewOf[path]}')));
+    if (whereNow(tester) != path) await press(find.byKey(ValueKey('hub-$path')));
+    expect(whereNow(tester), path);
+  }
+
+  /// On a phone: the menu slides in first, then as on a tablet
+  Future<void> drawerTo(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip('Open navigation menu'));
     await settle(tester);
+    await navTo(tester, label);
   }
 
   Future<void> toTill(WidgetTester tester) async {
@@ -538,7 +565,7 @@ void main() {
       }
 
       await audit('Dashboard');
-      for (final screen in ['POS – Retail', 'Sales History', 'Customers', 'Insurers', 'Medicine List', 'Inventory', 'Add Stock', 'Finance', 'Reports', 'Settings']) {
+      for (final screen in ['POS – Retail', 'Sales History', 'Customers', 'Insurers', 'Medicine List', 'Medicines', 'Add Stock', 'Expenses', 'Reports', 'Settings']) {
         await navTo(tester, screen);
         await audit(screen);
       }
@@ -615,7 +642,7 @@ void main() {
     await keys([LogicalKeyboardKey.escape]);
     expect(find.byKey(const Key('bulk-bar')), findsNothing);
     // a key changed on this device
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     ScaffoldMessenger.of(tester.element(find.byKey(const Key('sidebar')))).clearSnackBars(); // the "Pinned" note sits over the page's foot
     await settle(tester);
     await tester.ensureVisible(find.byKey(const ValueKey('change-go:/customers')));
@@ -1332,7 +1359,7 @@ void main() {
     await settle(tester);
     expect(find.textContaining('Counted UGX 20,000'), findsOneWidget);
 
-    await go('Stock take');
+    await go('Stock Count');
     await tester.tap(find.text('New stock count'));
     await settle(tester);
     await tester.tap(find.text('Start counting'));
@@ -1351,9 +1378,9 @@ void main() {
     final moves = (await tester.runAsync(() => RecordStore(db).rows('movements')))!;
     expect(moves.where((m) => m['type'] == 'Stock count').single['qty'], -5);
 
-    await go('Purchase history');
+    await go('Purchase History');
     expect(find.textContaining('No deliveries yet'), findsOneWidget);
-    await go('Reorder');
+    await go('Reorder & Dead Stock');
     expect(find.text('Stock levels look healthy. Nothing needs ordering.'), findsOneWidget);
     await go('Expiring / Expired');
     expect(find.text('Nothing expiring soon 🎉'), findsOneWidget);
@@ -1369,7 +1396,7 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Proforma'));
     await settle(tester);
     await navTo(tester, 'Proformas');
-    await tester.tap(find.text('Sell'));
+    await tester.tap(find.text('Sell').last); // the menu has a Sell heading and a Sell page
     await settle(tester);
     expect(find.textContaining('Selling proforma PF'), findsOneWidget);
     await tester.tap(find.text('Charge UGX 500   [F9]'));
@@ -1381,10 +1408,9 @@ void main() {
 
     await navTo(tester, 'Reports');
     expect(find.text('UGX 500'), findsWidgets);
-    await navTo(tester, 'Finance');
+    await navTo(tester, 'Banks');
     expect(find.text('Cash at hand'), findsOneWidget);
-    await tester.tap(find.text('Expenses'));
-    await settle(tester);
+    await navTo(tester, 'Expenses');
     await tester.tap(find.text('Add expense'));
     await settle(tester);
     await tester.enterText(find.widgetWithText(TextFormField, 'What for'), 'Airtime');
@@ -1396,8 +1422,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));
     await settle(tester);
     expect(find.text('Other: Airtime'), findsOneWidget);
-    await tester.tap(find.text('Banks'));
-    await settle(tester);
+    await navTo(tester, 'Banks');
     expect(find.text('UGX 300'), findsOneWidget, reason: 'cash at hand: 500 sale − 200 expense');
     await done(tester);
   });
@@ -1413,7 +1438,7 @@ void main() {
       }),
       fontRegisterProvider.overrideWithValue((family, _) async => registered.add(family)),
     ]);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     await settle(tester, 4);
     await tester.ensureVisible(find.byKey(const Key('font-pack-editorial')));
     await settle(tester, 2);
@@ -1531,9 +1556,11 @@ void main() {
     expect((await tester.runAsync(() => RecordStore(db).rows('roles')))!.any((r) => r['name'] == 'Cashier (copy)'), isTrue);
 
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('branches', {'id': 'br-2', 'name': 'Kampala Road'})));
-    await navTo(tester, 'Branches & Transfers');
+    await navTo(tester, 'All Branches');
     expect(find.text('Kampala Road'), findsOneWidget);
+    await navTo(tester, 'Stock Transfers');
     expect(find.text('Send stock'), findsOneWidget);
+    await navTo(tester, 'All Branches');
     await tester.tap(find.text('Use on this device'));
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Switch'));
@@ -1541,9 +1568,9 @@ void main() {
     expect(find.text('This device now works as Kampala Road'), findsOneWidget);
     expect(await tester.runAsync(() => (db.select(db.kv)..where((x) => x.k.equals('branch'))).getSingle().then((r) => r.v)), 'br-2');
 
-    await navTo(tester, 'Audit log');
+    await navTo(tester, 'Audit Log');
     expect(find.textContaining('User added'), findsOneWidget);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     expect(find.text('Branch this device works as'), findsOneWidget);
     await done(tester);
   });
@@ -1561,7 +1588,7 @@ void main() {
     final audit = (await tester.runAsync(() => RecordStore(db).rows('audit')))!;
     expect(audit.any((a) => a['action'] == 'Storage temperature out of range'), isTrue);
 
-    await navTo(tester, 'Chat & Messages');
+    await navTo(tester, 'Chat');
     noSnackBars(tester);
     await tester.enterText(find.byKey(const ValueKey('chat-input')), 'Delivery at 3pm');
     await tester.pump();
@@ -1596,7 +1623,7 @@ void main() {
     await settle(tester);
     expect(find.text('You deleted this message'), findsOneWidget);
 
-    await navTo(tester, 'Import medicines');
+    await navTo(tester, 'Import Medicines');
     expect(find.text('Already included: built into RxPOS'), findsOneWidget);
     await tester.tap(find.text('Excel / CSV file'));
     await settle(tester);
@@ -1622,9 +1649,9 @@ void main() {
     await settle(tester);
     expect(find.text('NDA inspection'), findsWidgets, reason: 'in the month and on the day');
 
-    for (final screen in ['Reminders', 'Controlled drugs', 'Barcode labels', 'Drug information', 'Drug quiz']) {
+    for (final (screen, title) in [('Reminders', 'Reminders'), ('Controlled Drugs & Recalls', 'Controlled drugs register'), ('Barcode Labels', 'Barcode Labels'), ('Drug Information', 'Drug Information'), ('Drug Quiz', 'Drug Quiz')]) {
       await navTo(tester, screen);
-      expect(find.text(screen == 'Controlled drugs' ? 'Controlled drugs register' : screen), findsWidgets);
+      expect(find.text(title), findsWidgets);
     }
     await done(tester);
   });
@@ -1966,7 +1993,7 @@ void main() {
         }));
     await start(tester);
     final store = RecordStore(db);
-    await navTo(tester, 'Returns to suppliers');
+    await navTo(tester, 'Returns to Supplier');
     await tester.tap(find.text('New return'));
     await settle(tester);
     await tester.tap(find.byKey(const Key('return-supplier')));
@@ -1992,7 +2019,7 @@ void main() {
     await settle(tester);
 
     // Reorder: Zinco is now out (0 ≤ 5) but never sold and out of stock, so nothing is suggested; dead stock and orders open
-    await navTo(tester, 'Reorder');
+    await navTo(tester, 'Reorder & Dead Stock');
     await tester.tap(find.text('Dead stock'));
     await settle(tester);
     expect(find.text('No dead stock. Everything is moving.'), findsOneWidget);
@@ -2013,7 +2040,7 @@ void main() {
         }));
     await start(tester);
     final store = RecordStore(db);
-    await navTo(tester, 'Reorder');
+    await navTo(tester, 'Reorder & Dead Stock');
     expect(find.text('Cipra 500 Tabs'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('qty-p7')), '0');
     await settle(tester, 3);
@@ -2119,7 +2146,7 @@ void main() {
     await tester.tap(find.text('Save as draft'));
     await settle(tester);
     expect((await tester.runAsync(() => store.rows('drafts')))!.single['kind'], 'delivery');
-    await navTo(tester, 'Purchase history');
+    await navTo(tester, 'Purchase History');
     await tester.tap(find.text('Drafts (1)'));
     await settle(tester);
     await tester.tap(find.text('Continue'));
@@ -2142,7 +2169,7 @@ void main() {
     expect(await tester.runAsync(() => store.rows('drafts')), isEmpty, reason: 'the draft became the delivery');
 
     // edit the delivery: 10 → 8, with a reason
-    await navTo(tester, 'Purchase history');
+    await navTo(tester, 'Purchase History');
     await tester.tap(find.byKey(Key('edit-${purchase['number']}')));
     await settle(tester);
     await tester.enterText(find.widgetWithText(TextFormField, 'Qty').first, '8');
@@ -2229,7 +2256,7 @@ void main() {
     await settle(tester);
     expect((await tester.runAsync(() => RecordStore(db).get('prescriptions', 'rx1')))!['status'], 'Dispensed');
 
-    await navTo(tester, 'Controlled drugs');
+    await navTo(tester, 'Controlled Drugs & Recalls');
     expect(find.text('Balance 99'), findsOneWidget);
     expect(find.textContaining('Patient Grace Achieng CM123'), findsOneWidget);
     await tester.tap(find.text('Batch recall lookup'));
@@ -2260,6 +2287,8 @@ void main() {
     await navTo(tester, 'Settings');
     expect(find.text('0 local override(s) · Owner pharmacy name: Sample Pharmacy'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('set-name-0-general')), 'Sample Pharmacy Kireka');
+    await tester.ensureVisible(find.text('Save for this device'));
+    await settle(tester, 2);
     await tester.tap(find.text('Save for this device'));
     await settle(tester);
     expect(find.text('1 local override(s) · Owner pharmacy name: Sample Pharmacy'), findsOneWidget);
@@ -2344,7 +2373,7 @@ void main() {
     final ys = '${y.year}-${y.month.toString().padLeft(2, '0')}-${y.day.toString().padLeft(2, '0')}';
     expect(tester.widget<TextField>(find.byKey(const Key('date-From'))).controller!.text, ys);
     // E2: text size presets
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     await tester.ensureVisible(find.byKey(const Key('text-size-Large')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('text-size-Large')));
@@ -2467,7 +2496,7 @@ void main() {
   testWidgets('This device: date format, sounds, text size; phone layout fits', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     expect(find.text('Ready to work offline'), findsNothing, reason: 'never synced yet');
     await tester.ensureVisible(find.text('YYYY-MM-DD'));
     await settle(tester, 2);
@@ -2528,17 +2557,9 @@ void main() {
   testWidgets('on a phone: chat, every settings tab and this device fit the screen', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester, size: const Size(400, 800));
-    Future<void> open(String label) async {
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await settle(tester);
-      final list = find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first;
-      await tester.scrollUntilVisible(find.descendant(of: find.byType(Drawer), matching: find.text(label)), 150, scrollable: list);
-      await settle(tester, 2);
-      await tester.tap(find.descendant(of: find.byType(Drawer), matching: find.text(label)));
-      await settle(tester);
-    }
+    Future<void> open(String label) => drawerTo(tester, label);
 
-    await open('Chat & Messages');
+    await open('Chat');
     await tester.tap(find.text('General'));
     await settle(tester);
     expect(find.text('Message the team'), findsOneWidget);
@@ -2555,12 +2576,11 @@ void main() {
       await tester.tap(find.text(t));
       await settle(tester);
     }
-    await open('This device');
+    await open('This Device & Updates');
     expect(find.text('Notification sounds'), findsOneWidget);
     await done(tester);
   });
 
-  String whereNow(WidgetTester tester) => GoRouter.of(tester.element(find.byType(Scaffold).first)).routerDelegate.currentConfiguration.uri.toString();
 
   testWidgets('every page fits a phone: 360×740 and 400×800, and 360×740 with 1.3× text; no overflow, Back and the tabs on each', (tester) async {
     await tester.runAsync(signedIn);
@@ -2570,6 +2590,7 @@ void main() {
     final errors = <FlutterErrorDetails>[];
     final report = FlutterError.onError;
     FlutterError.onError = errors.add;
+    try {
     for (final (size, scale) in [(const Size(360, 740), 1.0), (const Size(400, 800), 1.0), (const Size(360, 740), 1.3)]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       await start(tester, size: size);
@@ -2581,12 +2602,17 @@ void main() {
           problems.add('${s.path} at ${size.width.toInt()}×${size.height.toInt()} × $scale: ${e.exceptionAsString().split('\n').first} $where');
         }
         errors.clear();
-        expect(whereNow(tester), s.path, reason: 'the admin opens ${s.path}');
-        expect(find.byKey(const Key('bottom-nav')), findsOneWidget, reason: 'the tab bar on ${s.path}');
-        expect(find.byKey(const Key('nav-back')), s.path == '/' ? findsNothing : findsOneWidget, reason: 'Back on ${s.path}');
+        // noted, not expected here: a failure while FlutterError.onError is replaced would leave the test waiting
+        void check(String what, bool ok) => ok ? null : problems.add('${s.path} at ${size.width.toInt()}×${size.height.toInt()} × $scale: $what');
+        check('the admin opens it, not ${whereNow(tester)}', whereNow(tester) == s.path);
+        check('the tab bar', find.byKey(const Key('bottom-nav')).evaluate().length == 1);
+        check('Back', find.byKey(const Key('nav-back')).evaluate().length == (s.path == '/' ? 0 : 1));
         noSnackBars(tester);
       }
       await done(tester);
+    }
+    } catch (e, st) {
+      problems.add('stopped: $e ${st.toString().split('\n').where((l) => l.contains('app_flow_test')).take(2).join(' ')}');
     }
     FlutterError.onError = report;
     expect(problems, isEmpty);
@@ -2643,11 +2669,7 @@ void main() {
     // a page opened from the menu (More), then Android's back goes back to the dashboard
     await tester.tap(find.byKey(const Key('tab-more')));
     await settle(tester);
-    final proformas = find.descendant(of: find.byType(Drawer), matching: find.text('Proformas'));
-    await tester.ensureVisible(proformas);
-    await settle(tester);
-    await tester.tap(proformas);
-    await settle(tester);
+    await navTo(tester, 'Proformas');
     expect(whereNow(tester), '/proformas');
     // a dialog open: Android's back closes it, the page stays
     await tester.tap(find.byKey(const Key('search-trigger')));
@@ -2701,7 +2723,7 @@ void main() {
   testWidgets('Barcode labels: a medicine without a barcode gets one; all in stock; quantities', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
-    await navTo(tester, 'Barcode labels');
+    await navTo(tester, 'Barcode Labels');
     await tester.enterText(find.byKey(const Key('labels-search')), 'Zinco');
     await settle(tester, 4);
     await tester.tap(find.text('Zinco Syrup 100ml').last);
@@ -2720,7 +2742,7 @@ void main() {
   testWidgets('Drug information: looked up, saved for offline, shown at the till', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
-    await navTo(tester, 'Drug information');
+    await navTo(tester, 'Drug Information');
     await tester.enterText(find.byKey(const Key('drug-search')), 'amoxicillin');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
@@ -2755,7 +2777,7 @@ void main() {
     await tester.runAsync(signedIn);
     await tester.runAsync(quizMedicines);
     await start(tester);
-    await navTo(tester, 'Drug quiz');
+    await navTo(tester, 'Drug Quiz');
     expect(find.text('No quizzes yet this month'), findsOneWidget);
     await tester.tap(find.byKey(const Key('quiz-offline')));
     await settle(tester);
@@ -2789,13 +2811,7 @@ void main() {
     await tester.runAsync(signedIn);
     await tester.runAsync(quizMedicines);
     await start(tester, size: const Size(400, 800));
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await settle(tester);
-    final list = find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.descendant(of: find.byType(Drawer), matching: find.text('Drug quiz')), 150, scrollable: list);
-    await settle(tester, 2);
-    await tester.tap(find.descendant(of: find.byType(Drawer), matching: find.text('Drug quiz')));
-    await settle(tester);
+    await drawerTo(tester, 'Drug Quiz');
     expect(find.text('Team board · this month'), findsOneWidget);
     await tester.tap(find.byKey(const Key('quiz-offline')));
     await settle(tester);
@@ -2876,13 +2892,7 @@ void main() {
   testWidgets('Weather & Storage on a phone fits the screen', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester, size: const Size(400, 800));
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await settle(tester);
-    final list = find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.descendant(of: find.byType(Drawer), matching: find.text('Weather & Storage')), 150, scrollable: list);
-    await settle(tester, 2);
-    await tester.tap(find.descendant(of: find.byType(Drawer), matching: find.text('Weather & Storage')));
-    await settle(tester);
+    await drawerTo(tester, 'Weather & Storage');
     expect(find.byKey(const Key('weather-card')), findsOneWidget);
     final page = find.descendant(of: find.byKey(const Key('storage-page')), matching: find.byType(Scrollable)).first;
     await tester.scrollUntilVisible(find.text('Trend'), 200, scrollable: page);
@@ -2976,13 +2986,7 @@ void main() {
   testWidgets('Calendar on a phone fits the screen', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester, size: const Size(400, 800));
-    await tester.tap(find.byTooltip('Open navigation menu'));
-    await settle(tester);
-    final list = find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.descendant(of: find.byType(Drawer), matching: find.text('Calendar')), 150, scrollable: list);
-    await settle(tester, 2);
-    await tester.tap(find.descendant(of: find.byType(Drawer), matching: find.text('Calendar')));
-    await settle(tester);
+    await drawerTo(tester, 'Calendar');
     expect(find.byKey(const Key('cal-month')), findsOneWidget);
     final page = find.descendant(of: find.byKey(const Key('calendar-page')), matching: find.byType(Scrollable)).first;
     await tester.drag(page, const Offset(0, -3000));
@@ -3351,8 +3355,6 @@ void main() {
     );
     await start(tester);
     expect(find.descendant(of: find.byKey(const Key('bell')), matching: find.text('4')), findsOneWidget, reason: 'expired, low, the event and the hot weather');
-    final side = find.descendant(of: find.byKey(const Key('sidebar')), matching: find.byType(Scrollable));
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('count-/expiry')), 120, scrollable: side);
     expect(find.descendant(of: find.byKey(const ValueKey('count-/inventory')), matching: find.text('1')), findsOneWidget, reason: 'one medicine at or below its reorder level');
     expect(find.descendant(of: find.byKey(const ValueKey('count-/expiry')), matching: find.text('1')), findsOneWidget);
     await tester.tap(find.byKey(const Key('bell')));
@@ -3382,7 +3384,7 @@ void main() {
     expect(find.text('Pages'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('palette-input')), 'calm');
     await settle(tester, 3);
-    expect(find.text('Medicines'), findsOneWidget);
+    expect(find.descendant(of: find.byWidgetPredicate((w) => '${w.runtimeType}' == 'CommandPalette'), matching: find.text('Medicines')), findsOneWidget);
     expect(find.text('100 in stock · UGX 500'), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
@@ -3446,7 +3448,7 @@ void main() {
       await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'copy-problem', v: '2026-12-30 storage full'));
     });
     await start(tester);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     tester.view.physicalSize = const Size(360, 658); // the same page on a small phone
     await settle(tester);
     await tester.scrollUntilVisible(find.byKey(const Key('requests-today')), 200, scrollable: find.byType(Scrollable).first);
@@ -3490,7 +3492,8 @@ void main() {
     expect(find.byKey(const Key('offline-banner')), findsNothing, reason: 'back online');
     await tester.tap(find.byKey(const Key('branch-pill')));
     await settle(tester);
-    expect(find.text('Branches & transfers'), findsOneWidget);
+    expect(whereNow(tester), '/branches');
+    expect(find.byKey(const ValueKey('hub-/transfers')), findsOneWidget);
     await done(tester);
   });
 
@@ -3499,9 +3502,13 @@ void main() {
     return r == null ? {} : (jsonDecode(r.v) as Map).cast<String, Object?>();
   }
 
-  Brightness brightness(WidgetTester tester) => Theme.of(tester.element(find.byKey(const Key('theme-menu')))).brightness;
+  Brightness brightness(WidgetTester tester) => Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
 
   Future<void> openThemes(WidgetTester tester) async {
+    if (find.byKey(const Key('theme-menu')).evaluate().isEmpty) {
+      await tester.tap(find.byKey(const Key('control-centre'))); // on a phone the themes are in there
+      await settle(tester, 4);
+    }
     await tester.tap(find.byKey(const Key('theme-menu')));
     await settle(tester, 4);
   }
@@ -3932,7 +3939,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.f5);
     await settle(tester);
     expect(find.text('Up to date'), findsOneWidget);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     await tester.scrollUntilVisible(find.byKey(const Key('live-state')), 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
     expect(find.textContaining('Live connection: on'), findsOneWidget);
     expect(find.text('RxPOS 1.0.0 (build 42)'), findsOneWidget);
@@ -3974,7 +3981,7 @@ void main() {
         }));
 
     Future<void> openBen(WidgetTester tester) async {
-      await navTo(tester, 'Chat & Messages');
+      await navTo(tester, 'Chat');
       await tester.tap(find.byKey(const ValueKey('conv-dm:u1:u2')));
       await settle(tester);
     }
@@ -4225,7 +4232,7 @@ void main() {
       await firstCheck(tester);
       expect(find.byKey(const Key('update-pill')), findsNothing);
       expect(await tester.runAsync(() => File('${folder.path}${Platform.pathSeparator}RxPOS-New-51.exe').exists()), isFalse);
-      await navTo(tester, 'This device');
+      await navTo(tester, 'This Device & Updates');
       await tester.scrollUntilVisible(find.byKey(const Key('update-state')), 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
       expect(find.text('The download was damaged. It will try again by itself.'), findsOneWidget);
       expect(installs, isEmpty);
@@ -4237,7 +4244,7 @@ void main() {
       await updStart(tester, 'windows', build: 51);
       expect(find.text('RxPOS updated (2.0.51)'), findsOneWidget);
       await firstCheck(tester);
-      await navTo(tester, 'This device');
+      await navTo(tester, 'This Device & Updates');
       await tester.scrollUntilVisible(find.byKey(const Key('update-state')), 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
       expect(find.text('Up to date. New versions are fetched by themselves.'), findsOneWidget);
       expect(find.byKey(const Key('update-pill')), findsNothing);
@@ -4286,15 +4293,12 @@ void main() {
       await confirmDelete(tester);
       expect(await gone('prescriptions', 'rx1'), isTrue);
 
-      await navTo(tester, 'Finance');
-      await tester.tap(find.text('Expense Categories'));
-      await settle(tester);
+      await navTo(tester, 'Expense Categories');
       await tester.tap(find.text('Fuel'));
       await settle(tester);
       await confirmDelete(tester);
       expect(await gone('expenseCategories', 'ec1'), isTrue);
-      await tester.tap(find.text('Loans'));
-      await settle(tester);
+      await navTo(tester, 'Loans');
       await tester.tap(find.textContaining('Sample Bank'));
       await settle(tester);
       await confirmDelete(tester);
@@ -4490,7 +4494,7 @@ void main() {
         await done(tester);
       }
       await start(tester, extra: [fontDownloadProvider.overrideWithValue((_) async => Uint8List(0)), fontRegisterProvider.overrideWithValue((_, _) async {})]);
-      await navTo(tester, 'This device');
+      await navTo(tester, 'This Device & Updates');
       await tester.ensureVisible(find.byKey(const Key('fonts-card')));
       await shot(tester, 'fonts-picker');
       await done(tester);
@@ -4500,19 +4504,13 @@ void main() {
       testWidgets('screens on a computer, $tag', (tester) async {
         await tester.runAsync(signedIn);
         await tester.runAsync(() => look(theme));
-        await start(tester, foldedNav: tag == 'light'); // light: the sidebar as it first opens (groups folded)
+        await start(tester); // light: the sidebar as it first opens (groups folded)
         await shot(tester, '$tag-01-dashboard');
-        if (tag == 'light') {
-          // open the folded groups again, so the pages below can be found by name
-          await tester.runAsync(() => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:navCollapsed', v: '{}')));
-          await done(tester);
-          await start(tester);
-        }
         await toTill(tester);
         await tester.tap(find.text('Calmex 500mg Tabs'));
         await settle(tester, 4);
         await shot(tester, '$tag-02-pos');
-        for (final (i, screen) in ['Medicine List', 'Add Stock', 'Sales History', 'Reports', 'Customers', 'Finance', 'Settings', 'This device', 'Chat & Messages'].indexed) {
+        for (final (i, screen) in ['Medicine List', 'Add Stock', 'Sales History', 'Reports', 'Customers', 'Expenses', 'Settings', 'This Device & Updates', 'Chat'].indexed) {
           await navTo(tester, screen);
           await shot(tester, '$tag-${(i + 3).toString().padLeft(2, '0')}-${screen.toLowerCase().replaceAll(RegExp(r'[^a-z]+'), '-')}');
         }
@@ -4669,40 +4667,66 @@ void main() {
     }, skip: !on);
   });
 
-  testWidgets('sidebar groups fold away and stay so on this device; the page you are on and pages with a count still show', (tester) async {
+  testWidgets('the menu: small headings always open, the everyday pages with More pages, shared pages as tabs, the foot, an administrator\'s own menu', (tester) async {
     await tester.runAsync(signedIn);
-    await start(tester, foldedNav: true, size: const Size(1440, 1600)); // tall: the recent pages sit above the groups
+    await start(tester, size: const Size(1440, 1000));
     final sidebar = find.byKey(const Key('sidebar'));
-    Finder item(String label) => find.descendant(of: sidebar, matching: find.text(label));
-    // as the React app: at first only Sales is open
-    expect(item('POS – Retail'), findsOneWidget);
-    expect(item('Customers'), findsNothing);
-    expect(item('Settings'), findsNothing);
+    Finder item(String path) => find.descendant(of: sidebar, matching: find.byKey(ValueKey('nav-$path')));
+    for (final g in ['Sell', 'Stock', 'People', 'Office']) {
+      expect(find.descendant(of: sidebar, matching: find.text(g)), findsOneWidget);
+    }
+    expect(item('/pos/wholesale'), findsNothing, reason: 'the till has its own Retail / Wholesale switch');
+    expect(item('/branches'), findsNothing, reason: 'one branch only');
+    expect(item('/shelves'), findsNothing, reason: 'not an everyday page');
+    expect(find.text('No shift open'), findsOneWidget);
+    // Money: the sets are a button, the open set's pages are tabs, Expense Categories follows its page's tab
+    await tester.tap(item('/expenses'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('hub-/payroll')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hub-/expense-categories')), findsOneWidget);
+    expect(find.byKey(const ValueKey('hub-/banks')), findsNothing);
+    await tester.tap(find.byKey(const Key('hub-sets')));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('hub-set-Cash & Banks')));
+    await settle(tester);
+    expect(whereNow(tester), '/cash-book');
+    expect(find.byKey(const ValueKey('hub-/banks')), findsOneWidget);
+    // More pages, kept on this device
+    await tester.ensureVisible(find.byKey(const Key('nav-more')));
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await settle(tester);
+    expect(item('/shelves'), findsOneWidget);
+    expect(find.text('Fewer pages'), findsOneWidget);
+    // an administrator's choices (Settings → Menu): a hidden page, this role's own pages, headings that fold
+    Future<void> settings(Map<String, Object?> v) async {
+      await tester.runAsync(() async {
+        final st = await RecordStore(db).settingsRecord();
+        await RecordStore(db).update((d) => d.saveSettings({...st, ...v}));
+      });
+      await settle(tester);
+    }
+
+    await settings({'hiddenMenu': ['/shelves', '/labels']});
+    expect(item('/shelves'), findsNothing);
+    await tester.tap(find.byKey(const Key('nav-more')));
+    await settings({'roleMenus': {'admin': ['/pos']}});
+    expect(item('/pos'), findsOneWidget);
+    expect(item('/inventory'), findsNothing);
+    expect(item('/settings'), findsOneWidget, reason: 'always kept');
+    expect(item('/expenses'), findsOneWidget, reason: 'the page open now');
+    await settings({'roleMenus': null, 'menuGroups': true});
     final people = find.byKey(const ValueKey('nav-group-People'));
+    expect(item('/customers'), findsNothing, reason: 'every heading but Sell starts folded');
     expect(tester.getSemantics(people).flagsCollection.isExpanded, Tristate.isFalse);
     await tester.tap(people);
     await settle(tester);
-    expect(item('Customers'), findsOneWidget);
-    expect(tester.getSemantics(people).flagsCollection.isExpanded, Tristate.isTrue);
-    // 1.16.0 (the owner's clean-up): one group open at a time, so opening People folded Sales
-    expect(item('POS – Retail'), findsNothing);
-    await tester.tap(item('Customers'));
-    await settle(tester);
-    await tester.tap(people);
-    await settle(tester);
-    expect(item('Customers'), findsOneWidget, reason: 'the page you are on stays in a folded group');
-    expect(item('Suppliers'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('nav-group-Sales')));
-    await settle(tester);
-    expect(item('POS – Retail'), findsOneWidget);
-    expect(item('Suppliers'), findsNothing);
+    expect(item('/customers'), findsOneWidget);
+    expect(item('/pos'), findsNothing, reason: 'one heading open at a time');
     final saved = (await tester.runAsync(() => db.select(db.kv).get()))!.firstWhere((k) => k.k == 'device:navCollapsed').v;
-    expect(jsonDecode(saved), allOf(containsPair('Sales', false), containsPair('People', true)));
+    expect(jsonDecode(saved), allOf(containsPair('Sell', true), containsPair('People', false)));
     await done(tester);
-    await start(tester, foldedNav: true);
-    expect(item('POS – Retail'), findsOneWidget, reason: 'remembered on this device');
-    expect(item('Customers'), findsNothing);
-    expect(item('Dashboard'), findsOneWidget, reason: 'the page you are on');
+    await start(tester);
+    expect(item('/customers'), findsOneWidget, reason: 'remembered on this device');
     await done(tester);
   });
 
@@ -4734,7 +4758,7 @@ void main() {
     osNotify.perm = 'default';
     await tester.runAsync(signedIn);
     await start(tester);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     await tester.ensureVisible(find.byKey(const Key('notify-allow')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('notify-allow')));
@@ -4751,7 +4775,7 @@ void main() {
     await start(tester);
     expect(find.byKey(const Key('spark')), findsNothing, reason: 'the owner took the trend line off the figure cards (2026-11-20)');
     expect(find.descendant(of: find.byType(StatGrid).first, matching: find.byIcon(Icons.arrow_outward)), findsNothing);
-    await navTo(tester, 'This device');
+    await navTo(tester, 'This Device & Updates');
     await tester.ensureVisible(find.byKey(const Key('compact-tables')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('compact-tables')));

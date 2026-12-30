@@ -254,7 +254,7 @@ class _CommandPaletteState extends ConsumerState<CommandPalette> {
       if (can.contains('/suppliers')) ('Add a supplier', 'new supplier', Icons.local_shipping_outlined, '/suppliers?new=1'),
       if (can.contains('/notes')) ('New note page', 'note sop page notion write checklist', Icons.edit_note, '/notes?new=1'),
       if (can.contains('/notes')) ('New checklist from a template', 'template opening checklist sop handover', Icons.checklist, '/notes?template=opening'),
-      if (can.contains('/finance')) ('Add an expense', 'new expense spend', Icons.account_balance_wallet_outlined, '/finance?tab=expenses'),
+      if (can.contains('/expenses')) ('Add an expense', 'new expense spend', Icons.account_balance_wallet_outlined, '/expenses'),
       if (can.contains('/device')) ('Change keyboard shortcuts', 'keys remap keyboard settings', Icons.keyboard_outlined, '/device'),
     ];
     if (slash) {

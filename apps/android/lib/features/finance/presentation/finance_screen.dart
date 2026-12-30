@@ -21,7 +21,7 @@ const _tables = ['sales', 'purchases', 'supplierReturns', 'expenses', 'expenseCa
 const payMethods = ['Cash', 'Mobile Money', 'Bank Transfer', 'Cheque', 'Card'];
 const financeTabs = [
   ('accounts', 'Banks'), ('cashbook', 'Cash Book'), ('expenses', 'Expenses'), ('categories', 'Expense Categories'), ('banking', 'Deposits & Withdrawals'), ('loans', 'Loans'),
-  ('debtors', 'Debtors'), ('creditors', 'Creditors'), ('payments', 'Payment history'),
+  ('debtors', 'Debtors'), ('creditors', 'Creditors'),
 ];
 
 /// Finance (src/pages/Finance.jsx): banks and their balances, the cash book of an account, expenses (by month),
@@ -35,7 +35,7 @@ class FinanceScreen extends ConsumerStatefulWidget {
 }
 
 class _FinanceScreenState extends ConsumerState<FinanceScreen> {
-  late String _tab = widget.tab;
+  String get _tab => widget.tab;
   // E5: the same date control as every page (this month to start with, as before)
   String _eFrom = '${today().substring(0, 7)}-01', _eTo = today();
   String get _month => _eFrom.isEmpty ? 'all' : _eFrom.substring(0, 7);
@@ -68,22 +68,12 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       'loans' => _loans(data, bankOpts, st),
       'debtors' => _balances(data, bankOpts, st, customers: true),
       'creditors' => _balances(data, bankOpts, st, customers: false),
-      'payments' => _payments(data, bankName, st),
       _ => _accounts(banks, bal, st),
     };
     return PageFrame(
-      title: 'Finance',
+      title: financeTabs.firstWhere((x) => x.$1 == _tab).$2,
       subtitle: 'Total in all accounts ${st.money(bal.values.fold(0.0, (a, b) => a + b))}',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            for (final (k, l) in financeTabs) Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(l), selected: _tab == k, onSelected: (_) => setState(() => _tab = k))),
-          ]),
-        ),
-        const SizedBox(height: 8),
-        Expanded(child: body),
-      ]),
+      child: body,
     );
   }
 
@@ -162,8 +152,9 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               Text(st.money(b), style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
           ),
-        ListTile(title: const Text('Totals', style: TextStyle(fontWeight: FontWeight.w800)),
-            trailing: Text('in ${st.money(book.totalIn)} · out ${st.money(book.totalOut)} · ${st.money(book.closing)}', style: const TextStyle(fontWeight: FontWeight.w800))),
+        ListTile(title: const Text('Closing balance', style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text('Money in ${st.money(book.totalIn)}\nMoney out ${st.money(book.totalOut)}'),
+            trailing: Text(st.money(book.closing), style: const TextStyle(fontWeight: FontWeight.w800))),
       ])),
     ]);
   }
@@ -232,7 +223,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _head([FilledButton.icon(onPressed: () => edit(null), icon: const Icon(Icons.add), label: const Text('Add category'))]),
       Expanded(child: _list([
-        for (final c in cats) ListTile(title: Text('${c['name']}'), trailing: Text('Total spent ${st.money(spent(c['id']))}'), onTap: () => edit(c)),
+        for (final c in cats) ListTile(title: Text('${c['name']}'), subtitle: const Text('Total spent'), trailing: Text(st.money(spent(c['id']))), onTap: () => edit(c)),
       ], 'No categories')),
     ]);
   }
@@ -364,35 +355,6 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       for (final p in history.take(200))
         ListTile(dense: true, title: Text(nameOf(p['partyId'])), subtitle: Text('${p['date']} · ${p['method'] ?? ''}${'${p['note'] ?? ''}'.isEmpty ? '' : ' · ${p['note']}'}'),
             trailing: Text(st.money((p['amount'] as num?) ?? 0))),
-    ]);
-  }
-
-  Widget _payments(Map<String, List<Map<String, Object?>>> data, String Function(Object?) bankName, PharmacySettings st) {
-    String who(Map<String, Object?> p) {
-      final table = switch (p['kind']) { 'customer' => 'customers', 'supplier' => 'suppliers', 'insurer' => 'insurers', _ => 'loans' };
-      final r = data[table]?.where((x) => x['id'] == p['partyId']).firstOrNull;
-      return '${r?['name'] ?? r?['lender'] ?? '—'}';
-    }
-
-    const label = {'customer': 'From customer', 'insurer': 'From insurer', 'supplier': 'To supplier', 'loan': 'Loan repayment'};
-    final rows = [...data['payments']!]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _head([
-        Text('${rows.length} payments'),
-        ExportButtons(name: 'payments', settings: st, csv: () => [
-          for (final p in rows) {'date': p['date'], 'type': label[p['kind']] ?? p['kind'], 'name': who(p), 'method': p['method'], 'account': bankName(p['bankId']), 'note': p['note'], 'amount': p['amount'], 'by': p['by']},
-        ]),
-      ]),
-      Expanded(child: _list([
-        for (final p in rows)
-          ListTile(
-            dense: true,
-            title: Text('${label[p['kind']] ?? p['kind']} · ${who(p)}'),
-            subtitle: Text('${p['date']} · ${p['method'] ?? ''} · ${bankName(p['bankId'])}${'${p['note'] ?? ''}'.isEmpty ? '' : ' · ${p['note']}'}${p['by'] == null ? '' : ' · by ${p['by']}'}'),
-            trailing: Text('${p['kind'] == 'customer' || p['kind'] == 'insurer' ? '+' : '−'}${st.money((p['amount'] as num?) ?? 0)}',
-                style: TextStyle(color: p['kind'] == 'customer' || p['kind'] == 'insurer' ? context.tones.ok : Theme.of(context).colorScheme.error)),
-          ),
-      ], 'No payments yet')),
     ]);
   }
 }

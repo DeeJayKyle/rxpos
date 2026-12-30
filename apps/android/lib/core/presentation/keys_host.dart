@@ -29,9 +29,6 @@ List<String> _list(String? v) {
 final navPinsProvider = Provider<List<String>>((ref) => _list(ref.watch(deviceValueProvider(navPinsKey)).value));
 final navRecentProvider = Provider<List<String>>((ref) => _list(ref.watch(deviceValueProvider(navRecentKey)).value));
 
-/// Pages that live inside another screen in this app (Expenses is a tab of Finance).
-const _alias = {'/expenses': '/finance?tab=expenses'};
-
 /// The till in its Advanced layout keeps Ctrl+K for its own command bar (as the React app); set by the till.
 final tillOwnsCtrlK = ValueNotifier<bool>(false);
 
@@ -105,10 +102,8 @@ class _KeysHostState extends ConsumerState<KeysHost> {
     if (onTill && id == 'palette' && tillOwnsCtrlK.value) return false;
     if (id.startsWith('go:')) {
       final path = id.substring(3);
-      final target = _alias[path] ?? path;
-      final base = target.split('?').first;
-      if (!widget.screens.any((s) => s.path == base)) return false;
-      context.go(target);
+      if (!widget.screens.any((s) => s.path == path)) return false;
+      context.go(path);
     } else if (id == 'palette') {
       widget.onPalette();
     } else if (id == 'help') {
@@ -129,7 +124,7 @@ class _KeysHostState extends ConsumerState<KeysHost> {
 
 /// ? on any page: the keys as they are on this device, and what the mouse does.
 Future<void> showKeysHelp(BuildContext context, KeyMap map, List<Screen> screens) {
-  final allowed = {for (final s in screens) 'go:${s.path}', if (screens.any((s) => s.path == '/finance')) 'go:/expenses'};
+  final allowed = {for (final s in screens) 'go:${s.path}'};
   Widget table(String group) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(group == 'Lists' ? 'IN LISTS (CUSTOMERS, MEDICINES, SALES…)' : group.toUpperCase(), style: Theme.of(context).textTheme.labelSmall)),
         for (final a in keyActions)

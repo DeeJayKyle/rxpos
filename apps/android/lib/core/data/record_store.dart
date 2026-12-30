@@ -212,6 +212,10 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
 
   Future<PharmacySettings> settings() async => PharmacySettings.fromRecord(await settingsRecord());
 
+  /// The whole record, for settings the app reads as they are (the menu an administrator set)
+  Stream<Map<String, Object?>> watchSettingsRecord() =>
+      (db.select(db.kv)..where((x) => x.k.equals(settingsKey))).watch().map((rs) => rs.isEmpty ? const {} : _decode(rs.single.v));
+
   Stream<PharmacySettings> watchSettings() => (db.select(db.kv)..where((x) => x.k.equals(settingsKey))).watch().map(
       (rs) => PharmacySettings.fromRecord(rs.isEmpty ? const {} : _decode(rs.single.v)));
 

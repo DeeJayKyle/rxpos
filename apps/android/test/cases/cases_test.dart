@@ -19,7 +19,12 @@ import 'package:rxpos/core/rules/home_delivery.dart' as home;
 import 'package:rxpos/core/rules/insurance.dart' as insurance;
 import 'package:rxpos/core/rules/js.dart';
 import 'package:rxpos/core/rules/kits.dart' as kits;
+import 'package:rxpos/core/presentation/nav.dart' show navGroups;
+import 'package:rxpos/core/presentation/screens.dart' show screens;
+import 'package:rxpos/core/presentation/side_menu.dart' show menuBadges;
+import 'package:rxpos/core/rules/landing.dart' as landing;
 import 'package:rxpos/core/rules/loyalty.dart' as loyalty;
+import 'package:rxpos/core/rules/menu.dart' as menu;
 import 'package:rxpos/core/rules/momo_cashup.dart' as momo;
 import 'package:rxpos/core/rules/money.dart' as money;
 import 'package:rxpos/core/rules/packs.dart' as packs;
@@ -27,6 +32,24 @@ import 'package:rxpos/core/rules/permissions.dart' as access;
 import 'package:rxpos/core/rules/returns.dart' as returns;
 import 'package:rxpos/core/rules/tax.dart' as tax;
 import 'package:rxpos/core/rules/tenders.dart' as tenders;
+
+/// Today's pages that this app has no page for yet, each with its place in the menu; the list only gets shorter
+const _notYet = {
+  '/cashier': ('Cashier Desk', 'desk', 'pos.sell|pos.wholesale|pos.pay', 'cashierDesk'), '/deliveries': ('Home Deliveries', null, 'pos.sell|pos.wholesale|pos.pay', 'homeDeliveries'),
+  '/loyalty': ('Loyalty & Vouchers', null, 'vouchers|settings.manage', null), '/appearance': ('Appearance', null, '', null), '/help': ('Get help', null, '', null),
+};
+const _before = {'/cashier': '/sales', '/deliveries': '/sales', '/loyalty': '/chat', '/appearance': '/sync', '/help': '/sync'};
+const _badge = {...menuBadges, '/device': 'update'};
+/// This app's menu with those pages in their places, to compare with today's: (path, label, badge, permission, feature)
+final _nav = [
+  for (final g in navGroups)
+    (g, [
+      for (final s in screens.where((s) => s.group == g)) ...[
+        for (final e in _before.entries) if (e.value == s.path) (e.key, _notYet[e.key]!.$1, _notYet[e.key]!.$2, _notYet[e.key]!.$3, _notYet[e.key]!.$4),
+        if (s.path != '/sync') (s.path, s.label, _badge[s.path], s.permission ?? '', s.feature),
+      ],
+    ]),
+];
 
 typedef Rule = Object? Function(List<Object?> a);
 
@@ -84,6 +107,28 @@ final Map<String, Map<String, Rule>> rules = {
     'deliveryOf': (a) => home.deliveryOf(rec(a[0]), rec(a[1]), id: 'd1', user: 'Amina', userId: 'u1', branchId: 'main', at: '2026-01-05T08:00:00.000Z'),
     'deliveryProblem': (a) => home.deliveryProblem(rec(a[0])),
     'riderText': (a) => home.riderText(rec(a[0]), 'Test Pharmacy', _fmt),
+  },
+  'menu': {
+    'nav': (a) => [for (final g in _nav) [g.$1, [for (final p in g.$2) [p.$1, p.$2, p.$3, p.$4, p.$5]]]],
+    'hubs': (a) => [for (final h in menu.hubs) [h.$1, [for (final p in h.$2) if (p != '/sync') p]]], // Sync & storage: this app's own page
+    'viewOf': (a) => menu.viewOf,
+    'tabSets': (a) => {for (final e in menu.tabSets.entries) e.key: [for (final s in e.value) [s.$1, s.$2]]},
+    'barPages': (a) => [for (final p in landing.barPages) [p.$1, p.$2, p.$3]],
+    'everyday': (a) => landing.everyday,
+    'homeFor': (a) => landing.homeFor('${a[0]}', (a[1]! as List).contains),
+    'chosenTabs': (a) {
+      final t = landing.chosenTabs((a[0]! as List).cast(), (a[1]! as List).contains, (p) => p != a[2]);
+      return [t.left, t.sell, t.right];
+    },
+    'menu': (a) {
+      final can = (a[0]! as List).cast<String>();
+      final mine = [for (final g in _nav) if (g.$2.where((p) => landing.mayAny(p.$4, can.contains)).toList() case final l when l.isNotEmpty) menu.MenuGroup(g.$1, [for (final p in l) menu.MenuItem(p.$1, p.$2, badge: p.$3)])];
+      final x = menu.shortMenu(menu.officeMenu(menu.foldMenu(mine, can.contains)), menu.firstPages('${a[1]}', _r(a[2])), '${a[3]}');
+      return [[for (final g in x.menu) [g.name, [for (final it in g.items) [it.path, it.label, it.badge, it.all]]]], x.hidden];
+    },
+    'countText': (a) => menu.countText('${a[0]}', _i(a[1]), {'expired': _i(rec(a[2])['expired'])}),
+    'isUrgent': (a) => menu.isUrgent('${a[0]}', {'expired': _i(rec(a[1])['expired'])}),
+    'barBadges': (a) => menu.barBadges((a[0]! as List).cast(), (a[1]! as List).cast()),
   },
   'access': {
     'tables': (a) => recordTables,

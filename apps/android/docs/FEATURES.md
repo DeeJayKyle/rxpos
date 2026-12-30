@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 887 · BUILT 102 · PROVED 14 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 882 · BUILT 107 · PROVED 14 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -179,7 +179,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/import` | Import Medicines | feature "import" | medicines.manage | yes | src/pages/Import.tsx | - | yes | TODO |
 | `page:/storage` | Weather & Storage | feature "weather" | inventory.view | yes | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | yes | TODO |
 | `page:/branches` | All Branches | feature "branches" | branches.view | yes | src/pages/Branches.tsx | v100-branch-rules.mjs, v110-clients-branches.mjs | yes | TODO |
-| `page:/transfers` | Stock Transfers | feature "branches" | transfers | yes | src/pages/Branches.tsx | v110-clients-branches.mjs, v113-checks-and-locks.mjs | no | TODO |
+| `page:/transfers` | Stock Transfers | feature "branches" | transfers | yes | src/pages/Branches.tsx | v110-clients-branches.mjs, v113-checks-and-locks.mjs | yes | TODO |
 | `page:/customers` | Customers | - | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | yes | TODO |
 | `page:/insurers` | Insurers | - | customers or finance | yes | src/pages/Insurers.tsx | v66-insurance.mjs | yes | TODO |
 | `page:/loyalty` | Loyalty & Vouchers | - | vouchers or settings.manage | yes | src/pages/Loyalty.tsx | v97-loyalty.mjs | no | TODO |
@@ -188,14 +188,14 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | TODO |
 | `page:/notes` | Notes & SOPs | feature "notes" | everyone | yes | src/pages/Notes.tsx | v108-audit-fixes.mjs, v74-notes.mjs | yes | TODO |
 | `page:/calendar` | Calendar | feature "calendar" | everyone | yes | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | yes | TODO |
-| `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | no | TODO |
-| `page:/expense-categories` | Expense Categories | feature "finance" | finance | yes | src/pages/Finance.tsx | - | no | TODO |
-| `page:/banks` | Banks | feature "finance" | finance | yes | src/pages/Finance.tsx | - | no | TODO |
-| `page:/bank-tx` | Deposits & Withdrawals | feature "finance" | finance | yes | src/pages/Finance.tsx | - | no | TODO |
-| `page:/loans` | Loans | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | no | TODO |
-| `page:/debtors` | Debtors | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | no | TODO |
-| `page:/creditors` | Creditors | feature "finance" | finance | yes | src/pages/Finance.tsx | - | no | TODO |
-| `page:/cash-book` | Cash Book | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v112-tidy-pages.mjs | no | TODO |
+| `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | yes | TODO |
+| `page:/expense-categories` | Expense Categories | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
+| `page:/banks` | Banks | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
+| `page:/bank-tx` | Deposits & Withdrawals | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
+| `page:/loans` | Loans | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | yes | TODO |
+| `page:/debtors` | Debtors | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | yes | TODO |
+| `page:/creditors` | Creditors | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
+| `page:/cash-book` | Cash Book | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v112-tidy-pages.mjs | yes | TODO |
 | `page:/payroll` | Payroll & HR | feature "finance" | payroll | yes | src/pages/Payroll.tsx | unit-short-menu.mjs, unit-site-routes.mjs | yes | TODO |
 | `page:/reports` | Reports | feature "reports" | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | yes | TODO |
 | `page:/weekly` | Weekly Summary | feature "reports" | reports | yes | src/pages/Weekly.tsx | v15.mjs | yes | TODO |
@@ -583,10 +583,10 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.57.0-10` | 1.57.0 | Shifts: a note for the next shift, shown once to whoever opens it; Move cash to the safe, which leaves the drawer and stays in Cash at hand; a reminder when the drawer holds more than the limit in Settings; and counting notes and coins for the opening… | TODO |
 | `note:1.57.0-11` | 1.57.0 | Lock a finished month (Shifts): its sales, expenses, payments, stock and deliveries can't be changed or deleted from any device until an administrator unlocks it. Something recorded late on an offline till is kept and shown to managers. | TODO |
 | `note:1.57.0-12` | 1.57.0 | Monthly report by email (Settings, Alerts; off until switched on): on the 1st at 7 am, last month's sales, profit, expenses, debts and stock value, to the addresses of the daily summary. | TODO |
-| `note:1.56.0-1` | 1.56.0 | A tidier side menu: small headings that are always open. Buying holds Add Stock, Purchase History, Returns, Reorder and Suppliers; Money holds expenses, cash, banks, debts and loans. Sales History is under Sell, Branches shows only with two or more, and… | TODO |
+| `note:1.56.0-1` | 1.56.0 | A tidier side menu: small headings that are always open. Buying holds Add Stock, Purchase History, Returns, Reorder and Suppliers; Money holds expenses, cash, banks, debts and loans. Sales History is under Sell, Branches shows only with two or more, and… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.56.0-2` | 1.56.0 | Money and Reports sit under Office; Money's pages come in three sets of tabs, and Expense Categories is a button on Expenses. A number says what it counts, and is red only when stock has expired. | TODO |
 | `note:1.56.0-3` | 1.56.0 | An administrator chooses what each role sees first (Settings, Menu), with a preview. It never gives access to a page. | TODO |
-| `note:1.56.0-4` | 1.56.0 | A line above Settings says whether your shift is open. Small laptops fit the menu without scrolling, and tablets start with the icon menu. | TODO |
+| `note:1.56.0-4` | 1.56.0 | A line above Settings says whether your shift is open. Small laptops fit the menu without scrolling, and tablets start with the icon menu. | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.56.0-5` | 1.56.0 | Phones: More has a box to find a page and ends with Settings and help; the bottom buttons show what needs attention. | TODO |
 | `note:1.56.0-6` | 1.56.0 | Tidier pages: | TODO |
 | `note:1.56.0-7` | 1.56.0 | Lists keep their tools in one row beside the title, with one Download button for PDF and spreadsheet. An empty list shows one line and its button. Table, Board and Gallery are inside the Columns button. | TODO |
@@ -716,7 +716,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.42.0-5` | 1.42.0 | One till: the Standard till on every device, fitting itself to the screen, with Comfortable or Compact (the till's menu, or This device). Classic and Advanced UI are retired; the command bar stays on its button. | TODO |
 | `note:1.42.0-6` | 1.42.0 | One look: Clinic, in Light, Dark and High contrast. The other looks, colour themes, gradients and colour levels are retired; a device that used one moves to the nearest of the three. 48 KB less style to download. | TODO |
 | `note:1.42.0-7` | 1.42.0 | Easier on touch screens: buttons, tabs, links and table rows at least 44 px tall on phones and tablets; − and + beside the till's quantity; the quantity box takes digits only and the mouse wheel no longer changes a number. Text at least 14 px (13 px for… | TODO |
-| `note:1.42.0-8` | 1.42.0 | A short menu for each role: the menu shows the pages the role uses every day (cashier, dispenser, pharmacist, manager, administrator); *All pages* at its foot shows the rest, remembered on the device. Custom roles keep the full menu. Ctrl K still finds… | TODO |
+| `note:1.42.0-8` | 1.42.0 | A short menu for each role: the menu shows the pages the role uses every day (cashier, dispenser, pharmacist, manager, administrator); *All pages* at its foot shows the rest, remembered on the device. Custom roles keep the full menu. Ctrl K still finds… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.42.0-9` | 1.42.0 | Daily stock sheet: new columns Cash, Mobile Money, Card & bank, Insurance and On credit. The cloud keeps the built sheet until the pharmacy changes, so most refreshes cost nothing. Settings → Data & backup → *Copy the refresh script* adds a 15-minute… | TODO |
 | `note:1.42.0-10` | 1.42.0 | Faster: reports and the daily sheet read by date through an index; a sync's checks read the database at once instead of one after another; a sale copies and saves only the tables it changes (it used to copy all of them), so screens built from other tables… | TODO |
 | `note:1.42.0-11` | 1.42.0 | Code split by job: the cloud's sync is in `worker/syncpush.ts`; the till's payment window, receipt and command bar are in `src/pages/pos/`. | TODO |
@@ -802,7 +802,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.23.0-9` | 1.23.0 | Cash in the drawer counts everything: cash sales (and cash parts), refunds and returns, debts paid in cash, expenses and payments made from Cash at hand, and new Pay cash in / Pay cash out at Shifts. A sale made and refunded in the same shift is no longer… | TODO |
 | `note:1.22.0-1` | 1.22.0 | Selling units: each medicine can be sold by the tablet, pair, half strip, strip or box (Medicine List → Selling units), each with its own retail and wholesale price and the unit the till starts on. A medicine marked "not sold loose" never sells single… | TODO |
 | `note:1.22.0-2` | 1.22.0 | Change unit of issue (needs Adjust stock and Medicines): e.g. 1 box = 100 tablets multiplies every batch in every branch, divides prices and costs, keeps the old unit as a pack at its old price and records the change. Reports, refunds and the daily stock… | TODO |
-| `note:1.22.0-3` | 1.22.0 | Six menu headings: Sell, Stock, People, Money, Reports and Settings. Pages that overlapped share one menu entry and open with tabs at the top: Medicines (Inventory, Medicine List, Quick Edit, Stock Card, Formulations), Messages (Chat, Messages & SMS,… | TODO |
+| `note:1.22.0-3` | 1.22.0 | Six menu headings: Sell, Stock, People, Money, Reports and Settings. Pages that overlapped share one menu entry and open with tabs at the top: Medicines (Inventory, Medicine List, Quick Edit, Stock Card, Formulations), Messages (Chat, Messages & SMS,… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.22.0-4` | 1.22.0 | Extras off by default: Control Centre, the App Library and the home screen are switched on in This device → Extras; the idle shop window in Settings → Alerts & storage (minutes; it never covers the till). | TODO |
 | `note:1.22.0-5` | 1.22.0 | A quieter till: search, the sale, the total and pay. Scan Rx moved to Sell → Prescriptions → Scan Prescription (open to anyone who sells); weather alerts wait until you leave the till. | TODO |
 | `note:1.22.0-6` | 1.22.0 | Four themes: Light, Dark, High contrast and Brand colour (the pharmacy's colour, set in Settings → Receipts & stock). A retired theme opens as Light or Dark. Colour level, gradient and surface style moved to This device → Look. | TODO |
@@ -946,7 +946,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.10.6-3` | react-classic-app-1.10.6 | Device errors (owner console): "devices" now counts the different devices that reported an error, not the number of reports (audit P2-10). | TODO |
 | `note:react-classic-app-1.10.5-1` | react-classic-app-1.10.5 | A proper refund sheet (both apps). Before a refund, one sheet shows each line and the batch its stock goes back to (a kit: each of its medicines), the money going back and how ("Give UGX 3,000 back from the cash drawer", "Send it back by Mobile Money:… | TODO |
 | `note:react-classic-app-1.10.5-2` | react-classic-app-1.10.5 | Each role lands on its own page. After signing in, pharmacists, dispensers and cashiers (and any custom role that sells but doesn't see reports) open on the till; administrators and managers on the dashboard. A page opened from a link still opens that page. | TODO |
-| `note:react-classic-app-1.10.5-3` | react-classic-app-1.10.5 | The phone's bottom bar only offers pages the role may open. A cashier used to see "Stock", which sent them back home. Now they get Home, Clients, Sell and Sales; the manager's bar is unchanged. | TODO |
+| `note:react-classic-app-1.10.5-3` | react-classic-app-1.10.5 | The phone's bottom bar only offers pages the role may open. A cashier used to see "Stock", which sent them back home. Now they get Home, Clients, Sell and Sales; the manager's bar is unchanged. | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:react-classic-app-1.10.5-4` | react-classic-app-1.10.5 | Function keys under the till (computers). A thin bar shows what F2–F10 do there (Retail or Wholesale, Add stock, Sales, Inventory, Search, Charge, Proforma, all keys). Each key can be clicked and follows this device's own key map. × hides it on this… | TODO |
 | `note:react-classic-app-1.10.5-5` | react-classic-app-1.10.5 | Flutter till: medicine tiles are a little taller, so a long price row no longer overflows. | TODO |
 | `note:react-classic-app-1.10.5-6` | react-classic-app-1.10.5 | The top 10 themes (both apps). 36 themes are now 10, chosen for working speed, clear colour coding on every page, readability and smooth transitions, each with three colours at most (a neutral base, the menu colour and one brand colour). They are grouped… | TODO |

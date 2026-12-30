@@ -1,474 +1,494 @@
 {
- "table:products": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:formulations": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:customers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:suppliers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:sales": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:proformas": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:purchases": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:movements": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:prescriptions": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:expenses": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:expenseCategories": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:banks": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:bankTx": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:loans": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:payments": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:users": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:batches": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:branches": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:transfers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:audit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:purchaseOrders": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:roles": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:messages": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:shifts": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:license": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:events": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:tempLogs": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:catalogHidden": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:quizResults": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:stockCounts": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:countItems": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:supplierReturns": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:chatMarks": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:chatPins": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:chatReads": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:drafts": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:anomalies": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:dayCloses": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:counters": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:insurers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:employees": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:attendance": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:salaryAdvances": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:payrolls": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:reportSchedules": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:notes": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:bankMatches": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:recalls": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:cashMoves": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:missedSales": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:vouchers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:homeDeliveries": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:priceChanges": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:prefs": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "table:fiscal": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:pos.sell": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:pos.wholesale": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:pos.pay": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:pos.discount": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:pos.price_edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:sales.view": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:sales.refund": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:sales.edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:proformas": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:shifts": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:shifts.expected": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:shifts.all": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:shifts.edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:prescriptions": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:customers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:suppliers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:reminders": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:vouchers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:chat": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:inventory.view": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:medicines.manage": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:prices.edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:costs.edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:stock.receive": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:purchases.edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:inventory.edit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:stock.count": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:stock.adjust": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:transfers": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:dashboard": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:dashboard.sales": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:approve": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:finance": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:payroll": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:reports": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:reports.lines": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:branches.view": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:audit": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:day.close": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:users.manage": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:settings.manage": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "perm:data.reset": [
-  "BUILT",
-  "stored, synced and checked against today's list; each page uses it in its own slice"
- ],
- "everyday/test-pharmacy-list-guard-and-request-counter": [
-  "PROVED",
-  "`flutter test test/core`: 23 passed; `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "everyday/try-with-made-up-data": [
-  "PROVED",
-  "GitHub run 52676913156, emulator: opened it and made a sale"
- ],
- "everyday/install-beside-the-live-app-test-mark": [
-  "PROVED",
-  "GitHub run 52676913156, emulator: installed as com.rxpos.v2test"
- ],
- "everyday/sync": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026); `flutter test test/sync/one_day_test.dart`: 2 passed"
- ],
- "everyday/sign-in-passes-and-renewal": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "everyday/encrypted-database-and-daily-copies": [
-  "NEEDS DEVICE",
-  "`flutter test test/database`: 18 passed; the key in a real phone's Keystore is left"
- ],
- "everyday/live-connection": [
-  "BUILT",
-  "tested with a stand-in line only"
- ],
- "api:/api/sync": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/login": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/token/refresh": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/till": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/balances": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/sessions/others": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/calendar-link": [
-  "PROVED",
-  "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
- ],
- "api:/api/snapshot": [
-  "BUILT",
-  "tested with a stand-in cloud only"
- ],
- "api:/api/snapshot/chunk": [
-  "BUILT",
-  "tested with a stand-in cloud only"
- ],
- "api:/api/live": [
-  "BUILT",
-  "tested with a stand-in cloud only"
- ],
- "api:/api/live-ticket": [
-  "BUILT",
-  "tested with a stand-in cloud only"
- ],
- "everyday/sign-in-password-pharmacy-two-step-code-first-password": [
-  "PROVED",
-  "`flutter test test/auth`: passed; widget tests of sign-in, codes and first password: passed (30 Dec 2026)"
- ],
- "everyday/quick-pin-offline-sign-in-remember-me-idle-sign-out": [
-  "PROVED",
-  "`flutter test test/auth` and the widget tests \"idle sign-out\" and \"account menu\": passed (30 Dec 2026)"
- ],
- "everyday/fingerprint-or-face": [
-  "NEEDS DEVICE",
-  "`flutter test test/auth/device_unlock_test.dart`: passed"
- ]
+  "table:products": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:formulations": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:customers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:suppliers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:sales": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:proformas": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:purchases": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:movements": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:prescriptions": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:expenses": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:expenseCategories": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:banks": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:bankTx": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:loans": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:payments": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:users": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:batches": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:branches": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:transfers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:audit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:purchaseOrders": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:roles": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:messages": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:shifts": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:license": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:events": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:tempLogs": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:catalogHidden": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:quizResults": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:stockCounts": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:countItems": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:supplierReturns": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:chatMarks": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:chatPins": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:chatReads": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:drafts": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:anomalies": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:dayCloses": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:counters": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:insurers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:employees": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:attendance": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:salaryAdvances": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:payrolls": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:reportSchedules": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:notes": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:bankMatches": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:recalls": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:cashMoves": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:missedSales": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:vouchers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:homeDeliveries": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:priceChanges": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:prefs": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "table:fiscal": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:pos.sell": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:pos.wholesale": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:pos.pay": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:pos.discount": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:pos.price_edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:sales.view": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:sales.refund": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:sales.edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:proformas": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:shifts": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:shifts.expected": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:shifts.all": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:shifts.edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:prescriptions": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:customers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:suppliers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:reminders": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:vouchers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:chat": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:inventory.view": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:medicines.manage": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:prices.edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:costs.edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:stock.receive": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:purchases.edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:inventory.edit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:stock.count": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:stock.adjust": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:transfers": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:dashboard": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:dashboard.sales": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:approve": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:finance": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:payroll": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:reports": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:reports.lines": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:branches.view": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:audit": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:day.close": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:users.manage": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:settings.manage": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "perm:data.reset": [
+    "BUILT",
+    "stored, synced and checked against today's list; each page uses it in its own slice"
+  ],
+  "everyday/test-pharmacy-list-guard-and-request-counter": [
+    "PROVED",
+    "`flutter test test/core`: 23 passed; `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "everyday/try-with-made-up-data": [
+    "PROVED",
+    "GitHub run 52676913156, emulator: opened it and made a sale"
+  ],
+  "everyday/install-beside-the-live-app-test-mark": [
+    "PROVED",
+    "GitHub run 52676913156, emulator: installed as com.rxpos.v2test"
+  ],
+  "everyday/sync": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026); `flutter test test/sync/one_day_test.dart`: 2 passed"
+  ],
+  "everyday/sign-in-passes-and-renewal": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "everyday/encrypted-database-and-daily-copies": [
+    "NEEDS DEVICE",
+    "`flutter test test/database`: 18 passed; the key in a real phone's Keystore is left"
+  ],
+  "everyday/live-connection": [
+    "BUILT",
+    "tested with a stand-in line only"
+  ],
+  "api:/api/sync": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/login": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/token/refresh": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/till": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/balances": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/sessions/others": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/calendar-link": [
+    "PROVED",
+    "`node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026)"
+  ],
+  "api:/api/snapshot": [
+    "BUILT",
+    "tested with a stand-in cloud only"
+  ],
+  "api:/api/snapshot/chunk": [
+    "BUILT",
+    "tested with a stand-in cloud only"
+  ],
+  "api:/api/live": [
+    "BUILT",
+    "tested with a stand-in cloud only"
+  ],
+  "api:/api/live-ticket": [
+    "BUILT",
+    "tested with a stand-in cloud only"
+  ],
+  "everyday/sign-in-password-pharmacy-two-step-code-first-password": [
+    "PROVED",
+    "`flutter test test/auth`: passed; widget tests of sign-in, codes and first password: passed (30 Dec 2026)"
+  ],
+  "everyday/quick-pin-offline-sign-in-remember-me-idle-sign-out": [
+    "PROVED",
+    "`flutter test test/auth` and the widget tests \"idle sign-out\" and \"account menu\": passed (30 Dec 2026)"
+  ],
+  "everyday/fingerprint-or-face": [
+    "NEEDS DEVICE",
+    "`flutter test test/auth/device_unlock_test.dart`: passed"
+  ],
+  "note:1.56.0-1": [
+    "BUILT",
+    "flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed"
+  ],
+  "note:1.22.0-3": [
+    "BUILT",
+    "flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed"
+  ],
+  "note:1.42.0-8": [
+    "BUILT",
+    "flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed"
+  ],
+  "note:react-classic-app-1.10.5-3": [
+    "BUILT",
+    "flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed"
+  ],
+  "note:1.56.0-4": [
+    "BUILT",
+    "flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed"
+  ]
 }

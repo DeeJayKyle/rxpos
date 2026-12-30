@@ -96,7 +96,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     onTap: () => context.go('/reports?tab=profit&from=${range.from}&to=${range.to}')),
               if (can.contains('finance') || can.contains('reports'))
                 StatCard(slot: expSlot, ring: share(c.expenses, c.total), ringTitle: 'of sales spent on expenses', label: isToday ? 'Today\'s expenses' : 'Expenses', value: cardAmount(c.expenses), full: s.money(c.expenses), icon: Icons.account_balance_wallet_outlined, color: context.tones.warn, foot: false,
-                    onTap: () => context.go(can.contains('finance') ? '/finance?tab=expenses' : '/reports?tab=expenses&from=${range.from}&to=${range.to}')),
+                    onTap: () => context.go(can.contains('finance') ? '/expenses' : '/reports?tab=expenses&from=${range.from}&to=${range.to}')),
               StatCard(slot: txSlot, ring: share(c.count.toDouble(), pv.count.toDouble()), ringTitle: 'of the receipts $vsRing', label: 'Transactions', value: '${c.count}', icon: Icons.receipt_long_outlined, color: context.tones.info, foot: false,
                   onTap: can.contains('sales.view') ? () => context.go('/sales?from=${range.from}&to=${range.to}') : null),
             ]),

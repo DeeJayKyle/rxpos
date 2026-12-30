@@ -1,5 +1,4 @@
 import 'pharmacy_logo.dart' show PharmacyLogo;
-import 'dart:convert';
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
@@ -29,7 +28,11 @@ import 'keymap.dart';
 import 'keys_host.dart';
 import 'nav.dart';
 import 'nav_history.dart';
+import 'hub_tabs.dart';
 import 'screens.dart';
+import 'side_menu.dart';
+import '../rules/landing.dart';
+import '../rules/menu.dart';
 import '../rules/seen.dart';
 import '../../features/shifts/presentation/shift_prompts.dart' show ShiftOnSignIn;
 import 'page_menu.dart' show PageOptions;
@@ -41,8 +44,7 @@ import '../update/update_pill.dart';
 import 'control_centre.dart';
 import '../../theme/rxpos_theme.dart' show WindowClass, windowClass;
 
-/// The frame around every screen: the sidebar with its groups (Sales, People, Stock, Medicines, Finance, Insights,
-/// System) on Windows and tablets, a drawer on phones; the pharmacy, who is signed in, the sync status, the Premium UI
+/// The frame around every screen: the side menu on tablets, a drawer on phones; the pharmacy, who is signed in, the sync status, the Premium UI
 /// switch; the shortcut keys (F2 retail, F3 wholesale, F4 Add Stock, F6 Sales History, F7 Inventory).
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
@@ -64,11 +66,10 @@ class AppShell extends ConsumerWidget {
     // portrait tablets (600-900 dp): a rail of icons at the side in place of the phone's bottom bar
     final medium = size == WindowClass.medium;
     final aurora = auroraOn(context);
-    final counts = ref.watch(navCountsProvider);
     // the sidebar folds down to a rail of icons (kept on this device)
     final rail = wide && ref.watch(deviceValueProvider(navRailKey)).value == '1';
     void toggleRail() => ref.read(deviceValueProvider(navRailKey).notifier).set(rail ? null : '1');
-    final nav = _Sidebar(screens: visible, location: location, counts: counts, rail: rail, onGo: (p) {
+    final nav = SideMenu(screens: visible, location: location, rail: rail, onGo: (p) {
       if (!wide) Navigator.of(context).maybePop();
       context.go(p);
     });
@@ -82,6 +83,7 @@ class AppShell extends ConsumerWidget {
       onPressed: back,
       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
     );
+    final branches = ref.watch(tableProvider('branches')).value ?? const [];
     final glassBar = Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).colorScheme.surface;
     final bar = AppBar(
       // the pharmacy, then where you are (group › page) with the page's pin and the ? sheet; the title area shrinks first
@@ -93,15 +95,15 @@ class AppShell extends ConsumerWidget {
               Flexible(flex: 3, child: _Crumbs(screens: visible, location: location)),
             ])
           : Row(children: [
-        // the pharmacy's name: on a narrow screen up to two smaller lines, so a long name is read in full
+        // phones: the page's name with the pharmacy (and the branch) under it, as today's app
         Flexible(
-          child: Text(
-            session?.pharmacy.isNotEmpty == true ? session!.pharmacy : 'RxPOS',
-            key: const Key('appbar-pharmacy'),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: wide ? null : Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, height: 1.15),
-          ),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(visible.where((x) => x.path == location).firstOrNull?.label ?? 'RxPOS', key: const Key('appbar-page'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15)),
+            Text([session?.pharmacy.isNotEmpty == true ? session!.pharmacy : 'RxPOS', if (branches.length > 1) ?branches.where((b) => b['id'] == ref.watch(deviceBranchProvider).value).firstOrNull?['name']].join(' · '),
+                key: const Key('appbar-pharmacy'), maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.15)),
+          ]),
         ),
       ]),
       // phones: Back on the left (the menu is the More tab at the bottom); the sidebar's own button on wide screens
@@ -122,7 +124,8 @@ class AppShell extends ConsumerWidget {
         // 1.16.0 (the owner's clean-up): no Premium UI switch; Navy Teal is one of the themes in the theme menu
         // 1.18.0: Control Centre (the device's quick switches, the App Library)
         ControlCentreButton(screens: visible),
-        const ThemeMenuButton(),
+        // phones: the themes are in Control Centre, so the page's name keeps its room
+        if (MediaQuery.sizeOf(context).width >= 600) const ThemeMenuButton(),
         // the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026)
         if (session != null) AccountMenu(session: session, showName: false, card: wide),
         const SizedBox(width: 8),
@@ -133,6 +136,7 @@ class AppShell extends ConsumerWidget {
       Column(children: [
         if (tokensOf(context).hud) const HardwareHud(),
         const OfflineBanner(),
+        HubTabs(location: location, screens: visible),
         // a finger from the screen's left edge pulls the page back (not on the dashboard, where it opens the menu)
         Expanded(child: EdgeSwipeBack(enabled: !wide && !home, onBack: (f) => history.back(GoRouter.of(context), from: f), child: ShiftOnSignIn(child: PageOptions(location: location, screens: visible, child: child)))),
       ]),
@@ -193,7 +197,7 @@ class AppShell extends ConsumerWidget {
                       aurora: aurora,
                       // the menu button opens the full menu (pins, groups) in the drawer
                       header: _SideHeader(pharmacy: session?.pharmacy ?? '', rail: true, onToggle: () => Scaffold.of(ctx).openDrawer()),
-                      child: _Sidebar(screens: visible, location: location, counts: counts, rail: true, onGo: (p) => context.go(p)),
+                      child: SideMenu(screens: visible, location: location, rail: true, onGo: (p) => context.go(p)),
                     ),
                   ),
                   Expanded(child: body),
@@ -205,146 +209,6 @@ class AppShell extends ConsumerWidget {
       ),
       ),
     ));
-  }
-}
-
-/// Whether the sidebar's groups start collapsed (all but Sales, as the React app) until someone opens or closes one;
-/// the tests that find pages by name start with them open.
-final sidebarStartsCollapsedProvider = Provider<bool>((_) => true);
-
-/// The device key holding which sidebar groups are collapsed ({"People": true, ...}).
-const navCollapsedKey = 'navCollapsed';
-
-/// The device key that folds the sidebar to a rail of icons ('1').
-const navRailKey = 'navRail';
-
-class _Sidebar extends ConsumerWidget {
-  const _Sidebar({required this.screens, required this.location, required this.onGo, this.counts = const {}, this.rail = false});
-  final List<Screen> screens;
-  /// only the icons (the name on hover)
-  final bool rail;
-  final Map<String, int> counts;
-  static const _badges = {'/chat': 'chat', '/inventory': 'low', '/expiry': 'expiry', '/kits': 'kits', '/branches': 'transfers'};
-  final String location;
-  final ValueChanged<String> onGo;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context);
-    // which groups are folded away: saved on this device; at first every group but Sales (src/App.jsx collapsed)
-    final saved = ref.watch(deviceValueProvider(navCollapsedKey)).value;
-    Map<String, bool> collapsed;
-    try {
-      collapsed = saved == null
-          ? {for (final g in navGroups) if (g != 'Sales') g: ref.watch(sidebarStartsCollapsedProvider)}
-          : (jsonDecode(saved) as Map).map((k, v) => MapEntry('$k', v == true));
-    } catch (_) {
-      collapsed = const {};
-    }
-    // one group open at a time (1.16.0, the owner's clean-up): opening a group folds the others; Pinned folds on its own
-    void toggle(String g) {
-      final opening = collapsed[g] ?? false;
-      final next = g == 'Pinned' || !opening
-          ? {...collapsed, g: !(collapsed[g] ?? false)}
-          : {for (final x in navGroups) x: x != g, 'Pinned': collapsed['Pinned'] ?? false};
-      ref.read(deviceValueProvider(navCollapsedKey).notifier).set(jsonEncode(next));
-    }
-    // counts already seen on this device (core/rules/seen.dart): the page open now marks its count read, so it stops
-    // highlighting and its folded group closes again; a higher count shows again (the owner's request, 2026-11-20)
-    final seen = seenOf(ref.watch(deviceValueProvider(navSeenKey)).value);
-    final here = screens.where((s) => s.path == location && _badges[s.path] != null).firstOrNull;
-    final upd = nextSeen(seen, {for (final e in _badges.entries) e.value: counts[e.value] ?? 0}, read: here == null ? null : _badges[here.path]);
-    if (upd != null) WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(deviceValueProvider(navSeenKey).notifier).set(jsonEncode(upd)));
-    int badge(Screen s) => _badges[s.path] == null ? 0 : unreadCount(counts[_badges[s.path]] ?? 0, seen[_badges[s.path]]);
-
-    if (rail) {
-      return ListView(key: const Key('sidebar'), padding: const EdgeInsets.symmetric(vertical: 8), children: [
-        for (final g in navGroups)
-          if (screens.any((s) => s.group == g)) ...[
-            if (g != navGroups.first) const Divider(indent: 16, endIndent: 16, height: 12),
-            for (final s in screens.where((s) => s.group == g))
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                child: Tooltip(
-                  message: '${s.label}${ref.watch(keyMapProvider).keyOf('go:${s.path}').isEmpty ? '' : '  ${showKey(ref.watch(keyMapProvider).keyOf('go:${s.path}'))}'}',
-                  preferBelow: false,
-                  waitDuration: const Duration(milliseconds: 300),
-                  child: Material(
-                    color: s.path == location ? t.colorScheme.primaryContainer : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      key: ValueKey('rail-${s.path}'),
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => onGo(s.path),
-                      child: SizedBox(
-                        height: 44,
-                        child: Center(
-                          child: Badge(
-                            isLabelVisible: badge(s) > 0,
-                            label: Text('${badge(s)}'),
-                            backgroundColor: t.colorScheme.primary,
-                            child: Icon(s.icon, size: 22, color: s.path == location ? t.colorScheme.onPrimaryContainer : t.colorScheme.onSurfaceVariant, semanticLabel: s.label),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-      ]);
-    }
-
-    // pinned pages (G then G, or the pin in the top bar), on this device. The owner's choice (2026-11-15): no Recent list,
-    // and Pinned folds like every other group
-    final byPath = {for (final s in screens) s.path: s};
-    final pinned = [for (final p in ref.watch(navPinsProvider)) ?byPath[p]];
-    final pinShut = collapsed['Pinned'] ?? false;
-    Widget quick(String title, List<Screen> list, String kind) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          InkWell(
-            key: const ValueKey('nav-group-Pinned'),
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => toggle('Pinned'),
-            child: _GroupHead(title: title, shut: pinShut, count: list.length),
-          ),
-          for (final s in list)
-            if (!pinShut || s.path == location)
-              _NavItem(key: ValueKey('nav-$kind-${s.path}'), icon: s.icon, label: s.label, selected: false, onTap: () => onGo(s.path)),
-        ]);
-    return ListView(key: const Key('sidebar'), padding: const EdgeInsets.symmetric(vertical: 8), children: [
-      if (pinned.isNotEmpty) quick('Pinned', pinned, 'pin'),
-      for (final g in navGroups)
-        if (screens.any((s) => s.group == g)) ...[
-          () {
-            final shut = collapsed[g] ?? false;
-            // a folded group still shows the page you are on and any page with a count (as the React app)
-            return Semantics(
-              button: true,
-              expanded: !shut,
-              child: InkWell(
-                key: ValueKey('nav-group-$g'),
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => toggle(g),
-                child: _GroupHead(title: g, shut: shut, count: screens.where((s) => s.group == g).length),
-              ),
-            );
-          }(),
-          for (final s in screens.where((s) => s.group == g))
-            if (!(collapsed[g] ?? false) || s.path == location || badge(s) > 0)
-              _NavItem(
-                icon: s.icon,
-                label: s.label,
-                selected: s.path == location,
-                count: badge(s),
-                countKey: ValueKey('count-${s.path}'),
-                shortcut: () {
-                  final k = ref.watch(keyMapProvider).keyOf('go:${s.path}');
-                  return k.isEmpty ? '' : showKey(k);
-                }(),
-                onTap: () => onGo(s.path),
-              ),
-        ],
-    ]);
   }
 }
 
@@ -389,35 +253,27 @@ class TabBarBottom extends ConsumerWidget {
   final List<Screen> screens;
   final String location;
 
-  // role-based (src/landing.js): up to two pages before Sell and one after, the first this person may open of each list
-  static const _left = [
-    ('/', 'Home', Icons.home_outlined, Icons.home_rounded),
-    ('/inventory', 'Stock', Icons.inventory_2_outlined, Icons.inventory_2),
-    ('/customers', 'Clients', Icons.people_outline, Icons.people),
-    ('/prescriptions', 'Rx', Icons.medication_outlined, Icons.medication),
-  ];
-  static const _sell = ('/pos', 'Sell', Icons.point_of_sale_outlined, Icons.point_of_sale);
-  static const _right = [
-    ('/sales', 'Sales', Icons.receipt_long_outlined, Icons.receipt_long),
-    ('/shifts', 'Shift', Icons.schedule_outlined, Icons.schedule),
-  ];
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context);
-    bool open((String, String, IconData, IconData) x) => screens.any((s) => s.path == x.$1);
-    // F8 (UI batch 3): the four pages this device chose (This device → Phone bottom bar), two either side of Sell
-    final chosen = barChoice(ref.watch(deviceValueProvider('bottomBar')).value).map((p) => barChoices.where((c) => c.$1 == p).firstOrNull).nonNulls.where(open).take(4).toList();
-    final tabs = chosen.isNotEmpty
-        ? [...chosen.take(2), if (open(_sell)) _sell, ...chosen.skip(2)]
-        : [..._left.where(open).take(2), if (open(_sell)) _sell, ..._right.where(open).take(1)];
+    final can = ref.watch(permissionsProvider).value ?? const <String>{};
+    final bar = chosenTabs(barChoice(ref.watch(deviceValueProvider('bottomBar')).value), can.contains, (p) => screens.any((s) => s.path == p));
+    (String, String, IconData, IconData) tab(String p) => (p, p == '/pos' ? 'Sell' : barPages.firstWhere((b) => b.$1 == p).$2, barIcons[p]!.$1, barIcons[p]!.$2);
+    final tabs = [for (final p in [...bar.left, if (bar.sell) '/pos', ...bar.right]) tab(p)];
+    // the buttons say how many things need attention; More has whatever has no button of its own
+    final counts = ref.watch(navCountsProvider), seen = seenOf(ref.watch(deviceValueProvider(navSeenKey)).value);
+    final sums = barBadges([...bar.left, ...bar.right], [for (final e in menuBadges.entries) if (screens.any((s) => s.path == e.key)) e.value]);
+    ({int n, bool urgent, String words}) badge(String p) {
+      final list = (sums[p] ?? const <String>[]).where((b) => unreadCount(counts[b] ?? 0, seen[b]) > 0).toList();
+      return (n: list.fold(0, (a, b) => a + (counts[b] ?? 0)), urgent: list.any((b) => isUrgent(b, counts)), words: list.map((b) => countText(b, counts[b] ?? 0, counts)).join(', '));
+    }
     final glass = t.appBarTheme.backgroundColor ?? t.colorScheme.surface;
     final on = t.colorScheme.tertiary, off = t.colorScheme.onSurfaceVariant;
-    Widget item({required Key key, required String label, required String tip, required IconData icon, required bool selected, required VoidCallback onTap}) => Expanded(
+    Widget item({required Key key, required String label, required String tip, required IconData icon, required bool selected, required VoidCallback onTap, required ({int n, bool urgent, String words}) count}) => Expanded(
           child: Semantics(
             button: true,
             selected: selected,
-            label: label,
+            label: count.n == 0 ? label : '$label, ${count.words}',
             excludeSemantics: true,
             child: Tooltip(
               message: tip,
@@ -433,7 +289,13 @@ class TabBarBottom extends ConsumerWidget {
                       scale: selected ? 1.08 : 1,
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutBack,
-                      child: Icon(icon, size: 24, color: selected ? on : off),
+                      child: Badge(
+                        isLabelVisible: count.n > 0,
+                        label: Text(count.n > 99 ? '99+' : '${count.n}'),
+                        backgroundColor: count.urgent ? t.colorScheme.error : const Color(0xFFF59E0B),
+                        textColor: count.urgent ? t.colorScheme.onError : const Color(0xFF1F1300),
+                        child: Icon(icon, size: 24, color: selected ? on : off),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -444,7 +306,9 @@ class TabBarBottom extends ConsumerWidget {
             ),
           ),
         );
-    final selectedTab = tabs.where((x) => x.$1 == '/' ? location == '/' : location == x.$1 || (x.$1 == '/pos' && location.startsWith('/pos'))).firstOrNull;
+    // the page's own button, else the button of the entry it shares (menu.dart hubs)
+    final selectedTab = tabs.where((x) => x.$1 == location || (x.$1 == '/pos' && location.startsWith('/pos'))).firstOrNull ??
+        tabs.where((x) => hubOf(x.$1)?.$2.contains(location) ?? false).firstOrNull;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.3, // the tab names stay on one line under large text, as iOS does
       // a floating pill above the page (the owner's design references), frosted, with a soft shadow
@@ -475,6 +339,7 @@ class TabBarBottom extends ConsumerWidget {
                       tip: screens.firstWhere((s) => s.path == x.$1).label,
                       icon: x == selectedTab ? x.$4 : x.$3,
                       selected: x == selectedTab,
+                      count: badge(x.$1),
                       onTap: () {
                         if (location == x.$1) return;
                         ref.read(navHistoryProvider).go(GoRouter.of(context), x.$1, how: NavMotion.fade);
@@ -486,6 +351,7 @@ class TabBarBottom extends ConsumerWidget {
                     tip: 'Open navigation menu',
                     icon: Icons.menu_rounded,
                     selected: false,
+                    count: badge('more'),
                     // the full menu (the "All pages" sheet was taken out, the owner's choice 2026-11-20)
                     onTap: () => Scaffold.of(context).openDrawer(),
                   ),
@@ -605,98 +471,6 @@ class _SideHeader extends StatelessWidget {
   }
 }
 
-/// A group's heading in the menu: the fold arrow, the name in small capitals and how many pages it holds (as React).
-class _GroupHead extends StatelessWidget {
-  const _GroupHead({required this.title, required this.shut, required this.count});
-  final String title;
-  final bool shut;
-  final int count;
-  @override
-  Widget build(BuildContext context) {
-    final sc = sideColors(context);
-    final dim = sc.text.withValues(alpha: .75);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 12, 6),
-      child: Row(children: [
-        AnimatedRotation(
-          turns: shut ? -0.25 : 0,
-          duration: const Duration(milliseconds: 150),
-          child: Icon(Icons.expand_more, size: 15, color: dim, semanticLabel: shut ? 'Show $title' : 'Hide $title'),
-        ),
-        const SizedBox(width: 6),
-        Flexible(child: Text(title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, letterSpacing: .9, fontWeight: FontWeight.w700, color: dim))),
-        // 1.16.0 (the owner's clean-up): no page counts on the group titles; alert counts stay on the pages
-        const Spacer(),
-      ]),
-    );
-  }
-}
-
-/// One page in the menu (src/styles.css .sidebar nav a): 13.5 px, the page you are on lit in the brand colour with a bar
-/// on its left, its count in amber and its shortcut key in a small key cap.
-class _NavItem extends StatelessWidget {
-  const _NavItem({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count = 0, this.countKey, this.shortcut = ''});
-  final IconData icon;
-  final String label, shortcut;
-  final bool selected;
-  final int count;
-  final Key? countKey;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final sc = sideColors(context);
-    final touch = tokensOf(context).touch;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
-      child: Semantics(
-        selected: selected,
-        button: true,
-        // light soft-glass buttons on the menu; the open page a solid pill in the theme's bright colour (src/styles/duotone.css)
-        child: Material(
-          color: selected ? sc.pill : Colors.white.withValues(alpha: sc.dark ? .07 : .32),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: selected ? sc.pill : Colors.white.withValues(alpha: sc.dark ? .10 : .5))),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            hoverColor: Colors.white.withValues(alpha: sc.dark ? .08 : .2),
-            onTap: onTap,
-            child: Stack(children: [
-              SizedBox(
-                height: touch ? 44 : 34,
-                child: Row(children: [
-                  const SizedBox(width: 10),
-                  Icon(icon, size: 18, color: selected ? sc.pillOn : sc.text),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? sc.pillOn : sc.text)),
-                  ),
-                  if (count > 0)
-                    Container(
-                      key: countKey,
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                      decoration: BoxDecoration(color: const Color(0xFFF59E0B), borderRadius: BorderRadius.circular(99)),
-                      child: Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1F1300))),
-                    ),
-                  if (shortcut.isNotEmpty)
-                    Container(
-                      margin: const EdgeInsets.only(left: 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(border: Border.all(color: (selected ? sc.pillOn : sc.text).withValues(alpha: .28)), borderRadius: BorderRadius.circular(5)),
-                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: (selected ? sc.pillOn : sc.text).withValues(alpha: .85))),
-                    ),
-                  const SizedBox(width: 8),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The search box at the left of the top bar (src/App.jsx .topbar-search): opens search and Ask AI (Ctrl+K).
 class _SearchBox extends StatelessWidget {
   const _SearchBox({required this.onTap});
@@ -751,7 +525,7 @@ class _Crumbs extends ConsumerWidget {
       if (c.maxWidth >= 190) ...[
         // as the React app: the group in the brand colour, the page in bold
         if (location != '/') ...[
-          Flexible(child: Text(s.group, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.tertiary, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis, maxLines: 1)),
+          Flexible(child: Text(s.group.isEmpty ? 'Home' : s.group, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.tertiary, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis, maxLines: 1)),
           Text('  ›  ', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ],
         Flexible(child: Text(s.label, key: const Key('crumb-page'), style: t.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis, maxLines: 1)),
@@ -774,14 +548,16 @@ class _Crumbs extends ConsumerWidget {
   }
 }
 
-/// F8 (as src/landing.js BAR_CHOICES): the pages a person may put in the phone's bottom bar
-const barChoices = [
-  ('/', 'Home', Icons.home_outlined, Icons.home_rounded), ('/inventory', 'Stock', Icons.inventory_2_outlined, Icons.inventory_2),
-  ('/customers', 'Clients', Icons.people_outline, Icons.people), ('/prescriptions', 'Rx', Icons.medication_outlined, Icons.medication),
-  ('/sales', 'Sales', Icons.receipt_long_outlined, Icons.receipt_long), ('/shifts', 'Shift', Icons.schedule_outlined, Icons.schedule),
-  ('/expiry', 'Expiry', Icons.event_busy_outlined, Icons.event_busy), ('/add-stock', 'Add stock', Icons.add_box_outlined, Icons.add_box),
-  ('/chat', 'Chat', Icons.forum_outlined, Icons.forum), ('/reports', 'Reports', Icons.insights_outlined, Icons.insights),
-];
+/// Each page's icon in the phone's bottom bar, and the one when it is open (the pages themselves: core/rules/landing.dart)
+const barIcons = {
+  '/': (Icons.home_outlined, Icons.home_rounded), '/inventory': (Icons.inventory_2_outlined, Icons.inventory_2),
+  '/customers': (Icons.people_outline, Icons.people), '/prescriptions': (Icons.medication_outlined, Icons.medication),
+  '/sales': (Icons.receipt_long_outlined, Icons.receipt_long), '/shifts': (Icons.schedule_outlined, Icons.schedule),
+  '/expiry': (Icons.event_busy_outlined, Icons.event_busy), '/add-stock': (Icons.add_box_outlined, Icons.add_box),
+  '/chat': (Icons.forum_outlined, Icons.forum), '/reports': (Icons.insights_outlined, Icons.insights),
+  '/expenses': (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet), '/branches': (Icons.store_mall_directory_outlined, Icons.store_mall_directory),
+  '/deliveries': (Icons.pedal_bike_outlined, Icons.pedal_bike), '/pos': (Icons.point_of_sale_outlined, Icons.point_of_sale),
+};
 
 /// This device's chosen bottom-bar pages (deviceValueProvider 'bottomBar', a comma list); empty: the standard bar
 List<String> barChoice(String? raw) => [for (final p in (raw ?? '').split(',')) if (p.trim().isNotEmpty) p.trim()];

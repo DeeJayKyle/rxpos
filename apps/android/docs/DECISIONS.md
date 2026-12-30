@@ -56,3 +56,8 @@ Ordinary choices made without asking, newest first.
 - **The look** lives in one file (`lib/core/theme/look.dart`). A theme chosen on This Device changes the colours and keeps the look's corners,
   spacing, font and layout. The font of direction 1 (Barlow Semi Condensed, SIL Open Font License) is in the app, so it works offline.
 - **Till rows** show a letter for a medicine without a photo only where there is room; today's app shows it always. Kits keep their own cards.
+- **The menu** follows src/hubs.ts and src/sidemenu.ts; the shared cases read today's page list straight from src/App.tsx, so a page added there
+  fails the test here until it is dealt with. This app's own Sync page is a tab of This Device.
+- **On a phone** the themes are in Control Centre, not in the top bar, so the page's name has room.
+- **Holding a finger on a page** for its options is hidden from screen readers (it made the whole page one unnamed button); each option has
+  its own button elsewhere.

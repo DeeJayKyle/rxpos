@@ -25,14 +25,16 @@ import '../../../core/sync/sync_config.dart';
 import '../../../core/theme/theme_choice.dart';
 import '../../sync_status/application/sync_controller.dart';
 import '../../../core/update/app_updates.dart';
-import '../../auth/application/session_controller.dart' show sessionControllerProvider;
+import '../../auth/application/session_controller.dart' show permissionsProvider, sessionControllerProvider;
 import '../../auth/presentation/account_menu.dart' show AccountCard;
 import '../../dashboard/presentation/clean_parts.dart' show DashLayout, showEditWidgets;
 import 'font_picker.dart';
 import 'keyboard_settings.dart';
 import '../../../widgets/ai_system_doctor_card.dart';
 import '../../../core/rules/audit_text.dart';
-import '../../../core/presentation/app_shell.dart' show barChoices, barChoice;
+import '../../../core/presentation/app_shell.dart' show barChoice, barIcons;
+import '../../../core/presentation/screens.dart' show screens;
+import '../../../core/rules/landing.dart' show barPages, mayAny;
 
 final _thousands = NumberFormat.decimalPattern('en');
 
@@ -201,10 +203,12 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           final cur = barChoice(ref.watch(deviceValueProvider('bottomBar')).value);
           void save(List<String> v) => ref.read(deviceValueProvider('bottomBar').notifier).set(v.isEmpty ? null : v.join(','));
           return Wrap(key: const Key('bar-pick'), spacing: 6, runSpacing: 6, children: [
-            for (final c in barChoices)
+            for (final c in barPages)
+              // only pages this person may open, and that the app has
+              if (mayAny(c.$3, (ref.watch(permissionsProvider).value ?? const <String>{}).contains) && screens.any((s) => s.path == c.$1))
               FilterChip(
                 key: ValueKey('bar-${c.$1}'),
-                avatar: Icon(c.$3, size: 16),
+                avatar: Icon(barIcons[c.$1]!.$1, size: 16),
                 label: Text(cur.contains(c.$1) ? '${cur.indexOf(c.$1) + 1}. ${c.$2}' : c.$2),
                 selected: cur.contains(c.$1),
                 onSelected: (on) => save(on ? [...cur, c.$1].take(4).toList() : [...cur]..remove(c.$1)),

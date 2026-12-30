@@ -56,16 +56,17 @@ final navCountsProvider = Provider.autoDispose<Map<String, int>>((ref) {
     read = const {};
   }
   return {
-    'expiry': e,
+    'expiry': e.soon + e.expired,
+    'expired': e.expired,
     'low': d.products.where((p) => d.stockOf(p.id) > 0 && p.reorder > 0 && d.stockOf(p.id) <= p.reorder).length,
-    'transfers': transfers.where((t) => t['toId'] == d.branch && t['status'] == 'In transit').length,
+    'transfers': transfers.where((t) => (t['toId'] == d.branch && t['status'] == 'In transit') || (t['fromId'] == d.branch && t['status'] == 'Requested')).length,
     // recommendation 6 (1.10): kits that can be made 3 times or fewer
     'kits': d.tillKits.where((k) => k.canMake != null && k.canMake! <= 3).length,
     'chat': me == null ? 0 : unreadCount(messages, me.userId, read),
   };
 });
 
-int expiryCountsOf(PharmacyData d) {
+({int soon, int expired}) expiryCountsOf(PharmacyData d) {
   final soon = <String>{}, expired = <String>{};
   final now = DateTime.now();
   final warn = d.settings.expiryWarnDays.round();
@@ -83,5 +84,5 @@ int expiryCountsOf(PharmacyData d) {
       }
     }
   }
-  return soon.length + expired.length;
+  return (soon: soon.length, expired: expired.length);
 }

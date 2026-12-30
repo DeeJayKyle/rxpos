@@ -17,17 +17,20 @@ import '../domain/transfers.dart';
 
 /// Branches & transfers: the pharmacy's branches; send stock to another branch; receive what was sent here.
 class BranchesScreen extends ConsumerWidget {
-  const BranchesScreen({super.key});
+  const BranchesScreen({super.key, this.transfers = false});
+  /// Stock Transfers (send, receive, the list), else every branch at a glance
+  final bool transfers;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final branches = ref.watch(tableProvider('branches')).value;
-    final transfers = ref.watch(tableProvider('transfers')).value ?? const [];
+    final onTransfers = transfers;
+    final all = ref.watch(tableProvider('transfers')).value ?? const [];
     final d = ref.watch(pharmacyProvider).value;
     if (branches == null || d == null) return const PageSkeleton();
     String nameOf(Object? id) => '${branches.where((b) => b['id'] == id).firstOrNull?['name'] ?? id}';
     Future<String> by() async => (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-    final incoming = transfers.where((t) => t['toId'] == d.branch && t['status'] == 'In transit').toList();
-    final list = [...transfers]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+    final incoming = all.where((t) => t['toId'] == d.branch && t['status'] == 'In transit').toList();
+    final list = [...all]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     final batches = (ref.watch(tableProvider('batches')).value ?? const []).map(Batch.fromRecord).toList();
     final sales = (ref.watch(tableProvider('sales')).value ?? const []).map(Sale.fromRecord).where((x) => x.status != 'refunded').toList();
     final st = d.settings;
@@ -47,13 +50,14 @@ class BranchesScreen extends ConsumerWidget {
         }(),
     ];
     return PageFrame(
-      title: 'Branches & transfers',
-      subtitle: 'All branches at a glance · this device works as ${nameOf(d.branch)}',
+      title: onTransfers ? 'Stock Transfers' : 'All Branches',
+      subtitle: 'This device works as ${nameOf(d.branch)}',
       actions: [
-        if (branches.length > 1) FilledButton.icon(onPressed: () => _send(context, ref, d, branches, by), icon: const Icon(Icons.send_outlined), label: const Text('Send stock')),
+        if (onTransfers && branches.length > 1) FilledButton.icon(onPressed: () => _send(context, ref, d, branches, by), icon: const Icon(Icons.send_outlined), label: const Text('Send stock')),
       ],
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (!onTransfers) ...[
         StatGrid(children: [
           StatCard(label: 'Sales today – all branches', value: st.money(stats.fold<double>(0, (a, x) => a + x.today))),
           StatCard(label: 'Sales this month', value: st.money(stats.fold<double>(0, (a, x) => a + x.month)), color: context.tones.violet),
@@ -96,8 +100,8 @@ class BranchesScreen extends ConsumerWidget {
         ]),
         const SizedBox(height: 8),
         Text('To add, rename or remove a branch, contact your RxPOS provider.', style: Theme.of(context).textTheme.bodySmall),
+        ] else ...[
         if (incoming.isNotEmpty) ...[
-          const Divider(),
           Text('Arriving here', style: Theme.of(context).textTheme.titleMedium),
           for (final t in incoming)
             ListTile(title: Text('${t['number']} from ${nameOf(t['fromId'])}'), subtitle: Text('${((t['items'] as List?) ?? const []).length} lines · sent by ${t['sentBy']}'),
@@ -110,13 +114,13 @@ class BranchesScreen extends ConsumerWidget {
                       fromName: nameOf(t['fromId']), by: await by());
                 }, child: const Text('Receive'))),
         ],
-        const Divider(),
-        Text('Stock transfers', style: Theme.of(context).textTheme.titleMedium),
+        if (incoming.isNotEmpty) const Divider(),
         if (list.isEmpty) const Text('No transfers yet.'),
         for (final t in list)
           ListTile(dense: true, title: Text('${t['number']} · ${nameOf(t['fromId'])} → ${nameOf(t['toId'])}${t['toId'] == d.branch ? ' (incoming)' : t['fromId'] == d.branch ? ' (outgoing)' : ''}'),
               subtitle: Text('${'${t['date']}'.split('T').first} · ${((t['items'] as List?) ?? const []).length} lines · sent by ${t['sentBy'] ?? ''}${t['receivedBy'] != null ? ' · received by ${t['receivedBy']}' : ''}'),
               trailing: Text('${t['status']}', style: TextStyle(color: t['status'] == 'In transit' ? context.tones.warn : t['status'] == 'Received' ? context.tones.ok : Theme.of(context).colorScheme.error))),
+        ],
       ]),
     );
   }

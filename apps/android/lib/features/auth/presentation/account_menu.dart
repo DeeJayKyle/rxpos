@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../shifts/presentation/shift_prompts.dart' show endShiftBeforeSignOut, forgetShiftQuestion;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/data/pharmacy_providers.dart';
@@ -120,6 +121,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         'unlock' => _manageUnlock(),
         'twostep' => showAppDialog<void>(context: context, builder: (_) => TwoStepDialog(session: s)),
         'logout' => _signOut(),
+        'device' => context.go('/device'),
         'sync' => ref.read(syncControllerProvider.notifier).runNow(),
         _ => null,
       },
@@ -136,6 +138,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
                   title: Text(_unlock ? '${unlockName[0].toUpperCase()}${unlockName.substring(1)} is on for this device' : 'Use $unlockName on this device'))),
         if (s.token.startsWith('u.'))
           PopupMenuItem(value: 'twostep', child: ListTile(leading: Icon(Icons.verified_user_outlined, color: twoFactor ? context.tones.ok : null), title: Text(twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'))),
+        const PopupMenuItem(value: 'device', child: ListTile(leading: Icon(Icons.devices_outlined), title: Text('This device & updates'))),
         const PopupMenuItem(value: 'sync', child: ListTile(leading: Icon(Icons.sync), title: Text('Sync now (F5)'))),
         const PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout), title: Text('Log out'))),
       ],

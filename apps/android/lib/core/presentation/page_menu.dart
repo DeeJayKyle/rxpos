@@ -58,6 +58,7 @@ class PageOptions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => GestureDetector(
         key: const Key('page-options'),
+        excludeFromSemantics: true, // else a screen reader announces the whole page as one button; every option has its own button too
         onSecondaryTapUp: (d) => _open(context, ref, d.globalPosition),
         onLongPressStart: (d) => _open(context, ref, d.globalPosition),
         child: child,

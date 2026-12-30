@@ -18,6 +18,5 @@ class Screen {
       (permission == null || permission!.split('|').any(can.contains)) && (feature == null || features[feature] != false);
 }
 
-// 1.14.0: the medicine pages in two short groups (as the web app), so the menu is easier to scan and its headings fit
-// 1.16.0 (the owner's clean-up): pages used now and then under More, so the groups above stay short
-const navGroups = ['Sales', 'People', 'Stock', 'Medicines', 'Finance', 'Insights', 'More', 'System'];
+/// The menu's headings, as today's app; the dashboard has none
+const navGroups = ['', 'Sell', 'Stock', 'People', 'Money', 'Reports', 'Settings'];
