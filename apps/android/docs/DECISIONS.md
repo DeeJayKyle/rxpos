@@ -87,3 +87,6 @@ Ordinary choices made without asking, newest first.
 - **A scanner with no box chosen** is heard on the till, Add Stock and a stock count, also on a phone or tablet (today's app needs the cursor in the search box there). A box being typed in keeps its keys.
 - **An expired pack scanned with the camera** says so under the camera; today's app says "no medicine has the barcode" there.
 - **A stock count reads 2D pack codes** too, by the product number, as the till and Add Stock do.
+- **Loyalty & Vouchers** issues vouchers from a dialog, and lists each voucher as a card line, so it fits a phone.
+- **Cancelling a voucher** first looks whether a till has used it meanwhile; a used one stays used.
+- **The short-expiry offer's settings** are under Settings → Receipts & stock until the settings pages are finished in Stage 7.

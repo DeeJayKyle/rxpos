@@ -8,15 +8,25 @@ import '../../../core/data/device_settings.dart';
 
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
+import '../../../core/data/json_fields.dart' show numOut;
 import '../../../core/entities/draft.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/database/app_database.dart';
+import '../../../core/rules/balances.dart' show BalanceWindow;
+import '../../../core/rules/clearance.dart';
 import '../../../core/rules/dates.dart';
+import '../../../core/rules/fefo.dart' show preferFirst;
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/insurance.dart';
+import '../../../core/rules/js.dart' show num0, recs;
+import '../../../core/rules/loyalty.dart';
 import '../../../core/rules/money.dart' as money;
 import '../../../core/rules/packs.dart';
+import '../../../core/rules/tenders.dart' show split;
+import '../../../core/network/cloud_api.dart';
+import '../../../core/sync/sync_config.dart';
 import '../../auth/application/session_controller.dart';
 import '../../people/domain/balances.dart';
 import '../../proformas/domain/proformas.dart';
@@ -35,6 +45,30 @@ class TillTraining extends Notifier<bool> {
 
 final tillTrainingProvider = NotifierProvider<TillTraining, bool>(TillTraining.new);
 
+/// One part of a split payment, as typed.
+class SplitPart {
+  const SplitPart({required this.key, required this.method, this.amount});
+  final String key, method;
+  final double? amount;
+}
+
+/// A client's loyalty points now.
+Future<double> clientPoints(RecordStore store, String id) async {
+  final sales = await store.watchWhere('sales', 'customerId', id).first;
+  return _points(id, sales, await store.balanceWindow());
+}
+
+double _points(String id, List<Map<String, Object?>> sales, BalanceWindow? win) => win != null
+    ? win.one('points', id, {'sales': sales}, sources: [sales])
+    : sales.expand(pointsEntries).fold(0.0, (a, e) => a + num0(e['amount']));
+
+final clientPointsProvider = StreamProvider.autoDispose.family<double, String>((ref, id) async* {
+  final store = ref.watch(recordStoreProvider);
+  await for (final sales in store.watchWhere('sales', 'customerId', id)) {
+    yield _points(id, sales, await store.balanceWindow());
+  }
+});
+
 class SaleState {
   const SaleState({
     this.lines = const [],
@@ -47,7 +81,15 @@ class SaleState {
     this.proforma,
     this.ticked = const {},
     this.insured,
+    this.parts = const [],
+    this.points = 0,
+    this.voucher,
   });
+  /// the parts of a split payment (used while [method] is [splitMethod])
+  final List<SplitPart> parts;
+  /// points the client spends, and the voucher taken off: never held or kept, they are used when the sale is charged
+  final int points;
+  final Map<String, Object?>? voucher;
   /// step 22: billed to an insurer (null = not insured)
   final Insured? insured;
   final List<CartLine> lines;
@@ -77,6 +119,10 @@ class SaleState {
     Set<String>? ticked,
     Insured? insured,
     bool clearInsured = false,
+    List<SplitPart>? parts,
+    int? points,
+    Map<String, Object?>? voucher,
+    bool clearVoucher = false,
   }) {
     final l = lines ?? this.lines;
     return SaleState(
@@ -89,12 +135,18 @@ class SaleState {
       cursor: cursor ?? this.cursor,
       proforma: proforma,
       insured: clearInsured ? null : (insured ?? this.insured),
+      parts: parts ?? this.parts,
+      points: points ?? this.points,
+      voucher: clearVoucher ? null : (voucher ?? this.voucher),
       ticked: {
         for (final id in ticked ?? this.ticked)
           if (l.any((x) => x.id == id)) id,
       },
     );
   }
+
+  /// The sale's figures as they stand.
+  Totals totals(PharmacySettings st) => totalsOf(lines, discount: discount, settings: st, points: points, voucher: voucher);
 
   Map<String, Object?> toSnapshot() => {
     'id': uid(),
@@ -106,6 +158,7 @@ class SaleState {
     'payment': method?.name ?? '',
     'methodId': method?.id ?? '',
     'tendered': tendered,
+    if (method == splitMethod) 'parts': [for (final p in parts) {'key': p.key, 'method': p.method, 'amount': p.amount == null ? '' : '${numOut(p.amount!)}'}],
     if (insured != null) 'insKey': insured!.key,
     if (insured != null) 'memberNo': insured!.memberNo,
   };
@@ -188,13 +241,13 @@ class SaleController extends _$SaleController {
         final d = await _data;
         final lines = _linesOf(snap, d);
         if (lines.isNotEmpty) {
-          final m = d.methods.where((x) => x.id == snap['methodId']).firstOrNull;
           state = SaleState(
             lines: lines,
             customerId: '${snap['customerId'] ?? walkIn}',
             customerName: '${snap['customerName'] ?? 'Walk-in Customer'}',
             discount: ((snap['discount'] as num?) ?? 0).toDouble(),
-            method: m,
+            method: _methodOf(snap, d),
+            parts: _partsIn(snap, d),
             tendered: (snap['tendered'] as num?)?.toDouble(),
             insured: await _insuredOf(snap),
           );
@@ -205,6 +258,18 @@ class SaleController extends _$SaleController {
     }
     _restored = true;
   }
+
+  /// How a kept or held sale was to be paid, when that method is still in use.
+  static PaymentMethod? _methodOf(Map<String, Object?> snap, PharmacyData d) => snap['payment'] == split && _partsIn(snap, d).isNotEmpty
+      ? splitMethod
+      : d.methods.where((x) => x.id == snap['methodId']).firstOrNull ?? d.methods.where((x) => x.name == snap['payment']).firstOrNull;
+
+  static List<SplitPart> _partsIn(Map<String, Object?> snap, PharmacyData d) => snap['payment'] != split
+      ? const []
+      : [
+          for (final p in recs(snap['parts']))
+            if (d.methods.any((m) => m.name == p['method'])) SplitPart(key: '${p['key']}', method: '${p['method']}', amount: '${p['amount'] ?? ''}'.isEmpty ? null : num0(p['amount'])),
+        ];
 
   static List<CartLine> _linesOf(Map<String, Object?> snap, PharmacyData d) => [
     for (final j in ((snap['cart'] as List?) ?? const []).cast<Map>())
@@ -431,13 +496,108 @@ class SaleController extends _$SaleController {
           ),
   );
 
+  // ---- a payment split over several methods ----
+  void startSplit(PharmacyData d) {
+    final m = d.methods, cash = (m.where((x) => x.type == 'cash').firstOrNull ?? m.first).name;
+    final other = m.where((x) => x.name != cash && x.type != 'momo').firstOrNull ?? m.where((x) => x.name != cash).firstOrNull;
+    state = state.copyWith(method: splitMethod, clearTendered: true,
+        parts: state.parts.isNotEmpty ? null : [SplitPart(key: uid(), method: cash), SplitPart(key: uid(), method: other?.name ?? cash)]);
+  }
+
+  void _setAmount(String key, double? v) => state = state.copyWith(parts: [for (final p in state.parts) p.key == key ? SplitPart(key: key, method: p.method, amount: v) : p]);
+  void setPart(String key, {String? method, double? amount}) => method == null
+      ? _setAmount(key, amount)
+      : state = state.copyWith(parts: [for (final p in state.parts) p.key == key ? SplitPart(key: key, method: method, amount: p.amount) : p]);
+  void removePart(String key) => state = state.copyWith(parts: [for (final p in state.parts) if (p.key != key) p]);
+  double _left(double due, {String? but}) {
+    final left = due - state.parts.where((p) => p.key != but).fold(0.0, (a, p) => a + (p.amount ?? 0));
+    return left > 0 ? left : 0;
+  }
+
+  /// This part pays the rest of what is due.
+  void restPart(String key, double due) => _setAmount(key, _left(due, but: key));
+  void addPart(PharmacyData d, double due) {
+    final m = d.methods.where((x) => !state.parts.any((p) => p.method == x.name)).firstOrNull ?? d.methods.first;
+    state = state.copyWith(parts: [...state.parts, SplitPart(key: uid(), method: m.name, amount: _left(due))]);
+  }
+
+  /// The parts with their type and the account each goes into.
+  List<Map<String, Object?>> partsOf(PharmacyData d) => [
+    for (final p in state.parts)
+      () {
+        final type = d.methods.where((m) => m.name == p.method).firstOrNull?.type ?? 'other';
+        return {'method': p.method, 'type': type, 'amount': p.amount ?? 0, 'bankId': bankOf(type, d.settings)};
+      }(),
+  ];
+
+  // ---- points, vouchers, short-expiry offers ----
+  void usePoints(int n) => state = state.copyWith(points: n);
+  void voucher(Map<String, Object?>? v) => state = v == null ? state.copyWith(clearVoucher: true) : state.copyWith(voucher: v);
+
+  /// The batches each line will come from, as it will be sold.
+  Map<String, List<Allocation>> takesOf(PharmacyData d) {
+    final prefer = {for (final l in state.lines) l.id: l.preferBatch};
+    return basketSplit([for (final l in state.lines) (id: l.id, qty: l.qty, kit: l.kit != null, allowExpired: l.allowExpired)],
+        (id) => preferFirst(d.stock.batchesOf(id), prefer[id]));
+  }
+
+  /// Give the short-expiry offer on a line, approved by [by]. Says what went wrong, or null.
+  Future<String?> giveOffer(String id, double pct, String by) async {
+    final d = await _data;
+    CartLine? line() => state.lines.where((l) => l.id == id).firstOrNull;
+    final l = line();
+    if (l == null) return null;
+    var price = clearancePrice(l.price, l.cost, pct);
+    // a till that isn't told costs asks the cloud, so an offer never goes below cost
+    final view = (await SyncConfig.load(ref.read(appDatabaseProvider))).view ?? 'all';
+    if (view != 'all' && view.contains('k')) {
+      try {
+        final reply = await ref.read(cloudApiProvider).post('/api/offer-price', {'id': id, 'price': l.price}, timeout: const Duration(seconds: 8));
+        price = num0(reply['price']);
+      } catch (_) {
+        return 'This offer needs the internet: its price could not be checked. Sell at the full price, or try again.';
+      }
+      if (!(price > 0)) return null;
+    }
+    if (line()?.price != l.price) return null; // changed while it was asked
+    if (!(price < l.price)) return '${l.name} is already at its cost price';
+    _replace(id, (x) => _priced(x, price, d.settings.decimalPlaces, {'pct': numOut(pct), 'by': by, 'was': numOut(l.price)}));
+    return null;
+  }
+
+  static CartLine _priced(CartLine l, double price, int decimals, Map<String, Object?>? offer) {
+    final k = l.pack;
+    return l.copyWith(price: price, clearance: offer, pack: k == null ? null : LinePack(name: k.name, size: k.size, price: money.round(price * k.size, decimals)));
+  }
+
+  Future<void> endOffer(String id) async {
+    final d = await _data;
+    _replace(id, (l) => l.clearance == null ? l : _priced(l, num0(l.clearance!['was']), d.settings.decimalPlaces, null));
+  }
+
+  /// More of a line than expires soon: its full price is back. The names of the lines this happened to.
+  Future<List<String>> endStaleOffers() async {
+    if (!state.lines.any((l) => l.clearance != null)) return const [];
+    final d = await _data, rule = clearanceRule(d.settings.raw), takes = takesOf(d);
+    final stale = [for (final l in state.lines) if (l.clearance != null && clearanceFor(rule, takes[l.id] ?? const [])?.all != true) l];
+    for (final l in stale) {
+      await endOffer(l.id);
+    }
+    return [for (final l in stale) l.name];
+  }
+
   void remove(String id) => state = state.copyWith(lines: state.lines.where((l) => l.id != id).toList(), cursor: -1);
   /// the sale's lines now (for Undo)
   List<CartLine> get lines => state.lines;
   /// Undo: put back the lines as they were before a remove or a clear
   void restoreLines(List<CartLine> lines) => state = state.copyWith(lines: lines, cursor: -1);
-  void clear() => state = SaleState(method: state.method);
-  void customer(String id, String name) => state = state.copyWith(customerId: id, customerName: name);
+  void clear() => state = const SaleState();
+
+  /// Another client: points, and a voucher made for one client, are theirs, not the new one's.
+  void customer(String id, String name) {
+    final other = id != state.customerId, only = '${state.voucher?['customerId'] ?? ''}';
+    state = state.copyWith(customerId: id, customerName: name, points: other ? 0 : null, clearVoucher: only.isNotEmpty && only != id);
+  }
   void discount(double v) => state = state.copyWith(discount: v < 0 ? 0 : v);
   void method(PaymentMethod m) => state = state.copyWith(method: m, clearTendered: true);
   void tendered(double? v) => state = v == null ? state.copyWith(clearTendered: true) : state.copyWith(tendered: v);
@@ -453,7 +613,7 @@ class SaleController extends _$SaleController {
     if (state.lines.isEmpty) return null;
     final session = await ref.read(sessionControllerProvider.future);
     final data = await _data;
-    final t = totalsOf(state.lines, discount: state.discount, settings: data.settings);
+    final t = totalsOf(state.lines, discount: state.discount, settings: data.settings); // points and vouchers are never held
     final id = uid();
     final rec = await ref.read(recordStoreProvider).update((d) {
       final open = _resuming;
@@ -522,7 +682,9 @@ class SaleController extends _$SaleController {
       customerId: c?.id ?? walkIn,
       customerName: c?.name ?? 'Walk-in Customer',
       discount: ((data['discount'] as num?) ?? 0).toDouble(),
-      method: state.method,
+      method: _methodOf(data, d),
+      parts: _partsIn(data, d),
+      tendered: data['tendered'] == null || data['tendered'] == '' ? null : num0(data['tendered']),
       insured: await _insuredOf(data),
     );
   }
@@ -540,21 +702,22 @@ class SaleController extends _$SaleController {
   Future<({double limit, double owed, double adds})?> creditCheck() async {
     final d = await _data;
     final method = state.method ?? d.methods.first;
-    if (method.type != 'credit' || state.customerId == walkIn) return null;
+    final due = dueOf(state.insured, state.totals(d.settings).total, d.settings);
+    final settled = settledOf(Checkout(method: method, parts: partsOf(d)), due, d.settings);
+    if ((method.type != 'credit' && !((settled?.credit ?? 0) > 0)) || state.customerId == walkIn) return null;
     final c = d.customers.where((x) => x.id == state.customerId).firstOrNull;
     final limit = (c?.raw['creditLimit'] as num?)?.toDouble() ?? 0;
     if (!(limit > 0)) return null;
     final store = ref.read(recordStoreProvider);
     final owed = customerBalance(state.customerId, (await store.watchWhere('sales', 'customerId', state.customerId).first).map(Sale.fromRecord), await store.rows('payments'), win: await store.balanceWindow());
-    final total = totalsOf(state.lines, discount: state.discount, settings: d.settings).total;
-    return overLimit(limit: limit, owed: owed, total: dueOf(state.insured, total, d.settings), tendered: state.tendered);
+    return overLimit(limit: limit, owed: owed, total: due, tendered: settled?.paid ?? state.tendered);
   }
 
   /// A practice sale: the receipt's record only. Nothing is written anywhere; the till is cleared.
   Future<Map<String, Object?>> practice({required String method, required double paid, double? tendered}) async {
     final d = await _data;
     final session = await ref.read(sessionControllerProvider.future);
-    final t = totalsOf(state.lines, discount: state.discount, settings: d.settings);
+    final t = state.totals(d.settings), rw = t.rewards, settled = settledOf(Checkout(method: state.method ?? d.methods.first, parts: partsOf(d)), paid, d.settings);
     _practiceCount++;
     final rec = <String, Object?>{
       'id': 'training-$_practiceCount', 'number': 'TRAINING-$_practiceCount', 'date': DateTime.now().toIso8601String(), 'training': true,
@@ -563,7 +726,9 @@ class SaleController extends _$SaleController {
           {'id': l.id, 'name': l.name, 'qty': l.qty, 'price': l.price, 'taxCategory': t.lines[k].taxCategory, 'tax': t.lines[k].tax,
             if (l.pack != null) 'pack': {'name': l.pack!.name, 'size': l.pack!.size, 'count': l.count, 'price': l.pack!.price}, if (l.directions != null) 'directions': l.directions},
       ], 'taxRate': d.settings.taxRate, 'taxBreakdown': t.breakdown,
-      'subtotal': t.subtotal, 'discount': t.discount, 'tax': t.tax, 'total': t.total, 'paid': paid, 'tendered': tendered ?? paid,
+      'subtotal': t.subtotal, 'discount': t.discount, 'tax': t.tax, 'total': t.total, 'paid': settled?.paid ?? paid, 'tendered': settled?.tendered ?? tendered ?? paid,
+      if (settled != null) 'payments': settled.payments,
+      if (rw.total > 0) 'rewards': {if (rw.points > 0) ...{'points': rw.points, 'pointsValue': rw.pointsValue}, if (rw.voucherValue > 0) ...{'voucherCode': state.voucher!['code'], 'voucherValue': rw.voucherValue}},
       'payment': method, 'customerId': state.customerId, 'customerName': state.customerName, 'cashier': session?.userName ?? '', 'status': 'completed',
     };
     clear();
@@ -578,9 +743,11 @@ class SaleController extends _$SaleController {
     final d = await _data;
     final s = state.copyWith(lines: asNow(state.lines, d));
     final session = await ref.read(sessionControllerProvider.future);
-    final method = s.method ?? d.methods.first;
+    final method = s.method ?? d.methods.first, store = ref.read(recordStoreProvider);
+    final have = s.customerId == walkIn || !loyaltyOf(d.settings.raw).on ? 0.0 : await clientPoints(store, s.customerId);
+    if (s.points > have) throw CartProblem('${s.customerName} has only ${money.formatQty(have)} points now. Remove the points and charge again.');
     final sale = await completeSale(
-      ref.read(recordStoreProvider),
+      store,
       cart: s.lines,
       c: Checkout(
         method: method,
@@ -595,6 +762,10 @@ class SaleController extends _$SaleController {
         creditOver: creditOver,
         insured: s.insured,
         safety: safety,
+        parts: partsOf(d),
+        points: s.points,
+        pointsHave: have,
+        voucher: s.voucher,
       ),
       settings: d.settings,
       stock: d.stock,
@@ -607,13 +778,14 @@ class SaleController extends _$SaleController {
     // clear only what was sold (by line, so a sold medicine is never left on to be sold twice)
     final sold = {for (final l in s.lines) l.id};
     final left = [for (final l in state.lines) if (!sold.contains(l.id)) l];
-    state = SaleState(method: state.method, lines: left);
+    state = SaleState(lines: left);
     return sale;
   }
 
   /// Save the sale as a proforma (quotation) and start a new one.
   Future<Map<String, Object?>> proformaNow() async {
     if (ref.read(tillTrainingProvider)) throw CartProblem('Training mode: proformas are not saved. Turn training off to make a real one.');
+    if (state.points > 0 || state.voucher != null) throw CartProblem('Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation');
     final d = await _data;
     final session = await ref.read(sessionControllerProvider.future);
     final pf = await saveProforma(

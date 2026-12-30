@@ -7,13 +7,16 @@ import '../../../core/entities/settings.dart';
 import '../../../core/rules/branch_rules.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/insurance.dart';
-import '../../../core/rules/js.dart' show Rec, jsRound;
+import '../../../core/rules/js.dart' show Rec, jsRound, num0;
 import '../../../core/rules/kits.dart';
+import '../../../core/rules/dates.dart' show today;
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/loyalty.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/stock.dart';
 import '../../../core/rules/tax.dart' as vat;
+import '../../../core/rules/tenders.dart';
 
 const cashDrawer = 'cash-drawer';
 const walkIn = 'walk-in';
@@ -68,7 +71,11 @@ class CartLine {
     this.kit,
     this.acked = false,
     this.taxCategory,
+    this.clearance,
   });
+
+  /// A short-expiry offer given on this line: {pct, by, was} (core/rules/clearance.dart). Any other price change ends it.
+  final Rec? clearance;
 
   /// The medicine's own VAT category (core/rules/tax.dart); null: the pharmacy's default.
   final String? taxCategory;
@@ -111,6 +118,7 @@ class CartLine {
     bool? acked,
     bool? rx,
     bool? controlled,
+    Rec? clearance,
   }) => CartLine(
     id: id,
     name: name,
@@ -128,6 +136,7 @@ class CartLine {
     kit: kit ?? this.kit,
     acked: acked ?? this.acked,
     taxCategory: taxCategory,
+    clearance: clearance ?? (price == null ? this.clearance : null),
   );
 
   Map<String, Object?> toJson() => {
@@ -144,6 +153,7 @@ class CartLine {
     if (allowExpired) 'allowExpired': true,
     if (expiredReason.isNotEmpty) 'expiredReason': expiredReason,
     'taxCategory': ?taxCategory,
+    'clearance': ?clearance,
     if (kit != null) ...{'kit': kit!.toJson(), 'swaps': kit!.swaps, 'acked': acked},
   };
   factory CartLine.fromJson(Map<String, Object?> j) => CartLine(
@@ -162,6 +172,7 @@ class CartLine {
     kit: j['kit'] is Map ? KitLine.fromJson((j['kit'] as Map).cast<String, Object?>(), j['swaps']) : null,
     acked: j['acked'] == true,
     taxCategory: j['taxCategory'] as String?,
+    clearance: (j['clearance'] as Map?)?.cast<String, Object?>(),
   );
 }
 
@@ -344,24 +355,32 @@ CartLine choosePack(CartLine l, Product p, Pack? pack, {required bool wholesale,
 
 /// The sale's figures, each rounded once (src/pages/POS.jsx).
 class Totals {
-  const Totals({required this.subtotal, required this.discount, required this.tax, required this.total, this.lines = const [], this.breakdown = const []});
+  const Totals({required this.subtotal, required this.discount, required this.tax, required this.total, this.lines = const [], this.breakdown = const [], this.rewards = noRewards});
   final double subtotal, discount, tax, total;
+
+  /// What the client's points and voucher take off, before tax and apart from the discount.
+  final Rewards rewards;
 
   /// Each line's VAT category and VAT, and the sale's VAT by category (saved on the sale).
   final List<vat.TaxLine> lines;
   final List<Rec> breakdown;
 }
 
-Totals totalsOf(List<CartLine> cart, {required double discount, required PharmacySettings settings}) {
+/// What a sale's points and voucher take off (core/rules/loyalty.dart applyRewards).
+typedef Rewards = ({int points, double pointsValue, double voucherValue, double total});
+const Rewards noRewards = (points: 0, pointsValue: 0, voucherValue: 0, total: 0);
+
+Totals totalsOf(List<CartLine> cart, {required double discount, required PharmacySettings settings, int points = 0, Rec? voucher}) {
   final d = settings.decimalPlaces;
   final subtotal = cartSubtotal([for (final l in cart) (price: l.price, qty: l.qty, discount: 0)], d);
   final given = round(discount, d);
   final disc = given < 0 ? 0.0 : given < subtotal ? given : subtotal; // a negative discount would raise the total
+  final rw = points > 0 || voucher != null ? applyRewards(amount: subtotal - disc, points: points, voucher: voucher, cfg: loyaltyOf(settings.raw), decimals: d) : noRewards;
   // VAT line by line: exempt and zero-rated medicines carry none (src/pages/POS.tsx vat)
   final t = vat.saleTax([
     for (final l in cart) {'price': l.price, 'qty': l.qty, 'taxCategory': vat.categoryOf({'taxCategory': l.taxCategory}, settings.raw)},
-  ], discount: disc, standardRate: settings.taxRate, decimals: d);
-  return Totals(subtotal: subtotal, discount: disc, tax: t.tax, total: round(subtotal - disc + t.tax, d), lines: t.lines, breakdown: t.breakdown);
+  ], discount: disc + rw.total, standardRate: settings.taxRate, decimals: d);
+  return Totals(subtotal: subtotal, discount: disc, tax: t.tax, total: round(subtotal - disc - rw.total + t.tax, d), lines: t.lines, breakdown: t.breakdown, rewards: rw);
 }
 
 /// The controlled-drugs register entry for a sale (patient, prescriber and prescription).
@@ -410,7 +429,21 @@ class Checkout {
     this.creditOver,
     this.insured,
     this.safety,
+    this.parts = const [],
+    this.points = 0,
+    this.pointsHave = 0,
+    this.voucher,
   });
+
+  /// A split payment's parts as typed: {method, type, amount, bankId}. Used when [method] is [splitMethod].
+  final List<Rec> parts;
+
+  /// Points the client spends on this sale, and how many they had before it.
+  final int points;
+  final double pointsHave;
+
+  /// The voucher taken off this sale.
+  final Rec? voucher;
   /// A major allergy or interaction sold despite the warning: what was found, and why (audit log).
   final ({List<String> findings, String reason})? safety;
   /// Step 22: billed to an insurer (the patient pays the co-pay).
@@ -431,6 +464,17 @@ class Checkout {
   final bool rxChecked;
 }
 
+String _money(PharmacySettings s, num n) => formatMoney(n, currency: s.currency, decimals: s.decimalPlaces);
+
+/// "Split pay": one sale paid several ways (core/rules/tenders.dart).
+const splitMethod = PaymentMethod(id: 'split', name: split, type: 'split');
+
+/// A split payment checked against what the client pays now; null when the sale is paid one way.
+Settled? settledOf(Checkout c, double due, PharmacySettings s) => c.method.type != 'split' ? null : settleSplit(c.parts, due, decimals: s.decimalPlaces, fmt: (n) => _money(s, n));
+
+/// The account a payment type goes into; none for credit.
+String bankOf(String type, PharmacySettings s) => type == 'cash' || type == 'credit' ? cashDrawer : ((s.raw['nonCashBankId'] as String?) ?? cashDrawer);
+
 /// What can be checked before anything is asked; throws [CartProblem] with what to fix.
 void checkBasics(List<CartLine> cart, Checkout c, Totals t, {required PharmacySettings settings}) {
   if (cart.isEmpty) throw CartProblem('The sale is empty');
@@ -438,7 +482,9 @@ void checkBasics(List<CartLine> cart, Checkout c, Totals t, {required PharmacySe
   final unticked = cart.where((l) => l.kit != null && l.kit!.ack && !l.acked).firstOrNull;
   if (unticked != null) throw CartProblem('${unticked.name}: tick that the client was told (${unticked.kit!.warning}) before charging');
   final type = c.method.type;
-  if (type == 'credit' && c.customerId == walkIn) throw CartProblem('Select a registered customer for a credit sale');
+  final settled = settledOf(c, dueOf(c.insured, t.total, settings), settings);
+  if (settled?.error != null) throw CartProblem(settled!.error!);
+  if ((type == 'credit' || (settled?.credit ?? 0) > 0) && c.customerId == walkIn) throw CartProblem('Select a registered customer for a credit sale');
   if (settings.clientCapture == 'required' && c.customerId == walkIn) throw CartProblem('Choose or add the client for this sale');
   final ins = c.insured;
   if (ins != null && c.customerId == walkIn) throw CartProblem('Choose the insured client for this sale');
@@ -489,7 +535,8 @@ Future<Map<String, Object?>> completeSale(
   void Function(Edit d, Map<String, Object?> sale)? also,
   String? proformaId,
 }) async {
-  final t = totalsOf(cart, discount: c.discount, settings: settings);
+  final points = c.customerId == walkIn ? 0 : c.points < c.pointsHave ? c.points : c.pointsHave.floor();
+  final t = totalsOf(cart, discount: c.discount, settings: settings, points: points, voucher: c.voucher), rw = t.rewards;
   checkCheckout(cart, c, t, settings: settings);
   // The stock may have changed since a line was added (another device's sale arrived by sync, a held sale resumed
   // later): a sale can't go beyond the stock this device knows of. Checked per medicine, before anything is saved.
@@ -499,9 +546,18 @@ Future<Map<String, Object?>> completeSale(
   final credit = type == 'credit';
   final ins = c.insured;
   final due = dueOf(ins, t.total, settings);
-  final paid = credit ? [c.tendered ?? 0, due].reduce((a, b) => a < b ? a : b) : due;
+  final settled = settledOf(c, due, settings);
+  final paid = settled?.paid ?? (credit ? [c.tendered ?? 0, due].reduce((a, b) => a < b ? a : b) : due);
+  final loyalty = loyaltyOf(settings.raw), earns = pointsFor(due, loyalty, c.customerId);
   return store.update((d) async {
     final number = await d.number('R', branchId: branchId);
+    // the voucher as it is now on this device: another till may have used it since it was entered
+    Rec? voucher;
+    if (rw.voucherValue > 0) {
+      voucher = await store.get('vouchers', '${c.voucher!['id']}');
+      final problem = voucher == null ? 'The voucher is no longer there' : checkVoucher([voucher], voucher['code'], today(now)).error;
+      if (problem != null) throw CartProblem('$problem. Remove it from the sale and charge again.');
+    }
     // what one line takes from a batch is not offered to the next (a kit and a plain line may share a medicine)
     final used = <String, double>{};
     List<Map<String, Object?>> take(String pid, double qty, {bool allowExpired = false, String? prefer}) {
@@ -564,6 +620,7 @@ Future<Map<String, Object?>> completeSale(
           'qty': numOut(l.qty),
           if (l.controlled) 'controlled': true,
           if (l.directions != null) 'directions': l.directions,
+          if (l.clearance != null) 'clearance': {'pct': l.clearance!['pct'], 'by': l.clearance!['by']},
           if (l.pack != null)
             'pack': {'name': l.pack!.name, 'size': numOut(l.pack!.size), 'count': numOut(l.qty / l.pack!.size), 'price': numOut(l.price * l.pack!.size)},
           'alloc': alloc,
@@ -584,8 +641,10 @@ Future<Map<String, Object?>> completeSale(
       'total': numOut(t.total),
       'payment': c.method.name,
       'paid': numOut(paid),
-      'tendered': numOut(type == 'cash' ? (c.tendered ?? due) : paid),
-      'bankId': type == 'cash' || credit ? cashDrawer : ((settings.raw['nonCashBankId'] as String?) ?? cashDrawer),
+      'tendered': numOut(type == 'cash' ? (c.tendered ?? due) : settled?.tendered ?? paid),
+      // a split sale: each part into its own account; the sale's own account is its first part's
+      if (settled != null) 'payments': settled.payments,
+      'bankId': settled == null ? bankOf(type, settings) : settled.payments.map((p) => p['bankId']).whereType<String>().firstOrNull ?? cashDrawer,
       'customerId': c.customerId,
       'customerName': c.customerName,
       'cashier': cashier,
@@ -606,7 +665,15 @@ Future<Map<String, Object?>> completeSale(
           'memberNo': ins.memberNo.trim(),
           'share': numOut(copayOf(ins.scheme, t.total, decimals: settings.decimalPlaces).insurer),
         },
+      if (rw.total > 0)
+        'rewards': {
+          if (rw.points > 0) ...{'points': rw.points, 'pointsValue': numOut(rw.pointsValue)},
+          if (voucher != null) ...{'voucherId': voucher['id'], 'voucherCode': voucher['code'], 'voucherValue': numOut(rw.voucherValue)},
+        },
+      if (earns > 0) 'pointsEarned': earns,
+      if (c.customerId != walkIn && loyalty.on && (earns > 0 || rw.points > 0 || c.pointsHave != 0)) 'pointsBalance': numOut(c.pointsHave - rw.points + earns),
     });
+    if (voucher != null) d.put('vouchers', {...voucher, 'usedAt': sale['date'], 'usedSaleId': sale['id'], 'usedNumber': number, 'usedBy': cashier});
     for (final i in items) {
       // a kit line's stock: each of its medicines, from the batches they came from
       final kit = i['kit'];
@@ -646,6 +713,12 @@ Future<Map<String, Object?>> completeSale(
     }
     if (t.discount > 0) {
       d.audit(cashier, 'Discount given', '$number: ${formatMoney(t.discount, currency: settings.currency, decimals: settings.decimalPlaces)}', branchId);
+    }
+    if (rw.points > 0) d.audit(cashier, 'Loyalty points spent', '$number: ${c.customerName}, ${rw.points} points = ${_money(settings, rw.pointsValue)}', branchId);
+    if (voucher != null) d.audit(cashier, 'Voucher used', '$number: ${voucher['code']}, ${_money(settings, rw.voucherValue)}', branchId);
+    final offers = cart.where((l) => l.clearance != null);
+    if (offers.isNotEmpty) {
+      d.audit(cashier, 'Short-expiry offer given', '$number: ${offers.map((l) => '${l.name} ${numOut(num0(l.clearance!['pct']))}% off (${_money(settings, num0(l.clearance!['was']))} → ${_money(settings, l.price)} each, by ${l.clearance!['by']})').join('; ')}', branchId);
     }
     final over = c.creditOver;
     if (over != null) {

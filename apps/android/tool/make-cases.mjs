@@ -36,6 +36,7 @@ import * as branchRules from '../../../src/branchrules.ts';
 import { largeCash } from '../../../src/entrychecks.ts';
 import * as missed from '../../../src/missed.ts';
 import * as pricelog from '../../../src/pricelog.ts';
+import * as clearance from '../../../src/clearance.ts';
 import * as finance from '../../../src/finance.ts';
 import * as ledger from '../../../src/stockledger.ts';
 import * as buying from '../../../src/purchaselines.ts';
@@ -468,6 +469,15 @@ area('till', (add) => {
   for (const v of [undefined, null, '', 0, 'x', 100000, '250000', -1]) for (const total of [0, 99999, 100000, 250000, 4999999, 5000000, 9e6]) add('largeCash', largeCash, total, { cashConfirmAbove: v });
   for (const o of [{ productId: 'p1', name: 'Coartem' }, { name: '  zinc syrup ' }, { name: '' }, { productId: '', name: ' ' }, { name: 'x'.repeat(150), qty: 0 }, { productId: 'p2', qty: '3', user: 'Amina', branchId: 'kla', reason: 'none' }, { name: 'a', qty: -4 }])
     add('missedNote', (x) => { try { const r = { ...missed.missedNote(x) }; delete r.id; delete r.date; return r; } catch (e) { return { error: e.message }; } }, o);
+  for (const c of [undefined, { on: false }, { on: true }, { on: true, days: 30, pct: 20, cashiers: true }, { on: true, days: '20', pct: '12.5' }, { on: true, days: 0 }, { on: true, days: '', pct: 10 }, { on: true, pct: 100 }, { on: true, days: 400 }]) {
+    const rule = add('clearanceRule', clearance.clearanceRule, { clearance: c });
+    times(14, () => add('clearanceFor', clearance.clearanceFor, rule, times(int(0, 3), () => ({ qty: int(1, 30), ...pick([{}, { expiry: '' }, { expiry: day(-3, 60) }, { expiry: day(0, 45) }]) }))));
+  }
+  times(60, () => add('clearancePrice', clearance.clearancePrice, pick([0, int(1, 9000), 333.33, 12.345]), pick([0, int(1, 9000), 250]), pick([15, 12.5, 50, 99])));
+  times(40, () => {
+    const batches = Object.fromEntries(['a', 'b'].map((id) => [id, times(int(0, 3), (n) => ({ id: `${id}${n}`, qty: int(-2, 20), batch: `B${n}`, expiry: pick(['', day(-5, 90), day(0, 90)]) }))]));
+    add('basketSplit', (cart, b) => Object.fromEntries(clearance.basketSplit(cart, (l) => b[l.id])), times(int(1, 2), (n) => ({ id: ['a', 'b'][n], qty: int(0, 25), ...(chance(0.2) ? { kit: {} } : {}), ...(chance(0.3) ? { allowExpired: true } : {}) })), batches);
+  });
   times(40, () => {
     const notes = times(int(0, 25), () => ({ productId: pick([null, null, 'p1', 'p2']), name: pick(['Zinc', 'zinc ', 'ORS', 'Eye drops']), qty: pick([1, 2, '3', 0, null]), date: `2026-12-${int(10, 30)}T08:00:00.000Z`, ...pick([{}, { branchId: 'main' }, { branchId: 'kla' }]), ...(chance(0.1) ? { deleted: true } : {}) }));
     const o = { since: pick(['', '2026-12-20']), branchId: pick([null, 'main', 'kla']) };

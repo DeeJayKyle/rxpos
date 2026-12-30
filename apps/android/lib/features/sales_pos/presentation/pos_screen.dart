@@ -20,7 +20,9 @@ import '../../../core/rules/fefo.dart' show sellable;
 import '../../../core/rules/gs1.dart';
 import '../../../core/rules/kits.dart';
 import '../../kits/presentation/kit_widgets.dart';
+import '../../../core/rules/clearance.dart';
 import '../../../core/rules/insurance.dart';
+import '../../../core/rules/loyalty.dart' show loyaltyOf;
 import '../../../core/rules/dates.dart';
 import '../../../core/entities/people.dart';
 import '../../../core/rules/permissions.dart';
@@ -55,6 +57,7 @@ import '../../../core/scan/camera_scan.dart';
 import '../../../core/scan/scan_catcher.dart';
 import 'checkout_dialogs.dart';
 import 'fkey_bar.dart';
+import 'payment_parts.dart';
 import 'pos_dialogs.dart';
 import 'receipt.dart';
 import '../../../core/presentation/page_tip.dart';
@@ -432,6 +435,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     await showReceipt(context, sales.first, d.settings, phone: phone, again: true, fromTill: true);
   }
 
+  Future<void> _endOffers() async {
+    for (final name in await _sale.endStaleOffers()) {
+      _say('$name: not all of it expires soon any more, so the full price is back');
+    }
+  }
+
   /// Charge once: a second F9, Ctrl+Enter or tap while a sale is being charged is ignored.
   Future<void> _charge() async {
     if (_charging.value) return;
@@ -445,8 +454,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   Future<void> _chargeNow() async {
     final d = await ref.read(pharmacyProvider.future);
+    await _endOffers();
+    if (!mounted) return;
     final s = ref.read(saleControllerProvider(widget.wholesale));
-    if (s.lines.isEmpty || !mounted) return;
+    if (s.lines.isEmpty) return;
     if (blankCounts[widget.wholesale]?.isNotEmpty ?? false) return _say('Type the quantity first', error: true);
     final training = ref.read(tillTrainingProvider), session0 = ref.read(sessionControllerProvider).value;
     final store = ref.read(recordStoreProvider);
@@ -455,12 +466,12 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       if (!mounted) return;
       if (!await startShiftHere(context, ref, charging: true)) return _say('No sale without a shift: start your shift to charge.', error: true);
     }
-    final method = s.method ?? d.methods.first, ins = s.insured, t0 = totalsOf(s.lines, discount: s.discount, settings: d.settings);
+    final method = s.method ?? d.methods.first, ins = s.insured, t0 = s.totals(d.settings);
     final lines = asNow(s.lines, d); // Rx and controlled as the medicines are now
     final due = dueOf(ins, t0.total, d.settings);
     // what needs no question first: the kit's tick, the client, the member number, enough cash
     try {
-      checkBasics(lines, Checkout(method: method, tendered: s.tendered, customerId: s.customerId, customerName: s.customerName, discount: s.discount, insured: ins), t0, settings: d.settings);
+      checkBasics(lines, Checkout(method: method, tendered: s.tendered, customerId: s.customerId, customerName: s.customerName, discount: s.discount, insured: ins, parts: _sale.partsOf(d)), t0, settings: d.settings);
       checkStock(lines, d.stock, branchId: d.branch);
     } on CartProblem catch (e) {
       return _say(e.message, error: true);
@@ -531,7 +542,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final client = d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull;
     // step 8: a credit sale over the client's limit: Finance roles go on; others give a reason (audited, flagged)
     Map<String, Object?>? creditOver;
-    if (method.type == 'credit') {
+    {
       final over = await _sale.creditCheck();
       if (over != null) {
         final can = ref.read(permissionsProvider).value ?? const <String>{};
@@ -610,11 +621,14 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   Widget _page(BuildContext context) {
     final data = ref.watch(pharmacyProvider);
+    // a short-expiry offer ends when the line takes stock that keeps longer
+    ref.listen(saleControllerProvider(widget.wholesale), (_, _) => _endOffers());
+    ref.listen(pharmacyProvider, (_, _) => _endOffers());
     // the customer display in another browser window follows this till's sale
     if (displayChannelAvailable) {
       ref.listen(saleControllerProvider(widget.wholesale), (_, s) {
         final d = data.value;
-        if (d != null) displaySend(_lastDisplay = displayMessage(s, d.settings, logo: ref.read(pharmacyLogoProvider) ?? ''));
+        if (d != null) displaySend(_lastDisplay = displayMessage(s, d.settings, logo: ref.read(pharmacyLogoProvider) ?? '', parts: _sale.partsOf(d)));
       });
     }
     return data.when(
@@ -1343,6 +1357,17 @@ class _TillOptions extends ConsumerWidget {
   }
 }
 
+/// Give the offer on short-dated stock: at once by someone who may change prices (or when every cashier may), else with a
+/// manager's PIN.
+Future<void> _giveOffer(BuildContext context, WidgetRef ref, SaleController c, CartLine l, ClearanceOffer? offer, ClearanceRule rule, ValueChanged<String> onError) async {
+  if (offer == null) return;
+  final can = ref.read(permissionsProvider).value ?? const <String>{}, me = ref.read(sessionControllerProvider).value?.userName ?? '';
+  final by = can.contains('pos.price_edit') || rule.cashiers ? me : await askOfferApproval(context, ref, l, offer, me);
+  if (by == null) return;
+  final problem = await c.giveOffer(l.id, offer.pct, by);
+  if (problem != null && context.mounted) onError(problem);
+}
+
 /// Save the sale as a quotation, once confirmed (the till is cleared).
 Future<void> _proforma(BuildContext context, WidgetRef ref, bool wholesale, void Function(String msg, {bool error}) say) async {
   if (!await confirm(context, 'Save as a proforma?', 'The sale is saved as a quotation and the till is cleared.', 'Save proforma')) return;
@@ -1361,8 +1386,10 @@ final clientBadgesProvider = StreamProvider.autoDispose.family<List<(bool, Strin
   await for (final rows in store.watchWhere('sales', 'customerId', id)) {
     final sales = rows.map(Sale.fromRecord).toList(), visits = sales.where((x) => x.status != 'refunded').length;
     final owes = customerBalance(id, sales, paid, win: await store.balanceWindow());
+    final points = loyaltyOf(st.raw).on ? await clientPoints(store, id) : 0.0;
     final out = [
-      if (visits >= 5) (false, 'Loyal client, $visits visits'),
+      if (visits >= 5) (false, 'Loyalty member · $visits visits'),
+      if (points > 0) (false, '${groupDigits(formatQty(points).replaceAll(',', ''))} points'),
       if (owes > 0.5) (true, 'Balance due ${st.money(owes)}') else if (owes < -0.5) (false, 'Store credit ${st.money(-owes)}'),
     ];
     yield out.isNotEmpty ? out : [(false, 'Standard account${visits == 0 ? '' : ', $visits visit${visits == 1 ? '' : 's'}'}')];
@@ -1576,7 +1603,7 @@ class _SalePanel extends ConsumerWidget {
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
     final st = data.settings;
     String fmt(num n) => formatMoney(n, currency: st.currency, decimals: st.decimalPlaces);
-    final t = totalsOf(s.lines, discount: s.discount, settings: st);
+    final t = s.totals(st), rule = clearanceRule(st.raw), takes = c.takesOf(data);
     final method = s.method ?? data.methods.first;
     // step 22: insurers' schemes; an insured sale's client pays the co-pay (due), the insurer the rest
     final schemes = schemeChoices(ref.watch(tableProvider('insurers')).value ?? const []);
@@ -1845,6 +1872,14 @@ class _SalePanel extends ConsumerWidget {
                                           const SizedBox(width: 3),
                                           Flexible(child: Text('Expired stock · reason recorded: ${l.expiredReason}', style: TextStyle(color: th.colorScheme.error, fontSize: 12))),
                                         ]),
+                                      if (l.kit == null) SplitBadge(takes[l.id] ?? const []),
+                                      if (l.kit == null)
+                                        OfferBadge(
+                                          line: l,
+                                          offer: clearanceFor(rule, takes[l.id] ?? const []),
+                                          onRemove: () => c.endOffer(l.id),
+                                          onGive: () => _giveOffer(context, ref, c, l, clearanceFor(rule, takes[l.id] ?? const []), rule!, onError),
+                                        ),
                                       if (l.directions != null)
                                         Text(
                                           ['dose', 'freq'].map((k) => '${l.directions![k] ?? ''}').where((x) => x.isNotEmpty).join(' ').ifBlank('Label ready'),
@@ -1975,7 +2010,8 @@ class _SalePanel extends ConsumerWidget {
                     ),
                 ],
               ),
-              if (t.tax > 0) Text('Tax (${formatQty(st.taxRate)}%) ${fmt(t.tax)}'),
+              RewardRows(sale: s, controller: c, data: data, totals: t, due: due, onSay: (m, {bool error = false}) => error ? onError(m) : say(context, m)),
+              if (t.tax > 0) Text('VAT (${formatQty(st.taxRate)}% on ${fmt(num0(t.breakdown.where((r) => r['category'] == 'standard').firstOrNull?['net']))}) ${fmt(t.tax)}'),
               Row(
                 children: [
                   Text('Total', style: th.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
@@ -2052,16 +2088,30 @@ class _SalePanel extends ConsumerWidget {
                   runSpacing: 6,
                   children: [for (final m in data.methods) ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m))],
                 ),
+              if ((more || method == splitMethod) && data.methods.length > 1)
+                Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.only(top: 6),
+                  child: ChoiceChip(
+                    key: const Key('split-pay'),
+                    avatar: const Icon(Icons.call_split, size: 18),
+                    label: const Text('Split pay'),
+                    tooltip: 'Pay part one way and part another',
+                    selected: method == splitMethod,
+                    onSelected: (on) => on ? c.startSplit(data) : c.method(data.methods.first),
+                  ),
+                ),
+              if (method == splitMethod) SplitParts(sale: s, controller: c, data: data, due: due),
               if (method.type == 'cash' || method.type == 'credit') ...[
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
-                      child: TextField(
-                        key: ValueKey('tendered-${method.id}-${s.lines.isEmpty}'),
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: InputDecoration(labelText: method.type == 'credit' ? 'Paid now (rest on credit)' : 'Amount tendered', isDense: true),
-                        onChanged: (v) => c.tendered(double.tryParse(v.replaceAll(',', ''))),
+                      child: AmountBox(
+                        key: ValueKey('tendered-${method.id}'),
+                        label: method.type == 'credit' ? 'Paid now (rest on credit)' : 'Amount tendered',
+                        value: s.tendered,
+                        onChanged: c.tendered,
                       ),
                     ),
                     const SizedBox(width: 12),

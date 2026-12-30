@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 811 · BUILT 168 · PROVED 22 · NEEDS DEVICE 4 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 800 · BUILT 179 · PROVED 22 · NEEDS DEVICE 4 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -18,18 +18,18 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `till/held-sales-printed-slips-with-codes` | Till: Held sales, printed slips with codes | Drafts (1.7): held sales and unfinished deliveries, kept as synced records in the `drafts` table so they belong to a person and a branch rather than to one computer: they follow the person to… | pos.sell | yes | src/drafts.ts | unit-shop-window.mjs, bench.mjs | BUILT: one's own, named, none lost: flutter test test/till: 13 passed (30 Dec 2026); printed slips with codes: Stage 3 |
 | `till/kits` | Till: Kits | Kits (1.10.0): a kit is a RECIPE sold from its components' stock, not stock of its own. It is a `products` record with a `kit` field and no movements: kit: { items: [{ productId, qty } \| {… | inventory.view | yes | src/kits.ts | contrast-test.mjs, unit-kits.mjs | TODO |
 | `till/packs-and-selling-units` | Till: Packs and selling units | Packs (strip, box, bottle…): stock is always counted in the medicine's smallest unit; a pack is a number of them. Settings → Receipts & stock decides what a line starts as (each line can still be… | pos.sell | yes | src/packs.ts | unit-packs.mjs, bench.mjs | BUILT: starting unit, sold only by pack: flutter test test/till: 13 passed (30 Dec 2026) |
-| `till/batch-choice-and-split-first-expiry-first-out` | Till: Batch choice and split (first expiry first out) | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | TODO |
+| `till/batch-choice-and-split-first-expiry-first-out` | Till: Batch choice and split (first expiry first out) | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | BUILT: test/till/payments_test.dart and the shared FEFO cases |
 | `till/expired-stock-override-with-a-reason` | Till: Expired-stock override with a reason | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | BUILT: asked when a pack would need expired stock; reason of 3 letters or more |
-| `till/clearance-offers` | Till: Clearance offers | Short-expiry clearance (23 Dec 2026, Settings → Stock controls, off until switched on): when what a sale line takes expires within the chosen days, the till suggests the chosen discount. It only… | pos.sell | yes | src/clearance.ts | unit-batches.mjs, bench.mjs | TODO |
+| `till/clearance-offers` | Till: Clearance offers | Short-expiry clearance (23 Dec 2026, Settings → Stock controls, off until switched on): when what a sale line takes expires within the chosen days, the till suggests the chosen discount. It only… | pos.sell | yes | src/clearance.ts | unit-batches.mjs, bench.mjs | BUILT: test/till/payments_test.dart |
 | `till/discounts-and-limits` | Till: Discounts and limits | Money math for RxPOS (review Phase 1.5). Amounts are whole currency units. Ugandan shillings have no minor unit in day-to-day use, so the pharmacy's `decimals` setting (default 0) sets the… | pos.sell | yes | src/money.ts | unit-money.mjs, bench.mjs | TODO |
 | `till/allergy-and-interaction-warnings` | Till: Allergy and interaction warnings | Live clinical safety check of a sale (the pill above the cart): the customer's recorded allergies, the same medicine or class twice, and a short list of well-established, clinically important… | pos.sell | yes | src/clinical.ts | unit-clinical.mjs, bench.mjs | PROVED: a major warning needs a reason, kept in the audit log: flutter test test/till: 13 passed (30 Dec 2026) |
 | `till/prescriptions-at-the-till` | Till: Prescriptions at the till | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | TODO |
 | `till/controlled-drugs-at-the-till` | Till: Controlled drugs at the till | Drug classes for sorting, grouping and shelving (step 26, copied from the Flutter app's core/rules/drug_class.dart, the same rules: tool/parity checks both give the same class): the… | pos.sell | yes | src/drugclass.ts | bench.mjs, catalog-test.mjs | TODO |
 | `till/credit-limits` | Till: Credit limits | Credit limits (review 2.2, workplan step 8). Same rule as rxpos_flutter/lib/features/sales_pos/domain/cart.dart overLimit: a credit sale may not take a client over their limit without a reason.… | pos.sell | yes | src/credit.ts | unit-anomalies.mjs, bench.mjs | TODO |
 | `till/insurers-and-co-pay` | Till: Insurers and co-pay | Insurance (workplan step 22). An insurer (e.g. an HMO) has schemes; each scheme says what the patient pays at the till (the co-pay: a percentage of the sale, a fixed amount, whichever is more) and… | customers or finance | yes | src/insurance.ts | unit-balances.mjs, unit-insurance.mjs | TODO |
-| `till/loyalty-points` | Till: Loyalty points | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | TODO |
-| `till/vouchers` | Till: Vouchers | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | TODO |
-| `till/split-payments` | Till: Split payments | How a sale was paid (Nov 2026 audit item 5: split tender). Used by the React app and the cloud (worker/). A sale paid one way keeps `payment` (the method's name) and `paid` (what was taken now;… | pos.sell | yes | src/tenders.ts | unit-efris.mjs, unit-split-returns.mjs | TODO |
+| `till/loyalty-points` | Till: Loyalty points | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | BUILT: test/till/payments_test.dart, test/loyalty |
+| `till/vouchers` | Till: Vouchers | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | BUILT: test/till/payments_test.dart, test/loyalty |
+| `till/split-payments` | Till: Split payments | How a sale was paid (Nov 2026 audit item 5: split tender). Used by the React app and the cloud (worker/). A sale paid one way keeps `payment` (the method's name) and `paid` (what was taken now;… | pos.sell | yes | src/tenders.ts | unit-efris.mjs, unit-split-returns.mjs | BUILT: test/till/payments_test.dart |
 | `till/mobile-money-requests-and-payments-with-no-sale` | Till: Mobile Money requests, and payments with no sale | Calls to the RxPOS cloud (Cloudflare Worker) for things that need the internet: staff sign-in, Mobile Money payment requests and SMS. Sync itself lives in sync.js. | pos.sell | no | src/cloud.ts | unit-person-guard.mjs, bench.mjs | TODO |
 | `till/proformas` | Till: Proformas |  | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | BUILT: asks first; More or F10 |
 | `till/refunds-and-part-returns` | Till: Refunds and part returns | Returning part of a sale (Nov 2026 audit item 6: partial refunds). Used by the React app and the cloud (worker/). A whole sale is still refunded as before (its status becomes "refunded"). A return… | sales.view or pos.sell or pos.wholesale | yes | src/returns.ts | unit-efris.mjs, unit-loyalty.mjs | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
@@ -182,7 +182,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/transfers` | Stock Transfers | feature "branches" | transfers | yes | src/pages/Branches.tsx | v110-clients-branches.mjs, v113-checks-and-locks.mjs | yes | TODO |
 | `page:/customers` | Customers | - | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | yes | TODO |
 | `page:/insurers` | Insurers | - | customers or finance | yes | src/pages/Insurers.tsx | v66-insurance.mjs | yes | TODO |
-| `page:/loyalty` | Loyalty & Vouchers | - | vouchers or settings.manage | yes | src/pages/Loyalty.tsx | v97-loyalty.mjs | no | TODO |
+| `page:/loyalty` | Loyalty & Vouchers | - | vouchers or settings.manage | yes | src/pages/Loyalty.tsx | v97-loyalty.mjs | yes | BUILT: test/loyalty |
 | `page:/chat` | Chat | feature "chat" | chat | yes | src/pages/Chat.tsx | unit-landing.mjs, v15.mjs | yes | TODO |
 | `page:/messages` | Messages & SMS | feature "reminders" | reminders | yes | src/pages/Messages.tsx | v15.mjs | yes | TODO |
 | `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | TODO |
@@ -358,7 +358,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:cashConfirmAbove` | cashConfirmAbove | src/entrychecks.ts | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashRequired` | cashRequired | src/pages/POS.tsx | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashierDesk` | cashierDesk | src/cashierdesk.ts | TODO |
-| `setting:clearance` | clearance | src/clearance.ts | TODO |
+| `setting:clearance` | clearance | src/clearance.ts | BUILT: test/loyalty: Settings, Receipts |
 | `setting:clientCapture` | clientCapture | src/pages/POS.tsx | TODO |
 | `setting:closingTime` | closingTime | src/branchrules.ts | TODO |
 | `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | TODO |
@@ -382,7 +382,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:logo` | logo | src/logo.tsx | TODO |
 | `setting:lookByRole` | lookByRole | src/components/ProLookCard.tsx | TODO |
 | `setting:lowSms` | lowSms | src/components/LowStockSms.tsx | TODO |
-| `setting:loyalty` | loyalty | src/loyalty.ts | TODO |
+| `setting:loyalty` | loyalty | src/loyalty.ts | BUILT: test/loyalty |
 | `setting:manage` | manage | src/App.tsx | TODO |
 | `setting:menuGroups` | menuGroups | src/App.tsx | TODO |
 | `setting:minMargin` | minMargin | src/pages/Reports.tsx | TODO |
@@ -624,7 +624,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.52.0-5` | 1.52.0 | The sign-in page is simpler, and decorative icons are gone. | TODO |
 | `note:1.52.0-6` | 1.52.0 | Get help has a Privacy section: what is sent to outside AI services, by which feature, and how to have it turned off. | TODO |
 | `note:1.51.0-1` | 1.51.0 | Devices used only by people who sell (cashiers, dispensers) no longer download what medicines cost, and nobody but those who manage users downloads colleagues' emails. The cloud works out each sale's cost, so profit reports stay the same. | TODO |
-| `note:1.51.0-2` | 1.51.0 | Such a till asks the cloud for a short-expiry offer price, so that button needs the internet there. | TODO |
+| `note:1.51.0-2` | 1.51.0 | Such a till asks the cloud for a short-expiry offer price, so that button needs the internet there. | BUILT: giveOffer in sale_controller.dart asks /api/offer-price |
 | `note:1.51.0-3` | 1.51.0 | Costs already saved on a device are not shown; a device can keep the old view for up to 30 days after someone who sees costs last used it. A manager approves by name, without their email. | TODO |
 | `note:1.51.0-4` | 1.51.0 | Medicines is one page with three views: Stock, Details and Edit prices (before: Inventory, Medicine List, Quick Edit). Old links, pins and shortcuts still open; the search goes along; unsaved prices are asked about. | TODO |
 | `note:1.51.0-5` | 1.51.0 | Appearance has every setting for how RxPOS looks: colours, style, text size, menus, dates, amounts. | TODO |
@@ -756,7 +756,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.31.0-1` | 1.31.0 | VAT per item: each medicine is standard, zero-rated or exempt (a pharmacy default for unclassified ones, standard so no total changes until you classify). Receipts, Reports and the emailed summary show VAT by category. | TODO |
 | `note:1.31.0-2` | 1.31.0 | Mobile Money never lost: every MTN / Airtel request is kept in the cloud with the basket, and settled by the till, the network's callback or a 5-minute check. A payment that came in with no sale shows on every till, and a person records the sale from the… | TODO |
 | `note:1.31.0-3` | 1.31.0 | Calls: a call rings closed Android apps by push; a failed call says why and offers WhatsApp or a phone call. | TODO |
-| `note:1.31.0-4` | 1.31.0 | Loyalty points and vouchers: registered clients earn points on what they pay and spend them at the till; vouchers with a code, value and expiry, used once. The owner sets the rates or turns it off. | TODO |
+| `note:1.31.0-4` | 1.31.0 | Loyalty points and vouchers: registered clients earn points on what they pay and spend them at the till; vouchers with a code, value and expiry, used once. The owner sets the rates or turns it off. | BUILT: test/till/payments_test.dart, test/loyalty |
 | `note:1.31.0-5` | 1.31.0 | No lock screen (the owner's choice): the till no longer locks itself, Ctrl+Shift+L and Control Centre's Lock the till are gone, and "Remember me" opens straight in. The quick PIN still signs in. | TODO |
 | `note:1.31.0-6` | 1.31.0 | Idle sign-out (Settings → Alerts & storage → Idle sign-out, Off until set, 15 minutes to 4 hours): a shared till signs itself out when nobody uses it, never during a sale or while a dialog is open. | TODO |
 | `note:1.31.0-7` | 1.31.0 | URA EFRIS fiscal receipts (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made offline is fiscalised when… | TODO |
@@ -797,7 +797,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.23.0-4` | 1.23.0 | The till locks after 5 idle minutes and opens with the quick PIN; "Remember me" is 7 days and reopens locked. | TODO |
 | `note:1.23.0-5` | 1.23.0 | Patients' data is encrypted on Windows and Android devices (each device its own key; Windows keeps it with DPAPI). Existing data is encrypted in place at the first start, nothing lost, offline sync unchanged. | TODO |
 | `note:1.23.0-6` | 1.23.0 | 17 themes in four groups: the theme menu lists themes by how alike they look: Light (Light, Pharmacy Blue, Pharmacy Green, Royal Purple, Sandstone & Terracotta), Dark (Dark, Midnight Blue, Pharmacy Night, Twilight Violet, Graphite Amber), High contrast… | TODO |
-| `note:1.23.0-7` | 1.23.0 | Split pay at the till: one sale paid part in cash, part by card, Mobile Money or bank, part on credit. Each part is booked to its own account; only cash gives change. Receipts, Sales History, Shifts, Close the day, Finance and the report emails show each… | TODO |
+| `note:1.23.0-7` | 1.23.0 | Split pay at the till: one sale paid part in cash, part by card, Mobile Money or bank, part on credit. Each part is booked to its own account; only cash gives change. Receipts, Sales History, Shifts, Close the day, Finance and the report emails show each… | BUILT: test/till/payments_test.dart |
 | `note:1.23.0-8` | 1.23.0 | Return part of a sale (Sales History → Refund or return): choose how many of each line come back, in whole packs and kits. A credit note (CN-…) records it; stock goes back to the batch it came from; the insurer's share, then any debt on the sale, comes off… | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
 | `note:1.23.0-9` | 1.23.0 | Cash in the drawer counts everything: cash sales (and cash parts), refunds and returns, debts paid in cash, expenses and payments made from Cash at hand, and new Pay cash in / Pay cash out at Shifts. A sale made and refunded in the same shift is no longer… | TODO |
 | `note:1.22.0-1` | 1.22.0 | Selling units: each medicine can be sold by the tablet, pair, half strip, strip or box (Medicine List → Selling units), each with its own retail and wholesale price and the unit the till starts on. A medicine marked "not sold loose" never sells single… | TODO |

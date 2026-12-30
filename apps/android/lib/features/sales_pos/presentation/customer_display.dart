@@ -20,16 +20,17 @@ import '../domain/cart.dart';
 export '../../../core/web/display_channel_stub.dart';
 
 /// What the display shows for a sale on the till (the same fields as the classic app's).
-Map<String, Object?> displayMessage(SaleState s, PharmacySettings st, {String logo = ''}) {
-  final t = totalsOf(s.lines, discount: s.discount, settings: st);
-  final tendered = s.tendered;
+Map<String, Object?> displayMessage(SaleState s, PharmacySettings st, {String logo = '', List<Map<String, Object?>> parts = const []}) {
+  final t = s.totals(st), due = dueOf(s.insured, t.total, st);
+  final split = s.method == splitMethod ? settledOf(Checkout(method: splitMethod, parts: parts), due, st) : null;
+  final tendered = split == null ? s.tendered : split.error == null ? split.tendered : null;
   return {
     'pharmacy': st.name, 'logo': logo,
     'lines': [for (final l in s.lines) {'name': l.name, 'qty': l.pack != null ? '${formatQty(l.qty / l.pack!.size)} ${l.pack!.name}' : formatQty(l.qty), 'amount': st.money(l.price * l.qty)}],
     'discount': t.discount > 0 ? st.money(t.discount) : '',
-    'total': st.money(t.total),
+    'total': st.money(due),
     'paid': tendered != null ? st.money(tendered) : '',
-    'change': tendered != null && tendered > t.total ? st.money(tendered - t.total) : '',
+    'change': tendered != null && tendered > due ? st.money(tendered - due) : '',
   };
 }
 
@@ -69,7 +70,7 @@ class _CustomerDisplayState extends ConsumerState<CustomerDisplayScreen> {
     var m = _msg;
     if (!displayChannelAvailable) {
       final d = ref.watch(pharmacyProvider).value;
-      if (d != null) m = displayMessage(ref.watch(saleControllerProvider(false)), d.settings, logo: ref.watch(pharmacyLogoProvider) ?? '');
+      if (d != null) m = displayMessage(ref.watch(saleControllerProvider(false)), d.settings, logo: ref.watch(pharmacyLogoProvider) ?? '', parts: ref.read(saleControllerProvider(false).notifier).partsOf(d));
     }
     final t = Theme.of(context);
     final big = t.textTheme.headlineMedium;

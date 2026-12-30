@@ -774,5 +774,49 @@
  "note:react-classic-app-1.8.0-13": [
   "BUILT",
   "test/scan and test/widgets/app_flow_test.dart"
+ ],
+ "till/clearance-offers": [
+  "BUILT",
+  "test/till/payments_test.dart"
+ ],
+ "till/loyalty-points": [
+  "BUILT",
+  "test/till/payments_test.dart, test/loyalty"
+ ],
+ "till/vouchers": [
+  "BUILT",
+  "test/till/payments_test.dart, test/loyalty"
+ ],
+ "till/split-payments": [
+  "BUILT",
+  "test/till/payments_test.dart"
+ ],
+ "till/batch-choice-and-split-first-expiry-first-out": [
+  "BUILT",
+  "test/till/payments_test.dart and the shared FEFO cases"
+ ],
+ "page:/loyalty": [
+  "BUILT",
+  "test/loyalty"
+ ],
+ "setting:clearance": [
+  "BUILT",
+  "test/loyalty: Settings, Receipts"
+ ],
+ "setting:loyalty": [
+  "BUILT",
+  "test/loyalty"
+ ],
+ "note:1.51.0-2": [
+  "BUILT",
+  "giveOffer in sale_controller.dart asks /api/offer-price"
+ ],
+ "note:1.31.0-4": [
+  "BUILT",
+  "test/till/payments_test.dart, test/loyalty"
+ ],
+ "note:1.23.0-7": [
+  "BUILT",
+  "test/till/payments_test.dart"
  ]
 }

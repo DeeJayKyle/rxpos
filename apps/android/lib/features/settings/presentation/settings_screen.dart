@@ -16,6 +16,7 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/rules/js.dart' show rec;
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/pharmacy_settings.dart';
 import '../../../core/sync/merge.dart' show pharmacyFields;
@@ -353,7 +354,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ];
   }
 
+  /// The till may suggest a discount on short-dated stock; it never changes a price by itself (src/clearance.ts).
+  Widget _clearance() {
+    final c = {'on': false, 'days': 45, 'pct': 15, 'cashiers': false, ...rec(_s['clearance'])};
+    void put(String k, Object? v) => _set('clearance', {...c, k: v});
+    Widget number(String k, String label) => TextFormField(
+          key: ValueKey('set-clearance-$k-$_gen'),
+          initialValue: '${c[k] ?? ''}',
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
+          onChanged: (v) => put(k, num.tryParse(v.trim()) ?? ''),
+        );
+    Widget tick(String k, String label) => CheckboxListTile(
+          key: ValueKey('set-clearance-$k'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(label),
+          value: c[k] == true,
+          onChanged: (v) => put(k, v == true),
+        );
+    return _card('Stock that expires soon', Icons.event_busy_outlined, [
+      tick('on', 'Suggest a discount at the till on stock that expires soon. The cashier taps the offer to give it; no price changes by itself'),
+      if (c['on'] == true) ...[
+        _grid([number('days', 'Offer it when the stock expires within (days)'), number('pct', 'Discount to suggest, % (never below cost)')]),
+        tick('cashiers', "Every cashier may give this offer (otherwise a manager's PIN is asked from anyone who may not change prices)"),
+      ],
+    ]);
+  }
+
   List<Widget> _receipts() => [
+        _clearance(),
         _card('Receipts, expiry & reordering', Icons.print_outlined, [
           _grid([
             _choice<num>('paperWidth', 'Receipt printer paper', num.tryParse('${_s['paperWidth'] ?? 80}') ?? 80, [(80, '80 mm thermal'), (58, '58 mm thermal'), (210, 'A4 / normal printer')]),

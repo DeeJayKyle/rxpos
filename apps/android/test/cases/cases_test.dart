@@ -45,17 +45,19 @@ import 'package:rxpos/core/rules/entry_checks.dart' as entry;
 import 'package:rxpos/core/rules/missed.dart' as missed;
 import 'package:rxpos/core/rules/stock_control.dart' as control;
 import 'package:rxpos/core/rules/price_log.dart' as prices;
+import 'package:rxpos/core/rules/clearance.dart' as clearance;
 import 'package:rxpos/core/rules/stock_ledger.dart' as ledger;
 import 'package:rxpos/features/finance/domain/ledger.dart' as finance;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
+import 'package:rxpos/core/entities/sale.dart' as sales show Allocation;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
 
 /// Today's pages that this app has no page for yet, each with its place in the menu; the list only gets shorter
 const _notYet = {
   '/cashier': ('Cashier Desk', 'desk', 'pos.sell|pos.wholesale|pos.pay', 'cashierDesk'), '/deliveries': ('Home Deliveries', null, 'pos.sell|pos.wholesale|pos.pay', 'homeDeliveries'),
-  '/loyalty': ('Loyalty & Vouchers', null, 'vouchers|settings.manage', null), '/appearance': ('Appearance', null, '', null), '/help': ('Get help', null, '', null),
+  '/appearance': ('Appearance', null, '', null), '/help': ('Get help', null, '', null),
 };
-const _before = {'/cashier': '/sales', '/deliveries': '/sales', '/loyalty': '/chat', '/appearance': '/sync', '/help': '/sync'};
+const _before = {'/cashier': '/sales', '/deliveries': '/sales', '/appearance': '/sync', '/help': '/sync'};
 const _badge = {...menuBadges, '/device': 'update'};
 /// This app's menu with those pages in their places, to compare with today's: (path, label, badge, permission, feature)
 final _nav = [
@@ -308,6 +310,21 @@ final Map<String, Map<String, Rule>> rules = {
     'adjustmentBurst': (a) => control.adjustmentBurst(recs(a[0]), '${a[1]}', '${a[2]}'),
   },
   'till': {
+    'clearanceRule': (a) {
+      final r = clearance.clearanceRule(rec(a[0]));
+      return r == null ? null : {'days': r.days, 'pct': r.pct, 'cashiers': r.cashiers};
+    },
+    'clearanceFor': (a) {
+      final r = _r(a[0]);
+      final o = clearance.clearanceFor(r == null ? null : (days: _i(r['days']), pct: num0(r['pct']), cashiers: r['cashiers'] == true),
+          [for (final t in recs(a[1])) sales.Allocation(batchId: null, qty: num0(t['qty']), batch: '', expiry: '${t['expiry'] ?? ''}')]);
+      return o == null ? null : {'short': o.short, 'all': o.all, 'days': o.days, 'pct': o.pct};
+    },
+    'clearancePrice': (a) => clearance.clearancePrice(num0(a[0]), num0(a[1]), num0(a[2])),
+    'basketSplit': (a) => clearance.basketSplit(
+          [for (final l in recs(a[0])) (id: '${l['id']}', qty: num0(l['qty']), kit: l['kit'] != null, allowExpired: l['allowExpired'] == true)],
+          (id) => [for (final b in recs(rec(a[1])[id])) fefo.BatchStock(id: '${b['id']}', qty: num0(b['qty']), batch: '${b['batch']}', expiry: '${b['expiry']}')],
+        ).map((id, l) => MapEntry(id, [for (final t in l) {'batchId': t.batchId, 'qty': t.qty, 'batch': t.batch, 'expiry': t.expiry}])),
     'retailAt': (a) => branches.retailAt(rec(a[0]), '${a[1]}', rec(a[2])),
     'reorderAt': (a) => branches.reorderAt(rec(a[0]), '${a[1]}'),
     'hoursOf': (a) {
