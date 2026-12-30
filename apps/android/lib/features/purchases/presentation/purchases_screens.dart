@@ -27,7 +27,7 @@ import '../../returns/presentation/returns_screen.dart';
 import '../../../core/entities/batch.dart';
 import '../../../core/entities/draft.dart';
 import '../../../core/rules/search.dart';
-import '../../sales_history/presentation/sales_screen.dart' show ageText, isOldDraft;
+import '../../sales_history/presentation/held_sales.dart' show ageText, isOldDraft;
 import '../../stock/domain/delivery.dart';
 import '../../stock/domain/purchase_edit.dart';
 import '../application/levels_due.dart';

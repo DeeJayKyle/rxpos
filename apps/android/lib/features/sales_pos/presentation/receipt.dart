@@ -1,163 +1,172 @@
-import '../../../core/presentation/pharmacy_logo.dart' show pharmacyLogoBytes;
-import 'package:rxpos/core/presentation/test_mark.dart';
-import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'dart:typed_data';
 
-import 'package:material_ui/material_ui.dart';
-import '../../../core/rules/tax.dart' show receiptVatRows;
-import '../../../core/rules/kits.dart';
-import '../../../core/presentation/app_dialog.dart';
+import 'package:barcode/barcode.dart' as bc;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:rxpos/core/presentation/test_mark.dart';
+import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/data/pharmacy_providers.dart';
+import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/network/cloud_api.dart';
+import '../../../core/presentation/app_dialog.dart';
+import '../../../core/presentation/pharmacy_logo.dart' show pharmacyLogoBytes;
+import '../../../core/rules/js.dart';
+import '../../../core/rules/kits.dart';
+import '../../../core/rules/loyalty.dart' show rewardLines;
 import '../../../core/rules/money.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/rules/tax.dart';
+import '../../../core/rules/tenders.dart' show payLabel;
 import '../../extras/domain/extras.dart';
 import '../../sync_status/application/sync_controller.dart';
+import '../domain/receipt_lines.dart' hide receiptText;
+import '../domain/receipt_lines.dart' as lines show receiptText;
 
-// step 22: what an insurer is billed on a sale, and what the client still owes (shown on the receipt even after a
-// refund, as before; src/pages/Sales.jsx billed / unpaid)
-double _billed(Sale s) {
-  final v = ((s.raw['insurance'] as Map?)?['share'] as num?)?.toDouble() ?? 0;
-  return v > 0 ? v : 0;
-}
+/// The receipt as plain text (WhatsApp, SMS), with the test build's line at its end.
+String receiptText(Sale s, PharmacySettings st, {Rec? fiscal}) => lines.receiptText(s.raw, st, fiscal: fiscal, mark: testLine);
 
-double _unpaid(Sale s) => s.total - s.paid - _billed(s);
+/// What the receipt of [sale] needs besides itself (its branch, its returns, its fiscal receipt).
+final receiptExtrasProvider = FutureProvider.autoDispose.family<ReceiptExtras, String>((ref, id) async {
+  final store = ref.watch(recordStoreProvider);
+  ref.watch(tableProvider('sales'));
+  ref.watch(tableProvider('fiscal'));
+  return receiptExtras(store, await store.get('sales', id) ?? {'id': id});
+});
 
-String _insuredLine(Sale s) {
-  final i = s.raw['insurance'] as Map;
-  return '${i['insurer']} (${i['scheme']}, member ${i['memberNo']})';
-}
-
-/// The receipt as plain text (WhatsApp, SMS), like src/pages/Sales.jsx receiptText.
-String receiptText(Sale s, PharmacySettings st) {
-  String fmt(num n) => formatMoney(n, currency: st.currency, decimals: st.decimalPlaces);
-  final when = s.date.replaceFirst('T', ' ').split('.').first;
-  final paid = s.paid;
-  return [
-    '*${st.name.isEmpty ? 'Pharmacy' : st.name}*',
-    if (st.address.isNotEmpty) st.address,
-    if (st.phone.isNotEmpty) 'Tel: ${st.phone}',
-    'Receipt ${s.number} · ${when.length > 16 ? when.substring(0, 16) : when}',
-    if (s.customerName.isNotEmpty && s.customerName != 'Walk-in Customer') 'Customer: ${s.customerName}',
-    '--------------------------------',
-    for (final (n, i) in s.items.indexed) ...[
-      '${formatQty(i.qty)} × ${i.name} — ${fmt(i.qty * i.price)}',
-      if (_kitText(s, n).isNotEmpty) '   ${_kitText(s, n)}',
-    ],
-    '--------------------------------',
-    if (s.discount > 0) 'Subtotal: ${fmt(s.subtotal)}',
-    if (s.discount > 0) 'Discount: -${fmt(s.discount)}',
-    if (s.tax > 0) 'Tax: ${fmt(s.tax)}',
-    '*TOTAL: ${fmt(s.total)}*',
-    for (final (l, v) in receiptVatRows(s.raw, fmt)) '$l: $v',
-    'Paid (${s.payment}): ${fmt(paid)}',
-    if (s.raw['insurance'] is Map) '${_insuredLine(s)}: ${fmt(_billed(s))}',
-    if (_unpaid(s) > 0.005) 'Balance: ${fmt(_unpaid(s))}',
-    '',
-    '${st.raw['receiptFooter'] ?? ''}'.isEmpty ? 'Thank you. Get well soon!' : '${st.raw['receiptFooter']}',
-    testLine,
-  ].join('\n');
-}
-
-/// An 80 mm roll receipt as a PDF (printed on any Windows printer or Android print service, or shared).
-Future<Uint8List> receiptPdf(Sale s, PharmacySettings st) async {
-  String fmt(num n) => formatMoney(n, currency: st.currency, decimals: st.decimalPlaces);
-  final proforma = s.raw['proforma'] == true || s.number.startsWith('PF');
-  final tin = '${st.raw['tin'] ?? ''}';
-  final doc = TestPdf();
-  pw.Widget row(String a, String b, {bool bold = false}) => pw.Row(
-    children: [
-      pw.Expanded(
-        child: pw.Text(a, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null)),
-      ),
-      pw.Text(b, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null)),
-    ],
-  );
-  doc.addPage(
-    pw.Page(
-      pageFormat: PdfPageFormat.roll80,
-      build: (_) => pw.Column(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          if (pharmacyLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(pharmacyLogoBytes!), height: 36)), // E6
-          pw.Text(
-            st.name,
-            textAlign: pw.TextAlign.center,
-            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
-          ),
-          if (st.address.isNotEmpty) pw.Text(st.address, textAlign: pw.TextAlign.center),
-          if (st.phone.isNotEmpty) pw.Text('Tel: ${st.phone}', textAlign: pw.TextAlign.center),
-          if (tin.isNotEmpty) pw.Text('TIN: $tin', textAlign: pw.TextAlign.center),
-          if (proforma) pw.Text('PROFORMA INVOICE', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-          if (s.raw['training'] == true) pw.Text('TRAINING - NOT A SALE', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 6),
-          pw.Text('${proforma ? 'Proforma' : 'Receipt'} ${s.number}'),
-          pw.Text(s.date.replaceFirst('T', ' ').split('.').first),
-          pw.Text('${proforma ? 'Prepared by' : 'Served by'} ${s.cashier.isEmpty ? '${s.raw['createdBy'] ?? ''}' : s.cashier}'),
-          if (s.customerName.isNotEmpty && s.customerName != 'Walk-in Customer') pw.Text('Customer: ${s.customerName}'),
-          pw.Divider(),
-          for (final (n, i) in s.items.indexed) ...[
-            pw.Text(i.name),
-            if (_kitText(s, n).isNotEmpty) pw.Text('  ${_kitText(s, n)}', style: const pw.TextStyle(fontSize: 8)),
-            row(
-              i.pack != null
-                  ? '  ${formatQty(i.pack!.count)} × ${i.pack!.name} (${formatQty(i.pack!.size)}) @ ${fmt(i.pack!.price)}'
-                  : '  ${formatQty(i.qty)} @ ${fmt(i.price)}',
-              fmt(i.price * i.qty),
+/// The till receipt as a PDF on 58 or 80 mm paper (Settings: paperWidth), for Android's print service or to share.
+Future<Uint8List> receiptPdf(Sale s, PharmacySettings st, {ReceiptExtras extras = noExtras}) async {
+  final small = num0(st.raw['paperWidth']) == 58, size = small ? 8.0 : 9.5;
+  final doc = TestPdf(), bold = pw.FontWeight.bold;
+  pw.Widget text(String t, {bool strong = false, double by = 0, pw.TextAlign? align}) =>
+      pw.Text(_pdfText(t), textAlign: align, style: pw.TextStyle(fontSize: size + by, fontWeight: strong ? bold : null));
+  pw.Widget row(String a, String b, {bool strong = false}) => pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Expanded(child: text(a, strong: strong, by: strong ? 2 : 0)), pw.SizedBox(width: 6), text(b, strong: strong, by: strong ? 2 : 0),
+      ]);
+  doc.addPage(pw.Page(
+    pageFormat: small ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+    build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+      if (pharmacyLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(pharmacyLogoBytes!), height: 36)), // E6
+      for (final l in receiptLines(s.raw, st, extras))
+        switch (l.kind) {
+          ReceiptKind.title => text(l.a, strong: true, by: 4, align: pw.TextAlign.center),
+          ReceiptKind.center => text(l.a, align: pw.TextAlign.center),
+          ReceiptKind.note => text(l.a, by: -1.5),
+          ReceiptKind.tag => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 2), child: text(l.a, strong: true, align: pw.TextAlign.center)),
+          ReceiptKind.rule => pw.Divider(height: 8, thickness: .6),
+          ReceiptKind.row => row(l.a, l.b, strong: l.strong),
+          ReceiptKind.item => pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 3),
+              child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [row(l.a, l.b), for (final m in l.more) text(m, by: -1.5)]),
             ),
-            if (i.alloc.length == 1 && i.alloc.first.batch.isNotEmpty || i.alloc.isNotEmpty && i.alloc.first.expiry.isNotEmpty)
-              pw.Text('  ${[if (i.alloc.length == 1 && i.alloc.first.batch.isNotEmpty) 'B/N ${i.alloc.first.batch}', if (i.alloc.first.expiry.isNotEmpty) 'Exp ${i.alloc.first.expiry}'].join(' · ')}', style: const pw.TextStyle(fontSize: 8)),
-            if (i.directions != null)
-              pw.Text('  ${[i.directions!['dose'], i.directions!['freq'], if ('${i.directions!['days'] ?? ''}'.isNotEmpty) 'for ${i.directions!['days']} days'].where((x) => x != null && '$x'.isNotEmpty).join(' ')}${(i.directions!['notes'] as List?)?.isNotEmpty == true ? ' · ${(i.directions!['notes'] as List).join(', ')}' : ''}', style: const pw.TextStyle(fontSize: 8)),
-          ],
-          pw.Divider(),
-          row('Subtotal', fmt(s.subtotal)),
-          if (s.discount > 0) row('Discount', '−${fmt(s.discount)}'),
-          if (s.tax > 0) row('Tax', fmt(s.tax)),
-          row('Total', fmt(s.total), bold: true),
-          for (final (l, v) in receiptVatRows(s.raw, fmt)) row(l, v),
-          if (!proforma) row('Paid (${s.payment})', fmt(s.paid)),
-          if (!proforma && s.tendered > s.paid) row('Change', fmt(s.tendered - s.paid)),
-          if (!proforma && s.raw['insurance'] is Map) row(_insuredLine(s), fmt(_billed(s))),
-          if (!proforma && _unpaid(s) > 0.005) row('Balance on credit', fmt(_unpaid(s)), bold: true),
-          if (s.raw['momo'] case final Map m)
-            pw.Text(
-              'Mobile Money ${m['txid'] ?? m['ref'] ?? ''} (${m['confirmed'] == true ? 'confirmed by ${m['provider'] == 'airtel' ? 'Airtel' : 'MTN'}' : 'recorded by staff'})',
-            ),
-          pw.SizedBox(height: 8),
-          if (s.status == 'refunded') pw.Text('REFUNDED', textAlign: pw.TextAlign.center, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-          pw.BarcodeWidget(barcode: pw.Barcode.code128(), data: s.number, height: 34, drawText: false),
-          pw.SizedBox(height: 4),
-          pw.Text(proforma ? 'Prices valid for 7 days.' : '${st.raw['receiptFooter'] ?? ''}'.isEmpty ? 'Thank you' : '${st.raw['receiptFooter']}', textAlign: pw.TextAlign.center),
-        ],
-      ),
-    ),
-  );
+          ReceiptKind.barcode => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 6), child: pw.Center(child: pw.BarcodeWidget(barcode: pw.Barcode.code128(), data: l.a, height: 32, width: small ? 110 : 160, drawText: false))),
+          ReceiptKind.qr => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 6), child: pw.Center(child: pw.BarcodeWidget(barcode: pw.Barcode.qrCode(), data: l.a, height: 90, width: 90))),
+        },
+    ]),
+  ));
   return doc.save();
 }
 
-/// After a sale: the receipt, with Print, PDF and WhatsApp / SMS to the client's phone. Prints by itself when the
-/// pharmacy has "Print the receipt automatically" on (like the React till).
-Future<void> showReceipt(BuildContext context, Map<String, Object?> record, PharmacySettings st, {String phone = '', bool autoPrint = false}) {
-  final s = Sale.fromRecord(record);
-  if (autoPrint) Printing.layoutPdf(onLayout: (_) => receiptPdf(s, st), name: s.number).ignore();
-  return showAppDialog<void>(
-    context: context,
-    builder: (c) => _ReceiptDialog(s: s, st: st, phone: phone),
-  );
+/// The PDF's built-in letters have no long dash or minus sign.
+String _pdfText(String t) => t.replaceAll(RegExp('[\u2013\u2014\u2212]'), '-').replaceAll(RegExp('[\u2018\u2019]'), "'").replaceAll('\u2026', '...');
+
+/// The receipt as it prints, on the screen.
+class ReceiptView extends StatelessWidget {
+  const ReceiptView({super.key, required this.sale, required this.settings, this.extras = noExtras});
+  final Rec sale;
+  final PharmacySettings settings;
+  final ReceiptExtras extras;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context), quiet = t.textTheme.bodySmall;
+    Widget row(String a, String b, {bool strong = false}) {
+      final style = strong ? t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800) : null;
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(a, style: style)), const SizedBox(width: 12), Text(b, style: style)]);
+    }
+
+    return Column(key: const Key('receipt'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (final l in receiptLines(sale, settings, extras))
+        switch (l.kind) {
+          ReceiptKind.title => Text(l.a, textAlign: TextAlign.center, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          ReceiptKind.center => Text(l.a, textAlign: TextAlign.center, style: quiet),
+          ReceiptKind.note => Text(l.a, style: quiet),
+          ReceiptKind.tag => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(l.a, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: l.a == 'REFUNDED' ? t.colorScheme.error : null)),
+            ),
+          ReceiptKind.rule => const Divider(),
+          ReceiptKind.row => row(l.a, l.b, strong: l.strong),
+          ReceiptKind.item => Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row(l.a, l.b), for (final m in l.more) Text(m, style: quiet)]),
+            ),
+          ReceiptKind.barcode => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Center(child: CodePicture(data: l.a, width: 200, height: 40))),
+          ReceiptKind.qr => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Center(child: CodePicture(data: l.a, width: 120, height: 120, qr: true))),
+        },
+    ]);
+  }
 }
 
+/// A Code 128 barcode or a QR code, black on white in every theme so a scanner can read it.
+class CodePicture extends StatelessWidget {
+  const CodePicture({super.key, required this.data, required this.width, required this.height, this.qr = false});
+  final String data;
+  final double width, height;
+  final bool qr;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: qr ? 'QR code' : 'Barcode $data',
+        child: Container(color: Colors.white, padding: const EdgeInsets.all(6), child: CustomPaint(size: Size(width, height), painter: _CodePainter(data, qr))),
+      );
+}
+
+class _CodePainter extends CustomPainter {
+  const _CodePainter(this.data, this.qr);
+  final String data;
+  final bool qr;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final code = qr ? bc.Barcode.qrCode() : bc.Barcode.code128(), ink = Paint()..color = Colors.black;
+    if (!code.isValid(data)) return;
+    for (final e in code.make(data, width: size.width, height: size.height)) {
+      if (e is bc.BarcodeBar && e.black) canvas.drawRect(Rect.fromLTWH(e.left, e.top, e.width, e.height), ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CodePainter old) => old.data != data || old.qr != qr;
+}
+
+/// Print a receipt from a list, a sale just made or the receipt on screen.
+Future<void> printReceipt(WidgetRef ref, Sale s, PharmacySettings st) async {
+  final extras = await receiptExtras(ref.read(recordStoreProvider), s.raw);
+  await Printing.layoutPdf(onLayout: (_) => receiptPdf(s, st, extras: extras), name: s.number);
+}
+
+Future<void> shareReceipt(WidgetRef ref, Sale s, PharmacySettings st) async {
+  final extras = await receiptExtras(ref.read(recordStoreProvider), s.raw);
+  await Printing.sharePdf(bytes: await receiptPdf(s, st, extras: extras), filename: '${s.number}.pdf');
+}
+
+/// After a sale: the receipt, with Print, PDF and WhatsApp / SMS to the client's phone. Prints by itself when the
+/// pharmacy has "Print the receipt automatically" on (like the React till). [again]: a past sale's receipt, to
+/// print or send again; [fromTill]: the till's last receipt.
+Future<void> showReceipt(BuildContext context, Rec record, PharmacySettings st, {String phone = '', bool autoPrint = false, bool again = false, bool fromTill = false}) =>
+    showAppDialog<void>(context: context, builder: (c) => _ReceiptDialog(s: Sale.fromRecord(record), st: st, phone: phone, autoPrint: autoPrint, again: again, fromTill: fromTill));
+
 class _ReceiptDialog extends ConsumerStatefulWidget {
-  const _ReceiptDialog({required this.s, required this.st, required this.phone});
+  const _ReceiptDialog({required this.s, required this.st, required this.phone, required this.autoPrint, required this.again, required this.fromTill});
   final Sale s;
   final PharmacySettings st;
   final String phone;
+  final bool autoPrint, again, fromTill;
   @override
   ConsumerState<_ReceiptDialog> createState() => _ReceiptDialogState();
 }
@@ -170,22 +179,28 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.autoPrint) printReceipt(ref, widget.s, widget.st).ignore();
     ref.read(cloudApiProvider).config().then((c) {
       if (mounted) setState(() => _sms = c['sms'] == true);
     }, onError: (_) {});
   }
 
   @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = widget.s, st = widget.st;
-    String fmt(num n) => formatMoney(n, currency: st.currency, decimals: st.decimalPlaces);
+    final s = widget.s, st = widget.st, training = s.raw['training'] == true;
+    final extras = s.id.isEmpty || training ? noExtras : ref.watch(receiptExtrasProvider(s.id)).value ?? noExtras;
     final wa = normalizePhone(_phone.text);
-    final text = receiptText(s, st);
+    final text = receiptText(s, st, fiscal: extras.fiscal?['status'] == 'issued' ? extras.fiscal : null);
     return AlertDialog(
       title: Row(children: [
-        Icon(Icons.check_circle, color: context.tones.ok),
-        const SizedBox(width: 10),
-        Flexible(child: Text(s.raw['training'] == true ? 'Training sale (not saved)' : 'Sale complete')),
+        if (!widget.again) ...[Icon(Icons.check_circle, color: context.tones.ok), const SizedBox(width: 10)],
+        Flexible(child: Text(widget.again ? (widget.fromTill ? 'Last receipt' : 'Receipt ${s.number}') : training ? 'Training sale (not saved)' : 'Sale complete')),
       ]),
       content: SizedBox(
         width: 380,
@@ -194,7 +209,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // a clear "done" moment (2026-11-18): what happened, and the two next steps, at the top
-              Container(
+              if (!widget.again) Container(
                 key: const Key('sale-done-banner'),
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
@@ -207,12 +222,12 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                   Row(children: [
                     Icon(Icons.check_circle, color: context.tones.ok, size: 22),
                     const SizedBox(width: 8),
-                    Expanded(child: Text(s.raw['training'] == true ? 'Practice sale done · nothing was saved · TRAINING – NOT A SALE' : 'Sale complete · Receipt ${s.number}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                    Expanded(child: Text(training ? 'Practice sale done · nothing was saved · TRAINING – NOT A SALE' : 'Sale complete · Receipt ${s.number}', style: const TextStyle(fontWeight: FontWeight.w800))),
                   ]),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     FilledButton.icon(
-                      onPressed: () async => Printing.layoutPdf(onLayout: (_) => receiptPdf(s, st)),
+                      onPressed: () => printReceipt(ref, s, st),
                       icon: const Icon(Icons.print, size: 18),
                       label: const Text('Print'),
                     ),
@@ -220,84 +235,69 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                   ]),
                 ]),
               ),
-              if (s.raw['training'] != true) const SaleSavedNote(),
-              const Divider(),
-              for (final (n, i) in s.items.indexed) ...[
+              if (!training && !widget.again) const SaleSavedNote(),
+              if (!widget.again && s.tendered > s.paid && s.paid >= 0)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Change ${formatMoney(s.tendered - s.paid, currency: st.currency, decimals: st.decimalPlaces)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+              Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: ReceiptView(sale: s.raw, settings: st, extras: extras))),
+              if (!training) ...[
+                const SizedBox(height: 12),
+                const Text('Send the receipt to the customer', style: TextStyle(fontSize: 12)),
                 Row(
                   children: [
-                    Expanded(child: Text('${i.name}  ×${i.pack != null ? '${formatQty(i.pack!.count)} ${i.pack!.name}' : formatQty(i.qty)}')),
-                    Text(fmt(i.price * i.qty)),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('receipt-phone'),
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(hintText: 'Customer phone e.g. 0772 123 456', isDense: true),
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'WhatsApp',
+                      icon: const Icon(Icons.chat_outlined),
+                      onPressed: wa.length < 12
+                          ? null
+                          : () {
+                              launchUrl(Uri.parse(whatsappLink(wa, text)), mode: LaunchMode.externalApplication);
+                              setState(() => _sent = 'wa');
+                            },
+                    ),
+                    IconButton(
+                      tooltip: _sms ? 'SMS' : 'SMS is not set up yet (Settings → Online & Mobile Money)',
+                      icon: const Icon(Icons.sms_outlined),
+                      onPressed: !_sms || wa.length < 12
+                          ? null
+                          : () async {
+                              try {
+                                await ref.read(cloudApiProvider).sendSms([wa], text);
+                                if (mounted) setState(() => _sent = 'sms');
+                              } catch (e) {
+                                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
+                              }
+                            },
+                    ),
                   ],
                 ),
-                if (_kitText(s, n).isNotEmpty) Text(_kitText(s, n), style: Theme.of(context).textTheme.bodySmall),
+                if (_sent.isNotEmpty)
+                  Row(children: [
+                    Icon(Icons.check_circle, size: 18, color: context.tones.ok),
+                    const SizedBox(width: 6),
+                    Flexible(child: Text(_sent == 'sms' ? 'Sent by SMS' : 'Opened WhatsApp with the receipt', style: TextStyle(color: context.tones.ok))),
+                  ]),
               ],
-              const Divider(),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text('Total', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                  Text(fmt(s.total), style: const TextStyle(fontWeight: FontWeight.w800)),
-                ],
-              ),
-              if (s.tendered > s.paid) Text('Change ${fmt(s.tendered - s.paid)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              if (s.raw['insurance'] is Map) Text('Billed to ${_insuredLine(s)}: ${fmt(_billed(s))}'),
-              if (_unpaid(s) > 0.005) Text('Balance on credit ${fmt(_unpaid(s))}'),
-              const SizedBox(height: 12),
-              const Text('Send the receipt to the customer', style: TextStyle(fontSize: 12)),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('receipt-phone'),
-                      controller: _phone,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(hintText: 'Customer phone e.g. 0772 123 456', isDense: true),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'WhatsApp',
-                    icon: const Icon(Icons.chat_outlined),
-                    onPressed: wa.length < 12
-                        ? null
-                        : () {
-                            launchUrl(Uri.parse(whatsappLink(wa, text)), mode: LaunchMode.externalApplication);
-                            setState(() => _sent = 'wa');
-                          },
-                  ),
-                  IconButton(
-                    tooltip: _sms ? 'SMS' : 'SMS is not set up yet (Settings → Online & Mobile Money)',
-                    icon: const Icon(Icons.sms_outlined),
-                    onPressed: !_sms || wa.length < 12
-                        ? null
-                        : () async {
-                            try {
-                              await ref.read(cloudApiProvider).sendSms([wa], text);
-                              if (mounted) setState(() => _sent = 'sms');
-                            } catch (e) {
-                              if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
-                            }
-                          },
-                  ),
-                ],
-              ),
-              if (_sent.isNotEmpty)
-                Row(children: [
-                  Icon(Icons.check_circle, size: 18, color: context.tones.ok),
-                  const SizedBox(width: 6),
-                  Flexible(child: Text(_sent == 'sms' ? 'Sent by SMS' : 'Opened WhatsApp with the receipt', style: TextStyle(color: context.tones.ok))),
-                ]),
             ],
           ),
         ),
       ),
       actions: [
+        if (widget.again) TextButton(onPressed: () => Navigator.pop(context), child: Text(widget.fromTill ? 'New sale' : 'Close')),
         TextButton.icon(
-          onPressed: () async => Printing.sharePdf(bytes: await receiptPdf(s, st), filename: '${s.number}.pdf'),
+          onPressed: () => shareReceipt(ref, s, st),
           icon: const Icon(Icons.picture_as_pdf),
           label: const Text('PDF'),
         ),
+        if (widget.again) FilledButton.icon(onPressed: () => printReceipt(ref, s, st), icon: const Icon(Icons.print), label: const Text('Print')),
       ],
     );
   }
@@ -305,13 +305,14 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
 
 /// A full-page (A4) invoice for a sale: for insurers, companies and anyone who needs more than a till slip
 /// (src/pages/Sales.jsx SaleInvoice).
-Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone = '', String customerAddress = ''}) async {
+Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone = '', String customerAddress = '', ReceiptExtras extras = noExtras}) async {
   String fmt(num n) => formatMoney(n, currency: st.currency, decimals: st.decimalPlaces);
-  final due = _unpaid(s);
+  final due = unpaidOf(s.raw), vat = showsVat(s.raw), items = recs(s.raw['items']), ins = rec(s.raw['insurance']);
+  final address = extras.address.isNotEmpty ? extras.address : st.address;
   final momo = s.raw['momo'] is Map ? (s.raw['momo'] as Map) : null;
   final tin = '${st.raw['tin'] ?? ''}', footer = '${st.raw['receiptFooter'] ?? ''}';
   pw.Widget row(String a, String b, {bool bold = false}) => pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Text(a, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null)),
+        pw.Expanded(child: pw.Text(_pdfText(a), style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null))),
         pw.Text(b, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null)),
       ]);
   final doc = TestPdf()
@@ -323,14 +324,15 @@ Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone 
           pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             if (pharmacyLogoBytes != null) pw.Image(pw.MemoryImage(pharmacyLogoBytes!), height: 44), // E6
             pw.Text(st.name, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
-            if (st.address.isNotEmpty) pw.Text(st.address),
+            if (extras.branch.isNotEmpty) pw.Text(_pdfText(extras.branch)),
+            if (address.isNotEmpty) pw.Text(_pdfText(address)),
             if (st.phone.isNotEmpty) pw.Text('Tel: ${st.phone}'),
             if (tin.isNotEmpty) pw.Text('TIN: $tin'),
           ])),
           pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
             pw.Text('INVOICE', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
             pw.Text('No. ${s.number}'),
-            pw.Text('Date: ${s.date.replaceFirst('T', ' ').split('.').first}'),
+            pw.Text('Date: ${showDateTime(s.date)}'),
             pw.Text('Served by: ${s.cashier}'),
             if (s.status == 'refunded') pw.Text('REFUNDED', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.red)),
           ]),
@@ -342,18 +344,21 @@ Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone 
         if (customerAddress.isNotEmpty) pw.Text(customerAddress),
         pw.SizedBox(height: 10),
         pw.TableHelper.fromTextArray(
-          headers: ['#', 'Description', 'Batch / expiry', 'Qty', 'Unit price', 'Amount'],
+          headers: ['#', 'Description', 'Batch / expiry', 'Qty', 'Unit price', if (vat) 'VAT', 'Amount'],
           data: [
-            for (var n = 0; n < s.items.length; n++)
+            for (final (n, i) in items.indexed)
               [
-                '${n + 1}', s.items[n].name,
-                s.items[n].alloc.map((a) => [a.batch, a.expiry].where((x) => x.isNotEmpty).join(' · ')).where((x) => x.isNotEmpty).join(', ').ifBlankDash,
-                formatQty(s.items[n].qty), fmt(s.items[n].price), fmt(s.items[n].qty * s.items[n].price),
+                '${n + 1}', _pdfText(['${i['name']}', if (i['kit'] is Map) kitContents(i)].join('\n')),
+                [
+                  for (final a in i['kit'] is Map ? recs(rec(i['kit'])['components']).expand((c) => recs(c['alloc'])) : recs(i['alloc']))
+                    [if (truthy(a['batch'])) '${a['batch']}', if (truthy(a['expiry'])) showDate(a['expiry'])].join(' · '),
+                ].where((x) => x.isNotEmpty).join(', ').ifBlankDash,
+                jsText(num0(i['qty'])), fmt(num0(i['price'])), if (vat) lineMark(s.raw, i), fmt(num0(i['qty']) * num0(i['price'])),
               ],
           ],
           headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 9),
           cellStyle: const pw.TextStyle(fontSize: 9),
-          cellAlignments: {3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight, 5: pw.Alignment.centerRight},
+          cellAlignments: {3: pw.Alignment.centerRight, 4: pw.Alignment.centerRight, if (!vat) 5: pw.Alignment.centerRight, 6: pw.Alignment.centerRight},
         ),
         pw.SizedBox(height: 10),
         pw.Align(
@@ -361,11 +366,11 @@ Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone 
           child: pw.SizedBox(width: 240, child: pw.Column(children: [
             row('Subtotal', fmt(s.subtotal)),
             if (s.discount > 0) row('Discount', '-${fmt(s.discount)}'),
-            if (s.tax > 0) row('Tax', fmt(s.tax)),
-            row('Total', fmt(s.total), bold: true),
+            for (final (l, v) in rewardLines(s.raw)) row(l, '-${fmt(v)}'),
             for (final (l, v) in receiptVatRows(s.raw, fmt)) row(l, v),
-            row('Paid (${s.payment}${momo?['txid'] != null && '${momo!['txid']}'.isNotEmpty ? ' · ref ${momo['txid']}' : ''})', fmt(s.paid)),
-            if (s.raw['insurance'] is Map) row('Billed to ${_insuredLine(s)}', fmt(_billed(s))),
+            row('Total', fmt(s.total), bold: true),
+            row('Paid (${payLabel(s.raw)}${momo?['txid'] != null && '${momo!['txid']}'.isNotEmpty ? ' · ref ${momo['txid']}' : ''})', fmt(s.paid)),
+            if (ins.isNotEmpty) row('Billed to ${ins['insurer']} (${ins['scheme']} · member ${ins['memberNo']})', fmt(billedOf(s.raw))),
             if (due > 0) row('Balance due', fmt(due), bold: true),
           ])),
         ),
@@ -379,7 +384,7 @@ Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone 
 }
 
 extension on String {
-  String get ifBlankDash => trim().isEmpty ? '—' : this;
+  String get ifBlankDash => trim().isEmpty ? '-' : this;
 }
 
 /// Where a finished sale is: saved on this device and waiting for the cloud, or synced. Other devices' stock changes
@@ -408,10 +413,4 @@ class SaleSavedNote extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// 1.10 what a kit line on the sale contained ('' for a medicine), as the React app's receipt says it
-String _kitText(Sale s, int n) {
-  final items = rawSaleItems(s.raw);
-  return n < items.length ? kitContents(items[n]) : '';
 }

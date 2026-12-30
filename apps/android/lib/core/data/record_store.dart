@@ -117,6 +117,13 @@ class RecordStore {
 
   static Map<String, Object?> _decode(String json) => (jsonDecode(json) as Map).cast<String, Object?>();
 
+  /// The records of [t] whose [field] is [value] now
+  Future<List<Map<String, Object?>>> where(String t, String field, String value) async => decodeAll([
+        for (final r in await db.customSelect('SELECT json FROM records WHERE t = ?1 AND json_extract(json, ?2) = ?3',
+            variables: [Variable.withString(t), Variable.withString('\$.$field'), Variable.withString(value)]).get())
+          r.read<String>('json'),
+      ]);
+
   /// The records of [t] whose [field] is [value], followed as they change (nothing else of the table is read into memory)
   Stream<List<Map<String, Object?>>> watchWhere(String t, String field, String value) => db
       .customSelect('SELECT json FROM records WHERE t = ?1 AND json_extract(json, ?2) = ?3',

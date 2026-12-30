@@ -538,7 +538,8 @@ void main() {
     final sale = (await tester.runAsync(() => store.rows('sales')))!.single;
     expect((sale['total'], sale['paid'], sale['customerId']), (1000, 100, 'c1'));
     expect(sale['insurance'], {'insurerId': 'i1', 'insurer': 'Jubilee Health', 'schemeId': 'gold', 'scheme': 'Gold', 'memberNo': 'JB-77', 'share': 900});
-    expect(find.textContaining('Jubilee Health (Gold, member JB-77)'), findsWidgets, reason: 'on the receipt');
+    expect(find.text('Jubilee Health (Gold)'), findsOneWidget, reason: 'on the receipt');
+    expect(find.text('Member no. JB-77'), findsOneWidget);
     await tester.tap(find.text('New sale'));
     await settle(tester);
     // Insurers: Jubilee owes 900 until it pays
@@ -831,7 +832,7 @@ void main() {
     expect(find.text('Sales History'), findsWidgets);
     await tester.tap(find.textContaining('Walk-in Customer').first);
     await settle(tester);
-    await tester.tap(find.text('Refund'));
+    await tester.tap(find.text('Refund or return'));
     await settle(tester);
     // the refund sheet (refund_sheet.dart): a reason first, then "Refund <amount>"
     await tester.tap(find.byKey(const Key('refund-reason')));
@@ -1206,7 +1207,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.textContaining('RBIG1').first);
     await settle(tester);
-    await tester.tap(find.text('Refund'));
+    await tester.tap(find.text('Refund or return'));
     await settle(tester);
     expect(find.byKey(const Key('refund-approve')), findsOneWidget);
     await tester.tap(find.byKey(const Key('refund-reason')));
@@ -1843,6 +1844,8 @@ void main() {
     expect((back['qty'], back['batchId']), (1, 'b1'));
 
     // the Edited badge and filter; the history in the receipt
+    await tester.tap(find.textContaining('Filters').first); // behind one button since 1.16.0
+    await settle(tester);
     await tester.tap(find.byKey(const Key('filter-Status')));
     await settle(tester, 4);
     await tester.tap(find.text('Edited').last);
@@ -1859,7 +1862,7 @@ void main() {
     await tester.tap(find.textContaining('Held sales'));
     await settle(tester);
     expect(find.text('Grace'), findsOneWidget);
-    await tester.tap(find.byTooltip('Discard'));
+    await tester.tap(find.text('Discard'));
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
     await settle(tester);
@@ -4403,6 +4406,7 @@ void main() {
       await alt(LogicalKeyboardKey.keyR);
       await settle(tester);
       expect(find.text('New sale'), findsOneWidget, reason: 'the receipt again');
+      expect(find.text('Last receipt'), findsOneWidget);
       await done(tester);
     });
 

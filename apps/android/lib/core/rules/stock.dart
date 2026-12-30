@@ -71,6 +71,8 @@ class StockView {
   final Map<String, Product> _products;
   final Map<String, List<Batch>> _batches;
 
+  Product? productOf(String id) => _products[id];
+
   /// A medicine's most recently received batch with a batch number or expiry (null when none): offered on a scanned
   /// invoice line whose batch or expiry could not be read well (src/invoiceMatch.js lastBatchOf).
   Batch? lastReceived(String productId) {

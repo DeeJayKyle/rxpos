@@ -776,16 +776,26 @@ List<(String, String, String, String)> rangePresets([DateTime? now]) {
 }
 
 /// E5: one date-range control everywhere: a quick choice (Today … Last month, All, Custom) and the two dates
-class DateRangeBox extends StatelessWidget {
+class DateRangeBox extends StatefulWidget {
   const DateRangeBox({super.key, required this.from, required this.to, required this.onChanged, this.allowAll = true});
   final String from, to;
   final void Function(String from, String to) onChanged;
   final bool allowAll;
   @override
+  State<DateRangeBox> createState() => _DateRangeBoxState();
+}
+
+class _DateRangeBoxState extends State<DateRangeBox> {
+  /// "Custom" was picked: on a phone the two date boxes show only then, so the list keeps the height
+  bool _custom = false;
+
+  @override
   Widget build(BuildContext context) {
+    final from = widget.from, to = widget.to, allowAll = widget.allowAll, onChanged = widget.onChanged;
     final presets = rangePresets();
     final hit = presets.where((p) => p.$3 == from && p.$4 == to).firstOrNull;
-    final cur = hit?.$1 ?? (from.isEmpty && to.isEmpty && allowAll ? 'all' : 'custom');
+    final cur = _custom ? 'custom' : hit?.$1 ?? (from.isEmpty && to.isEmpty && allowAll ? 'all' : 'custom');
+    final boxes = cur == 'custom' || MediaQuery.sizeOf(context).width >= 600;
     return Wrap(key: const Key('date-range'), spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
       SizedBox(
         width: 150,
@@ -800,14 +810,15 @@ class DateRangeBox extends StatelessWidget {
             const DropdownMenuItem(value: 'custom', child: Text('Custom')),
           ],
           onChanged: (v) {
+            setState(() => _custom = v == 'custom');
             if (v == 'all') onChanged('', '');
             final p = presets.where((x) => x.$1 == v).firstOrNull;
             if (p != null) onChanged(p.$3, p.$4);
           },
         ),
       ),
-      DateBox(label: 'From', value: from, onChanged: (v) => onChanged(v, to)),
-      DateBox(label: 'To', value: to, onChanged: (v) => onChanged(from, v)),
+      if (boxes) DateBox(label: 'From', value: from, onChanged: (v) => onChanged(v, to)),
+      if (boxes) DateBox(label: 'To', value: to, onChanged: (v) => onChanged(from, v)),
     ]);
   }
 }

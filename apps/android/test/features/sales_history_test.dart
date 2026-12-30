@@ -10,9 +10,10 @@ import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/sale.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/presentation/export.dart';
+import 'package:rxpos/core/rules/show_date.dart';
 import 'package:rxpos/core/rules/stock.dart';
 import 'package:rxpos/features/sales_history/domain/sale_edit.dart';
-import 'package:rxpos/features/sales_history/presentation/sales_screen.dart' show ageText;
+import 'package:rxpos/features/sales_history/presentation/held_sales.dart' show ageText;
 import 'package:rxpos/features/sales_pos/presentation/receipt.dart';
 
 void main() {
@@ -34,6 +35,11 @@ void main() {
           {'id': 'a', 'name': 'Calmex 500mg', 'price': 500, 'cost': 300, 'qty': 7, 'alloc': [{'batchId': 'a1', 'qty': 5, 'batch': 'A1', 'expiry': '2027-01-31'}, {'batchId': 'a2', 'qty': 2, 'batch': 'A2', 'expiry': '2028-01-31'}]},
         ],
       });
+  /// the sale as the store keeps it (what Sales History opens)
+  Future<Sale> saved(Sale s) async {
+    await store.update((d) => d.put('sales', s.toRecord()));
+    return Sale.fromRecord((await store.get('sales', s.id))!);
+  }
   StockView view() => StockView(
         products: [a, b],
         index: StockIndex.of(const [
@@ -48,7 +54,7 @@ void main() {
   List<EditLine> linesOf(Sale s) => [for (final i in s.items) EditLine(id: i.id, name: i.name, price: i.price, qty: i.qty, cost: i.cost, original: i)];
 
   test('fewer units go back to the batches they came from, last first; a new line is taken first-expiry-first-out', () async {
-    final s = sale0();
+    final s = await saved(sale0());
     final rec = await editSale(store, s,
         lines: [linesOf(s).single.copyWith(qty: 4), const EditLine(id: 'b', name: 'Zinco Syrup', price: 6000, qty: 1, cost: 4000)],
         customerId: 'walk-in', customerName: 'Walk-in Customer', payment: 'Cash', methodType: 'cash', discount: 0, reason: 'wrong quantity entered',
@@ -68,7 +74,7 @@ void main() {
   });
 
   test('a removed line goes back to stock entirely; credit keeps what was paid; checks before saving', () async {
-    final s = sale0();
+    final s = await saved(sale0());
     await expectLater(editSale(store, s, lines: linesOf(s), customerId: 'c1', customerName: 'Grace', payment: 'Credit', methodType: 'credit', discount: 0,
         reason: ' ', user: 'A', stock: view(), settings: st), throwsA(isA<SaleEditProblem>()));
     await expectLater(editSale(store, s, lines: [linesOf(s).single.copyWith(qty: 0)], customerId: 'walk-in', customerName: 'W', payment: 'Cash', methodType: 'cash',
@@ -84,7 +90,7 @@ void main() {
   });
 
   test('a sale copied from another system is corrected as a record only', () async {
-    final s = Sale.fromRecord({...sale0().toRecord(), 'imported': 'OldPOS'});
+    final s = await saved(Sale.fromRecord({...sale0().toRecord(), 'imported': 'OldPOS'}));
     final rec = await editSale(store, s, lines: [linesOf(s).single.copyWith(qty: 2, price: 450)], customerId: 'walk-in', customerName: 'Walk-in Customer',
         payment: 'Cash', methodType: 'cash', discount: 0, reason: 'typo', user: 'A', stock: view(), settings: st);
     expect(await store.rows('movements'), isEmpty);
@@ -109,7 +115,7 @@ void main() {
   });
 
   test('the receipt text for WhatsApp / SMS is the React one', () {
-    expect(receiptText(sale0(), st), '*Sample Pharmacy*\nTel: 0700 000 000\nReceipt RX1 · 2026-11-01 09:00\n--------------------------------\n'
+    expect(receiptText(sale0(), st), '*Sample Pharmacy*\nTel: 0700 000 000\nReceipt RX1 · 01/11/2026 ${showDateTime(sale0().date).substring(11)}\n--------------------------------\n'
         '7 × Calmex 500mg — UGX 3,500\n--------------------------------\n*TOTAL: UGX 3,500*\nPaid (Cash): UGX 3,500\n\nThank you. Get well soon!\n*** TEST: not a real receipt ***');
   });
 

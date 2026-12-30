@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 852 · BUILT 134 · PROVED 17 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 840 · BUILT 141 · PROVED 22 · NEEDS DEVICE 2 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -32,8 +32,8 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `till/split-payments` | Till: Split payments | How a sale was paid (Nov 2026 audit item 5: split tender). Used by the React app and the cloud (worker/). A sale paid one way keeps `payment` (the method's name) and `paid` (what was taken now;… | pos.sell | yes | src/tenders.ts | unit-efris.mjs, unit-split-returns.mjs | TODO |
 | `till/mobile-money-requests-and-payments-with-no-sale` | Till: Mobile Money requests, and payments with no sale | Calls to the RxPOS cloud (Cloudflare Worker) for things that need the internet: staff sign-in, Mobile Money payment requests and SMS. Sync itself lives in sync.js. | pos.sell | no | src/cloud.ts | unit-person-guard.mjs, bench.mjs | TODO |
 | `till/proformas` | Till: Proformas |  | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | BUILT: asks first; More or F10 |
-| `till/refunds-and-part-returns` | Till: Refunds and part returns | Returning part of a sale (Nov 2026 audit item 6: partial refunds). Used by the React app and the cloud (worker/). A whole sale is still refunded as before (its status becomes "refunded"). A return… | sales.view or pos.sell or pos.wholesale | yes | src/returns.ts | unit-efris.mjs, unit-loyalty.mjs | TODO |
-| `till/edited-sales` | Till: Edited sales |  | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | TODO |
+| `till/refunds-and-part-returns` | Till: Refunds and part returns | Returning part of a sale (Nov 2026 audit item 6: partial refunds). Used by the React app and the cloud (worker/). A whole sale is still refunded as before (its status becomes "refunded"). A return… | sales.view or pos.sell or pos.wholesale | yes | src/returns.ts | unit-efris.mjs, unit-loyalty.mjs | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
+| `till/edited-sales` | Till: Edited sales |  | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | PROVED: flutter test test/features/sales_history_test.dart test/features/returns_flow_test.dart: 17 passed (30 Dec 2026) |
 | `till/cashier-desk` | Till: Cashier desk | Cashier desk (25 Dec 2026, the owner's request): the dispenser rings up the medicines and sends the sale to the cashier with a token number; only someone who may "Accept payments" takes the money;… | pos.sell or pos.wholesale or pos.pay | yes | src/cashierdesk.ts | unit-cashier-desk.mjs, v106-cashier-desk.mjs | TODO |
 | `till/home-deliveries` | Till: Home deliveries | Home deliveries (1.56): a sale taken to the customer. Off until the pharmacy switches it on (Settings → Quick switches). homeDeliveries: { id, date, branchId, saleId, saleNumber, customerId,… | pos.sell or pos.wholesale or pos.pay | yes | src/homedelivery.ts | unit-1-56.mjs, v110-clients-branches.mjs | TODO |
 | `till/missed-sales` | Till: Missed sales | "Asked for, we had none" (27 Nov 2026, from the SmarterPOS review). Reorder only sees what sold; a customer turned away because a medicine was out of stock (or never stocked) leaves no trace. The… | pos.sell | yes | src/missed.ts | unit-shop-window.mjs, bench.mjs | BUILT: noted at the till: flutter test test/till: 13 passed (30 Dec 2026); the figures on Reorder come in Stage 5 |
@@ -153,7 +153,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/pos/wholesale` | POS – Wholesale | feature "wholesale", key F3 | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | yes | BUILT: the same till at wholesale prices |
 | `page:/cashier` | Cashier Desk | feature "cashierDesk" | pos.sell or pos.wholesale or pos.pay | yes | src/pages/CashierDesk.tsx | v106-cashier-desk.mjs, v110-clients-branches.mjs | no | TODO |
 | `page:/deliveries` | Home Deliveries | feature "homeDeliveries" | pos.sell or pos.wholesale or pos.pay | yes | src/pages/Deliveries.tsx | v110-clients-branches.mjs | no | TODO |
-| `page:/sales` | Sales History | key F6 | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | yes | TODO |
+| `page:/sales` | Sales History | key F6 | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | yes | BUILT: board and gallery views come in Stage 7, "waiting for an answer" and direct printing in Stage 3 |
 | `page:/shifts` | Shifts & Cash-up | feature "shifts" | shifts | yes | src/pages/Shifts.tsx | unit-short-menu.mjs, v113-checks-and-locks.mjs | yes | TODO |
 | `page:/proformas` | Proformas | feature "proformas" | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | yes | TODO |
 | `page:/prescriptions` | Prescriptions & Refills | feature "prescriptions" | prescriptions | yes | src/pages/Prescriptions.tsx | unit-short-menu.mjs, v35-layout.mjs | yes | TODO |
@@ -395,7 +395,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:priceRound` | priceRound | src/pricelog.ts | TODO |
 | `setting:quietFrom` | quietFrom | src/engage.tsx | TODO |
 | `setting:quietTo` | quietTo | src/engage.tsx | TODO |
-| `setting:refundApproveAbove` | refundApproveAbove | src/pages/Sales.tsx | TODO |
+| `setting:refundApproveAbove` | refundApproveAbove | src/pages/Sales.tsx | BUILT: asked for in the refund sheet; its settings field is there from the archived app |
 | `setting:roleMenus` | roleMenus | src/sidemenu.ts | TODO |
 | `setting:roundTyped` | roundTyped | src/pricelog.ts | TODO |
 | `setting:salesTarget` | salesTarget | src/components/ProDashCards.tsx | TODO |
@@ -413,7 +413,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `key:go:/pos` | Till (retail) | Pages | F2 | src/keymap.ts | BUILT: F2 |
 | `key:go:/pos/wholesale` | Till (wholesale) | Pages | F3 | src/keymap.ts | BUILT: F3 |
 | `key:go:/add-stock` | Add Stock | Pages | F4 | src/keymap.ts | TODO |
-| `key:go:/sales` | Sales History | Pages | F6 | src/keymap.ts | TODO |
+| `key:go:/sales` | Sales History | Pages | F6 | src/keymap.ts | BUILT: F6 |
 | `key:go:/inventory` | Inventory | Pages | F7 | src/keymap.ts | TODO |
 | `key:go:/` | Dashboard | Pages | G D | src/keymap.ts | TODO |
 | `key:go:/customers` | Customers | Pages | G C | src/keymap.ts | TODO |
@@ -750,7 +750,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.32.0-1` | 1.32.0 | Every permission is a switch any role can have, and only the administrator turns switches on or off. Built-in roles can be renamed. Managers still add and edit staff, but no longer change roles. | TODO |
 | `note:1.32.0-2` | 1.32.0 | New switches: See the Dashboard, See the cash expected in the drawer, See all sales, Change selling prices, Change cost prices, and Approve with my PIN (big refunds, stock losses, order requests: it was fixed to managers). | TODO |
 | `note:1.32.0-3` | 1.32.0 | Costs and prices: Quick Edit, the medicine form, Inventory edit, selling units and Import change a cost only with "Change cost prices" and a selling price only with "Change selling prices". The cloud refuses either without the switch, unless the change… | TODO |
-| `note:1.32.0-4` | 1.32.0 | Dispensers and cashiers land on the till and no longer see the Dashboard, the day's takings, other people's receipts (only their own from today, to reprint one) or the cash the drawer should hold: the cash-up is blind. | TODO |
+| `note:1.32.0-4` | 1.32.0 | Dispensers and cashiers land on the till and no longer see the Dashboard, the day's takings, other people's receipts (only their own from today, to reprint one) or the cash the drawer should hold: the cash-up is blind. | BUILT: own receipts from today without a total; landing pages and drawer cash are checked with their own pages |
 | `note:1.32.0-5` | 1.32.0 | Pharmacists count stock and a manager posts the count; they no longer change costs, write off stock, or edit past sales and purchases. Refunds and selling prices stay. | TODO |
 | `note:1.32.0-6` | 1.32.0 | A role a pharmacy saved before this keeps its ticks; the new switches start as the new defaults (built-in roles) or as before (the pharmacy's own roles). The administrator sees "Reset to default" with a note on a built-in role saved earlier. | TODO |
 | `note:1.31.0-1` | 1.31.0 | VAT per item: each medicine is standard, zero-rated or exempt (a pharmacy default for unclassified ones, standard so no total changes until you classify). Receipts, Reports and the emailed summary show VAT by category. | TODO |
@@ -798,7 +798,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.23.0-5` | 1.23.0 | Patients' data is encrypted on Windows and Android devices (each device its own key; Windows keeps it with DPAPI). Existing data is encrypted in place at the first start, nothing lost, offline sync unchanged. | TODO |
 | `note:1.23.0-6` | 1.23.0 | 17 themes in four groups: the theme menu lists themes by how alike they look: Light (Light, Pharmacy Blue, Pharmacy Green, Royal Purple, Sandstone & Terracotta), Dark (Dark, Midnight Blue, Pharmacy Night, Twilight Violet, Graphite Amber), High contrast… | TODO |
 | `note:1.23.0-7` | 1.23.0 | Split pay at the till: one sale paid part in cash, part by card, Mobile Money or bank, part on credit. Each part is booked to its own account; only cash gives change. Receipts, Sales History, Shifts, Close the day, Finance and the report emails show each… | TODO |
-| `note:1.23.0-8` | 1.23.0 | Return part of a sale (Sales History → Refund or return): choose how many of each line come back, in whole packs and kits. A credit note (CN-…) records it; stock goes back to the batch it came from; the insurer's share, then any debt on the sale, comes off… | TODO |
+| `note:1.23.0-8` | 1.23.0 | Return part of a sale (Sales History → Refund or return): choose how many of each line come back, in whole packs and kits. A credit note (CN-…) records it; stock goes back to the batch it came from; the insurer's share, then any debt on the sale, comes off… | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
 | `note:1.23.0-9` | 1.23.0 | Cash in the drawer counts everything: cash sales (and cash parts), refunds and returns, debts paid in cash, expenses and payments made from Cash at hand, and new Pay cash in / Pay cash out at Shifts. A sale made and refunded in the same shift is no longer… | TODO |
 | `note:1.22.0-1` | 1.22.0 | Selling units: each medicine can be sold by the tablet, pair, half strip, strip or box (Medicine List → Selling units), each with its own retail and wholesale price and the unit the till starts on. A medicine marked "not sold loose" never sells single… | TODO |
 | `note:1.22.0-2` | 1.22.0 | Change unit of issue (needs Adjust stock and Medicines): e.g. 1 box = 100 tablets multiplies every batch in every branch, divides prices and costs, keeps the old unit as a pack at its old price and records the change. Reports, refunds and the daily stock… | TODO |
@@ -861,7 +861,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.16.0-13` | react-classic-app-1.16.0 | The figure cards' labels fit on one line. | TODO |
 | `note:react-classic-app-1.16.0-14` | react-classic-app-1.16.0 | Lists: | TODO |
 | `note:react-classic-app-1.16.0-15` | react-classic-app-1.16.0 | One date button everywhere: Today, Yesterday, 7 days, This month, Last month or your own dates. | TODO |
-| `note:react-classic-app-1.16.0-16` | react-classic-app-1.16.0 | CSV and PDF are under Export, and Sales History's filters are behind a Filters button. | TODO |
+| `note:react-classic-app-1.16.0-16` | react-classic-app-1.16.0 | CSV and PDF are under Export, and Sales History's filters are behind a Filters button. | BUILT: Filters button with a count; exports are three buttons |
 | `note:react-classic-app-1.16.0-17` | react-classic-app-1.16.0 | A click on a row opens it. At rest only the ⋯ shows; the actions appear as icons when you point at the row. | TODO |
 | `note:react-classic-app-1.16.0-18` | react-classic-app-1.16.0 | Columns empty on every row are left out (Medicine List: Strength, Category, Wholesale). | TODO |
 | `note:react-classic-app-1.16.0-19` | react-classic-app-1.16.0 | Inventory tags only what needs a look, and the Walk-in Customer is not in Customers. | TODO |
@@ -896,7 +896,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.13.0-4` | react-classic-app-1.13.0 | Bigger − / + on each line; Enter in a quantity goes back to the search; a short pulse and a light tap on add. | TODO |
 | `note:react-classic-app-1.13.0-5` | react-classic-app-1.13.0 | Medicine photos on the tiles (camera or file in the medicine form), the first letter when there is none. | TODO |
 | `note:react-classic-app-1.13.0-6` | react-classic-app-1.13.0 | A customer display for a second screen; training mode that saves nothing; a short tour on the first visit. | TODO |
-| `note:react-classic-app-1.13.0-7` | react-classic-app-1.13.0 | Refunds over a set amount need a manager's PIN or password; the approver is kept with the refund. | TODO |
+| `note:react-classic-app-1.13.0-7` | react-classic-app-1.13.0 | Refunds over a set amount need a manager's PIN or password; the approver is kept with the refund. | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
 | `note:react-classic-app-1.13.0-8` | react-classic-app-1.13.0 | The dashboard | TODO |
 | `note:react-classic-app-1.13.0-9` | react-classic-app-1.13.0 | Daily bars with their amounts and an average line; tighter figure cards with short amounts (UGX 1.2M); the best day and busiest hour; a busy-hours chart; a setup checklist for a new pharmacy; "What's new" after an update. | TODO |
 | `note:react-classic-app-1.13.0-10` | react-classic-app-1.13.0 | Tables and lists | TODO |
@@ -911,7 +911,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.13.0-19` | react-classic-app-1.13.0 | The supplier's invoice beside the Add Stock form; checking an order by scanning each pack (missing and extra said before receiving); each supplier's last price on an order line; stock in the other branches. | TODO |
 | `note:react-classic-app-1.12.0-1` | react-classic-app-1.12.0 | Cleaner | TODO |
 | `note:react-classic-app-1.12.0-2` | react-classic-app-1.12.0 | The dashboard greeting no longer repeats the search box and the bell: they are in the top bar. | TODO |
-| `note:react-classic-app-1.12.0-3` | react-classic-app-1.12.0 | Ordinary sales carry no "Paid" or "completed" pill (Sales History, Latest sales); only Owing and Refunded stand out. | TODO |
+| `note:react-classic-app-1.12.0-3` | react-classic-app-1.12.0 | Ordinary sales carry no "Paid" or "completed" pill (Sales History, Latest sales); only Owing and Refunded stand out. | BUILT: an ordinary sale has plain text |
 | `note:react-classic-app-1.12.0-4` | react-classic-app-1.12.0 | A page tip shows once: the next visit it is gone, even without "Got it". | TODO |
 | `note:react-classic-app-1.12.0-5` | react-classic-app-1.12.0 | Equal medicine tiles at the till: names on up to two lines, the stock pill beside the expiry pill. | TODO |
 | `note:react-classic-app-1.12.0-6` | react-classic-app-1.12.0 | Polish | TODO |
@@ -922,7 +922,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.12.0-11` | react-classic-app-1.12.0 | Safety | TODO |
 | `note:react-classic-app-1.12.0-12` | react-classic-app-1.12.0 | One real red, only for what blocks a sale: "Expired · blocked" and "Out of stock". Everything else keeps the theme's two colours. | TODO |
 | `note:react-classic-app-1.12.0-13` | react-classic-app-1.12.0 | A bigger total at the till; the total and the change grow while cash is typed, and short of the total it says what is still due. | TODO |
-| `note:react-classic-app-1.12.0-14` | react-classic-app-1.12.0 | A clear "Sale complete · Receipt R…" banner with Print and New sale at the top. | TODO |
+| `note:react-classic-app-1.12.0-14` | react-classic-app-1.12.0 | A clear "Sale complete · Receipt R…" banner with Print and New sale at the top. | BUILT: the banner at the top of the receipt after a sale |
 | `note:react-classic-app-1.12.0-15` | react-classic-app-1.12.0 | A clear keyboard focus ring in the theme's colour. | TODO |
 | `note:react-classic-app-1.12.0-16` | react-classic-app-1.12.0 | More | TODO |
 | `note:react-classic-app-1.12.0-17` | react-classic-app-1.12.0 | Small 7-day trend lines in the dashboard's figure cards. | TODO |
@@ -944,7 +944,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.10.6-1` | react-classic-app-1.10.6 | Tablets (Flutter): on a tablet held upright (600–900 dp wide) the app now shows a slim menu down the side, in place of the phone's bottom bar; phones and computers look as before. | TODO |
 | `note:react-classic-app-1.10.6-2` | react-classic-app-1.10.6 | Barcode scanners on the Flutter till (computers): a scan is caught even when the search box doesn't have the cursor (after a click on a button, say), and goes to the sale as if typed in the search box. Typing in other boxes is never taken over. | TODO |
 | `note:react-classic-app-1.10.6-3` | react-classic-app-1.10.6 | Device errors (owner console): "devices" now counts the different devices that reported an error, not the number of reports (audit P2-10). | TODO |
-| `note:react-classic-app-1.10.5-1` | react-classic-app-1.10.5 | A proper refund sheet (both apps). Before a refund, one sheet shows each line and the batch its stock goes back to (a kit: each of its medicines), the money going back and how ("Give UGX 3,000 back from the cash drawer", "Send it back by Mobile Money:… | TODO |
+| `note:react-classic-app-1.10.5-1` | react-classic-app-1.10.5 | A proper refund sheet (both apps). Before a refund, one sheet shows each line and the batch its stock goes back to (a kit: each of its medicines), the money going back and how ("Give UGX 3,000 back from the cash drawer", "Send it back by Mobile Money:… | PROVED: flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026) |
 | `note:react-classic-app-1.10.5-2` | react-classic-app-1.10.5 | Each role lands on its own page. After signing in, pharmacists, dispensers and cashiers (and any custom role that sells but doesn't see reports) open on the till; administrators and managers on the dashboard. A page opened from a link still opens that page. | TODO |
 | `note:react-classic-app-1.10.5-3` | react-classic-app-1.10.5 | The phone's bottom bar only offers pages the role may open. A cashier used to see "Stock", which sent them back home. Now they get Home, Clients, Sell and Sales; the manager's bar is unchanged. | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:react-classic-app-1.10.5-4` | react-classic-app-1.10.5 | Function keys under the till (computers). A thin bar shows what F2–F10 do there (Retail or Wholesale, Add stock, Sales, Inventory, Search, Charge, Proforma, all keys). Each key can be clicked and follows this device's own key map. × hides it on this… | TODO |

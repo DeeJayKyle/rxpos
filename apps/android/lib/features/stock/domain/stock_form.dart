@@ -4,6 +4,7 @@
 //   line  { key, productId ('' | '__new__' | id), name, form, qty, cost, total, price, auto, by ('unit' | 'total'),
 //           batch, expiry, recvPack?, recvSize?, basePrice?, derived?, kept?, read?, barcode? }
 // Numbers typed in the boxes are kept as text (as typed), like the React inputs.
+import '../../../core/rules/show_date.dart' show formatDate;
 import '../../../core/theme/line_colors.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
@@ -280,11 +281,7 @@ String parseTypedDate(String text, String format, {bool monthYear = false}) {
 }
 
 /// YYYY-MM-DD shown in the device's format.
-String showDate(String iso, String format) {
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(iso);
-  if (m == null) return ''; // not a date: shown empty, as in React (src/dateformat.js formatDate)
-  return switch (format) { 'mdy' => '${m[2]}/${m[3]}/${m[1]}', 'ymd' => '${m[1]}-${m[2]}-${m[3]}', _ => '${m[3]}/${m[2]}/${m[1]}' };
-}
+String showDate(String iso, String format) => formatDate(iso, format);
 
 // An expiry as printed on packs and invoices, whatever its format (the owner's request, 2026-11-10), as src/dateformat.js
 // parseExpiry; both are checked against tests/expiry-cases.json. 06/2028, 6/28, 2028-06, JUN 2028, 30-JUN-2028,

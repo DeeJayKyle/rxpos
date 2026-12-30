@@ -448,7 +448,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (!mounted) return;
     if (sales.isEmpty) return _say('No sale at this branch yet', error: true);
     final phone = d.customers.where((x) => x.id == sales.first['customerId'] && x.id != walkIn).firstOrNull?.phone ?? '';
-    await showReceipt(context, sales.first, d.settings, phone: phone);
+    await showReceipt(context, sales.first, d.settings, phone: phone, again: true, fromTill: true);
   }
 
   /// Charge once: a second F9, Ctrl+Enter or tap while a sale is being charged is ignored.

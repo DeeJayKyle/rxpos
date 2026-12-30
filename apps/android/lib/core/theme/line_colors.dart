@@ -71,8 +71,12 @@ class ColourCol {
 /// The column headings of a table as the React app draws them on a computer (src/styles/pagecolors.css): each heading
 /// its own colour, a band of it (16%) under a 3 px line of it.
 class ColourTableHead extends StatelessWidget {
-  const ColourTableHead({super.key, required this.columns, this.trailing = 0});
+  const ColourTableHead({super.key, required this.columns, this.trailing = 0, this.sortBy = '', this.descending = false, this.onSort});
   final List<ColourCol> columns;
+  /// the title of the column the rows are sorted by, and what a tap on a heading does
+  final String sortBy;
+  final bool descending;
+  final ValueChanged<String>? onSort;
   /// room kept at the right for the rows' buttons
   final double trailing;
   @override
@@ -83,13 +87,18 @@ class ColourTableHead extends StatelessWidget {
       for (final (i, c) in columns.indexed)
         Expanded(
           flex: c.flex,
-          child: Container(
+          child: Semantics(button: onSort != null, child: InkWell(onTap: onSort == null ? null : () => onSort!(c.title), child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: c.numeric ? Alignment.centerRight : Alignment.centerLeft,
             decoration: BoxDecoration(color: tint(lineColorOf(context, null, i), surface, context.tones.headTint.toDouble()), border: Border(top: BorderSide(color: lineColorOf(context, null, i), width: 3))),
-            child: Text(c.title.toUpperCase(), textAlign: c.numeric ? TextAlign.right : TextAlign.left, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: th.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .7, color: th.colorScheme.onSurface)),
-          ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: Text(c.title.toUpperCase(), textAlign: c.numeric ? TextAlign.right : TextAlign.left, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: th.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .7, color: th.colorScheme.onSurface)),
+              ),
+              if (c.title == sortBy) Icon(descending ? Icons.arrow_downward : Icons.arrow_upward, size: 13, semanticLabel: descending ? 'Last first' : 'First first'),
+            ]),
+          ))),
         ),
       if (trailing > 0) Container(width: trailing, color: tint(lineColorOf(context, null, columns.length), surface, context.tones.headTint.toDouble()), foregroundDecoration: BoxDecoration(border: Border(top: BorderSide(color: lineColorOf(context, null, columns.length), width: 3)))),
     ]));

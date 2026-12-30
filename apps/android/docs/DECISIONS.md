@@ -72,3 +72,7 @@ Ordinary choices made without asking, newest first.
 - **The till's tour** opens only when asked for (from the tip, or the till's menu), as today since 1.56.0.
 - **"Tick every line"** shows on a phone only from two lines up. The chosen card is outlined only after an arrow key is used.
 - **A practice sale** needs no shift and saves nothing.
+- **Part returns came with Stage 2**, not Stage 3: the rules were ready and today's refund sheet is one sheet for both.
+- **A phone shows From and To** only after "Custom" is picked under Dates, on every page with dates, so the list keeps the height.
+- **A sale opened from a list** can still be sent by WhatsApp or SMS ("Send"), which today's app offers only at the till.
+- **Dates on screens, receipts and PDFs** follow the date format chosen on this device; spreadsheets keep 2026-12-30. Other pages follow in their own slices.

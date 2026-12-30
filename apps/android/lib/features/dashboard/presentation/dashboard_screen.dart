@@ -16,7 +16,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/stock.dart';
 import '../../auth/application/session_controller.dart';
-import '../../sales_history/presentation/sales_screen.dart' show ageText, isOldDraft;
+import '../../sales_history/presentation/held_sales.dart' show ageText, isOldDraft;
 import '../../../core/presentation/charts.dart';
 import '../domain/figures.dart';
 import '../domain/insights.dart';

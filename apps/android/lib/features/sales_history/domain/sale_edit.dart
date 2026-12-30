@@ -2,21 +2,33 @@
 // reason. Extra units are taken first-expiry-first-out; units given back return to the batches they came from (last
 // first); removed lines go back entirely. The sale keeps every change ("edits": who, when, why, before and after) and
 // the audit log says so. A sale copied from another system is corrected as a record only: stock is not touched.
+import 'dart:math' as math;
+
 import '../../../core/data/json_fields.dart' show numOut;
 import '../../../core/data/record_store.dart';
+import '../../../core/entities/product.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/fefo.dart';
+import '../../../core/rules/js.dart';
+import '../../../core/rules/loyalty.dart' show rewardOf;
 import '../../../core/rules/money.dart';
-import '../../../core/rules/kits.dart';
+import '../../../core/rules/packs.dart' show unitChangedSince;
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/tax.dart';
+import 'refund.dart' show stockParts;
 
 class SaleEditProblem implements Exception {
   SaleEditProblem(this.message);
   final String message;
   @override
   String toString() => message;
+}
+
+/// The sale was refunded, returned or changed since it was opened: it must be opened again.
+class SaleEditStale extends SaleEditProblem {
+  SaleEditStale(super.message);
 }
 
 /// A line of the sale being corrected.
@@ -37,42 +49,67 @@ Map<String, Object?> saleSnapshot({required double total, required String paymen
 
 Map<String, Object?> snapshotOf(Sale s) => saleSnapshot(total: s.total, payment: s.payment, discount: s.discount, customer: s.customerName, items: s.items);
 
+/// The corrected sale's money, by the till's rules (core/rules/money.dart): each line rounds to the currency's precision,
+/// tax rounds once. Loyalty points and a voucher the sale took stay off it. A sale made with VAT per item is taxed again
+/// line by line at the rate it was sold at; an older one keeps its one rate, worked out from what it charged.
+({double subtotal, double discount, double tax, double total, ({List<TaxLine> lines, double tax, List<Rec> breakdown})? vat}) editTotals(
+    Sale sale, List<EditLine> lines, double discount, {required PharmacySettings settings, Product? Function(String id)? product}) {
+  final money = settings.decimalPlaces, old = {for (final i in recs(sale.raw['items'])) '${i['id']}': i};
+  final raws = [
+    for (final l in lines)
+      {
+        ...?old[l.id], 'price': l.price, 'qty': _qtyOf(l, old[l.id]),
+        'taxCategory': old[l.id]?['taxCategory'] ?? categoryOf(product?.call(l.id)?.raw, settings.raw),
+      },
+  ];
+  final subtotal = round(raws.fold(0.0, (a, i) => a + lineTotal(price: num0(i['price']), qty: num0(i['qty']), discount: num0(i['discount']), decimals: money)), money);
+  final disc = math.max(0.0, math.min(round(discount, money), subtotal)), reward = rewardOf(sale.raw), rw = math.min(reward, subtotal - disc);
+  final vat = sale.raw['taxBreakdown'] is List ? saleTax(raws, discount: disc + rw, standardRate: sale.raw['taxRate'], decimals: money) : null;
+  final base = sale.subtotal - sale.discount - reward, rate = sale.tax > 0 && base > 0 ? sale.tax / base : 0.0;
+  final tax = vat?.tax ?? taxOf(subtotal - disc - rw, rate * 100, decimals: money);
+  return (subtotal: subtotal, discount: disc, tax: tax, total: round(subtotal - disc - rw + tax, money), vat: vat);
+}
+
+/// A line's count once saved: whole units; a kit's count is not changed here.
+double _qtyOf(EditLine l, Rec? old) => old != null && old['kit'] is Map ? num0(old['qty']) : math.max(0.0, l.qty.roundToDouble());
+
 /// Save the corrected sale. [methodType] is the payment method's type (cash, credit, …); [paid] counts only on credit.
 Future<Map<String, Object?>> editSale(RecordStore store, Sale sale, {required List<EditLine> lines, required String customerId,
     required String customerName, required String payment, required String methodType, required double discount, double? paid,
     required String reason, required String user, String role = '', required StockView stock, required PharmacySettings settings, DateTime? now}) async {
   if (!lines.any((l) => l.qty > 0)) throw SaleEditProblem('A sale needs at least one item. To cancel the whole sale, refund it.');
   if (reason.trim().isEmpty) throw SaleEditProblem('Say why the sale is being changed');
-  if (sale.status == 'refunded') throw SaleEditProblem('${sale.number} was refunded and cannot be changed');
-  // 1.10 kit lines (src/pages/Sales.jsx): a kit's count is not changed here (its price may be); a kit line removed puts
-  // each of its medicines back in the batches they came from. Its contents are kept as they were saved.
-  final rawKits = {for (final r in rawSaleItems(sale.raw)) if (r['kit'] is Map) '${r['id']}': r};
-  final br = sale.branchId.isEmpty ? mainBranch : sale.branchId;
-  final recordOnly = '${sale.raw['imported'] ?? ''}'.isNotEmpty;
+  final raw = sale.raw, br = sale.branchId.isEmpty ? mainBranch : sale.branchId;
+  final before = {for (final i in recs(raw['items'])) '${i['id']}': i};
+  final recordOnly = truthy(raw['imported']); // copied from another system: today's stock is not touched
   if (!recordOnly) {
+    // a medicine counted in another unit since this sale: its old quantities can't be moved line by line
+    for (final i in before.values) {
+      if (stockParts(i).any((a) => unitChangedSince(stock.productOf(a.$1)?.raw, sale.date))) {
+        throw SaleEditProblem('${i['name']} has been counted in another unit since this sale. Refund the sale and sell it again instead of editing it.');
+      }
+    }
     for (final l in lines) {
-      if (rawKits.containsKey(l.id)) continue;
-      final extra = l.qty.roundToDouble() - (l.original?.qty ?? 0);
+      final extra = _qtyOf(l, before[l.id]) - num0(before[l.id]?['qty']);
       final have = stock.batchesOf(l.id, atBranch: br).fold<double>(0, (a, b) => a + (b.qty > 0 ? b.qty : 0));
       if (extra > have) throw SaleEditProblem('Only ${formatQty(have)} more ${l.name} in stock');
     }
   }
-  final base = sale.subtotal - sale.discount;
-  final rate = sale.tax > 0 && base > 0 ? sale.tax / base : 0.0;
-  double qtyOf(EditLine l) => rawKits.containsKey(l.id) && l.original != null ? l.original!.qty : l.qty.roundToDouble();
-  final subtotal = lines.fold<double>(0, (a, l) => a + qtyOf(l) * l.price);
-  final disc = discount.clamp(0, subtotal).toDouble();
-  final tax = (subtotal - disc) * rate;
-  final total = subtotal - disc + tax;
-  return store.update((d) {
-    final old = {for (final i in sale.items) i.id: i};
-    final items = <SaleItem>[];
-    for (final l in lines) {
-      final o = old[l.id];
-      final q0 = o?.qty ?? 0, q1 = rawKits.containsKey(l.id) && o != null ? q0 : (l.qty < 0 ? 0.0 : l.qty.roundToDouble());
-      var alloc = [...?o?.alloc];
-      if (recordOnly || rawKits.containsKey(l.id)) {
-        // history only
+  final t = editTotals(sale, lines, discount, settings: settings, product: stock.productOf);
+  return store.update((d) async {
+    // the stock moves below are worked out from the sale as it was opened: refunded, returned or changed since (on another
+    // device, say), nothing is saved
+    final cur = await store.get('sales', sale.id);
+    if (cur == null || cur['status'] == 'refunded' || '${cur['updatedAt'] ?? ''}' != '${raw['updatedAt'] ?? ''}' || (await store.where('sales', 'returnOf', sale.id)).isNotEmpty) {
+      throw SaleEditStale('${sale.number} was refunded or changed since it was opened; nothing was saved. Open it again to edit it.');
+    }
+    void move(String id, String? batchId, double qty) => d.move(productId: id, qty: qty, type: 'Sale edit', ref: sale.number, user: user, batchId: batchId, branchId: br);
+    final old = {...before}, items = <Rec>[];
+    for (final (k, l) in lines.indexed) {
+      final o = old.remove(l.id), q0 = num0(o?['qty']), q1 = _qtyOf(l, o), kit = o?['kit'] is Map;
+      var alloc = [for (final a in recs(o?['alloc'])) {...a}];
+      if (recordOnly || kit) {
+        // history only; a kit keeps its count and contents
       } else if (q1 > q0) {
         final List<Allocation> taken;
         try {
@@ -81,66 +118,57 @@ Future<Map<String, Object?>> editSale(RecordStore store, Sale sale, {required Li
           throw SaleEditProblem('${l.name}: $e'); // e.g. the only stock left has expired
         }
         for (final a in taken) {
-          d.move(productId: l.id, qty: -a.qty, type: 'Sale edit', ref: sale.number, user: user, batchId: a.batchId, branchId: br);
-          final same = alloc.indexWhere((x) => x.batchId == a.batchId);
-          if (same >= 0) {
-            alloc[same] = alloc[same].copyWith(qty: alloc[same].qty + a.qty);
+          move(l.id, a.batchId, -a.qty);
+          final same = alloc.where((x) => x['batchId'] == a.batchId).firstOrNull;
+          if (same != null) {
+            same['qty'] = numOut(num0(same['qty']) + a.qty);
           } else {
-            alloc.add(Allocation(batchId: a.batchId, qty: a.qty, batch: a.batch, expiry: a.expiry));
+            alloc.add({'batchId': a.batchId, 'qty': numOut(a.qty), 'batch': a.batch, 'expiry': a.expiry});
           }
         }
       } else if (q1 < q0) {
         var back = q0 - q1;
         if (alloc.isEmpty) {
-          d.move(productId: l.id, qty: back, type: 'Sale edit', ref: sale.number, user: user, branchId: br);
+          move(l.id, null, back);
           back = 0;
         }
-        for (var k = alloc.length - 1; k >= 0 && back > 0; k--) {
-          final take = alloc[k].qty < back ? alloc[k].qty : back;
-          d.move(productId: l.id, qty: take, type: 'Sale edit', ref: sale.number, user: user, batchId: alloc[k].batchId, branchId: br);
-          alloc[k] = alloc[k].copyWith(qty: alloc[k].qty - take);
+        for (final a in alloc.reversed) {
+          if (back <= 0) break;
+          final take = math.min(num0(a['qty']), back);
+          move(l.id, a['batchId'] == null ? null : '${a['batchId']}', take);
+          a['qty'] = numOut(num0(a['qty']) - take);
           back -= take;
         }
-        alloc = alloc.where((a) => a.qty > 0).toList();
+        alloc = alloc.where((a) => num0(a['qty']) > 0).toList();
       }
       if (q1 > 0) {
-        final pack = o?.pack;
-        items.add((o ?? SaleItem(id: l.id, name: l.name, cost: l.cost)).copyWith(
-            qty: q1, price: l.price, alloc: alloc,
-            pack: pack == null ? null : pack.copyWith(count: q1 / pack.size, price: double.parse((l.price * pack.size).toStringAsFixed(settings.decimalPlaces)))));
+        final pack = rec(o?['pack']), size = num0(pack['size']);
+        items.add({
+          ...?o, if (o == null) ...{'id': l.id, 'name': l.name, 'cost': numOut(l.cost)},
+          'qty': numOut(q1), 'price': numOut(l.price), 'alloc': alloc,
+          // the pack the receipt shows follows the new count and price
+          if (size > 0) 'pack': {...pack, 'count': numOut(q1 / size), 'price': numOut(l.price == num0(o?['price']) ? num0(pack['price']) : round(l.price * size, settings.decimalPlaces))},
+          if (t.vat != null) ...{'taxCategory': t.vat!.lines[k].taxCategory, 'tax': numOut(t.vat!.lines[k].tax)},
+        });
       }
-      old.remove(l.id);
     }
     if (!recordOnly) {
       for (final o in old.values) {
-        final kitParts = rawKits[o.id] == null ? null : kitStockParts(rawKits[o.id]!);
-        if (kitParts != null) {
-          for (final (pid, batchId, qty) in kitParts) {
-            d.move(productId: pid, qty: qty, type: 'Sale edit', ref: sale.number, user: user, batchId: batchId, branchId: br);
-          }
-          continue;
-        }
-        final parts = o.alloc.isNotEmpty ? [for (final a in o.alloc) (a.batchId, a.qty)] : [(null, o.qty)];
-        for (final (batchId, qty) in parts) {
-          d.move(productId: o.id, qty: qty, type: 'Sale edit', ref: sale.number, user: user, batchId: batchId, branchId: br);
+        for (final (id, batchId, qty) in stockParts(o)) {
+          move(id, batchId, qty); // removed lines: everything back to stock
         }
       }
     }
-    final paidNow = methodType == 'credit' ? ((paid ?? 0).clamp(0, total)).toDouble() : total;
-    final tendered = methodType == 'cash' ? (sale.tendered > total ? sale.tendered : total) : paidNow;
-    final edits = [...((sale.raw['edits'] as List?) ?? const [])];
-    edits.add({
-      'at': d.now, 'by': user, 'role': role, 'reason': reason.trim(), 'recordOnly': recordOnly, 'before': snapshotOf(sale),
-      'after': saleSnapshot(total: total, payment: payment, discount: disc, customer: customerName, items: items),
+    final paidNow = methodType == 'credit' ? math.min(paid ?? 0, t.total) : t.total;
+    final tendered = methodType == 'cash' ? math.max(sale.tendered, t.total) : paidNow;
+    Rec snap(List<Rec> items) => saleSnapshot(total: t.total, payment: payment, discount: t.discount, customer: customerName, items: [for (final i in items) SaleItem.fromJson(i)]);
+    final saved = d.put('sales', {
+      ...raw, 'items': items, 'subtotal': numOut(t.subtotal), 'discount': numOut(t.discount), 'tax': numOut(t.tax), if (t.vat != null) 'taxBreakdown': t.vat!.breakdown,
+      'total': numOut(t.total), 'payment': payment, 'paid': numOut(paidNow), 'tendered': numOut(tendered), 'customerId': customerId, 'customerName': customerName, 'editedBy': user, 'editedAt': d.now,
+      'edits': [...recs(raw['edits']), {'at': d.now, 'by': user, 'role': role, 'reason': reason.trim(), 'recordOnly': recordOnly, 'before': snapshotOf(sale), 'after': snap(items)}],
     });
-    final rec = {
-      ...sale.toRecord(),
-      'items': [for (final i in items) rawKits[i.id] != null ? {...rawKits[i.id]!, 'price': numOut(i.price)} : i.toJson()], 'subtotal': subtotal, 'discount': disc, 'tax': tax, 'total': total, 'payment': payment,
-      'paid': paidNow, 'tendered': tendered, 'customerId': customerId, 'customerName': customerName, 'editedBy': user, 'editedAt': d.now, 'edits': edits,
-    };
-    d.put('sales', rec);
-    d.audit(user, 'Sale edited', '${sale.number}: ${settings.money(sale.total)} → ${settings.money(total)} (${reason.trim()})', br);
-    return rec;
+    d.audit(user, 'Sale edited', '${sale.number}: ${settings.money(sale.total)} → ${settings.money(t.total)} (${reason.trim()})', br);
+    return saved;
   });
 }
 

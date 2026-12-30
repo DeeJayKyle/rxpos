@@ -14,8 +14,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `test/widgets`, in 3 parts | 44 + 43 + 35 passed (two put right after the first run and those parts run again); 9 skipped by the archived app itself |
-| all other tests | 757 passed, 1 skipped |
+| `test/widgets`, in 3 parts | 42 + 43 + 35 passed, 2 failed on renamed buttons (Refund or return, Discard, Filters), put right and passed when run again; 9 skipped by the archived app itself |
+| all other tests | 771 passed, 1 skipped |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 10,264 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 
@@ -42,7 +42,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - Later: "Review and put right" for a batch sold below zero and the mini count page (rules ready, Stage 5), a branch's own reorder levels (Stage 5), the home screen of tiles (Stage 7), staff photos on the cards
 - [x] Stage 2.5: retail and wholesale till as today: one layout, no sale outside a shift, starting unit and sold only by pack, branch prices and hours, substitutes and "Customer asked", major warnings with a reason, large cash, held sales of one's own, "/" commands, More/Fewer: `flutter test test/till` 13 passed, `flutter test test/cases` (10,264 cases, 951 new)
   - Stage 3: split payments, loyalty and vouchers, clearance, cashier desk, Mobile Money recovery, EFRIS, home deliveries, printed slips, printing by itself. Stage 7: settings fields for cash required, large cash, branch prices and hours
-- [ ] Stage 2.6: Sales History, receipt as PDF and share
+- [x] Stage 2.6: Sales History as today: refund a whole sale once, return part of it with a credit note, a manager's PIN over the limit, corrections refused when the sale changed meanwhile, own receipts from today without "See all sales", older sales from the cloud, filters behind one button, held sales of this branch. One description of the receipt (`receipt_lines.dart`) for the screen and the PDF: `flutter test test/features/returns_flow_test.dart test/sales_history` 14 passed
+  - Stage 3: Mobile Money payments waiting for an answer, direct printing. Stage 7: board and gallery views
 - [ ] Stage 2.7: Medicines and Add Stock
 - [ ] Stage 2.8: camera and external scanners
 - [ ] Stage 2 gate: offline sale, refund and delivery, compared with today's React app in headless Chrome; Build 6

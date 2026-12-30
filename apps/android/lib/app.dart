@@ -1,3 +1,4 @@
+import 'core/rules/show_date.dart';
 import 'core/presentation/pharmacy_logo.dart' show PharmacyLogo;
 import 'dart:io';
 
@@ -30,6 +31,7 @@ class RxposApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(syncControllerProvider); // sync runs while the app is open
     ref.watch(liveProvider); // and the live line brings other devices' changes at once
+    dateOrder = ref.watch(deviceValueProvider('dateFormat')).value ?? 'dmy';
     final look = ref.watch(lookProvider).value ?? const Look();
     final allowed = allowedPalettes(ref.watch(brandingProvider));
     final preview = ref.watch(themePreviewProvider);
