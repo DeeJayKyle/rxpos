@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../rules/dates.dart';
 import '../rules/show_date.dart' show formatDate;
 import '../rules/typed_dates.dart';
+import 'widgets.dart' show say;
 
 /// A date typed in this device's format (dd/mm/yyyy …), or picked; month/year is enough for an expiry.
 class DateCell extends StatefulWidget {
@@ -13,6 +14,25 @@ class DateCell extends StatefulWidget {
   final bool tight;
   final double width;
   final ValueChanged<String> onChanged;
+
+  /// Before saving: true (and says so) when a date typed on this form can't be read. Its box is red and still holds the
+  /// last good date, which must not be saved in its place.
+  static bool refuses(BuildContext form, [String after = '']) {
+    String? bad;
+    void look(Element e) {
+      if (bad != null) return;
+      if (e is StatefulElement && e.state is _DateCellState && (e.state as _DateCellState)._bad) {
+        bad = (e.widget as DateCell).label;
+        return;
+      }
+      e.visitChildElements(look);
+    }
+
+    form.visitChildElements(look);
+    if (bad != null) say(form, '$bad: not a date. Fix the box marked in red$after.', error: true);
+    return bad != null;
+  }
+
   @override
   State<DateCell> createState() => _DateCellState();
 }

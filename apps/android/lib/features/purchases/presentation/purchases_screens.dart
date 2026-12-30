@@ -17,6 +17,8 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/presentation/sub_views.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/packs.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/presentation/date_cell.dart';
 import '../../inventory/domain/medicines.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/money.dart';
@@ -32,6 +34,7 @@ import '../../stock/domain/delivery.dart';
 import '../../stock/domain/purchase_edit.dart';
 import '../application/levels_due.dart';
 import '../domain/reorder.dart';
+import 'missing_stock.dart';
 import '../../inventory/presentation/expiry_calendar.dart';
 
 /// Purchase History (src/pages/Purchases.jsx): deliveries with dates / supplier filters, payment type and what is
@@ -57,6 +60,8 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     final d = ref.watch(pharmacyProvider).value;
     final session = ref.watch(sessionControllerProvider).value;
     if (rows == null || d == null) return const PageSkeleton();
+    final short = ref.watch(deliveriesMissingProvider).value ?? const {};
+    String day(String v) => friendlyWord(v).isEmpty ? showDate(v) : friendlyWord(v);
     String payType(Purchase p) {
       if (p.paid <= 0) return 'Credit';
       return '${banks.where((b) => b['id'] == p.bankId).firstOrNull?['name'] ?? 'Cash'}${p.paid < p.total ? ' + credit' : ''}';
@@ -87,7 +92,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
           ],
           pdf: () => [
             PdfTable(head: const ['Date', 'GRN', 'Supplier', 'Payment', 'Invoice', 'Items', 'Received by', 'Total', 'Unpaid'], numeric: const [5, 7, 8], body: [
-              for (final p in list) [p.date, p.number, p.supplierName, payType(p), p.invoice, '${p.items.length}', p.receivedBy, st.money(p.total), p.total > p.paid ? st.money(p.total - p.paid) : '—'],
+              for (final p in list) [showDate(p.date), p.number, p.supplierName, payType(p), p.invoice, '${p.items.length}', p.receivedBy, st.money(p.total), p.total > p.paid ? st.money(p.total - p.paid) : '—'],
             ], foot: ['Total', '', '', '', '', '', '', st.money(total), st.money(owed)]),
           ],
         ),
@@ -146,8 +151,9 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                             Wrap(spacing: 6, children: [
                               Text(p.number, style: const TextStyle(fontWeight: FontWeight.w700)),
                               if (p.raw['editedAt'] != null) Text('edited', style: Theme.of(context).textTheme.bodySmall),
+                              if (short.containsKey(p.id)) const NoStockMark(),
                             ]),
-                            Text(p.date),
+                            Text(day(p.date)),
                             Text(p.supplierName.isEmpty ? '—' : p.supplierName, maxLines: 2, overflow: TextOverflow.ellipsis),
                             Text(p.invoice.isEmpty ? '—' : p.invoice),
                             TonePill(payType(p), color: unpaid ? context.tones.warn : context.tones.ok, dot: false),
@@ -160,9 +166,37 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                           ],
                         );
                       }
+                      if (MediaQuery.sizeOf(context).width < 600) {
+                        return InkWell(
+                          onTap: () => _view(p, st, payType(p)),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [
+                                Expanded(child: Text(p.supplierName.isEmpty ? '—' : p.supplierName, style: const TextStyle(fontWeight: FontWeight.w700))),
+                                Text(st.money(p.total), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                const SizedBox(width: 8),
+                              ]),
+                              Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                                Text('${p.number}${p.raw['editedAt'] != null ? ' · edited' : ''} · ${day(p.date)}'),
+                                if (short.containsKey(p.id)) const NoStockMark(),
+                              ]),
+                              Row(children: [
+                                Expanded(child: Text('${payType(p)}${p.total > p.paid ? ', ${st.money(p.total - p.paid)} unpaid' : ''} · ${p.items.length} line${p.items.length == 1 ? '' : 's'}',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: p.total > p.paid ? context.tones.warn : null))),
+                                if (editable)
+                                  TextButton(key: Key('edit-${p.number}'), onPressed: () => showAppDialog<void>(context: context, builder: (_) => PurchaseEditor(purchase: p.toRecord())), child: const Text('Edit')),
+                              ]),
+                            ]),
+                          ),
+                        );
+                      }
                       return ListTile(
-                        title: Text('${p.number} · ${p.supplierName}${p.raw['editedAt'] != null ? ' · edited' : ''}'),
-                        subtitle: Text('${p.date} · ${payType(p)} · invoice ${p.invoice.isEmpty ? '—' : p.invoice} · ${p.items.length} lines · by ${p.receivedBy}${p.notes.isEmpty ? '' : ' · ${p.notes}'}'),
+                        title: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                          Text('${p.number} · ${p.supplierName}${p.raw['editedAt'] != null ? ' · edited' : ''}'),
+                          if (short.containsKey(p.id)) const NoStockMark(),
+                        ]),
+                        subtitle: Text('${day(p.date)} · ${payType(p)} · invoice ${p.invoice.isEmpty ? '—' : p.invoice} · ${p.items.length} lines · by ${p.receivedBy}${p.notes.isEmpty ? '' : ' · ${p.notes}'}'),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                           Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                             Text(st.money(p.total), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -189,12 +223,15 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
           content: SizedBox(
             width: 600,
             child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${p.supplierName} · invoice ${p.invoice.isEmpty ? '—' : p.invoice} · ${p.date} · $pay'),
+              Text('${p.supplierName} · invoice ${p.invoice.isEmpty ? '—' : p.invoice} · ${showDate(p.date)} · $pay'),
               if (p.notes.isNotEmpty) Text('Notes: ${p.notes}'),
+              const SizedBox(height: 8),
+              MissingStockCard(purchaseId: p.id),
               const Divider(),
               for (final it in p.items)
-                ListTile(dense: true, title: Text(it.name), subtitle: Text('batch ${it.batch.isEmpty ? '—' : it.batch} · expires ${it.expiry.isEmpty ? '—' : it.expiry}'),
-                    trailing: Text('${it.pack != null ? '${formatQty(it.pack!.count)} ${it.pack!.name} = ' : ''}${formatQty(it.qty)} × ${st.money(it.cost)} = ${st.money(it.qty * it.cost)}')),
+                ListTile(dense: true, title: Text(it.name), subtitle: Text('batch ${it.batch.isEmpty ? '—' : it.batch} · expires ${it.expiry.isEmpty ? '—' : showDate(it.expiry)}\n'
+                    '${it.pack != null ? '${formatQty(it.pack!.count)} ${it.pack!.name} = ' : ''}${formatQty(it.qty)} × ${st.money(it.cost)}'),
+                    trailing: Text(st.money(it.qty * it.cost), style: const TextStyle(fontWeight: FontWeight.w700))),
               Text('Total ${st.money(p.total)} · paid ${st.money(p.paid)}', style: const TextStyle(fontWeight: FontWeight.w800)),
             ])),
           ),
@@ -274,8 +311,8 @@ class _SupplierPrices extends StatelessWidget {
                 for (final r in list)
                   ListTile(
                     title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('Cheapest: ${r.list.first.supplierName} ${settings.money(r.list.first.cost)} (${r.list.first.date})\n'
-                        '${r.list.skip(1).map((o) => '${o.supplierName}: ${settings.money(o.cost)} (${o.date})').join('\n')}'),
+                    subtitle: Text('Cheapest: ${r.list.first.supplierName} ${settings.money(r.list.first.cost)} (${showDate(r.list.first.date)})\n'
+                        '${r.list.skip(1).map((o) => '${o.supplierName}: ${settings.money(o.cost)} (${showDate(o.date)})').join('\n')}'),
                     isThreeLine: true,
                     trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text('${r.pct}%', style: TextStyle(fontWeight: FontWeight.w800, color: r.pct >= 10 ? context.tones.warn : null)),
@@ -289,7 +326,7 @@ class _SupplierPrices extends StatelessWidget {
 }
 
 /// Correct a past delivery (purchases.edit): change any line, remove lines, add lines that were missed; a reason.
-/// Or delete it entirely (its stock goes back out).
+/// A delivery is never deleted: its stock is returned to the supplier instead.
 class PurchaseEditor extends ConsumerStatefulWidget {
   const PurchaseEditor({super.key, required this.purchase});
   final Map<String, Object?> purchase;
@@ -324,6 +361,7 @@ class _PurchaseEditorState extends ConsumerState<PurchaseEditor> {
       content: SizedBox(
         width: 820,
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          MissingStockCard(purchaseId: '${pu['id']}', onDone: () => Navigator.pop(context)),
           Wrap(spacing: 12, runSpacing: 8, children: [
             SizedBox(width: 220, child: DropdownButtonFormField<String>(
               initialValue: d.suppliers.any((x) => x.id == _supplierId) ? _supplierId : null,
@@ -334,69 +372,14 @@ class _PurchaseEditorState extends ConsumerState<PurchaseEditor> {
             )),
             SizedBox(width: 140, child: TextField(controller: _invoice, decoration: const InputDecoration(labelText: 'Invoice no.'))),
             SizedBox(width: 200, child: TextField(controller: _notes, decoration: const InputDecoration(labelText: 'Notes'))),
-            DateBox(label: 'Date', value: _date, onChanged: (v) => setState(() => _date = v)),
+            DateCell(label: 'Date', value: _date, format: dateOrder, onChanged: (v) => setState(() => _date = v.isEmpty ? _date : v)),
             SizedBox(width: 120, child: TextField(controller: _paid, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount paid'))),
           ]),
           const SizedBox(height: 8),
-          for (final (k, l) in _lines.indexed)
-            Opacity(
-              opacity: l.removed ? .5 : 1,
-              child: Row(children: [
-                SizedBox(
-                  width: 220,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    OutlinedButton(
-                      onPressed: l.removed ? null : () async {
-                        final p = await showAppDialog<Product>(context: context, builder: (_) => _PickMedicine(data: d));
-                        if (p != null) {
-                          setState(() {
-                            _lines[k] = _lines[k].copyWith(productId: p.id, name: p.name, cost: l.orig == null && l.cost == 0 && l.typed == null ? p.cost : null);
-                            _totalRev[k] = (_totalRev[k] ?? 0) + 1;
-                          });
-                        }
-                      },
-                      child: Text(l.name.isEmpty ? 'Choose medicine…' : l.name, overflow: TextOverflow.ellipsis),
-                    ),
-                    if (!l.removed && l.orig != null && l.productId != '${orig[l.orig!]['productId']}')
-                      Text('was ${orig[l.orig!]['name']}: its stock is taken back, this one is added', style: TextStyle(fontSize: 11, color: context.tones.warn)),
-                    if (!l.removed && l.orig == null) const Text('added on this edit', style: TextStyle(fontSize: 11)),
-                  ]),
-                ),
-                const SizedBox(width: 6),
-                SizedBox(width: 100, child: TextFormField(key: Key('b-$k-$_round'), initialValue: l.batch, enabled: !l.removed, decoration: const InputDecoration(labelText: 'Batch', isDense: true),
-                    onChanged: (v) => _lines[k] = _lines[k].copyWith(batch: v))),
-                const SizedBox(width: 6),
-                SizedBox(width: 120, child: TextFormField(key: Key('e-$k-$_round'), initialValue: l.expiry, enabled: !l.removed, decoration: const InputDecoration(labelText: 'Expiry', hintText: 'YYYY-MM-DD', isDense: true),
-                    onChanged: (v) => _lines[k] = _lines[k].copyWith(expiry: v.trim()))),
-                const SizedBox(width: 6),
-                numBox('q-$k', l.qty, (v) {
-                  if (_lines[k].typed == null) _totalRev[k] = (_totalRev[k] ?? 0) + 1;
-                  _lines[k] = _lines[k].withQty(v);
-                }, label: 'Qty'),
-                const SizedBox(width: 6),
-                // not typed: line total ÷ quantity, as on Add stock (the owner's choice, 2026-11-14)
-                SizedBox(width: 110, child: InputDecorator(key: Key('c-$k-$_round'), decoration: const InputDecoration(labelText: 'Unit cost', helperText: 'total ÷ qty', isDense: true),
-                    child: Text(l.removed ? 'removed' : st.money(l.cost)))),
-                const SizedBox(width: 6),
-                if (l.removed)
-                  const SizedBox(width: 110)
-                else
-                  numBox('t-$k-${_totalRev[k] ?? 0}', l.total, (v) => _lines[k] = _lines[k].withTotal(v), label: 'Line total', w: 110),
-                l.removed
-                    ? TextButton(onPressed: () => setState(() => _lines[k] = l.copyWith(removed: false)), child: const Text('Undo'))
-                    : IconButton(tooltip: 'Remove this line', icon: const Icon(Icons.delete_outline), onPressed: () => setState(() {
-                        if (l.orig == null) {
-                          _lines = [..._lines]..removeAt(k);
-                          _round++;
-                        } else {
-                          _lines[k] = l.copyWith(removed: true);
-                        }
-                      })),
-              ]),
-            ),
-          Row(children: [
+          for (final (k, l) in _lines.indexed) _line(d, orig, k, l, numBox),
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             TextButton.icon(onPressed: () => setState(() => _lines = [..._lines, const PurchaseEditLine(productId: '', name: '', qty: 1, cost: 0)]), icon: const Icon(Icons.add), label: const Text('Add an item')),
-            const Expanded(child: Text("A removed line takes its stock back out; an added line puts stock in. Stock already sold can't be taken back.", style: TextStyle(fontSize: 12))),
+            const Text("A removed line takes its stock back out; an added line puts stock in. Stock already sold can't be taken back.", style: TextStyle(fontSize: 12)),
           ]),
           TextField(key: const Key('purchase-reason'), controller: _reason, decoration: const InputDecoration(labelText: 'Reason for the change (kept in the audit log)', hintText: 'e.g. invoice quantity was 50 not 60; 2 items were missed')),
           const SizedBox(height: 8),
@@ -405,34 +388,10 @@ class _PurchaseEditorState extends ConsumerState<PurchaseEditor> {
         ])),
       ),
       actions: [
-        TextButton.icon(
-          key: const Key('purchase-delete'),
-          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-          icon: const Icon(Icons.delete_outline),
-          label: const Text('Delete delivery'),
-          onPressed: () async {
-            if (_reason.text.trim().isEmpty) return say(context, 'Say why the delivery is being deleted (in the reason box)', error: true);
-            final ok = await confirmAction(context, 'Delete ${pu['number']}?',
-                'Its stock (${orig.length} line${orig.length == 1 ? '' : 's'}) goes back out of the batches it came in, and the delivery is removed on every device. '
-                    'Payments already made to the supplier stay as they are. The audit log keeps what it was.',
-                'Delete');
-            if (!ok || !context.mounted) return;
-            final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-            final batches = (await ref.read(recordStoreProvider).rows('batches')).map(Batch.fromRecord).toList();
-            try {
-              await deletePurchase(ref.read(recordStoreProvider), pu, reason: _reason.text, user: user, settings: st,
-                  batchesOf: (id, br) => StockView(products: d.products, batches: batches, index: d.stock.index, branch: br).batchesOf(id));
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              say(context, '${pu['number']} deleted; its stock was taken back out');
-            } on DeliveryProblem catch (e) {
-              if (context.mounted) say(context, e.message, error: true);
-            }
-          },
-        ),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(
           onPressed: () async {
+            if (DateCell.refuses(context)) return;
             final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
             final sup = d.suppliers.where((x) => x.id == _supplierId).firstOrNull;
             final batches = (await ref.read(recordStoreProvider).rows('batches')).map(Batch.fromRecord).toList();
@@ -450,6 +409,63 @@ class _PurchaseEditorState extends ConsumerState<PurchaseEditor> {
           child: const Text('Save changes'),
         ),
       ],
+    );
+  }
+
+  /// One line: side by side on a wide screen, wrapped under its medicine on a phone
+  Widget _line(PharmacyData d, List<Map> orig, int k, PurchaseEditLine l, Widget Function(String, double, ValueChanged<double>, {double w, String label}) numBox) {
+    final p = d.byId[l.productId], unit = ((p?.unit ?? '').isEmpty ? 'unit' : p!.unit).toLowerCase(), packs = p == null ? '' : packText(p, l.qty);
+    return Opacity(
+      opacity: l.removed ? .5 : 1,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          SizedBox(
+            width: 220,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              OutlinedButton(
+                onPressed: l.removed ? null : () async {
+                  final p = await showAppDialog<Product>(context: context, builder: (_) => _PickMedicine(data: d));
+                  if (p != null) {
+                    setState(() {
+                      _lines[k] = _lines[k].copyWith(productId: p.id, name: p.name, cost: l.orig == null && l.typed == null ? p.cost : null);
+                      _totalRev[k] = (_totalRev[k] ?? 0) + 1;
+                    });
+                  }
+                },
+                child: Text(l.name.isEmpty ? 'Choose medicine…' : l.name, overflow: TextOverflow.ellipsis),
+              ),
+              if (!l.removed && l.orig != null && l.productId != '${orig[l.orig!]['productId']}')
+                Text('was ${orig[l.orig!]['name']}: its stock is taken back, this one is added', style: TextStyle(fontSize: 11, color: context.tones.warn)),
+              if (!l.removed && l.orig == null) const Text('added on this edit', style: TextStyle(fontSize: 11)),
+              // the quantity is in single units (tablets), not the boxes on the invoice
+              if (!l.removed && p != null) Text('${formatQty(l.qty)} ${unit}s${packs.isEmpty ? '' : ' = $packs'}', style: const TextStyle(fontSize: 11)),
+            ]),
+          ),
+          SizedBox(width: 100, child: TextFormField(key: Key('b-$k-$_round'), initialValue: l.batch, enabled: !l.removed, decoration: const InputDecoration(labelText: 'Batch', isDense: true),
+              onChanged: (v) => _lines[k] = _lines[k].copyWith(batch: v))),
+          DateCell(key: Key('e-$k-$_round'), label: 'Expiry', value: l.expiry, format: dateOrder, monthYear: true, enabled: !l.removed, width: 150,
+              onChanged: (v) => _lines[k] = _lines[k].copyWith(expiry: v)),
+          numBox('q-$k', l.qty, (v) {
+            if (_lines[k].typed == null) _totalRev[k] = (_totalRev[k] ?? 0) + 1;
+            _lines[k] = _lines[k].withQty(v);
+          }, label: 'Qty'),
+          // not typed: line total ÷ quantity, as on Add stock (the owner's choice, 2026-11-14)
+          SizedBox(width: 110, child: InputDecorator(key: Key('c-$k-$_round'), decoration: const InputDecoration(labelText: 'Unit cost', isDense: true),
+              child: Text(l.removed ? 'removed' : d.settings.money(l.cost)))),
+          if (!l.removed) numBox('t-$k-${_totalRev[k] ?? 0}', l.total, (v) => _lines[k] = _lines[k].withTotal(v), label: 'Line total', w: 110),
+          l.removed
+              ? TextButton(onPressed: () => setState(() => _lines[k] = l.copyWith(removed: false)), child: const Text('Undo'))
+              : IconButton(tooltip: 'Remove this line', icon: const Icon(Icons.delete_outline), onPressed: () => setState(() {
+                  if (l.orig == null) {
+                    _lines = [..._lines]..removeAt(k);
+                    _round++;
+                  } else {
+                    _lines[k] = l.copyWith(removed: true);
+                  }
+                })),
+        ]),
+      ),
     );
   }
 }

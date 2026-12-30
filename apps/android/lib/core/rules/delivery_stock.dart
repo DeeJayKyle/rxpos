@@ -45,6 +45,28 @@ Map<String, List<Rec>> deliveriesMissing(List<Rec> purchases, List<Rec> movement
   return out;
 }
 
+/// The missing medicines whose stock was raised by hand since the delivery: they may be in already.
+List<Rec> raisedSince(Rec purchase, List<Rec> lines, List<Rec> movements) {
+  const byHand = {'Adjustment', 'Inventory edit', 'Stock count'};
+  final from = '${purchase['date'] ?? ''}', branch = _branch(purchase);
+  final raised = {
+    for (final m in movements)
+      if (num0(m['qty']) > 0 && byHand.contains(m['type']) && _branch(m) == branch && '${m['date'] ?? ''}'.compareTo(from) >= 0) m['productId'],
+  };
+  return [for (final l in lines) if (raised.contains(l['productId'])) l];
+}
+
+/// A restored stock line's id: the same on every device, so two tills putting the same stock back add it once
+String restoreId(Rec purchase, Rec line) => 'stockback-${purchase['id']}-${line['n']}-${jsText(num0(line['qty']))}';
+
+/// The missing stock's worth at the delivery's costs
+double missingValue(List<Rec> lines) => lines.fold(0, (a, l) => a + num0(l['qty']) * num0(l['cost']));
+
+/// When restored stock is recorded: noon (Uganda) of the delivery's own day, or [now] for today's
+String restoreTime(String purchaseDate, String now, String today) => !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(purchaseDate) || purchaseDate.compareTo(today) >= 0
+    ? now
+    : DateTime.parse('${purchaseDate}T12:00:00+03:00').toUtc().toIso8601String();
+
 /// Everything in [changes] ({t, id, deleted, rec, at}), in the order to send it: (change, action id).
 List<(Rec, String)> resendOrder(List<Rec> changes, String Function() txnId) {
   final batch = <String, Rec>{}, lines = <String, List<Rec>>{}, byId = <String, Rec>{};

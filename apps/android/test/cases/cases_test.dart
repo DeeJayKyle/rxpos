@@ -320,6 +320,12 @@ final Map<String, Map<String, Rule>> rules = {
     'lossOf': (a) => control.lossOf([for (final x in recs(a[0])) (qty: num0(x['qty']), cost: num0(x['cost']))]),
     'adjustmentBurst': (a) => control.adjustmentBurst(recs(a[0]), '${a[1]}', '${a[2]}'),
   },
+  'putback': {
+    'raisedSince': (a) => dstock.raisedSince(rec(a[0]), recs(a[1]), recs(a[2])),
+    'missingValue': (a) => dstock.missingValue(recs(a[0])),
+    'restoreId': (a) => dstock.restoreId(rec(a[0]), rec(a[1])),
+    'restoreTime': (a) => dstock.restoreTime('${a[0]}', '${a[1]}', '${a[2]}'),
+  },
   'counts': {
     'movedAfter': (a) => counting.movedAfter(recs(a[0]), _lot(a[1]), '${a[2]}'),
     'lotChange': (a) => counting.lotChange(recs(a[0]), recs(a[1]), _lot(a[2])),

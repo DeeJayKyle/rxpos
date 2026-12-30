@@ -145,7 +145,7 @@ mixin _StockChange<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 
 List<Widget> _actions(BuildContext context, {required VoidCallback? go, required String label}) => [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(key: const Key('editor-save'), onPressed: go, child: Text(label)),
+      FilledButton(key: const Key('editor-save'), onPressed: go == null ? null : () => DateCell.refuses(context) ? null : go(), child: Text(label)),
     ];
 
 Future<void> _show(BuildContext context, Widget dialog) async {

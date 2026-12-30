@@ -227,6 +227,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
 
   Future<void> _receiveOnce(PharmacyData d) async {
     final f = _form!;
+    if (DateCell.refuses(context, '; nothing was received')) return;
     final problem = checkForm(f, scanned: _scanned != null, checked: _checked);
     if (problem != null) return say(context, problem, error: true);
     // G2: what is missing or extra after a check by scan is said before anything is received

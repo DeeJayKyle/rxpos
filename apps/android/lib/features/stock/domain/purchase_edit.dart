@@ -1,12 +1,18 @@
 // Correcting a past delivery (src/pages/Purchases.jsx PurchaseEditor): change any line (medicine, batch, expiry,
 // quantity, cost), remove lines and add lines that were missed. Every change moves stock with a "Purchase edit"
-// movement on the right batch; stock already sold cannot be taken back.
+// movement on the right batch; stock already sold cannot be taken back. And putting back the stock of a delivery whose
+// lines never went in (src/components/MissingStock.tsx).
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/day_close.dart';
+import '../../../core/rules/delivery_stock.dart';
 import '../../../core/rules/fefo.dart';
+import '../../../core/rules/js.dart' show jsText, num0, recs, truthy;
 import '../../../core/rules/money.dart';
+import '../../../core/rules/show_date.dart';
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/stock_counting.dart' show repack;
 import 'delivery.dart';
 
 /// A line on the editor. [orig]: the index of the delivery's line it started as (null: added now).
@@ -42,6 +48,10 @@ List<PurchaseEditLine> editLinesOf(Map<String, Object?> purchase) => [
 Future<Map<String, Object?>> editPurchase(RecordStore store, Map<String, Object?> purchase, List<PurchaseEditLine> lines,
     {required String supplierId, required String supplierName, required String invoice, required String notes, required String date, required double paid,
     required String reason, required String user, required List<BatchStock> Function(String productId, String branch) batchesOf, required PharmacySettings settings}) async {
+  final closed = closedSet(await store.rows('dayCloses'));
+  if (inClosedDay(purchase, closed) || inClosedDay({...purchase, 'date': date}, closed)) {
+    throw DeliveryProblem("That day or month is closed, so its deliveries can't be changed. An administrator can reopen it under Shifts & Cash-up.");
+  }
   if (reason.trim().isEmpty) throw DeliveryProblem('Say why the delivery is being changed');
   final orig = ((purchase['items'] as List?) ?? const []).cast<Map>();
   final br = '${purchase['branchId'] ?? mainBranch}';
@@ -77,7 +87,13 @@ Future<Map<String, Object?>> editPurchase(RecordStore store, Map<String, Object?
     }
   }
   return store.update((d) async {
-    final items = <Map<String, Object?>>[];
+    // the moves below are worked out from the delivery as it was opened: saved twice, or changed on another device since,
+    // they would be applied twice
+    final cur = await store.get('purchases', '${purchase['id']}');
+    if (cur == null || '${cur['updatedAt'] ?? ''}' != '${purchase['updatedAt'] ?? ''}') {
+      throw DeliveryProblem('${purchase['number']} was changed since it was opened; nothing was saved. Open it again to edit it.');
+    }
+    final items = <Map<String, Object?>>[], costs = <String>[];
     void mv(String productId, double qty, String? batchId, [String note = '']) =>
         d.move(productId: productId, qty: qty, type: 'Purchase edit', ref: '${purchase['number']}', note: note, user: user, batchId: batchId, branchId: br);
     for (final x in plan) {
@@ -99,10 +115,11 @@ Future<Map<String, Object?>> editPurchase(RecordStore store, Map<String, Object?
         mv('${o['productId']}', qty - oq, batchId);
       }
       if (batchId != null && cost != ((o['cost'] as num?) ?? 0)) {
-        final b = batches.where((x) => x['id'] == batchId).firstOrNull;
+        final b = await store.get('batches', batchId);
         if (b != null) d.put('batches', {...b, 'cost': cost});
       }
-      items.add({...o.cast<String, Object?>(), 'productId': i.productId, 'name': i.name, 'batch': i.batch, 'expiry': i.expiry, 'qty': qty, 'cost': cost, 'batchId': batchId});
+      if (cost > 0 && (cost - num0(o['cost'])).abs() > 1e-9) costs.addAll(await _latestCost(store, d, '${o['productId']}', cost, '${purchase['id']}', date, settings));
+      items.add(repack({...o.cast<String, Object?>(), 'productId': i.productId, 'name': i.name, 'batch': i.batch, 'expiry': i.expiry, 'qty': qty, 'cost': cost, 'batchId': batchId}, qty));
     }
     for (final i in added) {
       final qty = i.qty.roundToDouble();
@@ -111,60 +128,66 @@ Future<Map<String, Object?>> editPurchase(RecordStore store, Map<String, Object?
       items.add({'productId': i.productId, 'name': i.name, 'batch': i.batch, 'expiry': i.expiry, 'qty': qty, 'cost': i.cost, 'batchId': b['id']});
     }
     final total = items.fold<double>(0, (a, i) => a + (i['qty'] as double) * (i['cost'] as double));
-    final rec = {
+    final rec = <String, Object?>{
       ...purchase, 'supplierId': supplierId, 'supplierName': supplierName.isEmpty ? purchase['supplierName'] : supplierName, 'invoice': invoice, 'notes': notes.trim(),
       'date': date, 'items': items, 'total': total, 'paid': paid < total ? paid : total, 'editedBy': user, 'editedAt': d.now,
       'edits': [...((purchase['edits'] as List?) ?? const []), {'at': d.now, 'by': user, 'reason': reason.trim(), 'before': {'total': purchase['total'], 'lines': orig.length}}],
     };
-    d.put('purchases', rec);
+    final saved = d.put('purchases', rec);
     final removedN = plan.where((x) => x.out && !(x.i != null && !x.i!.removed && x.i!.qty > 0)).length;
     final addedN = added.where((i) => i.orig == null).length, swapped = added.length - addedN;
     final changes = [if (removedN > 0) '$removedN line${removedN > 1 ? 's' : ''} removed', if (addedN > 0) '$addedN added', if (swapped > 0) '$swapped medicine${swapped > 1 ? 's' : ''} corrected'];
+    if (costs.isNotEmpty) d.audit(user, 'Cost changed', _cut('${costs.join('; ')} (on editing ${purchase['number']})'), br);
     d.audit(user, 'Purchase edited', '${purchase['number']}: ${settings.money((purchase['total'] as num?) ?? 0)} → ${settings.money(total)}${changes.isEmpty ? '' : ', ${changes.join(', ')}'} (${reason.trim()})', br);
-    return rec;
+    return saved;
   });
 }
 
-/// Delete a whole delivery (purchases.edit): every line's stock goes back out of its batch with a "Purchase deleted"
-/// movement, the record is removed (on every device) and the audit log keeps what it was and why. Refused when stock
-/// from it was already sold, used or moved: then only the rest can be corrected with [editPurchase].
-Future<void> deletePurchase(RecordStore store, Map<String, Object?> purchase,
-    {required String reason, required String user, required List<BatchStock> Function(String productId, String branch) batchesOf, required PharmacySettings settings}) async {
-  if (reason.trim().isEmpty) throw DeliveryProblem('Say why the delivery is being deleted');
-  final items = ((purchase['items'] as List?) ?? const []).cast<Map>();
-  final br = '${purchase['branchId'] ?? mainBranch}';
-  final batches = await store.rows('batches');
-  Map<String, Object?>? findBatch(Map o) =>
-      batches.where((b) => b['id'] == o['batchId']).firstOrNull ??
-      batches.where((b) => b['productId'] == o['productId'] && b['batch'] == '${o['batch'] ?? ''}'.trim() && (b['expiry'] ?? '') == (o['expiry'] ?? '')).firstOrNull;
-  // what each batch must give back (two lines can share a batch)
-  final need = <String, double>{};
-  for (final o in items) {
-    final b = findBatch(o);
-    if (b != null) need[b['id'] as String] = (need[b['id']] ?? 0) + ((o['qty'] as num?) ?? 0).toDouble();
-  }
-  for (final o in items) {
-    final b = findBatch(o);
-    if (b == null) continue;
-    final have = batchesOf('${o['productId']}', br).where((s) => s.id == b['id']).firstOrNull?.qty ?? 0;
-    if (need[b['id']]! > have) {
-      throw DeliveryProblem('${o['name']}: only ${formatQty(have)} of batch ${o['batch']} left (some was already sold or moved), so this delivery '
-          'can\'t be deleted. Correct it with Edit instead.');
-    }
-  }
-  final ref = '${purchase['number']}';
-  await store.update((d) {
-    for (final o in items) {
-      final b = findBatch(o);
-      final qty = ((o['qty'] as num?) ?? 0).toDouble();
-      if (b != null && qty != 0) {
-        d.move(productId: '${o['productId']}', qty: -qty, type: 'Purchase edit', ref: ref, note: 'delivery deleted', user: user, batchId: b['id'] as String, branchId: br);
-      }
-    }
-    d.del('purchases', purchase['id'] as String);
-    d.audit(user, 'Purchase deleted',
-        '$ref from ${purchase['supplierName'] ?? ''} (invoice ${'${purchase['invoice'] ?? ''}'.isEmpty ? '—' : purchase['invoice']}, ${items.length} lines, '
-        '${settings.money((purchase['total'] as num?) ?? 0)}): ${reason.trim()}',
-        br);
-  });
+String _cut(String t) => t.length > 1000 ? t.substring(0, 1000) : t;
+
+/// A corrected cost on a medicine's latest delivery is the medicine's cost too (as receiving sets it), so its sales don't
+/// go on showing a loss. Returns what changed, in words.
+Future<List<String>> _latestCost(RecordStore store, Edit d, String productId, double cost, String purchaseId, String date, PharmacySettings settings) async {
+  final later = (await store.rows('purchases')).any((x) => x['id'] != purchaseId && '${x['date']}'.compareTo(date) > 0 && recs(x['items']).any((i) => i['productId'] == productId));
+  final p = later ? null : await store.get('products', productId);
+  if (p == null || (num0(p['cost']) - cost).abs() <= 1e-9) return const [];
+  d.put('products', {...p, 'cost': cost});
+  return ['${p['name']}: ${settings.money(num0(p['cost']))} → ${settings.money(cost)} a ${'${truthy(p['unit']) ? p['unit'] : 'unit'}'.toLowerCase()}'];
 }
+
+/// Puts back the stock of a delivery whose lines never went in, as receiving would have: its batch, a Purchase line on the
+/// delivery's day, the medicine's cost when this is its latest delivery. [seen] are the lines the person said yes to; when
+/// they are no longer the ones missing, nothing is added and it returns false.
+Future<bool> putStockBack(RecordStore store, Map<String, Object?> purchase, List<Map<String, Object?>> seen,
+        {required bool mayEdit, required String user, required PharmacySettings settings, required String todayDay}) =>
+    store.update((d) async {
+      final p = await store.get('purchases', '${purchase['id']}');
+      final moves = [...await store.where('movements', 'type', 'Purchase'), ...await store.where('movements', 'type', 'Purchase edit')];
+      final todo = p == null ? const <Map<String, Object?>>[] : missingStock(p, moves);
+      if (p == null || '$todo' != '$seen') return false;
+      final items = [...recs(p['items'])], costs = <String>[], br = truthy(p['branchId']) ? '${p['branchId']}' : mainBranch, at = restoreTime('${p['date']}', d.now, todayDay);
+      for (final l in todo) {
+        final id = '${l['productId']}', n = l['n']! as int, cost = num0(l['cost']);
+        final b = await d.addBatch(productId: id, batch: '${l['batch']}', expiry: '${l['expiry']}', cost: cost);
+        if (cost > 0 && num0(b['cost']) != cost) d.put('batches', {...b, 'cost': l['cost']});
+        d.put('movements', {'id': restoreId(p, l), 'productId': id, 'qty': l['qty'], 'type': 'Purchase', 'ref': truthy(p['invoice']) ? p['invoice'] : p['number'], 'note': 'stock put back',
+          'user': user, 'batchId': b['id'], 'branchId': br, 'date': at});
+        items[n] = {...items[n], 'batchId': b['id']};
+        if (cost > 0) costs.addAll(await _latestCost(store, d, id, cost, '${p['id']}', '${p['date']}', settings));
+      }
+      // the delivery itself is changed only by someone who may edit deliveries (the cloud would refuse it otherwise)
+      if (mayEdit && todo.any((l) => recs(p['items'])[l['n']! as int]['batchId'] != items[l['n']! as int]['batchId'])) d.put('purchases', {...p, 'items': items});
+      if (costs.isNotEmpty) d.audit(user, 'Cost changed', _cut('${costs.join('; ')} (stock of ${p['number']} put back)'), br);
+      d.audit(user, 'Stock put back',
+          '${p['number']} from ${p['supplierName']}: ${todo.length} line${todo.length == 1 ? '' : 's'}, ${settings.money(missingValue(todo))}, dated ${showDate(p['date'])} (its stock had never gone in)', br);
+      return true;
+    });
+
+/// The person says the shelf and RxPOS agree: nothing is added and the delivery is not flagged again
+Future<void> stockIsRight(RecordStore store, Map<String, Object?> purchase, List<Map<String, Object?>> lines, {required String user}) => store.update((d) async {
+      final p = await store.get('purchases', '${purchase['id']}');
+      if (p == null) throw DeliveryProblem('The delivery is no longer there.');
+      d.put('purchases', {...p, 'stockChecked': {'by': user, 'at': d.now}});
+      d.audit(user, 'Delivery stock checked', _cut('${p['number']}: marked as right without adding stock (${lines.map((l) => '${l['name']} ${jsText(num0(l['qty']))}').join(', ')})'),
+          truthy(p['branchId']) ? '${p['branchId']}' : mainBranch);
+    });

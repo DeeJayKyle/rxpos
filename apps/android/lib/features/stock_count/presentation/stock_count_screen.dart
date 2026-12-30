@@ -847,6 +847,7 @@ class _CountRowState extends ConsumerState<_CountRow> {
               const SizedBox(width: 6),
               SizedBox(width: 80, child: TextField(controller: _fq, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Qty', isDense: true))),
               TextButton(onPressed: () async {
+                if (DateCell.refuses(this.context)) return;
                 try {
                   final l = foundBatch(batch: _fb.text, expiry: _fe, qty: double.tryParse(_fq.text) ?? 0, cost: p.cost);
                   await _commit(extra: [l]);

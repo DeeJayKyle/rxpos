@@ -683,6 +683,17 @@ area('counter', (add) => {
   });
 });
 
+// Putting back the stock of a delivery that never went in
+area('putback', (add) => {
+  times(80, () => {
+    const p = { id: 'g1', date: '2026-12-11', branchId: pick(['main', 'kla', undefined]) }, lines = times(int(0, 4), (n) => ({ n, productId: `p${int(0, 3)}`, name: 'x', qty: pick([5, 0.5, 120]), cost: pick([0, 100, 12.5]) }));
+    add('raisedSince', dstock.raisedSince, p, lines, times(int(0, 6), () => ({ productId: `p${int(0, 3)}`, qty: pick([3, -3, '4']), type: pick(['Adjustment', 'Inventory edit', 'Stock count', 'Sale']), branchId: pick(['main', 'kla', null]), date: pick(['2026-12-10T09:00:00Z', '2026-12-11T09:00:00Z', '2026-12-20T09:00:00Z']) })));
+    add('missingValue', dstock.missingValue, lines);
+    if (lines[0]) add('restoreId', dstock.restoreId, p, lines[0]);
+  });
+  for (const d of ['2026-12-11', '2026-12-30', '2026-12-31', '', '2026-12', 'x']) add('restoreTime', dstock.restoreTime, d, '2026-12-30T09:00:00.000Z', '2026-12-30');
+});
+
 // A stock count: what it changes in stock whatever synced late, what a scan counts, and what sells at each branch
 area('counts', (add) => {
   const batches = ['b1', 'b2', null, undefined, ''], when = () => `2026-12-30T0${int(6, 9)}:${int(10, 59)}:00.000Z`;
