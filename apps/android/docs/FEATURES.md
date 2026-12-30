@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 657 · BUILT 313 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 640 · BUILT 330 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -89,15 +89,15 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `people-and-clinical/merging-customers` | People and clinical: Merging customers | One person saved twice (1.56): their records are joined by a link, never by rewriting history. The record that goes away keeps `mergedInto: <the kept one's id>`; every screen then reads its sales,… | customers | yes | src/custmerge.ts | unit-1-56.mjs, perf-speed.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `people-and-clinical/statements` | People and clinical: Statements |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | TODO |
 | `people-and-clinical/prescriptions-and-refills` | People and clinical: Prescriptions and refills | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
-| `people-and-clinical/scanning-prescriptions` | People and clinical: Scanning prescriptions |  | prescriptions or pos.sell | no | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | TODO |
+| `people-and-clinical/scanning-prescriptions` | People and clinical: Scanning prescriptions |  | prescriptions or pos.sell | no | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | BUILT: staff_messages_test.dart |
 | `people-and-clinical/controlled-drugs-register` | People and clinical: Controlled drugs register |  | inventory.view | yes | src/pages/Controlled.tsx | v108-audit-fixes.mjs, v18.mjs | BUILT: test/branches/conflicts_recall_test.dart, shared cases (buying) |
-| `people-and-clinical/drug-information` | People and clinical: Drug information | Drug label lookup (openFDA, public domain) for the Drug Information page and the POS panel. Fast: one request that searches generic, substance and brand names at once (instead of up to three in a… | everyone | part | src/druglabel.ts | unit-druglabel.mjs, v34-workspace.mjs | TODO |
-| `people-and-clinical/quiz` | People and clinical: Quiz |  | everyone | part | src/pages/Quiz.tsx | v15.mjs | TODO |
-| `people-and-clinical/reminders` | People and clinical: Reminders |  | reminders | yes | src/pages/Reminders.tsx | - | TODO |
-| `people-and-clinical/messages-and-sms` | People and clinical: Messages and SMS |  | reminders | no | src/pages/Messages.tsx | v15.mjs | TODO |
-| `people-and-clinical/staff` | People and clinical: Staff |  | users.manage | part | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | TODO |
-| `people-and-clinical/roles` | People and clinical: Roles | Roles, permissions and feature switches. A user's role (e.g. "dispenser") maps to a list of permission keys. Admin always has everything. Roles review (30 Nov 2026, the owner's choices): every… | users.manage | yes | src/access.ts | unit-anomalies.mjs, unit-cashier-desk.mjs | TODO |
-| `people-and-clinical/payroll-attendance-and-advances` | People and clinical: Payroll, attendance and advances | Payroll & HR rules (step 26, copied from the Flutter app's features/payroll/domain/payroll.dart; both are checked against tests/payroll-cases.json): Uganda PAYE and NSSF, a person's pay for a… | payroll | yes | src/payroll.ts | unit-payroll.mjs, unit-short-menu.mjs | TODO |
+| `people-and-clinical/drug-information` | People and clinical: Drug information | Drug label lookup (openFDA, public domain) for the Drug Information page and the POS panel. Fast: one request that searches generic, substance and brand names at once (instead of up to three in a… | everyone | part | src/druglabel.ts | unit-druglabel.mjs, v34-workspace.mjs | BUILT: payroll_page_test.dart |
+| `people-and-clinical/quiz` | People and clinical: Quiz |  | everyone | part | src/pages/Quiz.tsx | v15.mjs | BUILT: payroll_page_test.dart |
+| `people-and-clinical/reminders` | People and clinical: Reminders |  | reminders | yes | src/pages/Reminders.tsx | - | BUILT: staff_messages_test.dart |
+| `people-and-clinical/messages-and-sms` | People and clinical: Messages and SMS |  | reminders | no | src/pages/Messages.tsx | v15.mjs | BUILT: staff_messages_test.dart |
+| `people-and-clinical/staff` | People and clinical: Staff |  | users.manage | part | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | BUILT: staff_messages_test.dart |
+| `people-and-clinical/roles` | People and clinical: Roles | Roles, permissions and feature switches. A user's role (e.g. "dispenser") maps to a list of permission keys. Admin always has everything. Roles review (30 Nov 2026, the owner's choices): every… | users.manage | yes | src/access.ts | unit-anomalies.mjs, unit-cashier-desk.mjs | BUILT: staff_messages_test.dart |
+| `people-and-clinical/payroll-attendance-and-advances` | People and clinical: Payroll, attendance and advances | Payroll & HR rules (step 26, copied from the Flutter app's features/payroll/domain/payroll.dart; both are checked against tests/payroll-cases.json): Uganda PAYE and NSSF, a person's pay for a… | payroll | yes | src/payroll.ts | unit-payroll.mjs, unit-short-menu.mjs | BUILT: payroll_page_test.dart; payroll_cases_test.dart |
 | `money-and-reports/expenses` | Money and reports: Expenses |  | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | TODO |
 | `money-and-reports/banks-deposits-and-withdrawals` | Money and reports: Banks, deposits and withdrawals |  | finance | yes | src/pages/Finance.tsx | - | TODO |
 | `money-and-reports/loans` | Money and reports: Loans |  | finance | yes | src/pages/Finance.tsx | unit-short-menu.mjs, v111-side-menu.mjs | TODO |
@@ -157,9 +157,9 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/shifts` | Shifts & Cash-up | feature "shifts" | shifts | yes | src/pages/Shifts.tsx | unit-short-menu.mjs, v113-checks-and-locks.mjs | yes | BUILT: test/shifts/shifts_screen_test.dart |
 | `page:/proformas` | Proformas | feature "proformas" | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | yes | BUILT: test/till/checks_test.dart, on a phone and a tablet |
 | `page:/prescriptions` | Prescriptions & Refills | feature "prescriptions" | prescriptions | yes | src/pages/Prescriptions.tsx | unit-short-menu.mjs, v35-layout.mjs | yes | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
-| `page:/scan` | Scan Prescription | feature "ai" | prescriptions or pos.sell | yes | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | yes | TODO |
-| `page:/drug-info` | Drug Information | feature "drugInfo" | everyone | yes | src/pages/DrugInfo.tsx | v34-workspace.mjs, v35-layout.mjs | yes | TODO |
-| `page:/quiz` | Drug Quiz | feature "drugInfo" | everyone | yes | src/pages/Quiz.tsx | v15.mjs | yes | TODO |
+| `page:/scan` | Scan Prescription | feature "ai" | prescriptions or pos.sell | yes | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | yes | BUILT: staff_messages_test.dart |
+| `page:/drug-info` | Drug Information | feature "drugInfo" | everyone | yes | src/pages/DrugInfo.tsx | v34-workspace.mjs, v35-layout.mjs | yes | BUILT: payroll_page_test.dart |
+| `page:/quiz` | Drug Quiz | feature "drugInfo" | everyone | yes | src/pages/Quiz.tsx | v15.mjs | yes | BUILT: payroll_page_test.dart |
 | `page:/inventory` | Medicines | key F7 | inventory.view | yes | src/pages/Inventory.tsx | bench.mjs, electron-update.mjs | yes | BUILT: the Stock view, with batches, count, edit and selling units: `flutter test test/inventory` |
 | `page:/medicines` | Medicine List | - | inventory.view | yes | src/pages/Inventory.tsx | catalog-test.mjs, screen-fit.mjs | yes | BUILT: the Details view and the medicine form: `flutter test test/inventory` |
 | `page:/quick-edit` | Quick Edit | - | medicines.manage or prices.edit or costs.edit | yes | src/pages/Inventory.tsx | v113-checks-and-locks.mjs, v16.mjs | yes | BUILT: Edit prices: `flutter test test/inventory` |
@@ -185,7 +185,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/loyalty` | Loyalty & Vouchers | - | vouchers or settings.manage | yes | src/pages/Loyalty.tsx | v97-loyalty.mjs | yes | BUILT: test/loyalty |
 | `page:/chat` | Chat | feature "chat" | chat | yes | src/pages/Chat.tsx | unit-landing.mjs, v15.mjs | yes | NEEDS DEVICE: test/chat (5), test/widgets/app_flow_test.dart: passed; voice notes, files and the camera: DEVICE_TESTS build 10 |
 | `page:/messages` | Messages & SMS | feature "reminders" | reminders | yes | src/pages/Messages.tsx | v15.mjs | yes | PROVED: flutter test test/chat/messages_page_test.dart: 2 passed (only clients who agreed get offers); sending: test/widgets/app_flow_test.dart |
-| `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | TODO |
+| `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | BUILT: staff_messages_test.dart |
 | `page:/notes` | Notes & SOPs | feature "notes" | everyone | yes | src/pages/Notes.tsx | v108-audit-fixes.mjs, v74-notes.mjs | yes | TODO |
 | `page:/calendar` | Calendar | feature "calendar" | everyone | yes | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | yes | TODO |
 | `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | yes | TODO |
@@ -196,12 +196,12 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/debtors` | Debtors | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | yes | TODO |
 | `page:/creditors` | Creditors | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | TODO |
 | `page:/cash-book` | Cash Book | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v112-tidy-pages.mjs | yes | TODO |
-| `page:/payroll` | Payroll & HR | feature "finance" | payroll | yes | src/pages/Payroll.tsx | unit-short-menu.mjs, unit-site-routes.mjs | yes | TODO |
+| `page:/payroll` | Payroll & HR | feature "finance" | payroll | yes | src/pages/Payroll.tsx | unit-short-menu.mjs, unit-site-routes.mjs | yes | BUILT: payroll_page_test.dart |
 | `page:/reports` | Reports | feature "reports" | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | yes | TODO |
 | `page:/weekly` | Weekly Summary | feature "reports" | reports | yes | src/pages/Weekly.tsx | v15.mjs | yes | TODO |
 | `page:/audit` | Audit Log | - | audit | yes | src/pages/Audit.tsx | v80-po-flow.mjs, v83-tables.mjs | yes | TODO |
 | `page:/settings` | Settings | - | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | yes | TODO |
-| `page:/users` | Users & Roles | - | users.manage | yes | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | yes | TODO |
+| `page:/users` | Users & Roles | - | users.manage | yes | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | yes | BUILT: staff_messages_test.dart |
 | `page:/device` | This Device & Updates | - | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | yes | TODO |
 | `page:/appearance` | Appearance | - | everyone | yes | src/pages/Appearance.tsx | ui-tour.mjs, v102-look-polish.mjs | no | TODO |
 | `page:/help` | Get help | - | everyone | yes | src/pages/Help.tsx | unit-short-menu.mjs, unit-side-menu.mjs | no | TODO |
@@ -496,7 +496,7 @@ The owner's own routes stay on the web.
 | `api:/api/ai/names` | /api/ai/names | worker/ai-models.ts | yes | TODO |
 | `api:/api/ai/omnibar` | /api/ai/omnibar | worker/gemini.ts | yes | TODO |
 | `api:/api/ai/prescription` | /api/ai/prescription | worker/ai-models.ts | yes | TODO |
-| `api:/api/ai/quiz` | /api/ai/quiz | worker/ai-models.ts | yes | TODO |
+| `api:/api/ai/quiz` | /api/ai/quiz | worker/ai-models.ts | yes | BUILT: app_flow_test.dart |
 | `api:/api/ai/scan` | /api/ai/scan | worker/gemini.ts | yes | TODO |
 | `api:/api/ai/vision` | /api/ai/vision | worker/ai-routes.ts | yes | TODO |
 | `api:/api/app/` | /api/app/ | worker/index.ts | yes | TODO |
@@ -638,7 +638,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-6` | 1.50.0 | RxPOS asks before it saves a future or very old date, a far larger amount than usual, or a name or phone already used. | TODO |
 | `note:1.50.0-7` | 1.50.0 | Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required. | TODO |
 | `note:1.50.0-8` | 1.50.0 | Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits). | TODO |
-| `note:1.50.0-9` | 1.50.0 | Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included. | TODO |
+| `note:1.50.0-9` | 1.50.0 | Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included. | BUILT: staff_messages_test.dart |
 | `note:1.50.0-10` | 1.50.0 | Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number. | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `note:1.50.0-11` | 1.50.0 | The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar). | TODO |
 | `note:1.50.0-12` | 1.50.0 | New passwords have at least 10 characters (existing ones keep working). | TODO |
@@ -1062,7 +1062,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.8.0-17` | react-classic-app-1.8.0 | Accessibility: both apps checked automatically (axe in the browser, Flutter's own guidelines) in light and dark; everything found was fixed, including Add Stock being unreadable in the dark theme. | TODO |
 | `note:react-classic-app-1.8.0-18` | react-classic-app-1.8.0 | Scheduled report emails (Excel, daily / weekly / monthly) under Settings → Alerts. | TODO |
 | `note:react-classic-app-1.8.0-19` | react-classic-app-1.8.0 | A Shelves page, and Inventory and Stock Count grouped by class, therapeutic area, form or shelf. | BUILT: Shelves, Medicines and Stock Count grouped the same way |
-| `note:react-classic-app-1.8.0-20` | react-classic-app-1.8.0 | Payroll & HR: staff, attendance and leave, salary advances, monthly payroll with Uganda PAYE and NSSF, paid as Salaries expenses. | TODO |
+| `note:react-classic-app-1.8.0-20` | react-classic-app-1.8.0 | Payroll & HR: staff, attendance and leave, salary advances, monthly payroll with Uganda PAYE and NSSF, paid as Salaries expenses. | BUILT: payroll_page_test.dart |
 | `note:react-classic-app-1.8.0-21` | react-classic-app-1.8.0 | The till's panels sized by dragging (Classic and Standard layouts), remembered per device. | TODO |
 | `note:react-classic-app-1.8.0-22` | react-classic-app-1.8.0 | URA EFRIS e-invoicing (needs URA sandbox credentials). | TODO |
 | `note:react-classic-app-1.8.0-23` | react-classic-app-1.8.0 | Insurance pre-authorisation, claim batches and member checks; scheduled draft purchase orders, expiry markdowns and branch rebalancing; loyalty points, promotions and a customer display; split tender, translations and a single till layout; clinical… | TODO |

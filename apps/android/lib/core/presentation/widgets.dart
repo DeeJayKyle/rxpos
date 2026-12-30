@@ -444,6 +444,37 @@ class _DateBoxState extends State<DateBox> {
       );
 }
 
+const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/// "December 2026" from "2026-12".
+String monthLabel(String ym) => '${monthNames[int.parse(ym.substring(5, 7)) - 1]} ${ym.substring(0, 4)}';
+
+/// A month (YYYY-MM): one back, one on, or picked from a calendar by its name.
+class MonthBox extends StatelessWidget {
+  const MonthBox({super.key, required this.value, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  void _go(int by) {
+    final d = DateTime(int.parse(value.substring(0, 4)), int.parse(value.substring(5, 7)) + by);
+    onChanged('${d.year}-${d.month.toString().padLeft(2, '0')}');
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        IconButton(key: const Key('month-back'), tooltip: 'Month before', icon: const Icon(Icons.chevron_left), onPressed: () => _go(-1)),
+        TextButton(
+          onPressed: () async {
+            final now = DateTime.now();
+            final d = await showDatePicker(context: context, firstDate: DateTime(2015), lastDate: DateTime(now.year + 5), initialDate: DateTime.parse('$value-01'), helpText: 'Any day of the month');
+            if (d != null) onChanged('${d.year}-${d.month.toString().padLeft(2, '0')}');
+          },
+          child: Text(monthLabel(value)),
+        ),
+        IconButton(key: const Key('month-on'), tooltip: 'Month after', icon: const Icon(Icons.chevron_right), onPressed: () => _go(1)),
+      ]);
+}
+
 /// An empty page or list: what goes here and, with [actionLabel] and [onAction], the one step that fills it (1.14.0: a
 /// clear picture and words instead of a small grey line in a big blank page).
 class EmptyState extends StatelessWidget {
@@ -503,7 +534,8 @@ class FormFieldSpec {
 }
 
 /// money (D5): the currency in front and commas while typing, kept as a number; phone (D6): formatted as typed
-enum FieldKind { text, number, multiline, choice, flag, date, money, phone, photo }
+/// password: hidden while typed, with an eye to show it; kept exactly as typed
+enum FieldKind { text, number, multiline, choice, flag, date, money, phone, photo, password }
 
 /// What [editRecord] returns when its Delete button is pressed (and the deletion confirmed).
 const deleteRecord = {'_delete': true};
@@ -521,7 +553,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
   };
   final first = {for (final e in ctl.entries) e.key: e.value.text};
   String dateOf(FormFieldSpec f, String t) => f.monthYear ? (parseExpiry(t, dateOrder) ?? '') : parseTypedDate(t, dateOrder);
-  final formKey = GlobalKey<FormState>();
+  final formKey = GlobalKey<FormState>(), shown = <String>{};
   final texts = [for (final f in fields) if (ctl.containsKey(f.key)) f.key];
   // the values as typed so far, for the checks that compare fields (a price under the cost)
   Map<String, Object?> now() => {...values, for (final e in ctl.entries) e.key: e.value.text};
@@ -535,7 +567,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
           for (final f in fields) {
             final x = ctl[f.key];
             if (x == null) continue;
-            final s = x.text.trim();
+            final s = f.kind == FieldKind.password ? x.text : x.text.trim();
             // left as it was: the exact figure stays (a cost of 33.3333 shows as 33.33)
             if (x.text == first[f.key] && initial[f.key] != null) continue;
             values[f.key] = f.kind == FieldKind.number || f.kind == FieldKind.money ? (s.isEmpty ? 0 : _num(moneyValue(s))) : f.kind == FieldKind.date ? dateOf(f, s) : s;
@@ -605,12 +637,18 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                                 labelText: f.label,
                                 hintText: f.hint ?? (f.kind == FieldKind.date ? (f.monthYear ? 'e.g. 06/2028' : dateFormats.firstWhere((x) => x.$1 == dateOrder, orElse: () => dateFormats.first).$2) : f.kind == FieldKind.phone ? '0772 123 456' : null),
                                 prefixText: f.kind == FieldKind.money && currency.isNotEmpty ? '$currency ' : null,
-                                suffixIcon: f.kind == FieldKind.phone && phoneOk(ctl[f.key]!.text)
+                                suffixIcon: f.kind == FieldKind.password
+                                    ? IconButton(tooltip: shown.contains(f.key) ? 'Hide password' : 'Show password', icon: Icon(shown.contains(f.key) ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                        onPressed: () => set(() => shown.remove(f.key) || shown.add(f.key)))
+                                    : f.kind == FieldKind.phone && phoneOk(ctl[f.key]!.text)
                                     ? Icon(Icons.check_circle, key: ValueKey('phone-ok-${f.key}'), color: c.tones.ok, semanticLabel: 'Valid for WhatsApp and SMS')
                                     : f.help == null
                                         ? null
                                         : HelpTip(f.help!),
                               ),
+                              obscureText: f.kind == FieldKind.password && !shown.contains(f.key),
+                              autocorrect: f.kind != FieldKind.password,
+                              enableSuggestions: f.kind != FieldKind.password,
                               maxLines: f.kind == FieldKind.multiline ? 3 : 1,
                               keyboardType: f.kind == FieldKind.number || f.kind == FieldKind.money ? const TextInputType.numberWithOptions(decimal: true) : f.kind == FieldKind.phone ? TextInputType.phone : null,
                               inputFormatters: f.kind == FieldKind.money ? [MoneyFormatter()] : f.kind == FieldKind.phone ? [PhoneFormatter()] : null,

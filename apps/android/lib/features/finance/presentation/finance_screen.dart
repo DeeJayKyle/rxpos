@@ -319,9 +319,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   Widget _balances(Map<String, List<Map<String, Object?>>> data, List<(String, String)> bankOpts, PharmacySettings st, {required bool customers}) {
     final parties = data[customers ? 'customers' : 'suppliers']!.where((p) => p['id'] != 'walk-in').toList();
     final sales = data['sales']!.map(Sale.fromRecord).toList(), purchases = data['purchases']!.map(Purchase.fromRecord).toList();
+    final owed = clientBalances(sales, data['payments']!, win: _win);
     final rows = [
       for (final p in parties)
-        (p, customers ? customerBalance('${p['id']}', sales, data['payments']!, win: _win) : supplierBalance('${p['id']}', purchases, data['payments']!, data['supplierReturns']!, win: _win)),
+        (p, customers ? owed('${p['id']}') : supplierBalance('${p['id']}', purchases, data['payments']!, data['supplierReturns']!, win: _win)),
     ].where((x) => x.$2.abs() > 0.001).toList()
       ..sort((a, b) => b.$2.compareTo(a.$2));
     final kind = customers ? 'customer' : 'supplier';

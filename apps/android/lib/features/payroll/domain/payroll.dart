@@ -5,6 +5,8 @@
 // own that only this app reads; the cloud only lets people with the Payroll permission change or download them.
 import '../../../core/data/record_store.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart' show jsText;
+import '../../../core/rules/stock.dart' show mainBranch;
 
 const employeesTable = 'employees', attendanceTable = 'attendance', advancesTable = 'salaryAdvances', payrollsTable = 'payrolls';
 const payrollTables = [employeesTable, attendanceTable, advancesTable, payrollsTable];
@@ -16,6 +18,9 @@ const salariesCategory = 'Salaries';
 
 double _n(Object? v) => (v as num?)?.toDouble() ?? double.tryParse('${v ?? ''}') ?? 0;
 double _round(double v) => v.roundToDouble();
+
+/// Whole amounts are kept as whole numbers, as the cloud and today's app write them.
+Object _whole(double v) => v == v.roundToDouble() ? v.toInt() : v;
 
 /// Uganda PAYE on a resident's monthly taxable pay (Income Tax Act, Third Schedule, as of 2026): nothing up to
 /// 235,000; 10% of the part over 235,000; 10,000 + 20% over 335,000; 25,000 + 30% over 410,000; and a further 10% on
@@ -61,9 +66,9 @@ class PayLine {
   double get deductions => paye + nssfEmployee + advances;
 
   Map<String, Object?> toJson() => {
-        'employeeId': employeeId, 'name': name, 'jobTitle': jobTitle, 'basic': basic, 'allowances': allowances, 'overtimeHours': overtimeHours,
-        'overtime': overtime, 'unpaidDays': unpaidDays, 'absence': absence, 'gross': gross, 'paye': paye, 'nssfEmployee': nssfEmployee,
-        'nssfEmployer': nssfEmployer, 'advances': advances, 'advanceIds': advanceIds, 'net': net, 'present': present, 'leave': leave,
+        'employeeId': employeeId, 'name': name, 'jobTitle': jobTitle, 'basic': _whole(basic), 'allowances': _whole(allowances), 'overtimeHours': _whole(overtimeHours),
+        'overtime': _whole(overtime), 'unpaidDays': unpaidDays, 'absence': _whole(absence), 'gross': _whole(gross), 'paye': _whole(paye), 'nssfEmployee': _whole(nssfEmployee),
+        'nssfEmployer': _whole(nssfEmployer), 'advances': _whole(advances), 'advanceIds': advanceIds, 'net': _whole(net), 'present': present, 'leave': leave,
       };
   factory PayLine.fromJson(Map<String, Object?> j) => PayLine(
         employeeId: '${j['employeeId']}', name: '${j['name'] ?? ''}', jobTitle: '${j['jobTitle'] ?? ''}', basic: _n(j['basic']),
@@ -120,16 +125,18 @@ List<PayLine> linesOf(Map<String, Object?> run) => [for (final l in (run['lines'
 /// Save a draft run for [month] for every active employee (replacing an earlier draft of that month).
 Future<Map<String, Object?>> draftPayroll(RecordStore store, {required String month, required List<Employee> staff,
     required Iterable<Map<String, Object?>> attendance, required Iterable<Map<String, Object?>> advances, required String by,
-    Map<String, Object?>? replacing, int workingDays = 26, bool deductAbsence = false}) {
+    Map<String, Object?>? replacing, int workingDays = 26, bool deductAbsence = false, String branch = mainBranch}) {
   if (replacing != null && replacing['status'] == 'paid') throw StoreRefused('The ${replacing['month']} payroll is already paid.');
   final lines = [for (final e in staff) if (e.active) payLine(e, month, attendance: attendance, advances: advances, workingDays: workingDays, deductAbsence: deductAbsence)];
   if (lines.isEmpty) throw StoreRefused('There is nobody active on the staff list.');
-  return store.update((d) {
+  return store.update((d) async {
+    // another device may have paid it since this page was drawn
+    if (replacing != null && (await store.get(payrollsTable, '${replacing['id']}'))?['status'] == 'paid') throw StoreRefused('The $month payroll is already paid.');
     final run = d.put(payrollsTable, {
       'id': replacing?['id'] ?? uid(), 'month': month, 'status': 'draft', 'workingDays': workingDays, 'deductAbsence': deductAbsence,
       'lines': [for (final l in lines) l.toJson()], 'createdBy': replacing?['createdBy'] ?? by, 'date': replacing?['date'] ?? d.now,
     });
-    d.audit(by, replacing == null ? 'Payroll prepared' : 'Payroll recalculated', '$month: ${lines.length} staff');
+    d.audit(by, replacing == null ? 'Payroll prepared' : 'Payroll recalculated', '$month: ${lines.length} staff', branch);
     return run;
   });
 }
@@ -138,14 +145,17 @@ Future<Map<String, Object?>> draftPayroll(RecordStore store, {required String mo
 /// are recorded: the net pay, and PAYE + NSSF (both shares) owed for the month.
 Future<Map<String, Object?>> payPayroll(RecordStore store, Map<String, Object?> run, {required String by, required String date,
     required String bankId, required String method, required Iterable<Map<String, Object?>> categories,
-    required Iterable<Map<String, Object?>> advances}) {
+    required Iterable<Map<String, Object?>> advances, String branch = mainBranch}) {
   if (run['status'] == 'paid') throw StoreRefused('This payroll is already paid.');
   final lines = linesOf(run), t = totalsOf(lines);
-  return store.update((d) {
+  return store.update((d) async {
+    final now = await store.get(payrollsTable, '${run['id']}');
+    if (now?['status'] == 'paid') throw StoreRefused('This payroll is already paid.');
+    if (now != null && totalsOf(linesOf(now)).net != t.net) throw StoreRefused('This payroll was recalculated just now. Check the new figures, then mark it as paid.');
     var cat = categories.where((c) => '${c['name']}'.toLowerCase() == salariesCategory.toLowerCase()).firstOrNull;
     cat ??= d.put('expenseCategories', {'id': uid(), 'name': salariesCategory});
     Map<String, Object?> expense(String what, double amount, String payee) => d.put('expenses', {
-          'id': uid(), 'date': date, 'categoryId': cat!['id'], 'description': what, 'amount': amount, 'method': method, 'bankId': bankId,
+          'id': uid(), 'date': date, 'categoryId': cat!['id'], 'description': what, 'amount': _whole(amount), 'method': method, 'bankId': bankId,
           'payee': payee, 'recordedBy': by,
         });
     final pay = expense('Salaries ${run['month']} (${lines.length} staff)', t.net, 'Staff');
@@ -156,22 +166,22 @@ Future<Map<String, Object?>> payPayroll(RecordStore store, Map<String, Object?> 
     }
     final paid = d.put(payrollsTable, {...run, 'status': 'paid', 'paidAt': d.now, 'paidOn': date, 'paidBy': by, 'bankId': bankId, 'method': method,
       'expenseIds': [pay['id'], if (tax != null) tax['id']]});
-    d.audit(by, 'Payroll paid', '${run['month']}: net ${t.net}, PAYE & NSSF ${t.statutory}');
+    d.audit(by, 'Payroll paid', '${run['month']}: net ${jsText(t.net)}, PAYE & NSSF ${jsText(t.statutory)}', branch);
     return paid;
   });
 }
 
 /// Give [employeeId] a salary advance: recorded as an expense now (category "Salaries") and taken back from the next payroll.
 Future<Map<String, Object?>> giveAdvance(RecordStore store, {required Employee employee, required double amount, required String date,
-    required String bankId, required String method, required String by, required Iterable<Map<String, Object?>> categories, String note = ''}) {
+    required String bankId, required String method, required String by, required Iterable<Map<String, Object?>> categories, String note = '', String branch = mainBranch}) {
   if (amount <= 0) throw StoreRefused('An advance must be more than nothing.');
   return store.update((d) {
     var cat = categories.where((c) => '${c['name']}'.toLowerCase() == salariesCategory.toLowerCase()).firstOrNull;
     cat ??= d.put('expenseCategories', {'id': uid(), 'name': salariesCategory});
     final exp = d.put('expenses', {'id': uid(), 'date': date, 'categoryId': cat['id'], 'description': 'Salary advance: ${employee.name}',
-      'amount': amount, 'method': method, 'bankId': bankId, 'payee': employee.name, 'recordedBy': by});
-    final a = d.put(advancesTable, {'id': uid(), 'employeeId': employee.id, 'date': date, 'amount': amount, 'note': note, 'expenseId': exp['id'], 'by': by});
-    d.audit(by, 'Salary advance', '${employee.name}: $amount');
+      'amount': _whole(amount), 'method': method, 'bankId': bankId, 'payee': employee.name, 'recordedBy': by});
+    final a = d.put(advancesTable, {'id': uid(), 'employeeId': employee.id, 'date': date, 'amount': _whole(amount), 'note': note, 'expenseId': exp['id'], 'by': by});
+    d.audit(by, 'Salary advance', '${employee.name}: ${jsText(amount)}', branch);
     return a;
   });
 }
@@ -180,4 +190,4 @@ Future<Map<String, Object?>> giveAdvance(RecordStore store, {required Employee e
 Future<void> markAttendance(RecordStore store, {required String employeeId, required String date, required String status, double overtimeHours = 0,
     String note = '', required String by}) =>
     store.update((d) => d.put(attendanceTable, {'id': '$employeeId-$date', 'employeeId': employeeId, 'date': date, 'status': status,
-      'overtimeHours': overtimeHours, 'note': note, 'by': by}));
+      'overtimeHours': _whole(overtimeHours), 'note': note, 'by': by}));

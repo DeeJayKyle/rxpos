@@ -93,7 +93,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final saleList = sales.map(Sale.fromRecord).toList();
     final purchaseList = purchases.map(Purchase.fromRecord).toList();
     final win = ref.watch(balanceWindowProvider).value; // stage 4: a device keeping recent history
-    double owes(String id) => widget.suppliers ? supplierBalance(id, purchaseList, payments, returns, win: win) : customerBalance(id, saleList, payments, win: win);
+    final clients = widget.suppliers ? null : clientBalances(saleList, payments, win: win);
+    double owes(String id) => widget.suppliers ? supplierBalance(id, purchaseList, payments, returns, win: win) : clients!(id);
     final merges = !widget.suppliers && can.contains('approve'), twice = merges ? duplicateClients(rows).length : 0;
     final q = _q.trim().toLowerCase();
     final bought = <String, double>{};

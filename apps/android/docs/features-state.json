@@ -1390,5 +1390,73 @@
  "note:1.50.0-10": [
   "BUILT",
   "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "people-and-clinical/scanning-prescriptions": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "people-and-clinical/reminders": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "people-and-clinical/messages-and-sms": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "people-and-clinical/staff": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "people-and-clinical/roles": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "people-and-clinical/drug-information": [
+  "BUILT",
+  "payroll_page_test.dart"
+ ],
+ "people-and-clinical/quiz": [
+  "BUILT",
+  "payroll_page_test.dart"
+ ],
+ "people-and-clinical/payroll-attendance-and-advances": [
+  "BUILT",
+  "payroll_page_test.dart; payroll_cases_test.dart"
+ ],
+ "page:/scan": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "page:/reminders": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "page:/users": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "page:/drug-info": [
+  "BUILT",
+  "payroll_page_test.dart"
+ ],
+ "page:/quiz": [
+  "BUILT",
+  "payroll_page_test.dart"
+ ],
+ "page:/payroll": [
+  "BUILT",
+  "payroll_page_test.dart"
+ ],
+ "api:/api/ai/quiz": [
+  "BUILT",
+  "app_flow_test.dart"
+ ],
+ "note:1.50.0-9": [
+  "BUILT",
+  "staff_messages_test.dart"
+ ],
+ "note:react-classic-app-1.8.0-20": [
+  "BUILT",
+  "payroll_page_test.dart"
  ]
 }

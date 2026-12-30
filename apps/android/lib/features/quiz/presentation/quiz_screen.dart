@@ -44,7 +44,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         final j = await ref.read(cloudApiProvider).post('/api/ai/quiz', {'drugs': aiQuizDrugs(base), 'count': 8}, timeout: const Duration(seconds: 90));
         if (j['error'] != null) throw Exception(j['error']);
         questions = [for (final q in (j['questions'] as List?) ?? const []) ?QuizQuestion.fromJson(q)];
-        source = 'AI about medicines in your stock';
+        source = 'Medicines in your stock';
       } else {
         questions = offlineQuiz(base, d.products);
       }
@@ -154,7 +154,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       const Icon(Icons.emoji_events_outlined, size: 36),
       Text('$s / $n', textAlign: TextAlign.center, style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-      Text(s == n ? 'Perfect!' : s >= n * 0.7 ? 'Well done!' : 'Keep learning. Review the answers below.', textAlign: TextAlign.center),
+      Text(s == n ? 'All correct' : s >= n * 0.7 ? 'Good score' : 'Review the answers below.', textAlign: TextAlign.center),
       const SizedBox(height: 12),
       Text('Answers', style: t.textTheme.titleMedium),
       for (final (i, x) in quiz.questions.indexed)
@@ -187,7 +187,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
           if (quiz == null) _startCard(d.features['ai'] != false) else if (quiz.score == null) _question(context, quiz) else _result(context, quiz),
           const SizedBox(height: 12),
-          Text('Questions are for learning. Always confirm clinical details in Drug Information or the BNF / WHO references.', style: t.textTheme.bodySmall),
+          Text('Questions are for learning and are made automatically, so one can be wrong. Always confirm clinical details in Drug Information or the BNF / WHO references.', style: t.textTheme.bodySmall),
         ]),
       ),
     );
@@ -198,7 +198,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           Text('Team board · this month', style: t.textTheme.titleMedium),
           const SizedBox(height: 8),
           if (board.isEmpty)
-            const Padding(padding: EdgeInsets.all(12), child: Text('No quizzes yet this month', textAlign: TextAlign.center))
+            const Padding(padding: EdgeInsets.all(12), child: Text('No quizzes yet this month. Take a quick quiz and your score goes on the team board.', textAlign: TextAlign.center))
           else
             Table(columnWidths: const {0: FixedColumnWidth(32), 2: IntrinsicColumnWidth(), 3: IntrinsicColumnWidth()}, children: [
               const TableRow(children: [Text('#'), Text('Name'), Text('Quizzes  '), Text('Score', textAlign: TextAlign.right)]),
@@ -210,7 +210,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     );
     return PageFrame(
       title: 'Drug quiz',
-      subtitle: 'Quick quizzes on the medicines you stock. Learn the right answers and see who tops the team board.',
+      subtitle: 'Questions on the medicines you stock',
       child: LayoutBuilder(
         builder: (context, c) => SingleChildScrollView(
           child: c.maxWidth >= 900

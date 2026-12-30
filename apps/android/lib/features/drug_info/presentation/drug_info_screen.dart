@@ -20,6 +20,7 @@ import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/search.dart';
+import '../../../core/rules/show_date.dart';
 import '../../../core/network/dio_client.dart';
 import '../domain/drug_label.dart';
 
@@ -164,7 +165,7 @@ class _DrugInfoPanelState extends ConsumerState<DrugInfoPanel> {
               Text(['${info['form'] ?? ''}', '${info['route'] ?? ''}'].where((x) => x.isNotEmpty).join(' · '), style: t.textTheme.bodySmall),
             ]),
           ),
-          if (_cached) Chip(label: Text(_refreshing ? 'updating…' : 'saved ${'${info['fetchedAt']}'.split('T').first}'), visualDensity: VisualDensity.compact),
+          if (_cached) Chip(label: Text(_refreshing ? 'updating…' : 'saved ${showDate('${info['fetchedAt']}')}'), visualDensity: VisualDensity.compact),
         ]),
         for (final (label, text) in shown)
           ExpansionTile(

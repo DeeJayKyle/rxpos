@@ -96,7 +96,7 @@ class _MergeState extends ConsumerState<_Merge> {
     final customers = ref.watch(tableProvider('customers')).value ?? const <Rec>[], st = ref.watch(settingsProvider).value ?? const PharmacySettings();
     final rows = ref.watch(tableProvider('sales')).value ?? const <Rec>[], payments = ref.watch(tableProvider('payments')).value ?? const <Rec>[];
     final win = ref.watch(balanceWindowProvider).value, sales = rows.map(Sale.fromRecord).toList(), small = Theme.of(context).textTheme.bodySmall;
-    double owes(String id) => customerBalance(id, sales, payments, win: win);
+    final owes = clientBalances(sales, payments, win: win);
     final last = <String, String>{};
     for (final s in sales) {
       if (s.date.compareTo(last[s.customerId] ?? '') > 0) last[s.customerId] = s.date;

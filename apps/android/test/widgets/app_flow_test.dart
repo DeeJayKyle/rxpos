@@ -1555,6 +1555,8 @@ void main() {
     expect(find.text('Ben Cashier'), findsOneWidget);
     final users = (await tester.runAsync(() => RecordStore(db).rows('users')))!;
     expect(verifyPassword(users.single, 'ben-pass-123'), isTrue);
+    await tester.tap(find.byTooltip('More actions for Ben Cashier'));
+    await settle(tester);
     await tester.tap(find.text('Disable'));
     await settle(tester);
     expect((await tester.runAsync(() => RecordStore(db).rows('users')))!.single['disabled'], true);
@@ -2804,7 +2806,7 @@ void main() {
     await tester.runAsync(quizMedicines);
     await start(tester);
     await navTo(tester, 'Drug Quiz');
-    expect(find.text('No quizzes yet this month'), findsOneWidget);
+    expect(find.textContaining('No quizzes yet this month'), findsOneWidget);
     await tester.tap(find.byKey(const Key('quiz-offline')));
     await settle(tester);
     expect(find.text('Question 1 of 6'), findsOneWidget, reason: 'six medicines have a generic name that differs from their name');

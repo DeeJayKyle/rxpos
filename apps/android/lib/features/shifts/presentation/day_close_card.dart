@@ -122,8 +122,6 @@ class _DayCloseCardState extends ConsumerState<DayCloseCard> {
   }
 }
 
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
 /// Lock a finished month (src/components/MonthLock.tsx): a close whose day is the month, so the cloud, the rules and an
 /// administrator's unlock are those of a closed day.
 class MonthLock extends ConsumerWidget {
@@ -131,7 +129,7 @@ class MonthLock extends ConsumerWidget {
   final List<Rec> closes, open;
   final String branch, branchName;
 
-  static String label(String ym) => '${_months[int.parse(ym.substring(5)) - 1]} ${ym.substring(0, 4)}';
+  static String label(String ym) => monthLabel(ym);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

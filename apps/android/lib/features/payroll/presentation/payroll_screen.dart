@@ -14,13 +14,17 @@ import '../../../core/entities/settings.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
+import '../../../core/data/device_settings.dart' show deviceBranchProvider;
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart' show jsText;
+import '../../../core/rules/show_date.dart';
+import '../../../core/rules/stock.dart' show mainBranch;
 import '../../auth/application/session_controller.dart';
 import '../../finance/domain/ledger.dart' show cashDrawer;
 import '../../finance/presentation/finance_screen.dart' show payMethods;
 import '../domain/payroll.dart';
 
-const payrollTabs = [('staff', 'Staff'), ('attendance', 'Attendance & leave'), ('advances', 'Advances'), ('runs', 'Payroll')];
+const payrollTabs = [('staff', 'Staff'), ('attendance', 'Attendance & leave'), ('advances', 'Salary advances'), ('runs', 'Payroll')];
 
 /// Payroll & HR: the staff list with pay, daily attendance and leave, salary advances, and monthly payroll runs
 /// (PAYE, NSSF, advances taken back) that are paid as expenses, with payslips and exports.
@@ -39,6 +43,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   RecordStore get _store => ref.read(recordStoreProvider);
   Future<String> _who() async => (await ref.read(sessionControllerProvider.future))?.userName ?? '';
 
+  Future<String> _branch() async => (await ref.read(deviceBranchProvider.future)) ?? mainBranch;
+
   Future<void> _run(Future<void> Function() f) async {
     try {
       await f();
@@ -56,7 +62,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final banks = [(cashDrawer, 'Cash at hand'), for (final b in t['banks']!) if (b['id'] != cashDrawer) ('${b['id']}', '${b['name']}')];
     final body = switch (_tab) {
       'attendance' => _attendance(staff, t[attendanceTable]!),
-      'advances' => _advances(staff, t[advancesTable]!, banks, t['expenseCategories']!, st),
+      'advances' => _advances(staff, t[payrollsTable]!, t[advancesTable]!, banks, t['expenseCategories']!, st),
       'runs' => _runs(staff, t, banks, st),
       _ => _staff(staff, st),
     };
@@ -80,13 +86,11 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   Widget _head(List<Widget> children) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: children));
   Widget _list(List<Widget> rows, String empty) => rows.isEmpty ? EmptyState(empty) : ListView.separated(itemCount: rows.length, separatorBuilder: (_, _) => const Divider(height: 1), itemBuilder: hued((_, i) => rows[i]));
-  Widget _monthField() => SizedBox(width: 140, child: TextFormField(key: ValueKey('month-$_tab'), initialValue: _month, decoration: const InputDecoration(labelText: 'Month', hintText: 'YYYY-MM', isDense: true),
-      onChanged: (v) => setState(() => _month = RegExp(r'^\d{4}-\d{2}$').hasMatch(v.trim()) ? v.trim() : _month)));
 
   // ---- Staff ----
   Widget _staff(List<Employee> staff, PharmacySettings st) {
     Future<void> edit(Employee? e) async {
-      final v = await editRecord(context, title: e == null ? 'New staff member' : 'Edit ${e.name}', delete: e == null ? null : 'staff member',
+      final v = await editRecord(context, title: e == null ? 'New staff member' : 'Edit ${e.name}',
           initial: e?.raw ?? const {'active': true, 'paye': true, 'nssf': true, 'paymentMethod': 'Cash'}, fields: [
         const FormFieldSpec('name', 'Full name', required: true),
         const FormFieldSpec('jobTitle', 'Job title'),
@@ -104,20 +108,20 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         const FormFieldSpec('active', 'On the payroll', kind: FieldKind.flag),
       ]);
       if (v == null) return;
-      final by = await _who();
-      await _store.update((d) {
-        if (identical(v, deleteRecord) && e != null) {
-          d.del(employeesTable, e.id);
-          d.audit(by, 'Staff member removed', e.name);
-          return;
-        }
-        d.put(employeesTable, {...?e?.raw, ...v, 'id': e?.id ?? uid()});
-        d.audit(by, e == null ? 'Staff member added' : 'Staff member edited', '${v['name']}');
+      final by = await _who(), branch = await _branch();
+      await _store.update((d) async {
+        // over the newest record: another device may have changed it while this form was open
+        final before = e == null ? null : await _store.get(employeesTable, e.id);
+        num n(String k) => (v[k] as num?) ?? 0;
+        d.put(employeesTable, {...?e?.raw, ...?before, ...v, 'basicSalary': n('basicSalary'), 'allowances': n('allowances'), 'overtimeRate': n('overtimeRate'), 'id': e?.id ?? uid()});
+        d.audit(by, e == null ? 'Staff added' : 'Staff changed', '${v['name']}', branch);
       });
+      if (mounted) say(context, '${v['name']} saved');
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _head([
+        const Text('The people paid by the pharmacy (they need not use the app).'),
         FilledButton.icon(key: const Key('add-employee'), onPressed: () => edit(null), icon: const Icon(Icons.person_add_alt), label: const Text('Add staff member')),
         ExportButtons(name: 'staff', settings: st, title: 'Staff', csv: () => [
           for (final e in staff) {'name': e.name, 'jobTitle': e.jobTitle, 'phone': e.raw['phone'], 'startDate': e.raw['startDate'], 'basicSalary': e.basic,
@@ -128,12 +132,12 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
         for (final e in staff)
           ListTile(
             leading: CircleAvatar(child: Text(e.name.isEmpty ? '?' : e.name[0].toUpperCase())),
-            title: Text(e.name + (e.active ? '' : ' (left)')),
-            subtitle: Text([if (e.jobTitle.isNotEmpty) e.jobTitle, if ('${e.raw['phone'] ?? ''}'.isNotEmpty) '${e.raw['phone']}', if (!e.paye) 'no PAYE', if (!e.nssf) 'no NSSF'].join(' · ')),
-            trailing: Text(st.money(e.basic + e.allowances)),
+            title: Text(e.name + (e.active ? '' : ' · left')),
+            subtitle: Text([if (e.jobTitle.isNotEmpty) e.jobTitle, if ('${e.raw['phone'] ?? ''}'.isNotEmpty) '${e.raw['phone']}', if (e.allowances > 0) 'allowances ${st.money(e.allowances)}', e.paye && e.nssf ? 'PAYE, NSSF' : e.paye ? 'PAYE' : e.nssf ? 'NSSF' : 'nothing deducted'].join(' · ')),
+            trailing: e.basic > 0 || !e.active ? Text(st.money(e.basic)) : Tooltip(message: 'The payroll pays this person nothing until a basic salary is set', child: TonePill('Not set', color: context.tones.warn)),
             onTap: () => edit(e),
           ),
-      ], 'Nobody on the staff list yet: add the people you pay, whether or not they use RxPOS.')),
+      ], 'No staff yet. Add the people the pharmacy pays.')),
     ]);
   }
 
@@ -145,32 +149,35 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     int count(String id, String status) => attendance.where((a) => a['employeeId'] == id && '${a['date']}'.startsWith(month) && a['status'] == status).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _head([
-        SizedBox(width: 150, child: TextFormField(key: const Key('attendance-day'), initialValue: _day, decoration: const InputDecoration(labelText: 'Day', hintText: 'YYYY-MM-DD', isDense: true),
-            onChanged: (v) => setState(() => _day = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v.trim()) ? v.trim() : _day))),
-        OutlinedButton(onPressed: () async {
+        DateBox(label: 'Day', value: _day, onChanged: (v) => v.isEmpty ? null : setState(() => _day = v)),
+        OutlinedButton(onPressed: active.isEmpty ? null : () async {
           final by = await _who();
-          for (final e in active) {
-            if (!byId.containsKey(e.id)) await markAttendance(_store, employeeId: e.id, date: _day, status: 'present', by: by);
-          }
+          await _store.update((d) async {
+            for (final e in active) {
+              final id = '${e.id}-$_day';
+              if (await _store.get(attendanceTable, id) != null) continue;
+              d.put(attendanceTable, {'id': id, 'employeeId': e.id, 'date': _day, 'status': 'present', 'overtimeHours': 0, 'note': '', 'by': by});
+            }
+          });
         }, child: const Text('Everyone else present')),
       ]),
       Expanded(child: _list([
         for (final e in active)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
             child: Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
               SizedBox(width: 200, child: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600))),
               for (final (k, l) in attendanceKinds)
                 ChoiceChip(key: Key('att-${e.id}-$k'), label: Text(l), selected: byId[e.id]?['status'] == k, onSelected: (_) async =>
                     markAttendance(_store, employeeId: e.id, date: _day, status: k, overtimeHours: ((byId[e.id]?['overtimeHours'] as num?) ?? 0).toDouble(), by: await _who())),
               if (e.overtimeRate > 0)
-                ActionChip(label: Text('Overtime ${(byId[e.id]?['overtimeHours'] as num?) ?? 0} h'), onPressed: () async {
-                  final v = await editRecord(context, title: 'Overtime for ${e.name} on $_day', fields: const [FormFieldSpec('h', 'Hours', kind: FieldKind.number)],
+                ActionChip(label: Text('Overtime ${jsText((byId[e.id]?['overtimeHours'] as num?) ?? 0)} h'), onPressed: () async {
+                  final v = await editRecord(context, title: 'Overtime for ${e.name} on ${showDate(_day)}', fields: const [FormFieldSpec('h', 'Hours', kind: FieldKind.number)],
                       initial: {'h': byId[e.id]?['overtimeHours'] ?? 0});
                   if (v == null) return;
                   await markAttendance(_store, employeeId: e.id, date: _day, status: '${byId[e.id]?['status'] ?? 'present'}', overtimeHours: ((v['h'] as num?) ?? 0).toDouble(), by: await _who());
                 }),
-              Text('$month: ${count(e.id, 'present')} present, ${count(e.id, 'absent')} absent, ${count(e.id, 'leave') + count(e.id, 'sick')} leave/sick',
+              Text('${monthLabel(month)}: ${count(e.id, 'present')} present, ${count(e.id, 'absent')} absent, ${count(e.id, 'leave') + count(e.id, 'sick')} leave/sick',
                   style: Theme.of(context).textTheme.bodySmall),
             ]),
           ),
@@ -179,12 +186,12 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   }
 
   // ---- Advances ----
-  Widget _advances(List<Employee> staff, List<Map<String, Object?>> advances, List<(String, String)> banks, List<Map<String, Object?>> cats, PharmacySettings st) {
+  Widget _advances(List<Employee> staff, List<Map<String, Object?>> runs, List<Map<String, Object?>> advances, List<(String, String)> banks, List<Map<String, Object?>> cats, PharmacySettings st) {
     String nameOf(Object? id) => staff.where((e) => e.id == '$id').firstOrNull?.name ?? '—';
     final rows = [...advances]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _head([
-        FilledButton.icon(onPressed: staff.isEmpty ? null : () async {
+        FilledButton.icon(onPressed: !staff.any((e) => e.active) ? null : () async {
           final v = await editRecord(context, title: 'Salary advance', save: 'Give advance', initial: {'date': today(), 'bankId': cashDrawer, 'method': 'Cash'}, fields: [
             FormFieldSpec('employeeId', 'To', kind: FieldKind.choice, required: true, options: [for (final e in staff) if (e.active) (e.id, e.name)]),
             const FormFieldSpec('amount', 'Amount', kind: FieldKind.money, required: true),
@@ -194,20 +201,27 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
             const FormFieldSpec('note', 'Note'),
           ]);
           if (v == null) return;
-          final by = await _who();
-          await _run(() => giveAdvance(_store, employee: staff.firstWhere((e) => e.id == v['employeeId']), amount: ((v['amount'] as num?) ?? 0).toDouble(),
-              date: '${v['date']}', bankId: '${v['bankId'] ?? cashDrawer}', method: '${v['method'] ?? 'Cash'}', by: by, categories: cats, note: '${v['note'] ?? ''}'));
+          final by = await _who(), branch = await _branch();
+          await _run(() async {
+            final to = staff.firstWhere((e) => e.id == v['employeeId']), amount = ((v['amount'] as num?) ?? 0).toDouble();
+            await giveAdvance(_store, employee: to, amount: amount, branch: branch,
+              date: '${v['date']}', bankId: '${v['bankId'] ?? cashDrawer}', method: '${v['method'] ?? 'Cash'}', by: by, categories: cats, note: '${v['note'] ?? ''}');
+            if (mounted) say(context, 'Advance of ${st.money(amount)} given to ${to.name}');
+          });
         }, icon: const Icon(Icons.payments_outlined), label: const Text('Give an advance')),
+        const Text('An advance is paid now (an expense) and taken back from the next payroll.'),
         Text('Not yet taken back: ${st.money(advances.where((a) => (a['payrollId'] ?? '') == '').fold<double>(0, (s, a) => s + ((a['amount'] as num?) ?? 0)))}'),
       ]),
       Expanded(child: _list([
         for (final a in rows)
           ListTile(
             title: Text('${nameOf(a['employeeId'])} · ${st.money((a['amount'] as num?) ?? 0)}'),
-            subtitle: Text('${a['date']}${'${a['note'] ?? ''}'.isEmpty ? '' : ' · ${a['note']}'}'),
-            trailing: Text((a['payrollId'] ?? '') == '' ? 'to take back' : 'taken back'),
+            subtitle: Text('${showDate('${a['date']}')}${'${a['note'] ?? ''}'.isEmpty ? '' : ' · ${a['note']}'}'),
+            trailing: (a['payrollId'] ?? '') == ''
+                ? TonePill('Not yet', color: context.tones.warn)
+                : Text('Taken back${switch (runs.where((r) => r['id'] == a['payrollId']).firstOrNull) { final r? => ' in ${monthLabel('${r['month']}')}', _ => '' }}'),
           ),
-      ], 'No advances given.')),
+      ], 'No advances')),
     ]);
   }
 
@@ -220,29 +234,30 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final paid = run?['status'] == 'paid';
 
     Future<void> prepare() async {
-      final v = await editRecord(context, title: 'Payroll for $_month', save: run == null ? 'Prepare' : 'Recalculate',
+      final v = await editRecord(context, title: 'Payroll for ${monthLabel(_month)}', save: run == null ? 'Prepare' : 'Recalculate',
           initial: {'workingDays': run?['workingDays'] ?? 26, 'deductAbsence': run?['deductAbsence'] ?? false}, fields: const [
         FormFieldSpec('workingDays', 'Working days in the month', kind: FieldKind.number, required: true),
         FormFieldSpec('deductAbsence', 'Take unpaid absences off the basic pay', kind: FieldKind.flag),
       ]);
       if (v == null) return;
-      final by = await _who();
-      await _run(() => draftPayroll(_store, month: _month, staff: staff, attendance: t[attendanceTable]!, advances: t[advancesTable]!, by: by, replacing: run,
+      final by = await _who(), branch = await _branch();
+      await _run(() => draftPayroll(_store, branch: branch, month: _month, staff: staff, attendance: t[attendanceTable]!, advances: t[advancesTable]!, by: by, replacing: run,
           workingDays: ((v['workingDays'] as num?) ?? 26).round(), deductAbsence: v['deductAbsence'] == true));
     }
 
     Future<void> pay() async {
-      final v = await editRecord(context, title: 'Pay the $_month payroll', save: 'Mark as paid', initial: {'date': today(), 'bankId': cashDrawer, 'method': 'Cash'}, fields: [
+      final v = await editRecord(context, title: 'Pay the ${monthLabel(_month)} payroll', save: 'Mark as paid',
+          note: 'Net pay ${st.money(tot.net)} and PAYE & NSSF ${st.money(tot.statutory)} are recorded as expenses (Salaries); the advances are marked taken back.', initial: {'date': today(), 'bankId': cashDrawer, 'method': 'Cash'}, fields: [
         const FormFieldSpec('date', 'Paid on', kind: FieldKind.date, required: true),
         FormFieldSpec('method', 'Payment method', kind: FieldKind.choice, options: [for (final m in payMethods) (m, m)]),
         FormFieldSpec('bankId', 'Paid from', kind: FieldKind.choice, options: banks),
       ]);
       if (v == null || run == null) return;
-      final by = await _who();
+      final by = await _who(), branch = await _branch();
       await _run(() async {
-        await payPayroll(_store, run, by: by, date: '${v['date']}', bankId: '${v['bankId'] ?? cashDrawer}', method: '${v['method'] ?? 'Cash'}',
+        await payPayroll(_store, run, by: by, branch: branch, date: '${v['date']}', bankId: '${v['bankId'] ?? cashDrawer}', method: '${v['method'] ?? 'Cash'}',
             categories: t['expenseCategories']!, advances: t[advancesTable]!);
-        if (mounted) say(context, 'Paid: ${st.money(tot.net)} net pay and ${st.money(tot.statutory)} PAYE & NSSF recorded as expenses');
+        if (mounted) say(context, '${monthLabel(_month)} payroll paid: recorded in Expenses');
       });
     }
 
@@ -250,10 +265,10 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           for (final l in lines) {'name': l.name, 'jobTitle': l.jobTitle, 'basic': l.basic, 'allowances': l.allowances, 'overtime': l.overtime, 'absence': l.absence,
             'gross': l.gross, 'paye': l.paye, 'nssfEmployee': l.nssfEmployee, 'advances': l.advances, 'net': l.net, 'nssfEmployer': l.nssfEmployer},
         ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return ListView(children: [
       _head([
-        _monthField(),
-        if (!paid) FilledButton.icon(key: const Key('prepare-payroll'), onPressed: staff.isEmpty ? null : prepare, icon: const Icon(Icons.calculate_outlined),
+        MonthBox(value: _month, onChanged: (v) => setState(() => _month = v)),
+        if (!paid) FilledButton.icon(key: const Key('prepare-payroll'), onPressed: !staff.any((e) => e.active) ? null : prepare, icon: const Icon(Icons.calculate_outlined),
             label: Text(run == null ? 'Prepare payroll' : 'Recalculate')),
         if (run != null && !paid) FilledButton.tonalIcon(key: const Key('pay-payroll'), onPressed: pay, icon: const Icon(Icons.check_circle_outline), label: const Text('Mark as paid')),
         if (run != null) ...[
@@ -261,7 +276,8 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Payslips')),
           ExportButtons(name: 'payroll-$_month', settings: st, title: 'Payroll $_month', csv: table),
         ],
-        if (paid) Chip(avatar: const Icon(Icons.verified_outlined, size: 18), label: Text('Paid on ${run!['paidOn'] ?? ''}')),
+        if (run != null && !paid) TonePill('Draft', color: context.tones.warn),
+        if (paid) Chip(avatar: const Icon(Icons.verified_outlined, size: 18), label: Text('Paid on ${showDate('${run!['paidOn'] ?? ''}')}')),
       ]),
       if (run != null)
         StatGrid(children: [
@@ -272,29 +288,29 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           StatCard(label: 'Cost to the pharmacy', value: st.money(tot.cost)),
         ]),
       const SizedBox(height: 8),
-      Expanded(child: run == null
-          ? EmptyState(staff.isEmpty ? 'Add staff first.' : 'No payroll for $_month yet: prepare it from the staff list, attendance and advances.')
-          : _list([
+      if (run == null)
+        EmptyState(staff.isEmpty ? 'Add staff first.' : 'No payroll for ${monthLabel(_month)} yet. Prepare it from the staff list, attendance and open advances.')
+      else ...[
               for (final l in lines)
                 ListTile(
                   title: Text('${l.name}${l.jobTitle.isEmpty ? '' : ' · ${l.jobTitle}'}'),
                   subtitle: Text([
                     'Gross ${st.money(l.gross)}',
                     if (l.overtime > 0) 'overtime ${st.money(l.overtime)}',
-                    if (l.absence > 0) '${l.unpaidDays} unpaid day(s) −${st.money(l.absence)}',
+                    if (l.absence > 0) '${l.unpaidDays} unpaid ${l.unpaidDays == 1 ? 'day' : 'days'} −${st.money(l.absence)}',
                     'PAYE ${st.money(l.paye)}', 'NSSF ${st.money(l.nssfEmployee)}',
                     if (l.advances > 0) 'advances −${st.money(l.advances)}',
                   ].join(' · ')),
                   trailing: Text(st.money(l.net), style: const TextStyle(fontWeight: FontWeight.w700)),
                   onTap: () => Printing.layoutPdf(name: 'Payslip ${l.name} $_month', onLayout: (_) => payslipsPdf(st, _month, [l])),
                 ),
-            ], '')),
+      ],
       if (runs.length > 1 || (runs.isNotEmpty && run == null))
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Wrap(spacing: 6, runSpacing: 6, children: [
             for (final r in runs.take(12))
-              ActionChip(label: Text('${r['month']} · ${r['status'] == 'paid' ? 'paid' : 'draft'}'), onPressed: () => setState(() => _month = '${r['month']}')),
+              ActionChip(label: Text('${monthLabel('${r['month']}')} · ${r['status'] == 'paid' ? 'paid' : 'draft'}'), onPressed: () => setState(() => _month = '${r['month']}')),
           ]),
         ),
     ]);
@@ -326,8 +342,8 @@ Future<Uint8List> payslipsPdf(PharmacySettings st, String month, List<PayLine> l
         pw.Text('Earnings', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
         row('Basic salary', l.basic),
         if (l.allowances > 0) row('Allowances', l.allowances),
-        if (l.overtime > 0) row('Overtime (${l.overtimeHours} h)', l.overtime),
-        if (l.absence > 0) row('Unpaid absence (${l.unpaidDays} day(s))', l.absence, minus: true),
+        if (l.overtime > 0) row('Overtime (${jsText(l.overtimeHours)} h)', l.overtime),
+        if (l.absence > 0) row('Unpaid absence (${l.unpaidDays} ${l.unpaidDays == 1 ? 'day' : 'days'})', l.absence, minus: true),
         row('Gross pay', l.gross, bold: true),
         pw.SizedBox(height: 8),
         pw.Text('Deductions', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),

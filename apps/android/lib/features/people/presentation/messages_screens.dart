@@ -13,6 +13,8 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/health_tips.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart' show truthy;
+import '../../../core/rules/show_date.dart';
 import '../../auth/application/session_controller.dart';
 import '../../extras/domain/extras.dart';
 import '../domain/balances.dart';
@@ -56,19 +58,22 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     final saleList = sales.map(Sale.fromRecord).toList();
     final byId = {for (final c in customers) '${c['id']}': c};
     final refills = refillsDue(rx, saleList, d.products, byId.keys.toSet());
-    final debts = [for (final c in customers) (c, customerBalance('${c['id']}', saleList, payments, win: win))].where((x) => x.$2 > 0.5).toList()..sort((a, b) => b.$2.compareTo(a.$2));
+    final owes = clientBalances(saleList, payments, win: win);
+    final debts = [for (final c in customers) (c, owes('${c['id']}'))].where((x) => x.$2 > 0.5).toList()..sort((a, b) => b.$2.compareTo(a.$2));
     final rows = _tab == 'refills'
         ? [for (final r in refills) (key: r.key, c: byId[r.customerId]!, medicine: r.medicine, due: r.due, days: r.days, amount: 0.0)]
         : [for (final (c, a) in debts) (key: '${c['id']}', c: c, medicine: '', due: '', days: 0, amount: a)];
     String message(({String key, Map<String, Object?> c, String medicine, String due, int days, double amount}) r) => fillTemplate(
         '${st.raw[_tab == 'refills' ? 'smsRefill' : 'smsDebt'] ?? (_tab == 'refills' ? defaultRefillMessage : defaultDebtMessage)}', {
-      'name': '${r.c['name']}'.split(' ').first, 'pharmacy': st.name, 'medicine': r.medicine, 'date': r.due, 'amount': st.money(r.amount), 'phone': st.phone,
+      'name': '${r.c['name']}'.split(' ').first, 'pharmacy': st.name, 'medicine': r.medicine, 'date': r.due.isEmpty ? '' : showDate(r.due), 'amount': st.money(r.amount), 'phone': st.phone,
     });
     Future<void> markSent(List<Map<String, Object?>> list, String channel) async {
       final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-      await ref.read(recordStoreProvider).update((x) {
-        for (final c in list) {
-          x.put('customers', {...c, 'lastReminderAt': x.now});
+      final store = ref.read(recordStoreProvider);
+      await store.update((x) async {
+        for (final id in {for (final c in list) '${c['id']}'}) {
+          final c = await store.get('customers', id); // as it is now, not as the page showed it
+          if (c != null) x.put('customers', {...c, 'lastReminderAt': x.now});
         }
         x.audit(user, 'Reminder sent', '${list.length} ${_tab == 'refills' ? 'refill' : 'payment'} reminder(s) by $channel', d.branch);
       });
@@ -100,7 +105,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
 
     final chosen = rows.where((r) => _selected.contains(r.key)).toList();
     // scrolls with the list, so a small phone with large text keeps its room
-    final notice = [if (!smsReady) const Card(child: Padding(padding: EdgeInsets.all(10), child: Text('WhatsApp reminders work now. To send SMS automatically, add your Africa’s Talking keys to the cloud.')))];
+    final notice = [if (!smsReady) const Card(child: Padding(padding: EdgeInsets.all(10), child: Text('WhatsApp reminders work now. SMS is not switched on for your pharmacy yet: ask your RxPOS provider (Get Help, Talk to RxPOS support).')))];
     return PageFrame(
       title: 'Reminders',
       subtitle: 'Bring patients back on time and collect what is owed',
@@ -138,7 +143,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                         subtitle: Text([
                           '${r.c['phone'] ?? ''}'.isEmpty ? 'no phone' : '${r.c['phone']}',
                           if (_tab == 'refills') '${r.medicine} · ${r.days < 0 ? '${-r.days} days overdue' : r.days == 0 ? 'due today' : 'due in ${r.days} days'}',
-                          'last reminded ${r.c['lastReminderAt'] == null ? '—' : dayOf('${r.c['lastReminderAt']}')}',
+                          if (truthy(r.c['lastReminderAt'])) 'last reminded ${showDate('${r.c['lastReminderAt']}')}',
                         ].join(' · ')),
                         trailing: Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                           if (_tab == 'debts') Text(st.money(r.amount), style: TextStyle(fontWeight: FontWeight.w700, color: context.tones.warn)),
@@ -176,6 +181,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   final _text = TextEditingController();
   final _picked = <String>{};
   int? _queue;
+  List<Map<String, Object?>>? get _queued => _queue == null ? null : _people;
+  List<Map<String, Object?>> _people = const [];
   bool _init = false, _unasked = false;
 
   List<Map<String, Object?>> _templates(PharmacySettings s) =>
@@ -208,7 +215,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     final chronicBuyers = {for (final x in saleList) if (x.items.any((i) => chronicIds.contains(i.id))) x.customerId};
     String phoneOf(Map<String, Object?> c) => normalizePhone('${(c['whatsapp'] ?? '') == '' ? c['phone'] ?? '' : c['whatsapp']}');
     final win = ref.watch(balanceWindowProvider).value;
-    double owes(Map<String, Object?> c) => customerBalance('${c['id']}', saleList, payments, win: win);
+    final balances = clientBalances(saleList, payments, win: win);
+    double owes(Map<String, Object?> c) => balances('${c['id']}');
     final withPhone = customers.where((c) => c['id'] != 'walk-in' && phoneOf(c).length >= 12).toList();
     final groups = {
       'all': ('All clients with a phone', withPhone),
@@ -216,7 +224,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       'debtors': ('Clients who owe money', withPhone.where((c) => owes(c) > 0).toList()),
       'pick': ('Choose clients…', withPhone.where((c) => _picked.contains(c['id'])).toList()),
     };
-    final list = groups[_audience]!.$2.where((c) => mayMessage(c, debt: _audience == 'debtors', unasked: _unasked)).toList(), leftOut = groups[_audience]!.$2.length - list.length;
+    // once WhatsApp sending has started, the people stay the same until it is done, whatever syncs meanwhile
+    final list = _queued ?? groups[_audience]!.$2.where((c) => mayMessage(c, debt: _audience == 'debtors', unasked: _unasked)).toList(), leftOut = _queued != null ? 0 : groups[_audience]!.$2.length - list.length;
     Map<String, String> vars(Map<String, Object?> c) => {'name': '${c['name']}'.split(' ').first, 'pharmacy': s.name, 'amount': s.money(owes(c)), 'date': today(), 'medicine': ''};
     Future<void> log(Map<String, Object?> c, String channel, String body) async {
       final session = await ref.read(sessionControllerProvider.future);
@@ -327,7 +336,10 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     FilledButton.icon(onPressed: () {
                       if (_text.text.trim().isEmpty || list.isEmpty) return say(context, 'Write a message and choose who gets it', error: true);
-                      setState(() => _queue = 0);
+                      setState(() {
+                        _people = [...list];
+                        _queue = 0;
+                      });
                     }, icon: const Icon(Icons.chat_outlined), label: const Text('Send by WhatsApp')),
                     OutlinedButton.icon(
                       onPressed: !smsReady ? null : () async {

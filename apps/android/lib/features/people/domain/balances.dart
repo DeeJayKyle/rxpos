@@ -17,6 +17,12 @@ double customerBalance(String id, Iterable<Sale> sales, Iterable<Map<String, Obj
   return credit - paid;
 }
 
+/// What each client owes, for a page that lists them: the sales are added up once, not once per client.
+double Function(String id) clientBalances(Iterable<Sale> sales, Iterable<Map<String, Object?>> payments, {BalanceWindow? win}) {
+  final all = (win ?? BalanceWindow('', const {})).all('customer', {'sales': sales.map((s) => s.raw), 'payments': payments}, sources: [sales, payments]);
+  return (id) => all[id] ?? 0;
+}
+
 /// Purchases not yet paid, less later payments and credit notes for returns ([win]: as customerBalance).
 double supplierBalance(String id, Iterable<Purchase> purchases, Iterable<Map<String, Object?>> payments, Iterable<Map<String, Object?>> returns, {BalanceWindow? win}) {
   if (win != null) return win.one('supplier', id, {'purchases': purchases.map((p) => p.raw), 'supplierReturns': returns, 'payments': payments}, sources: [purchases, returns, payments]);

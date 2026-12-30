@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +15,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/money.dart';
+import '../../../core/rules/show_date.dart';
 import '../../auth/application/session_controller.dart';
 import '../../sales_pos/application/sale_controller.dart';
 
@@ -58,10 +62,23 @@ class _ScanPrescriptionScreenState extends ConsumerState<ScanPrescriptionScreen>
 
   Future<void> _choose() async {
     final files = await pickFiles(extensions: const ['jpg', 'jpeg', 'png', 'webp'], multiple: false);
-    if (files.isEmpty) return;
+    if (files.isNotEmpty) _show(files.first.bytes);
+  }
+
+  Future<void> _take() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
+      if (x != null) _show(await x.readAsBytes());
+    } on Exception {
+      if (mounted) say(context, 'The camera could not be opened. Choose a picture instead.', error: true);
+    }
+  }
+
+  void _show(Uint8List bytes) {
+    if (!mounted) return;
     try {
       setState(() {
-        _photo = shrinkPhoto(files.first.bytes);
+        _photo = shrinkPhoto(bytes);
         _result = null;
         _pick.clear();
       });
@@ -101,7 +118,7 @@ class _ScanPrescriptionScreenState extends ConsumerState<ScanPrescriptionScreen>
     final th = Theme.of(context);
     return PageFrame(
       title: 'Scan a prescription',
-      subtitle: 'Snap the prescription. RxPOS reads it, typed or handwritten, and shows what you have on the shelf or what could replace it',
+      subtitle: 'Take a photo, then check what was read',
       scroll: true,
       child: Wrap(spacing: 16, runSpacing: 16, children: [
         SizedBox(
@@ -114,7 +131,10 @@ class _ScanPrescriptionScreenState extends ConsumerState<ScanPrescriptionScreen>
                   const Icon(Icons.document_scanner_outlined, size: 48),
                   const Text('Lay the prescription flat in good light and fill the frame.', textAlign: TextAlign.center),
                   const SizedBox(height: 8),
-                  FilledButton.icon(onPressed: _choose, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Take or choose a photo')),
+                  if (ImagePicker().supportsImageSource(ImageSource.camera))
+                    FilledButton.icon(onPressed: _take, icon: const Icon(Icons.photo_camera_outlined), label: const Text('Take a photo')),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(onPressed: _choose, icon: const Icon(Icons.image_outlined), label: const Text('Choose a picture')),
                 ] else ...[
                   Image.memory(dataUrlBytes(_photo), height: 360, fit: BoxFit.contain),
                   const SizedBox(height: 8),
@@ -131,7 +151,7 @@ class _ScanPrescriptionScreenState extends ConsumerState<ScanPrescriptionScreen>
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(Icons.warning_amber_rounded, size: 18, color: context.tones.warn),
                   const SizedBox(width: 6),
-                  Expanded(child: Text('AI can misread handwriting. A pharmacist must always check the prescription before dispensing.', style: th.textTheme.bodySmall)),
+                  Expanded(child: Text('It is read automatically and handwriting can be misread. A pharmacist must always check the prescription before dispensing. The whole photo goes to an outside service to be read, so leave the patient’s name out if you can.', style: th.textTheme.bodySmall)),
                 ]),
               ]),
             ),
@@ -148,7 +168,7 @@ class _ScanPrescriptionScreenState extends ConsumerState<ScanPrescriptionScreen>
                 if (r != null) ...[
                   Wrap(spacing: 12, children: [
                     for (final k in ['patient', 'prescriber', 'facility', 'date', 'diagnosis'])
-                      if ('${r[k] ?? ''}'.isNotEmpty) Text('${k[0].toUpperCase()}${k.substring(1)}: ${r[k]}'),
+                      if ('${r[k] ?? ''}'.isNotEmpty) Text('${k[0].toUpperCase()}${k.substring(1)}: ${k == 'date' ? showDate('${r[k]}') : r[k]}'),
                   ]),
                   for (final (i, m) in meds.indexed)
                     () {
@@ -203,7 +223,7 @@ class _ScanPrescriptionScreenState extends ConsumerState<ScanPrescriptionScreen>
                         await ref.read(recordStoreProvider).update((dd) {
                           dd.put('prescriptions', {
                             'id': uid(), 'date': today(), 'status': 'Pending', 'doctor': r['prescriber'] ?? '', 'facility': r['facility'] ?? '', 'diagnosis': r['diagnosis'] ?? '',
-                            'medications': text, 'notes': 'Read from a photo by AI and checked by $user. ${r['notes'] ?? ''}'.trim(), 'customerId': 'walk-in', 'refillsAllowed': 0, 'refillsUsed': 0,
+                            'medications': text, 'notes': 'Read from a photo and checked by $user. ${r['notes'] ?? ''}'.trim(), 'customerId': 'walk-in', 'refillsAllowed': 0, 'refillsUsed': 0,
                           });
                           dd.audit(user, 'Prescription scanned', '${meds.length} medicines', d.branch);
                         });
