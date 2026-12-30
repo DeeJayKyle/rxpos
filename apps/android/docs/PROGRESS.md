@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 3's work is done and Build 8 is running on GitHub. **Next slice:** Stage 4.1, calls as today's protocol with ringing on a locked phone (`CallLink.kt`).
+**Now:** Stage 4's work is done; Build 9 proves it on GitHub. **Next slice:** Stage 5.1, stock counts with today's rules (reasons, manager approval, several devices, mini counts).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -67,9 +67,14 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - Found on the way: the Reports page counted a split sale under one method; it now counts under each, as today
 - [x] Stage 3.6: every check the till makes before a sale read against today's checkout: the controlled-drugs register asks for today's required fields, once per sale; a scanned patient never stays for the next customer; discount and credit limits, allergies, prescriptions, kits, insurers; the Proformas page prints as the till's receipt: `flutter test test/till/checks_test.dart` 5 passed; 1,460 new shared cases (`cases/counter.json`)
 
+- [x] Stage 3 gate: Build 8, GitHub run 52787133348, all four jobs passed; `RxPOS-Test-8.apk` SHA-256 `92405d681ba997142fb469c4e59abd9b70ca4607a27e259c56dd5e8aecb84450`. There is no Build 7: a generated file was out of date
 - [x] Stage 4.1: calls to today's protocol: the call fills the screen or shrinks to a bar over the till, rings through Android with Answer and Decline when RxPOS is behind another app or the phone is locked, keeps its microphone with the screen off, phone, speaker, headset or Bluetooth, waits during a normal phone call, says why it failed: `flutter test test/calls` 10 passed; `node apps/android/tool/cloud-tests.mjs test/cloud/calls_gate_test.dart` passed: two devices on the local cloud ring, answer, decline, miss, lose the network, come back and hang up, with the right line in both chats
   - Found by the gate, and put right here (today's app still has them): an answer or a hang-up sent through the cloud was never read by a device whose live line was up; after a lost network the new route went into the dead line
   - A closed app rings only after the cloud change (`docs/cloud/`). Real phones: DEVICE_TESTS.md
+
+- [x] Stage 4.2: chat and notices as today: one conversation fills a phone, 60 messages drawn and older ones while reading back, a tap on a notice opens Chat, quiet hours, the pharmacy's own greeting words, no weather pop-ups over the till: `flutter test test/chat` 5 passed
+  - Found by comparing: offers went to clients who never agreed; now only to those who agreed, as today, and the client form asks it. The idle screen came on after 3 minutes unless changed; today it is off unless chosen
+- [x] Stage 4.3: a closed phone can ring: the module `android/push` is in the app only with the owner's `google-services.json`; it registers after sign-in and goes silent at sign-out: `flutter test test/calls` 11 passed; the module compiled here on its own (Gradle); GitHub's emulator build has it with a made-up file. Waits for the cloud change and the Firebase file
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

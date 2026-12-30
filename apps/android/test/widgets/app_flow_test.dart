@@ -3806,7 +3806,7 @@ void main() {
     expect(find.text('Share on WhatsApp'), findsOneWidget);
     final post = (await tester.runAsync(() => RecordStore(db).get('messages', 'auto-$day-8')))!;
     expect((post['fromName'], post['conv'], post['auto']), ('RxPOS', 'team', true));
-    expect('${post['text']}', startsWith('Good morning from Sample Pharmacy!'));
+    expect('${post['text']}', startsWith('Good morning from Sample Pharmacy.\n'));
     expect('${post['text']}', isNot(contains('Questions?')), reason: 'the team post leaves out the line for clients');
     await done(tester);
 
@@ -4781,7 +4781,7 @@ void main() {
     await start(tester, engage: true, foreground: false);
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('messages', {'id': 'm7', 'date': DateTime.now().toUtc().toIso8601String(), 'fromId': 'u2', 'fromName': 'Ben', 'conv': 'team', 'text': 'Delivery is here'})));
     await settle(tester);
-    expect(osNotify.shown.map((n) => (n.title, n.body, n.count)), [('Ben · General', 'Delivery is here', 1)]);
+    expect(osNotify.shown.map((n) => (n.title, n.body, n.count)), [('Ben · General', 'New message', 1)], reason: 'who wrote, never what: it shows on a locked phone');
     await done(tester);
     osNotify.reset();
     await start(tester, engage: true);
@@ -4977,7 +4977,9 @@ class _FakeNotify implements OsNotify {
   }
 
   @override
-  Future<void> show(int id, String title, String body, {int? count}) async => shown.add((title: title, body: body, count: count));
+  Stream<String> get tapped => const Stream.empty();
+  @override
+  Future<void> show(int id, String title, String body, {int? count, String? to}) async => shown.add((title: title, body: body, count: count));
   @override
   Future<void> clear() async => cleared++;
 }

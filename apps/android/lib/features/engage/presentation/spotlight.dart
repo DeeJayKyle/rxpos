@@ -45,7 +45,7 @@ class _SpotlightState extends ConsumerState<Spotlight> {
     return ref.read(engageOnProvider) && d != null && d.features['promos'] != false && _minutes(d) > 0;
   }
 
-  double _minutes(PharmacyData d) => (num.tryParse('${d.settings.raw['idleMinutes'] ?? ''}') ?? 3).toDouble();
+  double _minutes(PharmacyData d) => (num.tryParse('${d.settings.raw['idleMinutes'] ?? ''}') ?? 0).toDouble();
 
   @override
   void initState() {

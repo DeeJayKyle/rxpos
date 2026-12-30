@@ -43,7 +43,7 @@ Map<String, num> storageLimitsOf(Map<String, Object?> s) {
 /// Number settings and their defaults when left empty (Settings.jsx submitSettings).
 const _numbers = {
   'taxRate': 0, 'decimals': 0, 'retailMarkup': 50, 'wholesaleMarkup': 25, 'priceRound': 0, 'minMargin': 20, 'expiryWarnDays': 90, 'paperWidth': 80, 'leadDays': 7,
-  'coverDays': 30, 'deadDays': 90, 'idleMinutes': 3, 'quietFrom': 21, 'quietTo': 7,
+  'coverDays': 30, 'deadDays': 90, 'idleMinutes': 0, 'quietFrom': 21, 'quietTo': 7,
   'refundApproveAbove': 100000, 'cashConfirmAbove': largeCashFrom, 'drawerLimit': 0,
 };
 
@@ -570,7 +570,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         if (features['hourly'] != false) ...[
           _check('hourlyChime', "Hourly time reminder with today's to-dos"),
           _check('hourlySound', 'Play a soft chime'),
-          _check('dailyGreetings', 'Daily greeting, health tip and WHO health alerts to the team at 8 am, 2 pm and 4 pm (with one-tap sharing to clients on WhatsApp)'),
+          _check('dailyGreetings', 'Daily greeting, health tip and WHO health alerts to the team at 8 am, 2 pm and 4 pm (you can share it with clients on WhatsApp)'),
+          _grid([_field('greetingHello', 'How the client greeting starts'), _field('greetingBye', 'How the client greeting ends')]),
           _grid([_field('quietFrom', 'Quiet from (hour, 0-23)', number: true), _field('quietTo', 'Quiet until (hour, 0-23)', number: true)]),
         ],
         const SizedBox(height: 8),

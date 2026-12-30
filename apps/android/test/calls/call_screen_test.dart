@@ -48,7 +48,9 @@ class _Notify implements OsNotify {
   }
 
   @override
-  Future<void> show(int id, String title, String body, {int? count}) async {}
+  Stream<String> get tapped => const Stream.empty();
+  @override
+  Future<void> show(int id, String title, String body, {int? count, String? to}) async {}
   @override
   Future<void> clear() async {}
 }

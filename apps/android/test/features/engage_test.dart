@@ -22,6 +22,9 @@ void main() {
     expect(freshAlerts([const Alert(key: 'low', tone: 'warn', icon: Icons.abc, text: '3 low', to: '/reorder', n: 3)], seen.keys, selling: false), hasLength(1));
     expect(announcedToday({'day': '2026-11-04', 'keys': {'low': 2}}, '2026-11-05').keys, isEmpty, reason: 'a new day');
     expect(freshAlerts([a, b], {}, selling: true).map((x) => x.key), ['expired']);
+    const hot = Alert(key: 'hot', tone: 'danger', icon: Icons.abc, text: 'Hot', to: '/storage');
+    expect(freshAlerts([hot], {}, selling: true), isEmpty, reason: 'the weather never pops up over the till');
+    expect(freshAlerts([hot], {}, selling: false), hasLength(1));
   });
 
   test('outside readings: rounded like React, once each', () {

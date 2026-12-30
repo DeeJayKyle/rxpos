@@ -110,3 +110,6 @@ Ordinary choices made without asking, newest first.
 - **A call covers the whole app, menus and dialogs included.** Answered on a locked phone, it can't be made small, so nobody reaches the pharmacy past the lock.
 - **Call permissions are asked beforehand**, once, on top of Chat: a locked phone can't ask. "Not now" is remembered; This Device has the same button.
 - **During a call that partly came through the cloud, the cloud is asked every 0.6 s until it connects** (at most 25 s after answering). It adds requests only to those calls.
+- **A notification never shows a message's words**, only who wrote; today's app shows them. Messages name patients, and a phone on the counter shows notifications while locked. Calendar titles are left out for the same reason. Inside the app the pop-up still shows the words.
+- **Signing out stops calls and messages on that phone**: the cloud is told to forget it, and offline the phone itself stays silent.
+- **Firebase is a part of its own** (`android/push`) that a build has only with the owner's file. Google's build plugin and the Flutter Firebase packages were left out: the app needs four values and one small service.

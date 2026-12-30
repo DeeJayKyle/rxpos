@@ -59,7 +59,8 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
 
     init {
         current = this
-        notices.cancel(RINGING) // a call that was ringing when Android closed the app is over
+        // a call that was ringing when Android closed the app is over; one that a push announced rings on until the app has it
+        if (activity.intent?.hasExtra(RINGS) != true) notices.cancel(RINGING)
         opened(activity.intent)
     }
 
@@ -101,6 +102,17 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
                 result.success(null)
             }
             "askHeadset" -> askHeadset(result)
+            // who is signed in here, so a push after signing out stays silent; the answer is this phone's address or null
+            "pushOn" -> {
+                prefs(activity).edit().putBoolean(PUSH, true).apply()
+                pushToken(result)
+            }
+            "pushOff" -> {
+                prefs(activity).edit().putBoolean(PUSH, false).apply()
+                quiet()
+                notices.cancel(MESSAGE)
+                pushToken(result)
+            }
             "locked" -> result.success(activity.getSystemService(KeyguardManager::class.java).isKeyguardLocked)
             else -> result.notImplemented()
         }
@@ -125,6 +137,19 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
         quiet()
         overLock(false)
         channel.invokeMethod("decline", id)
+    }
+
+    /** A push arrived while the app is running: it asks the cloud itself, and rings or stops */
+    fun pushed(kind: String) = channel.invokeMethod("pushed", kind)
+
+    private fun pushToken(result: MethodChannel.Result) {
+        try {
+            // a build without Firebase has no such class
+            val get = Class.forName("com.rxpos.v2test.push.PushToken").methods.first { it.name == "get" }
+            get.invoke(null, { token: String? -> main.post { result.success(token) } })
+        } catch (none: ReflectiveOperationException) {
+            result.success(null)
+        }
     }
 
     fun hungUp() = channel.invokeMethod("hangUp", null)
@@ -190,6 +215,12 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
         const val ANSWER = "rxpos.answer"
         const val CALL = "rxpos.call"
         const val NAME = "rxpos.name"
+        private const val RINGS = "rxpos.rings"
+        const val PUSH = "push"
+        const val MESSAGE = 71003
+
+        fun prefs(context: Context): android.content.SharedPreferences = context.getSharedPreferences("rxpos-calls", Context.MODE_PRIVATE)
+
         private const val HEADSET = 7103
         const val RINGING = 71001
         const val TALKING = 71002
@@ -229,7 +260,7 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
         /** Who is calling, with Answer and Decline, on the whole screen of a locked phone where Android allows it */
         fun ringing(context: Context, id: String, name: String): Notification {
             val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
-            val show = PendingIntent.getActivity(context, 1, open, FLAGS)
+            val show = PendingIntent.getActivity(context, 5, Intent(open).putExtra(RINGS, id), FLAGS)
             val answer = PendingIntent.getActivity(context, 2, Intent(open).putExtra(ANSWER, id), FLAGS)
             val decline = PendingIntent.getBroadcast(context, 3, Intent(context, CallButtons::class.java).setAction("decline").putExtra(CALL, id), FLAGS)
             val b = builder(context, RING_CHANNEL)
@@ -274,6 +305,24 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
             return b.build()
         }
 
+        /** Who wrote; never what, a client or a medicine. A tap opens Chat, as the app's own notices do */
+        fun message(context: Context, name: String, conv: String): Notification {
+            if (Build.VERSION.SDK_INT >= 26) {
+                context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel("rxpos", "RxPOS", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "New messages, calls and stock alerts" })
+            }
+            val open = Intent(context, MainActivity::class.java).setAction("SELECT_NOTIFICATION").putExtra("notificationId", MESSAGE).putExtra("payload", "/chat")
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
+            @Suppress("DEPRECATION")
+            val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, "rxpos") else Notification.Builder(context)
+            return b.setSmallIcon(R.drawable.ic_call)
+                .setContentTitle("$name · " + if (conv == "team") "General" else "Private")
+                .setContentText("New message")
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(context, 6, open, FLAGS))
+                .build()
+        }
+
         private fun Notification.Builder.setTimeoutAfterSafe(ms: Long) = apply { if (Build.VERSION.SDK_INT >= 26) setTimeoutAfter(ms) }
 
         private fun action(context: Context, words: String, intent: PendingIntent) =
@@ -288,6 +337,22 @@ class CallButtons : BroadcastReceiver() {
         when (intent.action) {
             "decline" -> link?.declined(intent.getStringExtra(CallLink.CALL).orEmpty()) ?: context.getSystemService(NotificationManager::class.java).cancel(CallLink.RINGING)
             "hangUp" -> link?.hungUp() ?: context.stopService(Intent(context, CallService::class.java))
+        }
+    }
+}
+
+/** A push from the cloud (the module push). With RxPOS running it only wakes the app; with it closed, Android rings here */
+class PushReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (!CallLink.prefs(context).getBoolean(CallLink.PUSH, false)) return // signed out of this phone
+        val kind = intent.getStringExtra("kind") ?: return
+        CallLink.current?.let { return it.pushed(kind) }
+        val notices = context.getSystemService(NotificationManager::class.java)
+        val name = intent.getStringExtra("fromName").orEmpty().ifEmpty { "A colleague" }
+        when (kind) {
+            "call" -> notices.notify(CallLink.RINGING, CallLink.ringing(context, intent.getStringExtra("callId").orEmpty(), name))
+            "call-end" -> notices.cancel(CallLink.RINGING)
+            "chat" -> notices.notify(CallLink.MESSAGE, CallLink.message(context, name, intent.getStringExtra("conv").orEmpty()))
         }
     }
 }

@@ -62,6 +62,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           FormFieldSpec('address', 'Address'), FormFieldSpec('dob', 'Date of birth', kind: FieldKind.date, validate: _notFuture),
           FormFieldSpec('type', 'Type', kind: FieldKind.choice, options: [('Retail', 'Retail'), ('Wholesale', 'Wholesale'), ('Clinic / Hospital', 'Clinic / Hospital'), ('Insurance', 'Insurance')]),
           FormFieldSpec('insurance', 'Insurance / HMO'), FormFieldSpec('insuranceNo', 'Policy number'), FormFieldSpec('creditLimit', 'Credit limit', kind: FieldKind.money, help: 'The most this client may owe. A sale on credit that would go over it needs a manager.'),
+          // today's app shows an empty choice as "not asked yet"; Messages & SMS follows it
+          FormFieldSpec('offers', 'Offers and news by message', kind: FieldKind.choice, options: [('', 'Not asked yet'), ('Agreed', 'Agreed'), ('Does not want them', 'Does not want them')],
+              help: 'Ask the client first. Messages & SMS leaves out anyone who does not want them; refill and payment reminders are not affected.'),
           FormFieldSpec('allergies', 'Allergies', kind: FieldKind.multiline), FormFieldSpec('notes', 'Notes', kind: FieldKind.multiline),
         ];
 

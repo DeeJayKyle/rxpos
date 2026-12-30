@@ -10,7 +10,11 @@ void main() {
   test('the day\'s health tip is the React app\'s (same date, same slot)', () {
     expect(tipFor('2026-11-05', 8).text, startsWith('Protect your skin and eyes from strong s'));
     expect(tipFor('2026-11-05', 14).text, startsWith('Cut down on sugary drinks; water is the'));
-    expect(greetingMessage(pharmacy: 'Sample Pharmacy', phone: '0700', slot: 8, date: '2026-11-05'), startsWith('Good morning from Sample Pharmacy! 💚\n\nHealth tip: Protect'));
+    final plain = greetingMessage(pharmacy: 'Sample Pharmacy', phone: '0700', slot: 8, date: '2026-11-05');
+    expect(plain.text, allOf(startsWith('Good morning from Sample Pharmacy.\n\nHealth tip: Protect'), endsWith('\n\nQuestions? Call or WhatsApp us on 0700.')));
+    expect(plain.team, isNot(contains('0700')));
+    final own = greetingMessage(pharmacy: 'Sample Pharmacy', phone: '', slot: 14, date: '2026-11-05', hello: ' Hello friends ', bye: 'Tia and the team');
+    expect(own.text, allOf(startsWith('Hello friends\n\nHealth tip: Cut'), endsWith(')\n\nTia and the team')));
   });
 
   test('refills due: active prescriptions with an interval, chronic medicines from the last purchase; within 7 days or 30 overdue', () {

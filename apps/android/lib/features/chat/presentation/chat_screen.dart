@@ -22,6 +22,8 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/network/cloud_picture.dart';
+import '../../../core/network/dio_client.dart' show requestCounterProvider;
+import '../../../core/notify/os_notifications.dart' show appInForegroundProvider;
 import '../../../core/network/files.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../auth/application/session_controller.dart';
@@ -29,6 +31,7 @@ import '../../auth/domain/session.dart';
 import '../../extras/domain/extras.dart';
 import '../../people/presentation/messages_screens.dart' show smsReadyProvider;
 import '../../sync_status/application/sync_controller.dart';
+import '../../madeup/madeup.dart';
 import '../domain/chat.dart' as chat;
 import '../../calls/application/call_controller.dart';
 import '../../calls/presentation/call_menu.dart';
@@ -76,15 +79,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _scroll = ScrollController();
   final _keys = <String, GlobalKey>{};
   Timer? _poll;
+  // a team's chat grows for months: the newest are drawn, and more as the person reads back
+  static const _page = 60;
+  int _show = _page;
+  bool _more = false;
 
   @override
   void initState() {
     super.initState();
-    // without a live line, look for new messages every 8 s while the chat is open
-    _poll = Timer.periodic(const Duration(seconds: 8), (_) => ref.read(syncControllerProvider.notifier).runNow());
+    // without a live line, look for new messages every 8 s while the chat is on screen (with it they arrive at once)
+    _poll = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (ref.read(liveProvider).up || ref.read(requestCounterProvider).now.slowed || !ref.read(appInForegroundProvider)()) return;
+      ref.read(syncControllerProvider.notifier).runNow();
+    });
     _scroll.addListener(() {
       final at = _scroll.offset < 80;
       if (at != _atBottom) setState(() => _atBottom = at);
+      if (_scroll.position.extentAfter < 400 && _more) setState(() => _show += _page); // reading back: the ones before
     });
     _text.addListener(() {
       setState(() {});
@@ -129,6 +140,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _find = null;
           _starredOnly = false;
         }
+        if (c != _conv) _show = _page;
         _conv = c;
         _opened = true;
       });
@@ -287,7 +299,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // the conversation
     String lastDay = '';
     final bubbles = <Widget>[];
-    for (final m in messages) {
+    _more = messages.length > _show;
+    for (final m in _more ? messages.sublist(messages.length - _show) : messages) {
       final mine = m['fromId'] == me.userId;
       final day = chat.dayLabel('${m['date']}');
       if (day != lastDay) {
@@ -336,14 +349,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onHorizontalDragEnd: (d) {
               if (!deleted && client == null && (d.primaryVelocity ?? 0) > 300) _startReply(m);
             },
-            child: Card(
-              color: _flash == m['id']
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: _flash == m['id']
                   ? scheme.tertiaryContainer
                   : channel == 'reply'
                       ? scheme.secondaryContainer
                       : mine
                           ? scheme.primaryContainer
-                          : null,
+                          : scheme.surfaceContainerHighest,
+              ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -435,16 +452,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     }
 
-    final main = Card(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final inside = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         ListTile(
+          dense: !wide,
+          contentPadding: wide ? null : const EdgeInsets.only(left: 4, right: 4),
+          horizontalTitleGap: wide ? null : 8,
           leading: Row(mainAxisSize: MainAxisSize.min, children: [
             if (MediaQuery.sizeOf(context).width < 760) IconButton(tooltip: 'Back to chats', onPressed: () => setState(() => _opened = false), icon: const Icon(Icons.chevron_left)),
             client != null ? const Icon(Icons.people_outline) : conv == 'team' ? const CircleAvatar(radius: 16, child: Icon(Icons.tag, size: 16)) : CircleAvatar(radius: 16, child: Text(_initials(title), style: const TextStyle(fontSize: 12))),
           ]),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: _typingNow.isEmpty
-              ? Text(subtitle)
+              ? Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis)
               : Text('${_typingNow.join(', ')} ${_typingNow.length == 1 ? 'is' : 'are'} typing…', key: const Key('typing-now'), style: TextStyle(fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.tertiary)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             if (client == null)
@@ -502,22 +522,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
         const Divider(height: 1),
         if (client != null) _clientCompose(client, phone, smsReady, me) else _teamCompose(me, peer),
-      ]),
-    );
+        if (me.madeUp) const Padding(padding: EdgeInsets.fromLTRB(12, 0, 12, 8), child: Text('This device isn\'t connected to the cloud yet, so team messages stay on this device.', textAlign: TextAlign.center)),
+      ]);
+    final main = wide ? Card(child: inside) : Material(color: Theme.of(context).colorScheme.surface, child: inside);
 
-    final wide = MediaQuery.sizeOf(context).width >= 760;
+    // a phone shows the list, or one conversation over the whole page; Back goes to the list first
+    if (!wide && _opened) {
+      return BackButtonListener(
+        onBackButtonPressed: () async {
+          setState(() => _opened = false);
+          return true;
+        },
+        child: main,
+      );
+    }
     return PageFrame(
       title: 'Chat',
-      subtitle: 'Team messages sync to every device. Messages to clients go out on WhatsApp or SMS.',
+      subtitle: 'Clients get theirs on WhatsApp or SMS',
       child: wide
           ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [SizedBox(width: 300, child: list), Expanded(child: main)])
-          : (_opened ? main : list),
+          : list,
     );
   }
 
   Widget _highlight(String text, String? f) {
     final i = f == null || f.isEmpty ? -1 : text.toLowerCase().indexOf(f.toLowerCase());
-    if (i < 0) return SelectableText(text);
+    if (i < 0) return Text(text); // holding a message opens its menu, where Copy is
     return Text.rich(TextSpan(children: [
       TextSpan(text: text.substring(0, i)),
       TextSpan(text: text.substring(i, i + f!.length), style: const TextStyle(backgroundColor: Colors.yellow, color: Colors.black)),
@@ -719,7 +749,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _jumpTo(String id) {
+    final all = [for (final m in ref.read(tableProvider('messages')).value ?? const <Map<String, Object?>>[]) if (m['conv'] == _conv) m]..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+    final at = all.indexWhere((m) => m['id'] == id);
     setState(() {
+      if (at + 10 > _show) _show = at + 10;
       _find = null;
       _starredOnly = false;
     });
@@ -775,7 +808,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (c) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
+        child: ListTileTheme.merge(minVerticalPadding: 4, minTileHeight: 48, child: ListView(shrinkWrap: true, children: [
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(chat.messagePreview(m).characters.take(120).toString(), maxLines: 2, overflow: TextOverflow.ellipsis)),
           if (!deleted && !isClient)
             Padding(
@@ -799,7 +832,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             title: Text('Delete', style: TextStyle(color: Theme.of(c).colorScheme.error)),
             onTap: () => Navigator.pop(c, 'delete'),
           ),
-        ]),
+        ])),
       ),
     );
     if (action == null || !mounted) return;
@@ -1049,7 +1082,7 @@ class _VoiceRecorder extends StatefulWidget {
 class _VoiceRecorderState extends State<_VoiceRecorder> {
   final _rec = AudioRecorder();
   String _state = 'starting'; // recording | ready
-  String? _path;
+  String? _path, _file;
   int _secs = 0;
   DateTime _start = DateTime.now();
   Timer? _tick;
@@ -1068,6 +1101,7 @@ class _VoiceRecorderState extends State<_VoiceRecorder> {
       }
       final dir = await getTemporaryDirectory();
       final path = '${dir.path}/voice-${DateTime.now().millisecondsSinceEpoch}.m4a';
+      _file = path;
       await _rec.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, numChannels: 1, echoCancel: true, noiseSuppress: true), path: path);
       _start = DateTime.now();
       if (!mounted) return;
@@ -1097,7 +1131,14 @@ class _VoiceRecorderState extends State<_VoiceRecorder> {
   @override
   void dispose() {
     _tick?.cancel();
-    _rec.dispose();
+    // what was said doesn't stay on the phone outside the encrypted data
+    unawaited(() async {
+      try {
+        if (await _rec.isRecording()) await _rec.stop();
+        await _rec.dispose();
+        if (_file != null) await File(_file!).delete();
+      } catch (_) {}
+    }());
     super.dispose();
   }
 
@@ -1121,7 +1162,7 @@ class _VoiceRecorderState extends State<_VoiceRecorder> {
                 ? null
                 : () async {
                     final bytes = await File(_path!).readAsBytes();
-                    widget.onSend(bytes, _secs);
+                    widget.onSend(bytes, _secs); // the file goes when the recorder closes
                   },
             icon: const Icon(Icons.send),
             label: const Text('Send'),

@@ -158,6 +158,11 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
   }
 }
 
+/// News and offers go only to clients who agreed, or were never asked when the sender includes those; never to one who
+/// said no. A note about a debt is not an offer (src/pages/Messages.tsx).
+bool mayMessage(Map<String, Object?> c, {required bool debt, required bool unasked}) =>
+    debt || (c['offers'] != 'Does not want them' && (c['offers'] == 'Agreed' || unasked));
+
 /// Messages & SMS (src/pages/Messages.jsx): own message templates (and today's health tip) sent to chosen clients by
 /// WhatsApp, one tap each, or by SMS; each message is logged in the client's conversation.
 class MessagesScreen extends ConsumerStatefulWidget {
@@ -171,7 +176,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   final _text = TextEditingController();
   final _picked = <String>{};
   int? _queue;
-  bool _init = false;
+  bool _init = false, _unasked = false;
 
   List<Map<String, Object?>> _templates(PharmacySettings s) =>
       ((s.raw['messageTemplates'] as List?) ?? const []).isNotEmpty ? [for (final t in (s.raw['messageTemplates'] as List).cast<Map>()) t.cast<String, Object?>()] : starterTemplates;
@@ -211,7 +216,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       'debtors': ('Clients who owe money', withPhone.where((c) => owes(c) > 0).toList()),
       'pick': ('Choose clients…', withPhone.where((c) => _picked.contains(c['id'])).toList()),
     };
-    final list = groups[_audience]!.$2;
+    final list = groups[_audience]!.$2.where((c) => mayMessage(c, debt: _audience == 'debtors', unasked: _unasked)).toList(), leftOut = groups[_audience]!.$2.length - list.length;
     Map<String, String> vars(Map<String, Object?> c) => {'name': '${c['name']}'.split(' ').first, 'pharmacy': s.name, 'amount': s.money(owes(c)), 'date': today(), 'medicine': ''};
     Future<void> log(Map<String, Object?> c, String channel, String body) async {
       final session = await ref.read(sessionControllerProvider.future);
@@ -221,11 +226,11 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
           }));
     }
 
-    final tip = greetingMessage(pharmacy: s.name, phone: s.phone, slot: DateTime.now().hour < 12 ? 8 : 14, date: today());
+    final tip = greetingMessage(pharmacy: s.name, phone: s.phone, slot: DateTime.now().hour < 12 ? 8 : 14, date: today(), hello: '${s.raw['greetingHello'] ?? ''}', bye: '${s.raw['greetingBye'] ?? ''}').text;
     final th = Theme.of(context);
     return PageFrame(
       title: 'Messages & SMS',
-      subtitle: 'Send your clients a note on WhatsApp (free, one tap each) or by SMS',
+      subtitle: 'WhatsApp is free; SMS is charged',
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Align(
@@ -273,6 +278,19 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     _queue = null;
                   }),
                 ),
+                if (_audience != 'debtors')
+                  CheckboxListTile(
+                    key: const Key('unasked'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _unasked,
+                    title: const Text('Include clients who have not been asked about messages'),
+                    onChanged: (on) => setState(() {
+                      _unasked = on == true;
+                      _queue = null;
+                    }),
+                  ),
+                if (leftOut > 0) Text('$leftOut left out: they have not agreed to messages (Customers → Edit → Offers and news by message)', key: const Key('left-out'), style: th.textTheme.bodySmall),
                 if (_audience == 'pick')
                   for (final c in withPhone)
                     CheckboxListTile(dense: true, value: _picked.contains(c['id']), title: Text('${c['name']}'), subtitle: Text('${c['phone'] ?? ''}'),
@@ -319,7 +337,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                         for (final c in list) {
                           final body = fillTemplate(_text.text, vars(c));
                           try {
-                            await ref.read(cloudApiProvider).sendSms([normalizePhone('${c['phone'] ?? c['whatsapp'] ?? ''}')], body);
+                            await ref.read(cloudApiProvider).sendSms([normalizePhone('${(c['phone'] ?? '') == '' ? c['whatsapp'] ?? '' : c['phone']}')], body);
                             await log(c, 'sms', body);
                             ok++;
                           } catch (e) {

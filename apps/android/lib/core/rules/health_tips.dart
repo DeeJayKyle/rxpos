@@ -63,9 +63,12 @@ const healthTips = <(String, String)>[
   return (text: t.$1, source: t.$2);
 }
 
-/// The morning (8) or afternoon (14) greeting with the day's health tip.
-String greetingMessage({required String pharmacy, required String phone, required int slot, required String date}) {
+/// The greeting for a day and slot (8, 14 or 16) with the day's health tip: the pharmacy's own opening and sign-off
+/// (Settings), else a plain line. The team's copy has no contact line (src/engage.tsx greetingMessage).
+({String text, String team}) greetingMessage({required String pharmacy, required String phone, required int slot, required String date, String hello = '', String bye = ''}) {
   final tip = tipFor(date, slot);
-  return '${slot == 8 ? 'Good morning' : 'Good afternoon'} from ${pharmacy.isEmpty ? 'your pharmacy' : pharmacy}! 💚\n\nHealth tip: ${tip.text} (Source: ${tip.source})\n\n'
-      '${phone.isEmpty ? '' : 'Questions? Call or WhatsApp us on $phone. '}Get well, stay well.';
+  final start = hello.trim().isNotEmpty ? hello.trim() : '${slot == 8 ? 'Good morning' : 'Good afternoon'} from ${pharmacy.isEmpty ? 'your pharmacy' : pharmacy}.';
+  final team = '$start\n\nHealth tip: ${tip.text} (Source: ${tip.source})';
+  final end = [if (phone.isNotEmpty) 'Questions? Call or WhatsApp us on $phone.', if (bye.trim().isNotEmpty) bye.trim()].join(' ');
+  return (text: end.isEmpty ? team : '$team\n\n$end', team: team);
 }

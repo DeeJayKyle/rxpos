@@ -12,12 +12,14 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/entities/people.dart';
+import '../../../core/network/cloud_api.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/rules/permissions.dart';
 import '../data/auth_repository.dart';
 import '../data/platform_unlock.dart';
 import '../domain/device_unlock.dart';
 import '../domain/session.dart';
+import '../../calls/data/phone_calls.dart';
 import '../../madeup/madeup.dart';
 
 part 'session_controller.g.dart';
@@ -73,6 +75,15 @@ class SessionController extends _$SessionController {
 
   Future<void> signOut() async {
     final was = state.value;
+    // calls and messages for this person no longer wake this phone; offline, the phone itself stays silent
+    if (was != null && was.token.startsWith('u.')) {
+      final address = await ref.read(phoneCallsProvider).pushOff();
+      if (address != null) {
+        try {
+          await ref.read(cloudApiProvider).post('/api/rtc/push', {'token': address, 'off': true}, timeout: const Duration(seconds: 4));
+        } catch (_) {}
+      }
+    }
     await ref.read(authRepositoryProvider).signOut();
     ref.read(authTokenProvider.notifier).set(null);
     state = const AsyncData(null);

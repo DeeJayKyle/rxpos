@@ -32,6 +32,7 @@ a password: give the test staff strong ones.
 ## 3. Ringing on a closed phone (needed from Stage 4)
 1. Firebase console → the project the cloud already uses → Add app → Android → `com.rxpos.v2test`.
 2. Download `google-services.json` and save its whole text in `android-test` as the secret `GOOGLE_SERVICES_JSON`.
+   The next build has it. A closed phone rings only once the cloud change in [cloud/README.md](cloud/README.md) is live too.
 3. For calls on mobile data, the relay keys on the cloud: root MAINTENANCE.md, section 1 (`TURN_KEY_ID`, `TURN_KEY_API_TOKEN`).
 
 ### Only if you use Nexgo terminals

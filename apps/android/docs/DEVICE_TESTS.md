@@ -32,3 +32,7 @@ Filled in as features are built; the full page comes in Stage 9.
 | ☐ | 9 | The same, one phone gets a normal phone call | Answer it, then end it | The RxPOS call waits ("On hold") and goes on |
 | ☐ | 9 | Two phones | In a call, change one from Wi-Fi to mobile data | "Reconnecting…", then the call goes on (needs the relay keys, OWNER_STEPS) |
 | ☐ | 9 | A phone and today's RxPOS on a computer | Call each way | Both ring, both hear each other |
+| ☐ | 9 | A phone, another app on screen | A colleague writes in Chat; tap the notification | It says who wrote, not what; Chat opens |
+| ☐ | 9 | A phone | Chat: a voice note, a photo from the camera, a PDF | Each arrives on the other device and opens |
+| ☐ | after the cloud change | A phone with RxPOS swiped away and locked | Call it, then hang up; call again and answer | It rings within a few seconds, stops when you hang up, and *Answer* opens the call |
+| ☐ | after the cloud change | The same, signed out of RxPOS | Call that person | Nothing rings |

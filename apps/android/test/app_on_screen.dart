@@ -65,7 +65,7 @@ class AppOnScreen {
   Future<List<Map<String, Object?>>> rows(String t) => live(() => store.rows(t));
 
   /// Opens [page] of the made-up pharmacy after [change]; [can]: only these permissions
-  Future<void> open(String page, {FutureOr<void> Function(Edit d)? change, Size size = const Size(1280, 900), Set<String>? can, List<Override> overrides = const []}) async {
+  Future<void> open(String page, {FutureOr<void> Function(Edit d)? change, Size size = const Size(1280, 900), Set<String>? can, bool engage = false, List<Override> overrides = const []}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -74,7 +74,7 @@ class AppOnScreen {
       appDatabaseProvider.overrideWithValue(db),
       madeUpAssetProvider.overrideWithValue(() async => asset),
       soundsProvider.overrideWith(SilentSounds.new),
-      engageOnProvider.overrideWithValue(false),
+      engageOnProvider.overrideWithValue(engage),
       gpsPositionProvider.overrideWithValue(() async => null),
       ...overrides,
       if (can != null) permissionsProvider.overrideWith((ref) => Stream.value(can)),

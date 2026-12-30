@@ -28,8 +28,9 @@ const readingSlots = {6, 12, 18};
   return (day: today, keys: {for (final e in ((saved['keys'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num?)?.toInt() ?? 0});
 }
 
+/// At the till only urgent ones, and never the weather; the rest wait until the till is left.
 List<Alert> freshAlerts(List<Alert> alerts, Map<String, int> seen, {required bool selling}) =>
-    alerts.where((a) => (seen[a.key] ?? -1) < a.n && (!selling || a.tone == 'danger')).toList();
+    alerts.where((a) => (seen[a.key] ?? -1) < a.n && (!selling || (a.tone == 'danger' && !const {'hot', 'rain', 'rain-tomorrow'}.contains(a.key)))).toList();
 
 /// The outside readings from the weather (00, 06, 12, 18 up to now) not yet in the log, as tempLogs records.
 List<Map<String, Object?>> weatherReadings(Map? weather, Set<String> have, {required String branch, String placeName = ''}) => [

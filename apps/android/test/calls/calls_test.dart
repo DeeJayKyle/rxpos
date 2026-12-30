@@ -26,7 +26,7 @@ typedef Msg = Map<String, Object?>;
 class Exchange {
   final line = <String, StreamController<Msg>>{};
   final up = <String>{};
-  final kept = <Msg>[];
+  final kept = <Msg>[], addresses = <Msg>[];
   bool push = false, noServers = false;
   bool? relay = true;
 
@@ -73,7 +73,12 @@ class _Api extends CloudApi {
   }
 
   @override
-  Future<Msg> post(String path, Object? body, {Duration timeout = Duration.zero, bool plain = false}) async => x.http(me, (body! as Map).cast<String, Object?>());
+  Future<Msg> post(String path, Object? body, {Duration timeout = Duration.zero, bool plain = false}) async {
+    final m = (body! as Map).cast<String, Object?>();
+    if (path != '/api/rtc/push') return x.http(me, m);
+    x.addresses.add(m);
+    return {'ok': true};
+  }
 }
 
 class _Signed extends SessionController {
@@ -94,6 +99,15 @@ class _Phone extends PhoneCalls {
   final log = <String>[];
   final said = StreamController<PhoneEvent>.broadcast();
   bool notices = true, isLocked = false;
+  String? address;
+  @override
+  Future<String?> pushOn() async => address;
+  @override
+  Future<String?> pushOff() async {
+    log.add('push off');
+    return address;
+  }
+
   @override
   Stream<PhoneEvent> get events => said.stream;
   @override
@@ -202,8 +216,9 @@ void main() {
     }
   }
 
-  Future<(Phone, Phone, Exchange)> two(WidgetTester t, {bool benOnline = true, bool relay = true}) async {
+  Future<(Phone, Phone, Exchange)> two(WidgetTester t, {bool benOnline = true, bool relay = true, String? address}) async {
     final x = Exchange()..relay = relay, ann = Phone(x, 'ann'), ben = Phone(x, 'ben', online: benOnline);
+    ben.phone.address = address;
     for (final p in [ann, ben]) {
       await t.runAsync(() => p.box.read(sessionControllerProvider.future));
       p.box.listen(callProvider, (_, _) {});
@@ -408,5 +423,32 @@ void main() {
     fresh.calls.close();
     await run(t, const Duration(seconds: 2));
     expect([ann.call, ben.call], [null, null]);
+  });
+
+  testWidgets('a phone the cloud can wake: registered once, a push fetches the call, silent after signing out', (t) async {
+    final (ann, ben, x) = await two(t, benOnline: false, address: 'made-up-phone-address');
+    expect(x.addresses, [
+      {'token': 'made-up-phone-address', 'platform': 'android-v2'},
+    ], reason: 'a build without Firebase (Ann) has no address and registers nothing');
+    ben.box.invalidate(sessionControllerProvider); // read again, as when a pass is renewed
+    await t.runAsync(() => ben.box.read(sessionControllerProvider.future));
+    await run(t);
+    expect(x.addresses, hasLength(1));
+    ben.onScreen = false;
+    await ann.calls.start('ben', 'Ben');
+    await run(t);
+    ben.phone.said.add((kind: 'pushed', value: 'call'));
+    await run(t);
+    expect(ben.status, 'ringing');
+    ann.calls.hangup();
+    await run(t);
+    ben.phone.said.add((kind: 'pushed', value: 'call-end'));
+    await run(t);
+    expect(ben.call?.active ?? false, false);
+    await t.runAsync(() => ben.box.read(sessionControllerProvider.notifier).signOut());
+    await run(t);
+    expect(ben.phone.log, contains('push off'));
+    expect(x.addresses.last, {'token': 'made-up-phone-address', 'off': true});
+    await run(t, const Duration(seconds: 3));
   });
 }

@@ -79,10 +79,17 @@ Future<void> togglePin(RecordStore store, Map<String, Object?> m, {required Stri
 }
 
 /// Delete for everyone: the message stays as "deleted" (no text, no attachment, no quote).
-Future<void> unsend(RecordStore store, Map<String, Object?> m) =>
-    store.update((d) => d.put('messages', {...m, 'text': '', 'deleted': true, 'deletedAt': d.now}..remove('attachment')..remove('replyTo')));
+Future<void> unsend(RecordStore store, Map<String, Object?> old) async {
+  final m = await store.get('messages', '${old['id']}') ?? old;
+  await store.update((d) => d.put('messages', {...m, 'text': '', 'deleted': true, 'deletedAt': d.now}..remove('attachment')..remove('replyTo')));
+}
 
-Future<void> editMessage(RecordStore store, Map<String, Object?> m, String text) => store.update((d) => d.put('messages', {...m, 'text': text, 'editedAt': d.now}));
+/// Changes the message as it is now: a colleague may have changed it since the menu was opened.
+Future<void> editMessage(RecordStore store, Map<String, Object?> old, String text) async {
+  final m = await store.get('messages', '${old['id']}');
+  if (m == null || m['deleted'] == true) return;
+  await store.update((d) => d.put('messages', {...m, 'text': text, 'editedAt': d.now}));
+}
 
 /// A new message in a conversation.
 Future<Map<String, Object?>> postMessage(RecordStore store, {required String conv, required String userId, required String userName, required String branchId,

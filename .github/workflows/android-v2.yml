@@ -113,7 +113,11 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: The app as people install it, for the emulator
         working-directory: apps/android
-        run: flutter build apk --release --target-platform android-x64 && cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/emulator.apk"
+        run: |
+          # with a made-up Firebase file, so the part that rings a closed phone is compiled and started here too (the APK
+          # job proves the app without one, until the owner's file exists)
+          echo '{"project_info":{"project_number":"123456789012","project_id":"made-up"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:abc123","android_client_info":{"package_name":"com.rxpos.v2test"}},"api_key":[{"current_key":"made-up"}]}]}' > android/app/google-services.json
+          flutter build apk --release --target-platform android-x64 && cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/emulator.apk"
       - name: Open the made-up pharmacy and make a sale
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
@@ -160,6 +164,12 @@ jobs:
           if [ -z "$KEYSTORE" ]; then echo "::notice::No test key: signed with a throw-away debug key. Remove the old test app before installing this build."; exit 0; fi
           base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/test.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=rxpos-test\nkeyPassword=%s\n' "$RUNNER_TEMP/test.jks" "$PASSWORD" "$PASSWORD" > apps/android/android/key.properties
+      - name: The Firebase file for ringing on a closed phone, when the owner has saved one
+        env:
+          FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$FIREBASE" ]; then echo "::notice::No Firebase file: calls ring while RxPOS is open or in the background, not when it is closed."; exit 0; fi
+          printf '%s' "$FIREBASE" > apps/android/android/app/google-services.json
       - name: Build
         env:
           TEST_PHARMACIES: ${{ vars.TEST_PHARMACIES }}

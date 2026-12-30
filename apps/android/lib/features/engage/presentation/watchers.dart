@@ -71,6 +71,7 @@ class EngageWatchers extends ConsumerStatefulWidget {
 class EngageWatchersState extends ConsumerState<EngageWatchers> {
   Timer? _alertTimer, _hourTimer, _weeklyTimer;
   String? _since; // the newest message seen
+  StreamSubscription<String>? _tapped;
   Map<String, Object?>? _who; // WHO alerts, kept for 3 hours
   DateTime? _whoAt;
   final _subs = <ProviderSubscription<Object?>>[];
@@ -84,7 +85,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
   }
 
   /// Also as a system notification while RxPOS is in the background.
-  void _system(String title, String body) => ref.read(systemNoticesProvider).notify(title, body, count: _unread);
+  void _system(String title, String body, {String? to, String? tag}) => ref.read(systemNoticesProvider).notify(title, body, count: _unread, to: to, tag: tag);
   DateTime _now() => ref.read(engageClockProvider)();
 
   @override
@@ -99,6 +100,9 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     _subs.add(ref.listenManual<WeatherState>(weatherProvider, (_, next) => _logWeather(next), fireImmediately: true));
     _subs.add(ref.listenManual<Map<String, int>>(navCountsProvider, (_, next) => ref.read(systemNoticesProvider).countIs((next['chat'] ?? 0) + (next['transfers'] ?? 0))));
     _subs.add(ref.listenManual<Desk>(deskProvider, (_, next) => _desk(next), fireImmediately: true));
+    _tapped = ref.read(osNotifyProvider).tapped.listen((to) {
+      if (mounted) GoRouter.of(context).go(to);
+    });
     _armHour();
     _weeklyTimer = Timer(const Duration(seconds: 9), _weekly);
   }
@@ -120,6 +124,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     for (final t in [_alertTimer, _hourTimer, _weeklyTimer]) {
       t?.cancel();
     }
+    _tapped?.cancel();
     for (final s in _subs) {
       s.close();
     }
@@ -194,7 +199,8 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
             sound: 'alert',
             content: (c, close) => alertList(c, top, close),
           ));
-      _system('RxPOS', top.map((a) => a.text).join('\n'));
+      // an event's title is the staff's own words and may name a patient
+      _system('RxPOS', top.map((a) => a.key.startsWith('ev-') ? 'Something in the calendar today' : a.text).join('\n'), tag: 'alerts', to: top.length == 1 ? top.first.to : '/');
     });
   }
 
@@ -215,13 +221,15 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     }
 
     final fresh = all.where((m) => '${m['date']}'.compareTo(since) > 0 && mine(m)).toList()..sort((a, b) => '${a['date']}'.compareTo('${b['date']}'));
-    if (fresh.isEmpty || widget.location == '/chat' || !mounted) return;
+    final away = !ref.read(appInForegroundProvider)();
+    if (fresh.isEmpty || !mounted || (widget.location == '/chat' && !away)) return;
     final m = fresh.last;
     final conv = '${m['conv']}';
     final where = conv == 'team' ? 'General' : conv.startsWith('dm:') ? 'Private' : 'Client reply';
     final call = m['call'] != null;
     final preview = messagePreview(m);
-    ref.read(popupsProvider.notifier).show(Popup(
+    if (widget.location != '/chat') {
+      ref.read(popupsProvider.notifier).show(Popup(
           id: 'msg',
           tone: call ? 'warn' : 'info',
           icon: call ? Icons.phone_missed_outlined : Icons.forum_outlined,
@@ -230,7 +238,14 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
           to: '/chat',
           sound: 'message',
         ));
-    _system(call ? 'Missed call from ${m['fromName']}' : '${m['fromName']} · $where', call ? 'Open RxPOS to call back' : (preview.length > 120 ? preview.substring(0, 120) : preview));
+    }
+    // who wrote, never what: messages name patients, and a notification shows on a locked phone
+    _system(
+      call ? 'Missed call from ${m['fromName']}' : conv.startsWith('client:') ? 'A client replied' : '${m['fromName']} · $where',
+      call ? 'Open RxPOS to call back' : fresh.length > 1 ? '${fresh.length} new messages' : 'New message',
+      to: '/chat',
+      tag: 'msg',
+    );
   }
 
   // ---- outside readings every 6 hours ----
@@ -280,9 +295,9 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
           title: "It's ${_hm(now)}",
           sound: 'chime',
           ttl: const Duration(seconds: 20),
-          content: (c, close) => items.isEmpty ? const Text('Nothing waiting on you. Enjoy the next hour.') : alertList(c, items, close),
+          content: (c, close) => items.isEmpty ? const Text('Nothing to do right now.') : alertList(c, items, close),
         ));
-    _system('RxPOS · ${_hm(now)}', items.isEmpty ? 'All clear.' : items.map((x) => x.text).join('\n'));
+    _system('RxPOS · ${_hm(now)}', items.isEmpty ? 'Nothing to do right now.' : items.map((x) => x.key.startsWith('ev-') ? 'Something in the calendar today' : x.text).join('\n'), tag: 'hour', to: '/');
   }
 
   Future<List<({String title, String url, String date})>> _whoNear() async {
@@ -303,13 +318,13 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     final st = d.settings;
     final day = today(now);
     final tip = tipFor(day, h);
-    final text = greetingMessage(pharmacy: st.name, phone: st.phone, slot: h, date: day);
+    final greeting = greetingMessage(pharmacy: st.name, phone: st.phone, slot: h, date: day, hello: '${st.raw['greetingHello'] ?? ''}', bye: '${st.raw['greetingBye'] ?? ''}');
     final who = await _whoNear();
     final alertText = who.isEmpty ? '' : '\n\n⚠️ Health alert (WHO): ${who.map((x) => x.title).join('; ')}';
     // one shared team post per pharmacy and slot (the same id on every device)
     await ref.read(recordStoreProvider).update((x) => x.put('messages', {
           'id': 'auto-$day-$h', 'date': now.toUtc().toIso8601String(), 'fromId': 'rxpos', 'fromName': 'RxPOS', 'conv': 'team', 'branchId': d.branch, 'channel': 'team', 'auto': true,
-          'text': text.replaceFirst(RegExp(r'\n\n(Questions\?.*)$', dotAll: true), '') + alertText,
+          'text': greeting.team + alertText,
         }));
     if (!mounted) return;
     final hello = h == 8 ? 'Good morning' : 'Good afternoon';
@@ -336,7 +351,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
             Text("Share today's message with clients (one tap, free):", style: Theme.of(c).textTheme.bodySmall),
           ]),
           actions: [
-            PopupAction('Share on WhatsApp', icon: Icons.share_outlined, primary: true, keep: true, onTap: () => launchUrl(Uri.parse(whatsappLink('', text)), mode: LaunchMode.externalApplication)),
+            PopupAction('Share on WhatsApp', icon: Icons.share_outlined, primary: true, keep: true, onTap: () => launchUrl(Uri.parse(whatsappLink('', greeting.text)), mode: LaunchMode.externalApplication)),
             const PopupAction('Send to client list', icon: Icons.people_outline, to: '/messages'),
           ],
         ));

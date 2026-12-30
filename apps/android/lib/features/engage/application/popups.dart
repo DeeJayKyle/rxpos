@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/notify/os_notifications.dart' show appInForegroundProvider;
 import '../../../core/sound/sounds.dart';
 import '../../alerts/presentation/notification_bell.dart';
 
@@ -55,7 +56,8 @@ class PopupController extends Notifier<List<Popup>> {
     final list = [...state.where((x) => x.id != p.id), p];
     state = list.length > 4 ? list.sublist(list.length - 4) : list;
     if (!p.sticky) _timers[p] = Timer(p.ttl, () => close(p));
-    if (p.sound != null) unawaited(ref.read(soundsProvider).play(p.sound!));
+    // behind another app the notification has its own sound
+    if (p.sound != null && ref.read(appInForegroundProvider)()) unawaited(ref.read(soundsProvider).play(p.sound!));
   }
 
   void close(Popup p) {

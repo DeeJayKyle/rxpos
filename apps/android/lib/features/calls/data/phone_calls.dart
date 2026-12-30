@@ -7,7 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// What the person did on a notification, or what the phone says: 'answer' | 'decline' (value: the call's id),
-/// 'hangUp', 'phoneCall' (value: true while a normal phone call has the sound).
+/// 'hangUp', 'phoneCall' (value: true while a normal phone call has the sound), 'pushed' (value: 'call', 'call-end' or
+/// 'chat': the cloud woke this phone).
 typedef PhoneEvent = ({String kind, Object? value});
 
 class PhoneCalls {
@@ -48,6 +49,25 @@ class PhoneCalls {
   /// May a call fill a locked phone's screen? Google leaves this off for many apps from Android 14 on.
   Future<bool> canFullScreen() => _ask('canFullScreen');
   Future<void> askFullScreen() => _ask('askFullScreen');
+
+  /// Someone is signed in here: calls and messages may ring while the app is closed. This phone's address for the cloud,
+  /// or null in a build without the owner's Firebase file.
+  Future<String?> pushOn() => _address('pushOn');
+
+  /// Signed out: whatever the cloud still sends stays silent on this phone. The address, to have the cloud forget it.
+  Future<String?> pushOff() => _address('pushOff');
+
+  Future<String?> _address(String method) async {
+    try {
+      return await _channel.invokeMethod<String>(method, const <String, Object?>{}).timeout(const Duration(seconds: 10));
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } on TimeoutException {
+      return null;
+    }
+  }
 
   /// Bluetooth headsets: Android 12 and newer asks once.
   Future<void> askHeadset() => _ask('askHeadset');

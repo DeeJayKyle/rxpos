@@ -18,6 +18,7 @@ import '../../../core/network/dio_client.dart' show requestCounterProvider;
 import '../../../core/sound/sounds.dart';
 import '../../auth/application/session_controller.dart';
 import '../data/phone_calls.dart';
+import '../../sync_status/application/sync_controller.dart';
 import '../data/webrtc_peer.dart';
 import '../domain/rtc_peer.dart';
 
@@ -50,6 +51,8 @@ class CallController extends Notifier<CallState?> {
   String _heardByCloud = '';
   /// Answer was pressed on a notification before the ring itself arrived here
   String _answerWhenHere = '';
+  /// who the cloud can wake this phone for, and at which address
+  String _registered = '';
   /// the audio connection's last state
   String _path = '';
   int _since = 0;
@@ -66,6 +69,7 @@ class CallController extends Notifier<CallState?> {
   CallState? build() {
     ref.onDispose(_stopAll);
     final s = ref.watch(sessionControllerProvider).value;
+    if (s == null) _registered = '';
     if (!ref.watch(callsOnProvider) || s == null || !s.token.startsWith('u.')) return null;
     _live = ref.read(liveProvider.notifier).rtcMessages.listen(_fromLive);
     _link = _phone;
@@ -74,7 +78,12 @@ class CallController extends Notifier<CallState?> {
     // cloud for 2 minutes
     _life = AppLifecycleListener(onResume: () => unawaited(_fetchWaiting()));
     unawaited(_iceServers().then((_) {}, onError: (Object _) {}));
-    unawaited(_fetchWaiting().whenComplete(() => _schedulePoll(const Duration(milliseconds: 1500))));
+    unawaited(_fetchWaiting().whenComplete(() {
+      if (!ref.mounted) return;
+      if (state == null) unawaited(_phone.quiet()); // rung by a push while closed, and over by now
+      _schedulePoll(const Duration(milliseconds: 1500));
+    }));
+    unawaited(_register(s.userId));
     return null;
   }
 
@@ -92,6 +101,9 @@ class CallController extends Notifier<CallState?> {
     _live?.cancel();
     _buttons?.cancel();
     _life?.dispose();
+    _live = null;
+    _buttons = null;
+    _life = null; // signed out: the next clean-up finds nothing left
     for (final s in _subs) {
       s.cancel();
     }
@@ -141,6 +153,19 @@ class CallController extends Notifier<CallState?> {
   }
 
   /// A button on the notification, or what the phone says
+  /// The cloud learns this phone's address, so a call can ring with the app closed (worker/callpush.ts). Once for each
+  /// sign-in and app start; offline, the next start.
+  Future<void> _register(String userId) async {
+    final address = await _phone.pushOn();
+    if (address == null || !ref.mounted || ref.read(sessionControllerProvider).value?.userId != userId || _registered == '$userId $address') return;
+    try {
+      await ref.read(cloudApiProvider).post('/api/rtc/push', {'token': address, 'platform': 'android-v2'});
+      _registered = '$userId $address';
+    } catch (_) {
+      // calls still ring while RxPOS is open or behind another app
+    }
+  }
+
   void _fromPhone(PhoneEvent e) {
     final c = state;
     switch (e.kind) {
@@ -155,6 +180,8 @@ class CallController extends Notifier<CallState?> {
         if (c != null && c.id == e.value && c.status == 'ringing') decline();
       case 'hangUp':
         if (c != null && c.active) hangup();
+      case 'pushed':
+        e.value == 'chat' ? ref.read(syncControllerProvider.notifier).pull() : unawaited(_fetchWaiting());
       case 'phoneCall':
         _pc?.hold(e.value == true);
         if (c != null && c.active) state = c.copyWith(held: e.value == true);
