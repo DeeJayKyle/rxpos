@@ -580,6 +580,7 @@ class SaleController extends _$SaleController {
             max: d.stockOf('${i['id']}'),
             rx: d.byId['${i['id']}']?.rx ?? false,
             controlled: d.byId['${i['id']}']?.controlled ?? false,
+            taxCategory: d.byId['${i['id']}']?.raw['taxCategory'] as String?,
           ),
     ];
     state = SaleState(

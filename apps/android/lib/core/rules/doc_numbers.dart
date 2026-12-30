@@ -3,7 +3,7 @@
 // counts each kind of document in a `counters` record saved in the same transaction as the document (Edit.number),
 // so numbers never repeat, even offline. Until a device has a till number the old clock-based style is used.
 import 'ids.dart';
-import 'search.dart' show plainLetters;
+import 'letters.dart' show plainLetters;
 
 /// Receipts, proformas, deliveries, purchase orders, transfers, stock counts, returns to supplier, credit notes (part of a
 /// sale returned).

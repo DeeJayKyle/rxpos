@@ -1,43 +1,53 @@
-// Shifts and cash-up (src/pages/Shifts.jsx): a cashier opens a shift with a float and closes it by counting the drawer;
-// the expected cash is the float + their cash sales − their cash refunds during the shift.
+// Shifts and cash-up (src/pages/Shifts.tsx): a cashier opens a shift with a float and closes it by counting the drawer;
+// what the drawer should hold is worked out in core/rules/cash_moves.dart.
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/shift.dart';
+import '../../../core/rules/cash_moves.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/insurance.dart';
+import '../../../core/rules/js.dart';
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/tenders.dart';
 
 /// Ugandan notes and coins counted at close (src/pages/Shifts.jsx NOTES); the rest is typed as "coins".
 const notes = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
 
 class ShiftSummary {
   const ShiftSummary({required this.count, required this.total, required this.byMethod, required this.discounts, required this.refunds,
-      required this.refundTotal, required this.expectedCash, required this.credit, this.insured = 0});
+      required this.refundTotal, required this.expectedCash, required this.cash, required this.credit, this.insured = 0});
   final int count, refunds;
   /// step 22: billed to insurers (owed by them, not the clients)
   final double total, discounts, refundTotal, expectedCash, credit, insured;
-  final Map<String, double> byMethod;
-  Map<String, Object?> toJson() => {'count': count, 'total': total, 'byMethod': byMethod, 'discounts': discounts, 'refunds': refunds,
-    'refundTotal': refundTotal, 'expectedCash': expectedCash, 'credit': credit, if (insured > 0) 'insured': insured};
+  final Rec byMethod;
+
+  /// Every part of the drawer's cash (core/rules/cash_moves.dart).
+  final CashParts cash;
+  Rec toJson() => {'count': count, 'total': total, 'byMethod': byMethod, 'discounts': discounts, 'refunds': refunds, 'refundTotal': refundTotal, 'expectedCash': expectedCash,
+    'cash': cash.toRecord()..remove('net'), 'credit': credit, if (insured > 0) 'insured': insured};
 }
 
-ShiftSummary shiftSummary(Shift shift, Iterable<Sale> sales, {String? now}) {
+/// The other tables that move a drawer's cash; the sales are passed on their own.
+const drawerTables = ['payments', 'expenses', 'cashMoves'];
+Future<Tables> drawerRows(RecordStore store) async => {for (final t in drawerTables) t: await store.rows(t)};
+
+/// What happened during a shift: sales by payment method, refunds, returns, discounts, expected cash (src/pages/Shifts.tsx
+/// shiftSummary). [other]: the [drawerTables].
+ShiftSummary shiftSummary(Shift shift, Iterable<Sale> sales, {Tables other = const {}, String? now}) {
   final end = shift.closedAt ?? now ?? DateTime.now().toUtc().toIso8601String();
   final branch = shift.branchId.isEmpty ? mainBranch : shift.branchId;
-  bool inShift(Sale s) => s.date.compareTo(shift.openedAt) >= 0 && s.date.compareTo(end) <= 0 && (s.branchId.isEmpty ? mainBranch : s.branchId) == branch;
-  final mine = sales.where((s) => s.cashier == shift.user && inShift(s)).toList();
-  final valid = mine.where((s) => s.status != 'refunded').toList();
-  final byMethod = <String, double>{};
-  for (final s in valid) {
-    byMethod[s.payment] = (byMethod[s.payment] ?? 0) + s.paid;
-  }
-  final refunds = sales.where((s) => s.status == 'refunded' && s.raw['refundedBy'] == shift.user &&
-      '${s.raw['refundedAt']}'.compareTo(shift.openedAt) >= 0 && '${s.raw['refundedAt']}'.compareTo(end) <= 0).toList();
-  double cash(Iterable<Sale> x) => x.where((s) => s.payment == 'Cash').fold(0.0, (a, s) => a + s.paid);
+  final all = [for (final s in sales) s.raw.isEmpty ? s.toRecord() : s.raw];
+  bool within(Object? d) => '${d ?? ''}'.compareTo(shift.openedAt) >= 0 && '${d ?? ''}'.compareTo(end) <= 0;
+  final mine = all.where((s) => s['cashier'] == shift.user && within(s['date']) && (truthy(s['branchId']) ? s['branchId'] : mainBranch) == branch).toList();
+  final valid = mine.where((s) => !isReturn(s) && s['status'] != 'refunded').toList(), returns = mine.where(isReturn).toList(), kept = [...valid, ...returns];
+  final refunds = all.where((s) => s['status'] == 'refunded' && s['refundedBy'] == shift.user && within(s['refundedAt'])).toList();
+  double sum(Iterable<Rec> list, double Function(Rec) of) => list.fold(0.0, (a, s) => a + of(s));
+  double total(Rec s) => num0(s['total']);
+  final cash = shiftCash({...other, 'sales': all}, {'id': shift.id, 'user': shift.user, 'branchId': shift.branchId, 'openedAt': shift.openedAt}, end);
   return ShiftSummary(
-    count: valid.length, total: valid.fold(0.0, (a, s) => a + s.total), byMethod: byMethod, discounts: valid.fold(0.0, (a, s) => a + s.discount),
-    refunds: refunds.length, refundTotal: refunds.fold(0.0, (a, s) => a + s.total),
-    expectedCash: shift.float + cash(valid) - cash(refunds), credit: valid.fold(0.0, (a, s) => a + s.balance),
-    insured: valid.fold(0.0, (a, s) => a + s.insuredShare),
+    count: valid.length, total: sum(valid, total), byMethod: byMethod(kept), discounts: sum(valid, (s) => num0(s['discount'])),
+    refunds: refunds.length + returns.length, refundTotal: sum(refunds, total) - sum(returns, total),
+    expectedCash: cash.expected(shift.float), cash: cash, credit: sum(kept, clientOwes), insured: sum(kept, insurerShare),
   );
 }
 
@@ -49,9 +59,9 @@ Future<Map<String, Object?>> openShift(RecordStore store, {required String userI
     });
 
 /// Close a shift with the cash counted ([counts]: note value → how many, plus 'coins' as an amount).
-Future<Map<String, Object?>> closeShift(RecordStore store, Shift open, Iterable<Sale> sales, {required Map<String, num> counts, String note = '', bool blind = false}) {
+Future<Map<String, Object?>> closeShift(RecordStore store, Shift open, Iterable<Sale> sales, {required Map<String, num> counts, String note = '', bool blind = false}) async {
   final counted = notes.fold<double>(0, (a, n) => a + n * (counts['$n'] ?? 0)) + (counts['coins'] ?? 0);
-  final sum = shiftSummary(open, sales);
+  final sum = shiftSummary(open, sales, other: await drawerRows(store));
   return store.update((d) {
     final rec = d.put('shifts', {...open.toRecord(), 'closedAt': d.now, 'counts': counts, 'counted': counted, 'expected': sum.expectedCash,
       'variance': counted - sum.expectedCash, 'note': note, 'summary': sum.toJson(), if (blind) 'blind': true}); // step 20: counted before the expected cash was shown
@@ -95,13 +105,16 @@ List<PlannedShift> shiftsFromSales(Iterable<Sale> sales, Iterable<Shift> shifts,
 }
 
 /// Save the approved shifts: no float, no cash count ("rebuilt"), each with what its sales add up to; one audit line.
-Future<void> createRebuiltShifts(RecordStore store, List<PlannedShift> plan, Iterable<Sale> sales, {required String approvedBy}) => store.update((d) {
+Future<void> createRebuiltShifts(RecordStore store, List<PlannedShift> plan, Iterable<Sale> sales, {required String approvedBy}) async {
+  final other = await drawerRows(store);
+  await store.update((d) {
       for (final g in plan) {
         final rec = {'id': uid(), 'userId': g.userId, 'user': g.user, 'branchId': g.branchId, 'openedAt': g.openedAt, 'closedAt': g.closedAt, 'date': g.openedAt, 'float': 0,
           'rebuilt': true, 'counts': const <String, Object?>{}, 'counted': null, 'variance': null, 'note': 'Rebuilt from past sales (no cash count)'};
-        final sum = shiftSummary(Shift.fromRecord(rec), sales);
+        final sum = shiftSummary(Shift.fromRecord(rec), sales, other: other);
         d.put('shifts', {...rec, 'summary': sum.toJson(), 'expected': sum.expectedCash});
       }
       d.audit(approvedBy, 'Shifts rebuilt from past sales (approved by the owner)',
           '${plan.length} shift(s): ${plan.take(20).map((g) => '${g.user} ${g.day}').join('; ')}${plan.length > 20 ? '…' : ''}', mainBranch);
     });
+}

@@ -19,6 +19,8 @@ import * as cash from '../../../src/cashmoves.ts';
 import * as cashup from '../../../src/cashup.ts';
 import * as days from '../../../src/dayclose.ts';
 import * as numbers from '../../../src/docnumbers.ts';
+import * as escpos from '../../../src/escpos.ts';
+import { fiscalText } from '../../../src/efris.ts';
 
 // "today" in every case is 30 December 2026, whatever day this runs on, and on any computer's clock setting
 process.env.TZ = 'UTC';
@@ -248,6 +250,28 @@ area('cash', (add) => {
   for (const v of ['2026-11', '2026-11-01', '', null]) add('isMonth', days.isMonth, v);
   for (const m of [null, { kind: 'out', reason: cash.SAFE }, { kind: 'in', reason: cash.SAFE }]) add('isSafeMove', cash.isSafeMove, m);
   for (const s of [null, {}, { drawerLimit: '300000' }, { drawerLimit: -5 }]) add('drawerLimit', cash.drawerLimit, s);
+});
+
+area('receipt', (add) => {
+  const odd = ['2 × Panadol · café — ok', 'UGX\u00a01,000', '漢字 tablets', 'a\nb  c', '', 'Supercalifragilisticexpialidocious syrup 100ml', '😀 Crème “new” … ✓ • Ñandú', 'ÅÇ Őű', Array.from({ length: 0x24f - 0xbf }, (_, k) => String.fromCharCode(0xc0 + k)).join(''), Array.from({ length: 256 }, (_, k) => String.fromCharCode(0x1e00 + k)).join('')];
+  for (const s of odd) { add('ascii', escpos.ascii, s); for (const w of [1, 12, 32]) add('wrap', escpos.wrap, s, w); for (const r of ['UGX 12,000', 'a very long right hand side indeed']) add('twoCols', escpos.twoCols, s, r, 32); }
+  for (const p of [2, 5]) add('drawerKick', (n) => [...escpos.drawerKick(n)], p);
+  for (const o of [{ paper: 58, detail: 'Front till, network 192.168.1.50' }, { paper: 80, kick: 5 }]) add('testPageBytes', (x) => escpos.toBase64(escpos.testPageBytes(x)), o);
+  const issued = { status: 'issued', fdn: '3240012', code: 'ABC123', qr: 'https://example.com/' + 'x'.repeat(260), env: 'test', deviceNo: 'D1' };
+  const fiscals = [null, { status: 'pending' }, issued, { ...issued, qr: '', env: 'live', creditNote: { fdn: '99' } }, { kind: 'credit', oriFdn: '3240012', creditNote: { status: 'failed', error: 'no reply' } }, { kind: 'credit', oriFdn: '1', creditNote: { status: 'pending' } }, { kind: 'credit', oriFdn: '1' }, { kind: 'credit', oriFdn: '1', creditNote: { fdn: '7' } }];
+  for (const f of fiscals) add('fiscalText', fiscalText, f);
+  const print = (s, o) => escpos.toBase64(escpos.receiptBytes(s, { ...o, fmt: (n) => 'UGX ' + (Number(n) || 0) }));
+  times(220, (k) => {
+    const s = { ...sale(pick([0, 2])), number: pick([`R-NTD-01-${String(k).padStart(6, '0')}`, `PF-NTD-01-${k}`, `R-${'9'.repeat(45)}`]), cashier: pick(['Amina', '', 'José']), createdBy: 'Ben', customerName: pick(['Walk-in Customer', 'Test Patient', null]) };
+    s.items = s.items.map((i) => ({ ...i, name: pick(['Paracetamol 500mg', 'Amoxicillin 250mg capsules (a very long name that has to wrap)', 'Crème — 5%']),
+      ...(chance(0.3) ? { pack: { count: int(1, 4), name: 'Box', size: 21, price: int(1, 9) * 1000 } } : {}), alloc: times(int(0, 2), () => ({ batch: pick(['B12', '']), expiry: pick(['2027-06-30', '']) })),
+      ...(chance(0.3) ? { directions: { dose: '1 cap', freq: pick(['3 times a day', '']), days: pick([7, 0]), notes: pick([[], ['after food', 'no alcohol']]) } } : {}),
+      ...(chance(0.1) ? { kit: { components: [{ id: 'a', name: 'Lancet', per: 2, qty: 2 }], services: [{ name: 'Testing fee' }] } } : {}) }));
+    Object.assign(s, pick([{}, {}, { training: true }, { desk: { token: 14, by: 'Ben' } }, { status: 'refunded' }, { returnOf: 'x', returnOfNumber: 'R-1' }, { momo: { provider: 'airtel', txid: 'T1', confirmed: true } }, { momo: { txid: 'T2', manual: true } }]));
+    if (s.insurance) Object.assign(s.insurance, { insurer: 'Test Insurer', scheme: 'Gold', memberNo: 'M-1' });
+    add('receiptBytes', print, s, { settings: pick([{}, { name: 'Test Pharmacy', phone: '0700 000000', tin: '1000', receiptFooter: 'Thank you.\nGet well soon!' }, { name: 'Made-up Community Pharmacy Limited', efrisOn: true }]),
+      branchName: pick(['', 'Main']), address: pick(['', 'Plot 1, Test Road, near the made-up market']), when: pick(['', '26/11/2026 13:00']), paper: pick([58, 80]), kick: pick([false, 2, 5]), cut: chance(0.8), fiscal: pick(fiscals) });
+  });
 });
 
 fs.mkdirSync(out, { recursive: true });

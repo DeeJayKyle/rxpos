@@ -4,6 +4,7 @@ import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
+import '../../../core/rules/tax.dart' show receiptVatRows;
 import '../../../core/rules/kits.dart';
 import '../../../core/presentation/app_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,6 +55,7 @@ String receiptText(Sale s, PharmacySettings st) {
     if (s.discount > 0) 'Discount: -${fmt(s.discount)}',
     if (s.tax > 0) 'Tax: ${fmt(s.tax)}',
     '*TOTAL: ${fmt(s.total)}*',
+    for (final (l, v) in receiptVatRows(s.raw, fmt)) '$l: $v',
     'Paid (${s.payment}): ${fmt(paid)}',
     if (s.raw['insurance'] is Map) '${_insuredLine(s)}: ${fmt(_billed(s))}',
     if (_unpaid(s) > 0.005) 'Balance: ${fmt(_unpaid(s))}',
@@ -119,6 +121,7 @@ Future<Uint8List> receiptPdf(Sale s, PharmacySettings st) async {
           if (s.discount > 0) row('Discount', '−${fmt(s.discount)}'),
           if (s.tax > 0) row('Tax', fmt(s.tax)),
           row('Total', fmt(s.total), bold: true),
+          for (final (l, v) in receiptVatRows(s.raw, fmt)) row(l, v),
           if (!proforma) row('Paid (${s.payment})', fmt(s.paid)),
           if (!proforma && s.tendered > s.paid) row('Change', fmt(s.tendered - s.paid)),
           if (!proforma && s.raw['insurance'] is Map) row(_insuredLine(s), fmt(_billed(s))),
@@ -360,6 +363,7 @@ Future<Uint8List> invoicePdf(Sale s, PharmacySettings st, {String customerPhone 
             if (s.discount > 0) row('Discount', '-${fmt(s.discount)}'),
             if (s.tax > 0) row('Tax', fmt(s.tax)),
             row('Total', fmt(s.total), bold: true),
+            for (final (l, v) in receiptVatRows(s.raw, fmt)) row(l, v),
             row('Paid (${s.payment}${momo?['txid'] != null && '${momo!['txid']}'.isNotEmpty ? ' · ref ${momo['txid']}' : ''})', fmt(s.paid)),
             if (s.raw['insurance'] is Map) row('Billed to ${_insuredLine(s)}', fmt(_billed(s))),
             if (due > 0) row('Balance due', fmt(due), bold: true),

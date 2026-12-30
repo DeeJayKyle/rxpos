@@ -4,7 +4,7 @@
 // leaves the correcting of a kit sale to the React app (its lines would lose their contents here).
 
 import '../entities/sale.dart';
-import 'search.dart' show plainLetters;
+import 'letters.dart' show plainLetters;
 
 /// Is this stored product record a kit?
 bool isKitRecord(Map<String, Object?> rec) => rec['kit'] is Map;

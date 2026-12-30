@@ -77,6 +77,15 @@ void main() {
     });
   });
 
+  test('VAT is worked out line by line: an exempt medicine carries none, and the discount is shared', () {
+    final mixed = totalsOf(const [
+      CartLine(id: 'v', name: 'V', price: 1000, cost: 0, qty: 1, max: 9, taxCategory: 'standard'),
+      CartLine(id: 'x', name: 'X', price: 3000, cost: 0, qty: 1, max: 9, taxCategory: 'exempt'),
+    ], discount: 400, settings: const PharmacySettings(taxRate: 18));
+    expect((mixed.tax, mixed.total), (162.0, 3762.0));
+    expect([for (final b in mixed.breakdown) b['category']], ['standard', 'exempt']);
+  });
+
   group('checks before completing', () {
     const line = CartLine(id: 'p1', name: 'P', price: 100, cost: 50, qty: 1, max: 5);
     final t = totalsOf([line], discount: 0, settings: s);

@@ -6,11 +6,13 @@ import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/insurance.dart';
+import '../../../core/rules/js.dart' show Rec;
 import '../../../core/rules/kits.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/money.dart';
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/tax.dart' as vat;
 
 const cashDrawer = 'cash-drawer';
 const walkIn = 'walk-in';
@@ -64,7 +66,11 @@ class CartLine {
     this.preferBatch,
     this.kit,
     this.acked = false,
+    this.taxCategory,
   });
+
+  /// The medicine's own VAT category (core/rules/tax.dart); null: the pharmacy's default.
+  final String? taxCategory;
 
   /// 1.10 a kit line (one per kit: [qty] counts kits), and whether its warning was ticked as given
   final KitLine? kit;
@@ -118,6 +124,7 @@ class CartLine {
     preferBatch: preferBatch ?? this.preferBatch,
     kit: kit ?? this.kit,
     acked: acked ?? this.acked,
+    taxCategory: taxCategory,
   );
 
   Map<String, Object?> toJson() => {
@@ -133,6 +140,7 @@ class CartLine {
     if (directions != null) 'directions': directions,
     if (allowExpired) 'allowExpired': true,
     if (expiredReason.isNotEmpty) 'expiredReason': expiredReason,
+    'taxCategory': ?taxCategory,
     if (kit != null) ...{'kit': kit!.toJson(), 'swaps': kit!.swaps, 'acked': acked},
   };
   factory CartLine.fromJson(Map<String, Object?> j) => CartLine(
@@ -150,6 +158,7 @@ class CartLine {
     expiredReason: '${j['expiredReason'] ?? ''}',
     kit: j['kit'] is Map ? KitLine.fromJson((j['kit'] as Map).cast<String, Object?>(), j['swaps']) : null,
     acked: j['acked'] == true,
+    taxCategory: j['taxCategory'] as String?,
   );
 }
 
@@ -171,7 +180,7 @@ Map<String, double> basketDemand(Iterable<CartLine> lines) {
 
 /// The kit's line for this sale, from what it is now ([v], with its swaps)
 CartLine kitCartLine(KitView v, {required bool wholesale, required double most, Map<String, String> swaps = const {}, Map<String, String> names = const {}}) => CartLine(
-  id: v.id, name: v.name, price: wholesale ? v.wholesale : v.price, cost: v.cost, qty: 1, max: most, rx: v.rx, controlled: v.controlled,
+  id: v.id, name: v.name, price: wholesale ? v.wholesale : v.price, cost: v.cost, qty: 1, max: most, rx: v.rx, controlled: v.controlled, taxCategory: v.rec['taxCategory'] as String?,
   kit: KitLine(
     icon: v.icon, color: v.color, warning: v.warning, ack: v.ack, swaps: swaps,
     services: [for (final x in v.services) {'name': x.name, 'price': numOut(x.price), 'cost': numOut(x.cost)}],
@@ -284,7 +293,7 @@ List<CartLine> addToCart(
   if (stock <= 0) throw CartProblem('${p.name} is out of stock');
   final unit = priceOf(p, wholesale: wholesale);
   final k = sellInPacks(settings, wholesale: wholesale) ? mainPack(p) : null;
-  final first = CartLine(id: p.id, name: p.name, price: unit, cost: p.cost, qty: 1, max: stock, rx: p.rx, controlled: p.controlled);
+  final first = CartLine(id: p.id, name: p.name, price: unit, cost: p.cost, qty: 1, max: stock, rx: p.rx, controlled: p.controlled, taxCategory: p.raw['taxCategory'] as String?);
   if (k != null && k.size <= stock) {
     final pp = packPrice(k, unit, wholesale: wholesale);
     return [
@@ -325,16 +334,23 @@ CartLine choosePack(CartLine l, Product p, Pack? pack, {required bool wholesale}
 
 /// The sale's figures, each rounded once (src/pages/POS.jsx).
 class Totals {
-  const Totals({required this.subtotal, required this.discount, required this.tax, required this.total});
+  const Totals({required this.subtotal, required this.discount, required this.tax, required this.total, this.lines = const [], this.breakdown = const []});
   final double subtotal, discount, tax, total;
+
+  /// Each line's VAT category and VAT, and the sale's VAT by category (saved on the sale).
+  final List<vat.TaxLine> lines;
+  final List<Rec> breakdown;
 }
 
 Totals totalsOf(List<CartLine> cart, {required double discount, required PharmacySettings settings}) {
   final d = settings.decimalPlaces;
   final subtotal = cartSubtotal([for (final l in cart) (price: l.price, qty: l.qty, discount: 0)], d);
   final disc = [round(discount, d), subtotal].reduce((a, b) => a < b ? a : b);
-  final tax = taxOf(subtotal - disc, settings.taxRate, decimals: d);
-  return Totals(subtotal: subtotal, discount: disc, tax: tax, total: round(subtotal - disc + tax, d));
+  // VAT line by line: exempt and zero-rated medicines carry none (src/pages/POS.tsx vat)
+  final t = vat.saleTax([
+    for (final l in cart) {'price': l.price, 'qty': l.qty, 'taxCategory': vat.categoryOf({'taxCategory': l.taxCategory}, settings.raw)},
+  ], discount: disc, standardRate: settings.taxRate, decimals: d);
+  return Totals(subtotal: subtotal, discount: disc, tax: t.tax, total: round(subtotal - disc + t.tax, d), lines: t.lines, breakdown: t.breakdown);
 }
 
 /// The controlled-drugs register entry for a sale (patient, prescriber and prescription).
@@ -474,11 +490,19 @@ Future<Map<String, Object?>> completeSale(
       }
       return [for (final a in out) {'batchId': a.batchId, 'qty': numOut(a.qty), 'batch': a.batch, 'expiry': a.expiry}];
     }
+    Rec taxed(int k) => {'taxCategory': t.lines[k].taxCategory, 'tax': numOut(t.lines[k].tax)};
+    // each batch at its own delivery's cost (core/rules/fefo.dart allocCost)
+    double costOf(CartLine l, List<Rec> alloc) {
+      final costs = {for (final b in stock.batchesOf(l.id, atBranch: branchId)) b.id: b.cost};
+      return allocCost([for (final a in alloc) (batchId: a['batchId'] as String?, qty: (a['qty']! as num).toDouble())], (id) => costs[id], l.cost);
+    }
+
     final items = [
-      for (final l in cart)
+      for (final (k, l) in cart.indexed)
         if (l.kit != null)
           // a kit: one line on the receipt; its medicines leave stock from their own batches (src/pages/POS.jsx)
           {
+            ...taxed(k),
             'id': l.id,
             'name': l.name,
             'price': numOut(l.price),
@@ -505,18 +529,19 @@ Future<Map<String, Object?>> completeSale(
               ],
             },
           }
-        else
+        else if (take(l.id, l.qty, allowExpired: l.allowExpired, prefer: l.preferBatch) case final alloc)
         {
+          ...taxed(k),
           'id': l.id,
           'name': l.name,
           'price': numOut(l.price),
-          'cost': numOut(l.cost),
+          'cost': numOut(costOf(l, alloc)),
           'qty': numOut(l.qty),
           if (l.controlled) 'controlled': true,
           if (l.directions != null) 'directions': l.directions,
           if (l.pack != null)
             'pack': {'name': l.pack!.name, 'size': numOut(l.pack!.size), 'count': numOut(l.qty / l.pack!.size), 'price': numOut(l.price * l.pack!.size)},
-          'alloc': take(l.id, l.qty, allowExpired: l.allowExpired, prefer: l.preferBatch),
+          'alloc': alloc,
         },
     ];
     final sale = d.put('sales', {
@@ -529,6 +554,8 @@ Future<Map<String, Object?>> completeSale(
       'subtotal': numOut(t.subtotal),
       'discount': numOut(t.discount),
       'tax': numOut(t.tax),
+      'taxRate': numOut(settings.taxRate),
+      'taxBreakdown': t.breakdown,
       'total': numOut(t.total),
       'payment': c.method.name,
       'paid': numOut(paid),

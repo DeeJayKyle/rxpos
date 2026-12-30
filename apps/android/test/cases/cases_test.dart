@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
+import 'package:rxpos/core/printing/escpos.dart' as escpos;
 import 'package:rxpos/core/rules/balances.dart' as balances;
 import 'package:rxpos/core/rules/cash_moves.dart' as cash;
 import 'package:rxpos/core/rules/day_close.dart' as days;
@@ -59,7 +60,22 @@ Object? _kitView(List<Object?> a) {
     'services': [for (final s in v.services) {'name': s.name, 'price': s.price, 'cost': s.cost}], 'components': v.components.map(_parts).toList(), 'short': [for (final c in v.short) c.productId], 'text': kits.kitShortText(v)};
 }
 
+String _dmy(String iso) => iso.split('-').reversed.join('/');
+
 final Map<String, Map<String, Rule>> rules = {
+  'receipt': {
+    'ascii': (a) => escpos.ascii(a[0]),
+    'wrap': (a) => escpos.wrap(a[0], _i(a[1])),
+    'twoCols': (a) => escpos.twoCols(a[0], a[1], _i(a[2])),
+    'drawerKick': (a) => escpos.drawerKick(_i(a[0])),
+    'testPageBytes': (a) { final o = rec(a[0]); return base64Encode(escpos.testPageBytes(paper: _i(o['paper']), detail: '${o['detail'] ?? ''}', kick: _i(o['kick']))); },
+    'fiscalText': (a) => escpos.fiscalText(_r(a[0])),
+    'receiptBytes': (a) {
+      final o = rec(a[1]);
+      return base64Encode(escpos.receiptBytes(rec(a[0]), settings: rec(o['settings']), branchName: '${o['branchName']}', address: '${o['address']}', when: '${o['when']}', paper: _i(o['paper']),
+          kick: _i(o['kick']), cut: o['cut'] == true, fiscal: _r(o['fiscal']), fmt: _fmt, date: _dmy));
+    },
+  },
   'stock': {
     'allocate': (a) => [for (final x in fefo.allocateBooked(recs(a[0]).map(_batch).toList(), num0(a[1]), allowExpired: a[2] == true, now: _now)) {'batchId': x.batchId, 'qty': x.qty, 'batch': x.batch, 'expiry': x.expiry}],
     'removalSplit': (a) {

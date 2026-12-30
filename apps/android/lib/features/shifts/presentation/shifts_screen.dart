@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../../core/rules/js.dart' show num0;
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
@@ -34,7 +35,7 @@ class ShiftsScreen extends ConsumerWidget {
     final shifts = rows.map(Shift.fromRecord).where((s) => can.contains('shifts.all') || s.userId == session.userId).toList()
       ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
     final open = shifts.where((s) => s.userId == session.userId && s.isOpen).firstOrNull;
-    final live = open == null ? null : shiftSummary(open, sales);
+    final live = open == null ? null : shiftSummary(open, sales, other: {for (final t in drawerTables) t: ref.watch(tableProvider(t)).value ?? const []});
     // step 20: blind cash-up (Settings): while a shift is open its money figures are hidden from whoever may not see
     // everyone's shifts, so the cash is counted before anyone sees what the drawer should hold
     final hideMoney = st.raw['blindCashUp'] == true && !can.contains('shifts.all');
@@ -60,10 +61,10 @@ class ShiftsScreen extends ConsumerWidget {
         if (live != null && !hideMoney) ...[
           StatGrid(children: [
             StatCard(label: 'Sales this shift', value: st.money(live.total), sub: '${live.count} sales'),
-            StatCard(label: 'Expected cash', value: st.money(live.expectedCash), sub: 'float ${st.money(open!.float)} + cash − refunds'),
+            StatCard(label: 'Expected cash', value: st.money(live.expectedCash), sub: 'float ${st.money(open!.float)} + cash in − cash out'),
             StatCard(label: 'On credit', value: st.money(live.credit)),
             if (live.insured > 0) StatCard(label: 'Billed to insurers', value: st.money(live.insured)),
-            for (final e in live.byMethod.entries) StatCard(label: e.key, value: st.money(e.value)),
+            for (final e in live.byMethod.entries) StatCard(label: e.key, value: st.money(num0(e.value))),
           ]),
           const SizedBox(height: 16),
         ],

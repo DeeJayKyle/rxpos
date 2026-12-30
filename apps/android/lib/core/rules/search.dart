@@ -2,19 +2,7 @@
 // form, category, strength or barcode, ignoring case, accents, punctuation and common spelling variants
 // (amoxycillin / amoxicillin, sulphate / sulfate, paediatric / pediatric, "500 mg" / "500mg").
 import '../entities/product.dart';
-
-const _accents = {
-  'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', 'ç': 'c', 'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
-  'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i', 'ñ': 'n', 'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o', 'ù': 'u',
-  'ú': 'u', 'û': 'u', 'ü': 'u', 'ý': 'y', 'ÿ': 'y',
-};
-
-/// Accented letters as plain ones ('é' → 'e'), in either case. [mark]: what is left of the accent, as JavaScript's NFKD form
-/// has it after each letter.
-String plainLetters(String s, {String mark = ''}) => s.split('').map((c) {
-      final low = _accents[c.toLowerCase()];
-      return low == null ? c : '${c == c.toLowerCase() ? low : low.toUpperCase()}$mark';
-    }).join();
+import 'letters.dart';
 
 final _nonWord = RegExp(r'[^a-z0-9%.]+');
 final _strength = RegExp(r'(\d)\s+(mg|mcg|g|ml|iu|%)\b');
@@ -24,7 +12,7 @@ final _spaces = RegExp(r'\s+');
 /// Lower-case, accents and punctuation gone, strengths joined, spelling variants folded.
 String fold(String? s) {
   var t = (s ?? '').toLowerCase();
-  t = t.split('').map((c) => _accents[c] ?? c).join();
+  t = plainLetters(t);
   t = t.replaceAll(_nonWord, ' ').replaceAllMapped(_strength, (m) => '${m[1]}${m[2]}');
   t = t.replaceAll('ph', 'f').replaceAll(RegExp('ae|oe'), 'e').replaceAll('y', 'i').replaceAll('ck', 'k');
   t = t.replaceAllMapped(_doubled, (m) => m[1]!);
