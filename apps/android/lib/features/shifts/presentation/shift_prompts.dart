@@ -1,6 +1,6 @@
 // The shift questions (the owner's rules, 2026-11-20; src/App.jsx and src/pages/Shifts.jsx):
 //  - on signing in, someone who works shifts and has none open here is asked whether to start one;
-//  - on signing out, someone who started a shift is asked whether to end it (counting the cash);
+//  - on signing out, someone with a shift open closes it (counting the cash), holds it, or stays signed in;
 //  - the owner sees past sales made outside any shift and may turn them into shifts, only once approved.
 import 'dart:io' show Platform;
 
@@ -67,18 +67,33 @@ class _ShiftOnSignInState extends ConsumerState<ShiftOnSignIn> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Before signing out: someone with a shift open is asked whether to end it. True: go on signing out (the shift was
-/// closed, or kept open); false: stay signed in (the cash count was cancelled).
+/// Before signing out: a shift is never closed by itself (the owner's rule, 16 Dec 2026). Someone with one open closes
+/// it now (counting the cash), holds it for later, or stays signed in. True: go on signing out.
 Future<bool> endShiftBeforeSignOut(BuildContext context, WidgetRef ref) async {
   final session = ref.read(sessionControllerProvider).value;
   if (session == null || !shiftQuestions) return true;
   final d = await ref.read(pharmacyProvider.future);
   final open = openShiftOf(await ref.read(recordStoreProvider).rows('shifts'), session.userId, d.branch);
   if (open == null || !context.mounted) return true;
-  final end = await confirmAction(context, 'End your shift?',
-      'You started a shift at ${open.openedAt.length >= 16 ? DateTime.parse(open.openedAt).toLocal().toString().substring(11, 16) : open.openedAt}. Ending it means counting the cash in the drawer now. Cancel: sign out and leave it open for later.',
-      'End shift and count cash');
-  if (!end || !context.mounted) return true;
+  final at = DateTime.tryParse(open.openedAt)?.toLocal().toString().substring(11, 16) ?? open.openedAt;
+  final end = await showAppDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Your shift is still open'),
+      content: ConstrainedBox(constraints: const BoxConstraints(maxWidth: dialogSm), child: Text('You started it at $at. Close it now and count the cash, or hold it and continue when you sign in again.')),
+      actionsOverflowDirection: VerticalDirection.up,
+      actions: [
+        TextButton(key: const Key('shift-stay'), onPressed: () => Navigator.pop(c), child: const Text('Stay signed in')),
+        OutlinedButton(key: const Key('shift-hold'), onPressed: () => Navigator.pop(c, false), child: const Text('Hold shift, continue later')),
+        FilledButton(key: const Key('shift-close'), onPressed: () => Navigator.pop(c, true), child: const Text('Close shift and count cash')),
+      ],
+    ),
+  );
+  if (end == null || !context.mounted) return false;
+  if (!end) {
+    say(context, 'Your shift is held: it continues when you sign in again.');
+    return true;
+  }
   final sales = (await ref.read(recordStoreProvider).rows('sales')).map(Sale.fromRecord).toList();
   final st = ref.read(settingsProvider).value ?? const PharmacySettings();
   if (!context.mounted) return false;

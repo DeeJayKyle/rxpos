@@ -49,7 +49,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         if (!mine)
           FormFieldSpec('role', 'Role', kind: FieldKind.choice, required: true, options: [for (final r in roles.where((r) => r.id != 'admin' || u?['role'] == 'admin')) (r.id, r.name)]),
         if (branches.length > 1) FormFieldSpec('branchId', 'Home branch', kind: FieldKind.choice, options: [('', 'Any branch'), for (final b in branches) ('${b['id']}', '${b['name']}')]),
-        if (u == null) const FormFieldSpec('password', 'Password (8+ characters)', required: true),
+        if (u == null) const FormFieldSpec('password', 'Password (10+ characters)', required: true),
       ]);
       if (v == null) return;
       final pw = '${v.remove('password') ?? ''}';
@@ -65,7 +65,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
 
     Future<void> password(Map<String, Object?> u) async {
-      final v = await editRecord(context, title: 'New password for ${u['name']}', save: 'Set password', fields: const [FormFieldSpec('password', 'New password (8+ characters)', required: true)]);
+      final v = await editRecord(context, title: 'New password for ${u['name']}', save: 'Set password', fields: const [FormFieldSpec('password', 'New password (10+ characters)', required: true)]);
       if (v == null) return;
       try {
         await resetPassword(ref.read(recordStoreProvider), u, '${v['password']}', by: await _by());

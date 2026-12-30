@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 1. Stage 0's gate passed with Build 4 (GitHub run 52676913156: checks, sync, emulator, APK). **Next slice:** the first open one below.
+**Now:** Stage 2. Stage 1's gate passed with Build 5 (GitHub run 52682420028: checks, sync, emulator, APK). **Next slice:** the first open one below.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -30,7 +30,16 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 1.6: 15-minute passes renewed with a key that works once (`lib/core/network/pass.dart`), compressed uploads, stock lines the cloud asks for, six chunks at once, brought-forward figures from the start, 12 months of history (6 under 3 GB), today's timings (`sync_controller.dart`), the live line kept through a renewal, never two pharmacies mixed: 7,980 cases, `test/sync` 77 passed, `node tool/cloud-tests.mjs` 12 passed.
 - [x] Stage 1.7: the list guard (`cloud_guard.dart`, `test_list.dart`), pictures and files through it, today's requests and the copies on This device, the slow-down above 6,000, LIVE_TEST.md: `flutter test test/core` 23 passed; one simulated day 2,013 requests with the live connection
 - [x] Stage 1.8: sending with the app closed (`lib/core/sync/background_send.dart`), at most every 15 minutes: `flutter test test/sync/background_send_test.dart` 6 passed. On a real phone: DEVICE_TESTS.md
-- [ ] Stage 1 gate: main merged, Build 5 on GitHub
+- [x] Stage 1 gate: main merged (nothing new since the start), Build 5: GitHub run 52682420028, all four jobs passed
+- [x] Stage 2.1: sign-in as today: no lock screen, idle sign-out with ten seconds of warning, "Remember me" for 7 days, passwords of 10 characters, hold / close / stay with an open shift, sign-ins in the audit log, a till that isn't told staff emails: `flutter test test/auth` passed, widget tests passed
+- [x] Stage 2.2: fingerprint or face (`FingerprintKey.kt`, `device_unlock.dart`): `flutter test test/auth/device_unlock_test.dart` passed. The real check: DEVICE_TESTS.md
+- [ ] Stage 2.3: the look in one shared file, three directions on one page of pictures
+- [ ] Stage 2.4: frame and menu, dashboard for each role
+- [ ] Stage 2.5: retail and wholesale till, as today
+- [ ] Stage 2.6: Sales History, receipt as PDF and share
+- [ ] Stage 2.7: Medicines and Add Stock
+- [ ] Stage 2.8: camera and external scanners
+- [ ] Stage 2 gate: offline sale, refund and delivery, compared with today's React app in headless Chrome; Build 6
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

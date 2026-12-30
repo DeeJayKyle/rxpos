@@ -41,7 +41,6 @@ dependencies:
   open_filex: 5.0.0
   sqlite3: 3.9.4
   image_picker: 1.2.4
-  local_auth: 3.0.4
   flutter_secure_storage: 11.2.0
   material_ui: 1.14.0
   workmanager: 0.10.11

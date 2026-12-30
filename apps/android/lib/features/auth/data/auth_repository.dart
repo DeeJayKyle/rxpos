@@ -29,7 +29,7 @@ const _linkKey = 'link';
 
 /// Whose cloud sign-in token this device holds (audit P2-7).
 const _tokenUserKey = 'token-user';
-const rememberFor = Duration(days: 30);
+const rememberFor = Duration(days: 7);
 
 String trustKey(String tenant, String userId) => 'device:2fa-ok:$tenant:$userId';
 
@@ -60,11 +60,10 @@ List<PharmacyChoice> ownerPlaces(List<PharmacyChoice> pharmacies) => [
     ];
 
 class AuthRepository {
-  AuthRepository({required this.dio, required this.db, required this.cloudUrl, this.testList, DateTime Function()? now, SystemCheck? check, KeyVault? vault})
+  AuthRepository({required this.dio, required this.db, required this.cloudUrl, this.testList, DateTime Function()? now, UnlockDevice? unlock})
       : _now = now ?? DateTime.now,
         secrets = OfflineSecrets(_KvSecrets(db), now: now),
-        check = check ?? const NoSystemCheck(),
-        vault = vault ?? MemoryVault();
+        unlock = unlock ?? const NoUnlockDevice();
 
   final Dio dio;
 
@@ -73,9 +72,8 @@ class AuthRepository {
   final AppDatabase db;
   final String cloudUrl;
   final OfflineSecrets secrets;
-  /// The system's fingerprint / face / Windows Hello check, and its secure storage (device unlock)
-  final SystemCheck check;
-  final KeyVault vault;
+  /// The phone's fingerprint / face check with its Keystore key (device unlock)
+  final UnlockDevice unlock;
   final DateTime Function() _now;
 
   late final _passes = PassKeeper(db: db, dio: () => dio, address: syncBase(cloudUrl));
@@ -89,7 +87,7 @@ class AuthRepository {
     webKeep(k, v); // a browser keeps the sign-in for this tab only
   }
 
-  /// The session kept on the device; one that wasn't "remembered", or is more than 30 days old, asks to sign in again.
+  /// The session kept on the device; one that wasn't "remembered", or is more than 7 days old, asks to sign in again.
   Future<Session?> restore({bool appStart = false}) async {
     final v = await _kv(_sessionKey);
     if (v == null) return null;
@@ -117,8 +115,23 @@ class AuthRepository {
       if (u['disabled'] == true) continue;
       if ('${u['email'] ?? ''}'.toLowerCase() == e || '${u['username'] ?? ''}'.toLowerCase() == e) return u;
     }
-    return null;
+    // a till is not told the emails of other staff (worker/costs.ts): what they typed when they signed in here
+    final id = (await _logins('${(await link())?['tenant'] ?? ''}'))[e];
+    if (id == null) return null;
+    return users.where((u) => u['id'] == id && u['disabled'] != true && '${u['email'] ?? ''}'.isEmpty).firstOrNull;
   }
+
+  /// What each person typed to sign in here with the internet (email or username), to their id. This device only.
+  Future<Map<String, Object?>> _logins(String tenant) async {
+    try {
+      return (jsonDecode(await _kv('device:logins:$tenant') ?? '{}') as Map).cast<String, Object?>();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// What someone types to sign in here, when their email isn't on this device ('' when not known).
+  Future<String> loginOf(String tenant, String userId) async => (await _logins(tenant)).entries.where((x) => x.value == userId).firstOrNull?.key ?? '';
 
   Future<bool> trusted(String tenant, String userId) async => await _kv(trustKey(tenant, userId)) == '1';
 
@@ -195,6 +208,7 @@ class AuthRepository {
       if (held != null && '${held['refresh'] ?? ''}'.isNotEmpty && held['sid'] != session.sid && (list == null || list.has('${held['slug']}'))) unawaited(_passes.end('${held['refresh']}'));
       await _put(_tokenUserKey, session.userId); // whose sign-in token the device now holds (audit P2-7)
       await secrets.remember(session.tenant, session.userId, password); // this device can now sign them in offline
+      await _put('device:logins:${session.tenant}', jsonEncode({...await _logins(session.tenant), login: session.userId}));
       await pruneRevoked(session.tenant, keep: session.userId);
       if (code != null && code.isNotEmpty) await _put(trustKey(session.tenant, session.userId), '1');
       return SignedIn(session);
@@ -262,27 +276,23 @@ class AuthRepository {
     return null;
   }
 
-  /// Turn on device unlock (fingerprint / face / Windows Hello): the password, then the system's own check.
+  /// Turn on device unlock (fingerprint / face): the password, then the phone's own check.
   Future<String?> enableUnlock(String tenant, String userId, {required String password}) async {
-    final kind = await check.kind();
-    if (kind == UnlockKind.none) return 'This device has no fingerprint, face or Windows Hello set up.';
-    if (!await reauthenticate(tenant, userId, password)) return 'Wrong password. ${_cap(unlockName(kind))} was not turned on.';
-    if (!await check.confirm('Confirm it is you to turn on ${unlockName(kind)} for RxPOS')) return '${_cap(unlockName(kind))} was not confirmed. Nothing changed.';
+    if (await unlock.kind() == UnlockKind.none) return 'This phone has no fingerprint or face set up that is safe enough. Add one in the phone\'s settings, or use a quick PIN.';
+    if (!await reauthenticate(tenant, userId, password)) return 'Wrong password. ${_cap(unlockName)} was not turned on.';
     try {
-      await secrets.enableUnlock(tenant, userId, vault);
+      if (!await secrets.enableUnlock(tenant, userId, 'Confirm it is you to turn on $unlockName', unlock)) return '${_cap(unlockName)} was not confirmed, so it is off.';
     } on OfflineError catch (e) {
       return e.message;
-    } catch (_) {
-      return 'This device could not keep the unlock key safely. Use a quick PIN instead.';
     }
-    await _audit(tenant, userId, 'Device unlock (${unlockName(kind)}) turned on');
+    await _audit(tenant, userId, 'Device unlock ($unlockName) turned on');
     return null;
   }
 
   /// Turn off device unlock, after the password.
   Future<String?> disableUnlock(String tenant, String userId, {required String password}) async {
     if (!await reauthenticate(tenant, userId, password)) return 'Wrong password. Device unlock was kept.';
-    await secrets.clearUnlock(tenant, userId, vault);
+    await secrets.clearUnlock(tenant, userId, unlock);
     await _audit(tenant, userId, 'Device unlock turned off');
     return null;
   }
@@ -301,7 +311,7 @@ class AuthRepository {
   Future<void> pruneRevoked(String tenant, {String keep = ''}) async {
     final active = {for (final u in await RecordStore(db).rows('users')) if (u['disabled'] != true) '${u['id']}', if (keep.isNotEmpty) keep};
     if (active.isEmpty) return; // nothing synced yet: never forget everyone
-    await secrets.prune(tenant, active, vault: vault);
+    await secrets.prune(tenant, active, device: unlock);
   }
 
   /// The person whose device unlock this device holds for the typed email or username.
@@ -312,7 +322,7 @@ class AuthRepository {
     return await secrets.hasUnlock('${held['tenant']}', '${u['id']}') ? u : null;
   }
 
-  /// Sign in with the system's check (fingerprint / face / Windows Hello) for the typed account. Same limits as the PIN:
+  /// Sign in with the phone's check (fingerprint / face) for the typed account. Same limits as the PIN:
   /// set up on this device after a password sign-in, 30 days offline, two-step sign-in must have trusted this device.
   Future<SignInOutcome> signInWithUnlock(String login, {bool remember = true}) async {
     final held = await link();
@@ -322,12 +332,16 @@ class AuthRepository {
     if (u['twoFactor'] == true && !await trusted(tenant, '${u['id']}')) {
       return const SignInFailed('You use two-step sign-in, and this device has not been signed in with your code yet. Use your password.');
     }
-    final kind = await check.kind();
-    if (kind == UnlockKind.none) return const SignInFailed('No fingerprint, face or Windows Hello is available now. Use your PIN or password.');
-    if (!await check.confirm('Unlock RxPOS as ${u['name'] ?? login}')) return const SignInFailed('Not confirmed. Try again, or use your PIN or password.');
+    if (await unlock.kind() == UnlockKind.none) return const SignInFailed('No fingerprint or face is available now. Use your PIN or password.');
     try {
-      if (!await secrets.verifyUnlock(tenant, '${u['id']}', vault)) {
-        return const SignInFailed('Device unlock could not be checked on this device, so it was turned off. Sign in with your password.');
+      switch (await secrets.verifyUnlock(tenant, '${u['id']}', 'Sign in as ${u['name'] ?? login}', unlock)) {
+        case UnlockEnd.passed:
+          break;
+        case UnlockEnd.notPassed:
+          return const SignInFailed('Not confirmed. Try again, or use your PIN or password.');
+        case UnlockEnd.gone:
+          await _audit(tenant, '${u['id']}', 'Device unlock turned off: the phone\'s fingerprints or faces changed');
+          return const SignInFailed('The fingerprints or faces on this phone changed, so this was turned off. Sign in with your password, then turn it on again.');
       }
     } on OfflineError catch (e) {
       return SignInFailed(e.message);

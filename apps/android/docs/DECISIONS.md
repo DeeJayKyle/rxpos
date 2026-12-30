@@ -48,3 +48,8 @@ Ordinary choices made without asking, newest first.
 - **Sending with the app closed** (`workmanager` 0.10.11, MIT, 23 Dec 2026): Android calls every 15 minutes at most, with a connection. With
   nothing waiting it makes no request. An open app is asked to send by itself, so two never work on the data at once. It never makes or
   upgrades the data, never finishes a first download and never tries an ended sign-in.
+- **Fingerprint** (`androidx.biometric` 1.1.0, Apache-2.0; `local_auth` removed): the unlock key is sealed by a Keystore key that works once per
+  passed check and stops for good when a fingerprint or face is added. Strong biometrics only, so many cheap phones' face unlock is not offered.
+- **Offline sign-in** counts 30 days from the last sign-in with the internet, as root docs/SIGN-IN-AND-UNLOCK.md says. Today's code starts the
+  30 days again at each offline sign-in; the document is stricter, so the document wins here.
+- **Changing your password** asks for the current one first, as the same document says; today's page doesn't.

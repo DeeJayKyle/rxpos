@@ -20,6 +20,7 @@ import '../../../core/rules/ids.dart';
 import '../../../core/rules/pharmacy_settings.dart';
 import '../../../core/sync/merge.dart' show pharmacyFields;
 import '../../../core/presentation/widgets.dart';
+import '../../auth/domain/idle_sign_out.dart';
 import '../../auth/application/session_controller.dart';
 import '../../sync_status/application/sync_controller.dart';
 import 'report_schedules.dart';
@@ -452,6 +453,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: 12),
       ],
       const ReportSchedulesCard(),
+      const SizedBox(height: 12),
+      _card('Idle sign-out', Icons.logout, [
+        _choice<int>('idleSignOut', 'Sign the person out when nobody uses the till', idleSignOutMinutes(_s['idleSignOut']), idleSignOutChoices),
+        const SizedBox(height: 8),
+        _muted('For every device of the pharmacy, so a shared till does not stay signed in as the last person. It never signs out during a sale or while a window is open; it waits until that is done. The next person signs in with their own password or quick PIN.'),
+      ]),
       const SizedBox(height: 12),
       _card('Idle promotions & reminders', Icons.notifications_active_outlined, [
         if (features['promos'] != false) _field('idleMinutes', 'Show product promotions after the app is idle for (minutes, 0 = never)', number: true),

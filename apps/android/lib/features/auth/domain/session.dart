@@ -18,7 +18,7 @@ class Session {
       signedInAt: j['signedInAt'] as String, remember: j['remember'] != false, refresh: '${j['refresh'] ?? ''}', sid: '${j['sid'] ?? ''}');
 
   final String token, tenant, slug, pharmacy, userId, userName, email, role, signedInAt;
-  /// "Remember me for 30 days": otherwise the next start of the app asks to sign in again.
+  /// "Remember me for 7 days": otherwise the next start of the app asks to sign in again.
   final bool remember;
 
   /// The key that renews this sign-in's 15-minute pass (works once; the newest is in the database, core/network/pass.dart)

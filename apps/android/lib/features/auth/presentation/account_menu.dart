@@ -127,13 +127,13 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         PopupMenuItem(enabled: false, child: Text('${s.userName} · ${s.role}')),
         const PopupMenuItem(value: 'password', child: ListTile(leading: Icon(Icons.key_outlined), title: Text('Change my password'))),
         PopupMenuItem(value: 'pin', child: ListTile(leading: Icon(_pin ? Icons.lock : Icons.lock_outline, color: _pin ? context.tones.ok : null), title: Text(_pin ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'))),
-        // only what this device supports (Android fingerprint / face, Windows Hello; never on the web)
+        // only what this device supports (a strong fingerprint or face)
         if (_kind != UnlockKind.none || _unlock)
           PopupMenuItem(
               value: 'unlock',
               child: ListTile(
-                  leading: Icon(_kind == UnlockKind.windowsHello ? Icons.face_retouching_natural : Icons.fingerprint, color: _unlock ? context.tones.ok : null),
-                  title: Text(_unlock ? '${unlockName(_kind)[0].toUpperCase()}${unlockName(_kind).substring(1)} is on for this device' : 'Use ${unlockName(_kind)} on this device'))),
+                  leading: Icon(Icons.fingerprint, color: _unlock ? context.tones.ok : null),
+                  title: Text(_unlock ? '${unlockName[0].toUpperCase()}${unlockName.substring(1)} is on for this device' : 'Use $unlockName on this device'))),
         if (s.token.startsWith('u.'))
           PopupMenuItem(value: 'twostep', child: ListTile(leading: Icon(Icons.verified_user_outlined, color: twoFactor ? context.tones.ok : null), title: Text(twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'))),
         const PopupMenuItem(value: 'sync', child: ListTile(leading: Icon(Icons.sync), title: Text('Sync now (F5)'))),
@@ -164,7 +164,7 @@ mixin _AccountActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final repo = ref.read(authRepositoryProvider);
     final v = await repo.secrets.hasPin(s.tenant, s.userId);
     final u = await repo.secrets.hasUnlock(s.tenant, s.userId);
-    final k = await repo.check.kind();
+    final k = await repo.unlock.kind();
     if (mounted) {
       setState(() {
         _pin = v;
@@ -189,10 +189,10 @@ mixin _AccountActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final pw = await askTwice(
       context,
       title: forced ? 'Welcome, $first. Set your own password' : 'Change my password',
-      message: forced ? 'You signed in with a temporary password. Choose a new one (8+ characters) that only you know.' : 'New password (8+ characters)',
+      message: forced ? 'You signed in with a temporary password. Choose a new one (10+ characters) that only you know.' : 'New password (10+ characters)',
       again: 'Type the new password again',
       save: 'Save password',
-      check: (v) => v.length < 8 ? 'Use a password of at least 8 characters.' : null,
+      check: (v) => v.length < 10 ? 'Use a password of at least 10 characters.' : null,
     );
     if (pw == null) return;
     final fields = await makePasswordAsync(pw);
@@ -204,7 +204,7 @@ mixin _AccountActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       d.put('users', {...me, ...fields}..remove('mustChangePassword'));
       d.audit(s.userName, 'Password changed', s.userName, branch);
     });
-    await ref.read(authRepositoryProvider).secrets.remember(s.tenant, s.userId, pw);
+    await ref.read(authRepositoryProvider).secrets.remember(s.tenant, s.userId, pw, online: false);
     if (mounted) say(context, 'Password changed');
   }
 
@@ -245,10 +245,10 @@ mixin _AccountActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (mounted) say(context, err ?? 'Quick PIN set for this device', error: err != null);
   }
 
-  /// Fingerprint / face (Android) or Windows Hello: turned on or off only after the current password.
+  /// Fingerprint / face: turned on or off only after the current password.
   Future<void> _manageUnlock() async {
     final repo = ref.read(authRepositoryProvider);
-    final name = unlockName(_kind);
+    const name = unlockName;
     if (_unlock) {
       if (!await confirmAction(context, 'Turn off $name?', 'You will sign in with your PIN or password on this device.', 'Turn off')) return;
       if (!mounted) return;
@@ -262,10 +262,9 @@ mixin _AccountActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final ok = await confirmAction(
       context,
       'Use $name to sign in?',
-      'Your ${_kind == UnlockKind.windowsHello ? 'Windows Hello face, fingerprint or PIN' : 'fingerprint or face'} is checked by '
-          '${_kind == UnlockKind.windowsHello ? 'Windows' : 'Android'}; RxPOS never sees or keeps it. Only for a device that only you use: '
+      'Your fingerprint or face is checked by Android; RxPOS never sees or keeps it. Only for a device that only you use: '
           'anyone whose fingerprint or face is set up on this device could open your account, so only one person per device can turn this on. '
-          'Your password is still needed after $offlineDays days without signing in online, and when this is turned off.',
+          'If a fingerprint or face is added to the phone, this turns itself off. Your password is still needed after $offlineDays days without signing in online, and when this is turned off.',
       'Continue',
     );
     if (!ok || !mounted) return;
@@ -529,7 +528,7 @@ class QrPainter extends CustomPainter {
   bool shouldRepaint(QrPainter old) => old.data != data;
 }
 
-/// This device: who is signed in, how they sign in here (password, quick PIN, fingerprint / Windows Hello, two-step)
+/// This device: who is signed in, how they sign in here (password, quick PIN, fingerprint / face, two-step)
 /// and a Log out row (the owner's reference, 2026-11-16). The same actions as the account menu.
 class AccountCard extends ConsumerStatefulWidget {
   const AccountCard({super.key, required this.session});
@@ -553,7 +552,7 @@ class _AccountCardState extends ConsumerState<AccountCard> with _AccountActions<
     final t = Theme.of(context);
     final me = ref.watch(tableProvider('users')).value?.where((u) => u['id'] == s.userId).firstOrNull;
     final initials = s.userName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join();
-    final name = unlockName(_kind);
+    const name = unlockName;
     Widget action(Key key, IconData icon, String label, VoidCallback onTap, {bool on = false}) =>
         OutlinedButton.icon(key: key, onPressed: onTap, icon: Icon(icon, color: on ? context.tones.ok : null), label: Text(label));
     return Card(
@@ -576,7 +575,7 @@ class _AccountCardState extends ConsumerState<AccountCard> with _AccountActions<
             action(const Key('card-password'), Icons.key_outlined, 'Change password', () => changePassword()),
             action(const Key('card-pin'), _pin ? Icons.lock : Icons.lock_outline, _pin ? 'Quick PIN is set' : 'Set a quick PIN', _managePin, on: _pin),
             if (_kind != UnlockKind.none || _unlock)
-              action(const Key('card-unlock'), _kind == UnlockKind.windowsHello ? Icons.face_retouching_natural : Icons.fingerprint,
+              action(const Key('card-unlock'), Icons.fingerprint,
                   _unlock ? '${name[0].toUpperCase()}${name.substring(1)} is on' : 'Use $name', _manageUnlock, on: _unlock),
             if (s.token.startsWith('u.'))
               action(const Key('card-twostep'), Icons.verified_user_outlined, me?['twoFactor'] == true ? 'Two-step sign-in is on' : 'Two-step sign-in',

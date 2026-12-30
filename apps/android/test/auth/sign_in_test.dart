@@ -148,7 +148,7 @@ void main() {
     expect(() => auth.secrets.setPin('t1', 'u-t1', '12'), throwsA(isA<Exception>()));
   });
 
-  test('remember me: without it the next start asks to sign in again; with it, for 30 days', () async {
+  test('remember me: without it the next start asks to sign in again; with it, for 7 days', () async {
     var now = DateTime.now();
     auth = AuthRepository(dio: cloud.dio(), db: db, cloudUrl: 'https://rxposug.com', now: () => now);
     cloud.login = (_) => (200, ok('t1'));
@@ -157,8 +157,30 @@ void main() {
     expect(await auth.restore(appStart: true), isNull);
     await auth.signIn(email: 'tia@test.rx', password: 'p', remember: true);
     expect(await auth.restore(appStart: true), isNotNull);
-    now = now.add(const Duration(days: 31));
+    now = now.add(const Duration(days: 6));
+    expect(await auth.restore(appStart: true), isNotNull);
+    now = now.add(const Duration(days: 2));
     expect(await auth.restore(appStart: true), isNull);
+  });
+
+  test('offline on a till that is not told staff emails: what was typed at the last sign-in still finds the person', () async {
+    await signedInOnce(user: {'email': ''});
+    expect(await auth.signIn(email: 'tia@test.rx', password: 'tia-pass'), isA<SignedIn>());
+    expect(await auth.loginOf('t1', 'u-t1'), 'tia@test.rx');
+    await auth.signOut();
+    await RecordStore(db).update((d) => d.put('users', {'id': 'u-t1', 'name': 'Tia Admin', 'email': '', 'role': 'admin', 'disabled': true}));
+    expect(await auth.localUser('tia@test.rx'), isNull, reason: 'disabled');
+  });
+
+  test('a password changed offline does not start the 30 days again', () async {
+    var now = DateTime(2026, 11, 5);
+    auth = AuthRepository(dio: cloud.dio(), db: db, cloudUrl: 'https://rxposug.com', now: () => now);
+    await signedInOnce();
+    now = now.add(const Duration(days: 29));
+    await auth.secrets.remember('t1', 'u-t1', 'new-pass-10', online: false);
+    expect(await auth.signIn(email: 'tia', password: 'new-pass-10'), isA<SignedIn>());
+    now = now.add(const Duration(days: 2));
+    expect((await auth.signIn(email: 'tia', password: 'new-pass-10') as SignInFailed).message, contains('more than 30 days'));
   });
 
   test('forgotten password: a code by email, then the new password', () async {

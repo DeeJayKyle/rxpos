@@ -14,9 +14,6 @@ const offlineDays = 30;
 const offlineExpired = 'It has been more than $offlineDays days since you last signed in on this device with the internet. Connect once to sign in again.';
 const pinMaxTries = 5;
 
-/// Wrong unlock-key checks before device unlock is removed (the system itself limits fingerprint / Hello tries).
-const unlockMaxFails = 3;
-
 /// Hashing costs (lowered in tests). The cost used is stored with each verifier, so changing these never locks anyone out.
 int passwordIterations = 100000, pinIterations = 310000;
 
@@ -64,14 +61,15 @@ class OfflineSecrets {
     return at is! num || _now().millisecondsSinceEpoch - at < offlineDays * 86400000;
   }
 
-  /// Remember a person's password on this device so they can sign in offline later (after any password sign-in).
-  Future<void> remember(String tenant, String userId, String password) async {
+  /// Remember a person's password on this device so they can sign in offline later (after a password sign-in in the
+  /// cloud). A password changed here ([online] false) does not start the 30 days again.
+  Future<void> remember(String tenant, String userId, String password, {bool online = true}) async {
     if (userId.isEmpty || password.isEmpty) return;
     final salt = _salt();
     final hash = await _hash(password, salt, passwordIterations);
     final all = await _all();
     final e = ((all[_slot(tenant, userId)] as Map?) ?? {}).cast<String, Object?>();
-    all[_slot(tenant, userId)] = {...e, 'pw': {'salt': salt, 'iter': passwordIterations, 'hash': hash}, 'at': _now().millisecondsSinceEpoch};
+    all[_slot(tenant, userId)] = {...e, 'pw': {'salt': salt, 'iter': passwordIterations, 'hash': hash}, if (online || e['at'] == null) 'at': _now().millisecondsSinceEpoch};
     await _save(all);
   }
 
@@ -99,30 +97,30 @@ class OfflineSecrets {
   }
 
   /// Forget everything this device keeps for a person (password verifier, PIN, device unlock).
-  Future<void> forget(String tenant, String userId, {KeyVault? vault}) async {
+  Future<void> forget(String tenant, String userId, {UnlockDevice? device}) async {
     final all = await _all();
     all.remove(_slot(tenant, userId));
     await _save(all);
-    await vault?.delete(vaultKey(tenant, userId));
+    await device?.delete(vaultKey(tenant, userId));
   }
 
   /// Forget the people of [tenant] who are no longer active here (disabled or removed, learnt at the last sync).
   /// Returns how many were forgotten.
-  Future<int> prune(String tenant, Set<String> active, {KeyVault? vault}) async {
+  Future<int> prune(String tenant, Set<String> active, {UnlockDevice? device}) async {
     final all = await _all();
     final gone = [for (final k in all.keys) if (k.startsWith('$tenant:') && !active.contains(k.substring(tenant.length + 1))) k];
     if (gone.isEmpty) return 0;
     for (final k in gone) {
       all.remove(k);
-      await vault?.delete(vaultKey(tenant, k.substring(tenant.length + 1)));
+      await device?.delete(vaultKey(tenant, k.substring(tenant.length + 1)));
     }
     await _save(all);
     return gone.length;
   }
 
-  // ---------- device unlock (fingerprint / face / Windows Hello) ----------
+  // ---------- device unlock (fingerprint / face) ----------
 
-  /// Where a person's unlock key is kept in the system's secure storage.
+  /// The name of a person's Keystore key on this phone.
   static String vaultKey(String tenant, String userId) => 'rxpos.unlock.$tenant.$userId';
 
   Future<bool> hasUnlock(String tenant, String userId) async => ((await _all())[_slot(tenant, userId)] as Map?)?['unlock'] != null;
@@ -135,25 +133,37 @@ class OfflineSecrets {
     return '';
   }
 
-  /// Turn device unlock on for a person: a new random key in the system's secure storage, its hash here.
-  /// Only one person per device and pharmacy (the system check cannot tell staff apart).
-  Future<void> enableUnlock(String tenant, String userId, KeyVault vault) async {
-    final all = await _all();
-    final e = (all[_slot(tenant, userId)] as Map?)?.cast<String, Object?>();
-    if (userId.isEmpty || e == null || e['pw'] == null) throw const OfflineError('Sign in with your password on this device first.');
+  /// May this person turn device unlock on here? Throws [OfflineError] when not. Only one person per device and
+  /// pharmacy (the system check cannot tell staff apart).
+  Future<void> mayUnlock(String tenant, String userId) async {
+    if (userId.isEmpty || ((await _all())[_slot(tenant, userId)] as Map?)?['pw'] == null) throw const OfflineError('Sign in with your password on this device first.');
     final holder = await unlockHolder(tenant);
     if (holder.isNotEmpty && holder != userId) {
-      throw const OfflineError('Someone else already unlocks RxPOS with this device. A fingerprint or Windows Hello cannot tell staff apart, so only one person per device can use it. Use a quick PIN instead.');
+      throw const OfflineError('Someone else already unlocks RxPOS with this device. A fingerprint cannot tell staff apart, so only one person per device can use it. Use a quick PIN instead.');
     }
-    final key = base64.encode(List<int>.generate(32, (_) => _random.nextInt(256)));
-    final salt = _salt();
-    await vault.write(vaultKey(tenant, userId), key);
-    all[_slot(tenant, userId)] = {...e, 'unlock': {'salt': salt, 'iter': unlockIterations, 'hash': await _hash(key, salt, unlockIterations), 'fails': 0}};
-    await _save(all);
   }
 
-  Future<void> clearUnlock(String tenant, String userId, KeyVault vault) async {
-    await vault.delete(vaultKey(tenant, userId));
+  /// Turn device unlock on for a person: the phone's check seals a new random key; its hash is kept beside it.
+  /// False when the check was not passed.
+  Future<bool> enableUnlock(String tenant, String userId, String reason, UnlockDevice device) async {
+    await mayUnlock(tenant, userId);
+    final key = base64.encode(List<int>.generate(32, (_) => _random.nextInt(256)));
+    final sealed = await device.seal(vaultKey(tenant, userId), reason, key);
+    if (sealed == null) {
+      await clearUnlock(tenant, userId, device); // an older key was replaced by the attempt
+      return false;
+    }
+    final salt = _salt();
+    final hash = await _hash(key, salt, unlockIterations);
+    final all = await _all();
+    final e = ((all[_slot(tenant, userId)] as Map?) ?? {}).cast<String, Object?>();
+    all[_slot(tenant, userId)] = {...e, 'unlock': {'salt': salt, 'iter': unlockIterations, 'hash': hash, 'sealed': sealed}};
+    await _save(all);
+    return true;
+  }
+
+  Future<void> clearUnlock(String tenant, String userId, UnlockDevice device) async {
+    await device.delete(vaultKey(tenant, userId));
     final all = await _all();
     final e = (all[_slot(tenant, userId)] as Map?)?.cast<String, Object?>();
     if (e == null || e['unlock'] == null) return;
@@ -162,35 +172,18 @@ class OfflineSecrets {
     await _save(all);
   }
 
-  /// After the system check passed: does this device's secure storage still hold the person's key? A missing or
-  /// wrong key counts as a failure; after [unlockMaxFails] device unlock is removed (the password is needed).
-  Future<bool> verifyUnlock(String tenant, String userId, KeyVault vault) async {
-    final all = await _all();
-    final e = (all[_slot(tenant, userId)] as Map?)?.cast<String, Object?>();
+  /// The phone's check, then its key: [UnlockEnd.passed] only when both are right. A key that is gone (a fingerprint or
+  /// face was added, the phone was restored) removes device unlock: the password is needed.
+  Future<UnlockEnd> verifyUnlock(String tenant, String userId, String reason, UnlockDevice device) async {
+    final e = ((await _all())[_slot(tenant, userId)] as Map?)?.cast<String, Object?>();
     final u = (e?['unlock'] as Map?)?.cast<String, Object?>();
-    if (e == null || u == null) return false;
+    if (e == null || u == null) return UnlockEnd.gone;
     if (!_within(e)) throw const OfflineError(offlineExpired);
-    String? key;
-    try {
-      key = await vault.read(vaultKey(tenant, userId));
-    } catch (_) {
-      key = null;
-    }
-    final ok = key != null && await _hash(key, '${u['salt']}', (u['iter'] as num).toInt()) == u['hash'];
-    if (ok) {
-      e['unlock'] = {...u, 'fails': 0};
-    } else {
-      final fails = ((u['fails'] as num?) ?? 0).toInt() + 1;
-      if (fails >= unlockMaxFails || key == null) {
-        e.remove('unlock');
-        await vault.delete(vaultKey(tenant, userId));
-      } else {
-        e['unlock'] = {...u, 'fails': fails};
-      }
-    }
-    all[_slot(tenant, userId)] = e;
-    await _save(all);
-    return ok;
+    final r = await device.open(vaultKey(tenant, userId), reason, '${u['sealed']}');
+    if (r.end == UnlockEnd.notPassed) return r.end;
+    if (r.end == UnlockEnd.passed && await _hash(r.secret, '${u['salt']}', (u['iter'] as num).toInt()) == u['hash']) return r.end;
+    await clearUnlock(tenant, userId, device);
+    return UnlockEnd.gone;
   }
 
   Future<bool> hasPin(String tenant, String userId) async => ((await _all())[_slot(tenant, userId)] as Map?)?['pin'] != null;

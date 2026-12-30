@@ -48,7 +48,7 @@ final class AuthRepositoryProvider
   }
 }
 
-String _$authRepositoryHash() => r'479b7de3caf9d4c5746ace1d9e4c13e82ff9b9cf';
+String _$authRepositoryHash() => r'6f61886520d7e8b2deb4880034c716f3e24df26c';
 
 /// The signed-in session (restored from the device at start-up, so the till opens without internet).
 
@@ -78,7 +78,7 @@ final class SessionControllerProvider
   SessionController create() => SessionController();
 }
 
-String _$sessionControllerHash() => r'8d82d874e6e644442dc54dc5c5679a11e17cc7a0';
+String _$sessionControllerHash() => r'4377baf74e1d01b83b06b090c4a949e2c0e58843';
 
 /// The signed-in session (restored from the device at start-up, so the till opens without internet).
 

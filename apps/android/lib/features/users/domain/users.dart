@@ -12,7 +12,7 @@ class UserProblem implements Exception {
   String toString() => message;
 }
 
-/// Save a user (new when [user] has no id). [password] is required for a new user (8+ characters).
+/// Save a user (new when [user] has no id). [password] is required for a new user (10+ characters).
 Future<Map<String, Object?>> saveUser(RecordStore store, Map<String, Object?> user, {String? password, required List<Map<String, Object?>> others,
     required String by, required String roleName}) {
   final isNew = user['id'] == null;
@@ -27,7 +27,7 @@ Future<Map<String, Object?>> saveUser(RecordStore store, Map<String, Object?> us
   if (username.isNotEmpty && others.any((u) => '${u['username'] ?? ''}'.toLowerCase() == username && u['id'] != user['id'])) {
     throw UserProblem('Another user already has that username');
   }
-  if (isNew && (password ?? '').length < 8) throw UserProblem('Use a password of at least 8 characters');
+  if (isNew && (password ?? '').length < 10) throw UserProblem('Use a password of at least 10 characters');
   final pw = isNew || (password ?? '').isNotEmpty ? makePassword(password!) : const <String, Object?>{};
   return store.update((d) {
     final rec = d.put('users', {...user, 'id': user['id'] ?? uid(), 'email': email, 'username': username,
@@ -51,7 +51,7 @@ Future<Map<String, Object?>> saveRole(RecordStore store, {String? id, required S
 
 /// Set a new password for someone (audited).
 Future<void> resetPassword(RecordStore store, Map<String, Object?> user, String password, {required String by}) {
-  if (password.length < 8) throw UserProblem('Use a password of at least 8 characters');
+  if (password.length < 10) throw UserProblem('Use a password of at least 10 characters');
   return store.update((d) {
     d.put('users', {...user, ...makePassword(password)});
     d.audit(by, 'Password reset', '${user['name']}');

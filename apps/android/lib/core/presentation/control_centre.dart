@@ -1,33 +1,18 @@
-// 1.18.0 (the owner's choice, iPhone-style; as the web app's ControlCentre.jsx, AppLibrary.jsx and LockScreen.jsx):
+// 1.18.0 (the owner's choice, iPhone-style; as the web app's ControlCentre.jsx and AppLibrary.jsx):
 //   Control Centre  the device's quick switches in one panel from the top bar: dark mode, the gradient, Dynamic Island,
-//                   sheets, sync, the App Library, lock the till and auto-lock
+//                   sheets, sync and the App Library
 //   App Library     every page this person may open as app icons in folders by menu group, with a search A to Z
-//   Till lock       a screen over everything with the time, the date and what is waiting; it opens with the quick PIN
-//                   or the password (AuthRepository.approve: this device's verifier, else the cloud's sign-in closed at
-//                   once). From Control Centre, Ctrl+Shift+L, or by itself after the idle minutes chosen. A restart keeps it.
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/alerts/application/alerts_provider.dart' show navCountsProvider;
-import '../../features/auth/application/session_controller.dart';
 import '../../features/sync_status/application/sync_controller.dart';
-import '../data/device_settings.dart';
 import '../data/pharmacy_providers.dart';
 import '../theme/behaviour.dart';
 import '../theme/theme_choice.dart';
 import '../theme/themes.dart';
 import 'app_dialog.dart';
 import 'nav.dart';
-
-/// Lock the till now (the person signed in holds the key to it)
-Future<void> lockTill(WidgetRef ref) async {
-  final s = ref.read(sessionControllerProvider).value;
-  if (s != null) await ref.read(deviceValueProvider(lockedKey).notifier).set(s.userId);
-}
 
 class ControlCentreButton extends ConsumerWidget {
   const ControlCentreButton({super.key, required this.screens});
@@ -129,21 +114,6 @@ class ControlCentre extends ConsumerWidget {
                   showAppDialog<void>(context: context, builder: (_) => AppLibrary(screens: screens));
                 }),
               ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(height: 52, child: tile('lock', Icons.lock_outline, 'Lock the till', big: true, ink: true, onTap: () {
-              close();
-              lockTill(ref);
-            })),
-            const Divider(height: 24),
-            Text('Lock by itself after', style: t.textTheme.bodySmall),
-            const SizedBox(height: 6),
-            SegmentedButton<int>(
-              key: const Key('auto-lock'),
-              showSelectedIcon: false,
-              segments: [for (final (m, l) in lockAfterChoices) ButtonSegment(value: m, label: Text(l))],
-              selected: {b.lock},
-              onSelectionChanged: (v) => updateBehaviour(ref, (x) => x.copyWith(lock: v.first)),
             ),
           ]),
         ),
@@ -263,222 +233,6 @@ class _AppLibraryState extends State<AppLibrary> {
                         ),
             ),
           ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// Watches the till lock: shows the lock screen when this person locked it (also after a restart), locks by itself
-/// after the idle minutes chosen, and Ctrl+Shift+L locks it.
-class TillLockGuard extends ConsumerStatefulWidget {
-  const TillLockGuard({super.key, required this.child});
-  final Widget child;
-  @override
-  ConsumerState<TillLockGuard> createState() => _TillLockGuardState();
-}
-
-class _TillLockGuardState extends ConsumerState<TillLockGuard> {
-  Timer? _idle;
-  bool _shown = false;
-
-  @override
-  void initState() {
-    super.initState();
-    HardwareKeyboard.instance.addHandler(_onKey);
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _arm(); });
-  }
-
-  @override
-  void dispose() {
-    _idle?.cancel();
-    HardwareKeyboard.instance.removeHandler(_onKey);
-    super.dispose();
-  }
-
-  bool _onKey(KeyEvent e) {
-    _arm();
-    final k = HardwareKeyboard.instance;
-    if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.keyL && (k.isControlPressed || k.isMetaPressed) && k.isShiftPressed) {
-      lockTill(ref);
-      return true;
-    }
-    return false;
-  }
-
-  void _arm() {
-    _idle?.cancel();
-    final m = ref.read(behaviourProvider).lock;
-    if (m > 0 && !_shown) _idle = Timer(Duration(minutes: m), () => lockTill(ref));
-  }
-
-  void _show() {
-    if (_shown) return;
-    _shown = true;
-    _idle?.cancel();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
-        opaque: true,
-        settings: const RouteSettings(name: 'till-lock'),
-        pageBuilder: (_, _, _) => const LockScreen(),
-        transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
-      ));
-      _shown = false;
-      _arm();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final me = ref.watch(sessionControllerProvider).value;
-    final locked = ref.watch(deviceValueProvider(lockedKey)).value;
-    ref.listen(behaviourProvider.select((b) => b.lock), (_, _) => _arm());
-    if (me != null && locked != null && locked == me.userId) _show();
-    return Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => _arm(), child: widget.child);
-  }
-}
-
-class LockScreen extends ConsumerStatefulWidget {
-  const LockScreen({super.key});
-  @override
-  ConsumerState<LockScreen> createState() => _LockScreenState();
-}
-
-class _LockScreenState extends ConsumerState<LockScreen> {
-  final _c = TextEditingController();
-  late Timer _tick;
-  DateTime _now = DateTime.now();
-  String _err = '';
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _tick = Timer.periodic(const Duration(seconds: 5), (_) => setState(() => _now = DateTime.now()));
-  }
-
-  @override
-  void dispose() {
-    _tick.cancel();
-    _c.dispose();
-    super.dispose();
-  }
-
-  Future<void> _unlock() async {
-    final s = ref.read(sessionControllerProvider).value;
-    if (s == null || _c.text.isEmpty || _busy) return;
-    setState(() {
-      _busy = true;
-      _err = '';
-    });
-    final ok = await ref.read(authRepositoryProvider).approve(s.tenant, s.userId, _c.text);
-    if (!mounted) return;
-    if (ok) {
-      await ref.read(deviceValueProvider(lockedKey).notifier).set(null);
-      if (mounted) Navigator.of(context).pop();
-    } else {
-      setState(() {
-        _busy = false;
-        _err = 'Wrong PIN or password.';
-        _c.clear();
-      });
-    }
-  }
-
-  Future<void> _signOut() async {
-    await ref.read(deviceValueProvider(lockedKey).notifier).set(null);
-    if (mounted) Navigator.of(context).pop();
-    await ref.read(sessionControllerProvider.notifier).signOut();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ref.watch(sessionControllerProvider).value;
-    final counts = ref.watch(navCountsProvider);
-    final p = Theme.of(context).colorScheme;
-    const white = Colors.white;
-    String two(int v) => v.toString().padLeft(2, '0');
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    final waiting = [
-      if ((counts['chat'] ?? 0) > 0) (Icons.forum_outlined, '${counts['chat']} unread message${counts['chat'] == 1 ? '' : 's'}'),
-      if ((counts['expiry'] ?? 0) > 0) (Icons.event_busy_outlined, '${counts['expiry']} expiring or expired'),
-      if ((counts['low'] ?? 0) > 0) (Icons.inventory_2_outlined, '${counts['low']} medicine${counts['low'] == 1 ? '' : 's'} low on stock'),
-    ];
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
-        key: const Key('lock-screen'),
-        body: Container(
-          decoration: BoxDecoration(gradient: LinearGradient(colors: [Color.lerp(p.primary, Colors.black, .55)!, Color.lerp(p.primary, Colors.black, .25)!], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 380),
-                  child: DefaultTextStyle(
-                    style: const TextStyle(color: white),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.lock_outline, color: white),
-                      const SizedBox(height: 6),
-                      Text('${days[_now.weekday - 1]} ${_now.day} ${months[_now.month - 1]}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: white)),
-                      Text('${two(_now.hour)}:${two(_now.minute)}', key: const Key('lock-time'),
-                          style: const TextStyle(fontSize: 88, fontWeight: FontWeight.w700, height: 1.05, color: white, fontFeatures: [FontFeature.tabularFigures()])),
-                      Text('${s?.pharmacy ?? ''} · locked by ${s?.userName ?? ''}', style: const TextStyle(color: white)),
-                      const SizedBox(height: 14),
-                      for (final (icon, text) in waiting)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(color: white.withValues(alpha: .14), borderRadius: BorderRadius.circular(14)),
-                          child: Row(children: [Icon(icon, size: 18, color: white), const SizedBox(width: 10), Expanded(child: Text(text, style: const TextStyle(color: white)))]),
-                        ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        key: const Key('lock-secret'),
-                        controller: _c,
-                        autofocus: true,
-                        obscureText: true,
-                        enabled: !_busy,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: white, fontSize: 20, letterSpacing: 3),
-                        decoration: InputDecoration(
-                          hintText: 'PIN or password',
-                          hintStyle: TextStyle(color: white.withValues(alpha: .75), letterSpacing: 0),
-                          filled: true,
-                          fillColor: white.withValues(alpha: .12),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: white.withValues(alpha: .4))),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: white, width: 2)),
-                        ),
-                        onSubmitted: (_) => _unlock(),
-                      ),
-                      if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err, key: const Key('lock-error'), style: const TextStyle(color: white, fontWeight: FontWeight.w700))),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          key: const Key('lock-unlock'),
-                          style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: Colors.black),
-                          onPressed: _busy ? null : _unlock,
-                          child: Text(_busy ? 'Checking…' : 'Unlock'),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextButton.icon(
-                        key: const Key('lock-sign-out'),
-                        style: TextButton.styleFrom(foregroundColor: white),
-                        onPressed: _signOut,
-                        icon: const Icon(Icons.logout, size: 16),
-                        label: Text('Not ${(s?.userName ?? '').split(' ').first}? Sign out'),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

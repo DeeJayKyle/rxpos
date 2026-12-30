@@ -139,7 +139,7 @@ void main() {
     expect((await c.read(sessionControllerProvider.future))?.tenant, 't-one', reason: 'the work on this phone stays open');
     await c.read(syncControllerProvider.notifier).runNow();
     final r = await c.read(syncControllerProvider.notifier).runNow();
-    expect((r.state, r.pending), (SyncState.needsAttention, 1));
+    expect((r.state, r.pending), (SyncState.needsAttention, 2), reason: 'the client and the sign-in in the audit log');
     expect(r.error, contains('not on this test build'));
     c.listen(liveProvider, (_, _) {});
     await pumpEventQueue();

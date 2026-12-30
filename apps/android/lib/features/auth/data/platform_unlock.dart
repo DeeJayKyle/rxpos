@@ -1,61 +1,50 @@
-// The system's own unlock check and secure storage (see ../domain/device_unlock.dart). Android: BiometricPrompt
-// (fingerprint or face, biometrics only) and the Android Keystore. Windows: Windows Hello and the Credential Manager.
-// The web gets nothing here: browsers cannot use the fingerprint reader without a server set-up (WebAuthn).
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:local_auth/local_auth.dart';
+// The phone's own fingerprint / face check with its Keystore key (android/…/FingerprintKey.kt).
+import 'package:flutter/services.dart';
 
 import '../domain/device_unlock.dart';
 
-bool get _supported => !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.windows);
-
-class PlatformCheck implements SystemCheck {
-  PlatformCheck();
-  final _auth = LocalAuthentication();
+class AndroidUnlock implements UnlockDevice {
+  const AndroidUnlock();
+  static const _channel = MethodChannel('rxpos/fingerprint');
 
   @override
   Future<UnlockKind> kind() async {
-    if (!_supported) return UnlockKind.none;
     try {
-      if (!await _auth.isDeviceSupported()) return UnlockKind.none;
-      if (defaultTargetPlatform == TargetPlatform.windows) return UnlockKind.windowsHello;
-      // Android: only when a fingerprint or face is enrolled (not the screen lock alone)
-      return (await _auth.getAvailableBiometrics()).isEmpty ? UnlockKind.none : UnlockKind.biometrics;
-    } catch (_) {
+      return await _channel.invokeMethod<bool>('ready') == true ? UnlockKind.biometrics : UnlockKind.none;
+    } on PlatformException {
       return UnlockKind.none;
+    } on MissingPluginException {
+      return UnlockKind.none; // tests
     }
   }
 
   @override
-  Future<bool> confirm(String reason) async {
-    if (!_supported) return false;
+  Future<String?> seal(String id, String reason, String secret) async {
     try {
-      return await _auth.authenticate(
-        localizedReason: reason,
-        // Android: fingerprint / face only (the screen-lock PIN is the device's, not this person's); Windows Hello
-        // decides its own methods (face, fingerprint or the Hello PIN of the signed-in Windows user)
-        biometricOnly: defaultTargetPlatform == TargetPlatform.android,
-      );
-    } catch (_) {
-      return false; // cancelled, locked out by the system, not enrolled …: the person uses their PIN or password
+      return await _channel.invokeMethod<String>('seal', {'id': id, 'reason': reason, 'key': secret});
+    } on PlatformException {
+      await delete(id);
+      return null;
     }
   }
-}
-
-class PlatformVault implements KeyVault {
-  PlatformVault();
-  final _store = const FlutterSecureStorage();
 
   @override
-  Future<String?> read(String key) => _supported ? _store.read(key: key) : Future.value(null);
-  @override
-  Future<void> write(String key, String value) async {
-    if (!_supported) throw UnsupportedError('No secure storage on this platform');
-    await _store.write(key: key, value: value);
+  Future<({UnlockEnd end, String secret})> open(String id, String reason, String sealed) async {
+    try {
+      return (end: UnlockEnd.passed, secret: await _channel.invokeMethod<String>('open', {'id': id, 'reason': reason, 'sealed': sealed}) ?? '');
+    } on PlatformException catch (e) {
+      return (end: e.code == 'gone' ? UnlockEnd.gone : UnlockEnd.notPassed, secret: '');
+    }
   }
 
   @override
-  Future<void> delete(String key) async {
-    if (_supported) await _store.delete(key: key);
+  Future<void> delete(String id) async {
+    try {
+      await _channel.invokeMethod<void>('delete', {'id': id});
+    } on PlatformException {
+      // nothing usable is left either way
+    } on MissingPluginException {
+      // tests
+    }
   }
 }

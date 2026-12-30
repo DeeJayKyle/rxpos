@@ -26,6 +26,7 @@ import 'package:rxpos/core/theme/line_colors.dart' show TableDensity;
 import 'package:rxpos/core/router/app_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:rxpos/app.dart';
+import 'package:rxpos/features/auth/domain/idle_sign_out.dart';
 import 'package:rxpos/core/data/device_settings.dart' show deviceValueProvider, amountStyleKey;
 import 'package:rxpos/core/data/pharmacy_providers.dart';
 import 'package:rxpos/core/data/record_store.dart';
@@ -60,14 +61,13 @@ import 'package:rxpos/features/storage/application/weather_controller.dart';
 import 'package:rxpos/features/sync_status/application/sync_controller.dart';
 
 import 'package:dio/dio.dart';
-import 'package:rxpos/features/auth/application/session_controller.dart' show keyVaultProvider, systemCheckProvider, recentStaffKey;
+import 'package:rxpos/features/auth/application/session_controller.dart' show recentStaffKey, unlockDeviceProvider;
 import 'package:rxpos/core/presentation/charts.dart' show dashed;
 import 'package:rxpos/features/stock/presentation/add_stock_screen.dart' show InvoicePane;
 import 'package:rxpos/features/auth/presentation/sign_in_screen.dart' show PinPad;
 import 'package:rxpos/features/auth/data/auth_repository.dart' show AuthRepository;
-import 'package:rxpos/features/auth/domain/device_unlock.dart';
 
-import '../auth/device_unlock_test.dart' show FakeCheck;
+import '../auth/device_unlock_test.dart' show FakeUnlock;
 import '../sync/fake_cloud.dart';
 import 'package:rxpos/features/shifts/presentation/shift_prompts.dart' show shiftQuestions;
 
@@ -1511,7 +1511,7 @@ void main() {
     await settle(tester);
     await tester.enterText(find.widgetWithText(TextFormField, 'Full name'), 'Ben Cashier');
     await tester.enterText(find.widgetWithText(TextFormField, 'Email – signs in and recovers the password'), 'ben@test.rx');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password (8+ characters)'), 'ben-pass-123');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password (10+ characters)'), 'ben-pass-123');
     await tester.tap(find.widgetWithText(FilledButton, 'Add user').last);
     await settle(tester, 30);
     expect(find.text('Ben Cashier'), findsOneWidget);
@@ -3014,7 +3014,7 @@ void main() {
     await settle(tester, 4);
   }
 
-  testWidgets('shift questions (the owner\'s rules): "Start your shift?" on signing in; "End your shift?" on signing out counts the cash, then signs out', (tester) async {
+  testWidgets('shift questions (the owner\'s rules): "Start your shift?" on signing in; "Your shift is still open" on signing out: stay, or count the cash and sign out', (tester) async {
     shiftQuestions = true;
     addTearDown(() => shiftQuestions = false);
     await tester.runAsync(signedIn);
@@ -3025,8 +3025,12 @@ void main() {
     final opened = (await tester.runAsync(() => RecordStore(db).rows('shifts')))!;
     expect(opened.where((x) => x['closedAt'] == null), hasLength(1), reason: 'yes starts the shift');
     await menu(tester, 'Log out');
-    expect(find.text('End your shift?'), findsOneWidget);
-    await tester.tap(find.text('End shift and count cash'));
+    expect(find.text('Your shift is still open'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('shift-stay')));
+    await settle(tester, 4);
+    expect(find.byKey(const Key('account-menu')), findsOneWidget, reason: 'stays signed in');
+    await menu(tester, 'Log out');
+    await tester.tap(find.byKey(const Key('shift-close')));
     await settle(tester, 4);
     expect(find.text('Count the drawer'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Close shift'));
@@ -3044,11 +3048,11 @@ void main() {
   }
 
   testWidgets('fingerprint unlock: offered only where the system has it, turned on after the password, then signs in', (tester) async {
-    final check = FakeCheck(), vault = MemoryVault();
+    final phone = FakeUnlock();
     await tester.runAsync(signedIn);
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('users', {'id': 'u1', 'name': 'Tia Admin', 'email': 'tia@test.rx', 'username': 'tia', 'role': 'admin'})));
     await tester.runAsync(() => AuthRepository(dio: Dio(), db: db, cloudUrl: 'x').secrets.remember('t1', 'u1', 'tia-pass-1'));
-    await start(tester, extra: [systemCheckProvider.overrideWithValue(check), keyVaultProvider.overrideWithValue(vault)]);
+    await start(tester, extra: [unlockDeviceProvider.overrideWithValue(phone)]);
     await menu(tester, 'Use fingerprint or face unlock on this device');
     expect(find.textContaining('RxPOS never sees or keeps it'), findsOneWidget);
     expect(find.textContaining('only one person per device'), findsOneWidget);
@@ -3056,7 +3060,7 @@ void main() {
     await settle(tester, 4);
     await typeSecret(tester, 'tia-pass-1', 'Continue');
     await untilShown(tester, find.text('Fingerprint or face unlock is on for this device'));
-    expect(vault.values.keys, ['rxpos.unlock.t1.u1']);
+    expect(phone.keys.keys, ['rxpos.unlock.t1.u1']);
     noSnackBars(tester);
     await menu(tester, 'Log out');
     await settle(tester);
@@ -3067,7 +3071,7 @@ void main() {
     await tester.tap(find.byKey(const Key('signin-unlock')));
     await untilShown(tester, find.byKey(const Key('account-menu')));
     expect(find.byKey(const Key('account-menu')), findsOneWidget, reason: 'unlocked with the system check');
-    expect(check.asked.last, 'Unlock RxPOS as Tia Admin');
+    expect(phone.asked.last, 'Sign in as Tia Admin');
     await done(tester);
   });
 
@@ -3102,7 +3106,7 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('no fingerprint, face or Windows Hello here (e.g. the web): device unlock is not offered at all', (tester) async {
+  testWidgets('no fingerprint or face here: device unlock is not offered at all', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
     await tester.tap(find.byKey(const Key('account-menu')));
@@ -3128,7 +3132,7 @@ void main() {
     await typeSecret(tester, 'tia-pass-1', 'Continue');
     await settle(tester, 6);
     await typeSecret(tester, 'short', 'Next');
-    expect(find.text('Use a password of at least 8 characters.'), findsOneWidget);
+    expect(find.text('Use a password of at least 10 characters.'), findsOneWidget);
     await typeSecret(tester, 'new-pass-9', 'Next');
     await typeSecret(tester, 'new-pass-9', 'Save password');
     await until(tester, () async => (await RecordStore(db).get('users', 'u1'))?['algo'] == 'pbkdf2');
@@ -3175,6 +3179,51 @@ void main() {
     await done(tester);
   });
 
+  Future<void> idleAfter(WidgetTester tester, int minutes) async {
+    await tester.runAsync(signedIn);
+    await tester.runAsync(() => RecordStore(db).update((d) => d.saveSettings({'name': 'Sample Pharmacy', 'idleSignOut': minutes})));
+    await start(tester);
+  }
+
+  testWidgets('idle sign-out: ten seconds of warning, a touch stays signed in; then it signs out, with the shift open', (tester) async {
+    shiftQuestions = true;
+    addTearDown(() => shiftQuestions = false);
+    await idleAfter(tester, 15);
+    await untilShown(tester, find.text('Start your shift?'));
+    await tester.pump(const Duration(minutes: 16));
+    expect(find.byKey(const Key('idle-countdown')), findsNothing, reason: 'never over an open window');
+    await tester.tap(find.text('Start shift'));
+    await settle(tester, 4);
+    await tester.pump(const Duration(minutes: 14));
+    expect(find.byKey(const Key('idle-countdown')), findsNothing);
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pump();
+    expect(find.byKey(const Key('idle-countdown')), findsOneWidget);
+    await tester.tapAt(const Offset(700, 5));
+    await tester.pump();
+    expect(find.byKey(const Key('idle-countdown')), findsNothing, reason: 'any touch stays signed in');
+    await tester.pump(const Duration(minutes: 15, seconds: 1));
+    await tester.pump();
+    expect(find.byKey(const Key('idle-countdown')), findsOneWidget);
+    for (var i = 0; i < 11; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await settle(tester, 6);
+    expect(find.byKey(const Key('account-menu')), findsNothing, reason: 'signed out');
+    final shifts = (await tester.runAsync(() => RecordStore(db).rows('shifts')))!;
+    expect(shifts.single['closedAt'], isNull, reason: 'the shift stays open');
+    await done(tester);
+  });
+
+  testWidgets('idle sign-out: off until an administrator picks a time; the choice is a pharmacy setting', (tester) async {
+    await idleAfter(tester, 0);
+    await tester.pump(const Duration(hours: 5));
+    expect(find.byKey(const Key('account-menu')), findsOneWidget);
+    expect((idleSignOutMinutes(7), idleSignOutMinutes('30'), idleSignOutMinutes(null)), (0, 30, 0));
+    expect(shouldSignOut(minutes: 15, idle: const Duration(minutes: 15), busy: true), isFalse);
+    await done(tester);
+  });
+
   testWidgets('a temporary password: asked for a new one at once', (tester) async {
     await tester.runAsync(signedIn);
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('users', {'id': 'u1', 'name': 'Tia Admin', 'email': 'tia@test.rx', 'role': 'admin', 'mustChangePassword': true})));
@@ -3207,7 +3256,7 @@ void main() {
     await settle(tester);
     expect(find.text('We sent a code by SMS. (07•• ••• 123)'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('reset-code')), '111111');
-    await tester.enterText(find.widgetWithText(TextField, 'New password (8+ characters)'), 'brand-new-1');
+    await tester.enterText(find.widgetWithText(TextField, 'New password (10+ characters)'), 'brand-new-1');
     await tester.tap(find.text('Set new password'));
     await settle(tester);
     expect(find.text('That code is not right.'), findsOneWidget);
@@ -3452,8 +3501,8 @@ void main() {
   }
 
   // 1.18.0 (the owner's choice, as the web app's v87): Control Centre, the App Library, the Dynamic Island, sheets,
-  // gradient buttons and presets, and the till lock screen opened with the password (and kept after a restart)
-  testWidgets('Control Centre: dark, island, sheets, App Library, presets, lock the till and open it again', (tester) async {
+  // gradient buttons and presets
+  testWidgets('Control Centre: dark, island, sheets, App Library, presets', (tester) async {
     tester0 = tester;
     await tester.runAsync(signedIn);
     await tester.runAsync(() => RecordStore(db).update((d) => d.put('users', {'id': 'u1', 'name': 'Tia Admin', 'email': 'tia@test.rx', 'username': 'tia', 'role': 'admin'})));
@@ -3470,7 +3519,7 @@ void main() {
     }
 
     await openCC();
-    for (final k in ['cc-dark', 'cc-gradient', 'cc-sheets', 'cc-island', 'cc-sync', 'cc-library', 'cc-lock']) {
+    for (final k in ['cc-dark', 'cc-gradient', 'cc-sheets', 'cc-island', 'cc-sync', 'cc-library']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);
     }
     await tester.tap(find.byKey(const Key('cc-dark')));
@@ -3490,13 +3539,11 @@ void main() {
     final snack = Theme.of(tester.element(find.byKey(const Key('control-centre')))).snackBarTheme;
     expect(snack.backgroundColor, Colors.black);
     expect(snack.shape, isA<StadiumBorder>());
-    await tester.tap(find.text('5 min'));
-    await settle(tester, 3);
-    expect(await behaviour(), containsPair('lock', 5));
-
-    // App Library: folders by group; a search lists pages A to Z; picking one opens it
+    expect(find.textContaining('Lock'), findsNothing, reason: 'no lock screen (1.31)');
     await tester.tap(find.byKey(const Key('cc-library')));
     await settle(tester, 4);
+
+    // App Library: folders by group; a search lists pages A to Z; picking one opens it
     expect(find.byKey(const Key('app-library')), findsOneWidget);
     expect(find.byKey(const Key('sheet-grab')), findsOneWidget, reason: 'with sheets on, the library rises as a sheet with a grab handle');
     expect(find.byKey(const ValueKey('lib-folder-Stock')), findsOneWidget);
@@ -3536,29 +3583,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester, 3);
 
-    // lock the till: the lock screen covers the app; a wrong password keeps it shut, the right one opens it
-    await openCC();
-    await tester.tap(find.byKey(const Key('cc-lock')));
-    await settle(tester, 6);
-    expect(find.byKey(const Key('lock-screen')), findsOneWidget);
-    expect(find.textContaining('locked by Tia Admin'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('lock-secret')), 'wrong-one');
-    await tester.tap(find.byKey(const Key('lock-unlock')));
-    await settle(tester, 8);
-    expect(find.byKey(const Key('lock-screen')), findsOneWidget);
-    expect(find.byKey(const Key('lock-error')), findsOneWidget);
-    // a restart keeps it locked
-    await done(tester);
-    await start(tester);
-    await settle(tester, 4);
-    expect(find.byKey(const Key('lock-screen')), findsOneWidget, reason: 'a restart keeps the till locked');
-    await tester.enterText(find.byKey(const Key('lock-secret')), 'tia-pass');
-    await tester.tap(find.byKey(const Key('lock-unlock')));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
-    await settle(tester, 8);
-    expect(cloud.logins.last['password'], 'tia-pass', reason: 'checked by the cloud\'s sign-in (no password verifier on this device), closed again at once');
-    expect(find.byKey(const Key('lock-screen')), findsNothing);
-    expect(find.byKey(const Key('control-centre')), findsOneWidget);
     await done(tester);
   });
 
@@ -4520,7 +4544,7 @@ void main() {
     // the 2026-11-15 changes: order review, Mark as sent, a finished sale's sync note, fingerprint unlock
     for (final (size, tag) in [(const Size(1440, 900), 'new-pc'), (const Size(400, 860), 'new-phone')]) {
       testWidgets('screens of the new flows, $tag', (tester) async {
-        final check = FakeCheck(), vault = MemoryVault();
+        final phone = FakeUnlock();
         await tester.runAsync(signedIn);
         await tester.runAsync(() => look('hybrid-light'));
         await tester.runAsync(() => RecordStore(db).update((d) {
@@ -4537,7 +4561,7 @@ void main() {
               d.put('purchases', {'id': 'u8', 'date': '2026-10-02', 'supplierId': 's2', 'supplierName': 'Example Pharma Distributors Ltd', 'items': [{'productId': 'p8', 'name': 'Zinco', 'qty': 5, 'cost': 3900}]});
             }));
         await tester.runAsync(() => AuthRepository(dio: Dio(), db: db, cloudUrl: 'x').secrets.remember('t1', 'u1', 'tia-pass-1'));
-        await start(tester, size: size, extra: [systemCheckProvider.overrideWithValue(check), keyVaultProvider.overrideWithValue(vault)]);
+        await start(tester, size: size, extra: [unlockDeviceProvider.overrideWithValue(phone)]);
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/reorder');
         await settle(tester, 4);
         await tester.enterText(find.byKey(const Key('qty-p7')), '25');
@@ -4558,7 +4582,7 @@ void main() {
         await settle(tester);
         await shot(tester, '$tag-04-po-sent');
         await done(tester);
-        await start(tester, size: size, extra: [systemCheckProvider.overrideWithValue(check), keyVaultProvider.overrideWithValue(vault)]);
+        await start(tester, size: size, extra: [unlockDeviceProvider.overrideWithValue(phone)]);
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/pos');
         await settle(tester, 4);
         await tester.tap(find.text('Calmex 500mg Tabs'));
@@ -4571,7 +4595,7 @@ void main() {
         await settle(tester);
         await shot(tester, '$tag-05-sale-saved-note');
         await done(tester);
-        await start(tester, size: size, extra: [systemCheckProvider.overrideWithValue(check), keyVaultProvider.overrideWithValue(vault)]);
+        await start(tester, size: size, extra: [unlockDeviceProvider.overrideWithValue(phone)]);
         await tester.tap(find.byKey(const Key('account-menu')));
         await settle(tester, 8);
         await shot(tester, '$tag-06-account-menu-unlock');

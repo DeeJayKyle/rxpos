@@ -22,16 +22,15 @@ import '../../madeup/madeup.dart';
 
 part 'session_controller.g.dart';
 
-/// The system's fingerprint / face / Windows Hello check and secure storage (overridden in tests)
-final systemCheckProvider = Provider<SystemCheck>((_) => PlatformCheck());
-final keyVaultProvider = Provider<KeyVault>((_) => PlatformVault());
+/// The phone's fingerprint / face check with its Keystore key (overridden in tests)
+final unlockDeviceProvider = Provider<UnlockDevice>((_) => const AndroidUnlock());
 
 /// The made-up pharmacy's file (read from disk in tests)
 final madeUpAssetProvider = Provider<Future<String> Function()>((_) => () => rootBundle.loadString(madeUpAsset));
 
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepository(
-    dio: ref.watch(dioProvider), db: ref.watch(appDatabaseProvider), cloudUrl: ref.watch(appConfigProvider).cloudUrl, testList: ref.watch(listOnlyProvider) ? ref.watch(testListProvider) : null, check: ref.watch(systemCheckProvider), vault: ref.watch(keyVaultProvider));
+    dio: ref.watch(dioProvider), db: ref.watch(appDatabaseProvider), cloudUrl: ref.watch(appConfigProvider).cloudUrl, testList: ref.watch(listOnlyProvider) ? ref.watch(testListProvider) : null, unlock: ref.watch(unlockDeviceProvider));
 
 /// The signed-in session (restored from the device at start-up, so the till opens without internet).
 @Riverpod(keepAlive: true)
@@ -56,13 +55,20 @@ class SessionController extends _$SessionController {
   /// "Try with made-up data": the fictional pharmacy inside the app.
   Future<SignInOutcome> openMadeUpPharmacy() async => _done(SignedIn(await openMadeUp(ref.read(appDatabaseProvider), await ref.read(madeUpAssetProvider)())));
 
-  SignInOutcome _done(SignInOutcome out) {
+  Future<SignInOutcome> _done(SignInOutcome out) async {
     if (out is SignedIn) {
+      if (out.session.tenant != madeUpTenant) await _note(out.session).catchError((_) {});
       markTabSignedIn(); // a browser keeps this sign-in for the tab
       ref.read(authTokenProvider.notifier).set(out.session.token);
       state = AsyncData(out.session);
     }
     return out;
+  }
+
+  /// Each sign-in is in the pharmacy's audit log (src/store.tsx setUser); opening the app again is not one.
+  Future<void> _note(Session s) async {
+    final branch = await ref.read(deviceBranchProvider.future);
+    await ref.read(recordStoreProvider).update((d) => d.audit(s.userName, 'Signed in', 'Android app', branch));
   }
 
   Future<void> signOut() async {
@@ -100,7 +106,8 @@ Future<void> rememberStaff(Ref ref, Session s) async {
   final db = ref.read(appDatabaseProvider);
   final k = 'device:${recentStaffKey(s.tenant)}';
   final old = (await (db.select(db.kv)..where((x) => x.k.equals(k))).getSingleOrNull())?.v;
+  final login = s.email.isNotEmpty ? s.email : await ref.read(authRepositoryProvider).loginOf(s.tenant, s.userId);
   final list = recentStaffOf(old).where((x) => x['id'] != s.userId);
-  await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: k, v: jsonEncode([{'id': s.userId, 'name': s.userName, 'login': s.email}, ...list].take(6).toList())));
+  await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: k, v: jsonEncode([{'id': s.userId, 'name': s.userName, 'login': login}, ...list].take(6).toList())));
   ref.invalidate(deviceValueProvider(recentStaffKey(s.tenant)));
 }

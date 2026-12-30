@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/auth/presentation/idle_sign_out_guard.dart';
 import '../../features/auth/application/session_controller.dart';
 import '../../features/auth/presentation/account_menu.dart';
 import '../../features/auth/presentation/person_guard.dart';
@@ -119,7 +120,7 @@ class AppShell extends ConsumerWidget {
         const UpdatePill(),
         const NotificationBell(),
         // 1.16.0 (the owner's clean-up): no Premium UI switch; Navy Teal is one of the themes in the theme menu
-        // 1.18.0: Control Centre (the device's quick switches, the App Library, lock the till)
+        // 1.18.0: Control Centre (the device's quick switches, the App Library)
         ControlCentreButton(screens: visible),
         const ThemeMenuButton(),
         // the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026)
@@ -142,7 +143,7 @@ class AppShell extends ConsumerWidget {
       const CallOverlay(),
     ]);
     final body = body0;
-    return TillLockGuard(child: CallbackShortcuts(
+    return IdleSignOutGuard(location: location, child: CallbackShortcuts(
       bindings: {
         // the page keys, Ctrl+K, ?, back / forward and pin are the keyboard map's (keys_host.dart), changeable per device
         if (wide) const SingleActivator(LogicalKeyboardKey.keyB, control: true): toggleRail,

@@ -1,5 +1,5 @@
 // Sign in (src/pages/Auth.jsx): email or username and password, the pharmacy's code when needed, "Remember me for
-// 30 days", offline with this device's own verifier, the quick PIN for this device, two-step sign-in, a choice when
+// 7 days", offline with this device's own verifier, the quick PIN for this device, two-step sign-in, a choice when
 // one email works at several pharmacies, a question before switching this device to another pharmacy, and the
 // forgotten password (a code by email or SMS, Google on the web page, or the administrator on WhatsApp).
 import '../../../core/presentation/pharmacy_logo.dart' show PharmacyLogo;
@@ -17,6 +17,7 @@ import '../../extras/domain/extras.dart';
 import '../application/session_controller.dart';
 import '../data/auth_repository.dart' show classicChoice, ownerChoice;
 import '../domain/app_downloads.dart' show WebDevice;
+import '../../../core/data/pharmacy_providers.dart' show tableProvider;
 import '../domain/device_unlock.dart';
 import 'app_downloads_card.dart';
 import '../domain/session.dart';
@@ -77,7 +78,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool _picked = false; // E9: someone was picked from this device's recent staff
   String _adminPhone = '', _pharmacyName = '';
   Map<String, Object?>? _pinUser;
-  Map<String, Object?>? _unlockUser; // the typed account has device unlock (fingerprint / face / Windows Hello) here
+  Map<String, Object?>? _unlockUser; // the typed account has device unlock (fingerprint / face) here
   UnlockKind _unlockKind = UnlockKind.none;
   List<PharmacyChoice> _choices = const [];
 
@@ -116,7 +117,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final repo = ref.read(authRepositoryProvider);
     final u = await repo.pinUser(_email.text);
     final b = await repo.unlockUser(_email.text);
-    final kind = b == null ? UnlockKind.none : await repo.check.kind(); // only methods this device supports now
+    final kind = b == null ? UnlockKind.none : await repo.unlock.kind(); // only methods this device supports now
     if (mounted && (u?['id'] != _pinUser?['id'] || b?['id'] != _unlockUser?['id'] || kind != _unlockKind)) {
       setState(() {
         _pinUser = u;
@@ -194,7 +195,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             );
             if (yes) await _submit(allowSwitch: true);
           case SignInFailed(:final message):
-            setState(() => _error = message);
+            setState(() {
+              _error = message;
+              if (RegExp('wrong|incorrect|password', caseSensitive: false).hasMatch(message)) _fails++;
+            });
         }
       });
 
@@ -221,7 +225,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       });
 
   Future<void> _confirmReset() => _run(() async {
-        if (_newPassword.text.length < 8) throw 'Use a password of at least 8 characters.';
+        if (_newPassword.text.length < 10) throw 'Use a password of at least 10 characters.';
         await ref.read(authRepositoryProvider).resetPassword(email: _email.text, pharmacy: _listed(watch: false) ?? _code.text, code: _otp.text, password: _newPassword.text, channel: _channel ?? 'email');
         if (!mounted) return;
         say(context, 'Password changed. Sign in with it now.');
@@ -255,6 +259,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Widget _errorText(ThemeData t) => _error == null
       ? const SizedBox.shrink()
       : Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, key: const Key('sign-in-error'), style: TextStyle(color: t.colorScheme.error)));
+
+  /// Wrong passwords in a row: after 3, a new password is offered plainly.
+  int _fails = 0;
 
   String? _choice; // the test pharmacy picked from this build's list
 
@@ -341,12 +348,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Row(mainAxisSize: MainAxisSize.min, children: [
           Checkbox(key: const Key('remember-me'), value: _remember, onChanged: (v) => _keepRemember(v ?? false)),
-          Flexible(child: GestureDetector(onTap: () => _keepRemember(!_remember), child: const Text('Remember me for 30 days'))),
+          Flexible(child: GestureDetector(onTap: () => _keepRemember(!_remember), child: const Text('Remember me for 7 days'))),
         ]),
         TextButton(onPressed: _openForgot, child: const Text('Forgot password?')),
       ]),
       if (_remember) Text('Stays signed in on this device. Leave it off on a shared computer.', style: t.textTheme.bodySmall),
       _errorText(t),
+      if (_error != null && _fails >= 3)
+        Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('reset-offer'), onPressed: () { _fails = 0; _openForgot(); }, child: const Text('Reset your password'))),
       const SizedBox(height: 16),
       FilledButton.icon(
         key: const Key('sign-in-submit'),
@@ -358,7 +367,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
       if (_unlockUser != null) ...[
         const SizedBox(height: 8),
-        _option(_unlockKind == UnlockKind.windowsHello ? Icons.face_retouching_natural : Icons.fingerprint, 'Use ${unlockName(_unlockKind)}', _busy ? null : _signInUnlock, key: const Key('signin-unlock')),
+        _option(Icons.fingerprint, 'Use $unlockName', _busy ? null : _signInUnlock, key: const Key('signin-unlock')),
       ],
       if (_pinUser != null) ...[
         const SizedBox(height: 8),
@@ -443,7 +452,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   /// E9: this device's recent staff as avatars; a tap picks them (their PIN when this device has it)
   List<Widget> _recentStaff(ThemeData t) {
-    final list = recentStaffOf(ref.watch(deviceValueProvider(recentStaffKey(_tenant!))).value);
+    final off = {for (final u in ref.watch(tableProvider('users')).value ?? const <Map<String, Object?>>[]) if (u['disabled'] == true || u['active'] == false) u['id']};
+    final list = recentStaffOf(ref.watch(deviceValueProvider(recentStaffKey(_tenant!))).value).where((u) => !off.contains(u['id'])).toList();
     if (list.isEmpty) return const [];
     String ini(String n) => n.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).map((w) => w[0]).take(2).join().toUpperCase();
     return [
@@ -536,7 +546,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: t.colorScheme.primaryContainer, borderRadius: BorderRadius.circular(8)), child: Text(_forgotNote ?? '')),
         const SizedBox(height: 12),
         TextField(key: const Key('reset-code'), controller: _otp, autofocus: true, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: '6-digit code', counterText: '')),
-        PasswordField(controller: _newPassword, label: 'New password (8+ characters)', hints: const [AutofillHints.newPassword], onSubmitted: (_) => _confirmReset()),
+        PasswordField(controller: _newPassword, label: 'New password (10+ characters)', hints: const [AutofillHints.newPassword], onSubmitted: (_) => _confirmReset()),
         _errorText(t),
         const SizedBox(height: 12),
         FilledButton(onPressed: _busy ? null : _confirmReset, child: Padding(padding: const EdgeInsets.all(12), child: Text(_busy ? 'Saving…' : 'Set new password'))),

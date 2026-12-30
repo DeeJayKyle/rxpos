@@ -1,4 +1,4 @@
-// Device unlock (fingerprint / face / Windows Hello) and changes to how someone signs in: set up only after a password
+// Device unlock (fingerprint / face) and changes to how someone signs in: set up only after a password
 // sign-in and the password again, one person per device, never someone else's account, the key kept in secure
 // storage (never in the database), turned off by failures, revoked accounts and the 30-day limit.
 import 'package:drift/native.dart';
@@ -12,18 +12,34 @@ import 'package:rxpos/features/auth/domain/session.dart';
 
 import '../sync/fake_cloud.dart';
 
-/// The system's check, as a test wants it
-class FakeCheck implements SystemCheck {
+/// The phone's check and its Keystore, as a test wants them
+class FakeUnlock implements UnlockDevice {
   UnlockKind available = UnlockKind.biometrics;
   bool pass = true;
-  final asked = <String>[];
+  final asked = <String>[], keys = <String, String>{};
+
+  /// A fingerprint was added to the phone: every key stops working for good
+  void enrolAnother() => keys.updateAll((_, _) => '');
   @override
   Future<UnlockKind> kind() async => available;
   @override
-  Future<bool> confirm(String reason) async {
+  Future<String?> seal(String id, String reason, String secret) async {
     asked.add(reason);
-    return pass;
+    if (!pass) return null;
+    keys[id] = secret;
+    return 'sealed:$id';
   }
+
+  @override
+  Future<({UnlockEnd end, String secret})> open(String id, String reason, String sealed) async {
+    final k = keys[id] ?? '';
+    if (k.isEmpty) return (end: UnlockEnd.gone, secret: ''); // Android says so before it asks
+    asked.add(reason);
+    return pass && sealed == 'sealed:$id' ? (end: UnlockEnd.passed, secret: k) : (end: UnlockEnd.notPassed, secret: '');
+  }
+
+  @override
+  Future<void> delete(String id) async => keys.remove(id);
 }
 
 Map<String, Object?> ok(String id, String email) => {
@@ -39,17 +55,15 @@ void main() {
   });
   late AppDatabase db;
   late FakeCloud cloud;
-  late FakeCheck check;
-  late MemoryVault vault;
+  late FakeUnlock phone;
   late AuthRepository auth;
   var now = DateTime(2026, 11, 15);
   setUp(() async {
     now = DateTime(2026, 11, 15);
     db = AppDatabase(NativeDatabase.memory());
     cloud = FakeCloud();
-    check = FakeCheck();
-    vault = MemoryVault();
-    auth = AuthRepository(dio: cloud.dio(), db: db, cloudUrl: 'https://rxposug.com', now: () => now, check: check, vault: vault);
+    phone = FakeUnlock();
+    auth = AuthRepository(dio: cloud.dio(), db: db, cloudUrl: 'https://rxposug.com', now: () => now, unlock: phone);
     // Tia and Ben both signed in on this shared device once, with the internet
     cloud.login = (b) => b['email'] == 'tia@test.rx' && b['password'] == 'tia-pass'
         ? (200, ok('u-tia', 'tia@test.rx'))
@@ -71,21 +85,21 @@ void main() {
   test('turning device unlock on needs the password and the system check; then it signs in only that person', () async {
     expect(await auth.enableUnlock('t1', 'u-tia', password: 'wrong'), startsWith('Wrong password'));
     expect(await auth.secrets.hasUnlock('t1', 'u-tia'), isFalse);
-    check.pass = false;
+    phone.pass = false;
     expect(await auth.enableUnlock('t1', 'u-tia', password: 'tia-pass'), contains('not confirmed'));
-    check.pass = true;
+    phone.pass = true;
     expect(await auth.enableUnlock('t1', 'u-tia', password: 'tia-pass'), isNull);
-    expect(vault.values.keys, ['rxpos.unlock.t1.u-tia']);
-    // the key lives only in secure storage: the database holds its hash, never the key, the PIN or the password
+    expect(phone.keys.keys, ['rxpos.unlock.t1.u-tia']);
+    // the key itself is never in the database: only its hash and what the phone sealed, never the key, the PIN or the password
     final kept = (await (db.select(db.kv)..where((x) => x.k.equals('device:offline-v1'))).getSingle()).v;
-    expect(kept, isNot(contains(vault.values.values.single)));
+    expect(kept, isNot(contains(phone.keys.values.single)));
     expect(kept, isNot(contains('tia-pass')));
 
     expect((await auth.unlockUser('tia'))?['id'], 'u-tia');
     expect(await auth.unlockUser('ben@test.rx'), isNull, reason: 'Ben has not turned it on');
     final s = (await auth.signInWithUnlock('tia') as SignedIn).session;
     expect((s.userId, s.role), ('u-tia', 'admin'), reason: 'the same staff identity and role');
-    expect(check.asked.last, 'Unlock RxPOS as Tia Admin');
+    expect(phone.asked.last, 'Sign in as Tia Admin');
     expect((await auth.signInWithUnlock('ben') as SignInFailed).message, contains('not set up on this device for that account'));
     // the audit log says what changed, never a secret
     final audit = await RecordStore(db).rows('audit');
@@ -101,21 +115,29 @@ void main() {
 
   test('a failed or cancelled system check never signs in; a key missing from secure storage turns unlock off', () async {
     await auth.enableUnlock('t1', 'u-tia', password: 'tia-pass');
-    check.pass = false;
+    phone.pass = false;
     expect((await auth.signInWithUnlock('tia') as SignInFailed).message, contains('Not confirmed'));
     expect(await auth.restore(), isNull);
-    check.pass = true;
-    vault.values.clear(); // e.g. the phone was restored from a backup: the Keystore key is gone
+    phone.pass = true;
+    phone.keys.clear(); // e.g. the phone was restored from a backup: the Keystore key is gone
     expect((await auth.signInWithUnlock('tia') as SignInFailed).message, contains('turned off'));
     expect(await auth.secrets.hasUnlock('t1', 'u-tia'), isFalse);
     expect(await auth.signIn(email: 'tia', password: 'tia-pass'), isA<SignedIn>(), reason: 'the password still works');
   });
 
+  test('a fingerprint added to the phone turns unlock off for good, and the audit log says so', () async {
+    await auth.enableUnlock('t1', 'u-tia', password: 'tia-pass');
+    phone.enrolAnother();
+    expect((await auth.signInWithUnlock('tia') as SignInFailed).message, contains('changed, so this was turned off'));
+    expect(await auth.unlockUser('tia'), isNull);
+    expect((await RecordStore(db).rows('audit')).map((a) => a['action']), contains('Device unlock turned off: the phone\'s fingerprints or faces changed'));
+  });
+
   test('no system check here (the web, nothing enrolled): not offered, and cannot be turned on', () async {
-    check.available = UnlockKind.none;
-    expect(await auth.enableUnlock('t1', 'u-tia', password: 'tia-pass'), contains('no fingerprint, face or Windows Hello'));
+    phone.available = UnlockKind.none;
+    expect(await auth.enableUnlock('t1', 'u-tia', password: 'tia-pass'), contains('no fingerprint or face set up'));
     final web = AuthRepository(dio: cloud.dio(), db: db, cloudUrl: 'https://rxposug.com');
-    expect(await web.check.kind(), UnlockKind.none, reason: 'the default (and the web) has none');
+    expect(await web.unlock.kind(), UnlockKind.none, reason: 'the default (and the web) has none');
   });
 
   test('the 30-day offline limit and two-step sign-in apply as for the PIN', () async {
@@ -129,7 +151,7 @@ void main() {
     expect(await auth.disableUnlock('t1', 'u-tia', password: 'nope'), startsWith('Wrong password'));
     expect(await auth.secrets.hasUnlock('t1', 'u-tia'), isTrue);
     expect(await auth.disableUnlock('t1', 'u-tia', password: 'tia-pass'), isNull);
-    expect(vault.values, isEmpty);
+    expect(phone.keys, isEmpty);
 
     // Ben sets a PIN (password first), then is disabled by the admin; the change syncs to this device
     expect(await auth.setPin('t1', 'u-ben', password: 'wrong', pin: '2468'), startsWith('Wrong password'));
