@@ -1082,5 +1082,41 @@
  "everyday/notifications": [
   "NEEDS DEVICE",
   "test/chat, test/features/engage_test.dart, test/widgets/app_flow_test.dart: passed; the notices themselves: DEVICE_TESTS build 10"
+ ],
+ "stock/stock-counts": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "stock/mini-counts": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "page:/stock-count": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "note:1.57.0-2": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "note:1.45.0-9": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "note:1.25.0-2": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "note:react-classic-app-1.8.0-19": [
+  "BUILT",
+  "Shelves, Medicines and Stock Count grouped the same way"
+ ],
+ "stock/counts-on-several-devices": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
+ ],
+ "stock/reasons-and-manager-approval": [
+  "BUILT",
+  "as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart"
  ]
 }

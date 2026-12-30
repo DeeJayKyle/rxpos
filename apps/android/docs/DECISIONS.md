@@ -113,3 +113,5 @@ Ordinary choices made without asking, newest first.
 - **A notification never shows a message's words**, only who wrote; today's app shows them. Messages name patients, and a phone on the counter shows notifications while locked. Calendar titles are left out for the same reason. Inside the app the pop-up still shows the words.
 - **Signing out stops calls and messages on that phone**: the cloud is told to forget it, and offline the phone itself stays silent.
 - **Firebase is a part of its own** (`android/push`) that a build has only with the owner's file. Google's build plugin and the Flutter Firebase packages were left out: the app needs four values and one small service.
+- Stock counts: a posted count can no longer be corrected in place (the archived app's own idea; today's posted counts are read-only). A mistake is put right with Count / adjust or another count.
+- Every list has one Download button (PDF, CSV, Excel) instead of three.

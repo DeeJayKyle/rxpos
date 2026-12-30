@@ -45,6 +45,7 @@ const _numbers = {
   'taxRate': 0, 'decimals': 0, 'retailMarkup': 50, 'wholesaleMarkup': 25, 'priceRound': 0, 'minMargin': 20, 'expiryWarnDays': 90, 'paperWidth': 80, 'leadDays': 7,
   'coverDays': 30, 'deadDays': 90, 'idleMinutes': 0, 'quietFrom': 21, 'quietTo': 7,
   'refundApproveAbove': 100000, 'cashConfirmAbove': largeCashFrom, 'drawerLimit': 0,
+  'stockLossLimit': 50000, 'stockLossDayLimit': 200000, 'deliveryGapDays': 7, 'miniCount': 10,
 };
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -76,7 +77,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return _limits.contains(k) && n is num && n < 0 ? 0 : n; // as today: a limit is never below 0
   }
 
-  static const _limits = {'refundApproveAbove', 'cashConfirmAbove', 'drawerLimit'};
+  static const _limits = {'refundApproveAbove', 'cashConfirmAbove', 'drawerLimit', 'stockLossLimit', 'stockLossDayLimit', 'deliveryGapDays', 'miniCount'};
   Object? _typedNumber(String k) {
     final v = _s[k];
     if (v is num) return v;
@@ -253,9 +254,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         },
       );
 
+  /// A number nobody set yet shows what the app uses instead
   Widget _field(String k, String label, {bool number = false, String? hint, int lines = 1}) => TextFormField(
         key: ValueKey('set-$k-$_gen-$_tab'),
-        initialValue: _s[k] == null ? '' : '${_s[k] is double && (_s[k] as double) == (_s[k] as double).roundToDouble() ? (_s[k] as double).toInt() : _s[k]}',
+        initialValue: _s[k] == null ? '${_numbers[k] ?? ''}' : '${_s[k] is double && (_s[k] as double) == (_s[k] as double).roundToDouble() ? (_s[k] as double).toInt() : _s[k]}',
         keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : null,
         minLines: lines,
         maxLines: lines,
@@ -449,8 +451,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ]);
   }
 
+  /// Hand changes to stock, the daily count and the ordering reminders (src/stockcontrol.ts)
+  Widget _stockControls() => _card('Stock controls', Icons.inventory_outlined, [
+        _grid([
+          _field('stockLossLimit', 'One stock change losing more than this needs a manager, and the owner is told (0 = never)', number: true),
+          _field('stockLossDayLimit', "Tell the owner when a day's stock losses by hand pass (0 = never)", number: true),
+          _field('miniCount', 'Medicines in the daily mini stock count (0 = off)', number: true),
+          _field('deliveryGapDays', 'Remind when no delivery is recorded for this many days (0 = never)', number: true),
+          _choice<int?>('orderDay', 'Weekly order day (a reminder on the dashboard to draft the orders)', num.tryParse('${_s['orderDay'] ?? ''}')?.toInt(), [
+            (null, 'No weekly reminder'),
+            for (final (i, d) in const ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexed) (i, d),
+          ]),
+        ]),
+      ]);
+
   List<Widget> _receipts() => [
         _clearance(),
+        _stockControls(),
         _card('Receipts, expiry & reordering', Icons.print_outlined, [
           _grid([
             _choice<num>('paperWidth', 'Receipt printer paper', num.tryParse('${_s['paperWidth'] ?? 80}') ?? 80, [(80, '80 mm thermal'), (58, '58 mm thermal'), (210, 'A4 / normal printer')]),

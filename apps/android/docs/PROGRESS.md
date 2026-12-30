@@ -76,6 +76,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - Found by comparing: offers went to clients who never agreed; now only to those who agreed, as today, and the client form asks it. The idle screen came on after 3 minutes unless changed; today it is off unless chosen
 - [x] Stage 4.3: a closed phone can ring: the module `android/push` is in the app only with the owner's `google-services.json`; it registers after sign-in and goes silent at sign-out: `flutter test test/calls` 11 passed; the module compiled here on its own (Gradle); GitHub's emulator build has it with a made-up file. Waits for the cloud change and the Firebase file
 
+- [x] Stage 5.1: Stock Count as today: differences worked out on live stock, a big line recounted, a manager's approval, posted once, today's mini count, packs noticed, blind files, costs hidden; Settings, Stock controls; one Download menu on every list: 21,809 shared cases match, `flutter test test/inventory test/features/group2_test.dart` passed
+
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
 - End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge
+- End of Stage 4, 30 Dec 2026: main is unchanged since, nothing to merge

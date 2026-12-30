@@ -83,7 +83,7 @@ class SavedFile {
   final String path;
 }
 
-/// "CSV" and "PDF" buttons for a screen's table.
+/// One Download button for a table: PDF, CSV and Excel, as today's Export menu.
 class ExportButtons extends StatelessWidget {
   const ExportButtons({super.key, required this.name, required this.settings, this.csv, this.pdf, this.title = '', this.subtitle = ''});
   /// file name without the extension
@@ -93,46 +93,36 @@ class ExportButtons extends StatelessWidget {
   final List<PdfTable> Function()? pdf;
   final String title, subtitle;
 
+  Future<void> _save(BuildContext context, String file, List<int> Function() bytes) async {
+    try {
+      final f = await saveDownload(file, bytes());
+      if (context.mounted) say(context, 'Saved ${f.path}');
+    } catch (e) {
+      if (context.mounted) say(context, 'Could not save the file: $e', error: true);
+    }
+  }
+
   @override
-  // a Wrap: on a phone (or with large text) the buttons go under each other instead of running off the side
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (csv != null)
-          OutlinedButton.icon(
-            onPressed: () async {
-              try {
-                final f = await saveDownload('$name.csv', utf8.encode(toCsv(csv!())));
-                if (context.mounted) say(context, 'Saved ${f.path}');
-              } catch (e) {
-                if (context.mounted) say(context, 'Could not save the file: $e', error: true);
-              }
-            },
-            icon: const Icon(Icons.download, size: 18),
-            label: const Text('CSV'),
-          ),
-        if (csv != null) ...[
-          const SizedBox(width: 8),
-          // the same rows as an Excel workbook (numbers stay numbers, the header stays in view, filters on)
-          OutlinedButton.icon(
-            key: Key('excel-$name'),
-            onPressed: () async {
-              try {
-                final f = await saveDownload('$name.xlsx', toXlsx(csv!(), sheet: title.isEmpty ? name : title));
-                if (context.mounted) say(context, 'Saved ${f.path}');
-              } catch (e) {
-                if (context.mounted) say(context, 'Could not save the file: $e', error: true);
-              }
-            },
-            icon: const Icon(Icons.grid_on_outlined, size: 18),
-            label: const Text('Excel'),
-          ),
+  Widget build(BuildContext context) => MenuAnchor(
+        menuChildren: [
+          if (pdf != null)
+            MenuItemButton(
+              leadingIcon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              onPressed: () async => Printing.sharePdf(bytes: await tablesPdf(settings, title: title.isEmpty ? name : title, subtitle: subtitle, tables: pdf!()), filename: '$name.pdf'),
+              child: const Text('PDF'),
+            ),
+          if (csv != null) ...[
+            MenuItemButton(leadingIcon: const Icon(Icons.download, size: 18), onPressed: () => _save(context, '$name.csv', () => utf8.encode(toCsv(csv!()))), child: const Text('Spreadsheet (CSV)')),
+            // the same rows as an Excel workbook (numbers stay numbers, the header stays in view, filters on)
+            MenuItemButton(key: Key('excel-$name'), leadingIcon: const Icon(Icons.grid_on_outlined, size: 18),
+                onPressed: () => _save(context, '$name.xlsx', () => toXlsx(csv!(), sheet: title.isEmpty ? name : title)), child: const Text('Excel')),
+          ],
         ],
-        if (pdf != null) ...[
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: () async => Printing.sharePdf(bytes: await tablesPdf(settings, title: title.isEmpty ? name : title, subtitle: subtitle, tables: pdf!()), filename: '$name.pdf'),
-            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
-            label: const Text('PDF'),
-          ),
-        ],
-      ]);
+        builder: (context, menu, _) {
+          void toggle() => menu.isOpen ? menu.close() : menu.open();
+          return MediaQuery.sizeOf(context).width < 600
+              ? IconButton(key: Key('download-$name'), tooltip: 'Download: PDF, spreadsheet and more', onPressed: toggle, icon: const Icon(Icons.download))
+              : OutlinedButton.icon(key: Key('download-$name'), onPressed: toggle, icon: const Icon(Icons.download, size: 18), label: const Text('Download'));
+        },
+      );
 }

@@ -215,6 +215,12 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
           r.read<String>('json'),
       ]);
 
+  /// Sales dated from [from] (ISO text) on
+  Future<List<Map<String, Object?>>> salesFrom(String from) async => decodeAll([
+        for (final r in await db.customSelect("SELECT json FROM records WHERE t = 'sales' AND json_extract(json, '\$.date') >= ?1", variables: [Variable.withString(from)], readsFrom: {db.records}).get())
+          r.read<String>('json'),
+      ]);
+
   static const _atBranch = "t = 'movements' AND COALESCE(NULLIF(json_extract(json, '\$.branchId'), ''), 'main') = ?1";
 
   /// A branch's last delivery and first movement ('' when none), and how many lines were sold after that moment.

@@ -49,6 +49,8 @@ import 'package:rxpos/core/rules/tenders.dart' as tenders;
 import 'package:rxpos/core/rules/day_board.dart' as board;
 import 'package:rxpos/core/rules/mini_count.dart' as mini;
 import 'package:rxpos/core/rules/branch_rules.dart' as branches;
+import 'package:rxpos/core/rules/branch_expiry.dart' as expiring;
+import 'package:rxpos/core/rules/stock_counting.dart' as counting;
 import 'package:rxpos/core/rules/entry_checks.dart' as entry;
 import 'package:rxpos/core/rules/missed.dart' as missed;
 import 'package:rxpos/core/rules/stock_control.dart' as control;
@@ -318,6 +320,17 @@ final Map<String, Map<String, Rule>> rules = {
     'lossOf': (a) => control.lossOf([for (final x in recs(a[0])) (qty: num0(x['qty']), cost: num0(x['cost']))]),
     'adjustmentBurst': (a) => control.adjustmentBurst(recs(a[0]), '${a[1]}', '${a[2]}'),
   },
+  'counts': {
+    'movedAfter': (a) => counting.movedAfter(recs(a[0]), _lot(a[1]), '${a[2]}'),
+    'lotChange': (a) => counting.lotChange(recs(a[0]), recs(a[1]), _lot(a[2])),
+    'countDiff': (a) {
+      final l = rec(a[0]), o = a.length > 1 && a[1] != null ? rec(a[1]) : const <String, Object?>{};
+      return counting.countDiff(counted: num0(l['qty']), sys: num0(l['sys']), at: l['at'] as String?, current: num0(o['current']), after: num0(o['after']));
+    },
+    'scanStep': (a) => counting.scanStep(Product.fromRecord({'id': 'p', ...rec(a[0])})),
+    'repack': (a) => counting.repack(rec(a[0]), a[1]),
+    'soldByBranch': (a) => expiring.soldByBranch(recs(a[0]), days: 30, now: DateTime.utc(2026, 12, 30, 9)),
+  },
   'till': {
     'clearanceRule': (a) {
       final r = clearance.clearanceRule(rec(a[0]));
@@ -575,6 +588,7 @@ Object? _saved(Object? v) => switch (v) {
 
 Map<String, Object?> _asked(missed.Asked x) => {'productId': x.productId, 'name': x.name, 'times': x.times, 'qty': x.qty, 'last': x.last};
 
+String _lot(Object? v) => counting.lotKey(rec(v)['branchId'], '${rec(v)['productId']}', rec(v)['batchId']);
 Map<String, List<Rec>> _book(Object? v) => {for (final MapEntry(:key, :value) in _db(v).entries) key: value.toList()};
 Rec _entry(finance.LedgerEntry e) => {'ref': e.ref, 'date': e.date, 'desc': e.desc, 'in': e.inAmount, 'out': e.outAmount, 'account': e.account, 'kind': e.kind, 'party': ?e.party};
 

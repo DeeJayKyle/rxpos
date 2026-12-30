@@ -13,6 +13,7 @@ import 'package:rxpos/core/rules/stock.dart';
 import 'package:rxpos/features/purchases/domain/reorder.dart';
 import 'package:rxpos/features/returns/domain/supplier_return.dart';
 import 'package:rxpos/features/shifts/domain/shifts.dart';
+import 'package:rxpos/core/rules/dates.dart' show today;
 import 'package:rxpos/features/stock_count/domain/stock_count.dart';
 
 Sale s(String id, String date, double total, {String payment = 'Cash', String cashier = 'Tia', String status = 'completed', double? paid, Map<String, Object?> extra = const {}, double qty = 1, String item = 'p1'}) =>
@@ -83,11 +84,11 @@ void main() {
     final sum = summarise(2, [item], byId);
     expect((sum.counted, sum.short, sum.over, sum.shortValue, sum.overValue), (1, 0, 1, 200.0, 300.0), reason: 'net +1 unit, +100: extra overall');
     final diffs = differences([item], byId);
-    expect(diffs.map((r) => (r.l.batch, r.l.diff)), [('A1', -2.0), ('NEW', 3.0)]);
+    expect(diffs.map((r) => (r.l.batch, r.diff)), [('A1', -2.0), ('NEW', 3.0)]);
     final zero = zeroable([a, b], [item], (id) => batches[id]!);
     expect(zero.single.b.batch, 'B1');
     final posted = await postCount(store, count: count, diffs: diffs, sum: sum, zero: zero, settings: const PharmacySettings(), user: 'Tia');
-    expect((posted.zeroed, posted.net), (1, 100.0 - 350.0));
+    expect((posted!.zeroed, posted.net), (1, 100.0 - 350.0));
     expect(await stock('a'), 1, reason: '−2 and +3 new batch');
     expect(await stock('b'), -7, reason: 'set to 0 from 7');
     final saved = (await store.get('stockCounts', count['id'] as String))!;
@@ -95,25 +96,39 @@ void main() {
     expect((await store.rows('batches')).single['batch'], 'NEW');
     expect((await store.rows('audit')).map((x) => x['action']), ['Stock count started', 'Stock count posted']);
 
-    // corrected afterwards: A1 was really 10, not 8; the found batch can't go below what is left of it now
-    final postedCount = (await store.get('stockCounts', count['id'] as String))!;
-    item = CountItem.fromRecord((await store.get('countItems', countItemId(count['id'] as String, 'a')))!);
-    final newId = (await store.rows('batches')).single['id'] as String;
-    final now = [const BatchStock(id: 'a1', batch: 'A1', qty: 8), BatchStock(id: newId, batch: 'NEW', expiry: '2030-01-01', qty: 1)];
-    final keyNew = item.lines.last.key;
-    await expectLater(correctPostedCount(store, count: postedCount, item: item, counted: {'a1': 10}, reason: '', byId: byId, batchesNow: now,
-        settings: const PharmacySettings(), user: 'Ben'), throwsA(isA<CountProblem>()));
-    await expectLater(correctPostedCount(store, count: postedCount, item: item, counted: {keyNew: 0}, reason: 'miscounted', byId: byId, batchesNow: now,
-        settings: const PharmacySettings(), user: 'Ben'), throwsA(predicate((e) => '$e'.contains('only 1 left now'))));
-    final fixed = await correctPostedCount(store, count: postedCount, item: item, counted: {'a1': 10, keyNew: 3}, reason: 'second carton missed', byId: byId,
-        batchesNow: now, settings: const PharmacySettings(), user: 'Ben');
-    expect(await stock('a'), 3, reason: '+2 on A1');
-    final mv = (await store.rows('movements')).last;
-    expect((mv['batchId'], mv['qty'], mv['type'], mv['note']), ('a1', 2, 'Stock count', 'Shelf 1 (corrected: second carton missed)'));
-    expect((fixed.short, fixed.over, fixed.zeroed, fixed.net), (0, 1, 1, 300.0 - 350.0), reason: 'A1 now matches; B1 set to 0 stays');
-    expect((await store.get('countItems', countItemId(count['id'] as String, 'a')))!['total'], 18);
-    expect(((await store.get('stockCounts', count['id'] as String))!['summary'] as Map)['net'], -50.0);
-    expect((await store.rows('audit')).last['details'], 'Shelf 1: Amoxa batch A1 8 → 10 (second carton missed)');
+    // posted once: a second press, or another device, changes nothing
+    expect(await postCount(store, count: count, diffs: diffs, sum: sum, zero: zero, settings: const PharmacySettings(), user: 'Ben'), isNull);
+    expect(await stock('a'), 1);
+    expect(await store.rows('audit'), hasLength(2));
+  });
+
+  test('a count is posted on the ledger as it is: late sales and a second count are not taken off twice; the approver is kept', () async {
+    final a = Product.fromRecord({'id': 'a', 'name': 'Amoxa', 'cost': 100});
+    await store.update((d) {
+      d.put('batches', {'id': 'a1', 'productId': 'a', 'batch': 'A1', 'expiry': '2030-01-01', 'cost': 100});
+      d.put('movements', {'id': 'm1', 'productId': 'a', 'batchId': 'a1', 'branchId': 'main', 'type': 'Purchase', 'qty': 20, 'date': '2026-12-30T06:00:00.000Z'});
+    });
+    // 15 on the shelf at 10:00 while this device still says 20: another till sold 5 at 09:00
+    const line = CountLine(key: 'a1', batchId: 'a1', batch: 'A1', sys: 20, qty: 15, at: '2026-12-30T10:00:00.000Z'), item = CountItem(productId: 'a', lines: [line], by: 'Tia');
+    Future<CountLive> live() async => liveFigures(await store.movementsFrom(countedFrom([item])), await store.stock(), 'main');
+    expect(lineDiffs(item, a, await live()).single.diff, -5);
+    void sale(Edit d, String id, num qty, String at, [String type = 'Sale']) => d.put('movements', {'id': id, 'productId': 'a', 'batchId': 'a1', 'branchId': 'main', 'type': type, 'qty': qty, 'date': at});
+    await store.update((d) => sale(d, 'm2', -5, '2026-12-30T09:00:00.000Z'));
+    expect(lineDiffs(item, a, await live()).single.diff, 0, reason: 'the late sale explains the difference');
+    await store.update((d) => sale(d, 'm3', -2, '2026-12-30T11:00:00.000Z'));
+    expect(lineDiffs(item, a, await live()).single.diff, 0, reason: 'sold after it was counted');
+    await store.update((d) => sale(d, 'm4', -4, '2026-12-30T11:30:00.000Z', 'Inventory edit'));
+    final now = await live(), diffs = differences([item], {'a': a}, now);
+    expect((diffs.single.diff, diffs.single.value), (4.0, 400.0));
+    expect(lineDiffs(item, a, null).single.diff, -5, reason: 'a posted count shows what was counted against the system then');
+
+    final count = await startCount(store, name: 'Shelf', scope: CountScope.all, label: 'All', productIds: ['a'], user: 'Tia');
+    await postCount(store, count: count, diffs: diffs, sum: summarise(1, [item], {'a': a}, now), settings: const PharmacySettings(), user: 'Tia', approvedBy: 'Ada', recounted: 1);
+    expect(await stock('a'), 13, reason: '15 counted, 2 sold since');
+    final rec = (await store.get('stockCounts', '${count['id']}'))!;
+    expect((rec['approvedBy'], rec['recounted'], (rec['summary'] as Map)['zeroed'], rec['postedOn']), ('Ada', 1, 0, today()));
+    expect((await store.rows('movements')).last['approvedBy'], 'Ada');
+    expect((await store.rows('audit')).last['details'], endsWith(', 1 big lines recounted · approved by Ada'));
   });
 
   test('stock take scopes and scan & count', () async {

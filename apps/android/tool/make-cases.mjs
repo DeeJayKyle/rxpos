@@ -55,6 +55,7 @@ import * as drafts from '../../../src/drafts.ts';
 import { normDate, oldDeliveryDays } from '../../../src/invoicedates.ts';
 import { confidenceOf } from '../../../src/ai/client.ts';
 import * as counting from '../../../src/stockcount.ts';
+import * as branchExpiry from '../../../src/branchexpiry.ts';
 import { dayOf } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
@@ -680,6 +681,24 @@ area('counter', (add) => {
     add('basketDemand', (l) => Object.fromEntries(kits.basketDemand(l)), lines);
     add('withSwaps', kits.withSwaps, times(int(0, 4), () => ({ productId: `p${int(0, 4)}`, qty: pick([1, 2, 0.5]) })), pick([{}, { p0: 'p4' }, { p1: 'p2', p2: 'p3' }]));
   });
+});
+
+// A stock count: what it changes in stock whatever synced late, what a scan counts, and what sells at each branch
+area('counts', (add) => {
+  const batches = ['b1', 'b2', null, undefined, ''], when = () => `2026-12-30T0${int(6, 9)}:${int(10, 59)}:00.000Z`;
+  const moves = () => times(int(0, 14), () => ({ productId: pick(['p1', 'p1', 'p1', 'p2']), batchId: pick(batches), branchId: pick(['main', 'main', 'kla', undefined, '']), qty: pick([5, -2, -1.5, 30, '-4', null, 0.1]),
+    type: pick(['Sale', 'Sale', 'Purchase', 'Stock count', 'Inventory edit', 'Transfer out', undefined]), date: pick([when(), when(), undefined]) }));
+  times(150, () => {
+    const lot = { branchId: pick(['main', 'kla', undefined]), productId: 'p1', batchId: pick(batches) }, list = moves();
+    add('movedAfter', counting.movedAfter, list, lot, when());
+    add('lotChange', counting.lotChange, list, moves(), lot);
+  });
+  times(200, () => add('countDiff', counting.countDiff, { qty: pick([0, 3, 12.5, '7', 300]), sys: pick([0, 3, 10, 298.4, '8', null]), ...(chance(0.7) ? { at: when() } : {}) },
+    pick([{}, { current: pick([0, 3, 0.1 + 0.2, 298, -2]), after: pick([0, -2, 0.7, 30]) }])));
+  for (const list of [[], [{ name: 'Strip', size: 10 }], [{ name: 'strip', size: 15 }, { name: 'Box', size: 100 }], [{ name: 'One', size: 1 }]]) add('scanStep', counting.scanStep, { unit: 'Tablet', packs: list });
+  for (const pack of [undefined, null, { name: 'Box', size: 100, count: 5 }, { name: 'Strip', size: '10', count: 2 }, { name: 'One', size: 1, count: 4 }]) for (const q of [500, 450, 0, -100, '200', null, 25]) add('repack', counting.repack, { id: 'p1', qty: 500, pack }, q);
+  times(60, () => add('soldByBranch', (l) => Object.fromEntries(branchExpiry.soldByBranch(l, 30, Date.parse('2026-12-30T09:00:00Z'))), times(int(0, 8), () => ({ status: pick(['completed', 'completed', 'refunded', undefined]),
+    date: `2026-${pick(['11-29', '11-30', '12-01', '12-20'])}T09:00:00.000Z`, branchId: pick(['main', 'kla', undefined]), items: times(int(0, 3), () => (chance(0.3) ? { id: 'k', qty: 1, kit: { components: [{ id: 'p1', qty: 2 }, { id: 'p3', qty: '1.5' }] } } : { id: pick(['p1', 'p2']), qty: pick([1, 2.5, '3', null]) })) }))));
 });
 
 fs.mkdirSync(out, { recursive: true });

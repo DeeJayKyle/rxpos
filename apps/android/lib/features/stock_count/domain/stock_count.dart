@@ -3,12 +3,14 @@
 //
 // A count is a `stockCounts` record (what is counted, at which branch) plus one `countItems` record per medicine
 // counted (id "<countId>:<productId>"), so several people can count different shelves at once without overwriting
-// each other. Each counted batch keeps the system quantity at the moment it was counted ([CountLine.sys]); posting
-// books counted − system-then as a "Stock count" movement, so sales made while counting are not lost.
+// each other. Each counted batch keeps the system quantity and the time it was counted ([CountLine.at]); the difference
+// is worked out from the ledger as it is when shown and posted (core/rules/stock_counting.dart), so sales made while
+// counting are not lost and none is taken off twice.
 import 'dart:math';
 
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
+import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/rules/dates.dart';
@@ -16,6 +18,11 @@ import '../../../core/rules/fefo.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/branch_expiry.dart';
+import '../../../core/rules/js.dart' show Rec;
+import '../../../core/rules/mini_count.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/rules/stock_counting.dart';
 
 String countItemId(String countId, String productId) => '$countId:$productId';
 
@@ -28,12 +35,11 @@ class CountLine {
   final String key;
   final String? batchId;
 
-  /// When it was counted (lines from before 26 Nov 2026 have none): posting works out what moved since
+  /// When it was counted (old lines have none): what moved since is worked out from it
   final String? at;
   final String batch, expiry;
   final double cost, sys, qty;
   final bool skipped, found;
-  double get diff => qty - sys;
 
   Map<String, Object?> toJson() => {
         'key': key, 'batchId': batchId, 'batch': batch, 'expiry': expiry, 'cost': cost, 'sys': sys, 'qty': qty,
@@ -53,46 +59,83 @@ class CountItem {
       lines: [for (final l in ((r['lines'] as List?) ?? const []).cast<Map>()) CountLine.fromJson(l.cast<String, Object?>())]);
 }
 
-/// The value of a line's difference (its cost, else the medicine's).
-double lineValue(CountLine l, Product? p) => l.diff * (l.cost != 0 ? l.cost : (p?.cost ?? 0));
+/// For a counted line: its batch's stock now, and what really moved on it since it was counted
+typedef CountLive = ({double current, double after}) Function(String productId, CountLine l);
+
+/// The live figures of a count from the [movements] after its earliest counted time and the [stock] now
+CountLive liveFigures(Iterable<Rec> movements, StockIndex stock, String branch) {
+  final later = <String, List<Rec>>{};
+  for (final m in movements) {
+    if (!corrections.contains(m['type'])) (later[lotKey(m['branchId'], '${m['productId']}', m['batchId'])] ??= []).add(m);
+  }
+  return (productId, l) {
+    if (l.batchId == null) return (current: 0, after: 0); // a batch found on the shelf that RxPOS did not have
+    final key = lotKey(branch, productId, l.batchId);
+    return (current: stock.ofBatch(branch, l.batchId!), after: movedAfter(later[key] ?? const [], key, l.at ?? ''));
+  };
+}
+
+typedef LineDiff = ({CountLine l, double diff, double value});
+
+/// What each counted batch changes and its worth at cost. A posted count ([live] null) shows what was counted against
+/// the system then.
+List<LineDiff> lineDiffs(CountItem? item, Product? p, CountLive? live) => [
+      for (final l in item?.lines ?? const <CountLine>[])
+        () {
+          final now = live == null || l.at == null ? null : live(item!.productId, l);
+          final diff = now == null ? l.qty - l.sys : countDiff(counted: l.qty, sys: l.sys, at: l.at, current: now.current, after: now.after);
+          return (l: l, diff: diff, value: diff * (l.cost != 0 ? l.cost : p?.cost ?? 0));
+        }(),
+    ];
+
+/// The earliest time a line was counted, '' when none has one
+String countedFrom(Iterable<CountItem> items) => items.expand((i) => i.lines).map((l) => l.at ?? '').where((x) => x.isNotEmpty).fold('', (a, b) => a.isEmpty || b.compareTo(a) < 0 ? b : a);
 
 class CountSummary {
-  const CountSummary({this.counted = 0, this.matched = 0, this.short = 0, this.over = 0, this.shortValue = 0, this.overValue = 0, this.scope = 0, this.zeroed = 0, this.netValue});
-  final int counted, matched, short, over, scope, zeroed;
+  const CountSummary({this.counted = 0, this.matched = 0, this.short = 0, this.over = 0, this.shortValue = 0, this.overValue = 0, this.scope = 0, this.zeroed, this.netValue});
+  final int counted, matched, short, over, scope;
+  /// uncounted batches set to 0 when it was posted (null: not posted)
+  final int? zeroed;
   final double shortValue, overValue;
   /// the net change when it differs from overValue − shortValue (uncounted batches set to 0)
   final double? netValue;
   double get net => netValue ?? overValue - shortValue;
   Map<String, Object?> toJson() => {'counted': counted, 'matched': matched, 'short': short, 'over': over, 'shortValue': shortValue, 'overValue': overValue,
-    'net': net, 'scope': scope, if (zeroed > 0) 'zeroed': zeroed};
+    'net': net, 'scope': scope, 'zeroed': ?zeroed};
   factory CountSummary.fromJson(Map<String, Object?> j) => CountSummary(counted: _n(j['counted']).round(), matched: _n(j['matched']).round(), short: _n(j['short']).round(),
-      over: _n(j['over']).round(), shortValue: _n(j['shortValue']), overValue: _n(j['overValue']), scope: _n(j['scope']).round(), zeroed: _n(j['zeroed']).round(), netValue: _n(j['net']));
+      over: _n(j['over']).round(), shortValue: _n(j['shortValue']), overValue: _n(j['overValue']), scope: _n(j['scope']).round(), zeroed: j['zeroed'] == null ? null : _n(j['zeroed']).round(), netValue: _n(j['net']));
 }
 
-CountSummary summarise(int scope, Iterable<CountItem> items, Map<String, Product> byId) {
+CountSummary summarise(int scope, Iterable<CountItem> items, Map<String, Product> byId, [CountLive? live]) {
   var counted = 0, matched = 0, short = 0, over = 0;
   var shortValue = 0.0, overValue = 0.0;
   for (final it in items) {
     counted++;
-    final p = byId[it.productId];
-    final d = it.lines.fold<double>(0, (a, l) => a + l.diff), v = it.lines.fold<double>(0, (a, l) => a + lineValue(l, p));
-    if (it.lines.every((l) => l.diff == 0)) {
+    final ls = lineDiffs(it, byId[it.productId], live);
+    final d = ls.fold<double>(0, (a, l) => a + l.diff), v = ls.fold<double>(0, (a, l) => a + l.value);
+    if (ls.every((l) => l.diff == 0)) {
       matched++;
     } else if (d < 0 || v < 0) {
       short++;
     } else {
       over++;
     }
-    for (final l in it.lines) {
-      final x = lineValue(l, p);
-      if (x < 0) {
-        shortValue += -x;
+    for (final l in ls) {
+      if (l.value < 0) {
+        shortValue += -l.value;
       } else {
-        overValue += x;
+        overValue += l.value;
       }
     }
   }
   return CountSummary(counted: counted, matched: matched, short: short, over: over, shortValue: shortValue, overValue: overValue, scope: scope);
+}
+
+/// Shelf order, medicines without a shelf last
+int byShelf(Product a, Product b) {
+  String key(Product p) => shelfOf(p).isEmpty ? '~' : shelfOf(p).toLowerCase();
+  final c = key(a).compareTo(key(b));
+  return c != 0 ? c : a.name.toLowerCase().compareTo(b.name.toLowerCase());
 }
 
 /// What a new count covers.
@@ -114,11 +157,6 @@ String shelfOf(Product p) => '${p.raw['shelf'] ?? ''}'.trim();
     CountScope.empty => <Product>[],
     CountScope.all => stocked,
   };
-  int byShelf(Product a, Product b) {
-    final c = (shelfOf(a).isEmpty ? '~' : shelfOf(a)).compareTo(shelfOf(b).isEmpty ? '~' : shelfOf(b));
-    return c != 0 ? c : a.name.compareTo(b.name);
-  }
-
   final label = switch (scope) {
     CountScope.all => 'All medicines in stock', CountScope.shelf => 'Shelf $shelf', CountScope.form => form, CountScope.expiring => 'Expiring within $warn days',
     CountScope.value => 'Top $n by value', CountScope.random => 'Spot check of $n', CountScope.empty => 'Scan as you go',
@@ -211,11 +249,9 @@ String _fmt(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 /// A batch found on the shelf that RxPOS did not know (the expiry on the pack is needed).
 CountLine foundBatch({required String batch, required String expiry, required double qty, required double cost}) {
   if (expiry.trim().isEmpty) throw CountProblem('Enter the expiry date on the pack');
-  return CountLine(key: 'found-${uid()}', batch: batch.trim(), expiry: expiry.trim(), cost: cost, sys: 0, qty: qty < 0 ? 0 : qty.roundToDouble(), found: true);
+  return CountLine(key: 'found-${uid()}', batch: batch.trim(), expiry: expiry.trim(), cost: cost, sys: 0, qty: qty < 0 ? 0 : qty.roundToDouble(), found: true,
+      at: DateTime.now().toUtc().toIso8601String());
 }
-
-/// Units one scan counts in Scan & count: the medicine's largest pack (the barcode is on the box), else one unit
-double scanStep(Product p) => mainPack(p)?.size ?? 1;
 
 /// Scan & count: one more pack of this medicine, on its earliest-expiry batch. Returns what to show.
 Future<String> tallyOne(RecordStore store, {required Map<String, Object?> count, required Product p, required List<BatchStock> batches, required CountItem? item,
@@ -246,24 +282,20 @@ Future<String> tallyOne(RecordStore store, {required Map<String, Object?> count,
 
 Future<void> clearCount(RecordStore store, Map<String, Object?> count, String productId) => store.update((d) => d.del('countItems', countItemId(count['id'] as String, productId)));
 
-Future<void> cancelCount(RecordStore store, Map<String, Object?> count, CountSummary sum, {required String user, String branchId = mainBranch}) => store.update((d) {
-      d.put('stockCounts', {...count, 'status': 'cancelled', 'postedBy': user, 'postedAt': d.now, 'summary': sum.toJson()});
+Future<void> cancelCount(RecordStore store, Map<String, Object?> count, CountSummary sum, {required String user, String branchId = mainBranch}) => store.update((d) async {
+      d.put('stockCounts', {...await store.get('stockCounts', '${count['id']}') ?? count, 'status': 'cancelled', 'postedBy': user, 'postedAt': d.now, 'summary': sum.toJson()});
       d.audit(user, 'Stock count cancelled', '${count['name']}', branchId);
     });
 
 /// A difference to post (one batch line).
-typedef DiffRow = ({Product p, CountLine l, String by});
+typedef DiffRow = ({Product p, CountLine l, double diff, double value, String by});
 
-List<DiffRow> differences(Iterable<CountItem> items, Map<String, Product> byId) {
-  final out = <DiffRow>[
-    for (final it in items)
-      if (byId[it.productId] case final p?)
-        for (final l in it.lines)
-          if (l.diff != 0) (p: p, l: l, by: it.by),
-  ];
-  out.sort((a, b) => lineValue(a.l, a.p).compareTo(lineValue(b.l, b.p)));
-  return out;
-}
+List<DiffRow> differences(Iterable<CountItem> items, Map<String, Product> byId, [CountLive? live]) => [
+      for (final it in items)
+        if (byId[it.productId] case final p?)
+          for (final x in lineDiffs(it, p, live))
+            if (x.diff != 0) (p: p, l: x.l, diff: x.diff, value: x.value, by: it.by),
+    ]..sort((a, b) => a.value.compareTo(b.value));
 
 /// Batches with stock of the medicines on the list nobody counted (to set to 0 when not found).
 List<({Product p, BatchStock b})> zeroable(List<Product> all, Iterable<CountItem> items, List<BatchStock> Function(String) batchesOf) {
@@ -271,88 +303,61 @@ List<({Product p, BatchStock b})> zeroable(List<Product> all, Iterable<CountItem
   return [for (final p in all.where((p) => !counted.contains(p.id))) for (final b in batchesOf(p.id).where((b) => b.qty > 0)) (p: p, b: b)];
 }
 
-/// Post the count: stock becomes what was counted. Returns the summary saved on the count.
-Future<CountSummary> postCount(RecordStore store, {required Map<String, Object?> count, required List<DiffRow> diffs, required CountSummary sum,
-    List<({Product p, BatchStock b})> zero = const [], required PharmacySettings settings, required String user, String branchId = mainBranch}) {
-  final zeroValue = zero.fold<double>(0, (a, z) => a - z.b.qty * (z.b.cost != 0 ? z.b.cost : z.p.cost));
-  final summary = CountSummary(counted: sum.counted, matched: sum.matched, short: sum.short, over: sum.over, shortValue: sum.shortValue - zeroValue,
-      overValue: sum.overValue, scope: sum.scope, zeroed: zero.length, netValue: sum.net + zeroValue);
+double zeroCost(Iterable<({Product p, BatchStock b})> zero) => zero.fold(0, (a, z) => a + z.b.qty * (z.b.cost != 0 ? z.b.cost : z.p.cost));
+
+/// Post the count: stock becomes what was counted. [recounted]: big lines counted again first. Returns the summary
+/// saved on the count, or null when it was already posted or cancelled (a second press, or another device).
+Future<CountSummary?> postCount(RecordStore store, {required Rec count, required List<DiffRow> diffs, required CountSummary sum, List<({Product p, BatchStock b})> zero = const [],
+    required PharmacySettings settings, required String user, String branchId = mainBranch, String? approvedBy, int recounted = 0}) {
+  final lost = zeroCost(zero);
+  final summary = CountSummary(counted: sum.counted, matched: sum.matched, short: sum.short, over: sum.over, shortValue: sum.shortValue + lost,
+      overValue: sum.overValue, scope: sum.scope, zeroed: zero.length, netValue: sum.net - lost);
   return store.update((d) async {
-    final ref = '${count['number'] ?? count['name']}';
+    final cur = await store.get('stockCounts', '${count['id']}');
+    if (cur == null || cur['status'] != 'open') return null;
+    final ref = '${'${cur['number'] ?? ''}'.isEmpty ? cur['name'] : cur['number']}', by = {'approvedBy': ?approvedBy};
     for (final r in diffs) {
       var batchId = r.l.batchId != null && !r.l.batchId!.startsWith('lb-') ? r.l.batchId : null;
       if (r.l.batchId == null && r.l.found) {
-        batchId = (await d.addBatch(productId: r.p.id, batch: r.l.batch, expiry: r.l.expiry, cost: r.l.cost != 0 ? r.l.cost : r.p.cost))['id'] as String;
+        batchId = '${(await d.addBatch(productId: r.p.id, batch: r.l.batch, expiry: r.l.expiry, cost: r.l.cost != 0 ? r.l.cost : r.p.cost))['id']}';
       }
-      d.move(productId: r.p.id, qty: r.l.diff, type: 'Stock count', ref: ref, note: '${count['name']}', user: user, batchId: batchId, branchId: branchId);
+      d.move(productId: r.p.id, qty: r.diff, type: 'Stock count', ref: ref, note: '${cur['name']}', user: user, batchId: batchId, branchId: branchId, extra: by);
     }
     for (final z in zero) {
-      d.move(productId: z.p.id, qty: -z.b.qty, type: 'Stock count', ref: ref, note: '${count['name']} (not found)', user: user, batchId: z.b.legacy ? null : z.b.id, branchId: branchId);
+      d.move(productId: z.p.id, qty: -z.b.qty, type: 'Stock count', ref: ref, note: '${cur['name']} (not found)', user: user, batchId: z.b.legacy ? null : z.b.id, branchId: branchId, extra: by);
     }
-    d.put('stockCounts', {...count, 'status': 'posted', 'postedBy': user, 'postedAt': d.now, 'postedOn': today(), 'summary': summary.toJson()});
-    d.audit(user, 'Stock count posted',
-        '${count['name']}: ${sum.counted} counted, ${sum.matched} matched, ${sum.short} short (${settings.money(summary.shortValue)}), ${sum.over} extra (${settings.money(sum.overValue)})${zero.isNotEmpty ? ', ${zero.length} uncounted batches set to 0' : ''}',
-        branchId);
+    d.put('stockCounts', {...cur, 'status': 'posted', 'postedBy': user, 'postedAt': d.now, 'postedOn': today(), 'summary': summary.toJson(), ...by, if (recounted > 0) 'recounted': recounted});
+    d.audit(user, 'Stock count posted', [
+      '${cur['name']}: ${sum.counted} counted, ${sum.matched} matched, ${sum.short} short (${settings.money(summary.shortValue)}), ${sum.over} extra (${settings.money(sum.overValue)})',
+      if (zero.isNotEmpty) ', ${zero.length} uncounted batches set to 0',
+      if (recounted > 0) ', $recounted big lines recounted',
+      if (approvedBy != null) ' · approved by $approvedBy',
+    ].join(), branchId);
     return summary;
   });
 }
 
-/// Correct a posted count (stock.adjust): [counted] is line key → the quantity that should have been counted. Each
-/// change books the difference as a "Stock count" movement on that batch (note "… corrected: reason"), the medicine's
-/// count and the count's totals are updated, and the audit log keeps what changed and why. Stock sold since can't be
-/// taken back: a correction never takes a batch below 0.
-Future<CountSummary> correctPostedCount(RecordStore store, {required Map<String, Object?> count, required CountItem item, required Map<String, double> counted,
-    required String reason, required Map<String, Product> byId, required List<BatchStock> batchesNow, required PharmacySettings settings, required String user,
-    String branchId = mainBranch}) async {
-  if (count['status'] != 'posted') throw CountProblem('Only a posted count can be corrected');
-  if (reason.trim().isEmpty) throw CountProblem('Say why the count is being corrected');
-  final p = byId[item.productId];
-  if (p == null) throw CountProblem('That medicine is no longer in the list');
-  final allBatches = await store.rows('batches');
-  String? batchOf(CountLine l) => l.batchId != null && !l.batchId!.startsWith('lb-')
-      ? l.batchId
-      : allBatches.where((b) => b['productId'] == p.id && b['batch'] == l.batch && (b['expiry'] ?? '') == l.expiry).firstOrNull?['id'] as String?;
-  final changes = <({CountLine l, double qty, String? batchId})>[];
-  for (final l in item.lines) {
-    final want = counted[l.key];
-    if (want == null) continue;
-    final qty = max(0, want.round()).toDouble();
-    if (qty == l.qty) continue;
-    final batchId = batchOf(l);
-    final have = batchesNow.where((b) => b.id == batchId).firstOrNull?.qty ?? 0;
-    if (have + qty - l.qty < 0) {
-      throw CountProblem('${p.name}, batch ${l.batch.isEmpty ? '—' : l.batch}: only ${_fmt(have)} left now, so the count can\'t go down by ${_fmt(l.qty - qty)}');
-    }
-    changes.add((l: l, qty: qty, batchId: batchId));
-  }
-  final old = count['summary'] is Map ? CountSummary.fromJson((count['summary'] as Map).cast<String, Object?>()) : null;
-  if (changes.isEmpty) return old ?? const CountSummary();
-  final rows = await store.rows('countItems');
-  final items = [for (final r in rows.where((r) => r['countId'] == count['id'])) CountItem.fromRecord(r)];
-  final scope = ((count['productIds'] as List?) ?? const []).length;
-  final before = summarise(scope, items, byId);
-  final lines = [for (final l in item.lines) () {
-    final c = changes.where((x) => x.l.key == l.key).firstOrNull;
-    return c == null ? l : CountLine(key: l.key, batchId: l.batchId, batch: l.batch, expiry: l.expiry, cost: l.cost, sys: l.sys, qty: c.qty, skipped: false, found: l.found);
-  }()];
-  final fixed = CountItem(productId: item.productId, lines: lines, by: item.by, at: item.at);
-  final after = summarise(scope, [for (final i in items) i.productId == item.productId ? fixed : i], byId);
-  // what posting set to 0 (uncounted batches) stays as it was
-  final zeroValue = old == null ? 0.0 : old.net - before.net, zeroShort = old == null ? 0.0 : old.shortValue - before.shortValue;
-  final summary = CountSummary(counted: after.counted, matched: after.matched, short: after.short, over: after.over, shortValue: after.shortValue + zeroShort,
-      overValue: after.overValue, scope: old?.scope ?? scope, zeroed: old?.zeroed ?? 0, netValue: after.net + zeroValue);
-  final ref = '${count['number'] ?? count['name']}';
-  return store.update((d) async {
-    for (final c in changes) {
-      d.move(productId: p.id, qty: c.qty - c.l.qty, type: 'Stock count', ref: ref, note: '${count['name']} (corrected: ${reason.trim()})', user: user, batchId: c.batchId, branchId: branchId);
-    }
-    final rec = await store.get('countItems', countItemId(count['id'] as String, p.id)) ?? const <String, Object?>{};
-    d.put('countItems', {...rec, 'lines': [for (final l in lines) l.toJson()], 'total': lines.fold<double>(0, (a, l) => a + l.qty)});
-    final cur = await store.get('stockCounts', count['id'] as String) ?? count;
-    d.put('stockCounts', {...cur, 'summary': summary.toJson()});
-    d.audit(user, 'Stock count corrected',
-        '${count['name']}: ${p.name} ${[for (final c in changes) 'batch ${c.l.batch.isEmpty ? '—' : c.l.batch} ${_fmt(c.l.qty)} → ${_fmt(c.qty)}'].join(', ')} (${reason.trim()})',
-        branchId);
-    return summary;
+/// Today's mini count at this branch, started once whichever device asks first. Returns its id, or null when nothing is
+/// in stock to count.
+Future<String?> startMini(RecordStore store, PharmacyData d, {required String user, DateTime? now}) async {
+  final day = today(), id = miniId(d.branch, day), at = now ?? DateTime.now();
+  if (await store.get('stockCounts', id) != null) return id;
+  final sold = soldByBranch(await store.salesFrom(at.toUtc().subtract(const Duration(days: 30)).toIso8601String()), days: 30, now: at);
+  double worth(Product p) => d.stock.batchesOf(p.id).fold(0, (a, b) => a + max(0, b.qty) * (b.cost != 0 ? b.cost : p.cost));
+  final ids = pickMini([
+    for (final p in d.products)
+      if (d.stockOf(p.id) > 0) (id: p.id, name: p.name, stock: d.stockOf(p.id), sold: sold['${d.branch}|${p.id}'] ?? 0, value: worth(p)),
+  ], counted: lastCounted(await store.rows('countItems'), d.branch), today: day, size: miniSize(d.settings.raw));
+  if (ids.isEmpty) return null;
+  final list = [for (final x in ids) d.byId[x]!]..sort(byShelf);
+  await store.update((e) async {
+    if (await store.get('stockCounts', id) != null) return; // another device started it a moment ago
+    final number = await e.number('SC', branchId: d.branch);
+    e.put('stockCounts', {
+      'id': id, 'number': number, 'name': 'Mini count ${showDate(day)}', 'date': e.now, 'branchId': d.branch, 'scope': 'mini', 'scopeLabel': "Today's ${list.length} to check",
+      'productIds': [for (final p in list) p.id], 'blind': true, 'status': 'open', 'startedBy': user, 'startedAt': e.now,
+    });
+    e.audit(user, 'Stock count started', 'Mini count (${list.length} items)', d.branch);
   });
+  return id;
 }
