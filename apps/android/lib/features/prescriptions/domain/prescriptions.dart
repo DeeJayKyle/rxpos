@@ -26,15 +26,18 @@ class RefillProblem implements Exception {
   String toString() => message;
 }
 
-Future<Map<String, Object?>> recordRefill(RecordStore store, Map<String, Object?> r, {required String user, required String patient, DateTime? now}) {
+Future<Map<String, Object?>> recordRefill(RecordStore store, Map<String, Object?> r, {required String user, required String patient, String branch = '', DateTime? now}) {
   if (!canRecordRefill(r)) {
     throw RefillProblem(_i(r['refillsAllowed']) > 0 ? 'All refills on this prescription have been used. A new prescription is needed.' : 'This prescription allows no refills. A new prescription is needed.');
   }
-  final used = _i(r['refillsUsed']) + 1, allowed = _i(r['refillsAllowed']);
-  return store.update((d) {
+  return store.update((d) async {
+    // as it is now: another device may have recorded a refill meanwhile
+    r = await store.get('prescriptions', '${r['id']}') ?? r;
+    if (!canRecordRefill(r)) throw RefillProblem('Another device recorded the last refill. A new prescription is needed.');
+    final used = _i(r['refillsUsed']) + 1, allowed = _i(r['refillsAllowed']);
     final next = d.put('prescriptions', {...r, 'refillsUsed': used, 'refillDates': [...((r['refillDates'] as List?) ?? const []), today(now)],
       'dispensedOn': today(now), 'status': allowed > 0 && used >= allowed ? 'Completed' : 'Dispensed'});
-    d.audit(user, 'Prescription refilled', '$patient: refill $used${allowed > 0 ? '/$allowed' : ''}');
+    d.audit(user, 'Prescription refilled', '$patient: refill $used${allowed > 0 ? '/$allowed' : ''}', branch);
     return next;
   });
 }

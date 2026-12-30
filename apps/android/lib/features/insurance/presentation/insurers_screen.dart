@@ -9,6 +9,10 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/insurance.dart';
+import '../../../core/rules/js.dart' show rec, recs, truthy;
+import '../../../core/rules/show_date.dart';
+import '../../../core/presentation/export.dart';
+import '../../reports/presentation/report_table.dart';
 import '../../auth/application/session_controller.dart';
 import '../../people/domain/balances.dart';
 
@@ -34,14 +38,21 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
     return [parts.isEmpty ? 'no co-pay' : parts.join(', '), if (_n(s['limit']) > 0) 'cover up to ${fmt(_n(s['limit']))}'].join(' · ');
   }
 
+  static String _member(Map<String, Object?> s) => [for (final k in ['insurer', 'scheme', 'memberNo']) rec(s['insurance'])[k]].where(truthy).join(' · ');
+
   String _fmtNum(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+
+  String _schemesText(Object? schemes) {
+    final st = ref.read(settingsProvider).value ?? const PharmacySettings();
+    return recs(schemes).map((s) => '${s['name']} (${_describe(s, st.money).replaceFirst(' · ', ', ')})').join('; ');
+  }
 
   Future<void> _save(Map<String, Object?> rec, String action) async {
     final who = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     final branch = (await ref.read(pharmacyProvider.future)).branch;
     await _store.update((d) {
       d.put('insurers', rec);
-      d.audit(who, action, '${rec['name']}: ${((rec['schemes'] as List?) ?? const []).map((s) => (s as Map)['name']).join(', ')}', branch);
+      d.audit(who, action, '${rec['name']}: ${_schemesText(rec['schemes'])}', branch);
     });
   }
 
@@ -53,12 +64,15 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
       if (i != null) const FormFieldSpec('archived', 'Archived (not offered at the till)', kind: FieldKind.flag),
     ]);
     if (v == null || !mounted) return;
-    final rec = {...?i, ...v, 'id': i?['id'] ?? uid(), 'name': '${v['name']}'.trim(), 'schemes': i?['schemes'] ?? const []};
-    await _save(rec, i == null ? 'Insurer added' : 'Insurer changed');
-    if (i == null && mounted) await _editScheme(rec, null); // a new insurer needs a scheme to be billed
+    final now = i == null ? null : await _store.get('insurers', '${i['id']}') ?? i;
+    final rec = {...?now, ...v, 'id': i?['id'] ?? uid(), 'name': '${v['name']}'.trim(), 'schemes': now?['schemes'] ?? const []};
+    // a new insurer needs a scheme to be billed: both are saved together
+    if (i == null) return _editScheme(rec, null, added: true);
+    await _save(rec, 'Insurer changed');
+    if (mounted) saySaved(context, '${rec['name']} saved');
   }
 
-  Future<void> _editScheme(Map<String, Object?> insurer, Map<String, Object?>? scheme) async {
+  Future<void> _editScheme(Map<String, Object?> insurer, Map<String, Object?>? scheme, {bool added = false}) async {
     final v = await editRecord(context, title: scheme == null ? 'New scheme for ${insurer['name']}' : 'Scheme ${scheme['name']}',
         initial: scheme ?? const {'copayPct': 10, 'copayFixed': 0, 'limit': 0}, delete: scheme == null ? null : 'scheme', fields: const [
       FormFieldSpec('name', 'Scheme', required: true, hint: 'e.g. Gold'),
@@ -67,8 +81,11 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
       FormFieldSpec('limit', 'Cover limit per sale (0 = no limit)', kind: FieldKind.number),
     ]);
     if (v == null || !mounted) return;
+    if (!added) insurer = await _store.get('insurers', '${insurer['id']}') ?? insurer; // changed on another device meanwhile
+    if (!mounted) return;
     final schemes = [for (final s in (insurer['schemes'] as List? ?? const [])) (s as Map).cast<String, Object?>()];
     if (identical(v, deleteRecord)) {
+      if (schemes.length < 2) return say(context, 'An insurer needs at least one scheme. Archive the insurer instead.', error: true);
       schemes.removeWhere((s) => s['id'] == scheme!['id']);
     } else {
       final pct = _n(v['copayPct']);
@@ -77,7 +94,8 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
       final at = schemes.indexWhere((x) => x['id'] == s['id']);
       at < 0 ? schemes.add(s) : schemes[at] = s;
     }
-    await _save({...insurer, 'schemes': schemes}, 'Insurer changed');
+    await _save({...insurer, 'schemes': schemes}, added ? 'Insurer added' : 'Insurer changed');
+    if (mounted) saySaved(context, '${insurer['name']} saved');
   }
 
   Object _numOut(double v) => v == v.roundToDouble() ? v.toInt() : v;
@@ -118,13 +136,32 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
       for (final i in insurers) (i: i, owed: insurerBalance(sales, payments, '${i['id']}', win: win)),
     ]..sort((a, b) => (a.i['archived'] == true ? 1 : 0) - (b.i['archived'] == true ? 1 : 0) != 0
         ? (a.i['archived'] == true ? 1 : 0) - (b.i['archived'] == true ? 1 : 0)
-        : b.owed.compareTo(a.owed));
+        : b.owed != a.owed ? b.owed.compareTo(a.owed) : '${a.i['name']}'.compareTo('${b.i['name']}'));
     final billed = sales.where((s) => s['insurance'] is Map && (_show.isEmpty || (s['insurance'] as Map)['insurerId'] == _show)).toList()
       ..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+    final table = ReportData<Map<String, Object?>>(
+      name: 'insured-sales',
+      heading: _show.isEmpty ? 'Sales billed to insurers' : 'Sales billed to ${insurers.where((i) => i['id'] == _show).firstOrNull?['name'] ?? ''}',
+      rows: billed,
+      empty: 'No insured sales yet. Choose the insurer at the till for an insured client and the sale shows here to bill.',
+      cols: [
+        ReportCol('receipt', 'Receipt', (s) => '${s['number']}', sub: (s) => s['status'] == 'refunded' ? 'refunded' : null, sort: (s) => '${s['number']}'),
+        ReportCol('date', 'Date', (s) => showDate('${s['date']}'), sort: (s) => '${s['date']}', csv: (s) => '${s['date']}'.split('T').first),
+        ReportCol('client', 'Client', (s) => '${s['customerName'] ?? ''}', sort: (s) => '${s['customerName'] ?? ''}'),
+        ReportCol('scheme', 'Scheme and member', (s) => _member(s), sort: _member),
+        ReportCol('patientPaid', 'Patient paid', (s) => fmt(_n(s['paid'])), sort: (s) => _n(s['paid']), csv: (s) => _n(s['paid']), numeric: true),
+        ReportCol('insurer', 'Insurer', (s) => fmt(insurerShare(s)), sort: insurerShare, csv: insurerShare, numeric: true),
+      ],
+    );
     return PageFrame(
       title: 'Insurers',
       subtitle: 'At the till the patient pays the co-pay; the rest is owed by the insurer until it pays.',
-      actions: [if (editable) FilledButton.icon(key: const Key('add-insurer'), onPressed: () => _editInsurer(null), icon: const Icon(Icons.add), label: const Text('Add insurer'))],
+      actions: [
+        if (rows.isNotEmpty)
+          ExportButtons(name: 'insurers', settings: st, csv: () => [
+            for (final r in rows) {'insurer': r.i['name'], 'phone': r.i['phone'], 'email': r.i['email'], 'schemes': recs(r.i['schemes']).map((x) => x['name']).join(', '), 'owes': r.owed},
+          ]),
+        if (editable) FilledButton.icon(key: const Key('add-insurer'), onPressed: () => _editInsurer(null), icon: const Icon(Icons.add), label: const Text('Add insurer'))],
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (rows.isEmpty) const EmptyState('No insurers yet. Add one to bill insured clients at the till.'),
@@ -146,7 +183,7 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text('${s['name']}'),
-                    subtitle: Text(_describe(s, fmt)),
+                    subtitle: Text(_describe(s, fmt).startsWith('no ') ? 'No${_describe(s, fmt).substring(2)}' : 'Co-pay ${_describe(s, fmt)}'),
                     trailing: editable ? IconButton(tooltip: 'Edit scheme', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _editScheme(r.i, s.cast<String, Object?>())) : null,
                   ),
                 Wrap(spacing: 8, runSpacing: 4, children: [
@@ -159,15 +196,7 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        Text(_show.isEmpty ? 'Sales billed to insurers' : 'Sales billed to ${insurers.where((i) => i['id'] == _show).firstOrNull?['name'] ?? ''}', style: Theme.of(context).textTheme.titleMedium),
-        if (billed.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Text('No insured sales yet')),
-        for (final s in billed.take(200))
-          ListTile(
-            dense: true,
-            title: Text('${s['number']} · ${s['customerName'] ?? ''}${s['status'] == 'refunded' ? ' · refunded' : ''}'),
-            subtitle: Text('${'${s['date']}'.split('T').first} · ${(s['insurance'] as Map)['insurer']} · ${(s['insurance'] as Map)['scheme']} · member ${(s['insurance'] as Map)['memberNo']}'),
-            trailing: Text('client ${fmt(_n(s['paid']))} · insurer ${fmt(insurerShare(s))}'),
-          ),
+        ReportTable(table, key: ValueKey(_show), settings: st, title: table.heading),
       ]),
     );
   }

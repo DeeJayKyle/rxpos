@@ -121,3 +121,5 @@ Ordinary choices made without asking, newest first.
 - Receiving a transfer refuses more than was sent, or less than 0; today's app takes the number as typed and puts in no more than was sent.
 - **Writing off expired stock** takes what the batch holds at that moment, not what the page showed, so two people doing the monthly check can't take a batch below zero.
 - **Import**: a row with expired stock brings in the medicine and leaves the stock out, after asking, as today.
+- **A client's statement:** today's app has no separate statement page; what a client bought, paid and owes shows in Customers, Debtors and Sales History, so the new app has the same.
+- **An insurer always keeps one scheme.** Today's app refuses to save an insurer without one; here the last scheme can't be deleted and the insurer can be archived instead.

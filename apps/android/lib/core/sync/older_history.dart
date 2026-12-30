@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/pharmacy_providers.dart';
 import '../database/app_database.dart';
 import '../network/cloud_api.dart';
+import '../rules/cust_merge.dart' show asKept;
 import 'sync_config.dart';
 
 typedef Rec = Map<String, Object?>;
@@ -64,7 +65,7 @@ final olderHistoryProvider = Provider.autoDispose.family<({OlderState state, Str
       for (final e in got.value!.entries)
         e.key: () {
           final have = {for (final r in ref.watch(tableProvider(e.key)).value ?? const <Rec>[]) '${r['id']}'};
-          return [for (final r in e.value) if (!have.contains('${r['id']}')) r];
+          return asKept(e.key, [for (final r in e.value) if (!have.contains('${r['id']}')) r], ref.watch(clientAliasProvider).value ?? const {});
         }(),
     },
   );

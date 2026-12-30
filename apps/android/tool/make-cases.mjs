@@ -38,6 +38,7 @@ import * as control from '../../../src/stockcontrol.ts';
 import * as over from '../../../src/oversold.ts';
 import * as mini from '../../../src/minicount.ts';
 import * as board from '../../../src/proinsight.ts';
+import * as custmerge from '../../../src/custmerge.ts';
 import * as morning from '../../../src/morning.ts';
 import * as dash from '../../../src/dashboard.ts';
 import * as branchRules from '../../../src/branchrules.ts';
@@ -793,6 +794,28 @@ area('insight', (add) => {
     add('priceTrend', (x) => board.priceTrend(x, 'p1'), times(int(0, 11), () => ({ date: pick(['2026-06-01', '2026-07-15', '2026-12-01', '']), supplierName: pick(['Pretend Pharma', '']), items: times(int(0, 2), () => ({ productId: pick(['p1', 'p2']), cost: pick([0, 90, 100, 115.5]) })) })));
     add('soldPerDay', (x, b) => board.soldPerDay(x, 'p1', { branchId: b, now: Date.parse('2026-12-30T09:00:00Z') }), times(int(0, 7), () => ({ date: `2026-${pick(['11-29', '12-01', '12-20'])}T10:00:00.000Z`, status: pick(['completed', 'completed', 'refunded']), branchId: pick(['main', 'b2', '']),
       items: times(int(0, 3), () => (chance(0.3) ? { id: 'k', qty: 1, kit: { components: [{ id: 'p1', qty: 2 }] } } : { id: pick(['p1', 'p2']), qty: pick([5, 1.5, -2]) })) })), pick(['main', 'b2']));
+  });
+});
+
+// One person saved twice: which clients look alike, what the kept one becomes, and whose records are whose
+area('custmerge', (add) => {
+  const some = (v) => (chance(0.5) ? v : '');
+  const client = (n) => ({ id: chance(0.05) ? 'walk-in' : `c${n}`, name: pick(['Grace Made-up', 'made-up  GRACE', 'Paul Pretend', 'P. Pretend', 'Sam Sample', '']), phone: pick(['0700 000001', '+256700000001', '0700000002', '123', '', null]),
+    whatsapp: some('256700000001'), dob: some(pick(['1990-01-01', '1985-05-05'])), insuranceNo: some(pick(['P1', ' P1 ', 'P2'])), insurance: some('Sample Health'), creditLimit: pick([0, 0, 50000, undefined]), email: some('a@example.com'), address: some('Pretend Road'),
+    type: some('Retail'), offers: pick(['', '', 'Agreed', 'Does not want them']), allergies: pick(['', '', 'Penicillin', ' penicillin ', 'Sulpha']), notes: some(pick(['Pays monthly', 'Likes syrup'])),
+    ...(chance(0.35) ? { mergedInto: pick(['c0', 'c1', 'c2', 'c3', 'c9', '']) } : {}), ...(chance(0.05) ? { deleted: true } : {}) });
+  times(150, () => {
+    const list = times(int(2, 5), client), alias = custmerge.clientAliases(list), links = Object.fromEntries(alias);
+    add('clientAliases', (l) => Object.fromEntries(custmerge.clientAliases(l)), list);
+    add('duplicateClients', (l) => custmerge.duplicateClients(l).map((g) => ({ why: g.why, items: g.items.map((c) => c.id) })), list);
+    add('mergeDoubts', custmerge.mergeDoubts, list);
+    add('keptClient', (k, g) => custmerge.keptClient(k, g), list[0], list.slice(1));
+    const cid = () => pick(['c0', 'c1', 'c2', 'c3', 'walk-in', null]);
+    const t = pick(['sales', 'payments', 'prescriptions', 'vouchers', 'proformas', 'homeDeliveries', 'purchases']), f = t === 'payments' ? 'partyId' : 'customerId';
+    const recs = times(int(1, 4), (n) => ({ id: `r${n}`, [f]: cid(), ...(t === 'payments' ? { kind: pick(['customer', 'supplier']) } : {}), total: 100 * n }));
+    add('asKept', (a, l, m) => custmerge.asKept(a, l, new Map(Object.entries(m))), t, recs, links);
+    add('ownClient', custmerge.ownClient, t, recs[0], { ...recs[0], [f]: cid(), status: 'refunded' }, list);
+    add('foldFigures', (m, a) => custmerge.foldFigures(m, new Map(Object.entries(a))), { c0: 100, c1: 250.5, c3: -40 }, links);
   });
 });
 

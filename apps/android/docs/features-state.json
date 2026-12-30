@@ -1358,5 +1358,37 @@
  "note:react-classic-app-1.10.0-6": [
   "BUILT",
   "test/features/stock_pages_test.dart"
+ ],
+ "people-and-clinical/customers": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "page:/customers": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "people-and-clinical/merging-customers": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "note:1.56.0-13": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "people-and-clinical/prescriptions-and-refills": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "page:/prescriptions": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "page:/insurers": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
+ ],
+ "note:1.50.0-10": [
+  "BUILT",
+  "test/features/people_clinical_test.dart, cases/custmerge.json"
  ]
 }

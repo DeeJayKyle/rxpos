@@ -8,6 +8,7 @@ import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/data/tables.dart' show recordTables;
 import 'package:rxpos/core/printing/escpos.dart' as escpos;
+import 'package:rxpos/core/rules/cust_merge.dart' as cust;
 import 'package:rxpos/core/rules/balances.dart' as balances;
 import 'package:rxpos/core/rules/cash_moves.dart' as cash;
 import 'package:rxpos/core/rules/cashier_desk.dart' as desk;
@@ -370,6 +371,15 @@ final Map<String, Map<String, Rule>> rules = {
     'validQty': (a) => reorder.validOrderQty('${a[0]}'),
     'roundToPack': (a) => reorder.roundToPack(num0(a[0]).toDouble(), a[1] as num?),
   },
+  'custmerge': {
+    'clientAliases': (a) => cust.clientAliases(recs(a[0])),
+    'duplicateClients': (a) => [for (final g in cust.duplicateClients(recs(a[0]))) {'why': g.why, 'items': [for (final c in g.items) c['id']]}],
+    'mergeDoubts': (a) => cust.mergeDoubts(recs(a[0])),
+    'keptClient': (a) => cust.keptClient(rec(a[0]), recs(a[1])),
+    'asKept': (a) => cust.asKept('${a[0]}', recs(a[1]), _links(a[2])),
+    'ownClient': (a) => cust.ownClient('${a[0]}', rec(a[1]), rec(a[2]), cust.clientAliases(recs(a[3]))),
+    'foldFigures': (a) => cust.foldFigures({for (final e in rec(a[0]).entries) e.key: num0(e.value).toDouble()}, _links(a[1])),
+  },
   'insight': {
     'expiryLine': (a) => [for (final x in insight.expiryLine(_lots(a[0]), now: _clock)) {'id': x.id, 'batch': x.batch, 'expiry': x.expiry, 'qty': x.qty, 'days': x.days, 'at': x.at, 'tone': x.tone}],
     'expiryByMonth': (a) => [for (final x in insight.expiryByMonth([for (final b in _lots(a[0])) (expiry: b.expiry, qty: b.qty, cost: b.cost != 0 ? b.cost : 50.0)], from: _clock)) {'y': x.y, 'm': x.m, 'value': x.value, 'batches': x.batches}],
@@ -699,4 +709,5 @@ void main() {
   }
 }
 
+Map<String, String> _links(Object? m) => {for (final e in rec(m).entries) e.key: '${e.value}'};
 final _efrisNow = DateTime.parse('2026-12-30T09:00:00Z').millisecondsSinceEpoch;

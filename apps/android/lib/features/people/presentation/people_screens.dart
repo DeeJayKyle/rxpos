@@ -13,6 +13,8 @@ import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
 import '../../auth/application/session_controller.dart';
 import '../domain/balances.dart';
+import 'merge_customers.dart';
+import '../../../core/rules/cust_merge.dart' show duplicateClients;
 import '../../../core/presentation/list_controls.dart';
 import '../../../core/presentation/table_kit.dart';
 import '../../extras/domain/extras.dart' show normalizePhone;
@@ -40,6 +42,7 @@ class PeopleScreen extends ConsumerStatefulWidget {
 }
 
 class _PeopleScreenState extends ConsumerState<PeopleScreen> {
+  bool _whole = false;
   late String _q = widget.q;
   late final _search = TextEditingController(text: widget.q);
   final _searchFocus = FocusNode();
@@ -62,15 +65,15 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       // the same fields as the React app (src/pages/People.jsx)
       ? [FormFieldSpec('name', 'Company name', required: true, look: (v, _) => sameName(v, id, list, 'A supplier called')), const FormFieldSpec('contact', 'Contact person'),
           FormFieldSpec('phone', 'Phone', kind: FieldKind.phone, look: (v, _) => samePhone(v, id, list)), const FormFieldSpec('email', 'Email'), const FormFieldSpec('tin', 'TIN / tax number'), const FormFieldSpec('address', 'Address', kind: FieldKind.multiline)]
-      : const [
-          FormFieldSpec('name', 'Full name / company', required: true), FormFieldSpec('phone', 'Phone', kind: FieldKind.phone), FormFieldSpec('email', 'Email'),
-          FormFieldSpec('address', 'Address'), FormFieldSpec('dob', 'Date of birth', kind: FieldKind.date, validate: _notFuture),
-          FormFieldSpec('type', 'Type', kind: FieldKind.choice, options: [('Retail', 'Retail'), ('Wholesale', 'Wholesale'), ('Clinic / Hospital', 'Clinic / Hospital'), ('Insurance', 'Insurance')]),
-          FormFieldSpec('insurance', 'Insurance / HMO'), FormFieldSpec('insuranceNo', 'Policy number'), FormFieldSpec('creditLimit', 'Credit limit', kind: FieldKind.money, help: 'The most this client may owe. A sale on credit that would go over it needs a manager.'),
+      : [
+          const FormFieldSpec('name', 'Full name / company', required: true), FormFieldSpec('phone', 'Phone', kind: FieldKind.phone, look: (v, _) => samePhone(v, id, list)), const FormFieldSpec('email', 'Email'),
+          const FormFieldSpec('address', 'Address'), const FormFieldSpec('dob', 'Date of birth', kind: FieldKind.date, validate: _notFuture),
+          const FormFieldSpec('type', 'Type', kind: FieldKind.choice, options: [('Retail', 'Retail'), ('Wholesale', 'Wholesale'), ('Clinic / Hospital', 'Clinic / Hospital'), ('Insurance', 'Insurance')]),
+          const FormFieldSpec('insurance', 'Insurance / HMO'), const FormFieldSpec('insuranceNo', 'Policy number'), const FormFieldSpec('creditLimit', 'Credit limit', kind: FieldKind.money, help: 'The most this client may owe. A sale on credit that would go over it needs a manager.'),
           // today's app shows an empty choice as "not asked yet"; Messages & SMS follows it
-          FormFieldSpec('offers', 'Offers and news by message', kind: FieldKind.choice, options: [('', 'Not asked yet'), ('Agreed', 'Agreed'), ('Does not want them', 'Does not want them')],
+          const FormFieldSpec('offers', 'Offers and news by message', kind: FieldKind.choice, options: [('', 'Not asked yet'), ('Agreed', 'Agreed'), ('Does not want them', 'Does not want them')],
               help: 'Ask the client first. Messages & SMS leaves out anyone who does not want them; refill and payment reminders are not affected.'),
-          FormFieldSpec('allergies', 'Allergies', kind: FieldKind.multiline), FormFieldSpec('notes', 'Notes', kind: FieldKind.multiline),
+          const FormFieldSpec('allergies', 'Allergies', kind: FieldKind.multiline), const FormFieldSpec('notes', 'Notes', kind: FieldKind.multiline),
         ];
 
   @override
@@ -78,7 +81,9 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final rows = ref.watch(tableProvider(_t)).value;
     final sales = ref.watch(tableProvider('sales')).value ?? const [];
     // what was bought counts deliveries before what this phone keeps, from the cloud
-    final older = widget.suppliers ? ref.watch(olderHistoryProvider((from: '', tables: 'purchases', has: ''))) : null;
+    final window = ref.watch(balanceWindowProvider).value?.w ?? '';
+    // (a client's older sales are many: fetched only when asked for, as today)
+    final older = widget.suppliers || _whole ? ref.watch(olderHistoryProvider((from: '', tables: widget.suppliers ? 'purchases' : 'sales', has: ''))) : null;
     final purchases = ref.watch(tableProvider('purchases')).value ?? const [];
     final payments = ref.watch(tableProvider('payments')).value ?? const [];
     final returns = ref.watch(tableProvider('supplierReturns')).value ?? const [];
@@ -89,6 +94,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final purchaseList = purchases.map(Purchase.fromRecord).toList();
     final win = ref.watch(balanceWindowProvider).value; // stage 4: a device keeping recent history
     double owes(String id) => widget.suppliers ? supplierBalance(id, purchaseList, payments, returns, win: win) : customerBalance(id, saleList, payments, win: win);
+    final merges = !widget.suppliers && can.contains('approve'), twice = merges ? duplicateClients(rows).length : 0;
     final q = _q.trim().toLowerCase();
     final bought = <String, double>{};
     if (widget.suppliers) {
@@ -96,7 +102,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
         bought[p.supplierId] = (bought[p.supplierId] ?? 0) + p.total;
       }
     } else {
-      for (final x in saleList) {
+      for (final x in [...saleList, ...?older?.records['sales']?.map(Sale.fromRecord)]) {
         if (x.status != 'refunded') bought[x.customerId] = (bought[x.customerId] ?? 0) + x.total;
       }
     }
@@ -107,6 +113,10 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       title: widget.suppliers ? 'Suppliers' : 'Customers',
       subtitle: '${list.length} · ${widget.suppliers ? 'we owe' : 'they owe'} ${settings.money(total)}${older == null || older.state == OlderState.local ? '' : ' · Total bought: ${olderNote(older.state, showDate(older.window))}'}',
       actions: [
+        if (!widget.suppliers && window.isNotEmpty && !_whole)
+          TextButton(key: const Key('older-sales'), onPressed: () => setState(() => _whole = true), child: Text('Total bought is since ${showDate(window)}. Include older sales')),
+        if (merges && (twice > 0 || (ref.watch(mergedClientsProvider).value ?? const []).isNotEmpty))
+          OutlinedButton.icon(key: const Key('saved-twice'), onPressed: () => mergeCustomersDialog(context), icon: const Icon(Icons.people_outline, size: 18), label: Text(twice > 0 ? 'Saved twice? $twice' : 'Saved twice?')),
         SearchField(controller: _search, focusNode: _searchFocus, onChanged: (v) => setState(() => _q = v), hint: 'Name or phone…'),
         if (widget.suppliers && list.isNotEmpty)
           ExportButtons(name: 'suppliers', settings: settings, csv: () => [
@@ -139,6 +149,11 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                 RowAction('Copy name and phone', Icons.copy, () => Clipboard.setData(ClipboardData(text: [list[i]['name'], list[i]['phone']].where((x) => '${x ?? ''}'.isNotEmpty).join(' · ')))),
               ],
               bulk: (rows) => [
+                if (merges && rows.length > 1)
+                  ('Merge…', Icons.people_outline, (rows, done) async {
+                    if (rows.length > 4) return say(context, 'Merge up to 4 at a time', error: true);
+                    if (await mergeCustomersDialog(context, picked: [for (final i in rows) list[i]])) done();
+                  }),
                 ('Copy', Icons.copy, (rows, done) {
                   Clipboard.setData(ClipboardData(text: [for (final i in rows) '${list[i]['name']}\t${list[i]['phone'] ?? ''}'].join('\n')));
                   say(context, '${rows.length} copied');
@@ -213,7 +228,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     if (v == null) return;
     final who = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     // F5: an edit says who made it and when
-    await ref.read(recordStoreProvider).update((d) => d.put(_t, {...?r, ...v, 'id': r?['id'] ?? uid(), if (r != null) ...editStamp(who)}));
+    final store = ref.read(recordStoreProvider), id = '${r?['id'] ?? uid()}';
+    await store.update((d) async => d.put(_t, {...?(r == null ? null : await store.get(_t, id) ?? r), ...v, 'id': id, if (r != null) ...editStamp(who)}));
     if (mounted) saySaved(context, '${v['name']} saved'); // D4: saved here at once, the mark follows the cloud
   }
 

@@ -6,6 +6,7 @@
 // recent history on a device (a window starting at W), the cloud adds up the entries dated before W ("brought
 // forward") and the device adds the entries dated from W; splitting by the date of each ENTRY keeps them exact.
 import 'cash_moves.dart' show isSafeMove;
+import 'cust_merge.dart' show foldFigures;
 import 'insurance.dart';
 import 'js.dart' show num0, truthy;
 import 'loyalty.dart' show pointsEntries;
@@ -149,6 +150,11 @@ class BalanceWindow {
         kind: {for (final MapEntry(:key, :value) in ((balances![kind] as Map?) ?? const {}).entries) '$key': _n(value)},
     });
   }
+
+  /// The same with the figures of merged clients under the client kept
+  BalanceWindow merged(Map<String, String> alias) => alias.isEmpty
+      ? this
+      : BalanceWindow(w, {...broughtForward, for (final k in const ['customer', 'points']) k: foldFigures(broughtForward[k] ?? const {}, alias)});
 
   final String w;
   final Map<String, Map<String, double>> broughtForward;

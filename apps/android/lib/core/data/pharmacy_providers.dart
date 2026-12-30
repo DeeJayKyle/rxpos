@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -7,6 +8,7 @@ import '../entities/party.dart';
 import '../entities/product.dart';
 import '../entities/settings.dart';
 import '../rules/balances.dart';
+import '../rules/cust_merge.dart';
 import '../rules/gs1.dart';
 import '../rules/fefo.dart' show sellable;
 import '../rules/kits.dart';
@@ -21,14 +23,35 @@ part 'pharmacy_providers.g.dart';
 
 /// A table's records, live (every saved action and every sync updates it).
 @riverpod
-Stream<List<Map<String, Object?>>> table(Ref ref, String t) => ref.watch(recordStoreProvider).watch(t);
+Stream<List<Map<String, Object?>>> table(Ref ref, String t) {
+  final rows = ref.watch(recordStoreProvider).watch(t);
+  if (t != 'customers' && !clientField.containsKey(t)) return rows;
+  // one person saved twice: the screens see one client, with both histories (core/rules/cust_merge.dart)
+  final alias = ref.watch(clientAliasProvider).value;
+  if (alias == null) return const Stream.empty(); // known in a moment
+  if (alias.isEmpty) return rows;
+  return rows.map((l) => t == 'customers' ? [for (final c in l) if (!alias.containsKey('${c['id']}')) c] : asKept(t, l, alias));
+}
+
+/// Clients merged into another: their id → the id of the client kept
+final clientAliasProvider = StreamProvider<Map<String, String>>(
+    (ref) => ref.watch(recordStoreProvider).watch('customers').map(clientAliases).distinct((a, b) => mapEquals(a, b)));
+
+/// The merged clients themselves, with the id of the client kept
+final mergedClientsProvider = StreamProvider<List<(Map<String, Object?>, String)>>((ref) => ref.watch(recordStoreProvider).watch('customers').map((l) {
+      final alias = clientAliases(l);
+      return [for (final c in l) if (alias['${c['id']}'] case final to?) (c, to)];
+    }));
 
 /// Step 13: stock per branch and batch, added up by SQLite (RecordStore.watchStock) instead of decoding every movement.
 final stockIndexProvider = StreamProvider<StockIndex>((ref) => ref.watch(recordStoreProvider).watchStock());
 
 /// Faster sync, stage 4: the cloud's brought-forward figures on a device keeping recent history (null: no window, the
 /// balances are the plain sums). Pass it to customerBalance, supplierBalance, insurerBalance, accountBalances, loanBalance.
-final balanceWindowProvider = StreamProvider<BalanceWindow?>((ref) => ref.watch(recordStoreProvider).watchBalanceWindow());
+final balanceWindowProvider = StreamProvider<BalanceWindow?>((ref) {
+  final alias = ref.watch(clientAliasProvider).value ?? const <String, String>{};
+  return ref.watch(recordStoreProvider).watchBalanceWindow().map((w) => w?.merged(alias));
+});
 
 /// The pharmacy's settings with this device's own overrides of the pharmacy's details (Settings → Pharmacy). [raw]
 /// stays the shared record; save settings from [RecordStore.settingsRecord] so overrides never reach other devices.

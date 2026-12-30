@@ -171,7 +171,7 @@ class _DeliveriesScreenState extends ConsumerState<DeliveriesScreen> {
 
   Future<void> _medicinePaid(_Rec r, String Function(num) fmt) async {
     final id = '${r['customerId']}', me = await _me;
-    final owes = customerBalance(id, (await _store.watchWhere('sales', 'customerId', id).first).map(Sale.fromRecord), await _store.rows('payments'), win: await _store.balanceWindow());
+    final owes = customerBalance(id, (await _store.watchWhere('sales', 'customerId', id).first).map(Sale.fromRecord), await _store.keptRows('payments'), win: await _store.balanceWindow());
     final still = saleOwed(r), amount = owes < still ? owes : still; // they may have paid at the counter since
     bool notYet(_Rec x) => !truthy(x['collectedAt']);
     if (!(amount > 0.5)) {

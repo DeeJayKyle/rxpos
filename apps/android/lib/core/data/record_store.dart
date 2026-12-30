@@ -13,6 +13,7 @@ import '../rules/dates.dart';
 import '../rules/balances.dart';
 import '../rules/doc_numbers.dart';
 import '../rules/ids.dart';
+import '../rules/cust_merge.dart';
 import '../rules/price_log.dart';
 import '../sync/field_merge.dart';
 import '../sync/sync_config.dart';
@@ -134,11 +135,28 @@ class RecordStore {
       ]);
 
   /// The records of [t] whose [field] is [value], followed as they change (nothing else of the table is read into memory)
-  Stream<List<Map<String, Object?>>> watchWhere(String t, String field, String value) => db
-      .customSelect('SELECT json FROM records WHERE t = ?1 AND json_extract(json, ?2) = ?3',
-          variables: [Variable.withString(t), Variable.withString('\$.$field'), Variable.withString(value)], readsFrom: {db.records})
-      .watch()
-      .asyncMap((l) => decodeAll([for (final r in l) r.read<String>('json')]));
+  /// A client's records include those of clients merged into them (core/rules/cust_merge.dart).
+  Stream<List<Map<String, Object?>>> watchWhere(String t, String field, String value) {
+    final client = clientField[t] == field;
+    return db
+        .customSelect(
+            'SELECT json FROM records WHERE t = ?1 AND (json_extract(json, ?2) = ?3${client ? " OR json_extract(json, ?2) IN (SELECT id FROM records WHERE t = 'customers' AND COALESCE(json_extract(json, '\$.mergedInto'), '') <> '')" : ''})',
+            variables: [Variable.withString(t), Variable.withString('\$.$field'), Variable.withString(value)], readsFrom: {db.records})
+        .watch()
+        .asyncMap((l) async {
+      final list = await decodeAll([for (final r in l) r.read<String>('json')]);
+      return client ? [for (final r in asKept(t, list, await aliases())) if (r[field] == value) r] : list;
+    });
+  }
+
+  /// Clients merged into another: their id → the id of the client kept. Empty in most pharmacies.
+  Future<Map<String, String>> aliases() async {
+    final any = await db.customSelect("SELECT 1 FROM records WHERE t = 'customers' AND COALESCE(json_extract(json, '\$.mergedInto'), '') <> '' LIMIT 1").get();
+    return any.isEmpty ? const {} : clientAliases(await rows('customers'));
+  }
+
+  /// [rows] with a merged client's records under the client kept
+  Future<List<Map<String, Object?>>> keptRows(String t) async => asKept(t, await rows(t), await aliases());
 
   Future<List<Map<String, Object?>>> rows(String t) async =>
       decodeAll([for (final r in await (db.select(db.records)..where((x) => x.t.equals(t))).get()) r.json]);
@@ -204,7 +222,8 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
   Stream<BalanceWindow?> watchBalanceWindow() => (db.select(db.kv)..where((x) => x.k.equals('sync'))).watchSingleOrNull()
       .map((r) => _windowOf(r?.v)).distinct((a, b) => a.key == b.key).map((x) => x.win);
 
-  Future<BalanceWindow?> balanceWindow() async => _windowOf((await (db.select(db.kv)..where((x) => x.k.equals('sync'))).getSingleOrNull())?.v).win;
+  Future<BalanceWindow?> balanceWindow() async =>
+      _windowOf((await (db.select(db.kv)..where((x) => x.k.equals('sync'))).getSingleOrNull())?.v).win?.merged(await aliases());
 
   /// Fires when any record of type [t] changes, without reading them.
   Stream<int> version(String t) => db
@@ -302,8 +321,11 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
         final result = await change(d);
         if (d.isEmpty) return result;
         final txn = uid(), priced = <Map<String, Object?>>[];
+        Map<String, String>? alias;
         Future<void> save(({String t, Map<String, Object?> rec}) p) async {
           final id = p.rec['id'] as String;
+          // a merged client's record, shown as the kept client's, goes back with the client it was made with
+          if (clientField.containsKey(p.t) && (alias ??= await aliases()).isNotEmpty) p = (t: p.t, rec: ownClient(p.t, await get(p.t, id), p.rec, alias!));
           final before = fieldTables.contains(p.t) ? await get(p.t, id) : null;
           if (p.t == 'products' && priced.length < 2000) priced.addAll(priceDiff(before ?? shipped?.call(id), p.rec));
           if (appendOnlyTables.contains(p.t) && await get(p.t, id) != null) {

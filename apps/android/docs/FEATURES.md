@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 665 · BUILT 305 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 657 · BUILT 313 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -85,10 +85,10 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `branches/own-hours-prices-and-alert-levels` | Branches: Own hours, prices and alert levels |  | branches.view | yes | src/branchrules.ts | unit-branch-rules.mjs, unit-roles-review.mjs | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `branches/comparison` | Branches: Comparison | Branches side by side for a period (1.57, Reports → Sales → Compare branches): sales, profit, expenses and stock losses. Pure. | reports or reports.lines | yes | src/branchcompare.ts | unit-1-57.mjs, bench.mjs | BUILT: test/suppliers/suppliers_test.dart, shared cases (buying, checks) |
 | `branches/all-branches-on-one-screen` | Branches: All branches on one screen |  | branches.view | yes | src/pages/Branches.tsx | v100-branch-rules.mjs, v110-clients-branches.mjs | BUILT: test/branches/branches_test.dart, shared cases (buying) |
-| `people-and-clinical/customers` | People and clinical: Customers |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | TODO |
-| `people-and-clinical/merging-customers` | People and clinical: Merging customers | One person saved twice (1.56): their records are joined by a link, never by rewriting history. The record that goes away keeps `mergedInto: <the kept one's id>`; every screen then reads its sales,… | customers | yes | src/custmerge.ts | unit-1-56.mjs, perf-speed.mjs | TODO |
+| `people-and-clinical/customers` | People and clinical: Customers |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
+| `people-and-clinical/merging-customers` | People and clinical: Merging customers | One person saved twice (1.56): their records are joined by a link, never by rewriting history. The record that goes away keeps `mergedInto: <the kept one's id>`; every screen then reads its sales,… | customers | yes | src/custmerge.ts | unit-1-56.mjs, perf-speed.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `people-and-clinical/statements` | People and clinical: Statements |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | TODO |
-| `people-and-clinical/prescriptions-and-refills` | People and clinical: Prescriptions and refills | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | TODO |
+| `people-and-clinical/prescriptions-and-refills` | People and clinical: Prescriptions and refills | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `people-and-clinical/scanning-prescriptions` | People and clinical: Scanning prescriptions |  | prescriptions or pos.sell | no | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | TODO |
 | `people-and-clinical/controlled-drugs-register` | People and clinical: Controlled drugs register |  | inventory.view | yes | src/pages/Controlled.tsx | v108-audit-fixes.mjs, v18.mjs | BUILT: test/branches/conflicts_recall_test.dart, shared cases (buying) |
 | `people-and-clinical/drug-information` | People and clinical: Drug information | Drug label lookup (openFDA, public domain) for the Drug Information page and the POS panel. Fast: one request that searches generic, substance and brand names at once (instead of up to three in a… | everyone | part | src/druglabel.ts | unit-druglabel.mjs, v34-workspace.mjs | TODO |
@@ -156,7 +156,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/sales` | Sales History | key F6 | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | yes | BUILT: board and gallery views come in Stage 7, "waiting for an answer" and direct printing in Stage 3 |
 | `page:/shifts` | Shifts & Cash-up | feature "shifts" | shifts | yes | src/pages/Shifts.tsx | unit-short-menu.mjs, v113-checks-and-locks.mjs | yes | BUILT: test/shifts/shifts_screen_test.dart |
 | `page:/proformas` | Proformas | feature "proformas" | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | yes | BUILT: test/till/checks_test.dart, on a phone and a tablet |
-| `page:/prescriptions` | Prescriptions & Refills | feature "prescriptions" | prescriptions | yes | src/pages/Prescriptions.tsx | unit-short-menu.mjs, v35-layout.mjs | yes | TODO |
+| `page:/prescriptions` | Prescriptions & Refills | feature "prescriptions" | prescriptions | yes | src/pages/Prescriptions.tsx | unit-short-menu.mjs, v35-layout.mjs | yes | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `page:/scan` | Scan Prescription | feature "ai" | prescriptions or pos.sell | yes | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | yes | TODO |
 | `page:/drug-info` | Drug Information | feature "drugInfo" | everyone | yes | src/pages/DrugInfo.tsx | v34-workspace.mjs, v35-layout.mjs | yes | TODO |
 | `page:/quiz` | Drug Quiz | feature "drugInfo" | everyone | yes | src/pages/Quiz.tsx | v15.mjs | yes | TODO |
@@ -180,8 +180,8 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/storage` | Weather & Storage | feature "weather" | inventory.view | yes | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | yes | TODO |
 | `page:/branches` | All Branches | feature "branches" | branches.view | yes | src/pages/Branches.tsx | v100-branch-rules.mjs, v110-clients-branches.mjs | yes | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `page:/transfers` | Stock Transfers | feature "branches" | transfers | yes | src/pages/Branches.tsx | v110-clients-branches.mjs, v113-checks-and-locks.mjs | yes | BUILT: test/branches/branches_test.dart, shared cases (buying) |
-| `page:/customers` | Customers | - | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | yes | TODO |
-| `page:/insurers` | Insurers | - | customers or finance | yes | src/pages/Insurers.tsx | v66-insurance.mjs | yes | TODO |
+| `page:/customers` | Customers | - | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | yes | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
+| `page:/insurers` | Insurers | - | customers or finance | yes | src/pages/Insurers.tsx | v66-insurance.mjs | yes | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `page:/loyalty` | Loyalty & Vouchers | - | vouchers or settings.manage | yes | src/pages/Loyalty.tsx | v97-loyalty.mjs | yes | BUILT: test/loyalty |
 | `page:/chat` | Chat | feature "chat" | chat | yes | src/pages/Chat.tsx | unit-landing.mjs, v15.mjs | yes | NEEDS DEVICE: test/chat (5), test/widgets/app_flow_test.dart: passed; voice notes, files and the camera: DEVICE_TESTS build 10 |
 | `page:/messages` | Messages & SMS | feature "reminders" | reminders | yes | src/pages/Messages.tsx | v15.mjs | yes | PROVED: flutter test test/chat/messages_page_test.dart: 2 passed (only clients who agreed get offers); sending: test/widgets/app_flow_test.dart |
@@ -595,7 +595,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.56.0-10` | 1.56.0 | The dashboard starts with its main cards, and the period buttons set every card. The others are under Choose cards; a dashboard someone arranged keeps its cards. Staff who don't see sales figures start with the stock cards. | BUILT: cards, periods and Choose cards; staff photos later |
 | `note:1.56.0-11` | 1.56.0 | This Device, Appearance, Branches, Reorder, the calendar link and the voucher form fold until they are needed. Settings has three headings, and Restore default settings is at the end of Data & backup. | TODO |
 | `note:1.56.0-12` | 1.56.0 | The till's tour opens only from its help button. Branches counts as low only medicines the branch has stocked. | TODO |
-| `note:1.56.0-13` | 1.56.0 | The same client saved twice: Customers shows Saved twice? to managers. Both records are shown side by side, and nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no sale or payment is… | TODO |
+| `note:1.56.0-13` | 1.56.0 | The same client saved twice: Customers shows Saved twice? to managers. Both records are shown side by side, and nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no sale or payment is… | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `note:1.56.0-14` | 1.56.0 | Text me when a medicine runs low (Settings, Alerts): one SMS when a chosen medicine reaches its alert level at a branch, between 7 am and 9 pm, and not again until it is restocked. It needs the pharmacy's SMS account. | TODO |
 | `note:1.56.0-15` | 1.56.0 | Cashier desk report: waiting times, tokens not paid in time, medicine paid for and not collected, and each cashier. | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `note:1.56.0-16` | 1.56.0 | Ask another branch for stock (Stock Transfers): the other branch sends it or declines with a reason. No stock moves until it is sent. | BUILT: test/branches/branches_test.dart, shared cases (buying) |
@@ -639,7 +639,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-7` | 1.50.0 | Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required. | TODO |
 | `note:1.50.0-8` | 1.50.0 | Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits). | TODO |
 | `note:1.50.0-9` | 1.50.0 | Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included. | TODO |
-| `note:1.50.0-10` | 1.50.0 | Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number. | TODO |
+| `note:1.50.0-10` | 1.50.0 | Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number. | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `note:1.50.0-11` | 1.50.0 | The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar). | TODO |
 | `note:1.50.0-12` | 1.50.0 | New passwords have at least 10 characters (existing ones keep working). | TODO |
 | `note:1.50.0-13` | 1.50.0 | The Dock on computers and two dashboard cards (busy hours, who is in) are off until switched on, on devices where nobody arranged them. | TODO |

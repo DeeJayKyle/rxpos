@@ -840,7 +840,7 @@ class SaleController extends _$SaleController {
     final limit = (c?.raw['creditLimit'] as num?)?.toDouble() ?? 0;
     if (!(limit > 0)) return null;
     final store = ref.read(recordStoreProvider);
-    final owed = customerBalance(state.customerId, (await store.watchWhere('sales', 'customerId', state.customerId).first).map(Sale.fromRecord), await store.rows('payments'), win: await store.balanceWindow());
+    final owed = customerBalance(state.customerId, (await store.watchWhere('sales', 'customerId', state.customerId).first).map(Sale.fromRecord), await store.keptRows('payments'), win: await store.balanceWindow());
     return overLimit(limit: limit, owed: owed, total: due, tendered: settled?.paid ?? state.tendered);
   }
 
