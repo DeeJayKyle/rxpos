@@ -48,7 +48,7 @@ final class AuthRepositoryProvider
   }
 }
 
-String _$authRepositoryHash() => r'd018de47ee5b6e0446c012761ab3355e6688b125';
+String _$authRepositoryHash() => r'479b7de3caf9d4c5746ace1d9e4c13e82ff9b9cf';
 
 /// The signed-in session (restored from the device at start-up, so the till opens without internet).
 

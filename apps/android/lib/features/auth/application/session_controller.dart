@@ -31,7 +31,7 @@ final madeUpAssetProvider = Provider<Future<String> Function()>((_) => () => roo
 
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => AuthRepository(
-    dio: ref.watch(dioProvider), db: ref.watch(appDatabaseProvider), cloudUrl: ref.watch(appConfigProvider).cloudUrl, check: ref.watch(systemCheckProvider), vault: ref.watch(keyVaultProvider));
+    dio: ref.watch(dioProvider), db: ref.watch(appDatabaseProvider), cloudUrl: ref.watch(appConfigProvider).cloudUrl, testList: ref.watch(listOnlyProvider) ? ref.watch(testListProvider) : null, check: ref.watch(systemCheckProvider), vault: ref.watch(keyVaultProvider));
 
 /// The signed-in session (restored from the device at start-up, so the till opens without internet).
 @Riverpod(keepAlive: true)

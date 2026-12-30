@@ -10,7 +10,9 @@ import 'package:rxpos/core/web/web_keep_stub.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/data/record_store.dart';
+import '../../../core/network/cloud_guard.dart';
 import '../../../core/network/pass.dart';
+import '../../../core/network/test_list.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_config.dart';
 import '../../../core/sync/sync_engine.dart';
@@ -58,13 +60,16 @@ List<PharmacyChoice> ownerPlaces(List<PharmacyChoice> pharmacies) => [
     ];
 
 class AuthRepository {
-  AuthRepository({required this.dio, required this.db, required this.cloudUrl, DateTime Function()? now, SystemCheck? check, KeyVault? vault})
+  AuthRepository({required this.dio, required this.db, required this.cloudUrl, this.testList, DateTime Function()? now, SystemCheck? check, KeyVault? vault})
       : _now = now ?? DateTime.now,
         secrets = OfflineSecrets(_KvSecrets(db), now: now),
         check = check ?? const NoSystemCheck(),
         vault = vault ?? MemoryVault();
 
   final Dio dio;
+
+  /// Set when the cloud is the live one: only the test pharmacies on this build's list (test_list.dart).
+  final TestList? testList;
   final AppDatabase db;
   final String cloudUrl;
   final OfflineSecrets secrets;
@@ -122,6 +127,12 @@ class AuthRepository {
 
   Future<SignInOutcome> signIn({required String email, required String password, String? pharmacy, String? code, bool remember = true, bool allowSwitch = false}) async {
     final login = email.trim().toLowerCase();
+    final list = testList;
+    if (list != null) {
+      // the address always goes with the email: without it the cloud signs in wherever the password fits
+      if ((pharmacy ?? '').trim().isEmpty && list.addresses.length == 1) pharmacy = list.addresses.single;
+      if (!list.has(pharmacy)) return const SignInFailed('Choose the test pharmacy to sign in to.');
+    }
     // the owner's choice of where to go (website only): the owner console, or the classic app
     if (pharmacy == ownerChoice && _ownerToken != null && openOwnerConsole(_ownerToken!)) return const SignInFailed('Opening the owner console…');
     if (pharmacy == classicChoice && openClassicApp()) return const SignInFailed('Opening the classic RxPOS app…');
@@ -137,6 +148,7 @@ class AuthRepository {
     final j = res.data is Map ? (res.data as Map).cast<String, Object?>() : const <String, Object?>{};
     if (j['twoFactor'] == true) return NeedsCode(code == null || code.isEmpty ? null : j['error'] as String?);
     if (j['choose'] is List) {
+      if (list != null) return const SignInFailed('The cloud did not sign in to the pharmacy you chose. Nothing was saved.');
       // the owner console is offered on the website only (it is a page of rxposug.com)
       _ownerToken = kIsWeb && j['ownerToken'] is String ? j['ownerToken'] as String : null;
       final pharmacies = [
@@ -162,6 +174,11 @@ class AuthRepository {
     }
     if (res.statusCode == 200 && j['token'] is String) {
       final session = Session.fromLogin(j).copyWith(remember: remember);
+      final address = (pharmacy ?? '').trim().toLowerCase();
+      if (list != null && (session.slug != address || passTenant(session.token) != session.tenant)) {
+        unawaited(_passes.end(session.refresh));
+        return SignInFailed('You chose $address, but the cloud signed in to ${session.slug.isEmpty ? 'another pharmacy' : session.slug}. That sign-in was ended and nothing was saved.');
+      }
       final held = await link();
       if (!allowSwitch && held != null && held['tenant'] != null && held['tenant'] != session.tenant) {
         unawaited(_passes.end(session.refresh)); // not used: asked again once the person has said yes
@@ -172,9 +189,10 @@ class AuthRepository {
         unawaited(_passes.end(session.refresh));
         return SignInFailed(problem);
       }
+      await list?.keep(address, session.tenant);
       await _put(_sessionKey, jsonEncode(session.toJson()));
       // the sign-in this phone held before ends in the cloud (its renewal key would stay valid for 14 days)
-      if (held != null && '${held['refresh'] ?? ''}'.isNotEmpty && held['sid'] != session.sid) unawaited(_passes.end('${held['refresh']}'));
+      if (held != null && '${held['refresh'] ?? ''}'.isNotEmpty && held['sid'] != session.sid && (list == null || list.has('${held['slug']}'))) unawaited(_passes.end('${held['refresh']}'));
       await _put(_tokenUserKey, session.userId); // whose sign-in token the device now holds (audit P2-7)
       await secrets.remember(session.tenant, session.userId, password); // this device can now sign them in offline
       await pruneRevoked(session.tenant, keep: session.userId);
@@ -431,7 +449,7 @@ class AuthRepository {
     final login = s.email.isNotEmpty ? s.email : '${u?['username'] ?? ''}';
     final Response<Object?> res;
     try {
-      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': password, 'tenant': s.tenant, 'session': sessionVersion}, options: _signInCall);
+      res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': password, 'tenant': testList == null ? s.tenant : s.slug, 'session': sessionVersion}, options: _signInCall);
     } on DioException {
       throw const OfflineError('No connection to the RxPOS cloud. Check the internet.');
     }
@@ -439,6 +457,10 @@ class AuthRepository {
     if (j['twoFactor'] == true) throw const OfflineError('You use two-step sign-in: sign out, then sign in with your password and code to do this.');
     final token = j['token'], user = j['user'];
     if (res.statusCode != 200 || token is! String) throw OfflineError('${j['error'] ?? 'Wrong password. Nothing was done.'}');
+    if (testList != null && (j['tenant'] != s.tenant || passTenant(token) != s.tenant)) {
+      unawaited(_passes.end('${j['refresh'] ?? ''}'));
+      throw const OfflineError('The cloud answered for another pharmacy. Nothing was done.');
+    }
     if (user is! Map || '${user['id']}' != s.userId) throw const OfflineError('That password signed in a different account. Nothing was done.');
     final stored = await _kv(_sessionKey);
     if (stored != null) {
@@ -464,7 +486,7 @@ class AuthRepository {
     final login = '${u?['email'] ?? ''}'.isNotEmpty ? '${u!['email']}' : '${u?['username'] ?? ''}';
     if (login.isEmpty) return false;
     try {
-      final res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': secret, 'tenant': tenant, 'session': sessionVersion}, options: _signInCall);
+      final res = await dio.post<Object?>('${syncBase(cloudUrl)}/api/login', data: {'email': login, 'password': secret, 'tenant': testList == null ? tenant : '${(await link())?['slug']}', 'session': sessionVersion}, options: _signInCall);
       final j = res.data is Map ? (res.data as Map).cast<String, Object?>() : const <String, Object?>{};
       final token = j['token'], user = j['user'];
       if (res.statusCode != 200 || token is! String || user is! Map || '${user['id']}' != userId) return false;

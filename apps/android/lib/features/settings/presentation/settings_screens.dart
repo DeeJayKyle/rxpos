@@ -1,5 +1,6 @@
 
 import '../../../core/theme/line_colors.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,7 +11,11 @@ import '../../../core/notify/os_notifications.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/database/vault.dart' show VaultCopy, copiesKept;
+import '../../../core/database/vault_gate.dart' show copyProblemKey, vaultProvider;
+import '../../../core/network/dio_client.dart' show requestDayProvider;
 import '../../../core/network/files.dart';
+import '../../../core/network/request_counter.dart' show slowFrom;
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
@@ -28,6 +33,8 @@ import 'keyboard_settings.dart';
 import '../../../widgets/ai_system_doctor_card.dart';
 import '../../../core/rules/audit_text.dart';
 import '../../../core/presentation/app_shell.dart' show barChoices, barChoice;
+
+final _thousands = NumberFormat.decimalPattern('en');
 
 /// This device (src/pages/Device.jsx): its branch and look, sync & storage (waiting changes, refused changes, ready to
 /// work offline, download everything again), text size and rotation, the date format, and notification sounds.
@@ -154,6 +161,37 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                 },
           icon: const Icon(Icons.cloud_download_outlined),
           label: const Text('Download everything again'),
+        ),
+      ]),
+      _section('Requests to the cloud today', Icons.swap_vert, [
+        Consumer(builder: (context, ref, _) {
+          final d = ref.watch(requestDayProvider).value;
+          if (d == null) return const SizedBox.shrink();
+          final kinds = d.counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+          return Column(key: const Key('requests-today'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${_thousands.format(d.total)} so far', style: const TextStyle(fontWeight: FontWeight.w700)),
+            for (final e in kinds) Text('${e.key}: ${_thousands.format(e.value)}'),
+            if (d.slowed)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Above ${_thousands.format(slowFrom)} today, so this phone looks for changes once a minute until tomorrow. Sales are still sent at once.', style: TextStyle(color: context.tones.warn)),
+              ),
+            const SizedBox(height: 6),
+            Text(d.problem.isEmpty ? 'No request failed today' : 'Last problem: ${d.problem}', style: Theme.of(context).textTheme.bodySmall),
+          ]);
+        }),
+      ]),
+      _section('Copies on this phone', Icons.history, [
+        FutureBuilder(
+          future: (db.select(db.kv)..where((x) => x.k.equals(copyProblemKey))).getSingleOrNull(),
+          builder: (context, snap) {
+            final copies = ref.watch(vaultProvider)?.copies() ?? const <VaultCopy>[], problem = snap.data?.v ?? '';
+            return Column(key: const Key('phone-copies'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(copies.isEmpty ? 'No copy yet: the first is made a minute after the app opens' : '${copies.length} encrypted ${copies.length == 1 ? 'copy' : 'copies'}, newest ${copies.first.day}'),
+              Text('One a day, the last $copiesKept are kept. If the data can\'t be opened, RxPOS offers them.', style: Theme.of(context).textTheme.bodySmall),
+              if (problem.isNotEmpty) Text('The last copy failed: $problem', style: TextStyle(color: context.tones.danger)),
+            ]);
+          },
         ),
       ]),
       _section('Screen', Icons.screenshot_monitor, [

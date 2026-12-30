@@ -16,8 +16,11 @@ import 'package:rxpos/core/entities/batch.dart';
 import 'package:rxpos/core/entities/movement.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
+import 'package:rxpos/core/network/api_failure.dart';
+import 'package:rxpos/core/network/cloud_guard.dart';
 import 'package:rxpos/core/network/interceptors.dart';
 import 'package:rxpos/core/network/pass.dart';
+import 'package:rxpos/core/network/test_list.dart';
 import 'package:rxpos/core/rules/kits.dart';
 import 'package:rxpos/core/rules/stock.dart';
 import 'package:rxpos/core/sync/sync_engine.dart';
@@ -258,5 +261,34 @@ void main() {
     final ex = await own('/tenants/$tenantId/export');
     final moves = (ex['movements'] as List).cast<Map>().where((m) => m['ref'] == sale['number']).toList();
     expect([for (final m in moves) (m['productId'], m['qty'])], [('fl-amox', -3)], reason: 'the medicine left stock, not the kit');
+  }, skip: skip);
+
+  // the list guard against the real cloud code: the same person at two pharmacies, only one of them on this build's list
+  test('an email at two pharmacies signs in to the listed one, and nothing else is reachable', () async {
+    final second = await own('/tenants', {'name': 'Flutter Second Pharmacy', 'admin': {'name': 'Fiona Admin', 'email': email, 'password': password}});
+    final other = second['tenant']! as Map;
+    addTearDown(() => own('/tenants/${other['id']}/delete', {'confirm': other['slug']}));
+    final phone = AppDatabase(NativeDatabase.memory());
+    addTearDown(phone.close);
+    Future<(SignInOutcome, Dio)> signIn(List<String> addresses, {String? pick}) async {
+      final list = TestList(phone, addresses), dio = Dio(BaseOptions(baseUrl: base!));
+      final keeper = PassKeeper(db: phone, dio: () => dio, address: base);
+      var signedIn = false;
+      dio.interceptors.addAll([PassInterceptor(keeper, dio, () => signedIn), FailureInterceptor(), CloudGuard(() => null, list: list, listOnly: (_) => true)]);
+      final out = await AuthRepository(dio: dio, db: phone, cloudUrl: base, testList: list).signIn(email: email, password: password, pharmacy: pick);
+      signedIn = out is SignedIn;
+      return (out, dio);
+    }
+
+    expect((await signIn([slug], pick: '${other['slug']}')).$1, isA<SignInFailed>());
+    final (out, dio) = await signIn([slug]);
+    expect((out as SignedIn).session.tenant, tenantId);
+    final engine = SyncEngine(dio: dio, db: phone, cloudUrl: base!);
+    expect((await engine.run()).received, greaterThan(0));
+    // the list changes: the same phone sends nothing more
+    dio.interceptors
+      ..removeLast()
+      ..add(CloudGuard(() => null, list: TestList(phone, ['${other['slug']}']), listOnly: (_) => true));
+    await expectLater(engine.run(), throwsA(isA<ApiFailure>().having((f) => f.kind, 'kind', ApiFailureKind.refused)));
   }, skip: skip);
 }

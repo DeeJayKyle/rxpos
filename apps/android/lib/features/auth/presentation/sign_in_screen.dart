@@ -73,7 +73,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   bool get _codeReady => _useRc ? _totp.text.replaceAll('-', '').length == 10 : _totp.text.length == 6;
   _Stage _stage = _Stage.main;
   bool _busy = false, _needsCode = false, _remember = false, _google = false;
-  String? _error, _pharmacy, _held, _channel, _forgotNote, _tenant;
+  String? _error, _pharmacy, _held, _heldAddress, _channel, _forgotNote, _tenant;
   bool _picked = false; // E9: someone was picked from this device's recent staff
   String _adminPhone = '', _pharmacyName = '';
   Map<String, Object?>? _pinUser;
@@ -95,6 +95,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       setState(() {
         _held = link == null ? null : '${link['pharmacy'] ?? link['slug'] ?? ''}';
         _tenant = link == null ? null : '${link['tenant'] ?? ''}';
+        _heldAddress = link == null ? null : '${link['slug'] ?? ''}';
         _remember = remember == '1';
         _pharmacyName = '${st['name'] ?? ''}';
         _adminPhone = normalizePhone('${st['adminWhatsApp'] ?? st['phone'] ?? ''}');
@@ -158,7 +159,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         final out = await ref.read(sessionControllerProvider.notifier).signIn(
               email: email,
               password: _password.text,
-              pharmacy: _pharmacy ?? (_code.text.trim().isEmpty ? null : _code.text),
+              pharmacy: _listed(watch: false) ?? _pharmacy ?? (_code.text.trim().isEmpty ? null : _code.text),
               code: _stage == _Stage.twoStep ? _totp.text : null,
               remember: _remember,
               allowSwitch: allowSwitch,
@@ -208,7 +209,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   Future<void> _sendCode(String channel) => _run(() async {
         if (_email.text.trim().isEmpty) throw 'Enter your email first.';
-        final r = await ref.read(authRepositoryProvider).forgotPassword(email: _email.text, pharmacy: _code.text, channel: channel);
+        final r = await ref.read(authRepositoryProvider).forgotPassword(email: _email.text, pharmacy: _listed(watch: false) ?? _code.text, channel: channel);
         if (!mounted) return;
         setState(() {
           _channel = channel;
@@ -221,7 +222,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   Future<void> _confirmReset() => _run(() async {
         if (_newPassword.text.length < 8) throw 'Use a password of at least 8 characters.';
-        await ref.read(authRepositoryProvider).resetPassword(email: _email.text, pharmacy: _code.text, code: _otp.text, password: _newPassword.text, channel: _channel ?? 'email');
+        await ref.read(authRepositoryProvider).resetPassword(email: _email.text, pharmacy: _listed(watch: false) ?? _code.text, code: _otp.text, password: _newPassword.text, channel: _channel ?? 'email');
         if (!mounted) return;
         say(context, 'Password changed. Sign in with it now.');
         setState(() {
@@ -254,6 +255,27 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Widget _errorText(ThemeData t) => _error == null
       ? const SizedBox.shrink()
       : Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, key: const Key('sign-in-error'), style: TextStyle(color: t.colorScheme.error)));
+
+  String? _choice; // the test pharmacy picked from this build's list
+
+  /// On the live cloud: the test pharmacy to sign in to ('' until one is picked). Null on a local cloud.
+  String? _listed({bool watch = true}) {
+    if (!(watch ? ref.watch(listOnlyProvider) : ref.read(listOnlyProvider))) return null;
+    final list = ref.read(testPharmaciesProvider);
+    return _choice ?? (list.contains(_heldAddress) ? _heldAddress : list.length == 1 ? list.single : '');
+  }
+
+  Widget _listField() {
+    final v = _listed()!;
+    return KeyedSubtree(key: const Key('test-pharmacy'), child: DropdownButtonFormField<String>(
+      key: ValueKey(v),
+      isExpanded: true,
+      initialValue: v.isEmpty ? null : v,
+      decoration: const InputDecoration(labelText: 'Test pharmacy', prefixIcon: Icon(Icons.business_outlined)),
+      items: [for (final p in ref.read(testPharmaciesProvider)) DropdownMenuItem(value: p, child: Text(p))],
+      onChanged: (p) => setState(() => _choice = p),
+    ));
+  }
 
   Widget _codeField() => TextField(
         controller: _code,
@@ -314,7 +336,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           autofillHints: const [AutofillHints.username], textInputAction: TextInputAction.next, autocorrect: false, onChanged: (_) => setState(() {})),
       const SizedBox(height: 12),
       PasswordField(controller: _password, icon: Icons.lock_outline, onSubmitted: (_) => _submit()),
-      if (_needsCode || (isUsername && _held == null)) ...[const SizedBox(height: 12), _codeField()],
+      if (_listed() != null) ...[const SizedBox(height: 12), _listField()] else if (_needsCode || (isUsername && _held == null)) ...[const SizedBox(height: 12), _codeField()],
       const SizedBox(height: 8),
       Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Row(mainAxisSize: MainAxisSize.min, children: [
@@ -489,11 +511,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       Text("We'll send a 6-digit code to the email or phone saved on your account.", textAlign: TextAlign.center, style: t.textTheme.bodyMedium),
       const SizedBox(height: 12),
       TextField(controller: _email, autofocus: true, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Your email')),
-      if (_needsCode || _held == null) ...[const SizedBox(height: 12), _codeField()],
+      if (_listed() != null) ...[const SizedBox(height: 12), _listField()] else if (_needsCode || _held == null) ...[const SizedBox(height: 12), _codeField()],
       _errorText(t),
       const SizedBox(height: 12),
       if (_google)
-        _option(Icons.g_mobiledata, 'Reset with Google (opens the web page)', () => launchUrl(Uri.parse('$cloud/${_code.text.trim()}#/forgot'), mode: LaunchMode.externalApplication)),
+        _option(Icons.g_mobiledata, 'Reset with Google (opens the web page)', () => launchUrl(Uri.parse('$cloud/${_listed(watch: false) ?? _code.text.trim()}#/forgot'), mode: LaunchMode.externalApplication)),
       _option(Icons.mail_outline, 'Email me a code', _busy ? null : () => _sendCode('email')),
       _option(Icons.sms_outlined, 'Send a code by SMS', _busy ? null : () => _sendCode('sms')),
       _option(

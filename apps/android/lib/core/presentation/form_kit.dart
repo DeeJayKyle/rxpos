@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/sync_status/application/sync_controller.dart';
 import '../theme/themes.dart' show TonesOfContext;
 import '../network/cloud_api.dart' show cloudApiProvider;
+import '../network/cloud_picture.dart';
 
 const dialogSm = 420.0, dialogMd = 640.0, dialogLg = 960.0;
 
@@ -147,7 +148,7 @@ class MedThumb extends ConsumerWidget {
     return ClipRRect(
       key: const Key('med-photo'),
       borderRadius: BorderRadius.circular(8),
-      child: Image.network(ref.read(cloudApiProvider).fileUrl(photo), width: size, height: size, fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, _, _) => initial),
+      child: Image(image: ref.read(pictureProvider)(ref.read(cloudApiProvider).fileUrl(photo)), width: size, height: size, fit: BoxFit.cover, excludeFromSemantics: true, errorBuilder: (_, _, _) => initial),
     );
   }
 }

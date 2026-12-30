@@ -21,6 +21,7 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/network/cloud_api.dart';
+import '../../../core/network/cloud_picture.dart';
 import '../../../core/network/files.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../auth/application/session_controller.dart';
@@ -913,13 +914,20 @@ class _Attachment extends ConsumerWidget {
     final url = safeFileUrl(ref.watch(cloudApiProvider), '${a['path'] ?? ''}');
     final type = '${a['type'] ?? ''}', name = '${a['name'] ?? 'Attachment'}';
     if (url == null || '${a['path'] ?? ''}'.isEmpty) return Text('$name (can’t be shown)', style: const TextStyle(fontStyle: FontStyle.italic));
-    void open() => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    Future<void> open() async {
+      try {
+        await ref.read(cloudFileProvider)(url);
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      } on StateError catch (e) {
+        if (context.mounted) say(context, e.message);
+      }
+    }
     if (type.startsWith('image/')) {
       return InkWell(
         onTap: open,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: Image.network(url, height: 220, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text('📷 $name')),
+          child: Image(image: ref.read(pictureProvider)(url), height: 220, fit: BoxFit.cover, errorBuilder: (_, _, _) => Text('📷 $name')),
         ),
       );
     }
@@ -952,16 +960,16 @@ class _Attachment extends ConsumerWidget {
   }
 }
 
-class _AudioPlayer extends StatefulWidget {
+class _AudioPlayer extends ConsumerStatefulWidget {
   const _AudioPlayer({this.url, this.file, this.voice = false, this.secs});
   final String? url, file;
   final bool voice;
   final int? secs;
   @override
-  State<_AudioPlayer> createState() => _AudioPlayerState();
+  ConsumerState<_AudioPlayer> createState() => _AudioPlayerState();
 }
 
-class _AudioPlayerState extends State<_AudioPlayer> {
+class _AudioPlayerState extends ConsumerState<_AudioPlayer> {
   AudioPlayer? _player;
   bool _playing = false;
   Duration _pos = Duration.zero, _len = Duration.zero;
@@ -997,9 +1005,12 @@ class _AudioPlayerState extends State<_AudioPlayer> {
       } else if (_pos > Duration.zero) {
         await p.resume();
       } else {
+        if (widget.file == null) await ref.read(cloudFileProvider)(widget.url!);
         await p.play(widget.file != null ? DeviceFileSource(widget.file!) : UrlSource(widget.url!));
       }
       if (mounted) setState(() => _playing = !_playing);
+    } on StateError catch (e) {
+      if (mounted) say(context, e.message);
     } catch (_) {
       if (mounted && widget.url != null) await launchUrl(Uri.parse(widget.url!), mode: LaunchMode.externalApplication);
     }

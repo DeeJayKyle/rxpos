@@ -22,6 +22,8 @@ Until this is done, remove the old "RxPOS Test" app before installing each new b
 1. Owner Console → create two pharmacies with invented names. No Mobile Money, SMS or EFRIS keys, no report emails, and
    staff emails that no real pharmacy uses.
 2. In `android-test` add an environment **variable** `TEST_PHARMACIES`: their web addresses with a comma between them.
+   For example `sample-one,sample-two`. Builds made before you
+   add it can't sign in online; the next build can.
 3. When testing ends, suspend or delete them in the Owner Console.
 
 The repository is public, so someone could download a build and read these addresses in it. They can't sign in without

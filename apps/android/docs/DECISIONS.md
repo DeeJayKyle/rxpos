@@ -37,3 +37,11 @@ Ordinary choices made without asking, newest first.
 - **A refused sign-in stops sync and the live line** until the person signs in. Today's app keeps asking every 5 seconds.
 - **"Under 3 GB of memory"** is measured as under 2.5, because Android reports less than what is sold: a 3 GB phone says about 2.8.
 - **After a cloud restore** untouched built-in defaults are not sent again, and each delivery goes with its stock lines as one action.
+- **The list guard** (`lib/core/network/cloud_guard.dart`, `test_list.dart`) stands last in the cloud client, so it judges exactly what would
+  leave, pass included. The live line, pictures, voice notes and files opened in another app ask it too. It checks: the address is on
+  the list, the cloud ID is the one kept with it, the records on the phone are that pharmacy's, and the pass is for it.
+- **What is always allowed on the live cloud:** `/api/health`, `/api/google-client`, and ending a sign-in the app has just turned down.
+- **Requests are counted by the phone's own day** and saved every 5 seconds. Above 6,000 the phone pulls once a minute and tries a broken
+  live line every 5 minutes; sending is never slowed.
+- **One simulated day** (`test/sync/one_day_test.dart`: 13 hours open, 195 sales, 2 hours hidden): 2,013 requests with the live connection.
+  Without it 6,778, with the slow-down starting at 6,000.

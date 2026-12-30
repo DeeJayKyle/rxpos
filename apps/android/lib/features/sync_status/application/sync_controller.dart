@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:drift/drift.dart' show TableInfo;
 import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -23,8 +24,11 @@ part 'sync_controller.g.dart';
 enum SyncState { signedOut, syncing, synced, offline, needsAttention, signInAgain }
 
 class SyncStatus {
-  const SyncStatus({required this.state, this.pending = 0, this.rejected = 0, this.lastSync, this.error, this.progress, this.first = false, this.history = false, this.clockSkew = Duration.zero});
+  const SyncStatus({required this.state, this.pending = 0, this.rejected = 0, this.lastSync, this.error, this.progress, this.first = false, this.history = false, this.clockSkew = Duration.zero, this.slowed = false});
   final SyncState state;
+
+  /// Many requests today: this phone looks for changes once a minute until tomorrow.
+  final bool slowed;
   /// The first download of the pharmacy on this device (it has never synced, or that download was interrupted).
   final bool first;
   /// Faster sync, stage 2: the core is in and the app can be used; older records are still downloading.
@@ -37,7 +41,7 @@ class SyncStatus {
   String get label => switch (state) {
         SyncState.signedOut => 'On this device',
         SyncState.syncing => progress ?? 'Syncing…',
-        SyncState.synced => pending > 0 ? '$pending waiting' : 'Synced',
+        SyncState.synced => pending > 0 ? '$pending waiting' : slowed ? 'Synced · checks once a minute today' : 'Synced',
         SyncState.offline => pending > 0 ? 'Offline · $pending waiting' : 'Offline',
         SyncState.needsAttention => 'Needs attention',
         SyncState.signInAgain => 'Sign in again',
@@ -94,7 +98,7 @@ class SyncController extends _$SyncController {
         onResume: () {
           _inBackground = false;
           final last = _lastRun;
-          last == null || DateTime.now().difference(last) > const Duration(seconds: 3) ? pull() : _schedule();
+          last == null || clock.now().difference(last) > const Duration(seconds: 3) ? pull() : _schedule();
         },
         onHide: () {
           _inBackground = true;
@@ -113,7 +117,7 @@ class SyncController extends _$SyncController {
 
   /// Something was saved here: send it soon, together with what follows straight after.
   void _changed() {
-    final now = DateTime.now(), since = _pushSince ??= now, left = pushAtMost - now.difference(since);
+    final now = clock.now(), since = _pushSince ??= now, left = pushAtMost - now.difference(since);
     _push?.cancel();
     _push = Timer(left < Duration.zero ? Duration.zero : left < pushSoon ? left : pushSoon, () {
       _pushSince = null;
@@ -124,6 +128,15 @@ class SyncController extends _$SyncController {
   /// Sync without being asked by a person: not while the sign-in is refused (that waits for the person).
   void pull() {
     if (state.state != SyncState.signInAgain) unawaited(runNow());
+  }
+
+  /// This phone has made many requests today (request_counter.dart): it looks for changes once a minute.
+  bool get _slowed => ref.read(requestCounterProvider).now.slowed;
+
+  /// Another device saved something. On a slowed phone the next look, at most a minute after the last, brings it.
+  void heard() {
+    if (!_slowed) return pull();
+    if (_current == null && _timer?.isActive != true) _schedule();
   }
 
   Future<({int pending, int rejected})> _counts() async {
@@ -154,7 +167,7 @@ class SyncController extends _$SyncController {
   }
 
   Future<void> _round() async {
-    _lastRun = DateTime.now();
+    _lastRun = clock.now();
     final before = state;
     try {
       final cfg = await SyncConfig.load(ref.read(appDatabaseProvider));
@@ -167,7 +180,7 @@ class SyncController extends _$SyncController {
       _failures = _missed = 0;
       final c = await _counts();
       final done = await SyncConfig.load(ref.read(appDatabaseProvider));
-      state = SyncStatus(state: SyncState.synced, pending: c.pending, rejected: c.rejected, lastSync: done.lastSync, clockSkew: result.clockSkew);
+      state = SyncStatus(state: SyncState.synced, pending: c.pending, rejected: c.rejected, lastSync: done.lastSync, clockSkew: result.clockSkew, slowed: _slowed);
       unawaited(ref.read(crashReportsProvider).flush()); // crash reports waiting on this device go up too
     } on ApiFailure catch (f) {
       _failures++;
@@ -214,10 +227,10 @@ class SyncController extends _$SyncController {
   void _schedule() {
     _timer?.cancel();
     if (!ref.read(syncAutomaticallyProvider) || state.state == SyncState.signInAgain || state.state == SyncState.signedOut) return;
-    _timer = Timer(_failures == 0 ? nextPull(background: _inBackground, live: ref.read(liveUpProvider)) : _blip ? const Duration(seconds: 2) : backoff(_failures), pull);
+    _timer = Timer(_failures == 0 ? nextPull(background: _inBackground, live: ref.read(liveUpProvider), slowed: _slowed) : _blip ? const Duration(seconds: 2) : backoff(_failures), pull);
   }
 
-  static Duration nextPull({required bool background, required bool live}) => background ? SyncController.background : live ? SyncController.live : active;
+  static Duration nextPull({required bool background, required bool live, bool slowed = false}) => background || slowed ? SyncController.background : live ? SyncController.live : active;
 
   /// "Download everything again" (Sync & storage).
   Future<SyncStatus> downloadEverything() async {

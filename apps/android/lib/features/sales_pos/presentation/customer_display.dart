@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/network/cloud_picture.dart';
 import '../../../core/presentation/widgets.dart' show Money;
 import '../../../core/rules/money.dart';
 import '../../../core/web/display_channel_stub.dart';
@@ -91,7 +92,7 @@ class _CustomerDisplayState extends ConsumerState<CustomerDisplayScreen> {
                 if (logo.startsWith('data:image'))
                   Padding(padding: const EdgeInsets.only(right: 14), child: Image.memory(base64Decode(logo.split(',').last), height: 52))
                 else if (logo.startsWith('http'))
-                  Padding(padding: const EdgeInsets.only(right: 14), child: Image.network(logo, height: 52, errorBuilder: (_, _, _) => const SizedBox.shrink())),
+                  Padding(padding: const EdgeInsets.only(right: 14), child: Image(image: ref.read(pictureProvider)(logo), height: 52, errorBuilder: (_, _, _) => const SizedBox.shrink())),
                 Expanded(child: Text(v('pharmacy').isEmpty ? 'Welcome' : v('pharmacy'), style: big?.copyWith(fontWeight: FontWeight.w800))),
               ]),
               const SizedBox(height: 20),

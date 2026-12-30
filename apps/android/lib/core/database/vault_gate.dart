@@ -51,7 +51,7 @@ class _VaultGateState extends State<VaultGate> with WidgetsBindingObserver {
         await db.close();
         return;
       }
-      final container = ProviderContainer(overrides: [appDatabaseProvider.overrideWith((ref) {
+      final container = ProviderContainer(overrides: [vaultProvider.overrideWithValue(vault), appDatabaseProvider.overrideWith((ref) {
         ref.onDispose(db.close);
         return db;
       })]);
@@ -118,6 +118,9 @@ class _VaultGateState extends State<VaultGate> with WidgetsBindingObserver {
     );
   }
 }
+
+/// The open database file and its copies (null in tests that open their own database).
+final vaultProvider = Provider<Vault?>((_) => null);
 
 /// The kv entry with the last problem making a daily copy ('' when the last one went well).
 const copyProblemKey = 'copy-problem';

@@ -137,6 +137,7 @@ void main() {
           dioProvider.overrideWithValue(cloud.dio()),
           if (live) appConfigProvider.overrideWithValue(const AppConfig(cloudUrl: 'http://192.168.1.10:8790')), // the guard refuses the live address
           cloudOpenProvider.overrideWithValue(true), // the fake cloud
+          if (!extra.any((o) => o.origin == listOnlyProvider)) listOnlyProvider.overrideWithValue(false), // any pharmacy, as on a local cloud
           syncAutomaticallyProvider.overrideWithValue(false),
           catalogProvider.overrideWith((_) async => const []),
           drugFetchProvider.overrideWithValue((url, _) async => url.contains('amoxicillin')
@@ -3343,6 +3344,69 @@ void main() {
     await done(tester);
   });
 
+  // the live cloud: only this build's test pharmacies (lib/core/network/test_list.dart)
+  testWidgets('signing in on the live cloud: a list of test pharmacies, never a free box; the address goes with the email', (tester) async {
+    final list = [listOnlyProvider.overrideWithValue(true), testPharmaciesProvider.overrideWithValue(const ['sample-one', 'sample-two'])];
+    await start(tester, size: const Size(360, 640), extra: list);
+    expect(find.byKey(const Key('test-pharmacy')), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Email or username'), 'tia'); // a username asks for a code on a local cloud
+    await settle(tester);
+    expect(find.text('Pharmacy web address or code'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'made-up-pass');
+    Future<void> submit() async {
+      await tester.ensureVisible(find.byKey(const Key('sign-in-submit')));
+      await tester.tap(find.byKey(const Key('sign-in-submit')));
+      await settle(tester);
+    }
+
+    await submit();
+    expect(find.text('Choose the test pharmacy to sign in to.'), findsOneWidget);
+    expect(cloud.logins, isEmpty);
+    await tester.ensureVisible(find.byKey(const Key('test-pharmacy')));
+    await tester.tap(find.byKey(const Key('test-pharmacy')));
+    await settle(tester);
+    await tester.tap(find.text('sample-two').last);
+    await settle(tester);
+    await submit();
+    expect(cloud.logins.single['tenant'], 'sample-two');
+    await tester.ensureVisible(find.text('Forgot password?'));
+    await tester.tap(find.text('Forgot password?'));
+    await settle(tester);
+    expect(find.byKey(const Key('test-pharmacy')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await done(tester);
+  });
+
+  testWidgets('with one test pharmacy it is already chosen', (tester) async {
+    await start(tester, extra: [listOnlyProvider.overrideWithValue(true), testPharmaciesProvider.overrideWithValue(const ['sample-one'])]);
+    expect(find.descendant(of: find.byKey(const Key('test-pharmacy')), matching: find.text('sample-one')), findsOneWidget);
+    await done(tester);
+  });
+
+  testWidgets('This device: today\'s requests by kind, the slow-down and the last problem; the copies on the phone', (tester) async {
+    await tester.runAsync(signedIn);
+    await tester.runAsync(() async {
+      final day = DateTime.now().toIso8601String().substring(0, 10);
+      await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:requests', v: jsonEncode({'day': day, 'n': {'Sync': 5990, 'Files': 20}, 'problem': '14:05 Sync: No connection'})));
+      await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'copy-problem', v: '2026-12-30 storage full'));
+    });
+    await start(tester);
+    await navTo(tester, 'This device');
+    tester.view.physicalSize = const Size(360, 658); // the same page on a small phone
+    await settle(tester);
+    await tester.scrollUntilVisible(find.byKey(const Key('requests-today')), 200, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
+    expect(find.textContaining('6,010 so far', skipOffstage: false), findsOneWidget);
+    expect(find.text('Sync: 5,990', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('looks for changes once a minute until tomorrow', skipOffstage: false), findsOneWidget);
+    expect(find.text('Last problem: 14:05 Sync: No connection', skipOffstage: false), findsOneWidget);
+    await tester.scrollUntilVisible(find.byKey(const Key('phone-copies')), 200, scrollable: find.byType(Scrollable).first);
+    await settle(tester);
+    expect(find.textContaining('storage full', skipOffstage: false), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await done(tester);
+  });
+
   testWidgets('offline: the clock says so and the banner keeps the cashier working; the branch pill', (tester) async {
     await tester.runAsync(signedIn);
     await tester.runAsync(
@@ -3862,7 +3926,8 @@ void main() {
       await start(tester, size: size, live: true, calls: true, extra: [
         liveConnectProvider.overrideWithValue((url, onSend) async {
           onSend((m) {
-            if (m != 'ping') sent.add((jsonDecode(m) as Map).cast<String, Object?>());
+            if (m == 'ping') return scheduleMicrotask(() => line.add('pong')); // as the cloud does: a silent line is replaced
+            sent.add((jsonDecode(m) as Map).cast<String, Object?>());
           });
           return line.stream;
         }),

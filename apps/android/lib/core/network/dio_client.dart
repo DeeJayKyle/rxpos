@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider, StreamProvider;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../config/app_config.dart';
 import '../database/app_database.dart';
 import '../sync/sync_engine.dart' show syncBase;
 import 'cloud_guard.dart';
+import 'request_counter.dart';
+import 'test_list.dart';
 import 'interceptors.dart';
 import 'pass.dart';
 
@@ -27,7 +29,6 @@ class AuthToken extends _$AuthToken {
 @Riverpod(keepAlive: true)
 PassKeeper passKeeper(Ref ref) => PassKeeper(
       db: ref.watch(appDatabaseProvider),
-      dio: () => ref.read(dioProvider),
       address: syncBase(ref.watch(appConfigProvider).cloudUrl),
       onRenewed: (key) {
         if (ref.read(authTokenProvider) != null) ref.read(authTokenProvider.notifier).set(key);
@@ -45,16 +46,39 @@ Dio dio(Ref ref) {
     contentType: Headers.jsonContentType,
     responseType: ResponseType.json,
   ));
+  // the client and the keeper need each other: the client gives itself (a provider can't read what depends on it)
+  final keeper = ref.watch(passKeeperProvider)..dio = () => dio;
   dio.interceptors.addAll([
-    CloudGuard(() => ref.read(authTokenProvider)), // first: a refused request never leaves the phone
-    PassInterceptor(ref.watch(passKeeperProvider), dio, () => (ref.read(authTokenProvider) ?? '').isNotEmpty),
+    PassInterceptor(keeper, dio, () => (ref.read(authTokenProvider) ?? '').isNotEmpty),
     FailureInterceptor(),
+    ref.watch(cloudGuardProvider), // it judges what would really leave, pass included; a refused request never does
+    CountingInterceptor(ref.watch(requestCounterProvider)),
   ]);
   return dio;
 }
 
 /// Whether signing in with an account is possible in this build, on the cloud it is set to.
-final cloudOpenProvider = Provider<bool>((ref) => cloudRefusal(Uri.parse(ref.watch(appConfigProvider).cloudUrl)) == null);
+final cloudOpenProvider = Provider<bool>((ref) => cloudRefusal(Uri.parse(syncBase(ref.watch(appConfigProvider).cloudUrl)), listed: ref.watch(testPharmaciesProvider).isNotEmpty) == null);
+
+/// The test pharmacies of this build (their web addresses).
+final testPharmaciesProvider = Provider<List<String>>((_) => parseTestPharmacies(configuredTestPharmacies));
+
+final testListProvider = Provider<TestList>((ref) => TestList(ref.watch(appDatabaseProvider), ref.watch(testPharmaciesProvider)));
+
+/// The one guard every request to a cloud passes (cloud_guard.dart).
+final cloudGuardProvider = Provider<CloudGuard>((ref) => CloudGuard(() => ref.read(authTokenProvider), list: ref.watch(testListProvider)));
+
+/// Is the cloud this build is set to open to the listed pharmacies only (the live one), and not to any?
+final listOnlyProvider = Provider<bool>((ref) => ref.watch(cloudGuardProvider).listOnly(Uri.parse(syncBase(ref.watch(appConfigProvider).cloudUrl))));
+
+final requestCounterProvider = Provider<RequestCounter>((ref) {
+  final c = RequestCounter(ref.watch(appDatabaseProvider));
+  ref.onDispose(c.dispose);
+  return c;
+});
+
+/// Today's requests to the cloud, as This Device shows them.
+final requestDayProvider = StreamProvider<RequestDay>((ref) => ref.watch(requestCounterProvider).watch());
 
 /// A client for the public services the app reads (weather, drug labels, fonts): silent while made-up data is open.
 Dio outsideDio(Ref ref, [BaseOptions? options]) => Dio(options)..interceptors.add(MadeUpGuard(() => ref.read(authTokenProvider)));

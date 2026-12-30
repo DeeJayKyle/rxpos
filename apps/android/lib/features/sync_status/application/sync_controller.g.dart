@@ -137,7 +137,7 @@ final class SyncControllerProvider
   }
 }
 
-String _$syncControllerHash() => r'383a8a116980b21a10437b9c37527a6789e5175c';
+String _$syncControllerHash() => r'545e9bda4267e3d30e5521872b13a2c5c7b762d7';
 
 /// Runs sync (src/sync.ts, src/store.tsx): 0.4 s after a change, 1.5 s at most while changes keep coming; every 30 s while the
 /// live connection works, every 5 s without it, every 60 s in the background; at once when the app comes back; after a

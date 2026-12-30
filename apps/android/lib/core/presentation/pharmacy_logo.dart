@@ -12,6 +12,7 @@ import '../../features/auth/application/session_controller.dart';
 import '../data/pharmacy_providers.dart';
 import '../data/record_store.dart';
 import '../network/cloud_api.dart';
+import '../network/cloud_picture.dart';
 import '../network/dio_client.dart';
 import '../network/files.dart';
 import 'widgets.dart';
@@ -66,7 +67,7 @@ class PharmacyLogo extends ConsumerWidget {
     if (src == null) return fallback;
     final img = src.startsWith('data:')
         ? Image.memory(dataUrlBytes(src), width: size, height: size, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback)
-        : Image.network(src, width: size, height: size, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback);
+        : Image(image: ref.read(pictureProvider)(src), width: size, height: size, fit: BoxFit.contain, errorBuilder: (_, _, _) => fallback);
     return ClipRRect(key: const Key('pharmacy-logo'), borderRadius: BorderRadius.circular(size * .22), child: img);
   }
 }

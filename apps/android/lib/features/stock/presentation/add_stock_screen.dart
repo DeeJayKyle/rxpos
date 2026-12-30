@@ -1,4 +1,5 @@
 import '../domain/delivery_check.dart';
+import '../../../core/network/cloud_picture.dart';
 import '../../../core/network/cloud_api.dart' show cloudApiProvider;
 import '../../../core/network/files.dart' show dataUrlBytes;
 import 'dart:async';
@@ -1042,7 +1043,7 @@ class _InvoicePaneState extends State<InvoicePane> {
     final bp = (b?['page'] as num?)?.toInt();
     final shown = bp != null && bp >= 0 && bp < n ? bp : _page.clamp(0, n - 1);
     final src = widget.pages[shown];
-    final img = src.startsWith('data:') ? Image.memory(dataUrlBytes(src), fit: BoxFit.fitWidth) : Image.network(src, fit: BoxFit.fitWidth, errorBuilder: (_, _, _) => const Text('The page could not be shown'));
+    final img = src.startsWith('data:') ? Image.memory(dataUrlBytes(src), fit: BoxFit.fitWidth) : Consumer(builder: (_, ref, _) => Image(image: ref.read(pictureProvider)(src), fit: BoxFit.fitWidth, errorBuilder: (_, _, _) => const Text('The page could not be shown')));
     final cs = Theme.of(context).colorScheme;
     return Card(
       key: const Key('invoice-pane'),

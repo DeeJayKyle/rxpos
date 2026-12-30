@@ -6,13 +6,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/application/session_controller.dart';
 import '../../features/sync_status/application/sync_controller.dart';
-import '../network/cloud_guard.dart';
 import '../network/dio_client.dart';
 import '../sync/sync_config.dart';
 import '../sync/sync_engine.dart';
@@ -101,7 +101,8 @@ class LiveConnection extends Notifier<LiveState> {
     if (session == null) return;
     final cloud = ref.read(appConfigProvider).cloudUrl;
     // the socket does not go through the cloud client, so it asks the same guard
-    if (cloudRefusal(Uri.parse(syncBase(cloud)), token: session.token) != null) return;
+    final guard = ref.read(cloudGuardProvider), line = Uri.parse('${syncBase(cloud)}/api/live');
+    if (await guard.refusal(line, authorization: 'Bearer ${session.token}') != null) return;
     String? ticket;
     int? status;
     try {
@@ -112,17 +113,20 @@ class LiveConnection extends Notifier<LiveState> {
     } catch (_) {
       // offline or an older cloud: the token below
     }
+    if (!ref.mounted) return;
     if (status == 401 || status == 403) return; // the sign-in ended: the person signs in again; never tried over and over
     final auth = ticket != null ? 'ticket=${Uri.encodeComponent(ticket)}' : 'token=${Uri.encodeComponent(await ref.read(passKeeperProvider).fresh() ?? session.token)}';
     final device = (await SyncConfig.load(ref.read(appDatabaseProvider))).deviceId;
+    if (await guard.refusal(line) != null || !ref.mounted) return; // looked at again: signing in may have changed while the ticket was on its way
+    ref.read(requestCounterProvider).count('/api/live');
     try {
       final stream = await ref.read(liveConnectProvider)(Uri.parse('${liveAddress(cloud)}/api/live?$auth&device=${Uri.encodeComponent(device)}'), (s) => _send = s);
       _attempt = 0;
-      _heard = DateTime.now();
+      _heard = clock.now();
       state = LiveState(up: true, changes: state.changes);
       _tell(true);
       _ping = Timer.periodic(const Duration(seconds: 20), (_) {
-        if (DateTime.now().difference(_heard) > const Duration(seconds: 35)) return _drop(); // a silent line: replace it
+        if (clock.now().difference(_heard) > const Duration(seconds: 35)) return _drop(); // a silent line: replace it
         try {
           _send?.call('ping');
         } catch (_) {}
@@ -139,7 +143,7 @@ class LiveConnection extends Notifier<LiveState> {
   }
 
   void _message(Object? data) {
-    _heard = DateTime.now();
+    _heard = clock.now();
     if (data == 'pong' || data is! String) return;
     Object? m;
     try {
@@ -157,11 +161,12 @@ class LiveConnection extends Notifier<LiveState> {
     }
     if (m is Map && m['type'] == 'changed') {
       state = LiveState(up: true, changes: state.changes + 1);
-      ref.read(syncControllerProvider.notifier).pull(); // pull now instead of waiting for the next sync
+      ref.read(syncControllerProvider.notifier).heard(); // pull now instead of waiting for the next sync
     }
   }
 
   void _drop() {
+    if (!ref.mounted) return;
     _sub?.cancel();
     _sub = null;
     _ping?.cancel();
@@ -169,7 +174,9 @@ class LiveConnection extends Notifier<LiveState> {
     state = LiveState(changes: state.changes);
     _tell(false);
     if (_key.isEmpty) return;
-    final wait = Duration(milliseconds: (1000 * (1 << _attempt.clamp(0, 5))).clamp(1000, 30000));
+    final wait = ref.read(requestCounterProvider).now.slowed
+        ? const Duration(minutes: 5) // many requests today: each try is two more
+        : Duration(milliseconds: (1000 * (1 << _attempt.clamp(0, 5))).clamp(1000, 30000));
     _attempt++;
     _retry = Timer(wait, _open);
   }
@@ -177,7 +184,7 @@ class LiveConnection extends Notifier<LiveState> {
   /// The internet is back or the app came to the front: try at once instead of waiting.
   void reconnectNow() {
     if (_key.isEmpty) return;
-    if (state.up && DateTime.now().difference(_heard) < const Duration(seconds: 35)) return _send?.call('ping');
+    if (state.up && clock.now().difference(_heard) < const Duration(seconds: 35)) return _send?.call('ping');
     _attempt = 0;
     _close();
     _open();

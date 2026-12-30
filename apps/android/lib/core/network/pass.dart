@@ -3,6 +3,7 @@
 // before they are used. Offline, or when the cloud can't be reached, the phone keeps working with what it has.
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 
@@ -33,9 +34,9 @@ int passExpiry(String? key) {
 typedef Pass = ({String key, String refresh, String sid});
 
 class PassKeeper {
-  PassKeeper({required this.db, required this.dio, required this.address, this.onRenewed, DateTime Function()? now}) : _now = now ?? DateTime.now;
+  PassKeeper({required this.db, this.dio, required this.address, this.onRenewed, DateTime Function()? now}) : _now = now ?? clock.now;
   final AppDatabase db;
-  final Dio Function() dio;
+  Dio Function()? dio;
 
   /// The cloud's address (the server itself, never the website).
   final String address;
@@ -97,7 +98,7 @@ class PassKeeper {
     }
   }
 
-  Future<Response<Object?>> _post(Map<String, Object?> body) => dio().post<Object?>('$address/api/token/refresh',
+  Future<Response<Object?>> _post(Map<String, Object?> body) => dio!().post<Object?>('$address/api/token/refresh',
       data: body, options: Options(validateStatus: (_) => true, receiveTimeout: const Duration(seconds: 15), extra: const {withoutPass: true}));
 
   /// Only where the phone still holds [was]: not signed out, or signed in as someone else, while the renewal was on its way.

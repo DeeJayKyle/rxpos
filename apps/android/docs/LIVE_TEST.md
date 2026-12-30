@@ -1,11 +1,23 @@
 # Live test, by hand
 
-**Build 2 (the first one) cannot connect to the RxPOS cloud**, so there is nothing to compare online yet. Steps for two devices start
-with the build at the end of Stage 1.
+For build 5 and later. Two devices on the **same test pharmacy**: today's RxPOS on one (**A**), RxPOS Test on the other (**B**).
+Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, B offers made-up data only.
 
-| | What to do | What you should see |
+| | What to do | What both should show |
 |---|---|---|
-| ☐ | Open RxPOS Test | A TEST strip at the top, and no place to type a password |
-| ☐ | Tap *Try with made-up data* | A made-up pharmacy with medicines and a month of sales |
-| ☐ | Turn on flight mode, sell a medicine, close the app, open it again | The sale is still in Sales History |
-| ☐ | Sign out, then open the made-up data again | It starts afresh: your sale is gone |
+| ☐ | Sign in on both. B asks you to pick the test pharmacy | B: *Synced*, and a TEST strip at the top |
+| ☐ | **1.** Compare the two | The same number of medicines, clients and sales, and the same stock of three medicines |
+| ☐ | **2.** Make a sale on A, then one on B | Each arrives on the other within a few seconds |
+| ☐ | **3.** Receive a delivery on A, then one on B | The stock goes up by the same amount on both |
+| ☐ | **4a.** Change a medicine's shelf on A and its reorder level on B | Both changes stay, on both |
+| ☐ | **4b.** Change the same price on A, then on B | B's price, the later one, on both |
+| ☐ | **5.** Refund a whole sale on B | Refunded on A too; the stock is back |
+| ☐ | **6.** B in flight mode: three sales and a price change, close the app, open it, go online | Each arrives on A **once** |
+| ☐ | **7.** Both in flight mode: both sell the last pack of one medicine, then both go online | Both sales stay, and both show the same stock below zero |
+| ☐ | **8a.** Sign out on B and in again | Everything is still there |
+| ☐ | **8b.** Disable the test staff account on A, then sign in with it on B | Refused |
+| ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
+| ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
+
+Not in this build yet: part returns, split payments, printing, ringing calls, sending with the app closed.
+If a step fails, write down the time and the receipt number.

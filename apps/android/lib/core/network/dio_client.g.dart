@@ -151,7 +151,7 @@ final class PassKeeperProvider
   }
 }
 
-String _$passKeeperHash() => r'1c1628297d95e23d99d7746b4a75965bbf5a9317';
+String _$passKeeperHash() => r'2f86f27b25626aa16b4779212c14bfb1b44ff530';
 
 /// The one HTTP client for the RxPOS cloud.
 
@@ -196,4 +196,4 @@ final class DioProvider extends $FunctionalProvider<Dio, Dio, Dio>
   }
 }
 
-String _$dioHash() => r'c860e695b8b37663929d8aafddf6c00956fdfa0d';
+String _$dioHash() => r'67d33a49301a10a0f818079afcf437902d902b89';
