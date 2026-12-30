@@ -5,6 +5,7 @@
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
 answers 429 through this session's proxy when Gradle asks for many files at once: run the build again, it keeps what it has.
+No APK can be built here: `jitpack.io` (a library of the calls package) is refused, so builds run on GitHub only.
 `dl.google.com` was allowed by the owner on 30 Dec 2026.
 
 ## Checks of the last slice
@@ -15,12 +16,13 @@ answers 429 through this session's proxy when Gradle asks for many files at once
 | `flutter analyze` | no issues |
 | `test/widgets`, in 3 parts | passed; 9 skipped by the archived app itself |
 | all other tests | 525 passed, 1 skipped |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 9 passed against today's cloud code, on this machine |
 
 ## Slices
 - [x] Stage 0: tools, copy, rename, guard (live cloud refused), TEST marks, made-up pharmacy, feature list, workflow
 - [ ] Stage 0 gate: Build 2 on GitHub's emulator
-- [ ] Stage 1.1: shared cases (`tool/make-cases.mjs`) and the money rules: rounding, VAT, discounts, split payments, part returns
+- [x] Stage 1.1: shared cases (`tool/make-cases.mjs`) and the money rules: rounding, VAT, discounts, split payments, part returns, loyalty and vouchers: 2,898 cases match
 - [ ] Stage 1.2: stock rules: FEFO, packs, kits, stock from movements, day close, month lock, numbers
 - [ ] Stage 1.3: insurance, loyalty, balances, cash-up, receipt bytes
 - [ ] Stage 1.4: the 9 missing record types and 9 permissions

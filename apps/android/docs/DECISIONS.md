@@ -2,6 +2,10 @@
 
 Ordinary choices made without asking, newest first.
 
+## Stage 1
+- **Rounding follows today's `src/money.ts`:** halves go away from zero (-2.5 becomes -3), so a refund rounds like its sale.
+  Split payments use JavaScript's own rounding there (-2.5 becomes -2), and so here.
+
 ## Stage 0 (30 Dec 2026)
 - **The exception also covers AGENTS.md**, which repeats "one app: the React app".
 - **Material from `material_ui`.** Flutter 3.50 deprecates its built-in Material library; the official package replaces it.

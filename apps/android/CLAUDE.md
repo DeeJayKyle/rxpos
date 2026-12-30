@@ -16,6 +16,7 @@ names or pharmacy data in code, logs, pictures or commits (the repository is pub
 - `node apps/android/tool/cloud-tests.mjs`: sync against today's cloud code on this machine
 - `dart run build_runner build` after changing a provider, table or Freezed class; commit what it writes
 - `node apps/android/tool/make-features.mjs`: docs/FEATURES.md from today's code and `docs/features-state.json`
+- `node apps/android/tool/make-cases.mjs`: the shared cases from today's TypeScript rules (`cases/`), then `flutter test test/cases`
 - `node apps/android/tool/make-madeup.mjs`: the made-up pharmacy (`assets/madeup.json`)
 - Pictures: `RXPOS_SHOTS=<folder> flutter test test/madeup/made_up_sale_test.dart`
 - `BUILD_NUMBER` + 1 and push: a test build on GitHub, once per stage. Don't push again until that run has finished:

@@ -1,7 +1,9 @@
-// Money math, ported from src/money.js. Amounts are whole currency units unless the pharmacy sets `decimals`.
-// Every step rounds once and explicitly (half up, like JavaScript's Math.round), so a figure and its reversal
+// Money math, ported from src/money.ts. Amounts are whole currency units unless the pharmacy sets `decimals`.
+// Every step rounds once and explicitly (half away from zero), so a figure and its reversal
 // (a refund) match to the unit and a pack-split price never leaves a tail like 1999.9999 on a stored total.
 import 'package:intl/intl.dart';
+
+import 'js.dart';
 
 const _eps = 2.220446049250313e-16; // Number.EPSILON
 
@@ -13,12 +15,12 @@ double _pow10(int d) {
   return f;
 }
 
-/// Round to [decimals] places, half up (as JavaScript's Math.round).
+/// Round to [decimals] places, half away from zero, so a refund rounds exactly like the sale it reverses.
 double round(num n, [int decimals = 0]) {
   final v = n.toDouble();
   if (!v.isFinite) return 0;
-  final f = _pow10(decimals);
-  return ((v + _eps) * f + 0.5).floorToDouble() / f;
+  final f = _pow10(decimals), r = jsRound((v.abs() + _eps) * f) / f;
+  return v < 0 && r != 0 ? -r : r;
 }
 
 /// A line's net after its (amount) discount, rounded. Never negative.
@@ -49,14 +51,28 @@ String formatQty(num? n, [String unit = '']) {
   var txt = whole ? v.round().toString() : round(v, 2).toString();
   if (txt.contains('.')) txt = txt.replaceFirst(RegExp(r'\.?0+$'), '');
   if (unit.isEmpty) return txt;
-  return '$txt ${v.abs() == 1 ? unit.replaceFirst(RegExp(r's$', caseSensitive: false), '') : unit}';
+  return '$txt ${v.abs() == 1 ? _singular(unit) : unit}';
 }
+
+final _es = RegExp(r'(x|z|ch|sh|ss)es$', caseSensitive: false), _s = RegExp(r's$', caseSensitive: false);
+
+/// 'Boxes' → 'Box', 'Glasses' → 'Glass', 'tablets' → 'tablet', 'Bottles' → 'Bottle'
+String _singular(String unit) => _es.hasMatch(unit) ? unit.substring(0, unit.length - 2) : unit.replaceFirst(_s, '');
 
 /// An amount in the pharmacy's currency and number style (not the device's): "UGX 1,234,567".
 String formatMoney(num n, {String currency = '', int decimals = 0, String locale = 'en'}) {
   final loc = NumberFormat.localeExists(locale.replaceAll('-', '_')) ? locale.replaceAll('-', '_') : 'en';
   final f = NumberFormat.decimalPatternDigits(locale: loc, decimalDigits: decimals);
-  return '$currency ${f.format(n)}'.trim();
+  return '$currency ${f.format(_asWritten(n, decimals))}'.trim();
+}
+
+/// Rounded for display as JavaScript does it: on the number as written (1.005 → 1.01), halves away from zero.
+double _asWritten(num n, int decimals) {
+  final text = n.toDouble().abs().toString(), dot = text.indexOf('.');
+  if (dot < 0 || text.contains('e') || text.length - dot - 1 <= decimals) return n.toDouble();
+  final digits = BigInt.parse(text.substring(0, dot) + text.substring(dot + 1, dot + 1 + decimals)) + (text.codeUnitAt(dot + 1 + decimals) >= 0x35 ? BigInt.one : BigInt.zero);
+  final v = digits.toDouble() / _pow10(decimals);
+  return n < 0 ? -v : v;
 }
 
 /// A long amount said short for a figure card (UI batch 3, B6; src/money.js shortMoney): "UGX 1.2M", "UGX 350K".
