@@ -14,6 +14,9 @@ import * as fefo from '../../../src/fefo.ts';
 import * as packs from '../../../src/packs.ts';
 import * as kits from '../../../src/kits.ts';
 import * as insurance from '../../../src/insurance.ts';
+import { overLimit } from '../../../src/credit.ts';
+import { safetyCheck } from '../../../src/clinical.ts';
+import * as refills from '../../../src/rxrules.ts';
 import * as balances from '../../../src/balances.ts';
 import * as cash from '../../../src/cashmoves.ts';
 import * as cashup from '../../../src/cashup.ts';
@@ -647,6 +650,35 @@ area('delivery', (add) => {
     const l = { productId: pick(['', 'p1']), ...(chance(0.85) ? { read: { name: 'x', ...(chance(0.3) ? { ok: true } : {}), check: pick([undefined, [], ['qty'], ['batch', 'expiry'], ['pack', 'name']]), unclear: chance(0.3), alt: pick([undefined, { qty: 2 }, { name: 'Calmex', batch: 'B7' }]), why: pick([undefined, { batch: 'read 2 ways' }]) } } : {}) };
     add('needsCheck', drafts.needsCheck, l);
     if (l.read) add('checkText', drafts.checkText, l.read);
+  });
+});
+
+// What the till asks before a sale: credit limits, allergies and interactions, refills, insurers, and what a kit needs
+area('counter', (add) => {
+  const sum = () => pick([0, int(1, 200000), 1000, 1000.5, 999.5]);
+  times(300, () => add('overLimit', overLimit, { limit: pick([0, 1000, 50000, '50000', '', null, -5]), owed: pick([0, sum(), -sum()]), total: sum(), tendered: pick([0, '', sum(), -100]) }));
+  const drugs = [['Warfa 5mg', 'Warfarin'], ['Painex 50mg', 'Diclofenac'], ['Brufen-like', 'Ibuprofen'], ['Metro 200mg', 'Metronidazole'], ['Amoxy 500', 'Amoxicillin'], ['Cefa', 'Cefalexin'], ['Septra', 'Co-trimoxazole'],
+    ['Metho', 'Methotrexate'], ['Blue one', 'Sildenafil'], ['Heart spray', 'Glyceryl trinitrate'], ['Rifa', 'Rifampicin'], ['Plan B', 'Levonorgestrel'], ['Trama', 'Tramadol'], ['Fluox', 'Fluoxetine'], ['Lisi', 'Lisinopril'],
+    ['Spiro', 'Spironolactone'], ['Simva', 'Simvastatin'], ['Clari', 'Clarithromycin'], ['Cipro', 'Ciprofloxacin'], ['Antacid gel', 'Magnesium hydroxide'], ['Theo', 'Theophylline'], ['Lith', 'Lithium carbonate'], ['Valium-like', 'Diazepam'],
+    ['Morph', 'Morphine'], ['Quin', 'Quinine'], ['Vitamin C', ''], ['Painex Gel', 'Diclofenac'], ['ZINC (20mg)', 'Zinc sulphate']].map(([name, generic], n) => ({ id: `d${n}`, name, generic, category: '' }));
+  const notes = ['', 'none', 'NKDA', 'Penicillin', 'sulfa drugs', 'aspirin: swelling', 'Metronidazole - rash', 'allergic to quinine and tramadol', 'Known allergy: diclofenac', 'cef', 'no known allergies', 'warfa'];
+  times(400, () => add('safetyCheck', safetyCheck, times(int(0, 5), () => ({ id: pick(drugs).id })), drugs, pick([null, { name: 'Test Client', allergies: pick(notes) }, { name: '', allergies: pick(notes) }])));
+  times(120, () => {
+    const r = pick([{}, { refillsAllowed: pick([0, 1, 3, '2', '', null]), refillsUsed: pick([undefined, 0, 1, '2', 5]) }]);
+    r.status = pick(['Pending', 'Dispensed', 'Completed', 'Cancelled', undefined]);
+    r.refillDays = pick([0, '', 30, '30', null]);
+    for (const f of ['refillsLeft', 'canRecordRefill', 'reminderActive']) add(f, refills[f], r);
+  });
+  times(80, () => {
+    const insurers = times(int(0, 3), (n) => ({ id: `i${n}`, name: `Insurer ${n}`, ...(chance(0.3) ? { archived: true } : {}), ...(chance(0.8) ? { schemes: times(int(0, 3), (k) => ({ id: `s${k}`, name: `Scheme ${k}`, copayPct: pick([0, 10]) })) } : {}) }));
+    add('schemeChoices', (l) => insurance.schemeChoices(l).map((x) => ({ key: x.key, insurer: x.insurer.id, scheme: x.scheme.name })), insurers);
+    const sales = times(int(0, 6), () => ({ total: sum(), status: pick(['completed', 'refunded']), ...(chance(0.8) ? { insurance: { insurerId: pick(['i0', 'i1']), share: pick([0, int(1, 9000), -int(1, 900)]) } } : {}), ...(chance(0.2) ? { returnOf: 'x' } : {}) }));
+    add('insurerBalance', (a, b, id) => insurance.insurerBalance(a, b, id), sales, times(int(0, 4), () => ({ kind: pick(['insurer', 'customer']), partyId: pick(['i0', 'i1']), amount: pick([500, '700', 1250.5]) })), 'i0');
+  });
+  times(120, () => {
+    const lines = times(int(0, 4), () => (chance(0.4) ? { id: 'k', qty: int(1, 4), kit: { components: times(int(1, 3), () => ({ productId: `p${int(0, 4)}`, qty: pick([1, 2, 0.5]) })) } } : { id: `p${int(0, 4)}`, qty: pick([1, 3, 0.5, 20]) }));
+    add('basketDemand', (l) => Object.fromEntries(kits.basketDemand(l)), lines);
+    add('withSwaps', kits.withSwaps, times(int(0, 4), () => ({ productId: `p${int(0, 4)}`, qty: pick([1, 2, 0.5]) })), pick([{}, { p0: 'p4' }, { p1: 'p2', p2: 'p3' }]));
   });
 });
 

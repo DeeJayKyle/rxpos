@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 3. Stage 2's gate passed with Build 6 (GitHub run 52727192196: checks, sync, emulator, APK). **Next slice:** the first open one below.
+**Now:** Stage 3's work is done and Build 7 is running on GitHub. **Next slice:** Stage 4.1, calls as today's protocol with ringing on a locked phone (`CallLink.kt`).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -14,9 +14,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 44 + 43 + 35 passed, 9 skipped by the archived app itself |
-| the same: all other tests | 899 passed, 1 skipped; widgets 44 + 43 + 35 (9 skipped by the archived app itself) |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 19,750 cases match |
+| `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 44 + 34 passed, 9 skipped by the archived app itself |
+| the same: all other tests | 930 passed, 1 skipped |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 21,210 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
 
@@ -65,7 +65,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 3.5: EFRIS (the queue that asks the cloud for each sale's fiscal receipt and each refund's credit note, the automatic print waiting at most 15 seconds for it, the switch and test in Settings), VAT per item (the default category in Settings, VAT by category in Reports), the customer's second screen, insurance boxes only for an insured client: `flutter test test/efris test/reports test/printing/second_screen_test.dart` 7 passed
   - Cloud change prepared, not applied: `docs/cloud/ring-closed-phones.patch` (Stage 4)
   - Found on the way: the Reports page counted a split sale under one method; it now counts under each, as today
-- [ ] Stage 3.6: what is still open in Till: favourites and quick picks, kits, discounts and limits, prescriptions, controlled drugs, credit limits, insurers and co-pay, and the Proformas page
+- [x] Stage 3.6: every check the till makes before a sale read against today's checkout: the controlled-drugs register asks for today's required fields, once per sale; a scanned patient never stays for the next customer; discount and credit limits, allergies, prescriptions, kits, insurers; the Proformas page prints as the till's receipt: `flutter test test/till/checks_test.dart` 5 passed; 1,460 new shared cases (`cases/counter.json`)
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
+- End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge

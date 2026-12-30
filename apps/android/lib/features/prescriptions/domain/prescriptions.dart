@@ -8,7 +8,8 @@ int _i(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 /// How many refills remain; never negative (src/rxrules.js refillsLeft). Unset or 0 allowed means none.
 int refillsLeft(Map<String, Object?> r) => (_i(r['refillsAllowed']) - _i(r['refillsUsed'])).clamp(0, 1 << 30);
 
-bool canRecordRefill(Map<String, Object?> r) => r['status'] != 'Cancelled' && r['status'] != 'Completed' && _i(r['refillsUsed']) < _i(r['refillsAllowed']);
+/// May another refill be recorded? The page offers it only on a dispensed prescription.
+bool canRecordRefill(Map<String, Object?> r) => refillsLeft(r) > 0;
 
 /// The next refill date (YYYY-MM-DD) for a dispensed prescription with refillDays, else null.
 String? nextRefillDue(Map<String, Object?> r) {

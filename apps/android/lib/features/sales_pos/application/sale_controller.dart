@@ -89,7 +89,13 @@ class SaleState {
     this.desk,
     this.payOk,
     this.recover,
+    this.scanned,
+    this.controlled,
   });
+  /// a scanned prescription's patient and prescriber: they fill the controlled-drugs register when it is asked
+  final ({String patient, String prescriber})? scanned;
+  /// the register's details, asked once per sale; both stay with this sale only, never the next customer's
+  final ControlledEntry? controlled;
   /// a Mobile Money payment already received, which this sale (its saved basket) records
   final Map<String, Object?>? recover;
   /// the token being paid here (cashier desk): its medicines, prices and discount are locked
@@ -135,6 +141,8 @@ class SaleState {
     Map<String, Object?>? voucher,
     bool clearVoucher = false,
     Map<String, Object?>? payOk,
+    ({String patient, String prescriber})? scanned,
+    ControlledEntry? controlled,
   }) {
     final l = lines ?? this.lines;
     final same = identical(l, this.lines) && (discount == null || discount == this.discount); // approved for the sale the manager saw
@@ -153,6 +161,8 @@ class SaleState {
       voucher: clearVoucher ? null : (voucher ?? this.voucher),
       desk: desk,
       recover: recover,
+      scanned: scanned ?? this.scanned,
+      controlled: controlled ?? (customerId == null || customerId == this.customerId ? this.controlled : null),
       payOk: payOk ?? (same ? this.payOk : null),
       ticked: {
         for (final id in ticked ?? this.ticked)
@@ -715,6 +725,8 @@ class SaleController extends _$SaleController {
     final other = id != state.customerId, only = '${state.voucher?['customerId'] ?? ''}';
     state = state.copyWith(customerId: id, customerName: name, points: other ? 0 : null, clearVoucher: only.isNotEmpty && only != id);
   }
+  void scannedFor(String patient, String prescriber) => state = state.copyWith(scanned: (patient: patient, prescriber: prescriber));
+  void register(ControlledEntry e) => state = state.copyWith(controlled: e);
   void discount(double v) => state = state.copyWith(discount: v < 0 ? 0 : v);
   void method(PaymentMethod m) => state = state.copyWith(method: m, clearTendered: true);
   void tendered(double? v) => state = v == null ? state.copyWith(clearTendered: true) : state.copyWith(tendered: v);

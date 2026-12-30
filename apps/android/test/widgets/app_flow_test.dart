@@ -2284,12 +2284,12 @@ void main() {
     expect(find.text('Grace Achieng · 0772555111'), findsOneWidget);
 
     await navTo(tester, 'Proformas');
-    await tester.tap(find.text('View'));
+    await tester.tap(find.byKey(const Key('proforma-PF1')));
     await settle(tester);
-    expect(find.text('PROFORMA INVOICE'), findsOneWidget);
-    Navigator.of(tester.element(find.text('PROFORMA INVOICE'))).pop();
+    expect(find.byKey(const Key('receipt')), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Close'));
     await settle(tester);
-    await tester.tap(find.byTooltip('Delete'));
+    await tester.tap(find.byTooltip('Delete PF1'));
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await settle(tester);

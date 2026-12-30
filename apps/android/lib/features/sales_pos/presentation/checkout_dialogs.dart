@@ -34,28 +34,32 @@ Future<double?> askNumber(BuildContext context, String label, double initial) {
   );
 }
 
-/// The controlled-drugs register entry for this sale (patient, prescriber, prescription).
-Future<ControlledEntry?> askControlled(BuildContext context, {String patient = '', String prescriber = ''}) {
-  final f = [TextEditingController(text: patient), TextEditingController(), TextEditingController(text: prescriber), TextEditingController(), TextEditingController()];
-  const labels = ['Patient\'s name', 'Patient ID / phone', 'Prescriber', 'Prescriber registration no.', 'Prescription no.'];
+/// The controlled-drugs register entry for this sale, as today's form: only the registration number may be left out.
+Future<ControlledEntry?> askControlled(BuildContext context, {String patient = '', String idNo = '', String prescriber = '', String medicines = ''}) {
+  final f = [TextEditingController(text: patient), TextEditingController(text: idNo), TextEditingController(text: prescriber), TextEditingController(), TextEditingController()];
+  const labels = ["Patient's name", "Patient's ID no. or phone", 'Prescriber', "Prescriber's registration no. (optional)", 'Prescription no.'];
   return showAppDialog<ControlledEntry>(
     context: context,
     builder: (c) => StatefulBuilder(
       builder: (c, set) => AlertDialog(
-        title: const Text('Controlled drugs register'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < 5; i++) TextField(controller: f[i], decoration: InputDecoration(labelText: labels[i]), autofocus: i == 0, onChanged: (_) => set(() {})),
-          ]),
-        ),
+        title: const Text('Controlled drug: register details'),
+        scrollable: true,
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$medicines: recorded in the controlled drugs register.'),
+          for (var i = 0; i < 5; i++)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: TextField(key: Key('cd-$i'), controller: f[i], decoration: InputDecoration(labelText: labels[i], hintText: i == 2 ? 'Dr …' : null), autofocus: i == 0, onChanged: (_) => set(() {})),
+            ),
+        ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
           FilledButton(
-            onPressed: f[0].text.trim().isEmpty || f[2].text.trim().isEmpty
+            onPressed: [0, 1, 2, 4].any((i) => f[i].text.trim().isEmpty)
                 ? null
                 : () => Navigator.pop(c, ControlledEntry(patient: f[0].text.trim(), idNo: f[1].text.trim(), prescriber: f[2].text.trim(),
                     prescriberReg: f[3].text.trim(), rxNo: f[4].text.trim())),
-            child: const Text('Record'),
+            child: const Text('Record & continue'),
           ),
         ],
       ),

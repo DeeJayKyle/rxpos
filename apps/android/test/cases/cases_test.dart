@@ -20,6 +20,10 @@ import 'package:rxpos/core/rules/delivery_stock.dart' as dstock;
 import 'package:rxpos/core/rules/history_window.dart' as history;
 import 'package:rxpos/core/rules/home_delivery.dart' as home;
 import 'package:rxpos/core/rules/insurance.dart' as insurance;
+import 'package:rxpos/core/rules/clinical.dart' show safetyCheck;
+import 'package:rxpos/features/people/domain/reminders.dart' show reminderActive;
+import 'package:rxpos/features/prescriptions/domain/prescriptions.dart' as refills;
+import 'package:rxpos/features/sales_pos/domain/cart.dart' as cart;
 import 'package:rxpos/core/rules/invoice_match.dart' as naming;
 import 'package:rxpos/features/stock/domain/delivery_check.dart' as scans;
 import 'package:rxpos/features/stock/domain/delivery_checks.dart' as review;
@@ -389,6 +393,28 @@ final Map<String, Map<String, Rule>> rules = {
     },
     'branchCode': (a) => numbers.branchCode(_r(a[0])),
     'formatNumber': (a) => numbers.formatNumber('${a[0]}', '${a[1]}', _i(a[2]), _i(a[3])),
+  },
+  'counter': {
+    'overLimit': (a) {
+      final x = rec(a[0]);
+      final o = cart.overLimit(limit: num0(x['limit']), owed: num0(x['owed']), total: num0(x['total']), tendered: num0(x['tendered']));
+      return o == null ? null : {'limit': o.limit, 'owed': o.owed, 'adds': o.adds};
+    },
+    'safetyCheck': (a) {
+      final who = _r(a[2]);
+      final r = safetyCheck([for (final l in recs(a[0])) '${l['id']}'], [for (final p in recs(a[1])) Product.fromRecord(p)], customerName: '${who?['name'] ?? ''}', allergies: '${who?['allergies'] ?? ''}');
+      return {'level': r.level, 'findings': [for (final f in r.findings) {'level': f.level, 'kind': f.kind, 'text': f.text, 'ids': f.ids}]};
+    },
+    'refillsLeft': (a) => refills.refillsLeft(rec(a[0])),
+    'canRecordRefill': (a) => refills.canRecordRefill(rec(a[0])),
+    'reminderActive': (a) => reminderActive(rec(a[0])),
+    'schemeChoices': (a) => [for (final x in insurance.schemeChoices(recs(a[0]))) {'key': x.key, 'insurer': x.insurer['id'], 'scheme': x.scheme['name']}],
+    'insurerBalance': (a) => insurance.insurerBalance(recs(a[0]), recs(a[1]), '${a[2]}'),
+    'basketDemand': (a) => cart.basketDemand([
+          for (final l in recs(a[0]))
+            cart.CartLine(max: 99, id: '${l['id']}', name: '', price: 0, cost: 0, qty: num0(l['qty']), kit: l['kit'] == null ? null : cart.KitLine(icon: '', color: '', components: recs(rec(l['kit'])['components'])))
+        ]),
+    'withSwaps': (a) => [for (final (id, q) in kits.withSwaps([for (final x in recs(a[0])) ('${x['productId']}', num0(x['qty']))], {for (final e in rec(a[1]).entries) e.key: '${e.value}'})) {'productId': id, 'qty': q}],
   },
   'efris': {
     'unfiscalised': (a) {

@@ -106,3 +106,4 @@ Ordinary choices made without asking, newest first.
 - **EFRIS**: the phone never talks to URA and never writes a fiscal record; it only asks the cloud, once a minute at most and only when a sale or refund waits.
 - **The customer's second screen** is drawn by plain Android views, not a second copy of the app, so a small till with little memory keeps its speed. It replaces the archived app's page that showed the sale inside this app. The menu entry is there only while a second screen is connected.
 - **Default VAT category** is saved at once for every device. In today's app it sits on the card whose Save keeps things on one device only.
+- **The controlled-drugs register's details** are kept while a sale is open, so a cancelled payment doesn't mean typing them again. Another client, a cleared sale or a held one starts empty.

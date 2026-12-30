@@ -982,5 +982,77 @@
  "note:react-classic-app-1.13.0-6": [
   "NEEDS DEVICE",
   "test/printing/second_screen_test.dart; SecondScreen.kt compiles; a real second screen: DEVICE_TESTS.md"
+ ],
+ "till/favourites-and-quick-picks": [
+  "BUILT",
+  "test/widgets/app_flow_test.dart (POS parity: favourites)"
+ ],
+ "till/kits": [
+  "BUILT",
+  "test/features/kit_sale_test.dart; cases/stock.json, cases/counter.json; a kit rung, ticked and charged in test/widgets/app_flow_test.dart"
+ ],
+ "till/discounts-and-limits": [
+  "BUILT",
+  "test/till/checks_test.dart (the role's limit); cases/money.json, cases/access.json"
+ ],
+ "till/prescriptions-at-the-till": [
+  "BUILT",
+  "test/till/checks_test.dart; the refills page comes in Stage 6"
+ ],
+ "till/controlled-drugs-at-the-till": [
+  "BUILT",
+  "test/till/checks_test.dart: today's required fields, asked once, never kept for the next customer"
+ ],
+ "till/credit-limits": [
+  "BUILT",
+  "test/till/checks_test.dart; cases/counter.json overLimit, 300 cases"
+ ],
+ "till/insurers-and-co-pay": [
+  "BUILT",
+  "test/widgets/app_flow_test.dart (step 22); cases/cash.json copayOf, cases/counter.json; the Insurers page comes in Stage 6"
+ ],
+ "page:/proformas": [
+  "BUILT",
+  "test/till/checks_test.dart, on a phone and a tablet"
+ ],
+ "setting:autoPrint": [
+  "BUILT",
+  "test/printing"
+ ],
+ "setting:blindCashUp": [
+  "BUILT",
+  "test/shifts, cases/shifts.json"
+ ],
+ "setting:clientCapture": [
+  "BUILT",
+  "test/features/sale_test.dart"
+ ],
+ "setting:defaultTaxCategory": [
+  "BUILT",
+  "test/reports/vat_screens_test.dart"
+ ],
+ "setting:efrisFrom": [
+  "BUILT",
+  "test/efris, cases/efris.json"
+ ],
+ "setting:efrisOn": [
+  "BUILT",
+  "test/efris, cases/efris.json"
+ ],
+ "setting:homeDeliveries": [
+  "BUILT",
+  "test/deliveries"
+ ],
+ "setting:paymentMethods": [
+  "BUILT",
+  "test/till/payments_test.dart"
+ ],
+ "setting:priceRound": [
+  "BUILT",
+  "cases/medicines.json"
+ ],
+ "setting:taxRate": [
+  "BUILT",
+  "cases/tax.json"
  ]
 }

@@ -615,9 +615,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (s.desk != null && (cd != null || !lines.any((l) => l.controlled))) {
       // nothing to ask
     } else if (lines.any((l) => l.controlled)) {
-      final scanned = rxScanFor[widget.wholesale];
-      cd = await askControlled(context, patient: scanned != null && scanned.patient.isNotEmpty ? scanned.patient : s.customerId == walkIn ? '' : s.customerName, prescriber: scanned?.prescriber ?? '');
+      final scanned = s.scanned;
+      cd = s.controlled ?? await askControlled(context, patient: scanned != null && scanned.patient.isNotEmpty ? scanned.patient : s.customerId == walkIn ? '' : s.customerName, idNo: d.customers.where((x) => x.id == s.customerId && x.id != walkIn).firstOrNull?.phone ?? '', prescriber: scanned?.prescriber ?? '',
+          medicines: [for (final l in lines) if (l.controlled) '${l.name} × ${formatQty(l.qty)}'].join(', '));
       if (cd == null) return;
+      _sale.register(cd);
     } else if (lines.any((l) => l.rx)) {
       rx = await confirm(context, 'Prescription-only medicine', 'Confirm that a valid prescription has been checked for the Rx items in this sale.', 'Prescription verified', focusCancel: true);
       if (!rx) return;
@@ -641,7 +643,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (send) {
       try {
         final token = await _sale.sendToCashier(controlled: cd, safety: safety);
-        rxScanFor.remove(widget.wholesale);
         if (mounted) await showTokenSlip(context, token, d.settings);
         _focusSearch();
       } on CartProblem catch (e) {
@@ -742,7 +743,6 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     ref.read(efrisQueueProvider.notifier).kick(); // the receipt gets its fiscal number
     if (_clientSees) ref.read(secondScreenProvider.notifier).show(displayDone(sale, d.settings));
     if (!mounted) return;
-    rxScanFor.remove(widget.wholesale);
     await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint, cash: sale['payment'] == 'Cash' && sale['training'] != true && recs(sale['payments']).isEmpty);
     if (!mounted) return;
     _reorderNote(d, sale);
@@ -1764,20 +1764,18 @@ class _SaleBar extends ConsumerWidget {
 }
 
 /// Scan Prescription (Rx): the checked medicines go on the sale in the read unit and quantity; the patient and
-/// prescriber fill the controlled-drugs register when it is asked (rxScanFor).
+/// prescriber fill the controlled-drugs register when it is asked.
 Future<void> _scanRx(BuildContext context, WidgetRef ref, {bool wholesale = false}) async {
   final r = await openVisionScanner(context, 'prescription');
   if (r is! VisionPrescription || !context.mounted) return;
   final d = await ref.read(pharmacyProvider.future);
-  rxScanFor[wholesale] = (patient: r.patient, prescriber: r.prescriber);
-  final done = await ref.read(saleControllerProvider(wholesale).notifier).stage([
+  final sale = ref.read(saleControllerProvider(wholesale).notifier);
+  final done = await sale.stage([
     for (final it in r.items) (product: d.byId[it.productId], name: it.name, qty: it.qty, unit: it.unit),
   ]);
+  if (r.patient.isNotEmpty || r.prescriber.isNotEmpty) sale.scannedFor(r.patient, r.prescriber);
   if (context.mounted) say(context, 'Added ${done.added} medicine${done.added == 1 ? '' : 's'} from the prescription${done.missed.isEmpty ? '' : '; not added: ${done.missed.join(', ')}'}', error: done.missed.isNotEmpty);
 }
-
-/// A scanned prescription's patient and prescriber, per till (retail / wholesale), until the sale is charged
-final rxScanFor = <bool, ({String patient, String prescriber})>{};
 
 class _SalePanel extends ConsumerWidget {
   const _SalePanel({required this.wholesale, required this.data, required this.onCharge, required this.charging, required this.onError, required this.onHold, required this.onSend, required this.onPayHere, required this.onTokenBack, this.deskOn = false, this.clientStrip = false});

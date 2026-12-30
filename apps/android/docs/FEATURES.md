@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 759 · BUILT 218 · PROVED 22 · NEEDS DEVICE 6 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 741 · BUILT 236 · PROVED 22 · NEEDS DEVICE 6 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -11,22 +11,22 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `till/retail-till` | Till: Retail till |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | BUILT: see page:/pos |
 | `till/wholesale-till` | Till: Wholesale till |  | pos.wholesale | yes | src/pages/POS.tsx | v50-packs.mjs | BUILT: see page:/pos/wholesale |
 | `till/search` | Till: Search | Medicine search for the POS: every word typed must appear somewhere in the medicine's brand, generic name, form, category, strength or barcode. Matching ignores case, accents, punctuation and… | pos.sell | yes | src/search.ts | unit-medmerge.mjs, unit-search-index.mjs | BUILT: a barcode that matches nothing is never guessed: flutter test test/till: 13 passed (30 Dec 2026) |
-| `till/favourites-and-quick-picks` | Till: Favourites and quick picks |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | TODO |
+| `till/favourites-and-quick-picks` | Till: Favourites and quick picks |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | BUILT: test/widgets/app_flow_test.dart (POS parity: favourites) |
 | `till/camera-scanning` | Till: Camera scanning | Barcode scanning with the device camera (phones, tablets, laptop webcams): no USB scanner needed. Uses the browser's own BarcodeDetector where it exists (Chrome on Android) and otherwise the… | pos.sell | yes | src/camscan.tsx | bench.mjs, catalog-test.mjs | NEEDS DEVICE: works in tests with a stand-in camera (test/scan); a real camera: DEVICE_TESTS.md |
 | `till/external-scanners` | Till: External scanners |  | pos.sell | yes | src/pages/POS.tsx | bench.mjs, catalog-test.mjs | NEEDS DEVICE: a scan with no box chosen, never over a dialog (test/scan); a real Bluetooth or USB scanner: DEVICE_TESTS.md |
 | `till/gs1-codes` | Till: GS1 codes | GS1 codes on medicine packs (workplan step 21): the 2D DataMatrix on a box carries the product number (GTIN, AI 01), the expiry (AI 17, YYMMDD), the batch (AI 10) and often a serial number (AI… | pos.sell | yes | src/gs1.ts | unit-gs1.mjs, v65-gs1.mjs | BUILT: the batch on the pack is sold, an expired pack refused; test/scan and test/widgets/app_flow_test.dart |
 | `till/held-sales-printed-slips-with-codes` | Till: Held sales, printed slips with codes | Drafts (1.7): held sales and unfinished deliveries, kept as synced records in the `drafts` table so they belong to a person and a branch rather than to one computer: they follow the person to… | pos.sell | yes | src/drafts.ts | unit-shop-window.mjs, bench.mjs | BUILT: one's own, named, none lost; a slip's code opens it at any till of the branch: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026) |
-| `till/kits` | Till: Kits | Kits (1.10.0): a kit is a RECIPE sold from its components' stock, not stock of its own. It is a `products` record with a `kit` field and no movements: kit: { items: [{ productId, qty } \| {… | inventory.view | yes | src/kits.ts | contrast-test.mjs, unit-kits.mjs | TODO |
+| `till/kits` | Till: Kits | Kits (1.10.0): a kit is a RECIPE sold from its components' stock, not stock of its own. It is a `products` record with a `kit` field and no movements: kit: { items: [{ productId, qty } \| {… | inventory.view | yes | src/kits.ts | contrast-test.mjs, unit-kits.mjs | BUILT: test/features/kit_sale_test.dart; cases/stock.json, cases/counter.json; a kit rung, ticked and charged in test/widgets/app_flow_test.dart |
 | `till/packs-and-selling-units` | Till: Packs and selling units | Packs (strip, box, bottle…): stock is always counted in the medicine's smallest unit; a pack is a number of them. Settings → Receipts & stock decides what a line starts as (each line can still be… | pos.sell | yes | src/packs.ts | unit-packs.mjs, bench.mjs | BUILT: starting unit, sold only by pack: flutter test test/till: 13 passed (30 Dec 2026) |
 | `till/batch-choice-and-split-first-expiry-first-out` | Till: Batch choice and split (first expiry first out) | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | BUILT: test/till/payments_test.dart and the shared FEFO cases |
 | `till/expired-stock-override-with-a-reason` | Till: Expired-stock override with a reason | First-expiry-first-out stock allocation (pure, unit-tested — review Phase 1.6/1.8). | pos.sell | yes | src/fefo.ts | unit-clinical.mjs, unit-fefo.mjs | BUILT: asked when a pack would need expired stock; reason of 3 letters or more |
 | `till/clearance-offers` | Till: Clearance offers | Short-expiry clearance (23 Dec 2026, Settings → Stock controls, off until switched on): when what a sale line takes expires within the chosen days, the till suggests the chosen discount. It only… | pos.sell | yes | src/clearance.ts | unit-batches.mjs, bench.mjs | BUILT: test/till/payments_test.dart |
-| `till/discounts-and-limits` | Till: Discounts and limits | Money math for RxPOS (review Phase 1.5). Amounts are whole currency units. Ugandan shillings have no minor unit in day-to-day use, so the pharmacy's `decimals` setting (default 0) sets the… | pos.sell | yes | src/money.ts | unit-money.mjs, bench.mjs | TODO |
+| `till/discounts-and-limits` | Till: Discounts and limits | Money math for RxPOS (review Phase 1.5). Amounts are whole currency units. Ugandan shillings have no minor unit in day-to-day use, so the pharmacy's `decimals` setting (default 0) sets the… | pos.sell | yes | src/money.ts | unit-money.mjs, bench.mjs | BUILT: test/till/checks_test.dart (the role's limit); cases/money.json, cases/access.json |
 | `till/allergy-and-interaction-warnings` | Till: Allergy and interaction warnings | Live clinical safety check of a sale (the pill above the cart): the customer's recorded allergies, the same medicine or class twice, and a short list of well-established, clinically important… | pos.sell | yes | src/clinical.ts | unit-clinical.mjs, bench.mjs | PROVED: a major warning needs a reason, kept in the audit log: flutter test test/till: 13 passed (30 Dec 2026) |
-| `till/prescriptions-at-the-till` | Till: Prescriptions at the till | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | TODO |
-| `till/controlled-drugs-at-the-till` | Till: Controlled drugs at the till | Drug classes for sorting, grouping and shelving (step 26, copied from the Flutter app's core/rules/drug_class.dart, the same rules: tool/parity checks both give the same class): the… | pos.sell | yes | src/drugclass.ts | bench.mjs, catalog-test.mjs | TODO |
-| `till/credit-limits` | Till: Credit limits | Credit limits (review 2.2, workplan step 8). Same rule as rxpos_flutter/lib/features/sales_pos/domain/cart.dart overLimit: a credit sale may not take a client over their limit without a reason.… | pos.sell | yes | src/credit.ts | unit-anomalies.mjs, bench.mjs | TODO |
-| `till/insurers-and-co-pay` | Till: Insurers and co-pay | Insurance (workplan step 22). An insurer (e.g. an HMO) has schemes; each scheme says what the patient pays at the till (the co-pay: a percentage of the sale, a fixed amount, whichever is more) and… | customers or finance | yes | src/insurance.ts | unit-balances.mjs, unit-insurance.mjs | TODO |
+| `till/prescriptions-at-the-till` | Till: Prescriptions at the till | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | BUILT: test/till/checks_test.dart; the refills page comes in Stage 6 |
+| `till/controlled-drugs-at-the-till` | Till: Controlled drugs at the till | Drug classes for sorting, grouping and shelving (step 26, copied from the Flutter app's core/rules/drug_class.dart, the same rules: tool/parity checks both give the same class): the… | pos.sell | yes | src/drugclass.ts | bench.mjs, catalog-test.mjs | BUILT: test/till/checks_test.dart: today's required fields, asked once, never kept for the next customer |
+| `till/credit-limits` | Till: Credit limits | Credit limits (review 2.2, workplan step 8). Same rule as rxpos_flutter/lib/features/sales_pos/domain/cart.dart overLimit: a credit sale may not take a client over their limit without a reason.… | pos.sell | yes | src/credit.ts | unit-anomalies.mjs, bench.mjs | BUILT: test/till/checks_test.dart; cases/counter.json overLimit, 300 cases |
+| `till/insurers-and-co-pay` | Till: Insurers and co-pay | Insurance (workplan step 22). An insurer (e.g. an HMO) has schemes; each scheme says what the patient pays at the till (the co-pay: a percentage of the sale, a fixed amount, whichever is more) and… | customers or finance | yes | src/insurance.ts | unit-balances.mjs, unit-insurance.mjs | BUILT: test/widgets/app_flow_test.dart (step 22); cases/cash.json copayOf, cases/counter.json; the Insurers page comes in Stage 6 |
 | `till/loyalty-points` | Till: Loyalty points | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | BUILT: test/till/payments_test.dart, test/loyalty |
 | `till/vouchers` | Till: Vouchers | Loyalty points and vouchers (29 Nov 2026, from the ugapos.com / poscream.com review; the owner's pick). Points: a registered client (never the walk-in) earns points on what they pay, `spend`… | vouchers or settings.manage | yes | src/loyalty.ts | unit-loyalty.mjs, v97-loyalty.mjs | BUILT: test/till/payments_test.dart, test/loyalty |
 | `till/split-payments` | Till: Split payments | How a sale was paid (Nov 2026 audit item 5: split tender). Used by the React app and the cloud (worker/). A sale paid one way keeps `payment` (the method's name) and `paid` (what was taken now;… | pos.sell | yes | src/tenders.ts | unit-efris.mjs, unit-split-returns.mjs | BUILT: test/till/payments_test.dart |
@@ -155,7 +155,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/deliveries` | Home Deliveries | feature "homeDeliveries" | pos.sell or pos.wholesale or pos.pay | yes | src/pages/Deliveries.tsx | v110-clients-branches.mjs | yes | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `page:/sales` | Sales History | key F6 | sales.view or pos.sell or pos.wholesale | yes | src/pages/Sales.tsx | bench.mjs, perf-speed.mjs | yes | BUILT: board and gallery views come in Stage 7, "waiting for an answer" and direct printing in Stage 3 |
 | `page:/shifts` | Shifts & Cash-up | feature "shifts" | shifts | yes | src/pages/Shifts.tsx | unit-short-menu.mjs, v113-checks-and-locks.mjs | yes | BUILT: test/shifts/shifts_screen_test.dart |
-| `page:/proformas` | Proformas | feature "proformas" | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | yes | TODO |
+| `page:/proformas` | Proformas | feature "proformas" | proformas | yes | src/pages/Proformas.tsx | v112-tidy-pages.mjs | yes | BUILT: test/till/checks_test.dart, on a phone and a tablet |
 | `page:/prescriptions` | Prescriptions & Refills | feature "prescriptions" | prescriptions | yes | src/pages/Prescriptions.tsx | unit-short-menu.mjs, v35-layout.mjs | yes | TODO |
 | `page:/scan` | Scan Prescription | feature "ai" | prescriptions or pos.sell | yes | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | yes | TODO |
 | `page:/drug-info` | Drug Information | feature "drugInfo" | everyone | yes | src/pages/DrugInfo.tsx | v34-workspace.mjs, v35-layout.mjs | yes | TODO |
@@ -348,10 +348,10 @@ Who: Settings & payment methods (`settings.manage`).
 |---|---|---|---|
 | `setting:address` | address | src/engage.tsx | TODO |
 | `setting:adminWhatsApp` | adminWhatsApp | src/pages/Auth.tsx | TODO |
-| `setting:autoPrint` | autoPrint | src/pages/POS.tsx | TODO |
+| `setting:autoPrint` | autoPrint | src/pages/POS.tsx | BUILT: test/printing |
 | `setting:autoReorder` | autoReorder | src/pages/Settings.tsx | TODO |
 | `setting:autoReorderAt` | autoReorderAt | src/reorder.ts | TODO |
-| `setting:blindCashUp` | blindCashUp | src/pages/Settings.tsx | TODO |
+| `setting:blindCashUp` | blindCashUp | src/pages/Settings.tsx | BUILT: test/shifts, cases/shifts.json |
 | `setting:branchHours` | branchHours | src/branchrules.ts | BUILT: notice on the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
 | `setting:branchPrices` | branchPrices | src/branchrules.ts | BUILT: charged at the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
 | `setting:brandColor` | brandColor | src/App.tsx | TODO |
@@ -359,7 +359,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:cashRequired` | cashRequired | src/pages/POS.tsx | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashierDesk` | cashierDesk | src/cashierdesk.ts | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `setting:clearance` | clearance | src/clearance.ts | BUILT: test/loyalty: Settings, Receipts |
-| `setting:clientCapture` | clientCapture | src/pages/POS.tsx | TODO |
+| `setting:clientCapture` | clientCapture | src/pages/POS.tsx | BUILT: test/features/sale_test.dart |
 | `setting:closingTime` | closingTime | src/branchrules.ts | TODO |
 | `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | TODO |
 | `setting:css` | css | src/main.tsx | TODO |
@@ -367,14 +367,14 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:dailyGreetings` | dailyGreetings | src/engage.tsx | TODO |
 | `setting:deadDays` | deadDays | src/engage.tsx | TODO |
 | `setting:decimals` | decimals | src/components/StockEditors.tsx | TODO |
-| `setting:defaultTaxCategory` | defaultTaxCategory | src/tax.ts | TODO |
-| `setting:efrisFrom` | efrisFrom | src/pages/Settings.tsx | TODO |
-| `setting:efrisOn` | efrisOn | src/efris.ts | TODO |
+| `setting:defaultTaxCategory` | defaultTaxCategory | src/tax.ts | BUILT: test/reports/vat_screens_test.dart |
+| `setting:efrisFrom` | efrisFrom | src/pages/Settings.tsx | BUILT: test/efris, cases/efris.json |
+| `setting:efrisOn` | efrisOn | src/efris.ts | BUILT: test/efris, cases/efris.json |
 | `setting:expiryWarnDays` | expiryWarnDays | src/App.tsx | TODO |
 | `setting:greetingBye` | greetingBye | src/engage.tsx | TODO |
 | `setting:greetingHello` | greetingHello | src/engage.tsx | TODO |
 | `setting:hiddenMenu` | hiddenMenu | src/App.tsx | TODO |
-| `setting:homeDeliveries` | homeDeliveries | src/App.tsx | TODO |
+| `setting:homeDeliveries` | homeDeliveries | src/App.tsx | BUILT: test/deliveries |
 | `setting:hourlyChime` | hourlyChime | src/engage.tsx | TODO |
 | `setting:idleMinutes` | idleMinutes | src/engage.tsx | TODO |
 | `setting:idleSignOut` | idleSignOut | src/idlesignout.ts | TODO |
@@ -390,9 +390,9 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:nonCashBankId` | nonCashBankId | src/pages/POS.tsx | TODO |
 | `setting:orderDay` | orderDay | src/stockcontrol.ts | TODO |
 | `setting:paperWidth` | paperWidth | src/components/PrinterCard.tsx | BUILT: test/printing |
-| `setting:paymentMethods` | paymentMethods | src/cashup.ts | TODO |
+| `setting:paymentMethods` | paymentMethods | src/cashup.ts | BUILT: test/till/payments_test.dart |
 | `setting:phone` | phone | src/components/PlanCard.tsx | TODO |
-| `setting:priceRound` | priceRound | src/pricelog.ts | TODO |
+| `setting:priceRound` | priceRound | src/pricelog.ts | BUILT: cases/medicines.json |
 | `setting:quietFrom` | quietFrom | src/engage.tsx | TODO |
 | `setting:quietTo` | quietTo | src/engage.tsx | TODO |
 | `setting:refundApproveAbove` | refundApproveAbove | src/pages/Sales.tsx | BUILT: asked for in the refund sheet; its settings field is there from the archived app |
@@ -400,7 +400,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:roundTyped` | roundTyped | src/pricelog.ts | TODO |
 | `setting:salesTarget` | salesTarget | src/components/ProDashCards.tsx | TODO |
 | `setting:summaryPhones` | summaryPhones | src/components/LowStockSms.tsx | TODO |
-| `setting:taxRate` | taxRate | src/pages/POS.tsx | TODO |
+| `setting:taxRate` | taxRate | src/pages/POS.tsx | BUILT: cases/tax.json |
 | `setting:ts` | ts | src/components/OwnerTenant.tsx | TODO |
 | `setting:updatedAt` | updatedAt | src/storage.ts | TODO |
 | `setting:weatherMode` | weatherMode | src/weather.ts | TODO |
