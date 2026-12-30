@@ -13,11 +13,12 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **4b.** Change the same price on A, then on B | B's price, the later one, on both |
 | ☐ | **5.** Refund a whole sale on B | Refunded on A too; the stock is back |
 | ☐ | **6.** B in flight mode: three sales and a price change, close the app, open it, go online | Each arrives on A **once** |
+| ☐ | **6b.** B in flight mode: make a sale, swipe the app away, go online, wait 30 minutes without opening it | The sale is on A. Android decides when: some phones delay it longer |
 | ☐ | **7.** Both in flight mode: both sell the last pack of one medicine, then both go online | Both sales stay, and both show the same stock below zero |
 | ☐ | **8a.** Sign out on B and in again | Everything is still there |
 | ☐ | **8b.** Disable the test staff account on A, then sign in with it on B | Refused |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 
-Not in this build yet: part returns, split payments, printing, ringing calls, sending with the app closed.
+Not in this build yet: part returns, split payments, printing, ringing calls.
 If a step fails, write down the time and the receipt number.

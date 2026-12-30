@@ -69,6 +69,25 @@ class Vault {
     return NativeDatabase.createInBackground(file, setup: _setupWith(key));
   }
 
+  /// For work with the app closed: the data as it is, or null when it can't be used now. It never makes a key or a file, and
+  /// never opens data of another [schema] (an updated app upgrades it when it is opened).
+  Future<QueryExecutor?> openExisting({required int schema}) async {
+    try {
+      final key = await keys.read();
+      if (key == null || !_hexKey.hasMatch(key) || !file.existsSync() || file.lengthSync() == 0) return null;
+      final db = sqlite3.open(file.path, mode: OpenMode.readWrite);
+      try {
+        _unlock(db, key);
+        if (db.select('PRAGMA user_version').first.values.first != schema) return null;
+      } finally {
+        db.close();
+      }
+      return NativeDatabase.createInBackground(file, setup: _setupWith(key));
+    } catch (_) {
+      return null; // the open app says what is wrong
+    }
+  }
+
   Future<String> _key() async {
     final String? kept;
     try {

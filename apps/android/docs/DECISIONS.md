@@ -45,3 +45,6 @@ Ordinary choices made without asking, newest first.
   live line every 5 minutes; sending is never slowed.
 - **One simulated day** (`test/sync/one_day_test.dart`: 13 hours open, 195 sales, 2 hours hidden): 2,013 requests with the live connection.
   Without it 6,778, with the slow-down starting at 6,000.
+- **Sending with the app closed** (`workmanager` 0.10.11, MIT, 23 Dec 2026): Android calls every 15 minutes at most, with a connection. With
+  nothing waiting it makes no request. An open app is asked to send by itself, so two never work on the data at once. It never makes or
+  upgrades the data, never finishes a first download and never tries an ended sign-in.

@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 1005 · BUILT 0 · PROVED 0 · NEEDS DEVICE 0 · OWNER STEP 0 · CLOUD CHANGE 0
+**1005 items:** TODO 890 · BUILT 102 · PROVED 12 · NEEDS DEVICE 1 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -131,16 +131,16 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `everyday/download-everything-again` | Everyday: Download everything again | Offline-first sync with the RxPOS cloud. Each device keeps its full database locally and works without a network. Changes are pushed almost at once after they are made (store.jsx). Other devices… | everyone | no | src/sync.ts | unit-android-back.mjs, unit-sync-phases.mjs | TODO |
 | `everyday/crash-reports` | Everyday: Crash reports | Crash reports from devices, kept private: errors on any device go to the pharmacy's own RxPOS cloud (no outside service) and the RxPOS owner sees them in the owner console, so problems are fixed… | everyone | part | src/crash.ts | unit-scrub.mjs, v20-crash.mjs | TODO |
 | `everyday/your-data-as-spreadsheets` | Everyday: Your data as spreadsheets |  | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
-| `everyday/install-beside-the-live-app-test-mark` | Everyday: Install beside the live app, TEST mark |  | everyone | yes | new | - | TODO |
-| `everyday/try-with-made-up-data` | Everyday: Try with made-up data |  | everyone | yes | new | - | TODO |
-| `everyday/test-pharmacy-list-guard-and-request-counter` | Everyday: Test pharmacy list guard and request counter |  | everyone | no | new | - | TODO |
+| `everyday/install-beside-the-live-app-test-mark` | Everyday: Install beside the live app, TEST mark |  | everyone | yes | new | - | PROVED: GitHub run 52676913156, emulator: installed as com.rxpos.v2test |
+| `everyday/try-with-made-up-data` | Everyday: Try with made-up data |  | everyone | yes | new | - | PROVED: GitHub run 52676913156, emulator: opened it and made a sale |
+| `everyday/test-pharmacy-list-guard-and-request-counter` | Everyday: Test pharmacy list guard and request counter |  | everyone | no | new | - | PROVED: `flutter test test/core`: 23 passed; `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `everyday/sign-in-password-pharmacy-two-step-code-first-password` | Everyday: Sign-in: password, pharmacy, two-step code, first password |  | everyone | part | src/pages/Auth.tsx | - | TODO |
 | `everyday/quick-pin-offline-sign-in-remember-me-idle-sign-out` | Everyday: Quick PIN, offline sign-in, remember me, idle sign-out | Device-bound offline sign-in (RxPOS security 0.2). Password hashes are no longer synced to devices, so a lost device — or a copy of its stored data — no longer exposes every staff member's… | everyone | yes | src/offline.ts | unit-offline.mjs | TODO |
 | `everyday/fingerprint-or-face` | Everyday: Fingerprint or face | Device-bound offline sign-in (RxPOS security 0.2). Password hashes are no longer synced to devices, so a lost device — or a copy of its stored data — no longer exposes every staff member's… | everyone | yes | src/offline.ts | unit-offline.mjs | TODO |
-| `everyday/encrypted-database-and-daily-copies` | Everyday: Encrypted database and daily copies | @ts-check RxPOS storage (1.6): the one place the app reads and writes the pharmacy on this device. Screens never touch IndexedDB; they change the store (store.jsx), and the store hands each change… | everyone | yes | src/storage.ts | unit-diff.mjs, unit-draft.mjs | TODO |
-| `everyday/sync` | Everyday: Sync | Offline-first sync with the RxPOS cloud. Each device keeps its full database locally and works without a network. Changes are pushed almost at once after they are made (store.jsx). Other devices… | everyone | part | src/sync.ts | unit-android-back.mjs, unit-sync-phases.mjs | TODO |
-| `everyday/sign-in-passes-and-renewal` | Everyday: Sign-in passes and renewal | Renewable sign-ins (2026-11-26 sign-in audit). The cloud gives this device a short pass (15 minutes) and a renewal key (worker/index.ts renewSignIn). Before a call, a pass about to run out is… | everyone | no | src/session.ts | unit-session-client.mjs, unit-sessions.mjs | TODO |
-| `everyday/live-connection` | Everyday: Live connection | One live WebSocket per device to the pharmacy's cloud hub (see worker/live.ts). Brings instant "something changed, pull now" notices and call set-up messages. If it drops, RxPOS falls back to… | everyone | no | src/live.ts | - | TODO |
+| `everyday/encrypted-database-and-daily-copies` | Everyday: Encrypted database and daily copies | @ts-check RxPOS storage (1.6): the one place the app reads and writes the pharmacy on this device. Screens never touch IndexedDB; they change the store (store.jsx), and the store hands each change… | everyone | yes | src/storage.ts | unit-diff.mjs, unit-draft.mjs | NEEDS DEVICE: `flutter test test/database`: 18 passed; the key in a real phone's Keystore is left |
+| `everyday/sync` | Everyday: Sync | Offline-first sync with the RxPOS cloud. Each device keeps its full database locally and works without a network. Changes are pushed almost at once after they are made (store.jsx). Other devices… | everyone | part | src/sync.ts | unit-android-back.mjs, unit-sync-phases.mjs | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026); `flutter test test/sync/one_day_test.dart`: 2 passed |
+| `everyday/sign-in-passes-and-renewal` | Everyday: Sign-in passes and renewal | Renewable sign-ins (2026-11-26 sign-in audit). The cloud gives this device a short pass (15 minutes) and a renewal key (worker/index.ts renewSignIn). Before a call, a pass about to run out is… | everyone | no | src/session.ts | unit-session-client.mjs, unit-sessions.mjs | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
+| `everyday/live-connection` | Everyday: Live connection | One live WebSocket per device to the pharmacy's cloud hub (see worker/live.ts). Brings instant "something changed, pull now" notices and call set-up messages. If it drops, RxPOS falls back to… | everyone | no | src/live.ts | - | BUILT: tested with a stand-in line only |
 
 ## Menu pages
 
@@ -210,108 +210,108 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 
 | Id | Record type | Source | In the copied app | State |
 |---|---|---|---|---|
-| `table:products` | products | src/store.tsx | no | TODO |
-| `table:formulations` | formulations | src/store.tsx | no | TODO |
-| `table:customers` | customers | src/store.tsx | no | TODO |
-| `table:suppliers` | suppliers | src/store.tsx | no | TODO |
-| `table:sales` | sales | src/store.tsx | no | TODO |
-| `table:proformas` | proformas | src/store.tsx | no | TODO |
-| `table:purchases` | purchases | src/store.tsx | no | TODO |
-| `table:movements` | movements | src/store.tsx | no | TODO |
-| `table:prescriptions` | prescriptions | src/store.tsx | no | TODO |
-| `table:expenses` | expenses | src/store.tsx | no | TODO |
-| `table:expenseCategories` | expenseCategories | src/store.tsx | no | TODO |
-| `table:banks` | banks | src/store.tsx | no | TODO |
-| `table:bankTx` | bankTx | src/store.tsx | no | TODO |
-| `table:loans` | loans | src/store.tsx | no | TODO |
-| `table:payments` | payments | src/store.tsx | no | TODO |
-| `table:users` | users | src/store.tsx | no | TODO |
-| `table:batches` | batches | src/store.tsx | no | TODO |
-| `table:branches` | branches | src/store.tsx | no | TODO |
-| `table:transfers` | transfers | src/store.tsx | no | TODO |
-| `table:audit` | audit | src/store.tsx | no | TODO |
-| `table:purchaseOrders` | purchaseOrders | src/store.tsx | no | TODO |
-| `table:roles` | roles | src/store.tsx | no | TODO |
-| `table:messages` | messages | src/store.tsx | no | TODO |
-| `table:shifts` | shifts | src/store.tsx | no | TODO |
-| `table:license` | license | src/store.tsx | no | TODO |
-| `table:events` | events | src/store.tsx | no | TODO |
-| `table:tempLogs` | tempLogs | src/store.tsx | no | TODO |
-| `table:catalogHidden` | catalogHidden | src/store.tsx | no | TODO |
-| `table:quizResults` | quizResults | src/store.tsx | no | TODO |
-| `table:stockCounts` | stockCounts | src/store.tsx | no | TODO |
-| `table:countItems` | countItems | src/store.tsx | no | TODO |
-| `table:supplierReturns` | supplierReturns | src/store.tsx | no | TODO |
-| `table:chatMarks` | chatMarks | src/store.tsx | no | TODO |
-| `table:chatPins` | chatPins | src/store.tsx | no | TODO |
-| `table:chatReads` | chatReads | src/store.tsx | no | TODO |
-| `table:drafts` | drafts | src/store.tsx | no | TODO |
-| `table:anomalies` | anomalies | src/store.tsx | no | TODO |
-| `table:dayCloses` | dayCloses | src/store.tsx | no | TODO |
-| `table:counters` | counters | src/store.tsx | no | TODO |
-| `table:insurers` | insurers | src/store.tsx | no | TODO |
-| `table:employees` | employees | src/store.tsx | no | TODO |
-| `table:attendance` | attendance | src/store.tsx | no | TODO |
-| `table:salaryAdvances` | salaryAdvances | src/store.tsx | no | TODO |
-| `table:payrolls` | payrolls | src/store.tsx | no | TODO |
-| `table:reportSchedules` | reportSchedules | src/store.tsx | no | TODO |
-| `table:notes` | notes | src/store.tsx | no | TODO |
-| `table:bankMatches` | bankMatches | src/store.tsx | no | TODO |
-| `table:recalls` | recalls | src/store.tsx | no | TODO |
-| `table:cashMoves` | cashMoves | src/store.tsx | no | TODO |
-| `table:missedSales` | missedSales | src/store.tsx | no | TODO |
-| `table:vouchers` | vouchers | src/store.tsx | no | TODO |
-| `table:homeDeliveries` | homeDeliveries | src/store.tsx | no | TODO |
-| `table:priceChanges` | priceChanges | src/store.tsx | no | TODO |
-| `table:prefs` | prefs | src/store.tsx | no | TODO |
-| `table:fiscal` | fiscal | src/store.tsx | no | TODO |
+| `table:products` | products | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:formulations` | formulations | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:customers` | customers | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:suppliers` | suppliers | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:sales` | sales | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:proformas` | proformas | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:purchases` | purchases | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:movements` | movements | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:prescriptions` | prescriptions | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:expenses` | expenses | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:expenseCategories` | expenseCategories | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:banks` | banks | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:bankTx` | bankTx | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:loans` | loans | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:payments` | payments | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:users` | users | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:batches` | batches | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:branches` | branches | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:transfers` | transfers | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:audit` | audit | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:purchaseOrders` | purchaseOrders | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:roles` | roles | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:messages` | messages | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:shifts` | shifts | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:license` | license | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:events` | events | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:tempLogs` | tempLogs | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:catalogHidden` | catalogHidden | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:quizResults` | quizResults | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:stockCounts` | stockCounts | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:countItems` | countItems | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:supplierReturns` | supplierReturns | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:chatMarks` | chatMarks | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:chatPins` | chatPins | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:chatReads` | chatReads | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:drafts` | drafts | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:anomalies` | anomalies | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:dayCloses` | dayCloses | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:counters` | counters | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:insurers` | insurers | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:employees` | employees | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:attendance` | attendance | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:salaryAdvances` | salaryAdvances | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:payrolls` | payrolls | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:reportSchedules` | reportSchedules | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:notes` | notes | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:bankMatches` | bankMatches | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:recalls` | recalls | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:cashMoves` | cashMoves | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:missedSales` | missedSales | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:vouchers` | vouchers | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:homeDeliveries` | homeDeliveries | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:priceChanges` | priceChanges | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:prefs` | prefs | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `table:fiscal` | fiscal | src/store.tsx | no | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
 
 ## Permissions (42)
 
 | Id | Permission | What it allows | Source | In the copied app | State |
 |---|---|---|---|---|---|
-| `perm:pos.sell` | pos.sell | Sell at the POS (retail) | src/access.ts | yes | TODO |
-| `perm:pos.wholesale` | pos.wholesale | Sell wholesale | src/access.ts | yes | TODO |
-| `perm:pos.pay` | pos.pay | Accept payments (counts only where the Cashier desk is on: without it, sales go to the cashier) | src/access.ts | yes | TODO |
-| `perm:pos.discount` | pos.discount | Give discounts | src/access.ts | yes | TODO |
-| `perm:pos.price_edit` | pos.price_edit | Change prices at the POS | src/access.ts | yes | TODO |
-| `perm:sales.view` | sales.view | See all sales (without it: only your own receipts from today) | src/access.ts | yes | TODO |
-| `perm:sales.refund` | sales.refund | Refund sales | src/access.ts | yes | TODO |
-| `perm:sales.edit` | sales.edit | Edit past sales (items, quantities, prices, payment) | src/access.ts | yes | TODO |
-| `perm:proformas` | proformas | Proformas | src/access.ts | yes | TODO |
-| `perm:shifts` | shifts | Open/close own shift (cash-up) | src/access.ts | yes | TODO |
-| `perm:shifts.expected` | shifts.expected | See the cash expected in the drawer (without it: the cash-up is always blind) | src/access.ts | yes | TODO |
-| `perm:shifts.all` | shifts.all | See and close everyone's shifts | src/access.ts | yes | TODO |
-| `perm:shifts.edit` | shifts.edit | Edit closed shifts (cash count and note; without it a closed shift and its report are locked) | src/access.ts | yes | TODO |
-| `perm:prescriptions` | prescriptions | Record & dispense prescriptions | src/access.ts | yes | TODO |
-| `perm:customers` | customers | Customers (view & add) | src/access.ts | yes | TODO |
-| `perm:suppliers` | suppliers | Suppliers | src/access.ts | yes | TODO |
-| `perm:reminders` | reminders | Send reminders (WhatsApp / SMS) | src/access.ts | yes | TODO |
-| `perm:vouchers` | vouchers | Loyalty vouchers (issue & cancel) | src/access.ts | yes | TODO |
-| `perm:chat` | chat | Team chat & client messages | src/access.ts | yes | TODO |
-| `perm:inventory.view` | inventory.view | See stock, expiry and stock cards | src/access.ts | yes | TODO |
-| `perm:medicines.manage` | medicines.manage | Add and edit medicines (names, details, shelves, labels, kits, import) | src/access.ts | yes | TODO |
-| `perm:prices.edit` | prices.edit | Change selling prices (retail, wholesale, pack prices) | src/access.ts | yes | TODO |
-| `perm:costs.edit` | costs.edit | Change cost prices outside a delivery | src/access.ts | yes | TODO |
-| `perm:stock.receive` | stock.receive | Receive stock, purchase orders, reorder | src/access.ts | yes | TODO |
-| `perm:purchases.edit` | purchases.edit | Edit past purchases (quantities, costs, batches) | src/access.ts | yes | TODO |
-| `perm:inventory.edit` | inventory.edit | Edit inventory (batches, expiry, quantities, prices) | src/access.ts | yes | TODO |
-| `perm:stock.count` | stock.count | Count stock (enter counts; cannot post them) | src/access.ts | yes | TODO |
-| `perm:stock.adjust` | stock.adjust | Post stock counts, adjust and write off stock | src/access.ts | yes | TODO |
-| `perm:transfers` | transfers | Stock transfers between branches | src/access.ts | yes | TODO |
-| `perm:dashboard` | dashboard | See the Dashboard (stock, expiry and reminders on Home) | src/access.ts | yes | TODO |
-| `perm:dashboard.sales` | dashboard.sales | Sales and money on the Dashboard (sales, receipts, profit, expenses, stock value) | src/access.ts | yes | TODO |
-| `perm:approve` | approve | Approve with my PIN (big refunds, stock losses, order requests) | src/access.ts | yes | TODO |
-| `perm:finance` | finance | Finance (expenses, banks, loans, cash book) | src/access.ts | yes | TODO |
-| `perm:payroll` | payroll | Payroll & staff (salaries, attendance, advances) | src/access.ts | yes | TODO |
-| `perm:reports` | reports | Reports (and profit and purchases on the Dashboard) | src/access.ts | yes | TODO |
-| `perm:reports.lines` | reports.lines | Sales lines report only (what was sold and by whom, no profit) | src/access.ts | yes | TODO |
-| `perm:branches.view` | branches.view | See all branches | src/access.ts | yes | TODO |
-| `perm:audit` | audit | Audit log | src/access.ts | yes | TODO |
-| `perm:day.close` | day.close | Close the day (no more changes to its sales, expenses and stock) | src/access.ts | yes | TODO |
-| `perm:users.manage` | users.manage | Manage staff accounts (roles are edited by an administrator only) | src/access.ts | yes | TODO |
-| `perm:settings.manage` | settings.manage | Settings & payment methods | src/access.ts | yes | TODO |
-| `perm:data.reset` | data.reset | Restore default settings | src/access.ts | yes | TODO |
+| `perm:pos.sell` | pos.sell | Sell at the POS (retail) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:pos.wholesale` | pos.wholesale | Sell wholesale | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:pos.pay` | pos.pay | Accept payments (counts only where the Cashier desk is on: without it, sales go to the cashier) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:pos.discount` | pos.discount | Give discounts | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:pos.price_edit` | pos.price_edit | Change prices at the POS | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:sales.view` | sales.view | See all sales (without it: only your own receipts from today) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:sales.refund` | sales.refund | Refund sales | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:sales.edit` | sales.edit | Edit past sales (items, quantities, prices, payment) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:proformas` | proformas | Proformas | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:shifts` | shifts | Open/close own shift (cash-up) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:shifts.expected` | shifts.expected | See the cash expected in the drawer (without it: the cash-up is always blind) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:shifts.all` | shifts.all | See and close everyone's shifts | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:shifts.edit` | shifts.edit | Edit closed shifts (cash count and note; without it a closed shift and its report are locked) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:prescriptions` | prescriptions | Record & dispense prescriptions | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:customers` | customers | Customers (view & add) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:suppliers` | suppliers | Suppliers | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:reminders` | reminders | Send reminders (WhatsApp / SMS) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:vouchers` | vouchers | Loyalty vouchers (issue & cancel) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:chat` | chat | Team chat & client messages | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:inventory.view` | inventory.view | See stock, expiry and stock cards | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:medicines.manage` | medicines.manage | Add and edit medicines (names, details, shelves, labels, kits, import) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:prices.edit` | prices.edit | Change selling prices (retail, wholesale, pack prices) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:costs.edit` | costs.edit | Change cost prices outside a delivery | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:stock.receive` | stock.receive | Receive stock, purchase orders, reorder | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:purchases.edit` | purchases.edit | Edit past purchases (quantities, costs, batches) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:inventory.edit` | inventory.edit | Edit inventory (batches, expiry, quantities, prices) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:stock.count` | stock.count | Count stock (enter counts; cannot post them) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:stock.adjust` | stock.adjust | Post stock counts, adjust and write off stock | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:transfers` | transfers | Stock transfers between branches | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:dashboard` | dashboard | See the Dashboard (stock, expiry and reminders on Home) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:dashboard.sales` | dashboard.sales | Sales and money on the Dashboard (sales, receipts, profit, expenses, stock value) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:approve` | approve | Approve with my PIN (big refunds, stock losses, order requests) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:finance` | finance | Finance (expenses, banks, loans, cash book) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:payroll` | payroll | Payroll & staff (salaries, attendance, advances) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:reports` | reports | Reports (and profit and purchases on the Dashboard) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:reports.lines` | reports.lines | Sales lines report only (what was sold and by whom, no profit) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:branches.view` | branches.view | See all branches | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:audit` | audit | Audit log | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:day.close` | day.close | Close the day (no more changes to its sales, expenses and stock) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:users.manage` | users.manage | Manage staff accounts (roles are edited by an administrator only) | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:settings.manage` | settings.manage | Settings & payment methods | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
+| `perm:data.reset` | data.reset | Restore default settings | src/access.ts | yes | BUILT: stored, synced and checked against today's list; each page uses it in its own slice |
 
 ## Feature switches (22)
 
@@ -500,12 +500,12 @@ The owner's own routes stay on the web.
 | `api:/api/ai/scan` | /api/ai/scan | worker/gemini.ts | yes | TODO |
 | `api:/api/ai/vision` | /api/ai/vision | worker/ai-routes.ts | yes | TODO |
 | `api:/api/app/` | /api/app/ | worker/index.ts | yes | TODO |
-| `api:/api/balances` | /api/balances | worker/index.ts | yes | TODO |
+| `api:/api/balances` | /api/balances | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/billing` | /api/billing | worker/billing.ts | web only | TODO |
 | `api:/api/billing/` | /api/billing/ | worker/index.ts | web only | TODO |
 | `api:/api/billing/renew` | /api/billing/renew | worker/billing.ts | web only | TODO |
 | `api:/api/billing/status` | /api/billing/status | worker/billing.ts | web only | TODO |
-| `api:/api/calendar-link` | /api/calendar-link | worker/index.ts | yes | TODO |
+| `api:/api/calendar-link` | /api/calendar-link | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/config` | /api/config | worker/index.ts | yes | TODO |
 | `api:/api/contact` | /api/contact | worker/index.ts | web only | TODO |
 | `api:/api/daily-stock-link` | /api/daily-stock-link | worker/index.ts | yes | TODO |
@@ -523,9 +523,9 @@ The owner's own routes stay on the web.
 | `api:/api/health` | /api/health | worker/index.ts | web only | TODO |
 | `api:/api/health-alerts` | /api/health-alerts | worker/index.ts | web only | TODO |
 | `api:/api/history` | /api/history | worker/index.ts | yes | TODO |
-| `api:/api/live` | /api/live | worker/index.ts | yes | TODO |
-| `api:/api/live-ticket` | /api/live-ticket | worker/index.ts | yes | TODO |
-| `api:/api/login` | /api/login | worker/index.ts | yes | TODO |
+| `api:/api/live` | /api/live | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
+| `api:/api/live-ticket` | /api/live-ticket | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
+| `api:/api/login` | /api/login | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/logout` | /api/logout | worker/index.ts | yes | TODO |
 | `api:/api/offer-price` | /api/offer-price | worker/index.ts | web only | TODO |
 | `api:/api/owner-auth/` | /api/owner-auth/ | worker/index.ts | web only | TODO |
@@ -544,15 +544,15 @@ The owner's own routes stay on the web.
 | `api:/api/rtc/config` | /api/rtc/config | worker/index.ts | yes | TODO |
 | `api:/api/rtc/push` | /api/rtc/push | worker/index.ts | yes | TODO |
 | `api:/api/sessions/end` | /api/sessions/end | worker/index.ts | yes | TODO |
-| `api:/api/sessions/others` | /api/sessions/others | worker/index.ts | yes | TODO |
+| `api:/api/sessions/others` | /api/sessions/others | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/sms` | /api/sms | worker/index.ts | yes | TODO |
-| `api:/api/snapshot` | /api/snapshot | worker/index.ts | yes | TODO |
-| `api:/api/snapshot/chunk` | /api/snapshot/chunk | worker/index.ts | yes | TODO |
+| `api:/api/snapshot` | /api/snapshot | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
+| `api:/api/snapshot/chunk` | /api/snapshot/chunk | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
 | `api:/api/summary` | /api/summary | worker/index.ts | yes | TODO |
 | `api:/api/support` | /api/support | worker/index.ts | yes | TODO |
-| `api:/api/sync` | /api/sync | worker/index.ts | yes | TODO |
-| `api:/api/till` | /api/till | worker/index.ts | yes | TODO |
-| `api:/api/token/refresh` | /api/token/refresh | worker/index.ts | yes | TODO |
+| `api:/api/sync` | /api/sync | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
+| `api:/api/till` | /api/till | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
+| `api:/api/token/refresh` | /api/token/refresh | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/trial/` | /api/trial/ | worker/index.ts | web only | TODO |
 | `api:/api/trial/start` | /api/trial/start | worker/trial.ts | web only | TODO |
 | `api:/api/version` | /api/version | worker/index.ts | yes | TODO |

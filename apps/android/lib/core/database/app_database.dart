@@ -77,8 +77,9 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   /// 1: records, tombstones, outbox, rejected_ops, kv. 2: lookup indexes.
+  static const schema = 2;
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => schema;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

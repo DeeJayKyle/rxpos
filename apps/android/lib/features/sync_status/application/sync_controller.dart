@@ -12,6 +12,7 @@ import '../../../core/live/live_up.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/sync/background_send.dart' show backgroundSendingProvider;
 import '../../../core/sync/sync_config.dart';
 import '../../../core/sync/sync_engine.dart';
 import '../../../core/utils/backoff.dart';
@@ -91,6 +92,8 @@ class SyncController extends _$SyncController {
       _push?.cancel();
     });
     _failures = _missed = 0;
+    final closed = ref.read(backgroundSendingProvider), real = session != null && !session.madeUp;
+    if (auto) unawaited((real ? closed.on() : closed.off()).catchError((_) {})); // sending with the app closed is an extra: never in the way
     if (session == null || session.madeUp) return const SyncStatus(state: SyncState.signedOut); // made-up data never syncs
     if (auto) {
       final sub = ref.read(recordStoreProvider).saved.listen((_) => _changed());
