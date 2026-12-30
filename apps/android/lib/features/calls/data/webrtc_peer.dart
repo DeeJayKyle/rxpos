@@ -11,7 +11,9 @@ class WebRtcPeer implements RtcPeer {
   final MediaStream _mic;
   final _state = StreamController<String>.broadcast();
   final _ice = StreamController<Map<String, Object?>>.broadcast();
-  bool _remote = false;
+  final _outputs = StreamController<void>.broadcast();
+  final _voices = <MediaStreamTrack>[];
+  bool _remote = false, _muted = false, _held = false;
   final _gathered = Completer<void>();
 
   static Future<RtcPeer> create(List<Object?> iceServers) async {
@@ -42,6 +44,15 @@ class WebRtcPeer implements RtcPeer {
           RTCPeerConnectionState.RTCPeerConnectionStateClosed => 'closed',
           _ => 'connecting',
         });
+    pc.onTrack = (e) {
+      if (e.track.kind != 'audio') return;
+      p._voices.add(e.track);
+      e.track.enabled = !p._held;
+    };
+    navigator.mediaDevices.ondevicechange = (_) {
+      if (!p._outputs.isClosed) p._outputs.add(null);
+    };
+    await Helper.setSpeakerphoneOn(false); // a headset when there is one, else at the ear
     // the other side's voice plays through the device's speaker / earpiece (remote audio tracks play by themselves)
     return p;
   }
@@ -89,10 +100,33 @@ class WebRtcPeer implements RtcPeer {
 
   @override
   void mute(bool on) {
+    _muted = on;
+    _apply();
+  }
+
+  @override
+  void hold(bool on) {
+    _held = on;
+    _apply();
+  }
+
+  void _apply() {
     for (final t in _mic.getAudioTracks()) {
-      t.enabled = !on;
+      t.enabled = !_muted && !_held;
+    }
+    for (final t in _voices) {
+      t.enabled = !_held;
     }
   }
+
+  @override
+  Future<List<String>> outputs() async => [for (final d in await Helper.audiooutputs) d.deviceId];
+
+  @override
+  Future<void> choose(String output) => Helper.selectAudioOutput(output);
+
+  @override
+  Stream<void> get outputsChanged => _outputs.stream;
 
   @override
   Future<void> close() async {
@@ -101,6 +135,8 @@ class WebRtcPeer implements RtcPeer {
     }
     await _mic.dispose();
     await _pc.close();
+    navigator.mediaDevices.ondevicechange = null;
+    await _outputs.close();
     await _state.close();
     await _ice.close();
   }

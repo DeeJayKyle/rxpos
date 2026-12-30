@@ -1,5 +1,7 @@
 
 import 'printer_card.dart';
+import '../../calls/data/phone_calls.dart';
+import '../../calls/presentation/call_setup.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
@@ -367,6 +369,11 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
         ),
         const SizedBox(height: 4),
         Text('Live connection: ${ref.watch(liveProvider).up ? 'on (changes from other devices arrive at once)' : 'off (syncing every few seconds instead)'}', key: const Key('live-state')),
+        if (ref.watch(phoneCallsProvider).here && (ref.watch(sessionControllerProvider).value?.token ?? '').startsWith('u.'))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(key: const Key('calls-again'), onPressed: () => setUpCalls(context, ref), icon: const Icon(Icons.phone_in_talk_outlined), label: const Text('Set up calls on this phone')),
+          ),
         const SizedBox(height: 4),
         Text(updateText(ref.watch(appUpdaterProvider), ref.watch(updatePlatformProvider)), key: const Key('update-state')),
         if (ref.watch(updatePlatformProvider) != null)

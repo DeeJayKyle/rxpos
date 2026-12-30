@@ -41,7 +41,6 @@ import 'page_menu.dart' show PageOptions;
 import 'theme_menu.dart';
 import '../theme/themes.dart';
 import 'top_bar.dart';
-import '../../features/calls/presentation/call_overlay.dart';
 import '../update/update_pill.dart';
 import 'control_centre.dart';
 import '../../theme/rxpos_theme.dart' show WindowClass, windowClass;
@@ -148,7 +147,6 @@ class AppShell extends ConsumerWidget {
       const HistoryLoading(),
       PopupHost(location: location),
       EngageWatchers(location: location),
-      const CallOverlay(),
     ]);
     final body = body0;
     return IdleSignOutGuard(location: location, child: CallbackShortcuts(

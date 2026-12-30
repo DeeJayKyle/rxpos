@@ -181,6 +181,17 @@ class LiveConnection extends Notifier<LiveState> {
     _retry = Timer(wait, _open);
   }
 
+  /// Something else noticed that the network went (a call lost its sound): this line may be dead and not know it yet, and
+  /// what is sent on it lost. A fresh one, now.
+  void renew() {
+    if (_key.isEmpty) return;
+    _attempt = 0;
+    _close();
+    state = LiveState(changes: state.changes);
+    _tell(false);
+    _open();
+  }
+
   /// The internet is back or the app came to the front: try at once instead of waiting.
   void reconnectNow() {
     if (_key.isEmpty) return;

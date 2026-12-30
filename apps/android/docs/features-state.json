@@ -1054,5 +1054,13 @@
  "setting:taxRate": [
   "BUILT",
   "cases/tax.json"
+ ],
+ "everyday/calls": [
+  "NEEDS DEVICE",
+  "test/calls, tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: passed; ringing, headsets and the sound itself: DEVICE_TESTS build 9"
+ ],
+ "note:1.31.0-3": [
+  "CLOUD CHANGE",
+  "docs/cloud/ring-closed-phones.patch; the reason and WhatsApp or a phone call after a failed call: test/calls passed"
  ]
 }

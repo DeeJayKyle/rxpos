@@ -3979,6 +3979,9 @@ void main() {
       sent = [];
       peers = [];
       micRefused = false;
+      // the ring goes over the live line and through the cloud, which says who can't be reached
+      cloud.api['rtc/config'] = (_) => (200, {'iceServers': <Object?>[], 'relay': true, 'push': false});
+      cloud.api['rtc'] = (_) => (200, {'ok': true, 'push': false, 'messages': <Object?>[], 'last': 0});
       await start(tester, size: size, live: true, calls: true, extra: [
         liveConnectProvider.overrideWithValue((url, onSend) async {
           onSend((m) {
@@ -4144,9 +4147,12 @@ void main() {
       await openBen(tester);
       micRefused = true;
       await callBen(tester);
-      expect(find.text('Allow the microphone to make calls'), findsOneWidget);
+      expect(find.textContaining('Allow the microphone to make calls'), findsOneWidget);
       expect(find.text('Call failed'), findsOneWidget);
       await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(find.text('WhatsApp'), findsOneWidget, reason: 'the reason stays, with other ways to reach the person');
+      await tester.tap(find.byKey(const Key('call-close')));
       await settle(tester);
       expect(find.byKey(const Key('call-screen')), findsNothing);
       await line.close();
@@ -4931,6 +4937,14 @@ class _FakePeer implements RtcPeer {
   Stream<Map<String, Object?>> get iceCandidates => candidates.stream;
   @override
   void mute(bool on) => muted = on;
+  @override
+  void hold(bool on) {}
+  @override
+  Future<List<String>> outputs() async => const [];
+  @override
+  Future<void> choose(String output) async {}
+  @override
+  Stream<void> get outputsChanged => const Stream.empty();
   @override
   Future<void> close() async => closed = true;
 }

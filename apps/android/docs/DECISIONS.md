@@ -107,3 +107,6 @@ Ordinary choices made without asking, newest first.
 - **The customer's second screen** is drawn by plain Android views, not a second copy of the app, so a small till with little memory keeps its speed. It replaces the archived app's page that showed the sale inside this app. The menu entry is there only while a second screen is connected.
 - **Default VAT category** is saved at once for every device. In today's app it sits on the card whose Save keeps things on one device only.
 - **The controlled-drugs register's details** are kept while a sale is open, so a cancelled payment doesn't mean typing them again. Another client, a cleared sale or a held one starts empty.
+- **A call covers the whole app, menus and dialogs included.** Answered on a locked phone, it can't be made small, so nobody reaches the pharmacy past the lock.
+- **Call permissions are asked beforehand**, once, on top of Chat: a locked phone can't ask. "Not now" is remembered; This Device has the same button.
+- **During a call that partly came through the cloud, the cloud is asked every 0.6 s until it connects** (at most 25 s after answering). It adds requests only to those calls.

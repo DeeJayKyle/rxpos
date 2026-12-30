@@ -1,5 +1,6 @@
 package com.rxpos.v2test
 
+import android.content.Intent
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -8,23 +9,37 @@ class MainActivity : FlutterFragmentActivity() {
     private var fingerprint: FingerprintKey? = null
     private var printer: PrinterLink? = null
     private var customer: SecondScreen? = null
+    private var calls: CallLink? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         fingerprint = FingerprintKey(this, flutterEngine.dartExecutor.binaryMessenger)
         printer = PrinterLink(this, flutterEngine.dartExecutor.binaryMessenger)
         customer = SecondScreen(this, flutterEngine.dartExecutor.binaryMessenger)
+        calls = CallLink(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        calls?.opened(intent)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        calls?.resumed()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         printer?.answered(requestCode, grantResults)
+        calls?.permission(requestCode, grantResults)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         fingerprint?.close()
         printer?.close()
         customer?.close()
+        calls?.close()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

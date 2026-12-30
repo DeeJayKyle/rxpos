@@ -24,6 +24,7 @@ import 'core/theme/theme_choice.dart';
 import 'core/theme/behaviour.dart';
 import 'features/sync_status/application/sync_controller.dart';
 import 'features/auth/application/session_controller.dart';
+import 'features/calls/presentation/call_overlay.dart';
 import 'features/madeup/madeup.dart';
 import 'core/presentation/test_mark.dart';
 
@@ -83,7 +84,16 @@ class RxposApp extends ConsumerWidget {
     return MaterialApp.router(
       key: ValueKey('app-${ref.watch(appRestartProvider)}'),
       // the zoom multiplies the system's text size (accessibility setting) instead of replacing it
-      builder: (context, child) => TestMark(detail: ref.watch(sessionControllerProvider).value?.madeUp ?? false ? 'made-up data, nothing is sent' : 'RxPOS test app', child: !ref.watch(sessionControllerProvider).hasValue && !ref.watch(sessionControllerProvider).hasError ? const OpeningScreen() : zoom == 1 ? child! : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: _zoomed(MediaQuery.textScalerOf(context), zoom)), child: child!)),
+      builder: (context, child) {
+        final session = ref.watch(sessionControllerProvider);
+        final opening = !session.hasValue && !session.hasError;
+        // a call covers every page and dialog, so a locked phone shows the call only
+        final page = opening ? const OpeningScreen() : CallOverlay(child: child!);
+        return TestMark(
+          detail: session.value?.madeUp ?? false ? 'made-up data, nothing is sent' : 'RxPOS test app',
+          child: opening || zoom == 1 ? page : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: _zoomed(MediaQuery.textScalerOf(context), zoom)), child: page),
+        );
+      },
       title: 'RxPOS Test',
       debugShowCheckedModeBanner: false,
       // following the system: its light and dark themes, live when it changes

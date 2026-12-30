@@ -22,3 +22,13 @@ Filled in as features are built; the full page comes in Stage 9.
 | ☐ | 7 | A Bluetooth Low Energy printer | *Bluetooth Low Energy printer*, *Look again*, *Test print* | It appears within 5 seconds and prints |
 | ☐ | 7 | A Sunmi terminal | *Bluetooth printer*, choose InnerPrinter, *Test print* | Its own printer prints |
 | ☐ | 7 | A till with a customer screen, or a tablet with an HDMI or USB-C screen that isn't only mirroring | Till → ⋮ → *Show the sale on the customer's screen*, sell something, pull the cable out and put it back | The sale in large text with TEST on it, then *Thank you!*. Without the screen the menu entry is gone and selling goes on |
+| ☐ | 9 | A phone | Chat → *Set up calls on this phone* → *Set up* | Android asks for notifications, the microphone and nearby devices, then shows its page for full-screen notices |
+| ☐ | 9 | Two phones, both in RxPOS | Call, answer, talk for a minute, mute, *Speaker*, hang up | Both hear each other; one line in the private chat with the length |
+| ☐ | 9 | The same, one phone locked with RxPOS open behind the lock | Call it | It rings and vibrates, fills the screen with *Decline* and *Answer*; answered, only the call shows, not the pharmacy |
+| ☐ | 9 | The same, another app on screen | Call it | A notification with *Decline* and *Answer*; both work |
+| ☐ | 9 | The same, full-screen notices refused | Call it locked | It rings loudly as a notification with the same two buttons |
+| ☐ | 9 | Two phones in a call | Turn one screen off for 2 minutes; open another app; hold it to your ear | You still hear each other; the screen goes dark at the ear |
+| ☐ | 9 | The same with a wired and a Bluetooth headset | Connect each during the call, then take it away | The sound goes to the headset and comes back |
+| ☐ | 9 | The same, one phone gets a normal phone call | Answer it, then end it | The RxPOS call waits ("On hold") and goes on |
+| ☐ | 9 | Two phones | In a call, change one from Wi-Fi to mobile data | "Reconnecting…", then the call goes on (needs the relay keys, OWNER_STEPS) |
+| ☐ | 9 | A phone and today's RxPOS on a computer | Call each way | Both ring, both hear each other |

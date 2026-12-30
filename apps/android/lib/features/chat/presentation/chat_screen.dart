@@ -32,6 +32,7 @@ import '../../sync_status/application/sync_controller.dart';
 import '../domain/chat.dart' as chat;
 import '../../calls/application/call_controller.dart';
 import '../../calls/presentation/call_menu.dart';
+import '../../calls/presentation/call_setup.dart';
 import '../../../core/live/live_connection.dart' show liveProvider;
 
 const _attachTypes = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf', 'mp4', 'mov', 'webm', 'mp3', 'm4a', 'ogg', 'wav', 'csv', 'xls', 'xlsx', 'ods', 'doc', 'docx', 'ppt', 'pptx'];
@@ -239,7 +240,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     final list = Card(
+      clipBehavior: Clip.antiAlias,
       child: Column(children: [
+        const CallSetupCard(),
         if (can.contains('customers'))
           Padding(
             padding: const EdgeInsets.all(8),
