@@ -6,16 +6,17 @@ import '../../../core/entities/shift.dart';
 import '../../../core/rules/cash_moves.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/insurance.dart';
+import '../../../core/entities/settings.dart';
 import '../../../core/rules/js.dart';
+import '../../../core/rules/momo_cashup.dart';
+import '../../../core/rules/shift_report.dart';
 import '../../../core/rules/stock.dart';
 import '../../../core/rules/tenders.dart';
 
-/// Ugandan notes and coins counted at close (src/pages/Shifts.jsx NOTES); the rest is typed as "coins".
-const notes = [50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
-
 class ShiftSummary {
   const ShiftSummary({required this.count, required this.total, required this.byMethod, required this.discounts, required this.refunds,
-      required this.refundTotal, required this.expectedCash, required this.cash, required this.credit, this.insured = 0});
+      required this.refundTotal, required this.expectedCash, required this.cash, required this.credit, this.insured = 0, this.float = 0});
+  final double float;
   final int count, refunds;
   /// step 22: billed to insurers (owed by them, not the clients)
   final double total, discounts, refundTotal, expectedCash, credit, insured;
@@ -24,7 +25,7 @@ class ShiftSummary {
   /// Every part of the drawer's cash (core/rules/cash_moves.dart).
   final CashParts cash;
   Rec toJson() => {'count': count, 'total': total, 'byMethod': byMethod, 'discounts': discounts, 'refunds': refunds, 'refundTotal': refundTotal, 'expectedCash': expectedCash,
-    'cash': cash.toRecord()..remove('net'), 'credit': credit, if (insured > 0) 'insured': insured};
+    'cash': cashRecord(cash, float), 'credit': credit, if (insured > 0) 'insured': insured};
 }
 
 /// The other tables that move a drawer's cash; the sales are passed on their own.
@@ -47,28 +48,84 @@ ShiftSummary shiftSummary(Shift shift, Iterable<Sale> sales, {Tables other = con
   return ShiftSummary(
     count: valid.length, total: sum(valid, total), byMethod: byMethod(kept), discounts: sum(valid, (s) => num0(s['discount'])),
     refunds: refunds.length + returns.length, refundTotal: sum(refunds, total) - sum(returns, total),
-    expectedCash: cash.expected(shift.float), cash: cash, credit: sum(kept, clientOwes), insured: sum(kept, insurerShare),
+    expectedCash: cash.expected(shift.float), cash: cash, credit: sum(kept, clientOwes), insured: sum(kept, insurerShare), float: shift.float,
   );
 }
 
-Future<Map<String, Object?>> openShift(RecordStore store, {required String userId, required String user, required double float, String branchId = mainBranch}) =>
+Future<Map<String, Object?>> openShift(RecordStore store, {required String userId, required String user, required double float, String branchId = mainBranch, String Function(num)? fmt}) =>
     store.update((d) {
       final s = d.put('shifts', {'id': uid(), 'userId': userId, 'user': user, 'branchId': branchId, 'openedAt': d.now, 'float': float, 'date': d.now});
-      d.audit(user, 'Shift opened', 'Float $float', branchId);
+      d.audit(user, 'Shift opened', 'Float ${fmt == null ? tidy(float) : fmt(float)}', branchId);
       return s;
     });
 
-/// Close a shift with the cash counted ([counts]: note value → how many, plus 'coins' as an amount).
-Future<Map<String, Object?>> closeShift(RecordStore store, Shift open, Iterable<Sale> sales, {required Map<String, num> counts, String note = '', bool blind = false}) async {
-  final counted = notes.fold<double>(0, (a, n) => a + n * (counts['$n'] ?? 0)) + (counts['coins'] ?? 0);
-  final sum = shiftSummary(open, sales, other: await drawerRows(store));
-  return store.update((d) {
-    final rec = d.put('shifts', {...open.toRecord(), 'closedAt': d.now, 'counts': counts, 'counted': counted, 'expected': sum.expectedCash,
-      'variance': counted - sum.expectedCash, 'note': note, 'summary': sum.toJson(), if (blind) 'blind': true}); // step 20: counted before the expected cash was shown
-    d.audit(open.user, blind ? 'Shift closed (blind count)' : 'Shift closed', 'Counted $counted, expected ${sum.expectedCash} (${counted - sum.expectedCash >= 0 ? '+' : ''}${counted - sum.expectedCash})', open.branchId);
+/// What an open shift holds now: its sales and the drawer's cash, and the mobile money each network should show.
+Future<({ShiftSummary sum, MomoSums momo})> shiftNow(RecordStore store, Shift open, PharmacySettings settings, {Iterable<Sale>? sales, String? now}) async {
+  final end = now ?? DateTime.now().toUtc().toIso8601String(), all = sales?.toList() ?? [for (final r in await store.rows('sales')) Sale.fromRecord(r)];
+  final raw = [for (final s in all) s.raw.isEmpty ? s.toRecord() : s.raw];
+  return (sum: shiftSummary(open, all, other: await drawerRows(store), now: end), momo: momoExpected({'sales': raw}, settings.raw, open.toRecord(), end));
+}
+
+String _plain(num n) => '${tidy(n)}';
+
+/// Blind: what was counted goes on record before the expected cash is shown.
+Future<void> noteBlindCount(RecordStore store, Shift open, ShiftSummary sum, MomoSums want, {required Map<String, num> counts, Object? mtn, Object? airtel, String Function(num) fmt = _plain}) => store.update((d) {
+      final momo = momoAudit(momoCashup(want, mtn: mtn, airtel: airtel), fmt);
+      d.audit(open.user, 'Cash-up counted (blind)', ['Counted ${fmt(countedOf(counts))} before seeing the expected ${fmt(sum.expectedCash)}', if (momo.isNotEmpty) momo].join('; '), open.branchId);
+    });
+
+/// Close a shift with the cash counted ([counts]: note value → how many, plus 'coins' as an amount) and the mobile money
+/// totals as typed. [sales]: null reads them now.
+Future<Map<String, Object?>> closeShift(RecordStore store, Shift open, Iterable<Sale>? sales, {required Map<String, num> counts, String note = '', bool blind = false, Object? mtn, Object? airtel, String? handover,
+    PharmacySettings settings = const PharmacySettings(), String Function(num) fmt = _plain}) async {
+  final counted = countedOf(counts), live = await shiftNow(store, open, settings, sales: sales), sum = live.sum, off = counted - sum.expectedCash;
+  final momo = momoCashup(live.momo, mtn: mtn, airtel: airtel), was = '${open.raw['handover'] ?? ''}', left = (handover ?? was).trim(), next = left.length > 300 ? left.substring(0, 300) : left;
+  return store.update((d) async {
+    final now = await store.get('shifts', open.id) ?? open.toRecord();
+    if (truthy(now['closedAt'])) throw StateError('This shift is already closed.');
+    final rec = d.put('shifts', {...now, 'closedAt': d.now, 'counts': counts, 'counted': counted, 'expected': sum.expectedCash, 'variance': off, 'note': note,
+      if (next.isNotEmpty || was.isNotEmpty) ...{'handover': next, 'handoverAt': next == was ? now['handoverAt'] : d.now},
+      'summary': sum.toJson(), if (hasMomo(momo)) 'momo': momo, if (blind) 'blind': true}); // step 20: counted before the expected cash was shown
+    final said = momoAudit(momo, fmt);
+    d.audit(open.user, blind ? 'Shift closed (blind count)' : 'Shift closed',
+        ['Expected ${fmt(sum.expectedCash)}, counted ${fmt(counted)}, ${off >= 0 ? 'over' : 'short'} ${fmt(off.abs())}', if (said.isNotEmpty) said].join('; '), open.branchId);
     return rec;
   });
 }
+
+/// Cash into or out of the drawer during the shift (src/cashmoves.ts).
+Future<void> payCash(RecordStore store, Shift open, {required bool out, required double amount, required String reason, String note = '', String Function(num) fmt = _plain}) {
+  if (amount <= 0) throw ArgumentError('Enter an amount more than 0');
+  final said = note.length > 200 ? note.substring(0, 200) : note;
+  return store.update((d) {
+    d.put('cashMoves', {'id': uid(), 'date': d.now, 'branchId': open.branchId, 'shiftId': open.id, 'user': open.user, 'kind': out ? 'out' : 'in', 'amount': tidy(amount), 'reason': reason, 'note': said});
+    d.audit(open.user, reason == movedToSafe ? 'Cash moved to the safe' : out ? 'Cash paid out' : 'Cash paid in', '${fmt(amount)} · $reason${said.isEmpty ? '' : ' · $said'}', open.branchId);
+  });
+}
+
+Future<void> leaveNote(RecordStore store, String shiftId, String text) => store.update((d) async {
+      final s = await store.get('shifts', shiftId), note = text.length > 300 ? text.substring(0, 300) : text;
+      if (s == null) return;
+      d.put('shifts', {...s, 'handover': note, 'handoverAt': d.now});
+      d.audit('${s['user']}', 'Note for the next shift', note.isEmpty ? 'removed' : note, '${s['branchId'] ?? mainBranch}');
+    });
+
+Future<void> readNotes(RecordStore store, String shiftId, List<String> ids) => store.update((d) async {
+      final s = await store.get('shifts', shiftId);
+      if (s == null) return;
+      final all = {...(s['readNotes'] as List? ?? const []), ...ids}.toList();
+      d.put('shifts', {...s, 'readNotes': all.length > 20 ? all.sublist(all.length - 20) : all});
+    });
+
+/// A correction to a closed shift's count and note, with the reason; what it was before stays on it.
+Future<void> saveShiftEdit(RecordStore store, String id, {required Rec counts, required String note, required String reason, Object? mtn, Object? airtel, required String by, String Function(num) fmt = _plain}) => store.update((d) async {
+      final was = await store.get('shifts', id);
+      if (was == null) throw StateError('The shift is no longer on this device');
+      final next = editedShift(was, counts: counts, note: note, reason: reason, mtn: mtn, airtel: airtel, by: by, at: d.now), said = momoAudit(next['momo'], fmt);
+      d.put('shifts', next);
+      d.audit(by, 'Closed shift edited', "${was['user']} ${'${was['openedAt']}'.split('T').first}: counted ${fmt(num0(was['counted']))} → ${fmt(num0(next['counted']))}${said.isEmpty ? '' : '; $said'}"
+          '${was['note'] == next['note'] ? '' : ', note "${was['note'] ?? ''}" → "${next['note']}"'} · ${reason.trim()}', '${was['branchId'] ?? mainBranch}');
+    });
 
 /// A day of a person's work with sales outside any shift: one shift to create (src/shiftsfromsales.js).
 class PlannedShift {

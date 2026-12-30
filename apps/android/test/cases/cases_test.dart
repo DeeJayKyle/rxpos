@@ -38,6 +38,7 @@ import 'package:rxpos/core/rules/money.dart' as money;
 import 'package:rxpos/core/rules/packs.dart' as packs;
 import 'package:rxpos/core/rules/permissions.dart' as access;
 import 'package:rxpos/core/rules/returns.dart' as returns;
+import 'package:rxpos/core/rules/shift_report.dart' as report;
 import 'package:rxpos/core/rules/tax.dart' as tax;
 import 'package:rxpos/core/rules/tenders.dart' as tenders;
 import 'package:rxpos/core/rules/day_board.dart' as board;
@@ -387,6 +388,19 @@ final Map<String, Map<String, Rule>> rules = {
     },
     'branchCode': (a) => numbers.branchCode(_r(a[0])),
     'formatNumber': (a) => numbers.formatNumber('${a[0]}', '${a[1]}', _i(a[2]), _i(a[3])),
+  },
+  'shifts': {
+    'countedOf': (a) => report.countedOf(a[0]),
+    'cashRows': (a) => [for (final (k, v) in report.cashRows(rec(a[0]))) [k, v]],
+    'canEditShift': (a) => report.canEditShift({for (final p in a[0]! as List) '$p'}, _r(a[1])),
+    'editedShift': (a) {
+      final e = rec(a[1]), m = rec(e['momo']);
+      return report.editedShift(rec(a[0]), counts: rec(e['counts']), note: '${e['note']}', reason: '${e['reason']}', mtn: m['mtn'], airtel: m['airtel'], by: 'Manager', at: '2026-12-30T09:00:00.000Z');
+    },
+    'shiftReportRows': (a) => [for (final (k, v, big) in report.shiftReportRows(rec(a[0]), _fmt, showMoney: a[1] == true)) [k, v, big]],
+    'editLines': (a) => report.editLines(rec(a[0]), _fmt, showMoney: a[1] == true),
+    'noteKey': (a) => report.noteKey(rec(a[0])),
+    'notesFor': (a) => [for (final n in report.notesFor(recs(a[0]), _r(a[1]), now: DateTime.parse('2026-12-30T09:00:00Z'))) {'id': n.id, 'user': n.user, 'text': n.text, 'date': n.date}],
   },
   'cash': {
     'copayOf': (a) { final x = insurance.copayOf(_r(a[0]), num0(a[1]), decimals: _i(a[2])); return {'copay': x.copay, 'insurer': x.insurer}; },

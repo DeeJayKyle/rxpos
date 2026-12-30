@@ -94,3 +94,6 @@ Ordinary choices made without asking, newest first.
 - **A payment taken but not saved** offers to save the sale again; closed without saving, it shows at the till within minutes, from the cloud.
 - **A sale slip** can also be read with the camera at the till, because a phone has no scanner.
 - **The made-up pharmacy** may use the cashier desk and home deliveries: switch them on in Settings.
+- **A closed shift's report** opens after closing, but not when closing as part of signing out: the person is leaving, and it stays under Shifts.
+- **Shifts are cards, not a table**, so the report and edit buttons fit a 360 dp phone; the figures are today's.
+- **"More than the drawer should hold"** isn't said to someone on a blind count, because it would tell them the expected cash.

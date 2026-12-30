@@ -17,7 +17,9 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/stock.dart' show mainBranch;
 import '../../auth/application/session_controller.dart';
 import '../domain/shifts.dart';
-import 'shifts_screen.dart' show closeShiftFlow;
+import '../../../core/rules/show_date.dart';
+import '../../cashier_desk/application/desk.dart' show deskOnAt;
+import 'shift_dialogs.dart' show askFloat, closeShiftFlow;
 
 /// Ask the questions? Always for people; widget tests only when a test switches them on (so the other tests aren't
 /// stopped by a question on every sign-in).
@@ -51,15 +53,15 @@ class _ShiftOnSignInState extends ConsumerState<ShiftOnSignIn> {
     if (session == null || _asked.contains(session.userId)) return;
     final can = await ref.read(permissionsProvider.future);
     final d = await ref.read(pharmacyProvider.future);
-    if (!can.contains('shifts') || d.features['shifts'] == false) return;
+    // where the cashier desk is on, only whoever takes payments keeps a drawer
+    if (!(deskOnAt(d) ? can.contains('pos.pay') : can.contains('shifts') || can.contains('pos.sell')) || d.features['shifts'] == false) return;
     final rows = await ref.read(recordStoreProvider).rows('shifts');
     _asked.add(session.userId);
     if (openShiftOf(rows, session.userId, d.branch) != null || !mounted) return;
-    final v = await editRecord(context, title: 'Start your shift?', save: 'Start shift',
-        note: 'Your sales are then counted in your shift. Type the cash already in the drawer (the float), or leave it empty for none. Cancel: not now.',
-        fields: const [FormFieldSpec('float', 'Opening float (cash in the drawer)', kind: FieldKind.number)]);
+    final v = await askFloat(context, settings: d.settings, title: 'Start your shift?',
+        note: 'Your sales are then counted in your shift. Type the cash already in the drawer (the float), or leave it empty for none. Cancel: not now.');
     if (v == null) return;
-    await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: ((v['float'] as num?) ?? 0).toDouble(), branchId: d.branch);
+    await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: v, branchId: d.branch, fmt: d.settings.money);
     if (mounted) say(context, 'Shift started');
   }
 
@@ -94,10 +96,7 @@ Future<bool> endShiftBeforeSignOut(BuildContext context, WidgetRef ref) async {
     say(context, 'Your shift is held: it continues when you sign in again.');
     return true;
   }
-  final sales = (await ref.read(recordStoreProvider).rows('sales')).map(Sale.fromRecord).toList();
-  final st = ref.read(settingsProvider).value ?? const PharmacySettings();
-  if (!context.mounted) return false;
-  return closeShiftFlow(context, ref, open, sales, st);
+  return closeShiftFlow(context, ref, open, report: false);
 }
 
 /// Forget who was asked (on signing out), so the next sign-in asks again.
@@ -136,7 +135,7 @@ class PastSalesShifts extends ConsumerWidget {
                     child: ListView(shrinkWrap: true, children: [
                       const Text('One shift per person, branch and day, from their first sale to their last. No float and no cash count, so they never show as balanced or short. Sales are not changed.'),
                       const SizedBox(height: 8),
-                      for (final g in plan) ListTile(dense: true, title: Text('${g.day} · ${g.user}'), subtitle: Text('${g.sales} sale${g.sales == 1 ? '' : 's'} · ${st.money(g.total)}')),
+                      for (final g in plan) ListTile(dense: true, title: Text('${showDate(g.day)} · ${g.user}'), subtitle: Text('${g.sales} sale${g.sales == 1 ? '' : 's'} · ${st.money(g.total)}')),
                     ]),
                   ),
                   actions: [
@@ -165,12 +164,12 @@ bool needsShiftToSell(Iterable<Map<String, Object?>> shifts, {required String us
 Future<bool> startShiftHere(BuildContext context, WidgetRef ref, {bool charging = false}) async {
   final session = ref.read(sessionControllerProvider).value;
   if (session == null) return false;
-  final v = await editRecord(context, title: charging ? 'Start your shift to sell' : 'Start your shift', save: charging ? 'Start shift and charge' : 'Start shift',
-      note: '${charging ? 'Every sale belongs to a shift, so the cash can be counted at the end. ' : ''}Type the cash already in the drawer (the float), or leave it empty for none.',
-      fields: const [FormFieldSpec('float', 'Opening float (cash in the drawer)', kind: FieldKind.number)]);
+  final d = await ref.read(pharmacyProvider.future), branch = d.branch;
+  if (!context.mounted) return false;
+  final v = await askFloat(context, settings: d.settings, title: charging ? 'Start your shift to sell' : 'Start your shift', save: charging ? 'Start shift and charge' : 'Start shift',
+      note: '${charging ? 'Every sale belongs to a shift, so the cash can be counted at the end. ' : ''}Type the cash already in the drawer (the float), or leave it empty for none.');
   if (v == null) return false;
-  final branch = (await ref.read(pharmacyProvider.future)).branch;
-  await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: ((v['float'] as num?) ?? 0).toDouble(), branchId: branch);
+  await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: v, branchId: branch, fmt: d.settings.money);
   if (context.mounted) say(context, 'Shift started');
   return true;
 }

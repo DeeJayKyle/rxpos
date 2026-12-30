@@ -1,148 +1,205 @@
-import 'package:rxpos/core/presentation/test_mark.dart';
-import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
-import 'dart:typed_data';
-
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+import 'package:material_ui/material_ui.dart';
 
-import '../../../core/rules/js.dart' show num0;
+import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
-import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/entities/shift.dart';
+import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/cash_moves.dart';
+import '../../../core/rules/js.dart';
+import '../../../core/rules/momo_cashup.dart';
+import '../../../core/rules/shift_report.dart';
+import '../../../core/rules/show_date.dart';
+import '../../../core/theme/themes.dart';
 import '../../auth/application/session_controller.dart';
 import '../domain/shifts.dart';
 import 'day_close_card.dart';
-import 'shift_prompts.dart' show PastSalesShifts;
+import 'shift_dialogs.dart';
+import 'shift_prompts.dart' show PastSalesShifts, openShiftOf, startShiftHere;
 
-/// Shifts & cash-up: open a shift with a float, see it live, close it by counting the drawer; past shifts.
-class ShiftsScreen extends ConsumerWidget {
+/// Shifts & Cash-up (src/pages/Shifts.tsx): start with a float, pay cash in and out, count and close; each closed shift
+/// keeps its report. What the drawer should hold shows only to whoever may see it.
+class ShiftsScreen extends ConsumerStatefulWidget {
   const ShiftsScreen({super.key});
+  @override
+  ConsumerState<ShiftsScreen> createState() => _ShiftsScreenState();
+}
+
+class _ShiftsScreenState extends ConsumerState<ShiftsScreen> {
+  bool _everyone = false;
+  int _shown = 40;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final rows = ref.watch(tableProvider('shifts')).value;
+  Widget build(BuildContext context) {
+    final rows = ref.watch(tableProvider('shifts')).value, session = ref.watch(sessionControllerProvider).value;
     final sales = (ref.watch(tableProvider('sales')).value ?? const []).map(Sale.fromRecord).toList();
     final st = ref.watch(settingsProvider).value ?? const PharmacySettings();
-    final session = ref.watch(sessionControllerProvider).value;
-    final can = ref.watch(permissionsProvider).value ?? const <String>{};
-    if (rows == null || session == null) return const PageSkeleton();
-    final shifts = rows.map(Shift.fromRecord).where((s) => can.contains('shifts.all') || s.userId == session.userId).toList()
-      ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
-    final open = shifts.where((s) => s.userId == session.userId && s.isOpen).firstOrNull;
+    final can = ref.watch(permissionsProvider).value ?? const <String>{}, branch = ref.watch(deviceBranchProvider).value;
+    final branches = ref.watch(tableProvider('branches')).value ?? const [];
+    if (rows == null || session == null || branch == null) return const PageSkeleton();
+    final view = cashView(st, can), hideMoney = view.blind && !can.contains('shifts.all');
+    final seeAll = can.contains('shifts.all') || can.contains('shifts.edit'); // whoever may edit closed shifts finds everyone's
+    final list = [for (final s in rows) if ((_everyone && seeAll) || s['userId'] == session.userId) s]..sort((a, b) => '${b['openedAt']}'.compareTo('${a['openedAt']}'));
+    final open = openShiftOf(rows, session.userId, branch);
     final live = open == null ? null : shiftSummary(open, sales, other: {for (final t in drawerTables) t: ref.watch(tableProvider(t)).value ?? const []});
-    // step 20: blind cash-up (Settings): while a shift is open its money figures are hidden from whoever may not see
-    // everyone's shifts, so the cash is counted before anyone sees what the drawer should hold
-    final hideMoney = st.raw['blindCashUp'] == true && !can.contains('shifts.all');
+    final t = Theme.of(context), limit = drawerLimit(st.raw);
+    String branchName(Object? id) => '${branches.where((b) => b['id'] == (truthy(id) ? id : 'main')).firstOrNull?['name'] ?? id ?? ''}';
+
+    Widget money(String title, List<(String, double)> lines, {(String, double)? total, String none = '', Key? key}) => Card(
+          key: key,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(title, style: t.textTheme.titleMedium),
+              const SizedBox(height: 6),
+              if (lines.isEmpty) Text(none, style: t.textTheme.bodySmall),
+              for (final (k, v) in [...lines, ?total])
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(children: [
+                    Expanded(child: Text(k, style: TextStyle(fontWeight: k == total?.$1 ? FontWeight.w800 : null))),
+                    Text(st.money(v), style: TextStyle(fontWeight: k == total?.$1 ? FontWeight.w800 : FontWeight.w600)),
+                  ]),
+                ),
+            ]),
+          ),
+        );
+
     return PageFrame(
-      title: 'Shifts & cash-up',
+      title: 'Shifts & Cash-up',
+      subtitle: 'Start with your float, then count the cash at the end',
       actions: [
         if (open == null)
-          FilledButton.icon(onPressed: () async {
-            final v = await editRecord(context, title: 'Open a shift', save: 'Open shift', fields: const [FormFieldSpec('float', 'Float in the drawer', kind: FieldKind.number, required: true)]);
-            if (v == null) return;
-            await openShift(ref.read(recordStoreProvider), userId: session.userId, user: session.userName, float: (v['float'] as num).toDouble(),
-                branchId: (await ref.read(pharmacyProvider.future)).branch);
-          }, icon: const Icon(Icons.play_arrow), label: const Text('Open shift'))
+          FilledButton.icon(onPressed: () => startShiftHere(context, ref), icon: const Icon(Icons.play_circle_outline), label: const Text('Start my shift'))
         else
-          FilledButton.icon(onPressed: () => closeShiftFlow(context, ref, open, sales, st), icon: const Icon(Icons.lock_outline), label: const Text('Close shift')),
+          FilledButton.icon(onPressed: () => closeShiftFlow(context, ref, open), icon: const Icon(Icons.stop_circle_outlined), label: const Text('Close shift & count cash')),
       ],
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (live != null && hideMoney) ...[
-          Text('Blind cash-up: count the cash when you close the shift; what the drawer should hold is shown after you count. ${live.count} sale${live.count == 1 ? '' : 's'} so far.'),
-          const SizedBox(height: 16),
-        ],
-        if (live != null && !hideMoney) ...[
-          StatGrid(children: [
-            StatCard(label: 'Sales this shift', value: st.money(live.total), sub: '${live.count} sales'),
-            StatCard(label: 'Expected cash', value: st.money(live.expectedCash), sub: 'float ${st.money(open!.float)} + cash in − cash out'),
-            StatCard(label: 'On credit', value: st.money(live.credit)),
-            if (live.insured > 0) StatCard(label: 'Billed to insurers', value: st.money(live.insured)),
-            for (final e in live.byMethod.entries) StatCard(label: e.key, value: st.money(num0(e.value))),
+        if (open != null && live != null) ...[
+          Text('Shift open since ${showDateTime(open.openedAt)} · float ${st.money(open.float)}'),
+          if (limit > 0 && live.expectedCash > limit)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('The drawer holds more cash than the ${st.money(limit)} your pharmacy keeps in it. Move some to the safe.',
+                  key: const Key('drawer-full'), style: TextStyle(color: context.tones.warn, fontWeight: FontWeight.w700)),
+            ),
+          const SizedBox(height: 12),
+          if (hideMoney)
+            Text('Blind cash-up: count the cash when you close the shift; ${view.seeCash ? 'what the drawer should hold is shown after you count' : 'a manager sees whether the drawer balances'}. ${live.count} sale${live.count == 1 ? '' : 's'} so far.')
+          else ...[
+            StatGrid(children: [
+              StatCard(label: 'Sales this shift', value: st.money(live.total), sub: '${live.count} sale${live.count == 1 ? '' : 's'}'),
+              StatCard(label: 'Cash expected in drawer', value: st.money(live.expectedCash), sub: 'float + cash in − cash out'),
+              StatCard(label: 'Refunds', value: st.money(live.refundTotal), sub: '${live.refunds} receipt${live.refunds == 1 ? '' : 's'}'),
+              StatCard(label: 'Discounts given', value: st.money(live.discounts)),
+              if (live.insured > 0) StatCard(label: 'Billed to insurers', value: st.money(live.insured)),
+            ]),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (_, box) {
+              final a = money('By payment method', [for (final e in live.byMethod.entries) (e.key, num0(e.value))], none: 'No sales yet this shift');
+              final b = money('Cash in the drawer', cashRows(cashRecord(live.cash, live.float)), total: ('Expected in the drawer', live.expectedCash), key: const Key('drawer-cash'));
+              return box.maxWidth < 720
+                  ? Column(children: [a, const SizedBox(height: 8), b])
+                  : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 12), Expanded(child: b)]);
+            }),
+          ],
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => cashMoveFlow(context, ref, open, out: false), icon: const Icon(Icons.add, size: 18), label: const Text('Pay cash in')),
+            OutlinedButton.icon(onPressed: () => cashMoveFlow(context, ref, open, out: true), icon: const Icon(Icons.remove, size: 18), label: const Text('Pay cash out')),
+            OutlinedButton.icon(
+                onPressed: () => cashMoveFlow(context, ref, open, out: true, safe: true, expected: hideMoney ? null : live.expectedCash),
+                icon: const Icon(Icons.savings_outlined, size: 18),
+                label: const Text('Move cash to the safe')),
+            OutlinedButton.icon(
+                onPressed: () => handoverFlow(context, ref, open),
+                icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                label: Text(truthy(open.raw['handover']) ? 'Change the note for the next shift' : 'Note for the next shift')),
           ]),
           const SizedBox(height: 16),
         ],
         if (can.contains('day.close') || session.role == 'admin') ...[const DayCloseCard(), const SizedBox(height: 16)],
         if (session.role == 'admin') PastSalesShifts(sales: sales, shifts: rows.map(Shift.fromRecord).toList(), approvedBy: session.userName),
-        Text('Shifts', style: Theme.of(context).textTheme.titleMedium),
-        if (shifts.isEmpty) const Text('No shifts yet.'),
-        for (final x in shifts)
-          ListTile(
-            title: Text('${x.user} · ${x.openedAt.replaceFirst('T', ' ').split('.').first}${x.isOpen ? ' · OPEN' : ''}'),
-            subtitle: Text(x.isOpen ? 'Float ${st.money(x.float)}' : x.raw['rebuilt'] == true ? 'Rebuilt from sales (no cash count) · ${st.money(x.expected)} expected' : 'Counted ${st.money(x.counted)} · expected ${st.money(x.expected)}'),
-            trailing: x.isOpen
-                ? null
-                : x.raw['rebuilt'] == true
-                ? TextButton.icon(onPressed: () => Printing.layoutPdf(name: 'Shift report', onLayout: (_) => shiftReportPdf(x, st)), icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Report'))
-                : Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(x.variance == 0 ? 'Balanced' : '${x.variance >= 0 ? '+' : ''}${st.money(x.variance)}',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: x.variance.abs() < 1 ? context.tones.ok : x.variance < 0 ? Theme.of(context).colorScheme.error : context.tones.warn)),
-                    TextButton.icon(onPressed: () => Printing.layoutPdf(name: 'Shift report', onLayout: (_) => shiftReportPdf(x, st)), icon: const Icon(Icons.print_outlined, size: 18), label: const Text('Report')),
-                  ]),
-          ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (seeAll)
+            SegmentedButton<bool>(
+              segments: const [ButtonSegment(value: false, label: Text('My shifts')), ButtonSegment(value: true, label: Text('All staff'))],
+              selected: {_everyone},
+              onSelectionChanged: (v) => setState(() => _everyone = v.first),
+            )
+          else
+            Text('My shifts', style: t.textTheme.titleMedium),
+          if (list.isNotEmpty)
+            ExportButtons(name: 'shifts', settings: st, csv: () => [
+                  for (final x in list)
+                    {
+                      'cashier': x['user'], 'opened': x['openedAt'], 'closed': x['closedAt'] ?? '', if (branches.length > 1) 'branch': branchName(x['branchId']),
+                      if (view.seeCash) ...{
+                        'sales': rec(x['summary'])['total'] ?? '', 'expected': x['closedAt'] == null ? '' : x['expected'],
+                        'counted': x['closedAt'] == null || truthy(x['rebuilt']) ? '' : x['counted'], 'overOrShort': x['closedAt'] == null || truthy(x['rebuilt']) ? '' : x['variance'],
+                      },
+                    },
+                ]),
+        ]),
+        const SizedBox(height: 8),
+        if (list.isEmpty) const Text('No shifts yet. Start one at the beginning of the day; closing it counts the cash against the sales.'),
+        for (final x in list.take(_shown)) _ShiftCard(x, st, see: view.seeCash, can: can, branch: branches.length > 1 ? branchName(x['branchId']) : ''),
+        if (list.length > _shown) TextButton(onPressed: () => setState(() => _shown += 40), child: Text('Show more (${list.length - _shown} left)')),
       ]),
     );
   }
 }
 
-/// Close a shift by counting the drawer (the Shifts page, and "End shift" on signing out); true once it is closed.
-Future<bool> closeShiftFlow(BuildContext context, WidgetRef ref, Shift open, List<Sale> sales, PharmacySettings st) async {
-  final v = await editRecord(context, title: 'Count the drawer', save: 'Close shift', fields: [
-    for (final n in notes) FormFieldSpec('$n', '${st.money(n)} notes / coins (how many)', kind: FieldKind.number),
-    const FormFieldSpec('coins', 'Other coins (amount)', kind: FieldKind.number),
-    const FormFieldSpec('note', 'Note'),
-  ]);
-  if (v == null) return false;
-  final rec = await closeShift(ref.read(recordStoreProvider), open, sales,
-      counts: {for (final e in v.entries) if (e.value is num) e.key: e.value as num}, note: '${v['note'] ?? ''}', blind: st.raw['blindCashUp'] == true);
-  if (context.mounted) say(context, 'Shift closed: counted ${st.money(rec['counted'] as num)}, ${((rec['variance'] as num) >= 0) ? 'over' : 'short'} ${st.money((rec['variance'] as num).abs())}');
-  return true;
-}
+class _ShiftCard extends ConsumerWidget {
+  const _ShiftCard(this.x, this.st, {required this.see, required this.can, required this.branch});
+  final Rec x;
+  final PharmacySettings st;
+  final bool see;
+  final Set<String> can;
+  final String branch;
 
-/// The close-of-day (Z) report of a closed shift, on an 80 mm roll (src/pages/Shifts.jsx).
-Future<Uint8List> shiftReportPdf(Shift x, PharmacySettings st) {
-  final sum = (x.raw['summary'] as Map?)?.cast<String, Object?>() ?? const {};
-  double n(Object? v) => (v as num?)?.toDouble() ?? 0;
-  pw.Widget row(String a, String b, {bool bold = false}) => pw.Row(children: [
-        pw.Expanded(child: pw.Text(a, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null))),
-        pw.Text(b, style: pw.TextStyle(fontWeight: bold ? pw.FontWeight.bold : null)),
-      ]);
-  final doc = TestPdf()
-    ..addPage(pw.Page(
-      pageFormat: PdfPageFormat.roll80,
-      build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-        pw.Text(st.name, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-        pw.Text('SHIFT REPORT (Z)', textAlign: pw.TextAlign.center),
-        pw.Text(x.user, textAlign: pw.TextAlign.center),
-        pw.Text('${x.openedAt.replaceFirst('T', ' ').split('.').first} – ${(x.closedAt ?? '').replaceFirst('T', ' ').split('.').first}', textAlign: pw.TextAlign.center),
-        pw.Divider(),
-        row('Sales (${n(sum['count']).round()})', st.money(n(sum['total']))),
-        for (final e in ((sum['byMethod'] as Map?) ?? const {}).entries) row('  ${e.key}', st.money(n(e.value))),
-        row('On credit', st.money(n(sum['credit']))),
-        if (n(sum['insured']) > 0) row('Billed to insurers', st.money(n(sum['insured']))),
-        row('Discounts', st.money(n(sum['discounts']))),
-        row('Refunds (${n(sum['refunds']).round()})', st.money(n(sum['refundTotal']))),
-        pw.Divider(),
-        row('Opening float', st.money(x.float)),
-        row('Expected cash', st.money(x.expected)),
-        if (x.raw['rebuilt'] == true)
-          row('Cash count', 'none (rebuilt from sales)')
-        else ...[
-          row('Counted cash', st.money(x.counted)),
-          row(x.variance == 0 ? 'BALANCED' : x.variance > 0 ? 'OVER' : 'SHORT', st.money(x.variance.abs()), bold: true),
-        ],
-        if (x.note.isNotEmpty) pw.Text('Note: ${x.note}'),
-        pw.SizedBox(height: 16),
-        pw.Text('Cashier signature ____________', textAlign: pw.TextAlign.center),
-        pw.SizedBox(height: 12),
-        pw.Text('Supervisor ____________', textAlign: pw.TextAlign.center),
-      ]),
-    ));
-  return doc.save();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final closed = truthy(x['closedAt']), rebuilt = truthy(x['rebuilt']), t = Theme.of(context), tones = context.tones;
+    Color tone(double v) => v < 0 ? t.colorScheme.error : v > 0 ? tones.warn : tones.ok;
+    String off(double v) => v == 0 ? 'Balanced' : '${v > 0 ? '+' : ''}${st.money(v)}';
+    final diff = num0(x['variance']);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text('${x['user']}${branch.isEmpty ? '' : ' · $branch'}', style: const TextStyle(fontWeight: FontWeight.w700))),
+            if (!closed)
+              Text('Open', style: TextStyle(color: tones.warn, fontWeight: FontWeight.w700))
+            else if (rebuilt)
+              Text('Rebuilt from sales', style: t.textTheme.bodySmall)
+            else if (see)
+              Text(off(diff), style: TextStyle(color: tone(diff), fontWeight: FontWeight.w800)),
+          ]),
+          Text('${showDateTime(x['openedAt'])}${closed ? ' – ${showDateTime(x['closedAt'])}' : ''}', style: t.textTheme.bodySmall),
+          const SizedBox(height: 4),
+          Text([
+            if (!closed) 'Float ${st.money(num0(x['float']))}',
+            if (closed && see) ...['Sales ${st.money(num0(rec(x['summary'])['total']))}', 'Expected ${st.money(num0(x['expected']))}', if (!rebuilt) 'Counted ${st.money(num0(x['counted']))}'],
+            if (closed && see)
+              for (final (k, label) in momoNetworks)
+                if (rec(rec(x['momo'])[k])['counted'] != null) '$label ${off(num0(rec(rec(x['momo'])[k])['variance'])).toLowerCase()}',
+            if (closed && !see) '${rec(x['summary'])['count'] ?? 0} sales',
+            if (recs(x['edits']).isNotEmpty) 'edited',
+          ].join(' · ')),
+          if (closed)
+            Wrap(children: [
+              TextButton.icon(onPressed: () => showShiftReport(context, ref, '${x['id']}'), icon: const Icon(Icons.receipt_long_outlined, size: 18), label: const Text('Report')),
+              if (canEditShift(can, x)) TextButton.icon(onPressed: () => editShiftFlow(context, ref, x), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('Edit')),
+            ]),
+        ]),
+      ),
+    );
+  }
 }

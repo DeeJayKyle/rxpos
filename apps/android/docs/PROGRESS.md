@@ -15,7 +15,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 44 + 43 + 35 passed, 9 skipped by the archived app itself |
-| the same: all other tests | all passed, 1 skipped (its log: build/test-logs) |
+| the same: all other tests | 899 passed, 1 skipped; widgets 44 + 43 + 35 (9 skipped by the archived app itself) |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 16,019 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 19 figures the same in both apps |
@@ -59,7 +59,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
   - The next sale starts on the first payment method again, as today; a held sale comes back with its method, parts and amount tendered
 - [x] Stage 3.2: cashier desk (tokens, stock kept for them, locked at the cashier, sent back, handed over, report), home deliveries, Mobile Money (asked again with "Verify payment now", received with no sale recorded once from its basket, waiting for an answer in Sales History), slips for held sales: `flutter test test/cashier_desk test/deliveries test/features/momo_recovery_test.dart` 12 passed, `flutter test test/cases` (16,019 cases)
   - Left: insurance boxes behind "Insured client?" as today
-- [ ] Stage 3.3: shifts and cash: blind cash-up, cash in and out, safe, notes, shift and day reports, day close, month lock
+- [x] Stage 3.3: shifts and cash: float typed or counted, blind cash-up, Mobile Money totals, cash in and out, safe, notes for the next shift, reports (view, print, PDF), corrections with a reason, day close, month lock: `flutter test test/shifts` 5 passed, shared cases 19,230 the same
 - [ ] Stage 3.4: printing in Kotlin (Bluetooth, USB, network), drawer, labels, printing by itself
 - [ ] Stage 3.5: EFRIS receipts and credit notes, VAT per item, the customer's second screen
 

@@ -878,5 +878,77 @@
  "note:1.27.0-1": [
   "BUILT",
   "flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026)"
+ ],
+ "cash-and-tax/shifts": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/blind-cash-up": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/cash-in-and-out": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/move-cash-to-the-safe": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/shift-notes": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/shift-and-day-reports": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/day-close": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/month-lock": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "page:/shifts": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "feature:shifts": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "note:1.57.0-10": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "note:1.57.0-11": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "note:1.41.0-1": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "note:1.41.0-2": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "note:1.23.0-9": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "note:react-classic-app-1.19.0-4": [
+  "BUILT",
+  "test/shifts/shifts_screen_test.dart"
+ ],
+ "cash-and-tax/no-sale-outside-a-shift": [
+  "BUILT",
+  "test/till/till_test.dart; the shift questions: test/widgets/app_flow_test.dart"
+ ],
+ "note:1.45.0-1": [
+  "BUILT",
+  "test/till/till_test.dart; the shift questions: test/widgets/app_flow_test.dart"
  ]
 }

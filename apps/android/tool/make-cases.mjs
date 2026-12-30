@@ -17,6 +17,8 @@ import * as insurance from '../../../src/insurance.ts';
 import * as balances from '../../../src/balances.ts';
 import * as cash from '../../../src/cashmoves.ts';
 import * as cashup from '../../../src/cashup.ts';
+import * as shiftReport from '../../../src/shiftreport.ts';
+import * as shiftNotes from '../../../src/shiftnotes.ts';
 import * as days from '../../../src/dayclose.ts';
 import * as numbers from '../../../src/docnumbers.ts';
 import * as escpos from '../../../src/escpos.ts';
@@ -293,6 +295,36 @@ area('cash', (add) => {
   for (const v of ['2026-11', '2026-11-01', '', null]) add('isMonth', days.isMonth, v);
   for (const m of [null, { kind: 'out', reason: cash.SAFE }, { kind: 'in', reason: cash.SAFE }]) add('isSafeMove', cash.isSafeMove, m);
   for (const s of [null, {}, { drawerLimit: '300000' }, { drawerLimit: -5 }]) add('drawerLimit', cash.drawerLimit, s);
+});
+
+area('shifts', (add) => {
+  const now = '2026-12-30T09:00:00.000Z', at = Date.parse(now), ago = (h) => new Date(at - h * 36e5).toISOString();
+  const count = () => Object.fromEntries([...shiftReport.NOTES.filter(() => chance(0.3)).map((n) => [n, pick([1, 3, 12, 0])]), ...(chance(0.5) ? [['coins', pick([0, 350, 1275.5])]] : [])]);
+  for (const c of [null, {}, { 1000: '3', coins: '50' }, { 70: 4 }]) add('countedOf', shiftReport.countedOf, c);
+  times(220, () => {
+    const parts = { float: pick([0, 20000]), sales: int(0, 90) * 500, refunds: pick([0, 1500]), returns: pick([0, 700]), debts: pick([0, 4000]), paidIn: pick([0, 2000]), paidOut: pick([0, 500]), spent: pick([0, 3000.5]) };
+    const counts = count(), counted = add('countedOf', shiftReport.countedOf, counts), expected = pick([counted, 20000, 61250.5]);
+    add('cashRows', shiftReport.cashRows, parts);
+    const momo = cashup.momoCashup({ mtn: pick([0, 12000]), airtel: pick([0, 5000]), unknown: pick([0, 800]) }, { mtn: pick(['', '12000', '9000']), airtel: pick(['', '0', '5500']) });
+    const shift = { id: 'sh1', user: 'Amina', float: parts.float, openedAt: ago(9), counts, counted, expected, variance: counted - expected, note: pick(['', 'Gave wrong change']),
+      ...(chance(0.9) ? { closedAt: ago(1) } : {}), ...(chance(0.12) ? { rebuilt: true } : {}), ...(chance(0.5) ? { momo } : {}),
+      ...(chance(0.9) ? { summary: { count: int(0, 40), total: int(0, 90) * 1000, byMethod: pick([{}, { Cash: 5000, 'Mobile Money': 7000 }]), credit: pick([0, 3000]), discounts: pick([0, 250]), refunds: pick([0, 2]), refundTotal: pick([0, 2200]), ...(chance(0.4) ? { insured: 9000 } : {}), ...(chance(0.7) ? { cash: parts } : {}) } } : {}) };
+    for (const can of [['shifts.edit'], []]) add('canEditShift', (c, s) => shiftReport.canEditShift((p) => c.includes(p), s), can, shift);
+    const edit = { counts: count(), note: pick(['', ' Recounted ', 'x'.repeat(320)]), reason: pick([' Miscounted ', 'y'.repeat(210)]), momo: { mtn: pick(['', '7000']), airtel: pick(['', '5000']) } };
+    const after = shift.closedAt ? add('editedShift', (s, e) => shiftReport.editedShift(s, e, 'Manager', now), shift, edit) : shift;
+    for (const s of [shift, after]) for (const show of [true, false]) { add('shiftReportRows', (x, m) => shiftReport.shiftReportRows(x, fmt, m).map(([k, v, big]) => [k, v, !!big]), s, show); add('editLines', (x, m) => shiftReport.editLines(x, fmt, m), s, show); }
+  });
+  times(200, (k) => {
+    const shifts = Array.from({ length: int(0, 6) }, (_, i) => {
+      const from = pick([4, 20, 40, 70, 90]), closed = chance(0.85);
+      return { id: `n${k}-${i}`, user: pick(['Amina', 'Dan']), ...pick([{}, { branchId: 'main' }, { branchId: 'kla' }]), openedAt: ago(from + i / 7), ...(closed ? { closedAt: ago(from - 3 - i / 9) } : {}), ...(chance(0.7) ? { handover: `Note ${i}`, ...(chance(0.8) ? { handoverAt: ago(from - 2 - i / 9) } : {}) } : {}) };
+    });
+    const keys = shifts.map(shiftNotes.noteKey);
+    for (const s of shifts) if (chance(0.3)) s.readNotes = keys.filter(() => chance(0.4));
+    const mine = pick([null, { id: 'me', openedAt: ago(pick([0.5, 10, 60])), ...pick([{}, { branchId: 'kla' }]), ...(chance(0.3) ? { readNotes: keys.slice(0, 2) } : {}), ...(chance(0.1) ? { closedAt: now } : {}) }, ...shifts.slice(0, 1)]);
+    for (const s of shifts.slice(0, 1)) add('noteKey', shiftNotes.noteKey, s);
+    add('notesFor', (l, m) => shiftNotes.notesFor(l, m, at), shifts, mine);
+  });
 });
 
 area('receipt', (add) => {

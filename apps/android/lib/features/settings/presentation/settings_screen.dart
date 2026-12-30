@@ -27,6 +27,7 @@ import '../../auth/domain/idle_sign_out.dart';
 import '../../auth/application/session_controller.dart';
 import '../../sync_status/application/sync_controller.dart';
 import 'report_schedules.dart';
+import '../../../core/rules/entry_checks.dart' show largeCashFrom;
 import 'settings_kit.dart';
 
 const defaultPlace = {'name': 'Kampala, Uganda', 'lat': 0.3476, 'lon': 32.5825};
@@ -41,6 +42,7 @@ Map<String, num> storageLimitsOf(Map<String, Object?> s) {
 const _numbers = {
   'taxRate': 0, 'decimals': 0, 'retailMarkup': 50, 'wholesaleMarkup': 25, 'priceRound': 0, 'minMargin': 20, 'expiryWarnDays': 90, 'paperWidth': 80, 'leadDays': 7,
   'coverDays': 30, 'deadDays': 90, 'idleMinutes': 3, 'quietFrom': 21, 'quietTo': 7,
+  'refundApproveAbove': 100000, 'cashConfirmAbove': largeCashFrom, 'drawerLimit': 0,
 };
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -68,6 +70,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       });
 
   Object? _num(String k) {
+    final n = _typedNumber(k);
+    return _limits.contains(k) && n is num && n < 0 ? 0 : n; // as today: a limit is never below 0
+  }
+
+  static const _limits = {'refundApproveAbove', 'cashConfirmAbove', 'drawerLimit'};
+  Object? _typedNumber(String k) {
     final v = _s[k];
     if (v is num) return v;
     final t = '${v ?? ''}'.trim();
@@ -430,6 +438,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ]),
           _check('autoPrint', 'Print the receipt automatically after each sale', onByDefault: false),
           _check('blindCashUp', 'Blind cash-up: staff count the cash before they see what the drawer should hold', onByDefault: false),
+          _check('cashRequired', 'Cash sales: the amount the customer gave must be typed', onByDefault: false),
+          const SizedBox(height: 6),
+          _grid([
+            _field('refundApproveAbove', 'Refunds above this need a manager (0 = never)', number: true, hint: '100000'),
+            _field('cashConfirmAbove', 'Ask before a cash sale of this much or more (0 = never)', number: true, hint: '$largeCashFrom'),
+            _field('drawerLimit', 'Most cash a drawer should hold; above it, a reminder to move some to the safe (0 = never)', number: true, hint: '0'),
+          ]),
           _check('autoReorder', 'Suggest new reorder levels every week from sales'),
           _muted("Stock is always counted in single units. A medicine's packs are set in Medicine List → Packs; each line in Add Stock or at the till can still be switched between packs and units."),
           const SizedBox(height: 6),

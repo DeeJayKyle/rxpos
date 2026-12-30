@@ -34,6 +34,7 @@ import 'side_menu.dart';
 import '../rules/landing.dart';
 import '../rules/menu.dart';
 import '../rules/seen.dart';
+import '../../features/shifts/presentation/shift_dialogs.dart' show NextShiftNotes;
 import '../../features/shifts/presentation/shift_prompts.dart' show ShiftOnSignIn;
 import 'page_menu.dart' show PageOptions;
 import 'theme_menu.dart';
@@ -139,7 +140,7 @@ class AppShell extends ConsumerWidget {
         const OfflineBanner(),
         HubTabs(location: location, screens: visible),
         // a finger from the screen's left edge pulls the page back (not on the dashboard, where it opens the menu)
-        Expanded(child: EdgeSwipeBack(enabled: !wide && !home, onBack: (f) => history.back(GoRouter.of(context), from: f), child: ShiftOnSignIn(child: PageOptions(location: location, screens: visible, child: child)))),
+        Expanded(child: EdgeSwipeBack(enabled: !wide && !home, onBack: (f) => history.back(GoRouter.of(context), from: f), child: ShiftOnSignIn(child: NextShiftNotes(child: PageOptions(location: location, screens: visible, child: child))))),
       ]),
       const FirstDownload(),
       const HistoryLoading(),
