@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 8. Slice 8.1 (hard cases between devices) is done. **Next:** slice 8.2, power loss: stop the app in the middle of a sale, a delivery and a return (a copy of the database file taken part-way opens whole, with all of the action or none of it), and storage full. Then 8.3 today's React app and this one selling side by side; 8.4 speed; 8.5 safety; 8.6 accessibility (the ten entries still TODO are accessibility and speed).
+**Now:** Stage 8. Slices 8.1 (hard cases between devices), 8.2 (power loss, storage full) and 8.3 (both apps selling side by side) are done. **Next:** slice 8.4, speed: a made-up pharmacy the size of the large one in tests/bench.mjs, loading only what a screen needs, long deliveries drawn as they are scrolled, and the measurements on GitHub's emulator with 2 GB of memory (till within 3 s, search under 100 ms, a sale saved under 300 ms, scrolling). Then 8.5 safety and 8.6 accessibility (the ten entries still TODO are accessibility and speed).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -15,10 +15,10 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026). Page tests that looked for the old lists and prices now look in the tables |
-| the same: all other tests | 1,232 passed, 1 skipped (31 Dec 2026) |
+| the same: all other tests | 1,239 passed, 1 skipped (31 Dec 2026) |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 29,215 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 21 passed (13 sync, 8 hard cases) against today's cloud code, on this machine |
-| `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
+| `node apps/android/tool/gate-stage2.mjs` | passed, now with both apps selling side by side: every figure and 23 receipts the same |
 
 ## Slices
 - [x] Stage 0: tools, copy, rename, guard (live cloud refused), TEST marks, made-up pharmacy, feature list, workflow
@@ -103,6 +103,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **7.9** Customers, Suppliers and Sales History as a board or gallery (`data_views.dart`), This Device's lesser cards folded, the top search as an icon where a page has its own, and every page opened and pictured on a phone and a tablet (`test/pictures/every_screen_test.dart`): narrow supplier rows, purchase totals and headings put right: `test/features/data_views_test.dart`
 - [x] **Stage 7 gate:** Build 13, GitHub run 52937000483, all four jobs passed; `RxPOS-Test-13.apk` SHA-256 `37edf9807f6f0f37c47f4fbb877927c741d23723bec16d99828a2002e02a6440`
 - [x] **8.1** Hard cases between devices, on the local cloud (`test/cloud/hard_cases_test.dart`): both offline with the last pack; the same refund twice; a clock 3 days ahead and 3 days behind; two fields and the same field of one medicine; a closed day and a locked month; a cloud put back from its backup. Fixed: a phone whose clock ran ahead kept its own old price after a later change elsewhere
+- [x] **8.2** Power loss and storage full (`test/database/power_loss_test.dart`): the encrypted files copied after every step of a sale, a delivery, a refund and a part return, and with the last write torn; every copy opens with all of the action or none of it. A full phone says so in today's words on every page, keeps the sale on the till and charges it once there is room. Found and fixed: SQLite's own error text carried the values being saved to the screen and into crash reports
+- [x] **8.3** Today's React app and this one selling at the same time, then both offline with the last bottle on each (`node apps/android/tool/gate-stage2.mjs`): stock, money, debts, reports and every receipt the same in both, to the shilling
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

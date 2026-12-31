@@ -12,11 +12,13 @@ import 'package:rxpos/core/update/app_updates.dart' show webBuild;
 
 import '../data/device_settings.dart';
 import '../network/dio_client.dart';
+import '../data/not_saved.dart';
 import '../sync/sync_engine.dart';
 
 /// Keep code locations, drop anything that could carry data (emails, phone numbers incl. spaced / dashed, long numbers).
 String scrub(Object? s, int n) {
-  final t = '${s ?? ''}'
+  final t = '${(s == null ? null : notSaved(s)) ?? s ?? ''}'
+      .replaceAll(RegExp(r'\s*(Causing statement|parameters:)[\s\S]*'), '') // SQLite lists the values it was saving
       .replaceAll(RegExp(r'[\w.+-]+@[\w-]+\.[\w.]+'), '[email]')
       .replaceAll(RegExp(r'\d[\d\s-]{7,}\d'), '[n]')
       .replaceAll(RegExp(r'\b\d{6,}\b'), '[n]');

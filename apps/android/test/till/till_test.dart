@@ -261,6 +261,22 @@ void main() {
       await close(tester);
     });
 
+    testWidgets('a phone with no storage left: the till says so, keeps the sale, and charges it once there is room', (tester) async {
+      await till(tester, change: (d) => stockOf(d, 'q1', 'Quilmax 5mg'));
+      final had = (await rows(tester, 'sales')).length;
+      await type(tester, 'Quilmax');
+      await live(tester, () => db.customStatement("CREATE TRIGGER full BEFORE INSERT ON records WHEN NEW.t = 'sales' BEGIN SELECT RAISE(ABORT, 'no room'); END"));
+      await tap(tester, charge());
+      expect(find.textContaining('The sale was NOT recorded. Not saved on this device: no room'), findsOneWidget);
+      expect(find.textContaining('INSERT'), findsNothing);
+      expect((await rows(tester, 'sales')).length, had);
+      expect((await rows(tester, 'movements')).where((m) => m['productId'] == 'q1').length, 1, reason: 'the stock did not move');
+      await live(tester, () => db.customStatement('DROP TRIGGER full'));
+      await tap(tester, charge());
+      expect((await rows(tester, 'sales')).length, had + 1);
+      await close(tester);
+    });
+
     testWidgets('held sales: only one’s own, named, and going round them loses none', (tester) async {
       final box = await till(tester, change: (d) {
         stockOf(d, 'q1', 'Quilmax 5mg');

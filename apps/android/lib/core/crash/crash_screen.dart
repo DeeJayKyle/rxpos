@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/not_saved.dart';
 import '../data/tables.dart';
 import '../data/record_store.dart';
 import '../presentation/export.dart';
@@ -93,8 +94,20 @@ class _CrashGuardState extends ConsumerState<CrashGuard> {
   }
 }
 
+/// A save that failed on a page that does not say so itself is said here: nobody goes on thinking it was saved.
+void sayNotSaved(Object e) {
+  final bar = appMessages.currentState;
+  if (e is! NotSaved || bar == null) return;
+  bar
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Theme.of(bar.context).colorScheme.error));
+}
+
 /// Is this framework error one that breaks a screen (not a layout warning)?
 bool breaksTheScreen(FlutterErrorDetails d) => d.library == 'widgets library' && !'${d.exception}'.contains('overflowed');
+
+/// The app's message bar, for what no page is waiting for.
+final appMessages = GlobalKey<ScaffoldMessengerState>();
 
 /// Wire the app's error hooks: every uncaught error is reported; one that breaks a screen shows [CrashScreen].
 void watchErrors(ProviderContainer c) {
@@ -106,6 +119,7 @@ void watchErrors(ProviderContainer c) {
   };
   WidgetsBinding.instance.platformDispatcher.onError = (e, st) {
     c.read(crashReportsProvider).report(e, st, 'promise');
+    sayNotSaved(e);
     return true;
   };
 }

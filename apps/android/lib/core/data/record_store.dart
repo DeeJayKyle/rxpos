@@ -17,6 +17,7 @@ import '../rules/cust_merge.dart';
 import '../rules/price_log.dart';
 import '../sync/field_merge.dart';
 import '../sync/sync_config.dart';
+import 'not_saved.dart';
 import '../rules/stock.dart';
 
 part 'record_store.g.dart';
@@ -364,7 +365,7 @@ SELECT br, bk, pid, TOTAL(q) AS q FROM (
       }).then((r) {
         _saved.add(null);
         return r;
-      });
+      }, onError: (Object e, StackTrace st) => Error.throwWithStackTrace(notSaved(e) ?? e, st)); // nothing of it was kept
 }
 
 @Riverpod(keepAlive: true)

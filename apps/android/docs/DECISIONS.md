@@ -158,3 +158,4 @@ Ordinary choices made without asking, newest first.
 - **A clock that runs ahead:** once a change is sent, the phone's own copy takes the capped time the cloud stored, so a later change made elsewhere wins on that phone too. Nothing sent is different. Today's app lacks this: such a device keeps its own old value.
 - **The same sale refunded on two offline phones** puts the stock back twice, as in today's app; the money counts once and the cloud raises a finding for the owner. Not changed here: it needs the same rule in both apps.
 - **A change the cloud refuses** (an old sale changed in a closed day, say) is listed for review and still shown on the phone that made it, as in today's app. The cloud and the other devices never take it.
+- **A save the phone could not make** is always said in plain words, as in today's app, by the page or else by the app's message bar. The database's own error text is never shown or reported: it lists what was being saved.

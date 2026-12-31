@@ -84,6 +84,7 @@ class RxposApp extends ConsumerWidget {
     if (crash != null && ref.read(appCrashProvider.notifier).whole) return MaterialApp(debugShowCheckedModeBanner: false, title: 'RxPOS Test', theme: theme, home: CrashScreen(error: crash));
     return MaterialApp.router(
       key: ValueKey('app-${ref.watch(appRestartProvider)}'),
+      scaffoldMessengerKey: appMessages,
       // the zoom multiplies the system's text size (accessibility setting) instead of replacing it
       builder: (context, child) {
         final session = ref.watch(sessionControllerProvider);

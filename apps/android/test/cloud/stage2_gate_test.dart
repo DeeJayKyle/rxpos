@@ -120,6 +120,43 @@ void main() {
     expect(await db.select(db.outbox).get(), isEmpty);
     await SyncEngine(dio: cloud(), db: db, cloudUrl: base).run(); // once more: nothing is sent or counted twice
 
+    // Stage 8: today's React app and this one sell side by side (tool/gate-stage2.mjs drives the other), first with both
+    // connected, then both without a connection, the last bottle on each
+    Future<void> tell(String what, [String text = '']) async => File('$out.$what').writeAsStringSync(text);
+    Future<String> hear(String what) async {
+      final f = File('$out.$what');
+      for (var i = 0; i < 1200 && !f.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      return f.readAsStringSync();
+    }
+
+    Future<SyncResult> sync() => SyncEngine(dio: cloud(), db: db, cloudUrl: base).run();
+    await tell('ready', jsonEncode({'slug': t['slug'], 'email': email, 'password': password}));
+    final before = (await store.rows('sales')).length;
+    await hear('selling');
+    await sell({'g3': (await stock()).stockOf('g3') - 1}, const Checkout(method: cash));
+    for (var i = 0; i < 6; i++) {
+      await sell({'g1': 1.0 + i, 'g2': 1}, const Checkout(method: cash));
+      expect((await sync()).refused, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    await tell('sold');
+    await hear('offline');
+    expect((await stock()).stockOf('g3'), 1, reason: 'this phone does not know the other device sold it');
+    await sell({'g3': 1}, const Checkout(method: cash));
+    await sell({'g1': 3}, Checkout(method: credit, customerId: 'c1', customerName: 'Sample Client'));
+    await tell('offline-too');
+    final theirs = (jsonDecode(await hear('back')) as List).cast<String>();
+    Future<Set<String>> numbers() async => {for (final s in await store.rows('sales')) '${s['number']}'};
+    for (var i = 0; i < 20 && !(await numbers()).containsAll(theirs); i++) {
+      expect((await sync()).refused, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    expect((await numbers()).length, before + 9 + theirs.length, reason: 'every sale of both, once');
+    expect(await db.select(db.outbox).get(), isEmpty);
+    expect((await stock()).stockOf('g3'), -1, reason: 'both sold the last bottle; both sales stay');
+
     // what the new app says now
     final view = await stock(), list = await medicines(), sales = (await store.rows('sales')).map(Sale.fromRecord).toList();
     final purchases = (await store.rows('purchases')).map(Purchase.fromRecord).toList(), payments = await store.rows('payments');
@@ -158,5 +195,5 @@ void main() {
     }));
     await db.close();
     dir.deleteSync(recursive: true);
-  }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 6)));
 }
