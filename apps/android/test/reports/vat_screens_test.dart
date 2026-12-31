@@ -59,8 +59,10 @@ void main() {
     await tester.ensureVisible(find.text('VAT by category'));
     await app.settle();
     expect(find.text('VAT category'), findsOneWidget);
-    expect(find.text('UGX 6,654,321'), findsOneWidget);
-    expect(find.textContaining('UGX 180,000'), findsWidgets);
+    // the heading says the currency, the row only the number
+    expect(find.textContaining('(UGX)'), findsWidgets);
+    expect(find.text('6,654,321'), findsOneWidget);
+    expect(find.textContaining('180,000'), findsWidgets);
     await shot(tester, 'vat-report');
     await app.close();
   });

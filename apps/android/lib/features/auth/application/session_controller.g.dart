@@ -142,4 +142,4 @@ final class PermissionsProvider
   }
 }
 
-String _$permissionsHash() => r'635e6880369446e81aada890dc72d46d8964fc5d';
+String _$permissionsHash() => r'f591602b2bad0e4675c5a4a356f44ba458a04489';

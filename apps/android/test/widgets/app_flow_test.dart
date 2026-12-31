@@ -6,6 +6,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:rxpos/core/theme/behaviour.dart';
 import 'package:rxpos/core/data/device_settings.dart';
+import 'package:rxpos/core/presentation/record_table.dart';
 import 'package:rxpos/core/presentation/list_controls.dart' show ListControls;
 import 'package:rxpos/core/presentation/app_shell.dart' show TabBarBottom;
 import 'package:image/image.dart' as img;
@@ -959,7 +960,7 @@ void main() {
     go('/inventory');
     await settle(tester);
     expect(find.byKey(const Key('health-low')), findsWidgets);
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('price-p1')), matching: find.text('UGX 500')));
+    await tester.tap(find.descendant(of: find.byKey(const ValueKey('price-p1')), matching: find.text('500')));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('cell-edit-Retail price of Calmex 500mg Tabs')), '650');
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -1368,7 +1369,10 @@ void main() {
     expect(find.text('BALANCED'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Close').last);
     await settle(tester);
-    expect(find.textContaining('Counted UGX 20,000'), findsOneWidget);
+    // the shifts' table: the currency is in the heading
+    expect(find.text('COUNTED (UGX)'), findsOneWidget);
+    expect(find.descendant(of: find.byType(RecordTable<Map<String, Object?>>), matching: find.text('20,000')), findsWidgets);
+    expect(find.descendant(of: find.byType(RecordTable<Map<String, Object?>>), matching: find.text('Balanced')), findsOneWidget);
 
     await go('Stock Count');
     await tester.tap(find.text('New stock count'));
@@ -2068,7 +2072,7 @@ void main() {
     final po = (await tester.runAsync(() => store.rows('purchaseOrders')))!.single;
     final line = ((po['items'] as List).single as Map).cast<String, Object?>();
     expect((po['status'], line['qty'], line['cost']), ('Draft', 30.0, 280.0));
-    await tester.tap(find.text('Open'));
+    await tester.tap(find.byKey(Key('order-${po['number']}')));
     await settle(tester);
     expect(find.descendant(of: find.byType(AlertDialog), matching: find.byKey(const Key('status-Draft'))), findsOneWidget);
     await tester.tap(find.byKey(const Key('po-mark-sent')));

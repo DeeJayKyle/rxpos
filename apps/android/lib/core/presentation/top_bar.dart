@@ -67,7 +67,20 @@ class _ClockPillState extends ConsumerState<ClockPill> {
                         : 'Connecting…';
     // the owner's request (17 Nov 2026): no sync button while all is well; it shows when the device is offline or
     // something needs the person (refused changes, sign in again). F5 and the account menu's Sync now still sync.
-    if (!attention && s.state != SyncState.offline) return const SizedBox.shrink(key: Key('clock-pill-hidden'));
+    if (!attention && s.state != SyncState.offline) {
+      // since 27 Nov 2026 (the owner's pick): quietly in sight where there is room, "Synced 14:05", never with seconds
+      final at = DateTime.tryParse(s.lastSync ?? '')?.toLocal();
+      if (widget.compact || at == null || s.state == SyncState.signedOut) return const SizedBox.shrink(key: Key('clock-pill-hidden'));
+      String two(int n) => '$n'.padLeft(2, '0');
+      return Tooltip(
+        message: tip,
+        child: Row(key: const Key('synced-at'), mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: context.tones.ok, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text('Synced ${two(at.hour)}:${two(at.minute)}', style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      );
+    }
     final label = s.rejected > 0 ? 'Needs attention' : s.label;
     // on a phone the dot alone (its colour says it; the words are in the tooltip and read out), so the pharmacy name fits
     final dotOnly = widget.compact && MediaQuery.sizeOf(context).width < 480;

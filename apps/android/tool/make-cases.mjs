@@ -980,6 +980,8 @@ area('themes', (add) => {
   const old = Object.keys(themes.RETIRED);
   times(40, () => add('allowedThemes', (b) => themes.allowedThemes(b).filter((t) => !t.twinOf).map((t) => t.id), pick([null, { themes: [] }, { themes: Array.from({ length: int(1, 5) }, () => pick([...all, ...old])), themesV: pick([undefined, 1, 2, 2]) }])));
   times(40, () => add('paletteFor', (base, ids, want) => themes.paletteFor(base, ids.map(themes.themeById), want), pick(['light', 'dark']), Array.from({ length: int(1, 5) }, () => pick(all)), pick(['', ...all, ...old])));
+  for (const f of ['Tablet', 'tabs', 'Caplet', 'Capsules', 'Syrup', 'Eye drops', 'Suspension', 'Oral solution', 'Injection', 'Vial', 'IV infusion', 'Cream', 'Ointment', 'Inhaler', 'Nasal spray', 'Sachet', 'Powder for suspension', 'Pessary', 'Suppository', 'Device', '', 'GEL', 'Drop']) add('formColour', prolook.formColour, f);
+  for (const n of ['Tia Sample', 'tia sample', '', 'A', 'Zoë Ängström', '李雷', 'Sam 🙂 Lee', '  spaced  name ', 'Mary-Jane O’Connor']) add('staffHue', prolook.staffHue, n);
   for (const h of [0, 6, 11, 12, 16, 17, 23]) add('daypart', (iso) => prolook.daypart(new RealDate(iso)), new RealDate(Date.UTC(2026, 11, 30, h, 30)).toISOString());
   times(80, () => {
     const clock = () => pick(['19:00', '07:00', '00:00', '12:30', '23:59', '']), at = new RealDate(Date.UTC(2026, int(0, 11), int(1, 28), int(0, 23), int(0, 59))).toISOString();

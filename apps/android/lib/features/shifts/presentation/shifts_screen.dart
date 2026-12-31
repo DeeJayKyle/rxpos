@@ -7,6 +7,7 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/entities/shift.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/cash_moves.dart';
 import '../../../core/rules/js.dart';
@@ -148,9 +149,48 @@ class _ShiftsScreenState extends ConsumerState<ShiftsScreen> {
         ]),
         const SizedBox(height: 8),
         if (list.isEmpty) const Text('No shifts yet. Start one at the beginning of the day; closing it counts the cash against the sales.'),
-        for (final x in list.take(_shown)) _ShiftCard(x, st, see: view.seeCash, can: can, branch: branches.length > 1 ? branchName(x['branchId']) : ''),
-        if (list.length > _shown) TextButton(onPressed: () => setState(() => _shown += 40), child: Text('Show more (${list.length - _shown} left)')),
+        if (list.isNotEmpty)
+          TableOrList(
+            table: (_) => _table(list, st, see: view.seeCash, can: can, branch: branches.length > 1 ? branchName : null),
+            list: (_) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final x in list.take(_shown)) _ShiftCard(x, st, see: view.seeCash, can: can, branch: branches.length > 1 ? branchName(x['branchId']) : ''),
+              if (list.length > _shown) TextButton(onPressed: () => setState(() => _shown += 40), child: Text('Show more (${list.length - _shown} left)')),
+            ]),
+          ),
       ]),
+    );
+  }
+
+  Widget _table(List<Rec> list, PharmacySettings st, {required bool see, required Set<String> can, String Function(Object?)? branch}) {
+    final t = Theme.of(context), tones = context.tones;
+    bool counted(Rec x) => truthy(x['closedAt']) && !truthy(x['rebuilt']);
+    Color? tone(num v) => v < 0 ? t.colorScheme.error : v > 0 ? tones.warn : tones.ok;
+    String off(num v) => v == 0 ? 'Balanced' : '${v > 0 ? '+' : ''}${st.money(v)}';
+    Rec momo(Rec x, String k) => rec(rec(x['momo'])[k]);
+    return RecordTable<Rec>(
+      id: 'shifts', rows: list, currency: st.currency, sortBy: 'opened', sortDown: true, rowKey: (x) => Key('shift-${x['id']}'), actionsWidth: 190,
+      actions: (x) => [
+        if (truthy(x['closedAt'])) TextButton(onPressed: () => showShiftReport(context, ref, '${x['id']}'), child: const Text('Report')),
+        if (truthy(x['closedAt']) && canEditShift(can, x)) TextButton(onPressed: () => editShiftFlow(context, ref, x), child: const Text('Edit')),
+        if (recs(x['edits']).isNotEmpty) Text('edited', style: t.textTheme.bodySmall),
+      ],
+      cols: [
+        RecordCol('user', 'Cashier', (x) => '${x['user']}', flex: 2),
+        RecordCol('opened', 'Opened', (x) => showDateTime(x['openedAt']), sort: (x) => '${x['openedAt']}', flex: 2),
+        RecordCol('closed', 'Closed', (x) => truthy(x['closedAt']) ? showDateTime(x['closedAt']) : 'Open', sort: (x) => '${x['closedAt'] ?? ''}', tone: (x) => truthy(x['closedAt']) ? null : tones.warn, flex: 2),
+        if (branch != null) RecordCol('branch', 'Branch', (x) => branch(x['branchId'])),
+        if (see) ...[
+          RecordCol('sales', 'Sales', (x) => rec(x['summary']).isEmpty ? '—' : st.money(num0(rec(x['summary'])['total'])), sort: (x) => num0(rec(x['summary'])['total']), numeric: true, flex: 2),
+          RecordCol('expected', 'Expected cash', (x) => truthy(x['closedAt']) ? st.money(num0(x['expected'])) : '—', sort: (x) => truthy(x['closedAt']) ? num0(x['expected']) : 0, numeric: true, flex: 2),
+          RecordCol('counted', 'Counted', (x) => counted(x) ? st.money(num0(x['counted'])) : '—', sort: (x) => counted(x) ? num0(x['counted']) : 0, numeric: true, flex: 2),
+          RecordCol('variance', 'Over / short', (x) => truthy(x['rebuilt']) ? 'rebuilt from sales' : counted(x) ? off(num0(x['variance'])) : '—', sort: (x) => counted(x) ? num0(x['variance']) : 0,
+              tone: (x) => counted(x) ? tone(num0(x['variance'])) : null, numeric: true, flex: 2),
+          for (final (k, label) in momoNetworks)
+            if (list.any((x) => momo(x, k)['counted'] != null))
+              RecordCol('momo-$k', '$label over / short', (x) => momo(x, k)['counted'] == null ? '—' : off(num0(momo(x, k)['variance'])), sort: (x) => num0(momo(x, k)['variance']),
+                  tone: (x) => momo(x, k)['counted'] == null ? null : tone(num0(momo(x, k)['variance'])), numeric: true, flex: 2),
+        ],
+      ],
     );
   }
 }

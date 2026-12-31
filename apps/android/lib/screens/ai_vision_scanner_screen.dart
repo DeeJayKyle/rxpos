@@ -130,9 +130,9 @@ class _AiVisionScannerScreenState extends ConsumerState<AiVisionScannerScreen> {
       _busy = 'Preparing the image…';
     });
     try {
-      final pages = (await filePages(name, bytes)).pages;
+      final (:pages, total: _, :texts) = await filePages(name, bytes);
       if (_invoice) {
-        await _read(pages.take(6).toList());
+        await _read(pages.take(6).toList(), {for (final (i, p) in pages.indexed) p: texts[i]});
       } else if (mounted) {
         // the patient's details are cut off on this phone first
         final upright = uprightJpeg(pages.first);
@@ -145,14 +145,14 @@ class _AiVisionScannerScreenState extends ConsumerState<AiVisionScannerScreen> {
     }
   }
 
-  Future<void> _read(List<String> pages) async {
+  Future<void> _read(List<String> pages, [Map<String, String> texts = const {}]) async {
     final parts = <Rec>[]; // pages read so far: kept with the scan if the rest has to wait
     setState(() {
       _error = '';
       _busy = 'Reading the page…';
     });
     try {
-      final r = await readScan(ref.read(cloudApiProvider), widget.mode, pages, parts: parts, onPage: (n, of) {
+      final r = await readScan(ref.read(cloudApiProvider), widget.mode, pages, parts: parts, texts: texts, onPage: (n, of) {
         if (of > 1 && mounted) setState(() => _busy = 'Reading page $n of $of…');
       });
       await _show(r);

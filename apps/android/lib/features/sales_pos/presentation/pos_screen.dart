@@ -968,6 +968,22 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     left: client == null ? products : Column(children: [client, Expanded(child: products)]),
                     right: sale,
                   )
+                // a phone held sideways: the sale stays beside the medicines (src/styles/pro.css), so no bar opens it
+                : MediaQuery.sizeOf(context).height <= 520 && MediaQuery.sizeOf(context).width >= 600
+                ? Row(key: const Key('till-sideways'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Expanded(flex: 54, child: products),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      flex: 46,
+                      // on a low screen the whole sale scrolls, so its total and Charge stay under it
+                      child: MediaQuery.sizeOf(context).height < 480
+                          ? Column(children: [
+                              Expanded(child: sale),
+                              _SaleBar(wholesale: widget.wholesale, data: d, onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
+                            ])
+                          : sale,
+                    ),
+                  ])
                 : Column(
                     children: [
                       Expanded(child: products),
@@ -1730,12 +1746,14 @@ void withUndo(BuildContext context, SaleController c, String message, VoidCallba
 
 /// Phones: the sale's count and total, tap to open it; Charge always in reach (2026-11-18).
 class _SaleBar extends ConsumerWidget {
-  const _SaleBar({required this.wholesale, required this.data, required this.open, required this.onCharge, required this.send});
+  const _SaleBar({required this.wholesale, required this.data, this.open, required this.onCharge, required this.send});
   /// this person sends the sale to the cashier instead of charging it
   final bool send;
   final bool wholesale;
   final PharmacyData data;
-  final VoidCallback open, onCharge;
+  /// opens the sale; null when it is already on the screen
+  final VoidCallback? open;
+  final VoidCallback onCharge;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(saleControllerProvider(wholesale));
@@ -1745,7 +1763,7 @@ class _SaleBar extends ConsumerWidget {
       child: InkWell(
         onTap: open,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: ((tokensOf(context).tapTarget - 26) / 2).clamp(14, 24)), // at least the tap target high
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: open == null ? 4 : ((tokensOf(context).tapTarget - 26) / 2).clamp(14, 24)), // at least the tap target high
           child: Row(
             children: [
               const Icon(Icons.shopping_cart_outlined),
@@ -1858,7 +1876,7 @@ class _SalePanel extends ConsumerWidget {
             if (s.proforma != null) Text('Selling proforma ${s.proforma!['number']}', style: TextStyle(color: th.colorScheme.tertiary)),
             Row(
               children: [
-                Flexible(child: Text('Current sale', maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+                Flexible(child: Text(short ? 'Sale' : 'Current sale', maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                 SafetyBadge(productIds: [for (final l in s.lines) l.id], products: data.products, customerName: customer?.name ?? '', allergies: customer?.allergies ?? ''),
                 const Spacer(),
                 // a phone: the bin alone, so the title, the safety badge and Scan Rx keep their room

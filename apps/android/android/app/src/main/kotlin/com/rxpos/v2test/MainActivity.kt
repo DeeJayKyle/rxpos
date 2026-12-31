@@ -11,6 +11,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var customer: SecondScreen? = null
     private var calls: CallLink? = null
     private var net: NetLink? = null
+    private var pdf: PdfText? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -19,6 +20,7 @@ class MainActivity : FlutterFragmentActivity() {
         customer = SecondScreen(this, flutterEngine.dartExecutor.binaryMessenger)
         calls = CallLink(this, flutterEngine.dartExecutor.binaryMessenger)
         net = NetLink(this, flutterEngine.dartExecutor.binaryMessenger)
+        pdf = PdfText(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -43,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
         customer?.close()
         calls?.close()
         net?.close()
+        pdf?.close()
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

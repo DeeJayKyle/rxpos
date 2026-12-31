@@ -14,6 +14,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/entities/people.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/data/pharmacy_providers.dart' show costlessProvider;
 import '../../../core/rules/permissions.dart';
 import '../data/auth_repository.dart';
 import '../data/platform_unlock.dart';
@@ -99,7 +100,8 @@ Stream<Set<String>> permissions(Ref ref) async* {
     yield const {};
     return;
   }
-  yield* ref.watch(recordStoreProvider).watch('roles').map((rows) => permissionsOf(rows.map(Role.fromRecord), session.role));
+  final costless = await ref.watch(costlessProvider.future);
+  yield* ref.watch(recordStoreProvider).watch('roles').map((rows) => {...permissionsOf(rows.map(Role.fromRecord), session.role), if (costless) costlessDevice});
 }
 
 /// E9 (1.13; src/components/PinPad.jsx): who signed in on this device lately, newest first, at most 6, names and ids

@@ -27,6 +27,7 @@ import '../../../core/rules/money.dart' as money;
 import '../../../core/rules/packs.dart';
 import '../../../core/rules/tenders.dart' show split;
 import '../../../core/network/cloud_api.dart';
+import '../../../core/rules/permissions.dart' show costlessView;
 import '../../../core/sync/sync_config.dart';
 import '../../auth/application/session_controller.dart';
 import '../../people/domain/balances.dart';
@@ -677,7 +678,7 @@ class SaleController extends _$SaleController {
     var price = clearancePrice(l.price, l.cost, pct);
     // a till that isn't told costs asks the cloud, so an offer never goes below cost
     final view = (await SyncConfig.load(ref.read(appDatabaseProvider))).view ?? 'all';
-    if (view != 'all' && view.contains('k')) {
+    if (costlessView(view)) {
       try {
         final reply = await ref.read(cloudApiProvider).post('/api/offer-price', {'id': id, 'price': l.price}, timeout: const Duration(seconds: 8));
         price = num0(reply['price']);

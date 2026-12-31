@@ -8,6 +8,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/fefo.dart' show BatchStock;
@@ -68,6 +69,12 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
     final title = _tab == 'expired' ? 'Expired stock' : 'Expiring within $warn days', sub = '${_batches(rows.length)}${costs ? ' · ${st.money(value)} at cost' : ''}';
     final adjusts = can.contains('stock.adjust'), returns = adjusts || can.contains('stock.receive');
     void view(bool cal) => ref.read(deviceValueProvider('expiryView').notifier).set(cal ? 'calendar' : 'list');
+    Color tone(_Row x) => x.$3 < 0 ? Theme.of(context).colorScheme.error : context.tones.warn;
+    List<Widget> acts(_Row x) => [
+                  if (returns) TextButton(onPressed: () => returnDialog(context, ref, x.$1, x.$2, x.$3 < 0 ? 'Expired' : 'Short expiry'), child: const Text('Return')),
+                  if (x.$3 < 0 && adjusts)
+                    TextButton(style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error), onPressed: () => _writeOff([x], st), child: const Text('Write off')),
+    ];
     return PageFrame(
       title: 'Expiring / Expired',
       subtitle: sub,
@@ -123,6 +130,20 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
         else if (rows.isEmpty)
           EmptyState(_tab == 'expired' ? 'No expired stock 🎉' : 'Nothing expiring soon 🎉')
         else
+          TableOrList(
+            table: (_) => RecordTable<_Row>(
+              id: 'expiry', rows: rows, currency: st.currency, sortBy: 'expiry', rowKey: (x) => Key('expiry-${x.$1.id}-${x.$2.id}'), onTap: (x) => context.go('/stock-card?id=${Uri.encodeComponent(x.$1.id)}'),
+              actions: acts, actionsWidth: returns || adjusts ? 190 : 0,
+              cols: [
+                RecordCol('name', 'Medicine', (x) => x.$1.name, flex: 3),
+                RecordCol('batch', 'Batch', (x) => x.$2.batch),
+                RecordCol('expiry', 'Expiry', (x) => showDate(x.$2.expiry), sort: (x) => x.$2.expiry, tone: tone),
+                RecordCol('when', 'When', (x) => _when(x.$3), sort: (x) => x.$3, tone: tone),
+                RecordCol('qty', 'Qty', (x) => formatQty(x.$2.qty), sort: (x) => x.$2.qty, numeric: true),
+                if (costs) RecordCol('value', 'Value', (x) => st.money(_worth(x)), sort: _worth, numeric: true),
+              ],
+            ),
+            list: (context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (i, x) in rows.indexed) ...[
             if (i > 0) const Divider(height: 1),
             hued((_, _) => ListTile(
@@ -131,15 +152,13 @@ class _ExpiryScreenState extends ConsumerState<ExpiryScreen> {
               subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Batch ${x.$2.batch} · ${formatQty(x.$2.qty)} in stock${costs ? ' · ${st.money(_worth(x))}' : ''}', style: small),
                 Text('${x.$3 < 0 ? 'Expired' : 'Expires'} ${showDate(x.$2.expiry)}, ${_when(x.$3)}', style: TextStyle(color: x.$3 < 0 ? Theme.of(context).colorScheme.error : context.tones.warn)),
-                Wrap(spacing: 4, children: [
-                  if (returns) TextButton(onPressed: () => returnDialog(context, ref, x.$1, x.$2, x.$3 < 0 ? 'Expired' : 'Short expiry'), child: const Text('Return')),
-                  if (x.$3 < 0 && adjusts)
-                    TextButton(style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error), onPressed: () => _writeOff([x], st), child: const Text('Write off')),
-                ]),
+                Wrap(spacing: 4, children: acts(x)),
               ]),
               onTap: () => context.go('/stock-card?id=${Uri.encodeComponent(x.$1.id)}'),
             ))(context, i),
           ],
+            ]),
+          ),
       ]),
     );
   }

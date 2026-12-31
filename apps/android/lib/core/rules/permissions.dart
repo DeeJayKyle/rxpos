@@ -67,7 +67,11 @@ const costPermissions = [
   'stock.adjust', 'suppliers', 'transfers', 'branches.view', 'sales.edit', 'dashboard.sales', 'approve', 'finance',
   'reports', 'day.close', 'audit',
 ];
-bool seesCosts(Set<String> can) => costPermissions.any(can.contains);
+/// Not a right: added to a person's rights on a device the cloud doesn't tell what medicines cost (its view has a "k"),
+/// so costs kept there from before, or suggested by the built-in list, are never shown as the pharmacy's own.
+const costlessDevice = 'device.costless';
+bool costlessView(String? view) => view != null && view != 'all' && view.contains('k');
+bool seesCosts(Set<String> can) => !can.contains(costlessDevice) && costPermissions.any(can.contains);
 
 const _t0 = '2000-01-01T00:00:00.000Z';
 

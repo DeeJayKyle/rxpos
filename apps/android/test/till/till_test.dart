@@ -304,7 +304,12 @@ void main() {
         await settle(tester);
         expect(tester.takeException(), isNull);
         await shot(tester, 'till-$name');
-        if (size.width < 900) {
+        if (name == 'landscape') {
+          // held sideways the sale is beside the medicines, with its total and Charge under it
+          expect(find.byKey(const Key('till-sideways')), findsOneWidget);
+          expect(find.text('Quilmax 5mg').hitTestable(), findsOneWidget);
+          expect(find.byKey(const Key('bar-charge')).hitTestable(), findsOneWidget, reason: 'Charge without scrolling');
+        } else if (size.width < 900) {
           await tap(tester, find.textContaining('1 item'));
           expect(tester.takeException(), isNull);
           await shot(tester, 'till-$name-sale');

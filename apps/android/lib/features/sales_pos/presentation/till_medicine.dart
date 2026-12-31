@@ -1,6 +1,7 @@
 // A medicine on the till in the app's look (look.dart): a row with a shelf-edge price label, a rounded tile with a blister
 // strip, or a block in the colour of its therapeutic area. The same facts in each: name, what it is, shelf, expiry of the
 // batch sold first, stock, price, Rx and controlled marks, and the star.
+import '../../../core/rules/pro_look.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/presentation/form_kit.dart';
@@ -49,6 +50,8 @@ class TillMedicine extends StatelessWidget {
     final thumb = MedThumb(key: ValueKey('thumb-${p.id}'), name: p.name, photo: '${p.raw['photo'] ?? ''}');
     final about = Text.rich(
       TextSpan(children: [
+        if (formColour(p.form) case final int c)
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: Container(key: Key('form-dot-${p.id}'), width: 8, height: 8, margin: const EdgeInsets.only(right: 5), decoration: BoxDecoration(color: Color(c), shape: BoxShape.circle))),
         if (shelfLabel(p).isNotEmpty) TextSpan(text: '${shelfLabel(p)}  ', style: TextStyle(color: block ? Colors.white : t.colorScheme.tertiary, fontWeight: FontWeight.w700)),
         TextSpan(text: [p.generic, p.form, notes].where((x) => x.isNotEmpty).join(', ')),
       ]),

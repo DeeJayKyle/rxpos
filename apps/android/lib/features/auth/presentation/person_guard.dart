@@ -2,6 +2,7 @@
 // person's cloud sign-in token, the person signed in with a PIN, fingerprint or offline password types their own
 // password before a call that acts as a person in the cloud. The device then holds their token. Selling and syncing
 // never wait for this.
+import '../../../core/presentation/caps_note.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,8 +27,8 @@ Future<void> confirmPersonIfBorrowed(BuildContext context, WidgetRef ref) async 
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('This device is still signed in to the cloud as someone else (they signed in last with their password). To do this as ${s.userName}, type your password.'),
           const SizedBox(height: 12),
-          TextField(key: const Key('person-guard-password'), controller: pw, obscureText: true, autofocus: true, decoration: const InputDecoration(labelText: 'Your password'),
-              onSubmitted: (_) => Navigator.pop(c, true)),
+          CapsNote(child: TextField(key: const Key('person-guard-password'), controller: pw, obscureText: true, autofocus: true, decoration: const InputDecoration(labelText: 'Your password'),
+              onSubmitted: (_) => Navigator.pop(c, true))),
         ]),
       ),
       actions: [

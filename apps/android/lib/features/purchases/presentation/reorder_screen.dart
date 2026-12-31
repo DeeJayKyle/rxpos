@@ -9,6 +9,8 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/entities/product.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/js.dart';
@@ -105,6 +107,11 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
     final noSale = older.window.isEmpty ? 'Never' : 'No recent sale';
     Widget numBox(String label, int value, ValueChanged<int> set) => SizedBox(width: 190,
         child: TextFormField(initialValue: '$value', keyboardType: TextInputType.number, decoration: InputDecoration(labelText: label, isDense: true), onChanged: (x) => setState(() => set(int.tryParse(x) ?? value))));
+    List<Widget> acts(Map<String, Object?> po) => [
+                      if (po['status'] == 'Requested' && approver) FilledButton.tonal(key: Key('approve-${po['number']}'), onPressed: () => _approve(po, d), child: const Text('Approve')),
+                      if (po['status'] != 'Received' && po['status'] != 'Requested')
+                        FilledButton.tonal(onPressed: () => context.go('/add-stock?po=${po['id']}'), child: const Text('Receive')),
+    ];
     return PageFrame(
       title: 'Reorder & dead stock',
       subtitle: '${branchName.isEmpty ? '' : '$branchName · '}worked out from your sales',
@@ -257,6 +264,21 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
             ]),
           ]),
           if (dead.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No dead stock. Everything is moving.')),
+          if (dead.isNotEmpty)
+            TableOrList(
+              table: (_) => RecordTable<({Product p, double stock, String last, String arrived, int? idle, double value})>(
+                id: 'dead-stock', rows: dead, currency: st.currency,
+                cols: [
+                  RecordCol('name', 'Medicine', (r) => r.p.name, flex: 3),
+                  RecordCol('last', 'Last sold', (r) => r.last.isEmpty ? noSale : showDate(r.last), sort: (r) => r.last),
+                  RecordCol('arrived', 'Last delivery', (r) => r.arrived.isEmpty ? '' : showDate(r.arrived), sort: (r) => r.arrived, dropEmpty: true),
+                  RecordCol('idle', 'Days idle', (r) => r.idle == null ? '—' : '${r.idle}', sort: (r) => r.idle ?? 0, numeric: true),
+                  RecordCol('stock', 'In stock', (r) => formatQty(r.stock), sort: (r) => r.stock, numeric: true),
+                  RecordCol('expiry', 'Next expiry', (r) => switch (_nextExpiry(d, r.p.id)) { '' => '', final x => showDate(x) }, sort: (r) => _nextExpiry(d, r.p.id), dropEmpty: true),
+                  RecordCol('value', 'Value', (r) => st.money(r.value), sort: (r) => r.value, numeric: true),
+                ],
+              ),
+              list: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final r in dead.take(_most))
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -271,10 +293,27 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
               trailing: Text(st.money(r.value), style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           _more(dead.length),
+              ]),
+            ),
         ],
         if (_tab == 'orders') ...[
           if (orders.isEmpty)
             EmptyState('No purchase orders yet. Create them from the reorder suggestions and send them to your suppliers.', actionLabel: 'See what to reorder', onAction: () => setState(() => _tab = 'reorder')),
+          if (orders.isNotEmpty)
+            TableOrList(
+              table: (_) => RecordTable<Map<String, Object?>>(
+                id: 'purchase-orders', rows: orders, currency: st.currency, rowKey: (po) => Key('order-${po['number']}'), actions: acts, actionsWidth: 120,
+                onTap: (po) => _openPo(po, d, approver: approver, branchName: branches.length > 1 ? branchName : ''),
+                cols: [
+                  RecordCol('number', 'Order', (po) => '${po['number']}'),
+                  RecordCol('date', 'Date', (po) => friendlyWord(po['date']).isEmpty ? showDate(po['date']) : friendlyWord(po['date']), sort: (po) => '${po['date']}'),
+                  RecordCol('supplier', 'Supplier', (po) => '${po['supplierName']}', flex: 2),
+                  RecordCol('lines', 'Lines', (po) => '${recs(po['items']).length}', sort: (po) => recs(po['items']).length, numeric: true),
+                  RecordCol('status', 'Status', (po) => '${po['status']}', cell: (po) => StatusPill('${po['status']}')),
+                  RecordCol('value', 'Est. value', (po) => st.money(_poValue(po)), sort: _poValue, numeric: true),
+                ],
+              ),
+              list: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final po in orders.take(_most))
             Card(
               margin: const EdgeInsets.only(bottom: 8),
@@ -292,15 +331,15 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                       Text('${po['number']} · ${friendlyWord(po['date']).isEmpty ? showDate(po['date']) : friendlyWord(po['date'])} · ${recs(po['items']).length} line${recs(po['items']).length == 1 ? '' : 's'}'),
                       StatusPill('${po['status']}'),
                       TextButton(onPressed: () => _openPo(po, d, approver: approver, branchName: branches.length > 1 ? branchName : ''), child: const Text('Open')),
-                      if (po['status'] == 'Requested' && approver) FilledButton.tonal(key: Key('approve-${po['number']}'), onPressed: () => _approve(po, d), child: const Text('Approve')),
-                      if (po['status'] != 'Received' && po['status'] != 'Requested')
-                        FilledButton.tonal(onPressed: () => context.go('/add-stock?po=${po['id']}'), child: const Text('Receive')),
+                      ...acts(po),
                     ]),
                   ]),
                 ),
               ),
             ),
           _more(orders.length),
+              ]),
+            ),
         ],
       ]),
     );

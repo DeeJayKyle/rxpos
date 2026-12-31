@@ -31,17 +31,17 @@ int? _statusOf(Object e) => e is ApiFailure ? e.status ?? switch (e.kind) { ApiF
 String _words(Object e) => '$e'.replaceFirst('Exception: ', '');
 
 /// One page, by the first reader that answers. [kind]: 'invoice' or 'prescription' (already cropped to its medicines).
-Future<Rec> readPage(CloudApi api, String kind, String image) async {
+Future<Rec> readPage(CloudApi api, String kind, String image, [String text = '']) async {
   final bool later;
   try {
-    return await api.aiScan(kind, image);
+    return await api.aiScan(kind, image, text);
   } on Exception catch (e) {
     final s = _statusOf(e);
     if (!cantAnswer(s)) throw NotRead(_words(e), status: s);
     later = laterMayWork(s);
   }
   try {
-    return await api.aiVision(kind, image);
+    return await api.aiVision(kind, image, text);
   } on Exception catch (e) {
     final s = _statusOf(e);
     throw NotRead(_words(e), status: s, later: later || (cantAnswer(s) && laterMayWork(s)));
@@ -49,10 +49,10 @@ Future<Rec> readPage(CloudApi api, String kind, String image) async {
 }
 
 /// All pages, one after the other. Each finished page is added to [parts], so a retry never pays for a page twice.
-Future<Rec> readScan(CloudApi api, String kind, List<String> pages, {required List<Rec> parts, void Function(int n, int of)? onPage}) async {
+Future<Rec> readScan(CloudApi api, String kind, List<String> pages, {required List<Rec> parts, void Function(int n, int of)? onPage, Map<String, String> texts = const {}}) async {
   for (var i = parts.length; i < pages.length; i++) {
     onPage?.call(i + 1, pages.length);
-    parts.add(await readPage(api, kind, pages[i]));
+    parts.add(await readPage(api, kind, pages[i], texts[pages[i]] ?? ''));
   }
   return merged(kind, parts);
 }

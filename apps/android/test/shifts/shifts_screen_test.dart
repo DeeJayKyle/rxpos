@@ -59,7 +59,7 @@ void main() {
     expect(find.descendant(of: find.byKey(const Key('drawer-cash')), matching: find.text('UGX 20,000')), findsWidgets);
     await shot(tester, 'shifts-tablet');
 
-    await tester.drag(find.byKey(const Key('drawer-cash')), const Offset(0, 900)); // back to the top of the page
+    await tester.dragFrom(const Offset(800, 500), const Offset(0, 3000)); // back to the top of the page (longer since the shifts are a table)
     await app.settle();
     await tap(app, find.text('Close shift & count cash'));
     await tester.enterText(find.byKey(const Key('count-10000')), '1');

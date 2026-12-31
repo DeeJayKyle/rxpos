@@ -14,6 +14,7 @@ import '../../../core/presentation/list_controls.dart';
 import '../../../core/presentation/medicine_groups.dart';
 import '../../../core/presentation/medicine_look.dart';
 import '../../../core/presentation/table_kit.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/drug_class.dart';
@@ -119,8 +120,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final edits = can.contains('inventory.edit'), manage = can.contains('medicines.manage'), prices = can.contains('prices.edit');
     final allCols = [
       const ColourCol('Medicine', key: 'name', flex: 6), const ColourCol('Next batch', key: 'batch', flex: 3), const ColourCol('Expiry', key: 'expiry', flex: 3), const ColourCol('Shelf', key: 'shelf', flex: 2), const ColourCol('Reorder at', key: 'reorder', flex: 3, numeric: true),
-      const ColourCol('In stock', key: 'stock', flex: 3, numeric: true), if (branches.length > 1) const ColourCol('All branches', key: 'all', flex: 3, numeric: true), const ColourCol('Retail price', key: 'price', flex: 3, numeric: true),
-      if (costs) const ColourCol('Value (cost)', key: 'value', flex: 4, numeric: true),
+      const ColourCol('In stock', key: 'stock', flex: 3, numeric: true), if (branches.length > 1) const ColourCol('All branches', key: 'all', flex: 3, numeric: true), ColourCol('Retail price (${s.currency})', key: 'price', flex: 3, numeric: true),
+      if (costs) ColourCol('Value at cost (${s.currency})', key: 'value', flex: 4, numeric: true),
     ];
     // C2: the columns chosen and ordered on this device
     final colsC = ColumnsChoice.of(ref, 'inventory', allCols), cols = colsC.shown;
@@ -175,9 +176,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                   StockPill(formatQty(st), stock: st, reorder: p.reorder), const SizedBox(height: 4), HealthBar(stock: st, reorder: p.reorder, width: 64), // C9
                 ]),
               'All branches' => Text(formatQty(d.stock.index.everywhere(p.id)), style: quiet),
-              'Retail price' => CellEdit(key: ValueKey('price-${p.id}'), label: 'Retail price of ${p.name}', text: s.money(p.price), value: p.price, enabled: prices, onSave: (v) => _saveCell(p, 'price', v, d)),
+              final t when t.startsWith('Retail price') => CellEdit(key: ValueKey('price-${p.id}'), label: 'Retail price of ${p.name}', text: bareMoney(s.money(p.price), s.currency) ?? s.money(p.price), value: p.price, enabled: prices, onSave: (v) => _saveCell(p, 'price', v, d)),
               _ => Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  MoneyCell(s.money(v.value)), if (v.expired > 0) Text('+ ${s.money(v.expired)} expired', style: TextStyle(fontSize: 12, color: err)),
+                  MoneyCell(bareMoney(s.money(v.value), s.currency) ?? s.money(v.value)), if (v.expired > 0) Text('+ ${s.money(v.expired)} expired', style: TextStyle(fontSize: 12, color: err)),
                 ]),
             },
         ],

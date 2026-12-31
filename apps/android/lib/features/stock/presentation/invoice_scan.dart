@@ -70,11 +70,11 @@ String? _blankText(Object? v) => '${v ?? ''}'.trim().isEmpty ? null : '$v';
 double _n(Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 
 /// Read every page and merge them into one invoice.
-Future<Map<String, Object?>> readInvoice(CloudApi api, List<String> pages, {void Function(int n, int of)? onPage}) async {
+Future<Map<String, Object?>> readInvoice(CloudApi api, List<String> pages, {void Function(int n, int of)? onPage, Map<String, String> texts = const {}}) async {
   final merged = <String, Object?>{'supplier': '', 'invoiceNo': '', 'date': '', 'total': 0.0, 'items': <Map<String, Object?>>[], 'linesTotal': 0.0, 'readings': 0};
   for (var i = 0; i < pages.length; i++) {
     onPage?.call(i + 1, pages.length);
-    final r = await api.aiInvoice(pages[i]);
+    final r = await api.aiInvoice(pages[i], texts[pages[i]] ?? '');
     for (final k in ['supplier', 'invoiceNo', 'date']) {
       if ('${merged[k]}'.isEmpty) merged[k] = '${r[k] ?? ''}';
     }
@@ -233,7 +233,9 @@ typedef ScanOutcome = ({bool drafts, Map<String, Object?>? result, List<String> 
 Future<ScanOutcome?> scanInvoices(BuildContext context, WidgetRef ref) => showAppDialog<ScanOutcome>(context: context, barrierDismissible: false, builder: (_) => const _Scanner());
 
 class _Invoice {
-  _Invoice(this.pages, {this.note = ''});
+  _Invoice(this.pages, {this.note = '', this.texts = const {}});
+  /// a digital page's own text, by its picture
+  final Map<String, String> texts;
   final String id = uid();
   final List<String> pages;
   String note, status = '', error = '';
@@ -258,7 +260,7 @@ class _ScannerState extends ConsumerState<_Scanner> {
       final pdfs = files.where((f) => f.name.toLowerCase().endsWith('.pdf')).toList(), photos = files.where((f) => !f.name.toLowerCase().endsWith('.pdf')).toList();
       for (final f in pdfs) {
         final r = await filePages(f.name, f.bytes);
-        _invoices.add(_Invoice(r.pages, note: r.total > r.pages.length ? 'Only the first ${r.pages.length} of ${r.total} pages will be read.' : ''));
+        _invoices.add(_Invoice(r.pages, texts: {for (final (i, p) in r.pages.indexed) p: r.texts[i]}, note: r.total > r.pages.length ? 'Only the first ${r.pages.length} of ${r.total} pages will be read.' : ''));
       }
       if (photos.isNotEmpty) {
         final pages = [for (final f in photos) ...(await filePages(f.name, f.bytes)).pages];
@@ -284,7 +286,7 @@ class _ScannerState extends ConsumerState<_Scanner> {
     for (var n = 0; n < inv.pages.length; n++) {
       paths.add('${(await uploadFile(api, dataUrlBytes(inv.pages[n]), 'invoice-${today()}-${n + 1}.jpg', type: 'image/jpeg'))['path']}');
     }
-    final r = await readInvoice(api, inv.pages, onPage: (n, of) => setState(() => _busy = '${label}reading${of > 1 ? ' page $n of $of' : ''} with two AI readings…'));
+    final r = await readInvoice(api, inv.pages, texts: inv.texts, onPage: (n, of) => setState(() => _busy = '${label}reading${of > 1 ? ' page $n of $of' : ''} with two AI readings…'));
     if (((r['items'] as List?) ?? const []).isEmpty) throw Exception('No medicine lines could be read. Try a sharper, straighter photo in good light.');
     return (r: r, pagePaths: paths);
   }

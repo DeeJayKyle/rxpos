@@ -8,6 +8,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/purchase.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
@@ -112,8 +113,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     final list = rows.where((r) => r['id'] != 'walk-in' && (q.isEmpty || '${r['name']} ${r['phone'] ?? ''}'.toLowerCase().contains(q))).toList()
       ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
     final choice = ColumnsChoice.of(ref, widget.suppliers ? 'crud:suppliers' : 'crud:customers', widget.suppliers
-        ? const [ColourCol('Name', key: 'Company', flex: 3), ColourCol('Phone', flex: 3), ColourCol('Contact', flex: 2), ColourCol('Total bought', key: 'Total purchased', flex: 2, numeric: true), ColourCol('We owe', flex: 2, numeric: true)]
-        : const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 2), ColourCol('Type', flex: 2), ColourCol('Allergies', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('Owes', flex: 2, numeric: true)]), cols = choice.shown;
+        ? [const ColourCol('Name', key: 'Company', flex: 3), const ColourCol('Phone', flex: 3), const ColourCol('Contact', flex: 2), ColourCol('Total bought (${settings.currency})', key: 'Total purchased', flex: 2, numeric: true), ColourCol('We owe (${settings.currency})', key: 'We owe', flex: 2, numeric: true)]
+        : [const ColourCol('Name', flex: 3), const ColourCol('Phone', flex: 2), const ColourCol('Type', flex: 2), const ColourCol('Allergies', flex: 2), ColourCol('Total bought (${settings.currency})', key: 'Total bought', flex: 2, numeric: true), ColourCol('Owes (${settings.currency})', key: 'Owes', flex: 2, numeric: true)]), cols = choice.shown;
     final sortKey = widget.suppliers ? 'crud:suppliers' : 'crud:customers', sort = tableSort(ref, sortKey);
     if (sort.by.isNotEmpty) {
       Comparable<Object?> by(Map<String, Object?> r) => switch (sort.by) {
@@ -138,8 +139,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
             for (final r in list) {'company': r['name'], 'contact': r['contact'], 'phone': r['phone'], 'email': r['email'], 'tin': r['tin'], 'address': r['address'], 'totalPurchased': bought['${r['id']}'] ?? 0, 'weOwe': owes('${r['id']}')},
           ]),
         if (MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) choice.button(context),
-        FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.suppliers ? 'Add supplier' : 'Add client')),
       ],
+      add: (label: widget.suppliers ? 'Add supplier' : 'Add client', onTap: () => _edit(null)),
       // the owner's request: keys, double-click, right-click and ticks, as every list (list_controls.dart)
       child: list.isEmpty
           ? EmptyState(q.isNotEmpty
@@ -188,6 +189,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                 final st = row(i);
                 final payable = bal > 0.5 && (can.contains('finance') || can.contains('customers'));
                 if (table) {
+                  String bare(num v) => bareMoney(settings.money(v), settings.currency) ?? settings.money(v);
                   String or(Object? x) => '${x ?? ''}'.trim().isEmpty ? '—' : '$x';
                   return st.wrap(ColourTableRow(
                     columns: cols,
@@ -203,8 +205,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       Row(children: [Flexible(child: Text(or(r['phone']))), CallMenu(compact: true, person: r)]),
                       Text(or(widget.suppliers ? r['contact'] : r['type'])),
                       if (!widget.suppliers) Text(or(r['allergies']), maxLines: 2, overflow: TextOverflow.ellipsis),
-                      Text((bought['${r['id']}'] ?? 0) == 0 ? '—' : settings.money(bought['${r['id']}']!)),
-                      Text(bal.abs() > 0.5 ? settings.money(bal) : '—', style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.5 ? context.tones.warn : null)),
+                      Text((bought['${r['id']}'] ?? 0) == 0 ? '—' : bare(bought['${r['id']}']!)),
+                      Text(bal.abs() > 0.5 ? bare(bal) : '—', style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.5 ? context.tones.warn : null)),
                     ]),
                   ));
                 }

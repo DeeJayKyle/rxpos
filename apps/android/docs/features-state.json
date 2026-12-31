@@ -3622,5 +3622,205 @@
  "note:1.52.0-4": [
   "OUT",
   "replaced by 1.52.1 and 1.53: the solid cards, with More info"
+ ],
+ "everyday/download-everything-again": [
+  "BUILT",
+  "This Device → Sync & storage; sync_controller.dart"
+ ],
+ "note:react-classic-app-1.16.0-18": [
+  "BUILT",
+  "record_table.dart, table_kit.dart; test/features/record_table_test.dart"
+ ],
+ "note:react-classic-app-1.16.0-20": [
+  "BUILT",
+  "record_table.dart, table_kit.dart; test/features/record_table_test.dart"
+ ],
+ "note:1.24.0-1": [
+  "BUILT",
+  "record_table.dart, table_kit.dart; test/features/record_table_test.dart"
+ ],
+ "note:1.44.0-9": [
+  "BUILT",
+  "the Add button (widgets.dart PageFrame.add) and the till held sideways (pos_screen.dart); record_table_test.dart"
+ ],
+ "note:1.44.0-8": [
+  "BUILT",
+  "caps_note.dart, till_medicine.dart (form dot, packs, offer), pos_screen.dart (held sale names, stock, the reorder note after a sale); the total at today’s till only counts up when first shown"
+ ],
+ "note:1.44.0-12": [
+  "BUILT",
+  "day_cards.dart (faces in their own colours), watchers.dart, reorder_screen.dart (_PoSteps), idle sign-out"
+ ],
+ "note:1.27.0-5": [
+  "BUILT",
+  "top_bar.dart: \"Synced 14:05\" where there is room; a phone shows the pill only when something is wrong"
+ ],
+ "note:react-classic-app-1.11.0-12": [
+  "OUT",
+  "replaced by 1.27.0: the quiet \"Synced 14:05\""
+ ],
+ "note:1.50.0-14": [
+  "BUILT",
+  "crash_screen.dart CrashGuard; test/features/kept_from_the_device_test.dart"
+ ],
+ "note:1.51.0-1": [
+  "BUILT",
+  "the cloud decides what is sent; here kept costs are hidden and none goes on a sale: pharmacy_providers.dart costlessProvider; kept_from_the_device_test.dart"
+ ],
+ "note:1.51.0-3": [
+  "BUILT",
+  "the cloud decides what is sent; here kept costs are hidden and none goes on a sale: pharmacy_providers.dart costlessProvider; kept_from_the_device_test.dart"
+ ],
+ "note:react-classic-app-1.9.3-1": [
+  "BUILT",
+  "the cloud decides what is sent; here kept costs are hidden and none goes on a sale: pharmacy_providers.dart costlessProvider; kept_from_the_device_test.dart"
+ ],
+ "note:1.21.0-4": [
+  "NEEDS DEVICE",
+  "PdfText.kt (Android 15 or newer; an older phone reads the picture) and files.dart; the text itself needs a real phone"
+ ],
+ "note:1.21.0-3": [
+  "BUILT",
+  "features/ai/domain/reader.dart, stock/presentation/invoice_scan.dart; ai_reading_test.dart"
+ ],
+ "note:1.35.0-4": [
+  "BUILT",
+  "features/ai/domain/reader.dart, stock/presentation/invoice_scan.dart; ai_reading_test.dart"
+ ],
+ "note:react-classic-app-1.19.0-1": [
+  "BUILT",
+  "features/ai/domain/reader.dart, stock/presentation/invoice_scan.dart; ai_reading_test.dart"
+ ],
+ "note:1.39.0-1": [
+  "BUILT",
+  "delivery_checks.dart guessPackSize, used by invoice_scan.dart"
+ ],
+ "note:1.29.0-2": [
+  "BUILT",
+  "settings_screen.dart summaryPhones; the cloud sends it"
+ ],
+ "note:1.34.0-3": [
+  "BUILT",
+  "sync_controller.dart: one dropped request is tried again in 2 s without changing the status"
+ ],
+ "note:1.49.0-7": [
+  "BUILT",
+  "dashboard/presentation/sale_checks.dart; the cloud does the checks"
+ ],
+ "note:1.45.0-7": [
+  "BUILT",
+  "This Device → App version; a test build never updates itself, so there is nothing to repair"
+ ],
+ "note:react-classic-app-1.16.0-29": [
+  "OUT",
+  "no list of recommended themes is in today’s app any more"
+ ],
+ "note:react-classic-app-1.8.0-21": [
+  "BUILT",
+  "resizable.dart at the till (pos_screen.dart), kept per device"
+ ],
+ "note:react-classic-app-1.16.0-3": [
+  "OUT",
+  "not in today’s app any more"
+ ],
+ "note:react-classic-app-1.8.6-2": [
+  "BUILT",
+  "the idle screen: engage/presentation/spotlight.dart"
+ ],
+ "note:react-classic-app-1.16.0-28": [
+  "BUILT",
+  "rolling_figure.dart; test/rules/rolling_figure_test.dart"
+ ],
+ "note:react-classic-app-1.8.0-23": [
+  "OUT",
+  "pre-authorisation and claim batches are not in today’s app; the rest is listed on its own"
+ ],
+ "note:1.42.0-7": [
+  "TODO",
+  "Stage 8: accessibility tests"
+ ],
+ "note:1.57.1-7": [
+  "TODO",
+  "Stage 8: accessibility tests"
+ ],
+ "note:react-classic-app-1.16.0-30": [
+  "TODO",
+  "Stage 8: accessibility tests"
+ ],
+ "note:react-classic-app-1.8.0-17": [
+  "TODO",
+  "Stage 8: accessibility tests"
+ ],
+ "note:react-classic-app-1.8.1-3": [
+  "TODO",
+  "Stage 8: accessibility tests"
+ ],
+ "note:react-classic-app-1.8.2-6": [
+  "TODO",
+  "Stage 8: accessibility tests"
+ ],
+ "note:1.48.0-7": [
+  "TODO",
+  "Stage 8: speed is measured there"
+ ],
+ "note:1.42.0-10": [
+  "TODO",
+  "Stage 8: speed is measured there"
+ ],
+ "note:react-classic-app-1.8.4-1": [
+  "TODO",
+  "Stage 8: speed is measured there"
+ ],
+ "note:react-classic-app-1.8.4-6": [
+  "TODO",
+  "Medicines has the three views; Customers, Suppliers and Sales History are next"
+ ],
+ "note:react-classic-app-1.9.1-1": [
+  "BUILT",
+  "reorder_screen.dart \"Review orders\"; app_flow_test.dart"
+ ],
+ "note:react-classic-app-1.13.0-9": [
+  "BUILT",
+  "dashboard_screen.dart, dash_extras.dart, bento_row.dart; app_flow_test.dart"
+ ],
+ "note:react-classic-app-1.13.0-13": [
+  "BUILT",
+  "widgets.dart editRecord, stock_form.dart; app_flow_test.dart \"UI batch 3 forms\""
+ ],
+ "note:react-classic-app-1.13.0-19": [
+  "BUILT",
+  "delivery_check.dart, add_stock_screen.dart, reorder_screen.dart, branch_stock.dart"
+ ],
+ "note:react-classic-app-1.13.0-17": [
+  "BUILT",
+  "expiry_calendar, shelves_screen.dart, chat_screen.dart, audit log, bottom bar"
+ ],
+ "note:react-classic-app-1.8.5-1": [
+  "BUILT",
+  "dashboard_screen.dart, bento_row.dart"
+ ],
+ "note:react-classic-app-1.19.0-6": [
+  "BUILT",
+  "dashboard_screen.dart, bento_row.dart"
+ ],
+ "note:react-classic-app-1.19.0-7": [
+  "BUILT",
+  "page_menu.dart, PageOptions in app_shell.dart"
+ ],
+ "note:react-classic-app-1.16.0-6": [
+  "BUILT",
+  "engage/application/popups.dart; engage tests"
+ ],
+ "note:react-classic-app-1.10.1-2": [
+  "BUILT",
+  "line_colors.dart"
+ ],
+ "note:react-classic-app-1.10.1-3": [
+  "BUILT",
+  "line_colors.dart"
+ ],
+ "note:1.44.0-7": [
+  "BUILT",
+  "look.dart, palettes.dart, Appearance; test/rules/readable_text_test.dart"
  ]
 }

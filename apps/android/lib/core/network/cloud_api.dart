@@ -81,16 +81,16 @@ class CloudApi {
   Future<Map<String, Object?>> get(String path) => _call(path);
 
   /// An invoice page (JPEG data URL) read by two AI models in the cloud: supplier, invoiceNo, date, total, items, …
-  Future<Map<String, Object?>> aiInvoice(String image) => _call('/api/ai/invoice', body: {'image': image}, timeout: const Duration(seconds: 120));
+  Future<Map<String, Object?>> aiInvoice(String image, [String text = '']) => _call('/api/ai/invoice', body: {'image': image, if (text.isNotEmpty) 'text': text}, timeout: const Duration(seconds: 120));
 
   /// A prescription photo read by AI.
   Future<Map<String, Object?>> aiPrescription(String image) => _call('/api/ai/prescription', body: {'image': image}, timeout: const Duration(seconds: 90));
 
   /// A page read by Gemini, or by the cloud's other reader ([kind]: invoice or prescription). A prescription must be
   /// cropped to its medicines first (features/ai/presentation/crop_box.dart); both readers get the cropped picture.
-  Future<Map<String, Object?>> aiScan(String kind, String image) =>
-      _call('/api/ai/scan', body: {'kind': kind, 'image': image, if (kind == 'prescription') 'cropped': true}, timeout: const Duration(seconds: 90), plain: true);
-  Future<Map<String, Object?>> aiVision(String kind, String image) => _call('/api/ai/vision', body: {'mode': kind, 'image': image}, timeout: const Duration(seconds: 120), plain: true);
+  Future<Map<String, Object?>> aiScan(String kind, String image, [String text = '']) =>
+      _call('/api/ai/scan', body: {'kind': kind, 'image': image, if (kind == 'prescription') 'cropped': true, if (text.isNotEmpty && kind != 'prescription') 'text': text}, timeout: const Duration(seconds: 90), plain: true);
+  Future<Map<String, Object?>> aiVision(String kind, String image, [String text = '']) => _call('/api/ai/vision', body: {'mode': kind, 'image': image, if (text.isNotEmpty && kind != 'prescription') 'text': text}, timeout: const Duration(seconds: 120), plain: true);
   Future<Map<String, Object?>> aiDrugs(String mode, List<String> drugs) => _call('/api/ai/drug-info', body: {'mode': mode, 'drugs': drugs}, timeout: const Duration(seconds: 40), plain: true);
 
   /// The pharmacy's own RxPOS plan: what is paid, and a renewal by Mobile Money (worker/billing.ts)

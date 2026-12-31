@@ -9,7 +9,7 @@ import '../rules/ids.dart';
 /// src/sync.js FULL_PULL, so a device that already did it in the React app's history is treated the same way).
 const fullPullVersion = 1;
 
-const _key = 'sync';
+const syncConfigKey = 'sync';
 
 /// Where this device is in the conversation with the cloud, kept in the device database (kv "sync").
 class SyncConfig {
@@ -81,14 +81,14 @@ class SyncConfig {
 
   /// This device's sync state (made, with a new device id, the first time).
   static Future<SyncConfig> load(AppDatabase db) async {
-    final row = await (db.select(db.kv)..where((x) => x.k.equals(_key))).getSingleOrNull();
+    final row = await (db.select(db.kv)..where((x) => x.k.equals(syncConfigKey))).getSingleOrNull();
     if (row != null) return SyncConfig.fromJson((jsonDecode(row.v) as Map).cast<String, Object?>());
     final fresh = SyncConfig(deviceId: 'dev-${uid()}');
     await fresh.save(db);
     return fresh;
   }
 
-  Future<void> save(AppDatabase db) => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: _key, v: jsonEncode(toJson())));
+  Future<void> save(AppDatabase db) => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: syncConfigKey, v: jsonEncode(toJson())));
 
   /// Does the view [next] show any group [before] left out? (src/sync.js widened)
   static bool widened(String? before, String? next) {

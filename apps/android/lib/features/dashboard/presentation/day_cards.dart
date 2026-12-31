@@ -1,5 +1,7 @@
 // Dashboard cards about today and the stock (src/components/ProDashCards.tsx and StockControls.tsx): what needs a look,
 // sales by staff, who is in, Mobile Money to match, the stock controls and what to sell first.
+import '../../../core/rules/pro_look.dart';
+import '../../auth/presentation/account_menu.dart' show faceOf;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -95,15 +97,19 @@ class AlertCentreCard extends StatelessWidget {
   }
 }
 
-/// Initials in a circle
-class StaffFace extends StatelessWidget {
+/// A person's own picture (Appearance → You), else their initials in their own colour
+class StaffFace extends ConsumerWidget {
   const StaffFace(this.name, {super.key});
   final String name;
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme, words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
     return ExcludeSemantics(
-      child: CircleAvatar(radius: 16, backgroundColor: cs.primaryContainer, child: Text(words.take(2).map((w) => w.characters.first).join().toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cs.onPrimaryContainer))),
+      child: switch (faceOf(ref, '${(ref.watch(tableProvider('users')).value ?? const []).where((u) => u['name'] == name).firstOrNull?['id']}')) {
+        final ImageProvider photo => CircleAvatar(radius: 16, backgroundImage: photo),
+        null => CircleAvatar(radius: 16, backgroundColor: HSLColor.fromAHSL(1, staffHue(name).toDouble(), .7, .92).toColor(),
+            child: Text(words.take(2).map((w) => w.characters.first).join().toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: HSLColor.fromAHSL(1, staffHue(name).toDouble(), .55, .28).toColor()))),
+      },
     );
   }
 }

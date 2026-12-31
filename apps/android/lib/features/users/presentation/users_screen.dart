@@ -11,6 +11,7 @@ import '../../../core/theme/themes.dart' show TonesOfContext;
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/people.dart';
 import '../../../core/network/cloud_api.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/permissions.dart';
 import '../../auth/application/session_controller.dart';
@@ -191,6 +192,20 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
     // every switch is available to every role, and only an administrator turns them on or off (the cloud refuses others)
     final rolesAdmin = me?.role == 'admin';
+    bool off(Map<String, Object?> u) => u['disabled'] == true || u['active'] == false;
+    List<Widget> acts(Map<String, Object?> u) => [
+                          if (adminRow(u)) Text('Managed by RxPOS provider', style: th.textTheme.bodySmall) else TextButton(onPressed: () => edit(u), child: const Text('Edit')),
+                          if (menu(u) case final items when items.isNotEmpty)
+                            PopupMenuButton<VoidCallback>(
+                              key: Key('user-more-${u['id']}'),
+                              tooltip: 'More actions for ${u['name']}',
+                              onSelected: (run) => run(),
+                              itemBuilder: (_) => [
+                                for (final (label, icon, run) in items)
+                                  PopupMenuItem(value: run, child: Row(children: [Icon(icon, size: 20, color: label == 'Delete' ? th.colorScheme.error : null), const SizedBox(width: 12), Flexible(child: Text(label))])),
+                              ],
+                            ),
+    ];
     return PageFrame(
       title: 'Users & Roles',
       subtitle: 'Who can sign in, and what they can do',
@@ -210,7 +225,27 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         const SizedBox(height: 8),
         Expanded(
           child: _tab == 'users'
-              ? ListView(children: [
+              ? TableOrList(
+                  table: (_) => SingleChildScrollView(
+                    child: RecordTable<Map<String, Object?>>(
+                      id: 'users', rows: users, currency: '', rowKey: (u) => Key('user-${u['id']}'), dim: off, actions: acts, actionsWidth: 170,
+                      cols: [
+                        RecordCol('name', 'Name', (u) => '${u['name']}', flex: 2, cell: (u) => Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                              Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              if (u['id'] == me?.userId) const Chip(label: Text('you'), visualDensity: VisualDensity.compact),
+                              if (u['twoFactor'] == true) const Chip(label: Text('2-step'), visualDensity: VisualDensity.compact),
+                            ])),
+                        RecordCol('email', 'Email', (u) => '${u['email'] ?? ''}', flex: 2, dropEmpty: true),
+                        RecordCol('phone', 'Phone / WhatsApp', (u) => [
+                              '${u['phone'] ?? ''}'.isEmpty ? '—' : '${u['phone']}', if ('${u['whatsapp'] ?? ''}'.isNotEmpty && u['whatsapp'] != u['phone']) 'WA ${u['whatsapp']}',
+                            ].join('\n')),
+                        RecordCol('role', 'Role', (u) => roleName(u['role'])),
+                        if (branches.length > 1) RecordCol('branch', 'Branch', (u) => '${branches.where((b) => b['id'] == u['branchId']).firstOrNull?['name'] ?? 'Any'}'),
+                        RecordCol('status', 'Status', (u) => off(u) ? 'Disabled' : 'Active'),
+                      ],
+                    ),
+                  ),
+                  list: (_) => ListView(children: [
                   if (users.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('No staff accounts yet. Add each person who uses RxPOS, so their sales and changes carry their name.')),
                   for (final u in users)
                     Opacity(
@@ -228,22 +263,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                           if (branches.length > 1) '${branches.where((b) => b['id'] == u['branchId']).firstOrNull?['name'] ?? 'Any branch'}',
                           u['disabled'] == true || u['active'] == false ? 'Disabled' : 'Active',
                         ].where((x) => x != null && '$x'.isNotEmpty).join(' · ')),
-                        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          if (adminRow(u)) Text('Managed by RxPOS provider', style: th.textTheme.bodySmall) else TextButton(onPressed: () => edit(u), child: const Text('Edit')),
-                          if (menu(u) case final items when items.isNotEmpty)
-                            PopupMenuButton<VoidCallback>(
-                              key: Key('user-more-${u['id']}'),
-                              tooltip: 'More actions for ${u['name']}',
-                              onSelected: (run) => run(),
-                              itemBuilder: (_) => [
-                                for (final (label, icon, run) in items)
-                                  PopupMenuItem(value: run, child: Row(children: [Icon(icon, size: 20, color: label == 'Delete' ? th.colorScheme.error : null), const SizedBox(width: 12), Flexible(child: Text(label))])),
-                              ],
-                            ),
-                        ]),
+                        trailing: Row(mainAxisSize: MainAxisSize.min, children: acts(u)),
                       ),
                     ),
-                ])
+                ]))
               : ListView(children: [
                   Wrap(spacing: 12, runSpacing: 12, children: [
                     for (final r in roles)

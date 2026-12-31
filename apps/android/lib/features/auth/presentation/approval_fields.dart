@@ -1,4 +1,5 @@
 // A manager's approval inside a dialog, and why stock was changed by hand (src/components/ManagerApproval.tsx).
+import '../../../core/presentation/caps_note.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/rules/stock_control.dart';
@@ -59,7 +60,7 @@ class ApprovalFields extends StatelessWidget {
             onChanged();
           },
         ),
-        TextField(
+        CapsNote(child: TextField(
           key: Key('$name-secret'),
           controller: box.secret,
           obscureText: true,
@@ -70,7 +71,7 @@ class ApprovalFields extends StatelessWidget {
             onChanged();
           },
           decoration: const InputDecoration(labelText: 'Their PIN or password'),
-        ),
+        )),
       ],
       if (box.error != null) Text(box.error!, style: TextStyle(color: t.colorScheme.error)),
     ]);

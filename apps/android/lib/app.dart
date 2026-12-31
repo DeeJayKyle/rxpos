@@ -81,7 +81,7 @@ class RxposApp extends ConsumerWidget {
     final compact = ref.watch(deviceValueProvider(compactTablesKey)).value == '1';
     ThemeData dense(ThemeData t) => !compact ? t : t.copyWith(extensions: [...t.extensions.values, const TableDensity(compact: true)], listTileTheme: t.listTileTheme.copyWith(dense: true, minTileHeight: 36, minVerticalPadding: 2));
     theme = dense(theme);
-    if (crash != null) return MaterialApp(debugShowCheckedModeBanner: false, title: 'RxPOS Test', theme: theme, home: CrashScreen(error: crash));
+    if (crash != null && ref.read(appCrashProvider.notifier).whole) return MaterialApp(debugShowCheckedModeBanner: false, title: 'RxPOS Test', theme: theme, home: CrashScreen(error: crash));
     return MaterialApp.router(
       key: ValueKey('app-${ref.watch(appRestartProvider)}'),
       // the zoom multiplies the system's text size (accessibility setting) instead of replacing it

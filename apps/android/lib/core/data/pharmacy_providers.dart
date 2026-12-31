@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../database/app_database.dart' show appDatabaseProvider;
 import '../entities/batch.dart';
 import '../entities/draft.dart';
 import '../entities/party.dart';
@@ -14,6 +17,7 @@ import '../rules/fefo.dart' show sellable;
 import '../rules/kits.dart';
 import '../rules/permissions.dart';
 import '../rules/stock.dart';
+import '../sync/sync_config.dart';
 import 'catalog.dart';
 import 'device_settings.dart';
 import '../rules/pharmacy_settings.dart';
@@ -122,6 +126,12 @@ class MedicineList {
   late final Map<String, Product> byBarcode = {for (final p in products) if (p.barcode.isNotEmpty) p.barcode: p};
 }
 
+/// Whether the cloud leaves out what medicines cost on this device (src/store.tsx `costless`)
+final costlessProvider = StreamProvider<bool>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(db.kv)..where((x) => x.k.equals(syncConfigKey))).watchSingleOrNull().map((r) => r != null && costlessView(SyncConfig.fromJson((jsonDecode(r.v) as Map).cast<String, Object?>()).view)).distinct();
+});
+
 final medicineListProvider = FutureProvider<MedicineList>((ref) async {
   // kits (1.10.0) are recipes sold by the React app, not stock: kept out of this app's medicine lists (rules/kits.dart)
   final rows = await ref.watch(tableProvider('products').future);
@@ -133,14 +143,19 @@ final medicineListProvider = FutureProvider<MedicineList>((ref) async {
   final hidden = {for (final h in await ref.watch(tableProvider('catalogHidden').future)) '${h['id']}'};
   final cat = features['catalog'] == false ? const <Product>[] : await ref.watch(catalogProvider.future);
   // sorted by name, lower case worked out once per medicine (not twice per comparison: ~350,000 for 12,700 medicines)
-  final merged = withCatalog(own, cat, hidden: hidden, on: features['catalog'] != false);
+  // a device that isn't told costs: none is shown or put on a sale, the cloud adds the real one
+  final costless = await ref.watch(costlessProvider.future);
+  final all = withCatalog(own, cat, hidden: hidden, on: features['catalog'] != false), merged = costless ? [for (final p in all) p.cost == 0 ? p : p.copyWith(cost: 0)] : all;
   final keyed = [for (final p in merged) (p.name.toLowerCase(), p)]..sort((a, b) => a.$1.compareTo(b.$1));
   return MedicineList(products: [for (final k in keyed) k.$2], kits: kits, features: features);
 });
 
 /// The batches by medicine, worked out when batches change (receiving stock), not on every sale (1.14.1, speed)
 final batchesByProductProvider = FutureProvider<Map<String, List<Batch>>>(
-    (ref) async => StockView.groupBatches((await ref.watch(tableProvider('batches').future)).map(Batch.fromRecord)));
+    (ref) async {
+  final costless = await ref.watch(costlessProvider.future);
+  return StockView.groupBatches((await ref.watch(tableProvider('batches').future)).map((r) => costless ? Batch.fromRecord(r).copyWith(cost: 0) : Batch.fromRecord(r)));
+});
 
 /// Clients (walk-in first, then A–Z) and suppliers (A–Z), worked out when they change, not on every sale (1.14.1)
 final customerListProvider = FutureProvider<List<Customer>>((ref) async => (await ref.watch(tableProvider('customers').future)).map(Customer.fromRecord).toList()

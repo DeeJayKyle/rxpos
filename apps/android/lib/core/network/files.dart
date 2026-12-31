@@ -3,8 +3,9 @@
 // read back by path).
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:printing/printing.dart';
@@ -31,7 +32,8 @@ Uint8List dataUrlBytes(String dataUrl) => base64Decode(dataUrl.substring(dataUrl
 
 /// A chosen file (photo or PDF) → page images ready to read (the first [maxPages] pages of a PDF). [total]: the PDF's
 /// page count.
-Future<({List<String> pages, int total})> filePages(String name, Uint8List bytes, {int maxPages = 6, int px = 2000}) async {
+/// [texts]: each page's own text when the PDF carries it, so names, numbers and batch codes are copied exactly ('' when not).
+Future<({List<String> pages, int total, List<String> texts})> filePages(String name, Uint8List bytes, {int maxPages = 6, int px = 2000}) async {
   if (name.toLowerCase().endsWith('.pdf')) {
     final out = <String>[];
     var total = 0;
@@ -39,9 +41,29 @@ Future<({List<String> pages, int total})> filePages(String name, Uint8List bytes
       total++;
       if (out.length < maxPages) out.add(shrinkPhoto(await page.toPng(), max: px, quality: 92));
     }
-    return (pages: out, total: total);
+    final said = await pdfTexts(bytes, maxPages);
+    return (pages: out, total: total, texts: [for (var i = 0; i < out.length; i++) i < said.length ? pageText(said[i]) : '']);
   }
-  return (pages: [shrinkPhoto(bytes, max: px)], total: 1);
+  return (pages: [shrinkPhoto(bytes, max: px)], total: 1, texts: const ['']);
+}
+
+/// Asks the phone for a PDF's text, page by page (PdfText.kt); nothing on a phone older than Android 15
+@visibleForTesting
+Future<List<String>> Function(Uint8List bytes, int most)? pdfTextReader;
+Future<List<String>> pdfTexts(Uint8List bytes, int most) async {
+  try {
+    final read = pdfTextReader;
+    if (read != null) return await read(bytes, most);
+    return await const MethodChannel('rxpos/pdf_text').invokeListMethod<String>('pages', {'bytes': bytes, 'most': most}) ?? const [];
+  } catch (_) {
+    return const []; // the page is read from its picture
+  }
+}
+
+/// A page's text tidied as today's app does (src/invoiceScan.ts): '' when there is too little to be a digital page
+String pageText(String raw) {
+  final s = raw.replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(RegExp(r'\n\s*\n+'), '\n').trim();
+  return s.length < 20 ? '' : s.length > 20000 ? s.substring(0, 20000) : s;
 }
 
 /// Let the person choose photos and / or PDFs.

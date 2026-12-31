@@ -151,3 +151,6 @@ Ordinary choices made without asking, newest first.
 - **Colours by meaning, as today:** buttons, pages, figures and payments are coloured by what they mean, and the dashboard's four cards are solid colours with "More info". These are today's standard, so they are the standard here too, whichever look you choose; the look's own quiet figures are under Appearance, Dashboard tiles, Calm. A button's colour is read from its words by the same rules as today's, checked on every button's words in today's code.
 - **"Leave without saving?" also asks after a choice or a switch was changed** on the ordinary forms, not only after typing.
 - **Deleting a formulation or an expense category** offers Undo for 6 seconds and only then deletes. If the app is closed in those seconds, nothing is deleted, as today.
+- **Tables from a width of 760:** Proformas, Staff, Expiry, Transfers, Shifts, Reorder and the cash book are tables with movable columns on a tablet, and stay lists on a phone or at a large text size.
+- **A PDF's own text** is read on Android 15 or newer. An older phone sends the picture of the page, as before. Prescriptions are never sent as text.
+- **A page that breaks** shows its message in the page's place, so the menu and the till stay usable.

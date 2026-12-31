@@ -99,8 +99,8 @@ class ColourTableHead extends StatelessWidget {
             decoration: BoxDecoration(color: tint(lineColorOf(context, null, i), surface, context.tones.headTint.toDouble()), border: Border(top: BorderSide(color: sec ?? lineColorOf(context, null, i), width: 3))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
-                child: Text(c.title.toUpperCase(), textAlign: c.numeric ? TextAlign.right : TextAlign.left, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: th.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, letterSpacing: .7, color: th.colorScheme.onSurface)),
+                child: Text(c.title.toUpperCase(), textAlign: c.numeric ? TextAlign.right : TextAlign.left, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: th.textTheme.labelSmall?.copyWith(height: 1.15, fontWeight: FontWeight.w700, letterSpacing: .7, color: th.colorScheme.onSurface)),
               ),
               if (c.title == sortBy) Icon(descending ? Icons.arrow_downward : Icons.arrow_upward, size: 13, semanticLabel: descending ? 'Last first' : 'First first'),
             ]),

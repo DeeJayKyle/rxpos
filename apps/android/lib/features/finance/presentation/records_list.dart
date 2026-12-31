@@ -125,9 +125,12 @@ class _RecordsListState extends ConsumerState<RecordsList> {
       );
     }
 
+    final phone = MediaQuery.sizeOf(context).width < 600;
     return PageFrame(
       title: w.title,
       subtitle: w.subtitle,
+      add: phone && w.onAdd != null ? (label: w.addLabel ?? 'Add', onTap: w.onAdd!) : null,
+      addKey: const Key('add-record'),
       // ↑ ↓ Enter E Delete N / Space Ctrl+A Esc, as on every list (list_controls.dart)
       child: ListControls(
         ids: [for (final r in rows) _id(r)],
@@ -143,7 +146,7 @@ class _RecordsListState extends ConsumerState<RecordsList> {
         SliverList.list(children: [
           if (w.header != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: w.header),
           Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (w.onAdd != null) FilledButton.icon(key: const Key('add-record'), onPressed: w.onAdd, icon: const Icon(Icons.add), label: Text(w.addLabel ?? 'Add')),
+            if (w.onAdd != null && !phone) FilledButton.icon(key: const Key('add-record'), onPressed: w.onAdd, icon: const Icon(Icons.add), label: Text(w.addLabel ?? 'Add')),
             if (w.rows.isNotEmpty) SizedBox(width: 220, child: TextField(key: const Key('list-search'), controller: _search, focusNode: _searchFocus, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true), onChanged: (_) => setState(() {}))),
             if (w.rows.length > 1)
               PopupMenuButton<int>(

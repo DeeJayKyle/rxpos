@@ -153,7 +153,7 @@ class AppShell extends ConsumerWidget {
         const OfflineBanner(),
         HubTabs(location: location, screens: visible),
         // a finger from the screen's left edge pulls the page back (not on the dashboard, where it opens the menu)
-        Expanded(child: EdgeSwipeBack(enabled: !wide && !home, onBack: (f) => history.back(GoRouter.of(context), from: f), child: ShiftOnSignIn(child: NextShiftNotes(child: PageOptions(location: location, screens: visible, child: child))))),
+        Expanded(child: EdgeSwipeBack(enabled: !wide && !home, onBack: (f) => history.back(GoRouter.of(context), from: f), child: CrashGuard(location: location, child: ShiftOnSignIn(child: NextShiftNotes(child: PageOptions(location: location, screens: visible, child: child)))))),
       ]),
       const FirstDownload(),
       const HistoryLoading(),

@@ -16,6 +16,7 @@ import '../rules/show_date.dart' show dateOrder, formatDate;
 import '../rules/typed_dates.dart';
 import 'app_dialog.dart';
 import 'form_kit.dart';
+import 'rolling_figure.dart';
 import 'package:flutter/services.dart';
 
 export 'app_dialog.dart';
@@ -32,7 +33,10 @@ extension Money on PharmacySettings {
 Widget badgeCount(String n) => Builder(builder: (context) => Text(n, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2)));
 
 class PageFrame extends StatelessWidget {
-  const PageFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child, this.scroll = false});
+  const PageFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child, this.scroll = false, this.add, this.addKey = const Key('page-add')});
+  final Key addKey;
+  /// The page's "Add …": on a phone a round button in the thumb's reach over the list (1.45), elsewhere the last button at the top
+  final ({String label, VoidCallback onTap})? add;
   final String title;
   final String? subtitle;
   final List<Widget> actions;
@@ -41,6 +45,20 @@ class PageFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final a = add;
+    if (a == null) return _page(context, actions, child);
+    if (MediaQuery.sizeOf(context).width >= 600) {
+      return _page(context, [...actions, FilledButton.icon(onPressed: a.onTap, icon: const Icon(Icons.add), label: Text(a.label))], child);
+    }
+    final media = MediaQuery.of(context);
+    return Stack(children: [
+      // the list ends above the button, so its last row is never under it
+      _page(context, actions, MediaQuery(data: media.copyWith(padding: media.padding.copyWith(bottom: media.padding.bottom + 80)), child: child)),
+      Positioned(right: 18, bottom: 18, child: FloatingActionButton.extended(key: addKey, heroTag: null, backgroundColor: actColour(context, a.label), foregroundColor: actColour(context, a.label) == null ? null : Color(inkOn(actColour(context, a.label)!.toARGB32())), onPressed: a.onTap, icon: const Icon(Icons.add), label: Text(a.label))),
+    ]);
+  }
+
+  Widget _page(BuildContext context, List<Widget> actions, Widget child) {
     final t = Theme.of(context);
     final tk = t.extension<DesignTokens>() ?? const DesignTokens();
     // a design's band behind the title (Studio Grid: dark; Travel Orange: orange, curved): the title in white on it
@@ -258,7 +276,7 @@ class StatCard extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     // the figure in the text colour, as React (the colour is in the band and the icon tile)
                     child: () {
-                      final txt = Text(value, maxLines: 1, semanticsLabel: full, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.3, color: ink ?? (tinted ? shown : null)));
+                      final txt = RollingFigure(value, label: full, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.3, color: ink ?? (tinted ? shown : null)));
                       return full != null && full != value ? Tooltip(key: const Key('stat-full'), message: full!, child: txt) : txt;
                     }(),
                   ),
@@ -291,7 +309,7 @@ class _SolidStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context), ink = Color(inkOn(fill)), s = stat, small = MediaQuery.sizeOf(context).width < 600;
-    final figure = Text(s.value, maxLines: 1, semanticsLabel: s.full, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.3, color: ink));
+    final figure = RollingFigure(s.value, label: s.full, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.3, color: ink));
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 140),
       child: Material(

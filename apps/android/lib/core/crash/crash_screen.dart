@@ -9,14 +9,31 @@ import '../data/tables.dart';
 import '../data/record_store.dart';
 import '../presentation/export.dart';
 import 'crash_reports.dart';
+import '../../features/auth/application/session_controller.dart' show sessionControllerProvider;
 import '../router/app_router.dart' show appRouterProvider;
 
 /// The error the app stopped on (null while all is well); [appRestartProvider] counts reloads.
 class AppCrash extends Notifier<Object?> {
   @override
   Object? build() => null;
-  void crashed(Object e) => state = e;
+  /// true when the menu itself can't be drawn either, or there is none (signing in): the whole screen says so
+  bool whole = false;
+  /// pages guarded by a [CrashGuard] on the screen, and whether its card is already drawn
+  int guards = 0;
+  bool shown = false;
+  void crashed(Object e) {
+    whole = whole || guards == 0 || shown;
+    state = e;
+  }
+
+  /// the page again, the menu and what is open beside it as they are
+  void again() {
+    whole = shown = false;
+    state = null;
+  }
+
   void reload() {
+    whole = shown = false;
     state = null;
     ref.read(appRestartProvider.notifier).bump();
   }
@@ -31,6 +48,50 @@ class AppRestart extends Notifier<int> {
 }
 
 final appRestartProvider = NotifierProvider<AppRestart, int>(AppRestart.new);
+
+/// A page that breaks doesn't take the menu with it: its place says so, the other pages still open (1.50)
+class CrashGuard extends ConsumerStatefulWidget {
+  const CrashGuard({super.key, required this.location, required this.child});
+  final String location;
+  final Widget child;
+  @override
+  ConsumerState<CrashGuard> createState() => _CrashGuardState();
+}
+
+class _CrashGuardState extends ConsumerState<CrashGuard> {
+  late final AppCrash _crash = ref.read(appCrashProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _crash.guards++;
+  }
+
+  @override
+  void dispose() {
+    _crash.guards--;
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(CrashGuard old) {
+    super.didUpdateWidget(old);
+    // another page: try it
+    if (old.location != widget.location && ref.read(appCrashProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _crash.again();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = ref.watch(appCrashProvider);
+    if (e == null) return widget.child;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _crash.shown = mounted && ref.read(appCrashProvider) != null);
+    return CrashScreen(error: e, page: true);
+  }
+}
 
 /// Is this framework error one that breaks a screen (not a layout warning)?
 bool breaksTheScreen(FlutterErrorDetails d) => d.library == 'widgets library' && !'${d.exception}'.contains('overflowed');
@@ -60,8 +121,10 @@ Future<String> rescueJson(RecordStore store) async {
 }
 
 class CrashScreen extends ConsumerWidget {
-  const CrashScreen({super.key, required this.error});
+  const CrashScreen({super.key, required this.error, this.page = false});
   final Object error;
+  /// in a page's place, with the menu still there
+  final bool page;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,14 +139,15 @@ class CrashScreen extends ConsumerWidget {
               // E10 (as src/main.jsx ErrorBoundary): said plainly, with Try again, the dashboard and Send report
               Text('Something went wrong on this page', style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              const Text('Nothing you saved is lost: your sales and stock are kept on this device. Try the page again, or go back to the dashboard.'),
+              Text('Nothing you saved is lost: your sales and stock are kept on this device. ${page ? 'The other pages still work: open one from the menu, or try this one again.' : 'Try the page again, or go back to the dashboard.'}'),
               const SizedBox(height: 16),
               Wrap(spacing: 12, runSpacing: 8, children: [
-                FilledButton.icon(onPressed: () => ref.read(appCrashProvider.notifier).reload(), icon: const Icon(Icons.refresh), label: const Text('Try again')),
+                FilledButton.icon(onPressed: () => page ? ref.read(appCrashProvider.notifier).again() : ref.read(appCrashProvider.notifier).reload(), icon: const Icon(Icons.refresh), label: const Text('Try again')),
                 OutlinedButton.icon(
                   onPressed: () {
-                    ref.read(appCrashProvider.notifier).reload();
-                    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(appRouterProvider).go('/'));
+                    final crash = ref.read(appCrashProvider.notifier), router = ref.read(appRouterProvider);
+                    page ? crash.again() : crash.reload();
+                    WidgetsBinding.instance.addPostFrameCallback((_) => router.go('/'));
                   },
                   icon: const Icon(Icons.dashboard_outlined),
                   label: const Text('Go to the dashboard'),
@@ -102,7 +166,8 @@ class CrashScreen extends ConsumerWidget {
                     child: SelectableText(scrub(error, 300), style: const TextStyle(fontFamily: 'monospace')),
                   ),
                   const SizedBox(height: 8),
-                  Align(
+                  // everything on this device: for an administrator only
+                  if (ref.watch(sessionControllerProvider).value?.role == 'admin') Align(
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
                       onPressed: () async {

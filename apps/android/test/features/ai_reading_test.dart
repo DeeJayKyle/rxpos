@@ -37,14 +37,14 @@ class _Cloud extends CloudApi {
   String status = 'PENDING';
 
   @override
-  Future<Map<String, Object?>> aiScan(String kind, String image) async {
+  Future<Map<String, Object?>> aiScan(String kind, String image, [String text = '']) async {
     asked.add(('scan $kind', image));
     if (scanFails != null) throw scanFails!;
     return reply;
   }
 
   @override
-  Future<Map<String, Object?>> aiVision(String kind, String image) async {
+  Future<Map<String, Object?>> aiVision(String kind, String image, [String text = '']) async {
     asked.add(('vision $kind', image));
     if (visionFails != null) throw visionFails!;
     return reply;

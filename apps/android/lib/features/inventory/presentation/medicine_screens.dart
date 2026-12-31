@@ -16,6 +16,7 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/presentation/undo_delete.dart';
 import '../../../core/presentation/data_views.dart';
 import '../../../core/presentation/list_controls.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import 'dart:typed_data';
@@ -154,10 +155,14 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
           if (manage) (label: 'Add medicine', icon: Icons.add, onTap: () => editMedicine(context, ref, null)),
           (label: 'Stock card', icon: Icons.receipt_long_outlined, onTap: () => context.go('/stock-card')),
         ]);
+    // a column with nothing in it on any medicine is left out (today's Inventory Details), so the names get the room
+    final hasStrength = d.products.any((p) => p.strength.isNotEmpty), hasClass = d.products.any((p) => p.category.isNotEmpty);
+    final hasVat = d.products.any((p) => isTaxCategory(p.raw['taxCategory'])), hasWholesale = d.products.any((p) => p.wholesale > 0);
+    String bare(num v) => bareMoney(s.money(v), s.currency) ?? s.money(v);
     final choice = ColumnsChoice.of(ref, 'crud:products', [
-      const ColourCol('Medicine', flex: 8), const ColourCol('Strength', flex: 4), const ColourCol('Formulation', flex: 5), const ColourCol('Category / class', flex: 6), const ColourCol('VAT', flex: 4),
-      const ColourCol('Sold as', flex: 4), if (costs) const ColourCol('Cost', flex: 4, numeric: true), const ColourCol('Wholesale', flex: 4, numeric: true),
-      const ColourCol('Retail', flex: 4, numeric: true), const ColourCol('Stock', flex: 4, numeric: true),
+      const ColourCol('Medicine', flex: 8), if (hasStrength) const ColourCol('Strength', flex: 4), const ColourCol('Formulation', flex: 5), if (hasClass) const ColourCol('Category / class', flex: 6), if (hasVat) const ColourCol('VAT', flex: 4),
+      const ColourCol('Sold as', flex: 4), if (costs) ColourCol('Cost (${s.currency})', key: 'Cost', flex: 4, numeric: true), if (hasWholesale) ColourCol('Wholesale (${s.currency})', key: 'Wholesale', flex: 4, numeric: true),
+      ColourCol('Retail (${s.currency})', key: 'Retail', flex: 4, numeric: true), const ColourCol('Stock', flex: 4, numeric: true),
     ]), cols = choice.shown;
     final tools = [
       ViewSwitch(value: view, onChanged: (v) => ref.read(deviceValueProvider('view:medicines').notifier).set(v == 'list' ? null : v)),
@@ -184,8 +189,8 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
       actions: [
         SearchField(controller: _search, focusNode: _searchFocus, onChanged: (v) => setState(() => _q = v), hint: 'Medicine, generic, barcode…', width: phone ? 230 : 280),
         if (phone) PhoneTools(open: _tools, onToggle: () => setState(() => _tools = !_tools)) else ...tools,
-        if (manage) FilledButton.icon(onPressed: () => editMedicine(context, ref, null), icon: const Icon(Icons.add), label: const Text('Add medicine')),
       ],
+      add: manage ? (label: 'Add medicine', onTap: () => editMedicine(context, ref, null)) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         MedicineViews(here: '/medicines', q: _q),
         const SizedBox(height: 8),
@@ -272,18 +277,18 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                                     if (p.generic.isNotEmpty || p.barcode.isNotEmpty) Text([p.generic, p.barcode].where((x) => x.isNotEmpty).join(' · '), style: Theme.of(context).textTheme.bodySmall),
                                   ])),
                                 ]),
-                                Text(p.strength.isEmpty ? '—' : p.strength),
+                                if (hasStrength) Text(p.strength.isEmpty ? '—' : p.strength),
                                 Text(p.form.isEmpty ? '—' : p.form),
-                                if (look.medicine == MedicineStyle.block) Container(
+                                if (hasClass) if (look.medicine == MedicineStyle.block) Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   color: areaBlock(drugClassOf(p).area, dark: Theme.of(context).brightness == Brightness.dark),
                                   child: Text(p.category.isEmpty ? '—' : p.category, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                                 ) else Text(p.category.isEmpty ? '—' : p.category),
-                                Tooltip(message: isTaxCategory(p.raw['taxCategory']) ? '' : "Not classified yet: the pharmacy's default applies", child: Text(vat(p))),
+                                if (hasVat) Tooltip(message: isTaxCategory(p.raw['taxCategory']) ? '' : "Not classified yet: the pharmacy's default applies", child: Text(vat(p))),
                                 Text(soldAs(p)),
-                                if (costs) MoneyCell(s.money(p.cost)),
-                                MoneyCell(s.money(p.wholesale)),
-                                PriceLabel(s.money(p.price), size: 14),
+                                if (costs) MoneyCell(bare(p.cost)),
+                                if (hasWholesale) MoneyCell(bare(p.wholesale)),
+                                PriceLabel(bare(p.price), size: 14),
                                 if (look.medicine == MedicineStyle.blister) Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                                   Text(formatQty(st), style: TextStyle(fontWeight: FontWeight.w800, color: stockC)), const SizedBox(height: 3), BlisterStrip(stock: st, reorder: p.reorder, size: 7),
                                 ]) else StockPill(formatQty(st), stock: st, reorder: p.reorder),

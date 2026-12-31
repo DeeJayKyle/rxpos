@@ -12,6 +12,7 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/undo_delete.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/audit_text.dart';
 import '../../../core/rules/balances.dart' show BalanceWindow;
@@ -436,7 +437,27 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       child: CustomScrollView(slivers: [
         SliverList.list(children: head),
         // drawn as they come into view: a month at a busy till is thousands of lines
-        SliverList.builder(
+        SliverLayoutBuilder(builder: (context, box) {
+          if (book.rows.isNotEmpty && box.crossAxisExtent >= tableRoom && MediaQuery.textScalerOf(context).scale(1) < 1.5) {
+            return SliverToBoxAdapter(
+              child: RecordTable<(LedgerEntry, double)>(
+                id: 'cash-book', rows: book.rows, currency: st.currency,
+                foot: {'date': 'Totals', 'in': st.money(book.totalIn), 'out': st.money(book.totalOut), 'bal': st.money(book.closing)},
+                cols: [
+                  RecordCol('date', 'Date', (r) => _day(r.$1.date), sort: (r) => r.$1.date),
+                  RecordCol('desc', 'Description', (r) => r.$1.desc, flex: 3),
+                  RecordCol('kind', 'Type', (r) => r.$1.kind),
+                  RecordCol('in', 'Money in', (r) => r.$1.inAmount == 0 ? '' : st.money(r.$1.inAmount), sort: (r) => r.$1.inAmount, numeric: true, tone: (_) => context.tones.ok),
+                  RecordCol('out', 'Money out', (r) => r.$1.outAmount == 0 ? '' : st.money(r.$1.outAmount), sort: (r) => r.$1.outAmount, numeric: true, tone: (_) => bad),
+                  if (check != null)
+                    RecordCol('seen', 'On statement', (r) => matched.contains(matchId(_account, r.$1)) ? 'Yes' : 'No',
+                        cell: (r) => Checkbox(key: Key('seen-${r.$1.ref}-${r.$1.inAmount > 0 ? 'in' : 'out'}'), semanticLabel: 'On the statement: ${r.$1.desc}', value: matched.contains(matchId(_account, r.$1)), onChanged: (_) => tick(r.$1))),
+                  RecordCol('bal', 'Balance', (r) => st.money(r.$2), sort: (r) => r.$2, numeric: true),
+                ],
+              ),
+            );
+          }
+          return SliverList.builder(
           itemCount: book.rows.length,
           itemBuilder: hued((context, i) {
             final (e, b) = book.rows[i];
@@ -452,7 +473,8 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
               ]),
             );
           }),
-        ),
+        );
+        }),
         SliverList.list(children: [
           ListTile(
             title: const Text('Closing balance', style: TextStyle(fontWeight: FontWeight.w800)),

@@ -7,6 +7,7 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/show_date.dart';
 import '../../sales_pos/application/sale_controller.dart';
@@ -31,6 +32,23 @@ class _ProformasScreenState extends ConsumerState<ProformasScreen> {
     if (rows == null) return const PageSkeleton();
     final q = _q.trim().toLowerCase();
     final list = rows.where((p) => q.isEmpty || '${p['number']} ${p['customerName']}'.toLowerCase().contains(q)).toList()..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
+    Future<void> sell(Map<String, Object?> pf) async {
+      final wholesale = pf['type'] == 'wholesale';
+      await ref.read(saleControllerProvider(wholesale).notifier).loadProforma(pf);
+      if (context.mounted) context.go(wholesale ? '/pos/wholesale' : '/pos');
+    }
+
+    Future<void> delete(Map<String, Object?> pf) async {
+      if (!await confirmAction(context, 'Delete this proforma?', '${pf['number']}, ${pf['customerName'] ?? ''}', 'Delete')) return;
+      await ref.read(recordStoreProvider).update((d) => d.del('proformas', '${pf['id']}'));
+    }
+
+    List<Widget> acts(Map<String, Object?> pf) => [
+          if (pf['status'] != 'Converted') FilledButton.tonal(onPressed: () => sell(pf), child: const Text('Sell')),
+          IconButton(tooltip: 'Delete ${pf['number']}', icon: const Icon(Icons.delete_outline), onPressed: () => delete(pf)),
+        ];
+    String when(Map<String, Object?> pf) => switch (friendlyWord('${pf['date']}')) { '' => showDate('${pf['date']}'), final w => w };
+    String state(Map<String, Object?> pf) => '${pf['status'] ?? ''}${'${pf['saleNumber'] ?? ''}'.isEmpty ? '' : ' → ${pf['saleNumber']}'}';
     return PageFrame(
       title: 'Proformas',
       subtitle: 'Quotations made at the till with Proforma (F10)',
@@ -38,42 +56,40 @@ class _ProformasScreenState extends ConsumerState<ProformasScreen> {
       child: list.isEmpty
           ? EmptyState(rows.isEmpty ? 'No proformas yet. Build a sale at the POS and press Proforma (F10) to give a customer a quotation; sell it later in one tap.' : 'No proformas match',
               icon: Icons.request_quote_outlined, actionLabel: rows.isEmpty ? 'Open the till' : null, actionIcon: Icons.point_of_sale, onAction: () => context.go('/pos'))
-          : ListView.separated(
+          : TableOrList(
+              table: (_) => SingleChildScrollView(
+                    child: RecordTable<Map<String, Object?>>(
+                      id: 'proformas', rows: list, currency: st.currency, sortBy: 'date', sortDown: true, rowKey: (p) => Key('proforma-${p['number']}'), onTap: (p) => _view(p, st), actions: acts, actionsWidth: 150,
+                      cols: [
+                        RecordCol('number', 'Number', (p) => '${p['number']}', flex: 2),
+                        RecordCol('date', 'Date', when, sort: (p) => '${p['date']}'),
+                        RecordCol('customer', 'Customer', (p) => '${p['customerName'] ?? ''}', flex: 2),
+                        RecordCol('items', 'Items', (p) => '${((p['items'] as List?) ?? const []).length}', sort: (p) => ((p['items'] as List?) ?? const []).length, numeric: true),
+                        RecordCol('status', 'Status', state, flex: 2, tone: (p) => p['status'] == 'Converted' ? context.tones.ok : context.tones.warn),
+                        RecordCol('total', 'Total', (p) => st.money((p['total'] as num?) ?? 0), sort: (p) => (p['total'] as num?) ?? 0, numeric: true),
+                      ],
+                    ),
+                  ),
+              list: (_) => ListView.separated(
               itemCount: list.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: hued((_, i) {
                 final pf = list[i];
                 final converted = pf['status'] == 'Converted';
-                final day = friendlyWord('${pf['date']}'), n = ((pf['items'] as List?) ?? const []).length;
+                final n = ((pf['items'] as List?) ?? const []).length;
                 return ListTile(
                   key: Key('proforma-${pf['number']}'),
                   title: Text('${pf['number']}  ${pf['customerName'] ?? ''}'),
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${day.isEmpty ? showDate('${pf['date']}') : day}, $n item${n == 1 ? '' : 's'}, ${st.money((pf['total'] as num?) ?? 0)}'),
-                    Text('${pf['status'] ?? ''}${'${pf['saleNumber'] ?? ''}'.isEmpty ? '' : ' → ${pf['saleNumber']}'}',
+                    Text('${when(pf)}, $n item${n == 1 ? '' : 's'}, ${st.money((pf['total'] as num?) ?? 0)}'),
+                    Text(state(pf),
                         style: TextStyle(fontWeight: FontWeight.w600, color: converted ? context.tones.ok : context.tones.warn)),
                   ]),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (!converted)
-                      FilledButton.tonal(
-                          onPressed: () async {
-                            final wholesale = pf['type'] == 'wholesale';
-                            await ref.read(saleControllerProvider(wholesale).notifier).loadProforma(pf);
-                            if (context.mounted) context.go(wholesale ? '/pos/wholesale' : '/pos');
-                          },
-                          child: const Text('Sell')),
-                    IconButton(
-                        tooltip: 'Delete ${pf['number']}',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          if (!await confirmAction(context, 'Delete this proforma?', '${pf['number']}, ${pf['customerName'] ?? ''}', 'Delete')) return;
-                          await ref.read(recordStoreProvider).update((d) => d.del('proformas', '${pf['id']}'));
-                        }),
-                  ]),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: acts(pf)),
                   onTap: () => _view(pf, st),
                 );
               }),
-            ),
+            )),
     );
   }
 

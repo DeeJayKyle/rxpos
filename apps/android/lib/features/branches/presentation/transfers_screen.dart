@@ -5,6 +5,7 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/branch_expiry.dart';
 import '../../../core/rules/branch_requests.dart';
@@ -123,6 +124,15 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
           _ => t['toId'] == here ? 'You asked ${name(t['fromId'])}' : '${name(t['toId'])} asks you',
         };
     String items(Rec t) => recs(t['items']).map((i) => '${i['name']} ×${formatQty(num0(i['qty']))}').join(', ');
+    List<Widget> acts(Map<String, Object?> t) => [
+          if (_tab == 'incoming' && t['status'] == 'In transit') FilledButton.icon(key: Key('receive-${t['number']}'), onPressed: _busy ? null : () => _receive(t, name), icon: const Icon(Icons.inventory_outlined), label: const Text('Receive')),
+          if (_tab == 'requests' && t['status'] == requested)
+            if (t['fromId'] == here) ...[
+              FilledButton.icon(key: Key('send-${t['number']}'), onPressed: _busy ? null : () => _send(others, name, to: '${t['toId']}', note: '${t['note'] ?? ''}', request: t, lines: linesToSend(t, d.stockOf)), icon: const Icon(Icons.send_outlined), label: const Text('Send it…')),
+              OutlinedButton(key: Key('decline-${t['number']}'), onPressed: _busy ? null : () => _answer(t, 'Declined', name, here), child: const Text('Decline')),
+            ] else
+              OutlinedButton(key: Key('cancel-${t['number']}'), onPressed: _busy ? null : () => _answer(t, 'Cancelled', name, here), child: const Text('Cancel request')),
+        ];
     return PageFrame(
       title: 'Stock Transfers',
       subtitle: '$waiting incoming waiting to be received${toAnswer > 0 ? ' · $toAnswer request${toAnswer == 1 ? '' : 's'} to answer' : ''}',
@@ -162,6 +172,20 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
               for (final t in list) {'transfer': t['number'], 'date': t['date'], 'by': t['sentBy'] ?? t['requestedBy'], 'branch': with_(t), 'items': items(t), 'status': t['status'], if (_tab == 'requests') 'reason': t['answer'] ?? t['note'] ?? ''},
             ]),
           ),
+        if (list.isNotEmpty)
+          TableOrList(
+            table: (_) => RecordTable<Map<String, Object?>>(
+              id: 'transfers-$_tab', rows: list, currency: d.settings.currency, sortBy: 'date', sortDown: true, rowKey: (t) => Key('transfer-${t['number']}'), actions: acts, actionsWidth: _tab == 'outgoing' ? 0 : 230,
+              cols: [
+                RecordCol('number', 'Transfer', (t) => '${t['number']}\nby ${truthy(t['sentBy']) ? t['sentBy'] : t['requestedBy'] ?? ''}', sort: (t) => '${t['number']}', flex: 2),
+                RecordCol('date', 'Date', (t) => showDateTime(t['date']), sort: (t) => '${t['date']}'),
+                RecordCol('branch', _tab == 'requests' ? 'Request' : _tab == 'incoming' ? 'From' : 'To', with_, flex: 2),
+                RecordCol('items', 'Items', items, sort: (t) => recs(t['items']).length, flex: 3),
+                RecordCol('status', 'Status', (t) => '${t['status']}', cell: (t) => StatusPill('${t['status']}')),
+                if (_tab == 'requests') RecordCol('answer', 'Reason', (t) => truthy(t['answer']) ? '${t['answer']}' : truthy(t['note']) ? '${t['note']}' : '—'),
+              ],
+            ),
+            list: (context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final t in list.take(_most))
           Card(
             key: Key('transfer-${t['number']}'),
@@ -177,26 +201,13 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                 const SizedBox(height: 4),
                 Text(items(t), maxLines: 4, overflow: TextOverflow.ellipsis),
                 if (_tab == 'requests' && (truthy(t['answer']) || truthy(t['note']))) Text('${truthy(t['answer']) ? 'Reason: ${t['answer']}' : t['note']}', style: quiet),
-                if (_tab == 'incoming' && t['status'] == 'In transit')
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: FilledButton.icon(key: Key('receive-${t['number']}'), onPressed: _busy ? null : () => _receive(t, name), icon: const Icon(Icons.inventory_outlined), label: const Text('Receive')),
-                  ),
-                if (_tab == 'requests' && t['status'] == requested)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Wrap(spacing: 8, runSpacing: 8, children: [
-                      if (t['fromId'] == here) ...[
-                        FilledButton.icon(key: Key('send-${t['number']}'), onPressed: _busy ? null : () => _send(others, name, to: '${t['toId']}', note: '${t['note'] ?? ''}', request: t, lines: linesToSend(t, d.stockOf)), icon: const Icon(Icons.send_outlined), label: const Text('Send it…')),
-                        OutlinedButton(key: Key('decline-${t['number']}'), onPressed: _busy ? null : () => _answer(t, 'Declined', name, here), child: const Text('Decline')),
-                      ] else
-                        OutlinedButton(key: Key('cancel-${t['number']}'), onPressed: _busy ? null : () => _answer(t, 'Cancelled', name, here), child: const Text('Cancel request')),
-                    ]),
-                  ),
+                if (acts(t) case final a when a.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, runSpacing: 8, children: a)),
               ]),
             ),
           ),
         if (list.length > _most) Padding(padding: const EdgeInsets.all(8), child: OutlinedButton(onPressed: () => setState(() => _most += _page), child: Text('Show more (${list.length - _most} left)'))),
+            ]),
+          ),
       ]),
     );
   }

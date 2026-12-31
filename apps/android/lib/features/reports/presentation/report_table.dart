@@ -1,3 +1,4 @@
+import '../../../core/presentation/record_table.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -89,10 +90,11 @@ class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
     final choice = kept ? ColumnsChoice.of(ref, name, [for (final c in d.cols) ColourCol(c.label, key: c.column, numeric: c.numeric)]) : null;
     final cols = choice == null ? d.cols : [for (final x in choice.shown) d.cols.firstWhere((c) => c.column == x.id)];
     final shown = rows.take(_most).toList();
-    Widget value(ReportCol<T> c, T r, {bool right = false, bool strong = false}) {
+    final cur = widget.settings.currency, money = {for (final c in cols) if (c.numeric && moneyColumn(shown.map(c.text), cur)) c.column};
+    Widget value(ReportCol<T> c, T r, {bool right = false, bool strong = false, bool bare = false}) {
       final sub = c.sub?.call(r) ?? '';
       return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start, children: [
-        Text(c.text(r), textAlign: right ? TextAlign.end : null, style: TextStyle(fontWeight: strong ? FontWeight.w700 : null, color: _colour(context, c.tone?.call(r)))),
+        Text(bare && money.contains(c.column) ? bareMoney(c.text(r), cur) ?? c.text(r) : c.text(r), semanticsLabel: c.text(r), textAlign: right ? TextAlign.end : null, style: TextStyle(fontWeight: strong ? FontWeight.w700 : null, color: _colour(context, c.tone?.call(r)))),
         if (sub.isNotEmpty) Text(sub, textAlign: right ? TextAlign.end : null, style: small),
       ]);
     }
@@ -151,7 +153,7 @@ class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
                     dataRowMaxHeight: double.infinity,
                     columns: [
                       for (final c in cols)
-                        DataColumn(label: Text(c.label), numeric: c.numeric, onSort: c.sort == null ? null : (_, _) {
+                        DataColumn(label: Text(money.contains(c.column) ? '${c.label} ($cur)' : c.label), numeric: c.numeric, onSort: c.sort == null ? null : (_, _) {
                           // the biggest first, then the other way round
                           final down = now.by == c.column ? !now.down : c.numeric;
                           kept ? setTableSort(ref, name, c.column, down: down) : setState(() => _own = (by: c.column, down: down));
@@ -162,7 +164,7 @@ class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
                       for (final r in shown)
                         DataRow(cells: [
                           for (final (i, c) in cols.indexed)
-                            DataCell(Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: value(c, r, right: c.numeric, strong: i == 0)))),
+                            DataCell(Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: value(c, r, right: c.numeric, strong: i == 0, bare: true)))),
                           if (widget.action != null) DataCell(widget.action!(r)),
                         ]),
                     ],

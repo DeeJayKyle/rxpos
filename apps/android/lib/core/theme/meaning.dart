@@ -184,6 +184,9 @@ ButtonLayerBuilder codedBackground({required bool filled, required OutlinedBorde
       return DecoratedBox(decoration: ShapeDecoration(color: Color(p.fill), shape: p.edge == null ? shape.copyWith(side: BorderSide.none) : shape.copyWith(side: BorderSide(color: Color(p.edge!)))), child: child);
     };
 
+/// The solid colour of a main button with these words where colours are by meaning, else null
+Color? actColour(BuildContext context, String words) => Coded.meant(context) == null || _acts[actOf(words, main: true)] == null ? null : Color(_acts[actOf(words, main: true)]!);
+
 /// ButtonStyle.foregroundBuilder: the words and the icon in the ink that reads on it
 ButtonLayerBuilder codedForeground({required bool filled}) => (context, st, child) {
       final p = paintOf(context, st, filled: filled);

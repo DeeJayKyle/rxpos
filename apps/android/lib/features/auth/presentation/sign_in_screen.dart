@@ -2,6 +2,7 @@
 // 7 days", offline with this device's own verifier, the quick PIN for this device, two-step sign-in, a choice when
 // one email works at several pharmacies, a question before switching this device to another pharmacy, and the
 // forgotten password (a code by email or SMS, Google on the web page, or the administrator on WhatsApp).
+import '../../../core/presentation/caps_note.dart';
 import '../../../core/presentation/pharmacy_logo.dart' show PharmacyLogo;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +42,7 @@ class PasswordField extends StatefulWidget {
 class _PasswordFieldState extends State<PasswordField> {
   bool _show = false;
   @override
-  Widget build(BuildContext context) => TextField(
+  Widget build(BuildContext context) => CapsNote(child: TextField(
         controller: widget.controller,
         obscureText: !_show,
         autofocus: widget.autofocus,
@@ -52,7 +53,7 @@ class _PasswordFieldState extends State<PasswordField> {
           prefixIcon: widget.icon == null ? null : Icon(widget.icon),
           suffixIcon: IconButton(tooltip: _show ? 'Hide password' : 'Show password', icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined), onPressed: () => setState(() => _show = !_show)),
         ),
-      );
+      ));
 }
 
 enum _Stage { main, choose, twoStep, forgotAsk, forgotCode, pin }

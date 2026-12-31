@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/rules/pro_look.dart';
 import 'package:rxpos/core/rules/page_info.dart';
 import 'package:rxpos/core/theme/meaning.dart' as meaning;
 import 'package:rxpos/core/theme/look_schedule.dart';
@@ -267,6 +268,8 @@ final Map<String, Map<String, Rule>> rules = {
     'daypart': (a) => daypart(DateTime.parse('${a[0]}')),
     'inHours': (a) => inHours(DateTime.parse('${a[0]}'), '${a[1]}', '${a[2]}'),
     'scheduledTheme': (a) => scheduledTheme(LookSchedule.of(a[0]), DateTime.parse('${a[1]}'), (a[2] as List).cast<String>()),
+    'formColour': (a) => switch (formColour('${a[0]}')) { null => '', final c => '#${(c & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}' },
+    'staffHue': (a) => staffHue('${a[0]}'),
     'lookForUser': (a) => lookForUser(rec(a[0]), rec(a[1])['lookByRole']),
   },
   'meaning': {
