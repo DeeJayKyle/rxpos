@@ -87,6 +87,22 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
         ),
       ));
 
+  /// Folded until it is needed, as today; open when a search asked for it
+  Widget _fold(String title, IconData icon, List<Widget> children) => _found(title, Card(
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          key: PageStorageKey('device-fold-$title'),
+          initiallyExpanded: widget.find.isNotEmpty && title.toLowerCase().contains(widget.find.toLowerCase()),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          leading: Icon(icon, size: 18),
+          title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ));
+
   @override
   Widget build(BuildContext context) {
     final branches = ref.watch(tableProvider('branches')).value ?? const [];
@@ -224,7 +240,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           ]);
         }),
       ]),
-      _section('Copies on this phone', Icons.history, [
+      _fold('Copies on this phone', Icons.history, [
         FutureBuilder(
           future: (db.select(db.kv)..where((x) => x.k.equals(copyProblemKey))).getSingleOrNull(),
           builder: (context, snap) {
@@ -237,7 +253,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           },
         ),
       ]),
-      _section('Notification sounds', Icons.volume_up_outlined, [
+      _fold('Notification sounds', Icons.volume_up_outlined, [
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
@@ -300,7 +316,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           ]),
         Text('Your own sound can be any short MP3, WAV, OGG or M4A file under 1.5 MB.', style: Theme.of(context).textTheme.bodySmall),
       ]),
-      _section('When RxPOS is in the background', Icons.notifications_active_outlined, [
+      _fold('When RxPOS is in the background', Icons.notifications_active_outlined, [
         Text(onAndroid
             ? 'New messages, calls and stock alerts pop up in the phone’s notification shade, with the unread count on the app icon.'
             : 'New messages, calls and stock alerts pop up in the corner of the screen.'),
@@ -315,11 +331,12 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             onChanged: (v) => ref.read(deviceValueProvider(badgesKey).notifier).set(v ? '1' : '0'),
           ),
       ]),
-      _section('App version', Icons.info_outline, [
-        FutureBuilder<PackageInfo>(
+      _fold('App version', Icons.info_outline, [
+        // asked only when the card is open
+        Builder(builder: (_) => FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),
           builder: (_, v) => Text(onWeb ? 'RxPOS 2.0.$webBuild (web, build $webBuild)' : v.data == null ? 'RxPOS' : 'RxPOS ${v.data!.version} (build ${v.data!.buildNumber})', key: const Key('app-version')),
-        ),
+        )),
         const SizedBox(height: 4),
         Text('Live connection: ${ref.watch(liveProvider).up ? 'on (changes from other devices arrive at once)' : 'off (syncing every few seconds instead)'}', key: const Key('live-state')),
         if (ref.watch(phoneCallsProvider).here && (ref.watch(sessionControllerProvider).value?.token ?? '').startsWith('u.'))
@@ -341,8 +358,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           ),
       ]),
       _found('Receipt printer', const PrinterCard()),
-      _section('Speed', Icons.speed, const [_Speed()]),
-      _section('Keyboard shortcuts', Icons.keyboard_outlined, const [KeyboardSettings()]),
+      _fold('Speed', Icons.speed, const [_Speed()]),
+      _fold('Keyboard shortcuts', Icons.keyboard_outlined, const [KeyboardSettings()]),
     ];
     return PageFrame(
       title: 'This device',

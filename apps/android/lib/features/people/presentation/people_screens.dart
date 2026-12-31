@@ -17,6 +17,9 @@ import '../../finance/presentation/payment_dialog.dart' show takePayment;
 import '../domain/balances.dart';
 import 'merge_customers.dart';
 import '../../../core/rules/cust_merge.dart' show duplicateClients;
+import '../../../core/data/device_settings.dart';
+import '../../../core/presentation/data_views.dart';
+import '../../../core/rules/js.dart' show num0;
 import '../../../core/presentation/list_controls.dart';
 import '../../../core/presentation/table_kit.dart';
 import '../../extras/domain/extras.dart' show normalizePhone;
@@ -114,7 +117,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
     final choice = ColumnsChoice.of(ref, widget.suppliers ? 'crud:suppliers' : 'crud:customers', widget.suppliers
         ? [const ColourCol('Name', key: 'Company', flex: 3), const ColourCol('Phone', flex: 3), const ColourCol('Contact', flex: 2), ColourCol('Total bought (${settings.currency})', key: 'Total purchased', flex: 2, numeric: true), ColourCol('We owe (${settings.currency})', key: 'We owe', flex: 2, numeric: true)]
-        : [const ColourCol('Name', flex: 3), const ColourCol('Phone', flex: 2), const ColourCol('Type', flex: 2), const ColourCol('Allergies', flex: 2), ColourCol('Total bought (${settings.currency})', key: 'Total bought', flex: 2, numeric: true), ColourCol('Owes (${settings.currency})', key: 'Owes', flex: 2, numeric: true)]), cols = choice.shown;
+        : [const ColourCol('Name', flex: 3), const ColourCol('Phone', flex: 3), const ColourCol('Type', flex: 2), const ColourCol('Allergies', flex: 2), ColourCol('Total bought (${settings.currency})', key: 'Total bought', flex: 2, numeric: true), ColourCol('Owes (${settings.currency})', key: 'Owes', flex: 2, numeric: true)]), cols = choice.shown;
     final sortKey = widget.suppliers ? 'crud:suppliers' : 'crud:customers', sort = tableSort(ref, sortKey);
     if (sort.by.isNotEmpty) {
       Comparable<Object?> by(Map<String, Object?> r) => switch (sort.by) {
@@ -125,6 +128,28 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
       list.setAll(0, stableSort(list.toList(), (a, b) => Comparable.compare(keys[a['id']]!, keys[b['id']]!) * (sort.down ? -1 : 1)));
     }
     final total = list.fold(0.0, (a, r) => a + owes('${r['id']}'));
+    // a list, a board by type (clients) or a gallery of cards, kept on this device
+    final viewKey = 'view:$_t', kept = ref.watch(deviceValueProvider(viewKey)).value ?? 'list', view = widget.suppliers && kept == 'board' ? 'list' : kept;
+    bool payable(Map<String, Object?> r) => owes('${r['id']}') > 0.5 && (can.contains('finance') || can.contains('customers'));
+    CardData card(Map<String, Object?> r) {
+      String x(String k) => '${r[k] ?? ''}'.trim();
+      return CardData(
+        title: x('name'),
+        sub: [x('phone'), x(widget.suppliers ? 'contact' : 'insurance')].where((v) => v.isNotEmpty).join(' · '),
+        chips: [
+          if (widget.suppliers && x('tin').isNotEmpty) ('TIN ${x('tin')}', null),
+          if (!widget.suppliers && x('type').isNotEmpty) (x('type'), null),
+          if (!widget.suppliers && x('allergies').isNotEmpty) ('Allergies: ${x('allergies')}', Theme.of(context).colorScheme.error),
+          if (!widget.suppliers && num0(r['creditLimit']) > 0) ('Credit ${settings.money(num0(r['creditLimit']))}', null),
+        ],
+        actions: [
+          ('Edit', () => _edit(r)),
+          if (payable(r)) (widget.suppliers ? 'Pay supplier' : 'Record payment', () => _pay(r, owes('${r['id']}'), settings)),
+        ],
+      );
+    }
+
+    const types = ['Retail', 'Wholesale', 'Clinic / Hospital', 'Insurance'];
     return PageFrame(
       title: widget.suppliers ? 'Suppliers' : 'Customers',
       subtitle: '${list.length} · ${widget.suppliers ? 'we owe' : 'they owe'} ${settings.money(total)}${older == null || older.state == OlderState.local ? '' : ' · Total bought: ${olderNote(older.state, showDate(older.window))}'}',
@@ -138,7 +163,8 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           ExportButtons(name: 'suppliers', settings: settings, csv: () => [
             for (final r in list) {'company': r['name'], 'contact': r['contact'], 'phone': r['phone'], 'email': r['email'], 'tin': r['tin'], 'address': r['address'], 'totalPurchased': bought['${r['id']}'] ?? 0, 'weOwe': owes('${r['id']}')},
           ]),
-        if (MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) choice.button(context),
+        if (rows.length > 1) ViewSwitch(value: view, board: !widget.suppliers, onChanged: (v) => ref.read(deviceValueProvider(viewKey).notifier).set(v == 'list' ? null : v)),
+        if (view == 'list' && MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) choice.button(context),
       ],
       add: (label: widget.suppliers ? 'Add supplier' : 'Add client', onTap: () => _edit(null)),
       // the owner's request: keys, double-click, right-click and ticks, as every list (list_controls.dart)
@@ -150,6 +176,10 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   : 'No clients yet. Add a client to keep their phone, allergies and what they owe; the till finds them by name or phone.',
               // (the Add button is already at the top of the page: one per page)
               icon: widget.suppliers ? Icons.local_shipping_outlined : Icons.people_outline)
+          : view == 'board'
+          ? BoardView(items: list, card: card, onTap: _edit, groups: [for (final x in types) (x, x, null), ('', 'No type set', null)], groupOf: (r) => types.contains(r['type']) ? '${r['type']}' : '')
+          : view == 'gallery'
+          ? GalleryView(items: list, card: card, onTap: _edit)
           : ListControls(
               ids: [for (final r in list) '${r['id']}'],
               search: _searchFocus,
@@ -212,19 +242,24 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                 }
                 final phone = '${r['phone'] ?? ''}'.trim();
                 // C10: a phone: swipe a client for Call or WhatsApp
+                // on a phone what they owe, and paying it, go under the name, so the name keeps its room
+                final narrow = MediaQuery.sizeOf(context).width < 600;
+                final about = Text([r['phone'], widget.suppliers ? r['contact'] : r['allergies'] == null || '${r['allergies']}'.isEmpty ? null : 'Allergies: ${r['allergies']}']
+                    .where((x) => x != null && '$x'.isNotEmpty).join(' · '));
+                final money = [
+                  if (bal.abs() > 0.5) Text(settings.money(bal), style: TextStyle(fontWeight: FontWeight.w700, color: context.tones.warn)),
+                  if (payable) IconButton(tooltip: widget.suppliers ? 'Pay supplier' : 'Record payment', icon: const Icon(Icons.payments_outlined), onPressed: () => _pay(r, bal, settings)),
+                ];
                 return SwipeRow(key: ValueKey('swipe-${r['id']}'), actions: [
                   if (phone.isNotEmpty) ('Call', Icons.call_outlined, () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}'))),
                   if (phone.isNotEmpty) ('WhatsApp', Icons.chat_outlined, () => launchUrl(Uri.parse('https://wa.me/${normalizePhone(phone)}'), mode: LaunchMode.externalApplication)),
                 ], child: st.wrap(ListTile(
                   leading: st.tickBox,
                   title: Text('${r['name']}'),
-                  subtitle: Text([r['phone'], widget.suppliers ? r['contact'] : r['allergies'] == null || '${r['allergies']}'.isEmpty ? null : 'Allergies: ${r['allergies']}']
-                      .where((x) => x != null && '$x'.isNotEmpty).join(' · ')),
+                  subtitle: narrow && money.isNotEmpty ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [about, Row(children: money)]) : about,
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (widget.suppliers) CallMenu(compact: true, person: r),
-                    if (bal.abs() > 0.5) Text(settings.money(bal), style: TextStyle(fontWeight: FontWeight.w700, color: context.tones.warn)),
-                    if (bal > 0.5 && (can.contains('finance') || can.contains('customers')))
-                      IconButton(tooltip: widget.suppliers ? 'Pay supplier' : 'Record payment', icon: const Icon(Icons.payments_outlined), onPressed: () => _pay(r, bal, settings)),
+                    if (!narrow) ...money,
                     IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined), onPressed: () => _edit(r)),
                   ]),
                 )));

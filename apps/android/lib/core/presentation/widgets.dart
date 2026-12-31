@@ -485,7 +485,26 @@ class StatGrid extends StatelessWidget {
       });
 }
 
-class SearchField extends StatelessWidget {
+/// The search boxes of the open page: where a page has its own, the top bar's search is only an icon.
+class PageSearches extends ChangeNotifier {
+  final _boxes = <State>{};
+  bool get any => _boxes.any((x) => x.mounted);
+  // (told after the frame: a page opens and closes its box while the frame is built)
+  void _tell() => WidgetsBinding.instance.addPostFrameCallback((_) => notifyListeners());
+  void add(State x) {
+    _boxes.add(x);
+    _tell();
+  }
+
+  void remove(State x) {
+    _boxes.remove(x);
+    _tell();
+  }
+}
+
+final pageSearches = PageSearches();
+
+class SearchField extends StatefulWidget {
   const SearchField({super.key, required this.onChanged, this.hint = 'Search…', this.width = 280, this.initial = '', this.focusNode, this.controller});
   final ValueChanged<String> onChanged;
   final String hint;
@@ -495,10 +514,27 @@ class SearchField extends StatelessWidget {
   final FocusNode? focusNode;
   final TextEditingController? controller;
   @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  @override
+  void initState() {
+    super.initState();
+    pageSearches.add(this);
+  }
+
+  @override
+  void dispose() {
+    pageSearches.remove(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => SizedBox(
-        width: MediaQuery.sizeOf(context).width < 600 && width == 280 ? 248 : width, // a phone: room for the button beside it
-        child: TextFormField(initialValue: controller == null ? initial : null, controller: controller, focusNode: focusNode, onChanged: onChanged,
-            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint, isDense: true, border: const OutlineInputBorder())),
+        width: MediaQuery.sizeOf(context).width < 600 && widget.width == 280 ? 248 : widget.width, // a phone: room for the button beside it
+        child: TextFormField(initialValue: widget.controller == null ? widget.initial : null, controller: widget.controller, focusNode: widget.focusNode, onChanged: (v) => widget.onChanged(v),
+            decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: widget.hint, isDense: true, border: const OutlineInputBorder())),
       );
 }
 

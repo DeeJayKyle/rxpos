@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 7, everyday tools, settings and appearance. **Next:** 7.9, the last of Stage 7: Customers, Suppliers and Sales History as a board or gallery (`R1.8.4-6`), the other open entries that are not Stage 8's, pictures of every screen on a phone and a tablet; then the Stage 7 gate (fetch main, `BUILD_NUMBER` 13).
+**Now:** Stage 7 gate: Build 13 is on GitHub. **Next:** when its run has passed, Stage 8: hard cases, speed and safety. Slice 8.1: two devices offline with the last pack and the same refund, a lost reply, a clock days wrong, a refused change, a closed day or locked month, a restored cloud, against the local cloud. The ten entries still TODO are Stage 8's (accessibility and speed).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -15,7 +15,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026). Page tests that looked for the old lists and prices now look in the tables |
-| the same: all other tests | 1,226 passed, 1 skipped |
+| the same: all other tests | 1,232 passed, 1 skipped (31 Dec 2026) |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 29,215 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
@@ -100,9 +100,11 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **7.6** Reading by Gemini: how sure each line is, scans that wait for the internet, and a prescription cut down to its medicines first (`features/ai/`). **Before, the till's scanner sent the whole photo, patient included.** The interaction check in the sale, the plan card (Settings → Online) and its notice. A sale from today's app with a scanned prescription holds its directions as plain text; this app would have stopped on it and now reads it. Every open release note looked for in the code: marked BUILT only where its code was found, OUT with a reason where it isn't part of this app, else left TODO.
 - [x] **7.7** Today's colours by meaning (`lib/core/theme/meaning.dart`): buttons, pages, menu, tabs, lists, figures and ways to pay, with the switches under Appearance and High contrast left alone; the solid cards with "More info"; "Leave without saving?" on every pop-up form; Undo after deleting a formulation or expense category; a box to find a page at the top of a phone's menu: `flutter test test/features/meaning_test.dart` 5 passed, 560 new shared cases
 - [x] **7.8** The open entries checked by hand: tables with columns to sort, move, widen and hide on seven more pages (`record_table.dart`), the currency in headings, an Add button on phones, the till beside its medicines when a phone is held sideways, a Caps Lock warning, form colours, faces, figures that count up once, cost prices kept off a device without the right, a broken page that leaves the menu working, and text read straight from a PDF (Android 15 or newer; needs a real phone): `test/features/record_table_test.dart`, `kept_from_the_device_test.dart`, `test/rules/rolling_figure_test.dart`
+- [x] **7.9** Customers, Suppliers and Sales History as a board or gallery (`data_views.dart`), This Device's lesser cards folded, the top search as an icon where a page has its own, and every page opened and pictured on a phone and a tablet (`test/pictures/every_screen_test.dart`): narrow supplier rows, purchase totals and headings put right: `test/features/data_views_test.dart`
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
 - End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 4, 30 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 6, 31 Dec 2026: main is unchanged since, nothing to merge
+- End of Stage 7, 31 Dec 2026: main is unchanged since, nothing to merge

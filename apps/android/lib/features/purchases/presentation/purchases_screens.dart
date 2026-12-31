@@ -8,6 +8,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/purchase.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/entities/product.dart';
+import '../../../core/presentation/record_table.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/presentation/sub_views.dart';
@@ -65,7 +66,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     final suppliers = ({for (final p in all) p.supplierName}..remove('')).toList()..sort();
     final list = all.where((p) => (q.isEmpty || [p.supplierName, p.invoice, p.number, p.notes, p.receivedBy, ...p.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) &&
         (_from.isEmpty || p.date.compareTo(_from) >= 0) && (_to.isEmpty || p.date.compareTo(_to) <= 0) && (_supplier.isEmpty || p.supplierName == _supplier)).toList();
-    final cols = ColumnsChoice.of(ref, 'purchases', _buyCols), sort = tableSort(ref, 'purchases', by: 'date', down: true);
+    final cols = ColumnsChoice.of(ref, 'purchases', _buyCols(st.currency)), sort = tableSort(ref, 'purchases', by: 'date', down: true);
     Comparable<Object?> by(Purchase p) => switch (sort.by) {
           'number' => p.number, 'supplier' => p.supplierName.toLowerCase(), 'invoice' => p.invoice.toLowerCase(), 'pay' => payType(p), 'items' => p.items.length,
           'total' => p.total, 'by' => p.receivedBy.toLowerCase(), _ => '${p.date}${p.number}',
@@ -159,8 +160,8 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                             TonePill(payType(p), color: unpaid ? context.tones.warn : context.tones.ok, dot: false),
                             Text('${p.items.length}'),
                             Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                              Text(st.money(p.total), style: const TextStyle(fontWeight: FontWeight.w800)),
-                              if (unpaid) Text('${st.money(p.total - p.paid)} unpaid', style: TextStyle(color: context.tones.warn, fontSize: 12)),
+                              Text(bareMoney(st.money(p.total), st.currency) ?? st.money(p.total), style: const TextStyle(fontWeight: FontWeight.w800)),
+                              if (unpaid) Text('${bareMoney(st.money(p.total - p.paid), st.currency) ?? st.money(p.total - p.paid)} unpaid', style: TextStyle(color: context.tones.warn, fontSize: 12)),
                             ]),
                             Text(p.receivedBy.isEmpty ? '—' : p.receivedBy, maxLines: 2, overflow: TextOverflow.ellipsis),
                           ]),
@@ -523,5 +524,5 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-const _buyCols = [ColourCol('Delivery', key: 'number', flex: 2), ColourCol('Date', key: 'date', flex: 2), ColourCol('Supplier', key: 'supplier', flex: 3), ColourCol('Invoice', key: 'invoice', flex: 2),
-  ColourCol('Payment', key: 'pay', flex: 2), ColourCol('Lines', key: 'items', numeric: true), ColourCol('Total', key: 'total', flex: 2, numeric: true), ColourCol('Received by', key: 'by', flex: 2)];
+List<ColourCol> _buyCols(String currency) => [const ColourCol('Delivery', key: 'number', flex: 6), const ColourCol('Date', key: 'date', flex: 5), const ColourCol('Supplier', key: 'supplier', flex: 6), const ColourCol('Invoice', key: 'invoice', flex: 4),
+  const ColourCol('Payment', key: 'pay', flex: 5), const ColourCol('Lines', key: 'items', flex: 3, numeric: true), ColourCol('Total ($currency)', key: 'total', flex: 5, numeric: true), const ColourCol('Received by', key: 'by', flex: 4)];

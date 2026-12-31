@@ -154,3 +154,4 @@ Ordinary choices made without asking, newest first.
 - **Tables from a width of 760:** Proformas, Staff, Expiry, Transfers, Shifts, Reorder and the cash book are tables with movable columns on a tablet, and stay lists on a phone or at a large text size.
 - **A PDF's own text** is read on Android 15 or newer. An older phone sends the picture of the page, as before. Prescriptions are never sent as text.
 - **A page that breaks** shows its message in the page's place, so the menu and the till stay usable.
+- **What a client or supplier owes** stands under the name on a phone, so the name keeps its room. Suppliers have a list and a gallery, and no board: there is nothing to group them by, as today.

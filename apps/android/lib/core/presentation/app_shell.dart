@@ -49,6 +49,7 @@ import '../update/update_pill.dart';
 import 'control_centre.dart';
 import '../../theme/rxpos_theme.dart' show WindowClass, windowClass;
 import 'widgets.dart' show badgeCount;
+import 'widgets.dart' show pageSearches;
 import '../../features/search/presentation/search_window.dart' show openSearch;
 import '../layout/layouts.dart' show layoutSyncProvider;
 
@@ -498,15 +499,15 @@ class _SearchBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final muted = t.colorScheme.onSurfaceVariant;
-    return Material(
+    return ListenableBuilder(listenable: pageSearches, builder: (context, _) => Material(
       color: t.colorScheme.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: t.dividerColor)),
-      child: InkWell(
+      child: Tooltip(message: pageSearches.any ? 'Search or ask AI (Ctrl+K)' : '', child: InkWell(
         key: const Key('search-trigger'),
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 226, minHeight: 38, maxHeight: 38),
+          constraints: BoxConstraints(maxWidth: pageSearches.any ? 44 : 226, minHeight: 38, maxHeight: 38),
           // a narrow bar keeps the magnifier only
           child: LayoutBuilder(builder: (context, c) => c.maxWidth < 140 ? Center(child: Icon(Icons.search, size: 18, color: muted)) : Row(children: [
             const SizedBox(width: 12),
@@ -522,8 +523,8 @@ class _SearchBox extends StatelessWidget {
             const SizedBox(width: 8),
           ])),
         ),
-      ),
-    );
+      )),
+    ));
   }
 }
 

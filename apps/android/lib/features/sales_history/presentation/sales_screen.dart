@@ -13,6 +13,7 @@ import '../../../core/entities/draft.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/data_views.dart';
 import '../../../core/presentation/list_controls.dart';
 import '../../../core/presentation/sub_views.dart';
 import '../../../core/presentation/table_kit.dart';
@@ -141,6 +142,21 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           }),
           if (canRefund(s)) RowAction('Refund…', Icons.undo, () => _refund(s, st), danger: true),
         ];
+    // a list, a board (paid, owing, refunded) or a gallery of cards, kept on this device
+    final view = ref.watch(deviceValueProvider('view:sales')).value ?? 'list', tn = context.tones, bad = Theme.of(context).colorScheme.error;
+    CardData card(Sale s) => CardData(
+          title: '${s.number} · ${s.customerName.isEmpty ? 'Walk-in' : s.customerName}',
+          sub: [showDateTime(s.date), s.cashier].where((x) => x.isNotEmpty).join(' · '),
+          value: st.money(s.total),
+          chips: [
+            if (s.status == 'refunded') ('refunded', bad) else if (_owed(s) > 0) ('${st.money(_owed(s))} on credit', tn.warn),
+            if (_isReturn(s)) ('Return of ${s.raw['returnOfNumber']}', tn.warn),
+            if (payLabel(s.raw).isNotEmpty) (payLabel(s.raw), null),
+            if (_edits(s) > 0) ('Edited', tn.warn),
+            ('${s.items.length} item${s.items.length == 1 ? '' : 's'}', null),
+          ],
+          actions: [for (final a in menu(s)) (a.label, a.run)],
+        );
     List<Rec> csvOf(Iterable<Sale> list) => [
           for (final s in list)
             {
@@ -195,6 +211,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               label: const Text('Filters'),
             ),
           ),
+        if (_tab == 'sales') ViewSwitch(value: view, onChanged: (v) => ref.read(deviceValueProvider('view:sales').notifier).set(v == 'list' ? null : v)),
         if (all)
           ExportButtons(
             name: 'sales',
@@ -240,7 +257,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               ]),
             ),
           // a computer: a table, its columns chosen and ordered on this device (UI batch 3, C2); a tap on a heading sorts
-          if (wide && sales.isNotEmpty)
+          if (wide && view == 'list' && sales.isNotEmpty)
             Stack(alignment: Alignment.centerRight, children: [
               Padding(
                 padding: const EdgeInsets.only(left: 40),
@@ -257,6 +274,11 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                     actionLabel: rows.isEmpty ? 'Open the till' : null,
                     actionIcon: Icons.point_of_sale,
                     onAction: () => context.go('/pos'))
+                : view == 'board'
+                ? BoardView<Sale>(items: sales, card: card, onTap: open, groups: [('paid', 'Paid', tn.ok), ('owing', 'Owing', tn.warn), ('refunded', 'Refunded', bad)],
+                    groupOf: (s) => s.status == 'refunded' ? 'refunded' : _owed(s) > 0 ? 'owing' : 'paid')
+                : view == 'gallery'
+                ? GalleryView<Sale>(items: sales, card: card, onTap: open)
                 // the owner's request: keys, double-click and right-click on the sales too (list_controls.dart)
                 : ListControls(
                     ids: [for (final s in sales.take(shownN)) s.id],
@@ -524,7 +546,7 @@ class _SaleRow extends StatelessWidget {
   }
 }
 
-const _saleCols = [ColourCol('Receipt', key: 'number', flex: 3), ColourCol('Date', key: 'date', flex: 2), ColourCol('Branch', key: 'branch', flex: 2), ColourCol('Customer', key: 'customer', flex: 3), ColourCol('Phone', key: 'phone', flex: 2),
+const _saleCols = [ColourCol('Receipt', key: 'number', flex: 3), ColourCol('Date', key: 'date', flex: 2), ColourCol('Branch', key: 'branch', flex: 2), ColourCol('Customer', key: 'customer', flex: 3), ColourCol('Phone', key: 'phone', flex: 3),
   ColourCol('Payment', key: 'payment', flex: 2), ColourCol('Status', key: 'status', flex: 2), ColourCol('Total', key: 'total', flex: 3, numeric: true), ColourCol('Cashier', key: 'cashier', flex: 2)];
 const _saleActions = 156.0;
 

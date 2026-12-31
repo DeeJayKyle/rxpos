@@ -3772,8 +3772,8 @@
   "Stage 8: speed is measured there"
  ],
  "note:react-classic-app-1.8.4-6": [
-  "TODO",
-  "Medicines has the three views; Customers, Suppliers and Sales History are next"
+  "BUILT",
+  "data_views.dart on Medicines, Customers, Suppliers and Sales History; test/features/data_views_test.dart"
  ],
  "note:react-classic-app-1.9.1-1": [
   "BUILT",
@@ -3822,5 +3822,185 @@
  "note:1.44.0-7": [
   "BUILT",
   "look.dart, palettes.dart, Appearance; test/rules/readable_text_test.dart"
+ ],
+ "note:react-classic-app-1.16.0-5": [
+  "BUILT",
+  "widgets.dart PageSearches; test/features/data_views_test.dart"
+ ],
+ "note:1.56.0-11": [
+  "BUILT",
+  "This Device (settings_screens.dart _fold), Appearance, Branches, Reorder and the calendar link fold; settings_device_page_test.dart"
+ ],
+ "note:1.57.1-2": [
+  "BUILT",
+  "widgets.dart, till_medicine.dart, bottom_nav; every page is opened at 360 and 400 wide and with 1.3x text in app_flow_test.dart"
+ ],
+ "note:1.57.1-4": [
+  "BUILT",
+  "widgets.dart, till_medicine.dart, bottom_nav; every page is opened at 360 and 400 wide and with 1.3x text in app_flow_test.dart"
+ ],
+ "note:1.44.0-3": [
+  "BUILT",
+  "widgets.dart, till_medicine.dart, bottom_nav; every page is opened at 360 and 400 wide and with 1.3x text in app_flow_test.dart"
+ ],
+ "note:1.56.0-8": [
+  "BUILT",
+  "list_controls.dart and the three-dot menus (users, medicines, sales); a tap opens the row"
+ ],
+ "note:react-classic-app-1.16.0-17": [
+  "BUILT",
+  "list_controls.dart and the three-dot menus (users, medicines, sales); a tap opens the row"
+ ],
+ "note:1.54.0-2": [
+  "BUILT",
+  "pos_screen.dart, till_medicine.dart; test/till/till_test.dart on a phone, a tablet and sideways"
+ ],
+ "note:1.44.2-4": [
+  "BUILT",
+  "pos_screen.dart, till_medicine.dart; test/till/till_test.dart on a phone, a tablet and sideways"
+ ],
+ "note:react-classic-app-1.13.0-4": [
+  "BUILT",
+  "pos_screen.dart, till_medicine.dart; test/till/till_test.dart on a phone, a tablet and sideways"
+ ],
+ "note:react-classic-app-1.12.0-5": [
+  "BUILT",
+  "pos_screen.dart, till_medicine.dart; test/till/till_test.dart on a phone, a tablet and sideways"
+ ],
+ "note:react-classic-app-1.14.0-2": [
+  "BUILT",
+  "pos_screen.dart, till_medicine.dart; test/till/till_test.dart on a phone, a tablet and sideways"
+ ],
+ "note:1.52.0-5": [
+  "BUILT",
+  "sign_in_screen.dart"
+ ],
+ "note:1.44.2-2": [
+  "BUILT",
+  "sign_in_screen.dart"
+ ],
+ "note:1.37.0-3": [
+  "BUILT",
+  "sign_in_screen.dart"
+ ],
+ "note:1.50.0-13": [
+  "BUILT",
+  "clean_parts.dart: both cards start off; the Dock is for computers"
+ ],
+ "note:1.44.2-5": [
+  "BUILT",
+  "app_dialog.dart (0.24 s), app_router.dart"
+ ],
+ "note:1.44.0-5": [
+  "BUILT",
+  "day_close_card.dart (older open days in one line), storage_screen.dart, till Retail / Wholesale switch"
+ ],
+ "note:1.43.0-1": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:1.38.0-1": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:1.38.0-2": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:react-classic-app-1.16.0-26": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:react-classic-app-1.16.0-27": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:react-classic-app-1.9.0-5": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:react-classic-app-1.8.2-4": [
+  "BUILT",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+ ],
+ "note:1.32.0-5": [
+  "BUILT",
+  "permissions.dart: the standard roles are compared with today’s in the shared cases"
+ ],
+ "note:1.24.0-5": [
+  "BUILT",
+  "stock_count.dart (what moved since the line was counted), transfers.dart (received once), purchase_edit.dart; stock_pages_test.dart"
+ ],
+ "note:1.26.0-2": [
+  "OUT",
+  "about buttons in a computer’s table rows; here they always keep their words"
+ ],
+ "note:react-classic-app-1.16.0-11": [
+  "BUILT",
+  "dashboard_panels.dart, widgets.dart StatCard"
+ ],
+ "note:react-classic-app-1.16.0-13": [
+  "BUILT",
+  "dashboard_panels.dart, widgets.dart StatCard"
+ ],
+ "note:react-classic-app-1.16.0-24": [
+  "BUILT",
+  "widgets.dart editRecord, form_kit.dart; app_flow_test.dart \"UI batch 3 forms\""
+ ],
+ "note:react-classic-app-1.14.0-6": [
+  "BUILT",
+  "the bar’s padding under lists, the till’s one client box, no key hints on a phone (pos_screen.dart)"
+ ],
+ "note:react-classic-app-1.13.0-15": [
+  "BUILT",
+  "Appearance text size, DateRangeBox, pharmacy_logo.dart, sign_in_screen.dart PinPad"
+ ],
+ "note:react-classic-app-1.10.3-2": [
+  "BUILT",
+  "report rules in the shared cases; reports_parity_test.dart. Today’s app has since renamed these lines"
+ ],
+ "note:react-classic-app-1.10.2-2": [
+  "BUILT",
+  "actions with fixed ids and a check of the newest copy; askSaveAgain; momo_recovery_test.dart"
+ ],
+ "note:react-classic-app-1.10.2-3": [
+  "BUILT",
+  "day_close_card.dart: only an administrator reopens a day; the cloud refuses the rest"
+ ],
+ "note:react-classic-app-1.10.2-5": [
+  "OUT",
+  "the cloud alone: what it sends to whom and how it checks files"
+ ],
+ "note:react-classic-app-1.9.3-6": [
+  "OUT",
+  "the cloud alone: what it sends to whom and how it checks files"
+ ],
+ "note:react-classic-app-1.9.3-2": [
+  "BUILT",
+  "sale_editor.dart, sale_checks.dart; the cloud decides"
+ ],
+ "note:react-classic-app-1.9.1-5": [
+  "BUILT",
+  "add_stock_screen.dart; add_stock_test.dart"
+ ],
+ "note:react-classic-app-1.9.0-4": [
+  "BUILT",
+  "reports_screen.dart, inventory_screen.dart, SubViews"
+ ],
+ "note:react-classic-app-1.8.4-2": [
+  "BUILT",
+  "app_shell.dart: the floating bar and More with every page; bento_row.dart next step"
+ ],
+ "note:react-classic-app-1.8.1-2": [
+  "BUILT",
+  "the till’s bar and sheet, cards on phones; app_flow_test.dart opens every page at phone size"
+ ],
+ "note:react-classic-app-1.8.1-4": [
+  "BUILT",
+  "the till’s bar and sheet, cards on phones; app_flow_test.dart opens every page at phone size"
+ ],
+ "note:1.26.0-1": [
+  "TODO",
+  "Stage 8: accessibility tests"
  ]
 }

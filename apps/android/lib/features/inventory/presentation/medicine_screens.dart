@@ -161,7 +161,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
     String bare(num v) => bareMoney(s.money(v), s.currency) ?? s.money(v);
     final choice = ColumnsChoice.of(ref, 'crud:products', [
       const ColourCol('Medicine', flex: 8), if (hasStrength) const ColourCol('Strength', flex: 4), const ColourCol('Formulation', flex: 5), if (hasClass) const ColourCol('Category / class', flex: 6), if (hasVat) const ColourCol('VAT', flex: 4),
-      const ColourCol('Sold as', flex: 4), if (costs) ColourCol('Cost (${s.currency})', key: 'Cost', flex: 4, numeric: true), if (hasWholesale) ColourCol('Wholesale (${s.currency})', key: 'Wholesale', flex: 4, numeric: true),
+      const ColourCol('Sold as', flex: 4), if (costs) ColourCol('Cost (${s.currency})', key: 'Cost', flex: 4, numeric: true), if (hasWholesale) ColourCol('Wholesale (${s.currency})', key: 'Wholesale', flex: 5, numeric: true),
       ColourCol('Retail (${s.currency})', key: 'Retail', flex: 4, numeric: true), const ColourCol('Stock', flex: 4, numeric: true),
     ]), cols = choice.shown;
     final tools = [

@@ -1,18 +1,24 @@
 // Database views (src/components/DataViews.jsx): the same list as a list, a board (cards in columns by a field:
 // stock status…) or a gallery of cards. The choice is kept per page on this device (deviceValueProvider 'view:…').
 import 'package:material_ui/material_ui.dart';
+import 'form_kit.dart' show groupDigits;
+
+const _most = 120; // cards drawn in one column, and twice as many in a gallery: search narrows the rest
 
 const viewKinds = [('list', 'List', Icons.view_list_outlined), ('board', 'Board', Icons.view_kanban_outlined), ('gallery', 'Gallery', Icons.grid_view_outlined)];
 
 class ViewSwitch extends StatelessWidget {
-  const ViewSwitch({super.key, required this.value, required this.onChanged});
+  const ViewSwitch({super.key, required this.value, required this.onChanged, this.board = true});
+
+  /// false: a list with nothing to group by (Suppliers)
+  final bool board;
   final String value;
   final ValueChanged<String> onChanged;
   @override
   Widget build(BuildContext context) => SegmentedButton<String>(
         key: const Key('view-switch'),
         showSelectedIcon: false,
-        segments: [for (final (k, label, icon) in viewKinds) ButtonSegment(value: k, icon: Icon(icon, size: 18), tooltip: label, label: MediaQuery.sizeOf(context).width < 600 ? null : Text(label))],
+        segments: [for (final (k, label, icon) in viewKinds) if (board || k != 'board') ButtonSegment(value: k, icon: Icon(icon, size: 18), tooltip: label, label: MediaQuery.sizeOf(context).width < 600 ? null : Text(label))],
         selected: {value},
         onSelectionChanged: (v) => onChanged(v.first),
       );
@@ -112,9 +118,11 @@ class BoardView<T> extends StatelessWidget {
                 child: by[key]!.isEmpty
                     ? Text('None', style: t.textTheme.bodySmall)
                     : ListView.separated(
-                        itemCount: by[key]!.length.clamp(0, 120),
+                        itemCount: by[key]!.length > _most ? _most + 1 : by[key]!.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (_, i) => DataCard(data: card(by[key]![i]), onTap: onTap == null ? null : () => onTap!(by[key]![i])),
+                        itemBuilder: (_, i) => i == _most
+                            ? Text('and ${groupDigits('${by[key]!.length - _most}')} more: search to narrow down', style: t.textTheme.bodySmall)
+                            : DataCard(data: card(by[key]![i]), onTap: onTap == null ? null : () => onTap!(by[key]![i])),
                       ),
               ),
             ]),
@@ -130,10 +138,15 @@ class GalleryView<T> extends StatelessWidget {
   final CardData Function(T) card;
   final void Function(T)? onTap;
   @override
-  Widget build(BuildContext context) => GridView.builder(
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: _grid()),
+        if (items.length > _most * 2) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Showing ${_most * 2} of ${groupDigits('${items.length}')}. Search to narrow down.', style: Theme.of(context).textTheme.bodySmall)),
+      ]);
+
+  Widget _grid() => GridView.builder(
         key: const Key('gallery-view'),
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 260, mainAxisExtent: 150, crossAxisSpacing: 12, mainAxisSpacing: 12),
-        itemCount: items.length.clamp(0, 240),
+        itemCount: items.length.clamp(0, _most * 2),
         itemBuilder: (_, i) => DataCard(data: card(items[i]), onTap: onTap == null ? null : () => onTap!(items[i])),
       );
 }

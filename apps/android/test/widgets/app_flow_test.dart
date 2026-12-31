@@ -185,6 +185,16 @@ void main() {
   String whereNow(WidgetTester tester) => GoRouter.of(tester.element(find.byType(Scaffold).first)).routerDelegate.currentConfiguration.uri.toString();
 
   /// Open a page as a person does: its entry in the menu (behind "More pages" if need be), then its tab.
+  /// Unfolds a card of This Device
+  Future<void> openCard(WidgetTester tester, String title) async {
+    final card = find.widgetWithText(ExpansionTile, title);
+    await tester.scrollUntilVisible(card, 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
+    await tester.ensureVisible(card);
+    await settle(tester);
+    await tester.tap(find.text(title));
+    await settle(tester);
+  }
+
   Future<void> navTo(WidgetTester tester, String label) async {
     final path = screens.firstWhere((s) => s.label == label, orElse: () => throw 'no page called $label').path;
     final menu = find.byKey(const Key('sidebar'));
@@ -648,6 +658,7 @@ void main() {
     await navTo(tester, 'This Device & Updates');
     ScaffoldMessenger.of(tester.element(find.byKey(const Key('sidebar')))).clearSnackBars(); // the "Pinned" note sits over the page's foot
     await settle(tester);
+    await openCard(tester, 'Keyboard shortcuts');
     await tester.ensureVisible(find.byKey(const ValueKey('change-go:/customers')));
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('change-go:/customers')));
@@ -2522,6 +2533,7 @@ void main() {
     await settle(tester);
     expect(await kv('zoom'), isNotNull, reason: 'text size is kept on this device');
     await navTo(tester, 'This Device & Updates');
+    await openCard(tester, 'Notification sounds');
     await tester.ensureVisible(find.byKey(const Key('sound-message')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('sound-message')));
@@ -3483,6 +3495,7 @@ void main() {
     expect(find.text('Sync: 5,990', skipOffstage: false), findsOneWidget);
     expect(find.textContaining('looks for changes once a minute until tomorrow', skipOffstage: false), findsOneWidget);
     expect(find.text('Last problem: 14:05 Sync: No connection', skipOffstage: false), findsOneWidget);
+    await openCard(tester, 'Copies on this phone');
     await tester.scrollUntilVisible(find.byKey(const Key('phone-copies')), 200, scrollable: find.byType(Scrollable).first);
     await settle(tester);
     expect(find.textContaining('storage full', skipOffstage: false), findsOneWidget);
@@ -3951,6 +3964,7 @@ void main() {
     await settle(tester);
     expect(find.text('Up to date'), findsOneWidget);
     await navTo(tester, 'This Device & Updates');
+    await openCard(tester, 'App version');
     await tester.scrollUntilVisible(find.byKey(const Key('live-state')), 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
     expect(find.textContaining('Live connection: on'), findsOneWidget);
     expect(find.text('RxPOS 1.0.0 (build 42)'), findsOneWidget);
@@ -4250,6 +4264,7 @@ void main() {
       expect(find.byKey(const Key('update-pill')), findsNothing);
       expect(await tester.runAsync(() => File('${folder.path}${Platform.pathSeparator}RxPOS-New-51.exe').exists()), isFalse);
       await navTo(tester, 'This Device & Updates');
+      await openCard(tester, 'App version');
       await tester.scrollUntilVisible(find.byKey(const Key('update-state')), 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
       expect(find.text('The download was damaged. It will try again by itself.'), findsOneWidget);
       expect(installs, isEmpty);
@@ -4262,6 +4277,7 @@ void main() {
       expect(find.text('RxPOS updated (2.0.51)'), findsOneWidget);
       await firstCheck(tester);
       await navTo(tester, 'This Device & Updates');
+      await openCard(tester, 'App version');
       await tester.scrollUntilVisible(find.byKey(const Key('update-state')), 200, scrollable: find.descendant(of: find.byType(PageFrame), matching: find.byType(Scrollable)).first);
       expect(find.text('Up to date. New versions are fetched by themselves.'), findsOneWidget);
       expect(find.byKey(const Key('update-pill')), findsNothing);
@@ -4771,6 +4787,7 @@ void main() {
     await tester.runAsync(signedIn);
     await start(tester);
     await navTo(tester, 'This Device & Updates');
+    await openCard(tester, 'When RxPOS is in the background');
     await tester.ensureVisible(find.byKey(const Key('notify-allow')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('notify-allow')));

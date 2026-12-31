@@ -70,11 +70,13 @@ void main() {
       final a = AppOnScreen(tester);
       Future<String?> kept(String k) => a.live(() => a.container.read(deviceValueProvider(k).future));
       await a.open('/device', size: size);
-      await a.until(key('speed'));
+      await a.until(find.text('This device'));
+      expect(key('speed'), findsNothing, reason: 'folded until it is needed');
       expect(key('control-centre'), findsNothing, reason: 'the extras are off on a new device');
       await shot(tester, 'device-$name');
       await tap(a, value('quick-cc'));
       expect(key('control-centre'), findsOneWidget);
+      await tap(a, find.widgetWithText(ExpansionTile, 'Speed'));
       await tester.ensureVisible(key('speed'));
       await a.settle(2);
       await shot(tester, 'device-speed-$name');
