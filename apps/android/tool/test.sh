@@ -21,6 +21,7 @@ bad=0
 for n in "${NAMES[@]}"; do
   f="build/test-logs/$n.log"
   echo "$n: $(grep -E '^[0-9:]+ \+' "$f" | tail -1 | grep -oE '^[0-9:]+ \+[0-9]+( ~[0-9]+)?( -[0-9]+)?'), $(tail -1 "$f")"
-  if [ "$(tail -1 "$f")" != "exit 0" ]; then bad=1; grep -E '\[E\]' "$f"; grep -E -A25 'EXCEPTION CAUGHT|^  (Expected|Error)' "$f" | head -120; fi
+  if [ "$(tail -1 "$f")" != "exit 0" ]; then bad=1; grep -E -A12 '\[E\]' "$f" | head -150; # the test and what it said
+    grep -E -A25 'EXCEPTION CAUGHT|^  (Expected|Error)' "$f" | head -120; fi
 done
 exit $bad

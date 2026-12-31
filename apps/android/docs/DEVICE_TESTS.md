@@ -7,7 +7,9 @@ Tick each line with the newest build. All of it works on made-up data, except th
 |---|---|---|
 | ☐ | Install it beside today's RxPOS; open; *Try with made-up data* | Both apps are there and today's is unchanged; the till opens within about 3 seconds from the second time on |
 | ☐ | Sell a medicine | "Sale complete"; its stock goes down |
-| ☐ | Look for a medicine; scroll Medicines and Sales History fast | Results as you type; no stutter |
+| ☐ | **Speed (your limits, not yet proved on a phone):** close the app fully, open it, and time it until the till can be used | Within 3 seconds |
+| ☐ | **Speed:** type a medicine's name in the till; then charge a cash sale | Results as you type (0.1 s); "Sale complete" at once (0.3 s) |
+| ☐ | **Speed:** scroll Medicines, Sales History and a delivery with many lines, fast | No stutter |
 | ☐ | **Power loss:** fill a sale, press Charge and take the battery out or hold the power key at once; do the same while receiving a delivery | After starting again the sale or delivery is there whole, once, or not at all. The stock agrees |
 | ☐ | Restart the phone, open the app | Your data opens without a question |
 | ☐ | Phone settings: largest text and display size; then TalkBack | Nothing is cut off; the till's buttons are read out by name |
