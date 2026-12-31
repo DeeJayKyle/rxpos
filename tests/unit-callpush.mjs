@@ -137,6 +137,44 @@ await ok('cloud: a ring pushes the callee\'s phones, says so to the caller, and 
   const w = await (await req(pushEnv, '/api/rtc?since=0', null, token)).json();
   assert.ok(w.messages.some((m) => m.type === 'ring' && m.call_id === 'call-1'));
 });
+await ok('new app: data only, so Android wakes it; today\'s app still gets its ready-made notification; hanging up tells only the new app', async () => {
+  const NEW = 'new-app-token-nnnnnnnnnnnnnnnnnnnn';
+  assert.equal((await req(pushEnv, '/api/rtc/push', { token: NEW, platform: 'android-v2' }, token)).status, 200);
+  const g = fakeGoogle(), real = globalThis.fetch;
+  globalThis.fetch = g;
+  try {
+    await req(pushEnv, '/api/rtc', { type: 'ring', to: uid, callId: 'call-9' }, token); await Promise.all(waits.splice(0));
+    const to = (t) => g.sent.filter((s) => s.body.message.token === t).map((s) => s.body.message);
+    assert.equal(to(NEW)[0].android.notification, undefined);
+    assert.equal(to(NEW)[0].data.kind, 'call');
+    assert.equal(to(TOKEN_A)[0].android.notification.channel_id, 'calls');
+    g.sent.length = 0;
+    await req(pushEnv, '/api/rtc', { type: 'hangup', to: uid, callId: 'call-9' }, token); await Promise.all(waits.splice(0));
+    assert.deepEqual(g.sent.map((s) => [s.body.message.token, s.body.message.data.kind]), [[NEW, 'call-end']]);
+  } finally { globalThis.fetch = real; }
+});
+await ok('new app: a staff message wakes the other person\'s phone, never with its text, and never the sender\'s', async () => {
+  const OTHER = 'new-app-token-oooooooooooooooooooo';
+  const me = JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));
+  const tenantId = (await baseEnv.DB.prepare('SELECT tenant FROM push_tokens LIMIT 1').first('tenant'));
+  await baseEnv.DB.prepare('INSERT INTO push_tokens (token, tenant, uid, platform, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(OTHER, tenantId, 'u-other', 'android-v2', 1).run();
+  const say = (id, conv, more = {}) => ({ op: 'op-' + id, t: 'messages', id, at: new Date().toISOString(), rec: { id, date: new Date().toISOString(), fromId: me.sub, fromName: 'Joan Akello', conv, text: 'Secret words', ...more } });
+  const push = async (changes) => {
+    const g = fakeGoogle(), real = globalThis.fetch;
+    globalThis.fetch = g;
+    try { const r = await req(pushEnv, '/api/sync', { v: 2, deviceId: 'dev-1', since: 0, changes }, token); assert.equal(r.status, 200, await r.text()); await Promise.all(waits.splice(0)); } finally { globalThis.fetch = real; }
+    return g.sent.map((s) => s.body.message);
+  };
+  const dm = await push([say('m1', 'dm:' + [me.sub, 'u-other'].sort().join(':'))]);
+  assert.deepEqual(dm.map((m) => [m.token, m.data.kind, m.data.fromName]), [[OTHER, 'chat', 'Joan Akello']]);
+  assert.ok(!JSON.stringify(dm).includes('Secret'));
+  assert.equal((await push([say('m2', 'team')])).length, 1);
+  assert.equal((await push([say('m3', 'client:c1')])).length, 0);
+  assert.equal((await push([say('m4', 'dm:' + [me.sub, 'u-third'].sort().join(':'))])).length, 0);
+  assert.equal((await push([say('m5', 'team', { fromId: 'someone-else' })])).length, 0);
+  assert.equal((await push([say('m1', 'team', { editedAt: new Date().toISOString() })])).length, 0);
+  await baseEnv.DB.prepare("DELETE FROM push_tokens WHERE platform = 'android-v2'").run();
+});
 await ok('cloud: without push set up, a ring tells the caller the phone was not pushed', async () => {
   const r = await (await req(baseEnv, '/api/rtc', { type: 'ring', to: uid, callId: 'call-2' }, token)).json();
   assert.equal(r.push, false);
