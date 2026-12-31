@@ -3,6 +3,7 @@
 // opened by Android's own launcher, with no test tool attached (one pauses it at the start), and says what it measured
 // in the phone's log: a line SPEED {…} for each figure, then SPEED-DONE, or SPEED-FAILED and why.
 import 'dart:convert';
+import 'dart:developer' show Timeline;
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +17,9 @@ import '../test/speed/speed_flow.dart';
 
 /// How long ago Android started this app's process
 int _age() {
-  final up = double.parse(File('/proc/uptime').readAsStringSync().split(' ').first), stat = File('/proc/self/stat').readAsStringSync();
-  final ticks = int.parse(stat.substring(stat.lastIndexOf(')') + 2).split(' ')[19]); // field 22, in hundredths of a second
-  return ((up - ticks / 100) * 1000).round();
+  final stat = File('/proc/self/stat').readAsStringSync();
+  final ticks = int.parse(stat.substring(stat.lastIndexOf(')') + 2).split(' ')[19]); // field 22, in hundredths of a second since the phone started
+  return Timeline.now ~/ 1000 - ticks * 10; // the same clock, which an app may read (/proc/uptime it may not)
 }
 
 void main() {

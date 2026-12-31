@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** the gates of Stages 8 and 9, with Build 19. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. **Next:** when Build 19's run has passed, write the emulator's speed figures, the APK's SHA-256 and both gates here, and report. Then what is left is the owner's: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, the look (1, 2 or 3) and the ringing change to the cloud.
+**Now:** the gates of Stages 8 and 9, with Build 20. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. **Next:** when Build 20's run has passed, write the emulator's speed figures, the APK's SHA-256 and both gates here, and report. Then what is left is the owner's: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, the look (1, 2 or 3) and the ringing change to the cloud.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -116,10 +116,12 @@ Build 16 (run 52977346442): tests and sync passed; the emulator failed at the sa
 Build 17 (run 52980880626): tests, sync, the sale and opening the release build a second time passed. The speed part showed the cause of Builds 15 and 16: Android's permission question, opened by the app on its first start, was never answered, and it stays on top even after the app is stopped. Not a fault in the app. Build 18 allows the permissions beforehand in that part, and replaces Build 17.
 
 Build 18 (run 52984152384): the same parts passed. With the permissions allowed, Google's own "turn on location accuracy" question opened over the app, for the weather card. A person at a till could meet it too, so the weather now asks Android itself for the location, which opens no question. Build 19 replaces Build 18.
+
+Build 19 (run 52988862878): the app opened again on the large pharmacy; then the measuring code, not the app, read a clock Android doesn't let an app read. Build 20 uses one it may read, and replaces Build 19.
 - [x] **9.1** SWITCHOVER.md, UPDATES.md, DEVICE_TESTS.md on one page, the store steps in OWNER_STEPS.md; `tool/prove-features.mjs`; `test/cloud/every_record_test.dart` (all 55 record types, field for field); `test/features/action_switches_test.dart`.
 - [x] **9.2** A test for each of the last 95 items: `test/parity/screens_as_today_test.dart`, `test/parity/look_and_motion_test.dart`, `test/sync/dropped_request_test.dart`, `test/cloud/routes_test.dart`. They found three faults, now fixed: the sign-in page used its data after closing, the request counter could start a timer after closing, and in a few themes the ring round the box being typed in could hardly be seen. LIVE_TEST.md has a step for every synced feature.
 - [x] **9.3** Small look faults (`test/parity/small_look_test.dart`): storage cards red only for a reading out of range; the title band on Add Stock and Sync & storage; a switched-off page still names itself on a phone; scanning opens over the whole screen; chat videos play in place; a stock count on a small phone leaves room for its list. The missing arrow was only in the test pictures (their font has none; Android's has).
-- [ ] **Stage 9 gate:** with Build 19.
+- [ ] **Stage 9 gate:** with Build 20.
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
