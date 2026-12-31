@@ -24,7 +24,7 @@ class RecCol {
 
 class RecordsList extends ConsumerStatefulWidget {
   const RecordsList({super.key, required this.title, required this.table, required this.settings, required this.rows, required this.cols, required this.empty, this.subtitle, this.header, this.footer,
-      this.addLabel, this.onAdd, this.onOpen, this.onDelete, this.what = 'Row', this.locked, this.action, this.csv, this.total});
+      this.addLabel, this.onAdd, this.onOpen, this.onDelete, this.undo = false, this.what = 'Row', this.locked, this.action, this.csv, this.total});
   final String title, table, empty, what;
   final String? subtitle, addLabel;
   final PharmacySettings settings;
@@ -34,6 +34,8 @@ class RecordsList extends ConsumerStatefulWidget {
   final VoidCallback? onAdd;
   final void Function(Map<String, Object?> r)? onOpen;
   final Future<void> Function(List<Map<String, Object?>> rows)? onDelete;
+  /// one row is deleted without a question ([onDelete] offers Undo)
+  final bool undo;
   /// a closed day's record: it can't be changed or deleted (the cloud refuses it too)
   final bool Function(Map<String, Object?> r)? locked;
   final Widget? Function(Map<String, Object?> r)? action;
@@ -73,7 +75,8 @@ class _RecordsListState extends ConsumerState<RecordsList> {
     final w = widget, rs = [for (final r in list) if (!(w.locked?.call(r) ?? false)) r], one = rs.length == 1, what = w.what.toLowerCase();
     if (rs.isEmpty) return say(context, 'These rows can\'t be deleted: their day is closed', error: true);
     final names = rs.take(5).map(w.cols.first.text).join(', ');
-    if (!await confirmAction(context, one ? 'Delete this $what?' : 'Delete ${rs.length} rows?', '${one ? '' : '$names${rs.length > 5 ? '…' : ''}. '}This cannot be undone.', 'Delete', danger: true,
+    // an everyday list: one row goes at once, with Undo
+    if (!(one && w.undo) && !await confirmAction(context, one ? 'Delete this $what?' : 'Delete ${rs.length} rows?', '${one ? '' : '$names${rs.length > 5 ? '…' : ''}. '}This cannot be undone.', 'Delete', danger: true,
         effects: ['${one ? '1 $what' : '${rs.length} rows'} removed on every device', if (rs.length < list.length) '${list.length - rs.length} left: their day is closed'])) {
       return;
     }

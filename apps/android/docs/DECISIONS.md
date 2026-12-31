@@ -148,3 +148,6 @@ Ordinary choices made without asking, newest first.
 - **Not part of this app:** entries about Windows, the website, the Owner Console or the build alone are listed at the end of FEATURES.md with their reason and are not counted. They could never be proved here.
 - **The page Scan Prescription sends the whole photo, with its warning,** exactly as today's app does. Only the till's own scanner cuts the picture down first, also as today.
 - **Resetting a password with Google opens the web page,** as today's Android app does.
+- **Colours by meaning, as today:** buttons, pages, figures and payments are coloured by what they mean, and the dashboard's four cards are solid colours with "More info". These are today's standard, so they are the standard here too, whichever look you choose; the look's own quiet figures are under Appearance, Dashboard tiles, Calm. A button's colour is read from its words by the same rules as today's, checked on every button's words in today's code.
+- **"Leave without saving?" also asks after a choice or a switch was changed** on the ordinary forms, not only after typing.
+- **Deleting a formulation or an expense category** offers Undo for 6 seconds and only then deletes. If the app is closed in those seconds, nothing is deleted, as today.

@@ -30,6 +30,7 @@ import * as escpos from '../../../src/escpos.ts';
 import * as access from '../../../src/access.ts';
 import * as home from '../../../src/homedelivery.ts';
 import * as desk from '../../../src/cashierdesk.ts';
+import { pageColour, figureLevel } from '../../../src/pagecolour.ts';
 import { deskReport, minutesText } from '../../../src/deskreport.ts';
 import { slipCode, asSlipCode } from '../../../src/drafts.ts';
 import * as dstock from '../../../src/deliverystock.ts';
@@ -1082,6 +1083,18 @@ area('aiplan', (add) => {
     add('planState', planState, plan, on);
     if (plan) add('planLine', planLine, plan, on);
   });
+});
+
+// buttons by what they do: today's own tagger, given every button's words as they stand in src/ (--check: it writes nothing)
+process.argv.push('--check');
+const { tagFile } = await import('../../../scripts/tag-buttons.mjs');
+area('meaning', (add) => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), info = fs.readFileSync(path.join(root, 'src/components/NavMenus.tsx'), 'utf8');
+  for (const [, to, say] of info.slice(info.indexOf('PAGE_INFO:'), info.indexOf('\n};')).matchAll(/'(\/[^']*)': '((?:[^'\\]|\\.)*)'/g)) { add('pageColour', pageColour, to); add('pageInfo', () => say.replaceAll("\\'", "'"), to); }
+  for (const v of ['UGX -400', '-3', '−3', 'UGX 0', '0', '0%', '0.00', '10', 'UGX 1,000', '(200)', 'None', 'UGX 0.5', '-', '12 of 0']) for (const w of [false, true]) add('figureLevel', (x, warn) => figureLevel(x, warn ? 'red' : 'teal') ?? null, v, w);
+  const words = new Set(fs.globSync('src/**/*.tsx', { cwd: root }).flatMap((f) => tagFile(fs.readFileSync(path.join(root, f), 'utf8').replace(/ data-act="\w+"/g, ''), f)).map((b) => b.label.replace(/\s+/g, ' ').trim()).filter((w) => w && !/[<>{}"`]/.test(w)));
+  const act = (label, main) => tagFile(`const x = <button className="btn${main ? ' primary' : ''}">{${JSON.stringify(label)}}</button>;`, 'x.tsx')[0].act;
+  for (const w of [...words].sort()) add('act', act, w, w.length % 2 === 0);
 });
 
 fs.mkdirSync(out, { recursive: true });

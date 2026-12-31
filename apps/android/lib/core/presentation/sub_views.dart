@@ -2,6 +2,8 @@
 // (src/ui.jsx SubViews; the owner's choice, 2026-11-15: a button instead of a tab).
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/meaning.dart' show PlainButtons;
+
 class SubViews extends StatelessWidget {
   const SubViews({super.key, required this.value, required this.main, required this.mainLabel, required this.views, required this.onChange});
   final String value, main, mainLabel;
@@ -23,7 +25,7 @@ class SubViews extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: Wrap(spacing: 8, runSpacing: 6, children: [
         for (final (k, label, icon) in views)
-          OutlinedButton.icon(key: ValueKey('subview-$k'), style: const ButtonStyle(visualDensity: VisualDensity.compact), onPressed: () => onChange(k), icon: Icon(icon, size: 16), label: Text(label)),
+          PlainButtons(child: OutlinedButton.icon(key: ValueKey('subview-$k'), style: const ButtonStyle(visualDensity: VisualDensity.compact), onPressed: () => onChange(k), icon: Icon(icon, size: 16), label: Text(label))),
       ]),
     );
   }

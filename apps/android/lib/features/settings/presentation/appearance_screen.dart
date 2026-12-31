@@ -16,6 +16,7 @@ import '../../../core/rules/landing.dart' show barPages, mayAny;
 import '../../../core/rules/permissions.dart' show defaultRoles;
 import '../../../core/rules/typed_dates.dart' show dateFormats;
 import '../../../core/theme/theme_choice.dart';
+import '../../../core/theme/meaning.dart' show coloursKey, dashTilesKey;
 import '../../../core/theme/themes.dart';
 import '../../auth/application/session_controller.dart';
 import '../../dashboard/presentation/clean_parts.dart' show DashLayout, showEditWidgets;
@@ -166,8 +167,10 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
         _chips('corners', look.crisp ? 'crisp' : 'soft', const [('soft', 'Soft'), ('crisp', 'Crisp')], (v) => ctl.change((l) => l.copyWith(crisp: v == 'crisp'))),
         _label('Accent'),
         _chips('accent', look.accent, [('', "The look's own"), for (final a in accents) (a.$1, a.$2)], (v) => ctl.change((l) => l.copyWith(accent: v)), dots: {for (final a in accents) a.$1: Color(a.$3.$1)}),
-        _label('Dashboard figures'),
-        _chips('level', look.level, const [('calm', 'Calm'), ('vivid', 'Solid colours')], (v) => ctl.change((l) => l.copyWith(level: v))),
+        _label('Pages and buttons'),
+        _chips('colours', _value(coloursKey) ?? 'meaning', const [('meaning', 'Colour coded'), ('theme', 'Theme colours only')], (v) => _set(coloursKey, v == 'theme' ? v : null)),
+        _label('Dashboard tiles'),
+        _chips('tiles', _value(dashTilesKey) ?? 'bold', const [('bold', 'Colour (solid colours)'), ('calm', "Calm (the look's own)")], (v) => _set(dashTilesKey, v == 'calm' ? v : null)),
         const SizedBox(height: 8),
         _switch('shapes', 'Shapes beside colours', look.shapes, (v) => ctl.change((l) => l.copyWith(shapes: v)), note: 'A tick, a triangle or a cross beside each status, for colour-blind staff'),
         _switch('dark-hours', 'Dark at set hours', sched.dark, (v) => schedule(sched.copyWith(dark: v))),

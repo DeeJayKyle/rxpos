@@ -14,6 +14,7 @@ import '../data/pharmacy_providers.dart';
 import '../rules/dates.dart';
 import '../rules/menu.dart';
 import '../rules/seen.dart';
+import '../theme/meaning.dart';
 import '../theme/themes.dart';
 import 'app_shell.dart' show sideColors;
 import 'keymap.dart';
@@ -119,7 +120,7 @@ class SideMenu extends ConsumerWidget {
                       isLabelVisible: n > 0,
                       label: badgeCount('${counts[it.badge]}'),
                       backgroundColor: isUrgent(it.badge ?? '', counts) ? const Color(0xFFB42318) : t.colorScheme.primary,
-                      child: Icon(byPath[it.path]!.icon, size: 22, color: on ? t.colorScheme.onPrimaryContainer : t.colorScheme.onSurfaceVariant, semanticLabel: it.label),
+                      child: MenuIcon(byPath[it.path]!.icon, path: it.path, size: 22, open: on, color: on ? t.colorScheme.onPrimaryContainer : t.colorScheme.onSurfaceVariant, label: it.label),
                     ),
                   ),
                 ),
@@ -164,6 +165,7 @@ class SideMenu extends ConsumerWidget {
 
     Widget entry(MenuItem it) => MenuEntry(
           key: ValueKey('nav-${it.path}'),
+          path: it.path,
           icon: byPath[it.path]!.icon,
           label: it.label,
           selected: it.all.contains(location),
@@ -181,7 +183,7 @@ class SideMenu extends ConsumerWidget {
         heading('Pinned', folds: true),
         for (final s in pinned)
           if (!(shut['Pinned'] ?? false) || s.path == location)
-            MenuEntry(key: ValueKey('nav-pin-${s.path}'), icon: s.icon, label: s.label, selected: false, onTap: () => onGo(s.path)),
+            MenuEntry(key: ValueKey('nav-pin-${s.path}'), path: s.path, icon: s.icon, label: s.label, selected: false, onTap: () => onGo(s.path)),
       ],
       for (final g in m.main) ...[
         if (g.name.isNotEmpty) heading(g.name, folds: m.folds),
@@ -279,9 +281,10 @@ class MenuHeading extends StatelessWidget {
 /// One page in the menu (src/styles.css .sidebar nav a): 13.5 px, the page you are on lit in the brand colour with a bar
 /// on its left, its count in amber and its shortcut key in a small key cap.
 class MenuEntry extends StatelessWidget {
-  const MenuEntry({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count = 0, this.countText = '', this.urgent = false, this.countKey, this.shortcut = ''});
+  const MenuEntry({super.key, required this.icon, required this.label, required this.selected, required this.onTap, this.count = 0, this.countText = '', this.urgent = false, this.countKey, this.shortcut = '', this.path = ''});
   final IconData icon;
-  final String label, shortcut;
+  /// [path]: the page it opens, for its section's colour
+  final String label, shortcut, path;
   final bool selected;
   final int count;
   /// what the number counts, in words; red only for what can't wait
@@ -293,6 +296,7 @@ class MenuEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final sc = sideColors(context);
     final touch = tokensOf(context).touch;
+    final coded = path.isNotEmpty && Coded.meant(context) != null, pillOn = coded ? Colors.white : sc.pillOn;
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
       child: Semantics(
@@ -300,7 +304,7 @@ class MenuEntry extends StatelessWidget {
         button: true,
         // the open page is a solid pill in the theme's bright colour
         child: Material(
-          color: selected ? sc.pill : Colors.transparent,
+          color: !selected ? Colors.transparent : coded ? Color(sectionColour(path)) : sc.pill,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(tokensOf(context).radius)),
           child: InkWell(
             borderRadius: BorderRadius.circular(tokensOf(context).radius),
@@ -310,12 +314,12 @@ class MenuEntry extends StatelessWidget {
               SizedBox(
                 height: touch ? 44 : 34,
                 child: Row(children: [
-                  const SizedBox(width: 10),
-                  Icon(icon, size: 18, color: selected ? sc.pillOn : sc.text),
-                  const SizedBox(width: 11),
+                  SizedBox(width: coded ? 7 : 10),
+                  MenuIcon(icon, path: path, size: 18, open: selected, color: selected ? pillOn : sc.text),
+                  SizedBox(width: coded ? 8 : 11),
                   Expanded(
                     child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? sc.pillOn : sc.text)),
+                        style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? pillOn : sc.text)),
                   ),
                   if (count > 0)
                     Container(
@@ -329,8 +333,8 @@ class MenuEntry extends StatelessWidget {
                     Container(
                       margin: const EdgeInsets.only(left: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(border: Border.all(color: (selected ? sc.pillOn : sc.text).withValues(alpha: .28)), borderRadius: BorderRadius.circular(5)),
-                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: (selected ? sc.pillOn : sc.text).withValues(alpha: .85))),
+                      decoration: BoxDecoration(border: Border.all(color: (selected ? pillOn : sc.text).withValues(alpha: .28)), borderRadius: BorderRadius.circular(5)),
+                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: (selected ? pillOn : sc.text).withValues(alpha: .85))),
                     ),
                   const SizedBox(width: 8),
                 ]),
@@ -339,6 +343,27 @@ class MenuEntry extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A page's icon in the menu: on a small square of its section's colour (1.53), else the icon alone
+class MenuIcon extends StatelessWidget {
+  const MenuIcon(this.icon, {super.key, required this.path, required this.size, required this.color, this.open = false, this.label});
+  final IconData icon;
+  final String path;
+  final double size;
+  final Color color;
+  final bool open;
+  final String? label;
+  @override
+  Widget build(BuildContext context) {
+    if (path.isEmpty || Coded.meant(context) == null) return Icon(icon, size: size, color: color, semanticLabel: label);
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: open && size < 20 ? Colors.white.withValues(alpha: .2) : Color(sectionColour(path)), borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.white.withValues(alpha: .18))),
+      child: Icon(icon, size: size - 2, color: Colors.white, semanticLabel: label),
     );
   }
 }

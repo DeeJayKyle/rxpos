@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rxpos/app.dart';
 import 'package:rxpos/core/data/record_store.dart';
 import 'package:rxpos/core/database/app_database.dart';
+import 'package:rxpos/core/router/app_router.dart';
 import 'package:rxpos/core/sound/sounds.dart';
 import 'package:rxpos/features/auth/application/session_controller.dart';
 import 'package:rxpos/features/engage/presentation/watchers.dart';
@@ -87,6 +88,12 @@ class AppOnScreen {
     await until(find.byKey(const Key('greeting')), 'the dashboard');
     if (change != null) await live(() => store.update((d) async => change(d)));
     GoRouter.of(tester.element(find.byKey(const Key('greeting')))).go(page);
+    await settle(20);
+  }
+
+  /// Another page of the open app
+  Future<void> goTo(String page) async {
+    container.read(appRouterProvider).go(page);
     await settle(20);
   }
 

@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
+import 'meaning.dart' show Coded, SectionScope, sectionColour;
 import 'themes.dart';
 
 export 'themes.dart' show Tones, TonesOfContext;
@@ -85,6 +86,8 @@ class ColourTableHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final th = Theme.of(context), surface = th.colorScheme.surface;
+    // the list's top edge in its page's colour (meaning.dart), else each column its own
+    final path = SectionScope.pathOf(context), sec = path == null || Coded.meant(context) == null ? null : Color(sectionColour(path));
     return SizedBox(height: 38 * MediaQuery.textScalerOf(context).scale(1), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(width: 4),
       for (final (i, c) in columns.indexed)
@@ -93,7 +96,7 @@ class ColourTableHead extends StatelessWidget {
           child: Semantics(button: onSort != null, child: InkWell(onTap: onSort == null ? null : () => onSort!(c.title), child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: c.numeric ? Alignment.centerRight : Alignment.centerLeft,
-            decoration: BoxDecoration(color: tint(lineColorOf(context, null, i), surface, context.tones.headTint.toDouble()), border: Border(top: BorderSide(color: lineColorOf(context, null, i), width: 3))),
+            decoration: BoxDecoration(color: tint(lineColorOf(context, null, i), surface, context.tones.headTint.toDouble()), border: Border(top: BorderSide(color: sec ?? lineColorOf(context, null, i), width: 3))),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Flexible(
                 child: Text(c.title.toUpperCase(), textAlign: c.numeric ? TextAlign.right : TextAlign.left, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -103,7 +106,7 @@ class ColourTableHead extends StatelessWidget {
             ]),
           ))),
         ),
-      if (trailing > 0) Container(width: trailing, color: tint(lineColorOf(context, null, columns.length), surface, context.tones.headTint.toDouble()), foregroundDecoration: BoxDecoration(border: Border(top: BorderSide(color: lineColorOf(context, null, columns.length), width: 3)))),
+      if (trailing > 0) Container(width: trailing, color: tint(lineColorOf(context, null, columns.length), surface, context.tones.headTint.toDouble()), foregroundDecoration: BoxDecoration(border: Border(top: BorderSide(color: sec ?? lineColorOf(context, null, columns.length), width: 3)))),
     ]));
   }
 }

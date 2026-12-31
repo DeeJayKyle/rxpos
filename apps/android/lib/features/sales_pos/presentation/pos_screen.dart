@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../../core/presentation/keys_host.dart' show keyMapProvider;
+import '../../../core/theme/meaning.dart' show PayChip;
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -2302,14 +2303,14 @@ class _SalePanel extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   child: Row(children: [
                     for (final m in data.methods)
-                      Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m))),
+                      Padding(padding: const EdgeInsets.only(right: 6), child: PayChip(name: m.name, type: m.type, selected: m.id == method.id, onTap: () => c.method(m))),
                   ]),
                 )
               else
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: [for (final m in data.methods) ChoiceChip(label: Text(m.name), selected: m.id == method.id, onSelected: (_) => c.method(m))],
+                  children: [for (final m in data.methods) PayChip(name: m.name, type: m.type, selected: m.id == method.id, onTap: () => c.method(m))],
                 ),
               if (!mustSend && (more || method == splitMethod) && data.methods.length > 1)
                 Container(

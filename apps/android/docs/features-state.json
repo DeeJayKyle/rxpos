@@ -3562,5 +3562,65 @@
  "api:/api/version": [
   "OUT",
   "the live app updating itself; this test build never does (docs/UPDATES.md, Stage 9)"
+ ],
+ "note:1.53.0-1": [
+  "BUILT",
+  "lib/core/theme/meaning.dart, shared cases (meaning), test/features/meaning_test.dart"
+ ],
+ "note:1.53.0-2": [
+  "BUILT",
+  "lib/core/theme/meaning.dart, shared cases (meaning), test/features/meaning_test.dart"
+ ],
+ "note:1.53.0-3": [
+  "BUILT",
+  "lib/core/theme/meaning.dart, shared cases (meaning), test/features/meaning_test.dart"
+ ],
+ "note:1.53.0-4": [
+  "BUILT",
+  "lib/core/theme/meaning.dart, shared cases (meaning), test/features/meaning_test.dart"
+ ],
+ "note:1.52.1-1": [
+  "BUILT",
+  "widgets.dart _SolidStat, test/features/meaning_test.dart"
+ ],
+ "note:1.47.0-2": [
+  "BUILT",
+  "Appearance, Dashboard tiles; test/features/meaning_test.dart"
+ ],
+ "note:1.46.0-4": [
+  "BUILT",
+  "leave_guard.dart, undo_delete.dart; test/features/meaning_test.dart"
+ ],
+ "note:1.56.0-5": [
+  "BUILT",
+  "menu_finder.dart, page_info.dart; test/features/meaning_test.dart"
+ ],
+ "note:1.34.0-4": [
+  "BUILT",
+  "sync_engine.dart chunksAtOnce = 6"
+ ],
+ "note:1.31.0-5": [
+  "BUILT",
+  "no lock screen in this app (slice 2.1); test/auth"
+ ],
+ "note:1.42.0-1": [
+  "BUILT",
+  "minSdk 24, targetSdk and compileSdk 36 (Android 7.0 or newer)"
+ ],
+ "note:react-classic-app-1.11.0-13": [
+  "BUILT",
+  "page_menu.dart: the Dashboard has no pin"
+ ],
+ "note:react-classic-app-1.10.6-1": [
+  "BUILT",
+  "app_shell.dart: the icon menu on an upright tablet"
+ ],
+ "note:1.53.1-1": [
+  "OUT",
+  "the website and the page for downloads; this app is not installed from there"
+ ],
+ "note:1.52.0-4": [
+  "OUT",
+  "replaced by 1.52.1 and 1.53: the solid cards, with More info"
  ]
 }

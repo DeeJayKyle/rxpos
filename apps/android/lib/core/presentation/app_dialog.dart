@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/behaviour.dart' show sheetsOn;
+import 'leave_guard.dart';
 
 /// side: a record's details (UI batch 3, C8): on a screen 1280 px or wider the dialog sits as a panel on the right,
 /// the list beside it still in view behind a light barrier.
@@ -15,6 +16,7 @@ Future<T?> showAppDialog<T>({required BuildContext context, required WidgetBuild
   final sheet = sheetsOn.value && !wide;
   final phone = size.width < 600 || sheet;
   final sheetW = sheet && size.width >= 600 ? (size.width < 760 ? size.width : 720.0) : size.width;
+  Widget guarded(BuildContext c) => LeaveGuard(child: Builder(builder: builder));
   return nav.push<T>(_RiseDialogRoute<T>(
     context: context,
     builder: wide
@@ -22,7 +24,7 @@ Future<T?> showAppDialog<T>({required BuildContext context, required WidgetBuild
             final t = Theme.of(c);
             return Theme(
               data: t.copyWith(dialogTheme: t.dialogTheme.copyWith(alignment: Alignment.centerRight, insetPadding: const EdgeInsets.fromLTRB(0, 16, 16, 16))),
-              child: KeyedSubtree(key: const Key('side-panel'), child: builder(c)),
+              child: KeyedSubtree(key: const Key('side-panel'), child: guarded(c)),
             );
           }
         : phone
@@ -35,10 +37,10 @@ Future<T?> showAppDialog<T>({required BuildContext context, required WidgetBuild
                     constraints: BoxConstraints(minWidth: sheetW, maxWidth: sheetW),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(sheet ? 22 : 16))),
                   )),
-                  child: KeyedSubtree(key: const Key('phone-sheet'), child: sheet ? _DragToClose(child: builder(c)) : builder(c)),
+                  child: KeyedSubtree(key: const Key('phone-sheet'), child: sheet ? _DragToClose(child: guarded(c)) : guarded(c)),
                 );
               }
-            : builder,
+            : guarded,
     barrierDismissible: barrierDismissible,
     barrierColor: wide ? Colors.black12 : DialogTheme.of(context).barrierColor ?? Colors.black54,
     themes: InheritedTheme.capture(from: context, to: nav.context),

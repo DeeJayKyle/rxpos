@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../theme/meaning.dart' show PlainButtons, SectionScope;
 import '../../features/auth/application/session_controller.dart';
 import '../../features/auth/presentation/sign_in_screen.dart';
 import '../presentation/app_shell.dart';
@@ -62,7 +63,7 @@ GoRouter appRouter(Ref ref) {
     routes: [
       // signing in and out switches at once: the app's frame has one navigator key, so an old frame still sliding away
       // must never meet the new one (a quick tap right after signing out)
-      GoRoute(path: Routes.signIn, pageBuilder: (_, st) => NoTransitionPage<void>(key: st.pageKey, child: const SignInScreen())),
+      GoRoute(path: Routes.signIn, pageBuilder: (_, st) => NoTransitionPage<void>(key: st.pageKey, child: const PlainButtons(child: SignInScreen()))),
       ShellRoute(
         navigatorKey: shellNavigatorKey,
         pageBuilder: (_, state, child) => NoTransitionPage<void>(key: state.pageKey, child: AppShell(location: state.matchedLocation, child: child)),
@@ -77,7 +78,7 @@ GoRouter appRouter(Ref ref) {
                 final time = still ? Duration.zero : navDuration(history.motion);
                 return CustomTransitionPage<void>(
                   key: st.pageKey,
-                  child: PageGate(screen: s, child: s.builder(st.uri.queryParameters)),
+                  child: SectionScope(path: s.path, child: PageGate(screen: s, child: s.builder(st.uri.queryParameters))),
                   transitionDuration: time,
                   reverseTransitionDuration: time,
                   transitionsBuilder: (_, a, b, child) => GlideTransition(primary: a, secondary: b, history: history, child: child),

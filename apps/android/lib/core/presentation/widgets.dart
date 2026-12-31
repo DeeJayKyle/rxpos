@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/sync_status/application/sync_controller.dart';
 
 import '../entities/settings.dart';
+import '../theme/meaning.dart';
+import 'leave_guard.dart';
 import '../theme/themes.dart';
 import '../rules/money.dart';
 import '../rules/show_date.dart' show dateOrder, formatDate;
@@ -44,16 +46,35 @@ class PageFrame extends StatelessWidget {
     // a design's band behind the title (Studio Grid: dark; Travel Orange: orange, curved): the title in white on it
     final band = tk.heroBand.isNotEmpty;
     final onBand = band ? Colors.white : null;
+    // the page's title in its section's colour (meaning.dart); the dashboard and the till have no such band
+    final path = SectionScope.pathOf(context), k = Coded.meant(context);
+    final sec = k == null || band || title.isEmpty || path == null || path == '/' || path.startsWith('/pos') ? null : sectionColour(path);
     Widget head = Padding(
       padding: band ? const EdgeInsets.fromLTRB(20, 22, 20, 22) : const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
         Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(title, style: (band ? t.textTheme.headlineMedium : t.textTheme.headlineSmall)?.copyWith(fontWeight: band ? null : FontWeight.w800, color: onBand)),
+          Text(title, style: (band ? t.textTheme.headlineMedium : t.textTheme.headlineSmall)?.copyWith(fontWeight: band ? null : FontWeight.w800, color: sec == null ? onBand : Color(k!.words(sec, .52, [k.tint(sec, .09)])))),
           if (subtitle != null) Text(subtitle!, style: t.textTheme.bodySmall?.copyWith(color: onBand?.withValues(alpha: .78))),
         ]),
         if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
       ]),
     );
+    if (sec != null) {
+      final small = MediaQuery.sizeOf(context).width < 600;
+      head = Padding(
+        // a phone's list keeps its place: the band takes the height the plain title did
+        padding: small ? const EdgeInsets.fromLTRB(12, 6, 12, 6) : const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            key: const Key('page-band'),
+            width: double.infinity,
+            decoration: BoxDecoration(color: Color(k!.tint(sec, .09)), border: Border(left: BorderSide(color: Color(sec), width: 6))),
+            child: Padding(padding: small ? const EdgeInsets.fromLTRB(10, 6, 8, 6) : const EdgeInsets.fromLTRB(12, 10, 12, 10), child: MediaQuery.removePadding(context: context, child: (head as Padding).child!)),
+          ),
+        ),
+      );
+    }
     // a page that draws its own heading (the dashboard's greeting card) has no title row
     if (title.isEmpty && subtitle == null && actions.isEmpty) head = const SizedBox(height: 14);
     if (band && title.isNotEmpty) {
@@ -163,12 +184,29 @@ class StatCard extends StatelessWidget {
   final Color? color;
   final VoidCallback? onTap;
 
+  /// The solid colour of this card, when figure cards are solid (Appearance → Dashboard tiles)
+  int? _solid(BuildContext context) {
+    final k = Coded.of(context), path = SectionScope.pathOf(context);
+    if (k == null || !k.tiles) return null;
+    if (slot != null) return const [figBlue, figGreen, figRed, figYellow][slot! % 4];
+    if (!k.meaning || path == null || path == '/') return null;
+    final tn = context.tones, red = color != null && (color == Theme.of(context).colorScheme.error || color == tn.danger || color == tn.block), amber = color != null && color == tn.warn;
+    return switch (figureLevel(value, warning: red || amber)) {
+      'bad' => figRed,
+      'good' => figGreen,
+      _ => red ? figRed : amber ? figYellow : color == tn.violet ? figViolet : color == tn.ok ? figGreen : color == tn.info ? figBlue : sectionColour(path),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     // Vivid (This device → Theme → Colour): a solid tile of the figure's colour with white text
     final vivid = t.extension<LookLevel>()?.vivid ?? false;
     final (va, vb) = vividFor(color);
+    // today's solid cards: the dashboard's four by their place, other pages' by what they count
+    final fig = _solid(context);
+    if (fig != null) return _SolidStat(this, fig);
     // a Pharmacy theme: the figure card in its own colour (glossy), words and icon readable on it (src/themes.js glossyVars)
     final g = vivid || slot == null ? null : t.extension<Glossy>()?.card(slot!);
     final ink = vivid ? Colors.white : g?.on;
@@ -239,6 +277,59 @@ class StatCard extends StatelessWidget {
             ]),
           ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Today's figure card in one solid colour (src/styles/calm.css and meaning.css), with "More info" where it opens a page
+class _SolidStat extends StatelessWidget {
+  const _SolidStat(this.stat, this.fill);
+  final StatCard stat;
+  final int fill;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context), ink = Color(inkOn(fill)), s = stat, small = MediaQuery.sizeOf(context).width < 600;
+    final figure = Text(s.value, maxLines: 1, semanticsLabel: s.full, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -.3, color: ink));
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 140),
+      child: Material(
+        color: Color(fill),
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: s.onTap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: EdgeInsets.all(small ? 12 : 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(s.label, style: t.textTheme.bodyMedium?.copyWith(color: ink, fontWeight: FontWeight.w600))),
+                  if (s.icon != null) Icon(s.icon, size: 22, color: ink),
+                ]),
+                const SizedBox(height: 4),
+                Row(children: [
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: s.full != null && s.full != s.value ? Tooltip(key: const Key('stat-full'), message: s.full!, child: figure) : figure,
+                    ),
+                  ),
+                  if (s.ring != null) ...[const SizedBox(width: 8), StatRing(key: const Key('stat-ring'), pct: s.ring!, title: s.ringTitle, color: ink)],
+                ]),
+                if (s.spark != null && s.spark!.any((v) => v != 0)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Spark(key: const Key('spark'), data: s.spark!, color: ink)),
+                // the whole line: these cards have the room for two
+                if (s.sub == null) Text('', style: t.textTheme.bodySmall) else Tooltip(message: s.sub, child: Text(s.sub!, key: const Key('stat-sub'), maxLines: 2, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: ink))),
+              ]),
+            ),
+            if (s.onTap != null && s.slot != null)
+              ColoredBox(
+                color: Colors.black.withValues(alpha: .1),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 12), child: Text('More info', textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(color: ink, fontWeight: FontWeight.w600))),
+              ),
+          ]),
         ),
       ),
     );
@@ -362,7 +453,7 @@ class StatGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final cards = children.whereType<StatCard>().length;
-        if (ledger && lookOf(context).figures == FigureStyle.ledger && !(Theme.of(context).extension<LookLevel>()?.vivid ?? false) && cards > 1 && cards == children.length) return FigureLedger(children.cast<StatCard>(), wide: c.maxWidth >= 700);
+        if (ledger && lookOf(context).figures == FigureStyle.ledger && !(Theme.of(context).extension<LookLevel>()?.vivid ?? false) && !(Coded.of(context)?.tiles ?? false) && cards > 1 && cards == children.length) return FigureLedger(children.cast<StatCard>(), wide: c.maxWidth >= 700);
         final w = c.maxWidth.isFinite ? c.maxWidth : minWidth * 4;
         // phones: two figures to a row while each still gets 150 px (amounts stay readable), else one
         final min = w < 600 ? 150.0 : minWidth;
@@ -387,7 +478,7 @@ class SearchField extends StatelessWidget {
   final TextEditingController? controller;
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: width,
+        width: MediaQuery.sizeOf(context).width < 600 && width == 280 ? 248 : width, // a phone: room for the button beside it
         child: TextFormField(initialValue: controller == null ? initial : null, controller: controller, focusNode: focusNode, onChanged: onChanged,
             decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: hint, isDense: true, border: const OutlineInputBorder())),
       );
@@ -549,9 +640,10 @@ enum FieldKind { text, number, multiline, choice, flag, date, money, phone, phot
 const deleteRecord = {'_delete': true};
 
 /// A dialog that edits a record's fields and returns the edited values (null when cancelled). With [delete] (the
-/// record's name, e.g. 'medicine'), a Delete button asks "Delete this medicine?" and then returns [deleteRecord].
+/// record's name, e.g. 'medicine'), a Delete button asks "Delete this medicine?" and then returns [deleteRecord];
+/// [deleteAsks] false: at once, for a list that offers Undo (undo_delete.dart).
 Future<Map<String, Object?>?> editRecord(BuildContext context, {required String title, required List<FormFieldSpec> fields,
-    Map<String, Object?> initial = const {}, String save = 'Save', String? delete, bool side = false, String currency = 'UGX', Future<String?> Function()? pickPhoto, String note = '',
+    Map<String, Object?> initial = const {}, String save = 'Save', String? delete, bool deleteAsks = true, bool side = false, String currency = 'UGX', Future<String?> Function()? pickPhoto, String note = '',
     List<String> deleteEffects = const []}) {
   final values = Map<String, Object?>.of(initial);
   final ctl = {
@@ -637,7 +729,10 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                               ),
                               if ('${values[f.key] ?? ''}'.isNotEmpty) TextButton(onPressed: () => set(() => values[f.key] = ''), child: const Text('Remove')),
                             ]),
-                          FieldKind.flag => SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(f.label), value: values[f.key] == true, onChanged: (v) => set(() => values[f.key] = v)),
+                          FieldKind.flag => SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(f.label), value: values[f.key] == true, onChanged: (v) {
+                              LeaveGuard.touched(c);
+                              set(() => values[f.key] = v);
+                            }),
                           FieldKind.choice => DropdownButtonFormField<String>(
                               initialValue: f.options.any((o) => o.$1 == values[f.key]) ? values[f.key] as String : null,
                               decoration: InputDecoration(labelText: f.label, suffixIcon: f.help == null ? null : HelpTip(f.help!)),
@@ -646,7 +741,10 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                               items: [for (final o in f.options) DropdownMenuItem(value: o.$1, child: Text(o.$2, maxLines: 1, overflow: TextOverflow.ellipsis))],
                               validator: (v) => f.required && v == null ? 'Choose ${f.label.toLowerCase()}' : f.validate?.call(v ?? '', now()),
                               errorBuilder: (_, e) => Text(e, maxLines: 4),
-                              onChanged: (v) => fields.any((x) => x.shown != null) ? set(() => values[f.key] = v) : values[f.key] = v,
+                              onChanged: (v) {
+                                LeaveGuard.touched(c);
+                                fields.any((x) => x.shown != null) ? set(() => values[f.key] = v) : values[f.key] = v;
+                              },
                             ),
                           _ => TextFormField(
                               key: ValueKey('field-${f.key}'),
@@ -698,6 +796,10 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                   key: const Key('record-delete'),
                   style: TextButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.error),
                   onPressed: () async {
+                    if (!deleteAsks) {
+                      Navigator.pop(c, deleteRecord);
+                      return;
+                    }
                     if (!await confirmAction(c, 'Delete this $delete?', 'This cannot be undone.', 'Delete', danger: true, effects: ['this $delete removed on every device', ...deleteEffects])) return;
                     if (c.mounted) Navigator.pop(c, deleteRecord);
                   },

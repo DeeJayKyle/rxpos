@@ -26,6 +26,7 @@ import 'edge_swipe.dart';
 import 'hardware_hud.dart';
 import 'keymap.dart';
 import 'keys_host.dart';
+import 'menu_finder.dart';
 import 'nav.dart';
 import 'nav_history.dart';
 import 'hub_tabs.dart';
@@ -180,7 +181,11 @@ class AppShell extends ConsumerWidget {
           child: Scaffold(
           backgroundColor: aurora ? Colors.transparent : null,
           appBar: wide ? null : bar,
-          drawer: wide ? null : Drawer(child: _SidebarSurface(aurora: aurora, header: SafeArea(bottom: false, child: _SideHeader(pharmacy: session?.pharmacy ?? '', rail: false)), child: nav)),
+          drawer: wide ? null : Drawer(child: _SidebarSurface(aurora: aurora, header: SafeArea(bottom: false, child: _SideHeader(pharmacy: session?.pharmacy ?? '', rail: false)),
+              child: MenuFinder(screens: visible, child: nav, onGo: (p) {
+                Navigator.of(context).maybePop();
+                context.go(p);
+              }))),
           // the left edge swipes back on the other pages; on the dashboard it opens the menu
           drawerEnableOpenDragGesture: home,
           // phones and tablets: the main pages at the thumb (Home · Stock · Sell · Sales · More), on every page

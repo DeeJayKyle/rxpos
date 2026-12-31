@@ -10,6 +10,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/purchase.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
+import '../../../core/presentation/undo_delete.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/audit_text.dart';
@@ -103,6 +104,13 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   /// Delete records (already confirmed), noted in the audit log.
   Future<void> _delete(String table, List<_Rec> rows, String what) async {
     final by = await _who();
+    if (table == 'expenseCategories' && rows.length == 1 && mounted) {
+      final r = rows.single;
+      return deleteWithUndo(context, '${r['id']}', what, (d) async {
+        d.del(table, '${r['id']}');
+        d.audit(by, '$what deleted', '${r['name'] ?? ''}');
+      });
+    }
     await _store.update((d) {
       for (final r in rows) {
         d.del(table, '${r['id']}');
@@ -201,7 +209,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       spent.update('${e['categoryId']}', (v) => v + num0(e['amount']), ifAbsent: () => num0(e['amount']).toDouble());
     }
     Future<void> edit(_Rec? c) async {
-      final v = await editRecord(context, title: c == null ? 'New category' : 'Edit ${c['name']}', note: editedLine(c), initial: c ?? const {}, delete: c == null ? null : 'category', fields: [
+      final v = await editRecord(context, deleteAsks: false, title: c == null ? 'New category' : 'Edit ${c['name']}', note: editedLine(c), initial: c ?? const {}, delete: c == null ? null : 'category', fields: [
         FormFieldSpec('name', 'Name', required: true, look: (v, _) => sameName(v, c?['id'], d['expenseCategories']!, 'The category')),
       ]);
       if (v == null) return;
@@ -215,7 +223,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         Text(older == null ? 'Total spent counts expenses since ${showDate(win)}.' : olderNote(older.state, showDate(win))),
         if (older == null) TextButton(key: const Key('older-expenses'), onPressed: () => setState(() => _whole = true), child: const Text('Include older records')),
       ]),
-      rows: d['expenseCategories']!, addLabel: 'Add category', onAdd: () => edit(null), onOpen: edit, what: 'Category', onDelete: (rs) => _delete('expenseCategories', rs, 'Category'), empty: 'No categories',
+      rows: [for (final c in d['expenseCategories']!) if (!ref.watch(leavingRowsProvider).contains('${c['id']}')) c], undo: true, addLabel: 'Add category', onAdd: () => edit(null), onOpen: edit, what: 'Category', onDelete: (rs) => _delete('expenseCategories', rs, 'Category'), empty: 'No categories',
       cols: [
         RecCol('Name', (c) => '${c['name'] ?? ''}'),
         RecCol('Total spent', (c) => st.money(spent['${c['id']}'] ?? 0), by: (c) => spent['${c['id']}'] ?? 0, figure: true),

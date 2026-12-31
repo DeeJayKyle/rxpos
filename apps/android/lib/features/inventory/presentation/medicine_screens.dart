@@ -13,6 +13,7 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/data/device_settings.dart';
+import '../../../core/presentation/undo_delete.dart';
 import '../../../core/presentation/data_views.dart';
 import '../../../core/presentation/list_controls.dart';
 import '../../../core/presentation/widgets.dart';
@@ -403,16 +404,16 @@ class FormulationsScreen extends ConsumerWidget {
     for (final p in [...?d?.products]) {
       count[p.form] = (count[p.form] ?? 0) + 1;
     }
-    final list = [...rows]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
+    final leaving = ref.watch(leavingRowsProvider);
+    final list = [for (final r in rows) if (!leaving.contains('${r['id']}')) r]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
     Future<void> edit(Map<String, Object?>? f) async {
-      final v = await editRecord(context, title: f == null ? 'Add formulation' : 'Edit ${f['name']}', initial: f ?? const {}, delete: f == null ? null : 'formulation', fields: const [
+      final v = await editRecord(context, title: f == null ? 'Add formulation' : 'Edit ${f['name']}', initial: f ?? const {}, delete: f == null ? null : 'formulation', deleteAsks: false, fields: const [
         FormFieldSpec('name', 'Name', required: true),
         FormFieldSpec('description', 'Description', kind: FieldKind.multiline),
       ]);
       if (v == null) return;
       if (identical(v, deleteRecord) && f != null) {
-        await ref.read(recordStoreProvider).update((x) => x.del('formulations', '${f['id']}'));
-        if (context.mounted) say(context, 'Formulation deleted');
+        if (context.mounted) deleteWithUndo(context, '${f['id']}', 'Formulation', (x) async => x.del('formulations', '${f['id']}'));
         return;
       }
       await ref.read(recordStoreProvider).update((x) => x.put('formulations', {...?f, ...v, 'id': f?['id'] ?? uid()}));

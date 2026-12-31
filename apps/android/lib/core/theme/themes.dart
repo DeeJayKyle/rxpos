@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'design_tokens.dart';
 import 'look.dart';
+import 'meaning.dart';
 import 'palettes.dart';
 
 export 'design_tokens.dart';
@@ -385,7 +386,7 @@ const gradientPresets = [
   return p == null ? null : (readable(p.$3, const [0xFFFFFFFF], 0xFF000000), readable(p.$4, const [0xFFFFFFFF], 0xFF000000));
 }
 
-ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, DesignTokens? tokens, bool touch = false,
+ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, bool meaning = false, bool tiles = false, DesignTokens? tokens, bool touch = false,
     bool crisp = false, bool shapes = false, String gradient = 'off', bool gradAccents = false, String preset = '', bool island = false, AppLook? look}) {
   vivid = vivid || (look?.vivid ?? false);
   final headingFont = look?.font, bodyFont = look?.font;
@@ -496,6 +497,8 @@ ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, Desi
               child: child,
             );
   final tap = tk.tapTarget;
+  // buttons and figures by what they mean (meaning.dart); High contrast keeps its own look
+  final coded = (meaning || tiles) && !base.id.startsWith('high-contrast');
   final focusRing = tk.glow ?? scheme.primary;
   OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(tk.controlRadius), borderSide: BorderSide(color: c, width: w));
   final fieldEdge = tk.ink ?? Color(p.borderStrong);
@@ -515,7 +518,8 @@ ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, Desi
           Color(p.primary).withValues(alpha: gradient == 'bold' ? .34 : .16),
           Color(p.glossy != null ? p.glossy!.kpi[6] : p.primary2).withValues(alpha: gradient == 'bold' ? .30 : .14),
           Color(p.glossy != null ? p.glossy!.kpi[18] : p.primary2).withValues(alpha: gradient == 'bold' ? .16 : .07),
-        ]), sideColorsOf(p), tonesOf(p), ?look, if (p.glossy != null) p.glossy!],
+        ]), sideColorsOf(p), tonesOf(p), ?look,
+        if (coded) Coded(meaning: meaning, tiles: tiles, surface: p.surface, text: p.text, border: p.border, dark: p.dark), if (p.glossy != null) p.glossy!],
     scaffoldBackgroundColor: Color(p.bg),
     dividerColor: Color(p.border),
     cardTheme: CardThemeData(
@@ -555,11 +559,13 @@ ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, Desi
       suffixIconColor: Color(muted),
     ),
     // every button at least the device's tap target (44 px with a mouse, 48 dp with a finger, 64 for Target Tap)
-    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: Size(64, tap), shape: control, textStyle: label, backgroundBuilder: gradientFill,
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: Size(64, tap), shape: control, textStyle: label,
+        backgroundBuilder: coded && meaning ? codedBackground(filled: true, shape: control, or: gradientFill) : gradientFill, foregroundBuilder: coded && meaning ? codedForeground(filled: true) : null,
         elevation: tk.glow != null ? 3 : null, shadowColor: tk.glow)),
     elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(minimumSize: Size(64, tap), shape: control, textStyle: label)),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(minimumSize: Size(64, tap), shape: control, textStyle: label, foregroundColor: tk.ink ?? Color(p.text), backgroundColor: tk.ink == null ? Color(p.surface) : null, side: BorderSide(color: tk.ink ?? tk.glow?.withValues(alpha: .6) ?? Color(p.borderStrong), width: tk.borderWidth)),
+      style: OutlinedButton.styleFrom(minimumSize: Size(64, tap), shape: control, textStyle: label,
+          backgroundBuilder: coded && meaning ? codedBackground(filled: false, shape: control) : null, foregroundBuilder: coded && meaning ? codedForeground(filled: false) : null, foregroundColor: tk.ink ?? Color(p.text), backgroundColor: tk.ink == null ? Color(p.surface) : null, side: BorderSide(color: tk.ink ?? tk.glow?.withValues(alpha: .6) ?? Color(p.borderStrong), width: tk.borderWidth)),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: Size(48, tap - 4), shape: shapeOf(tk.controlRadius), textStyle: label, foregroundColor: Color(primaryText))),
     // E4: on a touch screen every icon button is a full finger's target (48 px)

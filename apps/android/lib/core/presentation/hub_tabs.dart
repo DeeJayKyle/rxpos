@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../layout/layouts.dart';
 import '../rules/js.dart' show Rec;
 import '../rules/menu.dart';
+import '../theme/meaning.dart';
 import '../theme/themes.dart';
 import 'nav.dart';
 import 'nav_history.dart';
@@ -48,6 +49,7 @@ class _HubTabsState extends ConsumerState<HubTabs> {
     final hub = hubTabs(here, byPath.keys.toSet());
     if (hub == null) return const SizedBox();
     final t = Theme.of(context), cs = t.colorScheme;
+    final k = Coded.meant(context), sec = sectionColour(here); // the open tab in its page's colour
     void go(String p) {
       if (p != here) ref.read(navHistoryProvider).go(GoRouter.of(context), p, how: NavMotion.fade);
     }
@@ -67,10 +69,10 @@ class _HubTabsState extends ConsumerState<HubTabs> {
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: EdgeInsets.symmetric(horizontal: view ? 8 : 12),
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: on ? cs.primary : Colors.transparent))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(width: 3, color: !on ? Colors.transparent : k == null ? cs.primary : Color(sec)))),
               alignment: Alignment.center,
               child: Text(byPath[p]!.label, style: (view ? t.textTheme.bodyMedium : t.textTheme.titleSmall)?.copyWith(
-                  color: on ? cs.onSurface : cs.onSurfaceVariant, fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
+                  color: !on ? cs.onSurfaceVariant : k == null ? cs.onSurface : Color(k.words(sec, .52)), fontWeight: on ? FontWeight.w700 : FontWeight.w500)),
             ),
           ),
         );

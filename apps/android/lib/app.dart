@@ -21,6 +21,7 @@ import 'core/data/pharmacy_providers.dart';
 import 'core/theme/themes.dart';
 import 'core/theme/look.dart';
 import 'core/theme/look_host.dart';
+import 'core/theme/meaning.dart' show coloursKey, dashTilesKey;
 import 'core/theme/theme_choice.dart';
 import 'core/theme/behaviour.dart';
 import 'features/sync_status/application/sync_controller.dart';
@@ -71,7 +72,9 @@ class RxposApp extends ConsumerWidget {
     // the app's look (look.dart): its corners, spacing, text and layout everywhere; its colours until a theme is chosen
     final style = ref.watch(appLookProvider);
     final side = ref.watch(deviceValueProvider('sideTone')).value ?? '';
-    ThemeData paint(String id) => buildTheme(withSideTone(paletteById(id, style), side), look: style, accent: look.accent, vivid: look.level == 'vivid', crisp: look.crisp, shapes: look.shapes,
+    // pages and buttons by what they mean, and the solid figure cards (the standard since 1.53; Appearance → More looks)
+    final meaning = ref.watch(deviceValueProvider(coloursKey)).value != 'theme', tiles = ref.watch(deviceValueProvider(dashTilesKey)).value != 'calm';
+    ThemeData paint(String id) => buildTheme(withSideTone(paletteById(id, style), side), look: style, accent: look.accent, vivid: look.level == 'vivid', meaning: meaning, tiles: tiles, crisp: look.crisp, shapes: look.shapes,
         gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: touch);
     var theme = paint(now.light);
     // compact tables (This device): 36 px rows in lists and tables

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/rules/page_info.dart';
+import 'package:rxpos/core/theme/meaning.dart' as meaning;
 import 'package:rxpos/core/theme/look_schedule.dart';
 import 'package:rxpos/core/theme/themes.dart' show palettes, paletteTwins, paletteById, twinOf, currentPaletteId, setBrandColor, allowedPalettes, paletteFor;
 import 'package:rxpos/core/entities/party.dart' show Customer;
@@ -266,6 +268,12 @@ final Map<String, Map<String, Rule>> rules = {
     'inHours': (a) => inHours(DateTime.parse('${a[0]}'), '${a[1]}', '${a[2]}'),
     'scheduledTheme': (a) => scheduledTheme(LookSchedule.of(a[0]), DateTime.parse('${a[1]}'), (a[2] as List).cast<String>()),
     'lookForUser': (a) => lookForUser(rec(a[0]), rec(a[1])['lookByRole']),
+  },
+  'meaning': {
+    'pageColour': (a) => meaning.sectionOf('${a[0]}'),
+    'pageInfo': (a) => pageInfo['${a[0]}'],
+    'figureLevel': (a) => meaning.figureLevel('${a[0]}', warning: a[1] == true),
+    'act': (a) => meaning.actOf('${a[0]}', main: a[1] == true).name,
   },
   'aiplan': {
     'clampBox': (a) => _boxOut(reader.clampBox(_boxIn(a[0]))),

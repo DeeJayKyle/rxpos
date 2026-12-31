@@ -871,8 +871,8 @@ void main() {
     await settle(tester, 4);
     expect(find.descendant(of: find.byType(StatGrid), matching: find.text('UGX 1.3M')), findsWidgets);
     expect(tester.widget<Tooltip>(find.byKey(const Key('stat-full')).first).message, 'UGX 1,250,800');
-    // B2: the change and "vs yesterday" stay on one line
-    expect(tester.widgetList<Text>(find.byKey(const Key('stat-sub'))).every((t) => t.maxLines == 1 && t.overflow == TextOverflow.ellipsis), isTrue);
+    // 1.14: the line under each figure has two lines at most
+    expect(tester.widgetList<Text>(find.byKey(const Key('stat-sub'))).every((t) => t.maxLines! <= 2 && t.overflow == TextOverflow.ellipsis), isTrue);
     // 1.16.0 (the owner's clean-up): the bento row keeps the week at a glance and the next step; no chart, latest
     // sales or period picker of its own (the dashboard has them)
     expect(find.byKey(const Key('bento-today-value')), findsNothing);
@@ -1356,7 +1356,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Opening float (cash in the drawer)'), '20000');
     await tester.tap(find.widgetWithText(FilledButton, 'Start shift').last);
     await settle(tester);
-    expect(find.text('CASH EXPECTED IN DRAWER'), findsOneWidget);
+    expect(find.text('Cash expected in drawer'), findsOneWidget);
     await tester.tap(find.text('Close shift & count cash'));
     await settle(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Other coins (total)'), '20000');
@@ -1629,6 +1629,7 @@ void main() {
     expect(find.text('Pasted rows · 1 row'), findsOneWidget);
     expect(find.text('30/06/2028'), findsOneWidget, reason: 'month/year expiry is the last day of the month');
     await tester.ensureVisible(find.text('Import 1 row'));
+    await settle(tester, 2);
     await tester.tap(find.text('Import 1 row'));
     await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Import'));
@@ -2022,7 +2023,7 @@ void main() {
 
     // Reorder: Zinco is now out (0 ≤ 5) but never sold and out of stock, so nothing is suggested; dead stock and orders open
     await navTo(tester, 'Reorder & Dead Stock');
-    await tester.tap(find.text('Dead stock'));
+    await tester.tap(find.text('Dead stock').last);
     await settle(tester);
     expect(find.text('No dead stock. Everything is moving.'), findsOneWidget);
     await tester.tap(find.text('Orders'));
@@ -4265,6 +4266,17 @@ void main() {
   });
 
   group('parity with the React app (from the similarity index)', () {
+    /// 1.46: no question; it goes for good once "Deleted · Undo" has gone (6 seconds)
+    Future<void> deleteWithUndo(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('record-delete')));
+      await settle(tester, 8);
+      expect(find.text('Undo'), findsOneWidget);
+      for (var i = 0; i < 75; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await settle(tester);
+    }
+
     Future<void> confirmDelete(WidgetTester tester) async {
       await tester.tap(find.byKey(const Key('record-delete')));
       await settle(tester, 8);
@@ -4296,7 +4308,7 @@ void main() {
       await navTo(tester, 'Formulations');
       await tester.tap(find.text('Gel'));
       await settle(tester);
-      await confirmDelete(tester);
+      await deleteWithUndo(tester);
       expect(await gone('formulations', 'f-gel'), isTrue);
 
       await navTo(tester, 'Prescriptions & Refills');
@@ -4308,7 +4320,7 @@ void main() {
       await navTo(tester, 'Expense Categories');
       await tester.tap(find.text('Fuel'));
       await settle(tester);
-      await confirmDelete(tester);
+      await deleteWithUndo(tester);
       expect(await gone('expenseCategories', 'ec1'), isTrue);
       await navTo(tester, 'Loans');
       await tester.tap(find.textContaining('Sample Bank'));
