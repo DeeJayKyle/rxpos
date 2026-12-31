@@ -107,6 +107,7 @@ class ControlCentre extends ConsumerWidget {
               children: [
                 tile('sheets', Icons.view_agenda_outlined, 'Sheets & gestures', on: b.sheets, onTap: () => updateBehaviour(ref, (x) => x.copyWith(sheets: !x.sheets))),
                 tile('island', Icons.sms_outlined, 'Dynamic Island', on: b.island, onTap: () => updateBehaviour(ref, (x) => x.copyWith(island: !x.island))),
+                tile('home', Icons.widgets_outlined, 'Home screen', on: b.home, onTap: () => updateBehaviour(ref, (x) => x.copyWith(home: !x.home))),
                 tile('sync', Icons.sync, 'Sync now', onTap: () {
                   close();
                   ref.read(syncControllerProvider.notifier).runNow();

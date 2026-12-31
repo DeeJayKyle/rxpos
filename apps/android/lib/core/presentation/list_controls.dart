@@ -23,15 +23,17 @@ class RowAction {
 /// What a list's rows get from [ListControls]: whether the row is highlighted or ticked, and the row wrapped so a
 /// click, double-click and right-click work.
 class RowState {
-  const RowState({required this.active, required this.ticked, required this.wrap, required this.tickBox});
+  const RowState({required this.active, required this.ticked, required this.wrap, required this.mark, required this.tickBox});
   final bool active, ticked;
   final Widget Function(Widget child) wrap;
+  /// only the highlight of the arrow keys, for a row that handles its own taps
+  final Widget Function(Widget child) mark;
   final Widget tickBox;
 }
 
 class ListControls extends ConsumerStatefulWidget {
   const ListControls({super.key, required this.ids, required this.builder, this.onOpen, this.onEdit, this.onDelete, this.onNew, this.menu, this.search,
-      this.onClearSearch, this.bulk, this.selectable = true});
+      this.onClearSearch, this.bulk, this.selectable = true, this.ticks, this.onTicks});
   /// the rows shown, in order
   final List<String> ids;
   /// builds the list from the rows' states: (context, state of row i)
@@ -44,13 +46,16 @@ class ListControls extends ConsumerStatefulWidget {
   /// what can be done with the ticked rows (shown in a bar over the list)
   final List<(String, IconData, void Function(List<int> rows, VoidCallback done))> Function(List<int> rows)? bulk;
   final bool selectable;
+  /// a page that keeps the ticked rows itself, and shows them its own way: its set, and told when a key changed it
+  final Set<String>? ticks;
+  final VoidCallback? onTicks;
   @override
   ConsumerState<ListControls> createState() => _ListControlsState();
 }
 
 class _ListControlsState extends ConsumerState<ListControls> {
   int _active = -1, _last = -1;
-  final Set<String> _ticked = {};
+  late final Set<String> _ticked = widget.ticks ?? {};
   late final KeyMatcher _m = KeyMatcher(ref.read(keyMapProvider), [for (final a in keyActions) if (a.$1.startsWith('list:')) a.$1]);
   final _scroll = <int, GlobalKey>{};
   // the list takes the keyboard focus (a click on a row gives it back), so its keys reach it and nothing else: a
@@ -93,7 +98,7 @@ class _ListControlsState extends ConsumerState<ListControls> {
   @override
   void didUpdateWidget(ListControls old) {
     super.didUpdateWidget(old);
-    _ticked.removeWhere((id) => !widget.ids.contains(id));
+    if (widget.ticks == null) _ticked.removeWhere((id) => !widget.ids.contains(id));
     if (_active >= widget.ids.length) _active = widget.ids.length - 1;
   }
 
@@ -120,6 +125,13 @@ class _ListControlsState extends ConsumerState<ListControls> {
   }
 
   bool _onKey(KeyEvent e) {
+    final before = _ticked.length;
+    final did = _key(e);
+    if (_ticked.length != before) widget.onTicks?.call();
+    return did;
+  }
+
+  bool _key(KeyEvent e) {
     if (!mounted || e is KeyUpEvent) return false;
     final map = _m.map = ref.read(keyMapProvider);
     final c = comboOf(e);
@@ -203,7 +215,13 @@ class _ListControlsState extends ConsumerState<ListControls> {
     final key = _scroll.putIfAbsent(i, GlobalKey.new);
     final active = i == _active, ticked = _ticked.contains(id);
     final scheme = Theme.of(context).colorScheme;
+    Widget highlight(Widget child) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(border: active ? Border(left: BorderSide(color: scheme.primary, width: 3)) : null),
+          child: child,
+        );
     return RowState(
+      mark: (child) => KeyedSubtree(key: key, child: Material(color: active && !ticked ? scheme.primary.withValues(alpha: .08) : Colors.transparent, child: highlight(child))),
       active: active,
       ticked: ticked,
       // Shift is read when the button goes down (Shift+click ticks the rows in between)
@@ -236,11 +254,7 @@ class _ListControlsState extends ConsumerState<ListControls> {
         // the colour on a Material (a ListTile's ink shows on it), the highlighted row's bar drawn over it
         child: Material(
           color: ticked ? scheme.primary.withValues(alpha: .14) : active ? scheme.primary.withValues(alpha: .08) : Colors.transparent,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(border: active ? Border(left: BorderSide(color: scheme.primary, width: 3)) : null),
-            child: child,
-          ),
+          child: highlight(child),
         ),
       ),
     );
@@ -260,7 +274,7 @@ class _ListControlsState extends ConsumerState<ListControls> {
     // the ticked rows' actions in a bar at the bottom of the list (UI batch 3, C4)
     return Stack(children: [
       Positioned.fill(child: list),
-      if (rows.isNotEmpty)
+      if (rows.isNotEmpty && widget.ticks == null)
         Positioned(
           left: 12,
           right: 12,

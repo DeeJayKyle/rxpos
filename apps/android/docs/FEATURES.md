@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 462 · BUILT 472 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**982 items:** TODO 373 · BUILT 538 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -317,30 +317,30 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 
 | Id | Switch | What it covers | Note | Source | State |
 |---|---|---|---|---|---|
-| `feature:catalog` | catalog | Standard medicine catalog (9,710 items) | Built into the app | src/access.ts | TODO |
+| `feature:catalog` | catalog | Standard medicine catalog (9,710 items) | Built into the app | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
 | `feature:branches` | branches | Multiple branches & transfers | Off = single-branch pharmacy | src/access.ts | BUILT: test/branches/branches_test.dart, shared cases (buying) |
-| `feature:wholesale` | wholesale | Wholesale POS & prices | - | src/access.ts | TODO |
-| `feature:proformas` | proformas | Proformas / quotations | - | src/access.ts | TODO |
-| `feature:prescriptions` | prescriptions | Prescriptions & refills | - | src/access.ts | TODO |
-| `feature:finance` | finance | Finance (expenses, banks, loans, debtors) | - | src/access.ts | TODO |
+| `feature:wholesale` | wholesale | Wholesale POS & prices | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
+| `feature:proformas` | proformas | Proformas / quotations | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
+| `feature:prescriptions` | prescriptions | Prescriptions & refills | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
+| `feature:finance` | finance | Finance (expenses, banks, loans, debtors) | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
 | `feature:reports` | reports | Reports | - | src/access.ts | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
-| `feature:reminders` | reminders | WhatsApp / SMS reminders | - | src/access.ts | TODO |
-| `feature:chat` | chat | Team chat & client messages | - | src/access.ts | TODO |
+| `feature:reminders` | reminders | WhatsApp / SMS reminders | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
+| `feature:chat` | chat | Team chat & client messages | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
 | `feature:labels` | labels | Barcode labels | - | src/access.ts | BUILT: test/features/stock_pages_test.dart |
 | `feature:import` | import | Import medicines | - | src/access.ts | BUILT: test/features/stock_pages_test.dart |
 | `feature:reorder` | reorder | Reorder & dead stock | - | src/access.ts | BUILT: test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying) |
 | `feature:momo` | momo | Mobile Money payments | - | src/access.ts | BUILT: against a pretend cloud, no real network: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026) |
-| `feature:drugInfo` | drugInfo | Drug information & references | - | src/access.ts | TODO |
+| `feature:drugInfo` | drugInfo | Drug information & references | - | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
 | `feature:shifts` | shifts | Shifts & close-of-day cash-up | - | src/access.ts | BUILT: test/shifts/shifts_screen_test.dart |
 | `feature:promos` | promos | Idle-screen promotions & WhatsApp sharing | Shown only when the app is idle | src/access.ts | BUILT: the idle screen and its sharing go with the switch; app_flow_test.dart |
 | `feature:hourly` | hourly | Hourly time reminders | - | src/access.ts | BUILT: watchers.dart; app_flow_test.dart |
 | `feature:calendar` | calendar | Calendar & calendar sync | Google / Outlook / phone | src/access.ts | BUILT: the page goes with the switch; calendar_storage_page_test.dart |
 | `feature:weather` | weather | Weather & storage temperature log | - | src/access.ts | BUILT: the page and the readings go with the switch; calendar_storage_page_test.dart |
-| `feature:ai` | ai | Scanning, name suggestions and the full quiz | Read by AI (Cloudflare Workers AI) | src/access.ts | TODO |
+| `feature:ai` | ai | Scanning, name suggestions and the full quiz | Read by AI (Cloudflare Workers AI) | src/access.ts | BUILT: 7.5: test/features/switches_keys_test.dart, switched off and on again |
 | `feature:cashierDesk` | cashierDesk | Cashier desk (the dispenser sends sales to a cashier) | Off unless ticked; the pharmacy then switches it on per branch in Settings | src/access.ts | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
-| `feature:aiPremium` | aiPremium | High-accuracy reading of invoices & prescriptions (Claude) | Printed, scanned or handwritten pages; used only when the cloud has an Anthropic key, and pages are then sent to Anthropic | src/access.ts | TODO |
+| `feature:aiPremium` | aiPremium | High-accuracy reading of invoices & prescriptions (Claude) | Printed, scanned or handwritten pages; used only when the cloud has an Anthropic key, and pages are then sent to Anthropic | src/access.ts | BUILT: decided by the cloud alone (worker/ai-models.ts), as in today’s app: nothing to switch in either app |
 
-## Pharmacy settings (59)
+## Pharmacy settings (55)
 
 Who: Settings & payment methods (`settings.manage`).
 
@@ -362,7 +362,6 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:clientCapture` | clientCapture | src/pages/POS.tsx | BUILT: test/features/sale_test.dart |
 | `setting:closingTime` | closingTime | src/branchrules.ts | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
-| `setting:css` | css | src/main.tsx | TODO |
 | `setting:currency` | currency | src/components/CrudPage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:dailyGreetings` | dailyGreetings | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:deadDays` | deadDays | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
@@ -378,7 +377,6 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:hourlyChime` | hourlyChime | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:idleMinutes` | idleMinutes | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:idleSignOut` | idleSignOut | src/idlesignout.ts | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
-| `setting:js` | js | src/types.ts | TODO |
 | `setting:logo` | logo | src/logo.tsx | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `setting:lookByRole` | lookByRole | src/components/ProLookCard.tsx | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:lowSms` | lowSms | src/components/LowStockSms.tsx | BUILT: settings_device_page_test.dart |
@@ -401,8 +399,6 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:salesTarget` | salesTarget | src/components/ProDashCards.tsx | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:summaryPhones` | summaryPhones | src/components/LowStockSms.tsx | BUILT: built with the weekly summary (Stage 6.5) |
 | `setting:taxRate` | taxRate | src/pages/POS.tsx | BUILT: cases/tax.json |
-| `setting:ts` | ts | src/components/OwnerTenant.tsx | TODO |
-| `setting:updatedAt` | updatedAt | src/storage.ts | TODO |
 | `setting:weatherMode` | weatherMode | src/weather.ts | BUILT: weather_controller.dart; weather_test.dart |
 | `setting:weatherPlace` | weatherPlace | src/weather.ts | BUILT: weather_controller.dart; weather_test.dart |
 
@@ -414,35 +410,35 @@ Who: Settings & payment methods (`settings.manage`).
 | `key:go:/pos/wholesale` | Till (wholesale) | Pages | F3 | src/keymap.ts | BUILT: F3 |
 | `key:go:/add-stock` | Add Stock | Pages | F4 | src/keymap.ts | BUILT: F4; test/widgets/app_flow_test.dart |
 | `key:go:/sales` | Sales History | Pages | F6 | src/keymap.ts | BUILT: F6 |
-| `key:go:/inventory` | Inventory | Pages | F7 | src/keymap.ts | TODO |
-| `key:go:/` | Dashboard | Pages | G D | src/keymap.ts | TODO |
-| `key:go:/customers` | Customers | Pages | G C | src/keymap.ts | TODO |
-| `key:go:/suppliers` | Suppliers | Pages | G U | src/keymap.ts | TODO |
-| `key:go:/insurers` | Insurers | Pages | G N | src/keymap.ts | TODO |
-| `key:go:/medicines` | Medicine List | Pages | G M | src/keymap.ts | TODO |
-| `key:go:/purchases` | Purchase History | Pages | G P | src/keymap.ts | TODO |
-| `key:go:/expiry` | Expiring / Expired | Pages | G X | src/keymap.ts | TODO |
-| `key:go:/shifts` | Shifts & Cash-up | Pages | G H | src/keymap.ts | TODO |
-| `key:go:/expenses` | Expenses | Pages | G E | src/keymap.ts | TODO |
+| `key:go:/inventory` | Inventory | Pages | F7 | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/` | Dashboard | Pages | G D | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/customers` | Customers | Pages | G C | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/suppliers` | Suppliers | Pages | G U | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/insurers` | Insurers | Pages | G N | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/medicines` | Medicine List | Pages | G M | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/purchases` | Purchase History | Pages | G P | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/expiry` | Expiring / Expired | Pages | G X | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/shifts` | Shifts & Cash-up | Pages | G H | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:go:/expenses` | Expenses | Pages | G E | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
 | `key:go:/reports` | Reports | Pages | G R | src/keymap.ts | BUILT: app_flow_test.dart |
 | `key:go:/settings` | Settings | Pages | G T | src/keymap.ts | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `key:palette` | Search and commands | Anywhere | Ctrl+K | src/keymap.ts | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find") |
-| `key:help` | Keyboard and mouse help | Anywhere | ? | src/keymap.ts | TODO |
-| `key:back` | Back | Anywhere | Alt+ArrowLeft | src/keymap.ts | TODO |
-| `key:forward` | Forward | Anywhere | Alt+ArrowRight | src/keymap.ts | TODO |
-| `key:pin` | Pin or unpin this page in the menu | Anywhere | G G | src/keymap.ts | TODO |
-| `key:list:down` | Next row | Lists | ArrowDown | src/keymap.ts | TODO |
-| `key:list:up` | Previous row | Lists | ArrowUp | src/keymap.ts | TODO |
-| `key:list:first` | First row | Lists | Home | src/keymap.ts | TODO |
-| `key:list:last` | Last row | Lists | End | src/keymap.ts | TODO |
-| `key:list:open` | Open the row | Lists | Enter | src/keymap.ts | TODO |
-| `key:list:edit` | Edit the row | Lists | E | src/keymap.ts | TODO |
-| `key:list:delete` | Delete the row (or the ticked rows) | Lists | Delete | src/keymap.ts | TODO |
-| `key:list:new` | Add a new one | Lists | N | src/keymap.ts | TODO |
-| `key:list:search` | Search the list | Lists | / | src/keymap.ts | TODO |
-| `key:list:tick` | Tick / untick the row | Lists |  | src/keymap.ts | TODO |
-| `key:list:all` | Tick all rows shown | Lists | Ctrl+A | src/keymap.ts | TODO |
-| `key:list:clear` | Untick all, clear the search | Lists | Escape | src/keymap.ts | TODO |
+| `key:help` | Keyboard and mouse help | Anywhere | ? | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:back` | Back | Anywhere | Alt+ArrowLeft | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:forward` | Forward | Anywhere | Alt+ArrowRight | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:pin` | Pin or unpin this page in the menu | Anywhere | G G | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:down` | Next row | Lists | ArrowDown | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:up` | Previous row | Lists | ArrowUp | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:first` | First row | Lists | Home | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:last` | Last row | Lists | End | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:open` | Open the row | Lists | Enter | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:edit` | Edit the row | Lists | E | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:delete` | Delete the row (or the ticked rows) | Lists | Delete | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:new` | Add a new one | Lists | N | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:search` | Search the list | Lists | / | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:tick` | Tick / untick the row | Lists |  | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:all` | Tick all rows shown | Lists | Ctrl+A | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
+| `key:list:clear` | Untick all, clear the search | Lists | Escape | src/keymap.ts | BUILT: 7.5: test/features/switches_keys_test.dart, pressed on the real app |
 
 ## Themes (33)
 
@@ -489,50 +485,47 @@ The owner's own routes stay on the web.
 | Id | Route | Source | For this app | State |
 |---|---|---|---|---|
 | `api:/api/ai/` | /api/ai/ | worker/index.ts | yes | TODO |
-| `api:/api/ai/copilot` | /api/ai/copilot | worker/ai-routes.ts | yes | TODO |
+| `api:/api/ai/copilot` | /api/ai/copilot | worker/ai-routes.ts | yes | BUILT: called from search_window.dart |
 | `api:/api/ai/idle-cards` | /api/ai/idle-cards | worker/ai-routes.ts | yes | BUILT: app_flow_test.dart (pretend cloud) |
 | `api:/api/ai/idle-image` | /api/ai/idle-image | worker/ai-routes.ts | yes | BUILT: app_flow_test.dart (pretend cloud) |
-| `api:/api/ai/invoice` | /api/ai/invoice | worker/ai-models.ts | yes | TODO |
-| `api:/api/ai/names` | /api/ai/names | worker/ai-models.ts | yes | TODO |
+| `api:/api/ai/invoice` | /api/ai/invoice | worker/ai-models.ts | yes | BUILT: called from invoice_scan.dart |
+| `api:/api/ai/names` | /api/ai/names | worker/ai-models.ts | yes | BUILT: called from name_check.dart |
 | `api:/api/ai/omnibar` | /api/ai/omnibar | worker/gemini.ts | yes | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find"); asked on a pretend cloud only |
-| `api:/api/ai/prescription` | /api/ai/prescription | worker/ai-models.ts | yes | TODO |
+| `api:/api/ai/prescription` | /api/ai/prescription | worker/ai-models.ts | yes | BUILT: called from scan_screen.dart |
 | `api:/api/ai/quiz` | /api/ai/quiz | worker/ai-models.ts | yes | BUILT: app_flow_test.dart |
 | `api:/api/ai/scan` | /api/ai/scan | worker/gemini.ts | yes | TODO |
-| `api:/api/ai/vision` | /api/ai/vision | worker/ai-routes.ts | yes | TODO |
-| `api:/api/app/` | /api/app/ | worker/index.ts | yes | TODO |
+| `api:/api/ai/vision` | /api/ai/vision | worker/ai-routes.ts | yes | BUILT: called from ai_vision_scanner_screen.dart |
+| `api:/api/app/` | /api/app/ | worker/index.ts | yes | BUILT: called from app_downloads.dart; test/auth/app_downloads_test.dart |
 | `api:/api/balances` | /api/balances | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
-| `api:/api/billing` | /api/billing | worker/billing.ts | web only | TODO |
-| `api:/api/billing/` | /api/billing/ | worker/index.ts | web only | TODO |
-| `api:/api/billing/renew` | /api/billing/renew | worker/billing.ts | web only | TODO |
-| `api:/api/billing/status` | /api/billing/status | worker/billing.ts | web only | TODO |
+| `api:/api/billing` | /api/billing | worker/billing.ts | yes | TODO |
+| `api:/api/billing/` | /api/billing/ | worker/index.ts | yes | TODO |
+| `api:/api/billing/renew` | /api/billing/renew | worker/billing.ts | yes | TODO |
+| `api:/api/billing/status` | /api/billing/status | worker/billing.ts | yes | TODO |
 | `api:/api/calendar-link` | /api/calendar-link | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
-| `api:/api/config` | /api/config | worker/index.ts | yes | TODO |
-| `api:/api/contact` | /api/contact | worker/index.ts | web only | TODO |
-| `api:/api/daily-stock-link` | /api/daily-stock-link | worker/index.ts | yes | TODO |
+| `api:/api/config` | /api/config | worker/index.ts | yes | BUILT: called from cloud_api.dart; the local cloud tests |
+| `api:/api/daily-stock-link` | /api/daily-stock-link | worker/index.ts | yes | BUILT: called from settings_screen.dart |
 | `api:/api/efris/` | /api/efris/ | worker/index.ts | yes | TODO |
 | `api:/api/efris/credit` | /api/efris/credit | worker/efris.ts | yes | TODO |
 | `api:/api/efris/refund` | /api/efris/refund | worker/efris.ts | yes | TODO |
 | `api:/api/efris/sale` | /api/efris/sale | worker/efris.ts | yes | TODO |
 | `api:/api/efris/status` | /api/efris/status | worker/efris.ts | yes | TODO |
 | `api:/api/efris/test` | /api/efris/test | worker/efris.ts | yes | TODO |
-| `api:/api/errors` | /api/errors | worker/index.ts | yes | TODO |
-| `api:/api/files` | /api/files | worker/index.ts | yes | TODO |
-| `api:/api/files/` | /api/files/ | worker/index.ts | yes | TODO |
-| `api:/api/geo` | /api/geo | worker/index.ts | yes | TODO |
-| `api:/api/google-client` | /api/google-client | worker/index.ts | web only | TODO |
-| `api:/api/health` | /api/health | worker/index.ts | web only | TODO |
-| `api:/api/health-alerts` | /api/health-alerts | worker/index.ts | web only | TODO |
-| `api:/api/history` | /api/history | worker/index.ts | yes | TODO |
+| `api:/api/errors` | /api/errors | worker/index.ts | yes | BUILT: called from crash_reports.dart |
+| `api:/api/files` | /api/files | worker/index.ts | yes | BUILT: called from attachments; test/core/test_list_test.dart |
+| `api:/api/files/` | /api/files/ | worker/index.ts | yes | BUILT: called from attachments |
+| `api:/api/geo` | /api/geo | worker/index.ts | yes | BUILT: called from weather_controller.dart |
+| `api:/api/google-client` | /api/google-client | worker/index.ts | yes | BUILT: called from auth_repository.dart |
+| `api:/api/health` | /api/health | worker/index.ts | yes | BUILT: called from ai_system_doctor_card.dart |
+| `api:/api/health-alerts` | /api/health-alerts | worker/index.ts | yes | BUILT: called from watchers.dart; test/features/engage_test.dart |
+| `api:/api/history` | /api/history | worker/index.ts | yes | BUILT: called from older_history.dart; test/dashboard/dashboard_test.dart |
 | `api:/api/live` | /api/live | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
 | `api:/api/live-ticket` | /api/live-ticket | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
 | `api:/api/login` | /api/login | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
-| `api:/api/logout` | /api/logout | worker/index.ts | yes | TODO |
-| `api:/api/offer-price` | /api/offer-price | worker/index.ts | web only | TODO |
-| `api:/api/owner-auth/` | /api/owner-auth/ | worker/index.ts | web only | TODO |
-| `api:/api/owner/` | /api/owner/ | worker/index.ts | web only | TODO |
-| `api:/api/password/forgot` | /api/password/forgot | worker/index.ts | yes | TODO |
+| `api:/api/logout` | /api/logout | worker/index.ts | yes | BUILT: called from auth_repository.dart |
+| `api:/api/offer-price` | /api/offer-price | worker/index.ts | yes | BUILT: called from sale_controller.dart |
+| `api:/api/password/forgot` | /api/password/forgot | worker/index.ts | yes | BUILT: called from auth_repository.dart |
 | `api:/api/password/google` | /api/password/google | worker/index.ts | yes | TODO |
-| `api:/api/password/reset` | /api/password/reset | worker/index.ts | yes | TODO |
+| `api:/api/password/reset` | /api/password/reset | worker/index.ts | yes | BUILT: called from auth_repository.dart |
 | `api:/api/pay/link` | /api/pay/link | worker/index.ts | yes | TODO |
 | `api:/api/pay/open` | /api/pay/open | worker/index.ts | yes | TODO |
 | `api:/api/pay/request` | /api/pay/request | worker/index.ts | yes | TODO |
@@ -540,21 +533,19 @@ The owner's own routes stay on the web.
 | `api:/api/payments/pending` | /api/payments/pending | worker/index.ts | yes | TODO |
 | `api:/api/payments/verify-status` | /api/payments/verify-status | worker/index.ts | yes | TODO |
 | `api:/api/reports/send` | /api/reports/send | worker/index.ts | yes | BUILT: app_flow_test.dart (group 4) |
-| `api:/api/rtc` | /api/rtc | worker/index.ts | yes | TODO |
-| `api:/api/rtc/config` | /api/rtc/config | worker/index.ts | yes | TODO |
-| `api:/api/rtc/push` | /api/rtc/push | worker/index.ts | yes | TODO |
-| `api:/api/sessions/end` | /api/sessions/end | worker/index.ts | yes | TODO |
+| `api:/api/rtc` | /api/rtc | worker/index.ts | yes | BUILT: test/calls/calls_test.dart |
+| `api:/api/rtc/config` | /api/rtc/config | worker/index.ts | yes | BUILT: test/calls/calls_test.dart |
+| `api:/api/rtc/push` | /api/rtc/push | worker/index.ts | yes | BUILT: test/calls/calls_test.dart |
+| `api:/api/sessions/end` | /api/sessions/end | worker/index.ts | yes | BUILT: called from users_screen.dart |
 | `api:/api/sessions/others` | /api/sessions/others | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
-| `api:/api/sms` | /api/sms | worker/index.ts | yes | TODO |
+| `api:/api/sms` | /api/sms | worker/index.ts | yes | BUILT: called from cloud_api.dart |
 | `api:/api/snapshot` | /api/snapshot | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
 | `api:/api/snapshot/chunk` | /api/snapshot/chunk | worker/index.ts | yes | BUILT: tested with a stand-in cloud only |
-| `api:/api/summary` | /api/summary | worker/index.ts | yes | TODO |
-| `api:/api/support` | /api/support | worker/index.ts | yes | TODO |
+| `api:/api/summary` | /api/summary | worker/index.ts | yes | BUILT: called from cloud_api.dart |
+| `api:/api/support` | /api/support | worker/index.ts | yes | BUILT: called from help_screen.dart; test/features/help_notes_page_test.dart |
 | `api:/api/sync` | /api/sync | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/till` | /api/till | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
 | `api:/api/token/refresh` | /api/token/refresh | worker/index.ts | yes | PROVED: `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
-| `api:/api/trial/` | /api/trial/ | worker/index.ts | web only | TODO |
-| `api:/api/trial/start` | /api/trial/start | worker/trial.ts | web only | TODO |
 | `api:/api/version` | /api/version | worker/index.ts | yes | TODO |
 
 ## Release notes
@@ -568,9 +559,8 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.57.1-3` | 1.57.1 | Appearance: choosing Light after Dark turns the screen light again; it stayed dark. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.57.1-4` | 1.57.1 | The till's medicine cards are as tall as their own row needs; one long name used to stretch every card. | TODO |
 | `note:1.57.1-5` | 1.57.1 | Cash Book: an expense without a description no longer ends in a stray colon. | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
-| `note:1.57.1-6` | 1.57.1 | A page that is switched off (Cashier Desk, Home Deliveries) tells an administrator where to switch it on. | TODO |
+| `note:1.57.1-6` | 1.57.1 | A page that is switched off (Cashier Desk, Home Deliveries) tells an administrator where to switch it on. | BUILT: 7.5: test/features/switches_keys_test.dart |
 | `note:1.57.1-7` | 1.57.1 | Screen readers and keyboards: Chat conversations, the audience of a message, the till's sale sheet and table headings are named properly. | TODO |
-| `note:1.57.1-8` | 1.57.1 | Behind the scenes: the pharmacy server in the Windows app and the hub download is now compiled small (minified) like the web app; the website's build tools are updated (0 known faults, from 8); GitHub jobs no longer keep their access pass on disk, and jobs… | TODO |
 | `note:1.57.0-1` | 1.57.0 | Deliveries keep their stock: when a device sends everything again (after a restore, or when first linked), a delivery now goes up as one action with its batches and stock lines. Before, they went table by table, so a browser closed part-way could leave a… | TODO |
 | `note:1.57.0-2` | 1.57.0 | Daily mini stock count (Stock Count): about ten medicines, fast sellers and costly stock first; a medicine counted in the last 30 days waits its turn. Stock changes only when the count is posted. Settings sets how many, or 0 for none. | BUILT: as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart |
 | `note:1.57.0-3` | 1.57.0 | Price changes (Reports, Money, and each medicine's panel): who changed a price or cost, when, where, from what to what. It starts with this version; earlier changes are in the Audit Log. | BUILT: test/suppliers/suppliers_test.dart, test/features/expiry_page_test.dart, shared cases (insight) |
@@ -608,7 +598,6 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.54.0-2` | 1.54.0 | On a phone: Charge and the quantity buttons are bigger, the medicines start higher up, and each price shows in full. Beside an "Rx only" or controlled drug badge the price box used to shrink until 2500 looked like "2". | TODO |
 | `note:1.54.0-3` | 1.54.0 | Dates: Expiry, Shifts, Reports, returns, payments, salary advances, insurers, PDFs and printed receipts follow the chosen date format (29/12/2026) like the other pages. CSV downloads keep 2026-12-29, which spreadsheets sort correctly. | TODO |
 | `note:1.53.1-1` | 1.53.1 | The Windows and Android download buttons on the sign-in page and on Devices and downloads now get the apps from our own cloud. They pointed at a private page, so new pharmacies saw "not found". | TODO |
-| `note:1.53.1-2` | 1.53.1 | On a phone, a quick sideways swipe no longer makes the browser jump back a page. | TODO |
 | `note:1.53.1-3` | 1.53.1 | A download that stops when the internet drops can go on from where it was. | TODO |
 | `note:1.53.0-1` | 1.53.0 | Buttons by what they do: green adds, saves and confirms; blue takes money; yellow edits and changes; red removes; teal views and prints; violet sends messages; indigo is for files (scan, import, export). Cancel and Close stay plain. | TODO |
 | `note:1.53.0-2` | 1.53.0 | Pages by section: selling blue, stock teal, expiry and checks red, money green, people violet, reports indigo, staff amber, settings slate: on the menu icon, the open tab, the title band and the lists. | TODO |
@@ -629,7 +618,6 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.51.0-4` | 1.51.0 | Medicines is one page with three views: Stock, Details and Edit prices (before: Inventory, Medicine List, Quick Edit). Old links, pins and shortcuts still open; the search goes along; unsaved prices are asked about. | TODO |
 | `note:1.51.0-5` | 1.51.0 | Appearance has every setting for how RxPOS looks: colours, style, text size, menus, dates, amounts. | TODO |
 | `note:1.51.0-6` | 1.51.0 | Faint words made darker, small targets larger, and the last dates in computer format shown in the pharmacy's format. | TODO |
-| `note:1.51.0-7` | 1.51.0 | Build tools updated: no known security warnings left. The largest code files are split up, with no change in behaviour. | TODO |
 | `note:1.50.0-1` | 1.50.0 | Batch recall finds every sale of a batch, also from before the months a device keeps, and lists the people to call. Without internet it says that the list is not complete. | BUILT: test/branches/conflicts_recall_test.dart, shared cases (buying) |
 | `note:1.50.0-2` | 1.50.0 | Stock card, controlled drugs register and cash book start from the balance brought forward. On the web they started at zero, so the running balance was wrong (it could go below zero). | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.50.0-3` | 1.50.0 | Dashboard periods, Weekly, customer and supplier totals, dead stock include older sales, or say what is missing. | TODO |
@@ -644,12 +632,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-12` | 1.50.0 | New passwords have at least 10 characters (existing ones keep working). | TODO |
 | `note:1.50.0-13` | 1.50.0 | The Dock on computers and two dashboard cards (busy hours, who is in) are off until switched on, on devices where nobody arranged them. | TODO |
 | `note:1.50.0-14` | 1.50.0 | A page that breaks no longer takes the menu with it, and only an administrator can download a device's records from it. | TODO |
-| `note:1.49.1-1` | 1.49.1 | Windows: no title bar. Minimise, Restore and Close are part of RxPOS's own top bar, in its colour, in full screen and in a window alike; drag the top bar to move the window. Restore (or F11) makes it a window until the next start. | TODO |
-| `note:1.49.1-2` | 1.49.1 | Windows: "Exit – are you sure?" Closing RxPOS asks first, then backs up: what the PC still holds goes to the cloud with a progress bar, and RxPOS closes. Without internet it says how many records are saved on the PC and closes. It warns when a sale is… | TODO |
-| `note:1.49.1-3` | 1.49.1 | Full screen at the start no longer clashes with a window that was maximised last time, which could leave the taskbar and title bar showing. | TODO |
 | `note:1.49.1-4` | 1.49.1 | Live connection: it opens with a short-lived ticket again. The cloud refused the apps' request for one, so the sign-in pass went in the connection's address instead. Installed apps are fixed as soon as the cloud is updated. | TODO |
-| `note:1.49.1-5` | 1.49.1 | A PC needs RxPOS-Setup.exe 1.49.1 installed once for this: the title bar belongs to the installed program. Until then it keeps updating by itself and works as before. | TODO |
-| `note:1.49.0-1` | 1.49.0 | Windows: RxPOS always opens in full screen, over the taskbar. Minimise and Close are at the top right; minimised, the taskbar shows, and opening RxPOS again brings full screen back. F11 leaves full screen for now; This device → Full screen switches it off… | TODO |
 | `note:1.49.0-2` | 1.49.0 | Cashier desk (a separate feature, off for every pharmacy). The RxPOS owner ticks "Cashier desk" under a pharmacy's Features; the pharmacy then switches it on per branch in Settings → Quick switches. From then on: | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `note:1.49.0-3` | 1.49.0 | A dispenser's till says Send to cashier (F9). The customer gets a token such as A12, on screen or on a printed slip. The stock is kept for them for 2 hours and leaves only when they pay. | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `note:1.49.0-4` | 1.49.0 | The cashier opens the token from the till or the new Cashier Desk page (type A12 or scan the slip) and takes the payment. The medicines and prices are locked; the cashier can send it back with a reason. | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
@@ -668,16 +651,12 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.47.0-1` | 1.47.0 | Themes: every theme is now three colours, as in the RxPOS colour collection: a main colour (side menu, the first dashboard tile, buttons), a second colour (the active menu pill, chart bars, the second tile) and an accent (the best day's bar, the third… | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.47.0-2` | 1.47.0 | Dashboard: the solid colour tiles are the default again (the owner's choice). This device → Look → Dashboard tiles → Calm gives the white tiles with a colour edge. | TODO |
 | `note:1.47.0-3` | 1.47.0 | Compressed uploads: big changes (over 16 KB) go to the cloud or the hub packed (much smaller), once the cloud says it takes them; an older cloud or hub gets them as before. The cloud refuses a packed upload that would open to more than 64 MB. | TODO |
-| `note:1.47.0-4` | 1.47.0 | Smaller Android app: release builds leave out code the app never uses (no names are changed, every plugin is kept whole); the build checks every plugin is still inside the app before it is signed. Needs a check on a real Android device after the update. | TODO |
 | `note:1.47.0-5` | 1.47.0 | Fast reports: the Daily sales chart is worked out in one pass over the period's sales (a year's report no longer scans the year once per day), and the report's figures are worked out once per date range, branch and records. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
-| `note:1.47.0-6` | 1.47.0 | Not built, with reasons: an offline copy of the web version (the web version keeps nothing on the computer, the owner's rule since 1.5.1, and holds no records to sell from offline); the hub found by itself on the shop network (an address announced on the… | TODO |
 | `note:1.46.0-1` | 1.46.0 | Branches: each branch can have its own opening hours (shown on its card as Open now or Closed now, a note on the till when it is closed, the closing reminder at its time) and its own stock alert levels (low stock, reorder and the dashboard there use them).… | TODO |
-| `note:1.46.0-2` | 1.46.0 | Windows app: a window saved on a screen that is gone opens on the main screen; This device → Full screen (or F11) for the till; right-click any page → Open in a new window; Ctrl + / Ctrl − / Ctrl 0 change the text size setting. | TODO |
 | `note:1.46.0-3` | 1.46.0 | Escape closes open menus and panels as well as pop-ups. Enter moves to the next field in pop-ups. The side menu can be dragged wider or narrower; folded to icons, it shows small names under them. | TODO |
 | `note:1.46.0-4` | 1.46.0 | A pop-up form with changes asks "Leave without saving?". Deleting a single formulation or expense category shows "Deleted - Undo" instead of a question; anything with effects (medicines, money, people) still asks. | TODO |
 | `note:1.46.0-5` | 1.46.0 | Look: calm dashboard tiles by default (Bold keeps the solid tiles); Today, Yesterday and Tomorrow in lists (the full date in the tooltip, printouts keep the date); stock badges with a shape and the word LOW or OUT; softer till lines; the top bar's search… | TODO |
 | `note:1.46.0-6` | 1.46.0 | Speed: the app's typeface carries only the character sets it uses (about 85 KB less); the Windows and Android apps open the cloud connection while starting; a Slow connection mode (automatic on 2G or data saving) loads pages only when opened and shows… | BUILT: settings_device_page_test.dart |
-| `note:1.46.0-7` | 1.46.0 | Language choice is not in this release. | TODO |
 | `note:1.45.0-1` | 1.45.0 | Shifts: a sale is never made outside a shift. Pressing Charge without an open shift asks to start one (with the cash float), and the till shows a "Start shift" notice. A shift is never closed by itself: signing out asks to close it and count the cash, to… | BUILT: test/till/till_test.dart; the shift questions: test/widgets/app_flow_test.dart |
 | `note:1.45.0-2` | 1.45.0 | Morning checklist on the dashboard: medicines you keep that are out of stock, fridge and room temperatures not logged today, and yesterday not closed. | TODO |
 | `note:1.45.0-3` | 1.45.0 | Medicines → Expiry: the next 12 months at cost, month by month; a month opens the expiry calendar there. | BUILT: test/features/expiry_page_test.dart |
@@ -687,7 +666,6 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.45.0-7` | 1.45.0 | This device → Updates: the version that really runs and its build date, whether it is the installed or a downloaded copy, and a Repair updates button. The owner console lists tills running an old version. | TODO |
 | `note:1.45.0-8` | 1.45.0 | Settings search finds more settings, in any word order. A High contrast switch under This device. | BUILT: settings_device_page_test.dart |
 | `note:1.45.0-9` | 1.45.0 | One header pattern: a stock count's downloads (count sheet and CSV) sit under the Export menu, like every list. | BUILT: as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart |
-| `note:1.44.2-1` | 1.44.2 | Windows: after installing a newer RxPOS over an older downloaded update, the app said "You have the latest version" but still showed the older screens, because a fallback copy of an earlier update was looked at before the installed files. A download that… | TODO |
 | `note:1.44.2-2` | 1.44.2 | Sign-in: the RxPos Pro style no longer draws a dark band and shadow over the form; the pharmacy's name shows once; the page fits a 1366 × 768 laptop screen; the Windows and Android download buttons sit side by side. | TODO |
 | `note:1.44.2-3` | 1.44.2 | Sign-in in the Windows and Android apps: one centred box, without the slogan panel. On the web the brand panel shows the pharmacy's own logo when it has one. Going offline shows a notice before Sign in is pressed, and after three wrong passwords the error… | TODO |
 | `note:1.44.2-4` | 1.44.2 | The till: the ways to pay are full-width buttons 42 px tall (they were 36 px chips) and Charge is 56 px tall. | TODO |
@@ -744,7 +722,6 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.34.0-2` | 1.34.0 | Stock, debts and cash are right on the first screen: the brought-forward figures are fetched side by side with the records instead of after the whole history (web, Windows and Android). | TODO |
 | `note:1.34.0-3` | 1.34.0 | No more false "Offline": one dropped or slow request is tried again in 2 seconds without changing the status; Offline shows only when the internet is really off, or the cloud stayed out of reach twice while the live line was down. On the web, the "No… | TODO |
 | `note:1.34.0-4` | 1.34.0 | Faster first downloads: six ready-made chunks are downloaded side by side (was three), which helps most on slow, far mobile links. | TODO |
-| `note:1.34.0-5` | 1.34.0 | Computers: the bottom bar is now a floating macOS-style Dock that magnifies under the mouse; turn it off in This device → Extras. | TODO |
 | `note:1.33.0-1` | 1.33.0 | Dispensers see the Dashboard again, without sales or money: stock health, low stock, expiry, sell-first batches and stock alerts. Sales, receipts, takings, profit, expenses, stock value and the sales charts stay hidden. | BUILT: `flutter test test/dashboard` |
 | `note:1.33.0-2` | 1.33.0 | New switch "Sales and money on the Dashboard", set by the administrator for any role. Managers and pharmacists have it; dispensers and cashiers don't. Every role that saw the Dashboard before keeps its figures. | BUILT: `flutter test test/dashboard` |
 | `note:1.32.0-1` | 1.32.0 | Every permission is a switch any role can have, and only the administrator turns switches on or off. Built-in roles can be renamed. Managers still add and edit staff, but no longer change roles. | TODO |
@@ -803,7 +780,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.22.0-1` | 1.22.0 | Selling units: each medicine can be sold by the tablet, pair, half strip, strip or box (Medicine List → Selling units), each with its own retail and wholesale price and the unit the till starts on. A medicine marked "not sold loose" never sells single… | TODO |
 | `note:1.22.0-2` | 1.22.0 | Change unit of issue (needs Adjust stock and Medicines): e.g. 1 box = 100 tablets multiplies every batch in every branch, divides prices and costs, keeps the old unit as a pack at its old price and records the change. Reports, refunds and the daily stock… | BUILT: change unit of issue: `flutter test test/inventory` |
 | `note:1.22.0-3` | 1.22.0 | Six menu headings: Sell, Stock, People, Money, Reports and Settings. Pages that overlapped share one menu entry and open with tabs at the top: Medicines (Inventory, Medicine List, Quick Edit, Stock Card, Formulations), Messages (Chat, Messages & SMS,… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
-| `note:1.22.0-4` | 1.22.0 | Extras off by default: Control Centre, the App Library and the home screen are switched on in This device → Extras; the idle shop window in Settings → Alerts & storage (minutes; it never covers the till). | TODO |
+| `note:1.22.0-4` | 1.22.0 | Extras off by default: Control Centre, the App Library and the home screen are switched on in This device → Extras; the idle shop window in Settings → Alerts & storage (minutes; it never covers the till). | BUILT: 7.5: test/features/home_screen_test.dart (order, sizes, dragging, every widget in every size); test/features/engage_test.dart for the idle window |
 | `note:1.22.0-5` | 1.22.0 | A quieter till: search, the sale, the total and pay. Scan Rx moved to Sell → Prescriptions → Scan Prescription (open to anyone who sells); weather alerts wait until you leave the till. | TODO |
 | `note:1.22.0-6` | 1.22.0 | Four themes: Light, Dark, High contrast and Brand colour (the pharmacy's colour, set in Settings → Receipts & stock). A retired theme opens as Light or Dark. Colour level, gradient and surface style moved to This device → Look. | TODO |
 | `note:1.22.0-7` | 1.22.0 | One style for buttons, spacing and tables (styles/system.css). | TODO |
@@ -825,7 +802,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.19.0-7` | react-classic-app-1.19.0 | Everywhere: a right-click or long press opens the page's options; menu counts and the bell highlight only what is new; the theme panel's sections fold; no "Online" card; the pharmacy's name bigger; the phone till's payment details start folded; the "All… | TODO |
 | `note:react-classic-app-1.18.0-1` | react-classic-app-1.18.0 | Control Centre (the sliders button in the top bar): dark mode, the gradient, Sheets & gestures, Dynamic Island, Home screen, Tiling, the compact menu, Sync now, the App Library, Lock the till, and auto-lock (Never, 2, 5 or 15 idle minutes). | TODO |
 | `note:react-classic-app-1.18.0-2` | react-classic-app-1.18.0 | Till lock screen: the time, the date and what is waiting (messages, expiring and low stock) over a screen that hides the page. It opens with the person's quick PIN or password: checked on the device, else by the cloud's own sign-in (with its limit on wrong… | TODO |
-| `note:react-classic-app-1.18.0-3` | react-classic-app-1.18.0 | Home screen: the dashboard's widgets in three sizes, plus a clock and small figures (today's sales, low stock, expiring), and a dock of the main pages. Press and hold (or Edit home screen) to remove, resize, move and add widgets; kept on the device. | TODO |
+| `note:react-classic-app-1.18.0-3` | react-classic-app-1.18.0 | Home screen: the dashboard's widgets in three sizes, plus a clock and small figures (today's sales, low stock, expiring), and a dock of the main pages. Press and hold (or Edit home screen) to remove, resize, move and add widgets; kept on the device. | BUILT: 7.5: test/features/home_screen_test.dart (order, sizes, dragging, every widget in every size) |
 | `note:react-classic-app-1.18.0-4` | react-classic-app-1.18.0 | App Library: every page this person may open as app icons in folders by menu group, Suggestions first, and a search that lists pages A to Z. | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `note:react-classic-app-1.18.0-5` | react-classic-app-1.18.0 | Dynamic Island: messages in a black pill at the top centre that grows to show them. | TODO |
 | `note:react-classic-app-1.18.0-6` | react-classic-app-1.18.0 | Sheets & gestures: pop-ups rise from the bottom with a grab handle; drag down to close. | TODO |
@@ -1066,3 +1043,29 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.8.0-21` | react-classic-app-1.8.0 | The till's panels sized by dragging (Classic and Standard layouts), remembered per device. | TODO |
 | `note:react-classic-app-1.8.0-22` | react-classic-app-1.8.0 | URA EFRIS e-invoicing (needs URA sandbox credentials). | TODO |
 | `note:react-classic-app-1.8.0-23` | react-classic-app-1.8.0 | Insurance pre-authorisation, claim batches and member checks; scheduled draft purchase orders, expiry markdowns and branch rebalancing; loyalty points, promotions and a customer display; split tender, translations and a single till layout; clinical… | TODO |
+
+## Not part of this app (19)
+
+Entries about Windows, the website, the Owner Console, the build or the cloud alone. They are not counted above.
+
+| Id | What | Why |
+|---|---|---|
+| `api:/api/contact` | worker/index.ts | the Owner Console and the public pages stay on the web |
+| `api:/api/owner-auth/` | /api/owner-auth/ | the Owner Console and the public pages stay on the web |
+| `api:/api/owner/` | worker/index.ts | the Owner Console and the public pages stay on the web |
+| `api:/api/trial/` | worker/index.ts | the Owner Console and the public pages stay on the web |
+| `api:/api/trial/start` | /api/trial/start | the Owner Console and the public pages stay on the web |
+| `note:1.57.1-8` | Behind the scenes: the pharmacy server in the Windows app and the hub download is now compiled small (minified) like the web app; the website's build tools are updated (0 known faults, from 8); GitHub jobs no longer keep their access pass on disk, and jobs… | the Windows program, the website and the build |
+| `note:1.53.1-2` | On a phone, a quick sideways swipe no longer makes the browser jump back a page. | the browser only |
+| `note:1.51.0-7` | Build tools updated: no known security warnings left. The largest code files are split up, with no change in behaviour. | the build tools of today’s app |
+| `note:1.49.1-1` | Windows: no title bar. Minimise, Restore and Close are part of RxPOS's own top bar, in its colour, in full screen and in a window alike; drag the top bar to move the window. Restore (or F11) makes it a window until the next start. | Windows only |
+| `note:1.49.1-2` | Windows: "Exit – are you sure?" Closing RxPOS asks first, then backs up: what the PC still holds goes to the cloud with a progress bar, and RxPOS closes. Without internet it says how many records are saved on the PC and closes. It warns when a sale is… | Windows only |
+| `note:1.49.1-3` | Full screen at the start no longer clashes with a window that was maximised last time, which could leave the taskbar and title bar showing. | Windows only |
+| `note:1.49.1-5` | A PC needs RxPOS-Setup.exe 1.49.1 installed once for this: the title bar belongs to the installed program. Until then it keeps updating by itself and works as before. | Windows only |
+| `note:1.49.0-1` | Windows: RxPOS always opens in full screen, over the taskbar. Minimise and Close are at the top right; minimised, the taskbar shows, and opening RxPOS again brings full screen back. F11 leaves full screen for now; This device → Full screen switches it off… | Windows only |
+| `note:1.47.0-4` | Smaller Android app: release builds leave out code the app never uses (no names are changed, every plugin is kept whole); the build checks every plugin is still inside the app before it is signed. Needs a check on a real Android device after the update. | how today’s Android app is built |
+| `note:1.47.0-6` | Not built, with reasons: an offline copy of the web version (the web version keeps nothing on the computer, the owner's rule since 1.5.1, and holds no records to sell from offline); the hub found by itself on the shop network (an address announced on the… | a list of what was not built |
+| `note:1.46.0-2` | Windows app: a window saved on a screen that is gone opens on the main screen; This device → Full screen (or F11) for the till; right-click any page → Open in a new window; Ctrl + / Ctrl − / Ctrl 0 change the text size setting. | Windows only |
+| `note:1.46.0-7` | Language choice is not in this release. | says a feature is not there |
+| `note:1.44.2-1` | Windows: after installing a newer RxPOS over an older downloaded update, the app said "You have the latest version" but still showed the older screens, because a fallback copy of an earlier update was looked at before the installed files. A download that… | Windows only |
+| `note:1.34.0-5` | Computers: the bottom bar is now a floating macOS-style Dock that magnifies under the mouse; turn it off in This device → Extras. | computers only; a tablet has the side menu and, with Home screen on, its own dock |

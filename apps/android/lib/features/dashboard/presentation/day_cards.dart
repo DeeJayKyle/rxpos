@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/rules/show_date.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/entities/settings.dart';
@@ -260,7 +261,7 @@ class StockControlsCard extends ConsumerWidget {
       if (requests.isNotEmpty)
         notice('requests', Icons.assignment_outlined, '${requests.length} stock request${requests.length == 1 ? '' : 's'} waiting for your approval (${by.isEmpty ? 'staff' : by}).', 'Review', '/reorder?tab=orders', info: true),
       if (gap != null)
-        notice('gap', Icons.local_shipping_outlined, '${gap.never ? 'No delivery has been recorded' : 'No delivery recorded since ${gap.since}'} (${gap.days} days, ${gap.sales} items sold since). Have all deliveries been entered?', 'Add Stock', '/add-stock'),
+        notice('gap', Icons.local_shipping_outlined, '${gap.never ? 'No delivery has been recorded' : 'No delivery recorded since ${showDate(gap.since)}'} (${gap.days} days, ${gap.sales} items sold since). Have all deliveries been entered?', 'Add Stock', '/add-stock'),
       if (orderDay)
         notice('order', Icons.assignment_outlined, 'This week’s order is due: $low medicine${low == 1 ? ' is' : 's are'} at or below the reorder level. Nothing is sent until you send it.', 'Review and draft the orders', '/reorder', info: true),
       if (expiryDue)

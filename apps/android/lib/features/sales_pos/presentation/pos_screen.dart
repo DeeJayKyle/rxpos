@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../../../core/presentation/keys_host.dart' show keyMapProvider;
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -977,7 +978,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(child: till),
           FKeyBar(
-            items: fkeyItems(can: (x) => (ref.read(permissionsProvider).value ?? const <String>{}).contains(x), wholesale: widget.wholesale),
+            items: fkeyItems(can: (x) => (ref.read(permissionsProvider).value ?? const <String>{}).contains(x), keys: ref.watch(keyMapProvider), features: ref.watch(pharmacyProvider).value?.features ?? const {}, wholesale: widget.wholesale),
             onGo: (to) => context.go(to),
             onRun: (a) => switch (a) { 'search' => _searchFocus.requestFocus(), 'charge' => _charge(), 'proforma' => _proformaKey(), _ => showKeyboardHelp(context) },
             onHide: () => ref.read(deviceValueProvider('pos-fkeys').notifier).set('off'),

@@ -77,8 +77,11 @@ class DashLayout {
     );
   }
 
-  String encode({String? period, List<String>? order, Set<String>? shown, Map<String, int>? sizes}) =>
-      jsonEncode({..._raw, 'period': ?period, 'order': ?order, if (shown != null) ...{'shown': [...shown], 'order': order ?? this.order}, 'sizes': ?sizes});
+  /// the home screen's own order and sizes (home_layout.dart)
+  Map<String, Object?> get home => _raw['home'] is Map ? (_raw['home']! as Map).cast<String, Object?>() : const {};
+
+  String encode({String? period, List<String>? order, Set<String>? shown, Map<String, int>? sizes, Map<String, Object?>? home}) =>
+      jsonEncode({..._raw, 'home': ?home, 'period': ?period, 'order': ?order, if (shown != null) ...{'shown': [...shown], 'order': order ?? this.order}, 'sizes': ?sizes});
 
   /// [id] moved to just before [before] (to the end when null)
   List<String> moved(String id, String? before) {

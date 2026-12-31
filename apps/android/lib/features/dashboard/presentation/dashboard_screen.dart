@@ -30,6 +30,9 @@ import '../application/stock_watch.dart';
 import '../../madeup/madeup.dart';
 import '../../purchases/application/levels_due.dart';
 import '../domain/clean_dashboard.dart';
+import '../domain/home_layout.dart';
+import '../../../core/theme/behaviour.dart';
+import 'home_screen.dart';
 import '../../../core/data/device_settings.dart';
 import '../../storage/presentation/storage_screen.dart';
 import '../../../core/presentation/page_menu.dart' show registerPageMenu;
@@ -75,6 +78,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (saleList == null || expenses == null) return const PageSkeleton();
     final canMoney = can.contains('dashboard.sales');
     final layout = DashLayout.parse(ref.watch(deviceValueProvider('dash')).value, money: canMoney);
+    // the dashboard as a home screen (This device → Extras): its own widgets, in its own order
+    final atHome = ref.watch(behaviourProvider).home;
+    final catalogue = homeCatalogue([for (final w in dashWidgets) (w.$1, w.$2)], money: canMoney, sales: salesCards), home = HomeLayout.of(catalogue, layout.home);
+    bool shows(String id) => atHome ? home.order.contains(id) : layout.shown.contains(id);
     void save(String v) => ref.read(deviceValueProvider('dash').notifier).set(v);
     void choose() => showEditWidgets(context, layout, save, money: canMoney);
     // the figure cards: the whole amount, or short (UGX 152K) when This device → Amounts says so (1.14.1)
@@ -90,9 +97,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ? const <String>[]
         : ([
             if (!isToday) periodRange(period).prevFrom,
-            if (layout.shown.contains('monthly')) '${day.substring(0, 4)}-01-01',
-            if (layout.shown.contains('salesexp')) '${lastMonths(yearMonths).first}-01',
-            if (layout.shown.contains('chart') && monthly) '${lastMonths(chartMonths).first}-01',
+            if (shows('monthly')) '${day.substring(0, 4)}-01-01',
+            if (shows('salesexp')) '${lastMonths(yearMonths).first}-01',
+            if (shows('chart') && monthly) '${lastMonths(chartMonths).first}-01',
           ]..sort());
     final older = asked.isEmpty ? null : ref.watch(olderHistoryProvider((from: asked.first, tables: 'sales,expenses,purchases', has: '')));
     final f = _figuresOf(saleList, expenses, purchases, older?.records ?? const {}, data.branch);
@@ -124,6 +131,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ];
     final stockCard = reports || can.contains('stock.adjust');
 
+    final cs = Theme.of(context).colorScheme;
     Widget? card(String id) => switch (id) {
           'figures' => StatGrid(ledger: true, children: [
               StatCard(slot: 0, label: isToday ? 'Today\'s sales' : 'Sales', value: cardAmount(c.total), full: s.money(c.total), sub: dayWords(pv.total, s.money), icon: Icons.payments_outlined, onTap: () => context.go(salesTo)),
@@ -220,17 +228,34 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
               ]);
             }(),
+          'clock' => const ClockWidget(),
+          'w-sales' => () {
+              final n = f.byDay[day]?.count ?? 0, sold = f.byDay[day]?.total ?? 0;
+              return FigureWidget(label: "Today's sales", value: cardAmount(sold), full: s.money(sold), sub: '${formatQty(n)} sale${n == 1 ? '' : 's'}', icon: Icons.payments_outlined, color: cs.tertiary, onTap: () => context.go('/sales?from=$day&to=$day'));
+            }(),
+          'w-low' => FigureWidget(label: 'Low stock', value: '$low', sub: 'at or below reorder level', icon: Icons.inventory_2_outlined, color: low > 0 ? context.tones.warn : context.tones.ok, onTap: () => context.go('/inventory?filter=low')),
+          'w-expiry' => FigureWidget(label: 'Expiring', value: '${soonN + expiredN}', sub: '$expiredN already expired', icon: Icons.event_outlined, color: expiredN > 0 ? cs.error : soonN > 0 ? context.tones.warn : context.tones.ok, onTap: () => context.go('/expiry')),
           'weather' => data.features['weather'] != false ? const WeatherCard(compact: true) : null,
           _ => null,
         };
     final spans = {for (final w in dashWidgets) w.$1: w.$3};
     registerPageMenu('/', () => [
-          (label: 'Choose cards…', icon: Icons.tune, onTap: choose),
-          if (layout.sizes.isNotEmpty) (label: 'Cards back to their usual sizes', icon: Icons.restart_alt, onTap: () => save(layout.encode(sizes: const {}))),
+          if (!atHome) (label: 'Choose cards…', icon: Icons.tune, onTap: choose),
+          if (!atHome && layout.sizes.isNotEmpty) (label: 'Cards back to their usual sizes', icon: Icons.restart_alt, onTap: () => save(layout.encode(sizes: const {}))),
           (label: 'New sale', icon: Icons.point_of_sale, onTap: () => context.go('/pos')),
         ]);
 
-    return PageFrame(
+    // the dock of main pages: on wide screens, where a phone's bottom bar isn't there
+    final dock = [
+      for (final (to, label, icon, perm) in const [
+        ('/pos', 'Sell', Icons.point_of_sale, 'pos.sell'), ('/inventory', 'Inventory', Icons.medication_outlined, 'inventory.view'), ('/sales', 'Sales', Icons.receipt_long_outlined, 'sales.view'),
+        ('/customers', 'Customers', Icons.people_outline, 'customers'), ('/reports', 'Reports', Icons.trending_up, 'reports'),
+      ])
+        if (can.contains(perm)) (to, label, icon),
+    ];
+    final docked = atHome && dock.isNotEmpty && MediaQuery.sizeOf(context).width > 760;
+
+    final page = PageFrame(
       title: '',
       scroll: true,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -250,7 +275,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         // what the figures cover, in words, and the cards to choose from
         Row(children: [
           Expanded(child: Text('$branchName${words[0].toUpperCase()}${words.substring(1)}${canMoney ? ' · sales incl. tax, refunds left out' : ''}', key: const Key('dash-scope'), style: Theme.of(context).textTheme.bodySmall)),
-          TextButton.icon(key: const Key('choose-cards'), onPressed: choose, icon: const Icon(Icons.tune, size: 18), label: const Text('Choose cards')),
+          if (!atHome) TextButton.icon(key: const Key('choose-cards'), onPressed: choose, icon: const Icon(Icons.tune, size: 18), label: const Text('Choose cards')),
         ]),
         if (older != null && (older.state == OlderState.loading || older.state == OlderState.offline))
           Padding(
@@ -296,7 +321,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         if (!layout.shown.contains('stockctl') && !layout.chosen && stockCard)
           Padding(padding: const EdgeInsets.only(top: 12), child: StockControlsCard(data: data, expired: expiredN, low: low, noticesOnly: true)),
         const SizedBox(height: 12),
-        LayoutBuilder(builder: (context, box) {
+        if (atHome) HomeScreen(catalogue: catalogue, layout: home, card: card, onSave: (h) => save(layout.encode(home: h)))
+        else LayoutBuilder(builder: (context, box) {
           final cols = box.maxWidth >= 1100 ? 12 : box.maxWidth >= 760 ? 6 : 1;
           const gap = 14.0;
           double width(int span) {
@@ -334,8 +360,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ),
           ]);
         }),
+        if (docked) const SizedBox(height: 84),
       ]),
     );
+    return docked ? Stack(children: [page, Positioned(left: 0, right: 0, bottom: 12, child: Center(child: HomeDock(pages: dock)))]) : page;
   }
 }
 

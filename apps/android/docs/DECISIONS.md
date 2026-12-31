@@ -144,3 +144,5 @@ Ordinary choices made without asking, newest first.
 - **Table layouts belong to the person, not the phone:** on a shared phone each person sees their own. Today's app keeps one per device, so the last person's layout could be copied to the next one's record.
 - **Column widths are shares of the table:** a table always fits the screen, so a width set on a PC looks a little different here.
 - **A layout change is always counted as newer than the layout it changes,** even when the phone's clock is behind.
+- **Home screen on a phone:** only the small widgets go two to a row; a chart or a list is always the full width, so it has no size button there.
+- **Not part of this app:** entries about Windows, the website, the Owner Console or the build alone are listed at the end of FEATURES.md with their reason and are not counted. They could never be proved here.

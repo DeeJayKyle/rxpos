@@ -358,8 +358,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           quick: [
             ('Control Centre', 'A button in the top bar with quick switches and sync', Icons.tune, 'cc', behaviour.cc),
             ('App Library', 'Every page as app icons, opened from Control Centre', Icons.apps, 'library', behaviour.library),
+            ('Home screen', 'The dashboard as widgets in three sizes, with a dock of pages', Icons.widgets_outlined, 'home', behaviour.home),
           ],
-          onQuick: (k, on) => updateBehaviour(ref, (b) => k == 'cc' ? b.copyWith(cc: on) : b.copyWith(library: on)),
+          onQuick: (k, on) => updateBehaviour(ref, (b) => switch (k) { 'cc' => b.copyWith(cc: on), 'home' => b.copyWith(home: on), _ => b.copyWith(library: on) }),
         )),
         wide
             ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

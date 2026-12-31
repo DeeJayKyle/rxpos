@@ -1,6 +1,7 @@
 // Writes docs/FEATURES.md from today's code (src/, worker/, root docs/RELEASE-NOTES.md) and the owner's areas
 // (tool/feature-areas.txt). States live in docs/features-state.json: { "<id>": ["PROVED", "command: result"] };
-// anything not there is TODO.   node apps/android/tool/make-features.mjs [--check]
+// anything not there is TODO. ["OUT", "why"] is an entry that isn't part of this app (Windows, the website, the Owner
+// Console, the cloud alone): listed at the end with its reason, and never counted.   node apps/android/tool/make-features.mjs [--check]
 /* global console */
 import process from 'node:process';
 import fs from 'node:fs';
@@ -32,12 +33,17 @@ const about = (src) => {
   return text.length > 200 ? text.slice(0, 197).replace(/\s\S*$/, '') + '…' : text;
 };
 
-const out = [], count = Object.fromEntries(STATES.map((s) => [s, 0])), seen = new Set();
+const outside = [], out = [], count = Object.fromEntries(STATES.map((s) => [s, 0])), seen = new Set();
 let problems = 0;
 const row = (id, cols) => {
   if (seen.has(id)) { console.error('two items share the id ' + id); problems++; }
   seen.add(id);
   const [state, proof = ''] = states[id] || ['TODO'];
+  if (state === 'OUT') {
+    if (!proof) { console.error(`${id}: OUT without its reason`); problems++; }
+    outside.push('| ' + [`\`${id}\``, cols.find((c) => String(c).length > 12) || cols[0], proof].map(cell).join(' | ') + ' |');
+    return;
+  }
   if (!STATES.includes(state) || (state === 'PROVED' && !proof)) { console.error(`${id}: bad state, or PROVED without its proof`); problems++; }
   count[state]++;
   out.push('| ' + [`\`${id}\``, ...cols, state + (proof ? `: ${proof}` : '')].map(cell).join(' | ') + ' |');
@@ -90,8 +96,8 @@ for (const m of feats) row(`feature:${m[1]}`, [m[1], m[2], m[3] || '-', 'src/acc
 
 // every settings field the app reads or writes, with the first file that names it
 const srcFiles = fs.readdirSync(path.join(root, 'src'), { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f)).sort();
-const keys = new Map();
-for (const f of srcFiles) for (const m of read('src/' + f).matchAll(/\bsettings\??\.([a-z]\w+)\b(?!\()/g)) if (!keys.has(m[1])) keys.set(m[1], f);
+const keys = new Map(), files = new Set(['css', 'js', 'ts', 'updatedAt']); // settings.css, settings.ts: files, not settings; updatedAt is the record's own
+for (const f of srcFiles) for (const m of read('src/' + f).matchAll(/\bsettings\??\.([a-z]\w+)\b(?!\()/g)) if (!files.has(m[1]) && !keys.has(m[1])) keys.set(m[1], f);
 table(`Pharmacy settings (${keys.size})`, ['Setting', 'First used in'], 'Who: Settings & payment methods (`settings.manage`).');
 for (const [k, f] of [...keys].sort()) row(`setting:${k}`, [k, 'src/' + f]);
 
@@ -107,7 +113,7 @@ const routes = new Map();
 for (const f of fs.readdirSync(path.join(root, 'worker')).filter((x) => x.endsWith('.ts')).sort())
   for (const m of read('worker/' + f).matchAll(/(?:path === |startsWith\()'(\/api\/[a-z/-]+)'/g)) if (!routes.has(m[1])) routes.set(m[1], f);
 table(`Cloud routes (${routes.size})`, ['Route', 'Source', 'For this app'], 'The owner\'s own routes stay on the web.');
-for (const [r, f] of [...routes].sort()) row(`api:${r}`, [r, 'worker/' + f, /^\/api\/(owner|trial|contact|billing|offer|health|google)/.test(r) ? 'web only' : 'yes']);
+for (const [r, f] of [...routes].sort()) row(`api:${r}`, [r, 'worker/' + f, /^\/api\/(owner|trial|contact)/.test(r) ? 'web only' : 'yes']);
 
 table('Release notes', ['Version', 'What changed'], 'Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows, the website, the cloud itself or the Owner Console needs nothing here; it is marked when its area is done.');
 let version = '', bullet = null, n = 0;
@@ -117,6 +123,7 @@ for (const l of read('docs/RELEASE-NOTES.md').split('\n')) {
   if (h) { flush(); version = slug(h[1]).replace(/(\d)-(?=\d)/g, '$1.'); n = 0; } else if (/^\s*- /.test(l)) { flush(); bullet = [l.replace(/^\s*- /, '')]; } else if (bullet && /^\s+\S/.test(l)) bullet.push(l.trim()); else flush();
 }
 flush();
+out.push('', `## Not part of this app (${outside.length})`, '', 'Entries about Windows, the website, the Owner Console, the build or the cloud alone. They are not counted above.', '', '| Id | What | Why |', '|---|---|---|', ...outside);
 
 for (const id of Object.keys(states)) if (!seen.has(id)) { console.error('a state for an item that is not in the list: ' + id); problems++; }
 const total = Object.values(count).reduce((a, b) => a + b, 0);

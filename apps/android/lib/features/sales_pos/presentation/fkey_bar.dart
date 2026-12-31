@@ -3,16 +3,23 @@
 // shortcuts sheet (F1 or ?) shows it again.
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/presentation/keymap.dart';
+
 /// One key of the bar: [go] a page, or [run] an action on the till ('search', 'charge', 'proforma', 'help').
 typedef FKey = ({String key, String label, String? go, String? run});
 
 /// The keys, in keyboard order (the Flutter till's own bindings: F8 search, F9 charge, F10 proforma, F1 help).
-List<FKey> fkeyItems({required bool Function(String) can, bool wholesale = false}) => [
-      if (wholesale && can('pos.sell')) (key: 'F2', label: 'Retail', go: '/pos', run: null),
-      if (!wholesale && can('pos.wholesale')) (key: 'F3', label: 'Wholesale', go: '/pos/wholesale', run: null),
-      if (can('stock.receive')) (key: 'F4', label: 'Add stock', go: '/add-stock', run: null),
-      if (can('sales.view')) (key: 'F6', label: 'Sales', go: '/sales', run: null),
-      if (can('inventory.view')) (key: 'F7', label: 'Inventory', go: '/inventory', run: null),
+///
+/// The pages' keys are the ones of this device ([keys]); a page whose key is switched off is left out.
+List<FKey> fkeyItems({required bool Function(String) can, required KeyMap keys, Map<String, bool> features = const {}, bool wholesale = false}) => [
+      for (final (to, label, ok) in [
+        ('/pos', 'Retail', wholesale && can('pos.sell')),
+        ('/pos/wholesale', 'Wholesale', !wholesale && features['wholesale'] != false && can('pos.wholesale')),
+        ('/add-stock', 'Add stock', can('stock.receive')),
+        ('/sales', 'Sales', can('sales.view')),
+        ('/inventory', 'Inventory', can('inventory.view')),
+      ])
+        if (ok && keys.keyOf('go:$to').isNotEmpty) (key: showKey(keys.keyOf('go:$to')), label: label, go: to, run: null),
       (key: 'F10', label: 'Proforma', go: null, run: 'proforma'),
       // F8 Search, F9 Charge and F1 keys are left out: the search box and Charge show their keys (src/components/FKeyBar.jsx)
     ];

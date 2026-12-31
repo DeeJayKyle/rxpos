@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/layout/layouts.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/list_controls.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/theme/line_colors.dart';
 
@@ -44,13 +45,14 @@ class RecordsList extends ConsumerStatefulWidget {
 }
 
 class _RecordsListState extends ConsumerState<RecordsList> {
-  final _search = TextEditingController(), _ticked = <String>{};
+  final _search = TextEditingController(), _ticked = <String>{}, _searchFocus = FocusNode();
   // sorted as this person left it, on every device
   String get _list => 'crud:${widget.table}';
 
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -123,12 +125,23 @@ class _RecordsListState extends ConsumerState<RecordsList> {
     return PageFrame(
       title: w.title,
       subtitle: w.subtitle,
-      child: CustomScrollView(slivers: [
+      // ↑ ↓ Enter E Delete N / Space Ctrl+A Esc, as on every list (list_controls.dart)
+      child: ListControls(
+        ids: [for (final r in rows) _id(r)],
+        ticks: _ticked,
+        onTicks: () => setState(() {}),
+        search: _searchFocus,
+        onClearSearch: () => setState(_search.clear),
+        onOpen: w.onOpen == null ? null : (i) => (w.locked?.call(rows[i]) ?? false) ? null : w.onOpen!(rows[i]),
+        onEdit: w.onOpen == null ? null : (i) => (w.locked?.call(rows[i]) ?? false) ? null : w.onOpen!(rows[i]),
+        onDelete: w.onDelete == null ? null : (list) => _delete([for (final i in list) rows[i]]),
+        onNew: w.onAdd,
+        builder: (context, state) => CustomScrollView(slivers: [
         SliverList.list(children: [
           if (w.header != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: w.header),
           Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (w.onAdd != null) FilledButton.icon(key: const Key('add-record'), onPressed: w.onAdd, icon: const Icon(Icons.add), label: Text(w.addLabel ?? 'Add')),
-            if (w.rows.isNotEmpty) SizedBox(width: 220, child: TextField(key: const Key('list-search'), controller: _search, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true), onChanged: (_) => setState(() {}))),
+            if (w.rows.isNotEmpty) SizedBox(width: 220, child: TextField(key: const Key('list-search'), controller: _search, focusNode: _searchFocus, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true), onChanged: (_) => setState(() {}))),
             if (w.rows.length > 1)
               PopupMenuButton<int>(
                 key: const Key('list-sort'),
@@ -156,10 +169,11 @@ class _RecordsListState extends ConsumerState<RecordsList> {
           const SizedBox(height: 8),
           if (rows.isEmpty) EmptyState(w.rows.isEmpty ? w.empty : 'Nothing matches “${_search.text.trim()}”'),
         ]),
-        SliverList.separated(itemCount: rows.length, separatorBuilder: (_, _) => const Divider(height: 1), itemBuilder: hued(row)),
+        SliverList.separated(itemCount: rows.length, separatorBuilder: (_, _) => const Divider(height: 1), itemBuilder: hued((c, i) => state(i).mark(row(c, i)))),
         if (w.footer != null) SliverToBoxAdapter(child: w.footer),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
-      ]),
+        ]),
+      ),
     );
   }
 }

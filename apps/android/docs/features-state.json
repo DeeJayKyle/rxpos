@@ -2170,5 +2170,345 @@
  "note:1.24.0-4": [
   "BUILT",
   "7.4: test/features/layouts_test.dart"
+ ],
+ "key:go:/inventory": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/customers": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/suppliers": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/insurers": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/medicines": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/purchases": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/expiry": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/shifts": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:go:/expenses": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:help": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:back": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:forward": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:pin": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:down": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:up": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:first": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:last": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:open": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:edit": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:delete": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:new": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:search": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:tick": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:all": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "key:list:clear": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, pressed on the real app"
+ ],
+ "feature:wholesale": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:proformas": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:prescriptions": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:finance": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:reminders": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:chat": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:drugInfo": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:ai": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:catalog": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart, switched off and on again"
+ ],
+ "feature:aiPremium": [
+  "BUILT",
+  "decided by the cloud alone (worker/ai-models.ts), as in today’s app: nothing to switch in either app"
+ ],
+ "note:1.22.0-4": [
+  "BUILT",
+  "7.5: test/features/home_screen_test.dart (order, sizes, dragging, every widget in every size); test/features/engage_test.dart for the idle window"
+ ],
+ "note:react-classic-app-1.18.0-3": [
+  "BUILT",
+  "7.5: test/features/home_screen_test.dart (order, sizes, dragging, every widget in every size)"
+ ],
+ "note:1.57.1-6": [
+  "BUILT",
+  "7.5: test/features/switches_keys_test.dart"
+ ],
+ "api:/api/ai/copilot": [
+  "BUILT",
+  "called from search_window.dart"
+ ],
+ "api:/api/ai/names": [
+  "BUILT",
+  "called from name_check.dart"
+ ],
+ "api:/api/ai/invoice": [
+  "BUILT",
+  "called from invoice_scan.dart"
+ ],
+ "api:/api/ai/prescription": [
+  "BUILT",
+  "called from scan_screen.dart"
+ ],
+ "api:/api/ai/vision": [
+  "BUILT",
+  "called from ai_vision_scanner_screen.dart"
+ ],
+ "api:/api/app/": [
+  "BUILT",
+  "called from app_downloads.dart; test/auth/app_downloads_test.dart"
+ ],
+ "api:/api/config": [
+  "BUILT",
+  "called from cloud_api.dart; the local cloud tests"
+ ],
+ "api:/api/daily-stock-link": [
+  "BUILT",
+  "called from settings_screen.dart"
+ ],
+ "api:/api/errors": [
+  "BUILT",
+  "called from crash_reports.dart"
+ ],
+ "api:/api/files": [
+  "BUILT",
+  "called from attachments; test/core/test_list_test.dart"
+ ],
+ "api:/api/files/": [
+  "BUILT",
+  "called from attachments"
+ ],
+ "api:/api/geo": [
+  "BUILT",
+  "called from weather_controller.dart"
+ ],
+ "api:/api/google-client": [
+  "BUILT",
+  "called from auth_repository.dart"
+ ],
+ "api:/api/health": [
+  "BUILT",
+  "called from ai_system_doctor_card.dart"
+ ],
+ "api:/api/health-alerts": [
+  "BUILT",
+  "called from watchers.dart; test/features/engage_test.dart"
+ ],
+ "api:/api/history": [
+  "BUILT",
+  "called from older_history.dart; test/dashboard/dashboard_test.dart"
+ ],
+ "api:/api/logout": [
+  "BUILT",
+  "called from auth_repository.dart"
+ ],
+ "api:/api/offer-price": [
+  "BUILT",
+  "called from sale_controller.dart"
+ ],
+ "api:/api/password/forgot": [
+  "BUILT",
+  "called from auth_repository.dart"
+ ],
+ "api:/api/password/reset": [
+  "BUILT",
+  "called from auth_repository.dart"
+ ],
+ "api:/api/rtc": [
+  "BUILT",
+  "test/calls/calls_test.dart"
+ ],
+ "api:/api/rtc/config": [
+  "BUILT",
+  "test/calls/calls_test.dart"
+ ],
+ "api:/api/rtc/push": [
+  "BUILT",
+  "test/calls/calls_test.dart"
+ ],
+ "api:/api/sessions/end": [
+  "BUILT",
+  "called from users_screen.dart"
+ ],
+ "api:/api/sms": [
+  "BUILT",
+  "called from cloud_api.dart"
+ ],
+ "api:/api/summary": [
+  "BUILT",
+  "called from cloud_api.dart"
+ ],
+ "api:/api/support": [
+  "BUILT",
+  "called from help_screen.dart; test/features/help_notes_page_test.dart"
+ ],
+ "api:/api/contact": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "api:/api/owner-auth/": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "api:/api/owner/": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "api:/api/trial/": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "api:/api/trial/start": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.49.1-1": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.49.1-2": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.49.1-3": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.49.1-5": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.49.0-1": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.46.0-2": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.44.2-1": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.34.0-5": [
+  "OUT",
+  "computers only; a tablet has the side menu and, with Home screen on, its own dock"
+ ],
+ "note:1.57.1-8": [
+  "OUT",
+  "the Windows program, the website and the build"
+ ],
+ "note:1.53.1-2": [
+  "OUT",
+  "the browser only"
+ ],
+ "note:1.51.0-7": [
+  "OUT",
+  "the build tools of today’s app"
+ ],
+ "note:1.47.0-4": [
+  "OUT",
+  "how today’s Android app is built"
+ ],
+ "note:1.47.0-6": [
+  "OUT",
+  "a list of what was not built"
+ ],
+ "note:1.46.0-7": [
+  "OUT",
+  "says a feature is not there"
  ]
 }

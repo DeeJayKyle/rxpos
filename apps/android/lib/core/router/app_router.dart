@@ -6,6 +6,7 @@ import '../../features/auth/application/session_controller.dart';
 import '../../features/auth/presentation/sign_in_screen.dart';
 import '../presentation/app_shell.dart';
 import '../presentation/nav_history.dart';
+import '../presentation/page_gate.dart';
 import '../presentation/screens.dart';
 import '../rules/landing.dart';
 import '../speed/speed_log.dart';
@@ -76,7 +77,7 @@ GoRouter appRouter(Ref ref) {
                 final time = still ? Duration.zero : navDuration(history.motion);
                 return CustomTransitionPage<void>(
                   key: st.pageKey,
-                  child: s.builder(st.uri.queryParameters),
+                  child: PageGate(screen: s, child: s.builder(st.uri.queryParameters)),
                   transitionDuration: time,
                   reverseTransitionDuration: time,
                   transitionsBuilder: (_, a, b, child) => GlideTransition(primary: a, secondary: b, history: history, child: child),

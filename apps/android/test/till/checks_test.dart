@@ -126,7 +126,7 @@ void main() {
     final app = AppOnScreen(tester);
     await app.open('/pos', change: (d) {
       basics(d);
-      d.put('roles', {'id': 'trainee', 'name': 'Trainee', 'perms': ['pos.sell', 'pos.discount', 'shifts', 'customers', 'pos.pay'], 'maxDiscount': 10, 'permsV': 5});
+      d.put('roles', {'id': 'trainee', 'name': 'Trainee', 'permissions': ['pos.sell', 'pos.discount', 'shifts', 'customers', 'pos.pay'], 'maxDiscount': 10, 'permsVersion': 5});
     });
     await asRole(app, 'trainee');
     await ring(app, 'q', 9);

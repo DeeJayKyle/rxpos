@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 7, everyday tools, settings and appearance. **Next:** 7.5, the home-screen dashboard, the feature switches and the shortcuts. Still to give movable columns: Expiry, Shifts, Users, Purchase orders, Transfers, Proformas and the cash book, which are lists here (`note:1.24.0-1`).
+**Now:** Stage 7, everyday tools, settings and appearance. **Next:** 7.6, reading by Gemini (`/api/ai/scan`: how sure each line is, a prescription cropped to its medicines first), the plan card in Settings → Online (`/api/billing`), then every open release note checked against the app and marked. Still to give movable columns: Expiry, Shifts, Users, Purchase orders, Transfers, Proformas and the cash book, which are lists here (`note:1.24.0-1`).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -14,8 +14,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026); the first part ran again after one test, which looked for a table layout where it is no longer kept, was corrected |
-| the same: all other tests | 1,157 passed, 1 skipped |
+| `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026) |
+| the same: all other tests | 1,184 passed, 1 skipped, 2 failed: an icon colour (fixed in the app) and a test whose made-up role had wrong field names (corrected); both pass now, with every test of the till, the dashboard, the home screen and the switches |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 27,950 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
@@ -96,6 +96,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **7.2** Settings and This device: today's three groups and a search for every setting; the side menu for everyone and for each role with a preview; the low-stock text; brand colour, typed prices, receipt styles; your data as spreadsheets; history kept, speed and slow connection, extras (off at first), a warning for a wrong clock, and resets behind a warning. Fixed: PDFs on a till roll (receipt, held slip, shift report) were made wrongly since the TEST mark was added, because a roll has no fixed length: they stopped with an error in tests, and Builds up to 12 may show them badly. Receipts and shift reports are now tested at 58 and 80 mm (receipt_style_test.dart).
 - [x] **7.3** Calendar (the month on a phone, a folded sync card, the link only for those the cloud gives it to), Weather & Storage (the whole log as a sortable table with a spreadsheet, Delete only with "Edit inventory"), the idle screen (never over the till). Calendar, weather, health tip and idle-screen rules are now shared cases (27,820 in all). They found two faults, both fixed: a refill for a client without a name, and an expiry warning of 0 days.
 - [x] **7.4** Search across the app (`features/search`): the rules are shared cases against today's own code (`find`, 130 cases); receipts are found only with "See all sales" (before, every role could see their numbers and totals); medicines however they are typed, with a stock mark; "?" asks the AI, which may fill the till only for someone who sells and opens only the person's own pages. Saved table layouts (`core/layout/layouts.dart`): order, width, hidden columns and sorting on Sales, Medicines, Inventory, Customers, Suppliers, Purchases, Stock card, the finance lists and the reports, and the tabs under a page; kept with the person in `prefs` "u:<id>" under today's names.
+- [x] **7.5** The home screen (This device → Extras, or Control Centre): the dashboard's cards as widgets in three sizes, a clock and three small figures, held to arrange, a dock on wide screens. A page that a role may not open, or that is switched off, now says so wherever the link came from (`core/presentation/page_gate.dart`); before, a link still opened it. Every shortcut and every feature switch tried on the real app: the till's key bar showed Wholesale where it is switched off and standard keys where they were changed; the finance lists did not know the list keys. FEATURES.md lists what is not part of this app apart, with the reason, and no longer counts it.
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
