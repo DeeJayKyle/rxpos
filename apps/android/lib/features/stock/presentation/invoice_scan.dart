@@ -371,7 +371,7 @@ class _ScannerState extends ConsumerState<_Scanner> {
                       for (final (n, src) in inv.pages.indexed)
                         Stack(children: [
                           Image.memory(dataUrlBytes(src), height: 90),
-                          Positioned(right: 0, top: 0, child: IconButton(visualDensity: VisualDensity.compact, tooltip: 'Remove this page', icon: const Icon(Icons.close, size: 16), onPressed: _busy.isNotEmpty ? null : () => setState(() {
+                          Positioned(right: 0, top: 0, child: IconButton(tooltip: 'Remove this page', icon: const Icon(Icons.close, size: 16), onPressed: _busy.isNotEmpty ? null : () => setState(() {
                             inv.pages.removeAt(n);
                             if (inv.pages.isEmpty) _invoices.remove(inv);
                           }))),

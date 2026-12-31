@@ -108,7 +108,7 @@ class _RecordsListState extends ConsumerState<RecordsList> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(children: [
-                if (_ticked.isNotEmpty) Checkbox(value: on, onChanged: (_) => toggle(r)),
+                if (_ticked.isNotEmpty) Checkbox(semanticLabel: 'Tick ${w.cols.first.text(r)}', value: on, onChanged: (_) => toggle(r)),
                 Expanded(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(w.cols.first.text(r), style: theme.textTheme.bodyLarge),
                   if (rest.isNotEmpty || locked) Text([...rest, if (locked) 'Day closed'].join(' · '), style: small),

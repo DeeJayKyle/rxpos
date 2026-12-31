@@ -67,16 +67,17 @@ void main() {
     Map<String, Object?> move(String id, num? qty, {String b = 'b1'}) => {'id': id, 'productId': 'p1', 'batchId': b, 'qty': qty, 'date': '2026-11-01'};
     Future<void> raw(String t, Map<String, Object?> r, InsertMode mode) => db.into(db.records).insert(RecordsCompanion.insert(t: t, id: '${r['id']}', json: jsonEncode(r)), mode: mode);
     Future<void> check(String when) async {
-      await settle();
       String text(List<Map<String, Object?>> l) => jsonEncode([...l]..sort((a, b) => '${a['id']}'.compareTo('${b['id']}')));
-      final read = await store.rows('sales');
-      expect(text(all), text(read), reason: when);
-      expect(text(recent), text([for (final r in read) if ('${r['date']}'.compareTo('2026-11-10') >= 0) r]), reason: when);
-      final full = await store.stock();
-      for (final b in ['b1', 'b2']) {
-        expect(stock!.ofBatch('main', b), full.ofBatch('main', b), reason: '$when, $b');
+      final read = await store.rows('sales'), full = await store.stock();
+      final want = (text(read), text([for (final r in read) if ('${r['date']}'.compareTo('2026-11-10') >= 0) r]), full.ofBatch('main', 'b1'), full.ofBatch('main', 'b2'), full.everywhere('p1'));
+      (String, String, num, num, num) now() => (text(all), text(recent), stock?.ofBatch('main', 'b1') ?? -999, stock?.ofBatch('main', 'b2') ?? -999, stock?.everywhere('p1') ?? -999);
+      // as soon as they agree; a change that is lost never arrives, so this still fails
+      for (var i = 0; i < 100 && now() != want; i++) {
+        await settle();
       }
-      expect(stock!.everywhere('p1'), full.everywhere('p1'), reason: when);
+      expect(now(), want, reason: when);
+      await settle(); // and nothing later undoes it
+      expect(now(), want, reason: '$when, a moment later');
     }
 
     await store.update((d) => d..put('sales', sale('s1', '2026-11-01'))..put('sales', sale('s2', '2026-11-12'))..put('movements', move('m1', 10)));

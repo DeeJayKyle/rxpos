@@ -377,7 +377,7 @@ class _NoteEditorState extends State<NoteEditor> {
   Widget _prefix(BuildContext context, Rec b, int i) {
     final t = Theme.of(context);
     return switch (b['type']) {
-      'todo' => Checkbox(key: ValueKey('check-${b['id']}'), value: b['checked'] == true, onChanged: (v) => _patch(i, {'checked': v == true})),
+      'todo' => Checkbox(key: ValueKey('check-${b['id']}'), semanticLabel: '${b['text'] ?? ''}'.isEmpty ? 'Done' : '${b['text']}', value: b['checked'] == true, onChanged: (v) => _patch(i, {'checked': v == true})),
       'bullet' => const Padding(padding: EdgeInsets.fromLTRB(10, 10, 8, 0), child: Text('•', style: TextStyle(fontSize: 18))),
       'number' => Padding(padding: const EdgeInsets.fromLTRB(6, 12, 6, 0), child: Text('${numberOf(_blocks, i)}.', style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant))),
       'toggle' => IconButton(tooltip: b['open'] == true ? 'Fold' : 'Unfold', onPressed: () => _patch(i, {'open': b['open'] != true}), icon: Icon(b['open'] == true ? Icons.expand_more : Icons.chevron_right)),

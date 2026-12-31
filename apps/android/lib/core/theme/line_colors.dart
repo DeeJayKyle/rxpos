@@ -88,12 +88,12 @@ class ColourTableHead extends StatelessWidget {
     final th = Theme.of(context), surface = th.colorScheme.surface;
     // the list's top edge in its page's colour (meaning.dart), else each column its own
     final path = SectionScope.pathOf(context), sec = path == null || Coded.meant(context) == null ? null : Color(sectionColour(path));
-    return SizedBox(height: 38 * MediaQuery.textScalerOf(context).scale(1), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SizedBox(height: (onSort != null ? 48 : 38) * MediaQuery.textScalerOf(context).scale(1), child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(width: 4),
       for (final (i, c) in columns.indexed)
         Expanded(
           flex: c.flex,
-          child: Semantics(button: onSort != null, child: InkWell(onTap: onSort == null ? null : () => onSort!(c.title), child: Container(
+          child: Semantics(header: true, button: onSort != null, child: InkWell(onTap: onSort == null ? null : () => onSort!(c.title), child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: c.numeric ? Alignment.centerRight : Alignment.centerLeft,
             decoration: BoxDecoration(color: tint(lineColorOf(context, null, i), surface, context.tones.headTint.toDouble()), border: Border(top: BorderSide(color: sec ?? lineColorOf(context, null, i), width: 3))),

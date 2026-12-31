@@ -179,9 +179,9 @@ class AppShell extends ConsumerWidget {
         child: Spotlight(
         onTill: location.startsWith('/pos'),
         child: AuroraBackground(
-          // on a phone's till a message sits above the sale bar, never over Charge
+          // on a phone's till a message sits above the sale bar, on a wide screen in the middle: never over Charge
           child: Theme(
-          data: !wide && location.startsWith('/pos') ? _aboveSaleBar(context) : Theme.of(context),
+          data: wide ? _inTheMiddle(context) : location.startsWith('/pos') ? _aboveSaleBar(context) : Theme.of(context),
           child: Scaffold(
           backgroundColor: aurora ? Colors.transparent : null,
           appBar: wide ? null : bar,
@@ -510,7 +510,7 @@ class _SearchBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: pageSearches.any ? 44 : 226, minHeight: 38, maxHeight: 38),
+          constraints: BoxConstraints(maxWidth: pageSearches.any ? 48 : 226, minHeight: 48, maxHeight: 48),
           // a narrow bar keeps the magnifier only
           child: LayoutBuilder(builder: (context, c) => c.maxWidth < 140 ? Center(child: Icon(Icons.search, size: 18, color: muted)) : Row(children: [
             const SizedBox(width: 12),
@@ -555,14 +555,12 @@ class _Crumbs extends ConsumerWidget {
       ],
       if (location != '/') IconButton(
         key: const Key('pin-page'),
-        visualDensity: VisualDensity.compact,
         tooltip: '${pinned ? 'Unpin this page from' : 'Pin this page to'} the top of the menu (${showKey(map.keyOf('pin'))})',
         icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined, size: 18),
         onPressed: () => togglePin(ref, context, location),
       ),
       IconButton(
         key: const Key('keys-help'),
-        visualDensity: VisualDensity.compact,
         tooltip: 'Keyboard and mouse (${showKey(map.keyOf('help'))})',
         icon: const Icon(Icons.keyboard_outlined, size: 18),
         onPressed: () => showKeysHelp(context, map, screens),
@@ -584,6 +582,12 @@ const barIcons = {
 
 /// This device's chosen bottom-bar pages (deviceValueProvider 'bottomBar', a comma list); empty: the standard bar
 List<String> barChoice(String? raw) => [for (final p in (raw ?? '').split(',')) if (p.trim().isNotEmpty) p.trim()];
+
+/// A wide screen: messages in the middle, never over a page's main button at the lower right (Charge, Receive stock)
+ThemeData _inTheMiddle(BuildContext context) {
+  final t = Theme.of(context);
+  return t.copyWith(snackBarTheme: t.snackBarTheme.copyWith(behavior: SnackBarBehavior.floating, width: 520));
+}
 
 ThemeData _aboveSaleBar(BuildContext context) {
   final t = Theme.of(context), text = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, 1.8);

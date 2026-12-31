@@ -35,7 +35,7 @@ class GlowStatusChip extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 32),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: bg,
+        color: Color.alphaBlend(bg, t.colorScheme.surface), // solid, so its glow doesn't shine through behind the words
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: fg.withValues(alpha: .35)),
         boxShadow: glow ? [BoxShadow(color: fg.withValues(alpha: .28), blurRadius: 14, spreadRadius: -4)] : null,

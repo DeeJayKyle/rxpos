@@ -125,7 +125,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
           ),
           if (rows.isNotEmpty)
             Row(mainAxisSize: MainAxisSize.min, children: [
-              Checkbox(value: chosen.length == rows.length, onChanged: (on) => setState(() => on == true ? _selected.addAll(rows.map((r) => r.key)) : _selected.clear())),
+              Checkbox(semanticLabel: 'Select all', value: chosen.length == rows.length, onChanged: (on) => setState(() => on == true ? _selected.addAll(rows.map((r) => r.key)) : _selected.clear())),
               const Text('Select all'),
             ]),
         ]),
@@ -138,7 +138,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     () {
                       final phone = normalizePhone('${r.c['phone'] ?? ''}');
                       return ListTile(
-                        leading: Checkbox(value: _selected.contains(r.key), onChanged: (on) => setState(() => on == true ? _selected.add(r.key) : _selected.remove(r.key))),
+                        leading: Checkbox(semanticLabel: 'Tick ${r.c['name']}', value: _selected.contains(r.key), onChanged: (on) => setState(() => on == true ? _selected.add(r.key) : _selected.remove(r.key))),
                         title: Text('${r.c['name']}'),
                         subtitle: Text([
                           '${r.c['phone'] ?? ''}'.isEmpty ? 'no phone' : '${r.c['phone']}',
@@ -278,7 +278,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               width: 460,
               child: Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Text('Who gets it', style: th.textTheme.titleMedium),
-                DropdownButton<String>(
+                Semantics(label: 'Who gets it', child: DropdownButton<String>(
                   value: _audience,
                   isExpanded: true,
                   items: [for (final e in groups.entries) DropdownMenuItem(value: e.key, child: Text('${e.value.$1}${e.key == 'pick' ? '' : ' (${e.value.$2.length})'}'))],
@@ -286,7 +286,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                     _audience = v ?? 'all';
                     _queue = null;
                   }),
-                ),
+                )),
                 if (_audience != 'debtors')
                   CheckboxListTile(
                     key: const Key('unasked'),

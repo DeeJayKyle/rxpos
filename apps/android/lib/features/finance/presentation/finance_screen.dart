@@ -3,6 +3,7 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rxpos/core/presentation/two_figures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/data/pharmacy_providers.dart';
@@ -381,6 +382,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     }
 
     final head = <Widget>[
+      SizedBox(height: MediaQuery.textScalerOf(context).scale(6)), // the Dates box's label stands above its edge
       Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         DropdownButton<String>(key: const Key('book-account'), value: banks.any((b) => b.$1 == _account) ? _account : cashDrawer, items: [for (final (id, n) in banks) DropdownMenuItem(value: id, child: Text(n))],
             onChanged: (v) => setState(() { _account = v ?? cashDrawer; _statement = null; })),
@@ -462,15 +464,14 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           itemBuilder: hued((context, i) {
             final (e, b) = book.rows[i];
             final net = e.inAmount - e.outAmount;
-            return ListTile(
-              dense: true,
+            return TwoFigures(
               leading: check == null ? null : Checkbox(key: Key('seen-${e.ref}-${e.inAmount > 0 ? 'in' : 'out'}'), semanticLabel: 'On the statement: ${e.desc}', value: matched.contains(matchId(_account, e)), onChanged: (_) => tick(e)),
-              title: Text(e.desc),
-              subtitle: Text('${_day(e.date)} · ${e.kind}'),
-              trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+              title: e.desc,
+              about: '${_day(e.date)} · ${e.kind}',
+              figures: [
                 Text('${net < 0 ? '−' : '+'}${st.money(net.abs())}', style: TextStyle(color: net < 0 ? bad : context.tones.ok)),
                 Text(st.money(b), style: const TextStyle(fontWeight: FontWeight.w700)),
-              ]),
+              ],
             );
           }),
         );

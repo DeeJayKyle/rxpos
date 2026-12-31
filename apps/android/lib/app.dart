@@ -4,7 +4,6 @@ import 'core/rules/price_log.dart' show howOf;
 import 'core/rules/stock.dart' show mainBranch;
 import 'core/data/record_store.dart' show recordStoreProvider;
 import 'core/presentation/pharmacy_logo.dart' show PharmacyLogo;
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,17 +64,13 @@ class RxposApp extends ConsumerWidget {
     // 1.18.0 behaviours on this device (behaviour.dart): the island's messages, sheets for the pop-ups
     final behaviour = ref.watch(behaviourProvider);
     sheetsOn.value = behaviour.sheets;
-    // a finger on a phone or tablet, including the web app opened on one (there the browser reports the device's platform)
-    final touch = kIsWeb
-        ? defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS
-        : onAndroid || Platform.isIOS;
     // the app's look (look.dart): its corners, spacing, text and layout everywhere; its colours until a theme is chosen
     final style = ref.watch(appLookProvider);
     final side = ref.watch(deviceValueProvider('sideTone')).value ?? '';
     // pages and buttons by what they mean, and the solid figure cards (the standard since 1.53; Appearance → More looks)
     final meaning = ref.watch(deviceValueProvider(coloursKey)).value != 'theme', tiles = ref.watch(deviceValueProvider(dashTilesKey)).value != 'calm';
     ThemeData paint(String id) => buildTheme(withSideTone(paletteById(id, style), side), look: style, accent: look.accent, vivid: look.level == 'vivid', meaning: meaning, tiles: tiles, crisp: look.crisp, shapes: look.shapes,
-        gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: touch);
+        gradient: look.gradient, gradAccents: look.gradAccents, preset: look.preset, island: behaviour.island, touch: true); // phones and tablets only: everything is sized for a finger
     var theme = paint(now.light);
     // compact tables (This device): 36 px rows in lists and tables
     final compact = ref.watch(deviceValueProvider(compactTablesKey)).value == '1';

@@ -174,7 +174,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           border: Border.all(color: isToday ? t.colorScheme.primary : t.dividerColor.withValues(alpha: .4), width: isToday ? 2 : 1),
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('${int.parse(c.substring(8))}', style: t.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: out ? t.disabledColor : null)),
+                          Text('${int.parse(c.substring(8))}', style: t.textTheme.labelSmall?.copyWith(fontWeight: out ? FontWeight.w400 : FontWeight.w700, color: out ? t.colorScheme.onSurfaceVariant : null)),
                           for (final e in evs.take(small ? 3 : shown))
                             if (small)
                               Container(height: 6, margin: const EdgeInsets.only(top: 3), decoration: kindBar(context, '${e['kind']}', radius: 3))

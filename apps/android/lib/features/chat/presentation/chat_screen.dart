@@ -243,7 +243,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
             if (l != null) Text(_time('${l['date']}'), style: Theme.of(context).textTheme.labelSmall),
-            if (n > 0) Badge(label: Text('$n')),
+            if (n > 0) Badge(label: Text('$n', semanticsLabel: '$n unread')),
           ]),
           ?trailing,
         ]),
@@ -397,7 +397,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                     IconButton(
                       tooltip: 'Message options',
-                      visualDensity: VisualDensity.compact,
                       iconSize: 16,
                       onPressed: () => _menu(m, me, pins, myMark(m), client != null),
                       icon: const Icon(Icons.more_vert),

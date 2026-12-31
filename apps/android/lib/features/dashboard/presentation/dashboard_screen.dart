@@ -265,9 +265,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           width: double.infinity,
           child: SegmentedButton<String>(
             key: const Key('period-chips'),
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
             showSelectedIcon: false,
-            segments: [for (final (k, l) in periods) ButtonSegment(value: k, label: Text(l, maxLines: 1, softWrap: false))],
+            segments: [for (final (k, l) in periods) ButtonSegment(value: k, label: FittedBox(fit: BoxFit.scaleDown, child: Text(l, maxLines: 1, softWrap: false)))],
             selected: {period},
             onSelectionChanged: (v) => save(layout.encode(period: v.first)),
           ),

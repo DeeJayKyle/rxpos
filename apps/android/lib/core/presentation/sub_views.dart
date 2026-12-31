@@ -25,7 +25,7 @@ class SubViews extends StatelessWidget {
       alignment: Alignment.centerRight,
       child: Wrap(spacing: 8, runSpacing: 6, children: [
         for (final (k, label, icon) in views)
-          PlainButtons(child: OutlinedButton.icon(key: ValueKey('subview-$k'), style: const ButtonStyle(visualDensity: VisualDensity.compact), onPressed: () => onChange(k), icon: Icon(icon, size: 16), label: Text(label))),
+          PlainButtons(child: OutlinedButton.icon(key: ValueKey('subview-$k'), onPressed: () => onChange(k), icon: Icon(icon, size: 16), label: Text(label))),
       ]),
     );
   }

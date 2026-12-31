@@ -433,6 +433,8 @@ void main() {
     await settle(tester);
     expect(find.textContaining('tick that the client was told'), findsOneWidget, reason: 'not charged before the warning is ticked');
     expect((await tester.runAsync(() => store.rows('sales')))!, isEmpty);
+    await tester.ensureVisible(find.byKey(const Key('kitack-k1'))); // the lines scroll above the totals
+    await settle(tester);
     await tester.tap(find.byKey(const Key('kitack-k1')));
     await settle(tester);
     await tester.tap(find.textContaining('Charge UGX 1,300'));
@@ -1704,6 +1706,8 @@ void main() {
 
     // directions label (More shows it)
     await tester.tap(find.byKey(const Key('till-more')));
+    await settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('directions-p3')));
     await settle(tester);
     await tester.tap(find.byKey(const Key('directions-p3')));
     await settle(tester);
@@ -3624,12 +3628,16 @@ void main() {
     Future<void> openSec(String id) async {
       final sec = find.byKey(ValueKey('theme-sec-$id'));
       await tester.scrollUntilVisible(sec, 120, scrollable: find.descendant(of: find.byKey(const Key('theme-list')), matching: find.byType(Scrollable)));
+      await tester.ensureVisible(sec); // the whole row, not only its edge
+      await settle(tester);
       await tester.tap(sec);
       await settle(tester);
     }
     await openThemes(tester);
     await openSec('gradient');
     await tester.scrollUntilVisible(find.byKey(const ValueKey('preset-ocean')), 120, scrollable: find.descendant(of: find.byKey(const Key('theme-list')), matching: find.byType(Scrollable)));
+    await tester.ensureVisible(find.byKey(const Key('grad-accents')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('grad-accents')));
     await settle(tester, 3);
     await tester.tap(find.byKey(const ValueKey('preset-ocean')));
@@ -4736,6 +4744,8 @@ void main() {
 
     await settings({'hiddenMenu': ['/shelves', '/labels']});
     expect(item('/shelves'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('nav-more')));
+    await settle(tester);
     await tester.tap(find.byKey(const Key('nav-more')));
     await settings({'roleMenus': {'admin': ['/pos']}});
     expect(item('/pos'), findsOneWidget);

@@ -186,7 +186,6 @@ class _DrugInfoPanelState extends ConsumerState<DrugInfoPanel> {
       Wrap(spacing: 6, runSpacing: 6, children: [
         for (final (label, url) in drugReferences(key.isEmpty ? widget.name : key))
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
             onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
             icon: const Icon(Icons.open_in_new, size: 14),
             label: Text(label),

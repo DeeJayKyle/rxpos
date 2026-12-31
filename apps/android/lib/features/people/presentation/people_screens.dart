@@ -256,7 +256,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                 ], child: st.wrap(ListTile(
                   leading: st.tickBox,
                   title: Text('${r['name']}'),
-                  subtitle: narrow && money.isNotEmpty ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [about, Row(children: money)]) : about,
+                  subtitle: narrow && money.isNotEmpty ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [about, Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: money)]) : about,
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (widget.suppliers) CallMenu(compact: true, person: r),
                     if (!narrow) ...money,

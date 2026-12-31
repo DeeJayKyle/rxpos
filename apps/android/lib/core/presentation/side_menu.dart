@@ -312,7 +312,7 @@ class MenuEntry extends StatelessWidget {
             onTap: onTap,
             child: Stack(children: [
               SizedBox(
-                height: touch ? 44 : 34,
+                height: touch ? 48 : 34,
                 child: Row(children: [
                   SizedBox(width: coded ? 7 : 10),
                   MenuIcon(icon, path: path, size: 18, open: selected, color: selected ? pillOn : sc.text),
@@ -334,7 +334,7 @@ class MenuEntry extends StatelessWidget {
                       margin: const EdgeInsets.only(left: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(border: Border.all(color: (selected ? pillOn : sc.text).withValues(alpha: .28)), borderRadius: BorderRadius.circular(5)),
-                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: (selected ? pillOn : sc.text).withValues(alpha: .85))),
+                      child: Text(shortcut, style: TextStyle(fontSize: 10, color: selected ? pillOn : sc.text)),
                     ),
                   const SizedBox(width: 8),
                 ]),

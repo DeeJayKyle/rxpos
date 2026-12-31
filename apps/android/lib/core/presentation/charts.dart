@@ -100,7 +100,6 @@ class _DailyTrendState extends State<DailyTrend> {
         ChartExportButton(name: 'daily-sales-$range-days', rows: () => [for (final (i, k) in keys.indexed) {'date': k, 'sales': vals[i]}]),
         if (widget.days == null) SegmentedButton<int>(
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [ButtonSegment(value: 7, label: Text('7 days')), ButtonSegment(value: 30, label: Text('30 days')), ButtonSegment(value: 90, label: Text('90 days'))],
           selected: {_range},
           onSelectionChanged: (v) => setState(() {
@@ -284,7 +283,6 @@ class _MonthLinesState extends State<MonthLines> {
         ChartExportButton(name: 'money-in-out-$_months-months', rows: () => [for (final k in keys) {'month': k, for (final (n, _, v) in widget.series) n: v[k] ?? 0}]),
         if (widget.months == null) SegmentedButton<int>(
           showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact),
           segments: const [ButtonSegment(value: 6, label: Text('6 months')), ButtonSegment(value: 12, label: Text('12 months'))],
           selected: {_months},
           onSelectionChanged: (v) => setState(() => _own = v.first),

@@ -348,7 +348,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       const SizedBox(height: 8),
       Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
         Row(mainAxisSize: MainAxisSize.min, children: [
-          Checkbox(key: const Key('remember-me'), value: _remember, onChanged: (v) => _keepRemember(v ?? false)),
+          Checkbox(key: const Key('remember-me'), semanticLabel: 'Remember me for 7 days', value: _remember, onChanged: (v) => _keepRemember(v ?? false)),
           Flexible(child: GestureDetector(onTap: () => _keepRemember(!_remember), child: const Text('Remember me for 7 days'))),
         ]),
         TextButton(onPressed: _openForgot, child: const Text('Forgot password?')),

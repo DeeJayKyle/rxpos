@@ -3736,28 +3736,28 @@
   "pre-authorisation and claim batches are not in today’s app; the rest is listed on its own"
  ],
  "note:1.42.0-7": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ],
  "note:1.57.1-7": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ],
  "note:react-classic-app-1.16.0-30": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ],
  "note:react-classic-app-1.8.0-17": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ],
  "note:react-classic-app-1.8.1-3": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ],
  "note:react-classic-app-1.8.2-6": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ],
  "note:1.48.0-7": [
   "BUILT",
@@ -4000,7 +4000,7 @@
   "the till’s bar and sheet, cards on phones; app_flow_test.dart opens every page at phone size"
  ],
  "note:1.26.0-1": [
-  "TODO",
-  "Stage 8: accessibility tests"
+  "BUILT",
+  "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over"
  ]
 }

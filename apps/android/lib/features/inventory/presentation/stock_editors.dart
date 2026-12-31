@@ -487,7 +487,7 @@ class _SellingUnitsState extends ConsumerState<_SellingUnits> {
             const SizedBox(height: 12),
             Text('The till starts on', style: Theme.of(context).textTheme.titleSmall),
             Row(children: [
-              Radio<Object>(key: const Key('start-unit'), value: '', enabled: _loose),
+              Semantics(label: 'Start on $unit', child: Radio<Object>(key: const Key('start-unit'), value: '', enabled: _loose)),
               Expanded(child: Text('$unit · ${st.money(p.price)}${p.wholesale > 0 ? ' · wholesale ${st.money(p.wholesale)}' : ''}')),
               const Text('Sold loose'),
               Checkbox(
@@ -505,7 +505,7 @@ class _SellingUnitsState extends ConsumerState<_SellingUnits> {
                 key: ObjectKey(r),
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Radio<Object>(key: Key('start-$n'), value: r, enabled: r.key.isNotEmpty),
+                  Semantics(label: 'Start on ${r.key.isEmpty ? 'this unit' : r.key}', child: Radio<Object>(key: Key('start-$n'), value: r, enabled: r.key.isNotEmpty)),
                   Expanded(child: _Fields(per: 4, onPhone: 2, [
                     TextField(key: Key('pack-name-$n'), controller: r.name, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Unit', hintText: 'Strip / Pair / Box')),
                     TextField(key: Key('pack-size-$n'), controller: r.size, keyboardType: TextInputType.number, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: '${unit}s in it')),
@@ -520,7 +520,7 @@ class _SellingUnitsState extends ConsumerState<_SellingUnits> {
                 ]),
               ),
             Row(children: [
-              const Radio<Object>(key: Key('start-settings'), value: _bySettings),
+              Semantics(label: 'Start as Settings says', child: const Radio<Object>(key: Key('start-settings'), value: _bySettings)),
               const Expanded(child: Text('As Settings → Receipts & stock says (single units in retail, the largest pack in wholesale)')),
             ]),
             if (can.contains('stock.adjust'))

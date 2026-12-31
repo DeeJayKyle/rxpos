@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 8. Slices 8.1 to 8.3 are done, and so is the code of 8.4 (speed) and 8.5 (safety of the built app); their measurements and checks run on GitHub with Build 14, because this machine has no Android and can't download the built app (`*.blob.core.windows.net` is refused). **Next:** slice 8.6, accessibility (the seven entries still TODO: touch sizes of 48 dp, contrast, names for screen readers, text at 200%), then the Stage 8 gate: merge main if it changed, BUILD_NUMBER 14, and look at `speed-*.json` and `check-apk` in that run.
+**Now:** Stage 8. Slices 8.1 to 8.6 are built; the measurements of 8.4 (speed) and the checks of the built app in 8.5 run on GitHub with Build 14, because this machine has no Android and can't download the built app (`*.blob.core.windows.net` is refused). **Next:** the Stage 8 gate: merge main if it changed, BUILD_NUMBER 14, push, then read `speed-*.json`, `check-apk` and the copied-database check in that run and record the emulator's figures here. Then Stage 9 (DEVICE_TESTS, SWITCHOVER, UPDATES).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -15,7 +15,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026) |
-| the same: `test/features`, and all other tests | 404 and 840 passed, 1 skipped (31 Dec 2026) |
+| the same: `test/features`, and all other tests | 404 and 859 passed, 1 skipped (31 Dec 2026) |
 | `node apps/android/tool/check-advisories.mjs`, `node --test apps/android/tool/check-apk.test.mjs` | 203 packages, none with a known problem; 2 passed |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 29,215 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 21 passed (13 sync, 8 hard cases) against today's cloud code, on this machine |
@@ -108,6 +108,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **8.3** Today's React app and this one selling at the same time, then both offline with the last bottle on each (`node apps/android/tool/gate-stage2.mjs`): stock, money, debts, reports and every receipt the same in both, to the shilling
 - [x] **8.4** Speed. A page follows a table by the records that changed, no longer by reading it all again after every sale; new stock movements are added to the figures; what is always on (alerts, today's cards, the cashier desk) reads only recent sales, by a new date index (database version 3, upgrade tested from 1 and 2). Deliveries over 30 lines draw only the lines near the screen. The till looks 0.03 s after typing, not 0.12 s. `test/speed` runs the timed steps on 2,000 medicines; `integration_test/speed_test.dart`, `tool/emulator.sh` and `tool/speed-check.mjs` time them on GitHub's emulator with 2 GB of memory against the owner's limits. Found and fixed on a phone's till: the empty sale stayed open over the medicines after a sale (today's app closes it), and messages lay over the Charge bar
 - [ ] **8.5** Safety, waiting for Build 14's run: `tool/check-apk.mjs` (permissions, parts other apps can reach, no debugging or backup, secrets, 16 KB pages; tried here on a good and a bad sample app), `tool/check-advisories.mjs` (203 packages, none with a known problem on 31 Dec 2026), the phone's log free of sales and names, and a database taken off the emulator that can't be read
+- [x] **8.6** Accessibility. `test/accessibility` opens every page of the menu on a phone, on a phone in the dark, on a phone with text at 200% and on a tablet, and checks: everything that can be tapped is at least 48 by 48, everything has a name, every text stands out from what is painted behind it (WCAG AA), nothing runs over. Found and fixed: the tests and pictures had shown the sizes for a mouse, so finger sizes are now the only ones; buttons marked compact were 40 high; the tablet's menu, table headings and account button were too low; messages on a tablet lay over Charge and Receive stock; faint words in the menu, the calendar, the expiry months and the glowing sync marker; seven pages ran over or cut words at 200%. `sale_sheet_test.dart` does the same for an open sale and each way to pay: the tick boxes had no name, the price, the quantity and the unit were too small to tap, and with large text the total ran off the side. With a keyboard on a tablet the till's shortcuts now work before anything is tapped. Names added as in today's app: the sale sheet, unread counts, who gets a message, table headings
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

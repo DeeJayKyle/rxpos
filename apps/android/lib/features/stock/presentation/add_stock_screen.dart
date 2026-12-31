@@ -667,7 +667,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                     PopupMenuItem(value: i - 1, enabled: i > 0, child: const Text('Move left')),
                     PopupMenuItem(value: i + 1, enabled: i < cols.length - 1, child: const Text('Move right')),
                   ],
-                  child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 40), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: Text(stockColumns[c]!, maxLines: 2, overflow: TextOverflow.ellipsis, style: th.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700))))),
                 ),
               ),

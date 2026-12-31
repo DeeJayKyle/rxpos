@@ -126,10 +126,10 @@ class _ShelvesScreenState extends ConsumerState<ShelvesScreen> {
                         trailing: !edit
                             ? null
                             : Row(mainAxisSize: MainAxisSize.min, children: [
-                                IconButton(tooltip: 'Tick all in ${row.name}', visualDensity: VisualDensity.compact, icon: const Icon(Icons.done_all, size: 18),
+                                IconButton(tooltip: 'Tick all in ${row.name}', icon: const Icon(Icons.done_all, size: 18),
                                     onPressed: () => setState(() => _picked.addAll(members.map((p) => p.id)))),
                                 if (order != MedicineOrder.shelf && order != MedicineOrder.name)
-                                  IconButton(key: Key('shelf-group-${row.name}'), tooltip: 'Put all of ${row.name} on a shelf', visualDensity: VisualDensity.compact,
+                                  IconButton(key: Key('shelf-group-${row.name}'), tooltip: 'Put all of ${row.name} on a shelf',
                                       icon: const Icon(Icons.shelves, size: 18), onPressed: () => _put(members, names, what: row.name)),
                               ]),
                       );

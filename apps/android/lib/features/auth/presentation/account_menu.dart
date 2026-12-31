@@ -160,9 +160,10 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
       ],
       child: widget.card
           ? _UserCard(name: s.userName, role: s.role, photo: faceOf(ref, s.userId))
-          : Padding(
+          : Container(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
+              child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 const Icon(Icons.account_circle_outlined),
                 if (widget.showName) ...[const SizedBox(width: 6), Text(s.userName)],
               ]),
@@ -640,6 +641,7 @@ class _UserCard extends StatelessWidget {
     final initials = parts.isEmpty ? '?' : parts.take(2).map((x) => x[0].toUpperCase()).join();
     return Container(
       key: const Key('account-pill'),
+      constraints: const BoxConstraints(minHeight: 48),
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
       decoration: BoxDecoration(color: t.colorScheme.surface, borderRadius: BorderRadius.circular(99), border: Border.all(color: t.dividerColor)),

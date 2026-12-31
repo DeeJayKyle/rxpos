@@ -52,9 +52,9 @@ class LoadMore {
     return Padding(
       key: const Key('load-more'),
       padding: const EdgeInsets.all(10),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
         Text('Showing $n of $total', style: Theme.of(context).textTheme.bodySmall),
-        if (n < total) ...[const SizedBox(width: 12), TextButton(onPressed: more, child: Text('Show ${total - n < step ? total - n : step} more'))],
+        if (n < total) TextButton(onPressed: more, child: Text('Show ${total - n < step ? total - n : step} more')),
       ]),
     );
   }
@@ -361,9 +361,17 @@ class _CellEditState extends State<CellEdit> {
         }),
         child: Tooltip(
           message: 'Tap to change (Enter saves, Esc cancels)',
-          child: Container(
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor, style: BorderStyle.solid))),
-            child: Text(widget.text),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor, style: BorderStyle.solid))),
+                child: Text(widget.text),
+              ),
+            ),
           ),
         ),
       );

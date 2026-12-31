@@ -176,7 +176,7 @@ class _Months extends StatelessWidget {
   Widget build(BuildContext context) {
     final months = expiryByMonth([for (final (p, b, _) in batches) (expiry: b.expiry, qty: b.qty, cost: b.cost != 0 ? b.cost : p.cost)]);
     if (!months.any((x) => x.batches > 0)) return const SizedBox.shrink();
-    final top = months.fold<double>(1, (a, x) => x.value > a ? x.value : a), cs = Theme.of(context).colorScheme, small = Theme.of(context).textTheme.bodySmall;
+    final top = months.fold<double>(1, (a, x) => x.value > a ? x.value : a), cs = Theme.of(context).colorScheme, small = Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.onSurface);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SingleChildScrollView(

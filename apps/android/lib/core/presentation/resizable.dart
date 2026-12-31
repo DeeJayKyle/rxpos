@@ -93,7 +93,6 @@ class _ResizableSectionState extends ConsumerState<ResizableSection> {
         IconButton(
           key: Key('fold-${widget.storeKey}'),
           tooltip: folded ? 'Show the whole ${widget.label}' : 'Fold the ${widget.label} away',
-          visualDensity: VisualDensity.compact,
           iconSize: 20,
           icon: AnimatedRotation(turns: folded ? .5 : 0, duration: const Duration(milliseconds: 180), child: const Icon(Icons.keyboard_arrow_down)),
           onPressed: () => ref.read(deviceValueProvider('${widget.storeKey}-fold').notifier).set(folded ? null : '1'),

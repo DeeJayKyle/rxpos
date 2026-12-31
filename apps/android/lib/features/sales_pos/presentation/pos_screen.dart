@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:convert';
 
@@ -92,7 +93,7 @@ class PosScreen extends ConsumerStatefulWidget {
 
 class _PosScreenState extends ConsumerState<PosScreen> {
   final _search = TextEditingController();
-  final _searchFocus = FocusNode();
+  final _searchFocus = FocusNode(), _pageFocus = FocusNode(debugLabel: 'till');
   String _q = '';
 
   /// The search waits this long after the last key before it filters (Enter acts at once).
@@ -112,9 +113,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   /// True while a sale is being charged: Charge is disabled and a second F9 / tap does nothing.
   final _charging = ValueNotifier<bool>(false);
 
-  /// Back to the search box, on a keyboard device only: on a touch screen it would pop the on-screen keyboard up.
+  /// Back to the till itself: its keys (F9, Alt+R…) and a scanner work at once, and the on-screen keyboard stays away.
   void _focusSearch() {
-    if (mounted && !tokensOf(context).touch) _searchFocus.requestFocus();
+    if (mounted) _pageFocus.requestFocus();
   }
 
   void _searchChanged(String v) {
@@ -794,6 +795,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     _charging.dispose();
     _search.dispose();
     _searchFocus.dispose();
+    _pageFocus.dispose();
     super.dispose();
   }
 
@@ -930,6 +932,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             ? _ClientStrip(wholesale: widget.wholesale, data: d, focus: _clientFocus, onDone: _focusSearch)
             : null;
         final till = Focus(
+          canRequestFocus: false,
           // "?" opens the shortcuts, except while typing
           onKeyEvent: (_, e) {
             if (e is KeyDownEvent && e.character == '?' && FocusManager.instance.primaryFocus?.context?.widget is! EditableText) {
@@ -960,7 +963,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               ].indexed)
                 SingleActivator(k, alt: true): () => _methodKey(i + 1),
             },
-            child: wide
+            // inside the shortcuts, so a tablet's keyboard works before anything is tapped
+            child: Focus(focusNode: _pageFocus, autofocus: true, child: wide
                 // the sale panel's width is dragged on the handle beside it (kept on this device)
                 ? ResizableSplit(
                     storeKey: 'pos-sale-w',
@@ -990,7 +994,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       Expanded(child: products),
                       _SaleBar(wholesale: widget.wholesale, data: d, open: () => _openSale(sale), onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
                     ],
-                  ),
+                  )),
           ),
         );
         // the F-key legend under the till on a computer (src/components/FKeyBar.jsx; fkey_bar.dart)
@@ -1041,6 +1045,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
+    showDragHandle: false, // it has its own, below
     builder: (sheet) {
       _saleSheet = sheet;
       return DraggableScrollableSheet(
@@ -1064,7 +1069,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 child: Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: Theme.of(ctx).colorScheme.outline, borderRadius: BorderRadius.circular(3)))),
               ),
             ),
-            Expanded(child: sale),
+            Expanded(child: Semantics(container: true, explicitChildNodes: true, label: 'Current sale', child: sale)),
           ]),
         ),
       ),
@@ -1387,7 +1392,8 @@ class _ProductPanel extends StatelessWidget {
     final t = Theme.of(context);
     final s = data.settings;
     final phone = windowClass(context) == WindowClass.compact;
-    final short = MediaQuery.sizeOf(context).height < 480; // a phone held sideways: the medicines get the room
+    // a phone held sideways, or large text: the medicines get the room
+    final short = MediaQuery.sizeOf(context).height / math.max(1, MediaQuery.textScalerOf(context).scale(1)) < 480;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 4 : 12),
       child: Column(
@@ -1452,7 +1458,7 @@ class _ProductPanel extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 40,
+            height: chipRowHeight(context),
             child: ListView(
               key: const Key('pos-filters'),
               scrollDirection: Axis.horizontal,
@@ -1736,7 +1742,7 @@ class _Tag extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(right: 6),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999), border: danger ? Border.all(color: fg) : null),
+      decoration: BoxDecoration(color: Color.alphaBlend(bg, Theme.of(context).colorScheme.surface), borderRadius: BorderRadius.circular(999), border: danger ? Border.all(color: fg) : null),
       child: Text(text.toUpperCase(), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: .6, color: fg)),
     );
   }
@@ -1899,6 +1905,7 @@ class _SalePanel extends ConsumerWidget {
                 children: [
                   Checkbox(
                     key: const Key('tick-all'),
+                    semanticLabel: 'Tick every line',
                     value: s.ticked.length == s.lines.length
                         ? true
                         : s.ticked.isEmpty
@@ -1918,7 +1925,7 @@ class _SalePanel extends ConsumerWidget {
               ),
             if (held.isNotEmpty)
               SizedBox(
-                height: 40,
+                height: chipRowHeight(context),
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: [
@@ -2048,9 +2055,9 @@ class _SalePanel extends ConsumerWidget {
                               children: [
                                 Checkbox(
                                   key: Key('tick-${l.id}'),
+                                  semanticLabel: 'Tick ${l.name}',
                                   value: s.ticked.contains(l.id),
                                   onChanged: (_) => c.tick(l.id),
-                                  visualDensity: VisualDensity.compact,
                                 ),
                                 Expanded(
                                   child: Column(
@@ -2078,10 +2085,10 @@ class _SalePanel extends ConsumerWidget {
                                                 final from = '${kc['swappedFrom'] ?? ''}'.isNotEmpty ? '${kc['swappedFrom']}' : '${kc['productId']}';
                                                 kitSwapDialog(context, ref, data, rec, from, wholesale, (m, {bool error = false}) => error ? onError(m) : ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m))));
                                               },
-                                              child: Text(
+                                              child: Container(constraints: const BoxConstraints(minHeight: 48), alignment: Alignment.centerLeft, child: Text(
                                                 '${formatQty((kc['qty'] as num?)?.toDouble() ?? 0)} × ${kc['name']}${'${kc['swappedFromName'] ?? ''}'.isNotEmpty ? ' (instead of ${kc['swappedFromName']})' : ''} ⇄',
                                                 style: th.textTheme.bodySmall?.copyWith(decoration: TextDecoration.underline, fontWeight: '${kc['swappedFrom'] ?? ''}'.isNotEmpty ? FontWeight.w700 : null),
-                                              ),
+                                              )),
                                             ),
                                           for (final sv in l.kit!.services) Text('${sv['name']}', style: th.textTheme.bodySmall),
                                         ]),
@@ -2129,7 +2136,6 @@ class _SalePanel extends ConsumerWidget {
                                           if (packs.isNotEmpty)
                                             DropdownButton<String>(
                                               value: l.pack?.name ?? '',
-                                              isDense: true,
                                               items: [
                                                 if (offersSingles(p!) || l.pack == null) DropdownMenuItem(value: '', child: Text(p.unit.isEmpty ? 'Unit' : p.unit)),
                                                 for (final k in packs) DropdownMenuItem(value: k.name, child: Text('${k.name} (${formatQty(k.size)})')),
@@ -2149,7 +2155,11 @@ class _SalePanel extends ConsumerWidget {
                                                     if (v != null) c.price(l.id, v);
                                                   }
                                                 : null,
-                                            child: Text('@ ${fmt(l.pack?.price ?? l.price)}', style: th.textTheme.bodySmall),
+                                            child: Container(
+                                              constraints: can.contains('pos.price_edit') ? const BoxConstraints(minWidth: 48, minHeight: 48) : null,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text('@ ${fmt(l.pack?.price ?? l.price)}', style: th.textTheme.bodySmall),
+                                            ),
                                           ),
                                           if (l.price < l.cost) Text('  below cost', style: TextStyle(color: th.colorScheme.error, fontSize: 12)),
                                           if (p != null && shelfLabel(p).isNotEmpty) Padding(padding: const EdgeInsets.only(left: 6), child: _ShelfTag(shelfLabel(p))),
@@ -2174,7 +2184,11 @@ class _SalePanel extends ConsumerWidget {
                                         ],
                                       ),
                                       // on a phone the quantity and the line total go under the name, so the name keeps the width
-                                      if (narrow) Row(children: [qtyAndTotal().first, const Spacer(), Text(fmt(l.total), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                                      if (narrow)
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [qtyAndTotal().first, Text(fmt(l.total), style: const TextStyle(fontWeight: FontWeight.w700))]),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -2366,7 +2380,7 @@ class _SalePanel extends ConsumerWidget {
                     const SizedBox(width: 12),
                     if (method.type == 'cash')
                       // the change grows while cash is typed; short of the total it says what is still due
-                      AnimatedDefaultTextStyle(
+                      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: AnimatedDefaultTextStyle(
                         duration: const Duration(milliseconds: 150),
                         style: th.textTheme.titleMedium!.copyWith(
                           fontWeight: FontWeight.w800,
@@ -2377,12 +2391,12 @@ class _SalePanel extends ConsumerWidget {
                           s.tendered != null && s.tendered! < due ? 'Still due ${fmt(due - s.tendered!)}' : 'Change ${fmt((s.tendered ?? due) - due < 0 ? 0 : (s.tendered ?? due) - due)}',
                           key: const Key('till-change'),
                         ),
-                      )
+                      )))
                     else
-                      Text(
+                      Flexible(child: Text(
                         'On credit ${fmt((due - (s.tendered ?? 0)).clamp(0, double.infinity))}',
                         style: TextStyle(color: context.tones.warn, fontWeight: FontWeight.w700),
-                      ),
+                      )),
                   ],
                 ),
               ],
@@ -2484,18 +2498,18 @@ class _FoldablePayState extends State<_FoldablePay> {
   }
 }
 
-/// The small actions under a sale line (Directions, Drug info): compact, still easy to hit.
+/// A row of chips that scrolls sideways: a finger's height, and taller with large text
+double chipRowHeight(BuildContext context) => math.max(tokensOf(context).tapTarget, MediaQuery.textScalerOf(context).scale(20) + 20);
+
+/// The small actions under a sale line (Directions, Drug info): one line, a finger's size.
 ButtonStyle _lineActionFor(BuildContext context) {
-  final h = tokensOf(context).tapTarget > 48 ? tokensOf(context).tapTarget - 8 : 36.0;
-  return TextButton.styleFrom(minimumSize: Size(0, h), padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact);
+  return TextButton.styleFrom(minimumSize: Size(48, tokensOf(context).tapTarget), padding: const EdgeInsets.symmetric(horizontal: 8));
 }
 
 /// The − / + of a sale line's quantity.
-/// (compact at a desk; as big as the tap target on Target Tap)
 ButtonStyle _stepperFor(BuildContext context) {
-  final t = tokensOf(context);
-  final size = t.tapTarget > 48 ? t.tapTarget : t.touch ? 40.0 : 36.0;
-  return IconButton.styleFrom(minimumSize: Size(size, size), padding: EdgeInsets.zero, visualDensity: VisualDensity.compact);
+  final size = tokensOf(context).tapTarget;
+  return IconButton.styleFrom(minimumSize: Size(size, size), padding: EdgeInsets.zero);
 }
 
 /// Where a medicine is kept (its shelf), on the till's cards and sale lines, to find it fast when dispensing.
@@ -2581,7 +2595,7 @@ class _CountState extends State<_Count> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 44,
+    width: 48,
     child: TextField(
       key: Key('qty-${widget.line.id}'),
       controller: _text,
@@ -2590,7 +2604,7 @@ class _CountState extends State<_Count> {
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
       style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-      decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 8)),
+      decoration: const InputDecoration(isDense: true, filled: false, border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 14)),
       onTap: () => _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length),
       onChanged: _typed,
     ),

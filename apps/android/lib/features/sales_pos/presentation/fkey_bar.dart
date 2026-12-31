@@ -70,7 +70,7 @@ class FKeyBar extends StatelessWidget {
               ]),
             ),
           ),
-          IconButton(visualDensity: VisualDensity.compact, iconSize: 14, tooltip: 'Hide this bar', onPressed: onHide, icon: const Icon(Icons.close)),
+          IconButton(iconSize: 14, tooltip: 'Hide this bar', onPressed: onHide, icon: const Icon(Icons.close)),
         ]),
       ),
     );

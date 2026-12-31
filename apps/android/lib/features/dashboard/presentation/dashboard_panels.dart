@@ -186,7 +186,7 @@ class _StockAlertsCardState extends State<StockAlertsCard> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 10), visualDensity: VisualDensity.compact),
+                      style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 10)),
                       onPressed: () => context.go('/reorder'),
                       icon: const Icon(Icons.add_shopping_cart, size: 16),
                       label: const Text('Reorder')),

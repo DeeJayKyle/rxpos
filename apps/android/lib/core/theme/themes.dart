@@ -346,7 +346,7 @@ SideColors sideColorsOf(Palette p) {
   final g = p.glossy;
   // the glossy menu's lighter top and the items' own tint: its words get headroom over AA (5.5:1), so they still read on them
   final text = p.sidebarText ?? (dark ? readable(0xFFAAB6CA, [p.sidebar, p.sidebar2, if (g != null) ...[g.sideTop, g.sideBottom]], 0xFFFFFFFF, g == null ? 4.5 : 5.5) : p.text);
-  final active = readable(p.primary, [p.sidebar, p.sidebar2], dark ? 0xFFFFFFFF : 0xFF000000, 3);
+  final active = readable(p.primary, [p.sidebar, p.sidebar2], dark ? 0xFFFFFFFF : 0xFF000000, 4.5);
   final d = p.duo;
   // the Pharmacy themes: a glow of the theme's colour at the top, deepening down (src/styles/glossy.css)
   return SideColors(top: Color(g?.sideTop ?? p.sidebar), bottom: Color(g?.sideBottom ?? p.sidebar2), text: Color(text), active: Color(active), dark: dark,
@@ -567,14 +567,14 @@ ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, bool
       style: OutlinedButton.styleFrom(minimumSize: Size(64, tap), shape: control, textStyle: label,
           backgroundBuilder: coded && meaning ? codedBackground(filled: false, shape: control) : null, foregroundBuilder: coded && meaning ? codedForeground(filled: false) : null, foregroundColor: tk.ink ?? Color(p.text), backgroundColor: tk.ink == null ? Color(p.surface) : null, side: BorderSide(color: tk.ink ?? tk.glow?.withValues(alpha: .6) ?? Color(p.borderStrong), width: tk.borderWidth)),
     ),
-    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: Size(48, tap - 4), shape: shapeOf(tk.controlRadius), textStyle: label, foregroundColor: Color(primaryText))),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: Size(48, tap), shape: shapeOf(tk.controlRadius), textStyle: label, foregroundColor: Color(primaryText))),
     // E4: on a touch screen every icon button is a full finger's target (48 px)
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: tk.touch ? Size(tap, tap) : Size(tap - 4, tap - 4))),
     // segmented controls (iOS): a soft grey groove, the chosen segment lifted in the panel colour
     // tabs that fit (the owner's request, 2026-11-15): no tick taking room in the chosen segment, tighter padding, one
     // line of text
     // React's .tabs: one panel-coloured strip under a hairline, the chosen tab a soft grey with bold text in the text colour
-    segmentedButtonTheme: SegmentedButtonThemeData(selectedIcon: const SizedBox.shrink(), style: SegmentedButton.styleFrom(minimumSize: Size(40, tap - 4), padding: const EdgeInsets.symmetric(horizontal: 12), shape: control,
+    segmentedButtonTheme: SegmentedButtonThemeData(selectedIcon: const SizedBox.shrink(), style: SegmentedButton.styleFrom(minimumSize: Size(48, tap), padding: const EdgeInsets.symmetric(horizontal: 12), shape: control,
         side: BorderSide(color: tk.ink ?? Color(p.border), width: tk.borderWidth),
         backgroundColor: Color(p.surface), foregroundColor: Color(muted), selectedBackgroundColor: Color(mix(p.surface, p.text, p.dark ? .10 : .045)), selectedForegroundColor: Color(p.text),
         textStyle: label?.copyWith(fontWeight: FontWeight.w600))),

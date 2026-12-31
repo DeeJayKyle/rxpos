@@ -162,3 +162,5 @@ Ordinary choices made without asking, newest first.
 - **Speed limits** are checked on GitHub's emulator in profile mode (compiled as people get it, with timing). The app is opened from nothing three times and the middle figure counts. "Till usable" runs from Android starting the app to medicines on the till.
 - **Messages on a phone's till** appear above the sale bar, so Charge can always be tapped, and a finished sale closes its sheet, as today.
 - **A new Android permission, or a part other apps can reach,** fails the build until it is added, with its reason, to the list in `tool/check-apk.mjs`.
+- **Sizes:** the app is for phones and tablets only, so everything is sized for a finger (48), also on a tablet with a mouse. The denser mouse sizes of the archived app are gone.
+- **Messages on a wide screen** appear in the middle at the bottom, 520 wide, so they never lie over the main button at the lower right.

@@ -2,6 +2,7 @@
 // counting or adjusting a batch.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:rxpos/core/presentation/two_figures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/data/pharmacy_providers.dart';
@@ -168,14 +169,13 @@ class _StockCardScreenState extends ConsumerState<StockCardScreen> {
                               Text(inn, style: TextStyle(color: context.tones.ok)), Text(out, style: TextStyle(color: err)), Text(bal, style: const TextStyle(fontWeight: FontWeight.w800)),
                             ]));
                           }
-                          return ListTile(
-                            dense: true,
-                            title: Text(['${m['type']}', about(m)].where((x) => x.isNotEmpty).join(' · ')),
-                            subtitle: Text([when, if (!opening) 'batch ${batch(m)}', '${m['user'] ?? ''}'].where((x) => x.isNotEmpty).join(' · ')),
-                            trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          return TwoFigures(
+                            title: ['${m['type']}', about(m)].where((x) => x.isNotEmpty).join(' · '),
+                            about: [when, if (!opening) 'batch ${batch(m)}', '${m['user'] ?? ''}'].where((x) => x.isNotEmpty).join(' · '),
+                            figures: [
                               if (!opening) Text(n > 0 ? 'In $inn' : 'Out $out', style: TextStyle(color: n > 0 ? context.tones.ok : err)),
                               Text('Balance $bal', style: const TextStyle(fontWeight: FontWeight.w700)),
-                            ]),
+                            ],
                           );
                         }),
                       ),

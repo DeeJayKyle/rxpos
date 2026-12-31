@@ -164,7 +164,6 @@ class HealthCard extends StatelessWidget {
               Text('Driven by', style: t.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
               for (final d in health.drivers)
                 ActionChip(
-                  visualDensity: VisualDensity.compact,
                   label: Text(d.label),
                   labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: d.danger ? cs.error : context.tones.warn),
                   backgroundColor: (d.danger ? cs.error : context.tones.warn).withValues(alpha: .12),
@@ -238,7 +237,6 @@ class TopMedicinesCard extends StatelessWidget {
             Text('Top 10 medicines · $words', style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             SegmentedButton<String>(
               showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
               segments: [
                 const ButtonSegment(value: 'amount', label: Text('Amount')),
                 const ButtonSegment(value: 'qty', label: Text('Quantity')),
