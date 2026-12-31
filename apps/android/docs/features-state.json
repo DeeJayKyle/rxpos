@@ -452,8 +452,8 @@
   "`node apps/android/tool/cloud-tests.mjs`: 22 passed, the first download, sign-in and sync against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/live": [
-  "BUILT",
-  "tested with a stand-in cloud only"
+  "PROVED",
+  "`node apps/android/tool/cloud-tests.mjs test/cloud/calls_gate_test.dart`: two phones on the live line of today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/live-ticket": [
   "PROVED",
@@ -648,12 +648,12 @@
   "flutter test test/features/returns_flow_test.dart test/sales_history: 14 passed (30 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-3": [
-  "BUILT",
-  "an ordinary sale has plain text"
+  "PROVED",
+  "an ordinary sale has plain text · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-14": [
-  "BUILT",
-  "the banner at the top of the receipt after a sale"
+  "PROVED",
+  "the banner at the top of the receipt after a sale · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.5-1": [
   "PROVED",
@@ -688,12 +688,12 @@
   "medicine form, stock editor and Edit prices; Add Stock follows in 2.7b, the settings fields in Stage 7; medicines_store_test, receiving_test · flutter test test/inventory/medicines_store_test.dart test/stock/receiving_test.dart: 15 passed (31 Dec 2026)"
  ],
  "stock/formulations": [
-  "BUILT",
-  "the page, as today"
+  "PROVED",
+  "the page, as today · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "page:/formulations": [
-  "BUILT",
-  "as today"
+  "PROVED",
+  "as today · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:1.22.0-2": [
   "PROVED",
@@ -1556,8 +1556,8 @@
   "cases/reports.json (342 cases match), weekly_audit_test.dart · flutter test test/cases/cases_test.dart test/features/weekly_audit_test.dart: 345 passed (31 Dec 2026)"
  ],
  "people-and-clinical/statements": [
-  "BUILT",
-  "DECISIONS.md: Customers, Debtors and Sales History, as today"
+  "PROVED",
+  "DECISIONS.md: Customers, Debtors and Sales History, as today · test/features/money_pages_test.dart · flutter test test/features/money_pages_test.dart: 5 passed (31 Dec 2026)"
  ],
  "page:/reports": [
   "PROVED",
@@ -2312,8 +2312,8 @@
   "7.5: test/features/switches_keys_test.dart, switched off and on again · flutter test test/features/switches_keys_test.dart: 14 passed (31 Dec 2026)"
  ],
  "feature:aiPremium": [
-  "BUILT",
-  "decided by the cloud alone (worker/ai-models.ts), as in today’s app: nothing to switch in either app"
+  "PROVED",
+  "decided by the cloud alone (worker/ai-models.ts), as in today’s app: nothing to switch in either app · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:1.22.0-4": [
   "PROVED",
@@ -2332,8 +2332,8 @@
   "called from search_window.dart; search_test · flutter test test/features/search_test.dart test/rules/search_test.dart: 14 passed (31 Dec 2026)"
  ],
  "api:/api/ai/names": [
-  "BUILT",
-  "called from name_check.dart"
+  "PROVED",
+  "called from name_check.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/ai/invoice": [
   "PROVED",
@@ -2344,8 +2344,8 @@
   "called from scan_screen.dart; ai_reading_test · flutter test test/features/ai_reading_test.dart: 9 passed (31 Dec 2026)"
  ],
  "api:/api/ai/vision": [
-  "BUILT",
-  "called from ai_vision_scanner_screen.dart"
+  "PROVED",
+  "called from ai_vision_scanner_screen.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/app/": [
   "PROVED",
@@ -2356,8 +2356,8 @@
   "`node apps/android/tool/cloud-tests.mjs`: 22 passed, the first download, sign-in and sync against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/daily-stock-link": [
-  "BUILT",
-  "called from settings_screen.dart"
+  "PROVED",
+  "called from settings_screen.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/errors": [
   "PROVED",
@@ -2368,20 +2368,20 @@
   "called from attachments; test/core/test_list_test.dart · flutter test test/core/test_list_test.dart: 8 passed (31 Dec 2026)"
  ],
  "api:/api/files/": [
-  "BUILT",
-  "called from attachments"
+  "PROVED",
+  "called from attachments · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/geo": [
   "PROVED",
   "called from weather_controller.dart; weather_test · flutter test test/features/weather_test.dart: 7 passed (31 Dec 2026)"
  ],
  "api:/api/google-client": [
-  "BUILT",
-  "called from auth_repository.dart"
+  "PROVED",
+  "called from auth_repository.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/health": [
-  "BUILT",
-  "called from ai_system_doctor_card.dart"
+  "PROVED",
+  "called from ai_system_doctor_card.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/health-alerts": [
   "PROVED",
@@ -2392,12 +2392,12 @@
   "called from older_history.dart; test/dashboard/dashboard_test.dart · flutter test test/dashboard/dashboard_test.dart: 11 passed (31 Dec 2026)"
  ],
  "api:/api/logout": [
-  "BUILT",
-  "called from auth_repository.dart"
+  "PROVED",
+  "called from auth_repository.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/offer-price": [
-  "BUILT",
-  "called from sale_controller.dart"
+  "PROVED",
+  "called from sale_controller.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/password/forgot": [
   "PROVED",
@@ -2420,16 +2420,16 @@
   "test/calls/calls_test.dart · flutter test test/calls/calls_test.dart: 7 passed (31 Dec 2026)"
  ],
  "api:/api/sessions/end": [
-  "BUILT",
-  "called from users_screen.dart"
+  "PROVED",
+  "called from users_screen.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/sms": [
   "PROVED",
   "called from cloud_api.dart; pos_parity_test · flutter test test/features/pos_parity_test.dart: 12 passed (31 Dec 2026)"
  ],
  "api:/api/summary": [
-  "BUILT",
-  "called from cloud_api.dart"
+  "PROVED",
+  "called from cloud_api.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "api:/api/support": [
   "PROVED",
@@ -2512,8 +2512,8 @@
   "says a feature is not there"
  ],
  "note:1.57.1-1": [
-  "BUILT",
-  "lib/core/rules/kits.dart"
+  "PROVED",
+  "lib/core/rules/kits.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "note:1.57.0-1": [
   "PROVED",
@@ -2528,20 +2528,20 @@
   "only a heading: the lines under it are listed on their own"
  ],
  "note:1.56.0-7": [
-  "BUILT",
-  "lib/core/presentation/export.dart"
+  "PROVED",
+  "lib/core/presentation/export.dart · test/parity/screens_as_today_test.dart, test/features/data_views_test.dart · flutter test test/parity/screens_as_today_test.dart test/features/data_views_test.dart: 15 passed (31 Dec 2026)"
  ],
  "note:1.56.0-12": [
-  "BUILT",
-  "lib/core/presentation/page_tip.dart"
+  "PROVED",
+  "lib/core/presentation/page_tip.dart · test/widgets/app_flow_test.dart, test/branches/branches_test.dart · flutter test test/widgets/app_flow_test.dart test/branches/branches_test.dart: 118 passed (31 Dec 2026)"
  ],
  "note:1.56.0-17": [
   "PROVED",
   "lib/core/presentation/screens.dart; branches_test, cases/menu.json · flutter test test/branches/branches_test.dart test/cases/cases_test.dart: 344 passed (31 Dec 2026)"
  ],
  "note:1.55.0-2": [
-  "BUILT",
-  "lib/features/sales_pos/presentation/pos_screen.dart"
+  "PROVED",
+  "lib/features/sales_pos/presentation/pos_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.55.0-3": [
   "PROVED",
@@ -2556,12 +2556,12 @@
   "the live app updating itself; this test build never does (docs/UPDATES.md, Stage 9)"
  ],
  "note:1.52.0-1": [
-  "BUILT",
-  "lib/features/help/presentation/help_screen.dart"
+  "PROVED",
+  "lib/features/help/presentation/help_screen.dart · test/features/help_notes_page_test.dart · flutter test test/features/help_notes_page_test.dart: 4 passed (31 Dec 2026)"
  ],
  "note:1.52.0-2": [
-  "BUILT",
-  "lib/features/help/domain/help_faq.dart"
+  "PROVED",
+  "lib/features/help/domain/help_faq.dart · test/features/help_notes_page_test.dart, test/features/ai_reading_test.dart · flutter test test/features/help_notes_page_test.dart test/features/ai_reading_test.dart: 13 passed (31 Dec 2026)"
  ],
  "note:1.52.0-6": [
   "PROVED",
@@ -2576,8 +2576,8 @@
   "lib/core/rules/menu.dart; appearance_page_test · flutter test test/features/appearance_page_test.dart: 6 passed (31 Dec 2026)"
  ],
  "note:1.51.0-6": [
-  "BUILT",
-  "lib/theme/rxpos_theme.dart"
+  "PROVED",
+  "lib/theme/rxpos_theme.dart · test/accessibility/pages_0_test.dart, test/accessibility/pages_1_test.dart, test/accessibility/pages_2_test.dart, test/look/look_test.dart · flutter test test/accessibility/pages_0_test.dart test/accessibility/pages_1_test.dart test/accessibility/pages_2_test.dart test/look/look_test.dart: 27 passed (31 Dec 2026)"
  ],
  "note:1.50.0-3": [
   "PROVED",
@@ -2600,8 +2600,8 @@
   "lib/core/rules/landing.dart; cases/access.json, desk_flow_test · flutter test test/cases/cases_test.dart test/cashier_desk/desk_flow_test.dart: 345 passed (31 Dec 2026)"
  ],
  "note:1.48.0-1": [
-  "BUILT",
-  "lib/core/update/app_updates.dart"
+  "PROVED",
+  "lib/core/update/app_updates.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:1.48.0-2": [
   "PROVED",
@@ -2640,12 +2640,12 @@
   "lib/core/rules/branch_rules.dart; branches_test, cases/till.json, medicines_store_test · flutter test test/branches/branches_test.dart test/cases/cases_test.dart test/inventory/medicines_store_test.dart: 350 passed (31 Dec 2026)"
  ],
  "note:1.46.0-3": [
-  "BUILT",
-  "lib/core/presentation/table_kit.dart"
+  "PROVED",
+  "lib/core/presentation/table_kit.dart · test/parity/look_and_motion_test.dart, test/widgets/app_flow_test.dart · flutter test test/parity/look_and_motion_test.dart test/widgets/app_flow_test.dart: 124 passed (31 Dec 2026)"
  ],
  "note:1.46.0-5": [
-  "BUILT",
-  "lib/core/rules/day_board.dart"
+  "PROVED",
+  "lib/core/rules/day_board.dart · test/parity/look_and_motion_test.dart, test/dashboard/dashboard_test.dart · flutter test test/parity/look_and_motion_test.dart test/dashboard/dashboard_test.dart: 21 passed (31 Dec 2026)"
  ],
  "note:1.45.0-2": [
   "PROVED",
@@ -2656,16 +2656,16 @@
   "the website, or RxPOS in a browser"
  ],
  "note:1.44.2-6": [
-  "BUILT",
-  "lib/core/presentation/widgets.dart"
+  "PROVED",
+  "lib/core/presentation/widgets.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.44.0-1": [
   "PROVED",
   "lib/core/rules/menu.dart; cases/menu.json, app_flow_test · flutter test test/cases/cases_test.dart test/widgets/app_flow_test.dart: 454 passed (31 Dec 2026)"
  ],
  "note:1.44.0-2": [
-  "BUILT",
-  "lib/core/presentation/export.dart"
+  "PROVED",
+  "lib/core/presentation/export.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.44.0-4": [
   "OUT",
@@ -2736,8 +2736,8 @@
   "how today’s app is written, built or released"
  ],
  "note:1.35.0-1": [
-  "BUILT",
-  "lib/core/sync/sync_engine.dart"
+  "PROVED",
+  "lib/core/sync/sync_engine.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "note:1.35.0-3": [
   "OUT",
@@ -2828,16 +2828,16 @@
   "lib/core/rules/audit_text.dart; medicines_screen_test, till/till_test · flutter test test/inventory/medicines_screen_test.dart test/till/till_test.dart: 21 passed (31 Dec 2026)"
  ],
  "note:1.22.0-5": [
-  "BUILT",
-  "lib/core/presentation/app_shell.dart"
+  "PROVED",
+  "lib/core/presentation/app_shell.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.22.0-6": [
   "OUT",
   "replaced by a later entry about the list of themes"
  ],
  "note:1.22.0-7": [
-  "BUILT",
-  "lib/core/theme/themes.dart"
+  "PROVED",
+  "lib/core/theme/themes.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:1.22.0-8": [
   "OUT",
@@ -2868,8 +2868,8 @@
   "lib/features/inventory/presentation/name_check.dart; app_flow_test, medname_test · flutter test test/widgets/app_flow_test.dart test/rules/medname_test.dart: 117 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.19.0-5": [
-  "BUILT",
-  "lib/core/theme/line_colors.dart"
+  "PROVED",
+  "lib/core/theme/line_colors.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.18.0-1": [
   "PROVED",
@@ -2896,16 +2896,16 @@
   "about the retired Flutter app itself"
  ],
  "note:react-classic-app-1.17.0-3": [
-  "BUILT",
-  "lib/app.dart"
+  "PROVED",
+  "lib/app.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.17.0-4": [
   "PROVED",
   "lib/core/theme/themes.dart; rules/themes_test · flutter test test/rules/themes_test.dart: 8 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.17.0-6": [
-  "BUILT",
-  "lib/core/theme/look.dart"
+  "PROVED",
+  "lib/core/theme/look.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.17.0-7": [
   "OUT",
@@ -2916,8 +2916,8 @@
   "replaced later: the owner chose Android’s own look and one app; RxPos Pro and Clinic styles are in"
  ],
  "note:react-classic-app-1.17.0-9": [
-  "BUILT",
-  "lib/core/theme/palettes.dart"
+  "PROVED",
+  "lib/core/theme/palettes.dart · test/parity/screens_as_today_test.dart, test/parity/look_and_motion_test.dart · flutter test test/parity/screens_as_today_test.dart test/parity/look_and_motion_test.dart: 21 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.17.0-10": [
   "OUT",
@@ -2964,16 +2964,16 @@
   "only a heading: the lines under it are listed on their own"
  ],
  "note:react-classic-app-1.16.0-9": [
-  "BUILT",
-  "lib/features/dashboard/domain/clean_dashboard.dart"
+  "PROVED",
+  "lib/features/dashboard/domain/clean_dashboard.dart · test/parity/screens_as_today_test.dart, test/dashboard/dashboard_test.dart · flutter test test/parity/screens_as_today_test.dart test/dashboard/dashboard_test.dart: 22 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-10": [
-  "BUILT",
-  "lib/theme/rxpos_theme.dart"
+  "PROVED",
+  "lib/theme/rxpos_theme.dart · test/dashboard/dashboard_test.dart, test/features/bento_test.dart · flutter test test/dashboard/dashboard_test.dart test/features/bento_test.dart: 14 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-12": [
-  "BUILT",
-  "lib/features/notes/domain/notes.dart"
+  "PROVED",
+  "lib/features/notes/domain/notes.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-14": [
   "OUT",
@@ -2984,12 +2984,12 @@
   "lib/core/presentation/widgets.dart; app_flow_test · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-19": [
-  "BUILT",
-  "lib/core/rules/recall.dart"
+  "PROVED",
+  "lib/core/rules/recall.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-23": [
-  "BUILT",
-  "lib/features/auth/presentation/account_menu.dart"
+  "PROVED",
+  "lib/features/auth/presentation/account_menu.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-25": [
   "OUT",
@@ -3016,8 +3016,8 @@
   "lib/core/data/pharmacy_providers.dart; pharmacy_speed_test · flutter test test/data/pharmacy_speed_test.dart: 1 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.14.1-1": [
-  "BUILT",
-  "lib/core/data/device_settings.dart"
+  "PROVED",
+  "lib/core/data/device_settings.dart · test/parity/screens_as_today_test.dart, test/features/appearance_page_test.dart · flutter test test/parity/screens_as_today_test.dart test/features/appearance_page_test.dart: 17 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.14.0-1": [
   "PROVED",
@@ -3036,8 +3036,8 @@
   "lib/core/rules/landing.dart; cases/menu.json · flutter test test/cases/cases_test.dart: 340 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.14.0-8": [
-  "BUILT",
-  "lib/features/dashboard/presentation/bento_row.dart"
+  "PROVED",
+  "lib/features/dashboard/presentation/bento_row.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.13.0-1": [
   "OUT",
@@ -3088,8 +3088,8 @@
   "only a heading: the lines under it are listed on their own"
  ],
  "note:react-classic-app-1.12.0-2": [
-  "BUILT",
-  "lib/core/sound/sounds.dart"
+  "PROVED",
+  "lib/core/sound/sounds.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-4": [
   "PROVED",
@@ -3100,16 +3100,16 @@
   "only a heading: the lines under it are listed on their own"
  ],
  "note:react-classic-app-1.12.0-7": [
-  "BUILT",
-  "lib/app.dart"
+  "PROVED",
+  "lib/app.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-9": [
   "PROVED",
   "lib/app.dart; app_flow_test · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-10": [
-  "BUILT",
-  "lib/features/sales_pos/presentation/fkey_bar.dart"
+  "PROVED",
+  "lib/features/sales_pos/presentation/fkey_bar.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-11": [
   "OUT",
@@ -3120,12 +3120,12 @@
   "lib/widgets/fefo_batch_badge.dart; nextgen_widgets_test, cases/stock.json · flutter test test/widgets/nextgen_widgets_test.dart test/cases/cases_test.dart: 346 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-13": [
-  "BUILT",
-  "lib/features/sales_pos/presentation/pos_screen.dart"
+  "PROVED",
+  "lib/features/sales_pos/presentation/pos_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-15": [
-  "BUILT",
-  "lib/core/theme/themes.dart"
+  "PROVED",
+  "lib/core/theme/themes.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.12.0-16": [
   "OUT",
@@ -3136,8 +3136,8 @@
   "replaced by a later entry: no trend line on the figure cards (classic 1.19.0)"
  ],
  "note:react-classic-app-1.12.0-19": [
-  "BUILT",
-  "lib/core/presentation/widgets.dart"
+  "PROVED",
+  "lib/core/presentation/widgets.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.11.0-1": [
   "OUT",
@@ -3168,20 +3168,20 @@
   "replaced by a later entry about the list of themes"
  ],
  "note:react-classic-app-1.11.0-8": [
-  "BUILT",
-  "lib/core/presentation/app_shell.dart"
+  "PROVED",
+  "lib/core/presentation/app_shell.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.11.0-9": [
   "PROVED",
   "lib/features/auth/presentation/account_menu.dart; app_flow_test · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.11.0-10": [
-  "BUILT",
-  "lib/app.dart"
+  "PROVED",
+  "lib/app.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.11.0-11": [
-  "BUILT",
-  "lib/core/theme/line_colors.dart"
+  "PROVED",
+  "lib/core/theme/line_colors.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.6-3": [
   "OUT",
@@ -3208,8 +3208,8 @@
   "lib/core/network/cloud_api.dart; session_and_upload_test, sign_in_test, person_guard_test · flutter test test/sync/session_and_upload_test.dart test/auth/sign_in_test.dart test/auth/person_guard_test.dart: 30 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.5-8": [
-  "BUILT",
-  "lib/features/auth/presentation/sign_in_screen.dart"
+  "PROVED",
+  "lib/features/auth/presentation/sign_in_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.4-1": [
   "OUT",
@@ -3248,8 +3248,8 @@
   "the cloud alone; nothing changes in the app"
  ],
  "note:react-classic-app-1.10.2-9": [
-  "BUILT",
-  "lib/core/scan/camera_scan.dart"
+  "PROVED",
+  "lib/core/scan/camera_scan.dart · test/accessibility/pages_0_test.dart, test/accessibility/pages_1_test.dart, test/accessibility/pages_2_test.dart · flutter test test/accessibility/pages_0_test.dart test/accessibility/pages_1_test.dart test/accessibility/pages_2_test.dart: 12 passed (31 Dec 2026)"
  ],
  "note:flutter-app-2.1-next-build-1": [
   "PROVED",
@@ -3284,8 +3284,8 @@
   "about the retired Flutter app itself"
  ],
  "note:react-classic-app-1.9.3-4": [
-  "BUILT",
-  "lib/core/entities/draft.dart"
+  "PROVED",
+  "lib/core/entities/draft.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.3-5": [
   "PROVED",
@@ -3304,12 +3304,12 @@
   "the website, or RxPOS in a browser"
  ],
  "note:react-classic-app-1.9.2-2": [
-  "BUILT",
-  "lib/features/help/presentation/help_screen.dart"
+  "PROVED",
+  "lib/features/help/presentation/help_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.2-4": [
-  "BUILT",
-  "lib/features/dashboard/domain/clean_dashboard.dart"
+  "PROVED",
+  "lib/features/dashboard/domain/clean_dashboard.dart · test/features/reports_page_test.dart · flutter test test/features/reports_page_test.dart: 3 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.2-6": [
   "PROVED",
@@ -3320,20 +3320,20 @@
   "lib/core/presentation/table_kit.dart; app_flow_test, inventory_test · flutter test test/widgets/app_flow_test.dart test/features/inventory_test.dart: 121 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.1-4": [
-  "BUILT",
-  "lib/features/sales_pos/presentation/receipt.dart"
+  "PROVED",
+  "lib/features/sales_pos/presentation/receipt.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.1-6": [
   "PROVED",
   "lib/features/auth/domain/device_unlock.dart; auth/device_unlock_test · flutter test test/auth/device_unlock_test.dart: 8 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.0-1": [
-  "BUILT",
-  "lib/features/dashboard/domain/clean_dashboard.dart"
+  "PROVED",
+  "lib/features/dashboard/domain/clean_dashboard.dart · test/dashboard/dashboard_test.dart, test/widgets/app_flow_test.dart · flutter test test/dashboard/dashboard_test.dart test/widgets/app_flow_test.dart: 125 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.0-3": [
-  "BUILT",
-  "lib/core/presentation/keys_host.dart"
+  "PROVED",
+  "lib/core/presentation/keys_host.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.0-6": [
   "PROVED",
@@ -3380,8 +3380,8 @@
   "lib/features/sales_pos/presentation/pos_screen.dart; nextgen_widgets_test, cases/stock.json · flutter test test/widgets/nextgen_widgets_test.dart test/cases/cases_test.dart: 346 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.3-6": [
-  "BUILT",
-  "lib/widgets/ai_system_doctor_card.dart"
+  "PROVED",
+  "lib/widgets/ai_system_doctor_card.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.3-7": [
   "OUT",
@@ -3396,12 +3396,12 @@
   "lib/core/presentation/edge_swipe.dart; app_flow_test · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.2-3": [
-  "BUILT",
-  "lib/core/presentation/edge_swipe.dart"
+  "PROVED",
+  "lib/core/presentation/edge_swipe.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.1-1": [
-  "BUILT",
-  "lib/features/search/domain/find.dart"
+  "PROVED",
+  "lib/features/search/domain/find.dart · test/widgets/app_flow_test.dart, test/dashboard/dashboard_test.dart · flutter test test/widgets/app_flow_test.dart test/dashboard/dashboard_test.dart: 125 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.1-5": [
   "PROVED",
@@ -3424,8 +3424,8 @@
   "how today’s app is written, built or released"
  ],
  "note:react-classic-app-1.8.0-4": [
-  "BUILT",
-  "lib/core/router/app_router.dart"
+  "PROVED",
+  "lib/core/router/app_router.dart · `node apps/android/tool/cloud-tests.mjs`: routes_test, against today’s cloud code (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.0-5": [
   "OUT",
@@ -3532,8 +3532,8 @@
   "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart · flutter test test/efris/efris_queue_test.dart: 3 passed (31 Dec 2026)"
  ],
  "api:/api/password/google": [
-  "BUILT",
-  "opens the web page, as today’s Android app"
+  "PROVED",
+  "opens the web page, as today’s Android app · offered only when the cloud has it: test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "api:/api/pay/link": [
   "PROVED",
@@ -3596,24 +3596,24 @@
   "menu_finder.dart, page_info.dart; test/features/meaning_test.dart · flutter test test/features/meaning_test.dart: 5 passed (31 Dec 2026)"
  ],
  "note:1.34.0-4": [
-  "BUILT",
-  "sync_engine.dart chunksAtOnce = 6"
+  "PROVED",
+  "sync_engine.dart chunksAtOnce = 6 · test/sync/dropped_request_test.dart · flutter test test/sync/dropped_request_test.dart: 2 passed (31 Dec 2026)"
  ],
  "note:1.31.0-5": [
   "PROVED",
   "no lock screen in this app (slice 2.1); test/auth · flutter test test/auth/app_downloads_test.dart test/auth/device_unlock_test.dart test/auth/person_guard_test.dart test/auth/sign_in_test.dart: 27 passed (31 Dec 2026)"
  ],
  "note:1.42.0-1": [
-  "BUILT",
-  "minSdk 24, targetSdk and compileSdk 36 (Android 7.0 or newer)"
+  "PROVED",
+  "minSdk 24, targetSdk and compileSdk 36 (Android 7.0 or newer) · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.11.0-13": [
-  "BUILT",
-  "page_menu.dart: the Dashboard has no pin"
+  "PROVED",
+  "page_menu.dart: the Dashboard has no pin · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.6-1": [
-  "BUILT",
-  "app_shell.dart: the icon menu on an upright tablet"
+  "PROVED",
+  "app_shell.dart: the icon menu on an upright tablet · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.53.1-1": [
   "OUT",
@@ -3700,32 +3700,32 @@
   "settings_screen.dart summaryPhones; the cloud sends it; settings_device_page_test · flutter test test/features/settings_device_page_test.dart: 12 passed (31 Dec 2026)"
  ],
  "note:1.34.0-3": [
-  "BUILT",
-  "sync_controller.dart: one dropped request is tried again in 2 s without changing the status"
+  "PROVED",
+  "sync_controller.dart: one dropped request is tried again in 2 s without changing the status · test/sync/dropped_request_test.dart · flutter test test/sync/dropped_request_test.dart: 2 passed (31 Dec 2026)"
  ],
  "note:1.49.0-7": [
   "PROVED",
   "dashboard/presentation/sale_checks.dart; the cloud does the checks; desk_flow_test · flutter test test/cashier_desk/desk_flow_test.dart: 5 passed (31 Dec 2026)"
  ],
  "note:1.45.0-7": [
-  "BUILT",
-  "This Device → App version; a test build never updates itself, so there is nothing to repair"
+  "PROVED",
+  "This Device → App version; a test build never updates itself, so there is nothing to repair · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-29": [
   "OUT",
   "no list of recommended themes is in today’s app any more"
  ],
  "note:react-classic-app-1.8.0-21": [
-  "BUILT",
-  "resizable.dart at the till (pos_screen.dart), kept per device"
+  "PROVED",
+  "resizable.dart at the till (pos_screen.dart), kept per device · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-3": [
   "OUT",
   "not in today’s app any more"
  ],
  "note:react-classic-app-1.8.6-2": [
-  "BUILT",
-  "the idle screen: engage/presentation/spotlight.dart"
+  "PROVED",
+  "the idle screen: engage/presentation/spotlight.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-28": [
   "PROVED",
@@ -3804,20 +3804,20 @@
   "dashboard_screen.dart, bento_row.dart; app_flow_test · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.19.0-7": [
-  "BUILT",
-  "page_menu.dart, PageOptions in app_shell.dart"
+  "PROVED",
+  "page_menu.dart, PageOptions in app_shell.dart · test/widgets/app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-6": [
-  "BUILT",
-  "engage/application/popups.dart; engage tests"
+  "PROVED",
+  "engage/application/popups.dart; engage tests · test/widgets/app_flow_test.dart, test/features/engage_test.dart · flutter test test/widgets/app_flow_test.dart test/features/engage_test.dart: 118 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.1-2": [
-  "BUILT",
-  "line_colors.dart"
+  "PROVED",
+  "line_colors.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.1-3": [
-  "BUILT",
-  "line_colors.dart"
+  "PROVED",
+  "line_colors.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:1.44.0-7": [
   "PROVED",
@@ -3844,12 +3844,12 @@
   "widgets.dart, till_medicine.dart, bottom_nav; every page is opened at 360 and 400 wide and with 1.3x text in app_flow_test.dart · flutter test test/widgets/app_flow_test.dart: 114 passed (31 Dec 2026)"
  ],
  "note:1.56.0-8": [
-  "BUILT",
-  "list_controls.dart and the three-dot menus (users, medicines, sales); a tap opens the row"
+  "PROVED",
+  "list_controls.dart and the three-dot menus (users, medicines, sales); a tap opens the row · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-17": [
-  "BUILT",
-  "list_controls.dart and the three-dot menus (users, medicines, sales); a tap opens the row"
+  "PROVED",
+  "list_controls.dart and the three-dot menus (users, medicines, sales); a tap opens the row · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.54.0-2": [
   "PROVED",
@@ -3872,56 +3872,56 @@
   "pos_screen.dart, till_medicine.dart; test/till/till_test.dart on a phone, a tablet and sideways · flutter test test/till/till_test.dart: 14 passed (31 Dec 2026)"
  ],
  "note:1.52.0-5": [
-  "BUILT",
-  "sign_in_screen.dart"
+  "PROVED",
+  "sign_in_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.44.2-2": [
-  "BUILT",
-  "sign_in_screen.dart"
+  "PROVED",
+  "sign_in_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.37.0-3": [
-  "BUILT",
-  "sign_in_screen.dart"
+  "PROVED",
+  "sign_in_screen.dart · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:1.50.0-13": [
-  "BUILT",
-  "clean_parts.dart: both cards start off; the Dock is for computers"
+  "PROVED",
+  "clean_parts.dart: both cards start off; the Dock is for computers · test/parity/screens_as_today_test.dart, test/features/home_screen_test.dart · flutter test test/parity/screens_as_today_test.dart test/features/home_screen_test.dart: 26 passed (31 Dec 2026)"
  ],
  "note:1.44.2-5": [
-  "BUILT",
-  "app_dialog.dart (0.24 s), app_router.dart"
+  "PROVED",
+  "app_dialog.dart (0.24 s), app_router.dart · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:1.44.0-5": [
   "PROVED",
   "day_close_card.dart (older open days in one line), storage_screen.dart, till Retail / Wholesale switch; app_flow_test, shifts_screen_test · flutter test test/widgets/app_flow_test.dart test/shifts/shifts_screen_test.dart: 119 passed (31 Dec 2026)"
  ],
  "note:1.43.0-1": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/look/look_test.dart, test/parity/look_and_motion_test.dart · flutter test test/look/look_test.dart test/parity/look_and_motion_test.dart: 25 passed (31 Dec 2026)"
  ],
  "note:1.38.0-1": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/look/look_test.dart, test/parity/look_and_motion_test.dart · flutter test test/look/look_test.dart test/parity/look_and_motion_test.dart: 25 passed (31 Dec 2026)"
  ],
  "note:1.38.0-2": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/parity/look_and_motion_test.dart, test/features/appearance_page_test.dart · flutter test test/parity/look_and_motion_test.dart test/features/appearance_page_test.dart: 16 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-26": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/parity/look_and_motion_test.dart · flutter test test/parity/look_and_motion_test.dart: 10 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-27": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/look/look_test.dart, test/parity/look_and_motion_test.dart · flutter test test/look/look_test.dart test/parity/look_and_motion_test.dart: 25 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.0-5": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/look/look_test.dart, test/accessibility/pages_0_test.dart, test/accessibility/pages_1_test.dart, test/accessibility/pages_2_test.dart · flutter test test/look/look_test.dart test/accessibility/pages_0_test.dart test/accessibility/pages_1_test.dart test/accessibility/pages_2_test.dart: 27 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.8.2-4": [
-  "BUILT",
-  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance"
+  "PROVED",
+  "lib/core/theme (look.dart, palettes.dart): one file for colours, sizes and spacing; today’s styles are under Appearance · test/accessibility/pages_0_test.dart, test/accessibility/pages_1_test.dart, test/accessibility/pages_2_test.dart · flutter test test/accessibility/pages_0_test.dart test/accessibility/pages_1_test.dart test/accessibility/pages_2_test.dart: 12 passed (31 Dec 2026)"
  ],
  "note:1.32.0-5": [
   "PROVED",
@@ -3936,12 +3936,12 @@
   "about buttons in a computer’s table rows; here they always keep their words"
  ],
  "note:react-classic-app-1.16.0-11": [
-  "BUILT",
-  "dashboard_panels.dart, widgets.dart StatCard"
+  "PROVED",
+  "dashboard_panels.dart, widgets.dart StatCard · test/parity/screens_as_today_test.dart · flutter test test/parity/screens_as_today_test.dart: 11 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-13": [
-  "BUILT",
-  "dashboard_panels.dart, widgets.dart StatCard"
+  "PROVED",
+  "dashboard_panels.dart, widgets.dart StatCard · test/parity/screens_as_today_test.dart, test/dashboard/dashboard_test.dart · flutter test test/parity/screens_as_today_test.dart test/dashboard/dashboard_test.dart: 22 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.16.0-24": [
   "PROVED",
@@ -3964,8 +3964,8 @@
   "actions with fixed ids and a check of the newest copy; askSaveAgain; momo_recovery_test.dart · flutter test test/features/momo_recovery_test.dart: 6 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.2-3": [
-  "BUILT",
-  "day_close_card.dart: only an administrator reopens a day; the cloud refuses the rest"
+  "PROVED",
+  "day_close_card.dart: only an administrator reopens a day; the cloud refuses the rest · test/rules/day_close_test.dart, test/widgets/app_flow_test.dart · flutter test test/rules/day_close_test.dart test/widgets/app_flow_test.dart: 117 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.10.2-5": [
   "OUT",
@@ -3976,8 +3976,8 @@
   "the cloud alone: what it sends to whom and how it checks files"
  ],
  "note:react-classic-app-1.9.3-2": [
-  "BUILT",
-  "sale_editor.dart, sale_checks.dart; the cloud decides"
+  "PROVED",
+  "sale_editor.dart, sale_checks.dart; the cloud decides · test/features/sales_history_test.dart, test/widgets/app_flow_test.dart · flutter test test/features/sales_history_test.dart test/widgets/app_flow_test.dart: 121 passed (31 Dec 2026)"
  ],
  "note:react-classic-app-1.9.1-5": [
   "PROVED",

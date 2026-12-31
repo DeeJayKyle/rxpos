@@ -74,7 +74,8 @@ class RequestCounter {
     _later();
   }
 
-  void _later() => _timer ??= Timer(const Duration(seconds: 5), () => unawaited(flush()));
+  /// Nothing is kept after closing: a request still on its way must not start the timer again
+  void _later() => _closed ? null : _timer ??= Timer(const Duration(seconds: 5), () => unawaited(flush()));
 
   /// Adds what was counted since to what the phone keeps (the app and its background work each add their own).
   Future<void> flush() async {
@@ -107,7 +108,9 @@ class RequestCounter {
     if (!_changes.isClosed) _changes.add(now);
   }
 
+  bool _closed = false;
   void dispose() {
+    _closed = true;
     _timer?.cancel();
     _changes.close();
   }

@@ -43,10 +43,20 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8q.** On B, sign in as a cashier and try to open Reports from a link or a pinned page (Build 13 on) | "Your role can’t open this page", with a button to the dashboard; the same on A |
 | ☐ | **8r.** On B, Scan Rx beside the till's search: photograph a made-up prescription and drag the box round the medicines only (Build 13 on) | Only the part in the box is read; each line says how sure it is, and nothing is added until you confirm |
 | ☐ | **8s.** On A, sell from a scanned made-up prescription, then open that sale on B (Build 13 on) | It opens on B with the same directions |
+| ☐ | **8t.** On B, sell one sale to an insured client and one with a gift voucher (Build 16 on) | On both: what the insurer owes, the client's part, and what is left on the voucher |
+| ☐ | **8u.** On B, save a proforma, note a medicine a customer asked for and did not get, and add a prescription (Build 16 on) | All three on A; the proforma can be sold there |
+| ☐ | **8v.** On B, order from a supplier, return one item to them, and change a price from the *Price changes* list (Build 16 on) | The order, the credit note, the new price and the stock are the same on both |
+| ☐ | **8w.** On A, start a batch recall; on B, mark one client as reached (Build 16 on) | The same list with the same mark on both |
+| ☐ | **8x.** On B, record a loan payment and match a line of the bank statement; on A, open Finance (Build 16 on) | The same loan balance and the same matched line |
+| ☐ | **8y.** On B, mark attendance, give an advance and prepare the payroll (Build 16 on) | The same pay for each person on both |
+| ☐ | **8z.** On A, make a role without *See costs* and give it to the test cashier; sign in as them on B (Build 16 on) | No cost or profit anywhere on B |
+| ☐ | **8za.** On A, add a report schedule with your own email (don't send); on B, finish a drug quiz (Build 16 on) | The schedule shows on B, the score on A |
+| ☐ | **8zb.** Close the day on A; then on B, in flight mode, edit a sale of that day and go online (Build 16 on) | B says the day is closed and keeps the refused change for review; the day's totals stay the same |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 
 From Build 6, start a shift on B before selling: like today, it sells nothing outside a shift.
 
 Calls ring on B while RxPOS is open or behind another app, not yet when it was swiped away.
+EFRIS receipts are not in this list: the test pharmacies have no EFRIS keys.
 If a step fails, write down the time and the receipt number.

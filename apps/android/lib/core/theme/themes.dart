@@ -499,7 +499,8 @@ ThemeData buildTheme(Palette base, {String accent = '', bool vivid = false, bool
   final tap = tk.tapTarget;
   // buttons and figures by what they mean (meaning.dart); High contrast keeps its own look
   final coded = (meaning || tiles) && !base.id.startsWith('high-contrast');
-  final focusRing = tk.glow ?? scheme.primary;
+  // the readable shade of the theme's colour: a lime ring on white can't be seen
+  final focusRing = tk.glow ?? scheme.tertiary;
   OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: BorderRadius.circular(tk.controlRadius), borderSide: BorderSide(color: c, width: w));
   final fieldEdge = tk.ink ?? Color(p.borderStrong);
   return ThemeData(

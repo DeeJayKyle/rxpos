@@ -88,11 +88,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     super.initState();
     _email.addListener(_findPin);
     Future(() async {
-      final repo = ref.read(authRepositoryProvider);
-      final link = await repo.link();
-      final email = await ref.read(deviceValueProvider(lastEmailKey).future);
-      final remember = await ref.read(deviceValueProvider(rememberChoiceKey).future);
-      final st = await ref.read(recordStoreProvider).settingsRecord();
+      if (!mounted) return;
+      // all asked for at once: the page may close while it waits
+      final (link, email, remember, st) = await (
+        ref.read(authRepositoryProvider).link(), ref.read(deviceValueProvider(lastEmailKey).future), ref.read(deviceValueProvider(rememberChoiceKey).future), ref.read(recordStoreProvider).settingsRecord(),
+      ).wait;
       if (!mounted) return;
       setState(() {
         _held = link == null ? null : '${link['pharmacy'] ?? link['slug'] ?? ''}';

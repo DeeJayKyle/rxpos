@@ -166,3 +166,5 @@ Ordinary choices made without asking, newest first.
 - **Messages on a wide screen** appear in the middle at the bottom, 520 wide, so they never lie over the main button at the lower right.
 - **PROVED** is written by `tool/prove-features.mjs` from the JSON log of a full run, only for an item that names its test. Nobody writes it by hand, except for the local-cloud tests, which run apart.
 - **The final app ID:** I recommend a new app beside today's (SWITCHOVER.md), because an update in place could strand sales not yet sent. The owner decides.
+- **Speed is measured without a test tool attached:** Android's launcher opens the app, as a person would. A tool pauses the app at its start, which would have counted in the opening time.
+- **Stock taken out with no sale behind it:** the cloud keeps the line (its sale may still be on the way) and puts it on the managers' "Sales to check" list. It is not refused. As today.

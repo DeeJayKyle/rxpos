@@ -3298,8 +3298,16 @@ void main() {
     await tester.tap(find.byKey(const Key('remember-me')));
     await settle(tester, 3);
     expect(find.text('Stays signed in on this device. Leave it off on a shared computer.'), findsOneWidget);
+    // Google is offered (on the web page, /api/password/google) only when the cloud has it
     await tester.tap(find.text('Forgot password?'));
     await settle(tester);
+    expect(find.textContaining('Reset with Google'), findsNothing);
+    await tester.tap(find.textContaining('Back').first);
+    await settle(tester);
+    cloud.api['google-client'] = (b) => (200, {'clientId': 'made-up'});
+    await tester.tap(find.text('Forgot password?'));
+    await settle(tester);
+    expect(find.text('Reset with Google (opens the web page)'), findsOneWidget);
     await tester.tap(find.text('Send a code by SMS'));
     await settle(tester);
     expect(find.text('Enter your email first.'), findsOneWidget);
