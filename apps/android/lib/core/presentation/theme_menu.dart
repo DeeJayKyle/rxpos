@@ -1,13 +1,15 @@
-// The theme menu in the top bar (src/App.jsx ThemePicker): Light / Dark / System, the accent colour, the colour themes
-// the owner allows for this pharmacy, the colour level (Calm / Vivid) and the surface style. Kept on this device.
+// The theme menu in the top bar (src/App.tsx): light, dark or as the device, the themes the owner allows this pharmacy,
+// and the gradient. The rest is on the Appearance page. Kept on this device.
 import 'package:material_ui/material_ui.dart';
 import 'app_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'dart:convert';
 
 import '../data/device_settings.dart';
 import '../data/pharmacy_providers.dart';
+import '../theme/look.dart';
 import '../theme/theme_choice.dart';
 import '../theme/themes.dart';
 
@@ -94,6 +96,18 @@ class ThemeMenu extends ConsumerWidget {
                   onSelectionChanged: (v) => v.first == 'system' ? ctl.followSystem() : ctl.base(v.first == 'dark', allowed, preferred: '${branding?['defaultTheme'] ?? ''}'),
                 ),
               ),
+              ListTile(
+                key: const ValueKey('theme-$standardTheme'),
+                dense: true,
+                selected: look.theme.startsWith(standardTheme),
+                leading: swatch(paletteById(current.dark ? '$standardTheme-dark' : standardTheme, ref.watch(appLookProvider))),
+                title: const Text('Standard'),
+                subtitle: const Text('Light or dark, as this device'),
+                onTap: () {
+                  ctl.pick(standardTheme);
+                  close();
+                },
+              ),
               // the themes by group (themes.dart paletteGroups): Light, Dashboard looks, Dark
               for (final g in paletteGroups)
                 if (allowed.any((p) => (p.group.isEmpty ? 'Light' : p.group) == g)) ...sec('set:$g', g, allowed.length <= 8 || allowed.any((p) => (p.group.isEmpty ? 'Light' : p.group) == g && (p.id == look.theme || '${p.id}-dark' == look.theme)), [
@@ -126,7 +140,7 @@ class ThemeMenu extends ConsumerWidget {
                   showSelectedIcon: false,
                   segments: const [ButtonSegment(value: 'off', label: Text('Off')), ButtonSegment(value: 'soft', label: Text('Soft')), ButtonSegment(value: 'bold', label: Text('Bold'))],
                   selected: {look.gradient},
-                  onSelectionChanged: (v) => ctl.gradient(v.first),
+                  onSelectionChanged: (v) => ctl.change((l) => l.copyWith(gradient: v.first)),
                 ),
               ),
               // 1.18.0 (src/gradients.js): gradient buttons, and a ready gradient for the menu and the page bands
@@ -136,53 +150,34 @@ class ThemeMenu extends ConsumerWidget {
                 title: const Text('Gradient buttons'),
                 subtitle: const Text('The main buttons in the theme\'s two colours'),
                 value: look.gradAccents,
-                onChanged: ctl.gradAccents,
+                onChanged: (v) => ctl.change((l) => l.copyWith(gradAccents: v)),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
                 child: Wrap(spacing: 6, runSpacing: 6, children: [
-                  ChoiceChip(key: const Key('preset-none'), label: const Text('No preset'), selected: look.preset.isEmpty, onSelected: (_) => ctl.preset('')),
+                  ChoiceChip(key: const Key('preset-none'), label: const Text('No preset'), selected: look.preset.isEmpty, onSelected: (_) => ctl.change((l) => l.copyWith(preset: ''))),
                   for (final (id, name, a, b) in gradientPresets)
                     ChoiceChip(
                       key: ValueKey('preset-$id'),
                       avatar: Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(a), Color(b)]))),
                       label: Text(name),
                       selected: look.preset == id,
-                      onSelected: (_) => ctl.preset(id),
+                      onSelected: (_) => ctl.change((l) => l.copyWith(preset: id)),
                     ),
                 ]),
               ),
               ]),
-              ...sec('colour', 'Colour', false, [
-              for (final (id, name, hint) in colourLevels)
-                ListTile(
-                  key: ValueKey('level-$id'),
-                  dense: true,
-                  selected: look.level == id,
-                  leading: Icon(look.level == id ? Icons.check_circle : Icons.circle_outlined, size: 20),
-                  title: Text(name),
-                  subtitle: Text(hint),
-                  onTap: () {
-                    ctl.level(id);
-                    close();
-                  },
-                ),
-              ]),
-              ...sec('style', 'Style', false, [
-              for (final (id, name, hint) in surfaceStyles)
-                ListTile(
-                  key: ValueKey('style-$id'),
-                  dense: true,
-                  selected: look.surface == id,
-                  leading: Icon(look.surface == id ? Icons.check_circle : Icons.circle_outlined, size: 20),
-                  title: Text(name),
-                  subtitle: Text(hint),
-                  onTap: () {
-                    ctl.surface(id);
-                    close();
-                  },
-                ),
-              ]),
+              ListTile(
+                key: const Key('theme-more'),
+                leading: const Icon(Icons.tune),
+                title: const Text('Text size, dates and more'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  final router = GoRouter.of(context);
+                  close();
+                  router.go('/appearance');
+                },
+              ),
             ]),
           ),
         ),

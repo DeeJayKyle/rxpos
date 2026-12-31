@@ -17,6 +17,7 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/cloud_api.dart';
+import '../../../core/network/files.dart' show dataUrlBytes;
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/passwords.dart';
 import '../application/session_controller.dart';
@@ -79,6 +80,17 @@ Future<String?> _askSecret(BuildContext context, {required String title, String?
   );
 }
 
+/// A person's own small picture (Appearance → You), or null; a damaged one shows the initials.
+ImageProvider? faceOf(WidgetRef ref, String id) {
+  final p = '${ref.watch(tableProvider('users')).value?.where((u) => u['id'] == id).firstOrNull?['photo'] ?? ''}';
+  if (!p.startsWith('data:image/')) return null;
+  try {
+    return MemoryImage(dataUrlBytes(p));
+  } catch (_) {
+    return null;
+  }
+}
+
 class AccountMenu extends ConsumerStatefulWidget {
   const AccountMenu({super.key, required this.session, this.showName = true, this.card = false});
   final Session session;
@@ -122,6 +134,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         'twostep' => showAppDialog<void>(context: context, builder: (_) => TwoStepDialog(session: s)),
         'logout' => _signOut(),
         'device' => context.go('/device'),
+        'help' => context.go('/help'),
         'sync' => ref.read(syncControllerProvider.notifier).runNow(),
         _ => null,
       },
@@ -139,11 +152,12 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         if (s.token.startsWith('u.'))
           PopupMenuItem(value: 'twostep', child: ListTile(leading: Icon(Icons.verified_user_outlined, color: twoFactor ? context.tones.ok : null), title: Text(twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'))),
         const PopupMenuItem(value: 'device', child: ListTile(leading: Icon(Icons.devices_outlined), title: Text('This device & updates'))),
+        const PopupMenuItem(value: 'help', child: ListTile(leading: Icon(Icons.support_agent), title: Text('Get help'))),
         const PopupMenuItem(value: 'sync', child: ListTile(leading: Icon(Icons.sync), title: Text('Sync now (F5)'))),
         const PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout), title: Text('Log out'))),
       ],
       child: widget.card
-          ? _UserCard(name: s.userName, role: s.role)
+          ? _UserCard(name: s.userName, role: s.role, photo: faceOf(ref, s.userId))
           : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -564,7 +578,7 @@ class _AccountCardState extends ConsumerState<AccountCard> with _AccountActions<
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            CircleAvatar(radius: 26, backgroundColor: t.colorScheme.primaryContainer, child: Text(initials, style: TextStyle(fontWeight: FontWeight.w800, color: t.colorScheme.onPrimaryContainer))),
+            CircleAvatar(radius: 26, backgroundColor: t.colorScheme.primaryContainer, backgroundImage: faceOf(ref, s.userId), child: faceOf(ref, s.userId) != null ? null : Text(initials, style: TextStyle(fontWeight: FontWeight.w800, color: t.colorScheme.onPrimaryContainer))),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -614,7 +628,8 @@ class _AccountCardState extends ConsumerState<AccountCard> with _AccountActions<
 /// The signed-in person in the top bar (src/App.jsx .account-btn): initials in a ring of the brand colours, the name and
 /// role, and the arrow that opens the menu.
 class _UserCard extends StatelessWidget {
-  const _UserCard({required this.name, required this.role});
+  const _UserCard({required this.name, required this.role, this.photo});
+  final ImageProvider? photo;
   final String name, role;
   @override
   Widget build(BuildContext context) {
@@ -632,7 +647,7 @@ class _UserCard extends StatelessWidget {
           height: 32,
           alignment: Alignment.center,
           decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [t.colorScheme.primary, t.colorScheme.secondary])),
-          child: Text(initials, style: TextStyle(color: t.colorScheme.onPrimary, fontWeight: FontWeight.w700, fontSize: 12)),
+          child: photo != null ? CircleAvatar(radius: 15, backgroundImage: photo) : Text(initials, style: TextStyle(color: t.colorScheme.onPrimary, fontWeight: FontWeight.w700, fontSize: 12)),
         ),
         // the name and role when the bar has room for them (a wide screen); the initials alone otherwise
         if (MediaQuery.sizeOf(context).width >= 1500) ...[

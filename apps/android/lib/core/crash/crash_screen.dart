@@ -140,8 +140,7 @@ class _SendReportState extends ConsumerState<_SendReport> {
             ? null
             : () {
                 final e = ref.read(appCrashProvider);
-                if (e != null) ref.read(crashReportsProvider).report(e, null, 'crash');
-                ref.read(crashReportsProvider).flush().ignore();
+                if (e != null) ref.read(crashReportsProvider).report(e, null, 'crash', true).ignore();
                 setState(() => _sent = true);
               },
         icon: const Icon(Icons.send_outlined),

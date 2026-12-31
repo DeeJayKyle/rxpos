@@ -1642,5 +1642,245 @@
  "note:react-classic-app-1.8.0-18": [
   "BUILT",
   "app_flow_test.dart (group 4)"
+ ],
+ "theme:brand": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:mint-teal": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:navy-teal": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:high-contrast": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:pharmacy-blue": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:pharmacy-green": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:royal-purple": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:sandstone-terracotta": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:midnight-blue": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:pharmacy-night": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:twilight-violet": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:graphite-amber": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:mono-scarlet": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:graphite-lime": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:cool-crisp": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:royal-iris-butter": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:vibrant-neon": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:electric-blue": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:sky-blue": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:ocean-cyan": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:steel-blue": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:navy-sky": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:emerald-mint": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:sage": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:mist-teal-lilac": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:pharmacy-purple": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:alabaster-indigo-coral": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:pharmacy-amber": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:ubuntu-yaru": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:night-lime": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:charcoal-lime": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:terminal": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "theme:neon-indigo": [
+  "PROVED",
+  "flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts"
+ ],
+ "everyday/themes-and-looks": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "everyday/text-size": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "everyday/high-contrast": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "page:/appearance": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "setting:closingTime": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "setting:lookByRole": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "setting:salesTarget": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "setting:brandColor": [
+  "BUILT",
+  "the Brand colour theme follows it (cases/themes.json); its box in Settings comes with the Settings page"
+ ],
+ "everyday/crash-reports": [
+  "BUILT",
+  "crash_test.dart"
+ ],
+ "page:/notes": [
+  "BUILT",
+  "help_notes_page_test.dart, cases/tools.json"
+ ],
+ "page:/help": [
+  "BUILT",
+  "help_notes_page_test.dart, cases/tools.json"
+ ],
+ "setting:summaryPhones": [
+  "BUILT",
+  "built with the weekly summary (Stage 6.5)"
+ ],
+ "note:1.57.1-3": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:1.56.0-9": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:1.47.0-1": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:1.43.0-3": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:1.42.0-6": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:1.28.0-1": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:1.28.0-2": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:react-classic-app-1.17.0-1": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:react-classic-app-1.17.0-2": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:react-classic-app-1.17.0-5": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:react-classic-app-1.14.0-4": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:react-classic-app-1.12.0-18": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "note:react-classic-app-1.12.0-8": [
+  "BUILT",
+  "appearance_page_test.dart, themes_test.dart"
+ ],
+ "everyday/notes-and-sops": [
+  "BUILT",
+  "help_notes_page_test.dart, cases/tools.json"
+ ],
+ "everyday/get-help": [
+  "BUILT",
+  "help_notes_page_test.dart, cases/tools.json"
  ]
 }

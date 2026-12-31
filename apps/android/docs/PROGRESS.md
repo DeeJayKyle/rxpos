@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 6 is built; Build 12 is its gate. **Next:** Stage 7, everyday tools, settings and appearance: start with the TODO items of FEATURES.md under Everyday (notes and SOPs, get help, crash reports, `/appearance`).
+**Now:** Stage 7, everyday tools, settings and appearance. **Next:** 7.2, the Settings and This Device pages (`/settings`, `/device`: every setting still TODO in FEATURES.md, the Brand colour box, the Speed and Security cards), then the calendar and its feed, weather and temperature logs, idle screen, search, saved table layouts, your data as spreadsheets.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -91,6 +91,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **6.4** Expenses, categories, banks, transactions, loans, debtors, creditors, cash book with the bank statement check and the accountant's sheet, one payment form everywhere: `test/features/money_pages_test.dart`, 25,493 shared cases match
 - [x] **6.5** All 17 reports, weekly summary (older weeks, WhatsApp), audit log (every entry, older ones from the cloud), daily, monthly and scheduled report emails, Google Sheet refresh script: 25,835 shared cases match; `node tool/gate-stage2.mjs`: income statement, cash flow and weekly summary the same as today's app to the shilling
   - Found by running past midnight: three tests read the real clock and passed only on 30 December; now pinned
+- [x] **Stage 6 gate:** Build 12, GitHub run 52889733036, all four jobs passed; `RxPOS-Test-12.apk` SHA-256 `76e396780a8c651db737cc15b4f2828021b854513d2399ce4942f50cec6076e5`. `node tool/gate-stage2.mjs`: the two apps agree to the shilling; `node tool/cloud-tests.mjs` 13 passed; main had nothing new to merge (31 December 2026)
+- [x] **7.1** Get help, notes and SOPs, crash reports, and the Appearance page: today's 38 themes and their dark twins worked out by the same rules (642 shared cases), high contrast, text size, dates, corners, accents, shapes beside colours, looks by the clock, a look that follows a person or a role, photos of staff, sales target, closing-time reminder and yesterday's sales: `test/features/appearance_page_test.dart`, `help_notes_page_test.dart`; 26,937 shared cases match
+
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
 - End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge

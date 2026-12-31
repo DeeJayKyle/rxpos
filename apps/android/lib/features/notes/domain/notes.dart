@@ -1,4 +1,4 @@
-// Notes & SOP pages (src/notes.js): pages made of blocks (headings, text, to-dos, lists, toggles, callouts, quotes,
+// Notes & SOP pages (src/notes.ts): pages made of blocks (headings, text, to-dos, lists, toggles, callouts, quotes,
 // dividers), nested under each other, with an emoji icon and a cover. The same records as the React app (table
 // `notes`), so a page written on one app opens on the other.
 import '../../../core/rules/ids.dart';
@@ -45,6 +45,21 @@ Rec newPage({String title = '', String icon = '📄', String? parentId, List<Rec
     {'id': uid(), 'title': title, 'icon': icon, 'cover': '', 'parentId': parentId, 'blocks': (blocks?.isNotEmpty ?? false) ? blocks : [block()], 'createdBy': by, 'createdById': byId};
 
 List<Rec> blocksOf(Rec n) => [for (final b in (n['blocks'] as List? ?? const [])) if (b is Map) b.cast<String, Object?>()];
+/// A page as the editor needs it: a list of blocks, each with an id, a type and text (an old or damaged record may lack them)
+Rec readable(Rec n) {
+  final got = n['blocks'];
+  bool full(Object? v) => '${v ?? ''}'.isNotEmpty;
+  if (got is List && got.isNotEmpty && got.every((b) => b is Map && full(b['id']) && full(b['type']) && b['text'] is String)) return n;
+  final kept = blocksOf({'blocks': got is List ? got : null});
+  final loose = [n['body'], n['text']].whereType<String>().firstOrNull ?? '';
+  return {
+    ...n,
+    'blocks': kept.isEmpty
+        ? [{'id': '${n['id']}-0', 'type': 'text', 'text': loose}]
+        : [for (final (i, b) in kept.indexed) {...b, 'id': full(b['id']) ? b['id'] : '${n['id']}-$i', 'type': full(b['type']) ? b['type'] : 'text', 'text': '${b['text'] ?? ''}'}],
+  };
+}
+
 String titleOf(Rec n) => '${n['title'] ?? ''}'.isEmpty ? 'Untitled' : '${n['title']}';
 
 class NoteTemplate {
@@ -83,7 +98,7 @@ final noteTemplates = <NoteTemplate>[
 
 /// Pages directly under [parentId] (null: the top), A to Z
 List<Rec> childrenOf(List<Rec> notes, [String? parentId]) =>
-    notes.where((n) => ((n['parentId'] as String?)?.isEmpty ?? true ? null : n['parentId']) == parentId).toList()..sort((a, b) => titleOf(a).compareTo(titleOf(b)));
+    notes.where((n) => ((n['parentId'] as String?)?.isEmpty ?? true ? null : n['parentId']) == parentId).toList()..sort((a, b) => titleOf(a).toLowerCase().compareTo(titleOf(b).toLowerCase()));
 
 /// A page and every page under it
 List<String> branchIds(List<Rec> notes, String id) {

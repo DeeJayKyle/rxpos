@@ -1,4 +1,4 @@
-// Crash reports from devices, kept private (src/crash.js): errors on any device go to the pharmacy's own RxPOS cloud
+// Crash reports from devices, kept private (src/crash.ts): errors on any device go to the pharmacy's own RxPOS cloud
 // (no outside service) and the RxPOS owner sees them in the owner console. The same error is sent once per day per
 // device; reports wait on the device while offline. No sales or patient data: only the error message, where it
 // happened in code, the screen, the app build and the device type; emails and long numbers are blanked out.
@@ -60,12 +60,12 @@ class CrashReports {
   static String _today() => DateTime.now().toUtc().toIso8601String().substring(0, 10);
 
   /// Record an error; sent when the device is signed in and online. Never throws.
-  Future<void> report(Object error, [StackTrace? stack, String kind = 'error']) async {
+  Future<void> report(Object error, [StackTrace? stack, String kind = 'error', bool asked = false]) async {
     try {
       final message = scrub(error, 300);
       if (message.isEmpty || _noise.hasMatch(message)) return;
       final st = scrub(stack ?? '', 3000);
-      final key = errorKey(message + st.split('\n').take(3).join('|'));
+      final key = errorKey(message + st.split('\n').take(3).join('|') + (asked ? '|asked' : '')); // "Send report" is a report of its own, never dropped as today's repeat
       if ((await _sent())[key] == _today()) return; // already reported today from this device
       final q = (await _list(_queueKey)).where((x) => x['key'] != key).toList();
       final keep = q.length > 19 ? q.sublist(q.length - 19) : q;

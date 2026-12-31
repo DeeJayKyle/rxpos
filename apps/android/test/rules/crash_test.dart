@@ -46,6 +46,8 @@ void main() {
     got = [];
     await r.report(StateError('Out of paper for 0772123456'), StackTrace.fromString('#0 printReceipt (receipt.dart:10)'), 'crash');
     expect(await r.waiting(), isEmpty, reason: 'already reported today');
+    await r.report(StateError('Out of paper for 0772123456'), null, 'crash', true);
+    expect(got, hasLength(1), reason: '"Send report" always goes, even the same day');
     await r.report('A RenderFlex overflowed by 3 pixels');
     expect(await r.waiting(), isEmpty, reason: 'layout warnings are not crashes');
   });

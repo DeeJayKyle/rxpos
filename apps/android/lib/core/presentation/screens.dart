@@ -11,6 +11,8 @@ import '../../features/branches/presentation/transfers_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/help/presentation/help_screen.dart';
+import '../../features/settings/presentation/appearance_screen.dart';
 import '../../features/settings/presentation/audit_screen.dart';
 import '../../features/settings/presentation/settings_screens.dart';
 import '../../features/users/presentation/users_screen.dart';
@@ -114,6 +116,8 @@ final screens = <Screen>[
   Screen('/settings', 'Settings', Icons.settings_outlined, 'Settings', (_) => const SettingsScreen(), permission: 'settings.manage'),
   Screen('/users', 'Users & Roles', Icons.manage_accounts_outlined, 'Settings', (_) => const UsersScreen(), permission: 'users.manage'),
   Screen('/device', 'This Device & Updates', Icons.devices_outlined, 'Settings', (_) => const DeviceScreen()),
+  Screen('/appearance', 'Appearance', Icons.palette_outlined, 'Settings', (_) => const AppearanceScreen()),
+  Screen('/help', 'Get help', Icons.support_agent, 'Settings', (_) => const HelpScreen()),
   // this app's own page: what was sent and refused, and today's requests
   Screen('/sync', 'Sync & storage', Icons.cloud_sync_outlined, 'Settings', (_) => const SyncScreen()),
 ];

@@ -459,7 +459,7 @@ class _SideHeader extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text.rich(TextSpan(children: [
-              TextSpan(text: 'Rx', style: TextStyle(color: sc.dark ? Colors.white : Theme.of(context).colorScheme.onSurface)),
+              TextSpan(text: 'Rx', style: TextStyle(color: sc.text)),
               TextSpan(text: 'POS', style: TextStyle(color: sc.active)),
             ]), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -.3, height: 1.2)),
             if (pharmacy.isNotEmpty)

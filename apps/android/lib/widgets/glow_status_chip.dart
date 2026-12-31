@@ -1,7 +1,7 @@
 // A status chip (sync state, queue depth, database health): a dot and a label in the status colour on its soft tint,
 // with a faint glow on dark themes (none on OLED black, where light would bleed). The colours are the web app's
 // status tokens, AA on their tints in light and dark.
-import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
+import 'package:rxpos/core/theme/themes.dart' show TonesOfContext, tokensOf;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/rxpos_theme.dart';
@@ -28,6 +28,8 @@ class GlowStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (fg, bg) = statusTone(context, status);
     final t = Theme.of(context);
+    // Shapes beside colours (Appearance): a sign of its own for good, look out and stop
+    final mark = icon ?? (tokensOf(context).shapes ? switch (status) { 'ok' => Icons.check, 'warn' => Icons.change_history, 'error' => Icons.close, _ => null } : null);
     final glow = t.brightness == Brightness.dark && t.scaffoldBackgroundColor != const Color(0xFF000000);
     return Container(
       constraints: const BoxConstraints(minHeight: 32),
@@ -39,7 +41,7 @@ class GlowStatusChip extends StatelessWidget {
         boxShadow: glow ? [BoxShadow(color: fg.withValues(alpha: .28), blurRadius: 14, spreadRadius: -4)] : null,
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        icon != null ? Icon(icon, size: 14, color: fg) : Container(width: 7, height: 7, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
+        mark != null ? Icon(mark, size: 14, color: fg) : Container(width: 7, height: 7, decoration: BoxDecoration(color: fg, shape: BoxShape.circle)),
         const SizedBox(width: 6),
         Flexible(child: Text(label, style: tabular(TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)), overflow: TextOverflow.ellipsis)),
       ]),

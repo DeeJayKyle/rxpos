@@ -33,6 +33,7 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
     this.colorCoded = false,
     this.splitPane = false,
     this.touch = false,
+    this.shapes = false,
     this.motionMs = 180,
     this.heroBand = const [],
     this.heroCurve = 0,
@@ -77,6 +78,8 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
   final bool colorCoded;
   /// the till keeps the sale and payment fully in view beside the medicines (no folding, a wider sale)
   final bool splitPane;
+  /// a sign beside each status colour, for people who don't see the colours
+  final bool shapes;
   /// laid out for a finger (Android) rather than a mouse
   final bool touch;
   /// how long page and panel changes take (0 when the device asks for less motion)
@@ -110,7 +113,7 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
     double? gap, double? cardPadding, double? tileWidth, double? tileHeight, FontWeight? headingWeight, String? headingFamily, double? headingSpacing,
     double? textScale, double? glassAlpha, List<Color>? backdrop, List<Color>? glows, Color? grid, bool? hud, bool? colorCoded, bool? splitPane,
     bool? touch, int? motionMs, List<Color>? heroBand, double? heroCurve, bool? rails, Color? softShadow, bool? bottomNav,
-    List<Color>? sidebarFill, bool? tintedStats,
+    List<Color>? sidebarFill, bool? tintedStats, bool? shapes,
   }) =>
       DesignTokens(
         radius: radius ?? this.radius, controlRadius: controlRadius ?? this.controlRadius, chipRadius: chipRadius ?? this.chipRadius,
@@ -121,7 +124,7 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
         backdrop: backdrop ?? this.backdrop, glows: glows ?? this.glows, grid: grid ?? this.grid, hud: hud ?? this.hud, colorCoded: colorCoded ?? this.colorCoded,
         splitPane: splitPane ?? this.splitPane, touch: touch ?? this.touch, motionMs: motionMs ?? this.motionMs,
         heroBand: heroBand ?? this.heroBand, heroCurve: heroCurve ?? this.heroCurve, rails: rails ?? this.rails, softShadow: softShadow ?? this.softShadow,
-        bottomNav: bottomNav ?? this.bottomNav, sidebarFill: sidebarFill ?? this.sidebarFill, tintedStats: tintedStats ?? this.tintedStats,
+        bottomNav: bottomNav ?? this.bottomNav, sidebarFill: sidebarFill ?? this.sidebarFill, tintedStats: tintedStats ?? this.tintedStats, shapes: shapes ?? this.shapes,
       );
 
   @override

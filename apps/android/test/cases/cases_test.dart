@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/theme/look_schedule.dart';
+import 'package:rxpos/core/theme/themes.dart' show palettes, paletteTwins, paletteById, twinOf, currentPaletteId, setBrandColor, allowedPalettes, paletteFor;
 import 'package:rxpos/core/entities/people.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
@@ -76,6 +78,8 @@ import 'package:rxpos/features/reports/domain/weekly.dart' as weekly;
 import 'package:rxpos/features/reports/domain/report_tabs.dart' as reports;
 import 'package:rxpos/features/reports/domain/staff_performance.dart' as reports;
 import 'package:rxpos/features/reports/domain/statements.dart' as reports;
+import 'package:rxpos/features/notes/domain/notes.dart' as notes;
+import 'package:rxpos/features/help/domain/help_faq.dart' as help;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/core/entities/sale.dart' as sales show Allocation;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
@@ -86,10 +90,8 @@ List<BatchStock> _lots(Object? l) => [for (final b in recs(l)) BatchStock(id: '$
 
 final _deskAt = DateTime.utc(2026, 12, 30, 9);
 
-const _notYet = {
-  '/appearance': ('Appearance', null, '', null), '/help': ('Get help', null, '', null),
-};
-const _before = {'/appearance': '/sync', '/help': '/sync'};
+const _notYet = <String, (String, String?, String, String?)>{};
+const _before = <String, String>{};
 const _badge = {...menuBadges, '/device': 'update'};
 /// This app's menu with those pages in their places, to compare with today's: (path, label, badge, permission, feature)
 final _nav = [
@@ -232,6 +234,41 @@ final Map<String, Map<String, Rule>> rules = {
     'countText': (a) => menu.countText('${a[0]}', _i(a[1]), {'expired': _i(rec(a[2])['expired'])}),
     'isUrgent': (a) => menu.isUrgent('${a[0]}', {'expired': _i(rec(a[1])['expired'])}),
     'barBadges': (a) => menu.barBadges((a[0]! as List).cast(), (a[1]! as List).cast()),
+  },
+  'themes': {
+    'ids': (a) => [[for (final p in palettes) [p.id, p.extra]], [for (final p in paletteTwins) p.id]],
+    'paint': (a) => _paint('${a[0]}'),
+    'twinFor': (a) => twinOf('${a[0]}', a[1] == 'dark') ?? '',
+    'currentThemeId': (a) => currentPaletteId('${a[0]}'),
+    'brand': (a) {
+      setBrandColor('${a[0]}');
+      final got = [_paint('brand'), _paint('brand-dark')];
+      setBrandColor('');
+      return got;
+    },
+    'allowedThemes': (a) => [for (final p in allowedPalettes(a[0] as Map?)) p.id],
+    'paletteFor': (a) => paletteFor(a[0] == 'dark', [for (final id in a[1] as List) paletteById('$id')], '${a[2]}'),
+    'daypart': (a) => daypart(DateTime.parse('${a[0]}')),
+    'inHours': (a) => inHours(DateTime.parse('${a[0]}'), '${a[1]}', '${a[2]}'),
+    'scheduledTheme': (a) => scheduledTheme(LookSchedule.of(a[0]), DateTime.parse('${a[1]}'), (a[2] as List).cast<String>()),
+    'lookForUser': (a) => lookForUser(rec(a[0]), rec(a[1])['lookByRole']),
+  },
+  'tools': {
+    'blocks': (a) => [[for (final b in notes.blockTypes) [b.$1, b.$2, b.$3, b.$4]], notes.covers],
+    'templates': (a) => [for (final t in notes.noteTemplates) [t.id, t.title, t.icon, [for (final b in t.blocks()) {...b}..remove('id')]]],
+    'slashMatches': (a) => [for (final b in notes.slashMatches('${a[0]}')) b.$1],
+    'shortcut': (a) => notes.shortcut('${a[0]}'),
+    'readable': (a) => notes.readable(rec(a[0])),
+    'progress': (a) { final p = notes.progress(rec(a[0])); return {'done': p.done, 'total': p.total}; },
+    'pageText': (a) => notes.pageText(rec(a[0])),
+    'numberOf': (a) => notes.numberOf(recs(a[0]), _i(a[1])),
+    'childrenOf': (a) => [for (final n in notes.childrenOf(recs(a[0]), a[1] as String?)) n['id']],
+    'branchIds': (a) => notes.branchIds(recs(a[0]), '${a[1]}'),
+    'pathTo': (a) => [for (final n in notes.pathTo(recs(a[0]), '${a[1]}')) n['id']],
+    'faqIds': (a) => [for (final f in help.faq) [f.id, f.question]],
+    'searchFaq': (a) => [for (final f in help.searchFaq('${a[0]}', [for (final f in (a[1]! as List).cast<List<Object?>>()) (id: '${f[0]}', question: '${f[1]}', answer: '${f[2]}')])) f.id],
+    'supportMessage': (a) { final o = rec(a[0]); return help.supportMessage(pharmacy: '${o['pharmacy']}', user: '${o['user']}', version: '${o['version']}', extra: '${o['extra'] ?? ''}'); },
+    'intlPhone': (a) => help.intlPhone('${a[0]}'),
   },
   'access': {
     'tables': (a) => recordTables,
@@ -774,6 +811,19 @@ Map<String, Object?> _asked(missed.Asked x) => {'productId': x.productId, 'name'
 String _lot(Object? v) => counting.lotKey(rec(v)['branchId'], '${rec(v)['productId']}', rec(v)['batchId']);
 Map<String, List<Rec>> _book(Object? v) => {for (final MapEntry(:key, :value) in _db(v).entries) key: value.toList()};
 Rec _entry(finance.LedgerEntry e) => {'ref': e.ref, 'date': e.date, 'desc': e.desc, 'in': e.inAmount, 'out': e.outAmount, 'account': e.account, 'kind': e.kind, 'party': ?e.party};
+
+/// A theme as today's app writes it in its style sheet
+List<Object?> _paint(String id) {
+  final p = paletteById(id), d = p.duo!, g = p.glossy!;
+  String css(int c) => c >>> 24 == 255 ? '#${(c & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}' : 'rgba(${c >> 16 & 255}, ${c >> 8 & 255}, ${c & 255}, ${(c >>> 24)})';
+  return [p.id, p.name, p.group, p.dark, {
+    'bg': css(p.bg), 'surface': css(p.surface), 'surface-2': css(p.surface2), 'border': css(p.border), 'border-strong': css(p.borderStrong), 'text': css(p.text), 'primary': css(p.primary), 'primary-2': css(p.primary2),
+    'sidebar': css(p.sidebar), 'sidebar-2': css(p.sidebar2), 'sidebar-text': p.sidebarText == null ? '' : css(p.sidebarText!), 'ok': css(d.ok), 'warn': css(d.warn), 'danger': css(d.danger), 'info': css(d.info), 'violet': css(d.violet),
+    'pill': css(d.pill), 'pill-on': css(d.pillOn), 'logo-2': css(d.logo2), 'side-top': css(g.sideTop), 'side-bottom': css(g.sideBottom), 'hero-a': css(g.hero[0]), 'hero-b': css(g.hero[1]), 'hero-on': css(g.hero[2]), 'chart-line': css(g.chartLine),
+    for (var n = 0; n < 4; n++) for (final (i, k) in const ['a', 'b', 'on', 'sub', 'icon', 'glyph'].indexed) 'kpi-${n + 1}-$k': css(g.kpi[n * 6 + i]),
+    for (var n = 0; n < 8; n++) 'hue-$n': css(d.hues[n]),
+  }];
+}
 
 void main() {
   final files = Directory('cases').listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path));

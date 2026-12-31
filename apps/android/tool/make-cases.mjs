@@ -77,6 +77,10 @@ import { dayOf, localDate } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
 import { TABLES } from './tables.mjs';
+import * as notes from '../../../src/notes.ts';
+import * as help from '../../../src/helpfaq.ts';
+import * as themes from '../../../src/themes.ts';
+import * as prolook from '../../../src/prolook.ts';
 import { fiscalText, unfiscalised, creditsToDo } from '../../../src/efris.ts';
 
 // "today" in every case is 30 December 2026, whatever day this runs on, and on any computer's clock setting
@@ -924,6 +928,55 @@ area('reports', (add) => {
   for (const action of acts) for (const details of ['R102 · UGX 5,000 · wrong item · by Ben', 'R102', '']) { const a = { action, details, user: pick(['Amina', '']) }; add('auditSentence', auditText.auditSentence, a); add('auditKind', auditText.auditKind, a); }
   for (const m of [-5, -0.4, 0, 0.4, 0.5, 1, 1.5, 59.4, 59.5, 89, 90, 1439, 1440, 2159, 2160, 50000]) add('ago', (iso) => auditText.ago(iso, NOW), new RealDate(NOW - m * 60000).toISOString());
   add('ago', (iso) => auditText.ago(iso, NOW), '');
+});
+
+area('tools', (add) => {
+  add('blocks', () => [notes.BLOCKS, notes.COVERS]);
+  add('templates', () => notes.TEMPLATES.map((t) => [t.id, t.title, t.icon, t.blocks().map(({ id, ...b }) => (id ? b : null))]));
+  for (const q of ['', ' ', 'todo', 'check', 'h2', 'WARNING', 'list', 'zzqx', 'head']) add('slashMatches', (s) => notes.slashMatches(s).map((b) => b[0]), q);
+  for (const t of ['# ', '## ', '### ', '[] ', '[ ] ', '- ', '* ', '1. ', '1) ', '> ', '>> ', '! ', '!! ', '---', '2. ', '#a', '', 'Hello', '- a']) add('shortcut', (s) => notes.shortcut(s) || null, t);
+  times(60, () => {
+    const types = ['text', 'h1', 'todo', 'number', 'number', 'toggle', 'divider', undefined];
+    const blocks = Array.from({ length: int(0, 7) }, (_, i) => ({ id: chance(0.1) ? undefined : `b${i}`, type: pick(types), text: pick(['', 'Fridge log', 'Count', 7, undefined]), checked: chance(0.4), children: pick([undefined, 'Inside']) }));
+    add('readable', notes.readable, { id: 'n1', title: 'A', blocks: pick([blocks, blocks, blocks, undefined, []]), body: pick([undefined, 'Loose words']), text: pick([undefined, 'More']) });
+    const full = blocks.map((b, i) => ({ ...b, id: `b${i}`, type: b.type || 'text', text: String(b.text ?? '') }));
+    add('progress', notes.progress, { blocks: full });
+    add('pageText', notes.pageText, { title: 'Page', blocks: full });
+    if (full.length) add('numberOf', notes.numberOf, full, int(0, full.length - 1));
+    const pages = Array.from({ length: 6 }, (_, i) => ({ id: `p${i}`, title: ['SOPs', 'cold chain', 'Agenda', '', 'Zebra', 'banking'][i], parentId: i && chance(0.7) ? `p${int(0, i - 1)}` : null }));
+    add('childrenOf', (l, p) => notes.childrenOf(l, p).map((n) => n.id), pages, pick([null, 'p0', 'p1']));
+    add('branchIds', notes.branchIds, pages, `p${int(0, 5)}`);
+    add('pathTo', (l, id) => notes.pathTo(l, id).map((n) => n.id), pages, `p${int(0, 5)}`);
+  });
+  const list = help.FAQ;
+  add('faqIds', () => list.map((f) => [f[0], f[1]]));
+  for (const q of ['', 'printer', 'refund', 'mobile money', 'print receipt', 'password', 'stock count', 'x', 'zzqx', 'Sale  hold']) add('searchFaq', (s, l) => help.searchFaq(s, l).map((f) => f[0]), q, list);
+  add('supportMessage', help.supportMessage, { pharmacy: 'Sample Pharmacy', user: 'Tia', version: '2.0' });
+  add('supportMessage', help.supportMessage, { pharmacy: '', user: '', version: '', extra: 'My address is: ' });
+  for (const p of ['', '0772 123 456', '+256 772-123-456', '256772123456', 'abc']) add('intlPhone', help.intlPhone, p);
+});
+
+area('themes', (add) => {
+  const keys = ['bg', 'surface', 'surface-2', 'border', 'border-strong', 'text', 'primary', 'primary-2', 'sidebar', 'sidebar-2', 'sidebar-text', 'ok', 'warn', 'danger', 'info', 'violet', 'pill', 'pill-on', 'logo-2', 'side-top', 'side-bottom', 'hero-a', 'hero-b', 'hero-on', 'chart-line',
+    ...[1, 2, 3, 4].flatMap((n) => ['a', 'b', 'on', 'sub', 'icon', 'glyph'].map((k) => `kpi-${n}-${k}`)), ...[0, 1, 2, 3, 4, 5, 6, 7].map((n) => `hue-${n}`)];
+  const paint = (id) => { const t = themes.themeById(id), v = themes.themeVars(t); return [t.id, t.name, t.group, t.base === 'dark', Object.fromEntries(keys.map((k) => [k, String(v[`--${k}`] ?? '').toLowerCase().replace(/, ([\d.]+)\)$/, (_, a) => `, ${Math.round(a * 255)})`)]))]; };
+  add('ids', () => [themes.THEMES.map((t) => [t.id, !!t.extra]), themes.THEME_TWINS.map((t) => t.id)]);
+  const all = [...themes.THEMES, ...themes.THEME_TWINS].map((t) => t.id);
+  for (const id of all) { add('paint', paint, id); for (const b of ['light', 'dark']) add('twinFor', themes.twinFor, id, b); }
+  for (const id of [...Object.keys(themes.RETIRED), ...Object.keys(themes.RETIRED).map((x) => `${x}-dark`), 'pro-dark', 'none', '']) add('currentThemeId', themes.currentThemeId, id);
+  for (const c of ['#7a1fa2', '#f59e0b', '#0d9488', '#111111', '#ffe600', 'red']) add('brand', (hex) => { themes.setBrandColor(hex); return [paint('brand'), paint('brand-dark')]; }, c);
+  themes.setBrandColor('');
+  const old = Object.keys(themes.RETIRED);
+  times(40, () => add('allowedThemes', (b) => themes.allowedThemes(b).filter((t) => !t.twinOf).map((t) => t.id), pick([null, { themes: [] }, { themes: Array.from({ length: int(1, 5) }, () => pick([...all, ...old])), themesV: pick([undefined, 1, 2, 2]) }])));
+  times(40, () => add('paletteFor', (base, ids, want) => themes.paletteFor(base, ids.map(themes.themeById), want), pick(['light', 'dark']), Array.from({ length: int(1, 5) }, () => pick(all)), pick(['', ...all, ...old])));
+  for (const h of [0, 6, 11, 12, 16, 17, 23]) add('daypart', (iso) => prolook.daypart(new RealDate(iso)), new RealDate(Date.UTC(2026, 11, 30, h, 30)).toISOString());
+  times(80, () => {
+    const clock = () => pick(['19:00', '07:00', '00:00', '12:30', '23:59', '']), at = new RealDate(Date.UTC(2026, int(0, 11), int(1, 28), int(0, 23), int(0, 59))).toISOString();
+    add('inHours', (iso, a, b) => prolook.inHours(new RealDate(iso), a, b), at, clock(), clock());
+    const p = { schedule: { on: chance(0.5), morning: pick(['', 'pro']), afternoon: pick(['', 'mint-teal']), evening: pick(['', 'navy-teal']) }, darkHours: { on: false, from: '19:00', to: '07:00' }, themeOfDay: chance(0.6) };
+    add('scheduledTheme', (q, iso, l) => prolook.scheduledTheme(q, new RealDate(iso), l), p, at, pick([[], ['pro'], ['pro', 'mint-teal', 'brand']]));
+    add('lookForUser', prolook.lookForUser, { role: pick(['Admin', 'cashier', undefined]), look: pick([undefined, null, { theme: 'pro' }, {}]) }, pick([{}, { lookByRole: { admin: 'brand', cashier: 'navy-teal' } }]));
+  });
 });
 
 fs.mkdirSync(out, { recursive: true });

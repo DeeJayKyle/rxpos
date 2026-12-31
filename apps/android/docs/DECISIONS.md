@@ -127,3 +127,8 @@ Ordinary choices made without asking, newest first.
 - **Cash flow for older dates** also fetches older payments and supplier returns from the cloud; today's app leaves them out.
 - **The weekly WhatsApp message** has the stock value at cost only for someone who may see costs.
 - **The made-up pharmacy** pays its deliveries from a made-up bank account with an opening balance, so its balance sheet and cash book make sense.
+- **Appearance** offers today's themes plus this app's own look, called Standard, which a new phone starts on. Today's Style choice (RxPos Pro or Clinic) is left out: the look (docs/LOOK.md) takes its place.
+- **Retired choices removed**, as in today's app: fonts to download, surface styles (Aurora, Glass and others), design systems and the Premium UI switch. A phone that used one opens on the nearest look there is now.
+- **A look by the clock** never changes the look the person chose; it is worked out again each minute and ends when it is switched off. Today's app writes it over the chosen look.
+- **Keep my look** with Standard is saved for today's app as Light or Dark, because it doesn't know this app's own look.
+- **Desktop view, double-tap zoom, the top-bar menu and names under folded icons** are not on the Appearance page: the first two belong to the browser, the others to wide computer screens.

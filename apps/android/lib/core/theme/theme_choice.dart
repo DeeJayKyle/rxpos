@@ -3,66 +3,56 @@ import 'dart:convert';
 import 'package:rxpos/core/web/web_keep_stub.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../data/device_settings.dart';
 import '../database/app_database.dart';
-import 'design_systems.dart';
+import 'look_schedule.dart';
 import 'themes.dart';
-import '../../theme/rxpos_theme.dart' show daylightClinicalPaletteId;
 
-export 'design_systems.dart';
+export 'look_schedule.dart';
 
-part 'theme_choice.g.dart';
-
-/// This device's look (src/App.jsx useTheme / useSurface, src/vivid.js): the colour theme, following the system's light
-/// or dark, the accent, the surface style and the colour level, or one of the design systems (design_systems.dart),
-/// which sets the palette, the style and the design tokens together. Kept on this device only.
+/// This device's look (src/pages/Appearance.tsx): the colour theme, light, dark or as the device, the accent, corners,
+/// shapes beside colours, the gradient, the figure cards' colour and a look by the clock. Kept on this device only.
 class Look {
-  // the React app's look from the start (src/themes.js startupTheme): Daylight Clinical, or OLED Black when the system is
-  // dark, with no design system on top
-  const Look({this.theme = daylightClinicalPaletteId, this.system = true, this.accent = '', this.surface = 'flat', this.level = 'calm', this.beforePremium = '', this.design = '', this.gradient = 'off', this.gradAccents = false, this.preset = ''});
-  final String theme, accent, surface, level, beforePremium;
-  /// the page background's gradient (1.17.0): off, soft or bold
+  // the app's own look from the start, light or dark as the device
+  const Look({this.theme = standardTheme, this.system = true, this.accent = '', this.level = 'calm', this.gradient = 'off', this.gradAccents = false, this.preset = '',
+      this.crisp = false, this.shapes = false, this.schedule = const LookSchedule()});
+  final String theme, accent, level;
+  /// the page background's gradient: off, soft or bold
   final String gradient;
-  /// 1.18.0 (src/gradients.js): the main buttons in a two-tone sweep; a ready gradient for the menu and page bands
+  /// the main buttons in a two-tone sweep; a ready gradient for the menu and page bands
   final bool gradAccents;
   final String preset;
-  /// the design system in use ('' for none)
-  final String design;
   final bool system;
+  /// small corners; a sign beside each status colour
+  final bool crisp, shapes;
+  final LookSchedule schedule;
 
-  /// The design system in use, or null.
-  DesignSystem? get designSystem => design.isEmpty ? null : designById(design);
+  Look copyWith({String? theme, bool? system, String? accent, String? level, String? gradient, bool? gradAccents, String? preset, bool? crisp, bool? shapes, LookSchedule? schedule}) => Look(
+        theme: theme ?? this.theme, system: system ?? this.system, accent: accent ?? this.accent, level: level ?? this.level, gradient: gradient ?? this.gradient,
+        gradAccents: gradAccents ?? this.gradAccents, preset: preset ?? this.preset, crisp: crisp ?? this.crisp, shapes: shapes ?? this.shapes, schedule: schedule ?? this.schedule);
 
-  Look copyWith({String? theme, bool? system, String? accent, String? surface, String? level, String? beforePremium, String? design, String? gradient, bool? gradAccents, String? preset}) => Look(
-        theme: theme ?? this.theme, system: system ?? this.system, accent: accent ?? this.accent, surface: surface ?? this.surface,
-        level: level ?? this.level, beforePremium: beforePremium ?? this.beforePremium, design: design ?? this.design, gradient: gradient ?? this.gradient,
-        gradAccents: gradAccents ?? this.gradAccents, preset: preset ?? this.preset,
-      );
-
-  Map<String, Object?> toJson() => {'v': 4, 'theme': theme, 'mode': system ? 'system' : '', 'accent': accent, 'surface': surface, 'level': level,
-    'beforePremium': beforePremium, if (design.isNotEmpty) 'design': design, if (gradient != 'off') 'gradient': gradient, if (gradAccents) 'gradAccents': true, if (preset.isNotEmpty) 'preset': preset};
+  Map<String, Object?> toJson() => {
+        'v': 5, 'theme': theme, 'mode': system ? 'system' : '', 'accent': accent, 'level': level, if (gradient != 'off') 'gradient': gradient, if (gradAccents) 'gradAccents': true,
+        if (preset.isNotEmpty) 'preset': preset, if (crisp) 'corners': 'crisp', if (shapes) 'shapes': true, if (schedule.active) ...schedule.toJson(),
+      };
 
   static Look parse(String? v) {
     try {
       final j = (jsonDecode(v ?? '{}') as Map).cast<String, Object?>();
-      final theme = '${j['theme'] ?? daylightClinicalPaletteId}';
-      final ver = j['v'] as num? ?? 0;
-      // version 4: the React app's look is the standard; a device still on RxPOS Green (the old Flutter standard) moves to it once
-      final oldGreen = ver < 4 && (j['design'] == 'rxpos-green' || j['design'] == null);
+      final id = currentPaletteId('${j['theme'] ?? standardTheme}'), old = (j['v'] as num? ?? 0) < 5;
+      final known = id == standardTheme || id == '$standardTheme-dark' || [...palettes, ...paletteTwins].any((p) => p.id == id);
       return Look(
-        // a theme retired in Nov 2026 → the kept one closest to it (themes.dart retiredPalettes)
-        theme: palettes.any((p) => p.id == currentPaletteId(theme)) || paletteTwins.any((p) => p.id == theme) ? currentPaletteId(theme) : daylightClinicalPaletteId,
-        system: j['mode'] == 'system',
-        accent: accents.any((a) => a.$1 == j['accent']) ? '${j['accent']}' : '',
-        // Aurora is the standard look from version 2 of the saved look; a device still on the old standard (Flat) moves to it once
-        surface: !surfaceStyles.any((s) => s.$1 == j['surface']) || ((j['v'] as num? ?? 0) < 2 && j['surface'] == 'flat') ? 'aurora' : '${j['surface']}',
+        // before version 5 the app's own look was called Mint Teal, following the device
+        theme: !known || (old && id == 'mint-teal' && j['mode'] == 'system') ? standardTheme : id,
+        system: j['mode'] == 'system' || !known,
+        // an accent saved before version 5 was one of the retired ones
+        accent: !old && accents.any((a) => a.$1 == j['accent']) ? '${j['accent']}' : '',
         level: j['level'] == 'vivid' ? 'vivid' : 'calm',
-        beforePremium: '${j['beforePremium'] ?? ''}',
-        design: designById('${j['design'] ?? ''}') != null && !oldGreen ? '${j['design']}' : '',
         gradient: j['gradient'] == 'soft' || j['gradient'] == 'bold' ? '${j['gradient']}' : 'off',
         gradAccents: j['gradAccents'] == true,
         preset: gradientPresets.any((x) => x.$1 == j['preset']) ? '${j['preset']}' : '',
+        crisp: j['corners'] == 'crisp', shapes: j['shapes'] == true, schedule: LookSchedule.of(j),
       );
     } catch (_) {
       return const Look();
@@ -70,18 +60,30 @@ class Look {
   }
 }
 
+/// The theme to paint now: (light, dark) when it follows the device, else the one theme. A preview comes first, then the
+/// clock's look; a theme the owner no longer allows opens as the pharmacy's own.
+({String light, String? dark}) themesNow(Look look, List<Palette> allowed, {DateTime? now, String? preview}) {
+  bool may(String id) => id == standardTheme || id == '$standardTheme-dark' || allowed.any((p) => p.id == id || '${p.id}-dark' == id);
+  if (preview != null && may(preview)) return (light: preview, dark: null);
+  final chosen = may(look.theme) ? look.theme : paletteFor(paletteById(look.theme).dark, allowed), s = look.schedule, at = now ?? DateTime.now();
+  final asked = scheduledTheme(s, at, [for (final p in allowed) if (!p.dark) p.id]), want = may(asked) ? asked : '';
+  if (s.dark) {
+    final base = want.isEmpty ? chosen : want;
+    return (light: twinOf(base, inHours(at, s.from, s.to)) ?? base, dark: null);
+  }
+  if (want.isNotEmpty) return (light: want, dark: null);
+  if (!look.system) return (light: chosen, dark: null);
+  return (light: twinOf(chosen, false) ?? paletteFor(false, allowed), dark: twinOf(chosen, true) ?? paletteFor(true, allowed));
+}
+
 const lookKey = 'device:look';
-const _legacyPremium = 'premiumUi';
 
 class LookController extends AsyncNotifier<Look> {
   @override
   Future<Look> build() async {
     final db = ref.watch(appDatabaseProvider);
     final row = await (db.select(db.kv)..where((x) => x.k.equals(lookKey))).getSingleOrNull();
-    if (row != null) return Look.parse(row.v);
-    // the Premium UI switch from before themes: Midnight Pro
-    final old = await (db.select(db.kv)..where((x) => x.k.equals(_legacyPremium))).getSingleOrNull();
-    return old?.v == '1' ? const Look(theme: premiumTheme) : const Look();
+    return row == null ? const Look() : Look.parse(row.v);
   }
 
   Future<void> save(Look l) async {
@@ -93,44 +95,25 @@ class LookController extends AsyncNotifier<Look> {
 
   Future<Look> _now() async => state.value ?? await future;
 
-  /// A theme picked from the list (no longer following the system).
-  Future<void> pick(String theme) async => save((await _now()).copyWith(theme: theme, system: false, design: ''));
+  Future<void> change(Look Function(Look) f) async => save(f(await _now()));
 
-  /// A design system: its palette, style and tokens together ('' leaves it, keeping its colours).
-  Future<void> designSystem(String id) async {
-    final l = await _now();
-    final d = designById(id);
-    await save(d == null ? l.copyWith(design: '') : l.copyWith(design: d.id, theme: d.palette, surface: d.surface, system: false, accent: '', level: d.vivid ? 'vivid' : 'calm'));
-  }
+  /// A theme picked from the list (no longer following the device; the app's own look goes back to doing so).
+  Future<void> pick(String theme) => change((l) => l.copyWith(theme: theme, system: theme == standardTheme));
 
-  /// Light or Dark: the theme of that base (the current one when it is already that base).
-  Future<void> base(bool dark, List<Palette> allowed, {String? preferred}) async {
-    final l = await _now();
-    final cur = paletteById(l.theme);
-    // 1.17.0: Dark keeps this theme's colours (its dark twin), Light goes back to it
-    final twin = twinOf(cur.id, dark);
-    final ok = twin != null && (allowed.any((p) => p.id == twin) || allowed.any((p) => '${p.id}-dark' == twin));
-    await save(l.copyWith(design: '', system: false, theme: cur.dark == dark && allowed.any((p) => p.id == cur.id) ? cur.id : ok ? twin : paletteFor(dark, allowed, preferred)));
-  }
+  /// Light or Dark: this theme's own colours in the other base, else the pharmacy's theme of that base.
+  Future<void> base(bool dark, List<Palette> allowed, {String? preferred}) =>
+      change((l) => l.copyWith(system: false, theme: twinOf(l.theme, dark) ?? paletteFor(dark, allowed, preferred)));
 
-  Future<void> followSystem() async => save((await _now()).copyWith(system: true, design: ''));
-  Future<void> accent(String id) async => save((await _now()).copyWith(accent: id));
-  Future<void> surface(String id) async => save((await _now()).copyWith(surface: id, design: ''));
-  Future<void> level(String id) async => save((await _now()).copyWith(level: id));
-  Future<void> gradient(String id) async => save((await _now()).copyWith(gradient: id));
-  Future<void> gradAccents(bool on) async => save((await _now()).copyWith(gradAccents: on));
-  Future<void> preset(String id) async => save((await _now()).copyWith(preset: id));
+  Future<void> followSystem() => change((l) => l.copyWith(system: true));
 
-  /// Premium UI on: Midnight Pro (remembering the theme before); off: back to that theme.
-  Future<void> premium(bool on, List<Palette> allowed) async {
-    final l = await _now();
+  /// High contrast, remembering the look before it.
+  Future<void> highContrast(bool on) async {
+    final before = ref.read(deviceValueProvider('look-before-hc').notifier), l = await _now();
     if (on) {
-      if (l.theme == premiumTheme) return;
-      await save(l.copyWith(beforePremium: l.theme, theme: premiumTheme, system: false));
-    } else {
-      final prev = l.beforePremium;
-      await save(l.copyWith(theme: prev.isNotEmpty && prev != premiumTheme && allowed.any((p) => p.id == prev) ? prev : paletteFor(false, allowed)));
+      if (l.theme != 'high-contrast') await before.set(jsonEncode(l.toJson()));
+      return save(l.copyWith(theme: 'high-contrast', system: false));
     }
+    return save(Look.parse(await ref.read(deviceValueProvider('look-before-hc').future)));
   }
 }
 
@@ -144,12 +127,3 @@ class ThemePreview extends Notifier<String?> {
 }
 
 final themePreviewProvider = NotifierProvider<ThemePreview, String?>(ThemePreview.new);
-
-/// The Premium UI switch (src/App.jsx PremiumToggle): Midnight Pro on this device.
-@Riverpod(keepAlive: true)
-class PremiumUi extends _$PremiumUi {
-  @override
-  Future<bool> build() async => (await ref.watch(lookProvider.future)).theme == premiumTheme;
-
-  Future<void> set(bool on) => ref.read(lookProvider.notifier).premium(on, palettes);
-}

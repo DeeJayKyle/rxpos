@@ -1,4 +1,4 @@
-// Notes & SOPs (src/pages/Notes.jsx): Notion-like pages for the pharmacy's procedures, checklists, handovers and
+// Notes & SOPs (src/pages/Notes.tsx): Notion-like pages for the pharmacy's procedures, checklists, handovers and
 // meeting notes. Blocks are edited in place; "/" lists the block types, Markdown shortcuts ("# ", "[] ", "- ", "1. ",
 // "> ") change a block's type, the handle drags a block and its ⋯ menu turns it into another type, copies, moves or
 // deletes it. Pages nest (breadcrumbs), carry an emoji icon and a cover, can be starred on this device and start
@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +14,7 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/show_date.dart';
 import '../../auth/application/session_controller.dart';
 import '../domain/notes.dart';
 
@@ -77,13 +79,14 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   }
 
   Future<void> _save(Rec rec) async {
-    final w = await _who();
-    await ref.read(recordStoreProvider).update((x) => x.put('notes', {...rec, 'updatedBy': w.name, 'editedAt': DateTime.now().toUtc().toIso8601String()}));
+    // read at once: this also saves the last words typed while the page is closing, when nothing can be asked later
+    final store = ref.read(recordStoreProvider), name = ref.read(sessionControllerProvider).value?.userName ?? '';
+    await store.update((x) => x.put('notes', {...rec, 'updatedBy': name, 'editedAt': DateTime.now().toUtc().toIso8601String()}));
   }
 
   @override
   Widget build(BuildContext context) {
-    final notes = ref.watch(tableProvider('notes')).value;
+    final notes = ref.watch(tableProvider('notes')).value?.map(readable).toList();
     final session = ref.watch(sessionControllerProvider).value;
     final favKey = 'noteFavs:${session?.userId ?? ''}';
     final favs = [for (final x in (jsonDecode(ref.watch(deviceValueProvider(favKey)).value ?? '[]') as List)) '$x'];
@@ -93,8 +96,16 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
       if (widget.create) WidgetsBinding.instance.addPostFrameCallback((_) => _create());
       if (widget.template.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _fromTemplate(noteTemplates.firstWhere((t) => t.id == widget.template, orElse: () => noteTemplates.first)));
     }
-    final page = notes.where((n) => n['id'] == _sel).firstOrNull;
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    // beside the list, the page last read (or the first) is open; on a phone the list comes first
+    final last = ref.watch(deviceValueProvider('notes-last')).value;
+    final page = notes.where((n) => n['id'] == _sel).firstOrNull ??
+        (wide && _q.isEmpty ? notes.where((n) => n['id'] == last).firstOrNull ?? childrenOf(notes).firstOrNull ?? notes.firstOrNull : null);
+    if (page != null && page['id'] != last) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(deviceValueProvider('notes-last').notifier).set('${page['id']}');
+      });
+    }
     void toggleFav(String id) {
       final next = favs.contains(id) ? favs.where((x) => x != id).toList() : [...favs, id];
       ref.read(deviceValueProvider(favKey).notifier).set(jsonEncode(next));
@@ -107,7 +118,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
         ListTile(
           key: ValueKey('note-link-$id-${tree ? 't' : 'f'}'),
           dense: true,
-          selected: id == _sel,
+          selected: id == page?['id'],
           contentPadding: EdgeInsets.only(left: 4.0 + depth * 14, right: 0),
           leading: SizedBox(
             width: 52,
@@ -224,7 +235,8 @@ class _NoteEditorState extends State<NoteEditor> {
         _blocks = blocksOf(widget.page);
         _title.text = '${widget.page['title'] ?? ''}';
         for (final b in _blocks) {
-          final c = _ctl['${b['id']}'];
+          final c = _ctl['${b['id']}'], k = _kids['${b['id']}'];
+          if (k != null && k.text != '${b['children'] ?? ''}') k.text = '${b['children'] ?? ''}';
           if (c != null && c.text != '${b['text'] ?? ''}') c.text = '${b['text'] ?? ''}';
         }
       });
@@ -263,10 +275,10 @@ class _NoteEditorState extends State<NoteEditor> {
 
   void _patch(int i, Rec v) => _set(() => _blocks = [..._blocks]..[i] = {..._blocks[i], ...v});
 
-  void _focusOn(String id, {bool end = true}) => WidgetsBinding.instance.addPostFrameCallback((_) {
+  void _focusOn(String id, {bool end = true, int? at}) => WidgetsBinding.instance.addPostFrameCallback((_) {
         final f = _focus[id], c = _ctl[id];
         f?.requestFocus();
-        if (c != null) c.selection = TextSelection.collapsed(offset: end ? c.text.length : 0);
+        if (c != null) c.selection = TextSelection.collapsed(offset: at ?? (end ? c.text.length : 0));
       });
 
   void _insertAfter(int i, Rec b) {
@@ -325,6 +337,41 @@ class _NoteEditorState extends State<NoteEditor> {
     }
     _patch(i, {'text': text});
     setState(() => _slashFor = text.startsWith('/') ? '${b['id']}' : null);
+  }
+
+  /// Backspace at the start of a line: a special block becomes text, an empty one goes, else it joins the line above.
+  /// The arrows walk from block to block.
+  KeyEventResult _key(int i, KeyEvent e) {
+    if (e is KeyUpEvent || i >= _blocks.length) return KeyEventResult.ignored;
+    final b = _blocks[i], c = _c(b), at = c.selection;
+    if (!at.isCollapsed) return KeyEventResult.ignored;
+    if (e.logicalKey == LogicalKeyboardKey.backspace && at.baseOffset <= 0) {
+      final above = i > 0 ? _blocks[i - 1] : null;
+      if (b['type'] != 'text') {
+        _patch(i, {'type': 'text'});
+      } else if (c.text.isEmpty) {
+        _remove(i);
+      } else if (above != null && above['type'] != 'divider') {
+        final into = _c(above), keep = into.text.length;
+        into.text += c.text;
+        _set(() => _blocks = [..._blocks]
+          ..[i - 1] = {...above, 'text': into.text}
+          ..removeAt(i));
+        _focusOn('${above['id']}', at: keep);
+      } else {
+        return KeyEventResult.ignored;
+      }
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.arrowUp && at.baseOffset <= 0 && i > 0) {
+      _focusOn('${_blocks[i - 1]['id']}');
+      return KeyEventResult.handled;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.arrowDown && at.baseOffset == c.text.length && i < _blocks.length - 1) {
+      _focusOn('${_blocks[i + 1]['id']}', end: false);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Widget _prefix(BuildContext context, Rec b, int i) {
@@ -386,7 +433,7 @@ class _NoteEditorState extends State<NoteEditor> {
     if (b['type'] == 'divider') {
       body = const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1));
     } else {
-      final field = TextField(
+      final field = Focus(canRequestFocus: false, skipTraversal: true, onKeyEvent: (_, e) => _key(i, e), child: TextField(
         key: ValueKey('block-$id'),
         controller: _c(b),
         focusNode: _f(b),
@@ -399,7 +446,7 @@ class _NoteEditorState extends State<NoteEditor> {
           hintText: i == 0 && _blocks.length == 1 && (b['text'] ?? '') == '' ? 'Write, or type / for blocks' : (b['type'] == 'text' ? null : blockName('${b['type']}')),
         ),
         onChanged: (v) => _onText(i, v),
-      );
+      ));
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         field,
         if (b['type'] == 'toggle' && b['open'] == true)
@@ -500,7 +547,7 @@ class _NoteEditorState extends State<NoteEditor> {
       ),
       Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if ('${_draft['createdBy'] ?? ''}'.isNotEmpty) Text('By ${_draft['createdBy']}', style: t.textTheme.bodySmall),
-        if ('${_draft['updatedBy'] ?? ''}'.isNotEmpty) Text('· edited by ${_draft['updatedBy']}', style: t.textTheme.bodySmall),
+        if ('${_draft['updatedBy'] ?? ''}'.isNotEmpty) Text('· edited by ${_draft['updatedBy']}${_draft['editedAt'] == null ? '' : ' ${showDateTime(_draft['editedAt'])}'}', style: t.textTheme.bodySmall),
         if (pr.total > 0) Chip(key: const Key('note-progress'), visualDensity: VisualDensity.compact, label: Text('${pr.done}/${pr.total} done')),
       ]),
       const SizedBox(height: 8),

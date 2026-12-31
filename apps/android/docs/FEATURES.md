@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 594 · BUILT 373 · PROVED 27 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 534 · BUILT 400 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -114,22 +114,22 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `everyday/dashboard-for-each-role` | Everyday: Dashboard for each role | The Dashboard's figures (pure, so they can be unit-tested): the period chips, each tile's change against the period before, and the stock health score with what drives it. The owner's choice… | everyone | yes | src/dashboard.ts | - | PROVED: `flutter test test/cases test/dashboard`: passed |
 | `everyday/chat` | Everyday: Chat | What the rest of the app needs from Chat (the menu's unread badge, a message in one line): kept apart so the Chat page itself loads only when it is opened (2026-12 audit: it was part of every… | chat | part | src/chatlib.ts | unit-landing.mjs, v15.mjs | NEEDS DEVICE: test/chat (5), test/widgets/app_flow_test.dart: passed; voice notes, files and the camera: DEVICE_TESTS build 10 |
 | `everyday/calls` | Everyday: Calls | In-app voice calls between staff (WebRTC, audio goes directly between the two devices; the RxPOS cloud only passes the short call set-up messages). Calls to clients use the phone's own dialler… | chat | no | src/calls.tsx | unit-landing.mjs, v15.mjs | NEEDS DEVICE: test/calls, tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: passed; ringing, headsets and the sound itself: DEVICE_TESTS build 10 |
-| `everyday/notes-and-sops` | Everyday: Notes and SOPs | Notes & SOP pages (2026-11-14, the owner's "add Notion UI features"): pages made of blocks (headings, text, to-dos, bullets, toggles, callouts, quotes, dividers), nested under each other, with an… | everyone | yes | src/notes.ts | unit-audit-2026-12.mjs, unit-notes.mjs | TODO |
+| `everyday/notes-and-sops` | Everyday: Notes and SOPs | Notes & SOP pages (2026-11-14, the owner's "add Notion UI features"): pages made of blocks (headings, text, to-dos, bullets, toggles, callouts, quotes, dividers), nested under each other, with an… | everyone | yes | src/notes.ts | unit-audit-2026-12.mjs, unit-notes.mjs | BUILT: help_notes_page_test.dart, cases/tools.json |
 | `everyday/calendar-and-its-feed` | Everyday: Calendar and its feed |  | everyone | part | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | TODO |
 | `everyday/weather-and-temperature-logs` | Everyday: Weather and temperature logs |  | inventory.view | part | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | TODO |
 | `everyday/idle-screen` | Everyday: Idle screen | Hand-drawn style illustrations for the idle screen: one for each kind of medicine, and one for each health-tip topic. Plain inline SVG (no image files), drawn in white and soft tints so they sit… | everyone | yes | src/idleart.tsx | - | TODO |
 | `everyday/quiet-hours` | Everyday: Quiet hours | Pop-up cards with a sound, used for stock/weather alerts, new messages, daily greetings, weekly reports and calls. popup({ id, tone, title, body, icon, to, actions, sound, sticky, render }) — same… | everyone | yes | src/notify.tsx | unit-short-menu.mjs, v103-speed.mjs | PROVED: flutter test test/features/engage_test.dart: passed |
 | `everyday/notifications` | Everyday: Notifications | Pop-up cards with a sound, used for stock/weather alerts, new messages, daily greetings, weekly reports and calls. popup({ id, tone, title, body, icon, to, actions, sound, sticky, render }) — same… | everyone | part | src/notify.tsx | unit-short-menu.mjs, v103-speed.mjs | NEEDS DEVICE: test/chat, test/features/engage_test.dart, test/widgets/app_flow_test.dart: passed; the notices themselves: DEVICE_TESTS build 10 |
-| `everyday/get-help` | Everyday: Get help | Get help (29 Nov 2026, from the UgaPOS / POSCream review): the questions counter staff ask most, answered in RxPOS's own words, and a search over them. Pure (no React), so the tests check every… | everyone | part | src/helpfaq.ts | unit-plans-statements.mjs, unit-short-menu.mjs | TODO |
+| `everyday/get-help` | Everyday: Get help | Get help (29 Nov 2026, from the UgaPOS / POSCream review): the questions counter staff ask most, answered in RxPOS's own words, and a search over them. Pure (no React), so the tests check every… | everyone | part | src/helpfaq.ts | unit-plans-statements.mjs, unit-short-menu.mjs | BUILT: help_notes_page_test.dart, cases/tools.json |
 | `everyday/search-across-the-app` | Everyday: Search across the app | The search index behind the till (23 Dec 2026): two- and three-letter pieces of every medicine's search text → the medicines holding them, so a search looks at a handful of medicines instead of… | everyone | yes | src/searchindex.ts | unit-search-index.mjs | TODO |
 | `everyday/saved-table-layouts` | Everyday: Saved table layouts | Each person's table and tab layouts on every device they sign in on (the owner's choice, 2026-11-26). A device keeps its layout in localStorage (src/device.ts: columns, sorts, tabs); this copies… | everyone | part | src/layoutsync.tsx | - | TODO |
-| `everyday/themes-and-looks` | Everyday: Themes and looks | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | TODO |
-| `everyday/text-size` | Everyday: Text size | Settings that belong to this device only (not shared with the pharmacy): screen layout, text size, double-tap zoom, screen rotation, sounds, badges and keeping the Windows app in the tray. Stored… | everyone | yes | src/device.ts | ui-tour.mjs, v102-look-polish.mjs | TODO |
-| `everyday/high-contrast` | Everyday: High contrast | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | TODO |
+| `everyday/themes-and-looks` | Everyday: Themes and looks | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
+| `everyday/text-size` | Everyday: Text size | Settings that belong to this device only (not shared with the pharmacy): screen layout, text size, double-tap zoom, screen rotation, sounds, badges and keeping the Windows app in the tray. Stored… | everyone | yes | src/device.ts | ui-tour.mjs, v102-look-polish.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
+| `everyday/high-contrast` | Everyday: High contrast | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
 | `everyday/this-device` | Everyday: This Device | "This device": what each person can set for the phone, tablet or PC in front of them. Nothing here is shared. | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | TODO |
 | `everyday/history-kept` | Everyday: History kept | Which records a device keeping recent history holds (faster sync, stage 4: docs/SYNC-HISTORY-WINDOW.md). The same rule decides what the cloud sends with a window and what a device drops when its… | everyone | part | src/historywindow.ts | unit-1-56.mjs, unit-1-57.mjs | TODO |
 | `everyday/download-everything-again` | Everyday: Download everything again | Offline-first sync with the RxPOS cloud. Each device keeps its full database locally and works without a network. Changes are pushed almost at once after they are made (store.jsx). Other devices… | everyone | no | src/sync.ts | unit-android-back.mjs, unit-sync-phases.mjs | TODO |
-| `everyday/crash-reports` | Everyday: Crash reports | Crash reports from devices, kept private: errors on any device go to the pharmacy's own RxPOS cloud (no outside service) and the RxPOS owner sees them in the owner console, so problems are fixed… | everyone | part | src/crash.ts | unit-scrub.mjs, v20-crash.mjs | TODO |
+| `everyday/crash-reports` | Everyday: Crash reports | Crash reports from devices, kept private: errors on any device go to the pharmacy's own RxPOS cloud (no outside service) and the RxPOS owner sees them in the owner console, so problems are fixed… | everyone | part | src/crash.ts | unit-scrub.mjs, v20-crash.mjs | BUILT: crash_test.dart |
 | `everyday/your-data-as-spreadsheets` | Everyday: Your data as spreadsheets |  | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
 | `everyday/install-beside-the-live-app-test-mark` | Everyday: Install beside the live app, TEST mark |  | everyone | yes | new | - | PROVED: GitHub run 52676913156, emulator: installed as com.rxpos.v2test |
 | `everyday/try-with-made-up-data` | Everyday: Try with made-up data |  | everyone | yes | new | - | PROVED: GitHub run 52676913156, emulator: opened it and made a sale |
@@ -186,7 +186,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/chat` | Chat | feature "chat" | chat | yes | src/pages/Chat.tsx | unit-landing.mjs, v15.mjs | yes | NEEDS DEVICE: test/chat (5), test/widgets/app_flow_test.dart: passed; voice notes, files and the camera: DEVICE_TESTS build 10 |
 | `page:/messages` | Messages & SMS | feature "reminders" | reminders | yes | src/pages/Messages.tsx | v15.mjs | yes | PROVED: flutter test test/chat/messages_page_test.dart: 2 passed (only clients who agreed get offers); sending: test/widgets/app_flow_test.dart |
 | `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | BUILT: staff_messages_test.dart |
-| `page:/notes` | Notes & SOPs | feature "notes" | everyone | yes | src/pages/Notes.tsx | v108-audit-fixes.mjs, v74-notes.mjs | yes | TODO |
+| `page:/notes` | Notes & SOPs | feature "notes" | everyone | yes | src/pages/Notes.tsx | v108-audit-fixes.mjs, v74-notes.mjs | yes | BUILT: help_notes_page_test.dart, cases/tools.json |
 | `page:/calendar` | Calendar | feature "calendar" | everyone | yes | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | yes | TODO |
 | `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `page:/expense-categories` | Expense Categories | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
@@ -203,8 +203,8 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/settings` | Settings | - | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | yes | TODO |
 | `page:/users` | Users & Roles | - | users.manage | yes | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | yes | BUILT: staff_messages_test.dart |
 | `page:/device` | This Device & Updates | - | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | yes | TODO |
-| `page:/appearance` | Appearance | - | everyone | yes | src/pages/Appearance.tsx | ui-tour.mjs, v102-look-polish.mjs | no | TODO |
-| `page:/help` | Get help | - | everyone | yes | src/pages/Help.tsx | unit-short-menu.mjs, unit-side-menu.mjs | no | TODO |
+| `page:/appearance` | Appearance | - | everyone | yes | src/pages/Appearance.tsx | ui-tour.mjs, v102-look-polish.mjs | yes | BUILT: appearance_page_test.dart, themes_test.dart |
+| `page:/help` | Get help | - | everyone | yes | src/pages/Help.tsx | unit-short-menu.mjs, unit-side-menu.mjs | yes | BUILT: help_notes_page_test.dart, cases/tools.json |
 
 ## Record types (55)
 
@@ -354,13 +354,13 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:blindCashUp` | blindCashUp | src/pages/Settings.tsx | BUILT: test/shifts, cases/shifts.json |
 | `setting:branchHours` | branchHours | src/branchrules.ts | BUILT: notice on the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
 | `setting:branchPrices` | branchPrices | src/branchrules.ts | BUILT: charged at the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
-| `setting:brandColor` | brandColor | src/App.tsx | TODO |
+| `setting:brandColor` | brandColor | src/App.tsx | BUILT: the Brand colour theme follows it (cases/themes.json); its box in Settings comes with the Settings page |
 | `setting:cashConfirmAbove` | cashConfirmAbove | src/entrychecks.ts | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashRequired` | cashRequired | src/pages/POS.tsx | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashierDesk` | cashierDesk | src/cashierdesk.ts | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `setting:clearance` | clearance | src/clearance.ts | BUILT: test/loyalty: Settings, Receipts |
 | `setting:clientCapture` | clientCapture | src/pages/POS.tsx | BUILT: test/features/sale_test.dart |
-| `setting:closingTime` | closingTime | src/branchrules.ts | TODO |
+| `setting:closingTime` | closingTime | src/branchrules.ts | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `setting:css` | css | src/main.tsx | TODO |
 | `setting:currency` | currency | src/components/CrudPage.tsx | TODO |
@@ -380,7 +380,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:idleSignOut` | idleSignOut | src/idlesignout.ts | TODO |
 | `setting:js` | js | src/types.ts | TODO |
 | `setting:logo` | logo | src/logo.tsx | TODO |
-| `setting:lookByRole` | lookByRole | src/components/ProLookCard.tsx | TODO |
+| `setting:lookByRole` | lookByRole | src/components/ProLookCard.tsx | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:lowSms` | lowSms | src/components/LowStockSms.tsx | TODO |
 | `setting:loyalty` | loyalty | src/loyalty.ts | BUILT: test/loyalty |
 | `setting:manage` | manage | src/App.tsx | TODO |
@@ -398,8 +398,8 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:refundApproveAbove` | refundApproveAbove | src/pages/Sales.tsx | BUILT: asked for in the refund sheet; its settings field is there from the archived app |
 | `setting:roleMenus` | roleMenus | src/sidemenu.ts | TODO |
 | `setting:roundTyped` | roundTyped | src/pricelog.ts | TODO |
-| `setting:salesTarget` | salesTarget | src/components/ProDashCards.tsx | TODO |
-| `setting:summaryPhones` | summaryPhones | src/components/LowStockSms.tsx | TODO |
+| `setting:salesTarget` | salesTarget | src/components/ProDashCards.tsx | BUILT: appearance_page_test.dart, themes_test.dart |
+| `setting:summaryPhones` | summaryPhones | src/components/LowStockSms.tsx | BUILT: built with the weekly summary (Stage 6.5) |
 | `setting:taxRate` | taxRate | src/pages/POS.tsx | BUILT: cases/tax.json |
 | `setting:ts` | ts | src/components/OwnerTenant.tsx | TODO |
 | `setting:updatedAt` | updatedAt | src/storage.ts | TODO |
@@ -448,39 +448,39 @@ Who: Settings & payment methods (`settings.manage`).
 
 | Id | Theme | Source | State |
 |---|---|---|---|
-| `theme:brand` | Brand colour | src/themes.ts | TODO |
-| `theme:mint-teal` | Light | src/themes.ts | TODO |
-| `theme:navy-teal` | Dark | src/themes.ts | TODO |
-| `theme:high-contrast` | High contrast | src/themes.ts | TODO |
-| `theme:pharmacy-blue` | Pharmacy Blue | src/themes.ts | TODO |
-| `theme:pharmacy-green` | Pharmacy Green | src/themes.ts | TODO |
-| `theme:royal-purple` | Royal Purple | src/themes.ts | TODO |
-| `theme:sandstone-terracotta` | Sandstone & Terracotta | src/themes.ts | TODO |
-| `theme:midnight-blue` | Midnight Blue | src/themes.ts | TODO |
-| `theme:pharmacy-night` | Pharmacy Night | src/themes.ts | TODO |
-| `theme:twilight-violet` | Twilight Violet | src/themes.ts | TODO |
-| `theme:graphite-amber` | Graphite Amber | src/themes.ts | TODO |
-| `theme:mono-scarlet` | Monochrome & Scarlet | src/themes.ts | TODO |
-| `theme:graphite-lime` | Graphite & Lime | src/themes.ts | TODO |
-| `theme:cool-crisp` | Cool & Crisp | src/themes.ts | TODO |
-| `theme:royal-iris-butter` | Royal Iris & Butter | src/themes.ts | TODO |
-| `theme:vibrant-neon` | Vibrant Neon | src/themes.ts | TODO |
-| `theme:electric-blue` | Electric Blue | src/themes.ts | TODO |
-| `theme:sky-blue` | Sky Blue | src/themes.ts | TODO |
-| `theme:ocean-cyan` | Ocean Cyan | src/themes.ts | TODO |
-| `theme:steel-blue` | Steel Blue | src/themes.ts | TODO |
-| `theme:navy-sky` | Midnight Navy & Sky | src/themes.ts | TODO |
-| `theme:emerald-mint` | Emerald Mint | src/themes.ts | TODO |
-| `theme:sage` | Sage | src/themes.ts | TODO |
-| `theme:mist-teal-lilac` | Mist Gray, Teal & Lilac | src/themes.ts | TODO |
-| `theme:pharmacy-purple` | Pharmacy Purple | src/themes.ts | TODO |
-| `theme:alabaster-indigo-coral` | Alabaster, Indigo & Coral | src/themes.ts | TODO |
-| `theme:pharmacy-amber` | Pharmacy Amber | src/themes.ts | TODO |
-| `theme:ubuntu-yaru` | Ubuntu Yaru | src/themes.ts | TODO |
-| `theme:night-lime` | Lime on Charcoal | src/themes.ts | TODO |
-| `theme:charcoal-lime` | Charcoal on Lime | src/themes.ts | TODO |
-| `theme:terminal` | Terminal | src/themes.ts | TODO |
-| `theme:neon-indigo` | Neon Indigo | src/themes.ts | TODO |
+| `theme:brand` | Brand colour | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:mint-teal` | Light | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:navy-teal` | Dark | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:high-contrast` | High contrast | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:pharmacy-blue` | Pharmacy Blue | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:pharmacy-green` | Pharmacy Green | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:royal-purple` | Royal Purple | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:sandstone-terracotta` | Sandstone & Terracotta | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:midnight-blue` | Midnight Blue | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:pharmacy-night` | Pharmacy Night | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:twilight-violet` | Twilight Violet | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:graphite-amber` | Graphite Amber | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:mono-scarlet` | Monochrome & Scarlet | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:graphite-lime` | Graphite & Lime | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:cool-crisp` | Cool & Crisp | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:royal-iris-butter` | Royal Iris & Butter | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:vibrant-neon` | Vibrant Neon | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:electric-blue` | Electric Blue | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:sky-blue` | Sky Blue | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:ocean-cyan` | Ocean Cyan | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:steel-blue` | Steel Blue | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:navy-sky` | Midnight Navy & Sky | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:emerald-mint` | Emerald Mint | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:sage` | Sage | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:mist-teal-lilac` | Mist Gray, Teal & Lilac | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:pharmacy-purple` | Pharmacy Purple | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:alabaster-indigo-coral` | Alabaster, Indigo & Coral | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:pharmacy-amber` | Pharmacy Amber | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:ubuntu-yaru` | Ubuntu Yaru | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:night-lime` | Lime on Charcoal | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:charcoal-lime` | Charcoal on Lime | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:terminal` | Terminal | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
+| `theme:neon-indigo` | Neon Indigo | src/themes.ts | PROVED: flutter test test/cases: themes, 642 cases match today's src/themes.ts and src/prolook.ts |
 
 ## Cloud routes (68)
 
@@ -565,7 +565,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 |---|---|---|---|
 | `note:1.57.1-1` | 1.57.1 | Cash in and out of a drawer: the cloud refuses an amount of 0 or less. A negative "cash out" sent by a tampered device raised what the drawer should hold. | TODO |
 | `note:1.57.1-2` | 1.57.1 | Phones: large figures on cards (Branches, Reports) wrap instead of being cut off; the numbers on the bottom buttons can be read; the block tools in Notes are big enough to tap; search boxes in Settings and Notes have one frame, not two. | TODO |
-| `note:1.57.1-3` | 1.57.1 | Appearance: choosing Light after Dark turns the screen light again; it stayed dark. | TODO |
+| `note:1.57.1-3` | 1.57.1 | Appearance: choosing Light after Dark turns the screen light again; it stayed dark. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.57.1-4` | 1.57.1 | The till's medicine cards are as tall as their own row needs; one long name used to stretch every card. | TODO |
 | `note:1.57.1-5` | 1.57.1 | Cash Book: an expense without a description no longer ends in a stray colon. | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.57.1-6` | 1.57.1 | A page that is switched off (Cashier Desk, Home Deliveries) tells an administrator where to switch it on. | TODO |
@@ -591,7 +591,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.56.0-6` | 1.56.0 | Tidier pages: | TODO |
 | `note:1.56.0-7` | 1.56.0 | Lists keep their tools in one row beside the title, with one Download button for PDF and spreadsheet. An empty list shows one line and its button. Table, Board and Gallery are inside the Columns button. | TODO |
 | `note:1.56.0-8` | 1.56.0 | Each row keeps its main button; the rest (Selling units, Password, Disable and others) are under the three dots. | TODO |
-| `note:1.56.0-9` | 1.56.0 | Every date follows the style chosen in Appearance. Spreadsheets keep 2026-12-29 so they sort. | TODO |
+| `note:1.56.0-9` | 1.56.0 | Every date follows the style chosen in Appearance. Spreadsheets keep 2026-12-29 so they sort. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.56.0-10` | 1.56.0 | The dashboard starts with its main cards, and the period buttons set every card. The others are under Choose cards; a dashboard someone arranged keeps its cards. Staff who don't see sales figures start with the stock cards. | BUILT: cards, periods and Choose cards; staff photos later |
 | `note:1.56.0-11` | 1.56.0 | This Device, Appearance, Branches, Reorder, the calendar link and the voucher form fold until they are needed. Settings has three headings, and Restore default settings is at the end of Data & backup. | TODO |
 | `note:1.56.0-12` | 1.56.0 | The till's tour opens only from its help button. Branches counts as low only medicines the branch has stocked. | TODO |
@@ -665,7 +665,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.48.0-7` | 1.48.0 | The till's search runs beside the page, and tables of over 100 rows draw only the rows on the screen. | TODO |
 | `note:1.48.0-8` | 1.48.0 | A pharmacy can renew its plan with MTN MoMo or Airtel Money (Settings → Online & Mobile Money), once the RxPOS owner has added their merchant keys. The website has a 14-day free trial form. | TODO |
 | `note:1.48.0-9` | 1.48.0 | A check on every change that no server secret is in the app. | TODO |
-| `note:1.47.0-1` | 1.47.0 | Themes: every theme is now three colours, as in the RxPOS colour collection: a main colour (side menu, the first dashboard tile, buttons), a second colour (the active menu pill, chart bars, the second tile) and an accent (the best day's bar, the third… | TODO |
+| `note:1.47.0-1` | 1.47.0 | Themes: every theme is now three colours, as in the RxPOS colour collection: a main colour (side menu, the first dashboard tile, buttons), a second colour (the active menu pill, chart bars, the second tile) and an accent (the best day's bar, the third… | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.47.0-2` | 1.47.0 | Dashboard: the solid colour tiles are the default again (the owner's choice). This device → Look → Dashboard tiles → Calm gives the white tiles with a colour edge. | TODO |
 | `note:1.47.0-3` | 1.47.0 | Compressed uploads: big changes (over 16 KB) go to the cloud or the hub packed (much smaller), once the cloud says it takes them; an older cloud or hub gets them as before. The cloud refuses a packed upload that would open to more than 64 MB. | TODO |
 | `note:1.47.0-4` | 1.47.0 | Smaller Android app: release builds leave out code the app never uses (no names are changed, every plugin is kept whole); the build checks every plugin is still inside the app before it is signed. Needs a check on a real Android device after the update. | TODO |
@@ -708,13 +708,13 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.44.0-13` | 1.44.0 | Windows app: the customer screen opens full screen on a second monitor (it was blocked in the app), a jump list (New sale, Add stock, Inventory, Reports), a window that snaps to half a screen, the zoom remembered, a sale and waiting records shown on the… | TODO |
 | `note:1.43.0-1` | 1.43.0 | The RxPOS look: Light takes the colours of the website's dashboard picture: a flat deep teal menu with outlined rows and a teal pill for the open page, teal on a pale mint page, white cards, figure names in small capitals and one solid deep-teal figure… | TODO |
 | `note:1.43.0-2` | 1.43.0 | A simple menu: one plain list of pages, without group headings or key chips (the keys still work). Settings → Menu lets an administrator hide pages from the menu on every device and turn the group headings back on. Hiding only tidies the menu: roles still… | TODO |
-| `note:1.43.0-3` | 1.43.0 | More themes, chosen by the owner: the 30 themes retired in 1.42 are back as extras. A pharmacy has Light, Dark and High contrast until the owner ticks more in the owner console (Look & logo). Lists saved before 1.43 keep to the three; the cloud stores… | TODO |
+| `note:1.43.0-3` | 1.43.0 | More themes, chosen by the owner: the 30 themes retired in 1.42 are back as extras. A pharmacy has Light, Dark and High contrast until the owner ticks more in the owner console (Look & logo). Lists saved before 1.43 keep to the three; the cloud stores… | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.42.0-1` | 1.42.0 | Android 16 (Google Play): the Android app is built with Capacitor 8 for Android 16 (API 36), which Google Play has required for updates since 31 Aug 2026. It needs Android 7.0 or newer (Capacitor 8; it was 6.0). Phones install the new app once, from Google… | TODO |
 | `note:1.42.0-2` | 1.42.0 | Restores stay with one pharmacy: restoring a pharmacy from a backup makes only that pharmacy's devices download everything again; other pharmacies carry on as they were (1 Dec 2026 audit). | TODO |
 | `note:1.42.0-3` | 1.42.0 | The nightly backup on time: the cloud starts the backup at 01:40 Uganda time (GitHub had queued it by 3 to 19 hours). Needs the cloud secret `GITHUB_BACKUP_TOKEN` (MAINTENANCE.md); without it the backup runs as before. The 30-day GitHub copy is now kept… | TODO |
 | `note:1.42.0-4` | 1.42.0 | Faster cloud from Uganda: Smart Placement runs the cloud next to its database. | TODO |
 | `note:1.42.0-5` | 1.42.0 | One till: the Standard till on every device, fitting itself to the screen, with Comfortable or Compact (the till's menu, or This device). Classic and Advanced UI are retired; the command bar stays on its button. | BUILT: one till, Comfortable or Compact, command bar from its menu |
-| `note:1.42.0-6` | 1.42.0 | One look: Clinic, in Light, Dark and High contrast. The other looks, colour themes, gradients and colour levels are retired; a device that used one moves to the nearest of the three. 48 KB less style to download. | TODO |
+| `note:1.42.0-6` | 1.42.0 | One look: Clinic, in Light, Dark and High contrast. The other looks, colour themes, gradients and colour levels are retired; a device that used one moves to the nearest of the three. 48 KB less style to download. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.42.0-7` | 1.42.0 | Easier on touch screens: buttons, tabs, links and table rows at least 44 px tall on phones and tablets; − and + beside the till's quantity; the quantity box takes digits only and the mouse wheel no longer changes a number. Text at least 14 px (13 px for… | TODO |
 | `note:1.42.0-8` | 1.42.0 | A short menu for each role: the menu shows the pages the role uses every day (cashier, dispenser, pharmacist, manager, administrator); *All pages* at its foot shows the rest, remembered on the device. Custom roles keep the full menu. Ctrl K still finds… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.42.0-9` | 1.42.0 | Daily stock sheet: new columns Cash, Mobile Money, Card & bank, Insurance and On credit. The cloud keeps the built sheet until the pharmacy changes, so most refreshes cost nothing. Settings → Data & backup → *Copy the refresh script* adds a 15-minute… | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
@@ -766,8 +766,8 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.29.0-4` | 1.29.0 | PDF of the Cash Book. | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.29.0-5` | 1.29.0 | Website redesign: a new home page with real screens, the starting price (from UGX 500,000 a year) and WhatsApp +256 777 224809; a downloads page; how-to videos; and the blog with three new guides. | TODO |
 | `note:1.29.0-6` | 1.29.0 | Plans and renewals (owner console): each pharmacy's plan and paid-until date, reminders by email and SMS before and after it, a notice for administrators. Nothing is ever locked or stopped. | TODO |
-| `note:1.28.0-1` | 1.28.0 | Themes grouped by colour again in the theme menu (the palette in the top bar): Blues, Greens & Teals, Purples, Warm, Neutral & Lime, Dark and Multi-colour, as in 1.17. | TODO |
-| `note:1.28.0-2` | 1.28.0 | 16 themes back: Electric Blue, Sky Blue, Ocean Cyan, Steel Blue, Midnight Navy & Sky, Emerald Mint, Sage, Mist Gray Teal & Lilac, Pharmacy Purple, Alabaster Indigo & Coral, Pharmacy Amber, Ubuntu Yaru, Lime on Charcoal, Charcoal on Lime, Terminal and Neon… | TODO |
+| `note:1.28.0-1` | 1.28.0 | Themes grouped by colour again in the theme menu (the palette in the top bar): Blues, Greens & Teals, Purples, Warm, Neutral & Lime, Dark and Multi-colour, as in 1.17. | BUILT: appearance_page_test.dart, themes_test.dart |
+| `note:1.28.0-2` | 1.28.0 | 16 themes back: Electric Blue, Sky Blue, Ocean Cyan, Steel Blue, Midnight Navy & Sky, Emerald Mint, Sage, Mist Gray Teal & Lilac, Pharmacy Purple, Alabaster Indigo & Coral, Pharmacy Amber, Ubuntu Yaru, Lime on Charcoal, Charcoal on Lime, Terminal and Neon… | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:1.27.0-1` | 1.27.0 | Sale slips. Hold a sale and print its slip with a code (S-XXXXXX); at any till, type the code to open it and charge it. The held sale is removed once it is paid. | BUILT: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026) |
 | `note:1.27.0-2` | 1.27.0 | A pharmacist's order is a request. It goes to a manager, who approves it into an ordinary draft order. The dashboard tells managers what is waiting. | BUILT: test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying) |
 | `note:1.27.0-3` | 1.27.0 | "Customer asked, we had none." Note it from the till; Reorder counts it as demand and lists what customers ask for that you don't stock. | BUILT: test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying) |
@@ -831,11 +831,11 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.18.0-6` | react-classic-app-1.18.0 | Sheets & gestures: pop-ups rise from the bottom with a grab handle; drag down to close. | TODO |
 | `note:react-classic-app-1.18.0-7` | react-classic-app-1.18.0 | Tiling (wide screens): a second page (lists and look-ups, never the till) tiled beside the one in use. | TODO |
 | `note:react-classic-app-1.18.0-8` | react-classic-app-1.18.0 | Flutter apps: Control Centre, the till lock screen (also after a restart), the App Library, Dynamic Island messages, sheets you drag to close, and the 1.17.0 gradient buttons and six presets for the menu and page bands (white words on them, AA). The home… | TODO |
-| `note:react-classic-app-1.17.0-1` | react-classic-app-1.17.0 | Gradients (theme menu → Gradient, on each device): | TODO |
-| `note:react-classic-app-1.17.0-2` | react-classic-app-1.17.0 | A page background of the theme's own colours: Off, Soft or Bold. Cards stay solid, so words read. | TODO |
+| `note:react-classic-app-1.17.0-1` | react-classic-app-1.17.0 | Gradients (theme menu → Gradient, on each device): | BUILT: appearance_page_test.dart, themes_test.dart |
+| `note:react-classic-app-1.17.0-2` | react-classic-app-1.17.0 | A page background of the theme's own colours: Off, Soft or Bold. Cards stay solid, so words read. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:react-classic-app-1.17.0-3` | react-classic-app-1.17.0 | Gradient accents on the main buttons, the open menu item, card headings and toggles. | TODO |
 | `note:react-classic-app-1.17.0-4` | react-classic-app-1.17.0 | Six presets for the menu and the banner: Sunrise, Ocean, Forest, Berry, Dusk and Neon. Their words are made readable on both ends of each gradient. | TODO |
-| `note:react-classic-app-1.17.0-5` | react-classic-app-1.17.0 | A dark twin for every theme: Dark and System keep the pharmacy's colours (Pharmacy Green stays green at night) instead of switching to Navy Teal. The twins are not in the list; Light and Dark move between them. | TODO |
+| `note:react-classic-app-1.17.0-5` | react-classic-app-1.17.0 | A dark twin for every theme: Dark and System keep the pharmacy's colours (Pharmacy Green stays green at night) instead of switching to Navy Teal. The twins are not in the list; Light and Dark move between them. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:react-classic-app-1.17.0-6` | react-classic-app-1.17.0 | Styles (theme menu → Style), each in the theme's colours, light or dark, with matching icon weights: | TODO |
 | `note:react-classic-app-1.17.0-7` | react-classic-app-1.17.0 | Linux: GNOME (Adwaita: rounded cards, centred title, pill buttons), KDE Plasma (Breeze: crisp, compact, blue focus), elementary OS (airy, gentle shadows) and Ubuntu (a dock of coloured icons, rounded window cards). | TODO |
 | `note:react-classic-app-1.17.0-8` | react-classic-app-1.17.0 | Apple: iOS (big titles, frosted bars, grouped lists, segmented controls, springy) and Liquid Glass (iOS 26: clear glass and capsule bars). | TODO |
@@ -885,7 +885,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.14.0-1` | react-classic-app-1.14.0 | Dates (classic app): every date is shown and typed in the format chosen in This device → Date format (DD/MM/YYYY by default). A computer set to US English no longer shows 2 November as 11/2/2026, the date boxes no longer show mm/dd/yyyy, and Expenses,… | TODO |
 | `note:react-classic-app-1.14.0-2` | react-classic-app-1.14.0 | Nothing cut off: the till's title, medicine names (three lines on a tile) and "No items yet" on phones; the menu's headings and page names (shortcut keys show when you point at an item); the line under each figure card (two lines); the Audit Log's filter… | TODO |
 | `note:react-classic-app-1.14.0-3` | react-classic-app-1.14.0 | Readable colours: on the light-coloured themes (Sky Blue, Ocean Cyan, Emerald Mint, Amber Gold, Lime on Charcoal) links, totals and names on the Flutter app's screens use the theme's readable shade, not the pale button colour. | TODO |
-| `note:react-classic-app-1.14.0-4` | react-classic-app-1.14.0 | Status colours: OK is green, warnings amber, and danger (expired, out of stock, errors) red in every theme, each readable on its own pill. The rest of each theme keeps its two colours. | TODO |
+| `note:react-classic-app-1.14.0-4` | react-classic-app-1.14.0 | Status colours: OK is green, warnings amber, and danger (expired, out of stock, errors) red in every theme, each readable on its own pill. The rest of each theme keeps its two colours. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:react-classic-app-1.14.0-5` | react-classic-app-1.14.0 | Themes: four dark themes (RxPOS Navy Teal plus Midnight Blue, Dark Forest and Graphite Amber) in a Dark set; Steel Blue moved to Blues and Sage to Greens; "Charcoal Lime" and "Lime Charcoal" are now "Lime on Charcoal" and "Charcoal on Lime". Both apps'… | TODO |
 | `note:react-classic-app-1.14.0-6` | react-classic-app-1.14.0 | Nothing in the way: the raised Sell button no longer covers the end of a page on phones; one place to choose the client on the Flutter till (with New client on it); no keyboard hints such as (F8) on phones. | TODO |
 | `note:react-classic-app-1.14.0-7` | react-classic-app-1.14.0 | Shorter menu: the 17 medicine pages are in two groups, Stock and Medicines. | TODO |
@@ -916,7 +916,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.12.0-5` | react-classic-app-1.12.0 | Equal medicine tiles at the till: names on up to two lines, the stock pill beside the expiry pill. | TODO |
 | `note:react-classic-app-1.12.0-6` | react-classic-app-1.12.0 | Polish | TODO |
 | `note:react-classic-app-1.12.0-7` | react-classic-app-1.12.0 | Three corner sizes everywhere (8 chips and pills, 12 buttons and fields, 18 cards) and one spacing scale. | TODO |
-| `note:react-classic-app-1.12.0-8` | react-classic-app-1.12.0 | Dark themes: cards a clearer step above the page, under a hairline. | TODO |
+| `note:react-classic-app-1.12.0-8` | react-classic-app-1.12.0 | Dark themes: cards a clearer step above the page, under a hairline. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:react-classic-app-1.12.0-9` | react-classic-app-1.12.0 | Compact tables on This device: 36 px rows, more lines on the screen. | TODO |
 | `note:react-classic-app-1.12.0-10` | react-classic-app-1.12.0 | Payment methods on one line, the F-key bar fits, menu labels on one line, full-strength sales bars, one strong button per area at the till (Charge), rises and falls as ▲ + / ▼ −. | TODO |
 | `note:react-classic-app-1.12.0-11` | react-classic-app-1.12.0 | Safety | TODO |
@@ -926,7 +926,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.12.0-15` | react-classic-app-1.12.0 | A clear keyboard focus ring in the theme's colour. | TODO |
 | `note:react-classic-app-1.12.0-16` | react-classic-app-1.12.0 | More | TODO |
 | `note:react-classic-app-1.12.0-17` | react-classic-app-1.12.0 | Small 7-day trend lines in the dashboard's figure cards. | TODO |
-| `note:react-classic-app-1.12.0-18` | react-classic-app-1.12.0 | The theme menu previews a theme while the pointer is on it. | TODO |
+| `note:react-classic-app-1.12.0-18` | react-classic-app-1.12.0 | The theme menu previews a theme while the pointer is on it. | BUILT: appearance_page_test.dart, themes_test.dart |
 | `note:react-classic-app-1.12.0-19` | react-classic-app-1.12.0 | Pages show their shape while they load instead of a spinner. | TODO |
 | `note:react-classic-app-1.11.0-1` | react-classic-app-1.11.0 | 15 two-colour themes in five sets (both apps), from the owner's references and review. Every page of a theme keeps to its two colours: colour 1 is strong (the menu's pill, buttons, the open tab, headings), colour 2 is the soft tint of the page, cards and… | TODO |
 | `note:react-classic-app-1.11.0-2` | react-classic-app-1.11.0 | Blues: Electric Blue, Sky Blue, Ocean Cyan | TODO |

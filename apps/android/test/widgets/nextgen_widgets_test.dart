@@ -17,24 +17,21 @@ const products = [
   Product(id: 'pcm', name: 'Paracetamol 500mg Tablets', generic: 'paracetamol'),
 ];
 
-Widget host(Widget child, {String palette = oledPaletteId, double width = 400}) => MaterialApp(
+Widget host(Widget child, {String palette = 'navy-teal', double width = 400}) => MaterialApp(
       theme: buildTheme(paletteById(palette), touch: true),
       home: Scaffold(body: Center(child: SizedBox(width: width, child: child))),
     );
 
 void main() {
   test('the two default themes: RxPOS Navy Teal a navy canvas, Mint Teal a near-white mint canvas with white cards', () {
-    final o = buildTheme(paletteById(oledPaletteId));
-    expect(o.scaffoldBackgroundColor, const Color(0xFF0A2233));
-    final d = buildTheme(paletteById(daylightClinicalPaletteId));
-    expect(d.scaffoldBackgroundColor, const Color(0xFFECF5F5), reason: '1.16.0: a near-white mint page');
+    final o = buildTheme(paletteById('navy-teal'));
+    expect(o.scaffoldBackgroundColor, const Color(0xFF0F1D33), reason: 'today\'s Dark (shared cases: themes)');
+    final d = buildTheme(paletteById('mint-teal'));
+    expect(d.scaffoldBackgroundColor, const Color(0xFFE4F1EF), reason: 'today\'s Light (shared cases: themes)');
     expect(d.cardTheme.color, const Color(0xFFFFFFFF));
-    // whatever surface style the device chose, the default palettes keep flat bento cards
-    expect(buildTheme(paletteById(oledPaletteId), surface: 'aurora').extension<DesignTokens>()!.glows, isEmpty);
-    expect(buildTheme(paletteById(oledPaletteId), surface: 'aurora').extension<DesignTokens>()!.radius, kBentoRadius);
   });
 
-  for (final palette in [oledPaletteId, daylightClinicalPaletteId]) {
+  for (final palette in ['navy-teal', 'mint-teal']) {
     testWidgets('safety: all clear is a badge, a major interaction a pill that opens to show it ($palette)', (t) async {
       await t.pumpWidget(host(const Column(children: [SafetyBadge(productIds: ['pcm'], products: products), ClinicalSafetyPill(productIds: ['pcm'], products: products)]), palette: palette));
       expect(find.text('SAFETY'), findsOneWidget); // all clear: the badge, no pill row

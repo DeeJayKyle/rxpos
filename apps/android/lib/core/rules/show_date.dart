@@ -27,8 +27,12 @@ String showDateTime(Object? v, {String? order}) {
   return '${formatDate(localDate(d), order ?? dateOrder)} ${two(d.hour)}:${two(d.minute)}';
 }
 
+/// Off on Appearance → Dates: lists show the date itself.
+bool friendlyDates = true;
+
 /// "Today", "Yesterday" or "Tomorrow" when it is one of them, else ''
 String friendlyWord(Object? v, {DateTime? now}) {
+  if (!friendlyDates) return '';
   final d = DateTime.tryParse(dayOf('${v ?? ''}')), n = DateTime.tryParse(today(now));
   if (d == null || n == null) return '';
   return switch (DateTime.utc(d.year, d.month, d.day).difference(DateTime.utc(n.year, n.month, n.day)).inDays) { 0 => 'Today', -1 => 'Yesterday', 1 => 'Tomorrow', _ => '' };

@@ -94,7 +94,7 @@ class ControlCentre extends ConsumerWidget {
                   onTap: () => ctl.base(!dark, allowedPalettes(branding), preferred: '${branding?['defaultTheme'] ?? ''}')))),
               const SizedBox(width: 10),
               Expanded(child: SizedBox(height: 72, child: tile('gradient', Icons.gradient, 'Gradient', sub: '${look.gradient[0].toUpperCase()}${look.gradient.substring(1)}', on: look.gradient != 'off', big: true,
-                  onTap: () => ctl.gradient(grads[(grads.indexOf(look.gradient) + 1) % grads.length])))),
+                  onTap: () => ctl.change((l) => l.copyWith(gradient: grads[(grads.indexOf(l.gradient) + 1) % grads.length]))))),
             ]),
             const SizedBox(height: 10),
             GridView.count(

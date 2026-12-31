@@ -27,6 +27,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/notify/os_notifications.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/branch_rules.dart' show hoursOf;
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/health_tips.dart';
 import '../../alerts/application/alerts_provider.dart';
@@ -62,6 +63,16 @@ Widget alertList(BuildContext context, List<Alert> items, VoidCallback close) =>
         ),
     ]);
 
+/// What was said already since the app opened: the closing time's day, and who heard about yesterday
+String _closingSaid = '';
+final _yesterdaySaid = <String>{};
+
+/// Minutes left until [close] ("21:00"); null when no time is set
+int? minutesToClose(String close, DateTime now) {
+  final m = RegExp(r'^(\d\d):(\d\d)$').firstMatch(close);
+  return m == null ? null : int.parse(m[1]!) * 60 + int.parse(m[2]!) - now.hour * 60 - now.minute;
+}
+
 class EngageWatchers extends ConsumerStatefulWidget {
   const EngageWatchers({super.key, required this.location});
   final String location;
@@ -70,7 +81,7 @@ class EngageWatchers extends ConsumerStatefulWidget {
 }
 
 class EngageWatchersState extends ConsumerState<EngageWatchers> {
-  Timer? _alertTimer, _hourTimer, _weeklyTimer;
+  Timer? _alertTimer, _hourTimer, _weeklyTimer, _closingTimer, _yesterdayTimer;
   String? _since; // the newest message seen
   StreamSubscription<String>? _tapped;
   Map<String, Object?>? _who; // WHO alerts, kept for 3 hours
@@ -106,6 +117,37 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     });
     _armHour();
     _weeklyTimer = Timer(const Duration(seconds: 9), _weekly);
+    _closingTimer = Timer.periodic(const Duration(minutes: 1), (_) => closing());
+    _yesterdayTimer = Timer(const Duration(milliseconds: 1200), yesterday);
+  }
+
+  /// Half an hour before this branch closes (its own time, else the pharmacy's): once a day, only a message.
+  void closing() {
+    final at = _now(), today = localDate(at), d = ref.read(pharmacyProvider).value;
+    if (!mounted || d == null || _closingSaid == today) return;
+    final close = hoursOf(d.settings.raw, d.branch).close, left = minutesToClose(close, at);
+    if (left == null || left > 30 || left < 0) return;
+    _closingSaid = today;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Closing at $close: time to count the cash and close the shift'),
+      action: SnackBarAction(label: 'Close my shift', onPressed: () => GoRouter.of(context).go('/shifts')),
+    ));
+  }
+
+  /// Yesterday's takings at this branch, once at each day's sign-in, for those who may see the sales.
+  Future<void> yesterday() async {
+    final id = ref.read(sessionControllerProvider).value?.userId, now = _now();
+    if (id == null || _yesterdaySaid.contains('$id-${localDate(now)}')) return;
+    final can = await ref.read(permissionsProvider.future), d = await ref.read(pharmacyProvider.future);
+    if (!can.contains('dashboard.sales')) return;
+    final day = localDate(DateTime(now.year, now.month, now.day - 1));
+    final rows = [
+      for (final s in await ref.read(recordStoreProvider).salesFrom(day))
+        if (s['status'] != 'refunded' && s['returnOf'] == null && (truthy(s['branchId']) ? s['branchId'] : 'main') == d.branch && dayOf('${s['date'] ?? ''}') == day) num0(s['total']),
+    ];
+    if (!mounted || rows.isEmpty) return;
+    _yesterdaySaid.add('$id-${localDate(now)}');
+    say(context, 'Yesterday: ${rows.length} sale${rows.length == 1 ? '' : 's'}, ${d.settings.money(rows.fold<double>(0, (a, b) => a + b))}');
   }
 
   @override
@@ -122,7 +164,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
 
   @override
   void dispose() {
-    for (final t in [_alertTimer, _hourTimer, _weeklyTimer]) {
+    for (final t in [_alertTimer, _hourTimer, _weeklyTimer, _closingTimer, _yesterdayTimer]) {
       t?.cancel();
     }
     _tapped?.cancel();

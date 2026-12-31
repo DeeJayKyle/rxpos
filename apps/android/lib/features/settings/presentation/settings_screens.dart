@@ -2,11 +2,11 @@
 import 'printer_card.dart';
 import '../../calls/data/phone_calls.dart';
 import '../../calls/presentation/call_setup.dart';
-import '../../../core/theme/line_colors.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:rxpos/core/platform.dart';
 
 import '../../../core/live/live_connection.dart';
@@ -21,20 +21,14 @@ import '../../../core/network/files.dart';
 import '../../../core/network/request_counter.dart' show slowFrom;
 import '../../../core/presentation/widgets.dart';
 import '../../../core/sound/sounds.dart';
-import '../../../core/rules/typed_dates.dart' show dateFormats;
 import '../../../core/sync/sync_config.dart';
-import '../../../core/theme/theme_choice.dart';
+import '../../../core/theme/themes.dart' show TonesOfContext;
 import '../../sync_status/application/sync_controller.dart';
 import '../../../core/update/app_updates.dart';
-import '../../auth/application/session_controller.dart' show permissionsProvider, sessionControllerProvider;
+import '../../auth/application/session_controller.dart' show sessionControllerProvider;
 import '../../auth/presentation/account_menu.dart' show AccountCard;
-import '../../dashboard/presentation/clean_parts.dart' show DashLayout, showEditWidgets;
-import 'font_picker.dart';
 import 'keyboard_settings.dart';
 import '../../../widgets/ai_system_doctor_card.dart';
-import '../../../core/presentation/app_shell.dart' show barChoice, barIcons;
-import '../../../core/presentation/screens.dart' show screens;
-import '../../../core/rules/landing.dart' show barPages, mayAny;
 
 final _thousands = NumberFormat.decimalPattern('en');
 
@@ -61,22 +55,10 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
         ),
       );
 
-  Widget _choice(String value, List<(String, String)> options, ValueChanged<String> onChanged) => SegmentedButton<String>(
-        showSelectedIcon: false,
-        segments: [for (final (v, l) in options) ButtonSegment(value: v, label: Text(l))],
-        selected: {options.any((o) => o.$1 == value) ? value : options.first.$1},
-        onSelectionChanged: (v) => onChanged(v.first),
-      );
-
   @override
   Widget build(BuildContext context) {
     final branches = ref.watch(tableProvider('branches')).value ?? const [];
     final branch = ref.watch(deviceBranchProvider).value;
-    final premium = ref.watch(premiumUiProvider).value ?? false;
-    final zoom = double.tryParse(ref.watch(deviceValueProvider(zoomKey)).value ?? '') ?? 1;
-    final rotation = ref.watch(deviceValueProvider(rotationKey)).value ?? 'auto';
-    final dateFormat = ref.watch(deviceValueProvider('dateFormat')).value ?? 'dmy';
-    final amountStyle = ref.watch(deviceValueProvider(amountStyleKey)).value ?? 'full';
     final sounds = SoundPrefs.parse(ref.watch(deviceValueProvider(soundPrefsKey)).value);
     final sync = ref.watch(syncControllerProvider);
     final db = ref.watch(appDatabaseProvider);
@@ -92,7 +74,15 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           items: [for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
           onChanged: (v) => ref.read(deviceBranchProvider.notifier).set(v!),
         ),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Premium UI (Midnight Pro)'), value: premium, onChanged: (v) => ref.read(premiumUiProvider.notifier).set(v)),
+        ListTile(
+          key: const Key('appearance-open'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.palette_outlined),
+          title: const Text('Appearance'),
+          subtitle: const Text('Colours, text size, dates, the bottom bar'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.go('/appearance'),
+        ),
       ]),
       const AiSystemDoctorCard(),
       _section('Sync & storage', Icons.storage_outlined, [
@@ -195,91 +185,6 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             ]);
           },
         ),
-      ]),
-      _section('Screen', Icons.screenshot_monitor, [
-        // F8 (UI batch 3): the four pages of the phone's bottom bar, in the order they are picked (More is always last)
-        Text('Phone bottom bar · pick four pages, two either side of Sell', style: Theme.of(context).textTheme.bodySmall),
-        Builder(builder: (context) {
-          final cur = barChoice(ref.watch(deviceValueProvider('bottomBar')).value);
-          void save(List<String> v) => ref.read(deviceValueProvider('bottomBar').notifier).set(v.isEmpty ? null : v.join(','));
-          return Wrap(key: const Key('bar-pick'), spacing: 6, runSpacing: 6, children: [
-            for (final c in barPages)
-              // only pages this person may open, and that the app has
-              if (mayAny(c.$3, (ref.watch(permissionsProvider).value ?? const <String>{}).contains) && screens.any((s) => s.path == c.$1))
-              FilterChip(
-                key: ValueKey('bar-${c.$1}'),
-                avatar: Icon(barIcons[c.$1]!.$1, size: 16),
-                label: Text(cur.contains(c.$1) ? '${cur.indexOf(c.$1) + 1}. ${c.$2}' : c.$2),
-                selected: cur.contains(c.$1),
-                onSelected: (on) => save(on ? [...cur, c.$1].take(4).toList() : [...cur]..remove(c.$1)),
-              ),
-            if (cur.isNotEmpty) TextButton(onPressed: () => save(const []), child: const Text('Standard bar')),
-          ]);
-        }),
-        const SizedBox(height: 12),
-        // E2: four sizes at a tap, the slider for anything between
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final (z, l) in const [(0.9, 'Small'), (1.0, 'Normal'), (1.15, 'Large'), (1.3, 'Extra large')])
-            ChoiceChip(
-              key: Key('text-size-$l'),
-              label: Text('$l ${(z * 100).round()}%'),
-              selected: (zoom - z).abs() < .001,
-              onSelected: (_) => ref.read(deviceValueProvider(zoomKey).notifier).set(z == 1 ? null : z.toStringAsFixed(2)),
-            ),
-        ]),
-        const SizedBox(height: 8),
-        Text('Text and button size · ${(zoom * 100).round()}%'),
-        Slider(
-          key: const Key('zoom'),
-          min: 0.8,
-          max: 1.6,
-          divisions: 16,
-          value: zoom.clamp(0.8, 1.6),
-          onChanged: (v) => ref.read(deviceValueProvider(zoomKey).notifier).set(v.toStringAsFixed(2)),
-        ),
-        if (zoom != 1) TextButton(onPressed: () => ref.read(deviceValueProvider(zoomKey).notifier).set(null), child: const Text('Back to 100%')),
-        SwitchListTile(
-          key: const Key('compact-tables'),
-          contentPadding: EdgeInsets.zero,
-          secondary: const Icon(Icons.table_rows_outlined),
-          title: const Text('Compact tables'),
-          subtitle: const Text('Shorter table rows: more lines on the screen'),
-          value: ref.watch(deviceValueProvider(compactTablesKey)).value == '1',
-          onChanged: (v) => ref.read(deviceValueProvider(compactTablesKey).notifier).set(v ? '1' : null),
-        ),
-        // the same as Choose cards on the dashboard
-        ListTile(
-          key: const Key('edit-widgets-open'),
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.tune),
-          title: const Text('Dashboard cards'),
-          subtitle: const Text('Choose the cards on the dashboard and their order'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () {
-            final money = (ref.read(permissionsProvider).value ?? const <String>{}).contains('dashboard.sales');
-            showEditWidgets(context, DashLayout.parse(ref.read(deviceValueProvider('dash')).value, money: money), (v) => ref.read(deviceValueProvider('dash').notifier).set(v), money: money);
-          },
-        ),
-        if (onAndroid) ...[
-          const SizedBox(height: 8),
-          const Text('Rotation'),
-          const SizedBox(height: 4),
-          _choice(rotation, const [('auto', 'Turns with the phone'), ('portrait', 'Stay upright'), ('landscape', 'Stay sideways')], (v) => ref.read(deviceValueProvider(rotationKey).notifier).set(v)),
-        ],
-      ]),
-      const FontsCard(),
-      _section('Dates', Icons.calendar_month_outlined, [
-        Text('How dates are typed and shown in Add Stock and when correcting deliveries on this device. An expiry can also be typed as month and year (06/2028 = 30 June 2028).',
-            style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 8),
-        _choice(dateFormat, dateFormats, (v) => ref.read(deviceValueProvider('dateFormat').notifier).set(v)),
-      ]),
-      // 1.14.1 (the owner's choice): the whole amount on the dashboard's figure cards unless Short is chosen here
-      _section('Amounts', Icons.payments_outlined, [
-        Text('How amounts are shown on the dashboard\'s figure cards on this device. Receipts, reports and lists always show the whole amount.',
-            style: Theme.of(context).textTheme.bodySmall),
-        const SizedBox(height: 8),
-        _choice(amountStyle, amountStyles, (v) => ref.read(deviceValueProvider(amountStyleKey).notifier).set(v)),
       ]),
       _section('Notification sounds', Icons.volume_up_outlined, [
         CheckboxListTile(

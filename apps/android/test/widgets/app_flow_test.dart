@@ -21,7 +21,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/features/dashboard/presentation/dash_extras.dart' show resetWhatsNewVisit;
 import 'package:rxpos/core/presentation/data_views.dart';
 import 'package:go_router/go_router.dart';
-import 'package:rxpos/core/theme/fonts.dart';
 import 'package:rxpos/core/theme/line_colors.dart' show TableDensity;
 import 'package:rxpos/core/router/app_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -1438,39 +1437,6 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('This device → Fonts: a pack is downloaded, kept and used; any two fonts can be picked', (tester) async {
-    await tester.runAsync(signedIn);
-    final fetched = <String>[];
-    final registered = <String>[];
-    await start(tester, extra: [
-      fontDownloadProvider.overrideWithValue((url) async {
-        fetched.add(url);
-        return Uint8List(4);
-      }),
-      fontRegisterProvider.overrideWithValue((family, _) async => registered.add(family)),
-    ]);
-    await navTo(tester, 'This Device & Updates');
-    await settle(tester, 4);
-    await tester.ensureVisible(find.byKey(const Key('font-pack-editorial')));
-    await settle(tester, 2);
-    await tester.tap(find.byKey(const Key('font-pack-editorial')));
-    await settle(tester);
-    expect(registered.toSet(), {'Playfair Display', 'Inter'});
-    expect(fetched.length, fontFiles['Playfair Display']!.length + fontFiles['Inter']!.length);
-    final th = Theme.of(tester.element(find.byKey(const Key('fonts-card'))));
-    expect((th.textTheme.headlineSmall?.fontFamily, th.textTheme.bodyMedium?.fontFamily), ('Playfair Display', 'Inter'));
-    final kept = (await tester.runAsync(() => (db.select(db.kv)..where((x) => x.k.equals(fontsKey))).getSingle()))!;
-    expect(kept.v, contains('editorial'));
-    // back to the system font: nothing more downloaded
-    await tester.ensureVisible(find.byKey(const Key('font-pack-system')));
-    await settle(tester, 2);
-    await tester.tap(find.byKey(const Key('font-pack-system')));
-    await settle(tester);
-    expect(Theme.of(tester.element(find.byKey(const Key('fonts-card')))).textTheme.bodyMedium?.fontFamily, isNot('Inter'));
-    expect(fetched.length, fontFiles['Playfair Display']!.length + fontFiles['Inter']!.length);
-    await done(tester);
-  });
-
   testWidgets("a pharmacy's own address (/pharmcare, bookmarked from the classic app) opens the dashboard", (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
@@ -2405,7 +2371,7 @@ void main() {
     final ys = '${y.year}-${y.month.toString().padLeft(2, '0')}-${y.day.toString().padLeft(2, '0')}';
     expect(tester.widget<TextField>(find.byKey(const Key('date-From'))).controller!.text, ys);
     // E2: text size presets
-    await navTo(tester, 'This Device & Updates');
+    await navTo(tester, 'Appearance');
     await tester.ensureVisible(find.byKey(const Key('text-size-Large')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('text-size-Large')));
@@ -2530,12 +2496,19 @@ void main() {
     await start(tester);
     await navTo(tester, 'This Device & Updates');
     expect(find.text('Ready to work offline'), findsNothing, reason: 'never synced yet');
+    await navTo(tester, 'Appearance');
     await tester.ensureVisible(find.text('YYYY-MM-DD'));
     await settle(tester, 2);
     await tester.tap(find.text('YYYY-MM-DD'));
     await settle(tester);
     Future<String?> kv(String k) async => (await tester.runAsync(() => (db.select(db.kv)..where((x) => x.k.equals('device:$k'))).getSingleOrNull()))?.v;
     expect(await kv('dateFormat'), 'ymd');
+    await tester.ensureVisible(find.byKey(const Key('zoom')));
+    await settle(tester, 2);
+    await tester.tap(find.byKey(const Key('zoom')));
+    await settle(tester);
+    expect(await kv('zoom'), isNotNull, reason: 'text size is kept on this device');
+    await navTo(tester, 'This Device & Updates');
     await tester.ensureVisible(find.byKey(const Key('sound-message')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('sound-message')));
@@ -2543,11 +2516,6 @@ void main() {
     await tester.tap(find.text('Silent').last);
     await settle(tester);
     expect(await kv('sounds'), contains('"message":"off"'));
-    await tester.ensureVisible(find.byKey(const Key('zoom')));
-    await settle(tester, 2);
-    await tester.tap(find.byKey(const Key('zoom')));
-    await settle(tester);
-    expect(await kv('zoom'), isNotNull, reason: 'text size is kept on this device');
     await done(tester);
   });
 
@@ -3570,13 +3538,13 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('cc-dark')));
     await settle(tester, 4);
-    expect((await look())['theme'], 'mint-teal-dark', reason: 'Dark mode keeps the theme as its twin');
+    expect((await look())['theme'], 'standard-dark', reason: 'Dark mode keeps the theme as its twin');
     await tester.tap(find.byKey(const Key('cc-dark')));
     await tester.tap(find.byKey(const Key('cc-gradient')));
     await tester.tap(find.byKey(const Key('cc-island')));
     await tester.tap(find.byKey(const Key('cc-sheets')));
     await settle(tester, 4);
-    expect((await look())['theme'], 'mint-teal');
+    expect((await look())['theme'], 'standard');
     expect((await look())['gradient'], 'soft', reason: 'the gradient tile goes Off → Soft → Bold');
     expect(await behaviour(), containsPair('island', true));
     expect(await behaviour(), containsPair('sheets', true));
@@ -3632,7 +3600,7 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('theme menu: dark, a theme from the list, accent, Vivid tiles, a style, the system; Premium UI and back', (tester) async {
+  testWidgets('theme menu: dark, a theme from the list and its preview, the system, back to Standard', (tester) async {
     // the theme panel's sections fold (2026-11-20): open one before using what is in it
     Future<void> openSec(String id) async {
       final sec = find.byKey(ValueKey('theme-sec-$id'));
@@ -3642,12 +3610,13 @@ void main() {
     }
     tester0 = tester;
     await tester.runAsync(signedIn);
+    await tester.runAsync(() => RecordStore(db).update((d) => d.put('license', {'id': 'lic', 'branding': {'themes': [for (final p in palettes) p.id], 'themesV': 2}})));
     await start(tester);
     expect(brightness(tester), Brightness.light);
     await openThemes(tester);
     await tester.tap(find.text('Dark').first); // the mode button (the Dark group's heading comes after it)
     await settle(tester, 4);
-    expect((await look())['theme'], 'mint-teal-dark', reason: '1.17.0: Dark keeps the theme, as its dark twin');
+    expect((await look())['theme'], 'standard-dark', reason: 'Dark keeps the theme, as its dark twin');
     expect(brightness(tester), Brightness.dark);
     final list = find.byKey(const Key('theme-list'));
     await openSec('set:Purples');
@@ -3667,39 +3636,17 @@ void main() {
     await settle(tester, 4);
     expect((await look())['theme'], 'royal-purple-dark', reason: '1.17.0: picked in Dark, its dark twin');
     await openThemes(tester);
-    expect(find.byKey(const ValueKey('accent-ocean')), findsNothing, reason: 'no accent presets: only the 15 themes');
-    expect(find.byKey(const Key('design-systems')), findsNothing, reason: 'no design systems');
-    await openSec('colour');
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('level-vivid')), 120, scrollable: find.descendant(of: list, matching: find.byType(Scrollable)));
-    await tester.ensureVisible(find.byKey(const ValueKey('level-vivid')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('level-vivid')));
-    await settle(tester, 4);
-    expect((await look())['level'], 'vivid');
-    expect(Theme.of(tester.element(find.text("TODAY'S SALES"))).extension<LookLevel>()!.vivid, isTrue);
-    expect(find.descendant(of: find.byType(StatCard).first, matching: find.byWidgetPredicate((w) => w is Ink && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).gradient != null)), findsOneWidget,
-        reason: 'figure tiles are solid colour');
-    await openThemes(tester);
-    await openSec('style');
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('style-glass')), 120, scrollable: find.descendant(of: list, matching: find.byType(Scrollable)));
-    await tester.ensureVisible(find.byKey(const ValueKey('style-glass')));
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('style-glass')));
-    await settle(tester, 4);
-    expect((await look())['surface'], 'glass');
-    await openThemes(tester);
     await tester.tap(find.text('System'));
     await settle(tester, 4);
     expect((await look())['mode'], 'system');
-    Navigator.of(tester.element(find.text('Appearance'))).pop();
-    await settle(tester, 3);
-
-    // 1.16.0 (the owner's clean-up): no Premium UI switch in the top bar; RxPOS Navy Teal is in the theme menu
-    expect(find.text('Premium UI'), findsNothing);
+    if (find.byKey(const Key('theme-list')).evaluate().isEmpty) await openThemes(tester);
+    await tester.tap(find.byKey(const ValueKey('theme-standard')));
+    await settle(tester, 4);
+    expect(((await look())['theme'], (await look())['mode']), ('standard', 'system'));
     await done(tester);
   });
 
-  testWidgets('the owner limits the themes: only those are offered, no Premium switch without RxPOS Navy Teal; on a phone', (tester) async {
+  testWidgets('the owner limits the themes: only those are offered; on a phone', (tester) async {
     tester0 = tester;
     await tester.runAsync(signedIn);
     // an owner's list from before the two-colour themes: the retired ids count as their replacements
@@ -3711,11 +3658,7 @@ void main() {
     expect(find.byKey(const ValueKey('theme-royal-purple')), findsNothing);
     await tester.tap(find.text('Dark').first); // the mode button, not the Dark & Calm group's heading
     await settle(tester, 4);
-    expect((await look())['theme'], 'mint-teal-dark', reason: '1.17.0: the allowed theme\'s own dark twin');
-    await done(tester);
-    await tester.runAsync(() => RecordStore(db).update((d) => d.put('license', {'id': 'lic', 'branding': {'themes': ['mint-teal', 'amber-gold', 'sky-blue']}})));
-    await start(tester);
-    expect(find.text('Premium UI'), findsNothing, reason: 'no Premium switch since 1.16.0');
+    expect((await look())['theme'], 'standard-dark', reason: 'the look\'s own dark twin');
     await done(tester);
   });
 
@@ -4522,36 +4465,6 @@ void main() {
       await expectLater(find.byType(MaterialApp).first, matchesGoldenFile('screens/$name.png'));
     }
 
-    // font packs drawn with the real fonts: FONT_FILES names a folder holding the packs' files (named as in font_files.dart)
-    testWidgets('screens of font packs', (tester) async {
-      final dir = Platform.environment['FONT_FILES'] ?? '';
-      await tester.runAsync(signedIn);
-      for (final id in ['editorial', 'startup', 'legible', 'tech']) {
-        final p = packById(id)!;
-        await tester.runAsync(() async {
-          for (final fam in {p.heading, p.body}) {
-            final l = FontLoader(fam);
-            for (final u in fontFiles[fam]!.values) {
-              l.addFont(Future.value(ByteData.sublistView(await File('$dir/${u.split('/').last}').readAsBytes())));
-            }
-            await l.load();
-          }
-        });
-        await tester.runAsync(() => db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: fontsKey, v: '{"pack":"$id"}')));
-        await start(tester, extra: [
-          fontDownloadProvider.overrideWithValue((_) async => Uint8List(0)),
-          fontRegisterProvider.overrideWithValue((_, _) async {}), // registered above
-        ]);
-        await shot(tester, 'fonts-$id-dashboard');
-        await done(tester);
-      }
-      await start(tester, extra: [fontDownloadProvider.overrideWithValue((_) async => Uint8List(0)), fontRegisterProvider.overrideWithValue((_, _) async {})]);
-      await navTo(tester, 'This Device & Updates');
-      await tester.ensureVisible(find.byKey(const Key('fonts-card')));
-      await shot(tester, 'fonts-picker');
-      await done(tester);
-    }, skip: !on);
-
     for (final (theme, tag) in [('hybrid-light', 'light'), ('hybrid-dark', 'dark')]) {
       testWidgets('screens on a computer, $tag', (tester) async {
         await tester.runAsync(signedIn);
@@ -4829,12 +4742,18 @@ void main() {
     await start(tester);
     expect(find.byKey(const Key('spark')), findsNothing, reason: 'the owner took the trend line off the figure cards (2026-11-20)');
     expect(find.descendant(of: find.byType(StatGrid).first, matching: find.byIcon(Icons.arrow_outward)), findsNothing);
-    await navTo(tester, 'This Device & Updates');
+    await navTo(tester, 'Appearance');
+    await tester.ensureVisible(find.byKey(const Key('more-choices')));
+    await settle(tester, 2);
+    await tester.tap(find.byKey(const Key('more-choices')));
+    await settle(tester, 4);
     await tester.ensureVisible(find.byKey(const Key('compact-tables')));
     await settle(tester, 2);
     await tester.tap(find.byKey(const Key('compact-tables')));
     await settle(tester);
     expect(Theme.of(tester.element(find.byKey(const Key('compact-tables')))).extension<TableDensity>()?.compact, isTrue);
+    await tester.ensureVisible(find.byKey(const Key('compact-tables'))); // the rows above are shorter now
+    await settle(tester, 2);
     await tester.tap(find.byKey(const Key('compact-tables')));
     await settle(tester);
     expect(Theme.of(tester.element(find.byKey(const Key('compact-tables')))).extension<TableDensity>()?.compact ?? false, isFalse);
