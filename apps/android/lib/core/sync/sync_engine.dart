@@ -74,6 +74,23 @@ class SyncProgress {
       : '${history ? 'Downloading older records' : first ? 'Downloading the pharmacy' : 'Downloading'}… $received records';
 }
 
+/// The cloud stores a change made under a clock that runs ahead as at most 5 minutes from now (worker/syncrules.ts
+/// storedAt). The copy here gets that time too once it is sent: with its own time, days ahead, it would win over every
+/// later change made on other devices, on this phone only. A record changed again meanwhile waits for that change.
+Future<void> _capTimes(AppDatabase db, List<OutboxRow> sent, int serverTime) async {
+  // a little under the cloud's own limit, so this copy is never newer than the cloud's
+  final cap = DateTime.fromMillisecondsSinceEpoch(serverTime, isUtc: true).add(const Duration(minutes: 4, seconds: 50)).toIso8601String();
+  for (final (t, id) in {for (final e in sent) if (e.at.compareTo(cap) > 0) (e.t, e.id)}) {
+    if ((await (db.select(db.outbox)..where((o) => o.t.equals(t) & o.id.equals(id))).get()).isNotEmpty) continue;
+    await (db.update(db.tombstones)..where((x) => x.t.equals(t) & x.id.equals(id) & x.at.isBiggerThanValue(cap))).write(TombstonesCompanion(at: Value(cap)));
+    final row = await (db.select(db.records)..where((r) => r.t.equals(t) & r.id.equals(id) & r.updatedAt.isBiggerThanValue(cap))).getSingleOrNull();
+    if (row == null) continue;
+    final rec = (jsonDecode(row.json) as Map).cast<String, Object?>();
+    if (rec['_f'] case final Map<Object?, Object?> f) rec['_f'] = {for (final x in f.entries) x.key: '${x.value}'.compareTo(cap) > 0 ? cap : x.value};
+    await (db.update(db.records)..where((r) => r.t.equals(t) & r.id.equals(id))).write(RecordsCompanion(json: Value(jsonEncode({...rec, 'updatedAt': cap})), updatedAt: Value(cap)));
+  }
+}
+
 class SyncResult {
   const SyncResult({required this.sent, required this.refused, required this.received, required this.applied, required this.full, this.complete = true, this.requeued = 0, this.clockSkew = Duration.zero});
   final int sent, refused, received, applied;
@@ -234,6 +251,7 @@ class SyncEngine {
               }
               await (db.delete(db.outbox)..where((o) => o.seq.equals(e.seq))).go();
             }
+            if (reply.serverTime case final t?) await _capTimes(db, batch, t);
             sent += batch.length;
             if (reply.wanted.isNotEmpty) asked += await _queueWanted(reply.wanted);
           }

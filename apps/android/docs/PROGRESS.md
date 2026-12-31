@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 7 gate: Build 13 is on GitHub. **Next:** when its run has passed, Stage 8: hard cases, speed and safety. Slice 8.1: two devices offline with the last pack and the same refund, a lost reply, a clock days wrong, a refused change, a closed day or locked month, a restored cloud, against the local cloud. The ten entries still TODO are Stage 8's (accessibility and speed).
+**Now:** Stage 8. Slice 8.1 (hard cases between devices) is done. **Next:** slice 8.2, power loss: stop the app in the middle of a sale, a delivery and a return (a copy of the database file taken part-way opens whole, with all of the action or none of it), and storage full. Then 8.3 today's React app and this one selling side by side; 8.4 speed; 8.5 safety; 8.6 accessibility (the ten entries still TODO are accessibility and speed).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -17,7 +17,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026). Page tests that looked for the old lists and prices now look in the tables |
 | the same: all other tests | 1,232 passed, 1 skipped (31 Dec 2026) |
 | `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 29,215 cases match |
-| `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
+| `node apps/android/tool/cloud-tests.mjs` | 21 passed (13 sync, 8 hard cases) against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
 
 ## Slices
@@ -101,6 +101,8 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **7.7** Today's colours by meaning (`lib/core/theme/meaning.dart`): buttons, pages, menu, tabs, lists, figures and ways to pay, with the switches under Appearance and High contrast left alone; the solid cards with "More info"; "Leave without saving?" on every pop-up form; Undo after deleting a formulation or expense category; a box to find a page at the top of a phone's menu: `flutter test test/features/meaning_test.dart` 5 passed, 560 new shared cases
 - [x] **7.8** The open entries checked by hand: tables with columns to sort, move, widen and hide on seven more pages (`record_table.dart`), the currency in headings, an Add button on phones, the till beside its medicines when a phone is held sideways, a Caps Lock warning, form colours, faces, figures that count up once, cost prices kept off a device without the right, a broken page that leaves the menu working, and text read straight from a PDF (Android 15 or newer; needs a real phone): `test/features/record_table_test.dart`, `kept_from_the_device_test.dart`, `test/rules/rolling_figure_test.dart`
 - [x] **7.9** Customers, Suppliers and Sales History as a board or gallery (`data_views.dart`), This Device's lesser cards folded, the top search as an icon where a page has its own, and every page opened and pictured on a phone and a tablet (`test/pictures/every_screen_test.dart`): narrow supplier rows, purchase totals and headings put right: `test/features/data_views_test.dart`
+- [x] **Stage 7 gate:** Build 13, GitHub run 52937000483, all four jobs passed; `RxPOS-Test-13.apk` SHA-256 `37edf9807f6f0f37c47f4fbb877927c741d23723bec16d99828a2002e02a6440`
+- [x] **8.1** Hard cases between devices, on the local cloud (`test/cloud/hard_cases_test.dart`): both offline with the last pack; the same refund twice; a clock 3 days ahead and 3 days behind; two fields and the same field of one medicine; a closed day and a locked month; a cloud put back from its backup. Fixed: a phone whose clock ran ahead kept its own old price after a later change elsewhere
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

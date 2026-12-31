@@ -1,0 +1,235 @@
+// Stage 8, the hard cases between devices, against today's cloud code run on this machine (tool/cloud-tests.mjs):
+// two devices with no connection, the same refund twice, clocks days wrong, a closed day and a locked month, and a
+// cloud put back from its backup. Made-up pharmacy only; never the live cloud.
+import 'dart:io';
+
+import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rxpos/core/data/record_store.dart';
+import 'package:rxpos/core/database/app_database.dart';
+import 'package:rxpos/core/entities/batch.dart';
+import 'package:rxpos/core/entities/movement.dart';
+import 'package:rxpos/core/entities/product.dart';
+import 'package:rxpos/core/entities/sale.dart';
+import 'package:rxpos/core/entities/settings.dart';
+import 'package:rxpos/core/rules/day_close.dart';
+import 'package:rxpos/core/rules/stock.dart';
+import 'package:rxpos/core/sync/sync_engine.dart';
+import 'package:rxpos/features/auth/data/auth_repository.dart';
+import 'package:rxpos/features/auth/domain/session.dart';
+import 'package:rxpos/features/sales_history/domain/refund.dart';
+import 'package:rxpos/features/sales_pos/domain/cart.dart';
+
+final base = Platform.environment['RXPOS_CLOUD'], ownerKey = Platform.environment['RXPOS_OWNER_KEY'];
+const email = 'hana@test.rx', password = 'hana-pass-1234', settings = PharmacySettings();
+const cash = PaymentMethod(id: 'cash', name: 'Cash', type: 'cash');
+
+/// A phone of the pharmacy, whose clock is [off] from the right time.
+class Phone {
+  Phone(this.name) : db = AppDatabase(NativeDatabase.memory()) {
+    store = RecordStore(db, clock: () => DateTime.now().toUtc().add(off).toIso8601String());
+  }
+  final String name;
+  final AppDatabase db;
+  late final RecordStore store;
+  Duration off = Duration.zero;
+  late Dio dio;
+
+  Future<void> signIn() async {
+    final out = await AuthRepository(dio: Dio(BaseOptions(baseUrl: base!)), db: db, cloudUrl: base!).signIn(email: email, password: password);
+    dio = Dio(BaseOptions(baseUrl: base!, headers: {'Authorization': 'Bearer ${(out as SignedIn).session.token}'}));
+  }
+
+  /// Until nothing is waiting and everything is here
+  Future<int> sync() async {
+    var refused = 0;
+    for (var i = 0; i < 8; i++) {
+      final r = await SyncEngine(dio: dio, db: db, cloudUrl: base!).run();
+      refused += r.refused;
+      if (r.complete && r.sent == 0 && await waiting() == 0) break;
+    }
+    return refused;
+  }
+
+  Future<int> waiting() async => (await db.select(db.outbox).get()).length;
+  Future<StockView> view() async => StockView(products: [Product.fromRecord((await store.get('products', 'h1'))!)],
+      batches: (await store.rows('batches')).map(Batch.fromRecord), index: StockIndex.of((await store.rows('movements')).map(Movement.fromRecord)));
+  Future<double> stock() async => (await view()).index.ofProduct(mainBranch, 'h1');
+  Future<Object?> price() async => (await store.get('products', 'h1'))?['price'];
+  Future<void> setPrice(int p) => store.update((d) async => d.put('products', {...?await store.get('products', 'h1'), 'price': p}));
+  Future<Map<String, Object?>> sell(double qty) async {
+    final v = await view();
+    return completeSale(store, cart: [CartLine(id: 'h1', name: 'Amoxa 500mg Caps', price: 500, cost: 300, qty: qty, max: v.stockOf('h1'))],
+        c: const Checkout(method: cash), settings: settings, stock: v, wholesale: false, cashier: 'Hana Admin');
+  }
+}
+
+void main() {
+  final skip = base == null || ownerKey == null ? 'run by tool/cloud-tests.mjs' : null;
+  late Dio owner;
+  late String tenantId, slug;
+  late Phone a, b;
+
+  Future<Map<String, Object?>> own(String path, [Map<String, Object?>? body]) async =>
+      ((await (body == null ? owner.get<Object?>(path) : owner.post<Object?>(path, data: body))).data as Map).cast<String, Object?>();
+  Future<List<Map>> cloud(String table) async => ((await own('/tenants/$tenantId/export'))[table] as List? ?? const []).cast<Map>();
+  num sum(Iterable<Map> moves) => moves.where((m) => m['productId'] == 'h1').fold<num>(0, (x, m) => x + (m['qty'] as num));
+
+  setUp(() async {
+    if (skip != null) return;
+    owner = Dio(BaseOptions(baseUrl: '$base/api/owner', headers: {'Authorization': 'Bearer $ownerKey'}));
+    final t = (await own('/tenants', {'name': 'Hard Cases Pharmacy', 'admin': {'name': 'Hana Admin', 'email': email, 'password': password}}))['tenant']! as Map;
+    tenantId = '${t['id']}';
+    slug = '${t['slug']}';
+    await own('/tenants/$tenantId', {'features': {'catalog': false, 'weather': false, 'promos': false}});
+    await own('/tenants/$tenantId/records', {'records': [
+      {'t': 'products', 'id': 'h1', 'rec': {'name': 'Amoxa 500mg Caps', 'unit': 'Capsule', 'price': 500, 'cost': 300, 'reorder': 0}},
+      {'t': 'batches', 'id': 'hb', 'rec': {'productId': 'h1', 'batch': 'H1', 'expiry': '2031-01-31', 'cost': 300, 'received': '2026-11-01'}},
+      {'t': 'movements', 'id': 'hm', 'rec': {'productId': 'h1', 'batchId': 'hb', 'qty': 10, 'type': 'Opening stock', 'date': '2026-11-01T08:00:00.000Z', 'branchId': 'main', 'user': 'Hana Admin'}},
+    ]});
+    a = Phone('A');
+    b = Phone('B');
+    for (final p in [a, b]) {
+      await p.signIn();
+      await p.sync();
+    }
+    expect((await a.stock(), await b.stock()), (10, 10));
+  });
+
+  tearDown(() async {
+    if (skip != null) return;
+    await own('/tenants/$tenantId/delete', {'confirm': slug});
+    await a.db.close();
+    await b.db.close();
+  });
+
+  Future<void> both() async {
+    for (final p in [a, b, a, b]) {
+      await p.sync();
+    }
+  }
+
+  test('both offline sell the last pack: both sales stay, and both phones and the cloud show the same stock below zero', () async {
+    final one = await a.sell(10), two = await b.sell(10);
+    expect(one['number'], isNot(two['number']), reason: 'each phone numbers its own receipts');
+    await both();
+    expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (-10, -10, -10));
+    for (final p in [a, b]) {
+      expect({for (final s in await p.store.rows('sales')) s['id']}, {one['id'], two['id']});
+    }
+  }, skip: skip);
+
+  test('both offline refund the same sale: refunded once in money, the same stock everywhere, and the owner is told of the extra stock', () async {
+    final sold = await a.sell(4);
+    await both();
+    for (final p in [a, b]) {
+      await refundSale(p.store, Sale.fromRecord((await p.store.get('sales', '${sold['id']}'))!), user: 'Hana Admin', settings: settings, reason: 'Wrong medicine');
+    }
+    await both();
+    final sales = await cloud('sales');
+    expect((sales.length, sales.single['status']), (1, 'refunded'));
+    // as with today's app: each phone put the packs back, so the count is 4 too high until someone corrects it
+    expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (14, 14, 14));
+    expect((await cloud('anomalies')).where((x) => x['saleNumber'] == sold['number'] && x['table'] == 'movements'), isNotEmpty);
+    await expectLater(refundSale(a.store, Sale.fromRecord(sold), user: 'Hana Admin', settings: settings), throwsA(isA<RefundProblem>()));
+  }, skip: skip);
+
+  test('a phone whose clock is 3 days ahead does not win for good: a later change elsewhere reaches it too', () async {
+    a.off = const Duration(days: 3);
+    await a.setPrice(800);
+    await a.sell(1);
+    await both();
+    expect((await a.price(), await b.price()), (800, 800));
+    b.off = const Duration(minutes: 6); // six minutes later
+    await b.setPrice(650);
+    await b.sell(1);
+    await both();
+    expect((await cloud('products')).single['price'], 650);
+    expect((await a.price(), await b.price()), (650, 650));
+    expect((await a.stock(), await b.stock()), (8, 8));
+  }, skip: skip);
+
+  test('a phone whose clock is 3 days behind: its sale counts, its older price change is kept for review and the right price comes back', () async {
+    await b.setPrice(700);
+    await b.sync();
+    a.off = const Duration(days: -3);
+    await a.setPrice(400);
+    await a.sell(2);
+    await a.sync();
+    await both();
+    expect((await a.price(), await b.price()), (700, 700));
+    expect((await a.stock(), await b.stock()), (8, 8));
+    expect((await a.db.select(a.db.rejectedOps).get()).map((x) => x.t), ['products']);
+  }, skip: skip);
+
+  test('two different fields of one medicine changed offline both stay; for the same field the later one wins', () async {
+    await a.setPrice(610);
+    await b.store.update((d) async => d.put('products', {...?await b.store.get('products', 'h1'), 'reorder': 25}));
+    await both();
+    for (final p in [a, b]) {
+      final m = (await p.store.get('products', 'h1'))!;
+      expect((m['price'], m['reorder']), (610, 25), reason: p.name);
+    }
+    await a.setPrice(620);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await b.setPrice(630);
+    await both();
+    expect((await a.price(), await b.price()), (630, 630));
+  }, skip: skip);
+
+  for (final (what, key) in [('closed day', (String day) => day), ('locked month', (String day) => day.substring(0, 7))]) {
+    test('a $what: a sale from an offline phone is kept and flagged, a refund too, a changed old sale is refused', () async {
+      const back = Duration(days: -40);
+      b.off = back;
+      final old = await b.sell(1);
+      final other = await b.sell(1);
+      await both();
+      final day = '${old['date']}'.substring(0, 10);
+      await a.store.update((d) => d.put('dayCloses', {'id': closeId('main', key(day)), 'branchId': 'main', 'day': key(day), 'open': false, 'closedBy': 'Hana Admin', 'closedAt': d.now}));
+      await a.sync();
+      // B was offline and does not know
+      final late = await b.sell(2);
+      b.off = Duration.zero;
+      await b.store.update((d) => d.put('sales', {...old, 'total': 1, 'paid': 1}));
+      await refundSale(b.store, Sale.fromRecord(other), user: 'Hana Admin', settings: settings, reason: 'Wrong medicine');
+      final r = await b.sync();
+      expect(r, 1, reason: 'only the changed sale');
+      await both();
+      final sales = {for (final s in await cloud('sales')) s['id']: s};
+      expect(sales[old['id']]!['total'], 500);
+      expect(sales[other['id']]!['status'], 'refunded');
+      expect(sales[late['id']], isNotNull);
+      // as in today's app the phone lists the refused change for review and shows it until then; the cloud and A never do
+      expect((await b.db.select(b.db.rejectedOps).get()).single.id, old['id']);
+      expect((await a.store.get('sales', '${old['id']}'))!['total'], 500);
+      expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (7, 7, 7));
+      expect((await cloud('anomalies')).map((x) => x['saleId']), containsAll([late['id'], other['id']]));
+    }, skip: skip);
+  }
+
+  test('a cloud put back from last night\'s backup gets back what the phones made since, once', () async {
+    await a.sell(1);
+    await both();
+    final backup = ((await own('/backup?part=records&after=0'))['rows'] as List).cast<Map>().where((r) => r['tenant'] == tenantId).toList();
+    final tenant = ((await own('/backup?part=meta'))['tenants'] as List).cast<Map>().where((r) => r['id'] == tenantId).toList();
+    await a.setPrice(900);
+    await a.sell(2);
+    await both();
+    final unsent = await b.sell(3); // still waiting when the cloud is put back
+    await own('/tenants/$tenantId/delete', {'confirm': slug});
+    await own('/restore', {'confirm': 'RESTORE', 'part': 'tenants', 'rows': tenant});
+    await own('/restore', {'confirm': 'RESTORE', 'part': 'records', 'rows': backup});
+    expect((await cloud('sales')).length, 1, reason: 'the backup knows one sale');
+    for (final p in [a, b]) {
+      await p.signIn();
+    }
+    await both();
+    await both();
+    expect((await cloud('sales')).length, 3);
+    expect((await cloud('sales')).map((s) => s['id']), contains(unsent['id']));
+    expect((await cloud('products')).single['price'], 900);
+    expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (4, 4, 4));
+    expect((await a.waiting(), await b.waiting()), (0, 0));
+  }, skip: skip);
+}

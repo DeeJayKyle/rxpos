@@ -155,3 +155,6 @@ Ordinary choices made without asking, newest first.
 - **A PDF's own text** is read on Android 15 or newer. An older phone sends the picture of the page, as before. Prescriptions are never sent as text.
 - **A page that breaks** shows its message in the page's place, so the menu and the till stay usable.
 - **What a client or supplier owes** stands under the name on a phone, so the name keeps its room. Suppliers have a list and a gallery, and no board: there is nothing to group them by, as today.
+- **A clock that runs ahead:** once a change is sent, the phone's own copy takes the capped time the cloud stored, so a later change made elsewhere wins on that phone too. Nothing sent is different. Today's app lacks this: such a device keeps its own old value.
+- **The same sale refunded on two offline phones** puts the stock back twice, as in today's app; the money counts once and the cloud raises a finding for the owner. Not changed here: it needs the same rule in both apps.
+- **A change the cloud refuses** (an old sale changed in a closed day, say) is listed for review and still shown on the phone that made it, as in today's app. The cloud and the other devices never take it.
