@@ -899,7 +899,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               : null,
         );
         final touch = Theme.of(context).platform == TargetPlatform.android;
-        final products = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        final products = LayoutBuilder(builder: (context, room) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // the first visit: a tip; the 5-step tour only when asked for (the tip, or the till's menu)
           if (MediaQuery.sizeOf(context).height >= 480 || ref.watch(tourOpenProvider) == 'pos') Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -909,21 +909,22 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               ('How they pay', 'Pick Cash, Mobile Money, Card… For cash, type what they give you to see the change.'),
               ('Charge', 'Charge (F9) records the sale and takes it from stock. The receipt comes next.'),
               ('Hold', 'Serving someone else? Hold this sale (Alt+H) and pick it up again from its tab.'),
-            ], otherwise: PageTip(
+            // only where it leaves room for the medicines: not once one is searched, nor over an open keyboard on a small phone
+            ], otherwise: Visibility(visible: _q.trim().isEmpty && room.maxHeight >= 340, maintainState: true, child: PageTip(
               id: 'pos',
               tour: 'Show me the till, step by step',
               title: 'Selling quickly',
               text: touch
                   ? 'Tap a medicine to add it. The sale waits at the bottom with the total and Charge; tap it to see the lines. The camera button scans barcodes.'
                   : 'Type or scan to add, ↑↓ and Enter to pick. Alt+H holds a sale while you serve the next customer, F9 charges. Press ? for every shortcut.',
-            )),
+            ))),
           ),
           // a token open on a wide screen: the sale beside the list says so
           if (desk.on && !ref.watch(tillTrainingProvider) && (token == null || !wide))
             DeskStrip(settings: d.settings, mayPay: (ref.watch(permissionsProvider).value ?? const <String>{}).contains('pos.pay'), open: token, onOpen: _openToken, onBack: _tokenBack),
           if (!ref.watch(tillTrainingProvider) && d.methods.any((m) => m.type == 'momo')) MomoBanner(settings: d.settings, onLoad: _loadPayment),
           Expanded(child: productPanel),
-        ]);
+        ]));
         final hasStrip = wide && d.settings.clientCapture != 'off';
         // 1.14.0: one place to choose the client: with the client strip on screen the sale panel has no second picker
         final sale = _SalePanel(wholesale: widget.wholesale, data: d, onCharge: _charge, charging: _charging, onError: (m) => _say(m, error: true), onHold: _hold, clientStrip: hasStrip,
@@ -1392,8 +1393,10 @@ class _ProductPanel extends StatelessWidget {
     final t = Theme.of(context);
     final s = data.settings;
     final phone = windowClass(context) == WindowClass.compact;
-    // a phone held sideways, or large text: the medicines get the room
-    final short = MediaQuery.sizeOf(context).height / math.max(1, MediaQuery.textScalerOf(context).scale(1)) < 480;
+    return LayoutBuilder(builder: (context, _) {
+    // a phone held sideways, a small one with the keyboard open, or large text: the medicines get the room
+    final screen = View.of(context), keyboard = screen.viewInsets.bottom / screen.devicePixelRatio;
+    final short = (MediaQuery.sizeOf(context).height - keyboard) / math.max(1, MediaQuery.textScalerOf(context).scale(1)) < 480;
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 4 : 12),
       child: Column(
@@ -1546,6 +1549,7 @@ class _ProductPanel extends StatelessWidget {
         ],
       ),
     );
+    });
   }
 }
 

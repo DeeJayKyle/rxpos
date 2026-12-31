@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** the gates of Stages 8 and 9, with Build 22. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. **Next:** when Build 22's run has passed, write the emulator's speed figures, the APK's SHA-256 and both gates here, and report. Then what is left is the owner's: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, the look (1, 2 or 3) and the ringing change to the cloud.
+**Now:** the gates of Stages 8 and 9, with Build 23. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. **Next:** when Build 23's run has passed, write the emulator's speed figures, the APK's SHA-256 and both gates here, and report. Then what is left is the owner's: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, the look (1, 2 or 3) and the ringing change to the cloud.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -64,7 +64,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 3.4: receipts straight to a paired Bluetooth, Bluetooth Low Energy, USB or network printer, the drawer, printing by itself, test page: `flutter test test/printing` 8 passed; `PrinterLink.kt` compiles here against Android 36, and the whole app on GitHub at the stage's build
   - Real printers: DEVICE_TESTS.md. Nexgo's built-in printer needs Nexgo's own file: OWNER_STEPS.md
 - [x] Stage 3.5: EFRIS (the queue that asks the cloud for each sale's fiscal receipt and each refund's credit note, the automatic print waiting at most 15 seconds for it, the switch and test in Settings), VAT per item (the default category in Settings, VAT by category in Reports), the customer's second screen, insurance boxes only for an insured client: `flutter test test/efris test/reports test/printing/second_screen_test.dart` 7 passed
-  - Cloud change prepared, not applied: `docs/cloud/ring-closed-phones.patch` (Stage 4)
+  - Cloud change `docs/cloud/ring-closed-phones.patch` (Stage 4): the owner approved adding it to the cloud's code on 31 Dec 2026. It is on the branch `claude/determined-ptolemy-hadb5u` (`3714595`); the full suite passed there (run 53000472043). Not in `main` and not live: each waits for the owner's own yes.
   - Found on the way: the Reports page counted a split sale under one method; it now counts under each, as today
 - [x] Stage 3.6: every check the till makes before a sale read against today's checkout: the controlled-drugs register asks for today's required fields, once per sale; a scanned patient never stays for the next customer; discount and credit limits, allergies, prescriptions, kits, insurers; the Proformas page prints as the till's receipt: `flutter test test/till/checks_test.dart` 5 passed; 1,460 new shared cases (`cases/counter.json`)
 
@@ -122,10 +122,12 @@ Build 19 (run 52988862878): the app opened again on the large pharmacy; then the
 Build 20 (run 52991359594): two faults. (1) Speed: the app opened, but the test's typing did nothing, because Flutter's `enterText` works only in debug builds; the speed flow now types as the phone's keyboard does. (2) The call gate, once: Answer pressed on a notification while the live line was just coming back asked the cloud once, and a ring stored a moment later was never fetched. A fault in the app: it now goes on asking until the ring is there (45 s at most), and for 4 s after the line is back. Test: `test/calls/calls_test.dart`, "Answer pressed while the line is just back". Build 21 replaces Build 20.
 
 Build 21 (run 52995096958): everything passed except speed. The search worked; then "Start your shift?" came later than the check looked for it and lay over the medicine. The check now answers it whenever it comes, and says what is on screen when something can't be tapped (`test/speed/late_question_test.dart`). The app didn't change. Build 22 replaces Build 21.
+
+Build 22 (run 52998280567): the shift question was not the cause. The first-time tip on the till was: with the keyboard open it left no room for the medicines, so a search showed nothing. A fault in the app: the tip now goes once something is searched or where there is no room, and on a small phone with the keyboard open the till's title makes way (`test/speed/late_question_test.dart`, 412x915 and 360x640). Build 23 replaces Build 22.
 - [x] **9.1** SWITCHOVER.md, UPDATES.md, DEVICE_TESTS.md on one page, the store steps in OWNER_STEPS.md; `tool/prove-features.mjs`; `test/cloud/every_record_test.dart` (all 55 record types, field for field); `test/features/action_switches_test.dart`.
 - [x] **9.2** A test for each of the last 95 items: `test/parity/screens_as_today_test.dart`, `test/parity/look_and_motion_test.dart`, `test/sync/dropped_request_test.dart`, `test/cloud/routes_test.dart`. They found three faults, now fixed: the sign-in page used its data after closing, the request counter could start a timer after closing, and in a few themes the ring round the box being typed in could hardly be seen. LIVE_TEST.md has a step for every synced feature.
 - [x] **9.3** Small look faults (`test/parity/small_look_test.dart`): storage cards red only for a reading out of range; the title band on Add Stock and Sync & storage; a switched-off page still names itself on a phone; scanning opens over the whole screen; chat videos play in place; a stock count on a small phone leaves room for its list. The missing arrow was only in the test pictures (their font has none; Android's has).
-- [ ] **Stage 9 gate:** with Build 22.
+- [ ] **Stage 9 gate:** with Build 23.
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

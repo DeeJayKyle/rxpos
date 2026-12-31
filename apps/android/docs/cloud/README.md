@@ -1,4 +1,4 @@
-# Cloud changes waiting for the owner
+# Cloud changes
 
 Nothing here is live. Each file is a patch for the cloud's code on `main`, which only the owner approves.
 
@@ -17,7 +17,8 @@ Today's app gets exactly what it gets now. No table or stored record changes. No
 cloud already has. At most 20 pushes for one save.
 
 **Checked** in a separate copy of `main` at `034f434`: `node tests/unit-callpush.mjs`, 12 passed (2 of them new), lint and
-types clean. The full suite runs when it goes into `main`.
+types clean. The full suite passed too
+(GitHub run 53000472043, 31 Dec 2026).
 
-**To put it in**, on `main`: `git apply apps/android/docs/cloud/ring-closed-phones.patch`, run the full suite, then deploy
-as usual. To take it out: `git apply -R` with the same file.
+**Where it is.** The owner approved adding it to the cloud's code on 31 Dec 2026: branch `claude/determined-ptolemy-hadb5u`,
+`3714595`. Still to be approved, each by itself: merging it into `main`, and putting it live. To take it out: `git apply -R` with the same file.
