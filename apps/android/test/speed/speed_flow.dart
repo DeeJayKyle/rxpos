@@ -54,6 +54,19 @@ class SpeedRun {
     await settle();
   }
 
+  /// What is written on the screen, for a step that can't go on
+  String get onScreen => {for (final e in find.byType(Text).hitTestable().evaluate()) (e.widget as Text).data ?? ''}.where((x) => x.isNotEmpty).take(40).join(' | ');
+
+  /// Taps it once nothing lies over it. "Start your shift?" is asked a moment after opening, later on a slow phone: not now.
+  Future<void> tapOn(Finder f, String what) async {
+    for (var i = 0; i < 20 && f.hitTestable().evaluate().isEmpty; i++) {
+      if (find.text('Start your shift?').evaluate().isNotEmpty) await notNow();
+      await settle();
+    }
+    if (f.hitTestable().evaluate().isEmpty) fail('$what can\'t be tapped; on screen: $onScreen');
+    await tester.tap(f.hitTestable().last);
+  }
+
   /// A page asked for, until its own content is there
   Future<void> openPage(String to, Finder ready) async {
     go(to);
@@ -86,27 +99,27 @@ class SpeedRun {
     final name = 'Sample Medicine ${20 + 4 * i} 500mg';
     await typeIn(search, 'sample medicine ${20 + 4 * i} ');
     await until(find.text(name), name);
-    await tester.tap(find.text(name).first);
+    await tapOn(find.text(name), name);
     await settle();
     final bar = find.byKey(const Key('bar-charge')), phone = bar.evaluate().isNotEmpty;
     if (phone && i == 0) {
-      await tester.tap(find.text('1 item')); // the first through the sheet, the others straight from the bar
+      await tapOn(find.text('1 item'), 'the sale bar'); // the first through the sheet, the others straight from the bar
       await settle();
     }
-    await tester.tap(phone && i > 0 ? bar : find.textContaining('Charge UGX').last);
+    await tapOn(phone && i > 0 ? bar : find.textContaining('Charge UGX'), 'the charge button');
     if (i == 0) {
       await until(find.byWidgetPredicate((w) => w is Text && (w.data == 'Start shift and charge' || w.data == 'Sale complete')), 'the shift question or the receipt');
       await settle(); // it slides in
     }
     if (i == 0 && find.text('Start shift and charge').evaluate().isNotEmpty) {
       await typeIn(find.widgetWithText(TextField, 'Opening float (cash in the drawer)'), '20000');
-      await tester.tap(find.text('Start shift and charge'));
+      await tapOn(find.text('Start shift and charge'), 'start shift and charge');
       await until(find.text('Sale complete'), 'the receipt');
     } else if (i > 0) {
       saved.add(await timed(() => until(find.text('Sale complete'), 'the receipt'))); // the first one also starts the shift
     }
     await settle();
-    await tester.tap(find.text('New sale'));
+    await tapOn(find.text('New sale'), 'new sale');
     await settle();
     expect(find.text('Current sale').evaluate().isEmpty || !phone, isTrue, reason: 'on a phone the sale closes with it');
   }

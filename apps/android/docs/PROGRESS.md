@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** the gates of Stages 8 and 9, with Build 21. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. **Next:** when Build 21's run has passed, write the emulator's speed figures, the APK's SHA-256 and both gates here, and report. Then what is left is the owner's: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, the look (1, 2 or 3) and the ringing change to the cloud.
+**Now:** the gates of Stages 8 and 9, with Build 22. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. **Next:** when Build 22's run has passed, write the emulator's speed figures, the APK's SHA-256 and both gates here, and report. Then what is left is the owner's: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, the look (1, 2 or 3) and the ringing change to the cloud.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -120,10 +120,12 @@ Build 18 (run 52984152384): the same parts passed. With the permissions allowed,
 Build 19 (run 52988862878): the app opened again on the large pharmacy; then the measuring code, not the app, read a clock Android doesn't let an app read. Build 20 uses one it may read, and replaces Build 19.
 
 Build 20 (run 52991359594): two faults. (1) Speed: the app opened, but the test's typing did nothing, because Flutter's `enterText` works only in debug builds; the speed flow now types as the phone's keyboard does. (2) The call gate, once: Answer pressed on a notification while the live line was just coming back asked the cloud once, and a ring stored a moment later was never fetched. A fault in the app: it now goes on asking until the ring is there (45 s at most), and for 4 s after the line is back. Test: `test/calls/calls_test.dart`, "Answer pressed while the line is just back". Build 21 replaces Build 20.
+
+Build 21 (run 52995096958): everything passed except speed. The search worked; then "Start your shift?" came later than the check looked for it and lay over the medicine. The check now answers it whenever it comes, and says what is on screen when something can't be tapped (`test/speed/late_question_test.dart`). The app didn't change. Build 22 replaces Build 21.
 - [x] **9.1** SWITCHOVER.md, UPDATES.md, DEVICE_TESTS.md on one page, the store steps in OWNER_STEPS.md; `tool/prove-features.mjs`; `test/cloud/every_record_test.dart` (all 55 record types, field for field); `test/features/action_switches_test.dart`.
 - [x] **9.2** A test for each of the last 95 items: `test/parity/screens_as_today_test.dart`, `test/parity/look_and_motion_test.dart`, `test/sync/dropped_request_test.dart`, `test/cloud/routes_test.dart`. They found three faults, now fixed: the sign-in page used its data after closing, the request counter could start a timer after closing, and in a few themes the ring round the box being typed in could hardly be seen. LIVE_TEST.md has a step for every synced feature.
 - [x] **9.3** Small look faults (`test/parity/small_look_test.dart`): storage cards red only for a reading out of range; the title band on Add Stock and Sync & storage; a switched-off page still names itself on a phone; scanning opens over the whole screen; chat videos play in place; a stock count on a small phone leaves room for its list. The missing arrow was only in the test pictures (their font has none; Android's has).
-- [ ] **Stage 9 gate:** with Build 21.
+- [ ] **Stage 9 gate:** with Build 22.
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
