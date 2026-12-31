@@ -55,7 +55,7 @@ _SaleItem _$SaleItemFromJson(Map<String, dynamic> json) => _SaleItem(
           ?.map((e) => Allocation.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <Allocation>[],
-  directions: json['directions'] as Map<String, dynamic>?,
+  directions: toDirections(json['directions']),
 );
 
 Map<String, dynamic> _$SaleItemToJson(_SaleItem instance) => <String, dynamic>{

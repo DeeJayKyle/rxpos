@@ -167,7 +167,7 @@ class CartLine {
     pack: j['pack'] is Map ? LinePack.fromJson((j['pack'] as Map).cast<String, Object?>()) : null,
     rx: j['rx'] == true,
     controlled: j['controlled'] == true,
-    directions: (j['directions'] as Map?)?.cast<String, Object?>(),
+    directions: toDirections(j['directions']),
     allowExpired: j['allowExpired'] == true,
     expiredReason: '${j['expiredReason'] ?? ''}',
     kit: j['kit'] is Map ? KitLine.fromJson((j['kit'] as Map).cast<String, Object?>(), j['swaps']) : null,

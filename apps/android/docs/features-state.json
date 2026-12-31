@@ -2510,5 +2510,1057 @@
  "note:1.46.0-7": [
   "OUT",
   "says a feature is not there"
+ ],
+ "note:1.57.1-1": [
+  "BUILT",
+  "lib/core/rules/kits.dart"
+ ],
+ "note:1.57.0-1": [
+  "BUILT",
+  "lib/core/sync/sync_engine.dart"
+ ],
+ "note:1.56.0-2": [
+  "BUILT",
+  "lib/core/presentation/screens.dart"
+ ],
+ "note:1.56.0-6": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:1.56.0-7": [
+  "BUILT",
+  "lib/core/presentation/export.dart"
+ ],
+ "note:1.56.0-12": [
+  "BUILT",
+  "lib/core/presentation/page_tip.dart"
+ ],
+ "note:1.56.0-17": [
+  "BUILT",
+  "lib/core/presentation/screens.dart"
+ ],
+ "note:1.55.0-2": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:1.55.0-3": [
+  "BUILT",
+  "lib/core/rules/show_date.dart"
+ ],
+ "note:1.54.0-3": [
+  "BUILT",
+  "lib/core/rules/show_date.dart"
+ ],
+ "note:1.53.1-3": [
+  "OUT",
+  "the live app updating itself; this test build never does (docs/UPDATES.md, Stage 9)"
+ ],
+ "note:1.52.0-1": [
+  "BUILT",
+  "lib/features/help/presentation/help_screen.dart"
+ ],
+ "note:1.52.0-2": [
+  "BUILT",
+  "lib/features/help/domain/help_faq.dart"
+ ],
+ "note:1.52.0-6": [
+  "BUILT",
+  "lib/features/help/domain/help_faq.dart"
+ ],
+ "note:1.51.0-4": [
+  "BUILT",
+  "lib/core/rules/price_log.dart"
+ ],
+ "note:1.51.0-5": [
+  "BUILT",
+  "lib/core/rules/menu.dart"
+ ],
+ "note:1.51.0-6": [
+  "BUILT",
+  "lib/theme/rxpos_theme.dart"
+ ],
+ "note:1.50.0-3": [
+  "BUILT",
+  "lib/core/rules/balances.dart"
+ ],
+ "note:1.50.0-6": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:1.50.0-12": [
+  "BUILT",
+  "lib/features/users/domain/users.dart"
+ ],
+ "note:1.49.0-5": [
+  "BUILT",
+  "lib/core/theme/look.dart"
+ ],
+ "note:1.49.0-6": [
+  "BUILT",
+  "lib/core/rules/landing.dart"
+ ],
+ "note:1.48.0-1": [
+  "BUILT",
+  "lib/core/update/app_updates.dart"
+ ],
+ "note:1.48.0-2": [
+  "BUILT",
+  "lib/core/rules/clearance.dart"
+ ],
+ "note:1.48.0-3": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/momo_parts.dart"
+ ],
+ "note:1.48.0-4": [
+  "BUILT",
+  "lib/core/rules/shift_report.dart"
+ ],
+ "note:1.48.0-5": [
+  "BUILT",
+  "lib/features/dashboard/presentation/stock_conflicts.dart"
+ ],
+ "note:1.48.0-6": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart"
+ ],
+ "note:1.48.0-8": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart"
+ ],
+ "note:1.48.0-9": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.47.0-3": [
+  "BUILT",
+  "lib/core/sync/sync_engine.dart"
+ ],
+ "note:1.46.0-1": [
+  "BUILT",
+  "lib/core/rules/branch_rules.dart"
+ ],
+ "note:1.46.0-3": [
+  "BUILT",
+  "lib/core/presentation/table_kit.dart"
+ ],
+ "note:1.46.0-5": [
+  "BUILT",
+  "lib/core/rules/day_board.dart"
+ ],
+ "note:1.45.0-2": [
+  "BUILT",
+  "lib/features/dashboard/presentation/dashboard_screen.dart"
+ ],
+ "note:1.44.2-3": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:1.44.2-6": [
+  "BUILT",
+  "lib/core/presentation/widgets.dart"
+ ],
+ "note:1.44.0-1": [
+  "BUILT",
+  "lib/core/rules/menu.dart"
+ ],
+ "note:1.44.0-2": [
+  "BUILT",
+  "lib/core/presentation/export.dart"
+ ],
+ "note:1.44.0-4": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.44.0-6": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.44.0-13": [
+  "OUT",
+  "Windows only"
+ ],
+ "note:1.43.0-2": [
+  "BUILT",
+  "lib/features/settings/presentation/settings_screen.dart"
+ ],
+ "note:1.42.0-2": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:1.42.0-3": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:1.42.0-4": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:1.42.0-11": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.40.0-1": [
+  "BUILT",
+  "lib/features/stock/domain/delivery.dart"
+ ],
+ "note:1.40.0-2": [
+  "OUT",
+  "the Owner Console"
+ ],
+ "note:1.39.0-2": [
+  "BUILT",
+  "lib/core/rules/fefo.dart"
+ ],
+ "note:1.39.0-3": [
+  "BUILT",
+  "lib/features/stock/domain/purchase_edit.dart"
+ ],
+ "note:1.37.0-1": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:1.37.0-2": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:1.36.0-1": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.36.0-2": [
+  "BUILT",
+  "lib/core/rules/stock.dart"
+ ],
+ "note:1.36.0-3": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.35.0-1": [
+  "BUILT",
+  "lib/core/sync/sync_engine.dart"
+ ],
+ "note:1.35.0-3": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:1.35.0-5": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.34.0-1": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:1.34.0-2": [
+  "BUILT",
+  "lib/core/rules/balances.dart"
+ ],
+ "note:1.32.0-1": [
+  "BUILT",
+  "lib/features/users/presentation/users_screen.dart"
+ ],
+ "note:1.32.0-2": [
+  "BUILT",
+  "lib/core/rules/permissions.dart"
+ ],
+ "note:1.32.0-3": [
+  "BUILT",
+  "lib/core/rules/permissions.dart"
+ ],
+ "note:1.32.0-6": [
+  "BUILT",
+  "lib/features/users/presentation/users_screen.dart"
+ ],
+ "note:1.29.0-1": [
+  "BUILT",
+  "lib/features/help/domain/help_faq.dart"
+ ],
+ "note:1.29.0-5": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:1.29.0-6": [
+  "BUILT",
+  "lib/features/settings/presentation/plan_card.dart"
+ ],
+ "note:1.27.0-8": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:1.25.0-7": [
+  "OUT",
+  "the Owner Console"
+ ],
+ "note:1.24.0-2": [
+  "BUILT",
+  "lib/core/presentation/table_kit.dart"
+ ],
+ "note:1.24.0-3": [
+  "BUILT",
+  "lib/core/presentation/hub_tabs.dart"
+ ],
+ "note:1.24.0-6": [
+  "OUT",
+  "replaced by a later entry: no lock screen (1.31.0)"
+ ],
+ "note:1.23.0-2": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.23.0-3": [
+  "BUILT",
+  "lib/core/network/pass.dart"
+ ],
+ "note:1.23.0-4": [
+  "OUT",
+  "replaced by a later entry: no lock screen (1.31.0)"
+ ],
+ "note:1.23.0-5": [
+  "BUILT",
+  "lib/core/database/vault.dart"
+ ],
+ "note:1.23.0-6": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:1.22.0-1": [
+  "BUILT",
+  "lib/core/rules/audit_text.dart"
+ ],
+ "note:1.22.0-5": [
+  "BUILT",
+  "lib/core/presentation/app_shell.dart"
+ ],
+ "note:1.22.0-6": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:1.22.0-7": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:1.22.0-8": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:1.21.0-1": [
+  "OUT",
+  "about the retired Flutter app itself"
+ ],
+ "note:1.21.0-2": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:react-classic-app-1.20.0-2": [
+  "BUILT",
+  "lib/features/stock/presentation/add_stock_screen.dart"
+ ],
+ "note:react-classic-app-1.20.0-3": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:react-classic-app-1.19.1-1": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:react-classic-app-1.19.0-3": [
+  "BUILT",
+  "lib/features/inventory/presentation/name_check.dart"
+ ],
+ "note:react-classic-app-1.19.0-5": [
+  "BUILT",
+  "lib/core/theme/line_colors.dart"
+ ],
+ "note:react-classic-app-1.18.0-1": [
+  "BUILT",
+  "lib/core/theme/behaviour.dart"
+ ],
+ "note:react-classic-app-1.18.0-2": [
+  "OUT",
+  "replaced by a later entry: no lock screen (1.31.0)"
+ ],
+ "note:react-classic-app-1.18.0-5": [
+  "BUILT",
+  "lib/app.dart"
+ ],
+ "note:react-classic-app-1.18.0-6": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:react-classic-app-1.18.0-7": [
+  "OUT",
+  "a second page in one window is for wide computer screens; Android’s split screen does this"
+ ],
+ "note:react-classic-app-1.18.0-8": [
+  "OUT",
+  "about the retired Flutter app itself"
+ ],
+ "note:react-classic-app-1.17.0-3": [
+  "BUILT",
+  "lib/app.dart"
+ ],
+ "note:react-classic-app-1.17.0-4": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:react-classic-app-1.17.0-6": [
+  "BUILT",
+  "lib/core/theme/look.dart"
+ ],
+ "note:react-classic-app-1.17.0-7": [
+  "OUT",
+  "replaced later: the owner chose Android’s own look and one app; RxPos Pro and Clinic styles are in"
+ ],
+ "note:react-classic-app-1.17.0-8": [
+  "OUT",
+  "replaced later: the owner chose Android’s own look and one app; RxPos Pro and Clinic styles are in"
+ ],
+ "note:react-classic-app-1.17.0-9": [
+  "BUILT",
+  "lib/core/theme/palettes.dart"
+ ],
+ "note:react-classic-app-1.17.0-10": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.17.0-11": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.17.0-12": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.17.0-13": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.17.0-14": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.17.0-15": [
+  "OUT",
+  "about the retired Flutter app itself"
+ ],
+ "note:react-classic-app-1.16.0-1": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.16.0-2": [
+  "BUILT",
+  "lib/features/search/domain/find.dart"
+ ],
+ "note:react-classic-app-1.16.0-4": [
+  "BUILT",
+  "lib/core/presentation/app_shell.dart"
+ ],
+ "note:react-classic-app-1.16.0-7": [
+  "BUILT",
+  "lib/core/presentation/page_tip.dart"
+ ],
+ "note:react-classic-app-1.16.0-8": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.16.0-9": [
+  "BUILT",
+  "lib/features/dashboard/domain/clean_dashboard.dart"
+ ],
+ "note:react-classic-app-1.16.0-10": [
+  "BUILT",
+  "lib/theme/rxpos_theme.dart"
+ ],
+ "note:react-classic-app-1.16.0-12": [
+  "BUILT",
+  "lib/features/notes/domain/notes.dart"
+ ],
+ "note:react-classic-app-1.16.0-14": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.16.0-15": [
+  "BUILT",
+  "lib/core/presentation/widgets.dart"
+ ],
+ "note:react-classic-app-1.16.0-19": [
+  "BUILT",
+  "lib/core/rules/recall.dart"
+ ],
+ "note:react-classic-app-1.16.0-23": [
+  "BUILT",
+  "lib/features/auth/presentation/account_menu.dart"
+ ],
+ "note:react-classic-app-1.16.0-25": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.15.0-1": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.15.0-2": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:react-classic-app-1.15.0-3": [
+  "BUILT",
+  "lib/core/theme/palettes.dart"
+ ],
+ "note:react-classic-app-1.15.0-4": [
+  "BUILT",
+  "lib/core/rules/dates.dart"
+ ],
+ "note:flutter-app-next-build-1": [
+  "BUILT",
+  "lib/core/data/pharmacy_providers.dart"
+ ],
+ "note:react-classic-app-1.14.1-1": [
+  "BUILT",
+  "lib/core/data/device_settings.dart"
+ ],
+ "note:react-classic-app-1.14.0-1": [
+  "BUILT",
+  "lib/app.dart"
+ ],
+ "note:react-classic-app-1.14.0-3": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:react-classic-app-1.14.0-5": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.14.0-7": [
+  "BUILT",
+  "lib/core/rules/landing.dart"
+ ],
+ "note:react-classic-app-1.14.0-8": [
+  "BUILT",
+  "lib/features/dashboard/presentation/bento_row.dart"
+ ],
+ "note:react-classic-app-1.13.0-1": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.13.0-2": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:react-classic-app-1.13.0-3": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:react-classic-app-1.13.0-5": [
+  "BUILT",
+  "lib/core/network/files.dart"
+ ],
+ "note:react-classic-app-1.13.0-8": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.13.0-10": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.13.0-11": [
+  "BUILT",
+  "lib/core/presentation/table_kit.dart"
+ ],
+ "note:react-classic-app-1.13.0-12": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.13.0-14": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.13.0-16": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.13.0-18": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.12.0-1": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.12.0-2": [
+  "BUILT",
+  "lib/core/sound/sounds.dart"
+ ],
+ "note:react-classic-app-1.12.0-4": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:react-classic-app-1.12.0-6": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.12.0-7": [
+  "BUILT",
+  "lib/app.dart"
+ ],
+ "note:react-classic-app-1.12.0-9": [
+  "BUILT",
+  "lib/app.dart"
+ ],
+ "note:react-classic-app-1.12.0-10": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/fkey_bar.dart"
+ ],
+ "note:react-classic-app-1.12.0-11": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.12.0-12": [
+  "BUILT",
+  "lib/widgets/fefo_batch_badge.dart"
+ ],
+ "note:react-classic-app-1.12.0-13": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:react-classic-app-1.12.0-15": [
+  "BUILT",
+  "lib/core/theme/themes.dart"
+ ],
+ "note:react-classic-app-1.12.0-16": [
+  "OUT",
+  "only a heading: the lines under it are listed on their own"
+ ],
+ "note:react-classic-app-1.12.0-17": [
+  "OUT",
+  "replaced by a later entry: no trend line on the figure cards (classic 1.19.0)"
+ ],
+ "note:react-classic-app-1.12.0-19": [
+  "BUILT",
+  "lib/core/presentation/widgets.dart"
+ ],
+ "note:react-classic-app-1.11.0-1": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-2": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-3": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-4": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-5": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-6": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-7": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.11.0-8": [
+  "BUILT",
+  "lib/core/presentation/app_shell.dart"
+ ],
+ "note:react-classic-app-1.11.0-9": [
+  "BUILT",
+  "lib/features/auth/presentation/account_menu.dart"
+ ],
+ "note:react-classic-app-1.11.0-10": [
+  "BUILT",
+  "lib/app.dart"
+ ],
+ "note:react-classic-app-1.11.0-11": [
+  "BUILT",
+  "lib/core/theme/line_colors.dart"
+ ],
+ "note:react-classic-app-1.10.6-3": [
+  "OUT",
+  "the Owner Console"
+ ],
+ "note:react-classic-app-1.10.5-2": [
+  "BUILT",
+  "lib/core/rules/landing.dart"
+ ],
+ "note:react-classic-app-1.10.5-4": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/fkey_bar.dart"
+ ],
+ "note:react-classic-app-1.10.5-5": [
+  "OUT",
+  "about the retired Flutter app itself"
+ ],
+ "note:react-classic-app-1.10.5-6": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.10.5-7": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart"
+ ],
+ "note:react-classic-app-1.10.5-8": [
+  "BUILT",
+  "lib/features/auth/presentation/sign_in_screen.dart"
+ ],
+ "note:react-classic-app-1.10.4-1": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.10.4-2": [
+  "BUILT",
+  "lib/core/crash/crash_screen.dart"
+ ],
+ "note:react-classic-app-1.10.4-3": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.10.3-1": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.10.3-3": [
+  "BUILT",
+  "lib/core/rules/loyalty.dart"
+ ],
+ "note:react-classic-app-1.10.2-1": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:react-classic-app-1.10.2-4": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.10.2-6": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.10.2-7": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.10.2-9": [
+  "BUILT",
+  "lib/core/scan/camera_scan.dart"
+ ],
+ "note:flutter-app-2.1-next-build-1": [
+  "BUILT",
+  "lib/features/kits/presentation/kits_screen.dart"
+ ],
+ "note:flutter-app-2.1-next-build-2": [
+  "BUILT",
+  "lib/features/auth/presentation/account_menu.dart"
+ ],
+ "note:react-classic-app-1.10.1-1": [
+  "BUILT",
+  "lib/core/theme/look.dart"
+ ],
+ "note:react-classic-app-1.10.0-3": [
+  "BUILT",
+  "lib/features/kits/presentation/kits_screen.dart"
+ ],
+ "note:react-classic-app-1.10.0-4": [
+  "BUILT",
+  "lib/core/rules/js.dart"
+ ],
+ "note:react-classic-app-1.10.0-7": [
+  "BUILT",
+  "lib/core/rules/menu.dart"
+ ],
+ "note:react-classic-app-1.10.0-8": [
+  "BUILT",
+  "lib/core/rules/kits.dart"
+ ],
+ "note:react-classic-app-1.10.0-10": [
+  "OUT",
+  "about the retired Flutter app itself"
+ ],
+ "note:react-classic-app-1.9.3-4": [
+  "BUILT",
+  "lib/core/entities/draft.dart"
+ ],
+ "note:react-classic-app-1.9.3-5": [
+  "BUILT",
+  "lib/features/auth/presentation/account_menu.dart"
+ ],
+ "note:react-classic-app-1.9.3-8": [
+  "OUT",
+  "the pharmacy server on a PC (hub)"
+ ],
+ "note:react-classic-app-1.9.3-9": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:react-classic-app-1.9.2-1": [
+  "OUT",
+  "the website, or RxPOS in a browser"
+ ],
+ "note:react-classic-app-1.9.2-2": [
+  "BUILT",
+  "lib/features/help/presentation/help_screen.dart"
+ ],
+ "note:react-classic-app-1.9.2-4": [
+  "BUILT",
+  "lib/features/dashboard/domain/clean_dashboard.dart"
+ ],
+ "note:react-classic-app-1.9.2-6": [
+  "BUILT",
+  "lib/core/rules/tax.dart"
+ ],
+ "note:react-classic-app-1.9.1-2": [
+  "BUILT",
+  "lib/core/presentation/table_kit.dart"
+ ],
+ "note:react-classic-app-1.9.1-4": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/receipt.dart"
+ ],
+ "note:react-classic-app-1.9.1-6": [
+  "BUILT",
+  "lib/features/auth/domain/device_unlock.dart"
+ ],
+ "note:react-classic-app-1.9.0-1": [
+  "BUILT",
+  "lib/features/dashboard/domain/clean_dashboard.dart"
+ ],
+ "note:react-classic-app-1.9.0-3": [
+  "BUILT",
+  "lib/core/presentation/keys_host.dart"
+ ],
+ "note:react-classic-app-1.9.0-6": [
+  "BUILT",
+  "lib/core/presentation/edge_swipe.dart"
+ ],
+ "note:react-classic-app-1.9.0-7": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.8.7-1": [
+  "BUILT",
+  "lib/core/database/vault.dart"
+ ],
+ "note:react-classic-app-1.8.6-3": [
+  "BUILT",
+  "lib/features/engage/domain/engage.dart"
+ ],
+ "note:react-classic-app-1.8.4-3": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.8.4-4": [
+  "BUILT",
+  "lib/features/purchases/presentation/purchases_screens.dart"
+ ],
+ "note:react-classic-app-1.8.4-5": [
+  "BUILT",
+  "lib/features/notes/presentation/notes_screen.dart"
+ ],
+ "note:react-classic-app-1.8.3-1": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:react-classic-app-1.8.3-3": [
+  "BUILT",
+  "lib/screens/ai_vision_scanner_screen.dart"
+ ],
+ "note:react-classic-app-1.8.3-4": [
+  "BUILT",
+  "lib/widgets/clinical_safety_pill.dart"
+ ],
+ "note:react-classic-app-1.8.3-5": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_screen.dart"
+ ],
+ "note:react-classic-app-1.8.3-6": [
+  "BUILT",
+  "lib/widgets/ai_system_doctor_card.dart"
+ ],
+ "note:react-classic-app-1.8.3-7": [
+  "OUT",
+  "replaced by a later entry about the list of themes"
+ ],
+ "note:react-classic-app-1.8.2-1": [
+  "BUILT",
+  "lib/core/presentation/app_shell.dart"
+ ],
+ "note:react-classic-app-1.8.2-2": [
+  "BUILT",
+  "lib/core/presentation/edge_swipe.dart"
+ ],
+ "note:react-classic-app-1.8.2-3": [
+  "BUILT",
+  "lib/core/presentation/edge_swipe.dart"
+ ],
+ "note:react-classic-app-1.8.1-1": [
+  "BUILT",
+  "lib/features/search/domain/find.dart"
+ ],
+ "note:react-classic-app-1.8.1-5": [
+  "BUILT",
+  "lib/core/theme/line_colors.dart"
+ ],
+ "note:react-classic-app-1.8.1-6": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:react-classic-app-1.8.0-1": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.8.0-2": [
+  "OUT",
+  "the pharmacy server on a PC (hub)"
+ ],
+ "note:react-classic-app-1.8.0-3": [
+  "OUT",
+  "how today’s app is written, built or released"
+ ],
+ "note:react-classic-app-1.8.0-4": [
+  "BUILT",
+  "lib/core/router/app_router.dart"
+ ],
+ "note:react-classic-app-1.8.0-5": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.8.0-6": [
+  "OUT",
+  "the cloud alone; nothing changes in the app"
+ ],
+ "note:react-classic-app-1.8.0-7": [
+  "BUILT",
+  "lib/core/sync/sync_engine.dart"
+ ],
+ "note:react-classic-app-1.8.0-8": [
+  "BUILT",
+  "lib/features/sales_pos/presentation/pos_dialogs.dart"
+ ],
+ "note:react-classic-app-1.8.0-9": [
+  "BUILT",
+  "lib/features/stock/domain/purchase_edit.dart"
+ ],
+ "note:react-classic-app-1.8.0-10": [
+  "BUILT",
+  "lib/core/sync/merge.dart"
+ ],
+ "note:react-classic-app-1.8.0-11": [
+  "BUILT",
+  "lib/core/rules/stock.dart"
+ ],
+ "note:react-classic-app-1.8.0-12": [
+  "BUILT",
+  "lib/core/rules/tenders.dart"
+ ],
+ "note:react-classic-app-1.8.0-14": [
+  "BUILT",
+  "lib/core/rules/permissions.dart"
+ ],
+ "note:react-classic-app-1.8.0-16": [
+  "BUILT",
+  "lib/core/presentation/keymap.dart"
+ ],
+ "note:react-classic-app-1.8.0-22": [
+  "BUILT",
+  "lib/core/rules/tax.dart"
+ ],
+ "note:1.25.0-1": [
+  "BUILT",
+  "lib/core/rules/stock_control.dart"
+ ],
+ "note:1.50.0-5": [
+  "BUILT",
+  "lib/features/finance/presentation/payment_dialog.dart"
+ ],
+ "note:1.49.1-4": [
+  "BUILT",
+  "the live connection asks for a ticket first"
+ ],
+ "api:/api/ai/": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/ai_reading_test.dart"
+ ],
+ "api:/api/ai/scan": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/ai_reading_test.dart"
+ ],
+ "api:/api/billing": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/ai_reading_test.dart"
+ ],
+ "api:/api/billing/": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/ai_reading_test.dart"
+ ],
+ "api:/api/billing/renew": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/ai_reading_test.dart"
+ ],
+ "api:/api/billing/status": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/ai_reading_test.dart"
+ ],
+ "api:/api/efris/": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart"
+ ],
+ "api:/api/efris/credit": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart"
+ ],
+ "api:/api/efris/refund": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart"
+ ],
+ "api:/api/efris/sale": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart"
+ ],
+ "api:/api/efris/status": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart"
+ ],
+ "api:/api/efris/test": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/efris/efris_queue_test.dart"
+ ],
+ "api:/api/password/google": [
+  "BUILT",
+  "opens the web page, as today’s Android app"
+ ],
+ "api:/api/pay/link": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/momo_recovery_test.dart"
+ ],
+ "api:/api/pay/open": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/momo_recovery_test.dart"
+ ],
+ "api:/api/pay/request": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/momo_recovery_test.dart"
+ ],
+ "api:/api/pay/status": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/momo_recovery_test.dart"
+ ],
+ "api:/api/payments/pending": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/momo_recovery_test.dart"
+ ],
+ "api:/api/payments/verify-status": [
+  "BUILT",
+  "lib/core/network/cloud_api.dart; test/features/momo_recovery_test.dart"
+ ],
+ "api:/api/version": [
+  "OUT",
+  "the live app updating itself; this test build never does (docs/UPDATES.md, Stage 9)"
  ]
 }

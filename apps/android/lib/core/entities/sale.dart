@@ -50,7 +50,7 @@ abstract class SaleItem with _$SaleItem {
     SalePack? pack,
     @Default(<Allocation>[]) List<Allocation> alloc,
     /// dosage directions as written by the React app (kept as they are)
-    Map<String, Object?>? directions,
+    @JsonKey(fromJson: toDirections) Map<String, Object?>? directions,
   }) = _SaleItem;
 
   factory SaleItem.fromJson(Map<String, Object?> json) => _$SaleItemFromJson(json);

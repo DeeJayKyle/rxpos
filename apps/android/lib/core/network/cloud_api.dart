@@ -86,6 +86,18 @@ class CloudApi {
   /// A prescription photo read by AI.
   Future<Map<String, Object?>> aiPrescription(String image) => _call('/api/ai/prescription', body: {'image': image}, timeout: const Duration(seconds: 90));
 
+  /// A page read by Gemini, or by the cloud's other reader ([kind]: invoice or prescription). A prescription must be
+  /// cropped to its medicines first (features/ai/presentation/crop_box.dart); both readers get the cropped picture.
+  Future<Map<String, Object?>> aiScan(String kind, String image) =>
+      _call('/api/ai/scan', body: {'kind': kind, 'image': image, if (kind == 'prescription') 'cropped': true}, timeout: const Duration(seconds: 90), plain: true);
+  Future<Map<String, Object?>> aiVision(String kind, String image) => _call('/api/ai/vision', body: {'mode': kind, 'image': image}, timeout: const Duration(seconds: 120), plain: true);
+  Future<Map<String, Object?>> aiDrugs(String mode, List<String> drugs) => _call('/api/ai/drug-info', body: {'mode': mode, 'drugs': drugs}, timeout: const Duration(seconds: 40), plain: true);
+
+  /// The pharmacy's own RxPOS plan: what is paid, and a renewal by Mobile Money (worker/billing.ts)
+  Future<Map<String, Object?>> billing() => _call('/api/billing', plain: true);
+  Future<Map<String, Object?>> billingRenew(String provider, String phone) => _call('/api/billing/renew', body: {'provider': provider, 'phone': phone}, timeout: const Duration(seconds: 40), plain: true);
+  Future<Map<String, Object?>> billingStatus(String id) => _call('/api/billing/status', body: {'id': id}, timeout: const Duration(seconds: 30), plain: true);
+
   /// The address of a file kept in the pharmacy's cloud.
   String fileUrl(String path) => path.startsWith('http') ? path : '$_base${path.startsWith('/') ? '' : '/'}$path';
 }

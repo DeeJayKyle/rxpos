@@ -85,6 +85,9 @@ import * as help from '../../../src/helpfaq.ts';
 import * as weather from '../../../src/weather.ts';
 import { HEALTH_TIPS, tipFor } from '../../../src/data/health-tips.ts';
 import { isFeaturable } from '../../../src/promote.ts';
+import * as aiClient from '../../../src/ai/client.ts';
+import { infoKey } from '../../../src/ai/druginfo.ts';
+import { planLine, planState } from '../../../src/plan.ts';
 import * as themes from '../../../src/themes.ts';
 import * as prolook from '../../../src/prolook.ts';
 import { fiscalText, unfiscalised, creditsToDo } from '../../../src/efris.ts';
@@ -1065,6 +1068,19 @@ area('find', (add) => {
     const list = products.map((p) => ({ ...p, stock: pick([0, 3, 40, 12.5]), reorder: pick([0, 5, 20]) })), batches = Object.fromEntries(list.map((p) => [p.id, times(int(0, 3), (k) => ({ batch: `B${k}`, qty: pick([0, 3, 12.5, 40]), expiry: pick(['', day(-20, 20), day(170, 190), day(400, 500)]), cost: int(1, 40) * 5 + 0.5 }))]));
     const sold = sales.map((x) => ({ ...x, date: `${day(-120, 0)}T08:00:00.000Z` }));
     add('ownerFacts', (p, b, x) => ownerFacts({ db: { sales: x }, products: p, batchesOf: (id) => b[id] }), list, batches, sold);
+  });
+});
+
+area('aiplan', (add) => {
+  const part = () => pick([-0.4, 0, 0.05, 0.1, 0.333, 0.5, 0.905, 1, 1.4, int(0, 1000) / 1000]);
+  times(150, () => { const b = { x: part(), y: part(), w: part(), h: part() }; add('clampBox', aiClient.clampBox, b); add('boxPixels', aiClient.boxPixels, b, int(1, 4000), int(1, 4000)); });
+  for (const s of [undefined, 0, 400, 401, 403, 404, 408, 409, 413, 429, 500, 502, 503, 504, 507]) { add('cantAnswer', (x) => aiClient.cantAnswer({ status: x ?? undefined }), s ?? null); add('laterMayWork', (x) => aiClient.laterMayWork({ status: x ?? undefined }), s ?? null); }
+  for (const kind of ['invoice', 'prescription']) times(12, () => add('merged', aiClient.merged, kind, times(int(0, 3), (i) => pick([{}, { lines: [{ name: `m${i}` }] }, { prescriber: pick(['', 'Dr Sample', 'Dr Pretend']), patient: 'x', items: [{ name: `r${i}`, qty: 2 }] }]))));
+  times(40, () => add('infoKey', infoKey, pick(['info', 'interactions']), times(int(0, 5), () => pick(['Amoxicillin', ' amoxicillin ', 'Paracetamol  500mg', 'WARFARIN', '', 'aspirin']))));
+  times(160, () => {
+    const plan = pick([null, {}, { paidUntil: 'soon' }, { name: pick(['', 'Standard', 'Free trial']), price: pick([0, 150000, 1250000]), currency: 'UGX', paidUntil: day(-60, 60) }]), on = day(-10, 10);
+    add('planState', planState, plan, on);
+    if (plan) add('planLine', planLine, plan, on);
   });
 });
 

@@ -172,7 +172,7 @@ class _SearchWindowState extends ConsumerState<SearchWindow> {
   Future<bool> _toTill(Object? items) async {
     final d = await ref.read(pharmacyProvider.future);
     Product? found(Rec it) => d.products.where((p) => p.id == rec(it['match'])['id'] && d.stockOf(p.id) > 0).firstOrNull ?? matchProduct('${it['name']}', d.products, d.stockOf);
-    final list = [for (final it in recs(items)) (product: found(it), name: '${it['name']}', qty: num0(it['qty'] ?? 1).toInt(), unit: '${it['unit'] ?? 'tablet'}')];
+    final list = [for (final it in recs(items)) (product: found(it), name: '${it['name']}', qty: num0(it['qty'] ?? 1).toInt(), unit: '${it['unit'] ?? 'tablet'}', directions: '')];
     if (list.isEmpty || !mounted) return false;
     final till = ref.read(saleControllerProvider(false).notifier), messenger = ScaffoldMessenger.maybeOf(context);
     _go('/pos');

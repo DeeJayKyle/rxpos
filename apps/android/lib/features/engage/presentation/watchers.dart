@@ -30,6 +30,8 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/branch_rules.dart' show hoursOf;
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/health_tips.dart';
+import '../../ai/data/scans.dart';
+import '../../sync_status/application/sync_controller.dart';
 import '../../alerts/application/alerts_provider.dart';
 import '../../alerts/domain/alerts.dart';
 import '../../alerts/presentation/notification_bell.dart';
@@ -81,7 +83,7 @@ class EngageWatchers extends ConsumerStatefulWidget {
 }
 
 class EngageWatchersState extends ConsumerState<EngageWatchers> {
-  Timer? _alertTimer, _hourTimer, _weeklyTimer, _closingTimer, _yesterdayTimer;
+  Timer? _alertTimer, _hourTimer, _weeklyTimer, _closingTimer, _yesterdayTimer, _scanTimer, _scansTimer;
   String? _since; // the newest message seen
   StreamSubscription<String>? _tapped;
   Map<String, Object?>? _who; // WHO alerts, kept for 3 hours
@@ -119,6 +121,20 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     _weeklyTimer = Timer(const Duration(seconds: 9), _weekly);
     _closingTimer = Timer.periodic(const Duration(minutes: 1), (_) => closing());
     _yesterdayTimer = Timer(const Duration(milliseconds: 1200), yesterday);
+    _scanTimer = Timer(const Duration(seconds: 20), readScans);
+    _scansTimer = Timer.periodic(const Duration(minutes: 10), (_) => readScans());
+    _subs.add(ref.listenManual<SyncStatus>(syncControllerProvider, (was, next) {
+      if (was?.state == SyncState.offline && next.state != SyncState.offline) readScans(); // the internet is back
+    }));
+  }
+
+  /// Scans that wait for the AI (features/ai/data/scans.dart): read now if they can be, then a person checks them.
+  Future<void> readScans() async {
+    if (!mounted || ref.read(syncControllerProvider).state == SyncState.offline) return;
+    final n = await ref.read(scanStoreProvider).readWaiting(ref.read(cloudApiProvider));
+    if (!mounted || n == 0) return;
+    ref.invalidate(waitingScansProvider);
+    say(context, '$n scan${n == 1 ? ' has' : 's have'} been read and wait${n == 1 ? 's' : ''} for you to check: Add Stock → Scan one invoice, or Scan Rx at the till.');
   }
 
   /// Half an hour before this branch closes (its own time, else the pharmacy's): once a day, only a message.
@@ -164,7 +180,7 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
 
   @override
   void dispose() {
-    for (final t in [_alertTimer, _hourTimer, _weeklyTimer, _closingTimer, _yesterdayTimer]) {
+    for (final t in [_alertTimer, _hourTimer, _weeklyTimer, _closingTimer, _yesterdayTimer, _scanTimer, _scansTimer]) {
       t?.cancel();
     }
     _tapped?.cancel();

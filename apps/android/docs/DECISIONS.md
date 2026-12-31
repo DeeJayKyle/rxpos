@@ -146,3 +146,5 @@ Ordinary choices made without asking, newest first.
 - **A layout change is always counted as newer than the layout it changes,** even when the phone's clock is behind.
 - **Home screen on a phone:** only the small widgets go two to a row; a chart or a list is always the full width, so it has no size button there.
 - **Not part of this app:** entries about Windows, the website, the Owner Console or the build alone are listed at the end of FEATURES.md with their reason and are not counted. They could never be proved here.
+- **The page Scan Prescription sends the whole photo, with its warning,** exactly as today's app does. Only the till's own scanner cuts the picture down first, also as today.
+- **Resetting a password with Google opens the web page,** as today's Android app does.

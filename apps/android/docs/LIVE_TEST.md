@@ -41,6 +41,8 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8o.** On B (a tablet), open Sales History, Columns, hide Phone and move Total up (Build 13 on). Wait 10 seconds, then open Sales History on A with the same sign-in | The same columns in the same order on both; another person's sign-in is not changed |
 | ☐ | **8p.** On B, search a receipt number with the magnifier, first as an administrator, then as a cashier without "See all sales" (Build 13 on) | The administrator finds it; the cashier does not |
 | ☐ | **8q.** On B, sign in as a cashier and try to open Reports from a link or a pinned page (Build 13 on) | "Your role can’t open this page", with a button to the dashboard; the same on A |
+| ☐ | **8r.** On B, Scan Rx beside the till's search: photograph a made-up prescription and drag the box round the medicines only (Build 13 on) | Only the part in the box is read; each line says how sure it is, and nothing is added until you confirm |
+| ☐ | **8s.** On A, sell from a scanned made-up prescription, then open that sale on B (Build 13 on) | It opens on B with the same directions |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 

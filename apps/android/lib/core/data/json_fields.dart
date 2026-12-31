@@ -27,6 +27,13 @@ bool toFlag(Object? v) {
   return v != null;
 }
 
+/// Dosage directions as a map. A prescription scanned in today's app leaves them as plain text: that is the dose.
+Map<String, Object?>? toDirections(Object? v) => switch (v) {
+      final Map m => m.cast<String, Object?>(),
+      final String s when s.trim().isNotEmpty => {'dose': s},
+      _ => null,
+    };
+
 /// Numbers are written back as whole numbers when they are whole (2000, not 2000.0), as JavaScript writes them.
 Object numOut(double v) => v == v.roundToDouble() && v.abs() < 9e15 ? v.toInt() : v;
 

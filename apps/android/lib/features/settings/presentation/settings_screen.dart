@@ -29,6 +29,7 @@ import '../../sync_status/application/sync_controller.dart';
 import 'report_schedules.dart';
 import '../../../core/rules/entry_checks.dart' show largeCashFrom;
 import 'efris_card.dart';
+import 'plan_card.dart';
 import 'low_stock_sms.dart';
 import 'menu_settings.dart';
 import 'your_data.dart';
@@ -753,6 +754,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         const SizedBox(height: 8),
         _muted('Merchant keys are added by your RxPOS provider. Until then, the POS can still record Mobile Money payments with the transaction ID, and reminders go out by WhatsApp.'),
       ]),
+      if (ref.watch(permissionsProvider).value?.contains('settings.manage') == true) ...[const SizedBox(height: 12), PlanCard(phone: '${_s['phone'] ?? ''}')],
     ];
   }
 

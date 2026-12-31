@@ -454,7 +454,7 @@ class SaleController extends _$SaleController {
   /// the till, then put in the asked unit (a strip or box when the medicine has that pack) and quantity. FEFO batches
   /// are chosen at checkout as for any line. Returns how many were added and the names that couldn't be (not found,
   /// out of stock, only expired stock left).
-  Future<({int added, List<String> missed})> stage(List<({Product? product, String name, int qty, String unit})> items) async {
+  Future<({int added, List<String> missed})> stage(List<({Product? product, String name, int qty, String unit, String directions})> items) async {
     var added = 0;
     final missed = <String>[];
     for (final it in items) {
@@ -484,6 +484,7 @@ class SaleController extends _$SaleController {
           /* fewer in stock: as many as there are */
         }
       }
+      if (it.directions.isNotEmpty) directions(p.id, {'dose': it.directions.length > 120 ? it.directions.substring(0, 120) : it.directions});
       added++;
     }
     return (added: added, missed: missed);

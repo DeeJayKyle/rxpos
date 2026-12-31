@@ -52,6 +52,9 @@ import 'package:rxpos/core/presentation/side_menu.dart' show menuBadges;
 import 'package:rxpos/core/rules/landing.dart' as landing;
 import 'package:rxpos/core/rules/loyalty.dart' as loyalty;
 import 'package:rxpos/core/rules/menu.dart' as menu;
+import 'package:rxpos/core/rules/plan.dart' as plan;
+import 'package:rxpos/features/ai/data/drug_answers.dart' show infoKey;
+import 'package:rxpos/features/ai/domain/reader.dart' as reader;
 import 'package:rxpos/core/rules/momo_cashup.dart' as momo;
 import 'package:rxpos/core/rules/money.dart' as money;
 import 'package:rxpos/core/rules/packs.dart' as packs;
@@ -263,6 +266,22 @@ final Map<String, Map<String, Rule>> rules = {
     'inHours': (a) => inHours(DateTime.parse('${a[0]}'), '${a[1]}', '${a[2]}'),
     'scheduledTheme': (a) => scheduledTheme(LookSchedule.of(a[0]), DateTime.parse('${a[1]}'), (a[2] as List).cast<String>()),
     'lookForUser': (a) => lookForUser(rec(a[0]), rec(a[1])['lookByRole']),
+  },
+  'aiplan': {
+    'clampBox': (a) => _boxOut(reader.clampBox(_boxIn(a[0]))),
+    'boxPixels': (a) {
+      final p = reader.boxPixels(_boxIn(a[0]), (a[1]! as num).toInt(), (a[2]! as num).toInt());
+      return {'sx': p.sx, 'sy': p.sy, 'sw': p.sw, 'sh': p.sh};
+    },
+    'cantAnswer': (a) => reader.cantAnswer(a[0] as int?),
+    'laterMayWork': (a) => reader.laterMayWork(a[0] as int?),
+    'merged': (a) => reader.merged('${a[0]}', recs(a[1])),
+    'infoKey': (a) => infoKey('${a[0]}', (a[1]! as List).cast()),
+    'planState': (a) {
+      final r = plan.planState(a[0] == null ? null : rec(a[0]), '${a[1]}');
+      return {'state': r.state, 'daysLeft': r.daysLeft};
+    },
+    'planLine': (a) => plan.planLine(rec(a[0]), '${a[1]}'),
   },
   'everyday': {
     'occurs': (a) => calendar.occurs(rec(a[0]), '${a[1]}'),
@@ -919,5 +938,7 @@ void main() {
   }
 }
 
+reader.Box _boxIn(Object? b) => (x: num0(rec(b)['x']).toDouble(), y: num0(rec(b)['y']).toDouble(), w: num0(rec(b)['w']).toDouble(), h: num0(rec(b)['h']).toDouble());
+Rec _boxOut(reader.Box b) => {'w': b.w, 'h': b.h, 'x': b.x, 'y': b.y};
 Map<String, String> _links(Object? m) => {for (final e in rec(m).entries) e.key: '${e.value}'};
 final _efrisNow = DateTime.parse('2026-12-30T09:00:00Z').millisecondsSinceEpoch;

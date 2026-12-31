@@ -420,7 +420,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
       for (final l in r)
         {
           'name': d.byId[l.productId]?.name ?? l.name, 'batch': l.batch, 'expiry': l.expiry, 'qty': l.units, 'unitCost': l.unitCost, 'lineTotal': l.units * l.unitCost,
-          'unclear': l.productId == null,
+          'unclear': l.productId == null, 'confidence': ?l.confidence,
         },
     ];
     _scanDone({'supplier': '', 'invoiceNo': '', 'date': '', 'total': 0, 'linesTotal': items.fold<double>(0, (a, x) => a + (x['lineTotal'] as num)), 'totalMatches': true, 'readings': 1, 'items': items}, d);

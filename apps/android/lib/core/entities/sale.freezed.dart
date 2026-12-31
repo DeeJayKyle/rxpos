@@ -575,7 +575,7 @@ as double,
 mixin _$SaleItem {
 
  String get id; String get name; double get price; double get cost; double get qty; double get discount; bool get controlled; SalePack? get pack; List<Allocation> get alloc;/// dosage directions as written by the React app (kept as they are)
- Map<String, Object?>? get directions;
+@JsonKey(fromJson: toDirections) Map<String, Object?>? get directions;
 /// Create a copy of SaleItem
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -613,7 +613,7 @@ abstract mixin class $SaleItemCopyWith<$Res>  {
   factory $SaleItemCopyWith(SaleItem value, $Res Function(SaleItem) _then) = _$SaleItemCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, double price, double cost, double qty, double discount, bool controlled, SalePack? pack, List<Allocation> alloc, Map<String, Object?>? directions
+ String id, String name, double price, double cost, double qty, double discount, bool controlled, SalePack? pack, List<Allocation> alloc,@JsonKey(fromJson: toDirections) Map<String, Object?>? directions
 });
 
 
@@ -739,7 +739,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  double price,  double cost,  double qty,  double discount,  bool controlled,  SalePack? pack,  List<Allocation> alloc,  Map<String, Object?>? directions)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  double price,  double cost,  double qty,  double discount,  bool controlled,  SalePack? pack,  List<Allocation> alloc, @JsonKey(fromJson: toDirections)  Map<String, Object?>? directions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SaleItem() when $default != null:
 return $default(_that.id,_that.name,_that.price,_that.cost,_that.qty,_that.discount,_that.controlled,_that.pack,_that.alloc,_that.directions);case _:
@@ -760,7 +760,7 @@ return $default(_that.id,_that.name,_that.price,_that.cost,_that.qty,_that.disco
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  double price,  double cost,  double qty,  double discount,  bool controlled,  SalePack? pack,  List<Allocation> alloc,  Map<String, Object?>? directions)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  double price,  double cost,  double qty,  double discount,  bool controlled,  SalePack? pack,  List<Allocation> alloc, @JsonKey(fromJson: toDirections)  Map<String, Object?>? directions)  $default,) {final _that = this;
 switch (_that) {
 case _SaleItem():
 return $default(_that.id,_that.name,_that.price,_that.cost,_that.qty,_that.discount,_that.controlled,_that.pack,_that.alloc,_that.directions);case _:
@@ -780,7 +780,7 @@ return $default(_that.id,_that.name,_that.price,_that.cost,_that.qty,_that.disco
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  double price,  double cost,  double qty,  double discount,  bool controlled,  SalePack? pack,  List<Allocation> alloc,  Map<String, Object?>? directions)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  double price,  double cost,  double qty,  double discount,  bool controlled,  SalePack? pack,  List<Allocation> alloc, @JsonKey(fromJson: toDirections)  Map<String, Object?>? directions)?  $default,) {final _that = this;
 switch (_that) {
 case _SaleItem() when $default != null:
 return $default(_that.id,_that.name,_that.price,_that.cost,_that.qty,_that.discount,_that.controlled,_that.pack,_that.alloc,_that.directions);case _:
@@ -795,7 +795,7 @@ return $default(_that.id,_that.name,_that.price,_that.cost,_that.qty,_that.disco
 
 @JsonSerializable(converters: recordConverters)
 class _SaleItem implements SaleItem {
-  const _SaleItem({this.id = '', this.name = '', this.price = 0, this.cost = 0, this.qty = 0, this.discount = 0, this.controlled = false, this.pack,  List<Allocation> alloc = const <Allocation>[],  Map<String, Object?>? directions}): _alloc = alloc,_directions = directions;
+  const _SaleItem({this.id = '', this.name = '', this.price = 0, this.cost = 0, this.qty = 0, this.discount = 0, this.controlled = false, this.pack,  List<Allocation> alloc = const <Allocation>[], @JsonKey(fromJson: toDirections)  Map<String, Object?>? directions}): _alloc = alloc,_directions = directions;
   factory _SaleItem.fromJson(Map<String, dynamic> json) => _$SaleItemFromJson(json);
 
 @override@JsonKey() final  String id;
@@ -816,7 +816,7 @@ class _SaleItem implements SaleItem {
 /// dosage directions as written by the React app (kept as they are)
  final  Map<String, Object?>? _directions;
 /// dosage directions as written by the React app (kept as they are)
-@override Map<String, Object?>? get directions {
+@override@JsonKey(fromJson: toDirections) Map<String, Object?>? get directions {
   final value = _directions;
   if (value == null) return null;
   if (_directions is EqualUnmodifiableMapView) return _directions;
@@ -860,7 +860,7 @@ abstract mixin class _$SaleItemCopyWith<$Res> implements $SaleItemCopyWith<$Res>
   factory _$SaleItemCopyWith(_SaleItem value, $Res Function(_SaleItem) _then) = __$SaleItemCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, double price, double cost, double qty, double discount, bool controlled, SalePack? pack, List<Allocation> alloc, Map<String, Object?>? directions
+ String id, String name, double price, double cost, double qty, double discount, bool controlled, SalePack? pack, List<Allocation> alloc,@JsonKey(fromJson: toDirections) Map<String, Object?>? directions
 });
 
 

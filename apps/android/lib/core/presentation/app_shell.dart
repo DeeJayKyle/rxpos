@@ -42,6 +42,7 @@ import 'page_menu.dart' show PageOptions;
 import 'theme_menu.dart';
 import '../theme/behaviour.dart';
 import '../theme/themes.dart';
+import '../../features/settings/presentation/plan_card.dart' show PlanNotice;
 import 'top_bar.dart';
 import '../update/update_pill.dart';
 import 'control_centre.dart';
@@ -147,6 +148,7 @@ class AppShell extends ConsumerWidget {
       // the Hardware Diagnostic HUD design: a status bar (printer, scanner, connection, alerts) over every page
       Column(children: [
         if (tokensOf(context).hud) const HardwareHud(),
+        const PlanNotice(),
         const OfflineBanner(),
         HubTabs(location: location, screens: visible),
         // a finger from the screen's left edge pulls the page back (not on the dashboard, where it opens the menu)

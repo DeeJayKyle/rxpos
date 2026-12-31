@@ -73,6 +73,7 @@ import 'receipt.dart';
 import '../../../core/presentation/page_tip.dart';
 import '../../../core/rules/stock.dart' show mainBranch;
 import '../../../screens/ai_vision_scanner_screen.dart';
+import '../../ai/presentation/interaction_check.dart';
 import '../../../theme/rxpos_theme.dart';
 import '../../../widgets/clinical_safety_pill.dart';
 import '../../../widgets/glow_status_chip.dart';
@@ -870,6 +871,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           }),
           onStar: (p) => _toggleFav(favs, p.id),
           onCommand: () => _openCommandBar(d),
+          onRx: d.features['ai'] == false || ref.watch(saleControllerProvider(widget.wholesale).select((x) => x.desk != null)) ? null : () => _scanRx(context, ref, wholesale: widget.wholesale),
           onCamera: canScan
               ? () async {
                   await scanWithCamera(context, title: 'Scan items into the sale', onCode: (code) async {
@@ -1315,6 +1317,7 @@ class _ProductPanel extends StatelessWidget {
     required this.onSubmit,
     required this.onPick,
     this.onCamera,
+    this.onRx,
     this.view = '',
     this.favs = const {},
     this.categories = const [],
@@ -1353,6 +1356,8 @@ class _ProductPanel extends StatelessWidget {
   final VoidCallback onSubmit;
   final ValueChanged<Product> onPick;
   final VoidCallback? onCamera;
+  /// scan a prescription: its medicines go on the sale for a person to check
+  final VoidCallback? onRx;
 
   @override
   Widget build(BuildContext context) {
@@ -1414,6 +1419,10 @@ class _ProductPanel extends StatelessWidget {
               if (onCamera != null) ...[
                 const SizedBox(width: 8),
                 IconButton.filledTonal(onPressed: onCamera, icon: const Icon(Icons.qr_code_scanner), tooltip: 'Scan with the camera'),
+              ],
+              if (onRx != null) ...[
+                const SizedBox(width: 4),
+                IconButton.filledTonal(key: const Key('scan-rx'), onPressed: onRx, icon: const Icon(Icons.document_scanner_outlined), tooltip: 'Scan Prescription (Rx)'),
               ],
               if (short) _TillOptions(onCommand: onCommand),
             ],
@@ -1772,11 +1781,18 @@ Future<void> _scanRx(BuildContext context, WidgetRef ref, {bool wholesale = fals
   final d = await ref.read(pharmacyProvider.future);
   final sale = ref.read(saleControllerProvider(wholesale).notifier);
   final done = await sale.stage([
-    for (final it in r.items) (product: d.byId[it.productId], name: it.name, qty: it.qty, unit: it.unit),
+    for (final it in r.items) (product: d.byId[it.productId], name: it.name, qty: it.qty, unit: it.unit, directions: it.directions.trim()),
   ]);
   if (r.patient.isNotEmpty || r.prescriber.isNotEmpty) sale.scannedFor(r.patient, r.prescriber);
   if (context.mounted) say(context, 'Added ${done.added} medicine${done.added == 1 ? '' : 's'} from the prescription${done.missed.isEmpty ? '' : '; not added: ${done.missed.join(', ')}'}', error: done.missed.isNotEmpty);
 }
+
+/// What the sale's medicines contain (a kit by its medicines), for the interaction check: at most 8
+List<String> _contents(List<CartLine> lines, PharmacyData d) => {
+      for (final l in lines)
+        for (final id in l.kit == null ? [l.id] : [for (final c in l.kit!.components) '${c['productId']}'])
+          if (d.byId[id] case final p?) (p.generic.trim().isEmpty ? p.name : p.generic).trim(),
+    }.where((x) => x.isNotEmpty).take(8).toList();
 
 class _SalePanel extends ConsumerWidget {
   const _SalePanel({required this.wholesale, required this.data, required this.onCharge, required this.charging, required this.onError, required this.onHold, required this.onSend, required this.onPayHere, required this.onTokenBack, this.deskOn = false, this.clientStrip = false});
@@ -1844,13 +1860,6 @@ class _SalePanel extends ConsumerWidget {
                 Flexible(child: Text('Current sale', maxLines: 1, overflow: TextOverflow.ellipsis, style: th.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                 SafetyBadge(productIds: [for (final l in s.lines) l.id], products: data.products, customerName: customer?.name ?? '', allergies: customer?.allergies ?? ''),
                 const Spacer(),
-                if (!locked && data.features['ai'] != false && (can.contains('pos.sell') || can.contains('prescriptions')))
-                  IconButton(
-                    key: const Key('scan-rx'),
-                    tooltip: 'Scan Prescription (Rx)',
-                    icon: const Icon(Icons.document_scanner_outlined),
-                    onPressed: () => _scanRx(context, ref, wholesale: wholesale),
-                  ),
                 // a phone: the bin alone, so the title, the safety badge and Scan Rx keep their room
                 if (s.lines.isNotEmpty && !locked)
                   narrow
@@ -1858,6 +1867,7 @@ class _SalePanel extends ConsumerWidget {
                       : TextButton.icon(onPressed: () => withUndo(context, c, 'Sale cleared', c.clear), icon: const Icon(Icons.delete_outline, size: 18), label: const Text('Clear all')),
               ],
             ),
+            if (data.features['ai'] != false && _contents(s.lines, data).length > 1) InteractionCheck(drugs: _contents(s.lines, data)),
             if (!locked && s.lines.length > (narrow ? 1 : 0))
               Row(
                 children: [
