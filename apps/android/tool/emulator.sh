@@ -1,46 +1,70 @@
 #!/usr/bin/env bash
-# On a running emulator (GitHub): the release build opens and stays open; then the real app makes a sale.
-#   bash tool/emulator.sh <release apk for the emulator>
+# On a running emulator (GitHub), one of two parts that run side by side on two machines:
+#   bash tool/emulator.sh sale <release apk>    the release build opens, and opens again after it was stopped; then the real app makes a sale
+#   bash tool/emulator.sh speed <profile apk>   how long things take on a large pharmacy, and a copied database can't be read
 set -euo pipefail
-APK="$1" OUT=build/emulator ID=com.rxpos.v2test
+PART="$1" APK="$2" OUT=build/emulator ID=com.rxpos.v2test
 mkdir -p "$OUT"
-trap 'adb logcat -d > "$OUT/logcat.txt" || true' EXIT
-adb install -r "$APK"
-adb logcat -c
-adb shell monkey -p "$ID" -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 25
-adb exec-out screencap -p > "$OUT/release-opened.png"
-adb shell pidof "$ID" || { echo "The release build closed by itself"; adb logcat -d | grep -E "FATAL|AndroidRuntime|flutter" | tail -40; exit 1; }
-if adb logcat -d | grep -E "FATAL EXCEPTION|Unhandled Exception"; then exit 1; fi
-adb uninstall "$ID" # the test below is signed with another key
-DEVICE="$(adb devices | awk 'NR==2{print $1}')"
-timeout 900 flutter test integration_test/build_test.dart -d "$DEVICE" --reporter expanded
-# nothing about people or sales in the phone's log
-adb logcat -d > "$OUT/logcat.txt"
-if grep -iE "Tia Sample|Calmex|R-MAI-|UGX [0-9]" "$OUT/logcat.txt"; then echo "The phone's log shows what was sold or who sold it"; exit 1; fi
-adb uninstall "$ID" || true
-# how long things take on a large pharmacy: compiled as people get it (profile mode); the first opening fills the phone,
-# then the app is opened from nothing three times, by Android's launcher
-adb shell cat /proc/meminfo | head -1
-flutter build apk --profile --target-platform android-x64 --target integration_test/speed_test.dart
-adb install -r build/app/outputs/flutter-apk/app-profile.apk
-for n in 0 1 2 3; do
+trap 'timeout 30 adb logcat -d > "$OUT/logcat-$PART.txt" || true' EXIT
+
+# What Android itself says about the app, when it doesn't open
+why() {
+  timeout 20 adb exec-out screencap -p > "$OUT/$PART-stopped.png" || true
+  echo "--- processes"; timeout 20 adb shell "ps -A -o PID,PPID,STAT,WCHAN,ETIME,NAME | grep -E 'rxpos|zygote|system_server'" || true
+  echo "--- what Android holds about it"; timeout 20 adb shell dumpsys activity processes "$ID" | head -60 || true
+  echo "--- windows"; timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp|mAwake|isKeyguardShowing|Application Error|ANR" | head || true
+  echo "--- room"; timeout 20 adb shell "df -h /data; cat /proc/meminfo | head -3" || true
+  echo "--- the log"; timeout 20 adb logcat -d -b main,system,crash,events | grep -E "rxpos|flutter|FATAL|DEBUG  |libc  |Zygote|lowmemory|lmkd|am_proc|am_kill|wm_|Watchdog" | grep -v "SPEED {" | tail -120 | cut -c1-260 || true
+}
+
+# Stops the app, waits until it has really gone, then opens it as the launcher does
+reopen() {
   adb shell am force-stop "$ID"
+  for _ in $(seq 1 20); do adb shell pidof "$ID" >/dev/null || break; sleep 1; done
+  if adb shell pidof "$ID"; then echo "The app is still running 20 seconds after it was stopped"; why; exit 1; fi
   adb logcat -c
-  adb shell monkey -p "$ID" -c android.intent.category.LAUNCHER 1 >/dev/null
+  timeout 90 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$ID/.MainActivity" | tee "$OUT/opened.txt" || true
+  if ! grep -q "Status: ok" "$OUT/opened.txt" || ! adb shell pidof "$ID" >/dev/null; then echo "The app did not open"; why; exit 1; fi
+}
+
+adb install -r "$APK"
+if [ "$PART" = sale ]; then
+  reopen
+  sleep 25
+  adb exec-out screencap -p > "$OUT/release-opened.png"
+  adb shell pidof "$ID" || { echo "The release build closed by itself"; why; exit 1; }
+  reopen # a second time, with what the first left on the phone
+  sleep 10
+  adb shell pidof "$ID" || { echo "The release build closed by itself the second time"; why; exit 1; }
+  if adb logcat -d | grep -E "FATAL EXCEPTION|Unhandled Exception"; then exit 1; fi
+  adb uninstall "$ID" # the test below is signed with another key
+  DEVICE="$(adb devices | awk 'NR==2{print $1}')"
+  timeout 900 flutter test integration_test/build_test.dart -d "$DEVICE" --reporter expanded
+  # nothing about people or sales in the phone's log
+  adb logcat -d > "$OUT/logcat.txt"
+  if grep -iE "Tia Sample|Calmex|R-MAI-|UGX [0-9]" "$OUT/logcat.txt"; then echo "The phone's log shows what was sold or who sold it"; exit 1; fi
+  exit 0
+fi
+
+# how long things take on a large pharmacy: compiled as people get it (profile mode); the first opening fills the phone,
+# then the app is opened from nothing three times, by Android itself
+adb shell cat /proc/meminfo | head -1
+for n in 0 1 2 3; do
+  reopen
   SAID=""
-  for _ in $(seq 1 180); do # at most 6 minutes each
+  for _ in $(seq 1 120); do # at most 4 minutes each
     sleep 2
     SAID="$(timeout 20 adb logcat -d -s flutter:I | grep -aoE "SPEED(-DONE|-FAILED)?( .*)?$" || true)"
     if grep -qE "^SPEED-(DONE|FAILED)" <<<"$SAID"; then break; fi
+    if ! adb shell pidof "$ID" >/dev/null; then echo "The app closed by itself"; break; fi
   done
   if ! grep -q "^SPEED-DONE" <<<"$SAID"; then
     echo "Opening $n did not finish:"
     grep -a "SPEED" <<<"$SAID" || true
-    timeout 20 adb exec-out screencap -p > "$OUT/speed-stopped.png" || true
-    timeout 20 adb logcat -d | grep -E "flutter|AndroidRuntime|FATAL|lowmemory|ActivityManager.*$ID" | tail -60
+    why
     exit 1
   fi
+  echo "Opening $n finished"
   sed -n 's/^SPEED {/{/p' <<<"$SAID" | jq -s add > "$OUT/speed-$n.json"
 done
 # a copied database can't be read: taken off the phone with full rights, it holds no words of the pharmacy

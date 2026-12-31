@@ -105,7 +105,11 @@ jobs:
     needs: what
     if: needs.what.outputs.build == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy: # two machines side by side
+      fail-fast: false
+      matrix:
+        part: [sale, speed]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -124,12 +128,18 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: The app as people install it, for the emulator
         working-directory: apps/android
+        env:
+          PART: ${{ matrix.part }}
         run: |
           # with a made-up Firebase file, so the part that rings a closed phone is compiled and started here too (the APK
           # job proves the app without one, until the owner's file exists)
           echo '{"project_info":{"project_number":"123456789012","project_id":"made-up"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:abc123","android_client_info":{"package_name":"com.rxpos.v2test"}},"api_key":[{"current_key":"made-up"}]}]}' > android/app/google-services.json
-          flutter build apk --release --target-platform android-x64 && cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/emulator.apk"
-      - name: Open the made-up pharmacy and make a sale
+          if [ "$PART" = sale ]; then
+            flutter build apk --release --target-platform android-x64 && cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/emulator.apk"
+          else
+            flutter build apk --profile --target-platform android-x64 --target integration_test/speed_test.dart && cp build/app/outputs/flutter-apk/app-profile.apk "$RUNNER_TEMP/emulator.apk"
+          fi
+      - name: On an emulator with 2 GB of memory (${{ matrix.part }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 36
@@ -139,12 +149,12 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           working-directory: apps/android
-          script: bash tool/emulator.sh "$RUNNER_TEMP/emulator.apk"
+          script: bash tool/emulator.sh ${{ matrix.part }} "$RUNNER_TEMP/emulator.apk"
       - name: Keep the pictures and the phone's log
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: android-v2-emulator
+          name: android-v2-emulator-${{ matrix.part }}
           path: apps/android/build/emulator/
           retention-days: 7
           if-no-files-found: ignore
