@@ -1061,7 +1061,7 @@
  ],
  "note:1.31.0-3": [
   "CLOUD CHANGE",
-  "docs/cloud/ring-closed-phones.patch; the app's side (android/push, PushReceiver) and signing out: test/calls passed; needs the owner's Firebase file"
+  "docs/cloud/ring-closed-phones.patch, in main since 31 Dec 2026, not live yet; the app's side (android/push, PushReceiver) and signing out: test/calls passed; needs the owner's Firebase file"
  ],
  "everyday/chat": [
   "NEEDS DEVICE",

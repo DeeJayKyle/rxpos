@@ -64,7 +64,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] Stage 3.4: receipts straight to a paired Bluetooth, Bluetooth Low Energy, USB or network printer, the drawer, printing by itself, test page: `flutter test test/printing` 8 passed; `PrinterLink.kt` compiles here against Android 36, and the whole app on GitHub at the stage's build
   - Real printers: DEVICE_TESTS.md. Nexgo's built-in printer needs Nexgo's own file: OWNER_STEPS.md
 - [x] Stage 3.5: EFRIS (the queue that asks the cloud for each sale's fiscal receipt and each refund's credit note, the automatic print waiting at most 15 seconds for it, the switch and test in Settings), VAT per item (the default category in Settings, VAT by category in Reports), the customer's second screen, insurance boxes only for an insured client: `flutter test test/efris test/reports test/printing/second_screen_test.dart` 7 passed
-  - Cloud change `docs/cloud/ring-closed-phones.patch` (Stage 4): the owner approved adding it to the cloud's code on 31 Dec 2026. It is on the branch `claude/determined-ptolemy-hadb5u` (`3714595`); the full suite passed there (run 53000472043). Not in `main` and not live: each waits for the owner's own yes.
+  - Cloud change `docs/cloud/ring-closed-phones.patch` (Stage 4): the owner approved adding it to the cloud's code on 31 Dec 2026. It is on the branch `claude/determined-ptolemy-hadb5u` (`3714595`); the full suite passed there (run 53000472043). Merged into `main` with the owner's yes (`de25098`, 31 Dec 2026; tests on `main` passed, run 53024123766). Not live: that waits for the owner's own yes.
   - Found on the way: the Reports page counted a split sale under one method; it now counts under each, as today
 - [x] Stage 3.6: every check the till makes before a sale read against today's checkout: the controlled-drugs register asks for today's required fields, once per sale; a scanned patient never stays for the next customer; discount and credit limits, allergies, prescriptions, kits, insurers; the Proformas page prints as the till's receipt: `flutter test test/till/checks_test.dart` 5 passed; 1,460 new shared cases (`cases/counter.json`)
 
@@ -135,6 +135,8 @@ After Build 25, the push `62059d2` (no build) failed one test of 1,429: "two con
 - [x] **9.1** SWITCHOVER.md, UPDATES.md, DEVICE_TESTS.md on one page, the store steps in OWNER_STEPS.md; `tool/prove-features.mjs`; `test/cloud/every_record_test.dart` (all 55 record types, field for field); `test/features/action_switches_test.dart`.
 - [x] **9.2** A test for each of the last 95 items: `test/parity/screens_as_today_test.dart`, `test/parity/look_and_motion_test.dart`, `test/sync/dropped_request_test.dart`, `test/cloud/routes_test.dart`. They found three faults, now fixed: the sign-in page used its data after closing, the request counter could start a timer after closing, and in a few themes the ring round the box being typed in could hardly be seen. LIVE_TEST.md has a step for every synced feature.
 - [x] **9.3** Small look faults (`test/parity/small_look_test.dart`): storage cards red only for a reading out of range; the title band on Add Stock and Sync & storage; a switched-off page still names itself on a phone; scanning opens over the whole screen; chat videos play in place; a stock count on a small phone leaves room for its list. The missing arrow was only in the test pictures (their font has none; Android's has).
+Build 26 (run 53021567715): on the emulator, a warning for speed only. GitHub's machine was the slowest so far (painting one picture 152 ms, against 93 in Build 24): till 9.3 s after opening, search 547 ms (80 without painting), a sale 539 ms (155 without painting), scrolling 19 ms a frame for medicines, 24 for sales, 91 for the 120-line delivery; memory 342 MB, 358 at the end. A copied database can't be read. "Two connections to the same file" passed.
+
 - [ ] **Stage 9 gate:** with Build 26.
 
 ## Merges of main
@@ -143,3 +145,4 @@ After Build 25, the push `62059d2` (no build) failed one test of 1,429: "two con
 - End of Stage 4, 30 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 6, 31 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 7, 31 Dec 2026: main is unchanged since, nothing to merge
+- End of Stage 9, 31 Dec 2026: only this app's own ringing change to the cloud (`de25098`); nothing for the feature list
