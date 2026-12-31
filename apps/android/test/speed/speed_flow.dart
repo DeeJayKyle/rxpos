@@ -161,6 +161,34 @@ class SpeedRun {
     };
   }
 
+  /// The app's own part of a search and of a sale: the same steps with nothing painted. An emulator without a graphics
+  /// chip paints each picture with its processor, a quarter of a second a time, which a phone doesn't do. The limits are
+  /// still held against the whole times above.
+  Future<void> withoutPainting() async {
+    await openPage('/pos', search);
+    await settle();
+    final binding = tester.binding
+      ..resetFirstFrameSent()
+      ..deferFirstFrame();
+    final found = <int>[], saved = <int>[];
+    try {
+      for (final n in const [301, 402, 503]) {
+        await typeIn(search, '');
+        await settle();
+        found.add(await timed(() async {
+          await typeIn(search, 'sample medicine $n');
+          await until(find.textContaining('Sample Medicine $n '), 'medicine $n');
+        }));
+      }
+      for (var i = 6; i < 10; i++) {
+        await _sell(i, saved);
+      }
+    } finally {
+      binding.allowFirstFrame();
+    }
+    times['without painting'] = {'search': median(found), 'sale': median(saved)};
+  }
+
   Future<void> all() async {
     await till();
     await pages();
@@ -168,6 +196,7 @@ class SpeedRun {
     await scroll('/sales', receipts, 'sales');
     times['delivery'] = await timed(() => openPage('/add-stock?draft=long', find.byKey(const ValueKey('line-k0'))));
     await scroll('/add-stock?draft=long', find.byKey(const ValueKey('line-k0')), 'a delivery of 120 lines');
+    await withoutPainting();
   }
 }
 

@@ -1,6 +1,10 @@
+import 'dart:math';
+import 'dart:io';
+import 'dart:convert';
 // Ported from tests/unit-search.mjs.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/entities/product.dart';
+import 'package:rxpos/core/rules/letters.dart';
 import 'package:rxpos/core/rules/search.dart';
 
 void main() {
@@ -38,4 +42,27 @@ void main() {
   });
   test('empty query returns the list', () => expect(searchProducts(p, '  ', stockOf: (_) => 0).length, p.length));
   test('fold', () => expect(fold('Café-Ämox  500 MG'), 'cafe amox 500mg'));
+
+  test('fold, letter by letter, gives what the expressions of src/search.js give', () {
+    final nonWord = RegExp(r'[^a-z0-9%.]+'), strength = RegExp(r'(\d)\s+(mg|mcg|g|ml|iu|%)\b'), doubled = RegExp(r'([a-z])\1+'), spaces = RegExp(r'\s+');
+    String asToday(String s) {
+      var t = plainLetters(s.toLowerCase());
+      t = t.replaceAll(nonWord, ' ').replaceAllMapped(strength, (m) => '${m[1]}${m[2]}');
+      t = t.replaceAll('ph', 'f').replaceAll(RegExp('ae|oe'), 'e').replaceAll('y', 'i').replaceAll('ck', 'k');
+      t = t.replaceAllMapped(doubled, (m) => m[1]!);
+      return t.replaceAll(spaces, ' ').trim();
+    }
+
+    final rows = (jsonDecode(File('assets/catalog.json').readAsStringSync()) as Map)['rows'] as List;
+    for (final r in rows) {
+      final s = (r as List).join(' ');
+      expect(fold(s), asToday(s));
+    }
+    final dice = Random(7);
+    const bits = ['p', 'h', 'ph', 'a', 'o', 'e', 'ae', 'oe', 'y', 'c', 'k', 'ck', 'cck', 'll', 'LL', 'mg', 'mcg', 'g', 'ml', 'iu', '%', '%', '5', '10', '.', ' ', '  ', '-', '_', '/', 'É', 'œ', 'ß', 'ñ', 'ii', 'yi', 'x', '\n', 'İ', '😀'];
+    for (var i = 0; i < 40000; i++) {
+      final s = [for (var n = dice.nextInt(9); n >= 0; n--) bits[dice.nextInt(bits.length)]].join();
+      expect(fold(s), asToday(s), reason: jsonEncode(s));
+    }
+  });
 }

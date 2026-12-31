@@ -38,7 +38,10 @@ void main() {
       }
 
       final run = SpeedRun(tester, until: until, settle: () => tester.pump(const Duration(milliseconds: 900)));
+      final started = _age();
       app.main();
+      await until(find.byType(MaterialApp), 'the first picture');
+      final drawn = _age();
       final madeUp = find.byKey(const Key('made-up')), first = find.byKey(const Key('greeting'));
       await until(find.byWidgetPredicate((w) => w.key == const Key('made-up') || w.key == const Key('greeting')), 'the app');
       if (madeUp.evaluate().isNotEmpty) {
@@ -53,6 +56,8 @@ void main() {
       await run.openPage('/pos', run.search);
       await until(find.byKey(const Key('till-list')), 'the medicines');
       run.times
+        ..['test begins'] = started // Android starting the process, and Flutter
+        ..['app there'] = drawn
         ..['opened'] = opened
         ..['till after opening'] = _age()
         ..['memory MB'] = ProcessInfo.currentRss ~/ 1048576;

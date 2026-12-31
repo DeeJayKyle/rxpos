@@ -21,6 +21,9 @@ class _NearScreenState extends State<NearScreen> {
   bool _near = false;
   double? _height;
 
+  /// where it was when last measured, and how far the page was scrolled then
+  double _top = 0, _bottom = 0, _atPixels = double.nan;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -29,13 +32,13 @@ class _NearScreenState extends State<NearScreen> {
       _scroll?.removeListener(_look);
       _scroll = now?..addListener(_look);
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
   }
 
   @override
   void didUpdateWidget(NearScreen old) {
     super.didUpdateWidget(old);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _look()); // rows above may have come or gone
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure()); // rows above may have come or gone
   }
 
   @override
@@ -44,7 +47,18 @@ class _NearScreenState extends State<NearScreen> {
     super.dispose();
   }
 
+  /// The page moved. A row far away stays far while the page moves by less than a screen: only the others are measured
+  /// again, as measuring all the rows of a long delivery for every step of a scroll takes too long.
   void _look() {
+    final at = _scroll;
+    if (at != null && at.hasViewportDimension && (at.pixels - _atPixels).abs() < at.viewportDimension) {
+      final screen = at.viewportDimension;
+      if (_top - at.pixels > 5 * screen || _bottom - at.pixels < -4 * screen) return;
+    }
+    _measure();
+  }
+
+  void _measure() {
     if (!mounted) return;
     final box = context.findRenderObject(), at = _scroll;
     if (box is! RenderBox || !box.hasSize || at == null || !at.hasViewportDimension) return;
@@ -52,6 +66,9 @@ class _NearScreenState extends State<NearScreen> {
     if (view == null) return;
     if (_near || widget.keep) _height = box.size.height;
     final top = view.getOffsetToReveal(box, 0).offset - at.pixels, more = at.viewportDimension;
+    _top = top + at.pixels;
+    _bottom = _top + box.size.height;
+    _atPixels = at.pixels;
     final near = top < 2 * more && top + box.size.height > -more;
     if (near != _near) setState(() => _near = near);
   }

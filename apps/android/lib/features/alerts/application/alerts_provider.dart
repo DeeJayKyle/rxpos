@@ -79,7 +79,7 @@ final navCountsProvider = Provider.autoDispose<Map<String, int>>((ref) {
     if (!(d.stockOf(p.id) > 0)) continue;
     for (final b in d.stock.batchesOf(p.id)) {
       if (!(b.qty > 0) || b.expiry.isEmpty) continue;
-      final exp = DateTime.tryParse(b.expiry);
+      final exp = DateTime.tryParse(b.expiry.length == 10 ? '${b.expiry}T00:00:00Z' : b.expiry); // the day as written, no time zone to look up
       if (exp == null) continue;
       final days = DateTime.utc(exp.year, exp.month, exp.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
       if (days < 0) {

@@ -53,6 +53,9 @@ fi
 # how long things take on a large pharmacy: compiled as people get it (profile mode); the first opening fills the phone,
 # then the app is opened from nothing three times, by Android itself
 adb shell cat /proc/meminfo | head -1
+# the screen of a phone with 2 GB of memory (720 x 1600), not the 1080 x 2400 of the emulated one
+adb shell wm size 720x1600
+adb shell wm density 320
 for n in 0 1 2 3; do
   reopen
   SAID=""

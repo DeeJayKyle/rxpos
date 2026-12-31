@@ -21,7 +21,7 @@ void main() {
     await app.live(() => addEverything(app.store, sales: 3000));
     final run = SpeedRun(tester, until: (f, what) => app.until(f, what), settle: () => app.settle(8));
     await run.all();
-    expect(run.times.keys, containsAll(['till', 'search', 'sale', 'pages', 'delivery']));
+    expect(run.times.keys, containsAll(['till', 'search', 'sale', 'pages', 'delivery', 'without painting']));
     expect(tester.takeException(), isNull);
     await app.close();
   });

@@ -118,6 +118,28 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (mounted) _pageFocus.requestFocus();
   }
 
+  Timer? _wordsTimer;
+  List<Product>? _wordsFor;
+
+  /// The medicines' search words, worked out a few at a time once the till is open, so the first search is as quick as
+  /// the next (core/rules/search.dart keeps them with each medicine)
+  void _prepareWords(List<Product> list) {
+    if (identical(list, _wordsFor)) return;
+    _wordsFor = list;
+    var i = 0;
+    void some(Duration wait) => _wordsTimer = Timer(wait, () {
+          final spent = Stopwatch()..start();
+          while (i < list.length && spent.elapsedMilliseconds < 4) {
+            for (final end = math.min(i + 20, list.length); i < end; i++) {
+              keptSearchKey(list[i]);
+            }
+          }
+          if (i < list.length) some(const Duration(milliseconds: 4));
+        });
+    _wordsTimer?.cancel();
+    some(const Duration(milliseconds: 300));
+  }
+
   void _searchChanged(String v) {
     _searchTimer?.cancel();
     _searchTimer = Timer(_searchPause, () {
@@ -792,6 +814,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void dispose() {
     blankCounts.remove(widget.wholesale);
     _searchTimer?.cancel();
+    _wordsTimer?.cancel();
     _charging.dispose();
     _search.dispose();
     _searchFocus.dispose();
@@ -818,15 +841,16 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       data: (all) {
         final desk = ref.watch(deskProvider), token = ref.watch(saleControllerProvider(widget.wholesale).select((s) => s.desk));
         final d = desk.on ? lessTokens(all, desk.lists.waiting, '${token?['id'] ?? ''}') : all;
+        _prepareWords(d.products);
         final favs = _favs(ref.watch(deviceValueProvider('pos-favs')).value);
         // a typed search looks through every medicine (an out-of-stock one is found and says so); before typing, the
         // list follows the chip, A–Z
         final pool = filterProducts(d, _view, favs: favs);
-        final searchPool = _view == 'instock' ? filterProducts(d, '', favs: favs) : pool;
+        final searchPool = _view == 'instock' ? d.products : pool;
         final results = _view == 'kits'
             ? const <Product>[]
             : _q.trim().isEmpty
-            ? ([...pool]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))).take(120).toList()
+            ? pool.take(120).toList() // in the order of the medicine list, which is by name
             : searchProducts(searchPool, _q, stockOf: (p) => d.stockOf(p.id)).take(120).toList();
         // 1.10 kits first (all, in stock and the Kits filter), matched by name, what they hold or their barcode
         final ql = _q.trim().toLowerCase();

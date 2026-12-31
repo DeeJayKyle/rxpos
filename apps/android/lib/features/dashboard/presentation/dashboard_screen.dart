@@ -68,14 +68,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final data = ref.watch(pharmacyProvider).value;
     final session = ref.watch(sessionControllerProvider).value;
     final perms = ref.watch(permissionsProvider).value;
-    if (data == null || perms == null) return const PageSkeleton();
-    final can = perms, s = data.settings;
+    final settings = data?.settings ?? ref.watch(settingsProvider).value;
+    if (settings == null || perms == null) return const PageSkeleton();
+    final can = perms, s = settings;
     final greeting = GreetingCard(pharmacy: s.name, name: session?.userName ?? '', canSell: can.contains('pos.sell'));
-    if (!can.contains('dashboard')) return PlainHome(can: can, greeting: greeting);
+    // who it is and New sale at once; the figures follow when the sales have been read
+    Widget first() => PageFrame(title: '', scroll: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          RiseIn(index: 0, child: SizedBox(width: double.infinity, child: greeting)),
+          const SizedBox(height: 12),
+          const SizedBox(key: Key('figures-coming'), height: 320, child: PageSkeleton()),
+        ]));
+    if (!can.contains('dashboard')) return data == null ? first() : PlainHome(can: can, greeting: greeting);
     final saleList = ref.watch(saleListProvider);
     final expenses = ref.watch(tableProvider('expenses')).value;
     final purchases = ref.watch(tableProvider('purchases')).value ?? const [];
-    if (saleList == null || expenses == null) return const PageSkeleton();
+    if (data == null || saleList == null || expenses == null) return first();
     final canMoney = can.contains('dashboard.sales');
     final layout = DashLayout.parse(ref.watch(deviceValueProvider('dash')).value, money: canMoney);
     // the dashboard as a home screen (This device → Extras): its own widgets, in its own order

@@ -1,5 +1,6 @@
 import 'dart:convert' show utf8;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -53,6 +54,9 @@ class SalesScreen extends ConsumerStatefulWidget {
   ConsumerState<SalesScreen> createState() => _SalesScreenState();
 }
 
+/// every record here, the clients' phones, the sales in view, and those the filters leave
+typedef _Listed = ({List<Rec> rows, Map<String, String> phoneOf, List<Sale> inScope, List<Sale> sales});
+
 const _statuses = [('', 'All statuses'), ('completed', 'Completed'), ('refunded', 'Refunded'), ('edited', 'Edited')];
 
 class _SalesScreenState extends ConsumerState<SalesScreen> {
@@ -68,6 +72,43 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   Map<Object?, List<Rec>> _returns = const {};
   List<Rec> _returnsOf(Sale s) => _returns[s.id] ?? const [];
 
+  ({List<Object?> from, _Listed list})? _kept;
+
+  /// The sales this person may see here, and those the filters leave, in the order asked for
+  _Listed _list(List<Rec> here, List<Rec>? older, List<Rec> branches, PharmacyData? data,
+      {required bool all, required bool Function(Sale) mine, required String branch, required String Function(String) branchName, required TableSort sort}) {
+    final rows = [...here, ...?older];
+    _returns = {};
+    for (final r in rows) {
+      if (truthy(r['returnOf']) && !truthy(r['deleted'])) (_returns[r['returnOf']] ??= []).add(r);
+    }
+    final phoneOf = {for (final c in [...?data?.customers]) c.id: c.phone};
+    final inScope = rows.map(Sale.fromRecord).where((s) {
+      final d = dayOf(s.date);
+      return (all || mine(s)) && (branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == branch) &&
+          (_from.isEmpty || d.compareTo(_from) >= 0) && (_to.isEmpty || d.compareTo(_to) <= 0);
+    }).toList();
+    final q = _q.trim().toLowerCase();
+    final sales = inScope.where((s) {
+      if (q.isNotEmpty &&
+          ![s.number, s.customerName, s.cashier, payLabel(s.raw), s.type, s.raw['returnOfNumber'] ?? '', _momoRef(s), ...s.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) {
+        return false;
+      }
+      return (_cashier.isEmpty || s.cashier == _cashier) && (_payment.isEmpty || paidWith(s.raw, _payment)) && (_customer.isEmpty || s.customerName == _customer) &&
+          (_status.isEmpty || (_status == 'edited' ? _edits(s) > 0 : _status == 'refunded' ? s.status == 'refunded' : s.status != 'refunded'));
+    }).toList();
+    Comparable<Object?> by(Sale s) => switch (sort.by) {
+          'number' => s.number, 'branch' => branchName(s.branchId).toLowerCase(), 'customer' => s.customerName.toLowerCase(), 'phone' => phoneOf[s.customerId] ?? '',
+          'payment' => payLabel(s.raw), 'status' => _statusText(s), 'total' => s.total, 'cashier' => s.cashier.toLowerCase(), _ => s.date,
+        } as Comparable<Object?>;
+    final keys = {for (final s in sales) s.id: by(s)};
+    sales.sort((a, b) {
+      final c = Comparable.compare(keys[a.id]!, keys[b.id]!);
+      return sort.down ? -c : c;
+    });
+    return (rows: rows, phoneOf: phoneOf, inScope: inScope, sales: sales);
+  }
+
   @override
   Widget build(BuildContext context) {
     final here = ref.watch(tableProvider('sales')).value;
@@ -82,44 +123,18 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final window = ref.watch(balanceWindowProvider).value?.w ?? '';
     final older = ref.watch(olderHistoryProvider((from: _from.isEmpty ? window : _from, tables: 'sales', has: '')));
     if (here == null) return const PageSkeleton();
-    final rows = [...here, ...?older.records['sales']];
-    _returns = {};
-    for (final r in rows) {
-      if (truthy(r['returnOf']) && !truthy(r['deleted'])) (_returns[r['returnOf']] ??= []).add(r);
-    }
     // without "See all sales" a person sees only their own receipts from today (to reprint one), with no day total
     final all = can.contains('sales.view'), me = session?.userName, day = today();
     bool mine(Sale s) => (s.cashier == me || s.raw['createdBy'] == me || (s.raw['desk'] as Map?)?['by'] == me) && dayOf(s.date) == day;
     final branch = _branch ?? (all ? 'all' : deviceBranch);
     final names = {for (final b in branches) b['id']: '${b['name']}'};
     String branchName(String id) => names[id.isEmpty ? mainBranch : id] ?? '—';
-    final phoneOf = {for (final c in [...?data?.customers]) c.id: c.phone};
-
-    final inScope = rows.map(Sale.fromRecord).where((s) {
-      final d = dayOf(s.date);
-      return (all || mine(s)) && (branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == branch) &&
-          (_from.isEmpty || d.compareTo(_from) >= 0) && (_to.isEmpty || d.compareTo(_to) <= 0);
-    }).toList();
-    List<String> opts(Iterable<String> Function(Sale) f) => ({for (final s in inScope) ...f(s)}..remove('')).toList()..sort();
-    final q = _q.trim().toLowerCase();
-    final sales = inScope.where((s) {
-      if (q.isNotEmpty &&
-          ![s.number, s.customerName, s.cashier, payLabel(s.raw), s.type, s.raw['returnOfNumber'] ?? '', _momoRef(s), ...s.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) {
-        return false;
-      }
-      return (_cashier.isEmpty || s.cashier == _cashier) && (_payment.isEmpty || paidWith(s.raw, _payment)) && (_customer.isEmpty || s.customerName == _customer) &&
-          (_status.isEmpty || (_status == 'edited' ? _edits(s) > 0 : _status == 'refunded' ? s.status == 'refunded' : s.status != 'refunded'));
-    }).toList();
     final sort = tableSort(ref, 'sales', by: 'date', down: true);
-    Comparable<Object?> by(Sale s) => switch (sort.by) {
-          'number' => s.number, 'branch' => branchName(s.branchId).toLowerCase(), 'customer' => s.customerName.toLowerCase(), 'phone' => phoneOf[s.customerId] ?? '',
-          'payment' => payLabel(s.raw), 'status' => _statusText(s), 'total' => s.total, 'cashier' => s.cashier.toLowerCase(), _ => s.date,
-        } as Comparable<Object?>;
-    final keys = {for (final s in sales) s.id: by(s)};
-    sales.sort((a, b) {
-      final c = Comparable.compare(keys[a.id]!, keys[b.id]!);
-      return sort.down ? -c : c;
-    });
+    // scrolling asks for more rows many times over: the list is worked out again only when something in it changed
+    final from = [here, older.records['sales'], branches, data?.customers, all, me, day, branch, _from, _to, _q, _cashier, _payment, _customer, _status, sort];
+    final kept = _kept != null && listEquals(_kept!.from, from) ? _kept! : _kept = (from: from, list: _list(here, older.records['sales'], branches, data, all: all, mine: mine, branch: branch, branchName: branchName, sort: sort));
+    final (:rows, :phoneOf, :inScope, :sales) = kept.list;
+    List<String> opts(Iterable<String> Function(Sale) f) => ({for (final s in inScope) ...f(s)}..remove('')).toList()..sort();
     // parts of a sale returned are negative: the total is net of them, and they are not counted as sales
     final valid = sales.where((s) => s.status != 'refunded').toList(), count = valid.where((s) => !_isReturn(s)).length;
     final sum = valid.fold(0.0, (a, s) => a + s.total), counted = '$count sale${count == 1 ? '' : 's'}';
