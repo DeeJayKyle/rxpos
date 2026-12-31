@@ -1,7 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/entities/settings.dart';
+import '../../../core/layout/layouts.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/table_kit.dart' show ColumnsChoice;
+import '../../../core/rules/js.dart' show stableSort;
+import '../../../core/theme/line_colors.dart' show ColourCol;
 import '../../../core/theme/themes.dart' show TonesOfContext;
 
 /// `1 sale`, `2 sales`; [many] when it isn't just an s
@@ -11,7 +16,10 @@ enum ReportTone { good, warn, bad }
 
 /// One column of a report: what it shows, a smaller second line, what it sorts by and what goes into the spreadsheet.
 class ReportCol<T> {
-  const ReportCol(this.key, this.label, this.text, {this.sub, this.sort, this.csv, this.tone, this.numeric = false});
+  const ReportCol(this.key, this.label, this.text, {this.id, this.sub, this.sort, this.csv, this.tone, this.numeric = false});
+  /// its name in a saved layout, where it isn't its name in the spreadsheet
+  final String? id;
+  String get column => id ?? key;
   final String key, label;
   final String Function(T r) text;
   final String? Function(T r)? sub;
@@ -23,7 +31,10 @@ class ReportCol<T> {
 
 /// A report's rows and columns, for the page, the PDF and the spreadsheet alike. The first column names the row.
 class ReportData<T> {
-  const ReportData({required this.name, required this.heading, required this.cols, required this.rows, required this.empty, this.sheet});
+  const ReportData({required this.name, required this.heading, required this.cols, required this.rows, required this.empty, this.sheet, this.table = ''});
+
+  /// Its name in a saved layout (today's table id); '' for one that isn't arranged
+  final String table;
 
   /// The spreadsheet's rows when they are not simply the columns shown
   final List<Map<String, Object?>> Function()? sheet;
@@ -40,7 +51,7 @@ class ReportData<T> {
 }
 
 /// A report as a table with headings to sort by, or on a phone as one block per row. A hundred rows at a time.
-class ReportTable<T> extends StatefulWidget {
+class ReportTable<T> extends ConsumerStatefulWidget {
   const ReportTable(this.data, {super.key, required this.settings, this.title, this.above, this.note, this.action});
 
   /// What can be done with a row, at its end
@@ -53,13 +64,12 @@ class ReportTable<T> extends StatefulWidget {
   final PharmacySettings settings;
   final String? title;
   @override
-  State<ReportTable<T>> createState() => _ReportTableState<T>();
+  ConsumerState<ReportTable<T>> createState() => _ReportTableState<T>();
 }
 
-class _ReportTableState<T> extends State<ReportTable<T>> {
+class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
   static const _page = 100;
-  int? _by;
-  bool _up = false;
+  TableSort _own = (by: '', down: true);
   int _most = _page;
 
   Color? _colour(BuildContext context, ReportTone? t) => switch (t) {
@@ -73,8 +83,11 @@ class _ReportTableState<T> extends State<ReportTable<T>> {
   Widget build(BuildContext context) {
     final d = widget.data, small = Theme.of(context).textTheme.bodySmall;
     final rows = [...d.rows];
-    final sort = _by == null ? null : d.cols[_by!].sort;
-    if (sort != null) rows.sort((a, b) => _up ? Comparable.compare(sort(a), sort(b)) : Comparable.compare(sort(b), sort(a)));
+    final name = 't:${d.table}', kept = d.table.isNotEmpty;
+    final now = kept ? tableSort(ref, name) : _own, sort = d.cols.where((c) => c.column == now.by).firstOrNull?.sort;
+    if (sort != null) rows.setAll(0, stableSort(rows.toList(), (a, b) => now.down ? Comparable.compare(sort(b), sort(a)) : Comparable.compare(sort(a), sort(b))));
+    final choice = kept ? ColumnsChoice.of(ref, name, [for (final c in d.cols) ColourCol(c.label, key: c.column, numeric: c.numeric)]) : null;
+    final cols = choice == null ? d.cols : [for (final x in choice.shown) d.cols.firstWhere((c) => c.column == x.id)];
     final shown = rows.take(_most).toList();
     Widget value(ReportCol<T> c, T r, {bool right = false, bool strong = false}) {
       final sub = c.sub?.call(r) ?? '';
@@ -90,6 +103,7 @@ class _ReportTableState<T> extends State<ReportTable<T>> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(widget.title ?? d.heading, style: Theme.of(context).textTheme.titleMedium)),
+            if (choice != null && d.rows.isNotEmpty) IconButton(key: Key('columns-$name'), tooltip: 'Columns', onPressed: () => choice.choose(context), icon: const Icon(Icons.view_column_outlined)),
             if (d.rows.isNotEmpty) ExportButtons(name: d.name, settings: widget.settings, csv: d.csv),
           ]),
           const SizedBox(height: 6),
@@ -106,11 +120,11 @@ class _ReportTableState<T> extends State<ReportTable<T>> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         if (widget.action == null)
-                          value(d.cols.first, r, strong: true)
+                          value(cols.first, r, strong: true)
                         else
-                          Row(children: [Expanded(child: value(d.cols.first, r, strong: true)), widget.action!(r)]),
+                          Row(children: [Expanded(child: value(cols.first, r, strong: true)), widget.action!(r)]),
                         const SizedBox(height: 4),
-                        for (final c in d.cols.skip(1))
+                        for (final c in cols.skip(1))
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 2),
                             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -129,25 +143,25 @@ class _ReportTableState<T> extends State<ReportTable<T>> {
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: box.maxWidth),
                   child: DataTable(
-                    sortColumnIndex: _by,
-                    sortAscending: _up,
+                    sortColumnIndex: switch (cols.indexWhere((c) => c.column == now.by)) { -1 => null, final i => i },
+                    sortAscending: !now.down,
                     columnSpacing: 20,
                     horizontalMargin: 8,
                     dataRowMinHeight: 44,
                     dataRowMaxHeight: double.infinity,
                     columns: [
-                      for (final c in d.cols)
-                        DataColumn(label: Text(c.label), numeric: c.numeric, onSort: c.sort == null ? null : (i, _) => setState(() {
+                      for (final c in cols)
+                        DataColumn(label: Text(c.label), numeric: c.numeric, onSort: c.sort == null ? null : (_, _) {
                           // the biggest first, then the other way round
-                          _up = _by == i ? !_up : !d.cols[i].numeric;
-                          _by = i;
-                        })),
+                          final down = now.by == c.column ? !now.down : c.numeric;
+                          kept ? setTableSort(ref, name, c.column, down: down) : setState(() => _own = (by: c.column, down: down));
+                        }),
                       if (widget.action != null) const DataColumn(label: Text('Actions')),
                     ],
                     rows: [
                       for (final r in shown)
                         DataRow(cells: [
-                          for (final (i, c) in d.cols.indexed)
+                          for (final (i, c) in cols.indexed)
                             DataCell(Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: value(c, r, right: c.numeric, strong: i == 0)))),
                           if (widget.action != null) DataCell(widget.action!(r)),
                         ]),

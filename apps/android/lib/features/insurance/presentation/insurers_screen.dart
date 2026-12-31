@@ -121,15 +121,16 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
       ..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     final table = ReportData<Map<String, Object?>>(
       name: 'insured-sales',
+      table: 'insured-sales',
       heading: _show.isEmpty ? 'Sales billed to insurers' : 'Sales billed to ${insurers.where((i) => i['id'] == _show).firstOrNull?['name'] ?? ''}',
       rows: billed,
       empty: 'No insured sales yet. Choose the insurer at the till for an insured client and the sale shows here to bill.',
       cols: [
-        ReportCol('receipt', 'Receipt', (s) => '${s['number']}', sub: (s) => s['status'] == 'refunded' ? 'refunded' : null, sort: (s) => '${s['number']}'),
+        ReportCol('receipt', id: 'number', 'Receipt', (s) => '${s['number']}', sub: (s) => s['status'] == 'refunded' ? 'refunded' : null, sort: (s) => '${s['number']}'),
         ReportCol('date', 'Date', (s) => showDate('${s['date']}'), sort: (s) => '${s['date']}', csv: (s) => '${s['date']}'.split('T').first),
         ReportCol('client', 'Client', (s) => '${s['customerName'] ?? ''}', sort: (s) => '${s['customerName'] ?? ''}'),
         ReportCol('scheme', 'Scheme and member', (s) => _member(s), sort: _member),
-        ReportCol('patientPaid', 'Patient paid', (s) => fmt(_n(s['paid'])), sort: (s) => _n(s['paid']), csv: (s) => _n(s['paid']), numeric: true),
+        ReportCol('patientPaid', id: 'paid', 'Patient paid', (s) => fmt(_n(s['paid'])), sort: (s) => _n(s['paid']), csv: (s) => _n(s['paid']), numeric: true),
         ReportCol('insurer', 'Insurer', (s) => fmt(insurerShare(s)), sort: insurerShare, csv: insurerShare, numeric: true),
       ],
     );

@@ -38,6 +38,8 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8l.** On B, open a sale's receipt as a PDF and share it (Build 13 on) | The whole receipt with TEST behind it; nothing cut off |
 | ☐ | **8m.** On B, add a weekly event in Calendar, and record a fridge reading in Weather & Storage (Build 13 on) | Both arrive on A with the same day, time, temperature and name |
 | ☐ | **8n.** On both, open Calendar, Sync with your calendar (Build 13 on) | The same link on both; someone without prescriptions, reminders or settings sees no link |
+| ☐ | **8o.** On B (a tablet), open Sales History, Columns, hide Phone and move Total up (Build 13 on). Wait 10 seconds, then open Sales History on A with the same sign-in | The same columns in the same order on both; another person's sign-in is not changed |
+| ☐ | **8p.** On B, search a receipt number with the magnifier, first as an administrator, then as a cashier without "See all sales" (Build 13 on) | The administrator finds it; the cashier does not |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 

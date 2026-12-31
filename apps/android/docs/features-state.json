@@ -2142,5 +2142,33 @@
  "note:react-classic-app-1.8.6-1": [
   "BUILT",
   "app_flow_test.dart, idle_ai_test.dart"
+ ],
+ "everyday/search-across-the-app": [
+  "BUILT",
+  "7.4: test/features/search_test.dart, 130 shared cases (\"find\")"
+ ],
+ "key:palette": [
+  "BUILT",
+  "7.4: test/features/search_test.dart, 130 shared cases (\"find\")"
+ ],
+ "api:/api/ai/omnibar": [
+  "BUILT",
+  "7.4: test/features/search_test.dart, 130 shared cases (\"find\"); asked on a pretend cloud only"
+ ],
+ "note:react-classic-app-1.8.4-7": [
+  "BUILT",
+  "7.4: test/features/search_test.dart, 130 shared cases (\"find\"); the till's own \"/\" commands: 3.x"
+ ],
+ "note:react-classic-app-1.8.3-2": [
+  "BUILT",
+  "7.4: test/features/search_test.dart, 130 shared cases (\"find\")"
+ ],
+ "everyday/saved-table-layouts": [
+  "BUILT",
+  "7.4: test/features/layouts_test.dart"
+ ],
+ "note:1.24.0-4": [
+  "BUILT",
+  "7.4: test/features/layouts_test.dart"
  ]
 }

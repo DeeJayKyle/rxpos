@@ -95,7 +95,7 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
                 ReportTable(
                   () {
                     final rows = <Map<String, Object?>>[for (final v in views) if (sold[v.id] != null) {'name': v.name, 'n': sold[v.id]!.n, 'takings': sold[v.id]!.takings, 'profit': sold[v.id]!.profit}]..sort((a, b) => (b['takings']! as double).compareTo(a['takings']! as double));
-                    return ReportData<Map<String, Object?>>(name: 'kit-sales', heading: 'Kit sales', cols: [
+                    return ReportData<Map<String, Object?>>(name: 'kit-sales', table: 'kit-sales', heading: 'Kit sales', cols: [
                       ReportCol('name', 'Kit', (r) => '${r['name']}'),
                       ReportCol('n', 'Sold', (r) => formatQty(r['n']! as double), sort: (r) => r['n']! as double, csv: (r) => r['n'], numeric: true),
                       ReportCol('takings', 'Takings', (r) => fmt(r['takings']! as double), sort: (r) => r['takings']! as double, csv: (r) => r['takings'], numeric: true),

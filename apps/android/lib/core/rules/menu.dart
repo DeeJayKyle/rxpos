@@ -124,7 +124,7 @@ List<String>? flipRolePage(List<MenuGroup> menu, Set<String>? first, MenuItem it
 }
 
 /// The tabs of the page open now: Money's three sets (when more than one may be opened), the pages, and the lit tab
-({List<(String, List<String>)> sets, int set, List<String> tabs, String under})? hubTabs(String here, Set<String> may) {
+({String name, List<(String, List<String>)> sets, int set, List<String> tabs, String under})? hubTabs(String here, Set<String> may) {
   final hub = hubOf(here);
   if (hub == null) return null;
   final all = [for (final (n, list) in tabSets[hub.$1] ?? const <(String, List<String>)>[]) if (list.any(may.contains)) (n, list.where(may.contains).toList())];
@@ -132,7 +132,7 @@ List<String>? flipRolePage(List<MenuGroup> menu, Set<String>? first, MenuItem it
   final set = sets.indexWhere((s) => s.$2.contains(here));
   final tabs = [for (final p in set >= 0 ? sets[set].$2 : hub.$2) if (may.contains(p) && !(viewOf[p] != null && may.contains(viewOf[p]))) p];
   if (tabs.length < 2 && set < 0) return null;
-  return (sets: set < 0 ? const [] : sets, set: set, tabs: tabs, under: tabs.contains(here) ? here : viewOf[here] ?? here);
+  return (name: hub.$1, sets: set < 0 ? const [] : sets, set: set, tabs: tabs, under: tabs.contains(here) ? here : viewOf[here] ?? here);
 }
 
 String _many(int n, String one, String more) => '$n ${n == 1 ? one : more}';

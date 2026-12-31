@@ -103,8 +103,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     double worth(Product p) => batchValue(p, d.stock.batchesOf(p.id)).value;
     if (sort.by.isNotEmpty) {
       list = sortedBy(list, down: sort.down, switch (sort.by) {
-        'Next batch' => (p) => next(p)?.batch ?? '', 'Expiry' => (p) => next(p)?.expiry ?? '', 'Shelf' => (p) => shelfLabel(p), 'Reorder at' => (p) => p.reorder,
-        'In stock' => (p) => d.stockOf(p.id), 'All branches' => (p) => d.stock.index.everywhere(p.id), 'Retail price' => (p) => p.price, 'Value (cost)' when costs => worth,
+        'batch' => (p) => next(p)?.batch ?? '', 'expiry' => (p) => next(p)?.expiry ?? '', 'shelf' => (p) => shelfLabel(p), 'reorder' => (p) => p.reorder,
+        'stock' => (p) => d.stockOf(p.id), 'all' => (p) => d.stock.index.everywhere(p.id), 'price' => (p) => p.price, 'value' when costs => worth,
         _ => (p) => p.name.toLowerCase(),
       });
     }
@@ -118,20 +118,19 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     final width = MediaQuery.sizeOf(context).width, phone = width < 600, table = width >= 1100;
     final edits = can.contains('inventory.edit'), manage = can.contains('medicines.manage'), prices = can.contains('prices.edit');
     final allCols = [
-      const ColourCol('Medicine', flex: 6), const ColourCol('Next batch', flex: 3), const ColourCol('Expiry', flex: 3), const ColourCol('Shelf', flex: 2), const ColourCol('Reorder at', flex: 3, numeric: true),
-      const ColourCol('In stock', flex: 3, numeric: true), if (branches.length > 1) const ColourCol('All branches', flex: 3, numeric: true), const ColourCol('Retail price', flex: 3, numeric: true),
-      if (costs) const ColourCol('Value (cost)', flex: 4, numeric: true),
+      const ColourCol('Medicine', key: 'name', flex: 6), const ColourCol('Next batch', key: 'batch', flex: 3), const ColourCol('Expiry', key: 'expiry', flex: 3), const ColourCol('Shelf', key: 'shelf', flex: 2), const ColourCol('Reorder at', key: 'reorder', flex: 3, numeric: true),
+      const ColourCol('In stock', key: 'stock', flex: 3, numeric: true), if (branches.length > 1) const ColourCol('All branches', key: 'all', flex: 3, numeric: true), const ColourCol('Retail price', key: 'price', flex: 3, numeric: true),
+      if (costs) const ColourCol('Value (cost)', key: 'value', flex: 4, numeric: true),
     ];
     // C2: the columns chosen and ordered on this device
-    final colsC = ColumnsChoice.of(ref, 'inventory', [for (final c in allCols) c.title]);
-    final cols = [for (final k in colsC.shown) allCols[k]];
+    final colsC = ColumnsChoice.of(ref, 'inventory', allCols), cols = colsC.shown;
     final buttons = ((edits ? 60.0 : 0.0) + (manage ? 70.0 : 0.0)) * MediaQuery.textScalerOf(context).scale(1).clamp(1, 1.6);
     final expired = costs && value.expired > 0 ? ' · ${s.money(value.expired)} expired (not included)' : '';
     final sums = '${costs ? ' · ${s.money(value.value)} at cost' : ''} · ${s.money(retail)} at retail$expired', items = '${countText(list.length)} item${list.length == 1 ? '' : 's'}';
     final what = const {'instock': 'Stock in hand', 'low': 'Low stock', 'out': 'Out of stock'}[_filter] ?? 'All medicines';
     final tools = [
       const MedicineOrderMenu(),
-      if (table) colsC.button(context, ref),
+      if (table) colsC.button(context),
       ExportButtons(
         name: 'inventory', settings: s, title: what, subtitle: '${branch.isEmpty ? '' : '$branch · '}$items$sums',
         csv: () => inventoryCsv(list, d, costs: costs), pdf: () => [inventoryTable(list, d, s, costs: costs)],
@@ -267,7 +266,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
           if (table)
             Padding(
               padding: const EdgeInsets.only(left: 40),
-              child: ColourTableHead(columns: cols, trailing: buttons, sortBy: sort.by, descending: sort.down, onSort: (c) => sortBy(ref, 'inventory', c)),
+              child: TableHead(colsC, trailing: buttons, sort: sort, onSort: (c) => sortBy(ref, 'inventory', c)),
             ),
           Expanded(child: _more.listen(total: list.length, child: listView(row))),
           // C1: the value of what is listed stays pinned under it

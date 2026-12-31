@@ -1,9 +1,13 @@
 // Pages that share one menu entry, as tabs in one row at the top of the page (HubTabs in src/App.tsx; the rules are in
 // core/rules/menu.dart). Money's three sets are a button at the start of the row; a page's other views follow its tab.
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../layout/layouts.dart';
+import '../rules/js.dart' show Rec;
 import '../rules/menu.dart';
 import '../theme/themes.dart';
 import 'nav.dart';
@@ -48,13 +52,18 @@ class _HubTabsState extends ConsumerState<HubTabs> {
       if (p != here) ref.read(navHistoryProvider).go(GoRouter.of(context), p, how: NavMotion.fade);
     }
 
-    Widget tab(String p, {required bool on, bool view = false}) => Semantics(
+    Offset at = Offset.zero;
+    Widget tab(String p, {required bool on, bool view = false, ValueChanged<Offset>? hold}) => Semantics(
           key: on ? _open : null,
           selected: on,
           button: true,
           child: InkWell(
             key: ValueKey('hub-$p'),
             onTap: () => go(p),
+            // held down, or right-clicked: the menu there
+            onTapDown: (d) => at = d.globalPosition,
+            onLongPress: hold == null ? null : () => hold(at),
+            onSecondaryTapUp: hold == null ? null : (d) => hold(d.globalPosition),
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: EdgeInsets.symmetric(horizontal: view ? 8 : 12),
@@ -65,6 +74,25 @@ class _HubTabsState extends ConsumerState<HubTabs> {
             ),
           ),
         );
+
+    // the tabs in this person's order, without those they hid: hold a tab for the menu (useTabOrder in src/tablekit.tsx)
+    final open = hub.tabs.where((p) => p == hub.under).firstOrNull ?? here;
+    final id = 'hub:${hub.set >= 0 ? hub.sets[hub.set].$1 : hub.name}', saved = ref.watch(layoutProvider(('tabs', id)));
+    final tabs = orderedTabs(saved, hub.tabs, open);
+    void arrange(Rec v) => unawaited(ref.read(layoutsProvider.notifier).change('tabs', id, v));
+    Future<void> menu(String p, Offset at) async {
+      final i = tabs.shown.indexOf(p), size = MediaQuery.sizeOf(context), label = byPath[p]!.label;
+      void to(int by) => arrange({...saved, 'order': moved([...tabs.shown, ...hub.tabs.where((k) => !tabs.shown.contains(k))], p, tabs.shown[i + by])});
+      final hidden = [for (final x in (saved['hidden'] as List?) ?? const []) '$x'];
+      final pick = await showMenu<VoidCallback>(context: context, position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy), items: [
+        PopupMenuItem(value: () => to(-1), enabled: i > 0, child: const Text('Move left')),
+        PopupMenuItem(value: () => to(1), enabled: i < tabs.shown.length - 1, child: const Text('Move right')),
+        PopupMenuItem(value: () => arrange({...saved, 'hidden': [...hidden, p]}), enabled: p != open && tabs.shown.length > 1, child: Text('Hide $label')),
+        if (tabs.hidden > 0) PopupMenuItem(value: () => arrange({...saved, 'hidden': <String>[]}), child: Text('Show hidden tabs (${tabs.hidden})')),
+        PopupMenuItem(value: () => arrange(const {}), enabled: tabs.changed, child: const Text('Standard order')),
+      ]);
+      pick?.call();
+    }
 
     final row = <Widget>[
       if (hub.set >= 0)
@@ -83,8 +111,8 @@ class _HubTabsState extends ConsumerState<HubTabs> {
             ),
           ),
         ),
-      for (final p in hub.tabs) ...[
-        tab(p, on: p == here || (p == hub.under && (p == '/inventory' || !byPath.containsKey(here)))),
+      for (final p in tabs.shown) ...[
+        tab(p, hold: (at) => menu(p, at), on: p == here || (p == hub.under && (p == '/inventory' || !byPath.containsKey(here)))),
         // (Medicines has its own switch between its three views: medicine_views.dart)
         if (p == hub.under && p != '/inventory')
           for (final e in viewOf.entries)

@@ -9,6 +9,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/crash/crash_reports.dart' show scrub;
 import '../core/database/app_database.dart';
 import '../core/network/cloud_api.dart';
 import '../core/presentation/widgets.dart';
@@ -24,6 +25,29 @@ const _repairs = {
   'reload-app': ('Restart syncing', Icons.restart_alt),
 };
 
+/// How this phone is doing: counts and states only, never what is in the records
+Future<Map<String, Object?>> deviceTelemetry(WidgetRef ref) async {
+  final s = ref.read(syncControllerProvider), db = ref.read(appDatabaseProvider);
+  // SQLite's own quick check: 'ok' when the file is sound
+  String health;
+  try {
+    final rows = await db.customSelect('PRAGMA quick_check').get();
+    health = rows.isEmpty ? 'unknown' : '${rows.first.data.values.first}';
+  } catch (_) {
+    health = 'check failed';
+  }
+  final last = DateTime.tryParse(s.lastSync ?? '');
+  return {
+    'app': 'flutter',
+    'syncState': s.state.name,
+    'changesWaiting': s.pending,
+    'changesRefused': s.rejected,
+    'syncError': s.error == null ? null : scrub(s.error, 200),
+    'minutesSinceLastSync': last == null ? null : DateTime.now().difference(last).inMinutes,
+    'databaseQuickCheck': health,
+  };
+}
+
 class AiSystemDoctorCard extends ConsumerStatefulWidget {
   const AiSystemDoctorCard({super.key});
   @override
@@ -36,30 +60,10 @@ class _AiSystemDoctorCardState extends ConsumerState<AiSystemDoctorCard> {
   String _dbHealth = '';
   String _error = '';
 
-  /// Database health: SQLite's own quick check ('ok' when the file is sound)
-  Future<String> _quickCheck() async {
-    try {
-      final rows = await ref.read(appDatabaseProvider).customSelect('PRAGMA quick_check').get();
-      return rows.isEmpty ? 'unknown' : '${rows.first.data.values.first}';
-    } catch (e) {
-      return 'check failed';
-    }
-  }
-
   Future<Map<String, Object?>> _telemetry() async {
-    final s = ref.read(syncControllerProvider);
-    final health = await _quickCheck();
-    if (mounted) setState(() => _dbHealth = health);
-    final last = s.lastSync == null ? null : DateTime.tryParse(s.lastSync!);
-    return {
-      'app': 'flutter',
-      'syncState': s.state.name,
-      'changesWaiting': s.pending,
-      'changesRefused': s.rejected,
-      'syncError': s.error,
-      'minutesSinceLastSync': last == null ? null : DateTime.now().difference(last).inMinutes,
-      'databaseQuickCheck': health,
-    };
+    final t = await deviceTelemetry(ref);
+    if (mounted) setState(() => _dbHealth = '${t['databaseQuickCheck']}');
+    return t;
   }
 
   Future<void> _diagnose() async {

@@ -47,6 +47,8 @@ import '../update/update_pill.dart';
 import 'control_centre.dart';
 import '../../theme/rxpos_theme.dart' show WindowClass, windowClass;
 import 'widgets.dart' show badgeCount;
+import '../../features/search/presentation/search_window.dart' show openSearch;
+import '../layout/layouts.dart' show layoutSyncProvider;
 
 /// The frame around every screen: the side menu on tablets, a drawer on phones; the pharmacy, who is signed in, the sync status, the Premium UI
 /// switch; the shortcut keys (F2 retail, F3 wholesale, F4 Add Stock, F6 Sales History, F7 Inventory).
@@ -58,6 +60,7 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(layoutSyncProvider); // tables and tabs as this person arranged them, on every device
     speedLog
       ..started()
       ..shown(location);
@@ -124,7 +127,7 @@ class AppShell extends ConsumerWidget {
       flexibleSpace: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: const SizedBox.expand())),
       actions: [
         if (!wide)
-          IconButton(key: const Key('search-trigger'), tooltip: 'Search or ask AI (Ctrl+K)', onPressed: () => openSearch(context, visible), icon: const Icon(Icons.auto_awesome)),
+          IconButton(key: const Key('search-trigger'), tooltip: 'Search or ask AI (Ctrl+K)', onPressed: () => openSearch(context, visible), icon: const Icon(Icons.search)),
         if (wide) const BranchPill(),
         const SizedBox(width: 6),
         ClockPill(compact: !wide, date: MediaQuery.sizeOf(context).width >= 1280),

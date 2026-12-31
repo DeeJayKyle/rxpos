@@ -26,6 +26,9 @@ import '../../stock/domain/delivery.dart';
 import '../../stock/domain/purchase_edit.dart';
 import '../domain/reorder.dart';
 import 'missing_stock.dart';
+import '../../../core/layout/layouts.dart';
+import '../../../core/presentation/table_kit.dart';
+import '../../../core/rules/js.dart' show stableSort;
 
 /// Purchase History (src/pages/Purchases.jsx): deliveries with dates / supplier filters, payment type and what is
 /// unpaid, CSV and PDF, view, edit a delivery (purchases.edit); the Drafts tab (deliveries to finish, scanned invoices
@@ -61,8 +64,14 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     final all = rows.map(Purchase.fromRecord).toList();
     final suppliers = ({for (final p in all) p.supplierName}..remove('')).toList()..sort();
     final list = all.where((p) => (q.isEmpty || [p.supplierName, p.invoice, p.number, p.notes, p.receivedBy, ...p.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) &&
-        (_from.isEmpty || p.date.compareTo(_from) >= 0) && (_to.isEmpty || p.date.compareTo(_to) <= 0) && (_supplier.isEmpty || p.supplierName == _supplier)).toList()
-      ..sort((a, b) => '${b.date}${b.number}'.compareTo('${a.date}${a.number}'));
+        (_from.isEmpty || p.date.compareTo(_from) >= 0) && (_to.isEmpty || p.date.compareTo(_to) <= 0) && (_supplier.isEmpty || p.supplierName == _supplier)).toList();
+    final cols = ColumnsChoice.of(ref, 'purchases', _buyCols), sort = tableSort(ref, 'purchases', by: 'date', down: true);
+    Comparable<Object?> by(Purchase p) => switch (sort.by) {
+          'number' => p.number, 'supplier' => p.supplierName.toLowerCase(), 'invoice' => p.invoice.toLowerCase(), 'pay' => payType(p), 'items' => p.items.length,
+          'total' => p.total, 'by' => p.receivedBy.toLowerCase(), _ => '${p.date}${p.number}',
+        } as Comparable<Object?>;
+    final order = stableSort(list.toList(), (a, b) => Comparable.compare(by(a), by(b)) * (sort.down ? -1 : 1));
+    list.setAll(0, order);
     final total = list.fold(0.0, (a, p) => a + p.total), owed = list.fold(0.0, (a, p) => a + (p.total - p.paid > 0 ? p.total - p.paid : 0));
     final drafts = d.drafts.where((x) => x.kind == 'delivery' && (session?.role != 'cashier' || x.userId == session?.userId)).toList();
     return PageFrame(
@@ -108,10 +117,11 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
               items: [const DropdownMenuItem(value: '', child: Text('All')), for (final x in suppliers) DropdownMenuItem(value: x, child: Text(x))],
               onChanged: (v) => setState(() => _supplier = v ?? ''),
             )),
+            if (MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) cols.button(context),
           ]),
           const SizedBox(height: 8),
           // a computer: the React app's table, each column heading its own colour (src/pages/PurchaseHistory.jsx)
-          if (MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) ColourTableHead(columns: _buyCols, trailing: can.contains('purchases.edit') ? 160 : 90),
+          if (MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) TableHead(cols, trailing: can.contains('purchases.edit') ? 160 : 90, sort: sort, onSort: (c) => setTableSort(ref, 'purchases', c, down: c == sort.by ? !sort.down : c == 'date')),
           Expanded(
             child: list.isEmpty
                 ? EmptyState(all.isEmpty ? 'No deliveries yet. Each delivery you receive in Add Stock is kept here with its invoice, to view or correct.' : 'No deliveries match',
@@ -129,7 +139,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                       if (MediaQuery.sizeOf(context).width >= 1100) {
                         final unpaid = p.total > p.paid;
                         return ColourTableRow(
-                          columns: _buyCols,
+                          columns: cols.shown,
                           onTap: () => _view(p, st, payType(p)),
                           trailingWidth: can.contains('purchases.edit') ? 160 : 90,
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -137,7 +147,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                             if (editable)
                               TextButton(key: Key('edit-${p.number}'), onPressed: () => showAppDialog<void>(context: context, builder: (_) => PurchaseEditor(purchase: p.toRecord())), child: const Text('Edit')),
                           ]),
-                          cells: [
+                          cells: cols.arrange([
                             Wrap(spacing: 6, children: [
                               Text(p.number, style: const TextStyle(fontWeight: FontWeight.w700)),
                               if (p.raw['editedAt'] != null) Text('edited', style: Theme.of(context).textTheme.bodySmall),
@@ -153,7 +163,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                               if (unpaid) Text('${st.money(p.total - p.paid)} unpaid', style: TextStyle(color: context.tones.warn, fontSize: 12)),
                             ]),
                             Text(p.receivedBy.isEmpty ? '—' : p.receivedBy, maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ],
+                          ]),
                         );
                       }
                       if (MediaQuery.sizeOf(context).width < 600) {
@@ -513,5 +523,5 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-const _buyCols = [ColourCol('Delivery', flex: 2), ColourCol('Date', flex: 2), ColourCol('Supplier', flex: 3), ColourCol('Invoice', flex: 2), ColourCol('Payment', flex: 2),
-  ColourCol('Lines', numeric: true), ColourCol('Total', flex: 2, numeric: true), ColourCol('Received by', flex: 2)];
+const _buyCols = [ColourCol('Delivery', key: 'number', flex: 2), ColourCol('Date', key: 'date', flex: 2), ColourCol('Supplier', key: 'supplier', flex: 3), ColourCol('Invoice', key: 'invoice', flex: 2),
+  ColourCol('Payment', key: 'pay', flex: 2), ColourCol('Lines', key: 'items', numeric: true), ColourCol('Total', key: 'total', flex: 2, numeric: true), ColourCol('Received by', key: 'by', flex: 2)];

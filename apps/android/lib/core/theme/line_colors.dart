@@ -62,8 +62,11 @@ IndexedWidgetBuilder hued(IndexedWidgetBuilder build) => (context, i) => Hued(in
 
 /// A column of a [ColourTable]: its heading, its share of the width, and whether it holds figures (right-aligned).
 class ColourCol {
-  const ColourCol(this.title, {this.flex = 1, this.numeric = false});
+  const ColourCol(this.title, {this.flex = 1, this.numeric = false, this.key});
   final String title;
+  /// its name in a saved layout; its title when it has none
+  final String? key;
+  String get id => key ?? title;
   final int flex;
   final bool numeric;
 }

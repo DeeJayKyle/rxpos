@@ -14,6 +14,8 @@ import * as fefo from '../../../src/fefo.ts';
 import * as packs from '../../../src/packs.ts';
 import * as kits from '../../../src/kits.ts';
 import * as insurance from '../../../src/insurance.ts';
+import { searchProducts } from '../../../src/search.ts';
+import { ownerFacts } from '../../../src/components/aiFacts.ts';
 import { overLimit } from '../../../src/credit.ts';
 import { safetyCheck } from '../../../src/clinical.ts';
 import * as refills from '../../../src/rxrules.ts';
@@ -1038,6 +1040,31 @@ area('everyday', (add) => {
     add('insights', (p, d) => Object.values(find(p, d)).map((l) => l.map((x) => [x.kind, x.p.id, x.note, x.staff])), products, db);
     const cards = times(int(0, 4), () => ({ id: `m${int(0, 30)}`, headline: 'Pick', line: 'Line' })).filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i), tips = times(int(0, 3), () => ({ text: 'Rest well', topic: 'sleep' }));
     add('slides', (p, d, c, t) => slidesOf(HEALTH_TIPS, mixed(find(p, d)), { order: c.map((x) => x.id), cards: new Map(c.map((x) => [x.id, x])), tips: t }).map((x) => (x.kind === 'tip' ? ['tip', x.text, x.source, !!x.ai] : [x.kind, x.p.id, x.ai?.headline || '', false])), products, db, cards, tips);
+  });
+});
+
+// ---- the search over the whole app (src/components/AiOmnibar.tsx) and the facts its AI is given ----
+const omniPage = pageText('components/AiOmnibar.tsx');
+const omniNames = new Function(`${plainJs(between(omniPage, 'const OLD_NAMES', '\n'))}; return OLD_NAMES;`)(), omniSuggested = new Function(`${plainJs(between(omniPage, 'const SUGGESTED', '\n'))}; return SUGGESTED;`)();
+const omniFind = new Function('q', 'commands', 'pages', 'products', 'db', 'recentSearches', 'searchProducts', 'online', 'linked', 'can', 'fmt', 'OLD_NAMES', 'SUGGESTED',
+  `const Icon = 0, History = 0, Pill = 0, User = 0, ReceiptText = 0, WifiOff = 0, ShoppingCart = 0, LineChart = 0, Stethoscope = 0, navigate = () => {}, setQ = navigate, setActive = navigate, run = navigate; ${plainJs(between(omniPage, "const slash = q.startsWith('/')", '// run is recreated'))}`);
+
+area('find', (add) => {
+  const names = ['Paracetamol 500mg', 'Amoxicillin 250mg', 'Panadol Extra', 'Cetirizine 10mg', 'Coartem 20/120', 'Ibuprofen 400mg', 'Salbutamol inhaler', 'Vitamin C 100mg', 'Amoxil syrup', 'Paracetamol syrup'];
+  const products = names.map((name, i) => ({ id: `p${i}`, name, generic: pick(['', 'paracetamol', 'amoxicillin']), form: 'Tablets', price: 100 * (i + 1), cost: 60 * (i + 1), stock: [0, 3, 40, 12.5][i % 4], reorder: [5, 5, 0, 20][i % 4] }));
+  const customers = ['Amina Test', 'Okello Sample', 'Paul Pretend', 'Paula Example', 'Pat Made'].map((name, i) => ({ id: `c${i}`, name, phone: `07700000${i}1` }));
+  const sales = times(12, (i) => ({ id: `s${i}`, number: `INV-${100 + i}`, total: 500 * i, date: `${day(-120, 0)}T08:00:00.000Z`, status: pick(['paid', 'paid', 'refunded']), items: times(2, () => ({ id: `p${int(0, 9)}`, qty: 1 })) }));
+  const commands = [['New sale', 'sell till pos'], ['Receive stock', 'add stock delivery invoice purchase'], ['Add a customer', 'new client patient'], ['Add an expense', 'new expense spend'], ['New note page', 'note sop page'], ['Pin this page', 'pin favourite menu']].map(([label, words]) => ({ label, words }));
+  const pages = [['/', 'Dashboard'], ['/pos', 'Retail Sale'], ['/inventory', 'Stock levels'], ['/appearance', 'Appearance'], ['/customers', 'Customers'], ['/sales', 'Sales History'], ['/add-stock', 'Add Stock'], ['/reports', 'Reports'], ['/notes', 'Notes & SOPs']].map(([to, label]) => ({ to, label }));
+  const rights = ['pos.sell', 'sales.view', 'reports', 'inventory.view', 'customers'];
+  const run = (q, o) => omniFind(q, commands, pages, products, { customers, sales }, () => o.recent, searchProducts, o.online, o.linked, (r) => o.can.includes(r), (n) => `${Number(n)}`, omniNames, omniSuggested).map((x) => [x.section, x.label, x.dot || '', !!x.disabled]);
+  for (const q of ['', '/', '/new', '/pin', '/stock', '/zzz', 'p', 'pa', 'para', 'parcetamol', '?para', ' ? amox 250', 'amoxilin', 'colours', 'stock', 'INV-10', 'inv-111', 'okello', '0770', 'new', 'zzzz', 'Pau', 'panadol', '?', 'vit c'])
+    for (const o of [{ online: true, linked: true, can: rights, recent: ['para', 'inv'] }, { online: false, linked: true, can: ['pos.sell', 'customers'], recent: [] }, { online: true, linked: false, can: [...rights], recent: ['x'] }, { online: true, linked: true, can: ['customers'], recent: [] }])
+      add('find', (t, w) => run(t, w), q, o, { products, customers, sales, commands, pages });
+  times(30, () => {
+    const list = products.map((p) => ({ ...p, stock: pick([0, 3, 40, 12.5]), reorder: pick([0, 5, 20]) })), batches = Object.fromEntries(list.map((p) => [p.id, times(int(0, 3), (k) => ({ batch: `B${k}`, qty: pick([0, 3, 12.5, 40]), expiry: pick(['', day(-20, 20), day(170, 190), day(400, 500)]), cost: int(1, 40) * 5 + 0.5 }))]));
+    const sold = sales.map((x) => ({ ...x, date: `${day(-120, 0)}T08:00:00.000Z` }));
+    add('ownerFacts', (p, b, x) => ownerFacts({ db: { sales: x }, products: p, batchesOf: (id) => b[id] }), list, batches, sold);
   });
 });
 

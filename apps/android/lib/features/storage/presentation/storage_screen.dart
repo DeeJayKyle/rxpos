@@ -240,11 +240,12 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
       key: const Key('readings'),
       ReportData(
         name: 'temperature-log',
+        table: 'temp-logs',
         heading: 'Readings',
         empty: 'No readings yet. Record the fridge and room temperature twice a day.',
         rows: logs.reversed.toList(),
         cols: [
-          ReportCol('when', 'When', (r) => showDateTime(r['at']), sort: (r) => '${r['at']}'),
+          ReportCol('when', id: 'at', 'When', (r) => showDateTime(r['at']), sort: (r) => '${r['at']}'),
           ReportCol('place', 'Where', (r) => '${r['place']}', sort: (r) => '${r['place']}'),
           ReportCol('temp', 'Temp', (r) => '${_n(_temp(r))}°C', sort: _temp, csv: (r) => r['temp'], numeric: true, tone: (r) => readingOk(r, st) ? null : ReportTone.bad),
           ReportCol('humidity', 'Humidity', (r) => _hum(r) == null ? '—' : '${_n(_hum(r)!)}%', sort: (r) => _hum(r) ?? -1, csv: _hum, numeric: true),

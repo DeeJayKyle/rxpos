@@ -19,7 +19,7 @@ String _pct(double? v) => v == null ? '—' : '${jsText(jsRound(v * 1000) / 10)}
 
 ReportData<StaffChecks> checksData(List<StaffChecks> people, PharmacySettings st) {
   String both(int n, double v) => n == 0 ? '—' : '$n · ${st.money(v)}';
-  return ReportData(name: 'refunds-and-discounts-by-person', heading: 'Refunds and discounts by person', rows: people, empty: 'No sales in these dates.', cols: [
+  return ReportData(name: 'refunds-and-discounts-by-person', table: 'report-checks', heading: 'Refunds and discounts by person', rows: people, empty: 'No sales in these dates.', cols: [
     ReportCol('name', 'Staff', (r) => r.name, sort: (r) => r.name.toLowerCase()),
     ReportCol('refunds', 'Refunds', (r) => both(r.refunds, r.refundValue), sort: (r) => r.refundValue, csv: (r) => r.refundValue, numeric: true),
     ReportCol('discounts', 'Discounts', (r) => both(r.discounts, r.discountValue), sort: (r) => r.discountValue, csv: (r) => r.discountValue, numeric: true),
@@ -30,7 +30,7 @@ ReportData<StaffChecks> checksData(List<StaffChecks> people, PharmacySettings st
 }
 
 ReportData<StaffCheck> checksListData(List<StaffCheck> list, PharmacySettings st) =>
-    ReportData(name: 'refunds-and-discounts', heading: 'Each one', rows: list, empty: 'No refunds, discounts or removed items in these dates.', cols: [
+    ReportData(name: 'refunds-and-discounts', table: 'report-checks-list', heading: 'Each one', rows: list, empty: 'No refunds, discounts or removed items in these dates.', cols: [
       ReportCol('receipt', 'Receipt', (r) => r.receipt.isEmpty ? '—' : r.receipt, sort: (r) => r.receipt),
       ReportCol('date', 'When', (r) => showDateTime(r.date), sort: (r) => r.date, csv: (r) => r.date),
       ReportCol('who', 'Staff', (r) => r.who, sort: (r) => r.who.toLowerCase()),
@@ -53,7 +53,7 @@ ReportData<BranchFigures> compareData({required List<Rec> branches, required Lis
         tone: (r) => of(r) < 0 || (bad && of(r) > 0) ? ReportTone.bad : !bad && rows.length > 1 && of(r) > 0 && of(r) == best ? ReportTone.good : null);
   }
 
-  return ReportData(name: 'branches-compared-$from-to-$to', heading: 'Branches compared', rows: rows, empty: 'No branches.', cols: [
+  return ReportData(name: 'branches-compared-$from-to-$to', table: 'report-compare', heading: 'Branches compared', rows: rows, empty: 'No branches.', cols: [
     ReportCol('name', 'Branch', (r) => r.name, sub: (r) => '${countOf(r.count, 'sale')} · ${st.money(r.average)} each', sort: (r) => r.name.toLowerCase(), csv: (r) => r.name),
     money('revenue', 'Sales', (r) => r.revenue),
     money('profit', 'Gross profit', (r) => r.profit),
@@ -65,7 +65,7 @@ ReportData<BranchFigures> compareData({required List<Rec> branches, required Lis
 }
 
 ReportData<SupplierScore> suppliersData(List<Rec> purchases, List<Rec> orders, PharmacySettings st) =>
-    ReportData(name: 'suppliers', heading: 'Suppliers', rows: supplierScores(purchases, orders), empty: 'No deliveries in these dates.', cols: [
+    ReportData(name: 'suppliers', table: 'report-suppliers', heading: 'Suppliers', rows: supplierScores(purchases, orders), empty: 'No deliveries in these dates.', cols: [
       ReportCol('name', 'Supplier', (r) => r.name, sub: (r) => countOf(r.deliveries, 'delivery', 'deliveries'), sort: (r) => r.name.toLowerCase(), csv: (r) => r.name),
       ReportCol('total', 'Bought', (r) => st.money(r.total), sort: (r) => r.total, csv: (r) => r.total, numeric: true),
       ReportCol('days', 'Days to arrive', (r) => r.days == null ? 'No order' : jsText(r.days!), sub: (r) => r.days == null ? null : countOf(r.timed, 'order'), sort: (r) => r.days ?? 1e9, csv: (r) => r.days ?? '', numeric: true),
@@ -80,7 +80,7 @@ ReportData<SupplierScore> suppliersData(List<Rec> purchases, List<Rec> orders, P
 String priceWord(Object? k) => priceWords['$k'] ?? '$k';
 int _change(Rec c) => num0(c['from']) == 0 ? 0 : jsRound((num0(c['to']) - num0(c['from'])) / num0(c['from']) * 100).toInt();
 
-ReportData<Rec> pricesData(List<Rec> rows, PharmacySettings st) => ReportData(name: 'price-changes', heading: 'Price changes', rows: rows, empty: 'No price was changed in these dates.', cols: [
+ReportData<Rec> pricesData(List<Rec> rows, PharmacySettings st) => ReportData(name: 'price-changes', table: 'report-prices', heading: 'Price changes', rows: rows, empty: 'No price was changed in these dates.', cols: [
       ReportCol('name', 'Medicine', (c) => '${c['name'] ?? ''}', sort: (c) => '${c['name']}'.toLowerCase()),
       ReportCol('date', 'When', (c) => showDateTime('${c['date']}'), sort: (c) => '${c['date']}', csv: (c) => c['date']),
       ReportCol('k', 'Price', (c) => priceWord(c['k']), sort: (c) => '${c['k']}'),

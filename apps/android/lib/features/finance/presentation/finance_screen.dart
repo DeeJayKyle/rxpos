@@ -53,7 +53,9 @@ const financeTabs = [
 ];
 
 class FinanceScreen extends ConsumerStatefulWidget {
-  const FinanceScreen({super.key, this.tab = 'accounts'});
+  const FinanceScreen({super.key, this.tab = 'accounts', this.create = false});
+  /// opened by "Add an expense" in the search: the form is there at once
+  final bool create;
   final String tab;
   @override
   ConsumerState<FinanceScreen> createState() => _FinanceScreenState();
@@ -65,6 +67,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   String _account = cashDrawer;
   double? _statement;
   bool _whole = false;
+  late bool _create = widget.create;
 
   RecordStore get _store => ref.read(recordStoreProvider);
   Future<String> _who() async => (await ref.read(sessionControllerProvider.future))?.userName ?? '';
@@ -165,6 +168,11 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
         const FormFieldSpec('description', 'Description'),
       ]);
       if (v != null) await _put('expenses', e, {...v, 'recordedBy': e?['recordedBy'] ?? by}, done: 'Expense saved');
+    }
+
+    if (_create) {
+      _create = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => edit(null));
     }
 
     return RecordsList(

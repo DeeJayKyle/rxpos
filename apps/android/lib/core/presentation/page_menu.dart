@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../features/sync_status/application/sync_controller.dart';
 import 'keys_host.dart' show togglePin, navPinsProvider;
 import 'nav.dart' show Screen;
-import 'top_bar.dart' show openSearch;
+import '../../features/search/presentation/search_window.dart' show openSearch;
 
 /// One option: [onTap] null shows it greyed.
 typedef PageOption = ({String label, IconData icon, VoidCallback? onTap});
@@ -33,7 +33,7 @@ class PageOptions extends ConsumerWidget {
       ...own,
       null,
       if (path != '/') (label: 'Back', icon: Icons.arrow_back, onTap: () => context.canPop() ? context.pop() : context.go('/')),
-      (label: 'Search or ask AI', icon: Icons.auto_awesome, onTap: () => openSearch(context, screens)),
+      (label: 'Search or ask AI', icon: Icons.search, onTap: () => openSearch(context, screens)),
       (label: 'Sync now', icon: Icons.sync, onTap: () => ref.read(syncControllerProvider.notifier).runNow()),
       if (path != '/' && screens.any((s) => s.path == path)) (label: pinned ? 'Unpin this page' : 'Pin this page', icon: Icons.push_pin_outlined, onTap: () => togglePin(ref, context, path)),
     ];

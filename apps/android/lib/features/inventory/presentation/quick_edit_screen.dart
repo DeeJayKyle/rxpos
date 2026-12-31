@@ -16,6 +16,7 @@ import '../../auth/application/session_controller.dart';
 import '../domain/medicines.dart';
 import 'medicine_views.dart';
 import 'stock_editors.dart' show whoIsHere;
+import '../../../core/layout/layouts.dart';
 
 class QuickEditScreen extends ConsumerStatefulWidget {
   const QuickEditScreen({super.key, this.q = ''});
@@ -26,8 +27,7 @@ class QuickEditScreen extends ConsumerStatefulWidget {
 
 class _QuickEditScreenState extends ConsumerState<QuickEditScreen> {
   late String _q = widget.q;
-  bool _all = false, _tools = false, _down = false;
-  String _sort = 'Medicine';
+  bool _all = false, _tools = false;
   final _edits = <String, Map<String, String>>{};
   int _round = 0;
   late final _more = LoadMore(() => setState(() {}));
@@ -76,18 +76,19 @@ class _QuickEditScreenState extends ConsumerState<QuickEditScreen> {
       return price == 0 ? null : (price - _n(p, 'cost')) / price;
     }
 
-    Comparable<Object?> by(Product p) => switch (_sort) {
-          'In stock' => d.stockOf(p.id), 'Cost' => p.cost, 'Wholesale' => p.wholesale, 'Retail' => p.price, 'Reorder' => p.reorder, 'Shelf' => '${p.raw['shelf'] ?? ''}', 'Barcode' => p.barcode,
-          'Margin' => p.price == 0 ? double.negativeInfinity : (p.price - p.cost) / p.price, _ => p.name.toLowerCase(),
+    final sort = tableSort(ref, 't:quick-edit', by: 'name');
+    Comparable<Object?> by(Product p) => switch (sort.by) {
+          'stock' => d.stockOf(p.id), 'cost' => p.cost, 'wholesale' => p.wholesale, 'price' => p.price, 'reorder' => p.reorder, 'shelf' => '${p.raw['shelf'] ?? ''}', 'barcode' => p.barcode,
+          'margin' => p.price == 0 ? double.negativeInfinity : (p.price - p.cost) / p.price, _ => p.name.toLowerCase(),
         };
     final rows = [for (final p in base) if (q.isEmpty || '${p.name} ${p.generic} ${p.barcode}'.toLowerCase().contains(q)) p];
     // the list comes sorted by name; only another order costs a sort
-    if (_sort != 'Medicine') {
+    if (sort.by != 'name') {
       final keyed = [for (final p in rows) (by(p), p)]..sort((a, b) => Comparable.compare(a.$1, b.$1));
       rows.setAll(0, [for (final k in keyed) k.$2]);
     }
-    if (_down) rows.setAll(0, rows.reversed.toList());
-    final shown = _more.shown(rows.length, '$_q|$_all|$_sort|$_down'), n = _edits.length;
+    if (sort.down) rows.setAll(0, rows.reversed.toList());
+    final shown = _more.shown(rows.length, '$_q|$_all|$sort'), n = _edits.length;
     final width = MediaQuery.sizeOf(context).width, table = width >= 1100, phone = width < 600;
     final tools = [
       if (can.contains('medicines.manage'))
@@ -101,9 +102,9 @@ class _QuickEditScreenState extends ConsumerState<QuickEditScreen> {
         ),
     ];
     final heads = [
-      const ColourCol('Medicine', flex: 5), const ColourCol('In stock', flex: 2, numeric: true),
-      for (final c in cols) ColourCol(c.$2, flex: c.$1 == 'barcode' ? 4 : 3, numeric: c.$3),
-      if (costs) const ColourCol('Margin', flex: 2, numeric: true),
+      const ColourCol('Medicine', key: 'name', flex: 5), const ColourCol('In stock', key: 'stock', flex: 2, numeric: true),
+      for (final c in cols) ColourCol(c.$2, key: c.$1, flex: c.$1 == 'barcode' ? 4 : 3, numeric: c.$3),
+      if (costs) const ColourCol('Margin', key: 'margin', flex: 2, numeric: true),
     ];
     Widget field(Product p, (String, String, bool) c) => may(c.$1)
         ? TextFormField(
@@ -141,10 +142,10 @@ class _QuickEditScreenState extends ConsumerState<QuickEditScreen> {
         ]),
         const SizedBox(height: 6),
         if (table && rows.isNotEmpty)
-          ColourTableHead(columns: heads, sortBy: _sort, descending: _down, onSort: (c) => setState(() {
-                _down = c == _sort ? !_down : false;
-                _sort = c;
-              })),
+          ColourTableHead(columns: heads, sortBy: heads.where((c) => c.id == sort.by).firstOrNull?.title ?? '', descending: sort.down, onSort: (t) {
+                final c = heads.firstWhere((c) => c.title == t).id;
+                setTableSort(ref, 't:quick-edit', c, down: c == sort.by && !sort.down);
+              }),
         Expanded(
           child: rows.isEmpty
               ? EmptyState(q.isNotEmpty ? 'Nothing matches “${_q.trim()}”.' : _all ? 'No medicines yet.' : 'No medicines in stock yet. Receive stock with Add Stock, or show all medicines.')

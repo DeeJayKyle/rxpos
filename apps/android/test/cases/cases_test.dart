@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/theme/look_schedule.dart';
 import 'package:rxpos/core/theme/themes.dart' show palettes, paletteTwins, paletteById, twinOf, currentPaletteId, setBrandColor, allowedPalettes, paletteFor;
+import 'package:rxpos/core/entities/party.dart' show Customer;
+import 'package:rxpos/features/search/domain/find.dart' as omni;
+import 'package:rxpos/features/search/domain/owner_facts.dart';
 import 'package:rxpos/core/entities/people.dart';
 import 'package:rxpos/core/entities/product.dart';
 import 'package:rxpos/core/entities/settings.dart';
@@ -287,6 +290,28 @@ final Map<String, Map<String, Rule>> rules = {
           for (final s in slidesFor(_ideas(a), _now, IdleCards.fromJson({'cards': a[2], 'tips': a[3]})))
             s.isTip ? ['tip', s.tip!.text, s.tip!.source, s.ai] : [s.item!.kind, s.item!.p.id, s.headline ?? '', false],
         ],
+  },
+  'find': {
+    'find': (a) {
+      final o = a[1] as Map, w = a[2] as Map, stock = {for (final p in recs(w['products'])) p['id']: num0(p['stock'])};
+      final kept = {for (final p in recs(w['products'])) p['id']: p};
+      return [
+        for (final h in omni.find('${a[0]}',
+            commands: [for (final c in recs(w['commands'])) (label: '${c['label']}', words: '${c['words']}', hint: '', act: '')],
+            pages: [for (final p in recs(w['pages'])) (to: '${p['to']}', label: '${p['label']}', hint: '')],
+            recent: [for (final r in o['recent'] as List) '$r'],
+            products: [for (final p in kept.values) Product.fromJson(p)],
+            stockOf: (p) => stock[p.id]!,
+            clients: [for (final c in recs(w['customers'])) Customer.fromJson(c)],
+            sales: recs(w['sales']), money: (n) => '$n', can: {for (final c in o['can'] as List) '$c'}, online: o['online'] == true, linked: o['linked'] == true))
+          [h.section, h.label, h.dot, h.kind == omni.Found.note],
+      ];
+    },
+    'ownerFacts': (a) {
+      final stock = {for (final p in recs(a[0])) p['id']: num0(p['stock'])}, b = a[1] as Map;
+      return ownerFacts([for (final p in recs(a[0])) Product.fromJson(p)], (id) => stock[id]!,
+          (id) => [for (final x in recs(b[id])) fefo.BatchStock(id: '', batch: '${x['batch']}', qty: num0(x['qty']), expiry: '${x['expiry']}', cost: num0(x['cost']))], recs(a[2]), now: _now);
+    },
   },
   'tools': {
     'blocks': (a) => [[for (final b in notes.blockTypes) [b.$1, b.$2, b.$3, b.$4]], notes.covers],

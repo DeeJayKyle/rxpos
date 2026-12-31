@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 469 · BUILT 465 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 462 · BUILT 472 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -121,8 +121,8 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `everyday/quiet-hours` | Everyday: Quiet hours | Pop-up cards with a sound, used for stock/weather alerts, new messages, daily greetings, weekly reports and calls. popup({ id, tone, title, body, icon, to, actions, sound, sticky, render }) — same… | everyone | yes | src/notify.tsx | unit-short-menu.mjs, v103-speed.mjs | PROVED: flutter test test/features/engage_test.dart: passed |
 | `everyday/notifications` | Everyday: Notifications | Pop-up cards with a sound, used for stock/weather alerts, new messages, daily greetings, weekly reports and calls. popup({ id, tone, title, body, icon, to, actions, sound, sticky, render }) — same… | everyone | part | src/notify.tsx | unit-short-menu.mjs, v103-speed.mjs | NEEDS DEVICE: test/chat, test/features/engage_test.dart, test/widgets/app_flow_test.dart: passed; the notices themselves: DEVICE_TESTS build 10 |
 | `everyday/get-help` | Everyday: Get help | Get help (29 Nov 2026, from the UgaPOS / POSCream review): the questions counter staff ask most, answered in RxPOS's own words, and a search over them. Pure (no React), so the tests check every… | everyone | part | src/helpfaq.ts | unit-plans-statements.mjs, unit-short-menu.mjs | BUILT: help_notes_page_test.dart, cases/tools.json |
-| `everyday/search-across-the-app` | Everyday: Search across the app | The search index behind the till (23 Dec 2026): two- and three-letter pieces of every medicine's search text → the medicines holding them, so a search looks at a handful of medicines instead of… | everyone | yes | src/searchindex.ts | unit-search-index.mjs | TODO |
-| `everyday/saved-table-layouts` | Everyday: Saved table layouts | Each person's table and tab layouts on every device they sign in on (the owner's choice, 2026-11-26). A device keeps its layout in localStorage (src/device.ts: columns, sorts, tabs); this copies… | everyone | part | src/layoutsync.tsx | - | TODO |
+| `everyday/search-across-the-app` | Everyday: Search across the app | The search index behind the till (23 Dec 2026): two- and three-letter pieces of every medicine's search text → the medicines holding them, so a search looks at a handful of medicines instead of… | everyone | yes | src/searchindex.ts | unit-search-index.mjs | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find") |
+| `everyday/saved-table-layouts` | Everyday: Saved table layouts | Each person's table and tab layouts on every device they sign in on (the owner's choice, 2026-11-26). A device keeps its layout in localStorage (src/device.ts: columns, sorts, tabs); this copies… | everyone | part | src/layoutsync.tsx | - | BUILT: 7.4: test/features/layouts_test.dart |
 | `everyday/themes-and-looks` | Everyday: Themes and looks | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
 | `everyday/text-size` | Everyday: Text size | Settings that belong to this device only (not shared with the pharmacy): screen layout, text size, double-tap zoom, screen rotation, sounds, badges and keeping the Windows app in the tray. Stored… | everyone | yes | src/device.ts | ui-tour.mjs, v102-look-polish.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
 | `everyday/high-contrast` | Everyday: High contrast | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
@@ -426,7 +426,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `key:go:/expenses` | Expenses | Pages | G E | src/keymap.ts | TODO |
 | `key:go:/reports` | Reports | Pages | G R | src/keymap.ts | BUILT: app_flow_test.dart |
 | `key:go:/settings` | Settings | Pages | G T | src/keymap.ts | BUILT: app_flow_test.dart, settings_device_page_test.dart |
-| `key:palette` | Search and commands | Anywhere | Ctrl+K | src/keymap.ts | TODO |
+| `key:palette` | Search and commands | Anywhere | Ctrl+K | src/keymap.ts | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find") |
 | `key:help` | Keyboard and mouse help | Anywhere | ? | src/keymap.ts | TODO |
 | `key:back` | Back | Anywhere | Alt+ArrowLeft | src/keymap.ts | TODO |
 | `key:forward` | Forward | Anywhere | Alt+ArrowRight | src/keymap.ts | TODO |
@@ -494,7 +494,7 @@ The owner's own routes stay on the web.
 | `api:/api/ai/idle-image` | /api/ai/idle-image | worker/ai-routes.ts | yes | BUILT: app_flow_test.dart (pretend cloud) |
 | `api:/api/ai/invoice` | /api/ai/invoice | worker/ai-models.ts | yes | TODO |
 | `api:/api/ai/names` | /api/ai/names | worker/ai-models.ts | yes | TODO |
-| `api:/api/ai/omnibar` | /api/ai/omnibar | worker/gemini.ts | yes | TODO |
+| `api:/api/ai/omnibar` | /api/ai/omnibar | worker/gemini.ts | yes | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find"); asked on a pretend cloud only |
 | `api:/api/ai/prescription` | /api/ai/prescription | worker/ai-models.ts | yes | TODO |
 | `api:/api/ai/quiz` | /api/ai/quiz | worker/ai-models.ts | yes | BUILT: app_flow_test.dart |
 | `api:/api/ai/scan` | /api/ai/scan | worker/gemini.ts | yes | TODO |
@@ -788,7 +788,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.24.0-1` | 1.24.0 | Every table works the way Add Stock's lines do. Drag a heading to move its column (or use its ← → arrows), drag its right edge to make it wider or narrower (double-click the edge: as wide as its content), click it to sort, and choose the columns shown from… | TODO |
 | `note:1.24.0-2` | 1.24.0 | No more hidden rows. Lists show the first 100 rows and more as you scroll, always saying "Showing 100 of 2,340". Quick Edit shows every medicine (filter: In stock or All medicines), and Stock Card lists every medicine. | TODO |
 | `note:1.24.0-3` | 1.24.0 | Tabs move and hide: drag a tab, or right-click it for Move left, Move right, Hide, Show hidden tabs and Standard order (Ctrl + Shift + ← → moves the tab in focus). | TODO |
-| `note:1.24.0-4` | 1.24.0 | Your layout follows you: the columns, sorting and tabs you set are kept with your sign-in and show on every device you use. Only you receive your layout. | TODO |
+| `note:1.24.0-4` | 1.24.0 | Your layout follows you: the columns, sorting and tabs you set are kept with your sign-in and show on every device you use. Only you receive your layout. | BUILT: 7.4: test/features/layouts_test.dart |
 | `note:1.24.0-5` | 1.24.0 | Stock stays right (stock audit): a count no longer takes off a sale twice, Scan & count adds a box per scan, counts typed in boxes are caught, a transfer is received once, a delivery edit can't be applied twice, part-returned sales can't also be refunded… | TODO |
 | `note:1.24.0-6` | 1.24.0 | Administrators can turn the till's idle lock off (Settings), for a till that should stay open. | TODO |
 | `note:1.23.0-1` | 1.23.0 | Receipts print straight to the thermal receipt printer (ESC/POS, USB, network or Bluetooth) and the cash drawer opens on a cash sale. Set it up at This device → Receipt printer, then press Test print to check the printer and the drawer before the first… | NEEDS DEVICE: test/printing with a pretend printer; bytes the same as today's (cases/receipt.json); a real printer: DEVICE_TESTS.md |
@@ -1023,9 +1023,9 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.8.4-4` | react-classic-app-1.8.4 | Dashboard: a new top row with Today / 7 days / 30 days, the sales against the period before, daily bars (tap a day for its sales), the latest receipts marked Paid, Owing or Refunded, and the next step. | TODO |
 | `note:react-classic-app-1.8.4-5` | react-classic-app-1.8.4 | Notes & SOPs (under People): pages for procedures, checklists, handovers and meeting notes, on every device. Type "/" for headings, to-dos, lists, toggles, callouts and more; drag blocks to reorder; put pages inside pages; star and search them; start from… | TODO |
 | `note:react-classic-app-1.8.4-6` | react-classic-app-1.8.4 | Views: Medicines, Customers, Suppliers and Sales History (web) and the Medicine List (Flutter) can be shown as a table, a board (by stock status, customer type or paid / owing) or a gallery of cards, kept on each device. Rows and cards have a ⋯ menu with… | TODO |
-| `note:react-classic-app-1.8.4-7` | react-classic-app-1.8.4 | "/" commands: in Ctrl+K "/" lists only commands (now with a new note page); in the till's search box "/" runs the till's commands, such as /pay, /hold, /disc 10 and /void 2. | TODO |
+| `note:react-classic-app-1.8.4-7` | react-classic-app-1.8.4 | "/" commands: in Ctrl+K "/" lists only commands (now with a new note page); in the till's search box "/" runs the till's commands, such as /pay, /hold, /disc 10 and /void 2. | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find"); the till's own "/" commands: 3.x |
 | `note:react-classic-app-1.8.3-1` | react-classic-app-1.8.3 | The till on a phone: the open sale sits below the top bar, Charge is always in reach (pinned at the top and again at the bottom), the held sales are never cut off, and slimmer lines show more medicines. | TODO |
-| `note:react-classic-app-1.8.3-2` | react-classic-app-1.8.3 | Ctrl+K, now with AI: the same instant search, offline. Online, it can also do it at the till ("add 2 strips of paracetamol"), answer stock questions (what expires soon, dead stock, a reorder draft) from the pharmacy's own figures, or diagnose a device problem. | TODO |
+| `note:react-classic-app-1.8.3-2` | react-classic-app-1.8.3 | Ctrl+K, now with AI: the same instant search, offline. Online, it can also do it at the till ("add 2 strips of paracetamol"), answer stock questions (what expires soon, dead stock, a reorder draft) from the pharmacy's own figures, or diagnose a device problem. | BUILT: 7.4: test/features/search_test.dart, 130 shared cases ("find") |
 | `note:react-classic-app-1.8.3-3` | react-classic-app-1.8.3 | Scan Invoice with AI (Add Stock) and Scan Rx (the till): a photo, image or PDF is read, matched to your medicines and shown for checking first. A prescription fills the controlled-drugs register's patient and prescriber. The existing Scan invoice (several… | TODO |
 | `note:react-classic-app-1.8.3-4` | react-classic-app-1.8.3 | Clinical safety check on every sale: the customer's recorded allergies, the same medicine twice and well-known serious interactions. A small "Safety" badge when clear, a pill to open when something needs a look. It never blocks a sale. | TODO |
 | `note:react-classic-app-1.8.3-5` | react-classic-app-1.8.3 | Expiry at a glance: green (over 6 months), amber (3–6 months, days shown inside the warning period), red (expired: not sold). Rx and CD · NDA pills. Tablet / Strip / Box beside each line on the till. | TODO |

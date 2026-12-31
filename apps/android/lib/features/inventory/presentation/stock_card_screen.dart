@@ -86,10 +86,10 @@ class _StockCardScreenState extends ConsumerState<StockCardScreen> {
     final shown = _more.shown(lines?.length ?? 0, '$_id|${d.branch}'), table = MediaQuery.sizeOf(context).width >= 1100;
     String batch(Rec m) => m['opening'] == true ? '' : names[m['batchId']] ?? '—';
     String about(Rec m) => '${m['ref'] ?? ''}${'${m['note'] ?? ''}'.isEmpty ? '' : ' (${m['note']})'}'.trim();
-    const cols = [
-      ColourCol('Date', flex: 3), ColourCol('Type', flex: 3), ColourCol('Batch', flex: 2), ColourCol('Reference', flex: 5), ColourCol('By', flex: 2),
-      ColourCol('In', numeric: true, flex: 2), ColourCol('Out', numeric: true, flex: 2), ColourCol('Balance', numeric: true, flex: 2),
-    ];
+    final cols = ColumnsChoice.of(ref, 't:stock-card', const [
+      ColourCol('Date', key: 'date', flex: 3), ColourCol('Type', key: 'type', flex: 3), ColourCol('Batch', key: 'batch', flex: 2), ColourCol('Reference', key: 'ref', flex: 5), ColourCol('By', key: 'user', flex: 2),
+      ColourCol('In', key: 'in', numeric: true, flex: 2), ColourCol('Out', key: 'out', numeric: true, flex: 2), ColourCol('Balance', key: 'bal', numeric: true, flex: 2),
+    ]);
     return PageFrame(
       title: 'Stock Card',
       subtitle: '${stocked.length} medicine${stocked.length == 1 ? '' : 's'} in stock',
@@ -103,6 +103,7 @@ class _StockCardScreenState extends ConsumerState<StockCardScreen> {
           ),
         if (p != null && d.stockOf(p.id) > 0 && can.contains('stock.adjust'))
           FilledButton.icon(onPressed: () => _adjust(p), icon: const Icon(Icons.tune), label: const Text('Count / adjust')),
+        if (table && lines != null && lines.isNotEmpty) cols.button(context),
         if (p != null && lines != null && lines.isNotEmpty)
           ExportButtons(
             name: 'stock-card-${p.name.replaceAll(RegExp(r'\W+'), '-')}',
@@ -145,7 +146,7 @@ class _StockCardScreenState extends ConsumerState<StockCardScreen> {
                   TextButton(key: const Key('every-line'), onPressed: () => setState(() => _whole = true), child: const Text('Show every line')),
                 ]),
         const SizedBox(height: 8),
-        if (table && lines != null && lines.isNotEmpty) const ColourTableHead(columns: cols),
+        if (table && lines != null && lines.isNotEmpty) TableHead(cols),
         Expanded(
           child: lines == null
               ? const PageSkeleton()
@@ -162,10 +163,10 @@ class _StockCardScreenState extends ConsumerState<StockCardScreen> {
                           final inn = n > 0 ? formatQty(n) : '', out = n < 0 ? formatQty(-n) : '', bal = formatQty(num0(m['bal']).toDouble());
                           final when = opening ? showDate(m['date']) : showDateTime('${m['date']}');
                           if (table) {
-                            return ColourTableRow(columns: cols, cells: [
+                            return ColourTableRow(columns: cols.shown, cells: cols.arrange([
                               Text(when), Text('${m['type']}'), Text(batch(m)), Text(about(m)), Text('${m['user'] ?? ''}'),
                               Text(inn, style: TextStyle(color: context.tones.ok)), Text(out, style: TextStyle(color: err)), Text(bal, style: const TextStyle(fontWeight: FontWeight.w800)),
-                            ]);
+                            ]));
                           }
                           return ListTile(
                             dense: true,

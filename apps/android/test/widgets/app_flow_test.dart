@@ -54,7 +54,7 @@ import 'package:rxpos/features/calls/domain/rtc_peer.dart';
 import 'package:rxpos/features/engage/presentation/watchers.dart';
 import 'package:rxpos/features/reports/domain/weekly.dart';
 import 'package:rxpos/core/presentation/widgets.dart';
-import 'package:rxpos/core/presentation/top_bar.dart' show CommandPalette;
+import 'package:rxpos/features/search/presentation/search_window.dart' show SearchWindow;
 import 'package:rxpos/core/theme/themes.dart';
 import 'package:rxpos/features/auth/domain/offline_secrets.dart';
 import 'package:rxpos/features/calendar/domain/calendar.dart';
@@ -931,7 +931,7 @@ void main() {
     await settle(tester);
     // C1: the total pinned under the list
     expect(find.descendant(of: find.byKey(const Key('sales-total')), matching: find.textContaining('130 sales')), findsOneWidget);
-    // C2: Columns: Phone hidden, kept on this device
+    // C2: Columns: Phone hidden, kept with the person
     await tester.tap(find.byKey(const Key('columns-sales')));
     await settle(tester);
     await tester.tap(find.descendant(of: find.byKey(const Key('col-Phone')), matching: find.byType(Checkbox)));
@@ -939,8 +939,8 @@ void main() {
     await tester.tap(find.text('Done'));
     await settle(tester);
     expect(tester.widget<ColourTableHead>(find.byType(ColourTableHead)).columns.any((c) => c.title == 'Phone'), isFalse);
-    final saved = (await tester.runAsync(() => (db.select(db.kv)..where((x) => x.k.equals('device:columns:sales'))).getSingleOrNull()))?.v ?? '';
-    expect(saved, contains('Phone'));
+    final saved = (await tester.runAsync(() => db.select(db.kv).get()))!.where((x) => x.k.startsWith('device:layouts:')).map((x) => x.v).join();
+    expect(saved, contains('"sales":{"hidden":["phone"]')); // with the person, under today's names
     // C8: the receipt beside the list on a wide screen
     await tester.tap(find.text('R-1000'));
     await settle(tester);
@@ -1887,7 +1887,7 @@ void main() {
     await settle(tester);
     expect(find.text('New note page'), findsOneWidget);
     // (inside the palette: "Medicines" is also a menu heading since 1.14.0)
-    expect(find.descendant(of: find.byType(CommandPalette), matching: find.text('Medicines')), findsNothing, reason: 'no medicines, customers or AI rows after "/"');
+    expect(find.descendant(of: find.byType(SearchWindow), matching: find.text('Medicines')), findsNothing, reason: 'no medicines, customers or AI rows after "/"');
     // (opening Notes from here starts a page whose save runs on the database's own thread, which a widget test cannot
     // wait for: test/features/notes_test.dart covers the editor and its saving)
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -3405,7 +3405,7 @@ void main() {
     expect(find.text('Pages'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('palette-input')), 'calm');
     await settle(tester, 3);
-    expect(find.descendant(of: find.byWidgetPredicate((w) => '${w.runtimeType}' == 'CommandPalette'), matching: find.text('Medicines')), findsOneWidget);
+    expect(find.descendant(of: find.byWidgetPredicate((w) => '${w.runtimeType}' == 'SearchWindow'), matching: find.text('Medicines')), findsOneWidget);
     expect(find.text('100 in stock · UGX 500'), findsOneWidget);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);

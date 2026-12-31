@@ -1,17 +1,19 @@
 // Tables and lists, UI batch 3 (C), as src/tablekit.jsx:
 //   LoadMore       C7: 100 rows, then more as the list is scrolled ("Showing 100 of 2,340"), no page buttons
-//   ColumnsChoice  C2: a "Columns" button: show / hide and reorder the columns, kept on this device
+//   ColumnsChoice  C2: a "Columns" button and headings that move and resize; the person's layout follows them
 //   SwipeRow       C10: on a phone, a row swiped to the left shows its actions (Call, WhatsApp, Print, Refund…)
 //   sideDialogs    C8: on screens 1280 px and wider a row's details open as a panel on the right, the list stays
 //   HealthBar      C9: a thin bar of stock against the reorder level (2 × reorder = full)
 //   CellEdit       C5: a figure edited in the table: Enter saves, Esc cancels
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/device_settings.dart';
+import '../layout/layouts.dart';
+import '../rules/js.dart';
+import '../theme/line_colors.dart' show ColourCol, ColourTableHead;
 import '../theme/themes.dart' show TonesOfContext;
 
 /// C7: how many rows to draw; grows by [step] when the list nears its end. Wrap the list in [listen].
@@ -58,78 +60,182 @@ class LoadMore {
   }
 }
 
-/// C2: the columns of a list in this device's order, the hidden ones left out (deviceValueProvider 'columns:KEY')
+/// C2: a table's columns as the person arranged them (core/layout/layouts.dart): order, widths and the hidden ones left
+/// out. The first stays first and shown.
 class ColumnsChoice {
-  ColumnsChoice(this.key, this.labels, {this.fixed = 1, String? saved}) {
-    try {
-      final j = saved == null || saved.isEmpty ? const {} : jsonDecode(saved) as Map;
-      final o = [for (final x in (j['order'] as List?) ?? const []) '$x'];
-      order = [...o.where(labels.contains), ...labels.where((l) => !o.contains(l))];
-      hidden = {for (final x in (j['hidden'] as List?) ?? const []) '$x'};
-    } catch (_) {
-      order = [...labels];
-    }
-    // the fixed columns stay first and shown
-    order = [...labels.take(fixed), ...order.where((l) => !labels.take(fixed).contains(l))];
+  ColumnsChoice(this.key, this.all, this._ref, Rec saved) : _saved = saved {
+    final want = [for (final x in (saved['order'] as List?) ?? const []) '$x'], fixed = all.first.id, ids = [for (final c in all) c.id];
+    order = [fixed, ...want.where((l) => l != fixed && ids.contains(l)), ...ids.where((l) => l != fixed && !want.contains(l))];
+    hidden = {for (final x in (saved['hidden'] as List?) ?? const []) '$x'}..remove(fixed);
   }
   final String key;
-  final List<String> labels;
-  final int fixed;
-  late List<String> order;
-  Set<String> hidden = {};
+  final List<ColourCol> all;
+  final WidgetRef _ref;
+  final Rec _saved;
+  late final List<String> order;
+  late final Set<String> hidden;
 
-  /// the columns shown, in order, as indexes into [labels]
-  List<int> get shown => [for (final l in order) if (!hidden.contains(l)) labels.indexOf(l)];
-  String encode() => jsonEncode({'order': order, 'hidden': hidden.toList()});
+  static ColumnsChoice of(WidgetRef ref, String key, List<ColourCol> all) => ColumnsChoice(key, all, ref, ref.watch(layoutProvider(('columns', key))));
 
-  static ColumnsChoice of(WidgetRef ref, String key, List<String> labels) => ColumnsChoice(key, labels, saved: ref.watch(deviceValueProvider('columns:$key')).value);
+  String get fixed => all.first.id;
+  String label(String id) => all.firstWhere((c) => c.id == id).title;
+  bool get changed => ['order', 'hidden', 'widths'].any((k) => switch (_saved[k]) { final List<Object?> l => l.isNotEmpty, final Map<Object?, Object?> m => m.isNotEmpty, _ => false });
+  Rec get _widths => rec(_saved['widths']);
+
+  /// the columns shown, in order, as wide as chosen
+  late final List<ColourCol> shown = [for (final id in order) if (!hidden.contains(id)) _sized(all.firstWhere((c) => c.id == id))];
+  // widths are shares of the table, so it always fits the screen; an ordinary share of 1 counts as 40 px
+  ColourCol _sized(ColourCol c) => ColourCol(c.title, key: c.key, numeric: c.numeric, flex: num0(_widths[c.id]) > 0 ? num0(_widths[c.id]).round() : c.flex * 40);
+
+  /// [cells], one for each of [all] as it stands there, in the order shown
+  List<Widget> arrange(List<Widget> cells) => [for (final c in shown) cells[all.indexWhere((x) => x.id == c.id)]];
+
+  void _save(Rec value) => unawaited(_ref.read(layoutsProvider.notifier).change('columns', key, value));
+  void toggle(String id) => _save({..._saved, 'hidden': hidden.contains(id) ? ([...hidden]..remove(id)) : [...hidden, id]});
+  void step(String id, int by) {
+    final i = order.indexOf(id), to = i + by;
+    if (i > 0 && to > 0 && to < order.length) _save({..._saved, 'order': moved(order, id, order[to])});
+  }
+
+  void moveTo(String id, String to) {
+    if (id == fixed || id == to) return;
+    _save({..._saved, 'order': to == fixed ? [fixed, id, ...order.where((x) => x != fixed && x != id)] : moved(order, id, to)});
+  }
+
+  void reset() => _save(const {});
+
+  /// Makes column [id] [px] wide in a table [room] wide: the share that draws it so
+  void resize(String id, double px, double room) {
+    final others = shown.where((c) => c.id != id).fold(0, (a, c) => a + c.flex);
+    if (others == 0 || room <= 0) return;
+    final want = px.clamp(48.0, room * .8);
+    _save({..._saved, 'widths': {..._widths, id: jsRound((want * others / (room - want)).clamp(48.0, 900.0)).toInt()}});
+  }
+
+  Future<void> choose(BuildContext context) => showDialog<void>(context: context, builder: (_) => _ColumnsDialog(key, all));
 
   /// the "Columns" button: a dialog with a tick and up / down for each column
-  Widget button(BuildContext context, WidgetRef ref) => OutlinedButton.icon(
+  Widget button(BuildContext context) => OutlinedButton.icon(
         key: Key('columns-$key'),
-        onPressed: () => showDialog<void>(
-          context: context,
-          builder: (c) => StatefulBuilder(builder: (c, set) {
-            void save() {
-              ref.read(deviceValueProvider('columns:$key').notifier).set(encode());
-              set(() {});
-            }
-            return AlertDialog(
-              title: const Text('Columns'),
-              content: SizedBox(
-                width: 320,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final (i, l) in order.indexed)
-                    Row(key: Key('col-$l'), children: [
-                      Checkbox(value: !hidden.contains(l), onChanged: i < fixed ? null : (v) {
-                        v == true ? hidden.remove(l) : hidden.add(l);
-                        save();
-                      }),
-                      Expanded(child: Text(l)),
-                      IconButton(tooltip: 'Move $l up', onPressed: i <= fixed ? null : () {
-                        order.insert(i - 1, order.removeAt(i));
-                        save();
-                      }, icon: const Icon(Icons.arrow_upward, size: 18)),
-                      IconButton(tooltip: 'Move $l down', onPressed: i < fixed || i == order.length - 1 ? null : () {
-                        order.insert(i + 1, order.removeAt(i));
-                        save();
-                      }, icon: const Icon(Icons.arrow_downward, size: 18)),
-                    ]),
-                ]),
-              ),
-              actions: [
-                TextButton(onPressed: () {
-                  ref.read(deviceValueProvider('columns:$key').notifier).set(null);
-                  Navigator.pop(c);
-                }, child: const Text('Standard columns')),
-                FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Done')),
-              ],
-            );
-          }),
-        ),
+        onPressed: () => choose(context),
         icon: const Icon(Icons.view_column_outlined, size: 18),
         label: const Text('Columns'),
       );
+}
+
+class _ColumnsDialog extends ConsumerWidget {
+  const _ColumnsDialog(this.table, this.all);
+  final String table;
+  final List<ColourCol> all;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ColumnsChoice.of(ref, table, all);
+    return AlertDialog(
+      title: const Text('Columns'),
+      scrollable: true,
+      content: SizedBox(
+        width: 320,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final (i, id) in c.order.indexed)
+            Row(key: Key('col-${c.label(id)}'), children: [
+              Checkbox(semanticLabel: c.label(id), value: !c.hidden.contains(id), onChanged: i == 0 ? null : (_) => c.toggle(id)),
+              Expanded(child: Text(c.label(id))),
+              IconButton(tooltip: 'Move ${c.label(id)} up', onPressed: i <= 1 ? null : () => c.step(id, -1), icon: const Icon(Icons.arrow_upward, size: 18)),
+              IconButton(tooltip: 'Move ${c.label(id)} down', onPressed: i == 0 || i == c.order.length - 1 ? null : () => c.step(id, 1), icon: const Icon(Icons.arrow_downward, size: 18)),
+            ]),
+          const SizedBox(height: 8),
+          Text('In the table, hold a heading and drag it to move it, or drag its right edge to make it wider.', style: Theme.of(context).textTheme.bodySmall),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: c.changed ? c.reset : null, child: const Text('Standard columns')),
+        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+      ],
+    );
+  }
+}
+
+/// The headings of a table whose columns can be arranged: a tap sorts, holding and dragging moves, the right edge
+/// resizes. Rows below use the same [ColumnsChoice.shown].
+class TableHead extends StatelessWidget {
+  const TableHead(this.cols, {super.key, this.trailing = 0, this.sort = (by: '', down: false), this.onSort});
+  final ColumnsChoice cols;
+  final double trailing;
+  final TableSort sort;
+  /// a tap on a heading, with its column's id
+  final ValueChanged<String>? onSort;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final room = box.maxWidth - trailing - 4, total = cols.shown.fold(0, (a, c) => a + c.flex);
+        final sorted = cols.shown.where((c) => c.id == sort.by).firstOrNull;
+        var x = 4.0;
+        return Stack(children: [
+          ColourTableHead(columns: cols.shown, trailing: trailing, sortBy: sorted?.title ?? '', descending: sort.down,
+              onSort: onSort == null ? null : (t) => onSort!(cols.shown.firstWhere((c) => c.title == t).id)),
+          for (final c in cols.shown)
+            () {
+              final w = room * c.flex / total, left = x;
+              x += w;
+              return Positioned(left: left, top: 0, bottom: 0, width: w, child: _HeadGrip(cols, c, w, room));
+            }(),
+        ]);
+      });
+}
+
+class _HeadGrip extends StatefulWidget {
+  const _HeadGrip(this.cols, this.col, this.width, this.room);
+  final ColumnsChoice cols;
+  final ColourCol col;
+  final double width, room;
+  @override
+  State<_HeadGrip> createState() => _HeadGripState();
+}
+
+class _HeadGripState extends State<_HeadGrip> {
+  double? _dx;
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.cols, id = widget.col.id, t = Theme.of(context), line = t.colorScheme.primary;
+    return DragTarget<(String, String)>(
+      onWillAcceptWithDetails: (d) => d.data.$1 == c.key && d.data.$2 != id,
+      onAcceptWithDetails: (d) => c.moveTo(d.data.$2, id),
+      builder: (context, over, _) => Stack(clipBehavior: Clip.none, children: [
+        // a tap goes through to the heading under it, which sorts
+        Positioned.fill(
+          child: id == c.fixed
+              ? const SizedBox()
+              : LongPressDraggable<(String, String)>(
+                  data: (c.key, id),
+                  hitTestBehavior: HitTestBehavior.translucent,
+                  feedback: Material(elevation: 6, borderRadius: BorderRadius.circular(8), child: Padding(padding: const EdgeInsets.all(12), child: Text(widget.col.title))),
+                  child: const SizedBox.expand(),
+                ),
+        ),
+        if (over.isNotEmpty) Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: line, width: 2))))),
+        Positioned(
+          right: 0, top: 0, bottom: 0, width: 24,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            opaque: false,
+            hitTestBehavior: HitTestBehavior.translucent,
+            child: GestureDetector(
+              key: ValueKey('resize-${widget.col.title}'),
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => setState(() => _dx = 0),
+              onHorizontalDragUpdate: (d) => setState(() => _dx = (_dx ?? 0) + d.delta.dx),
+              onHorizontalDragCancel: () => setState(() => _dx = null),
+              onHorizontalDragEnd: (_) {
+                c.resize(id, widget.width + (_dx ?? 0), widget.room);
+                setState(() => _dx = null);
+              },
+            ),
+          ),
+        ),
+        // where the edge will be when the finger lifts
+        if (_dx != null) Positioned(left: widget.width + _dx!, top: 0, bottom: 0, width: 2, child: ColoredBox(color: line)),
+      ]),
+    );
+  }
 }
 
 /// C9: stock against the reorder level (twice the reorder level fills it), shaded by its state

@@ -70,7 +70,7 @@ final screens = <Screen>[
   // Stock
   Screen('/inventory', 'Medicines', Icons.inventory_2_outlined, 'Stock', (q) => InventoryScreen(key: ValueKey('stock-${q['filter']}-${q['q']}'), filter: q['filter'] ?? 'instock', q: q['q'] ?? ''),
       permission: 'inventory.view', key: LogicalKeyboardKey.f7),
-  Screen('/medicines', 'Medicine List', Icons.medication_liquid_outlined, 'Stock', (q) => MedicineListScreen(key: ValueKey('medicines-${q['q']}'), q: q['q'] ?? ''), permission: 'inventory.view'),
+  Screen('/medicines', 'Medicine List', Icons.medication_liquid_outlined, 'Stock', (q) => MedicineListScreen(key: ValueKey('medicines-${q['q']}-${q['new']}'), q: q['q'] ?? '', create: q['new'] == '1'), permission: 'inventory.view'),
   Screen('/quick-edit', 'Quick Edit', Icons.edit_note, 'Stock', (q) => QuickEditScreen(key: ValueKey('prices-${q['q']}'), q: q['q'] ?? ''), permission: 'medicines.manage|prices.edit|costs.edit'),
   Screen('/stock-card', 'Stock Card', Icons.receipt_outlined, 'Stock', (q) => StockCardScreen(key: ValueKey('card-${q['id']}'), productId: q['id'] ?? ''), permission: 'inventory.view'),
   Screen('/formulations', 'Formulations', Icons.science_outlined, 'Stock', (_) => const FormulationsScreen(), permission: 'medicines.manage'),
@@ -99,7 +99,7 @@ final screens = <Screen>[
   Screen('/notes', 'Notes & SOPs', Icons.edit_note, 'People', (q) => NotesScreen(key: ValueKey('notes-${q['new']}-${q['template']}'), create: q['new'] == '1', template: q['template'] ?? ''), feature: 'notes'),
   Screen('/calendar', 'Calendar', Icons.calendar_month_outlined, 'People', (_) => const CalendarScreen(), feature: 'calendar'),
   // Money
-  Screen('/expenses', 'Expenses', Icons.account_balance_wallet_outlined, 'Money', (q) => FinanceScreen(key: const ValueKey('finance-expenses'), tab: 'expenses'), permission: 'finance', feature: 'finance'),
+  Screen('/expenses', 'Expenses', Icons.account_balance_wallet_outlined, 'Money', (q) => FinanceScreen(key: ValueKey('finance-expenses-${q['new']}'), tab: 'expenses', create: q['new'] == '1'), permission: 'finance', feature: 'finance'),
   Screen('/expense-categories', 'Expense Categories', Icons.sell_outlined, 'Money', (q) => FinanceScreen(key: const ValueKey('finance-categories'), tab: 'categories'), permission: 'finance', feature: 'finance'),
   Screen('/banks', 'Banks', Icons.account_balance_outlined, 'Money', (q) => FinanceScreen(key: const ValueKey('finance-accounts'), tab: 'accounts'), permission: 'finance', feature: 'finance'),
   Screen('/bank-tx', 'Deposits & Withdrawals', Icons.swap_horiz, 'Money', (q) => FinanceScreen(key: const ValueKey('finance-banking'), tab: 'banking'), permission: 'finance', feature: 'finance'),

@@ -1,8 +1,10 @@
 // A page that lists one kind of record (src/components/CrudPage.tsx): a search, columns to sort by, a spreadsheet, and
 // rows held down to tick several, then exported or deleted together. Rows are drawn as they come into view.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/entities/settings.dart';
+import '../../../core/layout/layouts.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/theme/line_colors.dart';
@@ -19,7 +21,7 @@ class RecCol {
   final bool figure;
 }
 
-class RecordsList extends StatefulWidget {
+class RecordsList extends ConsumerStatefulWidget {
   const RecordsList({super.key, required this.title, required this.table, required this.settings, required this.rows, required this.cols, required this.empty, this.subtitle, this.header, this.footer,
       this.addLabel, this.onAdd, this.onOpen, this.onDelete, this.what = 'Row', this.locked, this.action, this.csv, this.total});
   final String title, table, empty, what;
@@ -38,13 +40,13 @@ class RecordsList extends StatefulWidget {
   /// words about the ticked or found rows, e.g. their total
   final String Function(List<Map<String, Object?>> rows)? total;
   @override
-  State<RecordsList> createState() => _RecordsListState();
+  ConsumerState<RecordsList> createState() => _RecordsListState();
 }
 
-class _RecordsListState extends State<RecordsList> {
+class _RecordsListState extends ConsumerState<RecordsList> {
   final _search = TextEditingController(), _ticked = <String>{};
-  int? _by;
-  bool _up = true;
+  // sorted as this person left it, on every device
+  String get _list => 'crud:${widget.table}';
 
   @override
   void dispose() {
@@ -57,11 +59,11 @@ class _RecordsListState extends State<RecordsList> {
   List<Map<String, Object?>> _shown() {
     final w = widget, q = _search.text.trim().toLowerCase();
     final rows = q.isEmpty ? [...w.rows] : [for (final r in w.rows) if (w.cols.any((c) => c.text(r).toLowerCase().contains(q)) || r.values.any((v) => v is! Map && v is! List && '$v'.toLowerCase().contains(q))) r];
-    final c = _by == null ? null : w.cols[_by!];
+    final sort = tableSort(ref, _list), c = w.cols.where((c) => c.label == sort.by).firstOrNull;
     if (c == null) return rows;
     Comparable<Object?> key(Map<String, Object?> r) => c.by?.call(r) ?? c.text(r).toLowerCase();
     // equal rows keep their order, as today's lists do
-    final keyed = [for (final (i, r) in rows.indexed) (key(r), i, r)]..sort((a, b) => switch (Comparable.compare(a.$1, b.$1)) { 0 => a.$2 - b.$2, final x => _up ? x : -x });
+    final keyed = [for (final (i, r) in rows.indexed) (key(r), i, r)]..sort((a, b) => switch (Comparable.compare(a.$1, b.$1)) { 0 => a.$2 - b.$2, final x => !sort.down ? x : -x });
     return [for (final x in keyed) x.$3];
   }
 
@@ -79,6 +81,7 @@ class _RecordsListState extends State<RecordsList> {
 
   @override
   Widget build(BuildContext context) {
+    final sort = tableSort(ref, _list);
     final w = widget, rows = _shown(), theme = Theme.of(context), small = theme.textTheme.bodySmall;
     final ticked = [for (final r in rows) if (_ticked.contains(_id(r))) r];
     List<Map<String, Object?>> sheet() => [for (final r in ticked.isEmpty ? rows : ticked) w.csv?.call(r) ?? {for (final c in w.cols) c.label: c.by?.call(r) ?? c.text(r)}];
@@ -131,13 +134,10 @@ class _RecordsListState extends State<RecordsList> {
                 key: const Key('list-sort'),
                 tooltip: 'Sort',
                 icon: const Icon(Icons.sort),
-                onSelected: (i) => setState(() {
-                  _up = _by == i ? !_up : w.cols[i].by == null;
-                  _by = i;
-                }),
+                onSelected: (i) => setTableSort(ref, _list, w.cols[i].label, down: sort.by == w.cols[i].label ? !sort.down : w.cols[i].by != null),
                 itemBuilder: (_) => [
                   for (final (i, c) in w.cols.indexed)
-                    PopupMenuItem(value: i, child: Row(children: [Expanded(child: Text(c.label)), if (_by == i) Icon(_up ? Icons.arrow_upward : Icons.arrow_downward, size: 16)])),
+                    PopupMenuItem(value: i, child: Row(children: [Expanded(child: Text(c.label)), if (sort.by == c.label) Icon(sort.down ? Icons.arrow_downward : Icons.arrow_upward, size: 16)])),
                 ],
               ),
             if (rows.isNotEmpty) ExportButtons(name: w.table, settings: w.settings, title: w.title, csv: sheet),

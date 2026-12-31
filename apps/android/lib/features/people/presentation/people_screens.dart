@@ -26,6 +26,8 @@ import '../../../core/rules/show_date.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/sync/older_history.dart' hide Rec;
 import '../../calls/presentation/call_menu.dart';
+import '../../../core/layout/layouts.dart';
+import '../../../core/rules/js.dart' show stableSort;
 
 String? _notFuture(String v, Map<String, Object?> _) => v.compareTo(today()) > 0 ? 'A date of birth can’t be in the future' : null;
 
@@ -109,6 +111,18 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
     }
     final list = rows.where((r) => r['id'] != 'walk-in' && (q.isEmpty || '${r['name']} ${r['phone'] ?? ''}'.toLowerCase().contains(q))).toList()
       ..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
+    final choice = ColumnsChoice.of(ref, widget.suppliers ? 'crud:suppliers' : 'crud:customers', widget.suppliers
+        ? const [ColourCol('Name', key: 'Company', flex: 3), ColourCol('Phone', flex: 3), ColourCol('Contact', flex: 2), ColourCol('Total bought', key: 'Total purchased', flex: 2, numeric: true), ColourCol('We owe', flex: 2, numeric: true)]
+        : const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 2), ColourCol('Type', flex: 2), ColourCol('Allergies', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('Owes', flex: 2, numeric: true)]), cols = choice.shown;
+    final sortKey = widget.suppliers ? 'crud:suppliers' : 'crud:customers', sort = tableSort(ref, sortKey);
+    if (sort.by.isNotEmpty) {
+      Comparable<Object?> by(Map<String, Object?> r) => switch (sort.by) {
+            'Total bought' || 'Total purchased' => bought['${r['id']}'] ?? 0, 'Owes' || 'We owe' => owes('${r['id']}'),
+            final k => '${r[switch (k) { 'Phone' => 'phone', 'Contact' => 'contact', 'Type' => 'type', 'Allergies' => 'allergies', _ => 'name' }] ?? ''}'.toLowerCase(),
+          } as Comparable<Object?>;
+      final keys = {for (final r in list) r['id']: by(r)};
+      list.setAll(0, stableSort(list.toList(), (a, b) => Comparable.compare(keys[a['id']]!, keys[b['id']]!) * (sort.down ? -1 : 1)));
+    }
     final total = list.fold(0.0, (a, r) => a + owes('${r['id']}'));
     return PageFrame(
       title: widget.suppliers ? 'Suppliers' : 'Customers',
@@ -123,6 +137,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
           ExportButtons(name: 'suppliers', settings: settings, csv: () => [
             for (final r in list) {'company': r['name'], 'contact': r['contact'], 'phone': r['phone'], 'email': r['email'], 'tin': r['tin'], 'address': r['address'], 'totalPurchased': bought['${r['id']}'] ?? 0, 'weOwe': owes('${r['id']}')},
           ]),
+        if (MediaQuery.sizeOf(context).width >= 1100 && list.isNotEmpty) choice.button(context),
         FilledButton.icon(onPressed: () => _edit(null), icon: const Icon(Icons.add), label: Text(widget.suppliers ? 'Add supplier' : 'Add client')),
       ],
       // the owner's request: keys, double-click, right-click and ticks, as every list (list_controls.dart)
@@ -164,9 +179,6 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
               builder: (context, row) {
                 // a computer: the React app's table, each column heading its own colour (src/pages/People.jsx)
                 final table = MediaQuery.sizeOf(context).width >= 1100;
-                final cols = widget.suppliers
-                    ? const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 3), ColourCol('Contact', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('We owe', flex: 2, numeric: true)]
-                    : const [ColourCol('Name', flex: 3), ColourCol('Phone', flex: 2), ColourCol('Type', flex: 2), ColourCol('Allergies', flex: 2), ColourCol('Total bought', flex: 2, numeric: true), ColourCol('Owes', flex: 2, numeric: true)];
                 final listView = ListView.separated(
               itemCount: list.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
@@ -186,14 +198,14 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                       OutlinedButton.icon(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 34), padding: const EdgeInsets.symmetric(horizontal: 10)),
                           onPressed: () => _edit(r), icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
                     ]),
-                    cells: [
+                    cells: choice.arrange([
                       Row(children: [st.tickBox, const SizedBox(width: 6), Expanded(child: Text('${r['name']}', style: const TextStyle(fontWeight: FontWeight.w600)))]),
                       Row(children: [Flexible(child: Text(or(r['phone']))), CallMenu(compact: true, person: r)]),
                       Text(or(widget.suppliers ? r['contact'] : r['type'])),
                       if (!widget.suppliers) Text(or(r['allergies']), maxLines: 2, overflow: TextOverflow.ellipsis),
                       Text((bought['${r['id']}'] ?? 0) == 0 ? '—' : settings.money(bought['${r['id']}']!)),
                       Text(bal.abs() > 0.5 ? settings.money(bal) : '—', style: TextStyle(fontWeight: FontWeight.w700, color: bal > 0.5 ? context.tones.warn : null)),
-                    ],
+                    ]),
                   ));
                 }
                 final phone = '${r['phone'] ?? ''}'.trim();
@@ -216,7 +228,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                 )));
               }),
             );
-                return table ? Column(children: [ColourTableHead(columns: cols, trailing: 150), Expanded(child: listView)]) : listView;
+                return table ? Column(children: [TableHead(choice, trailing: 150, sort: sort, onSort: (c) => setTableSort(ref, sortKey, c, down: c == sort.by && !sort.down)), Expanded(child: listView)]) : listView;
               },
             ),
     );

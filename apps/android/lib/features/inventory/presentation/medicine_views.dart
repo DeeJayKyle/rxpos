@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/device_settings.dart';
 import '../../../core/entities/product.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/theme/line_colors.dart';
 import '../../auth/application/session_controller.dart';
+import '../../../core/layout/layouts.dart';
+import '../../../core/rules/js.dart' show num0;
 
 const _views = [
   ('/inventory', 'Stock', Icons.inventory_2_outlined, ['inventory.view']),
@@ -78,16 +79,14 @@ class StockPill extends StatelessWidget {
   }
 }
 
-/// The heading a list is sorted by, kept on this device: '' for the list's own order.
-({String by, bool down}) sortOf(WidgetRef ref, String list) {
-  final v = (ref.watch(deviceValueProvider('sort:$list')).value ?? '').split('|');
-  return (by: v.first, down: v.length > 1 && v[1] == 'desc');
-}
+/// What a medicine list is sorted by: '' for the list's own order.
+TableSort sortOf(WidgetRef ref, String list) => tableSort(ref, list);
 
 /// A tap on a heading: up, then down, then the list's own order again.
 void sortBy(WidgetRef ref, String list, String by) {
-  final now = (ref.read(deviceValueProvider('sort:$list')).value ?? '').split('|');
-  ref.read(deviceValueProvider('sort:$list').notifier).set(now.first != by ? by : now.length > 1 ? null : '$by|desc');
+  final now = ref.read(layoutProvider(('sorts', list)));
+  final on = now['by'] == by, down = num0(now['dir']) == -1;
+  setTableSort(ref, list, on && down ? '' : by, down: on && !down);
 }
 
 /// [rows] by the figure or word [key] gives; equal ones keep their order.

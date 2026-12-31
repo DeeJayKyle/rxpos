@@ -42,7 +42,9 @@ Future<String> _user(WidgetRef ref) async => (await ref.read(sessionControllerPr
 /// The Details view of Medicines: every medicine's details; add / edit (prices from the markups when blank, a barcode
 /// generated when none, opening stock for a new one); "Needs review" lists records with missing or odd details.
 class MedicineListScreen extends ConsumerStatefulWidget {
-  const MedicineListScreen({super.key, this.q = ''});
+  const MedicineListScreen({super.key, this.q = '', this.create = false});
+  /// opened by "Add a medicine" in the search: the form is there at once
+  final bool create;
   final String q;
   @override
   ConsumerState<MedicineListScreen> createState() => _MedicineListScreenState();
@@ -54,6 +56,17 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
   late final _search = TextEditingController(text: widget.q);
   final _searchFocus = FocusNode();
   late final _more = LoadMore(() => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.create) WidgetsBinding.instance.addPostFrameCallback((_) => _create());
+  }
+
+  Future<void> _create() async {
+    final can = await ref.read(permissionsProvider.future);
+    if (mounted && can.contains('medicines.manage')) await editMedicine(context, ref, null);
+  }
 
   @override
   void dispose() {
@@ -109,7 +122,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
     final issues = d.products.where((p) => recordIssues(p, dup).isNotEmpty).length;
     var list = _q.trim().isEmpty ? d.products : searchProducts(d.products, _q, stockOf: (p) => d.stockOf(p.id));
     if (_review) list = list.where((p) => recordIssues(p, dup).isNotEmpty).toList();
-    final sort = sortOf(ref, 'medicines');
+    final sort = sortOf(ref, 'crud:products');
     String text(Product p, String k) => '${p.raw[k] ?? ''}'.toLowerCase();
     if (sort.by.isNotEmpty) {
       list = sortedBy(list, down: sort.down, switch (sort.by) {
@@ -140,10 +153,16 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
           if (manage) (label: 'Add medicine', icon: Icons.add, onTap: () => editMedicine(context, ref, null)),
           (label: 'Stock card', icon: Icons.receipt_long_outlined, onTap: () => context.go('/stock-card')),
         ]);
+    final choice = ColumnsChoice.of(ref, 'crud:products', [
+      const ColourCol('Medicine', flex: 8), const ColourCol('Strength', flex: 4), const ColourCol('Formulation', flex: 5), const ColourCol('Category / class', flex: 6), const ColourCol('VAT', flex: 4),
+      const ColourCol('Sold as', flex: 4), if (costs) const ColourCol('Cost', flex: 4, numeric: true), const ColourCol('Wholesale', flex: 4, numeric: true),
+      const ColourCol('Retail', flex: 4, numeric: true), const ColourCol('Stock', flex: 4, numeric: true),
+    ]), cols = choice.shown;
     final tools = [
       ViewSwitch(value: view, onChanged: (v) => ref.read(deviceValueProvider('view:medicines').notifier).set(v == 'list' ? null : v)),
       FilterChip(label: Text('Needs review${issues > 0 ? ' ($issues)' : ''}'), selected: _review, onSelected: (v) => setState(() => _review = v)),
       if (manage) OutlinedButton.icon(key: const Key('tidy-names'), onPressed: () => showNameCheck(context), icon: const Icon(Icons.auto_fix_high, size: 18), label: const Text('Tidy names')),
+      if (table && view == 'list') choice.button(context),
     ];
     String soldAs(Product p) {
       final packs = p.packs.where((k) => k.name.isNotEmpty && k.size > 1);
@@ -186,11 +205,6 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
               : () {
                   final shown = list.take(_more.shown(list.length, '$_q|$_review|${sort.by}|${sort.down}')).toList();
                   List<Product> of(List<int> rows) => [for (final i in rows) shown[i]];
-                  final cols = [
-                    const ColourCol('Medicine', flex: 8), const ColourCol('Strength', flex: 4), const ColourCol('Formulation', flex: 5), const ColourCol('Category / class', flex: 6), const ColourCol('VAT', flex: 4),
-                    const ColourCol('Sold as', flex: 4), if (costs) const ColourCol('Cost', flex: 4, numeric: true), const ColourCol('Wholesale', flex: 4, numeric: true),
-                    const ColourCol('Retail', flex: 4, numeric: true), const ColourCol('Stock', flex: 4, numeric: true),
-                  ];
                   final look = lookOf(context);
                   // the owner's request: keys, double-click, right-click and ticks, as every list (list_controls.dart)
                   return ListControls(
@@ -245,7 +259,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                               onTap: manage ? () => edit(p) : null,
                               trailingWidth: manage ? 84 : 0,
                               trailing: manage ? units(p) : null,
-                              cells: [
+                              cells: choice.arrange([
                                 Row(children: [
                                   if (manage) ...[rs.tickBox, const SizedBox(width: 6)],
                                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -272,14 +286,14 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                                 if (look.medicine == MedicineStyle.blister) Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
                                   Text(formatQty(st), style: TextStyle(fontWeight: FontWeight.w800, color: stockC)), const SizedBox(height: 3), BlisterStrip(stock: st, reorder: p.reorder, size: 7),
                                 ]) else StockPill(formatQty(st), stock: st, reorder: p.reorder),
-                              ],
+                              ]),
                             ));
                           }),
                         ),
                       );
                       if (!table) return listView;
                       return Column(children: [
-                        ColourTableHead(columns: cols, trailing: manage ? 84 : 0, sortBy: sort.by, descending: sort.down, onSort: (c) => sortBy(ref, 'medicines', c)),
+                        TableHead(choice, trailing: manage ? 84 : 0, sort: sort, onSort: (c) => sortBy(ref, 'crud:products', c)),
                         Expanded(child: listView),
                       ]);
                     },

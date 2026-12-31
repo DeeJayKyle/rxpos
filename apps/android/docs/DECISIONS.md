@@ -140,3 +140,7 @@ Ordinary choices made without asking, newest first.
 - **Calendar kinds:** a refill is an outlined bar, an event and an expiry are filled, so they can be told apart in a look with one colour and by colour-blind staff.
 - **The calendar link and the weather on made-up data:** nothing is asked or sent; the page says so.
 - **The number on a badge** grows with large text only to 120%, so it never covers the button beside it.
+- **Search:** clients are found only by people who may open Customers. Today's app also lists them for others, but the page then refuses to open.
+- **Table layouts belong to the person, not the phone:** on a shared phone each person sees their own. Today's app keeps one per device, so the last person's layout could be copied to the next one's record.
+- **Column widths are shares of the table:** a table always fits the screen, so a width set on a PC looks a little different here.
+- **A layout change is always counted as newer than the layout it changes,** even when the phone's clock is behind.

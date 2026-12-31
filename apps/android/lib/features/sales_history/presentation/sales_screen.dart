@@ -39,6 +39,7 @@ import 'held_sales.dart';
 import '../../sales_pos/presentation/momo_parts.dart' show PendingPayments;
 import 'refund_sheet.dart';
 import 'sale_editor.dart';
+import '../../../core/layout/layouts.dart';
 
 /// Sales History (src/pages/Sales.jsx): every sale, newest first; search, dates, branch, cashier, payment, client and
 /// status (completed / refunded / edited); CSV and PDF; open a sale to see its receipt and change history, print the
@@ -56,8 +57,8 @@ const _statuses = [('', 'All statuses'), ('completed', 'Completed'), ('refunded'
 class _SalesScreenState extends ConsumerState<SalesScreen> {
   late String _q = widget.q;
   late String _from = widget.from, _to = widget.to;
-  String _cashier = '', _payment = '', _customer = '', _status = '', _tab = 'sales', _sort = 'Date';
-  bool _down = true, _showFilters = false;
+  String _cashier = '', _payment = '', _customer = '', _status = '', _tab = 'sales';
+  bool _showFilters = false;
   String? _branch;
   // UI batch 3: 100 rows then more as the list scrolls (C7)
   late final _more = LoadMore(() => setState(() {}));
@@ -108,14 +109,15 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       return (_cashier.isEmpty || s.cashier == _cashier) && (_payment.isEmpty || paidWith(s.raw, _payment)) && (_customer.isEmpty || s.customerName == _customer) &&
           (_status.isEmpty || (_status == 'edited' ? _edits(s) > 0 : _status == 'refunded' ? s.status == 'refunded' : s.status != 'refunded'));
     }).toList();
-    Comparable<Object?> by(Sale s) => switch (_sort) {
-          'Receipt' => s.number, 'Branch' => branchName(s.branchId).toLowerCase(), 'Customer' => s.customerName.toLowerCase(), 'Phone' => phoneOf[s.customerId] ?? '',
-          'Payment' => payLabel(s.raw), 'Status' => _statusText(s), 'Total' => s.total, 'Cashier' => s.cashier.toLowerCase(), _ => s.date,
+    final sort = tableSort(ref, 'sales', by: 'date', down: true);
+    Comparable<Object?> by(Sale s) => switch (sort.by) {
+          'number' => s.number, 'branch' => branchName(s.branchId).toLowerCase(), 'customer' => s.customerName.toLowerCase(), 'phone' => phoneOf[s.customerId] ?? '',
+          'payment' => payLabel(s.raw), 'status' => _statusText(s), 'total' => s.total, 'cashier' => s.cashier.toLowerCase(), _ => s.date,
         } as Comparable<Object?>;
     final keys = {for (final s in sales) s.id: by(s)};
     sales.sort((a, b) {
       final c = Comparable.compare(keys[a.id]!, keys[b.id]!);
-      return _down ? -c : c;
+      return sort.down ? -c : c;
     });
     // parts of a sale returned are negative: the total is net of them, and they are not counted as sales
     final valid = sales.where((s) => s.status != 'refunded').toList(), count = valid.where((s) => !_isReturn(s)).length;
@@ -123,9 +125,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final held = data == null ? const <Draft>[] : draftsFor(data.drafts, session, branch: data.branch, all: true);
     final wide = MediaQuery.sizeOf(context).width >= 1100;
     final titles = [for (final c in _saleCols) if (c.title != 'Branch' || branches.length > 1) c];
-    final cols = ColumnsChoice.of(ref, 'sales', [for (final c in titles) c.title]);
-    final shown = [for (final k in cols.shown) titles[k]];
-    final shownN = _more.shown(sales.length, [_q, _from, _to, branch, _cashier, _payment, _customer, _status, _sort, _down].join('|'));
+    final cols = ColumnsChoice.of(ref, 'sales', titles), shown = cols.shown;
+    final shownN = _more.shown(sales.length, [_q, _from, _to, branch, _cashier, _payment, _customer, _status, sort].join('|'));
     bool canEdit(Sale s) => can.contains('sales.edit') && s.status != 'refunded' && !_isReturn(s) && !isSplit(s.raw) && _returnsOf(s).isEmpty && !inClosedDay(s.raw, closed);
     bool canRefund(Sale s) => can.contains('sales.refund') && s.status != 'refunded' && !_isReturn(s) && !truthy(s.raw['imported']) && !fullyReturned(s.raw, _returnsOf(s));
     void open(Sale s) => _open(s, st, canEdit: canEdit(s), canRefund: canRefund(s));
@@ -243,12 +244,9 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
             Stack(alignment: Alignment.centerRight, children: [
               Padding(
                 padding: const EdgeInsets.only(left: 40),
-                child: ColourTableHead(columns: shown, trailing: _saleActions, sortBy: _sort, descending: _down, onSort: (c) => setState(() {
-                      _down = c == _sort ? !_down : false;
-                      _sort = c;
-                    })),
+                child: TableHead(cols, trailing: _saleActions, sort: sort, onSort: (c) => setTableSort(ref, 'sales', c, down: c == sort.by ? !sort.down : c == 'date')),
               ),
-              cols.button(context, ref),
+              cols.button(context),
             ]),
           Expanded(
             child: sales.isEmpty
@@ -526,8 +524,8 @@ class _SaleRow extends StatelessWidget {
   }
 }
 
-const _saleCols = [ColourCol('Receipt', flex: 3), ColourCol('Date', flex: 2), ColourCol('Branch', flex: 2), ColourCol('Customer', flex: 3), ColourCol('Phone', flex: 2),
-  ColourCol('Payment', flex: 2), ColourCol('Status', flex: 2), ColourCol('Total', flex: 3, numeric: true), ColourCol('Cashier', flex: 2)];
+const _saleCols = [ColourCol('Receipt', key: 'number', flex: 3), ColourCol('Date', key: 'date', flex: 2), ColourCol('Branch', key: 'branch', flex: 2), ColourCol('Customer', key: 'customer', flex: 3), ColourCol('Phone', key: 'phone', flex: 2),
+  ColourCol('Payment', key: 'payment', flex: 2), ColourCol('Status', key: 'status', flex: 2), ColourCol('Total', key: 'total', flex: 3, numeric: true), ColourCol('Cashier', key: 'cashier', flex: 2)];
 const _saleActions = 156.0;
 
 class _Badge extends StatelessWidget {

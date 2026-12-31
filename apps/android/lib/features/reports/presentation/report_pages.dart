@@ -162,7 +162,7 @@ ReportPage productsPage(Period p, PharmacyData d, PharmacySettings st) {
 
 ReportPage staffPage(Period p, PharmacySettings st) {
   final rows = staffPerformance([...p.sales, ...p.refunds]), flagged = rows.where((r) => r.flags.isNotEmpty).length;
-  final data = ReportData<StaffFigures>(name: 'sales-by-staff', heading: 'Sales by staff', rows: rows, empty: 'No sales in these dates.', cols: [
+  final data = ReportData<StaffFigures>(name: 'sales-by-staff', table: 'report-staff', heading: 'Sales by staff', rows: rows, empty: 'No sales in these dates.', cols: [
     ReportCol('name', 'Staff', (r) => r.name, sort: (r) => r.name.toLowerCase()),
     ReportCol('n', 'Sales', (r) => '${r.n}', sort: (r) => r.n, numeric: true),
     ReportCol('total', 'Sold', (r) => st.money(r.total), sort: (r) => r.total, csv: (r) => tidy(r.total), numeric: true),
@@ -198,7 +198,7 @@ ReportPage consumptionPage(BuildContext context, Period p, PharmacyData d, Pharm
     ReportCol('stock', 'In stock', (r) => formatQty(r.stock ?? 0), csv: (r) => r.stock, numeric: true),
     ReportCol('daysLeft', 'Days left', (r) => _whole(r.daysLeft!), tone: (r) => r.daysLeft! < 7 ? ReportTone.bad : ReportTone.warn, numeric: true),
   ]);
-  final data = ReportData<AbcRow>(name: 'consumption-abc-${p.from}-to-${p.to}', heading: 'Consumption by medicine (A/B/C by value)', rows: c.rows, empty: 'Nothing was sold in this period', cols: [
+  final data = ReportData<AbcRow>(name: 'consumption-abc-${p.from}-to-${p.to}', table: 'report-consumption', heading: 'Consumption by medicine (A/B/C by value)', rows: c.rows, empty: 'Nothing was sold in this period', cols: [
     ReportCol('name', 'Medicine', (r) => r.name, sub: (r) => r.form, sort: (r) => r.name.toLowerCase()),
     ReportCol('cls', 'Class', (r) => r.cls, sort: (r) => r.cls),
     ReportCol('qty', 'Used', (r) => formatQty(r.qty), sort: (r) => r.qty, numeric: true),
@@ -212,7 +212,7 @@ ReportPage consumptionPage(BuildContext context, Period p, PharmacyData d, Pharm
       {'class': r.cls, 'medicine': r.name, 'form': r.form, 'usedInPeriod': tidy(r.qty), 'perDay': r.perDay.toStringAsFixed(2), 'costValue': tidy(jsRound(r.value)), 'revenue': tidy(jsRound(r.revenue)),
         'shareOfValuePct': share(r), 'inStock': r.stock == null ? '' : tidy(r.stock!), 'daysOfStockLeft': r.daysLeft == null ? '' : tidy(jsRound(r.daysLeft!))},
   ]);
-  final idle = ReportData<IdleStock>(name: 'not-sold', heading: 'In stock but not sold this period (${c.idle.length})', rows: c.idle, empty: '', cols: [
+  final idle = ReportData<IdleStock>(name: 'not-sold', table: 'report-idle', heading: 'In stock but not sold this period (${c.idle.length})', rows: c.idle, empty: '', cols: [
     ReportCol('name', 'Medicine', (r) => r.p.name, sub: (r) => r.p.form, sort: (r) => r.p.name.toLowerCase(), csv: (r) => r.p.name),
     ReportCol('stock', 'In stock', (r) => formatQty(r.stock), sort: (r) => r.stock, csv: (r) => tidy(r.stock), numeric: true),
     ReportCol('value', 'Tied up (cost)', (r) => st.money(r.value), sort: (r) => r.value, csv: (r) => tidy(r.value), numeric: true),
@@ -269,7 +269,7 @@ ReportPage profitPage(BuildContext context, Period p, PharmacyData d, PharmacySe
   final revenue = rows.fold<double>(0, (a, r) => a + r.revenue), cost = rows.fold<double>(0, (a, r) => a + r.cost);
   final below = check.where((r) => r.margin < 0).length;
   ReportTone? low(double m) => m < 0 ? ReportTone.bad : m < target ? ReportTone.warn : null;
-  final prices = ReportData<PriceCheck>(name: 'price-check', heading: 'Price check: ${countOf(check.length, 'medicine')} below the $goal% margin', rows: check, empty: '', cols: [
+  final prices = ReportData<PriceCheck>(name: 'price-check', table: 'report-price-check', heading: 'Price check: ${countOf(check.length, 'medicine')} below the $goal% margin', rows: check, empty: '', cols: [
     ReportCol('name', 'Medicine', (r) => r.p.name, sort: (r) => r.p.name.toLowerCase()),
     ReportCol('cost', 'Cost', (r) => st.money(r.p.cost), sort: (r) => r.p.cost, csv: (r) => tidy(r.p.cost), numeric: true),
     ReportCol('price', 'Retail', (r) => st.money(r.p.price), sort: (r) => r.p.price, csv: (r) => tidy(r.p.price), numeric: true),
@@ -279,7 +279,7 @@ ReportPage profitPage(BuildContext context, Period p, PharmacyData d, PharmacySe
     ReportCol('stock', 'In stock', (r) => formatQty(r.stock), sort: (r) => r.stock, csv: (r) => tidy(r.stock), numeric: true),
   ]);
   final by = byCategory ? 'category' : 'product';
-  final data = ReportData<ProfitRow>(name: 'profit-by-$by', heading: 'Profit by ${byCategory ? 'category' : 'medicine'}', rows: rows,
+  final data = ReportData<ProfitRow>(name: 'profit-by-$by', table: 'report-profit-$by', heading: 'Profit by ${byCategory ? 'category' : 'medicine'}', rows: rows,
       empty: 'No sales in this period. Choose other dates, or sell at the till and they show here.', cols: [
         ReportCol('name', byCategory ? 'Category' : 'Medicine', (r) => r.name, sort: (r) => r.name.toLowerCase()),
         ReportCol('qty', 'Qty', (r) => formatQty(r.qty), sort: (r) => r.qty, numeric: true),
@@ -334,7 +334,7 @@ ReportPage lossesPage(BuildContext context, ({Shrinkage sum, List<LossRow> rows}
     ('Taken off by hand', st.money(sh.lost), 'counts, adjustments, edits, write-offs'), ('Found', st.money(sh.found), 'counted more than the system had'), ('Cost of sales', st.money(sh.sold), 'stock sold, at cost'),
     ('Shrinkage', sh.pct == null ? '—' : '${jsText(sh.pct!)}%', 'net loss ÷ cost of sales · aim for $shrinkTarget% or less'),
   ];
-  final data = ReportData<LossRow>(name: 'stock-losses', heading: 'Each change', rows: r.rows, empty: 'No stock changed by hand in this period', cols: [
+  final data = ReportData<LossRow>(name: 'stock-losses', table: 'report-losses', heading: 'Each change', rows: r.rows, empty: 'No stock changed by hand in this period', cols: [
     ReportCol('medicine', 'Medicine', (m) => m.medicine, sort: (m) => m.medicine.toLowerCase()),
     ReportCol('date', 'Date', (m) => showDate('${m.move['date']}'), sort: (m) => '${m.move['date']}', csv: (m) => m.move['date']),
     ReportCol('type', 'Type', (m) => '${m.move['type']}', sort: (m) => '${m.move['type']}'),
