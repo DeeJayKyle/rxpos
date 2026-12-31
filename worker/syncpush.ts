@@ -1,5 +1,6 @@
 // POST /api/sync: a device's changes in, the pharmacy's changes out (moved out of worker/index.ts in 1.42, review
 // item 20: the cloud's main file split by job). The checks it runs are described where they happen.
+import { pushChat } from './callpush.ts';
 import { cashupStatements } from './cashups.ts';
 import CATALOG from '../src/data/catalog.json' with { type: 'json' };
 import { EPOCH_SQL, epochKey } from './backup.ts';
@@ -119,7 +120,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   // so that, after the batch, the ones the cloud did not take are answered with the cloud's copy (the device then
   // matches everyone else) and reported in `staleKeys`, with the version that lost kept for the owner.
   const upserts = []; // { i: position in stmts, k, t, id, at, rec, deleted }
-  const stale = []; // { k, t, id, rec, deleted, stored? }
+  const stale: any[] = []; // { k, t, id, rec, deleted, stored? }
   // 2026-11 audit: the stock a sale or refund moves, and quotations made at the till, checked after the loop
   const moves = new Map<any, any>(); // receipt number → [movement]
   const liveEnd = []; // 2026-11-17 audit: people whose open live connections end (disabled, removed, new password)
@@ -473,6 +474,11 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     const res = await db.batch(stmts);
     res.forEach((r: any, i: unknown) => { if (!ledger.has(i)) applied += r.meta?.changes || 0; });
     for (const u of upserts) if (!(res[u.i]?.meta?.changes > 0)) stale.push(u); // the cloud kept its own copy
+  }
+  // the new Android app with its screen off: a message from this person wakes the phones of whoever it is for
+  if (who.uid) {
+    const fresh = upserts.filter((u: any) => u.t === 'messages' && !u.deleted && u.rec?.fromId === who.uid && !u.rec.call && !u.rec.deleted && !u.rec.editedAt && !stale.includes(u) && Date.now() - Date.parse(u.rec.date) < 10 * 60e3);
+    if (fresh.length) ctx?.waitUntil?.(pushChat(env, db, { tenant, uid: who.uid, messages: fresh.map((u: any) => u.rec) }).catch((e: any) => console.warn('chat push failed', e.message)));
   }
   // 2026-11 audit: answer each change the cloud did not take with its own copy, and keep the version that lost
   const staleKeys = [];
