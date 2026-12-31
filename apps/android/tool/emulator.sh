@@ -27,7 +27,11 @@ reopen() {
   if ! grep -q "Status: ok" "$OUT/opened.txt" || ! adb shell pidof "$ID" >/dev/null; then echo "The app did not open"; why; exit 1; fi
 }
 
-adb install -r "$APK"
+GRANT=()
+# nobody is there to answer Android's questions ("Allow notifications?"), and an open question stays on top of the app
+# even after the app was stopped: allowed beforehand where the app is opened again and again
+[ "$PART" = speed ] && GRANT=(-g)
+adb install -r "${GRANT[@]}" "$APK"
 if [ "$PART" = sale ]; then
   reopen
   sleep 25
