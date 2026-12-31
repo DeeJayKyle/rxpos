@@ -634,7 +634,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
       // each line its own colour: a stripe, a numbered badge and a light tint
       // a long delivery makes only the lines near the screen (and the one being worked on, with its neighbours)
       final at = ls.indexWhere((l) => '${l['key']}' == active);
-      Widget framed(Line l, int i, double height, Widget Function() child) => Focus(
+      Widget framed(Line l, int i, double height, Widget Function(bool whole) child) => Focus(
             key: ValueKey('line-${l['key']}'),
             canRequestFocus: false,
             skipTraversal: true,
@@ -646,7 +646,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                 color: needsCheck(l) ? tones.warnSoft : tint(lineColorOf(context, l['hue'], i), surface, tones.rowTint + 2.0),
                 border: Border(left: BorderSide(color: lineColorOf(context, l['hue'], i), width: 5), bottom: BorderSide(color: th.colorScheme.outlineVariant)),
               ),
-              child: NearScreen(estimate: height, keep: ls.length <= 30 || i >= ls.length - 2 || (at >= 0 && (i - at).abs() <= 1), builder: (_) => child()),
+              child: NearScreen(estimate: height, keep: ls.length <= 30 || i >= ls.length - 2 || (at >= 0 && (i - at).abs() <= 1), builder: (_, whole) => child(whole)),
             ),
           );
       Widget cell(String c, Line l, int i) => _cell(c, l, i, d, can: can, dateFmt: dateFmt, prices: prices, next: nextOf(l, i));
@@ -673,10 +673,10 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
               ),
           ]),
           for (final (i, l) in ls.indexed)
-            framed(l, i, 76 * text, () => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            framed(l, i, 76 * text, (whole) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: ends - 5, child: Padding(padding: const EdgeInsets.only(top: 14), child: badge(l, i))),
-              for (final c in cols) SizedBox(width: widthOf(c), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), child: cell(c, l, i))),
-              SizedBox(width: close, child: IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => remove(l))),
+              for (final (n, c) in cols.indexed) if (whole || n < 3) SizedBox(width: widthOf(c), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), child: cell(c, l, i))),
+              if (whole) SizedBox(width: close, child: IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => remove(l))),
             ])),
         ]);
       }
@@ -687,7 +687,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
               : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]));
       return Column(key: const Key('stock-cards'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, l) in ls.indexed)
-          framed(l, i, (phone ? 180 : 300) * text, () => Padding(
+          framed(l, i, (phone ? 180 : 300) * text, (whole) => Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
             child: () {
               final key = '${l['key']}', chosen = '${l['productId'] ?? ''}'.isNotEmpty, open = !phone || _open.contains(key);
@@ -698,9 +698,9 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                   IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => remove(l)),
                 ]),
                 if (chosen || l['read'] != null) ...[
-                  pair(cell('qty', l, i), cell('total', l, i)),
-                  if (open) ...[pair(cell('batch', l, i), cell('expiry', l, i)), pair(cell('cost', l, i), cell('price', l, i))],
-                  if (phone)
+                  pair(cell('qty', l, i), whole ? cell('total', l, i) : const SizedBox()),
+                  if (open && whole) ...[pair(cell('batch', l, i), cell('expiry', l, i)), pair(cell('cost', l, i), cell('price', l, i))],
+                  if (phone && whole)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(key: Key('more-$key'), onPressed: () => setState(() => open ? _open.remove(key) : _open.add(key)),
