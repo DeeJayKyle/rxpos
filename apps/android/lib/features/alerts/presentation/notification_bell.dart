@@ -13,6 +13,7 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/sound/sounds.dart';
 import '../application/alerts_provider.dart';
 import '../domain/alerts.dart';
+import '../../../core/presentation/widgets.dart' show badgeCount;
 
 Color toneColor(BuildContext context, String tone) => switch (tone) {
       'danger' => Theme.of(context).colorScheme.error,
@@ -41,7 +42,7 @@ class NotificationBell extends ConsumerWidget {
       icon: Badge(
         isLabelVisible: unread.isNotEmpty,
         backgroundColor: urgent > 0 ? Theme.of(context).colorScheme.error : context.tones.warn,
-        label: Text('${unread.length}'),
+        label: badgeCount('${unread.length}'),
         child: const Icon(Icons.notifications_outlined),
       ),
     );

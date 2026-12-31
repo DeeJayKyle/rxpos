@@ -28,6 +28,7 @@ import 'package:rxpos/features/madeup/madeup.dart';
 import 'package:rxpos/features/storage/application/weather_controller.dart';
 
 import '../shots.dart';
+import '../pretend_net.dart';
 
 class _Silent extends Sounds {
   _Silent(super.ref);
@@ -36,6 +37,7 @@ class _Silent extends Sounds {
 }
 
 void main() {
+  setUp(pretendNet);
   setUpAll(loadShotFonts);
   tearDown(rootBundle.clear);
   late AppDatabase db;

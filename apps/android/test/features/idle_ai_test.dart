@@ -2,6 +2,7 @@
 // cards kept on the device, and the AI's picks and tips placed first. Fictional medicines.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/entities/product.dart';
+import 'package:rxpos/features/dashboard/domain/insights.dart' show Insight;
 import 'package:rxpos/features/engage/domain/engage.dart';
 import 'package:rxpos/features/engage/domain/idle_ai.dart';
 
@@ -25,15 +26,17 @@ void main() {
     expect(IdleCards.parse(null).day, '');
   });
 
-  test('the AI picks come first with their wording, its tip before the WHO tips; no AI leaves the slides as they were', () {
-    final slides = [med('p1', 'One', 'expiry'), med('p2', 'Two', 'slow'), med('p3', 'Three', 'margin'), const Slide.tip((text: 'WHO tip', source: 'WHO')), med('p4', 'Four', 'value')];
-    expect(identical(withAi(slides, IdleCards.empty), slides), isTrue);
-    final out = withAi(slides, const IdleCards(day: 'd', cards: [(id: 'p3', headline: 'Pick', line: 'Line'), (id: 'gone', headline: 'X', line: 'Y')], tips: [(text: 'AI tip', topic: 'net')]));
-    expect(out.first.item!.p.id, 'p3');
-    expect((out.first.headline, out.first.line), ('Pick', 'Line'));
-    expect(out.where((s) => !s.isTip).map((s) => s.item!.p.id), ['p3', 'p1', 'p2', 'p4'], reason: 'an id the AI made up is ignored; every medicine stays');
+  test('the AI picks come first with their wording, its tip before the WHO tips; no AI shows the medicines as they are', () {
+    Insight it(String id, String name, String kind) => med(id, name, kind).item!;
+    final ins = (shortExpiry: [it('p1', 'One', 'expiry')], highMargin: [it('p3', 'Three', 'margin')], slow: [it('p2', 'Two', 'slow')], highValue: [it('p4', 'Four', 'value')]);
+    final at = DateTime.utc(2026, 11, 14);
+    List<String> medicines(List<Slide> l) => [for (final s in l) if (!s.isTip) s.item!.p.id];
+    expect(medicines(slidesFor(ins, at)), ['p1', 'p3', 'p2', 'p4']);
+    final out = slidesFor(ins, at, const IdleCards(day: 'd', cards: [(id: 'p2', headline: 'Pick', line: 'Line'), (id: 'gone', headline: 'X', line: 'Y')], tips: [(text: 'AI tip', topic: 'net')]));
+    expect((out.first.item!.p.id, out.first.headline, out.first.line), ('p2', 'Pick', 'Line'));
+    expect(medicines(out), ['p2', 'p1', 'p3', 'p4'], reason: 'an id the AI made up is ignored; every medicine stays');
     final tips = out.where((s) => s.isTip).toList();
     expect((tips.first.tip!.text, tips.first.ai, tips.first.topic), ('AI tip', true, 'net'));
-    expect(idleCandidates(slides).map((c) => c['id']), ['p1', 'p2', 'p3', 'p4']);
+    expect(idleCandidates(idleItems(ins)).map((c) => c['id']), ['p1', 'p3', 'p2', 'p4']);
   });
 }

@@ -94,7 +94,7 @@ List<Map<String, Object?>> autoEvents({
     if (p['status'] != 'Dispensed' || days == null || days == 0) continue;
     final from = '${p['dispensedOn'] ?? p['date'] ?? ''}'.split('T').first;
     if (from.length != 10) continue;
-    out.add({'id': 'rx-${p['id']}', 'kind': 'refill', 'date': addDays(from, days.toInt()), 'title': 'Refill due: ${customerNames['${p['customerId']}'] ?? 'patient'}', 'notes': '${p['medications'] ?? ''}'});
+    out.add({'id': 'rx-${p['id']}', 'kind': 'refill', 'date': addDays(from, days.toInt()), 'title': 'Refill due: ${switch (customerNames['${p['customerId']}']) { null || '' => 'patient', final n => n }}', 'notes': '${p['medications'] ?? ''}'});
   }
   final limit = addDays(today, 400);
   for (final p in products) {

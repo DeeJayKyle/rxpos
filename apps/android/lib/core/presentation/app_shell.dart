@@ -46,6 +46,7 @@ import 'top_bar.dart';
 import '../update/update_pill.dart';
 import 'control_centre.dart';
 import '../../theme/rxpos_theme.dart' show WindowClass, windowClass;
+import 'widgets.dart' show badgeCount;
 
 /// The frame around every screen: the side menu on tablets, a drawer on phones; the pharmacy, who is signed in, the sync status, the Premium UI
 /// switch; the shortcut keys (F2 retail, F3 wholesale, F4 Add Stock, F6 Sales History, F7 Inventory).
@@ -169,6 +170,7 @@ class AppShell extends ConsumerWidget {
         screens: visible,
         onPalette: () => openSearch(context, visible),
         child: Spotlight(
+        onTill: location.startsWith('/pos'),
         child: AuroraBackground(
           child: Scaffold(
           backgroundColor: aurora ? Colors.transparent : null,
@@ -298,7 +300,7 @@ class TabBarBottom extends ConsumerWidget {
                       curve: Curves.easeOutBack,
                       child: Badge(
                         isLabelVisible: count.n > 0,
-                        label: Text(count.n > 99 ? '99+' : '${count.n}'),
+                        label: badgeCount(count.n > 99 ? '99+' : '${count.n}'),
                         backgroundColor: count.urgent ? t.colorScheme.error : const Color(0xFFF59E0B),
                         textColor: count.urgent ? t.colorScheme.onError : const Color(0xFF1F1300),
                         child: Icon(icon, size: 24, color: selected ? on : off),

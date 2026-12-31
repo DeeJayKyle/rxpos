@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 487 · BUILT 447 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 469 · BUILT 465 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -115,9 +115,9 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `everyday/chat` | Everyday: Chat | What the rest of the app needs from Chat (the menu's unread badge, a message in one line): kept apart so the Chat page itself loads only when it is opened (2026-12 audit: it was part of every… | chat | part | src/chatlib.ts | unit-landing.mjs, v15.mjs | NEEDS DEVICE: test/chat (5), test/widgets/app_flow_test.dart: passed; voice notes, files and the camera: DEVICE_TESTS build 10 |
 | `everyday/calls` | Everyday: Calls | In-app voice calls between staff (WebRTC, audio goes directly between the two devices; the RxPOS cloud only passes the short call set-up messages). Calls to clients use the phone's own dialler… | chat | no | src/calls.tsx | unit-landing.mjs, v15.mjs | NEEDS DEVICE: test/calls, tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: passed; ringing, headsets and the sound itself: DEVICE_TESTS build 10 |
 | `everyday/notes-and-sops` | Everyday: Notes and SOPs | Notes & SOP pages (2026-11-14, the owner's "add Notion UI features"): pages made of blocks (headings, text, to-dos, bullets, toggles, callouts, quotes, dividers), nested under each other, with an… | everyone | yes | src/notes.ts | unit-audit-2026-12.mjs, unit-notes.mjs | BUILT: help_notes_page_test.dart, cases/tools.json |
-| `everyday/calendar-and-its-feed` | Everyday: Calendar and its feed |  | everyone | part | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | TODO |
-| `everyday/weather-and-temperature-logs` | Everyday: Weather and temperature logs |  | inventory.view | part | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | TODO |
-| `everyday/idle-screen` | Everyday: Idle screen | Hand-drawn style illustrations for the idle screen: one for each kind of medicine, and one for each health-tip topic. Plain inline SVG (no image files), drawn in white and soft tints so they sit… | everyone | yes | src/idleart.tsx | - | TODO |
+| `everyday/calendar-and-its-feed` | Everyday: Calendar and its feed |  | everyone | part | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | BUILT: calendar_storage_page_test.dart, app_flow_test.dart; shared cases "everyday" (870 answers of today's app) |
+| `everyday/weather-and-temperature-logs` | Everyday: Weather and temperature logs |  | inventory.view | part | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | BUILT: calendar_storage_page_test.dart, app_flow_test.dart; shared cases "everyday" (870 answers of today's app) |
+| `everyday/idle-screen` | Everyday: Idle screen | Hand-drawn style illustrations for the idle screen: one for each kind of medicine, and one for each health-tip topic. Plain inline SVG (no image files), drawn in white and soft tints so they sit… | everyone | yes | src/idleart.tsx | - | BUILT: calendar_storage_page_test.dart, app_flow_test.dart; shared cases "everyday" (870 answers of today's app) |
 | `everyday/quiet-hours` | Everyday: Quiet hours | Pop-up cards with a sound, used for stock/weather alerts, new messages, daily greetings, weekly reports and calls. popup({ id, tone, title, body, icon, to, actions, sound, sticky, render }) — same… | everyone | yes | src/notify.tsx | unit-short-menu.mjs, v103-speed.mjs | PROVED: flutter test test/features/engage_test.dart: passed |
 | `everyday/notifications` | Everyday: Notifications | Pop-up cards with a sound, used for stock/weather alerts, new messages, daily greetings, weekly reports and calls. popup({ id, tone, title, body, icon, to, actions, sound, sticky, render }) — same… | everyone | part | src/notify.tsx | unit-short-menu.mjs, v103-speed.mjs | NEEDS DEVICE: test/chat, test/features/engage_test.dart, test/widgets/app_flow_test.dart: passed; the notices themselves: DEVICE_TESTS build 10 |
 | `everyday/get-help` | Everyday: Get help | Get help (29 Nov 2026, from the UgaPOS / POSCream review): the questions counter staff ask most, answered in RxPOS's own words, and a search over them. Pure (no React), so the tests check every… | everyone | part | src/helpfaq.ts | unit-plans-statements.mjs, unit-short-menu.mjs | BUILT: help_notes_page_test.dart, cases/tools.json |
@@ -177,7 +177,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/shelves` | Shelves | - | inventory.view | yes | src/pages/Shelves.tsx | v70-from-flutter.mjs, v85-pages.mjs | yes | BUILT: test/features/stock_pages_test.dart |
 | `page:/labels` | Barcode Labels | feature "labels" | medicines.manage | yes | src/pages/Labels.tsx | - | yes | BUILT: test/features/stock_pages_test.dart |
 | `page:/import` | Import Medicines | feature "import" | medicines.manage | yes | src/pages/Import.tsx | - | yes | BUILT: test/features/stock_pages_test.dart |
-| `page:/storage` | Weather & Storage | feature "weather" | inventory.view | yes | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | yes | TODO |
+| `page:/storage` | Weather & Storage | feature "weather" | inventory.view | yes | src/pages/Storage.tsx | v14-ui.mjs, v15.mjs | yes | BUILT: calendar_storage_page_test.dart |
 | `page:/branches` | All Branches | feature "branches" | branches.view | yes | src/pages/Branches.tsx | v100-branch-rules.mjs, v110-clients-branches.mjs | yes | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `page:/transfers` | Stock Transfers | feature "branches" | transfers | yes | src/pages/Branches.tsx | v110-clients-branches.mjs, v113-checks-and-locks.mjs | yes | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `page:/customers` | Customers | - | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | yes | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
@@ -187,7 +187,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/messages` | Messages & SMS | feature "reminders" | reminders | yes | src/pages/Messages.tsx | v15.mjs | yes | PROVED: flutter test test/chat/messages_page_test.dart: 2 passed (only clients who agreed get offers); sending: test/widgets/app_flow_test.dart |
 | `page:/reminders` | Reminders | feature "reminders" | reminders | yes | src/pages/Reminders.tsx | - | yes | BUILT: staff_messages_test.dart |
 | `page:/notes` | Notes & SOPs | feature "notes" | everyone | yes | src/pages/Notes.tsx | v108-audit-fixes.mjs, v74-notes.mjs | yes | BUILT: help_notes_page_test.dart, cases/tools.json |
-| `page:/calendar` | Calendar | feature "calendar" | everyone | yes | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | yes | TODO |
+| `page:/calendar` | Calendar | feature "calendar" | everyone | yes | src/pages/Calendar.tsx | v14-ui.mjs, v35-layout.mjs | yes | BUILT: calendar_storage_page_test.dart |
 | `page:/expenses` | Expenses | feature "finance" | finance | yes | src/pages/Finance.tsx | unit-side-menu.mjs, v103-speed.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `page:/expense-categories` | Expense Categories | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `page:/banks` | Banks | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
@@ -332,10 +332,10 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `feature:momo` | momo | Mobile Money payments | - | src/access.ts | BUILT: against a pretend cloud, no real network: flutter test test/features/momo_recovery_test.dart: 6 passed (30 Dec 2026) |
 | `feature:drugInfo` | drugInfo | Drug information & references | - | src/access.ts | TODO |
 | `feature:shifts` | shifts | Shifts & close-of-day cash-up | - | src/access.ts | BUILT: test/shifts/shifts_screen_test.dart |
-| `feature:promos` | promos | Idle-screen promotions & WhatsApp sharing | Shown only when the app is idle | src/access.ts | TODO |
-| `feature:hourly` | hourly | Hourly time reminders | - | src/access.ts | TODO |
-| `feature:calendar` | calendar | Calendar & calendar sync | Google / Outlook / phone | src/access.ts | TODO |
-| `feature:weather` | weather | Weather & storage temperature log | - | src/access.ts | TODO |
+| `feature:promos` | promos | Idle-screen promotions & WhatsApp sharing | Shown only when the app is idle | src/access.ts | BUILT: the idle screen and its sharing go with the switch; app_flow_test.dart |
+| `feature:hourly` | hourly | Hourly time reminders | - | src/access.ts | BUILT: watchers.dart; app_flow_test.dart |
+| `feature:calendar` | calendar | Calendar & calendar sync | Google / Outlook / phone | src/access.ts | BUILT: the page goes with the switch; calendar_storage_page_test.dart |
+| `feature:weather` | weather | Weather & storage temperature log | - | src/access.ts | BUILT: the page and the readings go with the switch; calendar_storage_page_test.dart |
 | `feature:ai` | ai | Scanning, name suggestions and the full quiz | Read by AI (Cloudflare Workers AI) | src/access.ts | TODO |
 | `feature:cashierDesk` | cashierDesk | Cashier desk (the dispenser sends sales to a cashier) | Off unless ticked; the pharmacy then switches it on per branch in Settings | src/access.ts | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `feature:aiPremium` | aiPremium | High-accuracy reading of invoices & prescriptions (Claude) | Printed, scanned or handwritten pages; used only when the cloud has an Anthropic key, and pages are then sent to Anthropic | src/access.ts | TODO |
@@ -403,8 +403,8 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:taxRate` | taxRate | src/pages/POS.tsx | BUILT: cases/tax.json |
 | `setting:ts` | ts | src/components/OwnerTenant.tsx | TODO |
 | `setting:updatedAt` | updatedAt | src/storage.ts | TODO |
-| `setting:weatherMode` | weatherMode | src/weather.ts | TODO |
-| `setting:weatherPlace` | weatherPlace | src/weather.ts | TODO |
+| `setting:weatherMode` | weatherMode | src/weather.ts | BUILT: weather_controller.dart; weather_test.dart |
+| `setting:weatherPlace` | weatherPlace | src/weather.ts | BUILT: weather_controller.dart; weather_test.dart |
 
 ## Keyboard shortcuts (33)
 
@@ -490,8 +490,8 @@ The owner's own routes stay on the web.
 |---|---|---|---|---|
 | `api:/api/ai/` | /api/ai/ | worker/index.ts | yes | TODO |
 | `api:/api/ai/copilot` | /api/ai/copilot | worker/ai-routes.ts | yes | TODO |
-| `api:/api/ai/idle-cards` | /api/ai/idle-cards | worker/ai-routes.ts | yes | TODO |
-| `api:/api/ai/idle-image` | /api/ai/idle-image | worker/ai-routes.ts | yes | TODO |
+| `api:/api/ai/idle-cards` | /api/ai/idle-cards | worker/ai-routes.ts | yes | BUILT: app_flow_test.dart (pretend cloud) |
+| `api:/api/ai/idle-image` | /api/ai/idle-image | worker/ai-routes.ts | yes | BUILT: app_flow_test.dart (pretend cloud) |
 | `api:/api/ai/invoice` | /api/ai/invoice | worker/ai-models.ts | yes | TODO |
 | `api:/api/ai/names` | /api/ai/names | worker/ai-models.ts | yes | TODO |
 | `api:/api/ai/omnibar` | /api/ai/omnibar | worker/gemini.ts | yes | TODO |
@@ -640,7 +640,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-8` | 1.50.0 | Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits). | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.50.0-9` | 1.50.0 | Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included. | BUILT: staff_messages_test.dart |
 | `note:1.50.0-10` | 1.50.0 | Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number. | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
-| `note:1.50.0-11` | 1.50.0 | The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar). | TODO |
+| `note:1.50.0-11` | 1.50.0 | The shared calendar shows patients' initials only, unless the pharmacy had chosen (Calendar → Sync with your calendar). | BUILT: the cloud makes the feed; the tick and Replace link are in Calendar, Sync with your calendar |
 | `note:1.50.0-12` | 1.50.0 | New passwords have at least 10 characters (existing ones keep working). | TODO |
 | `note:1.50.0-13` | 1.50.0 | The Dock on computers and two dashboard cards (busy hours, who is in) are off until switched on, on devices where nobody arranged them. | TODO |
 | `note:1.50.0-14` | 1.50.0 | A page that breaks no longer takes the menu with it, and only an administrator can download a device's records from it. | TODO |
@@ -736,7 +736,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.36.0-2` | 1.36.0 | Pharmacy rules in one place: prices from cost and markup, low-stock and expiry alerts, client and supplier balances and Add Stock's invoice lines now live in their own tested modules instead of inside the screens. | TODO |
 | `note:1.36.0-3` | 1.36.0 | Releases are unchanged: Windows and Android update themselves, the web version updates on the next visit. | TODO |
 | `note:1.35.0-1` | 1.35.0 | Receipt numbers can never go back: a till's document counters only go up in the cloud, whoever sends them, so no receipt or invoice number repeats (EFRIS). | TODO |
-| `note:1.35.0-2` | 1.35.0 | The temperature log holds for an inspection: a reading is never changed once saved, and deleting one needs "Edit inventory" (the Delete button shows only to those who have it). The old controlled-drug register table can no longer be written from a device;… | TODO |
+| `note:1.35.0-2` | 1.35.0 | The temperature log holds for an inspection: a reading is never changed once saved, and deleting one needs "Edit inventory" (the Delete button shows only to those who have it). The old controlled-drug register table can no longer be written from a device;… | BUILT: calendar_storage_page_test.dart (a reading has no edit; Delete only with "Edit inventory") |
 | `note:1.35.0-3` | 1.35.0 | Evening summaries and Excel reports always arrive: each pharmacy is sent on its own, and one that was missed (a refused email, a run cut short) is sent again until 22:55 Uganda time, never twice. | TODO |
 | `note:1.35.0-4` | 1.35.0 | AI: an unreadable answer when making a drug quiz or reading a prescription now says "try again" instead of failing, and the AI search bar only ever opens a page of RxPOS. | TODO |
 | `note:1.35.0-5` | 1.35.0 | Security updates of the app's libraries (React Router 7, zod), and Android builds that no longer fail when Maven Central is busy. | TODO |
@@ -969,7 +969,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.10.2-9` | react-classic-app-1.10.2 | Accessibility: dialogs keep the keyboard inside them; the sale total is read out; larger cart inputs; warning colours readable in the Flutter app. | TODO |
 | `note:flutter-app-2.1-next-build-1` | flutter-app-2.1-next-build | Kits in the Flutter app. The Kits screen (Medicine inventory → Kits): build and edit kits, ready-made kits, kit sales by period, labels, switch off, delete. At the till: kit tiles in their own colour with a KIT badge, what they hold and how many can be… | TODO |
 | `note:flutter-app-2.1-next-build-2` | flutter-app-2.1-next-build | Sign-ins: Sign out everywhere else (account card), and an administrator can sign a staff member out on every device (Users). | TODO |
-| `note:flutter-app-2.1-next-build-3` | flutter-app-2.1-next-build | Calendar link: refills with initials only, and Replace link (the old one stops working), in the link's ⋮ menu. | TODO |
+| `note:flutter-app-2.1-next-build-3` | flutter-app-2.1-next-build | Calendar link: refills with initials only, and Replace link (the old one stops working), in the link's ⋮ menu. | BUILT: calendar_storage_page_test.dart |
 | `note:react-classic-app-1.10.1-1` | react-classic-app-1.10.1 | Every list and table (classic app): each row has its own colour, a stripe down its left edge and a light tint across it; each column heading has its own colour band; grid lines separate rows and columns. On phones, where a list turns into cards, the whole… | TODO |
 | `note:react-classic-app-1.10.1-2` | react-classic-app-1.10.1 | The till: each line of the sale has its own colour; kit lines keep their kit colour. | TODO |
 | `note:react-classic-app-1.10.1-3` | react-classic-app-1.10.1 | Flutter app: Add Stock in colour (each line its own colour with a numbered badge, a colour band per column, grid lines, tinted supplier and invoice panels, highlighted total), and the same row colours on its lists: inventory, medicines, sales history, the… | TODO |
@@ -989,7 +989,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.9.3-4` | react-classic-app-1.9.3 | Sign-ins: a new or reset password signs the person out on their other devices; new Sign out everywhere else (account card) and Sign out on every device (Users & roles). The web version's sign-out ends that sign-in. | TODO |
 | `note:react-classic-app-1.9.3-5` | react-classic-app-1.9.3 | Two-step sign-in: recovery codes for a lost phone (both apps), and only an administrator, or your RxPOS provider, can switch off an administrator's two-step sign-in. | TODO |
 | `note:react-classic-app-1.9.3-6` | react-classic-app-1.9.3 | Files in chat can no longer be replaced by someone else, and are checked when they arrive. | TODO |
-| `note:react-classic-app-1.9.3-7` | react-classic-app-1.9.3 | Calendar: the link is for staff who handle prescriptions or reminders, can be replaced by an administrator, and can show refills with initials only. | TODO |
+| `note:react-classic-app-1.9.3-7` | react-classic-app-1.9.3 | Calendar: the link is for staff who handle prescriptions or reminders, can be replaced by an administrator, and can show refills with initials only. | BUILT: calendar_storage_page_test.dart |
 | `note:react-classic-app-1.9.3-8` | react-classic-app-1.9.3 | Hub: optional HTTPS; plain http only on the pharmacy's own network. The apps won't send a password over plain http to the internet. | TODO |
 | `note:react-classic-app-1.9.3-9` | react-classic-app-1.9.3 | Updated PDF reader (invoice scanning), page navigation library and the Windows app's Electron. | TODO |
 | `note:react-classic-app-1.9.2-1` | react-classic-app-1.9.2 | Web sign-in: Browser or app? Both web versions explain when to stay in the browser (nothing to install, online only, nothing kept on the computer) and when to install the app (keeps selling offline, scanners and printers, PIN or fingerprint sign-in,… | TODO |
@@ -1013,7 +1013,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.9.0-7` | react-classic-app-1.9.0 | Five new themes from the references: Royal Violet, Cobalt Blue, Soft Grey, Sage Garden and Ember Forge. | TODO |
 | `note:react-classic-app-1.8.8-1` | react-classic-app-1.8.8 | Correcting a delivery works like Add stock: in Purchase history, Edit purchase no longer lets you type the unit cost. Type the line total from the invoice and the unit cost is worked out as line total ÷ quantity. Change the quantity afterwards and the… | BUILT: test/purchases/purchase_history_test.dart, shared cases (putback) |
 | `note:react-classic-app-1.8.7-1` | react-classic-app-1.8.7 | No pause for the daily backup copy: the Windows and Android apps keep a copy of the pharmacy each day to undo mistakes. It is now made in the background, straight from what is saved on the device, so the till never stops for it, however big the pharmacy.… | TODO |
-| `note:react-classic-app-1.8.6-1` | react-classic-app-1.8.6 | Shop window (idle screen) with AI: once a day the AI picks the medicines worth showing from those the screen may already show customers (never prescription-only or controlled), writes a short headline and a plain line for each, and adds a few seasonal… | TODO |
+| `note:react-classic-app-1.8.6-1` | react-classic-app-1.8.6 | Shop window (idle screen) with AI: once a day the AI picks the medicines worth showing from those the screen may already show customers (never prescription-only or controlled), writes a short headline and a plain line for each, and adds a few seasonal… | BUILT: app_flow_test.dart, idle_ai_test.dart |
 | `note:react-classic-app-1.8.6-2` | react-classic-app-1.8.6 | 3D carousel: on wide screens the cards before and after lean back on either side of the one in front. | TODO |
 | `note:react-classic-app-1.8.6-3` | react-classic-app-1.8.6 | Offline, without the cloud or with AI switched off, the screen shows its own picks, the WHO tips and the drawn pictures, as before. | TODO |
 | `note:react-classic-app-1.8.5-1` | react-classic-app-1.8.5 | Dashboard: today's figures (sales, gross profit, expenses and transactions, each against yesterday) are back at the top, with the new bento row (period sales, daily bars, latest receipts, the next step) just below them. | TODO |

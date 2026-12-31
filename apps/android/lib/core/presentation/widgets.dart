@@ -26,6 +26,9 @@ extension Money on PharmacySettings {
 }
 
 /// A screen's frame: title (and a line under it), actions on the right, then the content.
+/// The number on a badge: with large text it grows only as far as it doesn't cover the button beside it
+Widget badgeCount(String n) => Builder(builder: (context) => Text(n, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2)));
+
 class PageFrame extends StatelessWidget {
   const PageFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child, this.scroll = false});
   final String title;

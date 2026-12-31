@@ -36,6 +36,8 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8j.** On B, Appearance: choose RxPos Pro and switch *Keep my look* on; sign in as the same person on A (Build 13 on) | A opens in RxPos Pro too |
 | ☐ | **8k.** On A, Settings, Menu: hide a page and choose what a cashier sees first (Build 13 on) | The page leaves the menu on both; a cashier on B sees the same first pages |
 | ☐ | **8l.** On B, open a sale's receipt as a PDF and share it (Build 13 on) | The whole receipt with TEST behind it; nothing cut off |
+| ☐ | **8m.** On B, add a weekly event in Calendar, and record a fridge reading in Weather & Storage (Build 13 on) | Both arrive on A with the same day, time, temperature and name |
+| ☐ | **8n.** On both, open Calendar, Sync with your calendar (Build 13 on) | The same link on both; someone without prescriptions, reminders or settings sees no link |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 

@@ -1,8 +1,8 @@
 // The idle screen (src/engage.jsx Spotlight): when nobody has touched the app for a while (Settings → idle minutes,
-// 3 by default; 0 switches it off), the pharmacy's own "shop window": medicines worth recommending (short expiry, top
+// off until they are set), the pharmacy's own "shop window": medicines worth recommending (short expiry, top
 // margin, slow movers, premium) mixed with health tips, each with a picture and a one-tap WhatsApp share. Browse with
 // the arrows, a swipe, the thumbnails or ← → and space; it moves on every 8 seconds. Any tap outside the card, or Esc,
-// closes it. Never during a sale, and never prescription-only or controlled medicines (it faces customers).
+// closes it. Never over the till or during a sale, and never prescription-only or controlled medicines (it faces customers).
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
 import 'dart:async';
 import 'dart:convert';
@@ -25,7 +25,9 @@ import '../domain/idle_ai.dart';
 import 'watchers.dart';
 
 class Spotlight extends ConsumerStatefulWidget {
-  const Spotlight({super.key, required this.child});
+  const Spotlight({super.key, required this.child, this.onTill = false});
+  /// a till is on screen: it is never covered
+  final bool onTill;
   final Widget child;
   @override
   ConsumerState<Spotlight> createState() => _SpotlightState();
@@ -42,7 +44,7 @@ class _SpotlightState extends ConsumerState<Spotlight> {
 
   bool get _on {
     final d = ref.read(pharmacyProvider).value;
-    return ref.read(engageOnProvider) && d != null && d.features['promos'] != false && _minutes(d) > 0;
+    return ref.read(engageOnProvider) && !widget.onTill && d != null && d.features['promos'] != false && _minutes(d) > 0;
   }
 
   double _minutes(PharmacyData d) => (num.tryParse('${d.settings.raw['idleMinutes'] ?? ''}') ?? 0).toDouble();
@@ -56,6 +58,19 @@ class _SpotlightState extends ConsumerState<Spotlight> {
       if (next.value != null && (prev?.value == null || _minutes(prev!.value!) != _minutes(next.value!)) && !_shown) _arm();
       if (next.value != null && prev?.value == null) _cardsTimer ??= Timer(const Duration(seconds: 15), _fetchCards);
     }, fireImmediately: true);
+  }
+
+  @override
+  void didUpdateWidget(Spotlight old) {
+    super.didUpdateWidget(old);
+    if (old.onTill == widget.onTill) return;
+    if (widget.onTill) {
+      _idle?.cancel();
+      _next?.cancel();
+      _shown = false;
+    } else {
+      _arm();
+    }
   }
 
   @override
@@ -128,10 +143,10 @@ class _SpotlightState extends ConsumerState<Spotlight> {
   /// Today's AI cards: asked once a day (and not again today if that fails); never needed for the screen to work
   Future<void> _fetchCards() async {
     final d = ref.read(pharmacyProvider).value;
-    if (!mounted || d == null || !_on || d.features['ai'] == false) return;
+    if (!mounted || d == null || !ref.read(engageOnProvider) || d.features['promos'] == false || _minutes(d) <= 0 || d.features['ai'] == false) return;
     final store = ref.read(deviceValueProvider('idle-ai').notifier);
     if (IdleCards.parse(await ref.read(deviceValueProvider('idle-ai').future)).day == idleDay()) return;
-    final candidates = idleCandidates(_slides(d, read: true));
+    final candidates = idleCandidates(idleItems(_insights(d, read: true)));
     if (candidates.isEmpty) return;
     var cards = IdleCards(day: idleDay());
     try {
@@ -168,9 +183,9 @@ class _SpotlightState extends ConsumerState<Spotlight> {
     return null;
   }
 
-  List<Slide> _slides(PharmacyData d, {bool read = false}) {
+  Insights _insights(PharmacyData d, {bool read = false}) {
     final sales = ((read ? ref.read(tableProvider('sales')) : ref.watch(tableProvider('sales'))).value ?? const []).map(Sale.fromRecord);
-    return slidesFor(insights(d.products, d.stockOf, d.stock.batchesOf, sales, d.settings), DateTime.now());
+    return insights(d.products, d.stockOf, d.stock.batchesOf, sales, d.settings);
   }
 
   @override
@@ -184,7 +199,7 @@ class _SpotlightState extends ConsumerState<Spotlight> {
     );
     final d = ref.watch(pharmacyProvider).value;
     if (!_shown || d == null) return body;
-    final slides = withAi(_slides(d), IdleCards.parse(ref.watch(deviceValueProvider('idle-ai')).value));
+    final slides = slidesFor(_insights(d), DateTime.now(), IdleCards.parse(ref.watch(deviceValueProvider('idle-ai')).value));
     if (slides.isEmpty) return body;
     final n = slides.length;
     final s = slides[((_i % n) + n) % n];
@@ -196,7 +211,7 @@ class _SpotlightState extends ConsumerState<Spotlight> {
     final kind = s.isTip ? ('Health tip', Icons.favorite_outline, context.tones.info) : _toned(context, s.item!.kind);
     final Color color = kind.$3;
     final share = s.isTip
-        ? '💚 Health tip from ${st.name.isEmpty ? 'your pharmacy' : st.name}: ${s.tip!.text}${s.tip!.source.isEmpty ? '' : ' (${s.tip!.source})'}'
+        ? 'Health tip from ${st.name.isEmpty ? 'your pharmacy' : st.name}: ${s.tip!.text}${s.tip!.source.isEmpty ? '' : ' (${s.tip!.source})'}'
         : shareText(s.item!.p, st);
     final card = GestureDetector(
       key: const Key('spotlight-card'),
@@ -229,7 +244,7 @@ class _SpotlightState extends ConsumerState<Spotlight> {
             if (s.isTip) ...[
               Text(s.tip!.text, style: t.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              Text(s.ai ? 'Written with AI for this season. Ask the pharmacist if you have questions.' : 'Source: ${s.tip!.source}. Ask the pharmacist if you have questions.', style: const TextStyle(color: Colors.white70)),
+              Text(s.ai ? 'General advice for this season. Ask the pharmacist before acting on it.' : 'Source: ${s.tip!.source}. Ask the pharmacist if you have questions.', style: const TextStyle(color: Colors.white70)),
             ] else ...[
               Text(s.item!.p.name, style: t.textTheme.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
               if (s.line != null && s.line!.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, bottom: 4), child: Text(s.line!, key: const Key('spotlight-ai-line'), style: const TextStyle(color: Colors.white, fontSize: 16))),

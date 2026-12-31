@@ -1578,7 +1578,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('reading-temp')), '11');
     await tester.tap(find.widgetWithText(FilledButton, 'Save reading'));
     await settle(tester);
-    expect(find.text('Fridge · 11°C'), findsOneWidget);
+    expect(find.text('Out of range! Fridge should be 2–8°C'), findsOneWidget);
+    expect(find.text('11°C'), findsWidgets);
+    noSnackBars(tester);
     final audit = (await tester.runAsync(() => RecordStore(db).rows('audit')))!;
     expect(audit.any((a) => a['action'] == 'Storage temperature out of range'), isTrue);
 
@@ -2851,7 +2853,7 @@ void main() {
     final kept = await tester.runAsync(() => (db.select(db.kv)..where((x) => x.k.equals('device:weather'))).getSingleOrNull());
     expect(kept, isNotNull, reason: 'kept on this device to show offline');
     expect(find.byKey(const Key('temp-trend')), findsOneWidget, reason: "two fridge readings at this branch draw the trend; the other branch's isn't counted");
-    expect(find.text('Fridge · 4°C'), findsNothing);
+    expect(find.text('4°C'), findsNothing, reason: "the other branch's reading");
 
     // room 24°C but 80% humidity: out of range
     await tester.tap(find.text('Record reading'));
@@ -2869,8 +2871,11 @@ void main() {
     noSnackBars(tester);
     final room = (await tester.runAsync(() => RecordStore(db).rows('tempLogs')))!.firstWhere((r) => r['place'] == 'Room');
     expect((room['temp'], room['humidity'], room['note'], room['by'], room['branchId']), (24, 80, 'rain all day', 'Tia Admin', 'main'));
-    await tester.scrollUntilVisible(find.text('Room · 24°C · 80%'), 120, scrollable: find.byType(Scrollable).hitTestable().last);
-    expect(find.text('Room · 24°C · 80%'), findsOneWidget);
+    final page = find.descendant(of: find.byKey(const Key('storage-page')), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('rain all day'), 200, scrollable: page);
+    expect(find.descendant(of: find.byKey(const Key('readings')), matching: find.text('80%')), findsOneWidget);
+    await tester.drag(page, const Offset(0, 5000));
+    await settle(tester, 3);
 
     // a fridge reading without humidity keeps it empty
     await tester.tap(find.text('Record reading'));
@@ -2883,15 +2888,15 @@ void main() {
     final fridge = (await tester.runAsync(() => RecordStore(db).rows('tempLogs')))!.where((r) => r['place'] == 'Fridge' && r['branchId'] == 'main' && r['id'] != 't1' && r['id'] != 't2');
     expect(fridge.single['humidity'], isNull);
 
-    final page = find.descendant(of: find.byKey(const Key('storage-page')), matching: find.byType(Scrollable)).first;
-    await tester.scrollUntilVisible(find.byKey(const ValueKey('reading-t1')), 200, scrollable: page);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('delete-t1')), 200, scrollable: page);
+    await tester.ensureVisible(find.byKey(const ValueKey('delete-t1')));
     await settle(tester, 2);
-    await tester.tap(find.descendant(of: find.byKey(const ValueKey('reading-t1')), matching: find.byTooltip('Delete')));
+    await tester.tap(find.byKey(const ValueKey('delete-t1')));
     await settle(tester);
     expect(find.text('Delete this reading?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await settle(tester);
-    expect(find.byKey(const ValueKey('reading-t1')), findsNothing);
+    expect(find.byKey(const ValueKey('delete-t1')), findsNothing);
     expect((await tester.runAsync(() => RecordStore(db).get('tempLogs', 't1'))), isNull);
     await done(tester);
   });
@@ -2936,7 +2941,11 @@ void main() {
     await navTo(tester, 'Calendar');
     expect(find.text('Refill due: Amina Test'), findsWidgets, reason: 'the 30-day refill falls today; the one without refill days is left out');
     expect(find.text('Expires: Calmex 500mg Tabs (5 left, batch SOON)'), findsWidgets);
+    await tester.ensureVisible(find.text('Sync with your calendar'));
+    await tester.tap(find.text('Sync with your calendar')); // folded at first
+    await settle(tester);
     expect(find.text('https://cloud.test/api/calendar/t1/sig.ics'), findsOneWidget);
+    await tester.ensureVisible(find.text('Copy'));
     await tester.tap(find.text('Copy'));
     await settle(tester, 3);
     expect(copied, 'https://cloud.test/api/calendar/t1/sig.ics');
@@ -2996,9 +3005,14 @@ void main() {
     await drawerTo(tester, 'Calendar');
     expect(find.byKey(const Key('cal-month')), findsOneWidget);
     final page = find.descendant(of: find.byKey(const Key('calendar-page')), matching: find.byType(Scrollable)).first;
-    await tester.drag(page, const Offset(0, -3000));
+    await tester.scrollUntilVisible(find.text('Sync with your calendar'), 200, scrollable: page);
+    await tester.ensureVisible(find.text('Sync with your calendar'));
     await settle(tester, 2);
+    await tester.tap(find.text('Sync with your calendar'));
+    await settle(tester);
     expect(find.text('Download .ics file'), findsOneWidget);
+    await tester.drag(page, const Offset(0, 3000));
+    await settle(tester, 2);
     await tester.tap(find.text('Add event'));
     await settle(tester);
     expect(find.byKey(const Key('event-title')), findsOneWidget);
@@ -3886,11 +3900,11 @@ void main() {
     expect(cloud.calls.where((c) => c.$1 == 'ai/idle-image'), isNotEmpty, reason: 'a topic picture for the card shown');
     expect(find.byKey(const Key('spotlight-ai-picture')), findsOneWidget);
     // the AI tip, said to be written with AI
-    for (var k = 0; k < 4 && find.textContaining('Written with AI').evaluate().isEmpty; k++) {
+    for (var k = 0; k < 4 && find.textContaining('General advice for this season').evaluate().isEmpty; k++) {
       await tester.tap(find.byTooltip('Next'));
       await settle(tester, 3);
     }
-    expect(find.textContaining('Written with AI'), findsOneWidget);
+    expect(find.textContaining('General advice for this season'), findsOneWidget);
     await done(tester);
   });
 

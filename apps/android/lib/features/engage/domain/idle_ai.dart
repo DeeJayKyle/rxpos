@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import '../../../core/entities/product.dart';
 import '../../../core/rules/drug_class.dart';
+import '../../dashboard/domain/insights.dart' show Insight;
 import 'engage.dart';
 
 /// The picture subject of a health tip (worker IDLE_SUBJECTS 'tip:…')
@@ -68,36 +69,10 @@ class IdleCards {
       });
 }
 
-/// What the AI may pick from: the medicines on the screen (customer-safe only: insights.dart isFeaturable)
-List<Map<String, Object?>> idleCandidates(List<Slide> slides) => [
-      for (final s in slides.where((s) => !s.isTip).take(40))
-        {'id': s.item!.p.id, 'name': s.item!.p.name, 'generic': s.item!.p.generic, 'form': s.item!.p.form, 'area': productSubject(s.item!.p), 'kind': s.item!.kind, 'note': s.item!.note},
+/// What the AI may pick from: the medicines the screen may show (customer-safe only: insights.dart isFeaturable)
+List<Map<String, Object?>> idleCandidates(List<Insight> items) => [
+      for (final x in items.take(40)) {'id': x.p.id, 'name': x.p.name, 'generic': x.p.generic, 'form': x.p.form, 'area': productSubject(x.p), 'kind': x.kind, 'note': x.note},
     ];
-
-/// The slides with the AI's picks first (with its wording), then the rest; its tips before the WHO tips; a tip
-/// after every third medicine, as slidesFor
-List<Slide> withAi(List<Slide> slides, IdleCards ai) {
-  if (ai.cards.isEmpty && ai.tips.isEmpty) return slides;
-  final meds = [for (final s in slides) if (!s.isTip) s];
-  final byId = {for (final s in meds) s.item!.p.id: s};
-  final picked = [
-    for (final c in ai.cards)
-      if (byId[c.id] != null) Slide.medicine(byId[c.id]!.item!, headline: c.headline, line: c.line),
-  ];
-  final pickedIds = {for (final s in picked) s.item!.p.id};
-  final items = [...picked, ...meds.where((s) => !pickedIds.contains(s.item!.p.id))];
-  final tips = [
-    for (final t in ai.tips.take(2)) Slide.tip((text: t.text, source: ''), topic: t.topic, ai: true),
-    ...slides.where((s) => s.isTip),
-  ].take(5).toList();
-  final out = <Slide>[];
-  for (final (i, x) in items.take(18).indexed) {
-    out.add(x);
-    if (i % 3 == 2 && tips.isNotEmpty) out.add(tips.removeAt(0));
-  }
-  if (items.length < 3) out.addAll(tips.take(items.isNotEmpty ? 2 : 5));
-  return out;
-}
 
 /// The day key of today (UTC date, as the React app)
 String idleDay([DateTime? now]) => (now ?? DateTime.now()).toUtc().toIso8601String().substring(0, 10);

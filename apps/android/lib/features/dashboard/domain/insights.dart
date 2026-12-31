@@ -26,7 +26,7 @@ bool isFeaturable(Product p, double stock) => stock > 0 && p.price > 0 && !p.rx 
       if ((lastSold[i.id] ?? '').compareTo(d) < 0) lastSold[i.id] = d;
     }
   }
-  final dead = (s.raw['deadDays'] as num?)?.round() ?? 90;
+  final dead = switch (num.tryParse('${s.raw['deadDays'] ?? ''}')) { null || 0 => 90, final n => n.round() };
   final slowAfter = dead < 60 ? dead : 60;
   final history = daysSince(oldest, now: now) >= slowAfter;
   double margin(Product p) => p.price > 0 && p.cost > 0 ? (p.price - p.cost) / p.price : 0;

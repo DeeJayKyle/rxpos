@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/entities/settings.dart';
 import '../../../core/rules/health_tips.dart';
+import '../../../core/rules/js.dart' show jsRound, tidy;
 import '../../alerts/domain/alerts.dart';
 import '../../dashboard/domain/insights.dart';
 import '../../storage/domain/weather.dart';
+import 'idle_ai.dart';
 
 /// Quiet hours (Settings → Alerts & storage; 21:00 to 07:00 unless changed): no pop-ups or chimes.
 bool quietNow(PharmacySettings s, DateTime now) {
@@ -37,8 +39,8 @@ List<Map<String, Object?>> weatherReadings(Map? weather, Set<String> have, {requ
       for (final r in sixHourReadings(weather))
         if (!have.contains('wx-$branch-${r.time.substring(0, 13)}'))
           {
-            'id': 'wx-$branch-${r.time.substring(0, 13)}', 'at': '${r.time}:00', 'place': 'Outside', 'temp': (r.temp * 10).round() / 10,
-            'humidity': r.humidity?.round(), 'by': 'Automatic (weather)', 'note': placeName, 'auto': true, 'branchId': branch,
+            'id': 'wx-$branch-${r.time.substring(0, 13)}', 'at': '${r.time}:00', 'place': 'Outside', 'temp': tidy(jsRound(r.temp * 10.0) / 10),
+            'humidity': r.humidity == null ? 0 : tidy(jsRound(r.humidity!.toDouble())), 'by': 'Automatic (weather)', 'note': placeName, 'auto': true, 'branchId': branch,
           },
     ];
 
@@ -63,24 +65,40 @@ class Slide {
   String get id => isTip ? 'tip-${tip!.text.hashCode}' : item!.p.id;
 }
 
-/// Interleave the lists so the slideshow mixes kinds, with a health tip after every third medicine (5 tips a day).
-List<Slide> slidesFor(({List<Insight> shortExpiry, List<Insight> slow, List<Insight> highValue, List<Insight> highMargin}) ins, DateTime now) {
-  final lists = [ins.shortExpiry, ins.highMargin, ins.slow, ins.highValue];
-  final items = <Insight>[];
-  final seen = <String>{};
+typedef Insights = ({List<Insight> shortExpiry, List<Insight> slow, List<Insight> highValue, List<Insight> highMargin});
+
+/// The medicines the screen may show, the kinds mixed, each once: what the AI picks from
+List<Insight> idleItems(Insights ins) {
+  final items = <Insight>[], seen = <String>{};
   for (var i = 0; i < 10; i++) {
-    for (final l in lists) {
+    for (final l in [ins.shortExpiry, ins.highMargin, ins.slow, ins.highValue]) {
       if (i < l.length && seen.add(l[i].p.id)) items.add(l[i]);
     }
   }
+  return items;
+}
+
+/// The AI's picks for today first (with its wording), then the rest; a health tip after every third medicine, the AI's
+/// two before the day's five from WHO.
+List<Slide> slidesFor(Insights ins, DateTime now, [IdleCards ai = IdleCards.empty]) {
+  final all = idleItems(ins), byId = {for (final x in all) x.p.id: x}, said = {for (final c in ai.cards) c.id};
+  final items = [
+    for (final c in ai.cards)
+      if (byId[c.id] case final x?) Slide.medicine(x, headline: c.headline, line: c.line),
+    for (final x in all)
+      if (!said.contains(x.p.id)) Slide.medicine(x),
+  ];
   final start = (now.millisecondsSinceEpoch ~/ 86400000) * 3;
-  final tips = [for (var i = 0; i < 5; i++) healthTips[(start + i) % healthTips.length]].map((t) => (text: t.$1, source: t.$2)).toList();
+  final tips = [
+    for (final t in ai.tips.take(2)) Slide.tip((text: t.text, source: ''), topic: t.topic, ai: true),
+    for (var i = 0; i < 5; i++) Slide.tip((text: healthTips[(start + i) % healthTips.length].$1, source: healthTips[(start + i) % healthTips.length].$2)),
+  ].take(5).toList();
   final out = <Slide>[];
   for (final (i, x) in items.take(18).indexed) {
-    out.add(Slide.medicine(x));
-    if (i % 3 == 2 && tips.isNotEmpty) out.add(Slide.tip(tips.removeAt(0)));
+    out.add(x);
+    if (i % 3 == 2 && tips.isNotEmpty) out.add(tips.removeAt(0));
   }
-  if (tips.length == 5) out.addAll(tips.take(items.isNotEmpty ? 2 : 5).map(Slide.tip)); // few medicines: still some tips
+  if (tips.length == 5) out.addAll(tips.take(items.isNotEmpty ? 2 : 5)); // few medicines: still some tips
   return out;
 }
 

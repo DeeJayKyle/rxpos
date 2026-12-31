@@ -58,7 +58,10 @@ abstract class PharmacySettings with _$PharmacySettings {
 
   factory PharmacySettings.fromJson(Map<String, Object?> json) => _$PharmacySettingsFromJson(json);
 
-  factory PharmacySettings.fromRecord(Map<String, Object?> rec) => PharmacySettings.fromJson(rec).copyWith(raw: rec);
+  factory PharmacySettings.fromRecord(Map<String, Object?> rec) {
+    final s = PharmacySettings.fromJson(rec).copyWith(raw: rec);
+    return s.expiryWarnDays == 0 ? s.copyWith(expiryWarnDays: 90) : s; // 0 is "not set", as in today's app
+  }
 
   Map<String, Object?> toRecord() => mergeRecord(raw, toJson());
 

@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 7, everyday tools, settings and appearance. **Next:** 7.3, the calendar and its feed, weather and temperature logs, the idle screen, then search, saved table layouts and the home-screen dashboard.
+**Now:** Stage 7, everyday tools, settings and appearance. **Next:** 7.4, search across the app and saved table layouts, then the home-screen dashboard, the feature switches and the shortcuts.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -14,9 +14,9 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 | `node apps/android/tool/check-paths.mjs` | passed |
 | `npx eslint apps/android/tool --max-warnings 0` | passed |
 | `flutter analyze` | no issues |
-| `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 44 + 34 passed, 9 skipped by the archived app itself |
-| the same: all other tests | 930 passed, 1 skipped |
-| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 21,210 cases match |
+| `bash tool/test.sh 3`: `test/widgets`, in 3 parts | 43 + 42 + 35 passed, 8 skipped by the archived app itself (31 Dec 2026) |
+| the same: all other tests | 1,133 passed, 1 skipped; 3 of them after a fix to their own pretend connection |
+| `node apps/android/tool/make-cases.mjs`, `flutter test test/cases` | all 27,820 cases match |
 | `node apps/android/tool/cloud-tests.mjs` | 13 passed against today's cloud code, on this machine |
 | `node apps/android/tool/gate-stage2.mjs` | passed: 17 figures and 6 receipts the same in both apps, with a sale paid three ways and cash in and out |
 
@@ -94,6 +94,7 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **Stage 6 gate:** Build 12, GitHub run 52889733036, all four jobs passed; `RxPOS-Test-12.apk` SHA-256 `76e396780a8c651db737cc15b4f2828021b854513d2399ce4942f50cec6076e5`. `node tool/gate-stage2.mjs`: the two apps agree to the shilling; `node tool/cloud-tests.mjs` 13 passed; main had nothing new to merge (31 December 2026)
 - [x] **7.1** Get help, notes and SOPs, crash reports, and the Appearance page: today's 38 themes and their dark twins worked out by the same rules (642 shared cases), high contrast, text size, dates, corners, accents, shapes beside colours, looks by the clock, a look that follows a person or a role, photos of staff, sales target, closing-time reminder and yesterday's sales: `test/features/appearance_page_test.dart`, `help_notes_page_test.dart`; 26,937 shared cases match
 - [x] **7.2** Settings and This device: today's three groups and a search for every setting; the side menu for everyone and for each role with a preview; the low-stock text; brand colour, typed prices, receipt styles; your data as spreadsheets; history kept, speed and slow connection, extras (off at first), a warning for a wrong clock, and resets behind a warning. Fixed: PDFs on a till roll (receipt, held slip, shift report) were made wrongly since the TEST mark was added, because a roll has no fixed length: they stopped with an error in tests, and Builds up to 12 may show them badly. Receipts and shift reports are now tested at 58 and 80 mm (receipt_style_test.dart).
+- [x] **7.3** Calendar (the month on a phone, a folded sync card, the link only for those the cloud gives it to), Weather & Storage (the whole log as a sortable table with a spreadsheet, Delete only with "Edit inventory"), the idle screen (never over the till). Calendar, weather, health tip and idle-screen rules are now shared cases (27,820 in all). They found two faults, both fixed: a refill for a client without a name, and an expiry warning of 0 days.
 
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)

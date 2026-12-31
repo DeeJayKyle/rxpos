@@ -3,6 +3,7 @@
 // 06:00, 12:00 and 18:00.
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/rules/js.dart' show jsRound;
 
 typedef Place = ({String name, double lat, double lon, String source});
 
@@ -64,9 +65,9 @@ List<(String, String)> storageAdvice(Map? cur, Limits l) {
   final t = (cur['temperature_2m'] as num?)?.toDouble(), h = cur['relative_humidity_2m'] as num?;
   final out = <(String, String)>[];
   if (t != null && t >= l.hotAlert) {
-    out.add(('danger', 'Hot (${t.round()}°C): keep the shop cool, close blinds, check the room thermometer.'));
+    out.add(('danger', 'Hot (${jsRound(t).toInt()}°C): keep the shop cool, close blinds, check the room thermometer.'));
   } else if (t != null && t >= l.roomMax) {
-    out.add(('warn', 'Warm outside (${t.round()}°C): keep heat-sensitive medicines below ${_n(l.roomMax)}°C.'));
+    out.add(('warn', 'Warm outside (${jsRound(t).toInt()}°C): keep heat-sensitive medicines below ${_n(l.roomMax)}°C.'));
   }
   if (h != null && h >= l.humidityMax) out.add(('warn', 'Humid ($h%): keep containers closed; protect tablets, powders and test strips from moisture.'));
   return out;

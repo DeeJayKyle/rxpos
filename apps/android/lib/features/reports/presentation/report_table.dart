@@ -41,7 +41,10 @@ class ReportData<T> {
 
 /// A report as a table with headings to sort by, or on a phone as one block per row. A hundred rows at a time.
 class ReportTable<T> extends StatefulWidget {
-  const ReportTable(this.data, {super.key, required this.settings, this.title, this.above, this.note});
+  const ReportTable(this.data, {super.key, required this.settings, this.title, this.above, this.note, this.action});
+
+  /// What can be done with a row, at its end
+  final Widget Function(T r)? action;
 
   /// What stands between the heading and the rows, and a line of explanation under them
   final Widget? above;
@@ -102,7 +105,10 @@ class _ReportTableState<T> extends State<ReportTable<T>> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        value(d.cols.first, r, strong: true),
+                        if (widget.action == null)
+                          value(d.cols.first, r, strong: true)
+                        else
+                          Row(children: [Expanded(child: value(d.cols.first, r, strong: true)), widget.action!(r)]),
                         const SizedBox(height: 4),
                         for (final c in d.cols.skip(1))
                           Padding(
@@ -136,12 +142,14 @@ class _ReportTableState<T> extends State<ReportTable<T>> {
                           _up = _by == i ? !_up : !d.cols[i].numeric;
                           _by = i;
                         })),
+                      if (widget.action != null) const DataColumn(label: Text('Actions')),
                     ],
                     rows: [
                       for (final r in shown)
                         DataRow(cells: [
                           for (final (i, c) in d.cols.indexed)
                             DataCell(Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: value(c, r, right: c.numeric, strong: i == 0)))),
+                          if (widget.action != null) DataCell(widget.action!(r)),
                         ]),
                     ],
                   ),

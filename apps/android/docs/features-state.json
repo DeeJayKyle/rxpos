@@ -2070,5 +2070,77 @@
  "note:react-classic-app-1.10.2-8": [
   "BUILT",
   "cases/tools.json (toCSV), settings_device_page_test.dart"
+ ],
+ "everyday/calendar-and-its-feed": [
+  "BUILT",
+  "calendar_storage_page_test.dart, app_flow_test.dart; shared cases \"everyday\" (870 answers of today's app)"
+ ],
+ "everyday/weather-and-temperature-logs": [
+  "BUILT",
+  "calendar_storage_page_test.dart, app_flow_test.dart; shared cases \"everyday\" (870 answers of today's app)"
+ ],
+ "everyday/idle-screen": [
+  "BUILT",
+  "calendar_storage_page_test.dart, app_flow_test.dart; shared cases \"everyday\" (870 answers of today's app)"
+ ],
+ "page:/storage": [
+  "BUILT",
+  "calendar_storage_page_test.dart"
+ ],
+ "page:/calendar": [
+  "BUILT",
+  "calendar_storage_page_test.dart"
+ ],
+ "feature:promos": [
+  "BUILT",
+  "the idle screen and its sharing go with the switch; app_flow_test.dart"
+ ],
+ "feature:hourly": [
+  "BUILT",
+  "watchers.dart; app_flow_test.dart"
+ ],
+ "feature:calendar": [
+  "BUILT",
+  "the page goes with the switch; calendar_storage_page_test.dart"
+ ],
+ "feature:weather": [
+  "BUILT",
+  "the page and the readings go with the switch; calendar_storage_page_test.dart"
+ ],
+ "setting:weatherMode": [
+  "BUILT",
+  "weather_controller.dart; weather_test.dart"
+ ],
+ "setting:weatherPlace": [
+  "BUILT",
+  "weather_controller.dart; weather_test.dart"
+ ],
+ "api:/api/ai/idle-cards": [
+  "BUILT",
+  "app_flow_test.dart (pretend cloud)"
+ ],
+ "api:/api/ai/idle-image": [
+  "BUILT",
+  "app_flow_test.dart (pretend cloud)"
+ ],
+ "note:1.50.0-11": [
+  "BUILT",
+  "the cloud makes the feed; the tick and Replace link are in Calendar, Sync with your calendar"
+ ],
+ "note:1.35.0-2": [
+  "BUILT",
+  "calendar_storage_page_test.dart (a reading has no edit; Delete only with \"Edit inventory\")"
+ ],
+ "note:flutter-app-2.1-next-build-3": [
+  "BUILT",
+  "calendar_storage_page_test.dart"
+ ],
+ "note:react-classic-app-1.9.3-7": [
+  "BUILT",
+  "calendar_storage_page_test.dart"
+ ],
+ "note:react-classic-app-1.8.6-1": [
+  "BUILT",
+  "app_flow_test.dart, idle_ai_test.dart"
  ]
 }

@@ -2,6 +2,7 @@
 // stock; the chosen day's agenda (Today jumps back), each item to Google Calendar; add, edit and delete events;
 // the private subscription link (copy, Google, Apple / Outlook / phone) and the .ics file.
 import 'package:rxpos/core/theme/themes.dart' show TonesOfContext;
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,16 +18,22 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
 import '../../auth/application/session_controller.dart';
+import '../../madeup/madeup.dart';
 import '../domain/calendar.dart';
 
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 Color kindColor(BuildContext context, String kind) => switch (kind) { 'refill' => context.tones.violet, 'expiry' => context.tones.warn, _ => context.tones.info };
 
+/// A kind's bar: a refill is only outlined, so the three are told apart without their colours
+BoxDecoration kindBar(BuildContext context, String kind, {double fill = 1, double radius = 4}) {
+  final c = kindColor(context, kind);
+  return BoxDecoration(color: kind == 'refill' ? null : c.withValues(alpha: fill), border: kind == 'refill' ? Border.all(color: c, width: 1.5) : null, borderRadius: BorderRadius.circular(radius));
+}
+
 String longDay(String day) {
   final d = DateTime.parse(day);
-  return '${_days[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+  return '${_days[d.weekday - 1]}, ${d.day} ${monthNames[d.month - 1]}';
 }
 
 class CalendarScreen extends ConsumerStatefulWidget {
@@ -38,12 +45,22 @@ class CalendarScreen extends ConsumerStatefulWidget {
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   late String _month = today().substring(0, 7), _day = today();
   String? _link;
-  bool _linkFailed = false, _private = false;
+  String _noLink = '';
+  bool _linkFailed = false, _private = false, _may = false;
 
   @override
   void initState() {
     super.initState();
-    ref.read(cloudApiProvider).get('/api/calendar-link').then((j) {
+    unawaited(_getLink());
+  }
+
+  /// The cloud gives the link only to people who handle prescriptions or reminders, or the settings
+  Future<void> _getLink() async {
+    final can = await ref.read(permissionsProvider.future), me = await ref.read(sessionControllerProvider.future);
+    if (!mounted) return;
+    _may = const ['prescriptions', 'reminders', 'settings.manage'].any(can.contains);
+    if (!_may || me == null || me.madeUp) return setState(() => _noLink = _may ? 'The made-up pharmacy has no calendar link: nothing is sent.' : 'Someone who handles prescriptions, reminders or the settings can see the link other calendars subscribe to.');
+    await ref.read(cloudApiProvider).get('/api/calendar-link').then((j) {
       if (mounted) setState(() { if (j['url'] is String) { _link = '${j['url']}'; _private = j['private'] == true; } else { _linkFailed = true; } });
     }, onError: (Object _) {
       if (mounted) setState(() => _linkFailed = true);
@@ -112,6 +129,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       batchesOf: d.stock.batchesOf,
       today: now,
     );
+    // a phone's squares are too small for words: a bar in the kind's colour for each, and the words under the month
+    final small = MediaQuery.sizeOf(context).width < 600;
     final cells = monthCells(_month);
     final mo = DateTime.parse('$_month-01');
     final agenda = onDay(events, auto, _day);
@@ -122,7 +141,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             IconButton(tooltip: 'Previous month', onPressed: () => setState(() => _month = addMonths(_month, -1)), icon: const Icon(Icons.chevron_left)),
-            Expanded(child: Text('${_months[mo.month - 1]} ${mo.year}', key: const Key('cal-month'), textAlign: TextAlign.center, style: t.textTheme.titleMedium)),
+            Expanded(child: Text('${monthNames[mo.month - 1]} ${mo.year}', key: const Key('cal-month'), textAlign: TextAlign.center, style: t.textTheme.titleMedium)),
             TextButton(onPressed: () => setState(() {
                   _month = now.substring(0, 7);
                   _day = now;
@@ -136,12 +155,17 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 Expanded(
                   child: Builder(builder: (context) {
                     final evs = onDay(events, auto, c);
-                    final sel = c == _day, isToday = c == now, out = !c.startsWith(_month);
-                    return InkWell(
+                    final sel = c == _day, isToday = c == now, out = !c.startsWith(_month), shown = evs.length > 3 ? 2 : 3;
+                    return Semantics(
+                      button: true,
+                      selected: sel,
+                      label: '${longDay(c)}, ${evs.isEmpty ? 'nothing' : evs.length == 1 ? '1 thing' : '${evs.length} things'}',
+                      excludeSemantics: true,
+                      child: InkWell(
                       key: ValueKey('cal-$c'),
                       onTap: () => setState(() => _day = c),
                       child: Container(
-                        height: 74,
+                        height: small ? 34 + MediaQuery.textScalerOf(context).scale(22) : 20 + MediaQuery.textScalerOf(context).scale(72),
                         margin: const EdgeInsets.all(1),
                         padding: const EdgeInsets.all(3),
                         decoration: BoxDecoration(
@@ -151,18 +175,21 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         ),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${int.parse(c.substring(8))}', style: t.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: out ? t.disabledColor : null)),
-                          for (final e in evs.take(3))
+                          for (final e in evs.take(small ? 3 : shown))
+                            if (small)
+                              Container(height: 6, margin: const EdgeInsets.only(top: 3), decoration: kindBar(context, '${e['kind']}', radius: 3))
+                            else
                             Container(
                               width: double.infinity,
                               margin: const EdgeInsets.only(top: 1),
                               padding: const EdgeInsets.symmetric(horizontal: 2),
-                              color: kindColor(context, '${e['kind']}').withValues(alpha: .15),
-                              child: Text('${(e['time'] ?? '') == '' ? '' : '${e['time']} '}${e['title']}', maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 9)),
+                              decoration: kindBar(context, '${e['kind']}', fill: .15),
+                              child: Text('${(e['time'] ?? '') == '' ? '' : '${e['time']} '}${e['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
                             ),
-                          if (evs.length > 3) Text('+${evs.length - 3} more', style: const TextStyle(fontSize: 9)),
+                          if (evs.length > shown && !small) Text('+${evs.length - shown} more', maxLines: 1, style: TextStyle(fontSize: 12, color: t.colorScheme.onSurfaceVariant)),
                         ]),
                       ),
-                    );
+                    ));
                   }),
                 ),
             ]),
@@ -186,7 +213,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 title: Text('${(e['time'] ?? '') == '' ? '' : '${e['time']}${(e['endTime'] ?? '') == '' ? '' : '–${e['endTime']}'} · '}${e['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text([
                   kinds['${e['kind']}'] ?? '',
-                  if ((e['repeat'] ?? 'none') != 'none' && '${e['repeat']}'.isNotEmpty) '↻ ${e['repeat']}',
+                  if ((e['repeat'] ?? 'none') != 'none' && '${e['repeat']}'.isNotEmpty) repeats.firstWhere((x) => x.$1 == '${e['repeat']}', orElse: () => ('', '${e['repeat']}')).$2.toLowerCase(),
                   if (notesOf(e).isNotEmpty) notesOf(e),
                 ].join(' · ')),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -201,11 +228,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
     final link = _link;
     final sync = Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('Sync with your calendar', style: t.textTheme.titleMedium),
-          const SizedBox(height: 6),
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        key: const Key('calendar-sync'),
+        leading: const Icon(Icons.link),
+        title: Text('Sync with your calendar', style: t.textTheme.titleMedium),
+        shape: const Border(),
+        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (link != null) ...[
             Text('Subscribe once and all events, refills and expiries appear in your calendar and update by themselves (Google checks every few hours).', style: t.textTheme.bodySmall),
             const SizedBox(height: 6),
@@ -240,9 +271,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               OutlinedButton(onPressed: () => _open(link.replaceFirst(RegExp('^https:'), 'webcal:')), child: const Text('Apple / Outlook / phone')),
             ]),
             const SizedBox(height: 6),
-            Text("Outlook: Add calendar → Subscribe from web → paste the link. Keep the link private: anyone with it can see these events, including patients' refills.", style: t.textTheme.bodySmall),
+            Text("Outlook: Add calendar, then Subscribe from web, then paste the link. Keep the link private: anyone with it can see these events, including patients' refills.", style: t.textTheme.bodySmall),
           ] else
-            Text(_linkFailed ? 'Go online to get your calendar subscription link.' : 'Connecting to the cloud…', style: t.textTheme.bodySmall),
+            Text(_noLink.isNotEmpty ? _noLink : _linkFailed ? 'Go online to get your calendar subscription link.' : 'Connecting to the cloud…', style: t.textTheme.bodySmall),
           const SizedBox(height: 6),
           OutlinedButton.icon(
             onPressed: () async {
@@ -253,24 +284,30 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             icon: const Icon(Icons.download, size: 16),
             label: const Text('Download .ics file'),
           ),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            for (final k in kinds.entries)
-              Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), color: kindColor(context, k.key).withValues(alpha: .15), child: Text(k.value, style: t.textTheme.labelSmall)),
-          ]),
-        ]),
+        ],
       ),
+    );
+    final legend = Padding(
+      padding: const EdgeInsets.all(8),
+      child: Wrap(spacing: 14, runSpacing: 6, children: [
+        for (final k in kinds.entries)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 14, height: 8, decoration: kindBar(context, k.key)),
+            const SizedBox(width: 6),
+            Text(k.value, style: t.textTheme.bodySmall),
+          ]),
+      ]),
     );
 
     return PageFrame(
       title: 'Calendar',
-      subtitle: 'Team events, refills due and expiring stock, synced to every device and to Google / Outlook / phone calendars',
+      subtitle: 'Events, refills due and expiring stock',
       actions: [FilledButton.icon(onPressed: () => _edit(null, d.branch), icon: const Icon(Icons.add), label: const Text('Add event'))],
       child: LayoutBuilder(
         builder: (context, c) => ListView(key: const Key('calendar-page'), children: [
           if (c.maxWidth >= 1000)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: grid), Expanded(flex: 2, child: Column(children: [day, sync]))])
-          else ...[grid, day, sync],
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(flex: 3, child: grid), Expanded(flex: 2, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [day, sync, legend]))])
+          else ...[grid, day, sync, legend],
         ]),
       ),
     );
@@ -314,6 +351,16 @@ class _EventDialogState extends State<_EventDialog> {
     return '${h.toString().padLeft(2, '0')}:${mi.toString().padLeft(2, '0')}';
   }
 
+  /// Pick the time on a clock instead of typing it
+  Widget _clock(TextEditingController c) => IconButton(
+        tooltip: 'Choose the time',
+        icon: const Icon(Icons.schedule),
+        onPressed: () async {
+          final v = (hhmm(c.text) ?? '').split(':'), at = await showTimePicker(context: context, initialTime: v.length == 2 ? TimeOfDay(hour: int.parse(v[0]), minute: int.parse(v[1])) : const TimeOfDay(hour: 9, minute: 0));
+          if (at != null && mounted) c.text = '${at.hour}'.padLeft(2, '0') + ':${at.minute}'.replaceFirstMapped(RegExp(r':(\d)$'), (m) => ':0${m[1]}');
+        },
+      );
+
   String? _checkTime(String? s) => hhmm(s ?? '') == null ? 'A time like 14:30' : null;
 
   void _save() {
@@ -353,9 +400,9 @@ class _EventDialogState extends State<_EventDialog> {
                   ),
                 ]),
                 Row(children: [
-                  Expanded(child: TextFormField(key: const Key('event-time'), controller: _time, decoration: const InputDecoration(labelText: 'Starts (optional)', hintText: '14:30'), validator: _checkTime)),
+                  Expanded(child: TextFormField(key: const Key('event-time'), controller: _time, decoration: InputDecoration(labelText: 'Starts (optional)', hintText: '14:30', suffixIcon: _clock(_time)), validator: _checkTime)),
                   const SizedBox(width: 12),
-                  Expanded(child: TextFormField(key: const Key('event-end'), controller: _end, decoration: const InputDecoration(labelText: 'Ends', hintText: '15:30'), validator: _checkTime)),
+                  Expanded(child: TextFormField(key: const Key('event-end'), controller: _end, decoration: InputDecoration(labelText: 'Ends', hintText: '15:30', suffixIcon: _clock(_end)), validator: _checkTime)),
                 ]),
                 TextFormField(key: const Key('event-notes'), controller: _notes, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Notes')),
               ]),

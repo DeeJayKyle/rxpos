@@ -34,7 +34,14 @@ import 'package:rxpos/features/stock/domain/stock_form.dart' as buying;
 import 'package:rxpos/features/stock/domain/delivery.dart' as receiving;
 import 'package:rxpos/features/stock/presentation/invoice_scan.dart' as reading;
 import 'package:rxpos/core/presentation/export.dart' show toCsv;
+import 'package:rxpos/core/rules/health_tips.dart' show tipFor;
 import 'package:rxpos/core/rules/js.dart';
+import 'package:rxpos/features/calendar/domain/calendar.dart' as calendar;
+import 'package:rxpos/features/storage/domain/weather.dart' as weather;
+import 'package:rxpos/features/extras/domain/extras.dart' show storageLimits, tempInRange;
+import 'package:rxpos/features/dashboard/domain/insights.dart' show insights;
+import 'package:rxpos/features/engage/domain/engage.dart' show Insights, slidesFor;
+import 'package:rxpos/features/engage/domain/idle_ai.dart' show IdleCards;
 import 'package:rxpos/core/rules/kits.dart' as kits;
 import 'package:rxpos/core/presentation/nav.dart' show navGroups;
 import 'package:rxpos/core/presentation/screens.dart' show screens;
@@ -253,6 +260,33 @@ final Map<String, Map<String, Rule>> rules = {
     'inHours': (a) => inHours(DateTime.parse('${a[0]}'), '${a[1]}', '${a[2]}'),
     'scheduledTheme': (a) => scheduledTheme(LookSchedule.of(a[0]), DateTime.parse('${a[1]}'), (a[2] as List).cast<String>()),
     'lookForUser': (a) => lookForUser(rec(a[0]), rec(a[1])['lookByRole']),
+  },
+  'everyday': {
+    'occurs': (a) => calendar.occurs(rec(a[0]), '${a[1]}'),
+    'googleLink': (a) => calendar.googleLink(rec(a[0])),
+    'icsFile': (a) => calendar.icsFile(recs(a[0]), '${a[1]}', now: _now),
+    'monthCells': (a) => calendar.monthCells('${a[0]}'),
+    'autoEvents': (a) => [
+          for (final e in calendar.autoEvents(
+              prescriptions: recs(rec(a[0])['prescriptions']),
+              customerNames: {for (final c in recs(rec(a[0])['customers'])) '${c['id']}': '${c['name']}'},
+              products: [for (final p in recs(a[1])) (id: '${p['id']}', name: '${p['name']}', stock: num0(p['stock']).toDouble())],
+              batchesOf: (id) => [for (final b in recs(rec(a[2])[id])) fefo.BatchStock(id: '${b['id']}', qty: num0(b['qty']).toDouble(), batch: '${b['batch']}', expiry: '${b['expiry']}')],
+              today: '2026-12-30'))
+            [e['id'], e['kind'], e['date'], e['title']],
+        ],
+    'onDay': (a) => [for (final e in calendar.onDay(recs(a[0]), recs(a[1]), '${a[2]}')) [e['id'], e['kind']]],
+    'weatherName': (a) => weather.describeWeather(a[0] as num?).$1,
+    'storageLimits': (a) { final l = storageLimits(PharmacySettings.fromRecord(rec(a[0]))); return {'roomMax': l.roomMax, 'roomMin': l.roomMin, 'fridgeMin': l.fridgeMin, 'fridgeMax': l.fridgeMax, 'humidityMax': l.humidityMax, 'hotAlert': l.hotAlert}; },
+    'storageAdvice': (a) => [for (final x in weather.storageAdvice(a[0] as Map?, storageLimits(PharmacySettings.fromRecord(rec(a[1]))))) [x.$1, x.$2]],
+    'inRange': (a) { final r = rec(a[0]); return tempInRange('${r['place']}', num0(r['temp']).toDouble(), PharmacySettings.fromRecord(rec(a[1])), r['humidity'] as num?); },
+    'sixHourReadings': (a) => [for (final r in weather.sixHourReadings(a[0] as Map?)) {'time': r.time, 'temp': r.temp, 'humidity': r.humidity}],
+    'tipFor': (a) { final t = tipFor('${a[0]}', _i(a[1])); return {'text': t.text, 'source': t.source}; },
+    'insights': (a) { final x = _ideas(a); return [for (final l in [x.shortExpiry, x.slow, x.highValue, x.highMargin]) [for (final i in l) [i.kind, i.p.id, i.note, i.staff]]]; },
+    'slides': (a) => [
+          for (final s in slidesFor(_ideas(a), _now, IdleCards.fromJson({'cards': a[2], 'tips': a[3]})))
+            s.isTip ? ['tip', s.tip!.text, s.tip!.source, s.ai] : [s.item!.kind, s.item!.p.id, s.headline ?? '', false],
+        ],
   },
   'tools': {
     'blocks': (a) => [[for (final b in notes.blockTypes) [b.$1, b.$2, b.$3, b.$4]], notes.covers],
@@ -813,6 +847,14 @@ Map<String, Object?> _asked(missed.Asked x) => {'productId': x.productId, 'name'
 String _lot(Object? v) => counting.lotKey(rec(v)['branchId'], '${rec(v)['productId']}', rec(v)['batchId']);
 Map<String, List<Rec>> _book(Object? v) => {for (final MapEntry(:key, :value) in _db(v).entries) key: value.toList()};
 Rec _entry(finance.LedgerEntry e) => {'ref': e.ref, 'date': e.date, 'desc': e.desc, 'in': e.inAmount, 'out': e.outAmount, 'account': e.account, 'kind': e.kind, 'party': ?e.party};
+
+/// The idle screen's medicines, each with one batch
+Insights _ideas(List<Object?> a) {
+  final of = {for (final p in recs(a[0])) '${p['id']}': p}, db = rec(a[1]);
+  double stock(String id) => num0(of[id]!['stock']).toDouble();
+  return insights([for (final p in of.values) Product.fromRecord(p)], stock, (id) => [fefo.BatchStock(id: 'b$id', qty: stock(id), batch: '', expiry: '${of[id]!['expiry']}')],
+      [for (final s in recs(db['sales'])) Sale.fromRecord(s)], PharmacySettings.fromRecord(rec(db['settings'])), now: _now);
+}
 
 /// A theme as today's app writes it in its style sheet
 List<Object?> _paint(String id) {

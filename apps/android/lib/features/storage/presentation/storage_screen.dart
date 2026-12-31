@@ -13,6 +13,10 @@ import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
 import '../../../core/rules/ids.dart';
+import '../../../core/rules/js.dart' show jsRound;
+import '../../../core/rules/show_date.dart';
+import '../../../core/speed/slow_net.dart' show netFactsProvider;
+import '../../reports/presentation/report_table.dart';
 import '../../auth/application/session_controller.dart';
 import '../../extras/domain/extras.dart';
 import '../application/weather_controller.dart';
@@ -20,17 +24,12 @@ import '../domain/weather.dart';
 
 const places = [('Room', Icons.warehouse_outlined), ('Fridge', Icons.ac_unit), ('Store', Icons.inventory_2_outlined), ('Outside', Icons.wb_sunny_outlined)];
 
+/// A whole number, rounded as today's app does (-2.5 is -2)
+int _whole(num v) => jsRound(v.toDouble()).toInt();
 String _n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 num? _hum(Map r) => r['humidity'] is num ? r['humidity'] as num : num.tryParse('${r['humidity'] ?? ''}');
 double _temp(Map r) => ((r['temp'] as num?) ?? num.tryParse('${r['temp']}') ?? 0).toDouble();
 bool readingOk(Map r, PharmacySettings s) => tempInRange('${r['place']}', _temp(r), s, _hum(r));
-
-String _when(String at, {bool short = false}) {
-  final d = DateTime.tryParse(at)?.toLocal();
-  if (d == null) return at;
-  String p(int v) => v.toString().padLeft(2, '0');
-  return '${short ? '${p(d.day)}/${p(d.month)}' : localDate(d)} ${p(d.hour)}:${p(d.minute)}';
-}
 
 /// The weather where the device is, with advice for storing medicines. [compact] on the dashboard: hidden when it has
 /// nothing to show.
@@ -43,7 +42,7 @@ class WeatherCard extends ConsumerWidget {
     final w = ref.watch(weatherProvider);
     final s = ref.watch(pharmacyProvider).value?.settings;
     final t = Theme.of(context);
-    final cur = w.current;
+    final cur = w.current, offline = ref.watch(netFactsProvider).value?.type == 'none';
     if (compact && cur == null && w.error.isNotEmpty) return const SizedBox.shrink();
     final (label, icon) = describeWeather(cur?['weather_code'] as num?);
     final advice = s == null ? const <(String, String)>[] : storageAdvice(cur, storageLimits(s));
@@ -59,7 +58,7 @@ class WeatherCard extends ConsumerWidget {
           Row(children: [
             const Icon(Icons.place_outlined, size: 16),
             const SizedBox(width: 4),
-            Expanded(child: Text(w.place?.name.isNotEmpty == true ? '${w.place!.name}${w.place!.source == 'gps' ? ' · GPS' : ''}' : 'Finding your location…', style: t.textTheme.titleSmall, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(w.place?.name.isNotEmpty == true ? '${w.place!.name}${w.place!.source == 'gps' ? ' · GPS' : ''}' : w.error.isNotEmpty ? 'Weather' : 'Finding your location…', style: t.textTheme.titleSmall, overflow: TextOverflow.ellipsis)),
             if (!compact) IconButton(tooltip: 'Refresh', onPressed: refresh, icon: const Icon(Icons.refresh, size: 18)),
           ]),
           if (cur != null) ...[
@@ -68,16 +67,16 @@ class WeatherCard extends ConsumerWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${(cur['temperature_2m'] as num? ?? 0).round()}°C', style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-                  Text('$label · feels ${(cur['apparent_temperature'] as num? ?? 0).round()}°C', style: t.textTheme.bodySmall),
+                  Text('${_whole(cur['temperature_2m'] as num? ?? 0)}°C', style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('$label · feels ${_whole(cur['apparent_temperature'] as num? ?? 0)}°C', style: t.textTheme.bodySmall),
                 ]),
               ),
             ]),
             const SizedBox(height: 6),
             Wrap(spacing: 12, runSpacing: 4, children: [
               meta(Icons.water_drop_outlined, '${cur['relative_humidity_2m']}% humidity'),
-              meta(Icons.air, '${(cur['wind_speed_10m'] as num? ?? 0).round()} km/h'),
-              if (first('temperature_2m_min') != null) meta(Icons.thermostat, '${first('temperature_2m_min')!.round()}° / ${first('temperature_2m_max')?.round()}°'),
+              meta(Icons.air, '${_whole(cur['wind_speed_10m'] as num? ?? 0)} km/h'),
+              if (first('temperature_2m_min') != null) meta(Icons.thermostat, '${_whole(first('temperature_2m_min')!)}° / ${_whole(first('temperature_2m_max') ?? 0)}°'),
               if (first('precipitation_probability_max') != null) meta(Icons.umbrella_outlined, '${first('precipitation_probability_max')}% rain'),
             ]),
             for (final (tone, text) in advice)
@@ -87,7 +86,7 @@ class WeatherCard extends ConsumerWidget {
                 decoration: BoxDecoration(color: (tone == 'danger' ? t.colorScheme.error : context.tones.warn).withValues(alpha: .12), borderRadius: BorderRadius.circular(8)),
                 child: Row(children: [Icon(Icons.warning_amber, size: 14, color: tone == 'danger' ? t.colorScheme.error : context.tones.warn), const SizedBox(width: 6), Expanded(child: Text(text, style: t.textTheme.bodySmall))]),
               ),
-            if (w.error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(w.error, style: t.textTheme.bodySmall)),
+            if (w.error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(offline ? 'Offline: showing the last reading' : w.error, style: t.textTheme.bodySmall)),
           ] else if (w.error.isNotEmpty)
             Row(children: [
               Expanded(child: Text(w.error, style: t.textTheme.bodySmall)),
@@ -117,7 +116,7 @@ class TempTrend extends StatelessWidget {
       width: double.infinity,
       child: CustomPaint(
         key: const Key('temp-trend'),
-        painter: _TrendPainter(points, lo, hi, min, max, t.colorScheme.primary, t.colorScheme.error, Colors.green.withValues(alpha: .14)),
+        painter: _TrendPainter(points, lo, hi, min, max, t.colorScheme.primary, t.colorScheme.error, context.tones.ok.withValues(alpha: .14)),
       ),
     );
   }
@@ -193,27 +192,15 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
     final fridge = _place == 'Fridge';
     final temps = [for (final r in last30) _temp(r)];
 
-    Widget stat(String label, String value, String sub, IconData icon, Color tone) => SizedBox(
-          width: 220,
-          child: Card(
-            child: ListTile(
-              leading: Icon(icon, color: tone),
-              title: Text(value, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: tone)),
-              subtitle: Text('$label\n$sub', style: t.textTheme.bodySmall),
-              isThreeLine: true,
-            ),
-          ),
-        );
-
-    final stats = Wrap(children: [
+    final stats = StatGrid(minWidth: 200, children: [
       for (final (p, icon) in places)
         () {
-          final r = lastOf(p);
-          final h = r == null ? null : _hum(r);
-          return stat('$p · last reading', r == null ? '—' : '${_n(_temp(r))}°C', r == null ? 'no readings yet' : '${_when('${r['at']}', short: true)}${h != null ? ' · ${_n(h)}% RH' : ''}', icon,
-              r != null && !readingOk(r, st) ? t.colorScheme.error : context.tones.info);
+          final r = lastOf(p), h = r == null ? null : _hum(r);
+          return StatCard(
+              label: '$p, last reading', value: r == null ? '—' : '${_n(_temp(r))}°C', sub: r == null ? 'no readings yet' : '${showDateTime(r['at'])}${h != null ? ' · ${_n(h)}% RH' : ''}', icon: icon,
+              color: r != null && !readingOk(r, st) ? t.colorScheme.error : null);
         }(),
-      stat('Readings today', '$todays', bad > 0 ? '$bad out of range in total' : 'all within range', Icons.thermostat, bad > 0 ? context.tones.warn : context.tones.violet),
+      StatCard(label: 'Readings today', value: '$todays', sub: bad > 0 ? '$bad out of range in total' : 'all within range', icon: Icons.thermostat, color: bad > 0 ? context.tones.warn : null),
     ]);
 
     final trend = Card(
@@ -240,7 +227,7 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
           const SizedBox(height: 8),
           Text(
             'Safe range shaded: fridge ${_n(l.fridgeMin)}–${_n(l.fridgeMax)}°C, room ${_n(l.roomMin)}–${_n(l.roomMax)}°C, humidity up to ${_n(l.humidityMax)}%. '
-            'Change these in Settings → Alerts & storage. Outside temperature and humidity are logged automatically every 6 hours (00:00, 06:00, 12:00, 18:00); '
+            'Change these in Settings, Alerts & storage. Outside temperature and humidity are logged automatically every 6 hours (00:00, 06:00, 12:00, 18:00); '
             'RxPOS reminds you to record the room and fridge at 06:00, 12:00 and 18:00.',
             style: t.textTheme.bodySmall,
           ),
@@ -248,33 +235,40 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
       ),
     );
 
-    final list = Card(
-      child: logs.isEmpty
-          ? const Padding(padding: EdgeInsets.all(16), child: EmptyState('No readings yet. Record the fridge and room temperature twice a day.'))
-          : Column(children: [
-              for (final r in logs.reversed.take(200))
-                ListTile(
-                  key: ValueKey('reading-${r['id']}'),
-                  dense: true,
-                  tileColor: readingOk(r, st) ? null : t.colorScheme.error.withValues(alpha: .08),
-                  leading: Icon(readingOk(r, st) ? Icons.check_circle_outline : Icons.warning_amber, color: readingOk(r, st) ? context.tones.ok : t.colorScheme.error),
-                  title: Text('${r['place']} · ${_n(_temp(r))}°C${_hum(r) == null ? '' : ' · ${_n(_hum(r)!)}%'}'),
-                  subtitle: Text([_when('${r['at']}'), '${r['by'] ?? ''}', '${r['note'] ?? ''}'].where((x) => x.isNotEmpty).join(' · ')),
-                  trailing: IconButton(
-                    tooltip: 'Delete',
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    onPressed: () async {
-                      if (!await confirmAction(context, 'Delete this reading?', '${r['place']} ${_n(_temp(r))}°C · ${_when('${r['at']}')}', 'Delete')) return;
-                      await ref.read(recordStoreProvider).update((x) => x.del('tempLogs', '${r['id']}'));
-                    },
-                  ),
-                ),
-            ]),
+    final can = ref.watch(permissionsProvider).value ?? const <String>{};
+    final list = ReportTable<Map<String, Object?>>(
+      key: const Key('readings'),
+      ReportData(
+        name: 'temperature-log',
+        heading: 'Readings',
+        empty: 'No readings yet. Record the fridge and room temperature twice a day.',
+        rows: logs.reversed.toList(),
+        cols: [
+          ReportCol('when', 'When', (r) => showDateTime(r['at']), sort: (r) => '${r['at']}'),
+          ReportCol('place', 'Where', (r) => '${r['place']}', sort: (r) => '${r['place']}'),
+          ReportCol('temp', 'Temp', (r) => '${_n(_temp(r))}°C', sort: _temp, csv: (r) => r['temp'], numeric: true, tone: (r) => readingOk(r, st) ? null : ReportTone.bad),
+          ReportCol('humidity', 'Humidity', (r) => _hum(r) == null ? '—' : '${_n(_hum(r)!)}%', sort: (r) => _hum(r) ?? -1, csv: _hum, numeric: true),
+          ReportCol('by', 'By', (r) => '${r['by'] ?? ''}', sort: (r) => '${r['by'] ?? ''}'),
+          ReportCol('note', 'Note', (r) => '${r['note'] ?? ''}'),
+        ],
+      ),
+      settings: st,
+      action: !can.contains('inventory.edit')
+          ? null
+          : (r) => IconButton(
+                key: ValueKey('delete-${r['id']}'),
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  if (!await confirmAction(context, 'Delete this reading?', '${r['place']} ${_n(_temp(r))}°C · ${showDateTime(r['at'])}', 'Delete', danger: true)) return;
+                  await ref.read(recordStoreProvider).update((x) => x.del('tempLogs', '${r['id']}'));
+                },
+              ),
     );
 
     return PageFrame(
       title: 'Weather & Storage',
-      subtitle: 'The weather outside, plus your fridge and room readings to keep the cold chain safe',
+      subtitle: 'Fridge and room readings, and today’s weather',
       actions: [FilledButton.icon(onPressed: () => _record(st, d.branch), icon: const Icon(Icons.add), label: const Text('Record reading'))],
       child: LayoutBuilder(
         builder: (context, c) => ListView(key: const Key('storage-page'), children: [

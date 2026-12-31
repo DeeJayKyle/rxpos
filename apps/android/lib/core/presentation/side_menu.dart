@@ -19,6 +19,7 @@ import 'app_shell.dart' show sideColors;
 import 'keymap.dart';
 import 'keys_host.dart';
 import 'nav.dart';
+import 'widgets.dart' show badgeCount;
 
 /// The device key holding which headings are folded away ({"People": true, ...}), when an administrator lets them fold.
 const navCollapsedKey = 'navCollapsed';
@@ -116,7 +117,7 @@ class SideMenu extends ConsumerWidget {
                   child: Center(
                     child: Badge(
                       isLabelVisible: n > 0,
-                      label: Text('${counts[it.badge]}'),
+                      label: badgeCount('${counts[it.badge]}'),
                       backgroundColor: isUrgent(it.badge ?? '', counts) ? const Color(0xFFB42318) : t.colorScheme.primary,
                       child: Icon(byPath[it.path]!.icon, size: 22, color: on ? t.colorScheme.onPrimaryContainer : t.colorScheme.onSurfaceVariant, semanticLabel: it.label),
                     ),

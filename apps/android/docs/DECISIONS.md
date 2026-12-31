@@ -137,3 +137,6 @@ Ordinary choices made without asking, newest first.
 - **Round typed prices and the brand colour** are saved for the whole pharmacy at once, never on one device only.
 - **Slow connection, Automatic:** Android doesn't name 2G the way a browser does, so a mobile line Android rates at 250 kbps or less counts as slow, and so does data saving.
 - **PDFs on a till roll** use `rollPage`: the TEST mark is drawn when the roll's length is known. A roll page made any other way is refused, so none can go out without the mark.
+- **Calendar kinds:** a refill is an outlined bar, an event and an expiry are filled, so they can be told apart in a look with one colour and by colour-blind staff.
+- **The calendar link and the weather on made-up data:** nothing is asked or sent; the page says so.
+- **The number on a badge** grows with large text only to 120%, so it never covers the button beside it.

@@ -80,6 +80,9 @@ import { stripTypeScriptTypes } from 'node:module';
 import { TABLES } from './tables.mjs';
 import * as notes from '../../../src/notes.ts';
 import * as help from '../../../src/helpfaq.ts';
+import * as weather from '../../../src/weather.ts';
+import { HEALTH_TIPS, tipFor } from '../../../src/data/health-tips.ts';
+import { isFeaturable } from '../../../src/promote.ts';
 import * as themes from '../../../src/themes.ts';
 import * as prolook from '../../../src/prolook.ts';
 import { fiscalText, unfiscalised, creditsToDo } from '../../../src/efris.ts';
@@ -978,6 +981,63 @@ area('themes', (add) => {
     const p = { schedule: { on: chance(0.5), morning: pick(['', 'pro']), afternoon: pick(['', 'mint-teal']), evening: pick(['', 'navy-teal']) }, darkHours: { on: false, from: '19:00', to: '07:00' }, themeOfDay: chance(0.6) };
     add('scheduledTheme', (q, iso, l) => prolook.scheduledTheme(q, new RealDate(iso), l), p, at, pick([[], ['pro'], ['pro', 'mint-teal', 'brand']]));
     add('lookForUser', prolook.lookForUser, { role: pick(['Admin', 'cashier', undefined]), look: pick([undefined, null, { theme: 'pro' }, {}]) }, pick([{}, { lookByRole: { admin: 'brand', cashier: 'navy-teal' } }]));
+  });
+});
+
+// the calendar, the storage page and the idle screen keep their rules inside their pages: read from their text
+const pageText = (file) => fs.readFileSync(new URL(`../../../src/${file}`, import.meta.url), 'utf8');
+const between = (text, a, b) => { const i = text.indexOf(a), j = text.indexOf(b, i); if (i < 0 || j < 0) throw new Error(`today's app changed: ${a}`); return text.slice(i, j); };
+const calPage = pageText('pages/Calendar.tsx'), engagePage = pageText('engage.tsx'), storagePage = pageText('pages/Storage.tsx');
+const cal = new Function(`${stripTypeScriptTypes(between(calPage, 'const iso = ', 'export default'))}; return { occurs, googleLink, icsFile, addDays };`)();
+const calAuto = new Function('today', 'addDays', 'db', 'products', 'batchesOf', plainJs(between(calPage, 'const out = [];\n    const names', '}, [db.prescriptions')));
+const calDay = new Function('occurs', 'db', 'auto', 'd', plainJs(`return ${between(calPage, 'onDay = (d: any) => ', 'const first = ').slice('onDay = (d: any) => '.length)}`));
+const calCells = new Function('addDays', 'month', plainJs(`${between(calPage, 'const first = ', 'const shift = ')} return cells;`));
+const inRange = new Function('limits', 'r', plainJs(`${between(storagePage, 'const inRange = ', 'const logs = ')} return inRange(r);`));
+const nowDay = () => new Date(NOW).toISOString().slice(0, 10), apart = (d) => Math.round((Date.parse(d.slice(0, 10)) - Date.parse(nowDay())) / 864e5);
+const insightsOf = new Function('today', 'dayOf', 'daysSince', 'daysUntil', 'isFeaturable', 'db', 'products', plainJs(between(engagePage, 'const warn = db.settings.expiryWarnDays', '}, [db.sales')));
+const mixed = new Function('ins', plainJs(between(engagePage, 'const lists = [ins.shortExpiry', '}, [ins]);')));
+const slidesOf = new Function('HEALTH_TIPS', 'candidates', 'ai', plainJs(between(engagePage, 'const byId = new Map<any, any>(candidates', '}, [candidates, ai]);')));
+
+area('everyday', (add) => {
+  const evDay = () => day(-60, 60);
+  const event = (i) => { const time = pick(['', undefined, '09:30', '14:00', '23:15']); return { id: `e${i}`, title: pick(['Staff meeting', 'NDA, inspection', 'Rent; due', 'Back\\slash', 'Two\nlines', 'Été & 100%']), date: evDay(), time, endTime: time ? pick(['', undefined, '10:30', '08:00', '23:59']) : '',
+    repeat: pick(['none', undefined, 'daily', 'weekly', 'monthly', 'yearly', 'odd']), ...(chance(0.2) ? { until: evDay() } : {}), ...(chance(0.5) ? { notes: pick(['Bring; licences', '', 'a\nb, c']) } : {}) }; };
+  times(200, (i) => { const e = event(i); add('occurs', cal.occurs, e, pick([e.date, evDay(), cal.addDays(e.date, 7), cal.addDays(e.date, 30), cal.addDays(e.date, 365)])); });
+  for (const d of ['2024-02-29', '2026-01-31', '2026-12-31']) for (const r of ['monthly', 'yearly', 'weekly']) for (const n of [28, 31, 59, 365, 366, 1461]) add('occurs', cal.occurs, { date: d, repeat: r }, cal.addDays(d, n));
+  times(60, (i) => add('googleLink', cal.googleLink, event(i)));
+  times(30, () => add('icsFile', cal.icsFile, times(int(0, 6), event), pick(['Sample Pharmacy · RxPOS', 'A, B; C'])));
+  for (const m of ['2026-01', '2026-02', '2026-06', '2026-11', '2026-12', '2027-02', '2027-08', '2028-02']) add('monthCells', (x) => calCells(cal.addDays, x), m);
+  times(40, () => {
+    const customers = [{ id: 'c1', name: 'Amina Test' }, { id: 'c2', name: '' }];
+    const prescriptions = times(int(0, 6), (i) => ({ id: `r${i}`, status: pick(['Dispensed', 'Dispensed', 'Pending']), date: evDay(), ...(chance(0.7) ? { dispensedOn: evDay() } : {}), refillDays: pick([30, '7', 0, '', undefined, 90]), customerId: pick(['c1', 'c2', 'c9']), medications: 'Sample 1x3' }));
+    const products = times(4, (i) => ({ id: `p${i}`, name: `Medicine ${i}`, stock: pick([0, 5, 12.5]) }));
+    const batches = Object.fromEntries(products.map((p) => [p.id, times(int(0, 3), (k) => ({ id: `${p.id}b${k}`, qty: pick([0, 3, 12.5, 40]), batch: `B${k}`, expiry: pick(['', day(-5, 5), day(380, 420)]) }))]));
+    const events = times(int(0, 5), event), db = { customers, prescriptions, events }, auto = calAuto(nowDay, cal.addDays, db, products, (id) => batches[id]);
+    add('autoEvents', (d, p, b) => calAuto(nowDay, cal.addDays, d, p, (id) => b[id]).map((e) => [e.id, e.kind, e.date, e.title]), db, products, batches);
+    add('onDay', (e, a, d) => calDay(cal.occurs, { events: e }, a, d).map((x) => [x.id, x.kind]), events, auto, pick([nowDay(), ...auto.map((a) => a.date), ...events.map((e) => e.date)]));
+  });
+
+  for (const c of [0, 1, 2, 3, 45, 48, 51, 57, 61, 67, 71, 77, 80, 82, 85, 86, 95, 99]) add('weatherName', (x) => weather.describe(x)[0], c);
+  times(80, () => {
+    const set = { roomMax: pick([undefined, '', 0, 25, '27.5', 'x']), roomMin: pick([undefined, 15, '10']), fridgeMin: pick([undefined, 2, '3']), fridgeMax: pick([undefined, 8, 0]), humidityMax: pick([undefined, 65, '70']), hotAlert: pick([undefined, 30, 28]) };
+    add('storageLimits', weather.storageLimits, set);
+    add('storageAdvice', (cur, s) => weather.storageAdvice(cur, weather.storageLimits(s)), pick([null, { temperature_2m: int(180, 360) / 10, relative_humidity_2m: int(30, 99) }, { temperature_2m: 30.5, relative_humidity_2m: 65 }]), set);
+    add('inRange', (r, s) => inRange(weather.storageLimits(s), r), { place: pick(['Fridge', 'Room', 'Store', 'Outside']), temp: int(-20, 350) / 10, humidity: pick([null, int(30, 90)]) }, set);
+  });
+  times(20, () => {
+    const time = times(72, (h) => `2026-12-${29 + Math.floor(h / 24)}T${String(h % 24).padStart(2, '0')}:00`);
+    add('sixHourReadings', weather.sixHourReadings, pick([null, {}, { current: { time: `2026-12-30T${String(int(0, 23)).padStart(2, '0')}:15` }, hourly: { time, temperature_2m: time.map(() => pick([null, int(-30, 340) / 10])), relative_humidity_2m: time.map(() => pick([null, int(20, 99)])) } }]));
+  });
+
+  for (let d = 0; d < 40; d++) add('tipFor', (x, n) => tipFor(x, n), `2026-${String(1 + (d % 12)).padStart(2, '0')}-${String(1 + (d % 28)).padStart(2, '0')}`, pick([8, 14]));
+  times(60, () => {
+    const products = times(int(0, 24), (i) => ({ id: `m${i}`, name: `Medicine ${i}`, price: pick([0, int(5, 90) * 100]), cost: pick([0, int(5, 90) * 50 + i]), stock: pick([0, 4, 12.5, 60 + i]), rx: chance(0.2), controlled: chance(0.1), expiry: pick(['', day(-10, 200)]) }));
+    const sales = times(int(0, 8), (i) => ({ id: `s${i}`, date: `${day(-120, 0)}T08:00:00.000Z`, status: pick(['paid', 'paid', 'refunded']), items: times(int(1, 3), () => ({ id: `m${int(0, 23)}`, qty: 1 })) }));
+    const settings = { expiryWarnDays: pick([undefined, 30, 0]), deadDays: pick([undefined, 45, 120]) }, db = { sales, settings };
+    const find = (p, d) => insightsOf(nowDay, plainDay, (x) => -apart(x), apart, isFeaturable, d, p);
+    add('insights', (p, d) => Object.values(find(p, d)).map((l) => l.map((x) => [x.kind, x.p.id, x.note, x.staff])), products, db);
+    const cards = times(int(0, 4), () => ({ id: `m${int(0, 30)}`, headline: 'Pick', line: 'Line' })).filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i), tips = times(int(0, 3), () => ({ text: 'Rest well', topic: 'sleep' }));
+    add('slides', (p, d, c, t) => slidesOf(HEALTH_TIPS, mixed(find(p, d)), { order: c.map((x) => x.id), cards: new Map(c.map((x) => [x.id, x])), tips: t }).map((x) => (x.kind === 'tip' ? ['tip', x.text, x.source, !!x.ai] : [x.kind, x.p.id, x.ai?.headline || '', false])), products, db, cards, tips);
   });
 });
 
