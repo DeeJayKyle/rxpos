@@ -342,6 +342,22 @@ void main() {
     await run(t, const Duration(seconds: 2));
   });
 
+  testWidgets('Answer pressed while the line is just back: a ring stored after the first look is still found', (t) async {
+    final (ann, ben, x) = await two(t);
+    ben.phone.said.add((kind: 'answer', value: 'late-1'));
+    await run(t);
+    expect(ben.call, isNull, reason: 'nothing waits yet');
+    x
+      ..http('ann', {'to': 'ben', 'type': 'ring', 'callId': 'late-1'})
+      ..http('ann', {'to': 'ben', 'type': 'offer', 'callId': 'late-1', 'data': {'type': 'offer', 'sdp': 'offer'}});
+    await run(t, const Duration(seconds: 2));
+    expect(ben.status, 'connecting');
+    expect(ben.call!.peerName, 'ANN');
+    ben.calls.hangup();
+    ann.calls.hangup();
+    await run(t, const Duration(seconds: 3));
+  });
+
   testWidgets('nobody answers; a colleague who is not in RxPOS; a second caller hears busy', (t) async {
     final (ann, ben, x) = await two(t);
     await ann.calls.start('ben', 'Ben');

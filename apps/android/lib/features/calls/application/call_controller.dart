@@ -51,6 +51,8 @@ class CallController extends Notifier<CallState?> {
   String _heardByCloud = '';
   /// Answer was pressed on a notification before the ring itself arrived here
   String _answerWhenHere = '';
+  /// until when the cloud is asked too although the live line is up: a ring may have been put there a moment before
+  DateTime _lookUntil = DateTime(0);
   /// who the cloud can wake this phone for, and at which address
   String _registered = '';
   /// the audio connection's last state
@@ -72,6 +74,10 @@ class CallController extends Notifier<CallState?> {
     if (s == null) _registered = '';
     if (!ref.watch(callsOnProvider) || s == null || !s.token.startsWith('u.')) return null;
     _live = ref.read(liveProvider.notifier).rtcMessages.listen(_fromLive);
+    // what was sent while the line was down waits in the cloud, and the last of it may be stored just after it is back
+    ref.listen(liveProvider.select((x) => x.up), (was, up) {
+      if (up && was == false) _lookFor(const Duration(seconds: 4));
+    });
     _link = _phone;
     _buttons = _phone.events.listen(_fromPhone);
     // one look at once when the app opens or comes back on screen: a ring sent while this phone was asleep waits in the
@@ -174,7 +180,7 @@ class CallController extends Notifier<CallState?> {
           accept();
         } else if (c == null || !c.active) {
           _answerWhenHere = '${e.value}';
-          unawaited(_fetchWaiting());
+          _lookFor(const Duration(seconds: 45)); // until it is here: the ring may be stored a moment after this look
         }
       case 'decline':
         if (c != null && c.id == e.value && c.status == 'ringing') decline();
@@ -186,6 +192,15 @@ class CallController extends Notifier<CallState?> {
         _pc?.hold(e.value == true);
         if (c != null && c.active) state = c.copyWith(held: e.value == true);
     }
+  }
+
+  /// Asks the cloud now, and again for [d], whatever the live line does meanwhile
+  void _lookFor(Duration d) {
+    final until = DateTime.now().add(d);
+    if (until.isAfter(_lookUntil)) _lookUntil = until;
+    unawaited(_fetchWaiting().whenComplete(() {
+      if (ref.mounted) _schedulePoll(const Duration(milliseconds: 600));
+    }));
   }
 
   void _schedulePoll(Duration d) {
@@ -205,7 +220,9 @@ class CallController extends Notifier<CallState?> {
         await _onMessage(m.cast<String, Object?>());
         if (state?.active == true && state!.id == '${m['call_id']}') _heardByCloud = state!.id;
       }
-      _since = (j['last'] as num?)?.toInt() ?? _since;
+      // an empty first look is asked again from the beginning: its 'last' is the newest number in the whole cloud, and could
+      // step over a ring that was stored a moment after the look
+      if (_since > 0 || ((j['messages'] as List?) ?? const []).isNotEmpty) _since = (j['last'] as num?)?.toInt() ?? _since;
     } catch (_) {
       // offline: the next look
     } finally {
@@ -219,13 +236,13 @@ class CallController extends Notifier<CallState?> {
     if (!_can) return;
     // a colleague without a live line answers through the cloud, so during that call it is asked too (today's app only
     // looks while its own line is down, and never hears that answer)
-    bool byCloud() => !ref.read(liveProvider).up || (state?.active == true && (state!.offline || state!.weak || (_heardByCloud == state!.id && state!.status != 'live')));
+    bool byCloud() => !ref.read(liveProvider).up || DateTime.now().isBefore(_lookUntil) || (state?.active == true && (state!.offline || state!.weak || (_heardByCloud == state!.id && state!.status != 'live')));
     if (byCloud()) await _fetchWaiting();
     if (!ref.mounted) return;
     final call = state?.active == true;
     _schedulePoll(!byCloud()
         ? const Duration(seconds: 4)
-        : call
+        : call || _answerWhenHere.isNotEmpty && DateTime.now().isBefore(_lookUntil)
             ? const Duration(milliseconds: 600)
             : ref.read(requestCounterProvider).now.slowed
                 ? const Duration(minutes: 1)
@@ -511,6 +528,7 @@ class CallController extends Notifier<CallState?> {
       });
       if (_answerWhenHere == callId) {
         _answerWhenHere = '';
+        _lookUntil = DateTime(0);
         return accept();
       }
       await _ringHere(callId, name);

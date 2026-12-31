@@ -39,6 +39,13 @@ class SpeedRun {
     return w.elapsedMilliseconds;
   }
 
+  /// Types as the phone's keyboard does. WidgetTester.enterText works only in debug builds: a timed build ignores it.
+  Future<void> typeIn(Finder field, String text) async {
+    await tester.showKeyboard(field);
+    tester.state<EditableTextState>(find.descendant(of: field, matching: find.byType(EditableText), matchRoot: true)).updateEditingValue(TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)));
+    await tester.idle();
+  }
+
   static int median(List<int> l) => ([...l]..sort())[l.length ~/ 2];
 
   Future<void> notNow() async {
@@ -60,10 +67,10 @@ class SpeedRun {
     await notNow();
     final found = <int>[];
     for (final (typed, name) in const [('sample medicine 12', 'Sample Medicine 12 500mg'), ('7000000077', 'Sample Medicine 77 250mg'), ('sample medicine 1999', 'Sample Medicine 1999 100ml')]) {
-      await tester.enterText(search, '');
+      await typeIn(search, '');
       await settle();
       found.add(await timed(() async {
-        await tester.enterText(search, typed);
+        await typeIn(search, typed);
         await until(find.text(name), name);
       }));
     }
@@ -77,7 +84,7 @@ class SpeedRun {
 
   Future<void> _sell(int i, List<int> saved) async {
     final name = 'Sample Medicine ${20 + 4 * i} 500mg';
-    await tester.enterText(search, 'sample medicine ${20 + 4 * i} ');
+    await typeIn(search, 'sample medicine ${20 + 4 * i} ');
     await until(find.text(name), name);
     await tester.tap(find.text(name).first);
     await settle();
@@ -92,7 +99,7 @@ class SpeedRun {
       await settle(); // it slides in
     }
     if (i == 0 && find.text('Start shift and charge').evaluate().isNotEmpty) {
-      await tester.enterText(find.widgetWithText(TextField, 'Opening float (cash in the drawer)'), '20000');
+      await typeIn(find.widgetWithText(TextField, 'Opening float (cash in the drawer)'), '20000');
       await tester.tap(find.text('Start shift and charge'));
       await until(find.text('Sale complete'), 'the receipt');
     } else if (i > 0) {
