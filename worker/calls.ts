@@ -1,5 +1,5 @@
 // Voice and video calls: relays and the call routes (split out of worker/index.ts, 2026-12; code unchanged)
-import { serviceAccount, dropToken, saveToken, pushRing } from './callpush.ts';
+import { serviceAccount, dropToken, saveToken, pushRing, pushHangup } from './callpush.ts';
 import { json } from './index.ts';
 
 
@@ -50,10 +50,14 @@ export async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx
     await db.prepare('INSERT INTO rtc (tenant, to_uid, from_uid, from_name, type, call_id, data, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
       .bind(who.tenant, String(body.to), who.uid, who.name || '', type, String(body.callId).slice(0, 60), data, Date.now()).run();
     if (type === 'ring') { // wake the callee's phones too: an app that is closed or asleep has no live line
-      const pushed = pushRing(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60), fromName: who.name }).catch((e) => { console.log('call push failed', e.message); return 0; });
+      const pushed = pushRing(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60), fromName: who.name, from: who.uid }).catch((e) => { console.log('call push failed', e.message); return 0; });
       if (ctx?.waitUntil) ctx.waitUntil(pushed);
       const phones = await db.prepare('SELECT COUNT(*) n FROM push_tokens WHERE tenant = ?1 AND uid = ?2').bind(who.tenant, String(body.to)).first('n').catch(() => 0);
       return json({ ok: true, push: callSetup(env).push && phones > 0 });
+    }
+    if (type === 'hangup') { // a phone of the new app that a push woke stops ringing
+      const told = pushHangup(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60) }).catch((e) => { console.log('call-end push failed', e.message); return 0; });
+      if (ctx?.waitUntil) ctx.waitUntil(told);
     }
     return json({ ok: true });
   }

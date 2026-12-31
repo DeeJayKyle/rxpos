@@ -65,6 +65,17 @@ export function callMessage(token: any, { callId, fromName }: any) {
   };
 }
 
+/**
+ * The new Android app (com.rxpos.v2test) registers with its own platform name. Its phones get data only: Android then
+ * wakes the app, which opens its own ringing call screen. A ready-made notification, as today's app gets, is shown by
+ * Android itself and never wakes the app.
+ */
+export const DATA_ONLY = 'android-v2';
+const dataMessage = (token: any, data: Record<string, string>, ttl: string, collapse: string) => ({ message: { token, data, android: { priority: 'HIGH', ttl, collapse_key: collapse } } });
+export const callData = (token: any, { callId, fromName, from }: any) => dataMessage(token, { kind: 'call', callId: String(callId), fromName: String(fromName || 'A colleague').slice(0, 60), from: String(from || ''), at: String(Date.now()) }, '45s', 'call');
+/** Says only that there is a message and from which colleague: never its text, a client or a medicine */
+export const chatData = (token: any, { conv, fromName }: any) => dataMessage(token, { kind: 'chat', conv: String(conv), fromName: String(fromName || 'A colleague').slice(0, 60) }, '86400s', 'chat');
+
 /** Save the phone's push token for this person (one row per token: a phone used by someone else moves to them) */
 export async function saveToken(db: any, who: any, token: any, platform = 'android') {
   const t = String(token || '');
@@ -81,16 +92,47 @@ export async function dropToken(db: any, who: any, token: any) {
  * Ring the callee's phones. → number of phones the message was accepted for (0 when push isn't set up or the callee
  * has no phone registered). Tokens Google says are gone are removed.
  */
-export async function pushRing(env: any, db: any, { tenant, to, callId, fromName }: any, fetchFn = fetch) {
+export async function pushRing(env: any, db: any, { tenant, to, callId, fromName, from }: any, fetchFn = fetch) {
   const sa = serviceAccount(env);
   if (!sa) return 0;
-  const { results } = await db.prepare('SELECT token FROM push_tokens WHERE tenant = ?1 AND uid = ?2 ORDER BY at DESC LIMIT 5').bind(tenant, String(to)).all();
+  const { results } = await db.prepare('SELECT token, platform FROM push_tokens WHERE tenant = ?1 AND uid = ?2 ORDER BY at DESC LIMIT 5').bind(tenant, String(to)).all();
   if (!results?.length) return 0;
+  return send(sa, db, results.map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? callData(token, { callId, fromName, from }) : callMessage(token, { callId, fromName }) })), fetchFn);
+}
+
+/** The caller hung up: the new app's phones stop ringing (today's app is left as it is) */
+export async function pushHangup(env: any, db: any, { tenant, to, callId }: any, fetchFn = fetch) {
+  const sa = serviceAccount(env);
+  if (!sa) return 0;
+  const { results } = await db.prepare('SELECT token FROM push_tokens WHERE tenant = ?1 AND uid = ?2 AND platform = ?3 ORDER BY at DESC LIMIT 5').bind(tenant, String(to), DATA_ONLY).all();
+  return send(sa, db, (results || []).map(({ token }: any) => ({ token, body: dataMessage(token, { kind: 'call-end', callId: String(callId) }, '45s', 'call') })), fetchFn);
+}
+
+/**
+ * New staff messages: one push for each conversation, to the new app's phones of the people in it, never the sender's.
+ * messages: the records just saved, already checked to be the sender's own.
+ */
+export async function pushChat(env: any, db: any, { tenant, uid, messages }: any, fetchFn = fetch) {
+  const sa = serviceAccount(env);
+  const byConv = new Map<string, any>();
+  for (const m of messages || []) if (m?.conv === 'team' || String(m?.conv || '').startsWith('dm:')) byConv.set(m.conv, m); // a client's log is not a message to staff
+  if (!sa || !byConv.size) return 0;
+  const { results } = await db.prepare('SELECT token, uid FROM push_tokens WHERE tenant = ?1 AND platform = ?2 AND uid != ?3 ORDER BY at DESC LIMIT 20').bind(tenant, DATA_ONLY, String(uid)).all();
+  const out = [];
+  for (const [conv, m] of byConv) for (const r of results || []) {
+    if (conv.startsWith('dm:') && !conv.slice(3).split(':').includes(String(r.uid))) continue;
+    out.push({ token: r.token, body: chatData(r.token, { conv, fromName: m.fromName }) });
+  }
+  return send(sa, db, out.slice(0, 20), fetchFn);
+}
+
+async function send(sa: any, db: any, list: { token: any; body: any }[], fetchFn: any) {
+  if (!list.length) return 0;
   const bearer = await accessToken(sa, fetchFn);
   let sent = 0;
-  await Promise.all(results.map(async ({ token }: any) => {
+  await Promise.all(list.map(async ({ token, body: message }) => {
     const r = await fetchFn(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {
-      method: 'POST', headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' }, body: JSON.stringify(callMessage(token, { callId, fromName })),
+      method: 'POST', headers: { Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' }, body: JSON.stringify(message),
     }).catch(() => null);
     if (r?.ok) { sent++; return; }
     const body = r ? await r.text().catch(() => '') : '';
