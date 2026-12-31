@@ -78,7 +78,7 @@ final class SessionControllerProvider
   SessionController create() => SessionController();
 }
 
-String _$sessionControllerHash() => r'e503e5106c10026ee08865daf0e92963d13dcb76';
+String _$sessionControllerHash() => r'ed73530c6394d3add45900a02a262cc207ee6845';
 
 /// The signed-in session (restored from the device at start-up, so the till opens without internet).
 
@@ -142,4 +142,4 @@ final class PermissionsProvider
   }
 }
 
-String _$permissionsHash() => r'f591602b2bad0e4675c5a4a356f44ba458a04489';
+String _$permissionsHash() => r'd2dbd6ddc3fd38b0c375793cae65ca6888bfe8ac';

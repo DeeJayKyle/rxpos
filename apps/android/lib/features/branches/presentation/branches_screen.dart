@@ -19,10 +19,11 @@ final _salesVersion = StreamProvider.autoDispose<int>((ref) => ref.watch(recordS
 
 /// The sales this page adds up: this month's and the last 14 days', and older ones refunded since
 final _recentSales = FutureProvider.autoDispose<List<Rec>>((ref) async {
+  final store = ref.watch(recordStoreProvider);
   await ref.watch(_salesVersion.future);
   final day = today(), back = dayBefore(day, 14), month = '${day.substring(0, 7)}-01';
   // a day earlier: the records are dated in UTC
-  return ref.watch(recordStoreProvider).salesTouchedFrom(dayBefore(back.compareTo(month) < 0 ? back : month, 1));
+  return store.salesTouchedFrom(dayBefore(back.compareTo(month) < 0 ? back : month, 1));
 });
 
 typedef _Stock = ({double value, double expired, int low, double coming});

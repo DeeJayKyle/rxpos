@@ -19,9 +19,10 @@ import '../../sync_status/application/sync_controller.dart';
 /// The deliveries whose stock never went in (src/deliverystock.ts): id → the missing lines. With a history window the
 /// older ones are not judged: their stock lines are not on this phone.
 final deliveriesMissingProvider = FutureProvider.autoDispose<Map<String, List<Rec>>>((ref) async {
-  final store = ref.watch(recordStoreProvider), w = (await ref.watch(balanceWindowProvider.future))?.w ?? '';
-  final purchases = await ref.watch(tableProvider('purchases').future);
-  await ref.watch(stockIndexProvider.future); // again when stock moves
+  final store = ref.watch(recordStoreProvider);
+  // the stock index: again when stock moves
+  final (win, purchases, _) = await (ref.watch(balanceWindowProvider.future), ref.watch(tableProvider('purchases').future), ref.watch(stockIndexProvider.future)).wait;
+  final w = win?.w ?? '';
   return deliveriesMissing(purchases, [...await store.where('movements', 'type', 'Purchase'), ...await store.where('movements', 'type', 'Purchase edit')], w);
 });
 

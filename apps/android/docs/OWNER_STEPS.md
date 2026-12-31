@@ -41,5 +41,12 @@ Ask Nexgo or your terminal's reseller for the *SmartPos SDK* for Android (an `.a
 ## 4. After each build
 Follow [LIVE_TEST.md](LIVE_TEST.md). Real phones and printers: [DEVICE_TESTS.md](DEVICE_TESTS.md).
 
-## 5. Before any store release
-Google Play's declarations and Android developer verification. Details come in Stage 9.
+## 5. Before any release to pharmacies
+Checked on 31 December 2026; look at Google's own pages again when you start.
+
+1. **Choose the final app ID** (SWITCHOVER.md; I recommend a new app) and how updates arrive (UPDATES.md; I recommend Google Play).
+2. **Make the release key** the way section 1 makes the test key, with another file name, alias and password. Keep two offline copies. Never use the test key or today's live key.
+3. **Verify yourself as a developer**, also if you never use Google Play: in the Play Console if you have an account there, otherwise in the Android Developer Console. Register the final app ID with its key. [Google's page](https://support.google.com/android-developer-console/answer/16561738?hl=en)
+4. **Google Play account:** a personal account made after 13 November 2023 must first run a closed test with at least 12 people for 14 days without a break. [Google's page](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)
+5. **Declarations in the Play Console:** full-screen notices for incoming calls (Google may refuse them for a pharmacy app; calls then ring as a loud notification with the same buttons), the microphone service that keeps a call going, data safety (patients, medicines, sales, voice, photos), health apps, a privacy policy address, and a test sign-in for Google's reviewers on a **test** pharmacy. [Full-screen rule](https://support.google.com/googleplay/android-developer/answer/13392821?hl=en)
+6. **Firebase:** add the final app ID as another Android app, as in section 3.

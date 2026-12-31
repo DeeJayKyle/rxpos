@@ -138,7 +138,7 @@ final class SettingsProvider
   }
 }
 
-String _$settingsHash() => r'c263487333333458b7bfc137380d068a8ec560bd';
+String _$settingsHash() => r'655421879bf2dbbd43786e8e72f0bba7e857955c';
 
 /// The built-in catalogue (9,710 medicines), loaded once.
 
@@ -221,4 +221,4 @@ final class PharmacyProvider
   }
 }
 
-String _$pharmacyHash() => r'435527d440a0626b4202dde6df83d8134f414de0';
+String _$pharmacyHash() => r'97ebbb82c4b45c20666c0753234176e5c889ff71';

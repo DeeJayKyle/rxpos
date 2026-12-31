@@ -75,8 +75,8 @@ final balanceWindowProvider = StreamProvider<BalanceWindow?>((ref) {
 /// stays the shared record; save settings from [RecordStore.settingsRecord] so overrides never reach other devices.
 @Riverpod(keepAlive: true)
 Stream<PharmacySettings> settings(Ref ref) async* {
-  final over = readOverrides(await ref.watch(deviceValueProvider(overridesKey).future));
-  yield* ref.watch(recordStoreProvider).watchSettings().map((s) => over.isEmpty ? s : PharmacySettings.fromRecord({...s.raw, ...over}).copyWith(raw: s.raw));
+  final store = ref.watch(recordStoreProvider), over = readOverrides(await ref.watch(deviceValueProvider(overridesKey).future));
+  yield* store.watchSettings().map((s) => over.isEmpty ? s : PharmacySettings.fromRecord({...s.raw, ...over}).copyWith(raw: s.raw));
 }
 
 /// The built-in catalogue (9,710 medicines), loaded once.
@@ -147,18 +147,19 @@ final costlessProvider = StreamProvider<bool>((ref) {
 });
 
 final medicineListProvider = FutureProvider<MedicineList>((ref) async {
+  // all asked for before the first wait, so they load side by side and nothing is asked for once this was closed
+  final (rows, branch, license, hide, costless, catalogue) = await (
+    ref.watch(tableProvider('products').future), ref.watch(deviceBranchProvider.future), ref.watch(tableProvider('license').future),
+    ref.watch(tableProvider('catalogHidden').future), ref.watch(costlessProvider.future), ref.watch(catalogProvider.future),
+  ).wait;
   // kits (1.10.0) are recipes sold by the React app, not stock: kept out of this app's medicine lists (rules/kits.dart)
-  final rows = await ref.watch(tableProvider('products').future);
-  final branch = await ref.watch(deviceBranchProvider.future);
   final own = rows.where((r) => !isKitRecord(r)).map((r) => Product.fromRecord(r).atBranch(branch)).toList();
   final kits = rows.where(isKitRecord).toList()..sort((a, b) => '${a['name']}'.toLowerCase().compareTo('${b['name']}'.toLowerCase()));
-  final license = await ref.watch(tableProvider('license').future);
   final features = featureSet((license.firstOrNull?['features'] as Map?)?.cast<String, Object?>());
-  final hidden = {for (final h in await ref.watch(tableProvider('catalogHidden').future)) '${h['id']}'};
-  final cat = features['catalog'] == false ? const <Product>[] : await ref.watch(catalogProvider.future);
+  final hidden = {for (final h in hide) '${h['id']}'};
+  final cat = features['catalog'] == false ? const <Product>[] : catalogue;
   // sorted by name, lower case worked out once per medicine (not twice per comparison: ~350,000 for 12,700 medicines)
   // a device that isn't told costs: none is shown or put on a sale, the cloud adds the real one
-  final costless = await ref.watch(costlessProvider.future);
   final all = withCatalog(own, cat, hidden: hidden, on: features['catalog'] != false), merged = costless ? [for (final p in all) p.cost == 0 ? p : p.copyWith(cost: 0)] : all;
   final keyed = [for (final p in merged) (p.name.toLowerCase(), p)]..sort((a, b) => a.$1.compareTo(b.$1));
   return MedicineList(products: [for (final k in keyed) k.$2], kits: kits, features: features);
@@ -167,8 +168,8 @@ final medicineListProvider = FutureProvider<MedicineList>((ref) async {
 /// The batches by medicine, worked out when batches change (receiving stock), not on every sale (1.14.1, speed)
 final batchesByProductProvider = FutureProvider<Map<String, List<Batch>>>(
     (ref) async {
-  final costless = await ref.watch(costlessProvider.future);
-  return StockView.groupBatches((await ref.watch(tableProvider('batches').future)).map((r) => costless ? Batch.fromRecord(r).copyWith(cost: 0) : Batch.fromRecord(r)));
+  final (costless, rows) = await (ref.watch(costlessProvider.future), ref.watch(tableProvider('batches').future)).wait;
+  return StockView.groupBatches(rows.map((r) => costless ? Batch.fromRecord(r).copyWith(cost: 0) : Batch.fromRecord(r)));
 });
 
 /// Clients (walk-in first, then A–Z) and suppliers (A–Z), worked out when they change, not on every sale (1.14.1)
@@ -179,11 +180,10 @@ final supplierListProvider = FutureProvider<List<Supplier>>(
 
 @riverpod
 Future<PharmacyData> pharmacy(Ref ref) async {
-  final settings = await ref.watch(settingsProvider.future);
-  final branch = await ref.watch(deviceBranchProvider.future);
-  final meds = await ref.watch(medicineListProvider.future);
-  final stockIndex = await ref.watch(stockIndexProvider.future);
-  final batches = await ref.watch(batchesByProductProvider.future);
+  final (settings, branch, meds, stockIndex, batches, customers, suppliers, drafts) = await (
+    ref.watch(settingsProvider.future), ref.watch(deviceBranchProvider.future), ref.watch(medicineListProvider.future), ref.watch(stockIndexProvider.future),
+    ref.watch(batchesByProductProvider.future), ref.watch(customerListProvider.future), ref.watch(supplierListProvider.future), ref.watch(tableProvider('drafts').future),
+  ).wait;
   return PharmacyData(
     settings: settings,
     products: meds.products,
@@ -191,9 +191,9 @@ Future<PharmacyData> pharmacy(Ref ref) async {
     byBarcode: meds.byBarcode,
     stock: StockView(products: const [], batches: const [], index: stockIndex, branch: branch, productsById: meds.byId, batchesByProduct: batches),
     branch: branch,
-    customers: await ref.watch(customerListProvider.future),
-    suppliers: await ref.watch(supplierListProvider.future),
-    drafts: (await ref.watch(tableProvider('drafts').future)).map(Draft.fromRecord).where((x) => (x.branchId.isEmpty ? mainBranch : x.branchId) == branch).toList()..sort((a, b) => b.order.compareTo(a.order)),
+    customers: customers,
+    suppliers: suppliers,
+    drafts: drafts.map(Draft.fromRecord).where((x) => (x.branchId.isEmpty ? mainBranch : x.branchId) == branch).toList()..sort((a, b) => b.order.compareTo(a.order)),
     features: meds.features,
     kits: meds.kits,
   );

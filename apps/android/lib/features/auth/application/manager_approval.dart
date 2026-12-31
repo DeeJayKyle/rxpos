@@ -17,8 +17,10 @@ class ManagerApproval {
 
 /// Null when nothing has to be approved: no limit, or the person signed in may approve.
 Future<ManagerApproval?> managerApproval(WidgetRef ref, double limit) async {
-  if (!(limit > 0) || (await ref.read(permissionsProvider.future)).contains('approve')) return null;
-  final session = await ref.read(sessionControllerProvider.future), auth = ref.read(authRepositoryProvider), store = ref.read(recordStoreProvider);
+  if (!(limit > 0)) return null;
+  final can = ref.read(permissionsProvider.future), who = ref.read(sessionControllerProvider.future), auth = ref.read(authRepositoryProvider), store = ref.read(recordStoreProvider);
+  if ((await can).contains('approve')) return null;
+  final session = await who;
   final roles = (await store.rows('roles')).map(Role.fromRecord).toList(), users = await store.rows('users');
   return ManagerApproval(
     limit: limit,

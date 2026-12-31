@@ -55,6 +55,7 @@ class LayoutsNotifier extends AsyncNotifier<Layouts> {
   @override
   Future<Layouts> build() async {
     final who = await ref.watch(sessionControllerProvider.selectAsync((s) => s?.userId ?? ''));
+    if (!ref.mounted) return const Layouts();
     _key = 'layouts:$who';
     try {
       return Layouts(rec(jsonDecode(await ref.read(deviceValueProvider(_key).future) ?? '{}')));

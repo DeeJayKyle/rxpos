@@ -28,8 +28,9 @@ import 'purchases_screens.dart' show StatusPill;
 
 /// When each medicine last came in at this branch, from its stock lines; again when stock moves
 final _arrivalsProvider = FutureProvider.autoDispose.family<List<Rec>, String>((ref, branch) async {
+  final store = ref.watch(recordStoreProvider);
   await ref.watch(stockIndexProvider.future);
-  return ref.watch(recordStoreProvider).lastIns(branch);
+  return store.lastIns(branch);
 });
 
 /// Reorder & dead stock (src/pages/Reorder.tsx): suggestions from how fast each item really sells and from what customers

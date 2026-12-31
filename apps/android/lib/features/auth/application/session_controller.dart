@@ -41,6 +41,7 @@ class SessionController extends _$SessionController {
   @override
   Future<Session?> build() async {
     final s = await ref.read(authRepositoryProvider).restore(appStart: true);
+    if (!ref.mounted) return s;
     ref.read(authTokenProvider.notifier).set(s?.token);
     // E9: this device's recent staff (the apps only): kept when a session is restored or ended, calm moments with no
     // other sign-in writes in flight
@@ -95,13 +96,15 @@ class SessionController extends _$SessionController {
 /// What the signed-in person may do: their role's permissions, from the pharmacy's roles (src/access.js).
 @riverpod
 Stream<Set<String>> permissions(Ref ref) async* {
-  final session = await ref.watch(sessionControllerProvider.future);
+  // everything asked for before the first wait: by then this may have been closed or rebuilt (test/rules/ref_after_wait_test.dart)
+  final who = ref.watch(sessionControllerProvider.future), costs = ref.watch(costlessProvider.future), store = ref.watch(recordStoreProvider);
+  final session = await who;
   if (session == null) {
     yield const {};
     return;
   }
-  final costless = await ref.watch(costlessProvider.future);
-  yield* ref.watch(recordStoreProvider).watch('roles').map((rows) => {...permissionsOf(rows.map(Role.fromRecord), session.role), if (costless) costlessDevice});
+  final costless = await costs;
+  yield* store.watch('roles').map((rows) => {...permissionsOf(rows.map(Role.fromRecord), session.role), if (costless) costlessDevice});
 }
 
 /// E9 (1.13; src/components/PinPad.jsx): who signed in on this device lately, newest first, at most 6, names and ids
@@ -116,11 +119,11 @@ List<Map<String, Object?>> recentStaffOf(String? raw) {
 }
 
 Future<void> rememberStaff(Ref ref, Session s) async {
-  final db = ref.read(appDatabaseProvider);
+  final db = ref.read(appDatabaseProvider), auth = ref.read(authRepositoryProvider);
   final k = 'device:${recentStaffKey(s.tenant)}';
   final old = (await (db.select(db.kv)..where((x) => x.k.equals(k))).getSingleOrNull())?.v;
-  final login = s.email.isNotEmpty ? s.email : await ref.read(authRepositoryProvider).loginOf(s.tenant, s.userId);
+  final login = s.email.isNotEmpty ? s.email : await auth.loginOf(s.tenant, s.userId);
   final list = recentStaffOf(old).where((x) => x['id'] != s.userId);
   await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: k, v: jsonEncode([{'id': s.userId, 'name': s.userName, 'login': login}, ...list].take(6).toList())));
-  ref.invalidate(deviceValueProvider(recentStaffKey(s.tenant)));
+  if (ref.mounted) ref.invalidate(deviceValueProvider(recentStaffKey(s.tenant)));
 }

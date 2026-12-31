@@ -26,14 +26,13 @@ class StockWatch {
 final _movesVersion = StreamProvider.autoDispose<int>((ref) => ref.watch(recordStoreProvider).version('movements'));
 
 final stockWatchProvider = FutureProvider.autoDispose<StockWatch>((ref) async {
-  await ref.watch(_movesVersion.future);
-  final store = ref.watch(recordStoreProvider), d = await ref.watch(pharmacyProvider.future), stock = await ref.watch(stockIndexProvider.future);
+  final store = ref.watch(recordStoreProvider);
+  final (_, d, stock, batches) = await (ref.watch(_movesVersion.future), ref.watch(pharmacyProvider.future), ref.watch(stockIndexProvider.future), ref.watch(tableProvider('batches').future)).wait;
   final day = today(), now = DateTime.now().toUtc(), month = '${day.substring(0, 7)}-01';
   String back(int days) => now.subtract(Duration(days: days)).toIso8601String();
   final monday = DateTime.parse('${weekStart(day)}T00:00:00Z').subtract(const Duration(days: 7 * (weeksShown - 1))).toIso8601String().substring(0, 10);
   final from = [month, monday, back(expiryCheckDays)].reduce((a, b) => a.compareTo(b) < 0 ? a : b);
   final moves = await store.movementsFrom(from), facts = await store.deliveryFacts(d.branch);
-  final batches = await ref.watch(tableProvider('batches').future);
   final costOf = costLookup({for (final p in d.products) p.id: p.cost}, {for (final b in batches) '${b['id']}': num0(b['cost'])});
   final below = stock.belowZero(d.branch), since = back(oversoldDays);
   final short = {for (final b in batches) if (below.containsKey('${b['id']}')) '${b['productId']}', for (final k in below.keys) if (k.startsWith('lb-')) k.substring(3)};

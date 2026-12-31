@@ -35,10 +35,11 @@ import '../domain/stock_count.dart';
 
 /// The live figures of an open count: worked out again when stock moves or another medicine is counted
 final countLiveProvider = FutureProvider.autoDispose.family<CountLive, String>((ref, id) async {
-  final branch = await ref.watch(deviceBranchProvider.future), stock = await ref.watch(stockIndexProvider.future);
-  final items = (await ref.watch(tableProvider('countItems').future)).where((r) => r['countId'] == id).map(CountItem.fromRecord);
+  final store = ref.watch(recordStoreProvider);
+  final (branch, stock, counted) = await (ref.watch(deviceBranchProvider.future), ref.watch(stockIndexProvider.future), ref.watch(tableProvider('countItems').future)).wait;
+  final items = counted.where((r) => r['countId'] == id).map(CountItem.fromRecord);
   final from = countedFrom(items);
-  return liveFigures(from.isEmpty ? const <Rec>[] : await ref.watch(recordStoreProvider).movementsFrom(from), stock, branch);
+  return liveFigures(from.isEmpty ? const <Rec>[] : await store.movementsFrom(from), stock, branch);
 });
 
 String _file(Object? name) => '$name'.replaceAll(RegExp(r'[^\w-]+'), '-');

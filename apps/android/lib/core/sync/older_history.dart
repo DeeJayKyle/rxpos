@@ -35,10 +35,10 @@ Future<List<Rec>> fetchOlder(CloudApi api, String deviceId, String t, String fro
 
 final _olderProvider = FutureProvider.autoDispose.family<Map<String, List<Rec>>, (OlderAsk, String)>((ref, key) async {
   final (ask, window) = key;
-  final kept = ref.watch(_keptProvider), cfg = await SyncConfig.load(ref.watch(appDatabaseProvider));
+  final kept = ref.watch(_keptProvider), api = ref.watch(cloudApiProvider), cfg = await SyncConfig.load(ref.watch(appDatabaseProvider));
   final id = '${cfg.deviceId}|${cfg.epoch}|$window|${ask.from}|${ask.tables}|${ask.has}', had = kept[id], now = DateTime.now();
   if (had != null && now.difference(had.at) < _keep) return had.recs;
-  final api = ref.watch(cloudApiProvider), tables = ask.tables.split(',');
+  final tables = ask.tables.split(',');
   final lists = await Future.wait([for (final t in tables) fetchOlder(api, cfg.deviceId, t, ask.from.isEmpty ? '0000-00-00' : ask.from, window, ask.has)]);
   final recs = {for (final (i, t) in tables.indexed) t: lists[i]};
   kept

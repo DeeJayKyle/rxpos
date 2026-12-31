@@ -164,3 +164,5 @@ Ordinary choices made without asking, newest first.
 - **A new Android permission, or a part other apps can reach,** fails the build until it is added, with its reason, to the list in `tool/check-apk.mjs`.
 - **Sizes:** the app is for phones and tablets only, so everything is sized for a finger (48), also on a tablet with a mouse. The denser mouse sizes of the archived app are gone.
 - **Messages on a wide screen** appear in the middle at the bottom, 520 wide, so they never lie over the main button at the lower right.
+- **PROVED** is written by `tool/prove-features.mjs` from the JSON log of a full run, only for an item that names its test. Nobody writes it by hand, except for the local-cloud tests, which run apart.
+- **The final app ID:** I recommend a new app beside today's (SWITCHOVER.md), because an update in place could strand sales not yet sent. The owner decides.

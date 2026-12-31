@@ -1617,8 +1617,8 @@ Future<void> _proforma(BuildContext context, WidgetRef ref, bool wholesale, void
 
 /// What the till shows beside the client: a regular (5 sales or more), and what they owe or have in credit.
 final clientBadgesProvider = StreamProvider.autoDispose.family<List<(bool, String)>, String>((ref, id) async* {
-  final store = ref.watch(recordStoreProvider), st = await ref.watch(settingsProvider.future);
-  final paid = await ref.watch(tableProvider('payments').future);
+  final store = ref.watch(recordStoreProvider);
+  final (st, paid) = await (ref.watch(settingsProvider.future), ref.watch(tableProvider('payments').future)).wait;
   await for (final rows in store.watchWhere('sales', 'customerId', id)) {
     final sales = rows.map(Sale.fromRecord).toList(), visits = sales.where((x) => x.status != 'refunded').length;
     final owes = customerBalance(id, sales, paid, win: await store.balanceWindow());

@@ -12,9 +12,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  what: # the other jobs start beside each other; the app for the owner is built only when all of them have passed
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     outputs:
       build: ${{ steps.build.outputs.build }}
       environment: ${{ steps.build.outputs.environment }}
@@ -22,10 +22,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0 # the path check compares with main
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 22
+          fetch-depth: 0 # the push before is compared with this one
       - name: Is this a new build, and does the android-test environment exist?
         id: build
         env:
@@ -35,6 +32,18 @@ jobs:
           if ! git cat-file -e "$BEFORE:apps/android/BUILD_NUMBER" 2>/dev/null || ! git diff --quiet "$BEFORE" HEAD -- apps/android/BUILD_NUMBER; then echo "build=true" >> "$GITHUB_OUTPUT"; fi
           # naming an environment that doesn't exist would create it, so it is named only when the owner has made it
           if gh api "repos/$GITHUB_REPOSITORY/environments/android-test" --silent 2>/dev/null; then echo "environment=android-test" >> "$GITHUB_OUTPUT"; fi
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the path check compares with main
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
       - name: Only this app differs from main
         run: node apps/android/tool/check-paths.mjs
       - run: npm ci --ignore-scripts # the shared cases run today's own TypeScript, which imports its packages
@@ -68,8 +77,8 @@ jobs:
           retention-days: 7
 
   sync:
-    needs: checks
-    if: needs.checks.outputs.build == 'true'
+    needs: what
+    if: needs.what.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -93,8 +102,8 @@ jobs:
         run: node apps/android/tool/gate-stage2.mjs
 
   emulator:
-    needs: checks
-    if: needs.checks.outputs.build == 'true'
+    needs: what
+    if: needs.what.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -141,11 +150,11 @@ jobs:
           if-no-files-found: ignore
 
   apk:
-    needs: checks
-    if: needs.checks.outputs.build == 'true'
+    needs: [what, checks, sync, emulator]
+    if: needs.what.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment: ${{ needs.checks.outputs.environment }}
+    environment: ${{ needs.what.outputs.environment }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
