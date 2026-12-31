@@ -31,6 +31,70 @@ extension Money on PharmacySettings {
 /// A screen's frame: title (and a line under it), actions on the right, then the content.
 /// The number on a badge: with large text it grows only as far as it doesn't cover the button beside it
 Widget badgeCount(String n) => Builder(builder: (context) => Text(n, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2)));
+/// A page's title, what it is for and its buttons, on the band of its section's colour. [PageFrame] draws it; a page whose
+/// whole length scrolls (Add Stock, Sync & storage) puts it at the top of its own list, [inset] by that list's padding.
+class PageHead extends StatelessWidget {
+  const PageHead({super.key, required this.title, this.subtitle, this.actions = const [], this.inset = false});
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+  final bool inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final tk = t.extension<DesignTokens>() ?? const DesignTokens();
+    // a design's band behind the title (Studio Grid: dark; Travel Orange: orange, curved): the title in white on it
+    final band = tk.heroBand.isNotEmpty;
+    final onBand = band ? Colors.white : null;
+    // the page's title in its section's colour (meaning.dart); the dashboard and the till have no such band
+    final path = SectionScope.pathOf(context), k = Coded.meant(context);
+    final sec = k == null || band || title.isEmpty || path == null || path == '/' || path.startsWith('/pos') ? null : sectionColour(path);
+    Widget head = Padding(
+      padding: band ? const EdgeInsets.fromLTRB(20, 22, 20, 22) : inset ? const EdgeInsets.only(bottom: 8) : const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(title, style: (band ? t.textTheme.headlineMedium : t.textTheme.headlineSmall)?.copyWith(fontWeight: band ? null : FontWeight.w800, color: sec == null ? onBand : Color(k!.words(sec, .52, [k.tint(sec, .09)])))),
+          if (subtitle != null) Text(subtitle!, style: t.textTheme.bodySmall?.copyWith(color: onBand?.withValues(alpha: .78))),
+        ]),
+        if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
+      ]),
+    );
+    if (sec != null) {
+      final small = MediaQuery.sizeOf(context).width < 600;
+      head = Padding(
+        // a phone's list keeps its place: the band takes the height the plain title did
+        padding: inset ? const EdgeInsets.only(bottom: 10) : small ? const EdgeInsets.fromLTRB(12, 6, 12, 6) : const EdgeInsets.fromLTRB(16, 12, 16, 10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            key: const Key('page-band'),
+            width: double.infinity,
+            decoration: BoxDecoration(color: Color(k!.tint(sec, .09)), border: Border(left: BorderSide(color: Color(sec), width: 6))),
+            child: Padding(padding: small ? const EdgeInsets.fromLTRB(10, 6, 8, 6) : const EdgeInsets.fromLTRB(12, 10, 12, 10), child: MediaQuery.removePadding(context: context, child: (head as Padding).child!)),
+          ),
+        ),
+      );
+    }
+    // a page that draws its own heading (the dashboard's greeting card) has no title row
+    if (title.isEmpty && subtitle == null && actions.isEmpty) head = const SizedBox(height: 14);
+    if (band && title.isNotEmpty) {
+      head = Padding(
+        padding: EdgeInsets.only(bottom: 12, left: tk.heroCurve > 0 ? 0 : 16, right: tk.heroCurve > 0 ? 0 : 16, top: tk.heroCurve > 0 ? 0 : 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: tk.heroBand.length > 1 ? LinearGradient(colors: tk.heroBand, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
+            color: tk.heroBand.first,
+            borderRadius: tk.heroCurve > 0 ? BorderRadius.vertical(bottom: Radius.circular(tk.heroCurve)) : BorderRadius.circular(tk.radius),
+          ),
+          // white on the band: its search fields and buttons keep their own colours
+          child: Theme(data: t.copyWith(textTheme: t.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white)), child: head),
+        ),
+      );
+    }
+    return head;
+  }
+}
 
 class PageFrame extends StatelessWidget {
   const PageFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child, this.scroll = false, this.add, this.addKey = const Key('page-add')});
@@ -59,56 +123,8 @@ class PageFrame extends StatelessWidget {
   }
 
   Widget _page(BuildContext context, List<Widget> actions, Widget child) {
-    final t = Theme.of(context);
-    final tk = t.extension<DesignTokens>() ?? const DesignTokens();
-    // a design's band behind the title (Studio Grid: dark; Travel Orange: orange, curved): the title in white on it
-    final band = tk.heroBand.isNotEmpty;
-    final onBand = band ? Colors.white : null;
-    // the page's title in its section's colour (meaning.dart); the dashboard and the till have no such band
-    final path = SectionScope.pathOf(context), k = Coded.meant(context);
-    final sec = k == null || band || title.isEmpty || path == null || path == '/' || path.startsWith('/pos') ? null : sectionColour(path);
-    Widget head = Padding(
-      padding: band ? const EdgeInsets.fromLTRB(20, 22, 20, 22) : const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
-        Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(title, style: (band ? t.textTheme.headlineMedium : t.textTheme.headlineSmall)?.copyWith(fontWeight: band ? null : FontWeight.w800, color: sec == null ? onBand : Color(k!.words(sec, .52, [k.tint(sec, .09)])))),
-          if (subtitle != null) Text(subtitle!, style: t.textTheme.bodySmall?.copyWith(color: onBand?.withValues(alpha: .78))),
-        ]),
-        if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
-      ]),
-    );
-    if (sec != null) {
-      final small = MediaQuery.sizeOf(context).width < 600;
-      head = Padding(
-        // a phone's list keeps its place: the band takes the height the plain title did
-        padding: small ? const EdgeInsets.fromLTRB(12, 6, 12, 6) : const EdgeInsets.fromLTRB(16, 12, 16, 10),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            key: const Key('page-band'),
-            width: double.infinity,
-            decoration: BoxDecoration(color: Color(k!.tint(sec, .09)), border: Border(left: BorderSide(color: Color(sec), width: 6))),
-            child: Padding(padding: small ? const EdgeInsets.fromLTRB(10, 6, 8, 6) : const EdgeInsets.fromLTRB(12, 10, 12, 10), child: MediaQuery.removePadding(context: context, child: (head as Padding).child!)),
-          ),
-        ),
-      );
-    }
-    // a page that draws its own heading (the dashboard's greeting card) has no title row
-    if (title.isEmpty && subtitle == null && actions.isEmpty) head = const SizedBox(height: 14);
-    if (band && title.isNotEmpty) {
-      head = Padding(
-        padding: EdgeInsets.only(bottom: 12, left: tk.heroCurve > 0 ? 0 : 16, right: tk.heroCurve > 0 ? 0 : 16, top: tk.heroCurve > 0 ? 0 : 12),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: tk.heroBand.length > 1 ? LinearGradient(colors: tk.heroBand, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
-            color: tk.heroBand.first,
-            borderRadius: tk.heroCurve > 0 ? BorderRadius.vertical(bottom: Radius.circular(tk.heroCurve)) : BorderRadius.circular(tk.radius),
-          ),
-          // white on the band: its search fields and buttons keep their own colours
-          child: Theme(data: t.copyWith(textTheme: t.textTheme.apply(bodyColor: Colors.white, displayColor: Colors.white)), child: head),
-        ),
-      );
-    }
+    final tk = Theme.of(context).extension<DesignTokens>() ?? const DesignTokens();
+    final head = PageHead(title: title, subtitle: subtitle, actions: actions);
     // phones: pull a list down to sync now (UI batch 3, C11)
     Widget body(Widget c) => PullToSync(child: tk.rails ? _Rails(child: c) : c);
     if (scroll) {

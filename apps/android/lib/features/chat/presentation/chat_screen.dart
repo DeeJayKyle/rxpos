@@ -33,6 +33,7 @@ import '../../people/presentation/messages_screens.dart' show smsReadyProvider;
 import '../../sync_status/application/sync_controller.dart';
 import '../../madeup/madeup.dart';
 import '../domain/chat.dart' as chat;
+import 'chat_video.dart';
 import '../../calls/application/call_controller.dart';
 import '../../calls/presentation/call_menu.dart';
 import '../../calls/presentation/call_setup.dart';
@@ -967,13 +968,12 @@ class _Attachment extends ConsumerWidget {
       );
     }
     if (type.startsWith('audio/')) return _AudioPlayer(url: url, voice: a['voice'] == true, secs: (a['duration'] as num?)?.round());
+    if (type.startsWith('video/')) return ChatVideo(url: url, name: name, size: fileSize((a['size'] as num?) ?? 0), openOutside: open);
     final icon = RegExp('sheet|excel|csv|spreadsheet').hasMatch(type)
         ? Icons.table_chart_outlined
         : RegExp('pdf|word|document|presentation').hasMatch(type)
             ? Icons.description_outlined
-            : type.startsWith('video/')
-                ? Icons.movie_outlined
-                : Icons.insert_drive_file_outlined;
+            : Icons.insert_drive_file_outlined;
     return InkWell(
       onTap: open,
       child: Padding(

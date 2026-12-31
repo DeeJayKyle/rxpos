@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/presentation/widgets.dart' show PageHead;
 import '../../auth/application/session_controller.dart';
 import '../application/sync_controller.dart';
 import '../../../widgets/ai_system_doctor_card.dart';
@@ -29,8 +30,7 @@ class SyncScreen extends ConsumerWidget {
     final rejected = ref.watch(_rejectedProvider).value?.rows ?? const [];
     final th = Theme.of(context);
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Sync & storage', style: th.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-      const SizedBox(height: 12),
+      const PageHead(title: 'Sync & storage', inset: true),
       const AiSystemDoctorCard(),
       const SizedBox(height: 12),
       Card(

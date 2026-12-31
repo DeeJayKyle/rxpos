@@ -69,7 +69,7 @@ class VisionPrescription {
 /// Open the scanner; returns a `List<VisionInvoiceLine>` (mode 'invoice') or a `VisionPrescription` (mode 'prescription'), or
 /// null when closed.
 Future<Object?> openVisionScanner(BuildContext context, String mode) =>
-    Navigator.of(context).push<Object?>(MaterialPageRoute(builder: (_) => AiVisionScannerScreen(mode: mode), fullscreenDialog: true));
+    Navigator.of(context, rootNavigator: true).push<Object?>(MaterialPageRoute(builder: (_) => AiVisionScannerScreen(mode: mode), fullscreenDialog: true));
 
 class AiVisionScannerScreen extends ConsumerStatefulWidget {
   const AiVisionScannerScreen({super.key, required this.mode});

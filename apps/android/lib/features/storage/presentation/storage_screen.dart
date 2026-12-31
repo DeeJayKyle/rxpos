@@ -198,9 +198,9 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
           final r = lastOf(p), h = r == null ? null : _hum(r);
           return StatCard(
               label: '$p, last reading', value: r == null ? '—' : '${_n(_temp(r))}°C', sub: r == null ? 'no readings yet' : '${showDateTime(r['at'])}${h != null ? ' · ${_n(h)}% RH' : ''}', icon: icon,
-              color: r != null && !readingOk(r, st) ? t.colorScheme.error : null);
+              color: r != null && !readingOk(r, st) ? t.colorScheme.error : context.tones.ok); // green unless a reading is out of range, as today
         }(),
-      StatCard(label: 'Readings today', value: '$todays', sub: bad > 0 ? '$bad out of range in total' : 'all within range', icon: Icons.thermostat, color: bad > 0 ? context.tones.warn : null),
+      StatCard(label: 'Readings today', value: '$todays', sub: bad > 0 ? '$bad out of range in total' : 'all within range', icon: Icons.thermostat, color: bad > 0 ? context.tones.warn : context.tones.violet),
     ]);
 
     final trend = Card(

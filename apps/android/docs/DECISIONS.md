@@ -168,3 +168,5 @@ Ordinary choices made without asking, newest first.
 - **The final app ID:** I recommend a new app beside today's (SWITCHOVER.md), because an update in place could strand sales not yet sent. The owner decides.
 - **Speed is measured without a test tool attached:** Android's launcher opens the app, as a person would. A tool pauses the app at its start, which would have counted in the opening time.
 - **Stock taken out with no sale behind it:** the cloud keeps the line (its sale may still be on the way) and puts it on the managers' "Sales to check" list. It is not refused. As today.
+- **Videos in the chat play in place, as today,** with `video_player` 2.14.1 (the Flutter team's, BSD-3-Clause, updated 2 October 2026). A video is fetched only when someone taps Play; one the phone can't play within 30 seconds is offered to another app.
+- **A stock count on a phone:** the figures and the four tabs scroll away with the list, and only the search box stays. At 360 x 640 there was almost no room left for the medicines.

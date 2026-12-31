@@ -895,10 +895,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
       OutlinedButton.icon(key: const Key('ai-scan-invoice'), onPressed: () => _scanOne(d), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Scan one invoice')),
     ];
     final list = ListView(controller: _page, padding: const EdgeInsets.all(12), children: [
-      Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        Text('Add Stock', style: th.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-        if (!scanFirst) Wrap(spacing: 8, runSpacing: 8, children: scanButtons),
-      ]),
+      PageHead(title: 'Add Stock', actions: scanFirst ? const [] : scanButtons, inset: true),
       if (_draftAt != null)
         Padding(
           key: const Key('draft-saved'),

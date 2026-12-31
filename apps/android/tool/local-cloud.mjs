@@ -12,7 +12,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 export const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), root = path.resolve(app, '..', '..');
 const OWNER = 'local-owner-key-0123456789abcdef';
 
-/** Starts it on [port]; [env] is what the Flutter tests need to find it. Throws when it doesn't start. */
+/** Starts it on [port] (its debugging port is 1000 higher, so two can start side by side); [env] is what the Flutter tests need to find it. Throws when it doesn't start. */
 export async function startCloud(port) {
   const base = `http://127.0.0.1:${port}`;
   if (await fetch(`${base}/api/health`).then(() => true, () => false)) throw new Error(`Something already answers on port ${port}: stop it first.`);
@@ -26,7 +26,7 @@ export async function startCloud(port) {
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
   delete env.CLOUDFLARE_API_TOKEN;
   const vars = ['DB_BACKEND:', 'SYNC_KEY:local-test-sync-key-0123456789abcdef', `OWNER_KEY:${OWNER}`, `PUBLIC_URL:${base}`, 'TEST_CLOUD:1', 'SNAPSHOT_CHUNK:40', 'PBKDF2_ITER:150000'];
-  const cloud = spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '-c', 'wrangler.test.jsonc', '--port', port, '--persist-to', state, ...vars.flatMap((v) => ['--var', v])],
+  const cloud = spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '-c', 'wrangler.test.jsonc', '--port', port, '--inspector-port', String(Number(port) + 1000), '--persist-to', state, ...vars.flatMap((v) => ['--var', v])],
     { cwd: root, env, stdio: ['ignore', log, log] });
   let up = false;
   for (let i = 0; i < 90 && !up && cloud.exitCode === null; i++) { up = await fetch(`${base}/api/health`).then((r) => r.ok, () => false); if (!up) await wait(1000); }

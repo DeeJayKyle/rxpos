@@ -126,6 +126,10 @@ void main() {
       await app.until(find.textContaining('Continuing a saved draft'));
       expect(find.textContaining('Filled from a scanned invoice (no. Q-77)'), findsOneWidget);
       expect(find.textContaining('read twice and compared'), findsOneWidget);
+      if (name == 'phone') {
+        await tester.drag(find.textContaining('Continuing a saved draft'), const Offset(0, -120)); // the lines begin below the screen
+        await app.settle();
+      }
       expect(find.text('Hard to read 55%'), findsOneWidget);
       expect(find.textContaining('Invoice p.2: Quilozin syrup · check quantity (other reading: 3)'), findsOneWidget);
       await app.tester.ensureVisible(find.byKey(const Key('could-q2')));

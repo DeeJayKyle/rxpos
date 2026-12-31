@@ -113,7 +113,7 @@ class AppShell extends ConsumerWidget {
         // phones: the page's name with the pharmacy (and the branch) under it, as today's app
         Flexible(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(visible.where((x) => x.path == location).firstOrNull?.label ?? 'RxPOS', key: const Key('appbar-page'), maxLines: 1, overflow: TextOverflow.ellipsis,
+            Text(screens.where((x) => x.path == location).firstOrNull?.label ?? 'RxPOS', key: const Key('appbar-page'), maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15)),
             Text([session?.pharmacy.isNotEmpty == true ? session!.pharmacy : 'RxPOS', if (branches.length > 1) ?branches.where((b) => b['id'] == ref.watch(deviceBranchProvider).value).firstOrNull?['name']].join(' · '),
                 key: const Key('appbar-pharmacy'), maxLines: 1, overflow: TextOverflow.ellipsis,

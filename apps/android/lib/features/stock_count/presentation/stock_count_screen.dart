@@ -366,6 +366,50 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
       widget.onBack();
     }
 
+    final summary = Card(
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text('${items.length} of ${all.length} counted ($pct%)', style: const TextStyle(fontWeight: FontWeight.w700))),
+                Flexible(child: Text(blind ? '${sum.matched} match' : '${sum.matched} match · ${sum.short} short${costs ? ' (${st.money(sum.shortValue)})' : ''} · ${sum.over} extra${costs ? ' (${st.money(sum.overValue)})' : ''}', textAlign: TextAlign.end)),
+              ]),
+              const SizedBox(height: 6),
+              LinearProgressIndicator(value: pct / 100),
+            ]),
+          ),
+        );
+    final tabRow = Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          ...() {
+            final tabs = [
+              ('todo', 'To count (${all.length - items.length})'),
+              ('done', 'Counted (${items.length})'),
+              if (!blind) ('diff', 'Differences (${sum.short + sum.over})'),
+              ('all', 'All'),
+            ];
+            final chosen = _tab == 'diff' && blind ? 'todo' : _tab;
+            void choose(String v) => setState(() {
+                  _tab = v;
+                  _limit = 150;
+                });
+            // chips on a phone: they go on a second line when there is no room, so none is ever cut off
+            return MediaQuery.sizeOf(context).width < 600
+                ? [for (final (v, label) in tabs) ChoiceChip(label: Text(label), showCheckmark: false, selected: chosen == v, onSelected: (_) => choose(v))]
+                : [
+                    SegmentedButton<String>(
+                      segments: [for (final (v, label) in tabs) ButtonSegment(value: v, label: Text(label))],
+                      selected: {chosen},
+                      onSelectionChanged: (v) => choose(v.first),
+                    ),
+                  ];
+          }(),
+          const MedicineOrderMenu(),
+          if (shelves.length > 1)
+            DropdownButton<String>(value: _shelf, items: [const DropdownMenuItem(value: '', child: Text('All shelves')), for (final x in shelves) DropdownMenuItem(value: x, child: Text(x))],
+                onChanged: (v) => setState(() => _shelf = v ?? '')),
+        ]);
+    // a phone is short: the figures and the tabs scroll away with the list, and only the search box stays
+    final lead = phone ? [summary, const SizedBox(height: 6), tabRow, const SizedBox(height: 6)] : const <Widget>[];
     return PageFrame(
       title: '${count['name']}',
       subtitle: '${count['scopeLabel'] ?? ''} · ${readOnly ? (count['status'] == 'posted' ? 'posted by ${count['postedBy']} ${showDateTime(count['postedAt'])}' : 'cancelled') : 'started by ${count['startedBy']}'}',
@@ -407,22 +451,12 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
           ),
         if (!readOnly && !phone) OutlinedButton.icon(onPressed: cancel, icon: const Icon(Icons.block), label: const Text('Cancel')),
         if (!readOnly)
-          FilledButton.icon(onPressed: items.isEmpty ? null : () => _review(count), icon: const Icon(Icons.fact_check_outlined), label: const Text('Review & post')),
+          FilledButton.icon(
+              style: phone ? const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 10))) : null, // beside the icons, not under them
+              onPressed: items.isEmpty ? null : () => _review(count), icon: const Icon(Icons.fact_check_outlined), label: const Text('Review & post')),
       ],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text('${items.length} of ${all.length} counted ($pct%)', style: const TextStyle(fontWeight: FontWeight.w700))),
-                Flexible(child: Text(blind ? '${sum.matched} match' : '${sum.matched} match · ${sum.short} short${costs ? ' (${st.money(sum.shortValue)})' : ''} · ${sum.over} extra${costs ? ' (${st.money(sum.overValue)})' : ''}', textAlign: TextAlign.end)),
-              ]),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: pct / 100),
-            ]),
-          ),
-        ),
+        if (!phone) summary,
         if (!readOnly)
           Row(children: [
             Expanded(
@@ -457,40 +491,14 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
             for (final p in outside) ActionChip(avatar: const Icon(Icons.add_box_outlined, size: 16), label: Text(p.name), onPressed: () => _openOn(p)),
           ]),
         const SizedBox(height: 6),
-        Row(children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(value: 'todo', label: Text('To count (${all.length - items.length})')),
-                  ButtonSegment(value: 'done', label: Text('Counted (${items.length})')),
-                  if (!blind) ButtonSegment(value: 'diff', label: Text('Differences (${sum.short + sum.over})')),
-                  const ButtonSegment(value: 'all', label: Text('All')),
-                ],
-                selected: {_tab == 'diff' && blind ? 'todo' : _tab},
-                onSelectionChanged: (v) => setState(() {
-                  _tab = v.first;
-                  _limit = 150;
-                }),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          const MedicineOrderMenu(),
-          if (shelves.length > 1)
-            DropdownButton<String>(value: _shelf, items: [const DropdownMenuItem(value: '', child: Text('All shelves')), for (final x in shelves) DropdownMenuItem(value: x, child: Text(x))],
-                onChanged: (v) => setState(() => _shelf = v ?? '')),
-        ]),
+        if (!phone) tabRow,
         const SizedBox(height: 6),
         Expanded(
           child: shown.isEmpty
-              ? EmptyState(_tab == 'todo' && all.isNotEmpty ? 'Everything here is counted 🎉 Review & post when ready.' : ql.isNotEmpty ? 'Nothing matches. Scan or type another name.' : 'Nothing here')
+              ? ListView(children: [...lead, EmptyState(_tab == 'todo' && all.isNotEmpty ? 'Everything here is counted 🎉 Review & post when ready.' : ql.isNotEmpty ? 'Nothing matches. Scan or type another name.' : 'Nothing here')])
               : Builder(builder: (_) {
                   final rows = groupedRows(shown.take(_limit), order, _folded);
-                  return ListView.builder(
-                    itemCount: rows.length + (shown.length > _limit ? 1 : 0),
-                    itemBuilder: hued((_, i) {
+                  final medicine = hued((_, i) {
                       if (i == rows.length) return TextButton(onPressed: () => setState(() => _limit += 150), child: Text('Show more (${shown.length - _limit} left)'));
                       final row = rows[i];
                       if (row is GroupHeading) {
@@ -499,7 +507,10 @@ class _CountSheetState extends ConsumerState<_CountSheet> {
                       final p = (row as GroupedMedicine).p;
                       return _CountRow(key: ValueKey('row-${p.id}'), count: count, p: p, item: itemBy[p.id], live: live, blind: blind, readOnly: readOnly, warn: st.expiryWarnDays.round(), focus: _want == p.id,
                           onFocused: () => _want = null, toSearch: _searchFocus.requestFocus);
-                    }),
+                  });
+                  return ListView.builder(
+                    itemCount: lead.length + rows.length + (shown.length > _limit ? 1 : 0),
+                    itemBuilder: (c, at) => at < lead.length ? lead[at] : medicine(c, at - lead.length),
                   );
                 }),
         ),

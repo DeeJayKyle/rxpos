@@ -61,5 +61,6 @@ Do these for each you have: Bluetooth, USB (Android asks once), network (its IP 
 | ☐ | A voice note, a photo from the camera, a PDF | Each arrives and opens |
 | ☐ | *After the cloud change:* RxPOS swiped away and the phone locked: call it, hang up, call again and answer | It rings within seconds, stops when you hang up, and *Answer* opens the call |
 | ☐ | *After the cloud change:* the same phone signed out of RxPOS | Nothing rings |
+| ☐ | Send a short video in the chat from one phone; tap Play on the other (Build 17 on) | It plays in the chat, with sound; it is not downloaded before you tap Play |
 
 Sleep settings of some phones (Tecno, Infinix, Xiaomi, Samsung) stop apps in the background. If ringing or sending is late there, allow RxPOS Test to run in the background and note the phone's name.
