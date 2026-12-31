@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rxpos/core/presentation/widgets.dart';
 import 'package:rxpos/core/theme/themes.dart';
 import 'package:rxpos/features/chat/presentation/chat_video.dart';
+import 'package:rxpos/features/storage/application/weather_controller.dart' show weatherLocation;
 import 'package:rxpos/core/network/cloud_picture.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -70,6 +71,10 @@ void main() {
       expect(box.left >= 0 && box.right <= 344, isTrue, reason: '$tab at $box');
     }
     await a.close();
+  });
+
+  test('the weather never opens Google\'s "turn on location accuracy" question over the app', () {
+    expect(weatherLocation.toJson()['forceLocationManager'], isTrue);
   });
 
   testWidgets('a video in the chat: nothing is fetched before Play; one that can’t play is offered to another app', (tester) async {

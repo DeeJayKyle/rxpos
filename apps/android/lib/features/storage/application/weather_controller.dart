@@ -35,6 +35,10 @@ final connectionPlaceProvider = Provider<Future<Map<String, Object?>?> Function(
       }
     });
 
+/// Asked of Android itself, not of Google's location service: that one opens a question of its own over the app
+/// ("turn on location accuracy"), only to show the weather
+final weatherLocation = AndroidSettings(accuracy: LocationAccuracy.low, timeLimit: const Duration(seconds: 8), forceLocationManager: true);
+
 /// This device's position from its GPS (lat, lon), or null when there is none, the person said no, or it takes too
 /// long (8 s). Asked once; refused means the connection's location is used (src/weather.js devicePlace).
 final gpsPositionProvider = Provider<Future<({double lat, double lon})?> Function()>((ref) => () async {
@@ -43,7 +47,7 @@ final gpsPositionProvider = Provider<Future<({double lat, double lon})?> Functio
         var p = await Geolocator.checkPermission();
         if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
         if (p == LocationPermission.denied || p == LocationPermission.deniedForever) return null;
-        final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 8)));
+        final pos = await Geolocator.getCurrentPosition(locationSettings: weatherLocation);
         return (lat: pos.latitude, lon: pos.longitude);
       } catch (_) {
         return null;
