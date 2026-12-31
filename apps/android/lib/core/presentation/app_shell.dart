@@ -179,6 +179,9 @@ class AppShell extends ConsumerWidget {
         child: Spotlight(
         onTill: location.startsWith('/pos'),
         child: AuroraBackground(
+          // on a phone's till a message sits above the sale bar, never over Charge
+          child: Theme(
+          data: !wide && location.startsWith('/pos') ? _aboveSaleBar(context) : Theme.of(context),
           child: Scaffold(
           backgroundColor: aurora ? Colors.transparent : null,
           appBar: wide ? null : bar,
@@ -224,7 +227,7 @@ class AppShell extends ConsumerWidget {
                 ])
               : body),
           ),
-          ),
+          )),
         ),
       ),
       ),
@@ -581,3 +584,8 @@ const barIcons = {
 
 /// This device's chosen bottom-bar pages (deviceValueProvider 'bottomBar', a comma list); empty: the standard bar
 List<String> barChoice(String? raw) => [for (final p in (raw ?? '').split(',')) if (p.trim().isNotEmpty) p.trim()];
+
+ThemeData _aboveSaleBar(BuildContext context) {
+  final t = Theme.of(context), text = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1, 1.8);
+  return t.copyWith(snackBarTheme: t.snackBarTheme.copyWith(behavior: SnackBarBehavior.floating, insetPadding: EdgeInsets.fromLTRB(12, 4, 12, 78.0 * text)));
+}

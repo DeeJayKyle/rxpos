@@ -34,7 +34,7 @@ final _halfMinute = StreamProvider.autoDispose<int>((ref) => Stream.periodic(con
 final deskProvider = Provider.autoDispose<Desk>((ref) {
   final d = ref.watch(pharmacyProvider).value;
   if (d == null || !deskOnAt(d)) return deskOff;
-  final drafts = ref.watch(tableProvider('drafts')).value, sales = ref.watch(tableProvider('sales')).value;
+  final drafts = ref.watch(tableProvider('drafts')).value, sales = ref.watch(deskSalesProvider).value;
   if (drafts == null || sales == null) return deskOff;
   ref.watch(_halfMinute);
   final paid = deskSales(sales);

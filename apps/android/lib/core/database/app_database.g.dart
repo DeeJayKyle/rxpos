@@ -1562,6 +1562,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'batches_by_product',
     'CREATE INDEX batches_by_product ON records (json_extract(json, \'\$.productId\')) WHERE t = \'batches\'',
   );
+  late final Index salesByDate = Index(
+    'sales_by_date',
+    'CREATE INDEX sales_by_date ON records (json_extract(json, \'\$.date\')) WHERE t = \'sales\'',
+  );
+  late final Index salesByReturn = Index(
+    'sales_by_return',
+    'CREATE INDEX sales_by_return ON records (json_extract(json, \'\$.returnOf\')) WHERE t = \'sales\'',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1576,6 +1584,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     productsByBarcode,
     movementsByProduct,
     batchesByProduct,
+    salesByDate,
+    salesByReturn,
   ];
   @override
   DriftDatabaseOptions get options =>

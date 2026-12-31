@@ -12,10 +12,17 @@ void main() {
   late SchemaVerifier verifier;
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  test('version 1 upgrades to version 2 with exactly the expected schema', () async {
+  test('version 1 upgrades to version 3 with exactly the expected schema', () async {
     final schema = await verifier.schemaAt(1);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 2);
+    await verifier.migrateAndValidate(db, 3);
+    await db.close();
+  });
+
+  test('version 2 upgrades to version 3 with exactly the expected schema', () async {
+    final schema = await verifier.schemaAt(2);
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
     await db.close();
   });
 
@@ -36,12 +43,14 @@ void main() {
   });
 
   test('the till\'s lookups use the new indexes', () async {
-    final db = AppDatabase(DatabaseConnection(await verifier.startAt(2)));
+    final db = AppDatabase(DatabaseConnection(await verifier.startAt(3)));
     Future<String> plan(String sql) async =>
         (await db.customSelect('EXPLAIN QUERY PLAN $sql').get()).map((r) => r.read<String>('detail')).join(' | ');
     expect(await plan("SELECT json FROM records WHERE t = 'products' AND json_extract(json, '\$.barcode') = '6001001'"), contains('products_by_barcode'));
     expect(await plan("SELECT json FROM records WHERE t = 'movements' AND json_extract(json, '\$.productId') = 'p1'"), contains('movements_by_product'));
     expect(await plan("SELECT json FROM records WHERE t = 'batches' AND json_extract(json, '\$.productId') = 'p1'"), contains('batches_by_product'));
+    expect(await plan("SELECT json FROM records INDEXED BY sales_by_date WHERE t = 'sales' AND json_extract(json, '\$.date') >= '2026-12-01'"), contains('sales_by_date'));
+    expect(await plan("SELECT json FROM records WHERE t = 'sales' AND json_extract(json, '\$.returnOf') = 's1'"), contains('sales_by_return'));
     await db.close();
   });
 }

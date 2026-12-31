@@ -128,25 +128,34 @@ class RecordStore {
 
   static Map<String, Object?> _decode(String json) => (jsonDecode(json) as Map).cast<String, Object?>();
 
-  /// The records of [t] whose [field] is [value] now
-  Future<List<Map<String, Object?>>> where(String t, String field, String value) async => decodeAll([
-        for (final r in await db.customSelect('SELECT json FROM records WHERE t = ?1 AND json_extract(json, ?2) = ?3',
-            variables: [Variable.withString(t), Variable.withString('\$.$field'), Variable.withString(value)]).get())
-          r.read<String>('json'),
-      ]);
+  /// The records of [t] whose [field] is [value] now ([t] and [field] are written out, so an index on them is used)
+  Future<List<Map<String, Object?>>> where(String t, String field, String value) async {
+    if (!_word.hasMatch(t) || !_path.hasMatch(field)) throw ArgumentError('$t.$field');
+    return decodeAll([
+      for (final r in await db.customSelect("SELECT json FROM records WHERE t = '$t' AND json_extract(json, '\$.$field') = ?1", variables: [Variable.withString(value)]).get())
+        r.read<String>('json'),
+    ]);
+  }
 
   /// The records of [t] whose [field] is [value], followed as they change (nothing else of the table is read into memory)
   /// A client's records include those of clients merged into them (core/rules/cust_merge.dart).
   Stream<List<Map<String, Object?>>> watchWhere(String t, String field, String value) {
     final client = clientField[t] == field;
+    if (!_word.hasMatch(t) || !_path.hasMatch(field)) throw ArgumentError('$t.$field');
+    // asked again only when [t] changed (or, for a client's records, the clients)
     return db
-        .customSelect(
-            'SELECT json FROM records WHERE t = ?1 AND (json_extract(json, ?2) = ?3${client ? " OR json_extract(json, ?2) IN (SELECT id FROM records WHERE t = 'customers' AND COALESCE(json_extract(json, '\$.mergedInto'), '') <> '')" : ''})',
-            variables: [Variable.withString(t), Variable.withString('\$.$field'), Variable.withString(value)], readsFrom: {db.records})
-        .watch()
-        .asyncMap((l) async {
+        .customSelect("SELECT COALESCE(SUM(v), 0) AS v FROM rec_versions WHERE t IN ('$t'${client ? ", 'customers'" : ''})", readsFrom: {db.records})
+        .watchSingle()
+        .map((r) => r.read<int>('v'))
+        .distinct()
+        .asyncMap((_) async {
+      if (!client) return where(t, field, value);
+      final l = await db.customSelect(
+          "SELECT json FROM records WHERE t = '$t' AND (json_extract(json, '\$.$field') = ?1 OR json_extract(json, '\$.$field') IN "
+          "(SELECT id FROM records WHERE t = 'customers' AND COALESCE(json_extract(json, '\$.mergedInto'), '') <> ''))",
+          variables: [Variable.withString(value)]).get();
       final list = await decodeAll([for (final r in l) r.read<String>('json')]);
-      return client ? [for (final r in asKept(t, list, await aliases())) if (r[field] == value) r] : list;
+      return [for (final r in asKept(t, list, await aliases())) if (r[field] == value) r];
     });
   }
 
@@ -162,14 +171,71 @@ class RecordStore {
   Future<List<Map<String, Object?>>> rows(String t) async =>
       decodeAll([for (final r in await (db.select(db.records)..where((x) => x.t.equals(t))).get()) r.json]);
 
-  /// A record type, live. It re-reads only when that type changed (its version: createTableVersions), not on every
-  /// write to any record, and a long list is decoded off the screen's thread, so syncing never makes the app stutter.
-  Stream<List<Map<String, Object?>>> watch(String t) => db
-      .customSelect('SELECT COALESCE((SELECT v FROM rec_versions WHERE t = ?1), 0) AS v', variables: [Variable.withString(t)], readsFrom: {db.records})
-      .watchSingle()
-      .map((r) => r.read<int>('v'))
-      .distinct()
-      .asyncMap((_) => rows(t));
+  /// A record type, live. It reads again only when that type changed (its version: createTableVersions), and then only
+  /// the records that changed; a long list is decoded off the screen's thread, so syncing never makes the app stutter.
+  Stream<List<Map<String, Object?>>> watch(String t) => _watch(t, '', keep: (_) => true);
+
+  /// Named, because SQLite can't tell by itself that a few days are far fewer rows than all sales
+  static const _salesByDate = 'records INDEXED BY sales_by_date';
+
+  /// The sales dated from [from] (ISO text) on, live, found by their date index: what a page about recent days needs.
+  Stream<List<Map<String, Object?>>> watchSalesFrom(String from) =>
+      _watch('sales', "AND json_extract(json, '\$.date') >= ?1", source: _salesByDate, vars: [Variable.withString(from)], keep: (r) => '${r['date'] ?? ''}'.compareTo(from) >= 0);
+
+  /// The sales a cashier took for a token (core/rules/cashier_desk.dart), live.
+  Stream<List<Map<String, Object?>>> watchDeskSales() =>
+      _watch('sales', "AND COALESCE(json_extract(json, '\$.desk.id'), '') <> ''", keep: (r) => r['desk'] is Map && '${(r['desk']! as Map)['id'] ?? ''}'.isNotEmpty);
+
+  Future<List<Map<String, Object?>>> deskSaleRows() async => decodeAll([
+        for (final r in await db.customSelect("SELECT json FROM records WHERE t = 'sales' AND COALESCE(json_extract(json, '\$.desk.id'), '') <> ''").get()) r.read<String>('json'),
+      ]);
+
+  /// The day of the first sale here that was not refunded (ISO text), or null.
+  Stream<String?> watchFirstSale() => version('sales').asyncMap((_) async => (await db
+          .customSelect("SELECT json_extract(json, '\$.date') AS d FROM $_salesByDate WHERE t = 'sales' AND json_extract(json, '\$.date') > '' "
+              "AND COALESCE(json_extract(json, '\$.status'), '') <> 'refunded' ORDER BY json_extract(json, '\$.date') LIMIT 1")
+          .getSingleOrNull())
+      ?.read<String>('d')).distinct();
+
+  /// More changed records than this and the whole list is read again (a first download, a sign-out).
+  static const _manyChanges = 1500;
+
+  /// [sql] (with [vars]) and [keep] must mean the same: which records of [t] belong. Listen once: it remembers its list.
+  Stream<List<Map<String, Object?>>> _watch(String t, String sql,
+      {required bool Function(Map<String, Object?>) keep, List<Variable> vars = const [], String source = 'records'}) {
+    assert(_word.hasMatch(t));
+    Map<String, Map<String, Object?>>? held;
+    var at = 0;
+    return version(t).asyncMap<List<Map<String, Object?>>?>((v) async {
+      if (held case final had?) {
+        final changed = await db.customSelect(
+            'SELECT c.id AS id, c.v AS v, r.json AS json FROM rec_changes c LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t = ?1 AND c.v > ?2 ORDER BY c.v LIMIT ${_manyChanges + 1}',
+            variables: [Variable.withString(t), Variable.withInt(at)]).get();
+        if (changed.length <= _manyChanges && v >= at) {
+          var moved = false;
+          for (final c in changed) {
+            at = c.read<int>('v');
+            final id = c.read<String>('id'), json = c.readNullable<String>('json'), rec = json == null ? null : _decode(json);
+            if (rec != null && keep(rec)) {
+              had[id] = rec;
+              moved = true;
+            } else {
+              moved = had.remove(id) != null || moved;
+            }
+          }
+          return moved ? [...had.values] : null;
+        }
+      }
+      // [v] was read before the records: a change in between is simply read once more next time
+      final got = await db.customSelect("SELECT id, json FROM $source WHERE t = '$t' $sql", variables: vars).get();
+      final list = await decodeAll([for (final r in got) r.read<String>('json')]);
+      held = {for (final (i, r) in got.indexed) r.read<String>('id'): list[i]};
+      at = v;
+      return list;
+    }).where((l) => l != null).cast();
+  }
+
+  static final _word = RegExp(r'^\w+$'), _path = RegExp(r'^\w+(\.\w+)*$'); // a field inside another: momo.ref
 
   /// Step 13: stock per branch, batch and medicine, added up by SQLite (the same keys as StockIndex.of: an empty
   /// branch is the main branch, a movement without a batch counts under `lb-<medicine>`, quantities read as numbers
@@ -177,35 +243,65 @@ class RecordStore {
   /// Faster sync, stage 4: on a device keeping recent history (kv "sync": window W with the cloud's brought-forward
   /// figures for W), stock = the movements dated from W + the brought-forward stock (src/stockindex.js); a movement
   /// before W that is still on the device is in the brought-forward figure already, so it is not counted twice.
-  static const _stockSql = '''
+  static const _window = '''
 WITH w AS (SELECT COALESCE((SELECT json_extract(v, '\$.window') FROM kv WHERE k = 'sync'
-  AND COALESCE(json_extract(v, '\$.window'), '') <> '' AND json_extract(v, '\$.balances.W') = json_extract(v, '\$.window')), '') AS start)
-SELECT br, bk, pid, TOTAL(q) AS q FROM (
-  SELECT CASE WHEN COALESCE(CAST(json_extract(json, '\$.branchId') AS TEXT), '') = '' THEN 'main' ELSE CAST(json_extract(json, '\$.branchId') AS TEXT) END AS br,
+  AND COALESCE(json_extract(v, '\$.window'), '') <> '' AND json_extract(v, '\$.balances.W') = json_extract(v, '\$.window')), '') AS start)''';
+  static const _line = '''
+CASE WHEN COALESCE(CAST(json_extract(json, '\$.branchId') AS TEXT), '') = '' THEN 'main' ELSE CAST(json_extract(json, '\$.branchId') AS TEXT) END AS br,
     COALESCE(CAST(json_extract(json, '\$.batchId') AS TEXT), 'lb-' || COALESCE(CAST(json_extract(json, '\$.productId') AS TEXT), '')) AS bk,
     COALESCE(CAST(json_extract(json, '\$.productId') AS TEXT), '') AS pid,
-    CAST(json_extract(json, '\$.qty') AS REAL) AS q
-  FROM records, w WHERE t = 'movements' AND (w.start = '' OR COALESCE(CAST(json_extract(json, '\$.date') AS TEXT), '') >= w.start)
+    COALESCE(CAST(json_extract(json, '\$.qty') AS REAL), 0.0) AS q''';
+  static const _inWindow = "(w.start = '' OR COALESCE(CAST(json_extract(json, '\$.date') AS TEXT), '') >= w.start)";
+  static const _stockSql = '''
+$_window
+SELECT br, bk, pid, TOTAL(q) AS q, COALESCE((SELECT v FROM rec_versions WHERE t = 'movements'), 0) AS ver FROM (
+  SELECT $_line
+  FROM records, w WHERE t = 'movements' AND $_inWindow
   UNION ALL
   SELECT CAST(json_extract(s.value, '\$.branch') AS TEXT), CAST(json_extract(s.value, '\$.batch') AS TEXT),
     COALESCE(CAST(json_extract(s.value, '\$.product') AS TEXT), ''), CAST(json_extract(s.value, '\$.qty') AS REAL)
   FROM kv, w, json_each(kv.v, '\$.balances.stock') s WHERE kv.k = 'sync' AND w.start <> ''
 ) GROUP BY br, bk, pid''';
 
+  /// The movements changed since a version: whether each was only added, and whether it counts (dated in the window).
+  static const _addedSql = '''
+$_window
+SELECT $_line, c.v AS v, c.fresh AS fresh, $_inWindow AS counts
+FROM rec_changes c, w LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t = 'movements' AND c.v > ?1 ORDER BY c.v LIMIT ${_manyChanges + 1}''';
+
   ({String branch, String batchKey, String productId, double qty}) _total(QueryRow r) =>
       (branch: r.read<String>('br'), batchKey: r.read<String>('bk'), productId: r.read<String>('pid'), qty: r.read<double>('q'));
 
   /// Stock, live: worked out again only when stock movements or the history window change (not on every sale record,
-  /// customer or sync position written)
-  Stream<StockIndex> watchStock() => db
-      .customSelect(
-          "SELECT COALESCE((SELECT v FROM rec_versions WHERE t = 'movements'), 0) || '|' || COALESCE((SELECT COALESCE(json_extract(v, '\$.window'), '') || '|' || "
-          "COALESCE(json_extract(v, '\$.balances.W'), '') || '|' || COALESCE(length(json_extract(v, '\$.balances.stock')), 0) FROM kv WHERE k = 'sync'), '') AS sig",
-          readsFrom: {db.records, db.kv})
-      .watchSingle()
-      .map((r) => r.read<String>('sig'))
-      .distinct()
-      .asyncMap((_) => stock());
+  /// customer or sync position written). Movements that were only added since are added to the figures; anything else
+  /// (a change, a removal, a new window, a big download) adds everything up again.
+  Stream<StockIndex> watchStock() {
+    StockIndex? held;
+    var at = -1;
+    String? window;
+    return db
+        .customSelect(
+            "SELECT COALESCE((SELECT v FROM rec_versions WHERE t = 'movements'), 0) AS v, COALESCE((SELECT COALESCE(json_extract(v, '\$.window'), '') || '|' || "
+            "COALESCE(json_extract(v, '\$.balances.W'), '') || '|' || COALESCE(length(json_extract(v, '\$.balances.stock')), 0) FROM kv WHERE k = 'sync'), '') AS win",
+            readsFrom: {db.records, db.kv})
+        .watchSingle()
+        .map((r) => (v: r.read<int>('v'), win: r.read<String>('win')))
+        .distinct()
+        .asyncMap((now) async {
+      if (held case final had? when at >= 0 && now.v >= at && now.win == window) {
+        final added = await db.customSelect(_addedSql, variables: [Variable.withInt(at)]).get();
+        if (added.length <= _manyChanges && added.every((r) => r.read<int>('fresh') == 1)) {
+          if (added.isNotEmpty) at = added.last.read<int>('v');
+          return held = had.plus([for (final r in added) if (r.read<int>('counts') == 1) _total(r)]);
+        }
+      }
+      // the version comes with the totals: a movement saved a moment later is added next time, never twice
+      final rows = await db.customSelect(_stockSql, readsFrom: {db.records, db.kv}).get();
+      at = rows.isEmpty ? -1 : rows.first.read<int>('ver');
+      window = now.win;
+      return held = StockIndex.fromTotals(rows.map(_total));
+    });
+  }
 
   Future<StockIndex> stock() async => StockIndex.fromTotals((await db.customSelect(_stockSql, readsFrom: {db.records, db.kv}).get()).map(_total));
 

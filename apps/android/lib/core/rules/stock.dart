@@ -40,6 +40,13 @@ class StockIndex {
     return StockIndex._(batch, product, total);
   }
 
+  /// These figures with [totals] added (movements saved since they were made)
+  StockIndex plus(Iterable<({String branch, String batchKey, String productId, double qty})> totals) {
+    final more = StockIndex.fromTotals(totals);
+    Map<String, double> sum(Map<String, double> a, Map<String, double> b) => b.isEmpty ? a : {...a, for (final e in b.entries) e.key: (a[e.key] ?? 0) + e.value};
+    return StockIndex._(sum(_batch, more._batch), sum(_product, more._product), sum(_total, more._total));
+  }
+
   final Map<String, double> _batch, _product, _total;
 
   double ofBatch(String branch, String batchId) => _batch['$branch|$batchId'] ?? 0;

@@ -13,12 +13,14 @@ part 'app_database.g.dart';
 
 /// One synced record: table name, id, the record as JSON, and when it last changed.
 /// Indexes (schema 2): by table, and expression indexes on the JSON for what the till looks up by key: a medicine by
-/// barcode, and a medicine's stock movements and batches.
+/// barcode, and a medicine's stock movements and batches. Schema 3: sales by date, and the returns of a sale.
 @DataClassName('RecordRow')
 @TableIndex(name: 'records_by_table', columns: {#t})
 @TableIndex.sql("CREATE INDEX products_by_barcode ON records (json_extract(json, '\$.barcode')) WHERE t = 'products'")
 @TableIndex.sql("CREATE INDEX movements_by_product ON records (json_extract(json, '\$.productId')) WHERE t = 'movements'")
 @TableIndex.sql("CREATE INDEX batches_by_product ON records (json_extract(json, '\$.productId')) WHERE t = 'batches'")
+@TableIndex.sql("CREATE INDEX sales_by_date ON records (json_extract(json, '\$.date')) WHERE t = 'sales'")
+@TableIndex.sql("CREATE INDEX sales_by_return ON records (json_extract(json, '\$.returnOf')) WHERE t = 'sales'")
 class Records extends Table {
   TextColumn get t => text()();
   TextColumn get id => text()();
@@ -76,8 +78,8 @@ class AppDatabase extends _$AppDatabase {
   /// [executor]: the encrypted file (vault.dart), or a database in memory in the tests.
   AppDatabase(super.executor);
 
-  /// 1: records, tombstones, outbox, rejected_ops, kv. 2: lookup indexes.
-  static const schema = 2;
+  /// 1: records, tombstones, outbox, rejected_ops, kv. 2: lookup indexes. 3: sales by date and by return.
+  static const schema = 3;
   @override
   int get schemaVersion => schema;
 
@@ -93,6 +95,10 @@ class AppDatabase extends _$AppDatabase {
             await m.create(productsByBarcode);
             await m.create(movementsByProduct);
             await m.create(batchesByProduct);
+          }
+          if (from < 3) {
+            await m.create(salesByDate);
+            await m.create(salesByReturn);
           }
         },
         beforeOpen: (details) async {
@@ -113,12 +119,23 @@ AppDatabase appDatabase(Ref ref) => throw StateError('The database is opened by 
 /// A version number per record type, counted by SQLite itself on every write to `records` (whoever writes: the till,
 /// sync, sign-out). All record types share one table, and Drift re-runs every watched query on any write to it, so a
 /// synced sale used to make every screen re-read and decode its medicines, customers and batches. With these numbers a
-/// watched type re-reads only when its own number moves (RecordStore.watch). TEMP: per connection, made at every
-/// open, never part of the stored schema (the schema checks and upgrades don't see it).
+/// watched type re-reads only when its own number moves (RecordStore.watch), and `rec_changes` says which records moved
+/// it, so a saved sale reads one sale again and not all 15,000. `fresh`: 1 while a record was only ever added since the
+/// app opened (stock then just adds the new movement). TEMP: per connection, made at every open, never part of the
+/// stored schema (the schema checks and upgrades don't see it).
 Future<void> createTableVersions(AppDatabase db) async {
   await db.customStatement('CREATE TEMP TABLE IF NOT EXISTS rec_versions (t TEXT PRIMARY KEY, v INTEGER NOT NULL)');
-  for (final (event, row) in const [('INSERT', 'NEW'), ('UPDATE', 'NEW'), ('DELETE', 'OLD')]) {
-    await db.customStatement('CREATE TEMP TRIGGER IF NOT EXISTS rec_v_${event.toLowerCase()} AFTER $event ON main.records BEGIN '
-        'INSERT INTO rec_versions (t, v) VALUES ($row.t, 1) ON CONFLICT (t) DO UPDATE SET v = v + 1; END');
+  await db.customStatement('CREATE TEMP TABLE IF NOT EXISTS rec_changes (t TEXT NOT NULL, id TEXT NOT NULL, v INTEGER NOT NULL, fresh INTEGER NOT NULL, PRIMARY KEY (t, id)) WITHOUT ROWID');
+  await db.customStatement('CREATE INDEX IF NOT EXISTS temp.rec_changes_v ON rec_changes (t, v)');
+  // before an insert, so a record it replaces is still there to be seen
+  for (final (event, row, fresh) in const [
+    ('BEFORE INSERT', 'NEW', 'NOT EXISTS (SELECT 1 FROM main.records WHERE t = NEW.t AND id = NEW.id)'),
+    ('AFTER UPDATE', 'NEW', '0'),
+    ('AFTER DELETE', 'OLD', '0'),
+  ]) {
+    await db.customStatement('CREATE TEMP TRIGGER IF NOT EXISTS rec_v_${event.split(' ').last.toLowerCase()} $event ON main.records BEGIN '
+        'INSERT INTO rec_versions (t, v) VALUES ($row.t, 1) ON CONFLICT (t) DO UPDATE SET v = v + 1; '
+        'INSERT INTO rec_changes (t, id, v, fresh) VALUES ($row.t, $row.id, (SELECT v FROM rec_versions WHERE t = $row.t), $fresh) '
+        'ON CONFLICT (t, id) DO UPDATE SET v = excluded.v, fresh = 0; END');
   }
 }

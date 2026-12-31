@@ -332,7 +332,7 @@ class SaleController extends _$SaleController {
   Future<PharmacyData> get _data async {
     final d = await ref.read(pharmacyProvider.future);
     if (!deskOnAt(d)) return d;
-    final paid = deskSales(await ref.read(tableProvider('sales').future));
+    final paid = deskSales(await ref.read(recordStoreProvider).deskSaleRows());
     return lessTokens(d, deskLists(await ref.read(tableProvider('drafts').future), d.branch, paid).waiting, '${super.state.desk?['id'] ?? ''}');
   }
 

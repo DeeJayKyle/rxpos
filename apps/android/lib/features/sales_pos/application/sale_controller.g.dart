@@ -58,7 +58,7 @@ final class SaleControllerProvider
   }
 }
 
-String _$saleControllerHash() => r'b246bbbb07bedb873eb20580522252c918d3ccfe';
+String _$saleControllerHash() => r'cc03d617662b233efdf967e2909ca5ed79504a0e';
 
 final class SaleControllerFamily extends $Family
     with

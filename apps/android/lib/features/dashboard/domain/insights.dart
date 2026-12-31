@@ -10,14 +10,18 @@ import '../../../core/rules/money.dart';
 
 typedef Insight = ({String kind, Product p, String note, String staff});
 
+/// A medicine is slow after this many days at most without a sale (fewer when Settings → dead stock is shorter)
+const slowDaysMost = 60;
+
 bool isFeaturable(Product p, double stock) => stock > 0 && p.price > 0 && !p.rx && !p.controlled;
 
 ({List<Insight> shortExpiry, List<Insight> slow, List<Insight> highValue, List<Insight> highMargin}) insights(Iterable<Product> products, double Function(String) stockOf,
-    List<BatchStock> Function(String) batchesOf, Iterable<Sale> sales, PharmacySettings s, {DateTime? now}) {
+    List<BatchStock> Function(String) batchesOf, Iterable<Sale> sales, PharmacySettings s, {DateTime? now, String? first}) {
   final warn = s.expiryWarnDays.round();
   final inStock = products.where((p) => isFeaturable(p, stockOf(p.id))).toList();
   final lastSold = <String, String>{};
-  var oldest = today(now);
+  // [first]: the first sale's date, when [sales] are only the last [slowDaysMost] days
+  var oldest = first == null ? today(now) : dayOf(first);
   for (final x in sales) {
     if (x.status == 'refunded') continue;
     final d = dayOf(x.date);
@@ -27,7 +31,7 @@ bool isFeaturable(Product p, double stock) => stock > 0 && p.price > 0 && !p.rx 
     }
   }
   final dead = switch (num.tryParse('${s.raw['deadDays'] ?? ''}')) { null || 0 => 90, final n => n.round() };
-  final slowAfter = dead < 60 ? dead : 60;
+  final slowAfter = dead < slowDaysMost ? dead : slowDaysMost;
   final history = daysSince(oldest, now: now) >= slowAfter;
   double margin(Product p) => p.price > 0 && p.cost > 0 ? (p.price - p.cost) / p.price : 0;
   String next(Product p) => batchesOf(p.id).where((b) => b.qty > 0 && b.expiry.isNotEmpty).map((b) => b.expiry).fold('', (a, e) => a.isEmpty || e.compareTo(a) < 0 ? e : a);

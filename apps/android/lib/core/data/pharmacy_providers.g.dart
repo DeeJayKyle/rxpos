@@ -70,7 +70,7 @@ final class TableProvider
   }
 }
 
-String _$tableHash() => r'66097924d1232fd86c0f349dbf519db114214a48';
+String _$tableHash() => r'79bc42e23d9fbefd21994556aa15dfa5c4bb62c7';
 
 /// A table's records, live (every saved action and every sync updates it).
 

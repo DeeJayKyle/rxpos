@@ -16,15 +16,16 @@ import '../domain/alerts.dart';
 
 final alertsProvider = Provider.autoDispose<List<Alert>>((ref) {
   final d = ref.watch(pharmacyProvider).value;
-  final sales = ref.watch(tableProvider('sales')).value;
+  // which medicines have not sold lately: the days that count are enough, with the day of the first sale
+  final sales = ref.watch(recentSalesProvider(slowDaysMost)).value, first = ref.watch(firstSaleProvider);
   final rx = ref.watch(tableProvider('prescriptions')).value;
   final events = ref.watch(tableProvider('events')).value;
   final logs = ref.watch(tableProvider('tempLogs')).value;
   final can = ref.watch(permissionsProvider).value ?? const <String>{};
-  if (d == null || sales == null || rx == null || events == null || logs == null) return const [];
+  if (d == null || sales == null || !first.hasValue || rx == null || events == null || logs == null) return const [];
   final weatherOn = d.features['weather'] != false;
   final wx = weatherOn ? ref.watch(weatherProvider).data : null;
-  final ins = insights(d.products, d.stockOf, d.stock.batchesOf, sales.map(Sale.fromRecord), d.settings);
+  final ins = insights(d.products, d.stockOf, d.stock.batchesOf, sales.map(Sale.fromRecord), d.settings, first: first.value);
   return todaysAlerts(
     products: d.products,
     stockOf: d.stockOf,

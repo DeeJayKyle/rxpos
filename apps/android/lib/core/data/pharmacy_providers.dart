@@ -27,8 +27,22 @@ part 'pharmacy_providers.g.dart';
 
 /// A table's records, live (every saved action and every sync updates it).
 @riverpod
-Stream<List<Map<String, Object?>>> table(Ref ref, String t) {
-  final rows = ref.watch(recordStoreProvider).watch(t);
+Stream<List<Map<String, Object?>>> table(Ref ref, String t) => _oneClient(ref, t, ref.watch(recordStoreProvider).watch(t));
+
+/// The sales of the last [days] days (and up to a day more), live: for what is always on, instead of every sale here.
+final recentSalesProvider = StreamProvider.autoDispose.family<List<Map<String, Object?>>, int>((ref, days) =>
+    _oneClient(ref, 'sales', ref.watch(recordStoreProvider).watchSalesFrom(DateTime.now().toUtc().subtract(Duration(days: days + 1)).toIso8601String().substring(0, 10))));
+
+/// The sales paid with a cashier's token, live.
+final deskSalesProvider = StreamProvider.autoDispose((ref) => _oneClient(ref, 'sales', ref.watch(recordStoreProvider).watchDeskSales()));
+
+/// The day of the first sale here, or null.
+final firstSaleProvider = StreamProvider.autoDispose((ref) => ref.watch(recordStoreProvider).watchFirstSale());
+
+/// Changes when any record of a type changes, without reading them.
+final recordVersionProvider = StreamProvider.autoDispose.family<int, String>((ref, t) => ref.watch(recordStoreProvider).version(t));
+
+Stream<List<Map<String, Object?>>> _oneClient(Ref ref, String t, Stream<List<Map<String, Object?>>> rows) {
   if (t != 'customers' && !clientField.containsKey(t)) return rows;
   // one person saved twice: the screens see one client, with both histories (core/rules/cust_merge.dart)
   final alias = ref.watch(clientAliasProvider).value;

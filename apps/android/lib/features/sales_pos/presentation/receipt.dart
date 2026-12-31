@@ -39,8 +39,8 @@ String receiptText(Sale s, PharmacySettings st, {Rec? fiscal}) => lines.receiptT
 /// What the receipt of [sale] needs besides itself (its branch, its returns, its fiscal receipt).
 final receiptExtrasProvider = FutureProvider.autoDispose.family<ReceiptExtras, String>((ref, id) async {
   final store = ref.watch(recordStoreProvider);
-  ref.watch(tableProvider('sales'));
-  ref.watch(tableProvider('fiscal'));
+  ref.watch(recordVersionProvider('sales'));
+  ref.watch(recordVersionProvider('fiscal'));
   return receiptExtras(store, await store.get('sales', id) ?? {'id': id});
 });
 

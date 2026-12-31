@@ -159,3 +159,6 @@ Ordinary choices made without asking, newest first.
 - **The same sale refunded on two offline phones** puts the stock back twice, as in today's app; the money counts once and the cloud raises a finding for the owner. Not changed here: it needs the same rule in both apps.
 - **A change the cloud refuses** (an old sale changed in a closed day, say) is listed for review and still shown on the phone that made it, as in today's app. The cloud and the other devices never take it.
 - **A save the phone could not make** is always said in plain words, as in today's app, by the page or else by the app's message bar. The database's own error text is never shown or reported: it lists what was being saved.
+- **Speed limits** are checked on GitHub's emulator in profile mode (compiled as people get it, with timing). The app is opened from nothing three times and the middle figure counts. "Till usable" runs from Android starting the app to medicines on the till.
+- **Messages on a phone's till** appear above the sale bar, so Charge can always be tapped, and a finished sale closes its sheet, as today.
+- **A new Android permission, or a part other apps can reach,** fails the build until it is added, with its reason, to the list in `tool/check-apk.mjs`.

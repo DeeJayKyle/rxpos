@@ -123,7 +123,7 @@ class StaffBoardCard extends ConsumerWidget {
   final PharmacySettings settings;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context), day = today(), rows = staffBoard(ref.watch(tableProvider('sales')).value ?? const [], day, branch: branch);
+    final t = Theme.of(context), day = today(), rows = staffBoard(ref.watch(recentSalesProvider(1)).value ?? const [], day, branch: branch);
     final target = num0(settings.raw['salesTarget']), total = rows.fold<double>(0, (a, r) => a + r.total), hit = target > 0 && total >= target;
     if (hit && _targetTold != day) {
       _targetTold = day;
@@ -196,7 +196,7 @@ class MomoMatchCard extends ConsumerWidget {
   final PharmacySettings settings;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = Theme.of(context), m = momoCheck(ref.watch(tableProvider('sales')).value ?? const [], today());
+    final t = Theme.of(context), m = momoCheck(ref.watch(recentSalesProvider(1)).value ?? const [], today());
     Widget part(Color c, String text) => Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.circle, size: 10, color: c), const SizedBox(width: 6), Flexible(child: Text(text))]);
     return BoardCard(
       title: 'Mobile Money today',

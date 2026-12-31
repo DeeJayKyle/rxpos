@@ -13,6 +13,7 @@ import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/product.dart';
+import '../../../core/presentation/near_screen.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/theme/line_colors.dart';
 import '../../../core/rules/dates.dart';
@@ -377,7 +378,12 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
 
   /// The medicine box of a line, once it is drawn (a new line: its name)
   void _focusLine(String key) => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _node(key).requestFocus();
+        if (!mounted) return;
+        if (_activeLine == key) return _node(key).requestFocus();
+        setState(() => _activeLine = key); // made now, if it was far down a long delivery
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _node(key).requestFocus();
+        });
       });
 
   /// Enter in a line goes on to the next line, and on the last one adds a new line: it never receives the delivery
@@ -626,7 +632,9 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
               }(),
           ]);
       // each line its own colour: a stripe, a numbered badge and a light tint
-      Widget framed(Line l, int i, Widget child) => Focus(
+      // a long delivery makes only the lines near the screen (and the one being worked on, with its neighbours)
+      final at = ls.indexWhere((l) => '${l['key']}' == active);
+      Widget framed(Line l, int i, double height, Widget Function() child) => Focus(
             key: ValueKey('line-${l['key']}'),
             canRequestFocus: false,
             skipTraversal: true,
@@ -638,7 +646,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
                 color: needsCheck(l) ? tones.warnSoft : tint(lineColorOf(context, l['hue'], i), surface, tones.rowTint + 2.0),
                 border: Border(left: BorderSide(color: lineColorOf(context, l['hue'], i), width: 5), bottom: BorderSide(color: th.colorScheme.outlineVariant)),
               ),
-              child: child,
+              child: NearScreen(estimate: height, keep: ls.length <= 30 || i >= ls.length - 2 || (at >= 0 && (i - at).abs() <= 1), builder: (_) => child()),
             ),
           );
       Widget cell(String c, Line l, int i) => _cell(c, l, i, d, can: can, dateFmt: dateFmt, prices: prices, next: nextOf(l, i));
@@ -665,7 +673,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
               ),
           ]),
           for (final (i, l) in ls.indexed)
-            framed(l, i, Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            framed(l, i, 76 * text, () => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(width: ends - 5, child: Padding(padding: const EdgeInsets.only(top: 14), child: badge(l, i))),
               for (final c in cols) SizedBox(width: widthOf(c), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8), child: cell(c, l, i))),
               SizedBox(width: close, child: IconButton(tooltip: 'Remove line', icon: const Icon(Icons.close), onPressed: () => remove(l))),
@@ -679,7 +687,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
               : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]));
       return Column(key: const Key('stock-cards'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (final (i, l) in ls.indexed)
-          framed(l, i, Padding(
+          framed(l, i, (phone ? 180 : 300) * text, () => Padding(
             padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
             child: () {
               final key = '${l['key']}', chosen = '${l['productId'] ?? ''}'.isNotEmpty, open = !phone || _open.contains(key);

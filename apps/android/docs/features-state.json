@@ -3760,16 +3760,16 @@
   "Stage 8: accessibility tests"
  ],
  "note:1.48.0-7": [
-  "TODO",
-  "Stage 8: speed is measured there"
+  "BUILT",
+  "test/speed, table_versions_test: only changed records are read again, long lists draw near the screen; timed on the emulator with Build 14"
  ],
  "note:1.42.0-10": [
-  "TODO",
-  "Stage 8: speed is measured there"
+  "BUILT",
+  "test/speed, table_versions_test: only changed records are read again, long lists draw near the screen; timed on the emulator with Build 14"
  ],
  "note:react-classic-app-1.8.4-1": [
-  "TODO",
-  "Stage 8: speed is measured there"
+  "BUILT",
+  "test/speed, table_versions_test: only changed records are read again, long lists draw near the screen; timed on the emulator with Build 14"
  ],
  "note:react-classic-app-1.8.4-6": [
   "BUILT",

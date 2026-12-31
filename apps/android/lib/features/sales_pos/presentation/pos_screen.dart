@@ -96,7 +96,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   String _q = '';
 
   /// The search waits this long after the last key before it filters (Enter acts at once).
-  static const _searchPause = Duration(milliseconds: 120);
+  static const _searchPause = Duration(milliseconds: 30);
   Timer? _searchTimer;
 
   /// The search box's Enter as last built (it needs the data and the results of this build).
@@ -748,6 +748,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     if (!mounted) return;
     await showReceipt(context, sale, d.settings, phone: client?.phone ?? '', autoPrint: d.settings.autoPrint, cash: sale['payment'] == 'Cash' && sale['training'] != true && recs(sale['payments']).isEmpty);
     if (!mounted) return;
+    if (_saleSheet case final sheet? when sheet.mounted) Navigator.pop(sheet);
     _reorderNote(d, sale);
     _focusSearch();
   }
@@ -1033,12 +1034,16 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
   /// Phones: the sale as a docked sheet dragged up and down by its handle (DraggableScrollableSheet), 90 % high when
   /// opened, down to 45 % to see the medicines behind it, or swiped away; lines swipe left to remove.
+  /// A finished sale closes it: the next one starts at the medicines.
+  BuildContext? _saleSheet;
   void _openSale(Widget sale) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => DraggableScrollableSheet(
+    builder: (sheet) {
+      _saleSheet = sheet;
+      return DraggableScrollableSheet(
       expand: false,
       initialChildSize: .9,
       minChildSize: .45,
@@ -1063,8 +1068,9 @@ class _PosScreenState extends ConsumerState<PosScreen> {
           ]),
         ),
       ),
-    ),
-  );
+    );
+    },
+  ).whenComplete(() => _saleSheet = null);
 }
 
 /// The payment method of a sale sent to the cashier: asked there.
@@ -1505,6 +1511,7 @@ class _ProductPanel extends StatelessWidget {
                     final widest = MediaQuery.textScalerOf(context).scale(lookOf(context).medicine == MedicineStyle.shelf ? 520 : tokensOf(context).tileWidth);
                     onAcross?.call((box.crossAxisExtent / (widest + tokensOf(context).gap)).ceil().clamp(1, 20));
                     return SliverGrid.builder(
+                    key: const Key('till-list'),
                     // taller cards when the phone's text size is larger (accessibility), so nothing is cut off; their
                     // size and spacing come from the look (look.dart)
                     gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(

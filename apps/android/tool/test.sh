@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Every test of the app, side by side: the widget tests in parts, the others in one. Logs: build/test-logs/.
+# Every test of the app, side by side: the widget tests in parts, the pages (test/features) and the others. Logs: build/test-logs/.
 #   bash apps/android/tool/test.sh [parts of the widget tests, default 3]
 # Not here: test/cloud (needs a local cloud: tool/cloud-tests.mjs) and integration_test (needs an Android device).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 PARTS="${1:-3}"
-mkdir -p build/test-logs
+[ -f "$HOME/rxpos-tools/env.sh" ] && source "$HOME/rxpos-tools/env.sh"
+rm -rf build/test-logs && mkdir -p build/test-logs # never an earlier run's results
 flutter pub get >/dev/null || exit 1
 # one quick test first, on its own: it builds the shared test assets, which runs starting together would spoil for each other
 flutter test --no-pub test/rules/money_test.dart >/dev/null 2>&1 || { flutter test --no-pub test/rules/money_test.dart; exit 1; }
 NAMES=()
 run() { local log="build/test-logs/$1.log"; shift; timeout -k 10 1200 flutter test --no-pub --reporter expanded "$@" >"$log" 2>&1; echo "exit $?" >>"$log"; }
-mapfile -t OTHERS < <(find test -mindepth 1 -maxdepth 1 -type d ! -name widgets ! -name cloud | sort; find test -maxdepth 1 -name '*_test.dart')
+mapfile -t OTHERS < <(find test -mindepth 1 -maxdepth 1 -type d ! -name widgets ! -name cloud ! -name features | sort; find test -maxdepth 1 -name '*_test.dart')
 run others "${OTHERS[@]}" & NAMES+=(others)
+run features test/features & NAMES+=(features) # the largest folder, beside the rest
 for ((i = 0; i < PARTS; i++)); do run "widgets-$i" test/widgets --total-shards "$PARTS" --shard-index "$i" & NAMES+=("widgets-$i"); done
 wait
 bad=0

@@ -79,7 +79,7 @@ class Records extends Table with TableInfo<Records, RecordsData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(t, id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (t, id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -335,7 +335,7 @@ class Tombstones extends Table with TableInfo<Tombstones, TombstonesData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(t, id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (t, id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -1220,7 +1220,7 @@ class Kv extends Table with TableInfo<Kv, KvData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(k)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (k)'];
   @override
   bool get dontWriteConstraints => true;
 }

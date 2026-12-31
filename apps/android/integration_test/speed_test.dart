@@ -1,0 +1,58 @@
+// Speed on a real Android system (tool/emulator.sh, in profile mode): the first run fills the phone with a pharmacy of
+// 2,000 medicines and 15,000 sales; the next ones open the app from nothing, as a person would, and time it.
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rxpos/core/data/record_store.dart';
+import 'package:rxpos/main.dart' as app;
+
+import '../test/speed/speed_flow.dart';
+
+/// How long ago Android started this app's process
+int _age() {
+  final up = double.parse(File('/proc/uptime').readAsStringSync().split(' ').first), stat = File('/proc/self/stat').readAsStringSync();
+  final ticks = int.parse(stat.substring(stat.lastIndexOf(')') + 2).split(' ')[19]); // field 22, in hundredths of a second
+  return ((up - ticks / 100) * 1000).round();
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized()..framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+  testWidgets('the large pharmacy', (tester) async {
+    Future<void> until(Finder f, String what) async {
+      final end = DateTime.now().add(const Duration(seconds: 90));
+      while (DateTime.now().isBefore(end)) {
+        if (f.evaluate().isNotEmpty) return;
+        await tester.pump(const Duration(milliseconds: 4));
+      }
+      fail('waited too long for $what');
+    }
+
+    final run = SpeedRun(tester, until: until, settle: () => tester.pump(const Duration(milliseconds: 900)));
+    app.main();
+    final madeUp = find.byKey(const Key('made-up')), first = find.byKey(const Key('greeting'));
+    await until(find.byWidgetPredicate((w) => w.key == const Key('made-up') || w.key == const Key('greeting')), 'the app');
+    if (madeUp.evaluate().isNotEmpty) {
+      await tester.tap(madeUp);
+      await until(first, 'the made-up pharmacy');
+      final store = ProviderScope.containerOf(tester.element(first)).read(recordStoreProvider);
+      await addEverything(store);
+      await tester.pump(const Duration(seconds: 5));
+      binding.reportData = {'filled': true};
+      return;
+    }
+    final opened = _age();
+    await run.openPage('/pos', run.search);
+    await until(find.byKey(const Key('till-list')), 'the medicines');
+    run.times
+      ..['opened'] = opened
+      ..['till after opening'] = _age()
+      ..['memory MB'] = ProcessInfo.currentRss ~/ 1048576;
+    await run.settle();
+    await run.all();
+    run.times['memory MB at the end'] = ProcessInfo.currentRss ~/ 1048576;
+    binding.reportData = run.times;
+  }, timeout: const Timeout(Duration(minutes: 12)));
+}

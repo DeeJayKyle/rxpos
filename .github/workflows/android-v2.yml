@@ -46,6 +46,8 @@ jobs:
       - name: Analyze
         working-directory: apps/android
         run: flutter analyze
+      - name: No package with a known security problem
+        run: node apps/android/tool/check-advisories.mjs
       - name: Generated files are up to date
         run: |
           (cd apps/android && dart run build_runner build)
@@ -125,7 +127,7 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          ram-size: 3072M
+          ram-size: 2048M
           disable-animations: true
           working-directory: apps/android
           script: bash tool/emulator.sh "$RUNNER_TEMP/emulator.apk"
@@ -180,6 +182,12 @@ jobs:
           flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$N" --dart-define=TEST_PHARMACIES="$TEST_PHARMACIES"
           mkdir -p out && mv build/app/outputs/flutter-apk/app-release.apk "out/RxPOS-Test-$N.apk"
           (cd out && sha256sum "RxPOS-Test-$N.apk" | tee "RxPOS-Test-$N.apk.sha256" | tee -a "$GITHUB_STEP_SUMMARY")
+          node --test tool/check-apk.test.mjs
+          node tool/check-apk.mjs "out/RxPOS-Test-$N.apk"
+          # the form Google Play takes, for later: made and kept, never uploaded to a store
+          flutter build appbundle --release --target-platform android-arm,android-arm64 --build-number "$N" --dart-define=TEST_PHARMACIES="$TEST_PHARMACIES"
+          mv build/app/outputs/bundle/release/app-release.aab "out/RxPOS-Test-$N.aab"
+          (cd out && sha256sum "RxPOS-Test-$N.aab" | tee "RxPOS-Test-$N.aab.sha256" | tee -a "$GITHUB_STEP_SUMMARY")
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: RxPOS-Test
