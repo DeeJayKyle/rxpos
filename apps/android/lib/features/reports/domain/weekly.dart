@@ -1,16 +1,17 @@
-// The weekly summary (src/pages/Weekly.jsx weeklyStats): a week (Monday–Sunday) against the week before: totals,
-// sales by day, top sellers, items that stood out or slowed down, the team, payment methods.
-import '../../../core/entities/sale.dart';
+// The weekly summary (src/pages/Weekly.tsx weeklyStats, src/weeklytext.ts): a week (Monday to Sunday) against the week
+// before: totals, sales by day, top sellers, items that stood out or slowed down, the team, payment methods. Proved with
+// the shared cases (cases/reports.json).
+import '../../../core/rules/cashier_desk.dart' show soldBy;
 import '../../../core/rules/dates.dart';
+import '../../../core/rules/js.dart';
+import '../../../core/rules/show_date.dart';
 import '../../../core/rules/stock.dart';
+import '../../../core/rules/tenders.dart';
 
 const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// Monday of the week containing [date], shifted by [weeks].
-DateTime weekStart(DateTime date, [int weeks = 0]) {
-  final d = DateTime(date.year, date.month, date.day);
-  return DateTime(d.year, d.month, d.day - (d.weekday - 1) + weeks * 7);
-}
+DateTime weekStart(DateTime date, [int weeks = 0]) => DateTime(date.year, date.month, date.day - (date.weekday - 1) + weeks * 7);
 
 double pct(double a, double b) => b != 0 ? (a - b) / b * 100 : (a != 0 ? 100 : 0);
 
@@ -30,53 +31,80 @@ class WeekStats {
   (String, double, double) get best => byDay.reduce((a, d) => d.$2 > a.$2 ? d : a);
 }
 
-WeekStats weeklyStats(Iterable<Sale> all, DateTime start, {String branch = 'all'}) {
-  String iso(DateTime d) => localDate(d);
-  DateTime day(int n) => DateTime(start.year, start.month, start.day + n);
-  final s = iso(start), e = iso(day(7)), ps = iso(day(-7));
-  final sales = all.where((x) => x.status != 'refunded' && (branch == 'all' || (x.branchId.isEmpty ? mainBranch : x.branchId) == branch)).toList();
-  final cur = sales.where((x) => dayOf(x.date).compareTo(s) >= 0 && dayOf(x.date).compareTo(e) < 0).toList();
-  final prev = sales.where((x) => dayOf(x.date).compareTo(ps) >= 0 && dayOf(x.date).compareTo(s) < 0).toList();
-  double sum(Iterable<Sale> l) => l.fold(0, (a, x) => a + x.total);
-  double profit(Iterable<Sale> l) => l.fold(0, (a, x) => a + x.items.fold<double>(0, (b, i) => b + i.qty * (i.price - i.cost)) - x.discount);
-  final byDay = [
-    for (var i = 0; i < 7; i++) (weekDays[i], sum(cur.where((x) => dayOf(x.date) == iso(day(i)))), sum(prev.where((x) => dayOf(x.date) == iso(day(i - 7))))),
-  ];
-  Map<String, ({String name, double qty, double amount})> items(List<Sale> l) {
+/// The first day whose sales the week starting [start] needs, from the start of that month: a week further back then
+/// doesn't ask the cloud again each time.
+String weekNeeds(DateTime start) => '${localDate(DateTime(start.year, start.month, start.day - 7)).substring(0, 8)}01';
+
+WeekStats weeklyStats(Iterable<Rec> all, DateTime start, {String branch = 'all'}) {
+  String day(int n) => localDate(DateTime(start.year, start.month, start.day + n));
+  final s = day(0), e = day(7), ps = day(-7);
+  final cur = <Rec>[], prev = <Rec>[];
+  final now = List.filled(7, 0.0), then = List.filled(7, 0.0);
+  final days = {for (var i = -7; i < 7; i++) day(i): i};
+  for (final x in all) {
+    if (x['status'] == 'refunded' || (branch != 'all' && (truthy(x['branchId']) ? x['branchId'] : mainBranch) != branch)) continue;
+    // by the sale's local day, not its UTC time
+    final d = dayOf('${x['date'] ?? ''}');
+    if (d.compareTo(ps) < 0 || d.compareTo(e) >= 0) continue;
+    (d.compareTo(s) >= 0 ? cur : prev).add(x);
+    final i = days[d];
+    if (i != null) (i >= 0 ? now : then)[i % 7] += num0(x['total']);
+  }
+  double sum(List<Rec> l) => l.fold(0, (a, x) => a + num0(x['total']));
+  // a return of part of a sale is not a sale (src/returns.ts)
+  int n(List<Rec> l) => l.where((x) => !truthy(x['returnOf'])).length;
+  double profit(List<Rec> l) =>
+      l.fold(0, (a, x) => a + recs(x['items']).fold<double>(0, (b, i) => b + num0(i['qty']) * (num0(i['price']) - num0(i['cost']))) - num0(x['discount']));
+  Map<String, ({String name, double qty, double amount})> items(List<Rec> l) {
     final m = <String, ({String name, double qty, double amount})>{};
     for (final x in l) {
-      for (final i in x.items) {
-        final r = m[i.id] ?? (name: i.name, qty: 0.0, amount: 0.0);
-        m[i.id] = (name: r.name, qty: r.qty + i.qty, amount: r.amount + i.qty * i.price);
+      for (final i in recs(x['items'])) {
+        final id = '${i['id'] ?? ''}', q = num0(i['qty']), r = m[id];
+        m[id] = (name: r?.name ?? '${i['name'] ?? ''}', qty: (r?.qty ?? 0) + q, amount: (r?.amount ?? 0) + q * num0(i['price']));
       }
     }
     return m;
   }
 
   final ci = items(cur), pi = items(prev);
-  final top = [for (final e in ci.entries) (id: e.key, name: e.value.name, qty: e.value.qty, amount: e.value.amount, before: pi[e.key]?.amount ?? 0.0, growth: 0.0)]
-    ..sort((a, b) => b.amount.compareTo(a.amount));
-  final risers = [
-    for (final r in top)
-      if (r.amount >= 1000) (id: r.id, name: r.name, qty: r.qty, amount: r.amount, before: r.before, growth: pct(r.amount, r.before)),
-  ]..sort((a, b) => b.growth.compareTo(a.growth));
-  final fallers = [
-    for (final e in pi.entries)
-      if (pct(ci[e.key]?.amount ?? 0, e.value.amount) < -30)
-        (id: e.key, name: e.value.name, qty: ci[e.key]?.qty ?? 0.0, amount: ci[e.key]?.amount ?? 0.0, before: e.value.amount, growth: pct(ci[e.key]?.amount ?? 0, e.value.amount)),
-  ]..sort((a, b) => a.growth.compareTo(b.growth));
+  final each = [
+    for (final MapEntry(:key, value: r) in ci.entries)
+      (id: key, name: r.name, qty: r.qty, amount: r.amount, before: pi[key]?.amount ?? 0.0, growth: pct(r.amount, pi[key]?.amount ?? 0)),
+  ];
+  final slower = [
+    for (final MapEntry(:key, value: r) in pi.entries)
+      (id: key, name: r.name, qty: r.qty, amount: ci[key]?.amount ?? 0.0, before: r.amount, growth: pct(ci[key]?.amount ?? 0, r.amount)),
+  ];
   final staff = <String, (int, double)>{}, pay = <String, double>{};
   for (final x in cur) {
-    final k = x.cashier.isEmpty ? '—' : x.cashier;
-    final r = staff[k] ?? (0, 0.0);
-    staff[k] = (r.$1 + 1, r.$2 + x.total);
-    final p = x.payment.isEmpty ? 'Cash' : x.payment;
-    pay[p] = (pay[p] ?? 0) + x.total;
+    final by = soldBy(x), k = by.isNotEmpty ? by : (truthy(x['createdBy']) ? '${x['createdBy']}' : '—'), r = staff[k] ?? (0, 0.0);
+    staff[k] = (r.$1 + (truthy(x['returnOf']) ? 0 : 1), r.$2 + num0(x['total']));
+    // a split sale counts under each method
+    for (final MapEntry(key: m, value: v) in totalByMethod(x).entries) {
+      final name = m.isEmpty ? 'Cash' : m;
+      pay[name] = (pay[name] ?? 0) + v;
+    }
   }
   return WeekStats(
-    start: s, end: iso(day(6)), total: sum(cur), prevTotal: sum(prev), count: cur.length, prevCount: prev.length, profit: profit(cur), prevProfit: profit(prev),
-    byDay: byDay, top: top.take(8).toList(), risers: risers.take(4).toList(), fallers: fallers.take(4).toList(),
-    staff: [for (final e in staff.entries) (e.key, e.value.$1, e.value.$2)]..sort((a, b) => b.$3.compareTo(a.$3)),
-    payments: [for (final e in pay.entries) (e.key, e.value)]..sort((a, b) => b.$2.compareTo(a.$2)),
+    start: s, end: day(6), total: sum(cur), prevTotal: sum(prev), count: n(cur), prevCount: n(prev), profit: profit(cur), prevProfit: profit(prev),
+    byDay: [for (var i = 0; i < 7; i++) (weekDays[i], now[i], then[i])],
+    top: stableSort(each, (a, b) => b.amount.compareTo(a.amount)).take(8).toList(),
+    risers: stableSort(each.where((r) => r.amount >= 1000).toList(), (a, b) => b.growth.compareTo(a.growth)).take(4).toList(),
+    fallers: stableSort(slower.where((r) => r.growth < -30).toList(), (a, b) => a.growth.compareTo(b.growth)).take(4).toList(),
+    staff: stableSort([for (final e in staff.entries) (e.key, e.value.$1, e.value.$2)], (a, b) => b.$3.compareTo(a.$3)),
+    payments: stableSort([for (final e in pay.entries) (e.key, e.value)], (a, b) => b.$2.compareTo(a.$2)),
   );
+}
+
+/// The week in a few lines, for WhatsApp. [stock]: null for someone who doesn't see costs.
+String weeklyText(WeekStats w, {required String Function(num) money, String pharmacy = '', num? stock, int expiring = 0}) {
+  String ch(double a, double b) => b == 0 ? '' : ' (${a >= b ? '+' : ''}${jsText(jsRound(pct(a, b)))}% on the week before)';
+  return [
+    '${pharmacy.isEmpty ? 'RxPOS' : pharmacy} · week ${showDate(w.start)} to ${showDate(w.end)}',
+    'Sales: ${money(w.total)}${ch(w.total, w.prevTotal)}, ${w.count} transaction${w.count == 1 ? '' : 's'}',
+    'Profit: ${money(w.profit)}${ch(w.profit, w.prevProfit)}',
+    if (w.top.isNotEmpty) 'Top medicines: ${w.top.take(3).map((x) => x.name).join(', ')}',
+    if (stock != null) 'Stock value at cost: ${money(stock)}',
+    if (expiring != 0) 'Expiring within the warning period: $expiring batch${expiring == 1 ? '' : 'es'}',
+  ].join('\n');
 }

@@ -54,6 +54,8 @@ for (const maker of makers) for (const [generic, brand, category, form, strength
 const suppliers = ['Kintu Medical Stores', 'Nile Crescent Pharma', 'Savanna Wholesale', 'Hilltop Distributors', 'Baobab Health Supplies']
   .map((name, i) => ({ id: `mu-s${i + 1}`, name, contact: `Desk ${i + 1}`, phone: `+2567000001${String(i).padStart(2, '0')}`, email: '', address: 'Sample Road' }));
 suppliers.forEach((s) => put('suppliers', s, at(START, 300)));
+// deliveries are paid from a bank account that started with the owner's money, so the cash book and balance sheet make sense
+put('banks', { id: 'mu-bank', name: 'Sample Bank', type: 'Bank', opening: 100000000 }, at(START, 300));
 const staff = [['Tia Sample', 'admin'], ['Moses Example', 'pharmacist'], ['Ruth Fictional', 'dispenser'], ['Ivan Pretend', 'cashier']]
   .map(([name, role], i) => ({ id: `mu-u${i + 1}`, name, role, email: `${name.split(' ')[0].toLowerCase()}@madeup.test`, username: name.split(' ')[0].toLowerCase(), phone: '', branchId: '', active: true }));
 staff.forEach((u) => put('users', u, at(START, 300)));
@@ -85,7 +87,7 @@ for (let i = 0; i < products.length; i += 25) {
   }
   for (const p of products.slice(i, i + 25)) p.batches.sort((a, b) => (a.expiry < b.expiry ? -1 : 1));
   const total = items.reduce((a, x) => a + x.qty * x.cost, 0);
-  put('purchases', { id, number: `GRN-MU-${String(grn).padStart(4, '0')}`, supplierId: s.id, supplierName: s.name, invoice, notes: '', date: day(d), receivedBy: 'Moses Example', total, paid: grn % 4 === 0 ? Math.round(total / 2) : total, bankId: 'cash-drawer', branchId: 'main', items }, when);
+  put('purchases', { id, number: `GRN-MU-${String(grn).padStart(4, '0')}`, supplierId: s.id, supplierName: s.name, invoice, notes: '', date: day(d), receivedBy: 'Moses Example', total, paid: grn % 4 === 0 ? Math.round(total / 2) : total, bankId: 'mu-bank', branchId: 'main', items }, when);
 }
 
 // a month of days: a shift, its sales and now and then an expense. Uganda is 3 hours ahead: 8:00 there is 05:00Z.

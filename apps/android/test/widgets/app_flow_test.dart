@@ -1517,6 +1517,7 @@ void main() {
     expect(exp, {488000, 82000 + 30000 + 60000});
     noSnackBars(tester);
 
+    cloud.api['summary'] = (b) => (200, {'text': 'Last month: UGX 1,000', 'sent': 0});
     cloud.api['reports/send'] = (b) => (200, {'period': '2026-11-07', 'to': ['owner@example.com'], 'sent': 1, 'error': '', 'file': 'Weekly.xlsx', 'sheets': const []});
     await navTo(tester, 'Settings');
     noSnackBars(tester);
@@ -1524,6 +1525,10 @@ void main() {
     await settle(tester, 2);
     await tester.tap(find.text('Alerts & storage'));
     await settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('month-preview')));
+    await tester.tap(find.byKey(const Key('month-preview')));
+    await settle(tester);
+    expect(find.text('Last month: UGX 1,000'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('add-report-schedule')));
     await tester.tap(find.byKey(const Key('add-report-schedule')));
     await settle(tester);
@@ -3113,16 +3118,16 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('This device: the account card (name, role, sign-in methods) and its Log out; Reports: quick report cards', (tester) async {
+  testWidgets('This device: the account card (name, role, sign-in methods) and its Log out; Reports: the groups and their reports', (tester) async {
     await tester.runAsync(signedIn);
     await start(tester);
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/reports');
     await settle(tester, 4);
-    await tester.tap(find.byKey(const Key("quick-Today's sales")));
+    // the shortcut cards went in 1.16.0: the reports are in three groups on the page itself
+    expect(find.byKey(const Key("quick-Today's sales")), findsNothing);
+    await tester.tap(find.descendant(of: find.byKey(const Key('report-groups')), matching: find.text('Money')));
     await settle(tester, 4);
-    final day = DateTime.now().toIso8601String().substring(0, 10);
-    expect(find.textContaining('${showDate(day)} to ${showDate(day)}'), findsWidgets, reason: "today's sales: from and to are today");
-    await tester.tap(find.byKey(const Key('quick-Expenses this month')));
+    await tester.tap(find.byKey(const Key('report-expenses')));
     await settle(tester, 4);
     expect(find.textContaining('Expenses Report'), findsWidgets);
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/device');
@@ -3849,7 +3854,7 @@ void main() {
     await engageStart(tester);
     await tester.pump(const Duration(seconds: 10));
     await settle(tester);
-    expect(find.text('Last week at a glance'), findsOneWidget);
+    expect(find.text('Last week’s figures'), findsOneWidget);
     expect(find.text('Full weekly report'), findsOneWidget);
     await tester.pump(const Duration(seconds: 11));
     await settle(tester, 20);

@@ -1,4 +1,4 @@
-// The gate of Stages 2 and 3: sales (one paid three ways), a refund, a part return, cash in and out, and a delivery made offline in the new app, sent to a local, throw-away cloud, then
+// The gate of Stages 2, 3 and 6: sales (one paid three ways), a refund, a part return, cash in and out, and a delivery made offline in the new app, sent to a local, throw-away cloud, then
 // today's React app (built from this commit) in headless Chrome on the same fictional pharmacy must show the same stock,
 // money and debts, to the shilling. It never talks to the live cloud.
 //   npm ci, then:  node apps/android/tool/gate-stage2.mjs      (CHROME_PATH when Chrome is somewhere unusual)
@@ -67,6 +67,24 @@ try {
     console.log(`${shown ? 'SAME' : 'DIFFERENT'}  paid by ${name}: new app ${amount}`);
   }
 
+  // Stage 6: the income statement, the cash flow and the weekly summary (figures in brackets are taken off)
+  for (const [tab, title] of [['income', 'Income statement'], ['cashflow', 'Cash flow statement']]) {
+    for (const name of ['Money', tab === 'income' ? 'Income statement' : 'Cash flow']) {
+      await p.evaluate((n) => [...document.querySelectorAll('.page button, .page [role=tab]')].find((x) => x.textContent.trim().toLowerCase() === n.toLowerCase())?.click(), name);
+      await wait(500);
+    }
+    await until(new Function(`return (document.querySelector('.statement h3')?.innerText || '').toLowerCase().startsWith('${title.toLowerCase()}')`), title);
+    const lines = await tables();
+    for (const [name, amount] of Object.entries(mine[tab])) {
+      const shown = (lines.find((r) => r[0] === name) || [])[1] || '';
+      same(`${title}: ${name}`, money(shown) * (/^\(/.test(shown) ? -1 : 1), Math.round(amount));
+    }
+  }
+  await page('#/weekly', () => /Weekly summary/i.test(document.querySelector('.page h1')?.innerText || ''));
+  await p.evaluate(() => [...document.querySelectorAll('.page button')].find((x) => x.textContent.trim() === 'Later').click());
+  await wait(500);
+  for (const [name, amount] of Object.entries(mine.week)) same(`weekly summary: ${name}`, money(await stat(name)), Math.round(amount));
+
   await page('#/inventory', () => /Dolo Gel/.test(document.querySelector('.page')?.innerText || ''));
   const heads = await p.evaluate(() => [...document.querySelectorAll('.page th')].map((x) => x.innerText.trim())), list = await tables();
   const col = (re) => heads.findIndex((h) => re.test(h));
@@ -86,5 +104,5 @@ try {
   await browser?.close();
   cloud.stop();
 }
-console.log(failed ? `\n${failed} differences` : '\nStage 3 gate: the two apps agree to the shilling');
+console.log(failed ? `\n${failed} differences` : '\nThe two apps agree to the shilling');
 process.exit(failed ? 1 : 0);

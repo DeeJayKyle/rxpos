@@ -64,6 +64,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   List<Map<String, Object?>>? _methods;
   int _gen = 0; // bumps to rebuild the text fields after a reset
   String? _preview, _busy;
+  String _smsPreview = '';
   List<Map<String, Object?>>? _places;
   String _placeQ = '';
 
@@ -520,16 +521,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ]),
       ];
 
-  Future<void> _summary(bool send) async {
-    setState(() => _busy = send ? 'send' : 'preview');
+  /// Today's summary (worker/summary.ts): its text, or sent now by email and SMS
+  Future<void> _summary(bool send) => _ask(send ? 'send' : 'preview', () async {
+        final api = ref.read(cloudApiProvider);
+        final r = send ? await api.post('/api/summary', const {}) : await api.get('/api/summary');
+        if (!mounted) return;
+        setState(() {
+          _preview = '${r['text'] ?? ''}';
+          _smsPreview = '${r['smsText'] ?? ''}';
+        });
+        if (!send) return;
+        final mails = (r['sent'] as num?)?.toInt() ?? 0, phones = (r['smsSent'] as num?)?.toInt() ?? 0;
+        final done = [if (mails > 0) 'emailed to $mails address${mails > 1 ? 'es' : ''}', if (phones > 0) 'sent by SMS to $phones phone${phones > 1 ? 's' : ''}'];
+        final why = [for (final e in [r['error'], r['smsError']]) if ('${e ?? ''}'.isNotEmpty) '$e'].join('; ');
+        say(context, done.isNotEmpty
+            ? 'Summary ${done.join(' and ')}${why.isEmpty ? '' : ' ($why)'}'
+            : why.isEmpty ? 'Add an email address or a phone number first, then save' : why);
+      });
+
+  /// Last month's report (worker/monthly.ts), as it is emailed on the 1st
+  Future<void> _month() => _ask('month', () async {
+        final r = await ref.read(cloudApiProvider).get('/api/summary?month=1');
+        if (!mounted) return;
+        setState(() {
+          _preview = '${r['text'] ?? ''}';
+          _smsPreview = '';
+        });
+      });
+
+  Future<void> _ask(String what, Future<void> Function() f) async {
+    setState(() => _busy = what);
     try {
-      final api = ref.read(cloudApiProvider);
-      final r = send ? await api.post('/api/summary', const {}) : await api.get('/api/summary');
-      setState(() => _preview = '${r['text'] ?? ''}');
-      if (send && mounted) {
-        final n = (r['sent'] as num?)?.toInt() ?? 0;
-        say(context, n > 0 ? 'Summary emailed to $n address${n > 1 ? 'es' : ''}' : '${r['error'] ?? 'Add an email address first, then save'}');
-      }
+      await f();
     } catch (e) {
       if (mounted) say(context, '$e'.replaceFirst('Exception: ', ''));
     } finally {
@@ -557,20 +580,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return [
       if (can.contains('reports')) ...[
         _card('Daily summary for the owner', Icons.summarize_outlined, [
-          _muted("Every evening at 9 pm: the day's sales and how they were paid, profit, expenses, refunds, each branch, best sellers, and stock expiring or running low."),
+          _muted("Every evening at 9 pm: the day's sales and how they were paid, profit, expenses, refunds, each branch, best sellers, and stock expiring or running low. By email in full, and by SMS in short if you add phones."),
           const SizedBox(height: 8),
           _field('summaryEmails', 'Email it to (up to 5 addresses, separated by commas)', hint: 'owner@example.com'),
           const SizedBox(height: 8),
+          _field('summaryPhones', "And send it by SMS to (up to 3 phones, separated by commas; uses this pharmacy's SMS account)", hint: '0772 123 456'),
+          _check('morningLowStock', 'Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)'),
+          _check('monthlyReport', "Also email last month's report on the 1st, at 7 in the morning: sales, profit, expenses, debts and stock value"),
+          const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton(onPressed: _busy != null ? null : () => _summary(false), child: Text(_busy == 'preview' ? 'Loading…' : "Preview today's summary")),
-            OutlinedButton(onPressed: _busy != null ? null : () => _summary(true), child: Text(_busy == 'send' ? 'Sending…' : 'Email it now')),
+            OutlinedButton(onPressed: _busy != null ? null : () => _summary(true), child: Text(_busy == 'send' ? 'Sending…' : 'Send it now')),
+            OutlinedButton(key: const Key('month-preview'), onPressed: _busy != null ? null : _month, child: Text(_busy == 'month' ? 'Loading…' : "Preview last month's report")),
             if (_preview != null)
               OutlinedButton(
                 onPressed: () => launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(_preview!)}'), mode: LaunchMode.externalApplication),
                 child: const Text('Share on WhatsApp'),
               ),
           ]),
-          if (_preview != null) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText(_preview!, style: const TextStyle(fontFamily: 'monospace'))),
+          if (_preview != null) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText(_preview!, key: const Key('summary-preview'), style: const TextStyle(fontFamily: 'monospace'))),
+          if (_smsPreview.isNotEmpty) _muted('The SMS reads: “$_smsPreview” (${_smsPreview.length} characters)'),
         ]),
         const SizedBox(height: 12),
       ],
@@ -775,7 +804,7 @@ class _DailyStockSheetState extends ConsumerState<_DailyStockSheet> {
           Row(children: [const Icon(Icons.table_chart_outlined, size: 18), const SizedBox(width: 8), Expanded(child: Text('Daily stock sheet (Google Sheets)', style: Theme.of(context).textTheme.titleMedium))]),
           const SizedBox(height: 8),
           Text("Every day's sales, opening and closing stock value, purchases (stock added at cost), cost of stock sold, profit and expenses, worked out by the cloud from all "
-              'your devices. Paste the formula into an empty tab of your Google Sheet: it refreshes by itself. Anyone who can open the sheet can read these daily totals (nothing else).',
+              'your devices. Paste the formula into an empty tab of your Google Sheet: it refreshes by itself, and a day corrects itself if a till sends its sales late. Anyone who can open the sheet can read these daily totals (nothing else).',
               style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
           if (_loading)
@@ -794,6 +823,19 @@ class _DailyStockSheetState extends ConsumerState<_DailyStockSheet> {
               ),
               OutlinedButton.icon(onPressed: _busy ? null : _renew, icon: const Icon(Icons.refresh), label: const Text('Make a new link')),
             ]),
+            const SizedBox(height: 8),
+            Text('Want it fresher than once an hour? Name the tab RxPos, paste the formula into A1, then in the sheet open Extensions, Apps Script, paste the refresh script, '
+                'Save and run installRefresh once. It refreshes every 15 minutes, adds an RxPOS menu with Refresh now, and shows Last updated beside the figures.',
+                style: Theme.of(context).textTheme.bodySmall),
+            TextButton.icon(
+              key: const Key('copy-refresh-script'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: await rootBundle.loadString('assets/sheets/rxpos-refresh.gs')));
+                if (context.mounted) say(context, 'Refresh script copied');
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy the refresh script'),
+            ),
           ] else
             FilledButton.icon(onPressed: _busy ? null : _renew, icon: const Icon(Icons.table_chart_outlined), label: const Text('Create the link')),
         ]),

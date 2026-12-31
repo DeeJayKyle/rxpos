@@ -71,6 +71,7 @@ flutter:
     - assets/catalog.json
     - assets/icon.png
     - assets/madeup.json
+    - assets/sheets/rxpos-refresh.gs
   fonts:
     # the look's own font (SIL Open Font License, assets/fonts/BarlowSemiCondensed-OFL.txt), so it is there offline
     - family: Barlow Semi Condensed

@@ -19,9 +19,7 @@ import '../../../core/database/vault_gate.dart' show copyProblemKey, vaultProvid
 import '../../../core/network/dio_client.dart' show requestDayProvider;
 import '../../../core/network/files.dart';
 import '../../../core/network/request_counter.dart' show slowFrom;
-import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
-import '../../../core/rules/dates.dart';
 import '../../../core/sound/sounds.dart';
 import '../../../core/rules/typed_dates.dart' show dateFormats;
 import '../../../core/sync/sync_config.dart';
@@ -34,7 +32,6 @@ import '../../dashboard/presentation/clean_parts.dart' show DashLayout, showEdit
 import 'font_picker.dart';
 import 'keyboard_settings.dart';
 import '../../../widgets/ai_system_doctor_card.dart';
-import '../../../core/rules/audit_text.dart';
 import '../../../core/presentation/app_shell.dart' show barChoice, barIcons;
 import '../../../core/presentation/screens.dart' show screens;
 import '../../../core/rules/landing.dart' show barPages, mayAny;
@@ -404,85 +401,6 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                 Expanded(child: Column(children: [for (var i = 1; i < cards.length; i += 2) cards[i]])),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: cards),
-      ]),
-    );
-  }
-}
-
-/// Audit log (src/pages/Audit.jsx): who did what, when and where; by person, action, from a date and search; CSV.
-class AuditScreen extends ConsumerStatefulWidget {
-  const AuditScreen({super.key});
-  @override
-  ConsumerState<AuditScreen> createState() => _AuditScreenState();
-}
-
-class _AuditScreenState extends ConsumerState<AuditScreen> {
-  String _q = '', _who = '', _action = '', _from = '', _to = '', _kind = '';
-  @override
-  Widget build(BuildContext context) {
-    final rows = ref.watch(tableProvider('audit')).value;
-    final branches = ref.watch(tableProvider('branches')).value ?? const [];
-    final st = ref.watch(settingsProvider).value;
-    if (rows == null || st == null) return const PageSkeleton();
-    final users = {for (final a in rows) if ('${a['user'] ?? ''}'.isNotEmpty) '${a['user']}'}.toList()..sort();
-    final actions = {for (final a in rows) '${a['action'] ?? ''}'}.toList()..sort();
-    String branch(Object? id) => '${branches.where((b) => b['id'] == ('${id ?? ''}'.isEmpty ? 'main' : id)).firstOrNull?['name'] ?? ''}';
-    final q = _q.trim().toLowerCase();
-    final list = rows
-        .where((a) => (_who.isEmpty || a['user'] == _who) && (_action.isEmpty || a['action'] == _action) && (_kind.isEmpty || auditKind(a) == _kind) && (_from.isEmpty || dayOf('${a['date']}').compareTo(_from) >= 0) && (_to.isEmpty || dayOf('${a['date']}').compareTo(_to) <= 0) &&
-            (q.isEmpty || '${a['user']} ${a['action']} ${a['details']}'.toLowerCase().contains(q)))
-        .toList()
-      ..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
-    return PageFrame(
-      title: 'Audit Log',
-      subtitle: 'Sign-ins, refunds, discounts, price changes, stock adjustments, write-offs, transfers and user changes',
-      actions: [
-        DropdownButton<String>(
-          value: _who,
-          items: [const DropdownMenuItem(value: '', child: Text('Everyone')), for (final u in users) DropdownMenuItem(value: u, child: Text(u))],
-          onChanged: (v) => setState(() => _who = v ?? ''),
-        ),
-        DropdownButton<String>(
-          value: _action,
-          items: [const DropdownMenuItem(value: '', child: Text('All actions')), for (final a in actions) DropdownMenuItem(value: a, child: Text(a))],
-          onChanged: (v) => setState(() => _action = v ?? ''),
-        ),
-        DateRangeBox(from: _from, to: _to, onChanged: (f, t) => setState(() { _from = f; _to = t; })), // E5
-        SearchField(onChanged: (v) => setState(() => _q = v), hint: 'Person, action, details…', width: 220),
-        ExportButtons(
-          name: 'audit-log',
-          settings: st,
-          csv: () => [for (final a in list) {'date': a['date'], 'user': a['user'], 'action': a['action'], 'details': a['details'], 'branch': branch(a['branchId'])}],
-        ),
-      ],
-      // F6 (UI batch 3): chips by person and by kind of action; each entry as a sentence
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(key: const Key('audit-people'), spacing: 6, runSpacing: 6, children: [
-          ChoiceChip(label: const Text('Everyone'), selected: _who.isEmpty, onSelected: (_) => setState(() => _who = '')),
-          for (final u in users.take(8)) ChoiceChip(key: ValueKey('audit-who-$u'), label: Text(u), selected: _who == u, onSelected: (_) => setState(() => _who = _who == u ? '' : u)),
-        ]),
-        const SizedBox(height: 6),
-        Wrap(key: const Key('audit-kinds'), spacing: 6, runSpacing: 6, children: [
-          ChoiceChip(label: const Text('Everything'), selected: _kind.isEmpty, onSelected: (_) => setState(() => _kind = '')),
-          for (final (k, l) in auditKinds) ChoiceChip(key: ValueKey('audit-kind-$k'), label: Text(l), selected: _kind == k, onSelected: (_) => setState(() => _kind = _kind == k ? '' : k)),
-        ]),
-        const SizedBox(height: 8),
-        Expanded(
-          child: list.isEmpty
-              ? const EmptyState('Nothing recorded yet. Sign-ins, refunds, price changes and other changes are listed here as they happen.')
-              : ListView.separated(
-                  itemCount: list.length > 1000 ? 1000 : list.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: hued((_, i) {
-                    final a = list[i];
-                    return ListTile(
-                      dense: true,
-                      title: Text(auditSentence(a)),
-                      subtitle: Text('${a['action']} · ${'${a['date']}'.replaceFirst('T', ' ').split('.').first}${branches.length > 1 ? ' · ${branch(a['branchId'])}' : ''}'),
-                    );
-                  }),
-                ),
-        ),
       ]),
     );
   }

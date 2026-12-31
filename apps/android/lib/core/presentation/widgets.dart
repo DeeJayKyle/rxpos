@@ -1,5 +1,6 @@
 // Pieces every screen uses: a page with a title and actions, figure cards, a search box, an empty state, a record form,
 // money formatted in the pharmacy's currency.
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rxpos/core/theme/look.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -362,7 +363,9 @@ class StatGrid extends StatelessWidget {
         final w = c.maxWidth.isFinite ? c.maxWidth : minWidth * 4;
         // phones: two figures to a row while each still gets 150 px (amounts stay readable), else one
         final min = w < 600 ? 150.0 : minWidth;
-        final cols = ((w + spacing) / (min + spacing)).floor().clamp(1, cards == 0 ? 1 : cards);
+        final fit = ((w + spacing) / (min + spacing)).floor().clamp(1, cards == 0 ? 1 : cards);
+        // four figures: 4 or 2 + 2, never 3 + 1
+        final cols = cards == 4 && fit == 3 ? (w >= 760 ? 4 : 2) : fit;
         final cw = ((w - spacing * (cols - 1)) / cols).floorToDouble();
         return Wrap(spacing: spacing, runSpacing: spacing, children: [
           for (final x in children) x is StatCard ? SizedBox(width: cw, child: x) : x,
@@ -590,7 +593,18 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
             // F5: "Edited by Amina · 2 h ago" under the title
             title: note.isEmpty ? Text(title) : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(title),
-                Text(note, key: const Key('who-changed'), style: Theme.of(c).textTheme.bodySmall),
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(note, key: const Key('who-changed'), style: Theme.of(c).textTheme.bodySmall),
+                  if ([initial['name'], initial['number'], initial['description']].where((x) => '${x ?? ''}'.isNotEmpty).firstOrNull case final Object about)
+                    TextButton(
+                      key: const Key('who-history'),
+                      onPressed: () {
+                        Navigator.pop(c);
+                        context.go(Uri(path: '/audit', queryParameters: {'q': '$about'}).toString());
+                      },
+                      child: const Text('history'),
+                    ),
+                ]),
               ]),
             content: SizedBox(
               width: dialogMd, // D9: the middle of the three sizes

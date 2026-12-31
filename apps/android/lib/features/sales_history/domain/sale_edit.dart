@@ -10,6 +10,7 @@ import '../../../core/entities/product.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart';
+import '../../../core/rules/day_board.dart' show soldBy;
 import '../../../core/rules/fefo.dart';
 import '../../../core/rules/js.dart';
 import '../../../core/rules/loyalty.dart' show rewardOf;
@@ -17,6 +18,7 @@ import '../../../core/rules/money.dart';
 import '../../../core/rules/packs.dart' show unitChangedSince;
 import '../../../core/rules/stock.dart';
 import '../../../core/rules/tax.dart';
+import '../../../core/rules/tenders.dart' show payLabel;
 import 'refund.dart' show stockParts;
 
 class SaleEditProblem implements Exception {
@@ -211,9 +213,9 @@ List<SoldLine> saleLines(Iterable<Sale> sales, Map<String, String> genericOf) =>
           for (final i in s.items)
             () {
               final gross = s.items.fold<double>(0, (a, x) => a + x.qty * x.price);
-              final keep = gross > 0 ? (1 - s.discount / gross).clamp(0, 1).toDouble() : 1.0;
-              return SoldLine(saleId: s.id, number: s.number, date: s.date, customer: s.customerName.isEmpty ? 'Walk-in' : s.customerName, cashier: s.cashier,
-                  payment: s.payment, type: s.type.isEmpty ? 'retail' : s.type, name: i.name, generic: genericOf[i.id] ?? '', productId: i.id, qty: i.qty,
+              final keep = gross > 0 ? (1 - s.discount / gross).clamp(0, double.infinity).toDouble() : 1.0;
+              return SoldLine(saleId: s.id, number: s.number, date: s.date, customer: s.customerName.isEmpty ? 'Walk-in' : s.customerName, cashier: soldBy(s.raw),
+                  payment: payLabel(s.raw), type: s.type.isEmpty ? 'retail' : s.type, name: i.name, generic: genericOf[i.id] ?? '', productId: i.id, qty: i.qty,
                   amount: i.qty * i.price * keep, cost: i.qty * i.cost);
             }(),
     ];

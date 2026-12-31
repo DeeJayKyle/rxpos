@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Stage 5 is finished (Build 11). Stage 6.1 to 6.4 (people, clinical, payroll, money pages) are built. **Next:** Stage 6.5, every report in `src/pages/Reports.tsx`, checked to the shilling; then the emails, the Google Sheet link and the audit log.
+**Now:** Stage 6 is built; Build 12 is its gate. **Next:** Stage 7, everyday tools, settings and appearance: start with the TODO items of FEATURES.md under Everyday (notes and SOPs, get help, crash reports, `/appearance`).
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -89,7 +89,10 @@ No APK can be built here: `jitpack.io` (a library of the calls package) is refus
 - [x] **6.2** Reminders, client messages, prescription scanning, staff and roles: `test/features/staff_messages_test.dart`
 - [x] **6.3** Payroll, attendance and advances, drug quiz, drug information: `test/features/payroll_page_test.dart`
 - [x] **6.4** Expenses, categories, banks, transactions, loans, debtors, creditors, cash book with the bank statement check and the accountant's sheet, one payment form everywhere: `test/features/money_pages_test.dart`, 25,493 shared cases match
+- [x] **6.5** All 17 reports, weekly summary (older weeks, WhatsApp), audit log (every entry, older ones from the cloud), daily, monthly and scheduled report emails, Google Sheet refresh script: 25,835 shared cases match; `node tool/gate-stage2.mjs`: income statement, cash flow and weekly summary the same as today's app to the shilling
+  - Found by running past midnight: three tests read the real clock and passed only on 30 December; now pinned
 ## Merges of main
 - 30 Dec 2026: 1.57.1 (cash in/out of 0 or less refused; Light after Dark; card heights at the till; names for screen readers)
 - End of Stage 3, 30 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 4, 30 Dec 2026: main is unchanged since, nothing to merge
+- End of Stage 6, 31 Dec 2026: main is unchanged since, nothing to merge

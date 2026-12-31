@@ -28,6 +28,9 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8b.** Disable the test staff account on A, then sign in with it on B | Refused |
 | ☐ | **8c.** On B, sign out and in with *Remember me*, then with your fingerprint (Build 6 on) | You are in; a wrong finger never works |
 | ☐ | **8d.** Send a chat message from A, then one from B, and a reply with a reaction (Build 10 on) | The same conversation on both; the unread count clears when read |
+| ☐ | **8e.** On both, open Reports: Income statement, Balance sheet and Cash flow for this month, then Weekly summary (Build 12 on) | The same figures to the shilling |
+| ☐ | **8f.** On B, record an expense, a bank deposit and a client's payment (Build 12 on) | The same cash book, bank balance and debt on both |
+| ☐ | **8g.** On B, Settings, Alerts: preview today's summary and last month's report; don't send (Build 12 on) | The same text as on A |
 | ☐ | **8e.** Call B from A and answer; call A from B and decline; call and don't answer (Build 10 on) | Both ring; you hear each other; the private chat shows the length, *declined* and *missed* on both |
 | ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |

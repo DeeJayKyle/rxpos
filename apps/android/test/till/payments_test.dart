@@ -103,7 +103,7 @@ void main() {
     final app = AppOnScreen(tester);
     await app.open('/pos', change: (d) {
       basics(d);
-      d.put('sales', {'id': 'old', 'number': 'R-OLD', 'date': '${today()}T06:00:00.000Z', 'customerId': 'pat', 'customerName': 'Pat Example', 'items': const <Object?>[], 'total': 0, 'paid': 0, 'pointsEarned': 340, 'status': 'completed', 'branchId': 'main'});
+      d.put('sales', {'id': 'old', 'number': 'R-OLD', 'date': DateTime.now().toUtc().subtract(const Duration(days: 1)).toIso8601String(), 'customerId': 'pat', 'customerName': 'Pat Example', 'items': const <Object?>[], 'total': 0, 'paid': 0, 'pointsEarned': 340, 'status': 'completed', 'branchId': 'main'});
       d.put('vouchers', {'id': 'v1', 'code': 'V-7KQ2MX', 'value': 3000, 'expiry': '2031-01-01'});
       d.put('vouchers', {'id': 'v2', 'code': 'V-ONLYPT', 'value': 500, 'customerId': 'pat'});
     });

@@ -1526,5 +1526,121 @@
  "note:1.29.0-4": [
   "BUILT",
   "money_pages_test.dart; cases/cash.json, entrychecks.json"
+ ],
+ "money-and-reports/every-report-in-today-s-app": [
+  "PROVED",
+  "flutter test test/cases test/features/reports_page_test.dart: all 17 reports, 342 cases match"
+ ],
+ "money-and-reports/income-statement-balance-sheet-cash-flow": [
+  "PROVED",
+  "node tool/gate-stage2.mjs: today's app and this one show the same figures"
+ ],
+ "money-and-reports/weekly-summary": [
+  "PROVED",
+  "node tool/gate-stage2.mjs: today's app and this one show the same figures"
+ ],
+ "money-and-reports/exports-to-pdf-and-csv": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "money-and-reports/scheduled-and-monthly-emails": [
+  "BUILT",
+  "app_flow_test.dart (group 4); the cloud builds and sends them"
+ ],
+ "money-and-reports/google-sheet-link": [
+  "BUILT",
+  "weekly_audit_test.dart (the refresh script); LIVE_TEST.md"
+ ],
+ "money-and-reports/audit-log": [
+  "BUILT",
+  "cases/reports.json (342 cases match), weekly_audit_test.dart"
+ ],
+ "people-and-clinical/statements": [
+  "BUILT",
+  "DECISIONS.md: Customers, Debtors and Sales History, as today"
+ ],
+ "page:/reports": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "page:/weekly": [
+  "BUILT",
+  "cases/reports.json (342 cases match), weekly_audit_test.dart"
+ ],
+ "page:/audit": [
+  "BUILT",
+  "cases/reports.json (342 cases match), weekly_audit_test.dart"
+ ],
+ "feature:reports": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "setting:commissionPct": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "setting:minMargin": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "key:go:/reports": [
+  "BUILT",
+  "app_flow_test.dart"
+ ],
+ "api:/api/reports/send": [
+  "BUILT",
+  "app_flow_test.dart (group 4)"
+ ],
+ "note:1.57.0-12": [
+  "BUILT",
+  "app_flow_test.dart (last month's preview)"
+ ],
+ "note:1.53.0-5": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.45.0-5": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.29.0-3": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.27.0-6": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.25.0-4": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.47.0-5": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:react-classic-app-1.16.0-22": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:react-classic-app-1.9.1-3": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.50.0-2": [
+  "BUILT",
+  "cases/reports.json (342 cases match), reports_page_test.dart"
+ ],
+ "note:1.45.0-6": [
+  "BUILT",
+  "cases/reports.json (342 cases match), weekly_audit_test.dart"
+ ],
+ "note:1.42.0-9": [
+  "BUILT",
+  "cases/reports.json (342 cases match), weekly_audit_test.dart"
+ ],
+ "note:react-classic-app-1.8.0-18": [
+  "BUILT",
+  "app_flow_test.dart (group 4)"
  ]
 }

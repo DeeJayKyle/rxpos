@@ -70,7 +70,7 @@ Map<String, double> _linesOf(Object? text) {
       }
     }
   }
-  final sorted = _stable(list, (a, b) => b.date.compareTo(a.date));
+  final sorted = stableSort(list, (a, b) => b.date.compareTo(a.date));
   final by = {for (final e in sold.entries) e.key: StaffChecks(e.key, e.value)};
   for (final c in sorted) {
     final r = by[c.who] ??= StaffChecks(c.who, 0);
@@ -85,14 +85,5 @@ Map<String, double> _linesOf(Object? text) {
       r.refundValue += c.amount;
     }
   }
-  return (list: sorted, people: _stable(by.values, (a, b) => a.given == b.given ? b.sold.compareTo(a.sold) : b.given.compareTo(a.given)));
+  return (list: sorted, people: stableSort(by.values, (a, b) => a.given == b.given ? b.sold.compareTo(a.sold) : b.given.compareTo(a.given)));
 }
-
-/// As JavaScript sorts: equal ones keep their order
-List<T> _stable<T>(Iterable<T> xs, int Function(T a, T b) by) => [
-      for (final (_, x) in xs.indexed.toList()
-        ..sort((a, b) {
-          final c = by(a.$2, b.$2);
-          return c != 0 ? c : a.$1.compareTo(b.$1);
-        })) x,
-    ];

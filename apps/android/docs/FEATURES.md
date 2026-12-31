@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 623 · BUILT 347 · PROVED 24 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 594 · BUILT 373 · PROVED 27 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -87,7 +87,7 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `branches/all-branches-on-one-screen` | Branches: All branches on one screen |  | branches.view | yes | src/pages/Branches.tsx | v100-branch-rules.mjs, v110-clients-branches.mjs | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `people-and-clinical/customers` | People and clinical: Customers |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `people-and-clinical/merging-customers` | People and clinical: Merging customers | One person saved twice (1.56): their records are joined by a link, never by rewriting history. The record that goes away keeps `mergedInto: <the kept one's id>`; every screen then reads its sales,… | customers | yes | src/custmerge.ts | unit-1-56.mjs, perf-speed.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
-| `people-and-clinical/statements` | People and clinical: Statements |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | TODO |
+| `people-and-clinical/statements` | People and clinical: Statements |  | customers | yes | src/pages/People.tsx | perf-speed.mjs, unit-landing.mjs | BUILT: DECISIONS.md: Customers, Debtors and Sales History, as today |
 | `people-and-clinical/prescriptions-and-refills` | People and clinical: Prescriptions and refills | Pure rules for prescription refills and refill reminders (security review 0.8). refillsAllowed is the number of refills a prescription permits; an unset/0 value means NONE (not unlimited). | prescriptions | yes | src/rxrules.ts | unit-rxrules.mjs, unit-short-menu.mjs | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
 | `people-and-clinical/scanning-prescriptions` | People and clinical: Scanning prescriptions |  | prescriptions or pos.sell | no | src/pages/Scan.tsx | unit-short-menu.mjs, v15.mjs | BUILT: staff_messages_test.dart |
 | `people-and-clinical/controlled-drugs-register` | People and clinical: Controlled drugs register |  | inventory.view | yes | src/pages/Controlled.tsx | v108-audit-fixes.mjs, v18.mjs | BUILT: test/branches/conflicts_recall_test.dart, shared cases (buying) |
@@ -104,13 +104,13 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `money-and-reports/debtors` | Money and reports: Debtors |  | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v66-insurance.mjs | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `money-and-reports/creditors` | Money and reports: Creditors |  | finance | yes | src/pages/Finance.tsx | - | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `money-and-reports/cash-book-and-statement-matching` | Money and reports: Cash book and statement matching | Money ledger derived from the records: every inflow/outflow with the account it hit. Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default. | finance | yes | src/finance.ts | unit-balances.mjs, unit-split-returns.mjs | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
-| `money-and-reports/every-report-in-today-s-app` | Money and reports: Every report in today's app |  | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | TODO |
-| `money-and-reports/income-statement-balance-sheet-cash-flow` | Money and reports: Income statement, balance sheet, cash flow | Money ledger derived from the records: every inflow/outflow with the account it hit. Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default. | reports or reports.lines | yes | src/finance.ts | unit-balances.mjs, unit-split-returns.mjs | TODO |
-| `money-and-reports/exports-to-pdf-and-csv` | Money and reports: Exports to PDF and CSV | PDF downloads: receipts and reports. jsPDF + jspdf-autotable (MIT), loaded only when someone asks for a PDF. Web / Windows: the file downloads. Android: it is saved and the share sheet opens… | reports or reports.lines | yes | src/pdf.ts | bench.mjs, perf-speed.mjs | TODO |
-| `money-and-reports/weekly-summary` | Money and reports: Weekly summary |  | reports | yes | src/pages/Weekly.tsx | v15.mjs | TODO |
-| `money-and-reports/scheduled-and-monthly-emails` | Money and reports: Scheduled and monthly emails | Scheduled report emails (Settings → Alerts & storage), copied from the Flutter app (step 26; its features/settings/presentation/report_schedules.dart, the same records): each schedule emails an… | settings.manage | no | src/pages/ReportEmails.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
-| `money-and-reports/google-sheet-link` | Money and reports: Google Sheet link |  | settings.manage | no | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
-| `money-and-reports/audit-log` | Money and reports: Audit log | The audit log in plain sentences (UI batch 3, F6), and what was last changed on a record (F5). The Flutter app has the same rules in rxpos_flutter/lib/core/rules/audit_text.dart. | audit | yes | src/auditText.ts | v80-po-flow.mjs, v83-tables.mjs | TODO |
+| `money-and-reports/every-report-in-today-s-app` | Money and reports: Every report in today's app |  | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | PROVED: flutter test test/cases test/features/reports_page_test.dart: all 17 reports, 342 cases match |
+| `money-and-reports/income-statement-balance-sheet-cash-flow` | Money and reports: Income statement, balance sheet, cash flow | Money ledger derived from the records: every inflow/outflow with the account it hit. Accounts are the `banks` table; "cash-drawer" (Cash at hand) is the default. | reports or reports.lines | yes | src/finance.ts | unit-balances.mjs, unit-split-returns.mjs | PROVED: node tool/gate-stage2.mjs: today's app and this one show the same figures |
+| `money-and-reports/exports-to-pdf-and-csv` | Money and reports: Exports to PDF and CSV | PDF downloads: receipts and reports. jsPDF + jspdf-autotable (MIT), loaded only when someone asks for a PDF. Web / Windows: the file downloads. Android: it is saved and the share sheet opens… | reports or reports.lines | yes | src/pdf.ts | bench.mjs, perf-speed.mjs | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
+| `money-and-reports/weekly-summary` | Money and reports: Weekly summary |  | reports | yes | src/pages/Weekly.tsx | v15.mjs | PROVED: node tool/gate-stage2.mjs: today's app and this one show the same figures |
+| `money-and-reports/scheduled-and-monthly-emails` | Money and reports: Scheduled and monthly emails | Scheduled report emails (Settings → Alerts & storage), copied from the Flutter app (step 26; its features/settings/presentation/report_schedules.dart, the same records): each schedule emails an… | settings.manage | no | src/pages/ReportEmails.tsx | idle-fit.mjs, ui-tour.mjs | BUILT: app_flow_test.dart (group 4); the cloud builds and sends them |
+| `money-and-reports/google-sheet-link` | Money and reports: Google Sheet link |  | settings.manage | no | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | BUILT: weekly_audit_test.dart (the refresh script); LIVE_TEST.md |
+| `money-and-reports/audit-log` | Money and reports: Audit log | The audit log in plain sentences (UI batch 3, F6), and what was last changed on a record (F5). The Flutter app has the same rules in rxpos_flutter/lib/core/rules/audit_text.dart. | audit | yes | src/auditText.ts | v80-po-flow.mjs, v83-tables.mjs | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
 | `everyday/dashboard-for-each-role` | Everyday: Dashboard for each role | The Dashboard's figures (pure, so they can be unit-tested): the period chips, each tile's change against the period before, and the stock health score with what drives it. The owner's choice… | everyone | yes | src/dashboard.ts | - | PROVED: `flutter test test/cases test/dashboard`: passed |
 | `everyday/chat` | Everyday: Chat | What the rest of the app needs from Chat (the menu's unread badge, a message in one line): kept apart so the Chat page itself loads only when it is opened (2026-12 audit: it was part of every… | chat | part | src/chatlib.ts | unit-landing.mjs, v15.mjs | NEEDS DEVICE: test/chat (5), test/widgets/app_flow_test.dart: passed; voice notes, files and the camera: DEVICE_TESTS build 10 |
 | `everyday/calls` | Everyday: Calls | In-app voice calls between staff (WebRTC, audio goes directly between the two devices; the RxPOS cloud only passes the short call set-up messages). Calls to clients use the phone's own dialler… | chat | no | src/calls.tsx | unit-landing.mjs, v15.mjs | NEEDS DEVICE: test/calls, tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: passed; ringing, headsets and the sound itself: DEVICE_TESTS build 10 |
@@ -197,9 +197,9 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/creditors` | Creditors | feature "finance" | finance | yes | src/pages/Finance.tsx | - | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `page:/cash-book` | Cash Book | feature "finance" | finance | yes | src/pages/Finance.tsx | v108-audit-fixes.mjs, v112-tidy-pages.mjs | yes | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `page:/payroll` | Payroll & HR | feature "finance" | payroll | yes | src/pages/Payroll.tsx | unit-short-menu.mjs, unit-site-routes.mjs | yes | BUILT: payroll_page_test.dart |
-| `page:/reports` | Reports | feature "reports" | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | yes | TODO |
-| `page:/weekly` | Weekly Summary | feature "reports" | reports | yes | src/pages/Weekly.tsx | v15.mjs | yes | TODO |
-| `page:/audit` | Audit Log | - | audit | yes | src/pages/Audit.tsx | v80-po-flow.mjs, v83-tables.mjs | yes | TODO |
+| `page:/reports` | Reports | feature "reports" | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | yes | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
+| `page:/weekly` | Weekly Summary | feature "reports" | reports | yes | src/pages/Weekly.tsx | v15.mjs | yes | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
+| `page:/audit` | Audit Log | - | audit | yes | src/pages/Audit.tsx | v80-po-flow.mjs, v83-tables.mjs | yes | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
 | `page:/settings` | Settings | - | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | yes | TODO |
 | `page:/users` | Users & Roles | - | users.manage | yes | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | yes | BUILT: staff_messages_test.dart |
 | `page:/device` | This Device & Updates | - | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | yes | TODO |
@@ -323,7 +323,7 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `feature:proformas` | proformas | Proformas / quotations | - | src/access.ts | TODO |
 | `feature:prescriptions` | prescriptions | Prescriptions & refills | - | src/access.ts | TODO |
 | `feature:finance` | finance | Finance (expenses, banks, loans, debtors) | - | src/access.ts | TODO |
-| `feature:reports` | reports | Reports | - | src/access.ts | TODO |
+| `feature:reports` | reports | Reports | - | src/access.ts | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `feature:reminders` | reminders | WhatsApp / SMS reminders | - | src/access.ts | TODO |
 | `feature:chat` | chat | Team chat & client messages | - | src/access.ts | TODO |
 | `feature:labels` | labels | Barcode labels | - | src/access.ts | BUILT: test/features/stock_pages_test.dart |
@@ -361,7 +361,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:clearance` | clearance | src/clearance.ts | BUILT: test/loyalty: Settings, Receipts |
 | `setting:clientCapture` | clientCapture | src/pages/POS.tsx | BUILT: test/features/sale_test.dart |
 | `setting:closingTime` | closingTime | src/branchrules.ts | TODO |
-| `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | TODO |
+| `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `setting:css` | css | src/main.tsx | TODO |
 | `setting:currency` | currency | src/components/CrudPage.tsx | TODO |
 | `setting:dailyGreetings` | dailyGreetings | src/engage.tsx | TODO |
@@ -385,7 +385,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:loyalty` | loyalty | src/loyalty.ts | BUILT: test/loyalty |
 | `setting:manage` | manage | src/App.tsx | TODO |
 | `setting:menuGroups` | menuGroups | src/App.tsx | TODO |
-| `setting:minMargin` | minMargin | src/pages/Reports.tsx | TODO |
+| `setting:minMargin` | minMargin | src/pages/Reports.tsx | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `setting:name` | name | src/App.tsx | TODO |
 | `setting:nonCashBankId` | nonCashBankId | src/pages/POS.tsx | TODO |
 | `setting:orderDay` | orderDay | src/stockcontrol.ts | TODO |
@@ -424,7 +424,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `key:go:/expiry` | Expiring / Expired | Pages | G X | src/keymap.ts | TODO |
 | `key:go:/shifts` | Shifts & Cash-up | Pages | G H | src/keymap.ts | TODO |
 | `key:go:/expenses` | Expenses | Pages | G E | src/keymap.ts | TODO |
-| `key:go:/reports` | Reports | Pages | G R | src/keymap.ts | TODO |
+| `key:go:/reports` | Reports | Pages | G R | src/keymap.ts | BUILT: app_flow_test.dart |
 | `key:go:/settings` | Settings | Pages | G T | src/keymap.ts | TODO |
 | `key:palette` | Search and commands | Anywhere | Ctrl+K | src/keymap.ts | TODO |
 | `key:help` | Keyboard and mouse help | Anywhere | ? | src/keymap.ts | TODO |
@@ -539,7 +539,7 @@ The owner's own routes stay on the web.
 | `api:/api/pay/status` | /api/pay/status | worker/index.ts | yes | TODO |
 | `api:/api/payments/pending` | /api/payments/pending | worker/index.ts | yes | TODO |
 | `api:/api/payments/verify-status` | /api/payments/verify-status | worker/index.ts | yes | TODO |
-| `api:/api/reports/send` | /api/reports/send | worker/index.ts | yes | TODO |
+| `api:/api/reports/send` | /api/reports/send | worker/index.ts | yes | BUILT: app_flow_test.dart (group 4) |
 | `api:/api/rtc` | /api/rtc | worker/index.ts | yes | TODO |
 | `api:/api/rtc/config` | /api/rtc/config | worker/index.ts | yes | TODO |
 | `api:/api/rtc/push` | /api/rtc/push | worker/index.ts | yes | TODO |
@@ -582,7 +582,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.57.0-9` | 1.57.0 | Round typed prices (Settings): prices people type can follow the rounding already used for worked-out prices, to the nearest step and never below cost. Off until switched on. | TODO |
 | `note:1.57.0-10` | 1.57.0 | Shifts: a note for the next shift, shown once to whoever opens it; Move cash to the safe, which leaves the drawer and stays in Cash at hand; a reminder when the drawer holds more than the limit in Settings; and counting notes and coins for the opening… | BUILT: test/shifts/shifts_screen_test.dart |
 | `note:1.57.0-11` | 1.57.0 | Lock a finished month (Shifts): its sales, expenses, payments, stock and deliveries can't be changed or deleted from any device until an administrator unlocks it. Something recorded late on an offline till is kept and shown to managers. | BUILT: test/shifts/shifts_screen_test.dart |
-| `note:1.57.0-12` | 1.57.0 | Monthly report by email (Settings, Alerts; off until switched on): on the 1st at 7 am, last month's sales, profit, expenses, debts and stock value, to the addresses of the daily summary. | TODO |
+| `note:1.57.0-12` | 1.57.0 | Monthly report by email (Settings, Alerts; off until switched on): on the 1st at 7 am, last month's sales, profit, expenses, debts and stock value, to the addresses of the daily summary. | BUILT: app_flow_test.dart (last month's preview) |
 | `note:1.56.0-1` | 1.56.0 | A tidier side menu: small headings that are always open. Buying holds Add Stock, Purchase History, Returns, Reorder and Suppliers; Money holds expenses, cash, banks, debts and loans. Sales History is under Sell, Branches shows only with two or more, and… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.56.0-2` | 1.56.0 | Money and Reports sit under Office; Money's pages come in three sets of tabs, and Expense Categories is a button on Expenses. A number says what it counts, and is red only when stock has expired. | TODO |
 | `note:1.56.0-3` | 1.56.0 | An administrator chooses what each role sees first (Settings, Menu), with a preview. It never gives access to a page. | TODO |
@@ -614,7 +614,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.53.0-2` | 1.53.0 | Pages by section: selling blue, stock teal, expiry and checks red, money green, people violet, reports indigo, staff amber, settings slate: on the menu icon, the open tab, the title band and the lists. | TODO |
 | `note:1.53.0-3` | 1.53.0 | Figures by value: solid cards on every page as on the dashboard; a figure below zero is red, and a warning figure at zero is green. Each payment method at the till has its own colour. | TODO |
 | `note:1.53.0-4` | 1.53.0 | Appearance → Look → Pages and buttons switches back to the theme's colours only. High contrast is unchanged. | TODO |
-| `note:1.53.0-5` | 1.53.0 | Reports: a sale saved without a tax amount no longer makes the sales total show 0. | TODO |
+| `note:1.53.0-5` | 1.53.0 | Reports: a sale saved without a tax amount no longer makes the sales total show 0. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.52.1-1` | 1.52.1 | The four solid colour cards are the standard again: today's sales (blue), expenses (green), soon expiring (red) and staff accounts (yellow), each with "More info". Calm is still a choice under Appearance → Dashboard tiles. | TODO |
 | `note:1.52.1-2` | 1.52.1 | Under them: medicines, stock value, gross profit and receipts; total monthly sales; sales vs expenses for the year; the daily sales trend; the top 10 medicines. A dashboard someone has arranged keeps its own cards. | BUILT: `flutter test test/dashboard` |
 | `note:1.52.0-1` | 1.52.0 | Buttons and messages say what they do in everyday words: Scan one invoice, Suggest names, Check interactions, Device check-up. Page descriptions are one short line. | TODO |
@@ -631,7 +631,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.51.0-6` | 1.51.0 | Faint words made darker, small targets larger, and the last dates in computer format shown in the pharmacy's format. | TODO |
 | `note:1.51.0-7` | 1.51.0 | Build tools updated: no known security warnings left. The largest code files are split up, with no change in behaviour. | TODO |
 | `note:1.50.0-1` | 1.50.0 | Batch recall finds every sale of a batch, also from before the months a device keeps, and lists the people to call. Without internet it says that the list is not complete. | BUILT: test/branches/conflicts_recall_test.dart, shared cases (buying) |
-| `note:1.50.0-2` | 1.50.0 | Stock card, controlled drugs register and cash book start from the balance brought forward. On the web they started at zero, so the running balance was wrong (it could go below zero). | TODO |
+| `note:1.50.0-2` | 1.50.0 | Stock card, controlled drugs register and cash book start from the balance brought forward. On the web they started at zero, so the running balance was wrong (it could go below zero). | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.50.0-3` | 1.50.0 | Dashboard periods, Weekly, customer and supplier totals, dead stock include older sales, or say what is missing. | TODO |
 | `note:1.50.0-4` | 1.50.0 | Quantity box: a click selects the number, so typing 25 makes 25 (it made 125). An empty box can't be charged. | PROVED: an empty quantity is asked for: flutter test test/till: 13 passed (30 Dec 2026) |
 | `note:1.50.0-5` | 1.50.0 | Payments: the cloud refuses amounts of 0 or less; customer, supplier and loan payments each need their own permission; a payment above the debt is asked about; Debtors shows what is owed and credit held apart. | TODO |
@@ -669,7 +669,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.47.0-2` | 1.47.0 | Dashboard: the solid colour tiles are the default again (the owner's choice). This device → Look → Dashboard tiles → Calm gives the white tiles with a colour edge. | TODO |
 | `note:1.47.0-3` | 1.47.0 | Compressed uploads: big changes (over 16 KB) go to the cloud or the hub packed (much smaller), once the cloud says it takes them; an older cloud or hub gets them as before. The cloud refuses a packed upload that would open to more than 64 MB. | TODO |
 | `note:1.47.0-4` | 1.47.0 | Smaller Android app: release builds leave out code the app never uses (no names are changed, every plugin is kept whole); the build checks every plugin is still inside the app before it is signed. Needs a check on a real Android device after the update. | TODO |
-| `note:1.47.0-5` | 1.47.0 | Fast reports: the Daily sales chart is worked out in one pass over the period's sales (a year's report no longer scans the year once per day), and the report's figures are worked out once per date range, branch and records. | TODO |
+| `note:1.47.0-5` | 1.47.0 | Fast reports: the Daily sales chart is worked out in one pass over the period's sales (a year's report no longer scans the year once per day), and the report's figures are worked out once per date range, branch and records. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.47.0-6` | 1.47.0 | Not built, with reasons: an offline copy of the web version (the web version keeps nothing on the computer, the owner's rule since 1.5.1, and holds no records to sell from offline); the hub found by itself on the shop network (an address announced on the… | TODO |
 | `note:1.46.0-1` | 1.46.0 | Branches: each branch can have its own opening hours (shown on its card as Open now or Closed now, a note on the till when it is closed, the closing reminder at its time) and its own stock alert levels (low stock, reorder and the dashboard there use them).… | TODO |
 | `note:1.46.0-2` | 1.46.0 | Windows app: a window saved on a screen that is gone opens on the main screen; This device → Full screen (or F11) for the till; right-click any page → Open in a new window; Ctrl + / Ctrl − / Ctrl 0 change the text size setting. | TODO |
@@ -682,8 +682,8 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.45.0-2` | 1.45.0 | Morning checklist on the dashboard: medicines you keep that are out of stock, fridge and room temperatures not logged today, and yesterday not closed. | TODO |
 | `note:1.45.0-3` | 1.45.0 | Medicines → Expiry: the next 12 months at cost, month by month; a month opens the expiry calendar there. | BUILT: test/features/expiry_page_test.dart |
 | `note:1.45.0-4` | 1.45.0 | Add Stock: when a supplier's cost goes up 5% or more since the last delivery, the line shows the rise and the review before receiving asks whether to raise the retail price. | BUILT: on the line and in the review |
-| `note:1.45.0-5` | 1.45.0 | Reports → By staff: sales, discounts, refunds and edits per person, flagging rates twice the pharmacy's own. | TODO |
-| `note:1.45.0-6` | 1.45.0 | Weekly summary: a WhatsApp button sends the week's figures as a message. | TODO |
+| `note:1.45.0-5` | 1.45.0 | Reports → By staff: sales, discounts, refunds and edits per person, flagging rates twice the pharmacy's own. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
+| `note:1.45.0-6` | 1.45.0 | Weekly summary: a WhatsApp button sends the week's figures as a message. | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
 | `note:1.45.0-7` | 1.45.0 | This device → Updates: the version that really runs and its build date, whether it is the installed or a downloaded copy, and a Repair updates button. The owner console lists tills running an old version. | TODO |
 | `note:1.45.0-8` | 1.45.0 | Settings search finds more settings, in any word order. A High contrast switch under This device. | TODO |
 | `note:1.45.0-9` | 1.45.0 | One header pattern: a stock count's downloads (count sheet and CSV) sit under the Export menu, like every list. | BUILT: as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart |
@@ -717,7 +717,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.42.0-6` | 1.42.0 | One look: Clinic, in Light, Dark and High contrast. The other looks, colour themes, gradients and colour levels are retired; a device that used one moves to the nearest of the three. 48 KB less style to download. | TODO |
 | `note:1.42.0-7` | 1.42.0 | Easier on touch screens: buttons, tabs, links and table rows at least 44 px tall on phones and tablets; − and + beside the till's quantity; the quantity box takes digits only and the mouse wheel no longer changes a number. Text at least 14 px (13 px for… | TODO |
 | `note:1.42.0-8` | 1.42.0 | A short menu for each role: the menu shows the pages the role uses every day (cashier, dispenser, pharmacist, manager, administrator); *All pages* at its foot shows the rest, remembered on the device. Custom roles keep the full menu. Ctrl K still finds… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
-| `note:1.42.0-9` | 1.42.0 | Daily stock sheet: new columns Cash, Mobile Money, Card & bank, Insurance and On credit. The cloud keeps the built sheet until the pharmacy changes, so most refreshes cost nothing. Settings → Data & backup → *Copy the refresh script* adds a 15-minute… | TODO |
+| `note:1.42.0-9` | 1.42.0 | Daily stock sheet: new columns Cash, Mobile Money, Card & bank, Insurance and On credit. The cloud keeps the built sheet until the pharmacy changes, so most refreshes cost nothing. Settings → Data & backup → *Copy the refresh script* adds a 15-minute… | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
 | `note:1.42.0-10` | 1.42.0 | Faster: reports and the daily sheet read by date through an index; a sync's checks read the database at once instead of one after another; a sale copies and saves only the tables it changes (it used to copy all of them), so screens built from other tables… | TODO |
 | `note:1.42.0-11` | 1.42.0 | Code split by job: the cloud's sync is in `worker/syncpush.ts`; the till's payment window, receipt and command bar are in `src/pages/pos/`. | TODO |
 | `note:1.41.0-1` | 1.41.0 | A shift report as each shift closes: closing a shift opens its report (Z) for whoever closed it, and every closed shift keeps its report under Shifts → Report, to view, print or download as a PDF any day. Someone who may not see the expected cash gets the… | BUILT: test/shifts/shifts_screen_test.dart |
@@ -762,7 +762,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.31.0-7` | 1.31.0 | URA EFRIS fiscal receipts (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made offline is fiscalised when… | BUILT: test/efris; cases/efris.json, receipt.json; the cloud is a pretend one, real URA keys are the owner's |
 | `note:1.29.0-1` | 1.29.0 | Get help (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with AnyDesk, and search the common questions. | TODO |
 | `note:1.29.0-2` | 1.29.0 | The 9 pm summary by SMS too: add up to 3 phones in Settings → Alerts (two SMS at most, through your SMS account). | TODO |
-| `note:1.29.0-3` | 1.29.0 | Balance sheet and cash flow statement in Reports → Money, worked out from your own records, with PDF. | TODO |
+| `note:1.29.0-3` | 1.29.0 | Balance sheet and cash flow statement in Reports → Money, worked out from your own records, with PDF. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.29.0-4` | 1.29.0 | PDF of the Cash Book. | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.29.0-5` | 1.29.0 | Website redesign: a new home page with real screens, the starting price (from UGX 500,000 a year) and WhatsApp +256 777 224809; a downloads page; how-to videos; and the blog with three new guides. | TODO |
 | `note:1.29.0-6` | 1.29.0 | Plans and renewals (owner console): each pharmacy's plan and paid-until date, reminders by email and SMS before and after it, a notice for administrators. Nothing is ever locked or stopped. | TODO |
@@ -773,7 +773,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.27.0-3` | 1.27.0 | "Customer asked, we had none." Note it from the till; Reorder counts it as demand and lists what customers ask for that you don't stock. | BUILT: test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying) |
 | `note:1.27.0-4` | 1.27.0 | Sold below zero. When two devices sell the last packs of a batch offline, the dashboard lists the batch, who sold it, and links to Stock Count. | BUILT: listed with who sold it; putting it right comes in Stage 5 |
 | `note:1.27.0-5` | 1.27.0 | Sync status always in sight: a quiet "Synced 14:05" in the top bar. | TODO |
-| `note:1.27.0-6` | 1.27.0 | Commission and staff sales in Reports; set the percentage in Settings → Receipts. | TODO |
+| `note:1.27.0-6` | 1.27.0 | Commission and staff sales in Reports; set the percentage in Settings → Receipts. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.27.0-7` | 1.27.0 | Your data, as spreadsheets in Settings → Data & backup, and an optional 7 am low-stock email. | TODO |
 | `note:1.27.0-8` | 1.27.0 | rxposug.com has a front page with a contact form, a features page, a help guide, articles and a page on moving to RxPOS. Each pharmacy's own address still opens its sign-in. | TODO |
 | `note:1.26.0-1` | 1.26.0 | Every control explains itself. Rest the mouse on a button, tab, link, list or field and a tip says what it does: Edit opens the record to change it, Columns chooses the columns shown, Low stock shows the medicines at or below their reorder level, a table… | TODO |
@@ -781,7 +781,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.25.0-1` | 1.25.0 | Stock taken off by hand is watched. An adjustment, inventory edit or expired write-off needs a reason from a list (damaged, expired, lost or stolen, count correction, entry mistake, sample, found, other). Above the limit (UGX 50,000 a line by default),… | TODO |
 | `note:1.25.0-2` | 1.25.0 | Stock Count asks for a recount of its big lines before the count is posted, and a count that takes off more than the limit needs a manager's approval. | BUILT: as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart |
 | `note:1.25.0-3` | 1.25.0 | Stock controls on the dashboard: shrinkage this month (aim for 2% of the cost of sales or less), by reason and by person, deliveries against the cost of sales for the last 8 weeks, and reminders when no delivery has been recorded for a week, when the… | BUILT: card and figures; shrinkage goals in Settings with Stage 5 |
-| `note:1.25.0-4` | 1.25.0 | New report: Reports → Stock → Stock losses, every change made by hand with its reason, who made it and who approved it. | TODO |
+| `note:1.25.0-4` | 1.25.0 | New report: Reports → Stock → Stock losses, every change made by hand with its reason, who made it and who approved it. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.25.0-5` | 1.25.0 | Expired stock is caught on the way in: Add Stock warns about an expiry date already passed, and an import asks before adding expired stock. Write off all expired does the monthly clean-up in one step. | BUILT: test/features/stock_pages_test.dart, test/features/expiry_page_test.dart |
 | `note:1.25.0-6` | 1.25.0 | Every cost price change is in the audit log: Add Stock, Quick Edit and the inventory editor record the cost before and after, and the weekly stock audit says when and why each cost changed. | BUILT: on receiving, and on every price page (2.7a) |
 | `note:1.25.0-7` | 1.25.0 | For the owner: a weekly stock-audit email every Monday, the Owner Console shows which app version each device runs, and the daily summary lists the day's stock losses. | TODO |
@@ -867,7 +867,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.16.0-19` | react-classic-app-1.16.0 | Inventory tags only what needs a look, and the Walk-in Customer is not in Customers. | TODO |
 | `note:react-classic-app-1.16.0-20` | react-classic-app-1.16.0 | Money columns carry the currency in their heading. | TODO |
 | `note:react-classic-app-1.16.0-21` | react-classic-app-1.16.0 | Till: the layout, the customer display, Training and the keys are in one ⚙ menu. | BUILT: test/printing/second_screen_test.dart |
-| `note:react-classic-app-1.16.0-22` | react-classic-app-1.16.0 | Reports: the groups and their reports sit on one row, with no shortcut cards. | TODO |
+| `note:react-classic-app-1.16.0-22` | react-classic-app-1.16.0 | Reports: the groups and their reports sit on one row, with no shortcut cards. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:react-classic-app-1.16.0-23` | react-classic-app-1.16.0 | This device: Log out is a normal button, and the app version and the AI doctor are at the end. | TODO |
 | `note:react-classic-app-1.16.0-24` | react-classic-app-1.16.0 | Forms: help sits under each field, the buttons stay in view, and dialogs use two columns on a PC. | TODO |
 | `note:react-classic-app-1.16.0-25` | react-classic-app-1.16.0 | Everywhere: | TODO |
@@ -1000,7 +1000,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.9.2-6` | react-classic-app-1.9.2 | Phone till at large text (Flutter): the payment options fold behind one row so the sale's lines keep their room; the total and Charge always stay in view. | TODO |
 | `note:react-classic-app-1.9.1-1` | react-classic-app-1.9.1 | Purchase orders (both apps): a review before any order is saved, one group per supplier actually chosen (cheapest, last or picked by hand), with estimated totals, lines without a known price flagged and a note to confirm prices. Order quantities can be… | TODO |
 | `note:react-classic-app-1.9.1-2` | react-classic-app-1.9.1 | Inventory (Windows / Android): every match is counted, totalled and exported (the list used to stop at 300); rows load 300 at a time with "Showing X of Y" and Show more. Expiring / Expired look at every batch, so a medicine with an expired batch and one… | TODO |
-| `note:react-classic-app-1.9.1-3` | react-classic-app-1.9.1 | Reports and dashboard: a scope line on every report (branch, dates, what it counts) that also goes on the PDF; the dashboard says the branch, period and what sales and gross profit count. Expenses have no branch: the expense card and the Expenses / Income… | TODO |
+| `note:react-classic-app-1.9.1-3` | react-classic-app-1.9.1 | Reports and dashboard: a scope line on every report (branch, dates, what it counts) that also goes on the PDF; the dashboard says the branch, period and what sales and gross profit count. Expenses have no branch: the expense card and the Expenses / Income… | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:react-classic-app-1.9.1-4` | react-classic-app-1.9.1 | Till: a finished sale says whether it is only saved on this device or saved and synced (other devices see it once it syncs). Cart lines say Rx only, CD · register or expired stock (with the recorded reason) in words. | TODO |
 | `note:react-classic-app-1.9.1-5` | react-classic-app-1.9.1 | Add Stock (web): the help, markup field and empty price box say what really happens: the unit cost is the line total ÷ quantity, and the retail price stays as it is unless you type one or tap "Use". | TODO |
 | `note:react-classic-app-1.9.1-6` | react-classic-app-1.9.1 | Sign-in: optional fingerprint / face unlock on Android and Windows Hello on Windows through the system's own check (RxPOS never sees biometric data; a random unlock key lives in the system's secure storage). One person per device; set up only after a… | TODO |
@@ -1060,7 +1060,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.8.0-15` | react-classic-app-1.8.0 | Add Stock: an invoice no longer changes a medicine's retail price (cost + markup is offered with *Use*); the expiry is read whatever its format (06/2028, JUN 2028, 30/06/2028…); any line, a new medicine too, can be received by a pack size typed on the line… | BUILT: cases/delivery.json (2,301 cases) and test/stock |
 | `note:react-classic-app-1.8.0-16` | react-classic-app-1.8.0 | Keyboard, mouse and navigation: shortcuts on every page (F2–F7, G then a letter, Ctrl+K with commands, ? for help, Alt+←/→ back and forward), changeable per device; lists move with the arrow keys, open with Enter or a double-click, have a right-click menu… | TODO |
 | `note:react-classic-app-1.8.0-17` | react-classic-app-1.8.0 | Accessibility: both apps checked automatically (axe in the browser, Flutter's own guidelines) in light and dark; everything found was fixed, including Add Stock being unreadable in the dark theme. | TODO |
-| `note:react-classic-app-1.8.0-18` | react-classic-app-1.8.0 | Scheduled report emails (Excel, daily / weekly / monthly) under Settings → Alerts. | TODO |
+| `note:react-classic-app-1.8.0-18` | react-classic-app-1.8.0 | Scheduled report emails (Excel, daily / weekly / monthly) under Settings → Alerts. | BUILT: app_flow_test.dart (group 4) |
 | `note:react-classic-app-1.8.0-19` | react-classic-app-1.8.0 | A Shelves page, and Inventory and Stock Count grouped by class, therapeutic area, form or shelf. | BUILT: Shelves, Medicines and Stock Count grouped the same way |
 | `note:react-classic-app-1.8.0-20` | react-classic-app-1.8.0 | Payroll & HR: staff, attendance and leave, salary advances, monthly payroll with Uganda PAYE and NSSF, paid as Salaries expenses. | BUILT: payroll_page_test.dart |
 | `note:react-classic-app-1.8.0-21` | react-classic-app-1.8.0 | The till's panels sized by dragging (Classic and Standard layouts), remembered per device. | TODO |

@@ -8,17 +8,21 @@ import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
-import '../../../core/rules/dates.dart';
+import '../../../core/rules/js.dart' show Rec;
 import '../../../core/rules/money.dart';
-import '../../../core/rules/stock.dart';
+import '../../../core/rules/show_date.dart';
+import '../../reports/presentation/report_table.dart' show countOf;
 import '../domain/sale_edit.dart';
 
-/// Reports → Sales lines (src/pages/SalesLines.jsx): every medicine sold in the period, one row per line of a sale,
+/// Reports → Sales lines (src/pages/SalesLines.tsx): every medicine sold in the period, one row per line of a sale,
 /// with who sold it and what it earned; filters combine; tap a receipt to open the sale. [money] shows profit and
 /// margins (off for staff who may see the lines but not cost prices).
 class SalesLinesView extends ConsumerStatefulWidget {
-  const SalesLinesView({super.key, required this.from, required this.to, this.branch = 'all', this.money = true, this.medicine = ''});
-  final String from, to, branch, medicine;
+  const SalesLinesView({super.key, required this.sales, required this.from, required this.to, this.money = true, this.medicine = ''});
+
+  /// The report's own sales (its dates and branch, refunded ones left out), older ones from the cloud included
+  final List<Rec> sales;
+  final String from, to, medicine;
   final bool money;
   @override
   ConsumerState<SalesLinesView> createState() => _SalesLinesViewState();
@@ -30,15 +34,9 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
 
   @override
   Widget build(BuildContext context) {
-    final rows = ref.watch(tableProvider('sales')).value ?? const [];
     final d = ref.watch(pharmacyProvider).value;
     final st = ref.watch(settingsProvider).value ?? const PharmacySettings();
-    final sales = rows.map(Sale.fromRecord).where((s) {
-      final day = dayOf(s.date);
-      return s.status != 'refunded' && day.compareTo(widget.from) >= 0 && day.compareTo(widget.to) <= 0 &&
-          (widget.branch == 'all' || (s.branchId.isEmpty ? mainBranch : s.branchId) == widget.branch);
-    });
-    final lines = saleLines(sales, {for (final p in [...?d?.products]) p.id: p.generic});
+    final lines = saleLines(widget.sales.map(Sale.fromRecord), {for (final p in [...?d?.products]) p.id: p.generic});
     List<String> opts(String Function(SoldLine) f) => ({for (final l in lines) f(l)}..remove('')).toList()..sort();
     final med = _medicine.trim().toLowerCase();
     final shown = lines.where((l) => (_cashier.isEmpty || l.cashier == _cashier) && (_type.isEmpty || l.type == _type) && (_payment.isEmpty || l.payment == _payment) &&
@@ -47,7 +45,7 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
     final qty = shown.fold<double>(0, (a, l) => a + l.qty), amount = shown.fold<double>(0, (a, l) => a + l.amount), profit = shown.fold<double>(0, (a, l) => a + l.profit);
     final losses = shown.where((l) => l.profit < 0 && l.cost > 0).length;
     String pct(double x, double of) => of == 0 ? '—' : '${(x / of * 100).round()}%';
-    final title = 'Sales lines from ${widget.from} to ${widget.to}';
+    final title = 'Sales lines from ${showDate(widget.from)} to ${showDate(widget.to)}';
     final filters = [
       if (_cashier.isNotEmpty) 'dispenser $_cashier', if (_type.isNotEmpty) _type, if (_payment.isNotEmpty) 'paid by $_payment',
       if (_customer.isNotEmpty) 'customer $_customer', if (med.isNotEmpty) 'medicine "$_medicine"',
@@ -78,7 +76,7 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
           csv: () => [
             for (final l in shown)
               {
-                'date': l.date, 'customer': l.customer, 'dispenser': l.cashier, 'receipt': l.number, 'trade_name': l.name, 'generic_name': l.generic,
+                'date': showDateTime(l.date), 'customer': l.customer, 'dispenser': l.cashier, 'receipt': l.number, 'trade_name': l.name, 'generic_name': l.generic,
                 'qty': l.qty, 'payment': l.payment, 'amount': l.amount.round(), if (widget.money) 'profit': l.profit.round(), if (widget.money) 'margin': pct(l.profit, l.amount),
               },
           ],
@@ -86,7 +84,7 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
             PdfTable(
               head: ['Date & time', 'Customer', 'Dispenser', 'Receipt', 'Trade name', 'Generic name', 'Qty', 'Payment', 'Amount', if (widget.money) 'Profit'],
               numeric: widget.money ? const [6, 8, 9] : const [6, 8],
-              body: [for (final l in shown) [l.date.replaceFirst('T', ' ').split('.').first, l.customer, l.cashier, l.number, l.name, l.generic, formatQty(l.qty), l.payment, st.money(l.amount), if (widget.money) st.money(l.profit)]],
+              body: [for (final l in shown) [showDateTime(l.date), l.customer, l.cashier, l.number, l.name, l.generic, formatQty(l.qty), l.payment, st.money(l.amount), if (widget.money) st.money(l.profit)]],
               foot: ['Total', '', '', '', '', '', formatQty(qty), '', st.money(amount), if (widget.money) st.money(profit)],
             ),
           ],
@@ -94,9 +92,9 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
       ]),
       const SizedBox(height: 12),
       StatGrid(children: [
-        StatCard(label: 'Amount', value: st.money(amount), sub: '${shown.length} lines · ${{for (final l in shown) l.saleId}.length} receipts'),
+        StatCard(label: 'Amount', value: st.money(amount), sub: '${countOf(shown.length, 'line')} · ${countOf({for (final l in shown) l.saleId}.length, 'receipt')}'),
         if (widget.money) StatCard(label: 'Profit', value: st.money(profit), sub: '${pct(profit, amount)} margin', color: context.tones.violet),
-        StatCard(label: 'Quantity sold', value: formatQty(qty), sub: '${{for (final l in shown) l.name}.length} medicines'),
+        StatCard(label: 'Quantity sold', value: formatQty(qty), sub: countOf({for (final l in shown) l.name}.length, 'medicine')),
         if (widget.money)
           StatCard(label: 'Sold below cost', value: '$losses', sub: losses > 0 ? 'lines with a loss: check the price' : 'no line sold at a loss',
               color: losses > 0 ? Theme.of(context).colorScheme.error : context.tones.ok),
@@ -109,7 +107,7 @@ class _SalesLinesViewState extends ConsumerState<SalesLinesView> {
           dense: true,
           title: Text('${l.name}${l.generic.isEmpty ? '' : ' · ${l.generic}'}', style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Wrap(spacing: 6, children: [
-            Text('${l.date.replaceFirst('T', ' ').split('.').first} · ${l.customer} · ${l.cashier} · ${l.payment} ·'),
+            Text('${showDateTime(l.date)} · ${l.customer} · ${l.cashier} · ${l.payment} ·'),
             InkWell(onTap: () => context.go('/sales?q=${Uri.encodeQueryComponent(l.number)}'), child: Text(l.number, style: TextStyle(color: Theme.of(context).colorScheme.tertiary, decoration: TextDecoration.underline))),
           ]),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [

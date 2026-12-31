@@ -11,6 +11,7 @@ import '../../features/branches/presentation/transfers_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/dashboard/presentation/dashboard_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/settings/presentation/audit_screen.dart';
 import '../../features/settings/presentation/settings_screens.dart';
 import '../../features/users/presentation/users_screen.dart';
 import '../../features/controlled/presentation/controlled_screen.dart';
@@ -108,7 +109,7 @@ final screens = <Screen>[
   // Reports
   Screen('/reports', 'Reports', Icons.insights_outlined, 'Reports', (q) => ReportsScreen(key: ValueKey('reports-${q['tab']}-${q['from']}-${q['to']}-${q['medicine']}'), medicine: q['medicine'] ?? '', tab: q['tab'] ?? '', from: q['from'] ?? '', to: q['to'] ?? ''), permission: 'reports|reports.lines', feature: 'reports'),
   Screen('/weekly', 'Weekly Summary', Icons.date_range_outlined, 'Reports', (_) => const WeeklyScreen(), permission: 'reports', feature: 'reports'),
-  Screen('/audit', 'Audit Log', Icons.policy_outlined, 'Reports', (_) => const AuditScreen(), permission: 'audit'),
+  Screen('/audit', 'Audit Log', Icons.policy_outlined, 'Reports', (q) => AuditScreen(key: ValueKey('audit-${q['q']}'), search: q['q'] ?? ''), permission: 'audit'),
   // Settings
   Screen('/settings', 'Settings', Icons.settings_outlined, 'Settings', (_) => const SettingsScreen(), permission: 'settings.manage'),
   Screen('/users', 'Users & Roles', Icons.manage_accounts_outlined, 'Settings', (_) => const UsersScreen(), permission: 'users.manage'),

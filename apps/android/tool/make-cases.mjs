@@ -42,6 +42,13 @@ import * as custmerge from '../../../src/custmerge.ts';
 import * as morning from '../../../src/morning.ts';
 import * as dash from '../../../src/dashboard.ts';
 import * as branchRules from '../../../src/branchrules.ts';
+import * as statements from '../../../src/statements.ts';
+import { staffPerformance } from '../../../src/staffperf.ts';
+import { dailyTotals } from '../../../src/dailytotals.ts';
+import { reportSummary } from '../../../src/reportSummary.ts';
+import { weeklyText } from '../../../src/weeklytext.ts';
+import * as auditText from '../../../src/auditText.ts';
+import { stockValue } from '../../../src/stockvalue.ts';
 import { largeCash } from '../../../src/entrychecks.ts';
 import * as missed from '../../../src/missed.ts';
 import * as pricelog from '../../../src/pricelog.ts';
@@ -66,7 +73,7 @@ import { staffChecks, removedBy } from '../../../src/staffchecks.ts';
 import { samePhone, dateWarning, amountWarning, overpaid } from '../../../src/entrychecks.ts';
 import * as deadstock from '../../../src/deadstock.ts';
 import * as orders from '../../../src/poPlan.ts';
-import { dayOf } from '../../../src/dates.ts';
+import { dayOf, localDate } from '../../../src/dates.ts';
 import { HUBS, VIEW_OF } from '../../../src/hubs.ts';
 import { stripTypeScriptTypes } from 'node:module';
 import { TABLES } from './tables.mjs';
@@ -833,6 +840,90 @@ area('entrychecks', (add) => {
   const shs = (n) => `UGX ${n}`;
   times(60, () => add('amountWarning', (v, others) => amountWarning(v, others, shs), pick([0, 500, 100000, 100001, '2,000,000', 1e9, 999999999, null, '']), times(int(0, 7), () => pick([0, 100, 5000, -4, null, 90000]))));
   for (const v of [0, 100, 5000, null]) for (const owed of [0, -50, 100, 4000.5, null]) add('overpaid', overpaid, v, owed);
+});
+
+// The reports: the page's own formulas are inside src/pages/Reports.tsx, which Node can't import: read from its text
+const reportsPage = fs.readFileSync(new URL('../../../src/pages/Reports.tsx', import.meta.url), 'utf8');
+const reportCode = (after, from, to) => {
+  const start = reportsPage.indexOf(from, reportsPage.indexOf(after)) + from.length, end = reportsPage.indexOf(to, start);
+  if (start < from.length || end < 0) throw new Error(`src/pages/Reports.tsx changed: ${from}`);
+  return reportsPage.slice(start, end);
+};
+const plainJs = (code) => stripTypeScriptTypes(`function f() {${code}}`).slice('function f() {'.length, -1);
+const reportSum = new Function(plainJs(reportCode('', 'const sumBy = ', '/** Share of each part').replace(/^/, 'return ')))();
+const REPORT_TOOLS = { MAIN_BRANCH: 'main', dayOf: plainDay, localDate, totalByMethod: tenders.totalByMethod, sumBreakdowns: tax.sumBreakdowns, unitScaleAt: packs.unitScaleAt, dailyTotals, sumBy: reportSum, reportSummary,
+  CORRECTION_TYPES: control.CORRECTION_TYPES, reasonLabel: control.reasonLabel, stockValue };
+const reportRule = (names, code) => { const f = new Function(...Object.keys(REPORT_TOOLS), ...names, plainJs(code)); return (...a) => f(...Object.values(REPORT_TOOLS), ...a); };
+const inPeriod = `const inBranch = (x) => branch === 'all' || (x.branchId || MAIN_BRANCH) === branch; const inRange = (x) => dayOf(x.date) >= from && dayOf(x.date) <= to && inBranch(x);`;
+const reportFigures = reportRule(['db', 'products', 'from', 'to', 'branch'], inPeriod + reportCode('export default function Reports', 'productRows } = useMemo(() => {', '}, [db, products, from, to, branch]);'));
+const reportProfit = reportRule(['sales', 'byId', 'by'], reportCode('function ProfitReport', 'const rows = useMemo(() => {', '}, [sales, byId, by]);'));
+const reportCheck = reportRule(['products', 'target'], `return ${reportCode('function ProfitReport', 'const check = useMemo(() => ', ', [products, target]);')}`);
+const reportUse = reportRule(['sales', 'byId', 'products', 'periodDays'], reportCode('function ConsumptionReport', 'idle } = useMemo(() => {', '}, [sales, byId, products, periodDays]);'));
+const reportLosses = reportRule(['db', 'range', 'br', 'names', 'costOf'], `return ${reportCode('function LossReport', 'const rows = useMemo(() => ', ', [db.movements, range.from')}`);
+const reportLine = reportRule(['tab', 'db', 'products', 'batchesOf', 'from', 'to', 'branch', 'fmt', 'x'], `${inPeriod} const { sales, receipts, purchases, expenses, revenue, tax, cogs, expTotal, productRows } = x;${reportCode('F9: one plain line', '{(() => {', 'return line ?')} return line;`);
+
+// the weekly summary's rules are inside its page too
+const weeklyPage = fs.readFileSync(new URL('../../../src/pages/Weekly.tsx', import.meta.url), 'utf8');
+const weeklyCode = weeklyPage.slice(weeklyPage.indexOf('const iso = '), weeklyPage.indexOf('function HBars')).replaceAll('export function', 'function');
+const { weeklyStats, weekStart } = new Function('MAIN_BRANCH', 'dayOf', 'soldBy', 'totalByMethod', stripTypeScriptTypes(weeklyCode) + 'return { weeklyStats, weekStart };')('main', plainDay, desk.soldBy, tenders.totalByMethod);
+
+area('reports', (add) => {
+  const sum = (l, f) => l.reduce((a, x) => a + f(x), 0), byIdOf = (l) => new Map(l.map((p) => [p.id, p]));
+  times(15, (k) => {
+    const db = pharmacy(), from = day(-13, -7), to = day(-6, 0), branch = pick(['all', 'all', 'main', 'kla']);
+    const products = times(44, (i) => ({ id: `m${i}`, name: `Medicine m${i}`, form: pick(['Tablets', 'Syrups', '']), category: pick(['Pain', '', undefined]), cost: pick([0, int(10, 9000), int(10, 9000) / 4]), price: pick([0, int(50, 12000)]), stock: pick([0, 0, 3, 40.5, 900, -2]),
+      ...(chance(0.25) ? { unitChanges: [{ at: new RealDate(NOW - int(0, 14 * 24) * 36e5).toISOString(), factor: pick([10, 0.1, 30]) }] } : {}) }));
+    db.expenseCategories = [{ id: 'x1', name: 'Rent' }, { id: 'x2', name: 'Fuel' }];
+    db.expenses.forEach((e) => Object.assign(e, pick([{}, { categoryId: 'x1' }, { categoryId: 'x2' }])));
+    db.purchases.forEach((p) => { p.supplierName = pick(['Pretend Pharma', 'Sample Supplies']); if (chance(0.3)) p.branchId = 'kla'; });
+    for (const s of db.sales) {
+      for (const i of s.items) { i.cost ??= int(0, 9000) / pick([1, 3]); for (const c of i.kit?.components || []) c.cost ??= int(10, 900); if (chance(0.02)) i.id = ''; }
+      if (chance(0.2)) s.desk = { by: 'Cara' };
+      if (chance(0.15)) s.edits = [{ at: s.date }];
+      if (chance(0.1)) s.type = 'wholesale';
+    }
+    db.movements = times(int(0, 30), (i) => ({ id: `x${i}`, productId: `m${int(1, 9)}`, batchId: pick([null, 'b1']), type: pick(['Sale', 'Sale', 'Adjustment', 'Inventory edit', 'Stock count', 'Expired write-off', 'Purchase']), qty: int(-20, 9), date: new RealDate(NOW - int(0, 14 * 24 * 60) * 6e4).toISOString(),
+      user: pick(['Amina', 'Ben', '']), ...(chance(0.5) ? { reason: pick(['damaged', 'other', 'found']) } : {}), ...(chance(0.3) ? { note: 'Sample note' } : {}), ...pick([{}, { branchId: 'main' }, { branchId: 'kla' }]) }));
+    const f = add('figures', (d, l, a, b, br) => {
+      const x = reportFigures(d, l, a, b, br), pay = reportSum(x.payParts, (p) => p.m, (p) => p.v);
+      return { receipts: x.receipts, sales: x.sales.length, refunds: x.refunds.length, returned: x.rets.length, refunded: sum(x.refunds, (s) => s.total) - sum(x.rets, (s) => s.total), revenue: x.revenue, tax: x.tax, cogs: x.cogs, expTotal: x.expTotal, writeOffs: x.writeOffs, pay, days: x.days.map((v) => [v.label, v.values[0]]), productRows: x.productRows, vat: x.vatRows };
+    }, db, products, from, to, branch);
+    const x = reportFigures(db, products, from, to, branch);
+    if (!f) return;
+    for (const by of ['product', 'category']) add('profitRows', (s, l, b) => reportProfit(s, byIdOf(l), b), x.sales, products, by);
+    add('priceCheck', (l, t) => reportCheck(l, t).map((r) => [r.p.id, r.margin]), products, pick([20, 0, 33.3]));
+    add('consumption', (s, l, a, b) => { const r = reportUse(s, byIdOf(l), l, Math.max(1, Math.round((new Date(b) - new Date(a)) / 864e5) + 1)); return { ...r, idle: r.idle.map(({ id, stock, value }) => ({ id, stock, value })) }; }, x.sales, products, from, to);
+    add('staffPerformance', staffPerformance, [...x.sales, ...x.refunds]);
+    const until = localDate(new Date(Date.parse(to) + 864e5)), range = [new Date(`${from}T00:00:00`).toISOString(), new Date(`${until}T00:00:00`).toISOString()], lots = [{ id: 'b1', cost: 70 }];
+    add('lossReport', (d, l, b, r, br) => {
+      const costOf = control.costLookup(l, b), sh = control.shrinkage(d.movements, { from: r[0], to: r[1], costOf, branchId: br });
+      return { lost: sh.lost, found: sh.found, sold: sh.sold, pct: sh.pct, rows: reportLosses(d, { from: r[0], to: r[1] }, br, new Map(l.map((p) => [p.id, p.name])), costOf).sort((a, c) => a.value - c.value).map((m) => ({ id: m.id, medicine: m.medicine, value: m.value, why: m.why, note: m.note || '' })) };
+    }, { movements: db.movements }, products, lots, range, branch === 'all' ? null : branch);
+    const batches = products.map((p, i) => ({ id: `b-${p.id}`, productId: p.id, qty: p.stock, expiry: i % 5 ? '2028-01-31' : '2026-11-30', cost: 5 }));
+    for (const tab of ['sales', 'products', 'lines', 'purchases', 'expenses', 'profit', 'income', 'stock', 'losses']) if (k % 4 === 0 || tab === 'sales' || tab === 'profit') add('reportLine', (t, d, l, bs, a, b, br) => reportLine(t, d, l, (id) => bs.filter((z) => z.productId === id), a, b, br, fmt, reportFigures(d, l, a, b, br)) || '', tab, db, products, batches, from, to, branch);
+    const named = (n) => times(int(0, 3), (i) => ({ name: `${n} ${i}`, amount: pick([0, 0.004, -500, 12500, 90000.5]) }));
+    add('balanceSheet', statements.balanceSheet, { banks: [{ id: 'cash-drawer', name: 'Cash at hand' }, { id: 'b-mtn', name: 'MTN' }, { id: 'b-old', name: 'Old' }], balances: { 'cash-drawer': int(-9, 90) * 1000, 'b-mtn': 0.5 }, stock: { value: int(0, 900) * 100, expired: pick([0, 1200]) },
+      debtors: named('Client'), insurers: named('Insurer'), creditors: named('Supplier'), loans: named('Loan') });
+    add('cashFlow', (d, a, b) => { const now = Object.values(finance.accountBalances(d)).reduce((n, v) => n + v, 0); return statements.cashFlow(finance.ledger(d), { from: a, to: b, closingNow: now }); }, { ...db, banks: [{ id: 'cash-drawer', opening: 5000 }, { id: 'b-mtn' }], customers: [], suppliers: [], insurers: [] }, from, to);
+  });
+  const ugx = (n) => `UGX ${Math.round(n)}`;
+  times(12, () => {
+    const db = pharmacy(), weeks = pick([0, -1, -1, -2]), branch = pick(['all', 'all', 'main', 'kla']);
+    for (const s of db.sales) {
+      for (const i of s.items) i.cost ??= int(0, 9000);
+      if (chance(0.2)) s.desk = { by: 'Cara' };
+      if (chance(0.05)) { s.cashier = ''; s.createdBy = pick(['Ben', undefined]); }
+      s.date = new RealDate(NOW - int(0, 26 * 24) * 36e5).toISOString();
+    }
+    const week = (d, n, b) => weeklyStats(d, weekStart(new Date('2026-12-30T09:00:00Z'), n), b);
+    add('weeklyStats', week, { sales: db.sales }, weeks, branch);
+    const stock = pick([null, 1500000]), expiring = pick([0, 1, 4]), pharmacyName = pick(['Sample Pharmacy', '']);
+    add('weeklyText', (d, n, b, s, e, name) => weeklyText(week(d, n, b), { fmt: ugx, pharmacy: name, stock: s, expiring: e }), { sales: db.sales.slice(0, pick([0, 1, 400])) }, weeks, branch, stock, expiring, pharmacyName);
+  });
+  const acts = ['Refund', 'Signed in', 'Price changed', 'Unit of issue changed', 'Selling units changed', 'Inventory edited', 'Report email added', 'User added', 'Two-step switched off', 'Settings changed', 'Day closed', 'Transfer received', 'Note', 'Purchase orders created', 'Invoices scanned', 'Draft discarded', 'Shelf assigned', 'Medicines changed'];
+  for (const action of acts) for (const details of ['R102 · UGX 5,000 · wrong item · by Ben', 'R102', '']) { const a = { action, details, user: pick(['Amina', '']) }; add('auditSentence', auditText.auditSentence, a); add('auditKind', auditText.auditKind, a); }
+  for (const m of [-5, -0.4, 0, 0.4, 0.5, 1, 1.5, 59.4, 59.5, 89, 90, 1439, 1440, 2159, 2160, 50000]) add('ago', (iso) => auditText.ago(iso, NOW), new RealDate(NOW - m * 60000).toISOString());
+  add('ago', (iso) => auditText.ago(iso, NOW), '');
 });
 
 fs.mkdirSync(out, { recursive: true });

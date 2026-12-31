@@ -3,12 +3,10 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/data/record_store.dart';
 import 'package:rxpos/core/database/app_database.dart';
-import 'package:rxpos/core/entities/sale.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/features/finance/domain/ledger.dart';
 import 'package:rxpos/features/prescriptions/domain/prescriptions.dart';
 import 'package:rxpos/features/proformas/domain/proformas.dart';
-import 'package:rxpos/features/reports/domain/reports.dart';
 import 'package:rxpos/features/sales_pos/domain/cart.dart';
 
 void main() {
@@ -30,16 +28,6 @@ void main() {
     // bank: −1000 − 500 + 50000 + 6000 = 54500
     expect(b['stanbic'], 54500);
     expect(loanBalance({'id': 'l1', 'amount': 50000, 'interestRate': 10}, [{'kind': 'loan', 'partyId': 'l1', 'amount': 20000}]).balance, 35000);
-  });
-
-  test('a report: sales, refunds, cost of goods, gross and net profit, by medicine and payment', () {
-    Sale s(String id, String date, double total, {String status = 'completed', double tax = 0, String pay = 'Cash'}) => Sale.fromRecord({'id': id, 'date': date, 'total': total,
-      'paid': total, 'tax': tax, 'status': status, 'payment': pay, 'cashier': 'Tia', 'items': [{'id': 'p', 'name': 'Amoxa', 'price': total, 'cost': 100, 'qty': 2}]});
-    final r = report([s('a', '2026-11-01T09:00:00', 1180, tax: 180), s('b', '2026-11-02T09:00:00', 500, pay: 'Mobile Money'), s('c', '2026-11-02T09:00:00', 900, status: 'refunded'),
-      s('d', '2026-10-30T09:00:00', 7777)], [{'date': '2026-11-02', 'amount': 300}], from: '2026-11-01', to: '2026-11-05');
-    expect((r.count, r.sales, r.tax, r.cogs, r.grossProfit, r.expenses, r.netProfit, r.refunds), (2, 1680.0, 180.0, 400.0, 1100.0, 300.0, 800.0, 1));
-    expect(r.byMedicine['Amoxa']!.qty, 4);
-    expect(r.byMethod.keys.toSet(), {'Cash', 'Mobile Money'});
   });
 
   group('with a device database', () {

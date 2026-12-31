@@ -58,3 +58,13 @@ String firstOf(Object? v, int n) {
 }
 
 Rec copyRec(Rec r) => (jsonDecode(jsonEncode(r)) as Map).cast<String, Object?>();
+
+/// As JavaScript sorts: equal ones keep their order (Dart's own sort may swap them).
+List<T> stableSort<T>(Iterable<T> xs, int Function(T a, T b) by) => [
+      for (final (_, x) in xs.indexed.toList()
+        ..sort((a, b) {
+          final c = by(a.$2, b.$2);
+          return c != 0 ? c : a.$1 - b.$1;
+        }))
+        x,
+    ];

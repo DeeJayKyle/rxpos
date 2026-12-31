@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/entities/batch.dart';
 import 'package:rxpos/core/entities/movement.dart';
 import 'package:rxpos/core/entities/product.dart';
-import 'package:rxpos/core/entities/sale.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/presentation/charts.dart';
 import 'package:rxpos/core/rules/fefo.dart';
@@ -14,10 +13,10 @@ import 'package:rxpos/features/dashboard/domain/insights.dart';
 import 'package:rxpos/features/reports/domain/report_tabs.dart';
 import 'package:rxpos/features/reports/domain/weekly.dart';
 
-Sale sale(String id, String date, List<(String, double, double, double)> items, {double discount = 0, double tax = 0, String status = 'completed', String pay = 'Cash', String cashier = 'Tia'}) {
+Map<String, Object?> sale(String id, String date, List<(String, double, double, double)> items, {double discount = 0, double tax = 0, String status = 'completed', String pay = 'Cash', String cashier = 'Tia'}) {
   final sub = items.fold<double>(0, (a, i) => a + i.$2 * i.$3);
-  return Sale.fromRecord({'id': id, 'number': id, 'date': date, 'status': status, 'payment': pay, 'cashier': cashier, 'branchId': 'main', 'subtotal': sub, 'discount': discount, 'tax': tax,
-    'total': sub - discount + tax, 'paid': sub - discount + tax, 'items': [for (final i in items) {'id': i.$1, 'name': i.$1.toUpperCase(), 'qty': i.$2, 'price': i.$3, 'cost': i.$4}]});
+  return {'id': id, 'number': id, 'date': date, 'status': status, 'payment': pay, 'cashier': cashier, 'branchId': 'main', 'subtotal': sub, 'discount': discount, 'tax': tax,
+    'total': sub - discount + tax, 'paid': sub - discount + tax, 'items': [for (final i in items) {'id': i.$1, 'name': i.$1.toUpperCase(), 'qty': i.$2, 'price': i.$3, 'cost': i.$4}]};
 }
 
 void main() {
@@ -32,16 +31,16 @@ void main() {
     sale('old', '2026-10-01T10:00:00Z', [('b', 1, 50, 48)]),
   ];
   final per = Period(from: '2026-11-01', to: '2026-11-05', sales: sales, purchases: const [{'date': '2026-11-02', 'supplierName': 'Alpha', 'total': 500, 'paid': 200}],
-      expenses: const [{'date': '2026-11-04', 'amount': 300, 'categoryId': 'rent'}], movements: const [Movement(id: 'w', productId: 'b', qty: -2, type: 'Expired write-off', date: '2026-11-04')]);
+      expenses: const [{'date': '2026-11-04', 'amount': 300, 'categoryId': 'rent'}], movements: const [{'id': 'w', 'productId': 'b', 'qty': -2, 'type': 'Expired write-off', 'date': '2026-11-04'}]);
 
   test('the period: sales, refunds, tax, cost of goods, expenses, write-offs, every day', () {
     expect((per.sales.length, per.refunds.length, per.revenue, per.tax, per.cogs, per.expenseTotal, per.writeOffs(byId)), (2, 1, 1090.0, 18.0, 756.0, 300.0, 96.0));
     expect(per.daily().map((x) => x.$2), [0.0, 990.0, 118.0, 0.0, 0.0]);
-    expect(sumBy(per.sales, (s) => s.payment, (s) => s.total), [('Mobile Money', 990.0), ('Cash', 118.0)]);
+    expect(sumBy(per.sales, (s) => '${s['payment']}', (s) => s['total']! as double), [('Mobile Money', 990.0), ('Cash', 118.0)]);
   });
 
   test('sales by product and profit with the discount shared out; the price check against the target margin', () {
-    expect(salesByProduct(per.sales).first, (product: 'A', qty: 11.0, revenue: 1100.0, cost: 660.0, profit: 440.0));
+    expect(salesByProduct(per.sales, byId).first, (product: 'A', qty: 11.0, revenue: 1100.0, cost: 660.0, profit: 440.0));
     final rows = profitRows(per.sales, byId);
     final ra = rows.firstWhere((r) => r.key == 'a');
     expect(ra.revenue, closeTo(1000, .001), reason: 'A: 1000 − 110 × 1000/1100 + 100');
@@ -103,6 +102,7 @@ void main() {
     expect(expenseScopeNote(tab: 'expenses', branch: 'main', branches: 1), '');
     expect(reportScope(tab: 'sales', from: '2026-11-01', to: '2026-11-30', branchName: 'Ntinda', today: '2026-11-15'), 'Ntinda · 2026-11-01 to 2026-11-30');
     expect(reportScope(tab: 'stock', from: 'x', to: 'y', branchName: '', today: '2026-11-15'), "As at 2026-11-15 (this device's branch stock)");
+    expect(reportScope(tab: 'balance', from: 'x', to: 'y', branchName: 'All branches', today: '2026-11-15'), "All branches · As at 2026-11-15 (this device's branch stock)");
     expect(reportDefinitions.keys, containsAll(['sales', 'lines', 'products', 'consumption', 'purchases', 'expenses', 'profit', 'income', 'stock']));
   });
 }

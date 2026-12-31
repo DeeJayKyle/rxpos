@@ -16,7 +16,6 @@ import '../../../core/theme/themes.dart' show TonesOfContext;
 import 'report_table.dart';
 
 String _pct(double? v) => v == null ? '—' : '${jsText(jsRound(v * 1000) / 10)}%';
-String _count(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 
 ReportData<StaffChecks> checksData(List<StaffChecks> people, PharmacySettings st) {
   String both(int n, double v) => n == 0 ? '—' : '$n · ${st.money(v)}';
@@ -55,7 +54,7 @@ ReportData<BranchFigures> compareData({required List<Rec> branches, required Lis
   }
 
   return ReportData(name: 'branches-compared-$from-to-$to', heading: 'Branches compared', rows: rows, empty: 'No branches.', cols: [
-    ReportCol('name', 'Branch', (r) => r.name, sub: (r) => '${_count(r.count, 'sale')} · ${st.money(r.average)} each', sort: (r) => r.name.toLowerCase(), csv: (r) => r.name),
+    ReportCol('name', 'Branch', (r) => r.name, sub: (r) => '${countOf(r.count, 'sale')} · ${st.money(r.average)} each', sort: (r) => r.name.toLowerCase(), csv: (r) => r.name),
     money('revenue', 'Sales', (r) => r.revenue),
     money('profit', 'Gross profit', (r) => r.profit),
     ReportCol('margin', 'Margin', (r) => _pct(r.margin), sort: (r) => r.margin ?? -1, numeric: true),
@@ -67,9 +66,9 @@ ReportData<BranchFigures> compareData({required List<Rec> branches, required Lis
 
 ReportData<SupplierScore> suppliersData(List<Rec> purchases, List<Rec> orders, PharmacySettings st) =>
     ReportData(name: 'suppliers', heading: 'Suppliers', rows: supplierScores(purchases, orders), empty: 'No deliveries in these dates.', cols: [
-      ReportCol('name', 'Supplier', (r) => r.name, sub: (r) => _count(r.deliveries, 'delivery', 'deliveries'), sort: (r) => r.name.toLowerCase(), csv: (r) => r.name),
+      ReportCol('name', 'Supplier', (r) => r.name, sub: (r) => countOf(r.deliveries, 'delivery', 'deliveries'), sort: (r) => r.name.toLowerCase(), csv: (r) => r.name),
       ReportCol('total', 'Bought', (r) => st.money(r.total), sort: (r) => r.total, csv: (r) => r.total, numeric: true),
-      ReportCol('days', 'Days to arrive', (r) => r.days == null ? 'No order' : jsText(r.days!), sub: (r) => r.days == null ? null : _count(r.timed, 'order'), sort: (r) => r.days ?? 1e9, csv: (r) => r.days ?? '', numeric: true),
+      ReportCol('days', 'Days to arrive', (r) => r.days == null ? 'No order' : jsText(r.days!), sub: (r) => r.days == null ? null : countOf(r.timed, 'order'), sort: (r) => r.days ?? 1e9, csv: (r) => r.days ?? '', numeric: true),
       ReportCol('short', 'Came short', (r) => r.shortPct == null ? 'No order' : '${jsText(r.shortPct!)}%', sub: (r) => r.shortLines.firstOrNull, sort: (r) => r.shortPct ?? -1,
           csv: (r) => r.shortPct == null ? '' : '${jsText(r.shortPct!)}%', tone: (r) => (r.shortPct ?? 0) >= 10 ? ReportTone.warn : null, numeric: true),
       ReportCol('move', 'Prices', (r) => r.move == null ? 'Bought once' : '${r.move! > 0 ? '+' : ''}${jsText(r.move!)}%',

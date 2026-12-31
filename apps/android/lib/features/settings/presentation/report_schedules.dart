@@ -1,5 +1,5 @@
 // Scheduled email reports (Settings → Alerts): each schedule emails an Excel workbook every evening at 9 pm (daily),
-// on Sundays (the week) or on the last day of the month (the month), built by the cloud (worker/reports.js). A
+// on Sundays (the week) or on the last day of the month (the month), built by the cloud (worker/reports.ts). A
 // schedule can be previewed or sent at once. Only people who manage settings can change them (the cloud checks too).
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,12 +31,14 @@ class _ReportSchedulesCardState extends ConsumerState<ReportSchedulesCard> {
         initial: {...?s, if (s == null) 'frequency': 'weekly', 'active': s?['active'] ?? true, for (final (k, _) in reportKinds) 'r_$k': kinds.contains(k)},
         fields: [
           const FormFieldSpec('name', 'Name', required: true, hint: 'Weekly report'),
-          const FormFieldSpec('emails', 'Email it to (separated by commas)', required: true, hint: 'owner@example.com, accountant@example.com'),
+          FormFieldSpec('emails', 'Email it to (separated by commas)', required: true, hint: 'owner@example.com, accountant@example.com',
+              validate: (v, _) => RegExp(r'\S+@\S+\.\S+').hasMatch(v) ? null : 'Type at least one email address'),
           FormFieldSpec('frequency', 'When', kind: FieldKind.choice, required: true, options: reportFrequencies),
           for (final (k, l) in reportKinds) FormFieldSpec('r_$k', l, kind: FieldKind.flag),
           const FormFieldSpec('active', 'Send it', kind: FieldKind.flag),
         ]);
-    if (v == null) return;
+    if (v == null || !mounted) return;
+    if (!identical(v, deleteRecord) && !reportKinds.any((k) => v['r_${k.$1}'] == true)) return say(context, 'Choose at least one report');
     final by = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
     final store = ref.read(recordStoreProvider);
     await store.update((d) {
@@ -92,11 +94,12 @@ class _ReportSchedulesCardState extends ConsumerState<ReportSchedulesCard> {
           const SizedBox(height: 4),
           Text('An Excel workbook by email, at 9 pm: every evening, every Sunday for the week, or on the last day of the month for the month.',
               style: th.textTheme.bodySmall),
+          if (rows.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No report emails yet.')),
           for (final s in rows)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text('${s['name']}${s['active'] == false ? ' (paused)' : ''}'),
-              subtitle: Text('${when(s['frequency'])} → ${s['emails']}'),
+              subtitle: Text('${when(s['frequency'])} to ${s['emails']}'),
               onTap: () => _edit(s),
               trailing: Wrap(spacing: 4, children: [
                 TextButton(onPressed: _busy != null ? null : () => _send(s, false), child: const Text('Preview')),

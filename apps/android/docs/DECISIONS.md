@@ -123,3 +123,7 @@ Ordinary choices made without asking, newest first.
 - **Import**: a row with expired stock brings in the medicine and leaves the stock out, after asking, as today.
 - **A client's statement:** today's app has no separate statement page; what a client bought, paid and owes shows in Customers, Debtors and Sales History, so the new app has the same.
 - **An insurer always keeps one scheme.** Today's app refuses to save an insurer without one; here the last scheme can't be deleted and the insurer can be archived instead.
+- **Report formulas** that sit inside today's pages (Reports, Weekly) are read from the page's own text when the shared cases are made, so a change there shows up as a failing case.
+- **Cash flow for older dates** also fetches older payments and supplier returns from the cloud; today's app leaves them out.
+- **The weekly WhatsApp message** has the stock value at cost only for someone who may see costs.
+- **The made-up pharmacy** pays its deliveries from a made-up bank account with an opening balance, so its balance sheet and cash book make sense.

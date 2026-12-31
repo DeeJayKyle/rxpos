@@ -1,9 +1,12 @@
-// The audit log in plain sentences (UI batch 3, F6) and "Edited by … · 2 h ago" (F5): the same rules as src/auditText.js.
+// The audit log in plain sentences (UI batch 3, F6) and "Edited by … · 2 h ago" (F5): the same rules as src/auditText.ts
+// (cases/reports.json).
+import 'js.dart';
 
 const _verbs = {
   'Refund': 'refunded', 'Signed in': 'signed in', 'Price changed': 'changed a price:', 'Expired write-off': 'wrote off expired stock:',
   'Settings changed': 'changed a setting:', 'Sale edited': 'edited a sale:', 'Sale check reviewed': 'checked a sale:', 'Inventory edited': 'edited stock:',
-  'Stock adjusted': 'adjusted stock:', 'Shelf assigned': 'put medicines on a shelf:', 'Medicines changed': 'changed medicines:', 'Draft discarded': 'discarded a draft:',
+  'Stock adjusted': 'adjusted stock:', 'Unit of issue changed': 'changed the unit stock is counted in:',
+  'Selling units changed': 'set the units a medicine is sold in:', 'Shelf assigned': 'put medicines on a shelf:', 'Medicines changed': 'changed medicines:', 'Draft discarded': 'discarded a draft:',
   'Purchase orders created': 'created purchase orders:', 'Purchase order marked sent': 'sent a purchase order:', 'Invoices scanned': 'scanned invoices:',
 };
 
@@ -35,7 +38,7 @@ String auditKind(Map<String, Object?> a) {
 String agoText(String iso, [DateTime? now]) {
   final t = DateTime.tryParse(iso);
   if (t == null) return '';
-  final m = (now ?? DateTime.now()).difference(t).inMinutes;
+  final m = jsRound((now ?? DateTime.now()).difference(t).inMilliseconds / 60000).toInt();
   if (m < 0) return '';
   if (m < 1) return 'just now';
   if (m < 60) return '$m min ago';

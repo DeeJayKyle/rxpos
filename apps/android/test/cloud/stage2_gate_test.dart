@@ -18,6 +18,7 @@ import 'package:rxpos/core/entities/sale.dart';
 import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/entities/shift.dart';
 import 'package:rxpos/core/rules/balances.dart' show entryTables;
+import 'package:rxpos/core/rules/dates.dart';
 import 'package:rxpos/core/rules/stock.dart';
 import 'package:rxpos/core/rules/tenders.dart' show totalByMethod;
 import 'package:rxpos/core/sync/sync_engine.dart';
@@ -25,6 +26,9 @@ import 'package:rxpos/features/auth/data/auth_repository.dart';
 import 'package:rxpos/features/auth/domain/session.dart';
 import 'package:rxpos/features/finance/domain/ledger.dart';
 import 'package:rxpos/features/people/domain/balances.dart';
+import 'package:rxpos/features/reports/domain/report_tabs.dart';
+import 'package:rxpos/features/reports/domain/statements.dart';
+import 'package:rxpos/features/reports/domain/weekly.dart';
 import 'package:rxpos/features/sales_history/domain/refund.dart';
 import 'package:rxpos/features/sales_pos/domain/cart.dart';
 import 'package:rxpos/features/shifts/domain/shifts.dart';
@@ -98,6 +102,11 @@ void main() {
       DeliveryLine(productId: 'g1', qty: 2, recvPack: 'Box', recvSize: 100, newPack: true, unitCost: 31000, price: 550, batch: 'NEW1', expiry: '2031-06-30'),
       DeliveryLine(newName: 'Dolo Gel', qty: 6, unitCost: 4300, price: 6500, batch: 'D1', expiry: '2029-02-28'),
     ]);
+    // Stage 6: an expense and a loan, for the income statement and the cash flow
+    await store.update((d) {
+      d.put('expenses', {'id': 'gx1', 'date': today(), 'categoryId': '', 'description': 'Sample rent', 'amount': 3700, 'bankId': 'cash-drawer'});
+      d.put('loans', {'id': 'gl1', 'lender': 'Pretend Sacco', 'amount': 20000, 'interestRate': 0, 'date': today(), 'bankId': 'cash-drawer'});
+    });
     final waiting = (await db.select(db.outbox).get()).length;
     expect(waiting, greaterThan(15));
 
@@ -121,7 +130,21 @@ void main() {
     for (final s in sales.where((s) => s.status != 'refunded')) {
       totalByMethod(s.raw).forEach((k, v) => byMethod[k] = (byMethod[k] ?? 0) + v);
     }
+    // Stage 6: the reports for today
+    final all = {for (final t in {...entryTables, 'banks', 'sales', 'purchases', 'expenses', 'movements'}) t: await store.rows(t)};
+    final per = Period(from: today(), to: today(), branch: 'all', sales: all['sales']!, purchases: all['purchases']!, expenses: all['expenses']!, movements: all['movements']!);
+    final lost = per.writeOffs({for (final p in list) p.id: p}), flow = cashFlow(ledger(all), from: today(), to: today(), closingNow: balances.values.fold(0, (a, v) => a + v));
+    final week = weeklyStats(all['sales']!, weekStart(DateTime.now()));
     File(out!).writeAsStringSync(jsonEncode({
+      'income': {
+        'Sales (excluding tax)': per.revenue, 'Less: cost of goods sold': -per.cogs, 'Gross profit': per.revenue - per.cogs, 'Total operating expenses': -(per.expenseTotal + lost),
+        'Net profit': per.revenue - per.cogs - per.expenseTotal - lost, 'Tax collected (not income)': per.tax,
+      },
+      'cashflow': {
+        'Cash and bank at the start': flow.opening, for (final (label, amount) in [...flow.operating, ...flow.financing]) label: amount,
+        'Net cash from running the pharmacy': flow.operatingTotal, 'Net cash from loans': flow.financingTotal, 'Change in cash and bank': flow.net, 'Cash and bank at the end': flow.closing,
+      },
+      'week': {'Sales': week.total, 'Transactions': week.count, 'Average basket': week.basket, 'Gross profit': week.profit},
       'slug': t['slug'], 'email': email, 'password': password,
       'stock': {for (final p in list) p.name: view.stockOf(p.id)},
       'prices': {for (final p in list) p.name: p.price},

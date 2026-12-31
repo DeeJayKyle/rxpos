@@ -68,6 +68,14 @@ import 'package:rxpos/core/rules/stock_ledger.dart' as ledger;
 import 'package:rxpos/core/rules/staff_checks.dart' as checks;
 import 'package:rxpos/core/rules/pro_insight.dart' as insight;
 import 'package:rxpos/features/finance/domain/ledger.dart' as finance;
+import 'package:rxpos/core/rules/stock.dart' show stockValue;
+import 'package:rxpos/core/rules/tax.dart' show sumBreakdowns;
+import 'package:rxpos/features/reports/domain/report_summary.dart' as reports show reportLine;
+import 'package:rxpos/core/rules/audit_text.dart' as audit;
+import 'package:rxpos/features/reports/domain/weekly.dart' as weekly;
+import 'package:rxpos/features/reports/domain/report_tabs.dart' as reports;
+import 'package:rxpos/features/reports/domain/staff_performance.dart' as reports;
+import 'package:rxpos/features/reports/domain/statements.dart' as reports;
 import 'package:rxpos/core/entities/sale.dart' show Sale;
 import 'package:rxpos/core/entities/sale.dart' as sales show Allocation;
 import 'package:rxpos/features/dashboard/domain/clean_dashboard.dart' as dash;
@@ -117,6 +125,11 @@ returns.ReturnPlan _planOf(Rec p) => returns.ReturnPlan(
 final _now = DateTime.utc(2026, 12, 30, 9);
 String _day(String? v) => (v ?? '').length > 10 ? v!.substring(0, 10) : v ?? '';
 fefo.BatchStock _batch(Rec b) => fefo.BatchStock(id: '${b['id']}', productId: '${b['productId']}', qty: num0(b['qty']), batch: '${b['batch']}', expiry: '${b['expiry']}', cost: num0(b['cost']));
+Map<String, Product> _meds(Object? l) => {for (final p in recs(l)) '${p['id']}': Product.fromRecord({...p, 'category': p['category'] ?? ''})};
+double _have(Object? l, String id) => num0(recs(l).firstWhere((p) => p['id'] == id)['stock']);
+/// The figures of a report: [pharmacy, medicines, from, to, branch]
+weekly.WeekStats _week(List<Object?> a) => weekly.weeklyStats(recs(rec(a[0])['sales']), weekly.weekStart(DateTime(2026, 12, 30, 9), num0(a[1]).toInt()), branch: '${a[2]}');
+reports.Period _period(List<Object?> a) => reports.Period(from: '${a[2]}', to: '${a[3]}', branch: '${a[4]}', sales: recs(rec(a[0])['sales']), purchases: recs(rec(a[0])['purchases']), expenses: recs(rec(a[0])['expenses']), movements: recs(rec(a[0])['movements']), day: _day);
 cash.Tables _db(Object? v) => {for (final e in rec(v).entries) e.key: recs(e.value)};
 Object? _sums(Map<String, Map<String, double>> m) => m;
 ({double mtn, double airtel, double unknown}) _momo(Object? v) => (mtn: num0(rec(v)['mtn']), airtel: num0(rec(v)['airtel']), unknown: num0(rec(v)['unknown']));
@@ -436,13 +449,13 @@ final Map<String, Map<String, Rule>> rules = {
     'clearanceFor': (a) {
       final r = _r(a[0]);
       final o = clearance.clearanceFor(r == null ? null : (days: _i(r['days']), pct: num0(r['pct']), cashiers: r['cashiers'] == true),
-          [for (final t in recs(a[1])) sales.Allocation(batchId: null, qty: num0(t['qty']), batch: '', expiry: '${t['expiry'] ?? ''}')]);
+          [for (final t in recs(a[1])) sales.Allocation(batchId: null, qty: num0(t['qty']), batch: '', expiry: '${t['expiry'] ?? ''}')], now: _now);
       return o == null ? null : {'short': o.short, 'all': o.all, 'days': o.days, 'pct': o.pct};
     },
     'clearancePrice': (a) => clearance.clearancePrice(num0(a[0]), num0(a[1]), num0(a[2])),
     'basketSplit': (a) => clearance.basketSplit(
           [for (final l in recs(a[0])) (id: '${l['id']}', qty: num0(l['qty']), kit: l['kit'] != null, allowExpired: l['allowExpired'] == true)],
-          (id) => [for (final b in recs(rec(a[1])[id])) fefo.BatchStock(id: '${b['id']}', qty: num0(b['qty']), batch: '${b['batch']}', expiry: '${b['expiry']}')],
+          (id) => [for (final b in recs(rec(a[1])[id])) fefo.BatchStock(id: '${b['id']}', qty: num0(b['qty']), batch: '${b['batch']}', expiry: '${b['expiry']}')], now: _now,
         ).map((id, l) => MapEntry(id, [for (final t in l) {'batchId': t.batchId, 'qty': t.qty, 'batch': t.batch, 'expiry': t.expiry}])),
     'retailAt': (a) => branches.retailAt(rec(a[0]), '${a[1]}', rec(a[2])),
     'reorderAt': (a) => branches.reorderAt(rec(a[0]), '${a[1]}'),
@@ -548,6 +561,69 @@ final Map<String, Map<String, Rule>> rules = {
     'editLines': (a) => report.editLines(rec(a[0]), _fmt, showMoney: a[1] == true),
     'noteKey': (a) => report.noteKey(rec(a[0])),
     'notesFor': (a) => [for (final n in report.notesFor(recs(a[0]), _r(a[1]), now: DateTime.parse('2026-12-30T09:00:00Z'))) {'id': n.id, 'user': n.user, 'text': n.text, 'date': n.date}],
+  },
+  'reports': {
+    'weeklyStats': (a) {
+      final w = _week(a);
+      Object item(weekly.WeekItem r) => {'id': r.id, 'name': r.name, 'qty': r.qty, 'amount': r.amount};
+      List<Object?> day((String, double, double) x) => [x.$1, x.$2, x.$3];
+      return {
+        'start': w.start, 'end': w.end, 'total': w.total, 'prevTotal': w.prevTotal, 'count': w.count, 'prevCount': w.prevCount, 'basket': w.basket, 'profit': w.profit, 'prevProfit': w.prevProfit,
+        'byDay': [for (final x in w.byDay) {'label': x.$1, 'values': [x.$2, x.$3]}], 'best': {'label': day(w.best)[0], 'values': day(w.best).sublist(1)},
+        'top': [for (final r in w.top) item(r)], 'risers': [for (final r in w.risers) {...item(r) as Map, 'before': r.before, 'growth': r.growth}],
+        'fallers': [for (final r in w.fallers) {'id': r.id, 'name': r.name, 'qty': r.qty, 'amount': r.before, 'now': r.amount, 'growth': r.growth}],
+        'staff': [for (final (n, c, v) in w.staff) {'name': n, 'n': c, 'amount': v}], 'payments': [for (final (n, v) in w.payments) [n, v]],
+      };
+    },
+    'weeklyText': (a) => weekly.weeklyText(_week(a), money: (n) => 'UGX ${jsText(jsRound(n.toDouble()))}', pharmacy: '${a[5]}', stock: a[3] as num?, expiring: num0(a[4]).toInt()),
+    'auditSentence': (a) => audit.auditSentence(rec(a[0])),
+    'auditKind': (a) => audit.auditKind(rec(a[0])),
+    'ago': (a) => audit.agoText('${a[0]}', _now),
+    'figures': (a) {
+      final p = _period(a), by = _meds(a[1]);
+      return {
+        'receipts': p.receipts, 'sales': p.sales.length, 'refunds': p.refunds.length, 'returned': p.returns.length, 'refunded': p.refunded, 'revenue': p.revenue, 'tax': p.tax, 'cogs': p.cogs,
+        'expTotal': p.expenseTotal, 'writeOffs': p.writeOffs(by), 'pay': [for (final (k, v) in reports.sumBy([for (final s in p.sales) ...tenders.totalByMethod(s).entries], (e) => e.key, (e) => e.value)) [k, v]],
+        'days': [for (final (k, v) in p.daily()) [k, v]],
+        'productRows': [for (final r in reports.salesByProduct(p.sales, by)) {'product': r.product, 'qty': r.qty, 'revenue': r.revenue, 'cost': r.cost, 'profit': r.profit}],
+        'vat': sumBreakdowns([for (final s in p.sales) (s, 1)]),
+      };
+    },
+    'profitRows': (a) => [for (final r in reports.profitRows(recs(a[0]), _meds(a[1]), byCategory: a[2] == 'category')) {'key': r.key, 'name': r.name, 'qty': r.qty, 'revenue': r.revenue, 'cost': r.cost, 'profit': r.profit, 'margin': r.margin}],
+    'priceCheck': (a) => [for (final r in reports.priceCheck(_meds(a[0]).values, (id) => _have(a[0], id), num0(a[1]))) [r.p.id, r.margin]],
+    'consumption': (a) {
+      final r = reports.consumption(recs(a[0]), _meds(a[1]), (id) => _have(a[1], id), from: '${a[2]}', to: '${a[3]}');
+      return {
+        'rows': [for (final x in r.rows) {'id': x.id, 'name': x.name, 'form': x.form, 'qty': x.qty, 'revenue': x.revenue, 'cost': x.cost, 'stock': x.stock, 'value': x.value, 'perDay': x.perDay, 'daysLeft': x.daysLeft, 'cumPct': x.cumPct, 'cls': x.cls}],
+        'totalValue': r.total, 'idle': [for (final x in r.idle) {'id': x.p.id, 'stock': x.stock, 'value': x.value}],
+      };
+    },
+    'staffPerformance': (a) => [for (final r in reports.staffPerformance(recs(a[0]))) {'name': r.name, 'n': r.n, 'total': r.total, 'discount': r.discount, 'discountRate': r.discountRate, 'refunds': r.refunds, 'refundValue': r.refundValue, 'edited': r.edited, 'flags': r.flags}],
+    'lossReport': (a) {
+      final meds = _meds(a[1]), range = a[3]! as List;
+      final r = reports.lossReport(recs(rec(a[0])['movements']), from: _day('${range[0]}'), to: DateTime.parse('${range[1]}').subtract(const Duration(days: 1)).toIso8601String().substring(0, 10), branch: a[4] as String?,
+          costOf: control.costLookup({for (final p in meds.values) p.id: p.cost}, {for (final b in recs(a[2])) '${b['id']}': num0(b['cost'])}), nameOf: (id) => meds[id]?.name ?? id);
+      return {'lost': r.sum.lost, 'found': r.sum.found, 'sold': r.sum.sold, 'pct': r.sum.pct, 'rows': [for (final x in r.rows) {'id': x.move['id'], 'medicine': x.medicine, 'value': x.value, 'why': x.why, 'note': x.note}]};
+    },
+    'reportLine': (a) {
+      final d = rec(a[1]), p = _period(a.sublist(1, 3) + a.sublist(4)), by = _meds(a[2]), cats = {for (final c in recs(d['expenseCategories'])) c['id']: '${c['name']}'};
+      List<BatchStock> lots(String id) => [for (final b in recs(a[3])) if (b['productId'] == id) _batch({'batch': '', ...b})];
+      return reports.reportLine('${a[0]}', p, sales: recs(d['sales']), products: reports.salesByProduct(p.sales, by), categoryOf: (id) => cats[id] ?? 'Other', money: _fmt, day: _day,
+          stock: a[0] == 'stock' ? stockValue(by.values.where((m) => _have(a[2], m.id) > 0), lots, now: _now) : (value: 0, expired: 0));
+    },
+    'balanceSheet': (a) {
+      final x = rec(a[0]), st = rec(x['stock']);
+      List<reports.Named> named(String k) => [for (final r in recs(x[k])) ('${r['name']}', num0(r['amount']))];
+      final b = reports.balanceSheet(banks: recs(x['banks']), balances: {for (final e in rec(x['balances']).entries) e.key: num0(e.value)}, stock: (value: num0(st['value']), expired: num0(st['expired'])),
+          debtors: named('debtors'), insurers: named('insurers'), creditors: named('creditors'), loans: named('loans'));
+      List<Object?> groups(List<reports.SheetGroup> l) => [for (final g in l) {'key': g.key, 'label': g.label, 'rows': [for (final r in g.rows) {'name': r.$1, 'amount': r.$2}], 'total': g.total}];
+      return {'assets': groups(b.assets), 'liabilities': groups(b.liabilities), 'totalAssets': b.totalAssets, 'totalLiabilities': b.totalLiabilities, 'equity': b.equity, 'expiredStock': b.expiredStock};
+    },
+    'cashFlow': (a) {
+      final book = _book(a[0]), f = reports.cashFlow(finance.ledger(book), from: '${a[1]}', to: '${a[2]}', closingNow: finance.accountBalances(book).values.fold(0, (n, v) => n + v));
+      List<Object?> lines(List<reports.Named> l) => [for (final (k, v) in l) {'label': k, 'amount': v}];
+      return {'operating': lines(f.operating), 'financing': lines(f.financing), 'operatingTotal': f.operatingTotal, 'financingTotal': f.financingTotal, 'net': f.net, 'opening': f.opening, 'closing': f.closing};
+    },
   },
   'cash': {
     'copayOf': (a) { final x = insurance.copayOf(_r(a[0]), num0(a[1]), decimals: _i(a[2])); return {'copay': x.copay, 'insurer': x.insurer}; },

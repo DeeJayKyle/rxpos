@@ -17,13 +17,14 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/sound/sounds.dart';
-import '../../../core/rules/js.dart' show num0, truthy;
+import '../../../core/rules/js.dart' show jsRound, num0, truthy;
+import '../../../core/rules/show_date.dart' show showDate;
+import '../../reports/presentation/report_table.dart' show countOf;
 import '../../cashier_desk/application/desk.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/notify/os_notifications.dart';
-import '../../../core/entities/sale.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/dates.dart';
@@ -366,31 +367,31 @@ class EngageWatchersState extends ConsumerState<EngageWatchers> {
     final start = weekStart(_now(), -1);
     final key = 'weekly-${localDate(start)}';
     if (await ref.read(deviceValueProvider(key).future) != null) return;
-    final sales = (await ref.read(recordStoreProvider).rows('sales')).map(Sale.fromRecord);
+    final sales = await ref.read(recordStoreProvider).rows('sales');
     final w = weeklyStats(sales, start);
     if (w.count == 0 && w.prevCount == 0) return;
     await ref.read(deviceValueProvider(key).notifier).set('1');
     if (!mounted) return;
     final st = d.settings;
     final up = w.total >= w.prevTotal;
-    final change = w.prevTotal == 0 ? 100 : ((w.total - w.prevTotal) / w.prevTotal * 100).abs().round();
+    final change = w.prevTotal == 0 ? (w.total == 0 ? 0 : 100) : jsRound(pct(w.total, w.prevTotal).abs()).toInt();
     final peak = w.byDay.fold<double>(1, (a, x) => x.$2 > a ? x.$2 : a);
     ref.read(popupsProvider.notifier).show(Popup(
           id: 'weekly',
           tone: 'ok',
           icon: Icons.bar_chart,
-          title: 'Last week at a glance',
+          title: 'Last week’s figures',
           sound: 'report',
           wide: true,
           sticky: true,
           content: (c, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              Expanded(child: Text('${w.start} → ${w.end}', style: Theme.of(c).textTheme.bodySmall)),
+              Expanded(child: Text('${showDate(w.start)} to ${showDate(w.end)}', style: Theme.of(c).textTheme.bodySmall)),
               Icon(up ? Icons.trending_up : Icons.trending_down, size: 14, color: up ? context.tones.ok : Theme.of(c).colorScheme.error),
               Text(' $change%'),
             ]),
             Text(st.money(w.total), key: const Key('weekly-total'), style: Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-            Text('${w.count} sales · best day ${w.best.$1}', style: Theme.of(c).textTheme.bodySmall),
+            Text('${countOf(w.count, 'sale')} · best day ${w.best.$1}', style: Theme.of(c).textTheme.bodySmall),
             SizedBox(
               height: 40,
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
