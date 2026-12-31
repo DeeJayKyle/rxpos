@@ -1,34 +1,119 @@
 // Settings laid out as the owner chose from the "app settings" references (src/components/SettingsKit.jsx, 2026-11-15):
 // labelled groups in rounded containers, an icon and one line on every row, › when a row opens a section, a search over
 // every setting, quick switches that save at once, and a red Danger zone behind a warning screen and a last question.
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/presentation/widgets.dart' show confirmAction;
+import '../../auth/application/session_controller.dart' show permissionsProvider;
 
-/// The sections: (group, tab, name, line, icon)
+/// The sections, under three headings: (group, tab or page, name, line, icon). A row starting with / opens that page.
 const settingsSections = [
   ('Pharmacy', 'general', 'Pharmacy', 'Name, contacts, tax and markups', Icons.storefront_outlined),
   ('Pharmacy', 'payments', 'Payment methods', 'Cash, mobile money, card and insurance at the till', Icons.credit_card),
-  ('Selling & stock', 'receipts', 'Receipts & stock', 'Printing, packs, expiry warnings and reordering', Icons.print_outlined),
-  ('Alerts & messages', 'messages', 'Messages & recovery', 'Reminder texts, password recovery, client details', Icons.sms_outlined),
-  ('Alerts & messages', 'alerts', 'Alerts & storage', 'Daily summary, report emails, reminders, weather, storage limits', Icons.notifications_outlined),
-  ('Online & data', 'online', 'Online & Mobile Money', 'Cloud sync, Mobile Money and SMS', Icons.cloud_outlined),
-  ('Online & data', 'backup', 'Data & backup', 'Updates, backups and the daily stock sheet', Icons.backup_outlined),
+  ('Pharmacy', 'receipts', 'Receipts & stock', 'Printing, packs, expiry warnings and reordering', Icons.print_outlined),
+  ('Pharmacy', 'messages', 'Messages & recovery', 'Reminder texts, password recovery, client details', Icons.sms_outlined),
+  ('Pharmacy', 'alerts', 'Alerts & storage', 'Daily summary, report emails, reminders, weather, storage limits', Icons.notifications_outlined),
+  ('Pharmacy', '/loyalty', 'Loyalty & vouchers', 'Points clients earn and spend, vouchers', Icons.card_giftcard),
+  ('Staff and devices', '/users', 'Users & roles', 'Staff accounts and permissions', Icons.manage_accounts_outlined),
+  ('Staff and devices', 'menu', 'Menu', 'Which pages the side menu shows', Icons.view_sidebar_outlined),
+  ('Staff and devices', '/appearance', 'Appearance', 'Colours, text size, menus, dates', Icons.palette_outlined),
+  ('Staff and devices', '/device', 'This device', 'Sounds, printer, keyboard, updates', Icons.devices_outlined),
+  ('Data and online', 'online', 'Online & Mobile Money', 'Cloud sync, Mobile Money and SMS', Icons.cloud_outlined),
+  ('Data and online', 'backup', 'Data & backup', 'Backups, spreadsheets and the daily stock sheet', Icons.backup_outlined),
 ];
 
-/// What the search finds: (setting, section)
+/// Every setting the search finds (SETTINGS_INDEX in src/components/SettingsKit.tsx): its name, what it is for and the words
+/// people look for, and where it is: a section of Settings, or another page.
 const settingsIndex = [
-  ('Pharmacy name', 'general'), ('Phone', 'general'), ('Address', 'general'), ('Licence', 'general'), ('TIN', 'general'), ('Currency', 'general'),
-  ('Decimal places', 'general'), ('Tax / VAT rate', 'general'), ('Retail markup', 'general'), ('Wholesale markup', 'general'), ('Target margin', 'general'),
-  ('Round prices', 'general'), ('Non-cash sales go to', 'general'), ('Payment methods', 'payments'), ('Receipt printer paper', 'receipts'),
-  ('Print the receipt automatically', 'receipts'), ('Blind cash-up', 'receipts'), ('Receipt footer', 'receipts'), ('Packs and units', 'receipts'),
-  ('Expiry warning', 'receipts'), ('Supplier lead time', 'receipts'), ('Reorder levels', 'receipts'), ('Dead stock', 'receipts'), ('Safety stock', 'receipts'),
-  ('Refill reminder text', 'messages'), ('Payment reminder text', 'messages'), ("Administrator's WhatsApp", 'messages'), ('Client details at the POS', 'messages'),
-  ('Daily summary for the owner', 'alerts'), ('Report emails', 'alerts'), ('Idle promotions', 'alerts'), ('Hourly reminder', 'alerts'), ('Quiet hours', 'alerts'),
-  ('Weather location', 'alerts'), ('Storage limits', 'alerts'), ('Online sync', 'online'), ('Mobile Money & SMS', 'online'), ('Backup', 'backup'),
-  ('Daily stock sheet', 'backup'), ('Restore default settings', 'backup'),
+  ('Pharmacy name', 'Shown on receipts', 'general'), ('Phone', 'Pharmacy phone number', 'general'), ('Address', 'Pharmacy address', 'general'), //
+  ('NDA licence / registration no.', 'Licence number on receipts', 'general'), ('TIN', 'Tax number', 'general'), ('Currency', 'UGX, KES, \$…', 'general'),
+  ('Decimal places', 'Rounding of amounts', 'general'), ('Tax / VAT rate', 'Standard VAT rate; VAT category per medicine', 'general'),
+  ('Default retail markup', 'Suggested retail prices', 'general'), ('Default wholesale markup', 'Suggested wholesale prices', 'general'),
+  ('Target margin', 'Lower margins are flagged', 'general'), ('Round worked-out prices', 'Round prices up, and typed prices', 'general'),
+  ('Non-cash sales go to', 'Bank for mobile money and card sales', 'general'), ('This device works as branch', 'Which branch this device sells for', 'general'),
+  ('Pharmacy logo', 'On receipts and the sign-in page', 'general'), ('Payment methods at the POS', 'Cash, mobile money, card, insurance', 'payments'),
+  ('Loyalty points', 'Points per shilling, what a point is worth', '/loyalty'), ('Vouchers', 'Issue, cancel, codes and expiry', '/loyalty'),
+  ('Receipt printer paper', '80 mm, 58 mm or A4', 'receipts'), ('Receipt style', 'Classic, modern or compact', 'receipts'), ('Brand colour', 'The Brand colour theme', 'receipts'),
+  ('Print the receipt automatically', 'After each sale', 'receipts'), ('Blind cash-up', 'Count the cash before seeing the total', 'receipts'),
+  ('Receipt footer message', 'Text at the bottom of receipts', 'receipts'), ('Add Stock receives medicines with packs in', 'Packs or single units', 'receipts'),
+  ('Retail till sells in', 'Units or packs', 'receipts'), ('Wholesale till sells in', 'Packs or units', 'receipts'), ('Warn about expiry', 'Days before expiry', 'receipts'),
+  ('Supplier lead time', 'Reordering', 'receipts'), ('Reorder enough stock for', 'Reordering', 'receipts'), ('Dead stock after no sales for', 'Slow movers', 'receipts'),
+  ('Suggest reorder levels', 'Every week from sales', 'receipts'), ('Safety stock', 'Extra days of sales', 'receipts'), ('Staff commission', 'A share of their sales', 'receipts'),
+  ('Daily mini stock count', 'How many medicines a day', 'receipts'), ('Most cash a drawer should hold', 'Reminder to move cash to the safe', 'receipts'),
+  ('URA EFRIS fiscal receipts', 'Tax receipts, TIN, device number', 'receipts'), ('Refill reminder', 'WhatsApp / SMS text', 'messages'), ('Payment reminder', 'WhatsApp / SMS text', 'messages'),
+  ("Administrator's WhatsApp", 'Password recovery', 'messages'), ('Client details at the POS', 'Off, optional or required', 'messages'),
+  ('Daily summary for the owner', 'Emailed every evening', 'alerts'), ('Monthly report', 'Emailed on the 1st', 'alerts'), ('Scheduled report emails', 'Reports by email', 'alerts'),
+  ('Text me when a medicine runs low', 'SMS for the few that matter', 'alerts'), ('Idle sign-out', 'Sign out after minutes without use, lock', 'alerts'),
+  ('Show product promotions after the app is idle', 'Shop window', 'alerts'), ('Hourly time reminder', "With today's to-dos", 'alerts'), ('Daily greeting', 'Health tips to the team', 'alerts'),
+  ('Quiet from', 'Quiet hours: no pop-ups at night', 'alerts'), ('Weather location', 'Where the weather comes from', 'alerts'), ('Storage limits', 'Fridge and room temperatures', 'alerts'),
+  ('Side menu', 'Which pages the menu shows, for everyone and for each role', 'menu'), ('Online sync', 'Cloud status', 'online'), ('Mobile Money & SMS', 'Payments and messages', 'online'),
+  ('Backup', 'Download a copy of the pharmacy', 'backup'), ('Daily stock sheet', 'Google Sheets', 'backup'), ('Your data, as spreadsheets', 'Export medicines, sales, customers to Excel / CSV', 'backup'),
+  ('Restore default settings', 'Data & backup', 'backup'), ('Text and button size', 'Zoom, text size', '/appearance'), ('Rotation', 'Upright or sideways', '/appearance'),
+  ('Dates', 'Date format', '/appearance'), ('Look', 'Style and colours: RxPos Pro or Clinic; theme, dark mode, high contrast', '/appearance'), ('Amounts', 'Full or short amounts on the dashboard', '/appearance'),
+  ('Compact', 'Shorter table rows, a tighter till', '/appearance'), ('High contrast', 'Black on white, easiest to read', '/appearance'), ('Phone bottom bar', 'The four pages at the bottom on a phone', '/appearance'),
+  ('Speed', 'Slow connection, how fast pages open', '/device'), ('When RxPOS is in the background', 'Notifications, the count on the app icon', '/device'),
+  ('Sync & storage', 'What is saved on this device, history kept, download everything again', '/device'), ('Keyboard shortcuts', 'Shortcuts', '/device'),
+  ('Receipt printer', 'Which printer, test print, cash drawer', '/device'), ('Notification sounds', 'Alert and message sounds on or off', '/device'), ('App version', 'Updates', '/device'),
+  ('Extras', 'Control Centre, App Library', '/device'),
 ];
+
+/// A search over every setting: a section of Settings opens in place ([onTab]) or, from another page, with a link
+class SettingsSearch extends ConsumerStatefulWidget {
+  const SettingsSearch({super.key, this.onTab});
+  final ValueChanged<String>? onTab;
+  @override
+  ConsumerState<SettingsSearch> createState() => _SettingsSearchState();
+}
+
+class _SettingsSearchState extends ConsumerState<SettingsSearch> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final can = ref.watch(permissionsProvider).value ?? const <String>{}, words = _text.text.trim().toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    bool open(String where) => switch (where) {
+          '/appearance' || '/device' => true,
+          '/loyalty' => can.contains('vouchers') || can.contains('settings.manage'),
+          _ => can.contains('settings.manage'),
+        };
+    final hits = words.isEmpty ? const <(String, String, String)>[] : settingsIndex.where((x) => open(x.$3) && words.every('${x.$1} ${x.$2}'.toLowerCase().contains)).take(8).toList();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TextField(
+        key: const Key('settings-search'),
+        controller: _text,
+        decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search settings', isDense: true),
+        onChanged: (_) => setState(() {}),
+      ),
+      if (hits.isNotEmpty)
+        Card(
+          margin: const EdgeInsets.only(top: 6),
+          child: Column(children: [
+            for (final (label, line, where) in hits)
+              ListTile(
+                dense: true,
+                title: Text(label),
+                subtitle: Text(line),
+                onTap: () {
+                  setState(_text.clear);
+                  if (where == '/device') return context.go(Uri(path: where, queryParameters: {'find': label}).toString());
+                  if (where.startsWith('/')) return context.go(where);
+                  widget.onTab != null ? widget.onTab!(where) : context.go('/settings?tab=$where');
+                },
+              ),
+          ]),
+        ),
+      if (words.isNotEmpty && hits.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text('No setting matches "${_text.text.trim()}"', style: Theme.of(context).textTheme.bodySmall)),
+    ]);
+  }
+}
 
 /// One labelled group
 class SettingsGroup extends StatelessWidget {
@@ -70,70 +155,31 @@ Widget _icon(BuildContext context, IconData icon, {bool danger = false}) {
 }
 
 /// The list of settings: search, quick switches, the sections, more pages and the Danger zone
-class SettingsList extends StatefulWidget {
-  const SettingsList({super.key, required this.tab, required this.onTab, required this.quick, required this.onQuick, required this.danger});
+class SettingsList extends StatelessWidget {
+  const SettingsList({super.key, required this.tab, required this.onTab, required this.sections, required this.quick, required this.onQuick, required this.danger});
   final String? tab;
   final ValueChanged<String> onTab;
+  /// what this person may open, from [settingsSections]
+  final List<(String, String, String, String, IconData)> sections;
   /// (name, line, icon, key, on)
   final List<(String, String, IconData, String, bool)> quick;
   final void Function(String key, bool on) onQuick;
   /// (name, line, title, text, confirm, run)
   final List<(String, String, String, String, String, Future<void> Function())> danger;
-  @override
-  State<SettingsList> createState() => _SettingsListState();
-}
-
-class _SettingsListState extends State<SettingsList> {
-  String _q = '';
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final q = _q.trim().toLowerCase();
-    final hits = q.isEmpty ? const <(String, String)>[] : settingsIndex.where((x) => x.$1.toLowerCase().contains(q)).take(8).toList();
-    final groups = {for (final s in settingsSections) s.$1};
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      TextField(
-        key: const Key('settings-search'),
-        decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search settings', isDense: true),
-        onChanged: (v) => setState(() => _q = v),
-      ),
-      if (hits.isNotEmpty)
-        Card(
-          margin: const EdgeInsets.only(top: 6),
-          child: Column(children: [
-            for (final (label, tab) in hits)
-              ListTile(
-                dense: true,
-                title: Text(label),
-                subtitle: Text(settingsSections.firstWhere((s) => s.$2 == tab).$3),
-                onTap: () {
-                  setState(() => _q = '');
-                  widget.onTab(tab);
-                },
-              ),
-          ]),
-        ),
-      if (q.isNotEmpty && hits.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text('No setting matches "$_q"', style: t.textTheme.bodySmall)),
+      SettingsSearch(onTab: onTab),
       const SizedBox(height: 14),
-      SettingsGroup(label: 'Quick switches', children: [
-        for (final (name, line, icon, key, on) in widget.quick)
-          SwitchListTile(
-            key: ValueKey('quick-$key'),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-            secondary: _icon(context, icon),
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(line),
-            value: on,
-            onChanged: (v) => widget.onQuick(key, v),
-          ),
-      ]),
-      for (final g in groups)
+      QuickSwitches(quick: quick, onQuick: onQuick),
+      for (final g in {for (final s in sections) s.$1})
         SettingsGroup(label: g, children: [
-          for (final (_, tab, name, line, icon) in settingsSections.where((s) => s.$1 == g))
+          for (final (_, to, name, line, icon) in sections.where((s) => s.$1 == g))
             ListTile(
-              key: ValueKey('settings-$tab'),
-              selected: widget.tab == tab,
+              key: ValueKey('settings-$to'),
+              selected: tab == to,
               selectedTileColor: t.colorScheme.primary.withValues(alpha: .10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 10),
@@ -141,48 +187,67 @@ class _SettingsListState extends State<SettingsList> {
               title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(line),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => widget.onTab(tab),
+              onTap: () => to.startsWith('/') ? context.go(to) : onTab(to),
             ),
         ]),
-      SettingsGroup(label: 'More', children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-          leading: _icon(context, Icons.devices_outlined),
-          title: const Text('This device', style: TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: const Text('Screen, sounds, keyboard, updates'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => context.go('/device'),
-        ),
-      ]),
-      if (widget.danger.isNotEmpty)
-        SettingsGroup(label: 'Danger zone', danger: true, children: [
-          for (final (name, line, title, text, confirm, run) in widget.danger)
-            ListTile(
-              key: ValueKey('danger-$name'),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              leading: _icon(context, Icons.restart_alt, danger: true),
-              title: Text(name, style: TextStyle(fontWeight: FontWeight.w600, color: t.colorScheme.error)),
-              subtitle: Text(line),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                if (await showDangerSheet(context, title: title, text: text, confirm: confirm) != true || !context.mounted) return;
-                if (!await confirmAction(context, '$confirm?', 'This can\'t be undone.', confirm)) return;
-                await run();
-              },
-            ),
-        ]),
+      if (danger.isNotEmpty) DangerZone(danger),
     ]);
   }
+}
+
+/// Switches that save at once
+class QuickSwitches extends StatelessWidget {
+  const QuickSwitches({super.key, required this.quick, required this.onQuick, this.label = 'Quick switches'});
+  final String label;
+  final List<(String, String, IconData, String, bool)> quick;
+  final void Function(String key, bool on) onQuick;
+  @override
+  Widget build(BuildContext context) => SettingsGroup(label: label, children: [
+        for (final (name, line, icon, key, on) in quick)
+          SwitchListTile(
+            key: ValueKey('quick-$key'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            secondary: _icon(context, icon),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(line),
+            value: on,
+            onChanged: (v) => onQuick(key, v),
+          ),
+      ]);
+}
+
+/// Actions behind a warning screen and a last question: (name, line, title, text, confirm, run)
+class DangerZone extends StatelessWidget {
+  const DangerZone(this.actions, {super.key});
+  final List<(String, String, String, String, String, Future<void> Function())> actions;
+  @override
+  Widget build(BuildContext context) => SettingsGroup(label: 'Danger zone', danger: true, children: [
+        for (final (name, line, title, text, confirm, run) in actions)
+          ListTile(
+            key: ValueKey('danger-$name'),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+            leading: _icon(context, Icons.restart_alt, danger: true),
+            title: Text(name, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.error)),
+            subtitle: Text(line),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              if (await showDangerSheet(context, title: title, text: text, confirm: confirm) != true || !context.mounted) return;
+              if (!await confirmAction(context, '$confirm?', 'This can\'t be undone.', confirm)) return;
+              await run();
+            },
+          ),
+      ]);
 }
 
 /// The warning screen before a Danger zone action: a big warning sign, what will happen, "Yes, …" and Cancel
 Future<bool?> showDangerSheet(BuildContext context, {required String title, required String text, required String confirm}) => showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true, // as tall as it needs: large text on a small phone
       builder: (context) {
         final t = Theme.of(context);
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             key: const Key('danger-sheet'),
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [

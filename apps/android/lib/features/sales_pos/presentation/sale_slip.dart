@@ -3,7 +3,6 @@
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -26,7 +25,7 @@ Future<Uint8List> slipPdf(PharmacySettings st, {required String big, double bigS
       ]);
   final doc = TestPdf()
     ..addPage(pw.Page(
-      pageFormat: small ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+      pageTheme: rollPage(small: small),
       build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
         text(st.name, strong: true, at: size + 3),
         text(big, strong: true, at: bigSize),

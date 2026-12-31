@@ -1,7 +1,7 @@
 // Settings (src/pages/Settings.jsx): Pharmacy (this device's overrides of the Owner's details), Payment methods,
 // Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup.
 import '../../../core/rules/tax.dart';
-import '../../../core/rules/cashier_desk.dart' show withDesk;
+import '../../../core/rules/cashier_desk.dart' show deskOn, withDesk;
 import '../../../core/data/tables.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../core/presentation/pharmacy_logo.dart' show LogoField;
@@ -18,18 +18,20 @@ import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/presentation/export.dart';
-import '../../../core/rules/js.dart' show rec;
+import '../../../core/rules/js.dart' show jsText, num0, rec, truthy;
 import '../../../core/rules/ids.dart';
 import '../../../core/rules/pharmacy_settings.dart';
 import '../../../core/sync/merge.dart' show pharmacyFields;
 import '../../../core/presentation/widgets.dart';
-import '../../cashier_desk/application/desk.dart' show deskOnAt;
 import '../../auth/domain/idle_sign_out.dart';
 import '../../auth/application/session_controller.dart';
 import '../../sync_status/application/sync_controller.dart';
 import 'report_schedules.dart';
 import '../../../core/rules/entry_checks.dart' show largeCashFrom;
 import 'efris_card.dart';
+import 'low_stock_sms.dart';
+import 'menu_settings.dart';
+import 'your_data.dart';
 import 'settings_kit.dart';
 
 const defaultPlace = {'name': 'Kampala, Uganda', 'lat': 0.3476, 'lon': 32.5825};
@@ -45,12 +47,14 @@ const _numbers = {
   'taxRate': 0, 'decimals': 0, 'retailMarkup': 50, 'wholesaleMarkup': 25, 'priceRound': 0, 'minMargin': 20, 'expiryWarnDays': 90, 'paperWidth': 80, 'leadDays': 7,
   'coverDays': 30, 'deadDays': 90, 'idleMinutes': 0, 'quietFrom': 21, 'quietTo': 7,
   'refundApproveAbove': 100000, 'cashConfirmAbove': largeCashFrom, 'drawerLimit': 0,
-  'stockLossLimit': 50000, 'stockLossDayLimit': 200000, 'deliveryGapDays': 7, 'miniCount': 10,
+  'stockLossLimit': 50000, 'stockLossDayLimit': 200000, 'deliveryGapDays': 7, 'miniCount': 10, 'commissionPct': 0,
 };
 
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key, this.tab = 'general'});
+  const SettingsScreen({super.key, this.tab = 'general', this.open = false});
   final String tab;
+  /// on a phone, open [tab] itself rather than the list
+  final bool open;
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -58,7 +62,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late String _tab = widget.tab;
   // phones open on the list unless a section was asked for
-  late bool _list = widget.tab == 'general';
+  late bool _list = widget.tab == 'general' && !widget.open;
   final Map<String, Object?> _s = {};
   final Set<String> _dirty = {};
   List<Map<String, Object?>>? _methods;
@@ -75,10 +79,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Object? _num(String k) {
     final n = _typedNumber(k);
+    if (k == 'commissionPct' && n is num && n > 50) return 50; // nor a commission above half of the sale
     return _limits.contains(k) && n is num && n < 0 ? 0 : n; // as today: a limit is never below 0
   }
 
-  static const _limits = {'refundApproveAbove', 'cashConfirmAbove', 'drawerLimit', 'stockLossLimit', 'stockLossDayLimit', 'deliveryGapDays', 'miniCount'};
+  static const _limits = {'refundApproveAbove', 'cashConfirmAbove', 'drawerLimit', 'stockLossLimit', 'stockLossDayLimit', 'deliveryGapDays', 'miniCount', 'commissionPct'};
   Object? _typedNumber(String k) {
     final v = _s[k];
     if (v is num) return v;
@@ -125,12 +130,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _defaultVat(String category) async {
+  /// Something on the Pharmacy section that is shared: saved at once, for every device
+  Future<void> _shared(Map<String, Object?> patch, String what) async {
     final store = ref.read(recordStoreProvider), who = ref.read(sessionControllerProvider).value?.userName ?? '';
     try {
       await store.update((d) async {
-        d.saveSettings({...await store.settingsRecord(), 'defaultTaxCategory': category});
-        d.audit(who, 'Settings changed', 'Default VAT category: ${taxCategory(category)!.label}');
+        d.saveSettings({...await store.settingsRecord(), ...patch});
+        d.audit(who, 'Settings changed', what);
       });
       if (mounted) say(context, 'Settings saved. Shared preferences sync to other devices.');
     } catch (e) {
@@ -163,16 +169,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final section = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (!wide) Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('settings-back'), onPressed: () => setState(() => _list = true), icon: const Icon(Icons.chevron_left), label: const Text('All settings'))),
           ...switch (_tab) {
-            'general' => _general(shared.raw, over, d),
+            'general' => _general(shared.raw, over, d, can),
             'payments' => _payments(shared.raw),
             'receipts' => _receipts(),
             'messages' => _messages(),
             'alerts' => _alerts(d.features, can),
+            'menu' => const [MenuSettings()],
             'online' => _online(),
             _ => _backup(can, shared.raw),
           },
         ]);
         final list = SettingsList(
+          sections: [for (final x in settingsSections) if (x.$2 != '/users' || can.contains('users.manage')) x],
           tab: wide ? _tab : null,
           onTab: (t) => setState(() {
             _tab = t;
@@ -184,13 +192,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ('Suggest reorder levels', 'Checked every week; you approve the changes', Icons.autorenew, 'autoReorder', _s['autoReorder'] != false),
             if (can.contains('settings.manage')) ...[
               if (d.features['cashierDesk'] == true)
-                ('Cashier desk${branches.length > 1 ? ': $branchName' : ''}', 'Dispensers send sales to the cashier, who takes the payment', Icons.point_of_sale_outlined, 'cashierDesk', deskOnAt(d)),
+                for (final (id, name) in branches.isEmpty ? [(d.branch, branchName)] : [for (final b in branches) ('${b['id']}', '${b['name']}')])
+                  ('Cashier desk${branches.length > 1 ? ': $name' : ''}', 'Dispensers send sales to the cashier, who takes the payment', Icons.point_of_sale_outlined,
+                      id == d.branch ? 'cashierDesk' : 'cashierDesk:$id', deskOn(d.features, shared.raw, id)),
               ('Home deliveries', 'Address, rider, fee and what is still to be paid', Icons.delivery_dining_outlined, 'homeDeliveries', _s['homeDeliveries'] == true),
             ],
             if (d.features['hourly'] != false) ('Hourly reminder', 'Time and today\'s to-dos', Icons.schedule, 'hourlyChime', _s['hourlyChime'] != false),
           ],
           onQuick: (k, v) async {
             if (k == 'cashierDesk') return _setDesk(d.branch, branchName, v);
+            if (k.startsWith('cashierDesk:')) {
+              final id = k.substring(12);
+              return _setDesk(id, '${branches.firstWhere((b) => b['id'] == id)['name']}', v);
+            }
             final store = ref.read(recordStoreProvider);
             final me = await ref.read(sessionControllerProvider.future);
             await store.update((x) async {
@@ -290,7 +304,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   // ---------------------------------------------------------------- tabs
 
-  List<Widget> _general(Map<String, Object?> shared, Map<String, Object?> over, PharmacyData d) {
+  List<Widget> _general(Map<String, Object?> shared, Map<String, Object?> over, PharmacyData d, Set<String> can) {
     final banks = ref.watch(tableProvider('banks')).value ?? const [];
     final branches = ref.watch(tableProvider('branches')).value ?? const [];
     return [
@@ -298,8 +312,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         _muted('Owner sets the shared defaults for every device. Edits here override them only on this device until you reset them.'),
         _muted('${over.length} local override(s) · Owner pharmacy name: ${shared['name'] ?? 'My Pharmacy'}'),
         const SizedBox(height: 10),
-        const LogoField(), // E6
-        const SizedBox(height: 10),
+        if (can.contains('settings.manage')) ...[const LogoField(), const SizedBox(height: 10)], // E6
         _grid([
           for (final (k, label, number, _) in pharmacyFieldSpecs.where((f) => f.$1 != 'priceRound' && f.$1 != 'nonCashBankId')) _field(k, label, number: number),
           // shared, so it is saved at once for every device; the rest of this card is this device's own
@@ -314,9 +327,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 isDense: true,
                 suffixIcon: HelpTip(helpTexts['defaultTax']!)),
             items: [for (final o in categoryOptions(shared['taxRate'])) DropdownMenuItem(value: o.value, child: Text(o.label, overflow: TextOverflow.ellipsis))],
-            onChanged: (v) => _defaultVat(v!),
+            onChanged: (v) => _shared({'defaultTaxCategory': v}, 'Default VAT category: ${taxCategory(v)!.label}'),
           ),
           _choice<num>('priceRound', 'Round worked-out prices', num.tryParse('${_s['priceRound'] ?? 0}') ?? 0, [(0, 'To the nearest unit'), for (final n in [10, 50, 100, 500]) (n, 'Up to the next $n')]),
+          _roundTyped(shared),
           if (banks.isNotEmpty)
             _choice<String>('nonCashBankId', 'Non-cash sales go to', '${_s['nonCashBankId'] ?? 'cash-drawer'}', [for (final b in banks) ('${b['id']}', '${b['name']}')]),
           if (branches.length > 1 && d.features['branches'] != false)
@@ -353,6 +367,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ]),
       ]),
     ];
+  }
+
+  /// Also round the prices people type (src/pricelog.ts typedPrice): only once a rounding is chosen
+  Widget _roundTyped(Map<String, Object?> shared) {
+    final step = num0(_s['priceRound']), can = step > 1;
+    return SwitchListTile(
+      key: const Key('set-roundTyped'),
+      contentPadding: EdgeInsets.zero,
+      title: Text('Also round the prices people type, to the nearest ${can ? jsText(step) : '50 or 100 (choose a rounding first)'}'),
+      subtitle: const Text('Saved at once, for every device'),
+      value: can && truthy(shared['roundTyped']),
+      onChanged: can ? (v) => _shared({'roundTyped': v}, 'Round typed prices: ${v ? 'on' : 'off'}') : null,
+    );
   }
 
   List<Widget> _payments(Map<String, Object?> shared) {
@@ -459,12 +486,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _field('stockLossDayLimit', "Tell the owner when a day's stock losses by hand pass (0 = never)", number: true),
           _field('miniCount', 'Medicines in the daily mini stock count (0 = off)', number: true),
           _field('deliveryGapDays', 'Remind when no delivery is recorded for this many days (0 = never)', number: true),
+          _field('commissionPct', 'Staff commission on their sales, % (0 = none; Reports, By staff)', number: true, hint: '0'),
           _choice<int?>('orderDay', 'Weekly order day (a reminder on the dashboard to draft the orders)', num.tryParse('${_s['orderDay'] ?? ''}')?.toInt(), [
             (null, 'No weekly reminder'),
             for (final (i, d) in const ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexed) (i, d),
           ]),
         ]),
       ]);
+
+  /// The colour of the Brand colour theme, on every device
+  Widget _brandColor() {
+    final hex = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch('${_s['brandColor'] ?? ''}') ? '${_s['brandColor']}'.toLowerCase() : '#16a34a';
+    return TextFormField(
+      key: ValueKey('set-brandColor-$_gen'),
+      initialValue: hex,
+      decoration: InputDecoration(
+        labelText: 'Brand colour (the Brand colour theme)',
+        helperText: 'A colour code such as #16a34a',
+        border: const OutlineInputBorder(),
+        isDense: true,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Container(key: const Key('brand-swatch'), width: 24, height: 24, decoration: BoxDecoration(color: Color(0xFF000000 | int.parse(hex.substring(1), radix: 16)), borderRadius: BorderRadius.circular(6))),
+        ),
+      ),
+      onChanged: (v) {
+        final t = v.trim(), code = t.startsWith('#') ? t : '#$t';
+        if (RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(code)) _set('brandColor', code.toLowerCase());
+      },
+    );
+  }
 
   List<Widget> _receipts() => [
         _clearance(),
@@ -473,6 +524,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _grid([
             _choice<num>('paperWidth', 'Receipt printer paper', num.tryParse('${_s['paperWidth'] ?? 80}') ?? 80, [(80, '80 mm thermal'), (58, '58 mm thermal'), (210, 'A4 / normal printer')]),
             _field('receiptFooter', 'Receipt footer message'),
+            _choice<String>('receiptStyle', 'Receipt style (the receipt on screen and in the print dialog)', '${_s['receiptStyle'] ?? 'classic'}', [
+              ('classic', 'Classic (typewriter letters)'), ('modern', 'Modern (as RxPos Pro: clean letters, bold total)'), ('compact', 'Compact (smaller, saves paper)'), //
+            ]),
+            _brandColor(),
             _choice<String>('receiveUnit', 'Add Stock receives medicines with packs in', '${_s['receiveUnit'] ?? 'pack'}', [('pack', 'Packs (the largest pack, e.g. boxes)'), ('unit', 'Single units')]),
             _choice<String>('sellUnitRetail', 'Retail till sells in', '${_s['sellUnitRetail'] ?? 'unit'}', [('unit', 'Single units (tablets, bottles…)'), ('pack', 'Packs')]),
             _choice<String>('sellUnitWholesale', 'Wholesale till sells in', '${_s['sellUnitWholesale'] ?? 'pack'}', [('pack', 'Packs (the largest pack)'), ('unit', 'Single units')]),
@@ -585,8 +640,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _field('summaryEmails', 'Email it to (up to 5 addresses, separated by commas)', hint: 'owner@example.com'),
           const SizedBox(height: 8),
           _field('summaryPhones', "And send it by SMS to (up to 3 phones, separated by commas; uses this pharmacy's SMS account)", hint: '0772 123 456'),
-          _check('morningLowStock', 'Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)'),
-          _check('monthlyReport', "Also email last month's report on the 1st, at 7 in the morning: sales, profit, expenses, debts and stock value"),
+          _check('morningLowStock', 'Also email the list of what to order every morning at 7 (medicines at or below their reorder level, and stock expiring within 30 days; nothing is sent on a day with nothing to order)', onByDefault: false),
+          _check('monthlyReport', "Also email last month's report on the 1st, at 7 in the morning: sales, profit, expenses, debts and stock value", onByDefault: false),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton(onPressed: _busy != null ? null : () => _summary(false), child: Text(_busy == 'preview' ? 'Loading…' : "Preview today's summary")),
@@ -603,6 +658,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ]),
         const SizedBox(height: 12),
       ],
+      if (can.contains('settings.manage')) ...[const LowStockSms(), const SizedBox(height: 12)],
       const ReportSchedulesCard(),
       const SizedBox(height: 12),
       _card('Idle sign-out', Icons.logout, [
@@ -617,7 +673,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _check('hourlyChime', "Hourly time reminder with today's to-dos"),
           _check('hourlySound', 'Play a soft chime'),
           _check('dailyGreetings', 'Daily greeting, health tip and WHO health alerts to the team at 8 am, 2 pm and 4 pm (you can share it with clients on WhatsApp)'),
-          _grid([_field('greetingHello', 'How the client greeting starts'), _field('greetingBye', 'How the client greeting ends')]),
+          _grid([_field('greetingHello', 'How the client greeting starts', hint: 'Good morning from ${_s['name'] ?? 'your pharmacy'}.'), _field('greetingBye', 'How the client greeting ends', hint: 'e.g. Sarah and the team')]),
           _grid([_field('quietFrom', 'Quiet from (hour, 0-23)', number: true), _field('quietTo', 'Quiet until (hour, 0-23)', number: true)]),
         ],
         const SizedBox(height: 8),
@@ -714,6 +770,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 8),
           Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: () => _downloadBackup(shared), child: const Text('Download a backup'))),
         ]),
+        if (can.contains('reports')) ...[const SizedBox(height: 12), const YourData()],
         if (can.contains('settings.manage')) ...[const SizedBox(height: 12), const _DailyStockSheet()],
         if (can.contains('data.reset')) ...[
           const SizedBox(height: 12),

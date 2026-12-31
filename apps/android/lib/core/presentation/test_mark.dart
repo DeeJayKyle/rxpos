@@ -35,16 +35,26 @@ class TestMark extends StatelessWidget {
       ]);
 }
 
+/// The page of a till roll: as long as what is on it, so the TEST mark is drawn once that length is known
+pw.PageTheme rollPage({required bool small, pw.ThemeData? theme}) => pw.PageTheme(
+      pageFormat: small ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+      theme: theme,
+      buildBackground: (_) => pw.Center(
+          child: pw.Text(testMark, style: pw.TextStyle(font: pw.Font.helveticaBold(), fontSize: small ? 44 : 64, color: const PdfColor(.88, .88, .88)))),
+    );
+
 /// A PDF with TEST in pale grey behind the text of every page: the app makes all its PDFs with this.
 class TestPdf extends pw.Document {
   int _marked = 0;
 
   @override
   void addPage(pw.Page page, {int? index}) {
+    if (page.pageFormat.height.isInfinite && page.pageTheme.buildBackground == null) throw StateError('use rollPage for a till roll, so it carries the TEST mark');
     super.addPage(page, index: index);
     final pages = document.pdfPageList.pages;
     for (; _marked < pages.length; _marked++) {
       final p = pages[_marked], w = p.pageFormat.width, h = p.pageFormat.height;
+      if (h.isInfinite) continue; // a till roll: rollPage draws it
       final size = (w < h ? w : h) / 3.2;
       p.getGraphics()
         ..saveContext()

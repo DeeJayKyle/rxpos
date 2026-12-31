@@ -31,6 +31,7 @@ import 'nav_history.dart';
 import 'hub_tabs.dart';
 import 'screens.dart';
 import 'side_menu.dart';
+import '../speed/speed_log.dart';
 import '../rules/landing.dart';
 import '../rules/menu.dart';
 import '../rules/seen.dart';
@@ -39,6 +40,7 @@ import '../../features/shifts/presentation/shift_dialogs.dart' show NextShiftNot
 import '../../features/shifts/presentation/shift_prompts.dart' show ShiftOnSignIn;
 import 'page_menu.dart' show PageOptions;
 import 'theme_menu.dart';
+import '../theme/behaviour.dart';
 import '../theme/themes.dart';
 import 'top_bar.dart';
 import '../update/update_pill.dart';
@@ -55,6 +57,9 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    speedLog
+      ..started()
+      ..shown(location);
     ref.read(crashReportsProvider).page = location.split('?').first; // never the query (receipt numbers, ids)
     // audit P2-7: a borrowed sign-in confirms with its own password before a personal cloud call (person_guard.dart)
     personGuard = () => confirmPersonIfBorrowed(context, ref);
@@ -126,7 +131,7 @@ class AppShell extends ConsumerWidget {
         const NotificationBell(),
         // 1.16.0 (the owner's clean-up): no Premium UI switch; Navy Teal is one of the themes in the theme menu
         // 1.18.0: Control Centre (the device's quick switches, the App Library)
-        ControlCentreButton(screens: visible),
+        if (ref.watch(behaviourProvider).cc) ControlCentreButton(screens: visible),
         // phones: the themes are in Control Centre, so the page's name keeps its room
         if (MediaQuery.sizeOf(context).width >= 600) const ThemeMenuButton(),
         // the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026)

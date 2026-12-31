@@ -38,6 +38,7 @@ import * as control from '../../../src/stockcontrol.ts';
 import * as over from '../../../src/oversold.ts';
 import * as mini from '../../../src/minicount.ts';
 import * as board from '../../../src/proinsight.ts';
+import { toCSV } from '../../../src/pharmacyrules.ts';
 import * as custmerge from '../../../src/custmerge.ts';
 import * as morning from '../../../src/morning.ts';
 import * as dash from '../../../src/dashboard.ts';
@@ -954,6 +955,7 @@ area('tools', (add) => {
   add('supportMessage', help.supportMessage, { pharmacy: 'Sample Pharmacy', user: 'Tia', version: '2.0' });
   add('supportMessage', help.supportMessage, { pharmacy: '', user: '', version: '', extra: 'My address is: ' });
   for (const p of ['', '0772 123 456', '+256 772-123-456', '256772123456', 'abc']) add('intlPhone', help.intlPhone, p);
+  for (const v of ['=1+1', '+256 772', '-5', '@name', '\ttab', 'plain', 'say "hi"', '', null, -500, 2.5, 0, true]) add('toCSV', toCSV, [{ a: v, b: 'x' }, { b: v, a: 1 }]);
 });
 
 area('themes', (add) => {

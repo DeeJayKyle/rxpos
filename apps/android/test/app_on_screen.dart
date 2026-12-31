@@ -17,6 +17,8 @@ import 'package:rxpos/features/engage/presentation/watchers.dart';
 import 'package:rxpos/features/madeup/madeup.dart';
 import 'package:rxpos/features/storage/application/weather_controller.dart';
 
+import 'pretend_net.dart';
+
 class SilentSounds extends Sounds {
   SilentSounds(super.ref);
   @override
@@ -66,6 +68,7 @@ class AppOnScreen {
 
   /// Opens [page] of the made-up pharmacy after [change]; [can]: only these permissions
   Future<void> open(String page, {FutureOr<void> Function(Edit d)? change, Size size = const Size(1280, 900), Set<String>? can, bool engage = false, List<Override> overrides = const []}) async {
+    pretendNet();
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

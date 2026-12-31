@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
     <!-- the RxPOS cloud (release builds need it declared; debug builds get it from the debug manifest) -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Wi-Fi or mobile data, for This device → Speed and the slow-connection mode (NetLink.kt) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- WorkManager sends what is waiting with ordinary background work only: no foreground service of its own -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:node="remove"/>
     <!-- fingerprint / face unlock through Android's own prompt (RxPOS never sees biometric data) -->

@@ -235,6 +235,14 @@ class SyncController extends _$SyncController {
 
   static Duration nextPull({required bool background, required bool live, bool slowed = false}) => background || slowed ? SyncController.background : live ? SyncController.live : active;
 
+  /// How much history this phone keeps (This device; months, 0: everything), taken up by the sync that follows
+  Future<SyncStatus> keepHistory(int months) async {
+    await _current;
+    final db = ref.read(appDatabaseProvider);
+    await (await SyncConfig.load(db)).copyWith(historyMonths: months).save(db);
+    return runNow();
+  }
+
   /// "Download everything again" (Sync & storage).
   Future<SyncStatus> downloadEverything() async {
     await _current; // a sync running now saves its position when it ends: ask after that

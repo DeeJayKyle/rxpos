@@ -133,6 +133,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         'unlock' => _manageUnlock(),
         'twostep' => showAppDialog<void>(context: context, builder: (_) => TwoStepDialog(session: s)),
         'logout' => _signOut(),
+        'appearance' => context.go('/appearance'),
         'device' => context.go('/device'),
         'help' => context.go('/help'),
         'sync' => ref.read(syncControllerProvider.notifier).runNow(),
@@ -151,6 +152,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
                   title: Text(_unlock ? '${unlockName[0].toUpperCase()}${unlockName.substring(1)} is on for this device' : 'Use $unlockName on this device'))),
         if (s.token.startsWith('u.'))
           PopupMenuItem(value: 'twostep', child: ListTile(leading: Icon(Icons.verified_user_outlined, color: twoFactor ? context.tones.ok : null), title: Text(twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'))),
+        const PopupMenuItem(value: 'appearance', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
         const PopupMenuItem(value: 'device', child: ListTile(leading: Icon(Icons.devices_outlined), title: Text('This device & updates'))),
         const PopupMenuItem(value: 'help', child: ListTile(leading: Icon(Icons.support_agent), title: Text('Get help'))),
         const PopupMenuItem(value: 'sync', child: ListTile(leading: Icon(Icons.sync), title: Text('Sync now (F5)'))),

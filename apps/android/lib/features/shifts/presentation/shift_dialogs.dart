@@ -3,7 +3,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -390,7 +389,7 @@ Future<Uint8List> shiftReportPdf(Rec x, PharmacySettings st, {required bool show
   pw.Widget mid(String t, {double? size, bool bold = false}) => pw.Text(plain(t), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: size, fontWeight: bold ? pw.FontWeight.bold : null));
   final doc = TestPdf()
     ..addPage(pw.Page(
-      pageFormat: num0(st.raw['paperWidth']) == 58 ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+      pageTheme: rollPage(small: num0(st.raw['paperWidth']) == 58),
       build: (_) => pw.DefaultTextStyle(
         style: const pw.TextStyle(fontSize: 9),
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [

@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Tristate;
 
+import 'package:rxpos/core/theme/behaviour.dart';
+import 'package:rxpos/core/data/device_settings.dart';
 import 'package:rxpos/core/presentation/list_controls.dart' show ListControls;
 import 'package:rxpos/core/presentation/app_shell.dart' show TabBarBottom;
 import 'package:image/image.dart' as img;
@@ -74,6 +76,8 @@ import 'package:rxpos/features/shifts/presentation/shift_prompts.dart' show shif
 import 'package:rxpos/core/theme/line_colors.dart' show ColourTableRow;
 import 'package:rxpos/features/inventory/presentation/medicine_views.dart' show StockPill;
 
+import '../pretend_net.dart';
+
 void main() {
   setUpAll(() {
     passwordIterations = 50;
@@ -93,6 +97,7 @@ void main() {
   };
 
   setUp(() {
+    pretendNet();
     weatherCalls.clear();
     played.clear();
     osNotify.reset();
@@ -2285,8 +2290,9 @@ void main() {
     await navTo(tester, 'Settings');
     expect(find.text('0 local override(s) · Owner pharmacy name: Sample Pharmacy'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('set-name-0-general')), 'Sample Pharmacy Kireka');
+    await settle(tester, 4); // the box being typed in is scrolled into view first
     await tester.ensureVisible(find.text('Save for this device'));
-    await settle(tester, 2);
+    await settle(tester, 4);
     await tester.tap(find.text('Save for this device'));
     await settle(tester);
     expect(find.text('1 local override(s) · Owner pharmacy name: Sample Pharmacy'), findsOneWidget);
@@ -3505,8 +3511,16 @@ void main() {
 
   Brightness brightness(WidgetTester tester) => Theme.of(tester.element(find.byType(Scaffold).first)).brightness;
 
+  /// This device → Extras: Control Centre and the App Library are off until switched on
+  Future<void> extras(WidgetTester tester) async {
+    expect(find.byKey(const Key('control-centre')), findsNothing);
+    await tester.runAsync(() => ProviderScope.containerOf(tester.element(find.byType(Scaffold).first)).read(deviceValueProvider(behaviourKey).notifier).set('{"cc":true,"library":true}'));
+    await settle(tester, 4);
+  }
+
   Future<void> openThemes(WidgetTester tester) async {
     if (find.byKey(const Key('theme-menu')).evaluate().isEmpty) {
+      if (find.byKey(const Key('control-centre')).evaluate().isEmpty) await extras(tester);
       await tester.tap(find.byKey(const Key('control-centre'))); // on a phone the themes are in there
       await settle(tester, 4);
     }
@@ -3532,6 +3546,7 @@ void main() {
       expect(find.byKey(const Key('control-centre-panel')), findsOneWidget);
     }
 
+    await extras(tester);
     await openCC();
     for (final k in ['cc-dark', 'cc-gradient', 'cc-sheets', 'cc-island', 'cc-sync', 'cc-library']) {
       expect(find.byKey(Key(k)), findsOneWidget, reason: k);

@@ -25,9 +25,18 @@ import '../../../core/sync/sync_config.dart';
 import '../../../core/theme/themes.dart' show TonesOfContext;
 import '../../sync_status/application/sync_controller.dart';
 import '../../../core/update/app_updates.dart';
-import '../../auth/application/session_controller.dart' show sessionControllerProvider;
+import '../../auth/application/session_controller.dart' show authRepositoryProvider, sessionControllerProvider;
 import '../../auth/presentation/account_menu.dart' show AccountCard;
+import '../../auth/domain/offline_secrets.dart' show offlineDays;
+import '../../../core/presentation/keymap.dart' show keymapKey;
+import '../../../core/presentation/side_menu.dart' show navAllKey, navCollapsedKey, navRailKey;
+import '../../../core/rules/show_date.dart' show showDate;
+import '../../../core/rules/history_window.dart' show defaultHistoryMonths;
+import '../../../core/speed/slow_net.dart';
+import '../../../core/speed/speed_log.dart';
+import '../../../core/theme/behaviour.dart';
 import 'keyboard_settings.dart';
+import 'settings_kit.dart';
 import '../../../widgets/ai_system_doctor_card.dart';
 
 final _thousands = NumberFormat.decimalPattern('en');
@@ -35,7 +44,9 @@ final _thousands = NumberFormat.decimalPattern('en');
 /// This device (src/pages/Device.jsx): its branch and look, sync & storage (waiting changes, refused changes, ready to
 /// work offline, download everything again), text size and rotation, the date format, and notification sounds.
 class DeviceScreen extends ConsumerStatefulWidget {
-  const DeviceScreen({super.key});
+  const DeviceScreen({super.key, this.find = ''});
+  /// a card or setting to scroll to (from the settings search)
+  final String find;
   @override
   ConsumerState<DeviceScreen> createState() => _DeviceScreenState();
 }
@@ -43,8 +54,29 @@ class DeviceScreen extends ConsumerStatefulWidget {
 class _DeviceScreenState extends ConsumerState<DeviceScreen> {
   int _tick = 0;
   bool _busy = false;
+  /// can this person sign in here without the internet?
+  late final Future<bool> _offline = () async {
+    final me = await ref.read(sessionControllerProvider.future);
+    return me != null && await ref.read(authRepositoryProvider).secrets.hasOffline(me.tenant, me.userId);
+  }();
+  late String _find = widget.find.toLowerCase();
 
-  Widget _section(String title, IconData icon, List<Widget> children) => Card(
+  /// Bring the card the search asked for into view, once
+  void _show(BuildContext card) {
+    _find = '';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (card.mounted) Scrollable.ensureVisible(card, alignment: .1, duration: const Duration(milliseconds: 300));
+    });
+  }
+
+  Widget _found(String title, Widget card) => _find.isEmpty || !title.toLowerCase().contains(_find)
+      ? card
+      : Builder(builder: (c) {
+          _show(c);
+          return card;
+        });
+
+  Widget _section(String title, IconData icon, List<Widget> children) => _found(title, Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -53,7 +85,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             ...children,
           ]),
         ),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +96,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
     final db = ref.watch(appDatabaseProvider);
     final products = ref.watch(tableProvider('products')).value?.length ?? 0;
     Future<void> setSounds(SoundPrefs p) => ref.read(deviceValueProvider(soundPrefsKey).notifier).set(p.encode());
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final wide = MediaQuery.sizeOf(context).width >= 900, behaviour = ref.watch(behaviourProvider);
+    final changedKeys = (ref.watch(deviceValueProvider(keymapKey)).value ?? '').length > 2;
     final cards = <Widget>[
       _section('This device', Icons.devices_outlined, [
         DropdownButtonFormField<String>(
@@ -87,6 +120,18 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
       const AiSystemDoctorCard(),
       _section('Sync & storage', Icons.storage_outlined, [
         const Text('This app keeps the pharmacy on this device and works without internet; changes go to the cloud when it is reachable.'),
+        if (sync.clockSkew.abs() > const Duration(minutes: 2))
+          Container(
+            key: const Key('clock-wrong'),
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: context.tones.warn.withValues(alpha: .14), borderRadius: BorderRadius.circular(12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text("This device's clock is ${(sync.clockSkew.inSeconds.abs() / 60).round()} minutes ${sync.clockSkew.isNegative ? 'behind' : 'ahead of'} the cloud",
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Text("Changes are timed by this clock, so a clock that is behind can lose to older changes made on other devices. Set the date and time to automatic in this device's settings."),
+            ]),
+          ),
         const SizedBox(height: 8),
         FutureBuilder(
           key: ValueKey('facts-$_tick-${sync.pending}-${sync.lastSync}'),
@@ -107,8 +152,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${rejected.length} change${rejected.length == 1 ? ' was' : 's were'} refused by the cloud', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const Text("They are kept here so nothing disappears silently. Usually the person who made them didn't have permission (ask an administrator to make the change), or the record was too large."),
+                      Text('${rejected.length} change${rejected.length == 1 ? ' was' : 's were'} not applied by the cloud', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const Text("They are kept here so nothing disappears silently. Usually the person who made them didn't have permission (ask an administrator to make the change), the record was too large, or the cloud already had a newer copy (then the cloud's copy is now on this device, and the owner can see the version that was not applied under sale checks)."),
                       for (final r in rejected.reversed.take(8)) Text('${r.t} · ${r.id} · ${r.at.replaceFirst('T', ' ').split('.').first} — ${r.reason ?? ''}', style: Theme.of(context).textTheme.bodySmall),
                       TextButton(
                         onPressed: () async {
@@ -128,7 +173,12 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                 Expanded(child: Text(data ? 'Ready to work offline' : 'Not ready to work offline yet', style: const TextStyle(fontWeight: FontWeight.w700))),
               ]),
               Text(data ? 'Pharmacy downloaded ($products medicines)' : 'Downloading the pharmacy… keep the internet on'),
-              const Text('You stay signed in on this device, so it opens without the internet.'),
+              FutureBuilder(
+                future: _offline,
+                builder: (_, s) => Text(s.data ?? false
+                    ? 'You can sign in here offline for $offlineDays days after each online sign-in'
+                    : 'Sign out and sign in once with the internet so you can sign in here offline'),
+              ),
               const SizedBox(height: 4),
               Text("Without internet, sales, stock, prescriptions and reports keep working. Mobile Money requests, SMS, AI prescription reading, drug information look-ups and Google sign-in need the internet; a Mobile Money payment can still be recorded with the customer's transaction ID.",
                   style: Theme.of(context).textTheme.bodySmall),
@@ -154,6 +204,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           icon: const Icon(Icons.cloud_download_outlined),
           label: const Text('Download everything again'),
         ),
+        if (sync.state != SyncState.signedOut) ...[const SizedBox(height: 14), const _HistoryKept()],
       ]),
       _section('Requests to the cloud today', Icons.swap_vert, [
         Consumer(builder: (context, ref, _) {
@@ -289,8 +340,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             ),
           ),
       ]),
-      const PrinterCard(),
-      _section('Keyboard', Icons.keyboard_outlined, const [KeyboardSettings()]),
+      _found('Receipt printer', const PrinterCard()),
+      _section('Speed', Icons.speed, const [_Speed()]),
+      _section('Keyboard shortcuts', Icons.keyboard_outlined, const [KeyboardSettings()]),
     ];
     return PageFrame(
       title: 'This device',
@@ -299,6 +351,16 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         // who is signed in, how they sign in on this device, and Log out
         if (ref.watch(sessionControllerProvider).value case final session?) ...[AccountCard(session: session), const SizedBox(height: 12)],
+        const SettingsSearch(),
+        const SizedBox(height: 12),
+        _found('Extras', QuickSwitches(
+          label: 'Extras',
+          quick: [
+            ('Control Centre', 'A button in the top bar with quick switches and sync', Icons.tune, 'cc', behaviour.cc),
+            ('App Library', 'Every page as app icons, opened from Control Centre', Icons.apps, 'library', behaviour.library),
+          ],
+          onQuick: (k, on) => updateBehaviour(ref, (b) => k == 'cc' ? b.copyWith(cc: on) : b.copyWith(library: on)),
+        )),
         wide
             ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Column(children: [for (var i = 0; i < cards.length; i += 2) cards[i]])),
@@ -306,8 +368,91 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                 Expanded(child: Column(children: [for (var i = 1; i < cards.length; i += 2) cards[i]])),
               ])
             : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: cards),
+        const SizedBox(height: 16),
+        DangerZone([
+          if (changedKeys)
+            ('Reset all keyboard shortcuts', 'Every key back to the standard one', 'Put every key back as it was?', 'All the shortcuts you changed on this device go back to the standard keys.', 'Reset the keys',
+              () async {
+                await ref.read(deviceValueProvider(keymapKey).notifier).set(null);
+                if (context.mounted) say(context, 'Every key is back to the standard one');
+              }),
+          ("Reset this device's layout", 'Text size, rotation, the menu and the dashboard back to standard', "Reset this device's layout?",
+            'The text size, rotation, folded menu and your dashboard widgets go back to the standard ones on this device only. Nothing in the pharmacy is changed.', 'Reset the layout',
+            () async {
+              for (final k in const [zoomKey, rotationKey, navRailKey, navCollapsedKey, navAllKey, 'dash']) {
+                await ref.read(deviceValueProvider(k).notifier).set(null);
+              }
+              if (context.mounted) say(context, "This device's layout is back to standard");
+            }),
+        ]),
       ]),
     );
+  }
+}
+
+/// How much history this phone keeps (docs/SYNC-HISTORY-WINDOW.md): the rest stays in the cloud
+class _HistoryKept extends ConsumerStatefulWidget {
+  const _HistoryKept();
+  @override
+  ConsumerState<_HistoryKept> createState() => _HistoryKeptState();
+}
+
+class _HistoryKeptState extends ConsumerState<_HistoryKept> {
+  @override
+  Widget build(BuildContext context) {
+    final sync = ref.watch(syncControllerProvider), db = ref.watch(appDatabaseProvider), usual = defaultHistoryMonths();
+    return FutureBuilder(
+      key: ValueKey('history-${sync.lastSync}-${sync.state}'),
+      future: SyncConfig.load(db),
+      builder: (context, snap) {
+        final cfg = snap.data;
+        if (cfg == null) return const SizedBox.shrink();
+        final options = [(0, 'Everything'), (24, 'The last 24 months'), (12, 'The last 12 months'), (6, 'The last 6 months')];
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          DropdownButtonFormField<int>(
+            key: ValueKey('history-kept-${cfg.monthsKept}'),
+            initialValue: options.any((o) => o.$1 == cfg.monthsKept) ? cfg.monthsKept : null,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'History kept on this device', border: OutlineInputBorder(), isDense: true),
+            items: [for (final (m, label) in options) DropdownMenuItem(value: m, child: Text('$label${m == usual ? ' (recommended${m == 6 ? ' for this phone' : ''})' : ''}', overflow: TextOverflow.ellipsis))],
+            onChanged: sync.state == SyncState.syncing ? null : (v) => ref.read(syncControllerProvider.notifier).keepHistory(v!),
+          ),
+          const SizedBox(height: 4),
+          Text(
+              'Older sales, stock movements and payments stay in the cloud and are never deleted. Stock, debts and cash stay exact. Reports and Sales history fetch the older part from the cloud when your '
+              'dates go back further (that needs the internet). Unpaid sales and purchases always stay on this device.${cfg.window.isEmpty ? '' : ' Keeping records from ${showDate(cfg.window)}.'}',
+              style: Theme.of(context).textTheme.bodySmall),
+        ]);
+      },
+    );
+  }
+}
+
+/// How quickly this phone opened the app and its pages, its connection, and the slow-connection mode. Nothing is sent.
+class _Speed extends ConsumerWidget {
+  const _Speed();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final median = speedLog.median, slowest = speedLog.slowest, n = speedLog.pages.length, facts = ref.watch(netFactsProvider).value, slow = ref.watch(slowNetProvider);
+    final pick = ref.watch(deviceValueProvider(slowNetKey)).value;
+    return Column(key: const Key('speed'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('The app opened in ${speedText(speedLog.start)}'),
+      Text(n == 0
+          ? 'Open a few pages to see how quickly they open'
+          : 'Pages open in about ${speedText(median)} ($n opened, ${speedVerdict(median)})${slowest!.ms > 1000 ? '; slowest ${slowest.to} ${speedText(slowest.ms)}' : ''}'),
+      if (facts != null) Text('Connection: ${facts.text}'),
+      const SizedBox(height: 10),
+      DropdownButtonFormField<String>(
+        key: const Key('slow-net'),
+        initialValue: slowNetChoices.any((c) => c.$1 == pick) ? pick : 'auto',
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Slow connection', border: OutlineInputBorder(), isDense: true),
+        items: [for (final (id, label) in slowNetChoices) DropdownMenuItem(value: id, child: Text(label, overflow: TextOverflow.ellipsis))],
+        onChanged: (v) => ref.read(deviceValueProvider(slowNetKey).notifier).set(v),
+      ),
+      const SizedBox(height: 4),
+      Text('${slow ? 'On now: ' : 'When on, '}medicine photos show their first letter, so the till and sync get the line. Sales, stock and sync work as usual.', style: Theme.of(context).textTheme.bodySmall),
+    ]);
   }
 }
 

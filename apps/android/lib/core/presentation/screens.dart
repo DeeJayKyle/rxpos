@@ -113,9 +113,9 @@ final screens = <Screen>[
   Screen('/weekly', 'Weekly Summary', Icons.date_range_outlined, 'Reports', (_) => const WeeklyScreen(), permission: 'reports', feature: 'reports'),
   Screen('/audit', 'Audit Log', Icons.policy_outlined, 'Reports', (q) => AuditScreen(key: ValueKey('audit-${q['q']}'), search: q['q'] ?? ''), permission: 'audit'),
   // Settings
-  Screen('/settings', 'Settings', Icons.settings_outlined, 'Settings', (_) => const SettingsScreen(), permission: 'settings.manage'),
+  Screen('/settings', 'Settings', Icons.settings_outlined, 'Settings', (q) => SettingsScreen(key: ValueKey('settings-${q['tab']}'), tab: q['tab'] ?? 'general', open: q.containsKey('tab')), permission: 'settings.manage'),
   Screen('/users', 'Users & Roles', Icons.manage_accounts_outlined, 'Settings', (_) => const UsersScreen(), permission: 'users.manage'),
-  Screen('/device', 'This Device & Updates', Icons.devices_outlined, 'Settings', (_) => const DeviceScreen()),
+  Screen('/device', 'This Device & Updates', Icons.devices_outlined, 'Settings', (q) => DeviceScreen(key: ValueKey('device-${q['find']}'), find: q['find'] ?? '')),
   Screen('/appearance', 'Appearance', Icons.palette_outlined, 'Settings', (_) => const AppearanceScreen()),
   Screen('/help', 'Get help', Icons.support_agent, 'Settings', (_) => const HelpScreen()),
   // this app's own page: what was sent and refused, and today's requests

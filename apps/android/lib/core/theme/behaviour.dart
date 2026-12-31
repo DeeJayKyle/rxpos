@@ -1,6 +1,8 @@
 // 1.18.0 (the owner's choice, as the web app's src/behaviour.js): how the app behaves on this device, the iPhone way.
 //   island  messages (snack bars) as a Dynamic Island: a black pill
 //   sheets  pop-ups rise from the bottom as sheets; drag one down to close it
+//   cc      the Control Centre button in the top bar      } the extras: off until someone switches them on in
+//   library the App Library tile in Control Centre        } This device → Extras (as today's app since 1.22)
 // Kept on this device only (device:behaviour), with the appearance preferences.
 import 'dart:convert';
 
@@ -12,16 +14,17 @@ import '../data/device_settings.dart';
 const behaviourKey = 'behaviour';
 
 class Behaviour {
-  const Behaviour({this.island = false, this.sheets = false});
-  final bool island, sheets;
+  const Behaviour({this.island = false, this.sheets = false, this.cc = false, this.library = false});
+  final bool island, sheets, cc, library;
 
-  Behaviour copyWith({bool? island, bool? sheets}) => Behaviour(island: island ?? this.island, sheets: sheets ?? this.sheets);
-  Map<String, Object?> toJson() => {'island': island, 'sheets': sheets};
+  Behaviour copyWith({bool? island, bool? sheets, bool? cc, bool? library}) =>
+      Behaviour(island: island ?? this.island, sheets: sheets ?? this.sheets, cc: cc ?? this.cc, library: library ?? this.library);
+  Map<String, Object?> toJson() => {'island': island, 'sheets': sheets, 'cc': cc, 'library': library};
 
   static Behaviour parse(String? v) {
     try {
       final j = (jsonDecode(v ?? '{}') as Map).cast<String, Object?>();
-      return Behaviour(island: j['island'] == true, sheets: j['sheets'] == true);
+      return Behaviour(island: j['island'] == true, sheets: j['sheets'] == true, cc: j['cc'] == true, library: j['library'] == true);
     } catch (_) {
       return const Behaviour();
     }

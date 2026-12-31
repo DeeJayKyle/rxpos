@@ -100,6 +100,16 @@ Set<String>? firstPages(String? role, Map<String, Object?>? settings) {
   return everyday[role]?.toSet();
 }
 
+/// Settings → Menu, what a role sees first: whether [it] is among [first], and the entries no role loses
+bool seesFirst(Set<String>? first, MenuItem it) => first == null || it.all.any(first.contains);
+bool keepsAlways(MenuItem it) => it.all.any(const {'/settings', '/help'}.contains);
+
+/// The role's own list after [it] is ticked or unticked; null when that would leave nothing but Settings and Get help
+List<String>? flipRolePage(List<MenuGroup> menu, Set<String>? first, MenuItem it) {
+  final keep = [for (final g in menu) for (final x in g.items) if (identical(x, it) ? !seesFirst(first, it) : seesFirst(first, x)) x];
+  return keep.every(keepsAlways) ? null : [for (final x in keep) ...x.all];
+}
+
 /// The menu cut to a role's everyday pages and the page open now; hidden: how many entries were left out
 ({List<MenuGroup> menu, int hidden}) shortMenu(List<MenuGroup> menu, Set<String>? first, String here) {
   if (first == null) return (menu: menu, hidden: 0);

@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**1005 items:** TODO 534 · BUILT 400 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
+**1005 items:** TODO 487 · BUILT 447 · PROVED 60 · NEEDS DEVICE 10 · OWNER STEP 0 · CLOUD CHANGE 1
 
 ## The owner's areas (section 8)
 
@@ -126,11 +126,11 @@ Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit
 | `everyday/themes-and-looks` | Everyday: Themes and looks | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
 | `everyday/text-size` | Everyday: Text size | Settings that belong to this device only (not shared with the pharmacy): screen layout, text size, double-tap zoom, screen rotation, sounds, badges and keeping the Windows app in the tray. Stored… | everyone | yes | src/device.ts | ui-tour.mjs, v102-look-polish.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
 | `everyday/high-contrast` | Everyday: High contrast | Colour themes. Each theme is a light or dark base plus its own palette, applied as CSS variables. Since 17 Nov 2026 (the owner's references and review), 15 two-colour themes in five sets: colour 1… | everyone | yes | src/themes.ts | contrast-test.mjs, shots-themes.mjs | BUILT: appearance_page_test.dart, themes_test.dart |
-| `everyday/this-device` | Everyday: This Device | "This device": what each person can set for the phone, tablet or PC in front of them. Nothing here is shared. | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | TODO |
-| `everyday/history-kept` | Everyday: History kept | Which records a device keeping recent history holds (faster sync, stage 4: docs/SYNC-HISTORY-WINDOW.md). The same rule decides what the cloud sends with a window and what a device drops when its… | everyone | part | src/historywindow.ts | unit-1-56.mjs, unit-1-57.mjs | TODO |
+| `everyday/this-device` | Everyday: This Device | "This device": what each person can set for the phone, tablet or PC in front of them. Nothing here is shared. | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | BUILT: settings_device_page_test.dart |
+| `everyday/history-kept` | Everyday: History kept | Which records a device keeping recent history holds (faster sync, stage 4: docs/SYNC-HISTORY-WINDOW.md). The same rule decides what the cloud sends with a window and what a device drops when its… | everyone | part | src/historywindow.ts | unit-1-56.mjs, unit-1-57.mjs | BUILT: settings_device_page_test.dart |
 | `everyday/download-everything-again` | Everyday: Download everything again | Offline-first sync with the RxPOS cloud. Each device keeps its full database locally and works without a network. Changes are pushed almost at once after they are made (store.jsx). Other devices… | everyone | no | src/sync.ts | unit-android-back.mjs, unit-sync-phases.mjs | TODO |
 | `everyday/crash-reports` | Everyday: Crash reports | Crash reports from devices, kept private: errors on any device go to the pharmacy's own RxPOS cloud (no outside service) and the RxPOS owner sees them in the owner console, so problems are fixed… | everyone | part | src/crash.ts | unit-scrub.mjs, v20-crash.mjs | BUILT: crash_test.dart |
-| `everyday/your-data-as-spreadsheets` | Everyday: Your data as spreadsheets |  | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | TODO |
+| `everyday/your-data-as-spreadsheets` | Everyday: Your data as spreadsheets |  | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | BUILT: settings_device_page_test.dart |
 | `everyday/install-beside-the-live-app-test-mark` | Everyday: Install beside the live app, TEST mark |  | everyone | yes | new | - | PROVED: GitHub run 52676913156, emulator: installed as com.rxpos.v2test |
 | `everyday/try-with-made-up-data` | Everyday: Try with made-up data |  | everyone | yes | new | - | PROVED: GitHub run 52676913156, emulator: opened it and made a sale |
 | `everyday/test-pharmacy-list-guard-and-request-counter` | Everyday: Test pharmacy list guard and request counter |  | everyone | no | new | - | PROVED: `flutter test test/core`: 23 passed; `node tool/cloud-tests.mjs`: 13 passed (30 Dec 2026) |
@@ -200,9 +200,9 @@ The rule: the feature switch and shortcut. "In the copied app": a page of versio
 | `page:/reports` | Reports | feature "reports" | reports or reports.lines | yes | src/pages/Reports.tsx | bench.mjs, perf-speed.mjs | yes | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `page:/weekly` | Weekly Summary | feature "reports" | reports | yes | src/pages/Weekly.tsx | v15.mjs | yes | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
 | `page:/audit` | Audit Log | - | audit | yes | src/pages/Audit.tsx | v80-po-flow.mjs, v83-tables.mjs | yes | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
-| `page:/settings` | Settings | - | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | yes | TODO |
+| `page:/settings` | Settings | - | settings.manage | yes | src/pages/Settings.tsx | idle-fit.mjs, ui-tour.mjs | yes | BUILT: settings_device_page_test.dart |
 | `page:/users` | Users & Roles | - | users.manage | yes | src/pages/Users.tsx | owner-main-login.mjs, v106-cashier-desk.mjs | yes | BUILT: staff_messages_test.dart |
-| `page:/device` | This Device & Updates | - | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | yes | TODO |
+| `page:/device` | This Device & Updates | - | everyone | yes | src/pages/Device.tsx | unit-short-menu.mjs, v103-speed.mjs | yes | BUILT: settings_device_page_test.dart |
 | `page:/appearance` | Appearance | - | everyone | yes | src/pages/Appearance.tsx | ui-tour.mjs, v102-look-polish.mjs | yes | BUILT: appearance_page_test.dart, themes_test.dart |
 | `page:/help` | Get help | - | everyone | yes | src/pages/Help.tsx | unit-short-menu.mjs, unit-side-menu.mjs | yes | BUILT: help_notes_page_test.dart, cases/tools.json |
 
@@ -346,15 +346,15 @@ Who: Settings & payment methods (`settings.manage`).
 
 | Id | Setting | First used in | State |
 |---|---|---|---|
-| `setting:address` | address | src/engage.tsx | TODO |
-| `setting:adminWhatsApp` | adminWhatsApp | src/pages/Auth.tsx | TODO |
+| `setting:address` | address | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:adminWhatsApp` | adminWhatsApp | src/pages/Auth.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:autoPrint` | autoPrint | src/pages/POS.tsx | BUILT: test/printing |
-| `setting:autoReorder` | autoReorder | src/pages/Settings.tsx | TODO |
-| `setting:autoReorderAt` | autoReorderAt | src/reorder.ts | TODO |
+| `setting:autoReorder` | autoReorder | src/pages/Settings.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:autoReorderAt` | autoReorderAt | src/reorder.ts | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:blindCashUp` | blindCashUp | src/pages/Settings.tsx | BUILT: test/shifts, cases/shifts.json |
 | `setting:branchHours` | branchHours | src/branchrules.ts | BUILT: notice on the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
 | `setting:branchPrices` | branchPrices | src/branchrules.ts | BUILT: charged at the till (shared cases, area till: flutter test test/cases passed); its settings field comes in Stage 7 |
-| `setting:brandColor` | brandColor | src/App.tsx | BUILT: the Brand colour theme follows it (cases/themes.json); its box in Settings comes with the Settings page |
+| `setting:brandColor` | brandColor | src/App.tsx | BUILT: cases/themes.json, settings_device_page_test.dart |
 | `setting:cashConfirmAbove` | cashConfirmAbove | src/entrychecks.ts | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashRequired` | cashRequired | src/pages/POS.tsx | BUILT: asked at Charge (flutter test test/till: 13 passed (30 Dec 2026)); its settings field comes in Stage 7 |
 | `setting:cashierDesk` | cashierDesk | src/cashierdesk.ts | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
@@ -363,41 +363,41 @@ Who: Settings & payment methods (`settings.manage`).
 | `setting:closingTime` | closingTime | src/branchrules.ts | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:commissionPct` | commissionPct | src/pages/Reports.tsx | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `setting:css` | css | src/main.tsx | TODO |
-| `setting:currency` | currency | src/components/CrudPage.tsx | TODO |
-| `setting:dailyGreetings` | dailyGreetings | src/engage.tsx | TODO |
-| `setting:deadDays` | deadDays | src/engage.tsx | TODO |
-| `setting:decimals` | decimals | src/components/StockEditors.tsx | TODO |
+| `setting:currency` | currency | src/components/CrudPage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:dailyGreetings` | dailyGreetings | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:deadDays` | deadDays | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:decimals` | decimals | src/components/StockEditors.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:defaultTaxCategory` | defaultTaxCategory | src/tax.ts | BUILT: test/reports/vat_screens_test.dart |
 | `setting:efrisFrom` | efrisFrom | src/pages/Settings.tsx | BUILT: test/efris, cases/efris.json |
 | `setting:efrisOn` | efrisOn | src/efris.ts | BUILT: test/efris, cases/efris.json |
-| `setting:expiryWarnDays` | expiryWarnDays | src/App.tsx | TODO |
-| `setting:greetingBye` | greetingBye | src/engage.tsx | TODO |
-| `setting:greetingHello` | greetingHello | src/engage.tsx | TODO |
-| `setting:hiddenMenu` | hiddenMenu | src/App.tsx | TODO |
+| `setting:expiryWarnDays` | expiryWarnDays | src/App.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:greetingBye` | greetingBye | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:greetingHello` | greetingHello | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:hiddenMenu` | hiddenMenu | src/App.tsx | BUILT: settings_device_page_test.dart |
 | `setting:homeDeliveries` | homeDeliveries | src/App.tsx | BUILT: test/deliveries |
-| `setting:hourlyChime` | hourlyChime | src/engage.tsx | TODO |
-| `setting:idleMinutes` | idleMinutes | src/engage.tsx | TODO |
-| `setting:idleSignOut` | idleSignOut | src/idlesignout.ts | TODO |
+| `setting:hourlyChime` | hourlyChime | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:idleMinutes` | idleMinutes | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:idleSignOut` | idleSignOut | src/idlesignout.ts | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:js` | js | src/types.ts | TODO |
-| `setting:logo` | logo | src/logo.tsx | TODO |
+| `setting:logo` | logo | src/logo.tsx | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `setting:lookByRole` | lookByRole | src/components/ProLookCard.tsx | BUILT: appearance_page_test.dart, themes_test.dart |
-| `setting:lowSms` | lowSms | src/components/LowStockSms.tsx | TODO |
+| `setting:lowSms` | lowSms | src/components/LowStockSms.tsx | BUILT: settings_device_page_test.dart |
 | `setting:loyalty` | loyalty | src/loyalty.ts | BUILT: test/loyalty |
-| `setting:manage` | manage | src/App.tsx | TODO |
-| `setting:menuGroups` | menuGroups | src/App.tsx | TODO |
+| `setting:manage` | manage | src/App.tsx | BUILT: app_flow_test.dart, settings_device_page_test.dart |
+| `setting:menuGroups` | menuGroups | src/App.tsx | BUILT: settings_device_page_test.dart |
 | `setting:minMargin` | minMargin | src/pages/Reports.tsx | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
-| `setting:name` | name | src/App.tsx | TODO |
-| `setting:nonCashBankId` | nonCashBankId | src/pages/POS.tsx | TODO |
-| `setting:orderDay` | orderDay | src/stockcontrol.ts | TODO |
+| `setting:name` | name | src/App.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:nonCashBankId` | nonCashBankId | src/pages/POS.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:orderDay` | orderDay | src/stockcontrol.ts | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:paperWidth` | paperWidth | src/components/PrinterCard.tsx | BUILT: test/printing |
 | `setting:paymentMethods` | paymentMethods | src/cashup.ts | BUILT: test/till/payments_test.dart |
-| `setting:phone` | phone | src/components/PlanCard.tsx | TODO |
+| `setting:phone` | phone | src/components/PlanCard.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:priceRound` | priceRound | src/pricelog.ts | BUILT: cases/medicines.json |
-| `setting:quietFrom` | quietFrom | src/engage.tsx | TODO |
-| `setting:quietTo` | quietTo | src/engage.tsx | TODO |
+| `setting:quietFrom` | quietFrom | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
+| `setting:quietTo` | quietTo | src/engage.tsx | BUILT: set on the Settings page (settings_device_page_test.dart) and used where it applies |
 | `setting:refundApproveAbove` | refundApproveAbove | src/pages/Sales.tsx | BUILT: asked for in the refund sheet; its settings field is there from the archived app |
-| `setting:roleMenus` | roleMenus | src/sidemenu.ts | TODO |
-| `setting:roundTyped` | roundTyped | src/pricelog.ts | TODO |
+| `setting:roleMenus` | roleMenus | src/sidemenu.ts | BUILT: settings_device_page_test.dart |
+| `setting:roundTyped` | roundTyped | src/pricelog.ts | BUILT: settings_device_page_test.dart, receiving_test.dart |
 | `setting:salesTarget` | salesTarget | src/components/ProDashCards.tsx | BUILT: appearance_page_test.dart, themes_test.dart |
 | `setting:summaryPhones` | summaryPhones | src/components/LowStockSms.tsx | BUILT: built with the weekly summary (Stage 6.5) |
 | `setting:taxRate` | taxRate | src/pages/POS.tsx | BUILT: cases/tax.json |
@@ -425,7 +425,7 @@ Who: Settings & payment methods (`settings.manage`).
 | `key:go:/shifts` | Shifts & Cash-up | Pages | G H | src/keymap.ts | TODO |
 | `key:go:/expenses` | Expenses | Pages | G E | src/keymap.ts | TODO |
 | `key:go:/reports` | Reports | Pages | G R | src/keymap.ts | BUILT: app_flow_test.dart |
-| `key:go:/settings` | Settings | Pages | G T | src/keymap.ts | TODO |
+| `key:go:/settings` | Settings | Pages | G T | src/keymap.ts | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `key:palette` | Search and commands | Anywhere | Ctrl+K | src/keymap.ts | TODO |
 | `key:help` | Keyboard and mouse help | Anywhere | ? | src/keymap.ts | TODO |
 | `key:back` | Back | Anywhere | Alt+ArrowLeft | src/keymap.ts | TODO |
@@ -579,13 +579,13 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.57.0-6` | 1.57.0 | Suppliers (Reports, Money): days from sending an order to receiving it, what came short, and how prices moved. | BUILT: test/suppliers/suppliers_test.dart, shared cases (buying, checks) |
 | `note:1.57.0-7` | 1.57.0 | Move stock before it expires (Stock Transfers): medicine that will expire here but sells at another branch, with a transfer ready to check and send. | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `note:1.57.0-8` | 1.57.0 | Reorder levels are only suggested. They used to change by themselves every week; now the Reorder page lists them and someone ticks what to apply. | BUILT: test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying) |
-| `note:1.57.0-9` | 1.57.0 | Round typed prices (Settings): prices people type can follow the rounding already used for worked-out prices, to the nearest step and never below cost. Off until switched on. | TODO |
+| `note:1.57.0-9` | 1.57.0 | Round typed prices (Settings): prices people type can follow the rounding already used for worked-out prices, to the nearest step and never below cost. Off until switched on. | BUILT: settings_device_page_test.dart |
 | `note:1.57.0-10` | 1.57.0 | Shifts: a note for the next shift, shown once to whoever opens it; Move cash to the safe, which leaves the drawer and stays in Cash at hand; a reminder when the drawer holds more than the limit in Settings; and counting notes and coins for the opening… | BUILT: test/shifts/shifts_screen_test.dart |
 | `note:1.57.0-11` | 1.57.0 | Lock a finished month (Shifts): its sales, expenses, payments, stock and deliveries can't be changed or deleted from any device until an administrator unlocks it. Something recorded late on an offline till is kept and shown to managers. | BUILT: test/shifts/shifts_screen_test.dart |
 | `note:1.57.0-12` | 1.57.0 | Monthly report by email (Settings, Alerts; off until switched on): on the 1st at 7 am, last month's sales, profit, expenses, debts and stock value, to the addresses of the daily summary. | BUILT: app_flow_test.dart (last month's preview) |
 | `note:1.56.0-1` | 1.56.0 | A tidier side menu: small headings that are always open. Buying holds Add Stock, Purchase History, Returns, Reorder and Suppliers; Money holds expenses, cash, banks, debts and loans. Sales History is under Sell, Branches shows only with two or more, and… | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.56.0-2` | 1.56.0 | Money and Reports sit under Office; Money's pages come in three sets of tabs, and Expense Categories is a button on Expenses. A number says what it counts, and is red only when stock has expired. | TODO |
-| `note:1.56.0-3` | 1.56.0 | An administrator chooses what each role sees first (Settings, Menu), with a preview. It never gives access to a page. | TODO |
+| `note:1.56.0-3` | 1.56.0 | An administrator chooses what each role sees first (Settings, Menu), with a preview. It never gives access to a page. | BUILT: settings_device_page_test.dart |
 | `note:1.56.0-4` | 1.56.0 | A line above Settings says whether your shift is open. Small laptops fit the menu without scrolling, and tablets start with the icon menu. | BUILT: flutter test test/cases (menu cases) and the menu tests in test/widgets/app_flow_test.dart passed |
 | `note:1.56.0-5` | 1.56.0 | Phones: More has a box to find a page and ends with Settings and help; the bottom buttons show what needs attention. | TODO |
 | `note:1.56.0-6` | 1.56.0 | Tidier pages: | TODO |
@@ -596,7 +596,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.56.0-11` | 1.56.0 | This Device, Appearance, Branches, Reorder, the calendar link and the voucher form fold until they are needed. Settings has three headings, and Restore default settings is at the end of Data & backup. | TODO |
 | `note:1.56.0-12` | 1.56.0 | The till's tour opens only from its help button. Branches counts as low only medicines the branch has stocked. | TODO |
 | `note:1.56.0-13` | 1.56.0 | The same client saved twice: Customers shows Saved twice? to managers. Both records are shown side by side, and nothing is merged without a yes. Sales, debt, points, prescriptions and vouchers then show under the client kept; no sale or payment is… | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
-| `note:1.56.0-14` | 1.56.0 | Text me when a medicine runs low (Settings, Alerts): one SMS when a chosen medicine reaches its alert level at a branch, between 7 am and 9 pm, and not again until it is restocked. It needs the pharmacy's SMS account. | TODO |
+| `note:1.56.0-14` | 1.56.0 | Text me when a medicine runs low (Settings, Alerts): one SMS when a chosen medicine reaches its alert level at a branch, between 7 am and 9 pm, and not again until it is restocked. It needs the pharmacy's SMS account. | BUILT: settings_device_page_test.dart |
 | `note:1.56.0-15` | 1.56.0 | Cashier desk report: waiting times, tokens not paid in time, medicine paid for and not collected, and each cashier. | BUILT: flutter test test/cashier_desk test/deliveries: 6 passed; cases/desk.json (30 Dec 2026) |
 | `note:1.56.0-16` | 1.56.0 | Ask another branch for stock (Stock Transfers): the other branch sends it or declines with a reason. No stock moves until it is sent. | BUILT: test/branches/branches_test.dart, shared cases (buying) |
 | `note:1.56.0-17` | 1.56.0 | All branches on one screen (All Branches): sales, cash, stock and who is working, today, yesterday or 7 days. It can be one of the phone's bottom buttons. | TODO |
@@ -619,7 +619,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.52.1-2` | 1.52.1 | Under them: medicines, stock value, gross profit and receipts; total monthly sales; sales vs expenses for the year; the daily sales trend; the top 10 medicines. A dashboard someone has arranged keeps its own cards. | BUILT: `flutter test test/dashboard` |
 | `note:1.52.0-1` | 1.52.0 | Buttons and messages say what they do in everyday words: Scan one invoice, Suggest names, Check interactions, Device check-up. Page descriptions are one short line. | TODO |
 | `note:1.52.0-2` | 1.52.0 | Automatic readings and checks still say that they can be wrong and that a pharmacist must check them. | TODO |
-| `note:1.52.0-3` | 1.52.0 | The greeting shared with clients is plain, and each pharmacy can write its own opening and sign-off in Settings. | TODO |
+| `note:1.52.0-3` | 1.52.0 | The greeting shared with clients is plain, and each pharmacy can write its own opening and sign-off in Settings. | BUILT: greeting and cash questions set in Settings; app_flow_test.dart |
 | `note:1.52.0-4` | 1.52.0 | The dashboard uses one main colour and has no percentage rings; each figure says where it leads ("See sales"). The colour tiles are still there under Appearance → Dashboard tiles, and a device that chose them keeps them. | TODO |
 | `note:1.52.0-5` | 1.52.0 | The sign-in page is simpler, and decorative icons are gone. | TODO |
 | `note:1.52.0-6` | 1.52.0 | Get help has a Privacy section: what is sent to outside AI services, by which feature, and how to have it turned off. | TODO |
@@ -636,7 +636,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.50.0-4` | 1.50.0 | Quantity box: a click selects the number, so typing 25 makes 25 (it made 125). An empty box can't be charged. | PROVED: an empty quantity is asked for: flutter test test/till: 13 passed (30 Dec 2026) |
 | `note:1.50.0-5` | 1.50.0 | Payments: the cloud refuses amounts of 0 or less; customer, supplier and loan payments each need their own permission; a payment above the debt is asked about; Debtors shows what is owed and credit held apart. | TODO |
 | `note:1.50.0-6` | 1.50.0 | RxPOS asks before it saves a future or very old date, a far larger amount than usual, or a name or phone already used. | TODO |
-| `note:1.50.0-7` | 1.50.0 | Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required. | TODO |
+| `note:1.50.0-7` | 1.50.0 | Settings: ask before a cash sale of a chosen amount or more (5,000,000 to start with; 0 = never), and cash received required. | BUILT: greeting and cash questions set in Settings; app_flow_test.dart |
 | `note:1.50.0-8` | 1.50.0 | Cash book: tick lines against the bank statement, and *For the accountant* (debits and credits). | BUILT: money_pages_test.dart; cases/cash.json, entrychecks.json |
 | `note:1.50.0-9` | 1.50.0 | Customers: *Offers and news by message*. Messages leaves out clients who have not agreed, unless they are included. | BUILT: staff_messages_test.dart |
 | `note:1.50.0-10` | 1.50.0 | Branches: stock on its way. Prescriptions: overdue refills stand out, prescriber's registration number. | BUILT: test/features/people_clinical_test.dart, cases/custmerge.json |
@@ -676,7 +676,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.46.0-3` | 1.46.0 | Escape closes open menus and panels as well as pop-ups. Enter moves to the next field in pop-ups. The side menu can be dragged wider or narrower; folded to icons, it shows small names under them. | TODO |
 | `note:1.46.0-4` | 1.46.0 | A pop-up form with changes asks "Leave without saving?". Deleting a single formulation or expense category shows "Deleted - Undo" instead of a question; anything with effects (medicines, money, people) still asks. | TODO |
 | `note:1.46.0-5` | 1.46.0 | Look: calm dashboard tiles by default (Bold keeps the solid tiles); Today, Yesterday and Tomorrow in lists (the full date in the tooltip, printouts keep the date); stock badges with a shape and the word LOW or OUT; softer till lines; the top bar's search… | TODO |
-| `note:1.46.0-6` | 1.46.0 | Speed: the app's typeface carries only the character sets it uses (about 85 KB less); the Windows and Android apps open the cloud connection while starting; a Slow connection mode (automatic on 2G or data saving) loads pages only when opened and shows… | TODO |
+| `note:1.46.0-6` | 1.46.0 | Speed: the app's typeface carries only the character sets it uses (about 85 KB less); the Windows and Android apps open the cloud connection while starting; a Slow connection mode (automatic on 2G or data saving) loads pages only when opened and shows… | BUILT: settings_device_page_test.dart |
 | `note:1.46.0-7` | 1.46.0 | Language choice is not in this release. | TODO |
 | `note:1.45.0-1` | 1.45.0 | Shifts: a sale is never made outside a shift. Pressing Charge without an open shift asks to start one (with the cash float), and the till shows a "Start shift" notice. A shift is never closed by itself: signing out asks to close it and count the cash, to… | BUILT: test/till/till_test.dart; the shift questions: test/widgets/app_flow_test.dart |
 | `note:1.45.0-2` | 1.45.0 | Morning checklist on the dashboard: medicines you keep that are out of stock, fridge and room temperatures not logged today, and yesterday not closed. | TODO |
@@ -685,7 +685,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.45.0-5` | 1.45.0 | Reports → By staff: sales, discounts, refunds and edits per person, flagging rates twice the pharmacy's own. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
 | `note:1.45.0-6` | 1.45.0 | Weekly summary: a WhatsApp button sends the week's figures as a message. | BUILT: cases/reports.json (342 cases match), weekly_audit_test.dart |
 | `note:1.45.0-7` | 1.45.0 | This device → Updates: the version that really runs and its build date, whether it is the installed or a downloaded copy, and a Repair updates button. The owner console lists tills running an old version. | TODO |
-| `note:1.45.0-8` | 1.45.0 | Settings search finds more settings, in any word order. A High contrast switch under This device. | TODO |
+| `note:1.45.0-8` | 1.45.0 | Settings search finds more settings, in any word order. A High contrast switch under This device. | BUILT: settings_device_page_test.dart |
 | `note:1.45.0-9` | 1.45.0 | One header pattern: a stock count's downloads (count sheet and CSV) sit under the Export menu, like every list. | BUILT: as today: live differences, recount, approval, mini count, blind files; cases/counts.json (599 cases) and test/inventory/stock_count_page_test.dart |
 | `note:1.44.2-1` | 1.44.2 | Windows: after installing a newer RxPOS over an older downloaded update, the app said "You have the latest version" but still showed the older screens, because a fallback copy of an earlier update was looked at before the installed files. A download that… | TODO |
 | `note:1.44.2-2` | 1.44.2 | Sign-in: the RxPos Pro style no longer draws a dark band and shadow over the form; the pharmacy's name shows once; the page fits a 1366 × 768 laptop screen; the Windows and Android download buttons sit side by side. | TODO |
@@ -758,7 +758,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.31.0-3` | 1.31.0 | Calls: a call rings closed Android apps by push; a failed call says why and offers WhatsApp or a phone call. | CLOUD CHANGE: docs/cloud/ring-closed-phones.patch; the app's side (android/push, PushReceiver) and signing out: test/calls passed; needs the owner's Firebase file |
 | `note:1.31.0-4` | 1.31.0 | Loyalty points and vouchers: registered clients earn points on what they pay and spend them at the till; vouchers with a code, value and expiry, used once. The owner sets the rates or turns it off. | BUILT: test/till/payments_test.dart, test/loyalty |
 | `note:1.31.0-5` | 1.31.0 | No lock screen (the owner's choice): the till no longer locks itself, Ctrl+Shift+L and Control Centre's Lock the till are gone, and "Remember me" opens straight in. The quick PIN still signs in. | TODO |
-| `note:1.31.0-6` | 1.31.0 | Idle sign-out (Settings → Alerts & storage → Idle sign-out, Off until set, 15 minutes to 4 hours): a shared till signs itself out when nobody uses it, never during a sale or while a dialog is open. | TODO |
+| `note:1.31.0-6` | 1.31.0 | Idle sign-out (Settings → Alerts & storage → Idle sign-out, Off until set, 15 minutes to 4 hours): a shared till signs itself out when nobody uses it, never during a sale or while a dialog is open. | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `note:1.31.0-7` | 1.31.0 | URA EFRIS fiscal receipts (off until switched on; docs/EFRIS.md): the cloud fiscalises each sale with URA and the receipt (printed, PDF, WhatsApp/SMS) carries the fiscal document number, verification code and QR code. A sale made offline is fiscalised when… | BUILT: test/efris; cases/efris.json, receipt.json; the cloud is a pretend one, real URA keys are the owner's |
 | `note:1.29.0-1` | 1.29.0 | Get help (menu → Settings → Get help): WhatsApp, call or email RxPOS support, let support see the screen with AnyDesk, and search the common questions. | TODO |
 | `note:1.29.0-2` | 1.29.0 | The 9 pm summary by SMS too: add up to 3 phones in Settings → Alerts (two SMS at most, through your SMS account). | TODO |
@@ -774,7 +774,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.27.0-4` | 1.27.0 | Sold below zero. When two devices sell the last packs of a batch offline, the dashboard lists the batch, who sold it, and links to Stock Count. | BUILT: listed with who sold it; putting it right comes in Stage 5 |
 | `note:1.27.0-5` | 1.27.0 | Sync status always in sight: a quiet "Synced 14:05" in the top bar. | TODO |
 | `note:1.27.0-6` | 1.27.0 | Commission and staff sales in Reports; set the percentage in Settings → Receipts. | BUILT: cases/reports.json (342 cases match), reports_page_test.dart |
-| `note:1.27.0-7` | 1.27.0 | Your data, as spreadsheets in Settings → Data & backup, and an optional 7 am low-stock email. | TODO |
+| `note:1.27.0-7` | 1.27.0 | Your data, as spreadsheets in Settings → Data & backup, and an optional 7 am low-stock email. | BUILT: settings_device_page_test.dart |
 | `note:1.27.0-8` | 1.27.0 | rxposug.com has a front page with a contact form, a features page, a help guide, articles and a page on moving to RxPOS. Each pharmacy's own address still opens its sign-in. | TODO |
 | `note:1.26.0-1` | 1.26.0 | Every control explains itself. Rest the mouse on a button, tab, link, list or field and a tip says what it does: Edit opens the record to change it, Columns chooses the columns shown, Low stock shows the medicines at or below their reorder level, a table… | TODO |
 | `note:1.26.0-2` | 1.26.0 | No more empty buttons in table rows. On a computer, a row's action buttons shrink to their icons; a button with only words (View on Purchase History, Edit on Users and others) showed as an empty pill. Those now keep their words. | TODO |
@@ -826,7 +826,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.18.0-1` | react-classic-app-1.18.0 | Control Centre (the sliders button in the top bar): dark mode, the gradient, Sheets & gestures, Dynamic Island, Home screen, Tiling, the compact menu, Sync now, the App Library, Lock the till, and auto-lock (Never, 2, 5 or 15 idle minutes). | TODO |
 | `note:react-classic-app-1.18.0-2` | react-classic-app-1.18.0 | Till lock screen: the time, the date and what is waiting (messages, expiring and low stock) over a screen that hides the page. It opens with the person's quick PIN or password: checked on the device, else by the cloud's own sign-in (with its limit on wrong… | TODO |
 | `note:react-classic-app-1.18.0-3` | react-classic-app-1.18.0 | Home screen: the dashboard's widgets in three sizes, plus a clock and small figures (today's sales, low stock, expiring), and a dock of the main pages. Press and hold (or Edit home screen) to remove, resize, move and add widgets; kept on the device. | TODO |
-| `note:react-classic-app-1.18.0-4` | react-classic-app-1.18.0 | App Library: every page this person may open as app icons in folders by menu group, Suggestions first, and a search that lists pages A to Z. | TODO |
+| `note:react-classic-app-1.18.0-4` | react-classic-app-1.18.0 | App Library: every page this person may open as app icons in folders by menu group, Suggestions first, and a search that lists pages A to Z. | BUILT: app_flow_test.dart, settings_device_page_test.dart |
 | `note:react-classic-app-1.18.0-5` | react-classic-app-1.18.0 | Dynamic Island: messages in a black pill at the top centre that grows to show them. | TODO |
 | `note:react-classic-app-1.18.0-6` | react-classic-app-1.18.0 | Sheets & gestures: pop-ups rise from the bottom with a grab handle; drag down to close. | TODO |
 | `note:react-classic-app-1.18.0-7` | react-classic-app-1.18.0 | Tiling (wide screens): a second page (lists and look-ups, never the till) tiled beside the one in use. | TODO |
@@ -965,7 +965,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.10.2-5` | react-classic-app-1.10.2 | Privacy: private chats reach only the two people in them; cashiers no longer receive bank and supplier balances; a deleted pharmacy's figures are removed everywhere. | TODO |
 | `note:react-classic-app-1.10.2-6` | react-classic-app-1.10.2 | Limits: SMS counts every phone and message part; files being sent count towards a pharmacy's storage. | TODO |
 | `note:react-classic-app-1.10.2-7` | react-classic-app-1.10.2 | Reports: times on the sales sheet in East Africa time; the daily stock sheet no longer fails on an undated record; out-of-stock medicines appear as low stock; one pharmacy's bad record no longer stops everyone's daily email. | TODO |
-| `note:react-classic-app-1.10.2-8` | react-classic-app-1.10.2 | Exports: CSV files can no longer carry spreadsheet formulas. | TODO |
+| `note:react-classic-app-1.10.2-8` | react-classic-app-1.10.2 | Exports: CSV files can no longer carry spreadsheet formulas. | BUILT: cases/tools.json (toCSV), settings_device_page_test.dart |
 | `note:react-classic-app-1.10.2-9` | react-classic-app-1.10.2 | Accessibility: dialogs keep the keyboard inside them; the sale total is read out; larger cart inputs; warning colours readable in the Flutter app. | TODO |
 | `note:flutter-app-2.1-next-build-1` | flutter-app-2.1-next-build | Kits in the Flutter app. The Kits screen (Medicine inventory → Kits): build and edit kits, ready-made kits, kit sales by period, labels, switch off, delete. At the till: kit tiles in their own colour with a KIT badge, what they hold and how many can be… | TODO |
 | `note:flutter-app-2.1-next-build-2` | flutter-app-2.1-next-build | Sign-ins: Sign out everywhere else (account card), and an administrator can sign a staff member out on every device (Users). | TODO |
@@ -985,7 +985,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.10.0-10` | react-classic-app-1.10.0 | Flutter app: kits are kept out of its lists, a kit sale is refunded correctly, and kit sales are corrected in the React app. Building and selling kits and the colourful Add Stock come to the Flutter app later (PARITY.md). | TODO |
 | `note:react-classic-app-1.9.3-1` | react-classic-app-1.9.3 | Each role receives only what its screens use. A cashier's device no longer downloads expenses, bank transactions, loans, deliveries or the audit log. A shared till keeps what its manager needs offline, and devices that existed before keep the old view for… | TODO |
 | `note:react-classic-app-1.9.3-2` | react-classic-app-1.9.3 | Safer sales: moving a sale to another day or cashier needs *Edit sales*; stock taken or returned must match its sale; a proforma must be the real, matching quotation; prices cut at the till count towards the role's discount limit. Anything unusual is shown… | TODO |
-| `note:react-classic-app-1.9.3-3` | react-classic-app-1.9.3 | No silent losses: a change older than the cloud's copy (a device clock that is behind) is listed on This device, the cloud's copy is put on the device, and the classic app warns when the clock is wrong. | TODO |
+| `note:react-classic-app-1.9.3-3` | react-classic-app-1.9.3 | No silent losses: a change older than the cloud's copy (a device clock that is behind) is listed on This device, the cloud's copy is put on the device, and the classic app warns when the clock is wrong. | BUILT: settings_device_page_test.dart |
 | `note:react-classic-app-1.9.3-4` | react-classic-app-1.9.3 | Sign-ins: a new or reset password signs the person out on their other devices; new Sign out everywhere else (account card) and Sign out on every device (Users & roles). The web version's sign-out ends that sign-in. | TODO |
 | `note:react-classic-app-1.9.3-5` | react-classic-app-1.9.3 | Two-step sign-in: recovery codes for a lost phone (both apps), and only an administrator, or your RxPOS provider, can switch off an administrator's two-step sign-in. | TODO |
 | `note:react-classic-app-1.9.3-6` | react-classic-app-1.9.3 | Files in chat can no longer be replaced by someone else, and are checked when they arrive. | TODO |
@@ -994,7 +994,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.9.3-9` | react-classic-app-1.9.3 | Updated PDF reader (invoice scanning), page navigation library and the Windows app's Electron. | TODO |
 | `note:react-classic-app-1.9.2-1` | react-classic-app-1.9.2 | Web sign-in: Browser or app? Both web versions explain when to stay in the browser (nothing to install, online only, nothing kept on the computer) and when to install the app (keeps selling offline, scanners and printers, PIN or fingerprint sign-in,… | TODO |
 | `note:react-classic-app-1.9.2-2` | react-classic-app-1.9.2 | Sign-in: an icon inside the email and password boxes and a larger Sign in button. | TODO |
-| `note:react-classic-app-1.9.2-3` | react-classic-app-1.9.2 | This device: your account. Your name, email and role at the top, with Change password, Quick PIN, Fingerprint / Windows Hello (where the device has it) and Two-step sign-in, and a red Log out row. Each still asks for your current password where it changes… | TODO |
+| `note:react-classic-app-1.9.2-3` | react-classic-app-1.9.2 | This device: your account. Your name, email and role at the top, with Change password, Quick PIN, Fingerprint / Windows Hello (where the device has it) and Two-step sign-in, and a red Log out row. Each still asks for your current password where it changes… | BUILT: settings_device_page_test.dart |
 | `note:react-classic-app-1.9.2-4` | react-classic-app-1.9.2 | Reports: quick report cards. Today's sales, Expiring stock, Purchases this month and Expenses this month, one tap each (the dates and the report are set for you; the date boxes still change them). | TODO |
 | `note:react-classic-app-1.9.2-5` | react-classic-app-1.9.2 | Status pills: purchase orders show Draft / Sent / Received as a pill with a mark and the word, not colour alone. | BUILT: test/purchases/reorder_page_test.dart, test/features/reorder_test.dart, shared cases (buying) |
 | `note:react-classic-app-1.9.2-6` | react-classic-app-1.9.2 | Phone till at large text (Flutter): the payment options fold behind one row so the sale's lines keep their room; the total and Charge always stay in view. | TODO |
@@ -1005,7 +1005,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:react-classic-app-1.9.1-5` | react-classic-app-1.9.1 | Add Stock (web): the help, markup field and empty price box say what really happens: the unit cost is the line total ÷ quantity, and the retail price stays as it is unless you type one or tap "Use". | TODO |
 | `note:react-classic-app-1.9.1-6` | react-classic-app-1.9.1 | Sign-in: optional fingerprint / face unlock on Android and Windows Hello on Windows through the system's own check (RxPOS never sees biometric data; a random unlock key lives in the system's secure storage). One person per device; set up only after a… | TODO |
 | `note:react-classic-app-1.9.0-1` | react-classic-app-1.9.0 | Dashboard: period chips (Today, 1M, 6M, 12M, YTD) with each figure's ↑ / ↓ against the period before; one sales chart (Daily or Monthly) with a tooltip and Export (figures as CSV, or a picture); Stock health, a gauge with what drives it (expiring, expired,… | TODO |
-| `note:react-classic-app-1.9.0-2` | react-classic-app-1.9.0 | Settings and This device: settings in labelled groups, each with an icon and a line on what it is for; a search that takes you to any setting; quick switches that save at once; rarely changed reordering options under Advanced; and a red Danger zone whose… | TODO |
+| `note:react-classic-app-1.9.0-2` | react-classic-app-1.9.0 | Settings and This device: settings in labelled groups, each with an icon and a line on what it is for; a search that takes you to any setting; quick switches that save at once; rarely changed reordering options under Advanced; and a red Danger zone whose… | BUILT: settings_device_page_test.dart |
 | `note:react-classic-app-1.9.0-3` | react-classic-app-1.9.0 | Sidebar: no Recent list; every group folds (Pinned too) and shows how many pages it holds; a + beside Sales, People, Medicine Inventory and Finance for the most common "new …". | TODO |
 | `note:react-classic-app-1.9.0-4` | react-classic-app-1.9.0 | Fewer tabs: Reports' nine tabs are three groups (Sales, Money, Stock); Inventory and Expiry filter with chips beside the search; held sales, drafts and supplier prices open from a button with "‹ back". | TODO |
 | `note:react-classic-app-1.9.0-5` | react-classic-app-1.9.0 | Compact everywhere: one type and spacing scale, smaller controls and tables, quieter top bar, small "Tip" chips instead of banners, smaller empty states; one action per table row with the rest on hover; on phones every list is one card per row and toolbars… | TODO |

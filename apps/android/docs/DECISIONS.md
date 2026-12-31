@@ -132,3 +132,8 @@ Ordinary choices made without asking, newest first.
 - **A look by the clock** never changes the look the person chose; it is worked out again each minute and ends when it is switched off. Today's app writes it over the chosen look.
 - **Keep my look** with Standard is saved for today's app as Light or Dark, because it doesn't know this app's own look.
 - **Desktop view, double-tap zoom, the top-bar menu and names under folded icons** are not on the Appearance page: the first two belong to the browser, the others to wide computer screens.
+- **Extras (Control Centre, App Library) are off on a new device**, as in today's app; This device switches them on. Appearance is in the account menu, so phones reach it without them.
+- **Your data as spreadsheets** keeps every column any row has. Today's download takes the columns of the first row only, so a field added later is missing from it.
+- **Round typed prices and the brand colour** are saved for the whole pharmacy at once, never on one device only.
+- **Slow connection, Automatic:** Android doesn't name 2G the way a browser does, so a mobile line Android rates at 250 kbps or less counts as slow, and so does data saving.
+- **PDFs on a till roll** use `rollPage`: the TEST mark is drawn when the roll's length is known. A roll page made any other way is refused, so none can go out without the mark.

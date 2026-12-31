@@ -33,6 +33,7 @@ import 'package:rxpos/features/stock/domain/delivery_checks.dart' as review;
 import 'package:rxpos/features/stock/domain/stock_form.dart' as buying;
 import 'package:rxpos/features/stock/domain/delivery.dart' as receiving;
 import 'package:rxpos/features/stock/presentation/invoice_scan.dart' as reading;
+import 'package:rxpos/core/presentation/export.dart' show toCsv;
 import 'package:rxpos/core/rules/js.dart';
 import 'package:rxpos/core/rules/kits.dart' as kits;
 import 'package:rxpos/core/presentation/nav.dart' show navGroups;
@@ -267,6 +268,7 @@ final Map<String, Map<String, Rule>> rules = {
     'pathTo': (a) => [for (final n in notes.pathTo(recs(a[0]), '${a[1]}')) n['id']],
     'faqIds': (a) => [for (final f in help.faq) [f.id, f.question]],
     'searchFaq': (a) => [for (final f in help.searchFaq('${a[0]}', [for (final f in (a[1]! as List).cast<List<Object?>>()) (id: '${f[0]}', question: '${f[1]}', answer: '${f[2]}')])) f.id],
+    'toCSV': (a) => toCsv(recs(a[0])),
     'supportMessage': (a) { final o = rec(a[0]); return help.supportMessage(pharmacy: '${o['pharmacy']}', user: '${o['user']}', version: '${o['version']}', extra: '${o['extra'] ?? ''}'); },
     'intlPhone': (a) => help.intlPhone('${a[0]}'),
   },

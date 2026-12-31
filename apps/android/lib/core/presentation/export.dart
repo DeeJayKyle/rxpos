@@ -13,13 +13,16 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../entities/settings.dart';
+import '../rules/js.dart' show jsText;
 import 'widgets.dart';
 
-/// Rows as CSV: the first row's keys are the columns, every value quoted (the same text as the React app).
+/// Rows as CSV: the first row's keys are the columns, every value quoted (the same text as the React app). Never a formula:
+/// text starting with = + - @, a tab or a line return is opened by a spreadsheet as one, so it gets a leading '. Numbers stay.
 String toCsv(List<Map<String, Object?>> rows) {
   if (rows.isEmpty) return '';
   final cols = rows.first.keys.toList();
-  String esc(Object? v) => '"${'${v ?? ''}'.replaceAll('"', '""')}"';
+  String safe(Object? v) => v is num ? jsText(v) : (RegExp(r'^[=+\-@\t\r]').hasMatch('${v ?? ''}') ? "'$v" : '${v ?? ''}');
+  String esc(Object? v) => '"${safe(v).replaceAll('"', '""')}"';
   return [cols.join(','), for (final r in rows) cols.map((c) => esc(r[c])).join(',')].join('\n');
 }
 

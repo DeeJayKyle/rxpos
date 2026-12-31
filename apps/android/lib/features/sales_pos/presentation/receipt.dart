@@ -44,17 +44,22 @@ final receiptExtrasProvider = FutureProvider.autoDispose.family<ReceiptExtras, S
   return receiptExtras(store, await store.get('sales', id) ?? {'id': id});
 });
 
+/// Settings → Receipt style: classic (typewriter letters), modern (clean letters, bold total) or compact (smaller)
+String receiptStyleOf(PharmacySettings st) => switch (st.raw['receiptStyle']) { 'modern' => 'modern', 'compact' => 'compact', _ => 'classic' };
+
 /// The till receipt as a PDF on 58 or 80 mm paper (Settings: paperWidth), for Android's print service or to share.
 Future<Uint8List> receiptPdf(Sale s, PharmacySettings st, {ReceiptExtras extras = noExtras}) async {
-  final small = num0(st.raw['paperWidth']) == 58, size = small ? 8.0 : 9.5;
+  final small = num0(st.raw['paperWidth']) == 58;
+  final style = receiptStyleOf(st), classic = style == 'classic', modern = style == 'modern', gap = style == 'compact' ? 1.0 : 3.0;
+  final size = (small ? 8.0 : 9.5) - (style == 'compact' ? 1.5 : 0);
   final doc = TestPdf(), bold = pw.FontWeight.bold;
   pw.Widget text(String t, {bool strong = false, double by = 0, pw.TextAlign? align}) =>
       pw.Text(_pdfText(t), textAlign: align, style: pw.TextStyle(fontSize: size + by, fontWeight: strong ? bold : null));
   pw.Widget row(String a, String b, {bool strong = false}) => pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Expanded(child: text(a, strong: strong, by: strong ? 2 : 0)), pw.SizedBox(width: 6), text(b, strong: strong, by: strong ? 2 : 0),
+        pw.Expanded(child: text(a, strong: strong, by: strong ? (modern ? 4 : 2) : 0)), pw.SizedBox(width: 6), text(b, strong: strong, by: strong ? (modern ? 4 : 2) : 0),
       ]);
   doc.addPage(pw.Page(
-    pageFormat: small ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+    pageTheme: rollPage(small: small, theme: classic ? pw.ThemeData.withFont(base: pw.Font.courier(), bold: pw.Font.courierBold()) : null),
     build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
       if (pharmacyLogoBytes != null) pw.Center(child: pw.Image(pw.MemoryImage(pharmacyLogoBytes!), height: 36)), // E6
       for (final l in receiptLines(s.raw, st, extras))
@@ -66,7 +71,7 @@ Future<Uint8List> receiptPdf(Sale s, PharmacySettings st, {ReceiptExtras extras 
           ReceiptKind.rule => pw.Divider(height: 8, thickness: .6),
           ReceiptKind.row => row(l.a, l.b, strong: l.strong),
           ReceiptKind.item => pw.Padding(
-              padding: const pw.EdgeInsets.only(bottom: 3),
+              padding: pw.EdgeInsets.only(bottom: gap),
               child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [row(l.a, l.b), for (final m in l.more) text(m, by: -1.5)]),
             ),
           ReceiptKind.barcode => pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 6), child: pw.Center(child: pw.BarcodeWidget(barcode: pw.Barcode.code128(), data: l.a, height: 32, width: small ? 110 : 160, drawText: false))),
@@ -89,26 +94,28 @@ class ReceiptView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context), quiet = t.textTheme.bodySmall;
+    final style = receiptStyleOf(settings), modern = style == 'modern', compact = style == 'compact';
+    final t = style == 'classic' ? Theme.of(context).copyWith(textTheme: Theme.of(context).textTheme.apply(fontFamily: 'monospace')) : Theme.of(context);
+    final quiet = t.textTheme.bodySmall?.copyWith(fontSize: compact ? 11 : null), base = compact ? quiet : t.textTheme.bodyMedium;
     Widget row(String a, String b, {bool strong = false}) {
-      final style = strong ? t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800) : null;
+      final style = strong ? t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: modern ? 20 : compact ? 14 : null) : base;
       return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(a, style: style)), const SizedBox(width: 12), Text(b, style: style)]);
     }
 
     return Column(key: const Key('receipt'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final l in receiptLines(sale, settings, extras))
         switch (l.kind) {
-          ReceiptKind.title => Text(l.a, textAlign: TextAlign.center, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          ReceiptKind.title => Text(l.a, textAlign: TextAlign.center, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: modern ? 18 : null)),
           ReceiptKind.center => Text(l.a, textAlign: TextAlign.center, style: quiet),
           ReceiptKind.note => Text(l.a, style: quiet),
           ReceiptKind.tag => Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Text(l.a, textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800, color: l.a == 'REFUNDED' ? t.colorScheme.error : null)),
             ),
-          ReceiptKind.rule => const Divider(),
+          ReceiptKind.rule => Divider(height: compact ? 8 : null),
           ReceiptKind.row => row(l.a, l.b, strong: l.strong),
           ReceiptKind.item => Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: EdgeInsets.only(bottom: compact ? 2 : 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row(l.a, l.b), for (final m in l.more) Text(m, style: quiet)]),
             ),
           ReceiptKind.barcode => Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Center(child: CodePicture(data: l.a, width: 200, height: 40))),

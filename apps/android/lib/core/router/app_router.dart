@@ -8,6 +8,7 @@ import '../presentation/app_shell.dart';
 import '../presentation/nav_history.dart';
 import '../presentation/screens.dart';
 import '../rules/landing.dart';
+import '../speed/speed_log.dart';
 
 part 'app_router.g.dart';
 
@@ -41,6 +42,7 @@ GoRouter appRouter(Ref ref) {
     initialLocation: Routes.home,
     refreshListenable: refresh,
     redirect: (_, state) {
+      speedLog.opening(state.uri.path); // This device → Speed: the clock starts as the page is asked for
       final s = ref.read(sessionControllerProvider);
       if (s.isLoading) return null;
       final signedIn = s.value != null;

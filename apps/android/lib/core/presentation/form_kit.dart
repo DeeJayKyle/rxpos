@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/sync_status/application/sync_controller.dart';
 import '../theme/themes.dart' show TonesOfContext;
 import '../network/cloud_api.dart' show cloudApiProvider;
+import '../speed/slow_net.dart';
 import '../network/cloud_picture.dart';
 
 const dialogSm = 420.0, dialogMd = 640.0, dialogLg = 960.0;
@@ -146,7 +147,7 @@ class MedThumb extends ConsumerWidget {
       decoration: BoxDecoration(color: t.colorScheme.primary.withValues(alpha: .14), borderRadius: BorderRadius.circular(8)),
       child: Text(name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(), style: TextStyle(fontWeight: FontWeight.w800, fontSize: size * .45, color: t.colorScheme.tertiary)),
     );
-    if (photo.isEmpty) return ExcludeSemantics(child: initial);
+    if (photo.isEmpty || ref.watch(slowNetProvider)) return ExcludeSemantics(child: initial);
     return ClipRRect(
       key: const Key('med-photo'),
       borderRadius: BorderRadius.circular(8),

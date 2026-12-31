@@ -1805,7 +1805,7 @@
  ],
  "setting:brandColor": [
   "BUILT",
-  "the Brand colour theme follows it (cases/themes.json); its box in Settings comes with the Settings page"
+  "cases/themes.json, settings_device_page_test.dart"
  ],
  "everyday/crash-reports": [
   "BUILT",
@@ -1882,5 +1882,193 @@
  "everyday/get-help": [
   "BUILT",
   "help_notes_page_test.dart, cases/tools.json"
+ ],
+ "page:/settings": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "page:/device": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "everyday/this-device": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "everyday/history-kept": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "everyday/your-data-as-spreadsheets": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "setting:hiddenMenu": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "setting:menuGroups": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "setting:roleMenus": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "setting:lowSms": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:1.57.0-9": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:1.56.0-3": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:1.56.0-14": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:1.27.0-7": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:1.45.0-8": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:react-classic-app-1.9.0-2": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "setting:roundTyped": [
+  "BUILT",
+  "settings_device_page_test.dart, receiving_test.dart"
+ ],
+ "setting:autoReorder": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:autoReorderAt": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:currency": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:dailyGreetings": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:deadDays": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:decimals": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:expiryWarnDays": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:greetingBye": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:greetingHello": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:hourlyChime": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:idleMinutes": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:nonCashBankId": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:orderDay": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:quietFrom": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:quietTo": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:adminWhatsApp": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:address": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:phone": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:name": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:idleSignOut": [
+  "BUILT",
+  "set on the Settings page (settings_device_page_test.dart) and used where it applies"
+ ],
+ "setting:logo": [
+  "BUILT",
+  "app_flow_test.dart, settings_device_page_test.dart"
+ ],
+ "setting:manage": [
+  "BUILT",
+  "app_flow_test.dart, settings_device_page_test.dart"
+ ],
+ "key:go:/settings": [
+  "BUILT",
+  "app_flow_test.dart, settings_device_page_test.dart"
+ ],
+ "note:react-classic-app-1.18.0-4": [
+  "BUILT",
+  "app_flow_test.dart, settings_device_page_test.dart"
+ ],
+ "note:1.31.0-6": [
+  "BUILT",
+  "app_flow_test.dart, settings_device_page_test.dart"
+ ],
+ "note:1.52.0-3": [
+  "BUILT",
+  "greeting and cash questions set in Settings; app_flow_test.dart"
+ ],
+ "note:1.50.0-7": [
+  "BUILT",
+  "greeting and cash questions set in Settings; app_flow_test.dart"
+ ],
+ "note:react-classic-app-1.9.3-3": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:react-classic-app-1.9.2-3": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:1.46.0-6": [
+  "BUILT",
+  "settings_device_page_test.dart"
+ ],
+ "note:react-classic-app-1.10.2-8": [
+  "BUILT",
+  "cases/tools.json (toCSV), settings_device_page_test.dart"
  ]
 }

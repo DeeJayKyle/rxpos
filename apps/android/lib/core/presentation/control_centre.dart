@@ -111,7 +111,8 @@ class ControlCentre extends ConsumerWidget {
                   close();
                   ref.read(syncControllerProvider.notifier).runNow();
                 }),
-                tile('library', Icons.apps, 'App Library', onTap: () {
+                if (b.library)
+                  tile('library', Icons.apps, 'App Library', onTap: () {
                   close();
                   showAppDialog<void>(context: context, builder: (_) => AppLibrary(screens: screens));
                 }),
