@@ -13,6 +13,7 @@ import { cleanPlan, planLine, PLAN_PERIODS } from '../plan.ts';
 import { DateInput } from '../fields.tsx';
 import { allowedThemes, currentThemeId, THEMES, DEFAULT_THEMES } from '../themes.ts';
 import { Logo } from '../logo.tsx';
+import { OwnerLog, OwnerCopies, OwnerPayments, makeCopy } from './OwnerRecords.tsx';
 
 
 export function FeatureGrid({ value, onChange }: any) {
@@ -37,6 +38,7 @@ export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
   const [secrets, setSecrets] = useState<any>({});
   const [testTo, setTestTo] = useState('');
   const [shownKey, setShownKey] = useState<any>(null);
+  const [copying, setCopying] = useState(''); // what the copy made before an erase has reached
   const [erase, setErase] = useState<any>(null); // { typed, medicines }
 
   const load = async () => {
@@ -64,11 +66,11 @@ export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
   const deleteUser = async (u: any) => (await ask({ title: `Delete ${u.name}?`, message: 'They can no longer sign in on any device.' + lastAdmin(u), danger: true, confirmText: 'Delete' })) && doing(() => api(`/tenants/${t.id}/users/${encodeURIComponent(u.id)}/delete`, {}), 'User deleted');
   const saveBranch = (e: any) => { e.preventDefault(); doing(async () => { await api(`/tenants/${t.id}/branches`, { branch: branchEdit }); setBranchEdit(null); }, 'Branch saved'); };
   const deletePharmacy = async () => {
-    const typed: any = await askText({ title: `Delete ${t.name} for ever?`, message: `Its web address, staff accounts, branches and all its data are removed from the cloud. Devices signed in to it stop syncing. Type "${t.slug}" to confirm.`, confirmText: 'Delete pharmacy' });
+    const typed: any = await askText({ title: `Delete ${t.name}?`, message: `Its web address, staff accounts, branches and all its data are removed from the cloud. Devices signed in to it stop syncing. A copy is made first and kept 30 days, without its chat attachments. Type "${t.slug}" to confirm.`, confirmText: 'Delete pharmacy' });
     if (!typed) return;
     setBusy(true);
-    try { const j = await api(`/tenants/${t.id}/delete`, { confirm: typed.trim() }); toast(`${t.name} deleted (${j.deleted.toLocaleString()} records)`); onBack(); }
-    catch (e: any) { toast(e.message, 'error'); setBusy(false); }
+    try { if (typed.trim() !== t.slug) throw new Error(`That is not "${t.slug}". Nothing was deleted.`); const backup = await makeCopy(api, t.id, 'delete', setCopying); const j = await api(`/tenants/${t.id}/delete`, { confirm: typed.trim(), backup }); toast(`${t.name} deleted (${j.deleted.toLocaleString()} records)`); onBack(); }
+    catch (e: any) { toast(e.message, 'error'); setBusy(false); } finally { setCopying(''); }
   };
   const deleteBranch = async (b: any) => (await ask({ title: `Delete ${b.name}?`, message: 'Its past sales stay in the reports. Move its stock to another branch first.', danger: true, confirmText: 'Delete' })) && doing(() => api(`/tenants/${t.id}/branches/${encodeURIComponent(b.id)}/delete`, {}), 'Branch deleted');
 
@@ -86,7 +88,7 @@ export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
             <a data-act="view" className="btn ghost" href={address} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open</a>
           </div>
         </div>
-        <Tabs value={tab} onChange={(k: string) => leave(() => setTab(k))} tabs={[['overview', 'Overview'], ['features', 'Features'], ['brand', 'Look & logo'], ['staff', `Staff (${d.users.length})`], ['branches', `Branches (${d.branches.length})`], ['data', 'Data'], ['payments', 'Payments & SMS'], ['devices', 'Devices'], ['errors', 'Device errors'], ['danger', 'Reset / delete']]} />
+        <Tabs value={tab} onChange={(k: string) => leave(() => setTab(k))} tabs={[['overview', 'Overview'], ['features', 'Features'], ['brand', 'Look & logo'], ['staff', `Staff (${d.users.length})`], ['branches', `Branches (${d.branches.length})`], ['data', 'Data'], ['payments', 'Payments & SMS'], ['devices', 'Devices'], ['errors', 'Device errors'], ['activity', 'Activity'], ['danger', 'Reset / delete']]} />
 
         {tab === 'overview' && (
           <>
@@ -114,7 +116,8 @@ export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
           </>
         )}
 
-        {tab === 'overview' && <PlanCard t={t} busy={busy} onSave={(plan: any) => doing(() => api('/tenants/' + t.id, { plan }), 'Plan saved. The pharmacy sees its renewal date at the next sync.')} />}
+        {tab === 'overview' && <OwnerPayments api={api} t={t} onChanged={load} />}
+        {tab === 'overview' && <PlanCard key={JSON.stringify(t.plan)} t={t} busy={busy} onSave={(plan: any) => doing(() => api('/tenants/' + t.id, { plan }), 'Plan saved. The pharmacy sees its renewal date at the next sync.')} />}
 
         {tab === 'brand' && <BrandingTab t={t} onSave={(branding: any, msg: any) => doing(() => api('/tenants/' + t.id, { branding }), msg)} busy={busy} />}
 
@@ -200,6 +203,9 @@ export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
           )
         )}
 
+        {tab === 'activity' && <OwnerLog api={api} tenant={t.id} />}
+
+        {tab === 'danger' && <OwnerCopies api={api} tenant={t.id} onChanged={load} />}
         {tab === 'danger' && (
           <div className="card danger-zone">
             <h3><ShieldAlert size={18} />Keys, reset and delete</h3>
@@ -211,24 +217,26 @@ export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
               </div>
             )}
             <div className="row between gap">
-              <div><strong>Reset data</strong><p className="muted small">Erases sales, stock, customers, suppliers, finance, prescriptions, messages and logs on every device. Staff accounts, branches, settings and (optionally) medicines are kept. Download a backup first (Data tab).</p></div>
+              <div><strong>Reset data</strong><p className="muted small">Erases sales, stock, customers, suppliers, finance, prescriptions, messages and logs on every device. Staff accounts, branches, settings and (optionally) medicines are kept. A copy is made first.</p></div>
               <button data-act="stop" className="btn ghost" onClick={() => setErase({ typed: '', medicines: false })}><Eraser size={16} />Reset data</button>
             </div>
             <div className="row between gap">
-              <div><strong>Delete pharmacy</strong><p className="muted small">Removes the pharmacy, its web address, staff and all its data from the cloud. Cannot be undone. Download a backup first (Data tab → Export all).</p></div>
+              <div><strong>Delete pharmacy</strong><p className="muted small">Removes the pharmacy, its web address, staff and all its data from the cloud. A copy is made first and kept 30 days, without chat attachments.</p></div>
               <button data-act="stop" className="btn danger-solid" onClick={deletePharmacy}><Trash2 size={16} />Delete pharmacy</button>
             </div>
+            {copying && !erase && <div className="notice" role="status">{copying}</div>}
           </div>
         )}
       </div>
 
       {erase && (
         <Modal title={`Erase ${t.name}'s data?`} onClose={() => setErase(null)} keepUnsaved={false}>
-          <form onSubmit={(e) => { e.preventDefault(); const { typed, medicines } = erase; doing(async () => { const j = await api(`/tenants/${t.id}/reset`, { confirm: typed.trim(), keepMedicines: !medicines }); setErase(null); toast(`${j.cleared.toLocaleString()} records erased`); }); }}>
-            <p>Sales, stock, clients, suppliers, finance, prescriptions, messages and logs are erased on every device. This cannot be undone. Staff, branches and settings stay.</p>
+          <form onSubmit={(e) => { e.preventDefault(); const { typed, medicines } = erase; doing(async () => { try { const backup = await makeCopy(api, t.id, 'reset', setCopying); setCopying('Erasing…'); const j = await api(`/tenants/${t.id}/reset`, { confirm: typed.trim(), keepMedicines: !medicines, backup }); setErase(null); toast(`${j.cleared.toLocaleString()} records erased`); } finally { setCopying(''); } }); }}>
+            <p>Sales, stock, clients, suppliers, finance, prescriptions, messages and logs are erased on every device. Staff, branches and settings stay. A copy is made first and kept 90 days, so it can be put back from this page.</p>
             <label className="field check"><input type="checkbox" checked={erase.medicines} onChange={(e) => setErase({ ...erase, medicines: e.target.checked })} /><span>Also erase the medicines and their prices</span></label>
             <label className="field"><span>Type {t.slug} to confirm</span><input required autoComplete="off" value={erase.typed} onChange={(e) => setErase({ ...erase, typed: e.target.value })} /></label>
-            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setErase(null)}>Cancel</button><button data-act="stop" className="btn danger-solid" disabled={busy || erase.typed.trim() !== t.slug}>Erase data</button></div>
+            {copying && <div className="notice" role="status">{copying}</div>}
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" disabled={busy} onClick={() => setErase(null)}>Cancel</button><button data-act="stop" className="btn danger-solid" disabled={busy || erase.typed.trim() !== t.slug}>Erase data</button></div>
           </form>
         </Modal>
       )}
@@ -307,11 +315,12 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
       else if (Array.isArray(v) && /^[A-Za-z]{2,30}$/.test(k) && k !== 'license') for (const r of v) if (r?.id != null) records.push({ t: k, id: r.id, rec: r });
     }
     if (!records.length) return toast('No records found in that file', 'error');
-    if (!(await ask({ title: `Import ${records.length.toLocaleString()} records into ${t.name}?`, message: 'Records with the same id are replaced; others are added. Nothing is deleted.', confirmText: 'Import' }))) return;
+    if (!(await ask({ title: `Import ${records.length.toLocaleString()} records into ${t.name}?`, message: 'Records with the same id are replaced; others are added. Nothing is deleted. A copy of the pharmacy is made first.', confirmText: 'Import' }))) return;
     try {
+      const backup = await makeCopy(api, t.id, 'import', setProgress);
       for (let i = 0; i < records.length; i += 400) {
         setProgress(`Importing ${Math.min(i + 400, records.length).toLocaleString()} of ${records.length.toLocaleString()}…`);
-        await api(`/tenants/${t.id}/records`, { records: records.slice(i, i + 400) });
+        await api(`/tenants/${t.id}/records`, { records: records.slice(i, i + 400), backup });
       }
       toast(`${records.length.toLocaleString()} records imported`);
       onChanged(); load();
@@ -383,12 +392,6 @@ function PlanCard({ t, busy, onSave }: any) {
   const [p, setP] = useState(() => cleanPlan(t.plan || {}));
   const set = (k: any) => (e: any) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const line = planLine(cleanPlan(p), today());
-  const extend = () => {
-    const base = p.paidUntil && p.paidUntil > today() ? p.paidUntil : today();
-    const d = new Date(base + 'T00:00:00Z');
-    if (p.period === 'month') d.setUTCMonth(d.getUTCMonth() + 1); else if (p.period === 'quarter') d.setUTCMonth(d.getUTCMonth() + 3); else d.setUTCFullYear(d.getUTCFullYear() + 1);
-    setP({ ...p, paidUntil: d.toISOString().slice(0, 10) });
-  };
   return (
     <form className="card" onSubmit={(e) => { e.preventDefault(); onSave(cleanPlan(p)); }}>
       <h3><CalendarClock size={17} />Plan and renewal</h3>
@@ -404,7 +407,7 @@ function PlanCard({ t, busy, onSave }: any) {
         <label className="field check"><input type="checkbox" checked={p.reminders !== false} onChange={set('reminders')} /><span>Send reminders</span></label>
       </div>
       {line && <p className="small">{line}</p>}
-      <div className="form-actions"><button data-act="money" type="button" className="btn ghost" onClick={extend}>Paid: add {PLAN_PERIODS.find(([k]) => k === p.period)?.[1]}</button><button data-act="go" className="btn primary" disabled={busy}>Save plan</button></div>
+      <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save plan</button></div>
     </form>
   );
 }

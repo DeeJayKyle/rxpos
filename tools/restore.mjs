@@ -65,5 +65,6 @@ if (flag('--restore')) {
   await send('records', pick(data.records));
   await send('files', pick(data.files));
   await send('chunks', pick(data.chunks), 4);
+  if (data.invoices?.length) await send('invoices', pick(data.invoices)); // what each pharmacy paid (backups since 1.59)
   console.log('Done. Devices pick up the restored data on their next sync.');
 }

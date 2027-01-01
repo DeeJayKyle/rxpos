@@ -24,7 +24,7 @@ export const APPROVAL_HEADER = 'X-Owner-Approved';
 /** Does this owner-API call write a pharmacy's data around the apps? (/api/owner/<parts>) */
 export function writesData(parts: string[], method: string) {
   if (method !== 'POST' && method !== 'PUT' && method !== 'PATCH' && method !== 'DELETE') return false;
-  return parts[0] === 'restore' || parts[0] === 'move-to-turso' || (parts[0] === 'tenants' && parts[2] === 'records');
+  return parts[0] === 'restore' || parts[0] === 'move-to-turso' || (parts[0] === 'backups' && parts[2] === 'restore') || (parts[0] === 'tenants' && parts[2] === 'records');
 }
 
 /** Approved by the owner? (the header, or a local throw-away test cloud started by tests/run-all.mjs) */

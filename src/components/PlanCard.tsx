@@ -65,7 +65,7 @@ export default function PlanCard() {
       {d && !(plan?.price > 0 && on.length) && <p className="muted small">To renew, contact your RxPOS provider{plan?.contactPhone ? ` on ${plan.contactPhone}` : ''}. Paying here is not switched on for this pharmacy yet.</p>}
       {d?.invoices?.length > 0 && (
         <div className="table-wrap"><table><thead><tr><th>Date</th><th>Amount</th><th>Paid with</th><th>Status</th><th>Paid until</th></tr></thead>
-          <tbody>{d.invoices.map((i: any) => <tr key={i.id}><td>{showDateTime(i.createdAt)}</td><td>{i.currency} {Number(i.amount).toLocaleString('en-US')}</td><td>{NET[i.provider]} {i.phone}</td><td><span className={'badge ' + (STATUS[i.status]?.[1] || '')}>{STATUS[i.status]?.[0] || i.status}</span></td><td>{i.paidUntil ? showDate(i.paidUntil) : ''}</td></tr>)}</tbody></table></div>
+          <tbody>{d.invoices.map((i: any) => <tr key={i.id}><td>{showDateTime(i.createdAt)}</td><td>{i.currency} {Number(i.amount).toLocaleString('en-US')}</td><td>{i.provider === 'owner' ? `${i.method}${i.receipt ? `, receipt ${i.receipt}` : ''}` : `${NET[i.provider]} ${i.phone}`}</td><td><span className={'badge ' + (STATUS[i.status]?.[1] || '')}>{STATUS[i.status]?.[0] || i.status}</span></td><td>{i.paidUntil ? showDate(i.paidUntil) : ''}</td></tr>)}</tbody></table></div>
       )}
     </div>
   );

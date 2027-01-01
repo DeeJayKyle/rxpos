@@ -216,6 +216,10 @@ OWNER_KEY=… BACKUP_PASSPHRASE=… npm run backup -- backups
 (On Windows PowerShell set the values first: `$env:BACKUP_PASSPHRASE="…"; $env:OWNER_KEY="…"`.)
 Restoring writes rows back exactly as they were; devices pick them up on their next sync.
 
+**Copies the owner console makes (1.59, `worker/ownerbackup.ts`).** Before a pharmacy's data is erased, imported into or deleted
+there, its records are copied to R2 (`owner-backups/`), kept 90 days (30 for a deleted pharmacy). Owner console → Copies →
+*Put back*. Chat attachments are not in them: for those use the nightly backup.
+
 Each device also keeps its own full copy of its pharmacy, plus daily snapshots: Settings → Backup.
 
 **Off-site copy (recommended).** The 30-day Actions artifact is lost if the GitHub repo or account is lost, so the
@@ -261,6 +265,8 @@ BACKUP_PASSPHRASE=… node tools/restore.mjs rxpos-backup-2026-10-15.rxbak --ver
 * **Database token:** new token at app.turso.tech → `deploy/setup-turso.ps1` (or `npx wrangler secret put TURSO_AUTH_TOKEN`).
 * **Backup passphrase:** `gh secret set BACKUP_PASSPHRASE`; keep the old one to open older backups.
 * **A pharmacy's sync key:** owner console → pharmacy → Rotate key. Staff sign-ins keep working.
+* **The owner's two-step sign-in (1.59):** Owner account → Two-step sign-in. Phone and recovery codes lost: sign in with the
+  master key and switch it off there.
 * **Removing a staff member:** owner console or the pharmacy's Users page; they are signed out everywhere at once.
 
 ## 9. Domain
@@ -316,6 +322,7 @@ Setup, once per merchant account:
   Workers AI a daily free allowance. For several busy branches move to Workers Paid (US$5/month).
 * Health: `https://api.rxposug.com/api/health`. Live logs: `npx wrangler tail`.
   Usage: Cloudflare dashboard → Workers → pharmapos → Metrics; Turso → app.turso.tech → Usage.
+  Each pharmacy's share of a day: owner console → Cloud use (`worker/ownerlog.ts`; one request in ten is counted).
 * **Uptime monitor** (`worker/uptime.ts`, Worker cron every 5 minutes): checks the database and rxposug.com /
   www.rxposug.com and emails the owner email (owner console → Account) when something breaks, hourly while it stays
   broken, and when it works again. Test email: `POST /api/owner/uptime-test` with the owner key. State is the

@@ -72,6 +72,8 @@ export const ownerApi = (url: any, ownerKey: any, path: string, body?: any) => c
 // Owner sign-in (password / master key, Google, GitHub)
 export const ownerAuthConfig = (url: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/config', { timeout: 15000 });
 export const ownerLogin = (url: any, password: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/login', { method: 'POST', body: { password }, timeout: 30000 });
+/** The second step of the owner's sign-in: the half pass and a code from the app, or a recovery code */
+export const ownerCode = (url: any, token: any, code: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/code', { method: 'POST', body: { token, code }, timeout: 30000 });
 export const ownerGoogleLogin = (url: any, credential: any) => call({ url: cleanUrl(url) }, '/api/owner-auth/google', { method: 'POST', body: { credential }, timeout: 30000 });
 /** Public name of the pharmacy at a web address (for its sign-in page) */
 export const pharmacyInfo = (url: any, slug: string | number | boolean) => call({ url: cleanUrl(url) }, '/api/pharmacy/' + encodeURIComponent(slug), { timeout: 8000 });

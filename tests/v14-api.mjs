@@ -95,7 +95,10 @@ check('calendar feed needs the secret link', bad.status === 404);
 // reset & delete
 [s, j] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'wrong' } });
 check('reset needs the address typed', s === 400);
-[s, j] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'testrx', keepMedicines: true } });
+[s] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'testrx', keepMedicines: true } });
+check('reset without a copy made first is refused', s === 428);
+let copy; do { [, copy] = await call(`/api/owner/tenants/${tid}/backup`, { auth: ownerKey, body: copy ? { id: copy.id } : { reason: 'reset' } }); } while (copy.id && !copy.done);
+[s, j] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'testrx', keepMedicines: true, backup: copy.id } });
 check('reset clears data but keeps staff/branches/medicines', s === 200 && j.cleared >= 2, String(j.cleared));
 [s, j] = await call(`/api/owner/tenants/${tid}`, { auth: ownerKey });
 check('…staff and branches kept', j.users.length >= 2 && j.branches.length === 3 && (j.tables.find((x) => x.t === 'customers')?.n || 0) === 0);

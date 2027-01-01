@@ -1,5 +1,23 @@
 # RxPOS release notes
 
+## RxPOS 1.59.0 · the Owner Console keeps its own records
+
+Nothing changes for pharmacies' staff. In the Owner Console:
+
+- **Two-step sign-in** (Owner account): after the password, Google or GitHub, a 6-digit code from an app on your phone. Ten
+  recovery codes each work once. The master key never asks for a code, so a lost phone can't lock you out.
+- **Activity:** everything done in the console, with the time, the pharmacy and how you were signed in. A record changed by
+  hand keeps how it was. Passwords and keys are never in it.
+- **A copy before every erase, import or delete**, made by itself; the cloud refuses to erase or delete without one. *Copies*
+  lists them and can put one back: what was added since stays. Kept 90 days, a deleted pharmacy's 30 days. Chat attachments
+  are not in them.
+- **Payments for RxPOS:** record what a pharmacy paid, move its plan on, and save or send the receipt. Sent twice, it counts
+  once. A mistake is cancelled with a reason and stays in the list. The pharmacy sees its payments too, and the nightly
+  backup now has them.
+- **Cloud use:** about how many requests each pharmacy makes in a day, out of the 100,000 all share. One request in ten is
+  counted, so the counting itself costs little.
+- **The front page** keeps its counts for 12 hours and does not count every record on each visit. *Refresh* counts again.
+
 ## RxPOS 1.58.0 · each branch its own work, and more than one role
 
 - **Which branch are you working at?** Someone who works at more than one branch is asked after signing in, before the shift;
