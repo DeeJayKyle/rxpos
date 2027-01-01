@@ -1543,6 +1543,10 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'Full name'), 'Ben Cashier');
     await tester.enterText(find.widgetWithText(TextFormField, 'Email – signs in and recovers the password'), 'ben@test.rx');
     await tester.enterText(find.widgetWithText(TextFormField, 'Password (10+ characters)'), 'ben-pass-123');
+    await tester.tap(find.widgetWithText(DropdownButtonFormField<String>, 'Role')); // no role is given by itself
+    await settle(tester);
+    await tester.tap(find.text('Cashier').last);
+    await settle(tester);
     await tester.tap(find.widgetWithText(FilledButton, 'Add user').last);
     await settle(tester, 30);
     expect(find.text('Ben Cashier'), findsOneWidget);
@@ -1555,6 +1559,9 @@ void main() {
     expect((await tester.runAsync(() => RecordStore(db).rows('users')))!.single['disabled'], true);
     await tester.tap(find.textContaining('Roles & permissions'));
     await settle(tester);
+    noSnackBars(tester);
+    await tester.ensureVisible(find.byTooltip('Copy as a new role').at(4));
+    await settle(tester, 4);
     await tester.tap(find.byTooltip('Copy as a new role').at(4));
     await settle(tester);
     await tester.tap(find.text('Save role'));
@@ -3543,7 +3550,10 @@ void main() {
     expect(find.byKey(const Key('offline-banner')), findsNothing, reason: 'back online');
     await tester.tap(find.byKey(const Key('branch-pill')));
     await settle(tester);
-    expect(whereNow(tester), '/branches');
+    expect(find.text('Work at another branch'), findsOneWidget, reason: 'the branch at the top is where one changes it');
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    await navTo(tester, 'All Branches');
     expect(find.byKey(const ValueKey('hub-/transfers')), findsOneWidget);
     await done(tester);
   });

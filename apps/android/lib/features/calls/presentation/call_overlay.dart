@@ -4,6 +4,8 @@
 // stays with its reason and the other ways to reach the person.
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -248,6 +250,15 @@ class _OtherWays extends ConsumerWidget {
       child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
         if (wa.length >= 12) OutlinedButton.icon(onPressed: () => go(Uri.parse(whatsappLink(wa, '')), outside: true), icon: const Icon(Icons.chat_outlined), label: const Text('WhatsApp')),
         if (phone.isNotEmpty) OutlinedButton.icon(onPressed: () => go(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}')), icon: const Icon(Icons.phone), label: const Text('Phone call')),
+        TextButton(
+          key: const Key('call-report'),
+          onPressed: () async {
+            final v = await PackageInfo.fromPlatform().then((p) => '${p.version} (${p.buildNumber})', onError: (Object _) => '');
+            await Clipboard.setData(ClipboardData(text: ref.read(callProvider.notifier).report.text(v)));
+            if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Call report copied. Paste it in a message to your RxPOS provider.')));
+          },
+          child: const Text('Copy report'),
+        ),
         TextButton(key: const Key('call-close'), onPressed: onClose, child: const Text('Close')),
       ]),
     );

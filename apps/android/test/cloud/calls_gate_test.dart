@@ -233,14 +233,14 @@ void main() {
     await until(() => ann.status == 'connecting', 'his answer arrives');
     ann.calls.hangup();
     await gone();
-    await noted(['done', 'declined', 'ended']);
+    await noted(['done', 'declined', 'failed']); // picked up, over before the sound: "could not connect", not "no answer"
 
     // nobody answers
     await until(() => ben.box.read(liveProvider).up, 'the line is back', seconds: 40);
     await ring();
     await until(() => ann.status == 'no answer' && ben.status == 'missed', 'missed after 45 seconds', seconds: 50);
     await gone();
-    await noted(['done', 'declined', 'ended', 'no answer']);
+    await noted(['done', 'declined', 'failed', 'no answer']);
     expect((await owner.post<Object?>('/tenants/${t['id']}/delete', data: {'confirm': t['slug']})).statusCode, 200);
   }, skip: base == null || ownerKey == null ? 'run by tool/cloud-tests.mjs' : null, timeout: const Timeout(Duration(minutes: 3)));
 }

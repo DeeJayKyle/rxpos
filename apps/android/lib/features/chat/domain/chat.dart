@@ -16,7 +16,7 @@ double ageHours(Map<String, Object?> m, {DateTime? now}) {
 
 String callText(Map c) {
   final secs = (c['secs'] as num?)?.round() ?? 0;
-  return c['status'] == 'done' ? 'Voice call · ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}' : c['status'] == 'declined' || c['status'] == 'busy' ? 'Call not answered' : 'Missed voice call';
+  return c['status'] == 'done' ? 'Voice call · ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}' : c['status'] == 'declined' || c['status'] == 'busy' ? 'Call not answered' : c['status'] == 'failed' ? 'Voice call could not connect' : 'Missed voice call';
 }
 
 /// One line about a message, for pop-ups, replies and the pinned bar.

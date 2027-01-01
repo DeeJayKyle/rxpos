@@ -28,10 +28,14 @@ class Exchange {
   final up = <String>{};
   final kept = <Msg>[], addresses = <Msg>[];
   bool push = false, noServers = false;
+  int configAsked = 0;
+  /// whose line only looks open: nothing reaches them on it
+  final dead = <String>{};
   bool? relay = true;
 
   void live(String from, Msg m) {
     final to = '${m['to']}';
+    if (dead.contains(to)) return;
     if (up.contains(to)) {
       line[to]!.add({'type': 'rtc', 'kind': m['kind'], 'call_id': m['callId'], 'from_uid': from, 'from_name': from.toUpperCase(), 'data': m['data'], 'at': DateTime.now().millisecondsSinceEpoch});
     } else {
@@ -41,6 +45,8 @@ class Exchange {
 
   Msg http(String from, Msg m) {
     kept.add({'id': kept.length + 1, 'to': m['to'], 'type': m['type'], 'call_id': m['callId'], 'from_uid': from, 'from_name': from.toUpperCase(), 'data': m['data'], 'at': DateTime.now().millisecondsSinceEpoch});
+    // worker/calls.ts: also to the other person's open line, unless the sender's own line carried it
+    if (m['copy'] != true && up.contains('${m['to']}') && !dead.contains('${m['to']}')) live(from, {...m, 'kind': m['type']});
     return {'ok': true, 'push': push};
   }
 }
@@ -67,6 +73,7 @@ class _Api extends CloudApi {
   final String me;
   @override
   Future<Msg> get(String path) async {
+    if (path == '/api/rtc/config') x.configAsked++;
     if (path == '/api/rtc/config') return x.noServers ? {} : {'iceServers': <Object?>[], 'relay': x.relay, 'push': x.push};
     final since = int.parse(path.split('since=').last);
     return {'messages': [for (final m in x.kept) if (m['to'] == me && (m['id']! as int) > since) m], 'last': x.kept.length};
@@ -257,7 +264,7 @@ void main() {
   testWidgets('ring, answer, talk, mute, another place for the sound, hang up', (t) async {
     final (ann, ben, x) = await two(t);
     await talk(t, ann, ben);
-    expect(x.kept.map((m) => m['type']), ['ring'], reason: 'the ring also goes to the cloud, which can wake a closed phone');
+    expect(x.kept.map((m) => m['type']), ['ring', 'offer', 'answer'], reason: 'the ring wakes a closed phone; the rest is kept for a line that only looks open');
     expect([ann.played, ben.played], [contains('ringback'), contains('ring')]);
     expect(ben.phone.log.where((l) => l.startsWith('ring')), isEmpty, reason: 'RxPOS is on screen: it rings itself');
     expect([ann.peers.single.got, ben.peers.single.got], [['answer'], ['offer']]);
@@ -412,8 +419,8 @@ void main() {
     await run(t, const Duration(seconds: 2));
   });
 
-  testWidgets('no microphone, and no answer from the call service: said in words', (t) async {
-    final (ann, ben, x) = await two(t);
+  testWidgets('no microphone: said in words, and the colleague stops ringing', (t) async {
+    final (ann, ben, _) = await two(t);
     ann.noMicrophone = true;
     await ann.calls.start('ben', 'Ben');
     await run(t);
@@ -421,22 +428,6 @@ void main() {
     expect(ben.status, 'missed', reason: 'no phone keeps ringing for a call that never started');
     await run(t, const Duration(seconds: 2));
     ann.calls.close();
-    ann.noMicrophone = false;
-    x.noServers = true;
-    ann.box.invalidate(callProvider);
-    await run(t);
-    final fresh = Phone(x, 'dan');
-    addTearDown(() async {
-      fresh.box.dispose();
-      await fresh.db.close();
-    });
-    await t.runAsync(() => fresh.box.read(sessionControllerProvider.future));
-    fresh.box.listen(callProvider, (_, _) {});
-    await run(t);
-    await fresh.calls.start('ben', 'Ben');
-    await run(t);
-    expect(fresh.call!.reason, 'The call service did not answer. Check the internet and try again.');
-    fresh.calls.close();
     await run(t, const Duration(seconds: 2));
     expect([ann.call, ben.call], [null, null]);
   });
@@ -465,6 +456,86 @@ void main() {
     await run(t);
     expect(ben.phone.log, contains('push off'));
     expect(x.addresses.last, {'token': 'made-up-phone-address', 'off': true});
+    await run(t, const Duration(seconds: 3));
+  });
+
+  // 1 Jan 2027: a call never connected when only one of the two had an open line
+  for (final (name, annUp, benUp, benDead) in [("the colleague's line is down", true, false, false), ("the caller's line is down", false, true, false), ("the colleague's line only looks open", true, true, true)]) {
+    testWidgets('$name: the call still rings and connects', (t) async {
+      final (ann, ben, x) = await two(t, benOnline: benUp);
+      if (!annUp) x.up.remove('ann');
+      if (benDead) x.dead.add('ben');
+      await ann.calls.start('ben', 'Ben');
+      for (var i = 0; i < 6 && ben.status != 'ringing'; i++) {
+        if (benDead) ben.phone.said.add((kind: 'pushed', value: 'call'));
+        await run(t, const Duration(milliseconds: 1500));
+      }
+      expect(ben.status, 'ringing');
+      ben.calls.accept();
+      for (var i = 0; i < 4; i++) {
+        await run(t, const Duration(milliseconds: 1500));
+      }
+      expect([ann.status, ben.status], ['connecting', 'connecting']);
+      expect([ann.peers.single.got.first, ben.peers.single.got.first], ['answer', 'offer'], reason: 'each has the other’s details');
+      for (final p in [ann, ben]) {
+        p.peers.single.state.add('connected');
+      }
+      await run(t);
+      expect([ann.status, ben.status], ['live', 'live']);
+      ann.calls.hangup();
+      ben.peers.single.state.add('disconnected'); // her sound stops
+      for (var i = 0; i < 4; i++) {
+        await run(t, const Duration(seconds: 2));
+      }
+      expect([ann.status, ben.status], everyElement(isNot('live')));
+    });
+  }
+
+  testWidgets('no usable call settings: asked three times, then the call goes on', (t) async {
+    final (ann, ben, x) = await two(t);
+    await run(t, const Duration(seconds: 4));
+    x
+      ..noServers = true
+      ..configAsked = 0;
+    final cat = Phone(x, 'cat');
+    await t.runAsync(() => cat.box.read(sessionControllerProvider.future));
+    cat.box.listen(callProvider, (_, _) {});
+    cat.box.listen(pharmacyProvider, (_, _) {});
+    addTearDown(() async {
+      cat.box.dispose();
+      await cat.db.close();
+    });
+    await run(t);
+    unawaited(cat.calls.start('ben', 'Ben')); // it waits a moment between the tries
+    for (var i = 0; i < 5; i++) {
+      await run(t, const Duration(seconds: 1));
+    }
+    expect(x.configAsked, greaterThanOrEqualTo(3));
+    expect([cat.status, ben.status], ['calling', 'ringing']);
+    expect(cat.calls.report.text('1'), allOf(contains('settings: basic ones'), isNot(contains('CAT')), isNot(contains('Ben'))));
+    cat.calls.hangup();
+    await run(t, const Duration(seconds: 3));
+    expect(ann.call, null);
+  });
+
+  testWidgets('they hang up and call again: the new call rings, never "busy"', (t) async {
+    final (ann, ben, x) = await two(t);
+    x.dead.add('ben');
+    await ann.calls.start('ben', 'Ben');
+    ben.phone.said.add((kind: 'pushed', value: 'call'));
+    await run(t);
+    final first = ben.call!.id;
+    x.kept.removeWhere((m) => m['type'] == 'hangup');
+    ann.calls.hangup();
+    await run(t);
+    x.kept.removeWhere((m) => m['type'] == 'hangup'); // an older app's hang-up goes over the line only, and was lost
+    await run(t, const Duration(seconds: 3));
+    x.dead.clear();
+    await ann.calls.start('ben', 'Ben');
+    await run(t);
+    expect([ann.status, ben.status], ['calling', 'ringing']);
+    expect(ben.call!.id, isNot(first));
+    ann.calls.hangup();
     await run(t, const Duration(seconds: 3));
   });
 }

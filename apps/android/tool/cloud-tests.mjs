@@ -5,7 +5,7 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { startCloud, app } from './local-cloud.mjs';
 
-const cloud = await startCloud('8791');
+const cloud = await startCloud(process.env.CLOUD_PORT || '8791');
 const r = spawnSync('flutter', ['test', '--reporter', 'expanded', '--concurrency', '1', ...(process.argv[2] ? [process.argv[2]] : ['test/cloud/real_cloud_test.dart', 'test/cloud/hard_cases_test.dart', 'test/cloud/every_record_test.dart', 'test/cloud/routes_test.dart', 'test/cloud/desk_test.dart', 'test/cloud/people_test.dart'])], { cwd: app, stdio: 'inherit', env: cloud.env });
 cloud.stop();
 process.exit(r.status ?? 1);

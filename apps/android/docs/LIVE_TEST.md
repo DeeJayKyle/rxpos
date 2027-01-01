@@ -32,7 +32,7 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8e.** On both, open Reports: Income statement, Balance sheet and Cash flow for this month, then Weekly summary (Build 12 on) | The same figures to the shilling |
 | ☐ | **8f.** On B, record an expense, a bank deposit and a client's payment (Build 12 on) | The same cash book, bank balance and debt on both |
 | ☐ | **8g.** On B, Settings, Alerts: preview today's summary and last month's report; don't send (Build 12 on) | The same text as on A |
-| ☐ | **8h.** Call B from A and answer; call A from B and decline; call and don't answer (Build 10 on) | Both ring; you hear each other; the private chat shows the length, *declined* and *missed* on both |
+| ☐ | **8h.** Call B from A and answer; call A from B and decline; call and don't answer (Build 10 on). Then the same with one phone's app closed, and hang up and call back at once (Build 29 on) | Both ring; you hear each other; a second call is never "busy"; the private chat shows the length, *declined* and *missed* on both |
 | ☐ | **8ha.** On B, allow notifications, swipe RxPOS away and lock the phone. Call B from A, then send it a chat message (Build 28 on) | B rings with Answer and Decline (or a loud notification with the same buttons); the message notice says only who it is from |
 | ☐ | **8i.** Write a page in Notes & SOPs on A, change a line of it on B (Build 13 on) | The same page on both |
 | ☐ | **8j.** On B, Appearance: choose RxPos Pro and switch *Keep my look* on; sign in as the same person on A (Build 13 on) | A opens in RxPos Pro too |

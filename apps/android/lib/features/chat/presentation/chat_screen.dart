@@ -318,7 +318,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(missed && !mine ? Icons.phone_missed : mine ? Icons.call_made : Icons.call, size: 15, color: missed && !mine ? Theme.of(context).colorScheme.error : null),
               const SizedBox(width: 6),
-              Text(mine ? (missed ? 'You called · no answer' : chat.callText(m['call'] as Map)) : chat.callText(m['call'] as Map)),
+              Text(mine ? (missed ? ((m['call'] as Map)['status'] == 'failed' ? 'You called · could not connect' : 'You called · no answer') : chat.callText(m['call'] as Map)) : chat.callText(m['call'] as Map)),
               const SizedBox(width: 6),
               Text(_time('${m['date']}'), style: Theme.of(context).textTheme.labelSmall),
               if (peer != null)

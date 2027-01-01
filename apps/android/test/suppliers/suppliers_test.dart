@@ -84,6 +84,9 @@ void main() {
         'total': 30000, 'paid': 30000, 'method': 'Cash', 'customerId': 'walk-in', 'items': [{'id': 'q', 'name': 'Aaquil 500mg', 'qty': 60, 'price': 500, 'cost': 300}]});
     });
     await _tap(a, find.text('Refunds & discounts'));
+    expect(find.text('Wrong item'), findsNothing, reason: 'the report opens on the branch worked at; this refund is another branch\'s');
+    await _tap(a, find.byKey(const Key('branch-filter')));
+    await _tap(a, find.text('All branches').last);
     expect(find.text('Wrong item'), findsOneWidget);
     await shot(tester, 'report-checks');
     await _tap(a, find.text('Compare branches'));

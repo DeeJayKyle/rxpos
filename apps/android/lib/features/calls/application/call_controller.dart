@@ -10,16 +10,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/live/live_connection.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/notify/os_notifications.dart';
 import '../../../core/rules/ids.dart';
 import '../../../core/network/dio_client.dart' show requestCounterProvider;
 import '../../../core/sound/sounds.dart';
+import '../../../core/sync/sync_config.dart';
 import '../../auth/application/session_controller.dart';
 import '../data/phone_calls.dart';
 import '../../sync_status/application/sync_controller.dart';
 import '../data/webrtc_peer.dart';
+import '../domain/call_report.dart';
 import '../domain/rtc_peer.dart';
 
 /// How a call's audio connection is made (WebRTC in the apps, a fake in tests).
@@ -36,6 +39,8 @@ class CallNotice {
 }
 
 class CallController extends Notifier<CallState?> {
+  /// The steps of the last call, for "Copy report"
+  final report = CallReport();
   RtcPeer? _pc;
   final _subs = <StreamSubscription<Object?>>[];
   StreamSubscription<Map<String, Object?>>? _live;
@@ -123,12 +128,32 @@ class CallController extends Notifier<CallState?> {
   }
 
   // ---- signalling ----
+  /// What a call can't do without: also kept in the cloud, for a line that looks open but is dead, and for a phone just
+  /// waking (src/calls.tsx KEPT)
+  static const _keep = {'offer', 'answer', 'hangup', 'decline', 'busy'};
+
   Future<void> _signal(String type, String to, String callId, [Object? data]) async {
     if (ref.read(liveProvider.notifier).send({'type': 'rtc', 'kind': type, 'to': to, 'callId': callId, 'data': data})) {
-      _lastSent['$callId:$type'] = {'type': type, 'to': to, 'callId': callId, 'data': data};
+      final sent = {'type': type, 'to': to, 'callId': callId, 'data': data};
+      report.note('sent $type (live)');
+      if (_keep.contains(type)) {
+        unawaited(_http({...sent, 'copy': true}).then((_) {}, onError: (Object _) {}));
+      } else {
+        _lastSent['$callId:$type'] = sent;
+      }
       return;
     }
-    await _http({'type': type, 'to': to, 'callId': callId, 'data': data});
+    report.note('sent $type (cloud)');
+    await _http({'type': type, 'to': to, 'callId': callId, 'data': data, 'device': ?await _device()});
+  }
+
+  /// This phone's id: the cloud stops the person's other devices when this one answers
+  Future<String?> _device() async {
+    try {
+      return (await SyncConfig.load(ref.read(appDatabaseProvider))).deviceId;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Map<String, Object?>> _http(Map<String, Object?> body) async {
@@ -238,7 +263,8 @@ class CallController extends Notifier<CallState?> {
     if (!_can) return;
     // a colleague without a live line answers through the cloud, so during that call it is asked too (today's app only
     // looks while its own line is down, and never hears that answer)
-    bool byCloud() => !ref.read(liveProvider).up || DateTime.now().isBefore(_lookUntil) || (state?.active == true && (state!.offline || state!.weak || (_heardByCloud == state!.id && state!.status != 'live')));
+    // until a call has its sound the cloud is asked too: this line, or the other person's, may only look open
+    bool byCloud() => !ref.read(liveProvider).up || (state?.active == true && state!.status != 'live') || DateTime.now().isBefore(_lookUntil) || (state?.active == true && (state!.offline || state!.weak || (_heardByCloud == state!.id && state!.status != 'live')));
     if (byCloud()) await _fetchWaiting();
     if (!ref.mounted) return;
     final call = state?.active == true;
@@ -256,10 +282,26 @@ class CallController extends Notifier<CallState?> {
   Future<List<Object?>> _iceServers() async {
     final had = _ice;
     if (had != null && DateTime.now().difference(had.at) < const Duration(hours: 6)) return had.servers;
-    final j = await ref.read(cloudApiProvider).get('/api/rtc/config');
-    if (j['iceServers'] is! List) throw Exception(j['error'] ?? 'The call service did not answer. Check the internet and try again.');
-    _ice = (servers: j['iceServers'] as List, relay: j['relay'] is bool ? j['relay']! as bool : null, at: DateTime.now());
-    return _ice!.servers;
+    for (var n = 1; n <= 3; n++) {
+      // one bad answer from the network must not end the call
+      try {
+        final j = await ref.read(cloudApiProvider).get('/api/rtc/config').timeout(const Duration(seconds: 5));
+        if (j['iceServers'] is List) {
+          _ice = (servers: j['iceServers']! as List, relay: j['relay'] is bool ? j['relay']! as bool : null, at: DateTime.now());
+          report.note('settings: relay ${j['relay'] == true ? 'yes' : 'no'}');
+          return _ice!.servers;
+        }
+        report.note('settings: not usable${j['error'] == null ? '' : ': ${j['error']}'}');
+      } catch (e) {
+        report.note('settings: ${e.runtimeType}');
+      }
+      await Future<void>.delayed(Duration(milliseconds: 400 * n));
+      if (!ref.mounted) return basicIce;
+    }
+    // still none: the last good ones (a relay pass lasts a day), else enough for ordinary Wi-Fi; asked again next call
+    final good = had != null && DateTime.now().difference(had.at) < const Duration(hours: 20);
+    report.note(good ? 'settings: the last good ones' : 'settings: basic ones');
+    return good ? had.servers : basicIce;
   }
 
   // ---- the audio connection ----
@@ -306,6 +348,7 @@ class CallController extends Notifier<CallState?> {
   void _connection(RtcPeer pc, CallState c, String st) {
     if (_pc != pc || state?.id != c.id) return;
     _path = st;
+    report.note('sound path: $st');
     if (st == 'connected') {
       _drop?.cancel();
       _connect?.cancel();
@@ -383,7 +426,7 @@ class CallController extends Notifier<CallState?> {
     final branch = (await ref.read(pharmacyProvider.future)).branch;
     await ref.read(recordStoreProvider).update((d) => d.put('messages', {
           'id': 'call-${c.id}', 'date': DateTime.now().toUtc().toIso8601String(), 'fromId': s.userId, 'fromName': s.userName, 'conv': dmConv(s.userId, c.peerId),
-          'branchId': branch, 'channel': 'team', 'call': {'status': secs > 0 ? 'done' : status, 'secs': secs},
+          'branchId': branch, 'channel': 'team', 'call': {'status': secs > 0 ? 'done' : status == 'ended' && c.status == 'connecting' ? 'failed' : status, 'secs': secs},
         }));
   }
 
@@ -407,6 +450,7 @@ class CallController extends Notifier<CallState?> {
     final c = state;
     if (c == null) return;
     _doneIds.add(c.id);
+    report.note('ended: $status${reason.isEmpty ? '' : ' · $reason'}');
     unawaited(_logCall(c, status).catchError((Object _) {}));
     state = c.copyWith(status: status, reason: reason);
     _clear?.cancel();
@@ -433,11 +477,13 @@ class CallController extends Notifier<CallState?> {
     _clear?.cancel();
     final c = CallState(id: uid(), peerId: peerId, peerName: peerName, dir: 'out', status: 'calling');
     state = c;
+    report.start(c.id, out: true, live: ref.read(liveProvider).up);
     _tell = true;
     // rings straight away: over the live line, and through the cloud, which also wakes the colleague's phone when their
     // app is closed (they ignore the second copy)
-    ref.read(liveProvider.notifier).send({'type': 'rtc', 'kind': 'ring', 'to': peerId, 'callId': c.id});
-    unawaited(_http({'type': 'ring', 'to': peerId, 'callId': c.id}).then((j) {
+    final rang = ref.read(liveProvider.notifier).send({'type': 'rtc', 'kind': 'ring', 'to': peerId, 'callId': c.id});
+    _schedulePoll(const Duration(milliseconds: 1500));
+    unawaited(_http({if (rang) 'copy': true, 'type': 'ring', 'to': peerId, 'callId': c.id}).then((j) {
       if (state?.id == c.id && j['push'] == true) state = state!.copyWith(pushed: true);
     }, onError: (Object _) {}));
     try {
@@ -509,7 +555,10 @@ class CallController extends Notifier<CallState?> {
     }
     if (type == 'ring' || type == 'offer') {
       if (_doneIds.contains(callId)) return;
-      if (c != null && c.active) {
+      if (c != null && c.active && c.id != callId && c.status == 'ringing' && c.peerId == from) {
+        _doneIds.add(c.id); // they hung up and call again: the new call takes its place
+        _ring?.cancel();
+      } else if (c != null && c.active) {
         if (c.id != callId) unawaited(_signal('busy', from, callId).catchError((Object _) {}));
         return;
       }
@@ -520,10 +569,11 @@ class CallController extends Notifier<CallState?> {
         final users = await ref.read(recordStoreProvider).rows('users');
         name = '${users.where((u) => u['id'] == from).firstOrNull?['name'] ?? 'Colleague'}';
       }
-      if (state?.active == true || _doneIds.contains(callId)) return; // while the name was looked up
+      if (state?.active == true && !_doneIds.contains(state!.id) || _doneIds.contains(callId)) return; // while the name was looked up
       _clear?.cancel();
       state = CallState(id: callId, peerId: from, peerName: name, dir: 'in', status: 'ringing', offer: type == 'offer' ? data : null);
       _tell = true;
+      report.start(callId, out: false, live: ref.read(liveProvider).up);
       _noAnswer?.cancel();
       _noAnswer = Timer(const Duration(seconds: 46), () {
         if (state?.id == callId && state?.status == 'ringing') _cleanup('missed');
@@ -536,7 +586,8 @@ class CallController extends Notifier<CallState?> {
       await _ringHere(callId, name);
       return;
     }
-    if (c == null || c.id != callId) return;
+    if (c == null || c.id != callId || !c.active) return; // over already: a copy
+    report.note('got $type');
     switch (type) {
       case 'answer':
         if (c.dir != 'out' || c.status != 'calling') return; // a second copy of the answer
@@ -579,6 +630,8 @@ class CallController extends Notifier<CallState?> {
     unawaited(_unlockedOrNot(c));
     if (c.offer == null) {
       _accepted = true; // answered before the details arrived: connect as soon as they do
+      report.note('answered, waiting for the details');
+      _lookFor(const Duration(seconds: 25));
       return;
     }
     unawaited(_answer(state!));

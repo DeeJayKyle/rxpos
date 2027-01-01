@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as wait } from 'node:timers/promises';
 
-export const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), root = path.resolve(app, '..', '..');
+export const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), root = path.resolve(process.env.CLOUD_CODE || path.resolve(app, '..', '..')); // CLOUD_CODE: another checkout, to try a cloud change before it is merged
 const OWNER = 'local-owner-key-0123456789abcdef';
 
 /** Starts it on [port] (its debugging port is 1000 higher, so two can start side by side); [env] is what the Flutter tests need to find it. Throws when it doesn't start. */
