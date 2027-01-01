@@ -11,6 +11,7 @@ import { friendlyDateTime } from '../showdate.ts';
 import { BranchesNow } from '../components/BranchesNow.tsx';
 import { REQUESTED, requestsFor, linesToSend, lowHere, stillAsked } from '../branchrequests.ts';
 import { isKit } from '../kits.ts';
+import { branchesFor } from '../branchrights.ts';
 import { ToggleRow } from '../components/SettingsKit.tsx';
 import { branchPricesOn, branchPriceOf, branchReorderOf, withBranchPrice, withBranchReorder, hoursOf, openNow, withBranchHours } from '../branchrules.ts';
 
@@ -20,6 +21,7 @@ export default function Branches() {
   const month = today().slice(0, 7);
   const [hoursFor, setHoursFor] = useState<any>(null);  // { b, open, close } a branch's opening hours being edited
   const [rulesFor, setRulesFor] = useState<any>(null);  // a branch whose own prices and alert levels are being edited
+  const mine = branchesFor(db.users.find((u: any) => u.id === user?.id) || user, db.branches); // where this person works
   const mayRules = can('prices.edit') || can('inventory.edit');
   const saveHours = async () => {
     const { b, open, close } = hoursFor;
@@ -73,7 +75,7 @@ export default function Branches() {
             <div className="kv"><span>Low / out of stock</span><strong className={b.low ? 'text-warn' : ''}>{b.low}</strong></div>
             <BranchHours settings={db.settings} b={b} onEdit={can('settings.manage') ? () => setHoursFor({ b, ...hoursOf({ branchHours: db.settings.branchHours }, b.id) }) : null} />
             {mayRules && <button data-act="plain" className="btn sm ghost" onClick={() => setRulesFor(b)}><Tag size={14} />Prices & alert levels</button>}
-            {b.id !== branchId && <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
+            {b.id !== branchId && mine.some((x: any) => x.id === b.id) && <button data-act="go" className="btn sm ghost" onClick={async () => (await ask({ title: `Switch this device to ${b.name}?`, message: 'Sales, stock and receipts on this device will be recorded for that branch.', confirmText: 'Switch' })) && (setBranchId(b.id), toast(`This device now works as ${b.name}`))}>Use on this device</button>}
           </details>
         ))}
       </div>

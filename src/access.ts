@@ -164,14 +164,32 @@ export function rolesOf(db: any) {
  */
 export function maxDiscountOf(db: any, role: string) {
   if (role === 'admin') return null;
-  const v = rolesOf(db).find((r) => r.id === role)?.maxDiscount;
-  return v === '' || v == null || !(Number(v) >= 0) ? null : Number(v);
+  const ids = roleIds(role), mine = rolesOf(db).filter((r) => ids.includes(r.id));
+  // several roles: the widest limit among those that may discount at all (one that may not has no say in it)
+  const giving = mine.length < 2 ? mine : mine.filter((r) => (r.permissions || []).includes('pos.discount'));
+  const limits = (giving.length ? giving : mine).map((r: any) => (r.maxDiscount === '' || r.maxDiscount == null || !(Number(r.maxDiscount) >= 0) ? null : Number(r.maxDiscount)));
+  return !limits.length || limits.includes(null) ? null : Math.max(...limits as number[]);
 }
 
+/**
+ * A person may have more than one role: `role` is the first, `roles` the others. Wherever one role is asked about, all of
+ * them are written as one ("cashier+storekeeper"; an id never has a +). Administrator is never one of the others.
+ * The new Android app does the same (apps/android, lib/core/rules/permissions.dart).
+ */
+export function roleKey(u: any): string {
+  const first = String(u?.role || '');
+  if (first === 'admin' || !Array.isArray(u?.roles)) return first;
+  return [...new Set([first, ...u.roles.map(String)])].filter((r, i) => r && (i === 0 || r !== 'admin')).join('+');
+}
+export const roleIds = (key: any) => String(key || '').split('+').filter(Boolean);
+/** The roles' names, to read: "Cashier and Storekeeper" */
+export const roleNames = (db: any, key: any) => roleIds(key).map((id) => rolesOf(db).find((r) => r.id === id)?.name || id).join(' and ');
+
 /** Approving with a PIN (refunds, stock losses, order requests) follows the switch, not the role's name */
-export const canApprove = (db: any, user: any) => !!user && (user.role === 'admin' || permissionsOf(db, user.role).has('approve'));
+export const canApprove = (db: any, user: any) => !!user && (user.role === 'admin' || permissionsOf(db, roleKey(user)).has('approve'));
 
 export function permissionsOf(db: any, role: string) {
   if (role === 'admin') return new Set(ALL_PERMISSIONS);
-  return new Set(rolesOf(db).find((r) => r.id === role)?.permissions || []);
+  const ids = roleIds(role);
+  return new Set<string>(rolesOf(db).filter((r) => ids.includes(r.id)).flatMap((r) => r.permissions || []));
 }

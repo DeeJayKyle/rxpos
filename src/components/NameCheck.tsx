@@ -29,6 +29,7 @@ export default function NameCheck({ onClose }: any) {
     if (!(await ask({ title: `Merge ${chosen.length} group${chosen.length === 1 ? '' : 's'} of the same item?`, message: 'The kept medicine takes over the others\' stock (batch by batch, in every branch, recorded as "Merge" stock moves), their barcode and packs, and keeps their names so searches and invoices still find it. The others are then removed. Past sales and deliveries are not changed.', effects: lines.slice(0, 8).concat(lines.length > 8 ? [`and ${lines.length - 8} more`] : []), confirmText: 'Approve and merge' }))) return;
     try {
       await update((d: any) => {
+        d._everyBranch = true;
         for (const g of chosen) {
           const keepRec = d.products.find((p: any) => p.id === g.keep) || g.items.find((p: any) => p.id === g.keep);
           const gone = g.items.filter((p: any) => p.id !== g.keep).map((p: any) => d.products.find((x: any) => x.id === p.id) || p);
@@ -72,6 +73,7 @@ export default function NameCheck({ onClose }: any) {
     if (!(await ask({ title: `Rename ${ticked.length} medicine${ticked.length === 1 ? '' : 's'}?`, message: 'The new names are used everywhere (the till, reports, every device). Stock, prices and history stay as they are.', effects: ticked.slice(0, 6).map((x) => `${x.from} → ${x.to}`).concat(ticked.length > 6 ? [`and ${ticked.length - 6} more`] : []), confirmText: 'Approve and rename' }))) return;
     try {
       await update((d: any) => {
+        d._everyBranch = true;
         for (const x of ticked) {
           const rec = d.products.find((p: any) => p.id === x.id);
           if (!rec || rec.name !== x.from) continue; // changed meanwhile: left alone

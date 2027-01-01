@@ -1,4 +1,5 @@
 // "This device": what each person can set for the phone, tablet or PC in front of them. Nothing here is shared.
+import { roleNames } from '../access.ts';
 import { FoldCard } from '../ui.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, LayoutGrid, LayoutDashboard } from 'lucide-react';
@@ -46,7 +47,7 @@ function AccountCard() {
     <section className="account-card" aria-label="Your account">
       <div className="account-head">
         <span className="account-avatar" aria-hidden="true">{initials}</span>
-        <div className="grow"><strong className="account-name">{user.name}</strong><span className="muted small">{[me?.email || user.email, user.role].filter(Boolean).join(' · ')}</span></div>
+        <div className="grow"><strong className="account-name">{user.name}</strong><span className="muted small">{[me?.email || user.email, roleNames(db, user.role)].filter(Boolean).join(' · ')}</span></div>
       </div>
       <FoldCard icon={ShieldCheck} title="Security" className="account-security">
       <div className="account-actions">

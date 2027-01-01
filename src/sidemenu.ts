@@ -1,5 +1,6 @@
 // The side menu's small rules (30 Dec 2026, each approved by the owner): one "Office" heading, what a number counts and
 // when it is urgent, a menu an administrator chooses for each role, and the sets of tabs inside Money. No React here.
+import { roleIds } from './access.ts';
 import { EVERYDAY } from './landing.ts';
 
 /** Money and Reports under one heading, "Office" */
@@ -27,7 +28,12 @@ export const isUrgent = (badge: string, counts: Record<string, any>) => badge ==
 /** Entries a role's menu always keeps, when the role may open them */
 export const ALWAYS = ['/settings', '/help'];
 /** The pages a role sees first: chosen by an administrator (settings.roleMenus), else the built-in list; null: every page */
-export function firstPages(role: string | undefined, settings: any): Set<string> | null {
+export function firstPages(key: string | undefined, settings: any): Set<string> | null {
+  // several roles: the pages of each; one of them with the whole menu has it all
+  const each = roleIds(key).map((r) => firstPagesOf(r, settings));
+  return !each.length || each.includes(null) ? null : new Set(each.flatMap((s) => [...s!]));
+}
+function firstPagesOf(role: string, settings: any): Set<string> | null {
   const own = role && settings?.roleMenus?.[role];
   if (Array.isArray(own) && own.length) return new Set([...own, ...ALWAYS]);
   return role && EVERYDAY[role] ? new Set(EVERYDAY[role]) : null;

@@ -1,4 +1,5 @@
 import { miniSize } from '../minicount.ts';
+import { branchesFor } from '../branchrights.ts';
 import { RoleMenu } from '../components/RoleMenu.tsx';
 import { LowStockSms } from '../components/LowStockSms.tsx';
 import { deskSince, withDesk } from '../cashierdesk.ts';
@@ -185,7 +186,7 @@ export default function Settings() {
             </label>
             {db.branches.length > 1 && features.branches !== false && (
               <label className="field"><span>This device works as branch</span>
-                <select value={branchId} onChange={(e) => { setBranchId(e.target.value); toast('Branch changed for this device'); }}>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                <select value={branchId} onChange={(e) => { setBranchId(e.target.value); toast('Branch changed for this device'); }}>{branchesFor(db.users.find((u: any) => u.id === user.id), db.branches).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
               </label>
             )}
           </div>

@@ -464,6 +464,12 @@ table.lines input, table.lines select { width: 100%; min-width: 80px; padding: 7
 .info-notice { background: var(--primary-soft); color: var(--primary-ink); }
 .notice { display: flex; align-items: center; gap: 8px; }
 .branch-pill { text-decoration: none; color: var(--text); }
+button.branch-pill { font: inherit; cursor: pointer; }
+.branch-choice { display: grid; gap: 8px; margin: 12px 0; }
+.branch-choice .btn { justify-content: flex-start; min-height: 48px; }
+.tick-list { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; align-content: start; }
+.tick-list legend { padding: 0; font-weight: 600; }
+.tick-list .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .branch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
 .branch-card { display: flex; flex-direction: column; gap: 8px; }
 .branch-card h3 { margin: 0; }
@@ -2679,13 +2685,13 @@ tr.group-head > td { background: var(--surface-2); padding: 6px 10px; }
 .account-btn .avatar, .account-drop-head .avatar { width: 32px; height: 32px; font-size: 12px; flex: none; }
 .account-who { display: grid; text-align: left; line-height: 1.15; max-width: 140px; }
 .account-who strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.account-who small { font-size: 11px; color: var(--muted); text-transform: capitalize; }
+.account-who small { font-size: 11px; color: var(--muted); }
 .account-drop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(280px, calc(100vw - 24px)); display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); animation: pop-in .14s ease-out; }
 .account-drop[hidden] { display: none; }
 .account-drop-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .account-drop-head .avatar { width: 40px; height: 40px; font-size: 14px; }
 .account-drop-head div { display: grid; }
-.account-drop-head small { color: var(--muted); text-transform: capitalize; }
+.account-drop-head small { color: var(--muted); }
 .account-drop .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .account-drop .menu-item:hover, .account-drop .menu-item:focus-visible { background: var(--primary-soft); color: var(--primary-ink); }
 .account-drop .menu-item.danger { color: var(--danger); }

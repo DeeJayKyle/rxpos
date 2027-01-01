@@ -204,6 +204,7 @@ export function UnitChange({ product, onClose }: any) {
     setBusy(true);
     try {
       await update((d: any) => {
+        d._everyBranch = true;
         const cur = d.products.find((x: any) => x.id === product.id) || product;
         const { stock, totalStock, ...rest } = cur;
         const at = new Date().toISOString();

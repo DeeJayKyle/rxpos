@@ -15,7 +15,7 @@ import { toast } from './feedback.tsx';
 import { daypart, darkNow, lookForUser, onLook, savedLook, scheduledTheme, applyLookAttrs } from './prolook.ts';
 import { twinFor, themeById } from './themes.ts';
 
-export function ProLookHost({ theme, setTheme, user, settings, allowed }: any) {
+export function ProLookHost({ theme, setTheme, user, users, settings, allowed }: any) {
   const { pathname } = useLocation();
   const { pending = 0 } = useSyncState() || {};
   const root = document.documentElement;
@@ -122,14 +122,18 @@ export function ProLookHost({ theme, setTheme, user, settings, allowed }: any) {
     return () => { clearInterval(id); off(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a person's own look, or their role's, when they sign in
-  const signedIn = useRef('');
+  // a person's own look, or their role's: when they sign in, and when it changes on another device. It is on their staff
+  // record (the sign-in's own copy of the person has no look).
+  const lastLook = useRef('');
+  const me = user?.id ? (users || []).find((u: any) => u.id === user.id) : null;
+  const want = me ? lookForUser(me, settings) : '';
   useEffect(() => {
-    if (!user?.id || signedIn.current === user.id) return;
-    signedIn.current = user.id;
-    const look = lookForUser(user, settings);
-    if (look && look !== theme) setTheme(look);
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!me) return;
+    const key = me.id + '|' + want;
+    if (lastLook.current === key) return;
+    lastLook.current = key;
+    if (want && want !== theme) setTheme(want);
+  }, [me?.id, want]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
 

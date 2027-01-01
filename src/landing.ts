@@ -1,3 +1,4 @@
+import { roleIds } from './access.ts';
 // Role-based landing and navigation (UX review, Nov 2026). Where a person lands after signing in, and which pages
 // sit in the phone's bottom bar, follow what their role does: people who sell and don't see reports (the built-in
 // pharmacist, dispenser and cashier roles, or any custom role like them) land on the till; administrators and
@@ -13,7 +14,7 @@ export function homeFor(role: string, can: (perm: string) => any) {
   if (!can('pos.sell')) return '/';
   if (!can('dashboard')) return '/pos';
   if (role === 'admin' || can('approve')) return '/';
-  if (TILL_ROLES.has(role)) return '/pos';
+  if (roleIds(role).length && roleIds(role).every((r) => TILL_ROLES.has(r))) return '/pos';
   return can('reports') ? '/' : '/pos';
 }
 

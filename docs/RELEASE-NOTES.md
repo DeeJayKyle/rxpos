@@ -1,5 +1,19 @@
 # RxPOS release notes
 
+## RxPOS 1.58.0 · each branch its own work, and more than one role
+
+- **Which branch are you working at?** Someone who works at more than one branch is asked after signing in, before the shift;
+  a device set to a branch that isn't theirs asks too. The branch at the top of the screen changes it later.
+- **Each branch's records are changed only from that branch.** A sale, refund, count, delivery, shift or day of another branch
+  can be looked at by those who may see all branches, and is refused with the way to change it. Merging medicines, a new unit
+  of issue and shifts rebuilt from sales still cover the whole pharmacy.
+- **Sales History, Reports and the weekly summary** open on the branch you work at. *All branches* needs "See all branches".
+- **More than one role for a person** (Users & Roles → *Also works as*): they may do what either role allows. Administrator is
+  never an extra role. **Works at** says which branches a person works at; none ticked means any.
+- **Ready-made roles:** storekeeper, accountant, supervisor and wholesale seller, added by an administrator when wanted.
+- **A changed role, name or look counts at once** on a device where that person is signed in.
+- A stray quotation mark on each role's card is gone.
+
 ## RxPOS 1.57.2 · calls that connect
 
 - **Calls between colleagues** connect whenever both have internet. Each device keeps a live line to the cloud; when only one of
