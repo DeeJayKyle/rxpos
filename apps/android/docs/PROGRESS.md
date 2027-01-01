@@ -173,4 +173,5 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - From today's 1.57.2 to 1.60.0 notes, also added here: F10 on an empty sale says what to do; the pharmacy's payments list names what its provider wrote down. One person on two devices proved against the cloud code (`calls_gate_test.dart`).
 - All app tests passed (`tool/test.sh`: 1,465), then the tests of what changed after it.
 - RxPOS 1.60.0 is live since 1 January 2027 (run 53206656239).
-- Next: read this build's run; send the owner the link; then what the owner's retest finds.
+- Run 53209383579 passed, all six jobs. `RxPOS-Test-30.apk` SHA-256 `9551b788da0521bc72b0dca9229431d06c14fdcb56b91eae50a4287ffce1f46e`, kept until 8 January 2027. Four of the speed limits are still missed on the emulator.
+- Next: what the owner's retest with Build 30 finds.
