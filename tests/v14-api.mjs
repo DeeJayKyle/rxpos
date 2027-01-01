@@ -95,9 +95,13 @@ check('calendar feed needs the secret link', bad.status === 404);
 // reset & delete
 [s, j] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'wrong' } });
 check('reset needs the address typed', s === 400);
-[s] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'testrx', keepMedicines: true } });
-check('reset without a copy made first is refused', s === 428);
-let copy; do { [, copy] = await call(`/api/owner/tenants/${tid}/backup`, { auth: ownerKey, body: copy ? { id: copy.id } : { reason: 'reset' } }); } while (copy.id && !copy.done);
+let copy; [s, copy] = await call(`/api/owner/tenants/${tid}/backup`, { auth: ownerKey, body: { reason: 'reset' } });
+if (s === 503) check('a shop hub has no file storage, and says to export first', /Export all/.test(copy.error)); // it may reset without a copy
+else {
+  while (copy.id && !copy.done) [, copy] = await call(`/api/owner/tenants/${tid}/backup`, { auth: ownerKey, body: { id: copy.id } });
+  [s] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'testrx', keepMedicines: true } });
+  check('reset without a copy made first is refused', s === 428);
+}
 [s, j] = await call(`/api/owner/tenants/${tid}/reset`, { auth: ownerKey, body: { confirm: 'testrx', keepMedicines: true, backup: copy.id } });
 check('reset clears data but keeps staff/branches/medicines', s === 200 && j.cleared >= 2, String(j.cleared));
 [s, j] = await call(`/api/owner/tenants/${tid}`, { auth: ownerKey });

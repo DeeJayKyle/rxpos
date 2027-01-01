@@ -95,22 +95,24 @@ export const pruneUsage = (db: any, now = Date.now()) => db.prepare('DELETE FROM
 
 // ---------- the front page's counts ----------
 export const STATS_MS = 12 * 3600e3;
-const COUNT = `SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches,
-  SUM(t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0) anomalies FROM records WHERE tenant = ?1`;
+const COUNT = `SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches
+  FROM records WHERE tenant = ?1`;
 /** A pharmacy's counts: kept ones while they are under 12 hours old, unless fresh ones are asked for. The last
- *  activity is always the newest record's (one indexed read), so "quiet for 7 days" is never out of date. */
+ *  activity is always the newest record's (one indexed read), so "quiet for 7 days" is never out of date, and the
+ *  sales to check are counted each time (only their own few rows are read). */
 export async function statsOf(db: any, tenant: string, { fresh = false, now = Date.now() } = {}) {
   const row = fresh ? null : await db.prepare('SELECT stats, at FROM tenant_stats WHERE tenant = ?1').bind(tenant).first();
   let stats = null, at = now;
   if (row && now - row.at < STATS_MS) { try { stats = JSON.parse(row.stats); at = row.at; } catch { stats = null; } }
   if (!stats) {
     const s = await db.prepare(COUNT).bind(tenant).first();
-    stats = { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, anomalies: s.anomalies || 0, lastActivity: s.last || null };
+    stats = { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, lastActivity: s.last || null };
     at = now;
     await db.prepare('INSERT INTO tenant_stats (tenant, stats, at) VALUES (?1, ?2, ?3) ON CONFLICT(tenant) DO UPDATE SET stats = ?2, at = ?3').bind(tenant, JSON.stringify(stats), now).run().catch(() => {});
   } else {
     const seen = await db.prepare('SELECT at FROM records WHERE tenant = ?1 ORDER BY seq DESC LIMIT 1').bind(tenant).first('at');
     if (seen && seen > (stats.lastActivity || '')) stats.lastActivity = seen;
   }
-  return { ...stats, countedAt: new Date(at).toISOString() };
+  const anomalies = await db.prepare("SELECT COUNT(*) n FROM records WHERE tenant = ?1 AND t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0").bind(tenant).first('n');
+  return { ...stats, anomalies: anomalies || 0, countedAt: new Date(at).toISOString() };
 }

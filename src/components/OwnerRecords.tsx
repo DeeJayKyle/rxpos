@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { History, Archive, Receipt, FileDown, Ban, Undo2, MessageCircle } from 'lucide-react';
 import { Empty, Modal, Stat } from '../ui.tsx';
-import { toast, askText } from '../feedback.tsx';
+import { toast, ask, askText } from '../feedback.tsx';
 import { showDate, showDateTime } from '../showdate.ts';
 import { whatsappLink } from '../cloud.ts';
 import { DateInput } from '../fields.tsx';
@@ -87,7 +87,12 @@ export function OwnerUsage({ api, tenants }: any) {
 export async function makeCopy(api: any, id: string, reason: string, onProgress: (text: string) => void) {
   let b: any = null;
   do {
-    b = await api(`/tenants/${id}/backup`, b ? { id: b.id } : { reason });
+    try { b = await api(`/tenants/${id}/backup`, b ? { id: b.id } : { reason }); } catch (e: any) {
+      // a shop hub keeps no copies: it goes on without one only when told to
+      if (b || !/no file storage/.test(e.message)) throw e;
+      if (await ask({ title: 'Go on without a copy?', message: 'This hub can\'t keep a copy of the pharmacy, so this can\'t be undone. Cancel and use Data → Export all if you have not kept one.', confirmText: 'Go on without a copy', danger: true })) return '';
+      throw new Error('Stopped. Nothing was changed.', { cause: e });
+    }
     onProgress(`Making a copy first: ${b.records.toLocaleString()} records…`);
   } while (!b.done);
   return b.id as string;
