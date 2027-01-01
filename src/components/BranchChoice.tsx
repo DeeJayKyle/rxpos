@@ -39,7 +39,7 @@ export function BranchChoice({ open, onClose, onChosen }: { open: boolean; onClo
       <p className="muted">Sales, stock and cash you record go to the branch you choose. You can change it at the top of the screen.</p>
       <div className="branch-choice" role="radiogroup" aria-label="Branch">
         {may.map((b: any) => (
-          <button key={b.id} type="button" role="radio" aria-checked={chosen === b.id} data-branch={b.id} className={'btn' + (chosen === b.id ? ' primary' : ' ghost')} onClick={() => setPick(b.id)}>
+          <button data-act="page" key={b.id} type="button" role="radio" aria-checked={chosen === b.id} data-branch={b.id} className={'btn' + (chosen === b.id ? ' primary' : ' ghost')} onClick={() => setPick(b.id)}>
             <Building2 size={16} aria-hidden="true" />{b.name}{b.id === branchId ? <small> · this device now</small> : null}
           </button>
         ))}
