@@ -1,14 +1,15 @@
 # Live test, by hand
 
 For build 5 and later. Two devices on the **same test pharmacy**: today's RxPOS on one (**A**), RxPOS Test on the other (**B**).
+☑ = the owner reported it right with Build 28 on the live cloud (January 2027).
 Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, B offers made-up data only.
 
 | | What to do | What both should show |
 |---|---|---|
 | ☐ | Sign in on both. B asks you to pick the test pharmacy | B: *Synced*, and a TEST strip at the top |
-| ☐ | **1.** Compare the two | The same number of medicines, clients and sales, and the same stock of three medicines |
-| ☐ | **2.** Make a sale on A, then one on B | Each arrives on the other within a few seconds |
-| ☐ | **3.** Receive a delivery on A, then one on B | The stock goes up by the same amount on both |
+| ☑ | **1.** Compare the two | The same number of medicines, clients and sales, and the same stock of three medicines |
+| ☑ | **2.** Make a sale on A, then one on B | Each arrives on the other within a few seconds |
+| ☑ | **3.** Receive a delivery on A, then one on B | The stock goes up by the same amount on both |
 | ☐ | **3b.** With two branches: A sends stock to B's branch, B receives it (Build 11 on) | It leaves A when sent and is added at B once; both show the transfer as Received |
 | ☐ | **3c.** B asks A's branch for stock; A sends it or declines (Build 11 on) | Both show the same answer; no stock moves before it is sent |
 | ☐ | **3d.** Count one medicine on B and post the count (Build 11 on) | The new stock on both, once |
@@ -21,7 +22,7 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **5d.** Switch the cashier desk on (A, Settings). On B, a seller sends a sale to the cashier; on A, open its token and take the money (Build 8 on) | One sale, stock down once on both |
 | ☐ | **5e.** On B, a sale for home delivery; on A, mark it delivered (Build 8 on) | The same state on both |
 | ☐ | **5f.** On B, take cash out of the till, then close the shift (Build 8 on) | The same expected cash, counted cash and difference on both |
-| ☐ | **6.** B in flight mode: three sales and a price change, close the app, open it, go online | Each arrives on A **once** |
+| ☑ | **6.** B in flight mode: three sales and a price change, close the app, open it, go online | Each arrives on A **once** |
 | ☐ | **6b.** B in flight mode: make a sale, swipe the app away, go online, wait 30 minutes without opening it | The sale is on A. Android decides when: some phones delay it longer |
 | ☐ | **7.** Both in flight mode: both sell the last pack of one medicine, then both go online | Both sales stay, and both show the same stock below zero |
 | ☐ | **8a.** Sign out on B and in again | Everything is still there |
@@ -53,7 +54,7 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8z.** On A, make a role without *See costs* and give it to the test cashier; sign in as them on B (Build 16 on) | No cost or profit anywhere on B |
 | ☐ | **8za.** On A, add a report schedule with your own email (don't send); on B, finish a drug quiz (Build 16 on) | The schedule shows on B, the score on A |
 | ☐ | **8zb.** Close the day on A; then on B, in flight mode, edit a sale of that day and go online (Build 16 on) | B says the day is closed and keeps the refused change for review; the day's totals stay the same |
-| ☐ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
+| ☑ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 
 From Build 6, start a shift on B before selling: like today, it sells nothing outside a shift.
