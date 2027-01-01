@@ -2,6 +2,7 @@
 // share one entry and show as tabs, a role sees its everyday pages first, an administrator hides pages for everyone.
 // No widgets here; app_shell.dart draws it.
 import 'landing.dart';
+import 'permissions.dart' show roleIds;
 
 /// Pages that share one menu entry and show as tabs at the top of the page
 const hubs = <(String, List<String>)>[
@@ -93,9 +94,15 @@ List<MenuGroup> officeMenu(List<MenuGroup> menu) {
 }
 
 /// The pages a role sees first: chosen by an administrator (settings.roleMenus), else the built-in list; null: every page
-Set<String>? firstPages(String? role, Map<String, Object?>? settings) {
+Set<String>? firstPages(String? key, Map<String, Object?>? settings) {
+  // several roles: the pages of each; one of them with the whole menu has it all
+  final each = [for (final r in roleIds(key ?? '')) _firstPagesOf(r, settings)];
+  return each.isEmpty || each.contains(null) ? null : {for (final s in each) ...s!};
+}
+
+Set<String>? _firstPagesOf(String role, Map<String, Object?>? settings) {
   final menus = settings?['roleMenus'];
-  final own = role != null && menus is Map ? menus[role] : null;
+  final own = menus is Map ? menus[role] : null;
   if (own is List && own.isNotEmpty) return {for (final p in own) '$p', '/settings', '/help'};
   return everyday[role]?.toSet();
 }

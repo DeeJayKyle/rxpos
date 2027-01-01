@@ -53,7 +53,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     final me = ref.watch(sessionControllerProvider).value;
     if (users == null) return const PageSkeleton();
     final roles = rolesOf(roleRows.map(Role.fromRecord));
-    String roleName(Object? key) => [for (final id in roleIds('$key')) roles.where((r) => r.id == id).firstOrNull?.name ?? id].join(' + ');
+    String roleName(Object? key) => roleNames(roleRows.map(Role.fromRecord), '$key');
     final several = ref.watch(severalRolesProvider).value ?? false;
     String worksAt(Map<String, Object?> u) {
       final at = tickedBranches(u['role'] == 'admin' ? null : u, branches), names = [for (final b in branches) if (at.contains(b['id'])) '${b['name']}'];

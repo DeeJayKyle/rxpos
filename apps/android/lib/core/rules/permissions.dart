@@ -137,6 +137,12 @@ String roleKey(Map<String, Object?> user) {
 }
 List<String> roleIds(String key) => [for (final r in key.split('+')) if (r.isNotEmpty) r];
 
+/// The roles' names, to read: "Cashier and Storekeeper".
+String roleNames(Iterable<Role> custom, String key) {
+  final all = rolesOf(custom);
+  return [for (final id in roleIds(key)) all.where((r) => r.id == id).firstOrNull?.name ?? id].join(' and ');
+}
+
 /// What a role may do (all of a person's roles together). The administrator may always do everything.
 Set<String> permissionsOf(Iterable<Role> custom, String role) {
   if (role == 'admin') return allPermissions.toSet();

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/presentation/widgets.dart' show PageHead;
+import '../../../core/data/pharmacy_providers.dart' show roleLabel;
 import '../../../core/rules/show_date.dart';
 import '../../auth/application/session_controller.dart';
 import '../application/sync_controller.dart';
@@ -35,7 +36,7 @@ class SyncScreen extends ConsumerWidget {
               Text(s.error!, style: TextStyle(color: th.colorScheme.error)),
             Text('Last synced: ${s.lastSync == null ? 'not yet' : showDateTime(s.lastSync!)}'),
             Text('Changes waiting to be sent: ${s.pending}'),
-            if (session != null) Text('Signed in as ${session.userName} (${session.role}) at ${session.pharmacy}'),
+            if (session != null) Text('Signed in as ${session.userName} (${roleLabel(ref, session.role)}) at ${session.pharmacy}'),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               FilledButton.icon(onPressed: () => ref.read(syncControllerProvider.notifier).runNow(), icon: const Icon(Icons.sync), label: const Text('Sync now')),

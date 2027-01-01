@@ -123,7 +123,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         if (mounted) changePassword(forced: true);
       });
     }
-    final twoFactor = me?['twoFactor'] == true;
+    final twoFactor = me?['twoFactor'] == true, role = roleLabel(ref, s.role);
     return PopupMenuButton<String>(
       key: const Key('account-menu'),
       tooltip: 'My account',
@@ -140,7 +140,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         _ => null,
       },
       itemBuilder: (_) => [
-        PopupMenuItem(enabled: false, child: Text('${s.userName} · ${s.role}')),
+        PopupMenuItem(enabled: false, child: Text('${s.userName} · $role')),
         const PopupMenuItem(value: 'password', child: ListTile(leading: Icon(Icons.key_outlined), title: Text('Change my password'))),
         PopupMenuItem(value: 'pin', child: ListTile(leading: Icon(_pin ? Icons.lock : Icons.lock_outline, color: _pin ? context.tones.ok : null), title: Text(_pin ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'))),
         // only what this device supports (a strong fingerprint or face)
@@ -159,7 +159,7 @@ class _AccountMenuState extends ConsumerState<AccountMenu> with _AccountActions<
         const PopupMenuItem(value: 'logout', child: ListTile(leading: Icon(Icons.logout), title: Text('Log out'))),
       ],
       child: widget.card
-          ? _UserCard(name: s.userName, role: s.role, photo: faceOf(ref, s.userId))
+          ? _UserCard(name: s.userName, role: role, photo: faceOf(ref, s.userId))
           : Container(
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -586,7 +586,7 @@ class _AccountCardState extends ConsumerState<AccountCard> with _AccountActions<
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.userName, style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800), maxLines: 2, overflow: TextOverflow.ellipsis),
-                Text([if (s.email.isNotEmpty) s.email, s.role].join(' · '), style: t.textTheme.bodySmall),
+                Text([if (s.email.isNotEmpty) s.email, roleLabel(ref, s.role)].join(' · '), style: t.textTheme.bodySmall),
               ]),
             ),
           ]),

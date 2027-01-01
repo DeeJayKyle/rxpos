@@ -9,6 +9,7 @@ import '../entities/batch.dart';
 import '../entities/draft.dart';
 import '../entities/party.dart';
 import '../entities/product.dart';
+import '../entities/people.dart';
 import '../entities/settings.dart';
 import '../rules/balances.dart';
 import '../rules/cust_merge.dart';
@@ -207,3 +208,6 @@ Future<PharmacyData> pharmacy(Ref ref) async {
 
 /// The pharmacy's branding from its licence (logo, which colour themes it may use, the default theme).
 final brandingProvider = Provider.autoDispose<Map<String, Object?>?>((ref) => (ref.watch(tableProvider('license')).value?.firstOrNull?['branding'] as Map?)?.cast<String, Object?>());
+
+/// A person's role or roles by name, to read: "Cashier and Storekeeper".
+String roleLabel(WidgetRef ref, String key) => roleNames((ref.watch(tableProvider('roles')).value ?? const []).map(Role.fromRecord), key);

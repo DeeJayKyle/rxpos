@@ -61,6 +61,8 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('field-name')), 'Aab Staff');
     await tester.enterText(find.byKey(const ValueKey('field-username')), 'aaza');
     await tester.enterText(find.byKey(const ValueKey('field-password')), ' secret-pass-1 ');
+    await _tap(a, find.widgetWithText(DropdownButtonFormField<String>, 'Role'));
+    await _tap(a, find.text('Cashier').last);
     expect(tester.widget<EditableText>(find.descendant(of: find.byKey(const ValueKey('field-password')), matching: find.byType(EditableText))).obscureText, isTrue);
     await _tap(a, find.widgetWithText(FilledButton, 'Add user').last);
     await a.until(find.byKey(const ValueKey('field-username')));
@@ -69,6 +71,7 @@ void main() {
     await _tap(a, find.widgetWithText(FilledButton, 'Add user').last);
     final u = (await a.live(() => a.store.rows('users'))).firstWhere((u) => u['username'] == 'aab');
     expect(verifyPassword(u, ' secret-pass-1 '), isTrue, reason: 'a password is kept exactly as typed');
+    expect(u['role'], 'cashier', reason: 'the role chosen before the mistake is kept too');
     await _tap(a, find.byKey(const Key('user-more-uz')));
     await shot(tester, 'users');
     await a.close();

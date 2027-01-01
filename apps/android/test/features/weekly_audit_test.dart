@@ -40,6 +40,13 @@ void main() {
       final sales = all.where((s) => s['status'] != 'refunded' && !truthy(s['returnOf']) && '${s['id']}' != 'w2');
       expect(w.count, lessThanOrEqualTo(sales.length));
       expect(w.payments.fold<double>(0, (t, p) => t + p.$2), closeTo(w.total, .01), reason: 'the methods add up to the sales');
+      // it opens on the branch worked at; an administrator can look at all of them
+      expect(find.text(st.money(weeklyStats(all, weekStart(DateTime.now(), -1), branch: 'main').total)), findsWidgets);
+      expect(find.text(st.money(w.total)), findsNothing);
+      await tester.tap(find.byKey(const Key('branch-filter')));
+      await a.settle();
+      await tester.tap(find.text('All branches').last);
+      await a.settle();
       expect(find.text(st.money(w.total)), findsWidgets);
       expect(tester.takeException(), isNull);
       await shot(tester, 'weekly-$name-1');

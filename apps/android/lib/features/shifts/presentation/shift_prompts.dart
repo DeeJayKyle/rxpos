@@ -8,8 +8,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/device_settings.dart' show deviceBranchProvider, deviceValueProvider;
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
+import '../../branches/presentation/working_branch.dart' show askBranchKey, branchQuestionProvider;
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/entities/shift.dart';
@@ -52,6 +54,12 @@ class _ShiftOnSignInState extends ConsumerState<ShiftOnSignIn> {
     final session = ref.read(sessionControllerProvider).value;
     if (session == null || _asked.contains(session.userId)) return;
     final can = await ref.read(permissionsProvider.future);
+    // the branch first: the shift belongs to the one they choose (the question asks again once it is answered)
+    await ref.read(tableProvider('branches').future);
+    await ref.read(tableProvider('users').future);
+    await ref.read(deviceBranchProvider.future);
+    await ref.read(deviceValueProvider(askBranchKey).future);
+    if (!mounted || ref.read(branchQuestionProvider)) return;
     final d = await ref.read(pharmacyProvider.future);
     // where the cashier desk is on, only whoever takes payments keeps a drawer
     if (!(deskOnAt(d) ? can.contains('pos.pay') : can.contains('shifts') || can.contains('pos.sell')) || d.features['shifts'] == false) return;
@@ -66,7 +74,12 @@ class _ShiftOnSignInState extends ConsumerState<ShiftOnSignIn> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    ref.listen(branchQuestionProvider, (was, now) {
+      if (was == true && !now) Future<void>.delayed(const Duration(milliseconds: 300), _ask);
+    });
+    return widget.child;
+  }
 }
 
 /// Before signing out: a shift is never closed by itself (the owner's rule, 16 Dec 2026). Someone with one open closes

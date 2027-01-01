@@ -20,6 +20,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
+import '../../../core/theme/look_schedule.dart' show firstText;
+import '../../../core/rules/permissions.dart' show roleKey;
 import '../../../core/network/cloud_api.dart';
 import '../../../core/network/cloud_picture.dart';
 import '../../../core/network/dio_client.dart' show requestCounterProvider;
@@ -224,7 +226,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ? '${staff.length + 1} people · the whole team sees this'
             : 'Just you so far · add colleagues under Users & Roles'
         : peer != null
-            ? '${peer['role'] ?? 'Colleague'}'
+            ? firstText([roleLabel(ref, roleKey(peer)), 'Colleague'])
             : client != null
                 ? ['${client['phone'] ?? ''}', '${client['whatsapp'] ?? ''}'].firstWhere((x) => x.isNotEmpty && x != 'null', orElse: () => 'No phone number saved')
                 : '';
