@@ -32,6 +32,7 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8f.** On B, record an expense, a bank deposit and a client's payment (Build 12 on) | The same cash book, bank balance and debt on both |
 | ☐ | **8g.** On B, Settings, Alerts: preview today's summary and last month's report; don't send (Build 12 on) | The same text as on A |
 | ☐ | **8h.** Call B from A and answer; call A from B and decline; call and don't answer (Build 10 on) | Both ring; you hear each other; the private chat shows the length, *declined* and *missed* on both |
+| ☐ | **8ha.** On B, allow notifications, swipe RxPOS away and lock the phone. Call B from A, then send it a chat message (Build 28 on) | B rings with Answer and Decline (or a loud notification with the same buttons); the message notice says only who it is from |
 | ☐ | **8i.** Write a page in Notes & SOPs on A, change a line of it on B (Build 13 on) | The same page on both |
 | ☐ | **8j.** On B, Appearance: choose RxPos Pro and switch *Keep my look* on; sign in as the same person on A (Build 13 on) | A opens in RxPos Pro too |
 | ☐ | **8k.** On A, Settings, Menu: hide a page and choose what a cashier sees first (Build 13 on) | The page leaves the menu on both; a cashier on B sees the same first pages |
@@ -57,6 +58,6 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 
 From Build 6, start a shift on B before selling: like today, it sells nothing outside a shift.
 
-Calls ring on B while RxPOS is open or behind another app, not yet when it was swiped away.
+Calls ring on B also when RxPOS was swiped away, from Build 28 on. They don't after *Force stop* in Android's settings, until RxPOS is opened again.
 EFRIS receipts are not in this list: the test pharmacies have no EFRIS keys.
 If a step fails, write down the time and the receipt number.

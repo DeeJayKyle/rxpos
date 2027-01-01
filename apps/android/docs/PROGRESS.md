@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Build 28 is out (run 53122166248, all six jobs passed), the first with the owner's test key, test pharmacies and Firebase file. The owner approved putting the ringing change live on 1 January 2027; the deployment of `main` `de25098` is run 53125825785. Open: LIVE_TEST.md and DEVICE_TESTS.md by the owner, speed on a real phone included. **Next:** mend what those tests find.
+**Now:** Build 28 is out (run 53122166248, all six jobs passed), the first with the owner's test key, test pharmacies and Firebase file. The owner approved putting the ringing change live on 1 January 2027; it is live since 10:37 UTC that day (`main` `de25098`, run 53125825785, its health checks passed); ringing on a real closed phone is still to be tried. Open: LIVE_TEST.md and DEVICE_TESTS.md by the owner, speed on a real phone included. **Next:** mend what those tests find.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central

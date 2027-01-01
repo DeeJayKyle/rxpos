@@ -1060,8 +1060,8 @@
   "test/calls, tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: passed; ringing, headsets and the sound itself: DEVICE_TESTS build 10"
  ],
  "note:1.31.0-3": [
-  "CLOUD CHANGE",
-  "docs/cloud/ring-closed-phones.patch, in main since 31 Dec 2026, not live yet; the app's side (android/push, PushReceiver) and signing out: test/calls passed; needs the owner's Firebase file"
+  "NEEDS DEVICE",
+  "the cloud change is live since 1 Jan 2027 (run 53125825785); the app's side (android/push, PushReceiver) and signing out: test/calls passed; ringing on a closed, locked phone needs a real one: LIVE_TEST.md 8ha, DEVICE_TESTS.md"
  ],
  "everyday/chat": [
   "NEEDS DEVICE",

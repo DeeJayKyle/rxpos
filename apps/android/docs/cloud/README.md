@@ -1,6 +1,6 @@
 # Cloud changes
 
-Nothing here is live. Each file is a patch for the cloud's code on `main`, which only the owner approves.
+Each file is a patch for the cloud's code on `main`, which only the owner approves.
 
 ## `ring-closed-phones.patch`: calls and chat reach a phone whose app is closed
 
@@ -21,4 +21,4 @@ types clean. The full suite passed too
 (GitHub run 53000472043, 31 Dec 2026).
 
 **Where it is.** The owner approved adding it to the cloud's code on 31 Dec 2026: branch `claude/determined-ptolemy-hadb5u`,
-`3714595`. Merged into `main` with the owner's yes the same day (`de25098`; the tests on `main` passed, run 53024123766). Still to be approved: putting it live. To take it out: `git apply -R` with the same file.
+`3714595`. Merged into `main` with the owner's yes the same day (`de25098`; the tests on `main` passed, run 53024123766). **Live since 1 January 2027**, with the owner's yes (run 53125825785). To take it out: `git apply -R` with the same file.
