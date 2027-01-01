@@ -118,7 +118,7 @@ String _clean(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ');
 Future<Map<String, Object?>> receiveDelivery(RecordStore store, {required List<DeliveryLine> lines, required Map<String, Product> products,
     required PharmacySettings settings, required String receivedBy, String supplierId = '', String supplierName = '',
     String invoice = '', String notes = '', String? date, double? paid, String bankId = 'cash-drawer', String branchId = mainBranch, DateTime? now,
-    String? poId, String? draftId, bool scanned = false, double markup = 0}) async {
+    String? poId, String? draftId, bool scanned = false, double markup = 0, void Function(Edit d)? also}) async {
   final checked = checkDelivery(lines, products, now: now, settings: settings);
   final use = checked.use, freshIds = checked.freshIds;
   String nameOf(DeliveryLine l) => l.isNew ? _clean(l.newName) : (products[l.productId]?.name ?? '');
@@ -126,6 +126,7 @@ Future<Map<String, Object?>> receiveDelivery(RecordStore store, {required List<D
   final total = round(deliveryTotal(use), settings.decimalPlaces);
   final paidNow = paid == null ? total : max(0.0, min(paid, total));
   return store.update((d) async {
+    also?.call(d);
     final number = await d.number('GRN', branchId: branchId);
     final purchase = <String, Object?>{
       'id': uid(), 'number': number, 'supplierId': supplierId, 'supplierName': supplierName.isEmpty ? '—' : supplierName,

@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Build 27 is out (run 53091649366, all six jobs passed): a power cut right after a sale is charged, held, opened again, quoted or sent to the cashier can no longer leave it on the till twice or lose it. Look 1 and a new app beside today's are decided (1 January 2027). Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. Open: Stage 8's speed on a real phone, and the owner's own steps: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, and putting the ringing change live. **Next:** a build with the owner's test pharmacies once `android-test` exists; mend what the owner's tests find.
+**Now:** Build 28 is being made: a received delivery can no longer come back as an unfinished one. Build 27 is out (run 53091649366): a power cut right after a sale is charged, held, opened again, quoted or sent to the cashier can no longer leave it on the till twice or lose it. Look 1 and a new app beside today's are decided (1 January 2027). Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. Open: Stage 8's speed on a real phone, and the owner's own steps: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, and putting the ringing change live. **Next:** a build with the owner's test pharmacies once `android-test` exists; mend what the owner's tests find.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central

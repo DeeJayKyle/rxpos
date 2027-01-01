@@ -199,7 +199,23 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
     return const Scanned('New barcode: type the medicine name', close: true);
   }
 
+  /// Saves the delivery and forgets this device's own copy of it in the same step (Edit.device). A power cut, or leaving
+  /// the page meanwhile, can't bring a received delivery back as an unfinished one, to be received twice.
+  Future<T> _finish<T>(Future<T> Function(void Function(Edit d) also) save) async {
+    final key = _draftKey, copy = ref.read(deviceValueProvider(key).notifier);
+    _keep?.cancel(); // the copy from before must not be written after it
+    try {
+      final r = await save((x) => x.device(key, null));
+      await copy.set(null); // and the one in memory, also when this page is closed by now
+      return r;
+    } catch (_) {
+      if (mounted) _set(_form!); // nothing was saved: the lines are kept as usual
+      rethrow;
+    }
+  }
+
   void _discard(PharmacyData d) {
+    _keep?.cancel();
     setState(() {
       _form = blankForm(d.settings);
       _scanned = null;
@@ -282,7 +298,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
     setState(() => _busy = true);
     try {
       final user = (await ref.read(sessionControllerProvider.future))?.userName ?? '';
-      final rec = await receiveForm(ref.read(recordStoreProvider), f, data: d, user: user, scanned: _scanned != null);
+      final rec = await _finish((also) => receiveForm(ref.read(recordStoreProvider), f, data: d, user: user, scanned: _scanned != null, also: also));
       if (!mounted) return;
       _discard(d);
       setState(() => _saved = rec);
@@ -306,7 +322,7 @@ class _AddStockScreenState extends ConsumerState<AddStockScreen> {
           : ({...?_scanned, 'pages': _scanned!['pagePaths'] ?? const [], 'unclear': toCheck(lines(_form!))}
             ..remove('pagePaths')
             ..remove('pageImages'));
-      await saveDeliveryDraft(ref.read(recordStoreProvider), _form!, data: d, userId: session?.userId ?? '', userName: session?.userName ?? '', scan: scan);
+      await _finish((also) => saveDeliveryDraft(ref.read(recordStoreProvider), _form!, also: also, data: d, userId: session?.userId ?? '', userName: session?.userName ?? '', scan: scan));
       if (!mounted) return;
       say(context, 'Delivery saved as a draft${scan != null && (scan['pages']! as List).isEmpty ? ' (the invoice photos stay on this device only)' : ''}. Find it in Purchase History → Drafts.');
       _discard(d);

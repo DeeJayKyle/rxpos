@@ -203,12 +203,12 @@ List<DeliveryLine> deliveryLines(Map<String, Object?> form) => [
     ];
 
 /// Receive the form: the delivery, a purchase order marked received, a draft removed.
-Future<Map<String, Object?>> receiveForm(RecordStore store, Map<String, Object?> form, {required PharmacyData data, required String user, bool scanned = false, DateTime? now}) {
+Future<Map<String, Object?>> receiveForm(RecordStore store, Map<String, Object?> form, {required PharmacyData data, required String user, bool scanned = false, DateTime? now, void Function(Edit d)? also}) {
   final sup = data.suppliers.where((x) => x.id == form['supplierId']).firstOrNull;
   return receiveDelivery(store, lines: deliveryLines(form), products: data.byId, settings: data.settings, receivedBy: user, supplierId: sup?.id ?? '',
       supplierName: sup?.name ?? '', invoice: '${form['invoice'] ?? ''}', notes: '${form['notes'] ?? ''}', date: _blank(form['date']) ? null : '${form['date']}',
       paid: _blank(form['paid']) ? null : _n(form['paid']), bankId: '${form['bankId'] ?? 'cash-drawer'}', branchId: data.branch, now: now,
-      poId: _blank(form['poId']) ? null : '${form['poId']}', draftId: _blank(form['draftId']) ? null : '${form['draftId']}', scanned: scanned, markup: _n(form['markup']));
+      poId: _blank(form['poId']) ? null : '${form['poId']}', draftId: _blank(form['draftId']) ? null : '${form['draftId']}', scanned: scanned, markup: _n(form['markup']), also: also);
 }
 
 /// An unfinished delivery as a draft record (the React app's deliveryDraft).
@@ -226,12 +226,15 @@ Map<String, Object?> deliveryDraft(Map<String, Object?> form, {required String i
 
 /// Save the form as a draft (synced: finish it later or on another device).
 Future<Map<String, Object?>> saveDeliveryDraft(RecordStore store, Map<String, Object?> form, {required PharmacyData data, required String userId, required String userName,
-    Map<String, Object?>? scan}) async {
+    Map<String, Object?>? scan, void Function(Edit d)? also}) async {
   if (!lines(form).any((l) => !_blank(l['productId']))) throw DeliveryProblem('Add at least one medicine before saving a draft');
   final sup = data.suppliers.where((x) => x.id == form['supplierId']).firstOrNull;
   final rec = deliveryDraft(form, id: _blank(form['draftId']) ? uid() : '${form['draftId']}', userId: userId, userName: userName, branchId: data.branch,
       supplierName: sup?.name, total: formTotal(form, data.settings.decimalPlaces), startedAt: _blank(form['draftStartedAt']) ? null : '${form['draftStartedAt']}', scan: scan);
-  await store.update((d) => d.put('drafts', rec));
+  await store.update((d) {
+    also?.call(d);
+    d.put('drafts', rec);
+  });
   return rec;
 }
 

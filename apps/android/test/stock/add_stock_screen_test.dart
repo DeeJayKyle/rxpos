@@ -1,9 +1,12 @@
 // Add Stock on the whole app (src/pages/Purchases.tsx AddStock): a delivery typed on a phone and on a tablet, a scanned
 // one checked line by line, an order checked by scan. Fictional pharmacy. RXPOS_SHOTS=<folder> saves its screens.
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rxpos/core/data/record_store.dart';
+import 'package:rxpos/features/stock/presentation/add_stock_screen.dart';
 
 import '../app_on_screen.dart';
 import '../shots.dart';
@@ -86,6 +89,47 @@ void main() {
       await app.close();
     });
   }
+
+  testWidgets('received while the page is being left: the delivery never comes back as an unfinished one, to be received twice', (tester) async {
+    final app = AppOnScreen(tester);
+    await app.open('/add-stock', size: const Size(1280, 800), can: _can, change: setUpStock);
+    Future<List<String>> kept() async => [for (final r in await app.db.customSelect("SELECT v FROM kv WHERE k LIKE 'device:addstock-draft-%'").get()) r.read<String>('v')];
+    await type(app, find.byKey(const Key('stock-search')), 'quilozin');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await app.settle();
+    await type(app, labelled('Qty'), '3');
+    await type(app, labelled('Unit cost'), '4000');
+    await type(app, labelled('Batch'), 'QB7');
+    await type(app, find.widgetWithText(TextField, 'Expiry'), '06/2030');
+    await app.settle(6);
+    expect((await app.live(kept)).single, contains('QB7'), reason: 'kept while it is typed');
+    await app.goTo('/inventory');
+    await app.goTo('/add-stock');
+    expect(find.textContaining('Your unfinished delivery was kept'), findsOneWidget);
+    await tap(app, find.text('Receive stock'));
+    // what the phone holds the moment the delivery is saved, as after a power cut just then
+    final cut = Completer<List<String>>();
+    final sub = app.container.read(recordStoreProvider).saved.listen((_) => cut.isCompleted ? null : cut.complete(kept()));
+    // a slow phone: something else is being saved, so the delivery waits its turn
+    final busy = Completer<void>(), holds = Completer<void>();
+    unawaited(app.db.transaction(() async {
+      holds.complete();
+      await busy.future;
+    }));
+    await app.live(() => holds.future);
+    await tester.tap(find.byKey(const Key('confirm-yes')));
+    await app.goTo('/inventory'); // left before it says so
+    expect(find.byType(AddStockScreen, skipOffstage: false), findsNothing);
+    expect(cut.isCompleted, isFalse);
+    busy.complete();
+    expect(await app.live(() => cut.future), isEmpty);
+    unawaited(sub.cancel());
+    expect([for (final m in await app.rows('movements')) if (m['productId'] == 'q2') m['qty']], [3]);
+    await app.goTo('/add-stock');
+    expect(find.textContaining('Your unfinished delivery was kept'), findsNothing);
+    expect(find.text('Quilozin Syrup'), findsNothing);
+    await app.close();
+  });
 
   testWidgets('on a phone a line is a card: its batch, expiry and price fold away; a box asked for is opened again', (tester) async {
     final app = AppOnScreen(tester);
