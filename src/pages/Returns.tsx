@@ -39,7 +39,7 @@ export default function Returns() {
         </div>
       </div>
       <div ref={ref}>
-        <DataTable id="supplier-returns" rows={rows} sort={['date', -1]} csv={false} empty="No returns yet. Expired or damaged stock can go back to the supplier for a credit note or refund." columns={[
+        <DataTable id="supplier-returns" className="phone-rows" rows={rows} sort={['date', -1]} csv={false} empty="No returns yet. Expired or damaged stock can go back to the supplier for a credit note or refund." columns={[
           { id: 'date', label: 'Date', key: 'date' },
           { id: 'number', label: 'Return', key: 'number' },
           { id: 'supplier', label: 'Supplier', key: 'supplierName' },

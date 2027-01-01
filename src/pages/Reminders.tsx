@@ -91,7 +91,7 @@ export default function Reminders() {
       </div>
       {!smsReady && <div className="notice info-notice">WhatsApp reminders work now. SMS is not switched on for your pharmacy yet: ask your RxPOS provider (Help → Talk to RxPOS support).</div>}
       <Tabs tabs={[['refills', `Refills due (${refills.length})`], ['debts', `Debtors (${debts.length})`]]} value={tab} onChange={(t: any) => { setTab(t); setSelected({}); }} />
-      <DataTable id={'reminders-' + tab} rows={rows} rowKey={(r: any) => r.key} resetKey={tab} csv={false}
+      <DataTable id={'reminders-' + tab} className="phone-rows" rows={rows} rowKey={(r: any) => r.key} resetKey={tab} csv={false}
         empty={tab === 'refills' ? 'No refills due in the next 7 days. Mark medicines as “Chronic” or set a refill interval on prescriptions.' : 'Nobody owes you money 🎉'}
         tools={<label className="field check inline"><input type="checkbox" aria-label="Select all" checked={rows.length > 0 && chosen.length === rows.length} onChange={(e) => setSelected(e.target.checked ? Object.fromEntries(rows.map((r: any) => [r.key, true])) : {})} /><span>Select all</span></label>}
         columns={[

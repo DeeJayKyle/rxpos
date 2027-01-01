@@ -56,7 +56,7 @@
 @media (max-width: 380px) {
   .pos-cart.sheet .cart-head :is(.ai-check, .safety-badge) svg { display: none; }
   .pos-cart.sheet .cart-head .ai-check { padding-inline: 7px; }
-  .pos-cart.sheet .cart-line { grid-template-areas: 'check name name x' 'check info total total' 'check qty qty qty'; }
+  .pos-cart.sheet .cart-line { grid-template-areas: 'check name name x' 'check info info info' 'check qty total total'; }
   .pos-cart.sheet .cart-line .qty { justify-self: start; }
   .pos-cart.sheet .price-input { flex: none; width: 5.8em; }
   :root .shell .pos-cart.sheet .sheet-total { font-size: 18px; }

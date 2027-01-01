@@ -84,7 +84,7 @@ export function MissingStock({ purchase, onDone }: { purchase: any; onDone?: () 
       <AlertTriangle size={16} aria-hidden="true" />
       <span className="grow"><strong>{lines.length} {many} of this delivery never added {lines.length === 1 ? 'its' : 'their'} stock</strong> ({fmt(missingValue(lines))} at cost). First open RxPOS on the device that received it{cur.receivedBy ? ` (${cur.receivedBy})` : ''} and let it sync.{!allowed && ' Someone who may receive stock can put it back.'}</span>
       <span className="row gap wrap">
-        {allowed && <button data-act="add" type="button" className="btn sm primary" disabled={busy} onClick={putBack}>{busy ? 'Checking…' : 'Put the stock back'}</button>}
+        {allowed && <button data-act="go" type="button" className="btn sm primary" disabled={busy} onClick={putBack}>{busy ? 'Checking…' : 'Put the stock back'}</button>}
         {can('purchases.edit') && <button data-act="plain" type="button" className="btn sm ghost" disabled={busy} onClick={leave}>Stock is right already</button>}
       </span>
     </div>

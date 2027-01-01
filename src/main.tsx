@@ -35,6 +35,7 @@ import './styles/touch.css'; // 1.42: 44 px tap targets on touch screens
 import './styles/pro.css'; // 15 Dec 2026: the RxPos Pro style (Appearance → Look)
 import './styles/calm.css'; // 1.46: calm or bold dashboard tiles (Appearance → Look)
 import './styles/meaning.css'; // 1.53: pages, buttons and figures coloured by what they mean
+import './styles/phone.css'; // 1.61: phones, every look
 import './styles/sidetone.css'; // 1.46: the side menu light or dark on this device, after every style
 import { applyTheme, startupTheme, savedAccent } from './themes.ts';
 import { applyStyle, savedStyle } from './surface.ts';
