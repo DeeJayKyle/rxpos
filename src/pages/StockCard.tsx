@@ -109,7 +109,7 @@ export function StockCard() {
       )}
       {p && W && <p className="muted small" role="status">{whole ? olderNote(older) : <>Lines from {showDate(W)}, starting from the balance brought forward. <button type="button" className="link-btn" onClick={() => setWhole(true)}>Show every line</button></>}</p>}
       {/* the shared table (2026-11-26): every movement, newest first, 100 at a time (no longer cut at 500) */}
-      <DataTable id="stock-card" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
+      <DataTable id="stock-card" className="phone-rows" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={`stock-card-${(p?.name || 'medicine').replace(/\W+/g, '-')}`}
         empty="No stock movements at this branch" columns={[
           { id: 'date', label: 'Date', sortBy: (m: any) => m.date, csv: (m: any) => m.date, render: (m: any) => (friendlyDateTime(m.date)) },
           { id: 'type', label: 'Type', key: 'type' },

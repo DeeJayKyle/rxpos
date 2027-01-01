@@ -104,7 +104,7 @@ export default function Storage() {
         <p className="muted small">Safe range shaded: fridge {limits.fridgeMin}–{limits.fridgeMax}°C, room {limits.roomMin}–{limits.roomMax}°C, humidity up to {limits.humidityMax}%. Change these in Settings → Alerts & storage. Outside temperature and humidity are logged automatically every 6 hours (00:00, 06:00, 12:00, 18:00); RxPOS reminds you to record the room and fridge at 06:00, 12:00 and 18:00.</p>
       </div>
       {/* every reading, newest first (no longer the newest 200: the shared table, 2026-11-26) */}
-      <DataTable id="temp-logs" rows={logs} sort={['at', -1]} csv="temperature-log" empty="No readings yet. Record the fridge and room temperature twice a day."
+      <DataTable id="temp-logs" className="phone-rows" rows={logs} sort={['at', -1]} csv="temperature-log" empty="No readings yet. Record the fridge and room temperature twice a day."
         rowProps={(r: any) => ({ className: inRange(r) ? undefined : 'row-bad' })} columns={[
           { id: 'at', label: 'When', key: 'at', render: (r: any) => showDateTime(r.at) },
           { id: 'place', label: 'Where', key: 'place' },

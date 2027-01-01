@@ -148,21 +148,21 @@ export function PacksEditor({ product, onClose }: any) {
           {presets.map((k) => <button data-act="plain" key={k.name} type="button" className="btn sm ghost" disabled={rows.some((x: any) => String(x.name).trim().toLowerCase() === k.name.toLowerCase())} title={k.note || (k.size ? `${k.size} ${unit.toLowerCase()}s` : 'Set the strip first')} onClick={() => addPreset(k)}>+ {k.name}{k.size ? ` (${k.size})` : ''}</button>)}
           <button data-act="plain" type="button" className="btn sm ghost" onClick={() => setRows((r: any) => [...r, { name: '', size: '', price: '', wholesale: '' }])}>+ Other</button>
         </div>
-        <table className="lines">
+        <table className="lines units-table">
           <thead><tr><th>Till starts on</th><th>Unit</th><th>{unit}s in it</th><th>Retail price</th><th>Wholesale price</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             <tr>
               <td><input type="radio" name="sellAs" checked={sellAs === ''} disabled={!loose} onChange={() => setSellAs('')} aria-label={`Till starts on one ${unit}`} /></td>
               <td><label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={loose} onChange={(e) => { setLoose(e.target.checked); if (!e.target.checked && sellAs === '') setSellAs(null); }} />{unit} <span className="muted small">(sold loose)</span></label></td>
-              <td>1</td><td>{fmt(product.price)}</td><td>{Number(product.wholesale) > 0 ? fmt(product.wholesale) : '—'}</td><td />
+              <td data-label={`${unit}s in it`}>1</td><td data-label="Retail">{fmt(product.price)}</td><td data-label="Wholesale">{Number(product.wholesale) > 0 ? fmt(product.wholesale) : '—'}</td><td />
             </tr>
             {rows.map((k: any, n: any) => (
               <tr key={n}>
                 <td><input type="radio" name="sellAs" checked={!!k.name && sellAs === String(k.name).trim()} disabled={!String(k.name).trim()} onChange={() => setSellAs(String(k.name).trim())} aria-label={`Till starts on ${k.name || 'this unit'}`} /></td>
                 <td><input value={k.name} onChange={(e) => { if (sellAs && sellAs === String(k.name).trim()) setSellAs(e.target.value.trim()); set(n, { name: e.target.value }); }} placeholder="Strip / Pair / Box" aria-label="Unit name" /></td>
-                <td><input type="number" min="2" step="1" value={k.size} onChange={(e) => set(n, { size: e.target.value })} aria-label={`${unit}s in it`} /></td>
-                <td><input type="number" min="0" step="any" value={k.price} placeholder={String((product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { price: e.target.value })} readOnly={!can('prices.edit')} aria-label="Retail price" /></td>
-                <td><input type="number" min="0" step="any" value={k.wholesale} placeholder={String((product.wholesale || product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { wholesale: e.target.value })} readOnly={!can('prices.edit')} aria-label="Wholesale price" /></td>
+                <td data-label={`${unit}s in it`}><input type="number" min="2" step="1" value={k.size} onChange={(e) => set(n, { size: e.target.value })} aria-label={`${unit}s in it`} /></td>
+                <td data-label="Retail"><input type="number" min="0" step="any" value={k.price} placeholder={String((product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { price: e.target.value })} readOnly={!can('prices.edit')} aria-label="Retail price" /></td>
+                <td data-label="Wholesale"><input type="number" min="0" step="any" value={k.wholesale} placeholder={String((product.wholesale || product.price || 0) * (Number(k.size) || 0))} onChange={(e) => set(n, { wholesale: e.target.value })} readOnly={!can('prices.edit')} aria-label="Wholesale price" /></td>
                 <td><button type="button" className="icon-btn" aria-label={`Remove ${k.name || 'unit'}`} onClick={() => { if (sellAs === String(k.name).trim()) setSellAs(null); setRows((r: any) => r.filter((_: any, i: any) => i !== n)); }}>×</button></td>
               </tr>
             ))}

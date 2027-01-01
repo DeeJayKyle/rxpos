@@ -127,7 +127,7 @@ function CountList({ onOpen }: any) {
         })}
       </div>
       <h3>History</h3>
-      <DataTable id="stock-counts" rows={done} sort={['posted', -1]} csv="stock-counts" empty="No finished counts yet. A stock count you post shows here with what was found over or short." columns={[
+      <DataTable id="stock-counts" className="phone-rows" rows={done} sort={['posted', -1]} csv="stock-counts" empty="No finished counts yet. A stock count you post shows here with what was found over or short." columns={[
         { id: 'name', label: 'Count', key: 'name', render: (c: any) => <><strong>{c.name}</strong><br /><small className="muted">{c.scopeLabel}</small></> },
         { id: 'status', label: 'Status', key: 'status', render: (c: any) => (c.status === 'posted' ? <span className="badge ok">Posted</span> : <span className="badge warn">Cancelled</span>) },
         { id: 'posted', label: 'Posted', sortBy: (c: any) => c.postedAt || '', render: (c: any) => (c.postedAt ? <>{showDate(c.postedAt)}<br /><small className="muted">{c.postedBy}</small></> : '—') },

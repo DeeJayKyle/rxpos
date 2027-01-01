@@ -1,5 +1,20 @@
 # RxPOS release notes
 
+## RxPOS 1.61.0 · the phone screens
+
+For the Android app and the website on a phone. Nothing changes in how sales, stock or money are recorded.
+
+- **Questions ("Are you sure?") have a readable button again.** In the standard look the button that says yes was white on
+  white, on every device; so was *Put the stock back* on the card about missing stock.
+- **The top of the screen** shows the page's whole name, with the branch under it. Press it to work at another branch.
+- **The menu at the bottom** is solid and stays at the bottom, also with large text.
+- **Lists are cards on a phone:** purchases, stock card, cash book, shifts, staff, reorder, transfers and more no longer slide
+  sideways, and their labels and figures don't cover each other. Reports stay as tables.
+- **The till:** one medicine per row with its price beside it; on a small phone a line's total no longer covers its price box.
+- **Pop-ups** are no longer see-through; *Selling units* fits the screen; the bell's list no longer runs off the edge.
+- **On a tablet:** *Back* is not hidden by the search box, words in lists are not broken, *View* and *Edit* stay in view, and
+  the handle that moves a dashboard card no longer covers the card's name.
+
 ## RxPOS 1.60.0 · the cloud keeps branches apart too
 
 Released together with 1.58.0 and 1.59.0 below, which were not released on their own.

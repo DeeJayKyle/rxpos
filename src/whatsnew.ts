@@ -2,12 +2,12 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.60.0',
+  version: '1.61.0',
   items: [
+    { text: 'On a phone: clearer lists, a menu that stays put, and more room for your medicines', to: '/pos' },
     { text: 'Choose the branch you are working at when you sign in; each branch keeps its own records', to: '/' },
     { text: 'A person can have more than one role, and ready-made roles are there to add', to: '/users' },
     { text: 'Calls between colleagues connect even when one of you has a weak connection', to: '/chat' },
-    { text: 'Large figures no longer get cut off on phones', to: '/branches' },
     { text: 'A mini stock count each day: about ten medicines, fast sellers and costly ones first', to: '/stock-count' },
     { text: 'New reports: price changes, suppliers, branches side by side, and refunds and discounts by person', to: '/reports' },
     { text: 'Leave a note for the next shift, and move cash to the safe during the day', to: '/shifts' },

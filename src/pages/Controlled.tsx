@@ -49,7 +49,7 @@ function Register() {
       </div>
       {W && <p className="muted small" role="status">{whole ? olderNote(older) : <>Lines from {showDate(W)}, starting from the balance brought forward. <button type="button" className="link-btn" onClick={() => setWhole(true)}>Show every line</button></>}</p>}
       {/* the shared table (2026-11-26): every movement, 100 at a time as it scrolls; the PDF has all of them */}
-      <DataTable id="controlled-register" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={false}
+      <DataTable id="controlled-register" className="phone-rows" rows={lines} sort={['date', -1]} resetKey={id + '|' + branchId} csv={false}
         downloads={<button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={csv}><Download size={16} /><span className="tool-label">CSV</span></button>} empty="No movements of this medicine at this branch yet"
         pdf={{ title: `Controlled drugs register – ${p?.name || ''}`, subtitle: `${branch?.name || ''} · balance ${p?.stock ?? 0}` }} columns={[
           { id: 'date', label: 'Date', key: 'date', csv: (m: any) => showDateTime(m.date), render: (m: any) => (friendlyDateTime(m.date)) },

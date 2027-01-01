@@ -311,7 +311,7 @@ export function Transfers() {
         <small className="muted">Worked out from the last 60 days of sales. You can change the quantities before sending.</small>
       </details>}
       <Tabs tabs={[['incoming', 'Incoming'], ['outgoing', 'Sent'], ['requests', toAnswer ? `Requests (${toAnswer})` : 'Requests']]} value={tab} onChange={setTab} />
-      <DataTable id={'transfers-' + tab} rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'requests' ? 'No branch has asked for stock. Press Ask for stock to request some from another branch.' : tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
+      <DataTable id={'transfers-' + tab} className="phone-rows" rows={list} sort={['date', -1]} resetKey={tab} empty={tab === 'requests' ? 'No branch has asked for stock. Press Ask for stock to request some from another branch.' : tab === 'incoming' ? 'Nothing on its way to this branch. Stock another branch sends here shows up to receive.' : 'Nothing sent yet. Press New transfer to send stock to another branch.'} columns={[
         { id: 'number', label: 'Transfer', key: 'number', render: (t: any) => <><strong>{t.number}</strong><br /><small className="muted">by {t.sentBy || t.requestedBy}</small></> },
         { id: 'date', label: 'Date', key: 'date', render: (t: any) => (friendlyDateTime(t.date)) },
         { id: 'branch', label: tab === 'requests' ? 'Request' : tab === 'incoming' ? 'From' : 'To', sortBy: (t: any) => name(tab === 'incoming' ? t.fromId : t.toId), render: (t: any) => (tab === 'requests' ? (t.toId === branchId ? `You asked ${name(t.fromId)}` : `${name(t.toId)} asks you`) : name(tab === 'incoming' ? t.fromId : t.toId)) },
@@ -362,7 +362,7 @@ export function Transfers() {
           <div className="row gap wrap"><div className="picker grow">
             <SearchBox value={askQ} onChange={setAskQ} placeholder="Search a medicine to ask for…" />
             {askMatches.length > 0 && <div className="picker-list">{askMatches.map((p: any) => <button key={p.id} type="button" onClick={() => { setAsking((c: any) => ({ ...c, lines: c.lines.some((l: any) => l.productId === p.id) ? c.lines : [...c.lines, { productId: p.id, name: p.name, qty: 1 }] })); setAskQ(''); }}>{p.name} <small className="muted">{p.stock} here · {stockAt(asking.fromId, p.id)} at {name(asking.fromId)}</small></button>)}</div>}
-          </div><button type="button" data-act="add" className="btn ghost" onClick={addLow}>Add what is low here</button></div>
+          </div><button type="button" data-act="plain" className="btn ghost" onClick={addLow}>Add what is low here</button></div>
           <table className="lines">
             <thead><tr><th>Medicine</th><th>Here</th><th>At {name(asking.fromId)}</th><th>Ask for</th><th aria-label="Actions" /></tr></thead>
             <tbody>

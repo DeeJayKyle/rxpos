@@ -214,7 +214,7 @@ export default function Shifts() {
         </Modal>
       )}
       {seeAll && <Tabs tabs={[['mine', 'My shifts'], ['all', 'All staff']]} value={tab} onChange={setTab} />}
-      <DataTable id="shifts" rows={list} sort={['opened', -1]} resetKey={tab} csv="shifts" empty="No shifts yet. Open a shift at the start of the day; closing it counts the cash against the sales." columns={[
+      <DataTable id="shifts" className="phone-rows" rows={list} sort={['opened', -1]} resetKey={tab} csv="shifts" empty="No shifts yet. Open a shift at the start of the day; closing it counts the cash against the sales." columns={[
         { id: 'user', label: 'Cashier', key: 'user' },
         { id: 'opened', label: 'Opened', sortBy: (x: any) => x.openedAt, render: (x: any) => showDateTime(x.openedAt) },
         { id: 'closed', label: 'Closed', sortBy: (x: any) => x.closedAt || '', render: (x: any) => (x.closedAt ? new Date(x.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : <span className="badge warn">open</span>) },

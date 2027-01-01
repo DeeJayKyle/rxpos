@@ -893,7 +893,9 @@ function Shell() {
         <header className="topbar">
           {here === '/' ? <button className="icon-btn menu-btn" aria-label="Menu" onClick={() => setDrawer(true)}><Menu size={20} /></button> : <BackButton />}
           {/* RxPos Pro on phones: the page's name with the pharmacy under it (styles/pro.css) */}
-          <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}{db.branches.length > 1 && branch?.name ? ' · ' + branch.name : ''}</small></span>
+          {db.branches.length > 1
+            ? <button type="button" data-act="change" className="pro-title" title="The branch you are working at: press to change" onClick={() => setBranchOpen(true)}><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{branch?.name || db.settings.name} ▾</small></button>
+            : <span className="pro-title"><b>{pages.find((x) => x.to === here)?.label || 'Dashboard'}</b><small>{db.settings.name}</small></span>}
           <button className="search-trigger" title="Search (Ctrl K)" onClick={() => setPalette(true)}><Search size={16} /><span>Search medicines, clients, pages…</span><kbd>Ctrl K</kbd></button>
           {(() => {
             const g = groups.find((x) => x.items.some(([t]) => t === here));
@@ -1091,7 +1093,7 @@ function HistoryLoading() {
   // 1.34: the web version is ready once the core is in and the rest arrives quietly: no "downloading" banner there
   // (the element stays, hidden, so checks can tell the app is ready)
   if (isWeb) return <div className="history-loading" hidden />;
-  return <div className="history-loading" role="status">{syncStatus.progress || 'Downloading older records…'} · sales history and reports fill in as they arrive; selling and stock are ready</div>;
+  return <div className="history-loading" role="status">{syncStatus.progress || 'Downloading older records…'}<span className="hl-more"> · sales history and reports fill in as they arrive; selling and stock are ready</span></div>;
 }
 
 /** Fade out the splash screen (index.html) once RxPOS is ready, after its short intro animation. */

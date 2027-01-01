@@ -23,7 +23,7 @@ export default function Proformas() {
         <div><h1>Proformas</h1><div className="sub">Quotations made at the till with Proforma (F10)</div></div>
         {db.proformas.length > 0 && <input className="search" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />}
       </div>
-      <DataTable id="proformas" rows={rows} sort={['date', -1]} resetKey={q}
+      <DataTable id="proformas" className="phone-rows" rows={rows} sort={['date', -1]} resetKey={q}
         empty={db.proformas.length ? 'No proformas match' : 'No proformas yet. Build a sale at the POS and press Proforma (F10) to give a customer a quotation; sell it later in one tap.'} columns={[
           { id: 'number', label: 'Number', key: 'number' },
           { id: 'date', label: 'Date', key: 'date', render: (p: any) => friendlyWord(p.date) || showDate(p.date) },

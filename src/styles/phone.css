@@ -1,0 +1,151 @@
+/* ==========================================================================================================
+   Phones (1.61): more of each page on the screen. Loaded last; every look. Checked by tests/v119-phone-ui.mjs.
+   ========================================================================================================== */
+@media (max-width: 900px) {
+  /* the bottom menu: a solid bar on the edge of the screen, so nothing shows through or under it */
+  :root[data-ui] .bottom-nav, :root .shell .bottom-nav, :root .bottom-nav { left: 0; right: 0; bottom: 0; border-radius: 0; border-width: 1px 0 0 !important; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)) !important; background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 -4px 16px -10px rgba(0, 0, 0, .35); }
+  :root .page, :root .pos { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  :root .toasts { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  :root .history-loading { bottom: calc(86px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); width: max-content; border-radius: 10px; padding: 6px 12px; font-size: 13px; }
+  .history-loading .hl-more { display: none; }
+  .shell:has([data-page^='/pos']) ~ .history-loading, .shell:has([data-page^='/pos']) .history-loading { bottom: calc(152px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 760px) {
+  /* the top bar: the page's name has the room. The branch is under it (press to change); the sync button shows itself
+     only when something needs attention, a green dot beside the branch says all is well */
+  :root .shell .topbar .pro-title { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; background: none; border: 0; text-align: left; line-height: 1.2; color: var(--text); font-family: inherit; }
+  :root .shell .topbar .pro-title :is(b, small) { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root .shell .topbar .pro-title b { font-size: 17px; font-weight: 650; }
+  :root .shell .topbar .pro-title small { font-size: 13px; color: var(--muted); }
+  :root .shell .topbar:has(.clock.quiet.ok) .pro-title small::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--ok, #16a34a); vertical-align: 1px; }
+  :root .shell .topbar :is(.pill.branch-pill, .pill.clock.quiet, .spacer) { display: none; }
+  :root .shell .topbar { flex-wrap: nowrap; gap: 2px; }
+  :root .shell .topbar .search-trigger { flex: none; width: 44px; min-width: 44px !important; padding: 0; justify-content: center; }
+  :root .shell .topbar .search-trigger :is(span, kbd) { display: none; }
+  :root .shell .topbar :is(.bell, .account-menu, .back-btn, .menu-btn) { flex: none; }
+
+  /* a page's head: search first and wide, its tools beside or under it; with page tabs above, the open tab is the name */
+  :root .content > .hub-tabs + .page, :root .content > .hub-tabs ~ .page { padding-top: 4px; }
+  :root .shell .page-head { gap: 8px; }
+  :root .shell .page-head:not(.welcome) > div:first-child:not(.row) { flex: 1 1 180px; }
+  :root .shell .page-head > .row { width: 100%; gap: 8px; }
+  :root .shell .page-head .row > .search-wrap { order: -1; flex: 1 1 160px; max-width: none; }
+  :root .shell .page-head .row > .search-wrap input { width: 100%; }
+  :root .shell .page-head .row > input.search, :root .shell .page-head .row > input[placeholder^=Search] { order: -1; flex: 1 1 100%; max-width: none; }
+  :root .shell .page-head .row > select { flex: 1 1 110px; min-width: 90px; max-width: 220px; }
+  :root .shell .page-head .row > label.field.inline { flex: 1 1 150px; min-width: 0; }
+  :root .shell .page-head .row > label.field.inline select { flex: 1; min-width: 0; }
+  :root .shell .page-head .export-btn .tool-label ~ svg { display: none; }
+  :root .shell .page-head :is(.export-btn, .range-btn) { min-width: 44px; padding: 0 12px; }
+  :root .shell .page-head .row > .card-find { flex: 1 1 100%; min-width: 0; }
+  :root .shell .page-head .card-find .med-pick { width: 100%; min-width: 0; }
+  :root .shell .content > .hub-tabs ~ .page > .page-head:has(.sub, .row > *):not(:has(.page-help)) h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root .shell .page-head .sub { line-height: 1.4; margin-top: 2px; }
+  /* Money: its three sets on one line */
+  :root .shell .hub-sets { flex-wrap: nowrap; gap: 6px; }
+  :root .shell .hub-sets a { flex: 1 1 auto; padding: 0 8px; justify-content: center; text-align: center; white-space: nowrap; }
+
+  /* a list's cards: short labels, no lines inside a card, empty figures left out, the name in bold */
+  :root .shell .content table.phone-rows:not(.x):not(.y) tr:not(.group-head):not(.vspace) > td { padding: 2px 0 !important; border: 0 !important; background-image: none !important; box-shadow: none !important; }
+  :root .shell table.phone-rows td[data-label]::before { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  :root .shell table.phone-rows td[data-label]:empty, :root .shell table.phone-rows td.actions::before, :root .shell table.phone-rows td.row-title::before { display: none; }
+  :root .shell table.phone-rows td[data-label=Phone] { white-space: nowrap; overflow-wrap: normal; letter-spacing: -.02em; }
+  :root .shell table.phone-rows tbody tr:not(:has(> .row-title)) > td:first-child:not(.empty) { font-weight: 650; }
+  :root .shell table.phone-rows tr:not(.group-head) { grid-auto-flow: dense; }
+  :root .shell table.phone-rows tr:has(> .empty) { box-shadow: none; border: 0; background-image: none; }
+  :root .shell table.phone-rows td:not(.row-title):is([data-label=Medicine], [data-label=Description]) { grid-column: 1 / -1; }
+  :root .shell table.phone-rows td:not(.row-title)[data-label=Medicine] { order: -1; font-weight: 650; }
+  :root .shell table.phone-rows td:not(.row-title)[data-label=Medicine]::before { display: none; }
+  :root .shell table.phone-rows td:is([data-label=Reference], [data-label=GRN], [data-label=Receipt]) { white-space: nowrap; letter-spacing: -.03em; }
+  :root .shell table.phone-rows td[data-label]::before { white-space: normal; overflow-wrap: break-word; line-height: 1.25; }
+  :root .shell table.phone-rows td[data-label=Phone]:not(:has(.call-menu)) { letter-spacing: -.06em; }
+  :root .shell table.phone-rows td.num { letter-spacing: -.025em; }
+  .shell .card > .row.between:has(> .tabs) { flex-wrap: wrap; }
+  .shell .dt-caption { padding: 8px 14px 0; }
+  :root .shell table.phone-rows tfoot tr { display: flex !important; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+  :root .shell table.phone-rows tfoot td:empty { display: none !important; }
+  :root .shell table.phone-rows td.row-title { font-weight: 650; }
+  :root .shell table.phone-rows td.row-title :is(small, .small, .muted) { font-weight: 400; }
+
+  /* a phone number on one line, with its call button beside it */
+  :root .shell table.phone-rows td:has(.call-menu) { grid-column: span 2; }
+  :root .shell table.phone-rows td:has(.call-menu) > .row { flex-wrap: nowrap; justify-content: flex-start; gap: 4px; white-space: nowrap; aspect-ratio: auto; height: auto; }
+
+  /* the dashboard: its first lines shorter, and its figures two by two */
+  :root .shell .welcome .sub { line-height: 1.35; }
+  :root .shell .welcome .sub .muted, :root .shell .welcome .date-pill { display: inline; min-height: 0; }
+  :root .shell .welcome .date-pill { padding: 14px 0; } /* still a full-size target, without the empty lines */
+  :root .shell .stats.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* the till: one medicine a row (name and price, then what it is, then its badges on one line), closer filters */
+  :root .shell .pos-products { gap: 8px; }
+  :root .shell .pos-products .product-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 2px; }
+  :root .shell .product-grid .product { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 10px 12px; contain-intrinsic-size: auto 108px; }
+  :root .shell .product-grid .product > .prod-head > .med-thumb.initial { display: none; }
+  :root .shell .product-grid .product > .prod-head strong { font-size: 15px; }
+  :root .shell .product-grid .product > .prod-head { grid-column: 1 / -1; padding-right: 34px; }
+  :root .shell .product-grid .product .stock-dot { margin-right: 6px; }
+  :root .shell .product-grid .product > .row.between { grid-column: 2; grid-row: 2; justify-content: flex-end; text-align: right; }
+  :root .shell .product-grid .product .price .per-unit { font-size: 13px; }
+  :root .shell .product-grid .product > small { grid-column: 1; grid-row: 2; }
+  :root .shell .product-grid .product > .tags { grid-column: 1 / -1; }
+  :root .shell .product-grid .product .tags { margin-top: 2px; gap: 4px; }
+  :root .shell table.lines input:is([type=radio], [type=checkbox]) { width: 20px; min-width: 20px; padding: 0; }
+.product-grid .pack-badge { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root .shell .pos-products .search-row { gap: 8px; }
+  :root .shell .pos-products .search-row .cam-btn { width: 44px; min-width: 44px; padding: 0; }
+
+  /* a page's figures two by two */
+  :root .shell .page .stats:not(.kpis) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  :root .shell .page .stats .stat { min-width: 0; }
+  :root .shell .page .stats .stat > small { letter-spacing: 0 !important; text-transform: none !important; font-size: 13px; }
+  :root .shell .hub-tabs { margin-bottom: 8px; }
+  :root .shell .page { gap: 12px; }
+
+  /* Add Stock: the date has its own line; the last line's words have the whole width */
+  :root .shell .invoice-totals, :root .shell .invoice-totals table { width: 100%; max-width: none; }
+  :root .shell .invoice-meta-row { grid-template-columns: 7.5em minmax(0, 1fr); }
+  :root .shell .invoice-meta-row > span { white-space: normal; font-size: 13px; }
+  :root .shell .invoice-sheet ~ .form-actions > .grow, :root .shell form .form-actions > .grow.muted { flex: 1 1 100%; }
+  :root .shell form .form-actions:has(> .grow.muted) { flex-wrap: wrap; }
+  :root .shell .invoice-meta-row:has(.date-input) { flex-wrap: wrap; grid-template-columns: 1fr; }
+  :root .shell .invoice-meta-row .date-input { flex: 1 1 100%; width: 100%; max-width: none; }
+
+  /* pop-ups: never see-through, and a small table slides inside its own edges */
+  :root:root:root .modal.modal { background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .modal table.lines:not(.units-table):not(.stock-lines) { display: block; overflow-x: auto; }
+  .units-table thead { display: none; }
+  .units-table, .units-table tbody { display: block; }
+  .units-table tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .units-table td { display: block; padding: 0 !important; border: 0 !important; background: none !important; }
+  .units-table td:nth-child(1) { grid-area: 1 / 1; display: flex; align-items: center; gap: 6px; }
+  .units-table td:nth-child(1)::after { content: 'Start here'; font-size: 13px; color: var(--muted); }
+  .units-table td:nth-child(2) { grid-area: 1 / 2 / auto / span 2; margin-right: 48px; align-self: center; }
+  .units-table td:nth-child(6) { grid-area: 1 / 3; justify-self: end; }
+  .units-table td[data-label]::before { content: attr(data-label); display: block; font-size: 13px; color: var(--muted); }
+
+  /* the bell's list keeps inside the screen */
+  .bell-menu { position: fixed; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); width: auto; max-height: calc(100dvh - 160px); overflow-y: auto; }
+
+  /* questions in Get help, and a link that stands on its own: finger-sized */
+  :root .shell .page summary { display: list-item; min-height: 44px; padding: 10px 0; }
+  :root .shell .stats .stat .stat-sub { white-space: normal; overflow: visible; }
+
+  /* Branches: a long figure keeps to its column */
+  .bn-fig strong { overflow-wrap: anywhere; }
+}
+/* the page's round main button becomes just its sign while the page is scrolled, so it never hides a row's buttons */
+@media (max-width: 760px) {
+  :root[data-ui=pro] .shell .page-head .btn.primary.pro-fab { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  :root[data-ui=pro] .shell.scrolled .page-head .btn.primary.pro-fab { width: 56px; padding: 0; font-size: 0; justify-content: center; gap: 0; }
+}
+/* tablets: Back is never under the search box, a list's words stay whole (it slides sideways, its buttons stay in view),
+   and the handle that moves a dashboard card sits in its lower corner, not on its name */
+:root .shell .topbar .back-btn:has(.back-label) { flex: none; width: auto; }
+@media (min-width: 701px) and (max-width: 1100px) {
+  :root .shell .page .card.table-wrap > table.phone-rows td { overflow-wrap: normal; word-break: normal; white-space: nowrap; }
+  :root .shell .page .card.table-wrap > table.phone-rows td.actions { position: sticky; right: 0; z-index: 1; background: var(--surface); }
+}
+:root[data-touch] .dash-grip { top: auto !important; left: auto !important; right: 4px !important; bottom: 4px !important; }
+table.lines input:is([type=radio], [type=checkbox]) { width: 20px; min-width: 20px; padding: 0; }
+.product-grid .pack-badge { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
