@@ -31,12 +31,27 @@ export class TenantHub extends DurableObject {
       for (const uid of Array.isArray(uids) ? uids : []) for (const ws of this.ctx.getWebSockets('u:' + uid)) try { ws.close(4001, 'signed out'); } catch {}
       return new Response('ok');
     }
+    // a call message that came by HTTP (its sender's line is down): to the other person's open lines, at once
+    if (url.pathname === '/rtc') {
+      const { to, msg, from, device } = await req.json();
+      let sent = 0;
+      for (const ws of this.ctx.getWebSockets('u:' + to)) try { ws.send(JSON.stringify({ type: 'rtc', ...msg })); sent++; } catch { /* closing */ }
+      if (device) this.restStop(from, device, to, msg.kind, msg.call_id);
+      return Response.json({ sent });
+    }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     const pair = new WebSocketPair();
     const uid = url.searchParams.get('uid') || '', device = url.searchParams.get('device') || '', name = url.searchParams.get('name') || '';
     this.ctx.acceptWebSocket(pair[1], ['u:' + uid]);
     pair[1].serializeAttachment({ uid, device, name });
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  /** Answered or declined on one of a person's devices: the others stop ringing (every version of the app knows 'hangup') */
+  restStop(uid: string, device: string, peer: string, kind: string, callId: string) {
+    if (kind !== 'answer' && kind !== 'decline') return;
+    const msg = JSON.stringify({ type: 'rtc', kind: 'hangup', call_id: callId, from_uid: peer, from_name: '', data: null, at: Date.now() });
+    for (const t of this.ctx.getWebSockets('u:' + uid)) if ((t.deserializeAttachment() || {}).device !== device) try { t.send(msg); } catch { /* closing */ }
   }
 
   async webSocketMessage(ws: any, raw: string) {
@@ -58,6 +73,7 @@ export class TenantHub extends DurableObject {
       const msg = JSON.stringify({ type: 'rtc', kind: String(m.kind || ''), call_id: String(m.callId || ''), from_uid: me.uid, from_name: me.name, data: m.data ?? null, at: Date.now() });
       const targets = this.ctx.getWebSockets('u:' + m.to);
       for (const t of targets) try { t.send(msg); } catch {}
+      if (me.device) this.restStop(me.uid, me.device, String(m.to), String(m.kind || ''), String(m.callId || ''));
       if (!targets.length) ws.send(JSON.stringify({ type: 'rtc-offline', to: m.to, call_id: m.callId }));
     }
   }

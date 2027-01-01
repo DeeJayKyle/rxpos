@@ -464,6 +464,18 @@ table.lines input, table.lines select { width: 100%; min-width: 80px; padding: 7
 .info-notice { background: var(--primary-soft); color: var(--primary-ink); }
 .notice { display: flex; align-items: center; gap: 8px; }
 .branch-pill { text-decoration: none; color: var(--text); }
+button.branch-pill { font: inherit; cursor: pointer; }
+/* a long branch name gives way on a phone; before, it pushed the account button off the screen */
+@media (max-width: 480px) {
+  .topbar > .branch-pill.pill { flex: 0 1 auto; min-width: 44px; overflow: hidden; }
+  .branch-pill > svg { flex: none; }
+  .branch-pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.branch-choice { display: grid; gap: 8px; margin: 12px 0; }
+.branch-choice .btn { justify-content: flex-start; min-height: 48px; }
+.tick-list { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; align-content: start; }
+.tick-list legend { padding: 0; font-weight: 600; }
+.tick-list .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .branch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
 .branch-card { display: flex; flex-direction: column; gap: 8px; }
 .branch-card h3 { margin: 0; }
@@ -2679,13 +2691,13 @@ tr.group-head > td { background: var(--surface-2); padding: 6px 10px; }
 .account-btn .avatar, .account-drop-head .avatar { width: 32px; height: 32px; font-size: 12px; flex: none; }
 .account-who { display: grid; text-align: left; line-height: 1.15; max-width: 140px; }
 .account-who strong { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.account-who small { font-size: 11px; color: var(--muted); text-transform: capitalize; }
+.account-who small { font-size: 11px; color: var(--muted); }
 .account-drop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; width: min(280px, calc(100vw - 24px)); display: grid; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); animation: pop-in .14s ease-out; }
 .account-drop[hidden] { display: none; }
 .account-drop-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .account-drop-head .avatar { width: 40px; height: 40px; font-size: 14px; }
 .account-drop-head div { display: grid; }
-.account-drop-head small { color: var(--muted); text-transform: capitalize; }
+.account-drop-head small { color: var(--muted); }
 .account-drop .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .account-drop .menu-item:hover, .account-drop .menu-item:focus-visible { background: var(--primary-soft); color: var(--primary-ink); }
 .account-drop .menu-item.danger { color: var(--danger); }
@@ -3192,8 +3204,19 @@ table.sell-first td:nth-child(3) { width: 22%; }
   /* the owner console's top bar wraps instead of pushing the page sideways */
   .owner { overflow-x: clip; }
   .owner .topbar { flex-wrap: wrap; height: auto; min-height: 56px; padding: 10px 12px; gap: 8px; }
-  .owner .topbar .btn.ghost { padding: 0 10px; min-height: 38px; font-size: 14px; }
+  .owner .topbar .btn.ghost { padding: 0 10px; min-height: 44px; font-size: 14px; }
+  /* its figures two beside each other, its buttons with their names, its search the whole width */
+  .owner .stats { grid-template-columns: 1fr 1fr; }
+  .owner-find > .search-box, .owner-find > select { flex: 1 1 100%; }
 }
+.owner-find { margin: 14px 0; align-items: center; }
+.owner-find .search-box { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; max-width: 420px; }
+.owner-find .search-box input { flex: 1; min-width: 0; }
+.owner-find .chips { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.owner-find > select { flex: 0 1 200px; }
+.tenant-card h3 { min-width: 0; overflow-wrap: anywhere; }
+.tenant-card h3 > svg { flex: none; }
+.owner code { overflow-wrap: anywhere; white-space: normal; }
 
 /* 1.46: the side menu's width, dragged at its right edge (src/App.tsx); only on a computer, never folded or beside the till */
 .side-resize { display: none; }

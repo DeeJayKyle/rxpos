@@ -219,7 +219,8 @@ export default function Sales() {
   const closed = useMemo(() => closedSet(db.dayCloses), [db.dayCloses]);
   const locked = (s: any) => inClosedDay(s, closed, dayOf);
   const [editing, setEditing] = useState<any>(null);
-  const [branch, setBranch] = useState(can('sales.view') ? 'all' : branchId);
+  const [branch, setBranch] = useState(branchId);
+  useEffect(() => { setBranch(branchId); }, [branchId]); // another branch chosen at the top of the screen
   const [view, setView] = useState<any>(null);
   const [tab, setTab] = useState(location.state?.tab || 'sales');
   const draftCount = useDraftCount('sale');
@@ -358,7 +359,7 @@ export default function Sales() {
       <div className="page-head">
         <div><h1>Sales History</h1><div className="sub">{countOf(saleCount, 'sale')}{allSales ? ` · ${fmt(valid.reduce((a: any, s: any) => a + s.total, 0))}` : ' · your receipts from today'}{older.W && !from ? ` · this device keeps sales from ${showDate(older.W)}; choose an earlier "From" date for older ones` : olderNote(older) ? ' · ' + olderNote(older) : ''}</div></div>
         <div className="row gap">
-          {db.branches.length > 1 && allSales && (
+          {db.branches.length > 1 && allSales && can('branches.view') && (
             <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
               <option value="all">All branches</option>
               {db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}

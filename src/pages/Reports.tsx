@@ -2,7 +2,7 @@ import { count as countOf } from '../plural.ts';
 import { soldBy } from '../deskon.ts';
 import { DateRange } from '../forms.tsx';
 import { totalByMethod } from '../tenders.ts';
-import { useState, useRef, useMemo, useCallback } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import SalesLines from './SalesLines.tsx';
 import { ChecksReport, CompareReport, SuppliersReport, PricesReport } from '../components/MoreReports.tsx';
@@ -55,7 +55,7 @@ const REPORT_GROUPS: any[] = [['sales', 'Sales', ['sales', 'lines', 'products', 
 const VIEW_NAMES: Record<string, any> = { sales: 'Sales Report', lines: 'Sales lines', products: 'Sales by Product', staff: 'By staff', consumption: 'Consumption (ABC)', purchases: 'Purchase Report', expenses: 'Expenses Report', profit: 'Profit & margins', stock: 'Stock Valuation', income: 'Income Statement', balance: 'Balance sheet', cashflow: 'Cash flow', losses: 'Stock losses', checks: 'Refunds & discounts', compare: 'Compare branches', suppliers: 'Suppliers', prices: 'Price changes' };
 
 export default function Reports() {
-  const { db: localDb, syncCfg, products, fmt, batchesOf, can } = useStore();
+  const { db: localDb, syncCfg, products, fmt, batchesOf, can, branchId } = useStore();
   const location = useLocation();
   const full = can('reports'); // otherwise 'reports.lines' only (e.g. cashiers): just the Sales lines tab, no profit
   const [tab, setTab] = useState(full ? location.state?.tab || 'sales' : 'lines');
@@ -66,7 +66,8 @@ export default function Reports() {
   // stage 4 of the faster sync: dates before this device's window come from the cloud (src/history.ts)
   const older = useOlderHistory(localDb, syncCfg, from, ['sales', 'purchases', 'expenses', 'movements']);
   const db = older.db;
-  const [branch, setBranch] = useState('all');
+  const [branch, setBranch] = useState(branchId);
+  useEffect(() => { setBranch(branchId); }, [branchId]); // another branch chosen at the top of the screen
   const inBranch = useCallback((x: any) => branch === 'all' || (x.branchId || MAIN_BRANCH) === branch, [branch]);
   const inRange = (x: any) => dayOf(x.date) >= from && dayOf(x.date) <= to && inBranch(x);
 
@@ -114,7 +115,7 @@ export default function Reports() {
 
   const Range = (
     <div className="row gap">
-      {db.branches.length > 1 && (
+      {db.branches.length > 1 && can('branches.view') && (
         <select value={branch} onChange={(e) => setBranch(e.target.value)} aria-label="Branch">
           <option value="all">All branches</option>
           {db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}

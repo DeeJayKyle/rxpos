@@ -237,7 +237,7 @@ export default function Chat() {
                 return [sep, (
                   <div key={m.id} id={'msg-' + m.id} className={'chat-call' + (missed && !mine ? ' missed' : '')}>
                     {missed && !mine ? <PhoneMissed size={15} /> : mine ? <PhoneOutgoing size={15} /> : <Phone size={15} />}
-                    <span>{mine ? (missed ? 'You called · no answer' : callText(m.call)) : callText(m.call)}</span>
+                    <span>{mine ? (missed ? (m.call.status === 'failed' ? 'You called · could not connect' : 'You called · no answer') : callText(m.call)) : callText(m.call)}</span>
                     <small className="muted">{new Date(m.date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small>
                     {peer && <button className="link-btn small" onClick={() => startCall({ id: peer.id, name: peer.name })}>Call back</button>}
                   </div>

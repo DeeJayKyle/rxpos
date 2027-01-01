@@ -108,6 +108,8 @@ check('marking sent is in the audit log', await until(p, () => /Purchase order m
 
 // Reports say what they cover; expenses (no branch) are explained, not silently redefined
 await go('#/reports');
+check('reports open on the branch worked at, not on all of them', await until(p, () => { const t = document.querySelector('[data-testid=report-scope]')?.innerText || ''; return / · Sales include tax/.test(t) && !/All branches/.test(t); }, 8000));
+await p.select('select[aria-label=Branch]', 'all'); await wait(500);
 check('reports: a scope line with branch, dates and what Sales counts', await until(p, () => /All branches · \d\d\/\d\d\/\d{4} to \d\d\/\d\d\/\d{4} · Sales include tax/.test(document.querySelector('[data-testid=report-scope]')?.innerText || ''), 8000));
 await p.evaluate(() => [...document.querySelectorAll('.report-groups button')].find((x) => x.textContent === 'Money').click()); await wait(300);
 await click(/^Expenses Report$/); await wait(400);

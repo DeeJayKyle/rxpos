@@ -9,7 +9,7 @@
 //  • shrinkage (losses ÷ cost of sales), deliveries against cost of sales, and nudges for a missing delivery, the
 //    weekly order and stock takes entered as many adjustments
 
-import { permissionsOf } from './access.ts';
+import { permissionsOf, roleKey } from './access.ts';
 import { REASSIGN, balancedReassigns, reassignKey } from './reassign.ts';
 
 const num = (v: any) => (Number.isFinite(Number(v)) ? Number(v) : 0);
@@ -55,7 +55,7 @@ export const deliveryGapDays = (s: any) => setting(s, 'deliveryGapDays', DELIVER
  * (roles review 30 Nov 2026; before, Administrator and Manager by name). Without the pharmacy's records (db) the
  * built-in rule stands.
  */
-export const isApprover = (u: any, db: any) => !!u && (u.role === 'admin' || (db ? permissionsOf(db, u.role).has('approve') : u.role === 'manager'));
+export const isApprover = (u: any, db: any) => !!u && (u.role === 'admin' || (db ? permissionsOf(db, roleKey(u)).has('approve') : u.role === 'manager'));
 
 /** Does a hand change that loses `lossValue` (at cost, ≥ 0) need a manager's approval from this person? */
 export function needsApproval(lossValue: any, settings: any, user: any, db: any) {

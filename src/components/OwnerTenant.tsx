@@ -1,6 +1,6 @@
 // Owner console: one pharmacy (split out, 2026-12; code unchanged)
-import { FEATURES, featureOn, DEFAULT_ROLES } from '../access.ts';
-import { label, OwnerBar, slugify, genPassword, DeviceVersions, DeviceErrors } from '../pages/OwnerConsole.tsx';
+import { FEATURES, featureOn, DEFAULT_ROLES, roleKey, roleNames } from '../access.ts';
+import { label, copyText, OwnerBar, slugify, genPassword, DeviceVersions, DeviceErrors } from '../pages/OwnerConsole.tsx';
 import { useState, useEffect, useMemo } from 'react';
 import { pharmacyDefaults, PHARMACY_FIELDS } from '../pharmacy-settings.ts';
 import { toast, ask, askText } from '../feedback.tsx';
@@ -27,9 +27,8 @@ export function FeatureGrid({ value, onChange }: any) {
 
 
 /** Everything about one pharmacy */
-export function TenantAdmin({ id, api, url, onBack }: any) {
+export function TenantAdmin({ id, api, url, onBack, tab, setTab }: any) {
   const [d, setD] = useState<any>(null);
-  const [tab, setTab] = useState('overview');
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<any>(null);
   const [features, setFeatures] = useState<any>(null);
@@ -38,6 +37,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
   const [secrets, setSecrets] = useState<any>({});
   const [testTo, setTestTo] = useState('');
   const [shownKey, setShownKey] = useState<any>(null);
+  const [erase, setErase] = useState<any>(null); // { typed, medicines }
 
   const load = async () => {
     try {
@@ -51,12 +51,17 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
   if (!d) return <div className="owner"><OwnerBar /><div className="page"><div className="skeleton" /></div></div>;
   const t = d.tenant;
   const address = `${url}/${t.slug}`;
-  const roles = DEFAULT_ROLES.map((r) => r.id);
+  const roles = [...new Set<string>([...DEFAULT_ROLES.map((r) => r.id), ...(d.roles || []).map((r: any) => r.id)])];
+  // what was changed on this tab and not saved: leaving it asks first
+  const unsaved = JSON.stringify(features) !== JSON.stringify(t.features) ? 'features' : JSON.stringify(info) !== JSON.stringify({ ...pharmacyDefaults(d.settings || {}), name: t.name, slug: t.slug, notes: t.notes }) ? 'pharmacy details' : '';
+  const leave = async (go: () => void) => { if (unsaved && !(await ask({ title: `Leave without saving the ${unsaved}?`, message: 'What you changed here is not saved yet.', danger: true, confirmText: 'Leave' }))) return; if (unsaved) await load(); go(); };
+  const onlyAdmin = (u: any) => u.role === 'admin' && !u.disabled && d.users.filter((x: any) => x.role === 'admin' && !x.disabled).length === 1;
+  const lastAdmin = (u: any) => (onlyAdmin(u) ? ` ${u.name} is the only administrator: nobody at ${t.name} could then manage staff or settings.` : '');
 
   const saveUser = (e: any) => { e.preventDefault(); const { _new, ...user } = userEdit; doing(async () => { await api(`/tenants/${t.id}/users`, { user }); setUserEdit(null); }, _new ? `${user.name} can now sign in` : 'User saved'); };
   // 2026-11 audit: an administrator who lost the phone with their authenticator app (only an administrator or the owner may)
   const resetTwoStep = async (u: any) => (await ask({ title: `Switch off two-step sign-in for ${u.name}?`, message: 'Only once you are sure it is really them (they lost their phone). They sign in with their password and can set it up again.', danger: true, confirmText: 'Switch off' })) && doing(() => api(`/tenants/${t.id}/users/${encodeURIComponent(u.id)}/reset-2fa`, {}), 'Two-step sign-in switched off');
-  const deleteUser = async (u: any) => (await ask({ title: `Delete ${u.name}?`, message: 'They can no longer sign in on any device.', danger: true, confirmText: 'Delete' })) && doing(() => api(`/tenants/${t.id}/users/${encodeURIComponent(u.id)}/delete`, {}), 'User deleted');
+  const deleteUser = async (u: any) => (await ask({ title: `Delete ${u.name}?`, message: 'They can no longer sign in on any device.' + lastAdmin(u), danger: true, confirmText: 'Delete' })) && doing(() => api(`/tenants/${t.id}/users/${encodeURIComponent(u.id)}/delete`, {}), 'User deleted');
   const saveBranch = (e: any) => { e.preventDefault(); doing(async () => { await api(`/tenants/${t.id}/branches`, { branch: branchEdit }); setBranchEdit(null); }, 'Branch saved'); };
   const deletePharmacy = async () => {
     const typed: any = await askText({ title: `Delete ${t.name} for ever?`, message: `Its web address, staff accounts, branches and all its data are removed from the cloud. Devices signed in to it stop syncing. Type "${t.slug}" to confirm.`, confirmText: 'Delete pharmacy' });
@@ -69,20 +74,19 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
 
   return (
     <div className="owner">
-      <OwnerBar busy={busy} onRefresh={load}><button data-act="plain" className="btn ghost" onClick={onBack}><ArrowLeft size={16} />All pharmacies</button></OwnerBar>
+      <OwnerBar busy={busy} onRefresh={() => leave(load)}><button data-act="plain" className="btn ghost" onClick={() => leave(onBack)}><ArrowLeft size={16} />All pharmacies</button></OwnerBar>
       <div className="page">
         <div className="page-head">
           <div><h1>{t.name} <span className={'badge ' + (t.status === 'active' ? 'ok' : 'danger')}>{t.status}</span></h1>
-            <div className="sub"><a href={address} target="_blank" rel="noreferrer"><Globe size={12} /> {address}</a> · <button className="link-btn" onClick={() => navigator.clipboard?.writeText(address).then(() => toast('Address copied'))}>copy</button></div></div>
-          <div className="row gap">
+            <div className="sub"><a href={address} target="_blank" rel="noreferrer"><Globe size={12} /> {address}</a> · <button className="link-btn" onClick={() => copyText(address, 'Address copied')}>copy</button></div></div>
+          <div className="row gap owner-actions">
             {t.status === 'active'
               ? <button data-act="stop" className="btn ghost" onClick={async () => (await ask({ title: `Suspend ${t.name}?`, message: 'Its staff cannot sign in or sync until you reactivate it. Data is kept.', danger: true, confirmText: 'Suspend' })) && doing(() => api('/tenants/' + t.id, { status: 'suspended' }), 'Suspended')}><PauseCircle size={16} />Suspend</button>
               : <button data-act="go" className="btn primary" onClick={() => doing(() => api('/tenants/' + t.id, { status: 'active' }), 'Reactivated')}><PlayCircle size={16} />Reactivate</button>}
             <a data-act="view" className="btn ghost" href={address} target="_blank" rel="noreferrer"><ExternalLink size={16} />Open</a>
-            <button data-act="stop" className="btn danger" onClick={deletePharmacy}><Trash2 size={16} />Delete</button>
           </div>
         </div>
-        <Tabs value={tab} onChange={setTab} tabs={[['overview', 'Overview'], ['features', 'Features'], ['brand', 'Look & logo'], ['staff', `Staff (${d.users.length})`], ['branches', `Branches (${d.branches.length})`], ['data', 'Data'], ['payments', 'Payments & SMS'], ['devices', 'Devices'], ['errors', 'Device errors'], ['danger', 'Reset / delete']]} />
+        <Tabs value={tab} onChange={(k: string) => leave(() => setTab(k))} tabs={[['overview', 'Overview'], ['features', 'Features'], ['brand', 'Look & logo'], ['staff', `Staff (${d.users.length})`], ['branches', `Branches (${d.branches.length})`], ['data', 'Data'], ['payments', 'Payments & SMS'], ['devices', 'Devices'], ['errors', 'Device errors'], ['danger', 'Reset / delete']]} />
 
         {tab === 'overview' && (
           <>
@@ -91,7 +95,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
               <Stat label="Sales" value={t.stats.sales.toLocaleString()} tone="violet" />
               {t.stats.anomalies > 0 && <Stat label="Sales to check" value={t.stats.anomalies.toLocaleString()} sub="marked checked in the pharmacy's dashboard" tone="amber" />}
               <Stat label="Records" value={t.stats.records.toLocaleString()} />
-              <Stat label="Last activity" value={t.stats.lastActivity ? showDate(t.stats.lastActivity) : '—'} sub={t.stats.lastActivity ? new Date(t.stats.lastActivity).toLocaleTimeString() : ''} />
+              <Stat label="Last activity" value={t.stats.lastActivity ? showDate(t.stats.lastActivity) : '—'} sub={t.stats.lastActivity ? showDateTime(t.stats.lastActivity).split(' ').slice(1).join(' ') : ''} />
             </div>
             <form className="card" onSubmit={(e) => { e.preventDefault(); doing(() => api('/tenants/' + t.id, { ...info, settings: pharmacyDefaults(info) }), 'Owner defaults saved. Devices receive them at the next sync.'); }}>
               <h3><Pencil size={17} />Shared pharmacy defaults</h3>
@@ -124,7 +128,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
 
         {tab === 'staff' && (
           <>
-            <div className="row between"><p className="muted small">Create the pharmacy's administrators here. Administrators then add their other staff themselves.</p>
+            <div className="row between wrap gap"><p className="muted small">Create the pharmacy's administrators here. Administrators then add their other staff themselves.</p>
               <button data-act="go" className="btn primary" onClick={() => setUserEdit({ _new: true, name: '', email: '', phone: '', role: 'admin', password: genPassword(), mustChange: true, branchId: '' })}><Plus size={16} />Add user</button></div>
             <div className="card table-wrap">
               <table>
@@ -133,13 +137,13 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
                   {d.users.map((u: any) => (
                     <tr key={u.id} className={u.disabled ? 'dim' : ''}>
                       <td><strong>{u.name}</strong>{u.mustChangePassword && <span className="badge warn">temp password</span>}</td><td>{u.email}</td><td>{u.phone || '—'}</td>
-                      <td><span className="badge">{u.role}</span></td><td>{u.disabled ? 'Disabled' : 'Active'}</td>
+                      <td><span className="badge">{roleNames(d, roleKey(u))}</span></td><td>{u.disabled ? 'Disabled' : 'Active'}</td>
                       <td className="actions">
                         <button data-act="change" className="btn sm ghost" onClick={() => setUserEdit({ ...u, password: '' })}>Edit</button>
                         <button data-act="plain" className="btn sm ghost" onClick={async () => { const pw = await askText({ title: `New password for ${u.name}`, minLength: 10, confirmText: 'Set password', placeholder: genPassword() }); if (pw) doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, password: pw, mustChange: true } }), 'Password set. They choose their own at next sign-in.'); }}><KeyRound size={14} />Password</button>
-                        <button data-act="plain" className="btn sm ghost" onClick={() => doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, disabled: !u.disabled } }), u.disabled ? 'Enabled' : 'Disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
+                        <button data-act="plain" className="btn sm ghost" onClick={async () => (u.disabled || (await ask({ title: `Stop ${u.name} signing in?`, message: 'They are signed out of every device. You can enable them again at any time.' + lastAdmin(u), danger: true, confirmText: 'Disable' }))) && doing(() => api(`/tenants/${t.id}/users`, { user: { ...u, disabled: !u.disabled } }), u.disabled ? 'Enabled' : 'Disabled')}>{u.disabled ? 'Enable' : 'Disable'}</button>
                         {u.twoFactor && <button data-act="change" className="btn sm ghost" title="Switch off two-step sign-in (lost phone)" onClick={() => resetTwoStep(u)}>Reset 2-step</button>}
-                        <button data-act="stop" className="btn sm danger" onClick={() => deleteUser(u)}><Trash2 size={14} /></button>
+                        <button data-act="stop" className="btn sm danger" title={`Delete ${u.name}`} aria-label={`Delete ${u.name}`} onClick={() => deleteUser(u)}><Trash2 size={14} /></button>
                       </td>
                     </tr>
                   ))}
@@ -152,7 +156,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
 
         {tab === 'branches' && (
           <>
-            <div className="row between"><p className="muted small">Branches appear on the pharmacy's devices at their next sync. Each device chooses which branch it works as.</p>
+            <div className="row between wrap gap"><p className="muted small">Branches appear on the pharmacy's devices at their next sync. Each device chooses which branch it works as.</p>
               <button data-act="go" className="btn primary" onClick={() => setBranchEdit({ name: '', address: '', phone: '', manager: '' })}><Plus size={16} />Add branch</button></div>
             <div className="branch-grid">
               {d.branches.map((b: any) => (
@@ -202,17 +206,13 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
             {t.id !== 'main' && (
               <div className="row between gap">
                 <div><strong>Sync key</strong><p className="muted small">Owner-only key for a LAN hub or integrations. Staff never need it. Issuing a new one stops the old one.</p>
-                  {shownKey && <div className="row gap"><code className="keybox grow">{shownKey}</code><button data-act="plain" className="btn ghost" onClick={() => navigator.clipboard?.writeText(shownKey).then(() => toast('Copied'))}><Copy size={16} /></button></div>}</div>
-                <button data-act="go" className="btn ghost" onClick={async () => (await ask({ title: 'Issue a new sync key?', danger: true, confirmText: 'New key' })) && doing(async () => { const j = await api(`/tenants/${t.id}/rotate-key`, {}); setShownKey(j.syncKey); }, 'New key issued')}><KeyRound size={16} />New sync key</button>
+                  {shownKey && <div className="row gap"><code className="keybox grow">{shownKey}</code><button data-act="plain" className="btn ghost" onClick={() => copyText(shownKey)}><Copy size={16} /></button></div>}</div>
+                <button data-act="go" className="btn ghost" onClick={async () => (await ask({ title: 'Issue a new sync key?', message: 'The old key stops working at once. A shop hub or other system that uses it stops syncing until you give it the new one. Staff sign-ins are not affected.', danger: true, confirmText: 'New key' })) && doing(async () => { const j = await api(`/tenants/${t.id}/rotate-key`, {}); setShownKey(j.syncKey); }, 'New key issued')}><KeyRound size={16} />New sync key</button>
               </div>
             )}
             <div className="row between gap">
               <div><strong>Reset data</strong><p className="muted small">Erases sales, stock, customers, suppliers, finance, prescriptions, messages and logs on every device. Staff accounts, branches, settings and (optionally) medicines are kept. Download a backup first (Data tab).</p></div>
-              <button data-act="stop" className="btn ghost" onClick={async () => {
-                const keepMedicines = await ask({ title: 'Keep the medicine list?', message: 'Keep medicines and prices (stock goes to zero)? Choose Cancel to erase medicines too.', confirmText: 'Keep medicines' });
-                const typed: any = await askText({ title: `Type "${t.slug}" to erase ${t.name}'s data`, confirmText: 'Erase data' });
-                if (typed) doing(async () => { const j = await api(`/tenants/${t.id}/reset`, { confirm: typed.trim(), keepMedicines }); toast(`${j.cleared} records erased`); });
-              }}><Eraser size={16} />Reset data</button>
+              <button data-act="stop" className="btn ghost" onClick={() => setErase({ typed: '', medicines: false })}><Eraser size={16} />Reset data</button>
             </div>
             <div className="row between gap">
               <div><strong>Delete pharmacy</strong><p className="muted small">Removes the pharmacy, its web address, staff and all its data from the cloud. Cannot be undone. Download a backup first (Data tab → Export all).</p></div>
@@ -222,6 +222,16 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
         )}
       </div>
 
+      {erase && (
+        <Modal title={`Erase ${t.name}'s data?`} onClose={() => setErase(null)} keepUnsaved={false}>
+          <form onSubmit={(e) => { e.preventDefault(); const { typed, medicines } = erase; doing(async () => { const j = await api(`/tenants/${t.id}/reset`, { confirm: typed.trim(), keepMedicines: !medicines }); setErase(null); toast(`${j.cleared.toLocaleString()} records erased`); }); }}>
+            <p>Sales, stock, clients, suppliers, finance, prescriptions, messages and logs are erased on every device. This cannot be undone. Staff, branches and settings stay.</p>
+            <label className="field check"><input type="checkbox" checked={erase.medicines} onChange={(e) => setErase({ ...erase, medicines: e.target.checked })} /><span>Also erase the medicines and their prices</span></label>
+            <label className="field"><span>Type {t.slug} to confirm</span><input required autoComplete="off" value={erase.typed} onChange={(e) => setErase({ ...erase, typed: e.target.value })} /></label>
+            <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setErase(null)}>Cancel</button><button data-act="stop" className="btn danger-solid" disabled={busy || erase.typed.trim() !== t.slug}>Erase data</button></div>
+          </form>
+        </Modal>
+      )}
       {userEdit && (
         <Modal title={userEdit._new ? `Add user to ${t.name}` : `Edit ${userEdit.name}`} onClose={() => setUserEdit(null)}>
           <form onSubmit={saveUser}>
@@ -229,7 +239,7 @@ export function TenantAdmin({ id, api, url, onBack }: any) {
               <label className="field"><span>Full name</span><input required value={userEdit.name} onChange={(e) => setUserEdit({ ...userEdit, name: e.target.value })} /></label>
               <label className="field"><span>Email</span><input type="email" required value={userEdit.email} onChange={(e) => setUserEdit({ ...userEdit, email: e.target.value })} /></label>
               <label className="field"><span>Phone / WhatsApp</span><input value={userEdit.phone || ''} onChange={(e) => setUserEdit({ ...userEdit, phone: e.target.value })} /></label>
-              <label className="field"><span>Role</span><select value={userEdit.role} onChange={(e) => setUserEdit({ ...userEdit, role: e.target.value })}>{[...new Set<any>([...roles, userEdit.role])].map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+              <label className="field"><span>Role</span><select value={userEdit.role} onChange={(e) => setUserEdit({ ...userEdit, role: e.target.value })}>{[...new Set<any>([...roles, userEdit.role])].map((r) => <option key={r} value={r}>{roleNames(d, r)}</option>)}</select></label>
               {d.branches.length > 1 && <label className="field"><span>Home branch</span><select value={userEdit.branchId || ''} onChange={(e) => setUserEdit({ ...userEdit, branchId: e.target.value })}><option value="">Any branch</option>{d.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>}
               {userEdit._new && <label className="field"><span>Temporary password</span><input required minLength={10} value={userEdit.password} onChange={(e) => setUserEdit({ ...userEdit, password: e.target.value })} /></label>}
             </div>
@@ -316,7 +326,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
             <select value={table} onChange={(e) => { setTable(e.target.value); setOffset(0); setQ(''); }}>
               {[...new Set<any>([...tables.map((x: any) => x.t), 'products', 'customers', 'suppliers', 'sales', 'users', 'settings'])].sort().map((x) => <option key={x} value={x}>{x} ({tables.find((y: any) => y.t === x)?.n || 0})</option>)}
             </select>
-            <form className="row gap" onSubmit={(e) => { e.preventDefault(); setOffset(0); load(); }}><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><button data-act="view" className="btn ghost"><Search size={16} /></button></form>
+            <form className="row gap" onSubmit={(e) => { e.preventDefault(); setOffset(0); load(); }}><input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /><button data-act="view" className="btn ghost" title="Search" aria-label="Search"><Search size={16} /></button></form>
           </div>
           <div className="row gap">
             <button data-act="go" className="btn ghost" onClick={() => setEdit({ id: '', text: '{\n  \n}' })}><Plus size={16} />New record</button>
@@ -337,7 +347,7 @@ function DataBrowser({ t, tables, api, onChanged }: any) {
                 <td><small>{showDateTime(r.at)}</small></td>
                 <td className="actions">
                   <button data-act="view" className="btn sm ghost" onClick={() => { const { hash, salt, algo, iter, ...rest } = r.rec || {}; setEdit({ id: r.id, text: JSON.stringify(table === 'users' ? rest : r.rec, null, 2), hidden: table === 'users' ? { hash, salt, algo, iter } : null }); }}><Eye size={14} />Open</button>
-                  <button data-act="stop" className="btn sm danger" onClick={() => deleteRecord(r)}><Trash2 size={14} /></button>
+                  <button data-act="stop" className="btn sm danger" title="Delete this record" aria-label={`Delete ${label(r.rec) || r.id}`} onClick={() => deleteRecord(r)}><Trash2 size={14} /></button>
                 </td>
               </tr>
             ))}

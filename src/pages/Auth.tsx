@@ -1,3 +1,4 @@
+import { roleKey } from '../access.ts';
 import { dateLocale } from '../showdate.ts';
 import { staffColours } from '../prolook.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -111,7 +112,7 @@ export default function Auth() {
     if (local.twoFactor && !trusted(syncCfg.tenant, local.id)) throw new Error('You use two-step sign-in, and this device has not been signed in with your code yet. Connect to the internet once to sign in here.');
     await rememberOffline(syncCfg.tenant, local.id, form.password); // keep this device able to sign in offline next time
     rememberStaff(syncCfg.tenant, local.id);
-    setUser({ id: local.id, name: local.name, email: local.email, role: local.role }, { remember });
+    setUser({ id: local.id, name: local.name, email: local.email, role: roleKey(local) }, { remember });
   }); };
 
   // ---- forgotten password ----
@@ -143,7 +144,7 @@ export default function Auth() {
     if (isWeb && r.slug && slug !== r.slug) history.replaceState(null, '', '/' + r.slug + location.hash);
     rememberStaff(r.tenant, r.user.id);
     rememberLogin(r.tenant, email, r.user.id);
-    setUser(r.user, { remember });
+    setUser({ ...r.user, role: roleKey(r.user) }, { remember });
   };
   const choose = (c: any) => run(async () => {
     if (c.code === '__owner__') { openOwner(ownerToken); return; }
@@ -171,7 +172,7 @@ export default function Auth() {
     if (!r.ok) throw new Error(r.left > 0 ? `Wrong PIN. ${r.left} ${r.left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong PINs. Sign in with your password.');
     setPin(''); setPinMode(false);
     rememberStaff(syncCfg.tenant, pinUser.id);
-    setUser({ id: pinUser.id, name: pinUser.name, email: pinUser.email, role: pinUser.role }, { remember });
+    setUser({ id: pinUser.id, name: pinUser.name, email: pinUser.email, role: roleKey(pinUser) }, { remember });
   }); };
 
   const codeField = (

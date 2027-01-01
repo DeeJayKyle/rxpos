@@ -79,7 +79,9 @@ check('a customer whose only purchase is old has the right total', await has(p, 
 // the cash book agrees with the Banks page
 await go(p, '#/cashbook');
 if (!/Cash Book/.test(await text(p))) await go(p, '#/cash-book');
-check('the cash book starts from the money already there', await has(p, 'Opening balance\\s*(UGX)?\\s*40,000'), await text(p));
+// this month's book: on the 1st, yesterday's 20,000 sale was last month's and is already in the opening balance
+const opening = new Date(Date.now() - 864e5).getMonth() === new Date().getMonth() ? '40,000' : '60,000';
+check('the cash book starts from the money already there', await has(p, 'Opening balance\\s*(UGX)?\\s*' + opening), await text(p));
 
 // overpayment
 await go(p, '#/debtors');

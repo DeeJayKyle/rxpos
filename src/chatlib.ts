@@ -8,7 +8,7 @@ export const dmId = (a: any, b: any) => 'dm:' + [a, b].sort().join(':');
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '🙏', '✅'];
 export const EDIT_HOURS = 24, UNSEND_HOURS = 48;
 export const age = (m: any) => (Date.now() - new Date(m.date).getTime()) / 3600e3;
-export const callText = (c: any) => (c.status === 'done' ? `Voice call · ${Math.floor(c.secs / 60)}:${String(c.secs % 60).padStart(2, '0')}` : c.status === 'declined' || c.status === 'busy' ? 'Call not answered' : 'Missed voice call');
+export const callText = (c: any) => (c.status === 'done' ? `Voice call · ${Math.floor(c.secs / 60)}:${String(c.secs % 60).padStart(2, '0')}` : c.status === 'declined' || c.status === 'busy' ? 'Call not answered' : c.status === 'failed' ? 'Voice call could not connect' : 'Missed voice call');
 
 /** One line about a message, for pop-ups, replies and the pinned bar */
 export function messagePreview(m: any) {

@@ -42,7 +42,7 @@ import { twoStepDdl, twoStepOf, totpCheck, markUsed, twoStepRoutes, looksLikeRec
 import { tokenSecret, purposeLabel } from './secret.ts';
 
 
-import { DEFAULT_ROLES, upgradeRole } from '../src/access.ts';
+import { DEFAULT_ROLES, roleIds, roleKey, upgradeRole } from '../src/access.ts';
 import { readView, widestView, legacyView } from './policy.ts';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.ts';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.ts';
@@ -146,7 +146,8 @@ export async function ownProfileEdit(db: any, tenant: any, who: any, ch: any) {
   if (!who.uid || String(ch.id) !== String(who.uid) || ch.deleted || !ch.rec) return false;
   const old = await existingRec(db, tenant, 'users', ch.id);
   if (!old) return false;
-  return ['role', 'disabled', 'branchId', 'email'].every((f) => (old[f] ?? null) === (ch.rec[f] ?? null));
+  const same = (f: string) => JSON.stringify(old[f] ?? null) === JSON.stringify(ch.rec[f] ?? null);
+  return ['role', 'roles', 'disabled', 'branchId', 'branchIds', 'email'].every(same);
 }
 
 /**
@@ -355,7 +356,7 @@ async function authenticate(req: Request, env: any) {
     if (!sessionOk(rec, pass, who.sig)) return null;
     // 1.2 trust the role on the user record, not the one baked into the token: a demotion takes effect on the next
     // request instead of lingering until the token expires. (This record is already read for the disabled check.)
-    if (rec.role) who.role = rec.role;
+    if (rec.role) who.role = roleKey(rec); // all of the person's roles
   }
   return { ...who, tenantRow: t };
 }
@@ -373,6 +374,11 @@ export function catalogProduct(id: string) {
 /** Every permission of this role in this pharmacy, read once: a Set, or 'all' for an administrator */
 export async function permsOf(env: any, tenant: any, role: string) {
   if (role === 'admin') return 'all';
+  const ids = roleIds(role);
+  if (ids.length > 1) { // a person with several roles may do what any of them allows
+    const each: any[] = await Promise.all(ids.map((id) => permsOf(env, tenant, id)));
+    return new Set<any>(each.flatMap((s) => (s === 'all' ? [] : [...s])));
+  }
   const r = await env.DB.prepare('SELECT rec FROM records WHERE tenant = ?1 AND k = ?2 AND deleted = 0').bind(tenant, 'roles|' + role).first();
   let rec;
   try { rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); } catch { rec = null; }
@@ -508,8 +514,10 @@ export const closeLive = (env: any, tenant: any, uids: any) => (env.HUB && uids.
 export const anyPerm = async (env: any, who: any, list: any[]) => { if (who.viaKey) return true; const p = await permsOf(env, who.tenant, who.role); return p === 'all' || list.some((x: any) => p.has(x)); };
 
 /** Does this role (in this pharmacy) have the permission? Admin always does. */
-export async function roleCan(env: any, tenant: any, role: string, perm: string) {
+export async function roleCan(env: any, tenant: any, role: string, perm: string): Promise<boolean> {
   if (role === 'admin') return true;
+  const ids = roleIds(role);
+  if (ids.length > 1) return (await Promise.all(ids.map((id) => roleCan(env, tenant, id, perm)))).some(Boolean);
   const r = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND id = ?2 AND deleted = 0").bind(tenant, role).first();
   const rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); // a role saved before 30 Nov 2026 reads its new switches (src/access.ts)
   // A stored (customised) role wins; otherwise fall back to the built-in role's permissions.
@@ -692,7 +700,7 @@ async function pharmacyLogin(env: any, body: any, ownerToken: string | null, ip 
   // an app that renews its sign-in (session: 2) gets a short pass and a renewal key; an older app the long pass
   const pass = Number(body.session) >= 2 ? await startSignIn(env, u, match.tenant)
     : { token: await signToken(env, { sub: u.id, tn: match.tenant, name: u.name, role: u.role, iat: Date.now(), exp: Date.now() + TOKEN_DAYS * 864e5 }) };
-  return json({ ...pass, tenant: match.tenant, slug: t.slug || match.tenant, pharmacy: t.name, app: webAppOf(t), user: { id: u.id, name: u.name, email: u.email, role: u.role } });
+  return json({ ...pass, tenant: match.tenant, slug: t.slug || match.tenant, pharmacy: t.name, app: webAppOf(t), user: { id: u.id, name: u.name, email: u.email, role: u.role, ...(Array.isArray(u.roles) && u.roles.length ? { roles: u.roles } : {}) } }); // role: the first, as older apps read it
 }
 
 /** The caller's IP (Cloudflare sets CF-Connecting-IP); a fixed fallback keeps local/dev working. */
@@ -951,7 +959,7 @@ export default {
         // 2026-11 audit: which secret signs the passes. "sync-key" means TOKEN_SECRET is not set and the main pharmacy's
         // sync key signs them: whoever holds that key could make a pass for anyone. It tells only which, never the value.
         const tokenSecretSource = !signing ? 'none' : (env.TOKEN_SECRET || '').length >= 32 ? 'dedicated' : 'sync-key';
-        return json({ ok: signing, app: 'rxpos-cloud', configured: (env.SYNC_KEY || '').length >= 12, signing, tokenSecret: tokenSecretSource, multiPharmacy: true, version: 5, calls: callSetup(env), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
+        return json({ ok: signing, app: 'rxpos-cloud', configured: (env.SYNC_KEY || '').length >= 12, signing, tokenSecret: tokenSecretSource, multiPharmacy: true, severalRoles: true, version: 5, calls: callSetup(env), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
       }
       // Public: latest WHO Disease Outbreak News (cached 3 h); outbreaks in or near Uganda are flagged
       if (path === '/api/health-alerts') return await healthAlerts();

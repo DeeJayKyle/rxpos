@@ -9,7 +9,7 @@ import { pharmacyChanged } from '../src/pharmacy-settings.ts';
 import { decide, shaped, NEEDS_OLD, moneyView, readView, priceChangeNeed, explainedBy } from './policy.ts';
 import { saleFindings, fingerprint, stockFindings, stockLossFindings } from './anomalies.ts';
 import { loyaltyOf } from '../src/loyalty.ts';
-import { maxDiscountOf } from '../src/access.ts';
+import { maxDiscountOf, roleIds, roleKey } from '../src/access.ts';
 import { deskSince, deskFindings, matchesToken, tokenChangeOk } from '../src/cashierdesk.ts';
 import { clientAliases } from '../src/custmerge.ts';
 import { CORRECTION_TYPES } from '../src/stockcontrol.ts';
@@ -275,11 +275,10 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       if (row) products.set(id, { price: row[col.price], wholesale: row[col.wholesale] });
     }
     // step 20: the pushing role's discount ceiling (null = no limit; administrators never have one)
-    let maxDiscount = null;
+    const ceilingOf = async (role: string) => maxDiscountOf({ roles: (await Promise.all(roleIds(role).map((id) => existingRec(db, tenant, 'roles', id).then((r: any) => r && { ...r, id }).catch(() => null)))).filter(Boolean) }, role);
+    let maxDiscount: any = null;
     if (who.role !== 'admin') {
-      const r = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND id = ?2 AND deleted = 0").bind(tenant, who.role).first('rec');
-      const v = r ? JSON.parse(r).maxDiscount : null;
-      maxDiscount = v === '' || v == null || !(Number(v) >= 0) ? null : Number(v);
+      maxDiscount = await ceilingOf(who.role);
     }
     // the quotations these sales say they are: from this push, else the cloud (null when it has none)
     const pfIds = [...new Set<any>([...toCheck.values()].map((x) => x.proformaId).filter(Boolean).map(String))];
@@ -339,12 +338,12 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       if (since && newSales.has(saleKey)) {
         const token = sale.desk?.id ? await existingRec(db, tenant, 'drafts', String(sale.desk.id)).catch(() => null) : null;
         const by = sale.payApproval?.byId ? await existingRec(db, tenant, 'users', String(sale.payApproval.byId)).catch(() => null) : null;
-        const approved = !!by && by.active !== false && (by.role === 'admin' || await roleHas(by.role, 'approve'));
+        const approved = !!by && by.active !== false && (by.role === 'admin' || await roleHas(roleKey(by), 'approve'));
         deskFound = deskFindings(sale, { since, mayPay: await can('pos.pay'), approved, token });
         const sender = token?.kind === 'desk' && matchesToken(sale, token) ? await existingRec(db, tenant, 'users', String(token.userId)).catch(() => null) : null;
         if (sender) {
-          judge = (perm: string) => (perm === 'pos.discount' || perm === 'pos.price_edit' ? roleHas(sender.role, perm) : can(perm));
-          ceiling = sender.role === 'admin' ? null : maxDiscountOf({ roles: [await existingRec(db, tenant, 'roles', sender.role).catch(() => null)].filter(Boolean) }, sender.role);
+          judge = (perm: string) => (perm === 'pos.discount' || perm === 'pos.price_edit' ? roleHas(roleKey(sender), perm) : can(perm));
+          ceiling = await ceilingOf(roleKey(sender));
         }
       }
       const found = await saleFindings(sale, products, judge, { credit, maxDiscount: ceiling, proforma, settings: branchCfg, offers: shared, returned: sale.returnOf ? returned.get(String(sale.returnOf)) : undefined,

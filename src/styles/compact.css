@@ -156,6 +156,8 @@ td small, td .small { font-size: 13px; }
   /* toolbars: the search takes the row, ghost buttons with an icon become icon-only, Columns is for the PC table */
   .page-head .btn.ghost:has(svg), .page-head .btn:not(.primary):has(> svg:first-child):not(:has(.badge-count)) { font-size: 0; gap: 0; padding: 0 11px; min-width: var(--ctl); }
   .page-head .btn.ghost:has(svg) > svg, .page-head .btn:not(.primary):has(> svg:first-child) > svg { width: 17px; height: 17px; }
+  /* the owner console: stopping a pharmacy is never an icon alone */
+  .owner .page-head .owner-actions .btn:is(.ghost, .danger):has(svg) { font-size: 14px; gap: 6px; padding: 0 12px; }
   .col-chooser-wrap:not(.has-views) { display: none !important; }
   .page-head input.search, .page-head .search-box { flex: 1 1 100%; }
   /* a figure too long for its card goes under its currency (30 Dec 2026: on one line its end was cut off) */
