@@ -164,3 +164,9 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - Found and put right, for Build 30: the folded side menu's rows were squeezed while it slid open; on a phone, opening the safety checks or the sales filters left no room for the sale or the list (the checks now open over the sale, the filters slide sideways).
 - Today's app, the website and the Owner Console were walked the same way on a local cloud; what was found is in 1.58.0 on `claude/determined-ptolemy-hadb5u` (root docs/RELEASE-NOTES.md there).
 - Next: the owner's answer on 1.58.0, and what the owner finds in Build 29. Build 30 carries these fixes.
+
+## Build 30, 1 January 2027: branches kept apart by the cloud too
+- Goes with RxPOS 1.60.0 (one release holding 1.58.0, 1.59.0 and 1.60.0), merged from `main`.
+- Each change is sent with who made it and its action; a refused action is taken back whole on the phone. Database version 4, upgrade tested from versions 1, 2 and 3.
+- Proved with today's cloud code on this machine: `node tool/cloud-tests.mjs` 38 passed, `gate-stage2.mjs` the two apps agree to the shilling, `gate-desk.mjs` passed.
+- Also in it: the three layout faults of the walk.

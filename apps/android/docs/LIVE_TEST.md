@@ -59,8 +59,10 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ✗ | **8ze.** Use one email and password at both test pharmacies. Sign in with it on B | B asks which pharmacy, and shows only that one's records |
 | ✗ | **8zf.** With two branches: sign in on B as someone who works at both | B asks which branch, then about the shift. Sales History and Reports open on that branch |
 | ✗ | **8zg.** On B, working at one branch, open a sale of the other (*See all branches* is needed) | It can be read, not changed; B says to switch branch first |
-| ☐ | **8zh.** On B, Users & Roles: add the ready-made *Storekeeper* role, then give a cashier *Also works as* Storekeeper (Build 29 on, and RxPOS 1.58.0 in the cloud) | They see the pages of both roles |
+| ☐ | **8zh.** On B, Users & Roles: add the ready-made *Storekeeper* role, then give a cashier *Also works as* Storekeeper (Build 29 on, and RxPOS 1.60.0 in the cloud) | They see the pages of both roles |
 | ☐ | **8zi.** If a call fails, press *Copy report* on its message and send it to the developer (Build 29 on) | It holds times and steps of the call, no names or messages |
+| ☐ | **8zj.** On B in flight mode, someone who works at the first branch makes a sale and signs out. Someone who works only at the other branch signs in, and B goes online (Build 30 on, and RxPOS 1.60.0 in the cloud) | The sale arrives on A once, at the first branch, and isn't marked *Another branch* |
+| ☐ | **8zk.** On A, take a branch away from a person under *Works at*; then, on a device where they were offline since before that, go online (RxPOS 1.60.0 in the cloud) | What they did before the change is kept |
 | ☑ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 

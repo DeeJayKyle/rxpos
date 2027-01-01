@@ -32,13 +32,17 @@ class RemoteChange {
 
 /// The cloud's reply to POST /api/sync (src/contracts.d.ts SyncResponse).
 class SyncReply {
-  const SyncReply({required this.changes, required this.cursor, required this.more, this.epoch, this.refusedKeys = const [], this.dupes = 0, this.tenant, this.phase, this.staleKeys = const [], this.view, this.wanted = const [], this.serverTime});
+  const SyncReply({required this.changes, required this.cursor, required this.more, this.epoch, this.refusedKeys = const [], this.refusedWhy = const {}, this.putBack = const [], this.dupes = 0, this.tenant, this.phase, this.staleKeys = const [], this.view, this.wanted = const [], this.serverTime});
 
   final List<RemoteChange> changes;
   final int cursor;
   final bool more;
   final String? epoch;
   final List<String> refusedKeys;
+  /// 1.60: why a change was refused with its whole action ('closed', or 'branch:' and the branch's name), by key; and the
+  /// cloud's copies of those records, for this device to show again (one that isn't there never reached the cloud).
+  final Map<String, String> refusedWhy;
+  final List<RemoteChange> putBack;
   final int dupes;
   final String? tenant;
   /// Faster sync, stage 2: the phase the cloud sent ('core' or 'history'); null from a cloud without phases.
@@ -63,6 +67,8 @@ class SyncReply {
       more: body['more'] == true,
       epoch: body['epoch']?.toString(),
       refusedKeys: _keys(body['refusedKeys']),
+      refusedWhy: {if (body['refusedWhy'] case final Map<Object?, Object?> w) for (final e in w.entries) if (e.value != null) '${e.key}': '${e.value}'},
+      putBack: [if (body['putBack'] case final List<Object?> l) for (final x in l) ?RemoteChange.tryParse(x)],
       dupes: switch (body['dupes']) { final num d when d.isFinite => d.toInt(), _ => 0 },
       tenant: body['tenant']?.toString(),
       phase: body['phase'] is String ? body['phase'] as String : null,

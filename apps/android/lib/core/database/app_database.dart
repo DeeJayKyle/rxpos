@@ -50,6 +50,10 @@ class Outbox extends Table {
   TextColumn get id => text()();
   BoolColumn get deleted => boolean().withDefault(const Constant(false))();
   TextColumn get at => text()();
+
+  /// Who made the change (a staff id; '' for work of the whole pharmacy), so the cloud judges it by them and not by whoever
+  /// is signed in when it is sent (worker/branchcheck.ts). Null on a change queued before version 4.
+  TextColumn get by => text().nullable()();
 }
 
 /// Changes the cloud refused: kept for someone to review, never silently dropped.
@@ -78,8 +82,8 @@ class AppDatabase extends _$AppDatabase {
   /// [executor]: the encrypted file (vault.dart), or a database in memory in the tests.
   AppDatabase(super.executor);
 
-  /// 1: records, tombstones, outbox, rejected_ops, kv. 2: lookup indexes. 3: sales by date and by return.
-  static const schema = 3;
+  /// 1: records, tombstones, outbox, rejected_ops, kv. 2: lookup indexes. 3: sales by date and by return. 4: who made a change.
+  static const schema = 4;
   @override
   int get schemaVersion => schema;
 
@@ -100,6 +104,7 @@ class AppDatabase extends _$AppDatabase {
             await m.create(salesByDate);
             await m.create(salesByReturn);
           }
+          if (from < 4) await m.addColumn(outbox, outbox.by);
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');

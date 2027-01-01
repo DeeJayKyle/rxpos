@@ -284,7 +284,12 @@ class SyncEngine {
             cursor = reply.cursor;
           }
           for (final e in back) {
-            final why = await putBackRefused(db, e);
+            final reason = reply.refusedWhy['${e.t}|${e.id}'];
+            var why = await putBackRefused(db, e);
+            if (reason != null) {
+              final own = await takeBack(db, e, reply.putBack.where((x) => x.t == e.t && x.id == e.id).firstOrNull, reason);
+              if (reason != 'closed' || why == null) why = own;
+            }
             if (why != null) await (db.update(db.rejectedOps)..where((x) => x.op.equals(e.op))).write(RejectedOpsCompanion(reason: Value(why)));
           }
           await forgetBefore(db, batch);
@@ -408,7 +413,7 @@ class SyncEngine {
     }
     final txn = uid();
     for (final r in [...batches, ...moves]) {
-      await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: r.t, id: r.id, at: r.updatedAt ?? DateTime.now().toUtc().toIso8601String()));
+      await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: r.t, id: r.id, at: r.updatedAt ?? DateTime.now().toUtc().toIso8601String(), by: const Value('')));
     }
     return batches.length + moves.length;
   }
@@ -419,7 +424,7 @@ class SyncEngine {
   Future<int> _resendEverything(SyncConfig cfg) => db.transaction(() async {
         var n = 0;
         Future<void> queue(String t, String id, String at, {bool deleted = false, String? txn}) async {
-          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn ?? uid(), t: t, id: id, at: at, deleted: Value(deleted)));
+          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn ?? uid(), t: t, id: id, at: at, deleted: Value(deleted), by: const Value('')));
           n++;
         }
 
@@ -486,12 +491,12 @@ class SyncEngine {
     final out = <Map<String, Object?>>[];
     for (final e in latest.values) {
       if (e.deleted) {
-        out.add({'t': e.t, 'id': e.id, 'deleted': true, 'at': e.at, 'op': e.op});
+        out.add({'t': e.t, 'id': e.id, 'deleted': true, 'at': e.at, 'op': e.op, 'by': ?e.by, 'g': e.txn});
       } else if (e.t == 'settings') {
         final row = await (db.select(db.kv)..where((x) => x.k.equals('settings'))).getSingleOrNull();
         if (row == null) continue;
         final rec = (jsonDecode(row.v) as Map).cast<String, Object?>();
-        out.add({'t': 'settings', 'id': 'settings', 'rec': rec, 'at': rec['updatedAt'] ?? e.at, 'op': e.op});
+        out.add({'t': 'settings', 'id': 'settings', 'rec': rec, 'at': rec['updatedAt'] ?? e.at, 'op': e.op, 'by': ?e.by, 'g': e.txn});
       } else {
         final r = await (db.select(db.records)..where((x) => x.t.equals(e.t) & x.id.equals(e.id))).getSingleOrNull();
         if (r == null) {
@@ -500,7 +505,7 @@ class SyncEngine {
           continue; // removed since: its delete is a later entry
         }
         final rec = (jsonDecode(r.json) as Map).cast<String, Object?>()..remove('_base');
-        out.add({'t': e.t, 'id': e.id, 'rec': rec, 'at': rec['updatedAt'] ?? e.at, 'op': e.op});
+        out.add({'t': e.t, 'id': e.id, 'rec': rec, 'at': rec['updatedAt'] ?? e.at, 'op': e.op, 'by': ?e.by, 'g': e.txn});
       }
     }
     return out;

@@ -624,8 +624,17 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _byMeta = const VerificationMeta('by');
   @override
-  List<GeneratedColumn> get $columns => [seq, op, txn, t, id, deleted, at];
+  late final GeneratedColumn<String> by = GeneratedColumn<String>(
+    'by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [seq, op, txn, t, id, deleted, at, by];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -678,6 +687,9 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
     } else if (isInserting) {
       context.missing(_atMeta);
     }
+    if (data.containsKey('by')) {
+      context.handle(_byMeta, by.isAcceptableOrUnknown(data['by']!, _byMeta));
+    }
     return context;
   }
 
@@ -715,6 +727,10 @@ class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxRow> {
         DriftSqlType.string,
         data['${effectivePrefix}at'],
       )!,
+      by: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}by'],
+      ),
     );
   }
 
@@ -732,6 +748,10 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
   final String id;
   final bool deleted;
   final String at;
+
+  /// Who made the change (a staff id; '' for work of the whole pharmacy), so the cloud judges it by them and not by whoever
+  /// is signed in when it is sent (worker/branchcheck.ts). Null on a change queued before version 4.
+  final String? by;
   const OutboxRow({
     required this.seq,
     required this.op,
@@ -740,6 +760,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     required this.id,
     required this.deleted,
     required this.at,
+    this.by,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -751,6 +772,9 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     map['id'] = Variable<String>(id);
     map['deleted'] = Variable<bool>(deleted);
     map['at'] = Variable<String>(at);
+    if (!nullToAbsent || by != null) {
+      map['by'] = Variable<String>(by);
+    }
     return map;
   }
 
@@ -763,6 +787,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       id: Value(id),
       deleted: Value(deleted),
       at: Value(at),
+      by: by == null && nullToAbsent ? const Value.absent() : Value(by),
     );
   }
 
@@ -779,6 +804,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       id: serializer.fromJson<String>(json['id']),
       deleted: serializer.fromJson<bool>(json['deleted']),
       at: serializer.fromJson<String>(json['at']),
+      by: serializer.fromJson<String?>(json['by']),
     );
   }
   @override
@@ -792,6 +818,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       'id': serializer.toJson<String>(id),
       'deleted': serializer.toJson<bool>(deleted),
       'at': serializer.toJson<String>(at),
+      'by': serializer.toJson<String?>(by),
     };
   }
 
@@ -803,6 +830,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     String? id,
     bool? deleted,
     String? at,
+    Value<String?> by = const Value.absent(),
   }) => OutboxRow(
     seq: seq ?? this.seq,
     op: op ?? this.op,
@@ -811,6 +839,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
     id: id ?? this.id,
     deleted: deleted ?? this.deleted,
     at: at ?? this.at,
+    by: by.present ? by.value : this.by,
   );
   OutboxRow copyWithCompanion(OutboxCompanion data) {
     return OutboxRow(
@@ -821,6 +850,7 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
       id: data.id.present ? data.id.value : this.id,
       deleted: data.deleted.present ? data.deleted.value : this.deleted,
       at: data.at.present ? data.at.value : this.at,
+      by: data.by.present ? data.by.value : this.by,
     );
   }
 
@@ -833,13 +863,14 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           ..write('t: $t, ')
           ..write('id: $id, ')
           ..write('deleted: $deleted, ')
-          ..write('at: $at')
+          ..write('at: $at, ')
+          ..write('by: $by')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(seq, op, txn, t, id, deleted, at);
+  int get hashCode => Object.hash(seq, op, txn, t, id, deleted, at, by);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -850,7 +881,8 @@ class OutboxRow extends DataClass implements Insertable<OutboxRow> {
           other.t == this.t &&
           other.id == this.id &&
           other.deleted == this.deleted &&
-          other.at == this.at);
+          other.at == this.at &&
+          other.by == this.by);
 }
 
 class OutboxCompanion extends UpdateCompanion<OutboxRow> {
@@ -861,6 +893,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
   final Value<String> id;
   final Value<bool> deleted;
   final Value<String> at;
+  final Value<String?> by;
   const OutboxCompanion({
     this.seq = const Value.absent(),
     this.op = const Value.absent(),
@@ -869,6 +902,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     this.id = const Value.absent(),
     this.deleted = const Value.absent(),
     this.at = const Value.absent(),
+    this.by = const Value.absent(),
   });
   OutboxCompanion.insert({
     this.seq = const Value.absent(),
@@ -878,6 +912,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     required String id,
     this.deleted = const Value.absent(),
     required String at,
+    this.by = const Value.absent(),
   }) : op = Value(op),
        txn = Value(txn),
        t = Value(t),
@@ -891,6 +926,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Expression<String>? id,
     Expression<bool>? deleted,
     Expression<String>? at,
+    Expression<String>? by,
   }) {
     return RawValuesInsertable({
       if (seq != null) 'seq': seq,
@@ -900,6 +936,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
       if (id != null) 'id': id,
       if (deleted != null) 'deleted': deleted,
       if (at != null) 'at': at,
+      if (by != null) 'by': by,
     });
   }
 
@@ -911,6 +948,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     Value<String>? id,
     Value<bool>? deleted,
     Value<String>? at,
+    Value<String?>? by,
   }) {
     return OutboxCompanion(
       seq: seq ?? this.seq,
@@ -920,6 +958,7 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
       id: id ?? this.id,
       deleted: deleted ?? this.deleted,
       at: at ?? this.at,
+      by: by ?? this.by,
     );
   }
 
@@ -947,6 +986,9 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
     if (at.present) {
       map['at'] = Variable<String>(at.value);
     }
+    if (by.present) {
+      map['by'] = Variable<String>(by.value);
+    }
     return map;
   }
 
@@ -959,7 +1001,8 @@ class OutboxCompanion extends UpdateCompanion<OutboxRow> {
           ..write('t: $t, ')
           ..write('id: $id, ')
           ..write('deleted: $deleted, ')
-          ..write('at: $at')
+          ..write('at: $at, ')
+          ..write('by: $by')
           ..write(')'))
         .toString();
   }
@@ -1939,6 +1982,7 @@ typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
   required String id,
   Value<bool> deleted,
   required String at,
+  Value<String?> by,
 });
 typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
   Value<int> seq,
@@ -1948,6 +1992,7 @@ typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
   Value<String> id,
   Value<bool> deleted,
   Value<String> at,
+  Value<String?> by,
 });
 
 class $$OutboxTableFilterComposer
@@ -1991,6 +2036,11 @@ class $$OutboxTableFilterComposer
 
   ColumnFilters<String> get at => $composableBuilder(
     column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get by => $composableBuilder(
+    column: $table.by,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2038,6 +2088,11 @@ class $$OutboxTableOrderingComposer
     column: $table.at,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get by => $composableBuilder(
+    column: $table.by,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutboxTableAnnotationComposer
@@ -2069,6 +2124,9 @@ class $$OutboxTableAnnotationComposer
 
   GeneratedColumn<String> get at =>
       $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get by =>
+      $composableBuilder(column: $table.by, builder: (column) => column);
 }
 
 class $$OutboxTableTableManager
@@ -2106,6 +2164,7 @@ class $$OutboxTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<bool> deleted = const Value.absent(),
                 Value<String> at = const Value.absent(),
+                Value<String?> by = const Value.absent(),
               }) => OutboxCompanion(
                 seq: seq,
                 op: op,
@@ -2114,6 +2173,7 @@ class $$OutboxTableTableManager
                 id: id,
                 deleted: deleted,
                 at: at,
+                by: by,
               ),
           createCompanionCallback:
               ({
@@ -2124,6 +2184,7 @@ class $$OutboxTableTableManager
                 required String id,
                 Value<bool> deleted = const Value.absent(),
                 required String at,
+                Value<String?> by = const Value.absent(),
               }) => OutboxCompanion.insert(
                 seq: seq,
                 op: op,
@@ -2132,6 +2193,7 @@ class $$OutboxTableTableManager
                 id: id,
                 deleted: deleted,
                 at: at,
+                by: by,
               ),
           withReferenceMapper: (p0) => p0
               .map(

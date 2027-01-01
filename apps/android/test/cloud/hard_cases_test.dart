@@ -27,6 +27,9 @@ final base = Platform.environment['RXPOS_CLOUD'], ownerKey = Platform.environmen
 const email = 'hana@test.rx', password = 'hana-pass-1234', settings = PharmacySettings();
 const cash = PaymentMethod(id: 'cash', name: 'Cash', type: 'cash');
 
+/// The day it is on the phone (the gate runs in Uganda's time, as the cloud counts days)
+String localDay(String at) => '${DateTime.parse(at).toLocal()}'.substring(0, 10);
+
 /// A phone of the pharmacy, whose clock is [off] from the right time.
 class Phone {
   Phone(this.name) : db = AppDatabase(NativeDatabase.memory()) {
@@ -38,7 +41,7 @@ class Phone {
   Duration off = Duration.zero;
   late Dio dio;
 
-  Future<void> signIn() async {
+  Future<void> signIn([String email = email]) async {
     final out = await AuthRepository(dio: Dio(BaseOptions(baseUrl: base!)), db: db, cloudUrl: base!).signIn(email: email, password: password);
     dio = Dio(BaseOptions(baseUrl: base!, headers: {'Authorization': 'Bearer ${(out as SignedIn).session.token}'}));
   }
@@ -187,7 +190,7 @@ void main() {
       final old = await b.sell(1);
       final other = await b.sell(1);
       await both();
-      final day = '${old['date']}'.substring(0, 10);
+      final day = localDay('${old['date']}');
       await a.store.update((d) => d.put('dayCloses', {'id': closeId('main', key(day)), 'branchId': 'main', 'day': key(day), 'open': false, 'closedBy': 'Hana Admin', 'closedAt': d.now}));
       await a.sync();
       // B was offline and does not know
@@ -221,7 +224,7 @@ void main() {
         payment: 'Cash', methodType: 'cash', discount: 0, reason: 'Counted wrong', user: 'Hana Admin', stock: await p.view(), settings: settings);
   }
 
-  Future<void> closeToday() => a.store.update((d) => d.put('dayCloses', {'id': closeId('main', d.now.substring(0, 10)), 'branchId': 'main', 'day': d.now.substring(0, 10), 'open': false, 'closedBy': 'Hana Admin', 'closedAt': d.now}));
+  Future<void> closeToday() => a.store.update((d) => d.put('dayCloses', {'id': closeId('main', localDay(d.now)), 'branchId': 'main', 'day': localDay(d.now), 'open': false, 'closedBy': 'Hana Admin', 'closedAt': d.now}));
 
   test('the owner\'s case: a sale edited on an offline phone after the day was closed elsewhere: sale, history and stock go back', () async {
     final sold = await b.sell(4);
@@ -239,6 +242,40 @@ void main() {
     }
     expect(sum(await cloud('movements')), 6, reason: 'the stock of the refused edit never reached the cloud');
     expect((await b.db.select(b.db.rejectedOps).get()).single.reason, allOf(contains('is closed'), contains('2,000'), contains('1,000')));
+  }, skip: skip);
+
+  test('each change is judged by who made it: another person sends a sale made offline; a refund of another branch goes back whole', () async {
+    await own('/tenants/$tenantId/records', {'records': [
+      {'t': 'branches', 'id': 'main', 'rec': {'name': 'Hill Road'}}, {'t': 'branches', 'id': 'b2', 'rec': {'name': 'Lake Road'}},
+    ]});
+    final ids = <String, String>{};
+    for (final (name, branch) in [('sara', 'main'), ('john', 'b2')]) {
+      await own('/tenants/$tenantId/users', {'user': {'name': name, 'email': '$name@hard.test', 'role': 'manager', 'password': password}});
+      await both();
+      final u = (await a.store.rows('users')).firstWhere((u) => u['name'] == name);
+      ids[name] = '${u['id']}';
+      await a.store.update((d) => d.put('users', {...u, 'branchIds': [branch]}));
+    }
+    await both();
+    // Sara sells with no internet and leaves; John signs in on the same phone and the internet returns
+    b.store.maker = () => ids['sara'];
+    final sold = await b.sell(4);
+    b.store.maker = () => ids['john'];
+    await b.signIn('john@hard.test');
+    expect(await b.sync(), 0);
+    expect((await cloud('sales')).length, 1);
+    expect((await cloud('anomalies')).where((x) => x['kind'] == 'branch'), isEmpty, reason: 'Sara works there');
+    // John changes that sale from Lake Road (the app stops this; here it is past the app)
+    await halve(b, sold);
+    expect((await b.stock(), (await b.store.get('sales', '${sold['id']}'))!['total']), (8, 1000));
+    expect(await b.sync(), greaterThan(0));
+    await both();
+    for (final p in [a, b]) {
+      expect(((await p.store.get('sales', '${sold['id']}'))!['total'], await p.stock()), (2000, 6), reason: p.name);
+      expect((await p.store.rows('audit')).where((x) => x['action'] == 'Sale edited'), isEmpty, reason: p.name);
+    }
+    expect(sum(await cloud('movements')), 6);
+    expect([for (final r in await b.db.select(b.db.rejectedOps).get()) r.reason], contains(allOf(contains('Hill Road'), contains("doesn't work"))));
   }, skip: skip);
 
   test('a phone left with its own version by an older build takes the cloud\'s copy back, once', () async {

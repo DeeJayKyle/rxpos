@@ -130,6 +130,9 @@ class RecordStore {
   /// Set by the app; a change nobody made (a download, a test) notes nothing.
   ({String by, String how, String branch}) Function()? who;
 
+  /// The staff id of the person signed in, sent with each change they make (worker/branchcheck.ts). Set by the app.
+  String? Function()? maker;
+
   /// A built-in catalogue medicine as it ships, for the first time a pharmacy changes one (it has no record of its own
   /// until then): its prices then are what the new ones are compared with. Set by the app.
   Map<String, Object?>? Function(String id)? shipped;
@@ -471,6 +474,7 @@ FROM rec_changes c, w LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t
         final txn = uid(), priced = <Map<String, Object?>>[];
         Map<String, String>? alias;
         await _ownBranch(d);
+        final by = d.everyBranch ? '' : maker?.call();
         await keepBefore(db, txn, [for (final p in d._puts.values) (p.t, p.rec['id'] as String), for (final x in d._dels.values) (x.t, x.id)]);
         Future<void> save(({String t, Map<String, Object?> rec}) p) async {
           final id = p.rec['id'] as String;
@@ -485,7 +489,7 @@ FROM rec_changes c, w LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t
           final rec = fieldTables.contains(p.t) ? stampFields(before, p.rec, d.now) : p.rec;
           await db.into(db.records).insertOnConflictUpdate(
               RecordsCompanion.insert(t: p.t, id: id, json: jsonEncode(rec), updatedAt: Value(d.now)));
-          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: p.t, id: id, at: d.now));
+          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: p.t, id: id, at: d.now, by: Value(by)));
         }
 
         for (final p in d._puts.values) {
@@ -504,11 +508,11 @@ FROM rec_changes c, w LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t
           await (db.delete(db.records)..where((r) => r.t.equals(x.t) & r.id.equals(x.id))).go();
           await db.into(db.tombstones).insertOnConflictUpdate(TombstonesCompanion.insert(t: x.t, id: x.id, at: d.now));
           await db.into(db.outbox)
-              .insert(OutboxCompanion.insert(op: uid(), txn: txn, t: x.t, id: x.id, deleted: const Value(true), at: d.now));
+              .insert(OutboxCompanion.insert(op: uid(), txn: txn, t: x.t, id: x.id, deleted: const Value(true), at: d.now, by: Value(by)));
         }
         if (d._settings case final s?) {
           await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: settingsKey, v: jsonEncode(s)));
-          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: 'settings', id: 'settings', at: d.now));
+          await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: 'settings', id: 'settings', at: d.now, by: Value(by)));
         }
         for (final MapEntry(:key, value: v) in d._device.entries) {
           if (v == null) {

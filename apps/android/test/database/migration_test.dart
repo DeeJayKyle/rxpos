@@ -12,17 +12,24 @@ void main() {
   late SchemaVerifier verifier;
   setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-  test('version 1 upgrades to version 3 with exactly the expected schema', () async {
+  test('version 1 upgrades to version 4 with exactly the expected schema', () async {
     final schema = await verifier.schemaAt(1);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
     await db.close();
   });
 
-  test('version 2 upgrades to version 3 with exactly the expected schema', () async {
+  test('version 2 upgrades to version 4 with exactly the expected schema', () async {
     final schema = await verifier.schemaAt(2);
     final db = AppDatabase(schema.newConnection());
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
+    await db.close();
+  });
+
+  test('version 3 upgrades to version 4 with exactly the expected schema', () async {
+    final schema = await verifier.schemaAt(3);
+    final db = AppDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 4);
     await db.close();
   });
 
@@ -37,13 +44,14 @@ void main() {
 
     final db = AppDatabase(schema.newConnection());
     expect((await db.select(db.records).get()).where((r) => r.t == 'products' || r.t == 'sales').map((r) => r.id).toSet(), {'p1', 's1'});
-    expect((await db.select(db.outbox).get()).single.op, 'op-1', reason: 'unsent changes survive the update');
+    final kept = (await db.select(db.outbox).get()).single;
+    expect((kept.op, kept.by), ('op-1', null), reason: 'unsent changes survive the update, and nobody is made up for them');
     expect((await db.select(db.kv).get()).single.v, contains('Sample Pharmacy'));
     await db.close();
   });
 
   test('the till\'s lookups use the new indexes', () async {
-    final db = AppDatabase(DatabaseConnection(await verifier.startAt(3)));
+    final db = AppDatabase(DatabaseConnection(await verifier.startAt(4)));
     Future<String> plan(String sql) async =>
         (await db.customSelect('EXPLAIN QUERY PLAN $sql').get()).map((r) => r.read<String>('detail')).join(' | ');
     expect(await plan("SELECT json FROM records WHERE t = 'products' AND json_extract(json, '\$.barcode') = '6001001'"), contains('products_by_barcode'));

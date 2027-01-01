@@ -11,6 +11,7 @@ import '../database/app_database.dart';
 import '../data/record_store.dart' show appendOnlyTables;
 import '../rules/day_close.dart';
 import '../rules/js.dart';
+import 'remote_change.dart';
 
 /// What can be put back: the records a closed day protects, besides stock lines (they follow their document)
 final guardedTables = lockedTables.difference(const {'movements'});
@@ -170,6 +171,20 @@ Future<String?> putBackRefused(AppDatabase db, OutboxRow e) async {
   final now = await _record(db, e.t, e.id), why = refusedByClose(was, now, e.t, await _closed(db));
   await _putBack(db, e.t, e.id, was);
   return why ? _why(e.t, was, now) : '${recordWords(e.t, was)}: the cloud did not accept this change (your role may not make it), so the record is back as it was.';
+}
+
+/// The cloud refused [e] with its whole action (worker/branchcheck.ts): this phone shows [cloud]'s copy again, or nothing
+/// when the cloud never had the record. What to tell the person.
+Future<String> takeBack(AppDatabase db, OutboxRow e, RemoteChange? cloud, String reason) async {
+  final was = await _record(db, e.t, e.id) ?? cloud?.rec;
+  final waits = await (db.select(db.outbox)..where((o) => o.t.equals(e.t) & o.id.equals(e.id) & o.seq.isBiggerThanValue(e.seq))..limit(1)).get();
+  if (waits.isEmpty && !_keepsGoing.contains(e.t)) {
+    await (db.delete(db.tombstones)..where((x) => x.t.equals(e.t) & x.id.equals(e.id))).go();
+    await _putBack(db, e.t, e.id, cloud == null || cloud.deleted ? null : cloud.rec);
+  }
+  return reason == 'closed'
+      ? '${recordWords(e.t, was)}: that day is closed, so this change was not made and everything is back as it was.'
+      : '${recordWords(e.t, was)}: it belongs to ${reason.replaceFirst('branch:', '')}, where the person who did this doesn\'t work, so it was not made and everything is back as it was.';
 }
 
 /// Builds up to 28 kept showing their own version of a change the cloud had refused, and being newer it stayed through every

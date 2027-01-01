@@ -42,6 +42,7 @@ class RxposApp extends ConsumerWidget {
           how: howOf(ref.read(appRouterProvider).state.uri.path),
           branch: ref.read(deviceBranchProvider).value ?? mainBranch,
         );
+    ref.watch(recordStoreProvider).maker = () => ref.read(sessionControllerProvider).value?.userId;
     ref.watch(recordStoreProvider).shipped = (id) => isCatalogId(id) ? ref.read(catalogProvider).value?.where((p) => p.id == id).firstOrNull?.raw : null;
     dateOrder = ref.watch(deviceValueProvider('dateFormat')).value ?? 'dmy';
     final look = ref.watch(lookProvider).value ?? const Look();
