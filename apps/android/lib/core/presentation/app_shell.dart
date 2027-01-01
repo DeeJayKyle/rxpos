@@ -2,6 +2,7 @@ import 'pharmacy_logo.dart' show PharmacyLogo;
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -208,8 +209,9 @@ class AppShell extends ConsumerWidget {
                     width: rail ? 72 : 236,
                     child: _SidebarSurface(
                       aurora: aurora,
-                      header: _SideHeader(pharmacy: session?.pharmacy ?? '', rail: rail, onToggle: toggleRail),
-                      child: nav,
+                      // at the width the menu is going to, so that nothing is squeezed while it slides
+                      header: _AtWidth(rail ? 72 : 236, tall: false, child: _SideHeader(pharmacy: session?.pharmacy ?? '', rail: rail, onToggle: toggleRail)),
+                      child: _AtWidth(rail ? 72 : 236, child: nav),
                     ),
                   ),
                   // the top bar over the page only, beside the full-height menu (src/styles.css .main > .topbar)
@@ -236,6 +238,24 @@ class AppShell extends ConsumerWidget {
       ),
     ));
   }
+}
+
+/// Lays [child] out [width] wide whatever the space is now, from the left; what doesn't fit yet is cut off.
+class _AtWidth extends StatelessWidget {
+  const _AtWidth(this.width, {required this.child, this.tall = true});
+  final double width;
+  final bool tall;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => ClipRect(
+        child: OverflowBox(
+          alignment: AlignmentDirectional.topStart,
+          fit: tall ? OverflowBoxFit.max : OverflowBoxFit.deferToChild,
+          minWidth: width,
+          maxWidth: width,
+          child: child,
+        ),
+      );
 }
 
 /// F5: sync now and say how it went (src/refresh.jsx).

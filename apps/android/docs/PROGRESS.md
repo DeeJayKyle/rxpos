@@ -157,4 +157,10 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - Calls: a ring or answer sent while only one phone's live line was open never reached the other. Messages now go both ways (live line and cloud); see DECISIONS.md.
 - Checks here: all page tests, sync, rules, core, calls, chat, sign-in, cashier desk; the cloud tests against today's cloud code and against the 1.58.0 change; both gates, to the shilling.
 - The same rules for today's app and the cloud: branch `claude/determined-ptolemy-hadb5u`, 1.58.0, not merged, not live. Until it is live, *Also works as* isn't offered (the cloud would not know the second role); calls are already better between two phones with Build 29.
-- Next: the button-by-button walk through the three apps and the Owner Console, all on a local cloud.
+- GitHub run 53190990637 passed, all six jobs. `RxPOS-Test-29.apk` SHA-256 `987f6f258436e1fa5212ebe306aa1e82ed93618975359dd4d246f9a232fb58d7`, `RxPOS-Test-29.aab` `bc8a641ec6f9b49a239302bccbede79f13643bc687e896fabc1efb016b19132a`. Signed with the lasting test key. A copied database can't be read. Four speed limits missed on the emulator.
+
+## The walk, 1 January 2027: every button of every page
+- `test/walk/every_button_test.dart` presses every button once on every page, at 360x740 and 1280x800 (`WALK=1/3` to `3/3`). Buttons that hand over to Android (camera, files, printing, sharing) are left to DEVICE_TESTS.md. It looks for errors and for what doesn't fit; what a button should do is proved by its page's own tests.
+- Found and put right, for Build 30: the folded side menu's rows were squeezed while it slid open; on a phone, opening the safety checks or the sales filters left no room for the sale or the list (the checks now open over the sale, the filters slide sideways).
+- Today's app, the website and the Owner Console were walked the same way on a local cloud; what was found is in 1.58.0 on `claude/determined-ptolemy-hadb5u` (root docs/RELEASE-NOTES.md there).
+- Next: the owner's answer on 1.58.0, and what the owner finds in Build 29. Build 30 carries these fixes.

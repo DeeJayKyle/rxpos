@@ -262,7 +262,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           if (_showFilters)
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 8),
-              child: Wrap(spacing: 8, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              child: _filterRow(wide, [
                 pick('Cashier', _cashier, opts((s) => [s.cashier]), (v) => _cashier = v),
                 pick('Payment', _payment, opts((s) => isSplit(s.raw) ? recs(s.raw['payments']).map((p) => '${p['method']}') : [s.payment]), (v) => _payment = v),
                 pick('Customer', _customer, opts((s) => [s.customerName]), (v) => _customer = v),
@@ -362,6 +362,14 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       ]),
     );
   }
+
+  /// A phone: one line that slides sideways, so the sales keep their room
+  Widget _filterRow(bool wide, List<Widget> children) => wide
+      ? Wrap(spacing: 8, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: children)
+      : SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Padding(padding: const EdgeInsets.only(top: 6), child: Row(spacing: 8, children: children)),
+        );
 
   Widget _tableRow(Sale s, PharmacySettings st, RowState row, List<ColourCol> shown, String branch, String phone, Widget more, VoidCallback open) {
     final th = Theme.of(context), quiet = th.textTheme.bodySmall, violet = context.tones.violet;

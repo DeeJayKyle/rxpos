@@ -32,32 +32,8 @@ class _ClinicalSafetyPillState extends State<ClinicalSafetyPill> {
     final head = r.level == 'ok'
         ? 'No allergy or interaction found'
         : '${r.findings.length} safety ${r.findings.length == 1 ? 'check' : 'checks'}: ${r.findings.first.text}';
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: r.level == 'ok' ? null : Border.all(color: fg)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: r.level == 'ok' ? null : () => setState(() => _open = !_open),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: kMinTouch),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(children: [
-                  Icon(icon, size: 18, color: fg),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(head, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13))),
-                  if (r.level != 'ok') Icon(_open ? Icons.expand_less : Icons.expand_more, color: fg),
-                ]),
-              ),
-            ),
-          ),
-          if (_open && r.level != 'ok')
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-              child: Column(children: [
+    final phone = MediaQuery.sizeOf(context).width < 600;
+    final list = Column(children: [
                 for (final f in r.findings)
                   Container(
                     width: double.infinity,
@@ -70,7 +46,46 @@ class _ClinicalSafetyPillState extends State<ClinicalSafetyPill> {
                       Text(f.text, style: const TextStyle(fontSize: 13)),
                     ]),
                   ),
-              ]),
+              ]);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14), border: r.level == 'ok' ? null : Border.all(color: fg)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: r.level == 'ok'
+                ? null
+                : phone
+                    ? () => showDialog<void>(
+                          context: context,
+                          builder: (context) => AlertDialog(
+                            scrollable: true,
+                            title: const Text('Safety checks'),
+                            content: list,
+                            actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+                          ),
+                        )
+                    : () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: kMinTouch),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(children: [
+                  Icon(icon, size: 18, color: fg),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(head, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13))),
+                  if (r.level != 'ok') Icon(phone ? Icons.chevron_right : _open ? Icons.expand_less : Icons.expand_more, color: fg),
+                ]),
+              ),
+            ),
+          ),
+          // on a phone they open over the sale; here they never take more than a part of the panel
+          if (_open && r.level != 'ok' && !phone)
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(10, 0, 10, 10), child: list),
             ),
         ]),
       ),
