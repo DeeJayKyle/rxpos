@@ -3210,6 +3210,7 @@ table.sell-first td:nth-child(3) { width: 22%; }
 .owner-find > select { flex: 0 1 200px; }
 .tenant-card h3 { min-width: 0; overflow-wrap: anywhere; }
 .tenant-card h3 > svg { flex: none; }
+.owner code { overflow-wrap: anywhere; white-space: normal; }
 
 /* 1.46: the side menu's width, dragged at its right edge (src/App.tsx); only on a computer, never folded or beside the till */
 .side-resize { display: none; }
