@@ -25,3 +25,4 @@ assert.ok(settingsEqual({...shared},{...Object.fromEntries(Object.entries(shared
 assert.throws(()=>validatePharmacyDefaults({...shared,taxRate:-1}));
 assert.equal(validatePharmacyDefaults({...shared,decimals:'2'}).decimals,2);
 console.log('PASS device/cloud/tenant isolation, zero values, owner refresh, reset and shared-write protection');
+console.log('1 passed, 0 failed'); // tests/run-all.mjs counts this line

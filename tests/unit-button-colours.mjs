@@ -11,3 +11,4 @@ for (const [, , hex, on] of css.matchAll(/--(sec|act|fig|pay): (#[0-9a-f]{6});(?
 assert.equal(figureLevel('UGX -400', 'teal'), 'bad'); assert.equal(figureLevel(-3), 'bad'); assert.equal(figureLevel('UGX 0', 'red'), 'good');
 assert.equal(figureLevel(0, 'teal'), undefined); assert.equal(figureLevel(10, 'red'), undefined); assert.equal(figureLevel('UGX 1,000', 'amber'), undefined);
 console.log('PASS  buttons, pages and figures have their colours');
+console.log('1 passed, 0 failed'); // tests/run-all.mjs counts this line

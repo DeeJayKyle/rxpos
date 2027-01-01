@@ -59,3 +59,4 @@ try {
   release();
   globalThis.fetch = originalFetch;
 }
+console.log('1 passed, 0 failed'); // tests/run-all.mjs counts this line
