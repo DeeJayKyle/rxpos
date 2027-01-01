@@ -416,6 +416,9 @@ void main() {
     await run(t, const Duration(seconds: 26));
     // the first to give up says why; the other sees that the call ended
     expect(ann.call!.reason + ben.call!.reason, contains('need the call relay, which is not set up'));
+    final report = ann.calls.report.text('1');
+    expect(report.split('\n').length, greaterThan(5), reason: 'the steps, with their times');
+    expect(report, isNot(anyOf(contains('Ben'), contains('ben'))), reason: 'no names');
     await run(t, const Duration(seconds: 2));
   });
 

@@ -39,6 +39,16 @@ void main() {
     await a.close();
   });
 
+  for (final page in ['/sales', '/reports', '/weekly']) {
+    testWidgets('$page opens on the branch one works at', (tester) async {
+      final a = AppOnScreen(tester);
+      await a.open(page, change: (d) => d.put('branches', {'id': 'b2', 'name': 'Lake Road'}));
+      await a.until(find.byType(BranchFilter));
+      expect(tester.widget<BranchFilter>(find.byType(BranchFilter)).value, 'main');
+      await a.close();
+    });
+  }
+
   testWidgets('without "See all branches" there is no other branch to pick', (tester) async {
     final a = AppOnScreen(tester);
     await a.open('/sales', can: {...defaultRoles.firstWhere((r) => r.id == 'pharmacist').permissions}, change: (d) => d.put('branches', {'id': 'b2', 'name': 'Lake Road'}));

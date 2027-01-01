@@ -170,3 +170,7 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - Each change is sent with who made it and its action; a refused action is taken back whole on the phone. Database version 4, upgrade tested from versions 1, 2 and 3.
 - Proved with today's cloud code on this machine: `node tool/cloud-tests.mjs` 38 passed, `gate-stage2.mjs` the two apps agree to the shilling, `gate-desk.mjs` passed.
 - Also in it: the three layout faults of the walk.
+- From today's 1.57.2 to 1.60.0 notes, also added here: F10 on an empty sale says what to do; the pharmacy's payments list names what its provider wrote down. One person on two devices proved against the cloud code (`calls_gate_test.dart`).
+- All app tests passed (`tool/test.sh`: 1,465), then the tests of what changed after it.
+- RxPOS 1.60.0 is live since 1 January 2027 (run 53206656239).
+- Next: read this build's run; send the owner the link; then what the owner's retest finds.

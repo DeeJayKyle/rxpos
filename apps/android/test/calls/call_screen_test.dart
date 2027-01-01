@@ -1,5 +1,5 @@
 // The call screen on phones and tablets, and the one-time set-up card in Chat. Fictional people.
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show SystemChannels, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,6 +80,17 @@ void main() {
           expect(t.takeException(), isNull, reason: '${s.key}, large text $big');
           expect(find.byKey(const Key('call-screen')), findsOneWidget);
           if (!big) await shot(t, 'call-${s.key}-${size.key}');
+          if (!big && s.key == 'failed') {
+            String? copied;
+            t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (m) async {
+              if (m.method == 'Clipboard.setData') copied = '${(m.arguments as Map)['text']}';
+              return null;
+            });
+            await t.ensureVisible(find.byKey(const Key('call-report')));
+            await t.tap(find.byKey(const Key('call-report')));
+            await app.settle(6);
+            expect(copied, allOf(contains('RxPOS call report'), isNot(contains('Benjamin'))));
+          }
         }
       }
       t.platformDispatcher.clearTextScaleFactorTestValue();

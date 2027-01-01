@@ -243,4 +243,47 @@ void main() {
     await noted(['done', 'declined', 'failed', 'no answer']);
     expect((await owner.post<Object?>('/tenants/${t['id']}/delete', data: {'confirm': t['slug']})).statusCode, 200);
   }, skip: base == null || ownerKey == null ? 'run by tool/cloud-tests.mjs' : null, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('one person on two devices: both ring; answering or declining on one stops the other', () async {
+    final owner = Dio(BaseOptions(baseUrl: '$base/api/owner', headers: {'Authorization': 'Bearer $ownerKey'}));
+    Future<Map<String, Object?>> own(String path, Map<String, Object?> body) async => ((await owner.post<Object?>(path, data: body)).data as Map).cast();
+    const password = 'calls-pass-1234';
+    final t = (await own('/tenants', {'name': 'Two Devices Pharmacy', 'admin': {'name': 'Ann Sample', 'email': 'ann@two-devices.test', 'password': password}}))['tenant']! as Map<String, Object?>;
+    await own('/tenants/${t['id']}', {'features': {'catalog': false, 'weather': false, 'promos': false}});
+    await own('/tenants/${t['id']}/records', {'records': [
+      {'t': 'users', 'id': 'ben', 'rec': {'name': 'Ben Sample', 'email': 'ben@two-devices.test', 'role': 'pharmacist', 'hash': '${sha256.convert(utf8.encode('pharmapos:$password'))}'}},
+    ]});
+    final ann = Device(base!), phone = Device(base), tablet = Device(base), all = [ann, phone, tablet];
+    addTearDown(() async {
+      for (final d in all) {
+        d.box.dispose();
+        await d.db.close();
+      }
+    });
+    await Future.wait([ann.signIn('ann@two-devices.test', password), phone.signIn('ben@two-devices.test', password), tablet.signIn('ben@two-devices.test', password)]);
+
+    Future<void> ring() async {
+      await ann.calls.start('ben', 'Ben Sample');
+      await until(() => phone.status == 'ringing' && tablet.status == 'ringing', 'both of Ben\'s devices ring');
+    }
+
+    await ring();
+    phone.calls.accept();
+    await until(() => ann.status == 'connecting' && ann.peer.got.contains('answer'), 'Ann hears the answer');
+    await until(() => tablet.call == null, 'the tablet stops ringing');
+    ann.peer.state.add('connected');
+    phone.peer.state.add('connected');
+    await until(() => ann.status == 'live' && phone.status == 'live', 'they talk, undisturbed by the tablet');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect([ann.status, phone.status, tablet.call], ['live', 'live', null]);
+    ann.calls.hangup();
+    await until(() => ann.call == null && phone.call == null, 'it ends');
+
+    await ring();
+    tablet.calls.decline();
+    await until(() => ann.status == 'declined', 'Ann sees it');
+    await until(() => phone.call == null, 'the phone stops ringing');
+    await until(() => ann.call == null, 'it ends');
+    expect((await owner.post<Object?>('/tenants/${t['id']}/delete', data: {'confirm': t['slug']})).statusCode, 200);
+  }, skip: base == null || ownerKey == null ? 'run by tool/cloud-tests.mjs' : null, timeout: const Timeout(Duration(minutes: 2)));
 }

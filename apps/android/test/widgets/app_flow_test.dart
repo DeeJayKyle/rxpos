@@ -4424,6 +4424,9 @@ void main() {
 
       await alt(LogicalKeyboardKey.keyR);
       expect(find.text('No sale at this branch yet'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+      await settle(tester);
+      expect(find.textContaining('an empty sale has nothing to quote'), findsOneWidget);
       await tester.tap(find.text('Calmex 500mg Tabs'));
       await settle(tester, 4);
       await tester.tap(find.text('Zinco Syrup 100ml'));

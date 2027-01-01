@@ -20,6 +20,10 @@ import '../../auth/application/session_controller.dart';
 import '../../extras/domain/extras.dart' show normalizePhone;
 
 const _net = {'mtn': 'MTN MoMo', 'airtel': 'Airtel Money'};
+
+/// How it was paid; one the RxPOS provider wrote down has its own receipt number
+String _paidWith(Map<String, Object?> i) =>
+    i['provider'] == 'owner' ? '${i['method']}${truthy(i['receipt']) ? ', receipt ${i['receipt']}' : ''}' : '${_net[i['provider']]} ${i['phone']}';
 const _status = {'PENDING': 'Waiting for approval', 'PAID': 'Paid', 'FAILED': 'Not paid', 'EXPIRED': 'No answer'};
 /// How often a waiting payment is asked about, for 5 minutes; after that the cloud goes on by itself
 const planAskEvery = Duration(seconds: 5), _askFor = Duration(minutes: 5);
@@ -190,7 +194,7 @@ class _PlanCardState extends ConsumerState<PlanCard> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${showDateTime('${i['createdAt']}')} · ${_amount(i)}'),
-                    Text('${_net[i['provider']]} ${i['phone']}${truthy(i['paidUntil']) ? ' · paid until ${showDate(i['paidUntil'])}' : ''}', style: muted),
+                    Text('${_paidWith(i)}${truthy(i['paidUntil']) ? ' · paid until ${showDate(i['paidUntil'])}' : ''}', style: muted),
                   ]),
                 ),
                 const SizedBox(width: 8),

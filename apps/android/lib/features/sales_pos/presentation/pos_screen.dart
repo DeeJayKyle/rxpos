@@ -442,8 +442,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   Future<void> _proformaKey() async {
     final d = await _sale.tillData();
     final can = ref.read(permissionsProvider).value ?? const <String>{};
-    if (!can.contains('proformas') || d.features['proformas'] == false || ref.read(saleControllerProvider(widget.wholesale)).lines.isEmpty) return;
-    if (!mounted) return;
+    if (!can.contains('proformas') || d.features['proformas'] == false || !mounted) return;
+    if (ref.read(saleControllerProvider(widget.wholesale)).lines.isEmpty) return _say('Add a medicine first: an empty sale has nothing to quote');
     await _proforma(context, ref, widget.wholesale, _say);
   }
 

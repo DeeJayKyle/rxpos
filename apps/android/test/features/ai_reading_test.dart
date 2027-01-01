@@ -252,13 +252,16 @@ void main() {
     testWidgets('the plan on a $name: reminded, renewed with Mobile Money, moved on once paid', (tester) async {
       final a = AppOnScreen(tester), cloud = _Cloud(), until = localDate(DateTime.now().add(const Duration(days: 5)));
       final plan = {'name': 'Standard', 'price': 150000, 'currency': 'UGX', 'period': 'year', 'paidUntil': until};
-      cloud.bill = {'plan': plan, 'networks': {'mtn': true, 'airtel': true}, 'invoices': <Object>[]};
+      cloud.bill = {'plan': plan, 'networks': {'mtn': true, 'airtel': true}, 'invoices': <Object>[
+        {'id': 'own-1', 'provider': 'owner', 'method': 'Cash', 'receipt': 'R-0007', 'currency': 'UGX', 'amount': 90000, 'status': 'PAID', 'createdAt': '2026-12-01T09:00:00.000Z', 'paidUntil': '2027-01-01'},
+      ]};
       await a.open('/', size: size, change: (d) => d.put('license', {'id': 'license', 'plan': plan}), overrides: [cloudApiProvider.overrideWithValue(cloud)]);
       await a.until(find.byKey(const Key('plan-notice')));
       expect(find.textContaining('renewal is due in 5 days (UGX 150,000)'), findsOneWidget);
       await shot(tester, 'plan-notice-$name');
       await tap(a, find.text('Renew'));
       await a.until(find.byKey(const Key('plan-card')));
+      expect(find.textContaining('Cash, receipt R-0007 · paid until'), findsOneWidget); // one the RxPOS provider wrote down
       await tester.enterText(find.byKey(const Key('plan-phone')), '0772 123456');
       await a.settle(2);
       await tap(a, find.byKey(const Key('plan-renew')));
