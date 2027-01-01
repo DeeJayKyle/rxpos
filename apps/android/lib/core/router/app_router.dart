@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../features/cashier_desk/application/desk.dart' show deskOnAt;
+import '../data/pharmacy_providers.dart' show pharmacyProvider;
 import '../theme/meaning.dart' show PlainButtons, SectionScope;
 import '../../features/auth/application/session_controller.dart';
 import '../../features/auth/presentation/sign_in_screen.dart';
@@ -53,6 +55,9 @@ GoRouter appRouter(Ref ref) {
       if (state.matchedLocation == Routes.signIn) {
         final perms = ref.read(permissionsProvider).value;
         final role = s.value!.role;
+        // a cashier of a branch whose cashier desk is on starts where the sales to be paid arrive
+        final d = ref.read(pharmacyProvider).value;
+        if (d != null && perms != null && perms.contains('pos.pay') && !perms.contains('dashboard') && deskOnAt(d)) return '/cashier';
         return homeFor(role, (p) => perms == null ? _builtInSells(role, p) : perms.contains(p));
       }
       // an address the app has no page for (a pharmacy's own address bookmarked from the classic app, /pharmcare):

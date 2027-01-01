@@ -7,6 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/config/app_config.dart';
+import 'package:rxpos/core/data/device_settings.dart';
 import 'package:rxpos/core/data/record_store.dart';
 import 'package:rxpos/core/database/app_database.dart';
 import 'package:rxpos/core/live/live_connection.dart';
@@ -16,6 +17,7 @@ import 'package:rxpos/core/network/dio_client.dart';
 import 'package:rxpos/core/network/files.dart';
 import 'package:rxpos/core/network/test_list.dart';
 import 'package:rxpos/features/auth/application/session_controller.dart';
+import 'package:rxpos/features/auth/domain/offline_secrets.dart';
 import 'package:rxpos/features/auth/domain/session.dart';
 import 'package:rxpos/features/sync_status/application/sync_controller.dart';
 
@@ -24,10 +26,12 @@ String pass(String tenant, [String n = '1']) => 'u.${base64Url.encode(utf8.encod
 /// Two pharmacies where one email works, as the live cloud answers.
 class _Cloud implements HttpClientAdapter {
   final sent = <(String, Map<String, Object?>)>[];
-  final addresses = {'sample-one': 't-one', 'real-pharmacy': 't-real'};
+  final addresses = {'sample-one': 't-one', 'sample-two': 't-two', 'real-pharmacy': 't-real'};
+  bool down = false;
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<List<int>>? body, Future<void>? cancel) async {
     final j = o.data is Map ? (o.data as Map).cast<String, Object?>() : <String, Object?>{};
+    if (down) throw DioException.connectionError(requestOptions: o, reason: 'no network');
     sent.add((o.uri.path, j));
     ResponseBody r(Object b, [int s = 200]) => ResponseBody.fromString(jsonEncode(b), s, headers: {'content-type': ['application/json']});
     switch (o.uri.path) {
@@ -51,6 +55,11 @@ class _Cloud implements HttpClientAdapter {
 void main() {
   late AppDatabase db;
   late _Cloud cloud;
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized(); // the phone's own side (calls), which signing out tells
+    passwordIterations = 50;
+    pinIterations = 50;
+  });
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     cloud = _Cloud();
@@ -179,6 +188,43 @@ void main() {
     await c.read(cloudFileProvider)('${AppConfig.defaultCloud}/api/files/t-one/x/a.pdf');
     await expectLater(c.read(cloudFileProvider)('${AppConfig.defaultCloud}/api/files/t-real/x/a.pdf'), throwsA(isA<StateError>()));
   });
+
+  test('one email at two pharmacies on the list: each opens only when picked, and its notes never mix', () async {
+    final c = app(['sample-one', 'sample-two']), ctl = c.read(sessionControllerProvider.notifier);
+    await c.read(sessionControllerProvider.future);
+    const email = 'tia@test.rx', password = 'made-up-pass';
+    expect((await ctl.signIn(email: email, password: password) as SignInFailed).message, contains('Choose the test pharmacy'));
+    expect(await ctl.signIn(email: email, password: password, pharmacy: 'sample-one'), isA<SignedIn>());
+    await c.read(recordStoreProvider).update((d) async => d.put('users', {'id': 'u1', 'name': 'Tia Sample', 'email': email, 'role': 'admin'}));
+    await db.delete(db.outbox).go();
+    final auth = c.read(authRepositoryProvider);
+    expect(await auth.setPin('t-one', 'u1', password: password, pin: '4821'), isNull);
+    await c.read(deviceBranchProvider.notifier).set('b-of-one');
+    await c.read(deviceValueProvider('pos-favs').notifier).set('["h1"]');
+    await c.read(deviceValueProvider(zoomKey).notifier).set('1.15');
+    await ctl.signOut();
+
+    expect((await auth.pinUser(email, pharmacy: 'sample-one'))?['id'], 'u1');
+    expect(await auth.pinUser(email, pharmacy: 'sample-two'), isNull, reason: 'the PIN belongs to the pharmacy on this phone');
+    expect(await ctl.signInWithPin(email, '4821', pharmacy: 'sample-two'), isA<SignInFailed>());
+    cloud.down = true;
+    expect((await ctl.signIn(email: email, password: password, pharmacy: 'sample-two') as SignInFailed).message, allOf(contains('holds sample-one'), contains('sample-two needs the internet')));
+    expect(c.read(sessionControllerProvider).value, isNull);
+    expect(((await ctl.signIn(email: email, password: password, pharmacy: 'sample-one')) as SignedIn).session.tenant, 't-one');
+    cloud.down = false;
+    await ctl.signOut();
+    await db.delete(db.outbox).go();
+
+    expect(await ctl.signIn(email: email, password: password, pharmacy: 'sample-two'), isA<ConfirmSwitch>());
+    final two = await ctl.signIn(email: email, password: password, pharmacy: 'sample-two', allowSwitch: true);
+    expect((two as SignedIn).session.tenant, 't-two');
+    expect((await c.read(deviceBranchProvider.future), await c.read(deviceValueProvider('pos-favs').future), await c.read(deviceValueProvider(zoomKey).future)), ('main', null, '1.15'));
+    await ctl.signOut();
+    await db.delete(db.outbox).go();
+    await ctl.signIn(email: email, password: password, pharmacy: 'sample-one', allowSwitch: true);
+    expect((await c.read(deviceBranchProvider.future), await c.read(deviceValueProvider('pos-favs').future)), ('b-of-one', '["h1"]'));
+    expect(await auth.pharmacyNames(), {'sample-one': 'sample-one', 'sample-two': 'sample-two'});
+  });
 }
 
 /// A cloud where the chosen address now leads to a pharmacy with another name.
@@ -193,4 +239,5 @@ class _Renamed implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+
 }

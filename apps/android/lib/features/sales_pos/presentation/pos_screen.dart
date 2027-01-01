@@ -1009,7 +1009,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                       child: MediaQuery.sizeOf(context).height < 480
                           ? Column(children: [
                               Expanded(child: sale),
-                              _SaleBar(wholesale: widget.wholesale, data: d, onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
+                              _SaleBar(wholesale: widget.wholesale, data: d, onDesk: desk.on && !ref.watch(tillTrainingProvider) ? () => _charge(send: true) : null, onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
                             ])
                           : sale,
                     ),
@@ -1017,7 +1017,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 : Column(
                     children: [
                       Expanded(child: products),
-                      _SaleBar(wholesale: widget.wholesale, data: d, open: () => _openSale(sale), onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
+                      _SaleBar(wholesale: widget.wholesale, data: d, onDesk: desk.on && !ref.watch(tillTrainingProvider) ? () => _charge(send: true) : null, open: () => _openSale(sale), onCharge: _charge, send: _mustSend(d, ref.watch(saleControllerProvider(widget.wholesale)))),
                     ],
                   )),
           ),
@@ -1787,7 +1787,9 @@ void withUndo(BuildContext context, SaleController c, String message, VoidCallba
 
 /// Phones: the sale's count and total, tap to open it; Charge always in reach (2026-11-18).
 class _SaleBar extends ConsumerWidget {
-  const _SaleBar({required this.wholesale, required this.data, this.open, required this.onCharge, required this.send});
+  const _SaleBar({required this.wholesale, required this.data, this.open, required this.onCharge, required this.send, this.onDesk});
+  /// where the cashier desk is on, for who may also take the money themselves: send this sale to the cashier instead
+  final VoidCallback? onDesk;
   /// this person sends the sale to the cashier instead of charging it
   final bool send;
   final bool wholesale;
@@ -1824,6 +1826,10 @@ class _SaleBar extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
+              if (onDesk != null && !send && s.lines.isNotEmpty && s.desk == null) ...[
+                IconButton.outlined(key: const Key('bar-desk'), onPressed: onDesk, tooltip: 'Send to cashier', icon: const Icon(Icons.point_of_sale_outlined)),
+                const SizedBox(width: 6),
+              ],
               FilledButton(key: const Key('bar-charge'), onPressed: s.lines.isEmpty ? null : onCharge, child: Text(send ? 'Send' : 'Charge')),
             ],
           ),

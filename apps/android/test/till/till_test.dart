@@ -24,6 +24,7 @@ import 'package:rxpos/features/sales_pos/domain/cart.dart';
 import 'package:rxpos/features/shifts/presentation/shift_prompts.dart' show shiftQuestions;
 import 'package:rxpos/features/storage/application/weather_controller.dart';
 
+import '../pretend_net.dart';
 import '../shots.dart';
 
 class _Silent extends Sounds {
@@ -110,6 +111,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final asset = File(madeUpAsset).readAsStringSync();
+      pretendNet();
       await tester.pumpWidget(ProviderScope(overrides: [
         appDatabaseProvider.overrideWithValue(db),
         madeUpAssetProvider.overrideWithValue(() async => asset),

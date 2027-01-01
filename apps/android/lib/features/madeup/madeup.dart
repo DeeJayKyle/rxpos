@@ -4,8 +4,10 @@
 // when the person leaves it.
 import 'dart:convert';
 
+
 import 'package:drift/drift.dart';
 
+import '../auth/data/pharmacy_notes.dart';
 import '../../core/data/record_store.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/defaults.dart';
@@ -75,6 +77,10 @@ Future<void> clearMadeUp(AppDatabase db) async {
     await db.delete(db.tombstones).go();
     await db.delete(db.outbox).go();
     await db.delete(db.rejectedOps).go();
+    // its notes go too: a kept sale or branch of the made-up pharmacy is nothing to a real one
+    for (final r in await db.select(db.kv).get()) {
+      if (pharmacyNote(r.k)) await (db.delete(db.kv)..where((x) => x.k.equals(r.k))).go();
+    }
     await (db.delete(db.kv)..where((x) => x.k.isIn([settingsKey, 'session', 'link', 'tenant', 'token-user']))).go();
     await SyncConfig(deviceId: cfg.deviceId).save(db);
   });

@@ -1,3 +1,5 @@
+import '../../../core/rules/permissions.dart' show roleKey;
+
 /// Who is signed in on this device, and to which pharmacy (POST /api/login's reply, kept in the device database).
 class Session {
   const Session({required this.token, required this.tenant, required this.slug, required this.pharmacy, required this.userId,
@@ -7,7 +9,7 @@ class Session {
     final u = (j['user'] as Map?)?.cast<String, Object?>() ?? const {};
     return Session(
       token: j['token'] as String, tenant: '${j['tenant']}', slug: '${j['slug'] ?? j['tenant']}', pharmacy: '${j['pharmacy'] ?? ''}',
-      userId: '${u['id'] ?? ''}', userName: '${u['name'] ?? ''}', email: '${u['email'] ?? ''}', role: '${u['role'] ?? 'cashier'}',
+      userId: '${u['id'] ?? ''}', userName: '${u['name'] ?? ''}', email: '${u['email'] ?? ''}', role: roleKey({...u, 'role': u['role'] ?? 'cashier'}),
       signedInAt: DateTime.now().toUtc().toIso8601String(), refresh: '${j['refresh'] ?? ''}', sid: '${j['sid'] ?? ''}',
     );
   }
@@ -25,8 +27,8 @@ class Session {
   /// and the sign-in's own id, which stays the same when the pass is renewed.
   final String refresh, sid;
 
-  Session copyWith({bool? remember}) => Session(token: token, tenant: tenant, slug: slug, pharmacy: pharmacy, userId: userId, userName: userName, email: email,
-      role: role, signedInAt: signedInAt, remember: remember ?? this.remember, refresh: refresh, sid: sid);
+  Session copyWith({bool? remember, String? role, String? userName}) => Session(token: token, tenant: tenant, slug: slug, pharmacy: pharmacy, userId: userId, userName: userName ?? this.userName, email: email,
+      role: role ?? this.role, signedInAt: signedInAt, remember: remember ?? this.remember, refresh: refresh, sid: sid);
 
   Map<String, Object?> toJson() => {'token': token, 'tenant': tenant, 'slug': slug, 'pharmacy': pharmacy, 'userId': userId,
     'userName': userName, 'email': email, 'role': role, 'signedInAt': signedInAt, 'remember': remember, 'refresh': refresh, 'sid': sid};

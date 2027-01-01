@@ -75,8 +75,10 @@ class _DateCellState extends State<DateCell> {
             tooltip: 'Pick a date',
             icon: const Icon(Icons.calendar_today, size: 16),
             onPressed: !widget.enabled ? null : () async {
-              final now = DateTime.now();
-              final dd = await showDatePicker(context: context, firstDate: DateTime(2015), lastDate: DateTime(now.year + 15), initialDate: DateTime.tryParse(iso) ?? now);
+              final now = DateTime.now(), from = DateTime.tryParse(iso) ?? now;
+              // a date outside the usual years still opens the calendar, on that date
+              final first = DateTime(2015), last = DateTime(now.year + 15);
+              final dd = await showDatePicker(context: context, firstDate: from.isBefore(first) ? from : first, lastDate: from.isAfter(last) ? from : last, initialDate: from);
               if (dd == null) return;
               final v = localDate(dd);
               _c.text = formatDate(v, widget.format);

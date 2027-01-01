@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/sale.dart';
@@ -31,6 +32,7 @@ class ShiftsScreen extends ConsumerStatefulWidget {
 
 class _ShiftsScreenState extends ConsumerState<ShiftsScreen> {
   bool _everyone = false;
+  String? _branch;
   int _shown = 40;
 
   @override
@@ -43,7 +45,8 @@ class _ShiftsScreenState extends ConsumerState<ShiftsScreen> {
     if (rows == null || session == null || branch == null) return const PageSkeleton();
     final view = cashView(st, can), hideMoney = view.blind && !can.contains('shifts.all');
     final seeAll = can.contains('shifts.all') || can.contains('shifts.edit'); // whoever may edit closed shifts finds everyone's
-    final list = [for (final s in rows) if ((_everyone && seeAll) || s['userId'] == session.userId) s]..sort((a, b) => '${b['openedAt']}'.compareTo('${a['openedAt']}'));
+    final shown = listBranch(ref, _branch);
+    final list = [for (final s in rows) if (_everyone && seeAll ? inList(s, shown) : s['userId'] == session.userId) s]..sort((a, b) => '${b['openedAt']}'.compareTo('${a['openedAt']}'));
     final open = openShiftOf(rows, session.userId, branch);
     final live = open == null ? null : shiftSummary(open, sales, other: {for (final t in drawerTables) t: ref.watch(tableProvider(t)).value ?? const []});
     final t = Theme.of(context), limit = drawerLimit(st.raw);

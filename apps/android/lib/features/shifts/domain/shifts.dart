@@ -165,6 +165,7 @@ List<PlannedShift> shiftsFromSales(Iterable<Sale> sales, Iterable<Shift> shifts,
 Future<void> createRebuiltShifts(RecordStore store, List<PlannedShift> plan, Iterable<Sale> sales, {required String approvedBy}) async {
   final other = await drawerRows(store);
   await store.update((d) {
+      d.everyBranch = true;
       for (final g in plan) {
         final rec = {'id': uid(), 'userId': g.userId, 'user': g.user, 'branchId': g.branchId, 'openedAt': g.openedAt, 'closedAt': g.closedAt, 'date': g.openedAt, 'float': 0,
           'rebuilt': true, 'counts': const <String, Object?>{}, 'counted': null, 'variance': null, 'note': 'Rebuilt from past sales (no cash count)'};

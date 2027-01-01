@@ -128,9 +128,21 @@ List<Role> rolesOf(Iterable<Role> custom) {
   ];
 }
 
-/// What a role may do. The administrator may always do everything.
-Set<String> permissionsOf(Iterable<Role> custom, String role) =>
-    role == 'admin' ? allPermissions.toSet() : {...?rolesOf(custom).where((r) => r.id == role).firstOrNull?.permissions};
+/// A person may have more than one role: `role` is the first, `roles` the others. Wherever one role is asked about, all of
+/// them are written as one ("cashier+storekeeper"; an id never has a +). Administrator is never one of the others.
+String roleKey(Map<String, Object?> user) {
+  final first = '${user['role'] ?? ''}', more = user['roles'];
+  if (first == 'admin' || more is! List) return first;
+  return {if (first.isNotEmpty) first, for (final r in more) if ('$r'.isNotEmpty && r != 'admin') '$r'}.join('+');
+}
+List<String> roleIds(String key) => [for (final r in key.split('+')) if (r.isNotEmpty) r];
+
+/// What a role may do (all of a person's roles together). The administrator may always do everything.
+Set<String> permissionsOf(Iterable<Role> custom, String role) {
+  if (role == 'admin') return allPermissions.toSet();
+  final ids = roleIds(role);
+  return {for (final r in rolesOf(custom)) if (ids.contains(r.id)) ...r.permissions};
+}
 
 /// Approving with a PIN (refunds, stock losses, order requests) follows the switch, not the role's name.
 bool canApprove(Iterable<Role> custom, String role) => permissionsOf(custom, role).contains('approve');
@@ -138,8 +150,16 @@ bool canApprove(Iterable<Role> custom, String role) => permissionsOf(custom, rol
 /// The largest sale discount (% of the sale) this role may give, or null for no limit. Administrators are never limited.
 double? maxDiscountOf(Iterable<Role> custom, String role) {
   if (role == 'admin') return null;
-  final v = rolesOf(custom).where((r) => r.id == role).firstOrNull?.raw['maxDiscount'], n = v == null || v == '' ? null : jsNumber(v);
-  return n == null || !(n >= 0) ? null : n.toDouble();
+  double? of(Role r) {
+    final v = r.raw['maxDiscount'], n = v == null || v == '' ? null : jsNumber(v);
+    return n == null || !(n >= 0) ? null : n.toDouble();
+  }
+
+  // several roles: the widest limit among those that may discount at all (one that may not has no say in it)
+  final ids = roleIds(role), mine = [for (final r in rolesOf(custom)) if (ids.contains(r.id)) r];
+  final giving = mine.length < 2 ? mine : mine.where((r) => r.permissions.contains('pos.discount')).toList();
+  final limits = [for (final r in giving.isEmpty ? mine : giving) of(r)];
+  return limits.isEmpty || limits.contains(null) ? null : limits.fold<double>(0, (a, v) => v! > a ? v : a);
 }
 
 /// The features the RxPOS owner switches per pharmacy: key, label.

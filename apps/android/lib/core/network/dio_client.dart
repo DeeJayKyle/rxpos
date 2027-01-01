@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../config/app_config.dart';
 import '../database/app_database.dart';
+import '../speed/slow_net.dart' show noNetProvider;
 import '../sync/sync_engine.dart' show syncBase;
 import 'cloud_guard.dart';
 import 'request_counter.dart';
@@ -30,6 +31,7 @@ class AuthToken extends _$AuthToken {
 PassKeeper passKeeper(Ref ref) => PassKeeper(
       db: ref.watch(appDatabaseProvider),
       address: syncBase(ref.watch(appConfigProvider).cloudUrl),
+      offline: () => ref.read(noNetProvider),
       onRenewed: (key) {
         if (ref.read(authTokenProvider) != null) ref.read(authTokenProvider.notifier).set(key);
       },

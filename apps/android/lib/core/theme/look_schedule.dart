@@ -55,7 +55,14 @@ String scheduledTheme(LookSchedule s, DateTime now, List<String> allowedLight) {
 /// [mine]: this app's own name for it, for a look today's app doesn't have.
 String lookForUser(Map<String, Object?>? user, Object? lookByRole, {bool mine = false}) {
   final own = rec(user?['look']);
-  return firstText([if (mine) own['standard'] == true ? 'standard' : '', own['theme'], rec(lookByRole)['${user?['role'] ?? ''}'.toLowerCase()]]);
+  return firstText([if (mine) own['standard'] == true ? (own['theme'] == 'navy-teal' ? 'standard-dark' : 'standard') : '', own['theme'], rec(lookByRole)['${user?['role'] ?? ''}'.toLowerCase()]]);
 }
+
+/// How a look is kept on a person's record. Today's app doesn't know this app's own look, so it gets its nearest: Light or Dark.
+Map<String, Object?> keptLook(String theme) => switch (theme) {
+      'standard' => {'theme': 'mint-teal', 'standard': true},
+      'standard-dark' => {'theme': 'navy-teal', 'standard': true},
+      _ => {'theme': theme},
+    };
 
 String firstText(List<Object?> l) => l.map((x) => '${x ?? ''}').firstWhere((x) => x.isNotEmpty, orElse: () => '');

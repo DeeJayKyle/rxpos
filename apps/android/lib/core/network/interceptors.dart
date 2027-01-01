@@ -25,7 +25,9 @@ class FailureInterceptor extends Interceptor {
     final data = err.response?.data;
     final said = data is Map && data['error'] is String ? data['error'] as String : null;
     final ApiFailure f;
-    if (status == null) {
+    // an answer that isn't the cloud's own (they say what is wrong, as JSON): a Wi-Fi sign-in page, or a gateway on the way
+    final elsewhere = said == null && status != null && (const {502, 503, 504}.contains(status) || status >= 520 && status <= 530 || '$data'.trimLeft().startsWith('<'));
+    if (status == null || elsewhere) {
       f = const ApiFailure(ApiFailureKind.offline, 'No connection to the RxPOS cloud. Work continues on this device.');
     } else if (status == 401) {
       f = ApiFailure(ApiFailureKind.signInAgain, said ?? 'Sign in again to keep syncing.', status: status);

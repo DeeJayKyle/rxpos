@@ -140,6 +140,12 @@ class MedicineList {
   late final Map<String, Product> byBarcode = {for (final p in products) if (p.barcode.isNotEmpty) p.barcode: p};
 }
 
+/// When this phone last finished syncing ('' before the first time)
+final lastSyncProvider = StreamProvider<String>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  return (db.select(db.kv)..where((x) => x.k.equals(syncConfigKey))).watchSingleOrNull().map((r) => r == null ? '' : SyncConfig.fromJson((jsonDecode(r.v) as Map).cast<String, Object?>()).lastSync ?? '').distinct();
+});
+
 /// Whether the cloud leaves out what medicines cost on this device (src/store.tsx `costless`)
 final costlessProvider = StreamProvider<bool>((ref) {
   final db = ref.watch(appDatabaseProvider);

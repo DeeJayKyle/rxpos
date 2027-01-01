@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/data/device_settings.dart';
+import 'working_branch.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/entities/settings.dart';
@@ -162,9 +162,9 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
                 b: b, st: st, here: b['id'] == d.branch, stock: stock['${b['id']}']!, sold: sold('${b['id']}'),
                 onHours: can.contains('settings.manage') ? () => _hours(b, st) : null,
                 onRules: can.contains('prices.edit') || can.contains('inventory.edit') ? () => showAppDialog<void>(context: context, builder: (_) => BranchRulesDialog(b)) : null,
-                onUse: () async {
+                onUse: !ref.watch(myBranchesProvider).any((m) => m['id'] == b['id']) ? null : () async {
                   if (!await confirmAction(context, 'Switch this device to ${b['name']}?', 'Sales, stock and receipts on this device will be recorded for that branch.', 'Switch')) return;
-                  await ref.read(deviceBranchProvider.notifier).set('${b['id']}');
+                  await workAt(ref, '${b['id']}');
                   if (context.mounted) say(context, 'This device now works as ${b['name']}');
                 },
               ),
@@ -189,13 +189,13 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
 }
 
 class _BranchCard extends StatelessWidget {
-  const _BranchCard({required this.b, required this.st, required this.here, required this.stock, required this.sold, required this.onUse, this.onHours, this.onRules});
+  const _BranchCard({required this.b, required this.st, required this.here, required this.stock, required this.sold, this.onUse, this.onHours, this.onRules});
   final Rec b;
   final PharmacySettings st;
   final bool here;
   final _Stock stock;
   final ({double today, int count, double month}) sold;
-  final VoidCallback onUse;
+  final VoidCallback? onUse;
   final VoidCallback? onHours, onRules;
 
   @override
@@ -238,7 +238,7 @@ class _BranchCard extends StatelessWidget {
           Wrap(spacing: 8, runSpacing: 8, children: [
             if (onHours != null) OutlinedButton.icon(key: Key('hours-$id'), onPressed: onHours, icon: const Icon(Icons.schedule), label: const Text('Opening hours')),
             if (onRules != null) OutlinedButton.icon(key: Key('rules-$id'), onPressed: onRules, icon: const Icon(Icons.sell_outlined), label: const Text('Prices & alert levels')),
-            if (!here) FilledButton.tonal(key: Key('use-$id'), onPressed: onUse, child: const Text('Use on this device')),
+            if (!here && onUse != null) FilledButton.tonal(key: Key('use-$id'), onPressed: onUse, child: const Text('Use on this device')),
           ]),
         ],
       ),

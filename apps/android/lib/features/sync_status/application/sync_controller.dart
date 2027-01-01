@@ -6,12 +6,14 @@ import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/crash/crash_reports.dart';
 import '../../../core/data/record_store.dart';
 import '../../../core/live/live_up.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/dio_client.dart';
+import '../../../core/speed/slow_net.dart';
 import '../../../core/sync/background_send.dart' show backgroundSendingProvider;
 import '../../../core/sync/sync_config.dart';
 import '../../../core/sync/sync_engine.dart';
@@ -25,8 +27,11 @@ part 'sync_controller.g.dart';
 enum SyncState { signedOut, syncing, synced, offline, needsAttention, signInAgain }
 
 class SyncStatus {
-  const SyncStatus({required this.state, this.pending = 0, this.rejected = 0, this.lastSync, this.error, this.progress, this.first = false, this.history = false, this.clockSkew = Duration.zero, this.slowed = false});
+  const SyncStatus({required this.state, this.pending = 0, this.rejected = 0, this.lastSync, this.error, this.progress, this.first = false, this.history = false, this.clockSkew = Duration.zero, this.slowed = false, this.trying = false});
   final SyncState state;
+
+  /// Offline, and looking for the cloud right now.
+  final bool trying;
 
   /// Many requests today: this phone looks for changes once a minute until tomorrow.
   final bool slowed;
@@ -77,7 +82,7 @@ Future<Map<String, Object?>> thisApp() async {
 class SyncController extends _$SyncController {
   static const active = Duration(seconds: 5), live = Duration(seconds: 30), background = Duration(seconds: 60);
   static const pushSoon = Duration(milliseconds: 400), pushAtMost = Duration(milliseconds: 1500);
-  Timer? _timer, _push;
+  Timer? _timer, _push, _lost;
   DateTime? _pushSince, _lastRun;
   Future<SyncStatus>? _current;
   bool _again = false, _inBackground = false;
@@ -85,11 +90,14 @@ class SyncController extends _$SyncController {
 
   @override
   SyncStatus build() {
-    final session = ref.watch(sessionControllerProvider).value;
+    // another person, pharmacy or sign-in starts afresh; a changed role or name of the same person does not
+    ref.watch(sessionControllerProvider.select((s) => (s.value?.tenant, s.value?.userId, s.value?.signedInAt)));
+    final session = ref.read(sessionControllerProvider).value;
     final auto = ref.watch(syncAutomaticallyProvider);
     ref.onDispose(() {
       _timer?.cancel();
       _push?.cancel();
+      _lost?.cancel();
     });
     _failures = _missed = 0;
     final closed = ref.read(backgroundSendingProvider), real = session != null && !session.madeUp;
@@ -109,6 +117,16 @@ class SyncController extends _$SyncController {
         },
       );
       ref.listen(liveUpProvider, (_, _) => _schedule());
+      // the phone's own connection (src/sync.ts onOnline, onOffline): a moment's grace, as Wi-Fi hands over to mobile data
+      ref.listen(noNetProvider, (_, none) {
+        _lost?.cancel();
+        if (none) {
+          _lost = Timer(const Duration(milliseconds: 1500), _noNetwork);
+        } else {
+          _failures = _missed = 0;
+          pull();
+        }
+      });
       ref.onDispose(() {
         sub.cancel();
         life.dispose();
@@ -124,13 +142,27 @@ class SyncController extends _$SyncController {
     _push?.cancel();
     _push = Timer(left < Duration.zero ? Duration.zero : left < pushSoon ? left : pushSoon, () {
       _pushSince = null;
-      pull();
+      _off ? unawaited(_noNetwork()) : pull();
     });
   }
 
   /// Sync without being asked by a person: not while the sign-in is refused (that waits for the person).
   void pull() {
     if (state.state != SyncState.signInAgain) unawaited(runNow());
+  }
+
+  /// No network, and the screen says so.
+  bool get _off => state.state == SyncState.offline && ref.read(noNetProvider);
+
+  /// Without a network there is nothing to ask: say so, with what waits, and look again in a minute (or when Android says
+  /// it is back, or a person taps Try again).
+  Future<void> _noNetwork() async {
+    if (!ref.mounted || _current != null || !ref.read(noNetProvider) || state.state == SyncState.signInAgain || state.state == SyncState.signedOut) return;
+    final c = await _counts();
+    if (!ref.mounted || _current != null) return;
+    final same = state.state == SyncState.offline;
+    state = SyncStatus(state: SyncState.offline, pending: c.pending, rejected: c.rejected, lastSync: state.lastSync, first: state.first, history: state.history);
+    if (!same) _schedule();
   }
 
   /// This phone has made many requests today (request_counter.dart): it looks for changes once a minute.
@@ -176,9 +208,11 @@ class SyncController extends _$SyncController {
       final cfg = await SyncConfig.load(ref.read(appDatabaseProvider));
       final first = cfg.lastSync == null || cfg.fullInProgress;
       final later = cfg.fullInProgress && (cfg.phase == 'history' || cfg.phase == 'tail'); // resumed after the core
-      state = SyncStatus(state: SyncState.syncing, lastSync: cfg.lastSync, pending: state.pending, rejected: state.rejected, first: first, history: later);
+      // offline until the cloud answers: each try is not "Back online"
+      final off = before.state == SyncState.offline;
+      state = SyncStatus(state: off ? SyncState.offline : SyncState.syncing, trying: off, lastSync: cfg.lastSync, pending: state.pending, rejected: state.rejected, first: first, history: later);
       final result = await ref.read(syncEngineProvider).run(
-          onProgress: (p) => state = SyncStatus(state: SyncState.syncing, progress: p.label, lastSync: cfg.lastSync, first: first, history: p.history));
+          onProgress: (p) => state = SyncStatus(state: SyncState.syncing, progress: p.label, pending: p.toSend > p.sent ? p.toSend - p.sent : 0, rejected: before.rejected, lastSync: cfg.lastSync, first: first, history: p.history));
       if (!result.complete || result.requeued > 0) _again = true; // more to do: carry on straight away
       _failures = _missed = 0;
       final c = await _counts();
@@ -211,7 +245,8 @@ class SyncController extends _$SyncController {
     }
   }
 
-  bool get _blip => _missed > 0 && (_missed < 2 || ref.read(liveUpProvider));
+  // (the live line may be dead and not know it yet, so it vouches for three misses at most)
+  bool get _blip => _missed > 0 && !ref.read(noNetProvider) && (_missed < 2 || _missed < 4 && ref.read(liveUpProvider));
 
   /// After a failed round: record [message] and show [to]. Never throws, so the next round is always scheduled.
   Future<void> _failed(SyncState to, String message) async {
@@ -230,7 +265,7 @@ class SyncController extends _$SyncController {
   void _schedule() {
     _timer?.cancel();
     if (!ref.read(syncAutomaticallyProvider) || state.state == SyncState.signInAgain || state.state == SyncState.signedOut) return;
-    _timer = Timer(_failures == 0 ? nextPull(background: _inBackground, live: ref.read(liveUpProvider), slowed: _slowed) : _blip ? const Duration(seconds: 2) : backoff(_failures), pull);
+    _timer = Timer(_off ? background : _failures == 0 ? nextPull(background: _inBackground, live: ref.read(liveUpProvider), slowed: _slowed) : _blip ? const Duration(seconds: 2) : backoff(_failures), pull);
   }
 
   static Duration nextPull({required bool background, required bool live, bool slowed = false}) => background || slowed ? SyncController.background : live ? SyncController.live : active;

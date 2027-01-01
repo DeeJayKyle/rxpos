@@ -70,7 +70,9 @@ class CallController extends Notifier<CallState?> {
   @override
   CallState? build() {
     ref.onDispose(_stopAll);
-    final s = ref.watch(sessionControllerProvider).value;
+    // a changed role never ends a call
+    ref.watch(sessionControllerProvider.select((s) => (s.value?.tenant, s.value?.userId, s.value?.signedInAt, s.value?.userName)));
+    final s = ref.read(sessionControllerProvider).value;
     if (s == null) _registered = '';
     if (!ref.watch(callsOnProvider) || s == null || !s.token.startsWith('u.')) return null;
     _live = ref.read(liveProvider.notifier).rtcMessages.listen(_fromLive);

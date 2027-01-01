@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/entities/purchase.dart';
 import '../../../core/entities/sale.dart';
@@ -65,12 +66,14 @@ class ReportsScreen extends ConsumerStatefulWidget {
 
 class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   late String _from = widget.from.isEmpty ? '${today().substring(0, 7)}-01' : widget.from, _to = widget.to.isEmpty ? today() : widget.to;
-  String _branch = 'all';
+  String? _picked;
+  String _branch = 'all'; // what the page shows now: set at each build
   late String _tab = widget.tab.isEmpty ? 'sales' : widget.tab;
   bool _byCategory = false, _showIdle = false;
 
   @override
   Widget build(BuildContext context) {
+    _branch = listBranch(ref, _picked);
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
     final full = can.contains('reports');
     final group = reportGroups.firstWhere((g) => g.$3.any((r) => r.$1 == _tab), orElse: () => reportGroups.first);
@@ -124,18 +127,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     };
 
     final t = Theme.of(context);
-    final views = full ? [for (final r in group.$3) if (r.$1 != 'compare' || branches.length > 1) r] : [reportGroups.first.$3[1]];
+    final views = full ? [for (final r in group.$3) if (r.$1 != 'compare' || ref.watch(seesBranchesProvider)) r] : [reportGroups.first.$3[1]];
     return PageFrame(
       title: 'Reports',
       subtitle: scope,
       actions: [
         if (!_now.contains(tab)) ...[
           if (branches.length > 1)
-            DropdownButton<String>(
-              value: _branch,
-              items: [const DropdownMenuItem(value: 'all', child: Text('All branches')), for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
-              onChanged: (v) => setState(() => _branch = v ?? 'all'),
-            ),
+            BranchFilter(value: _branch, onChanged: (v) => setState(() => _picked = v)),
           DateRangeBox(from: _from, to: _to, allowAll: false, onChanged: (f, t) => setState(() {
             if (f.isNotEmpty) _from = f;
             if (t.isNotEmpty) _to = t;

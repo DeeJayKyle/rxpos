@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rxpos/core/data/record_store.dart';
@@ -16,6 +17,7 @@ import 'package:rxpos/core/entities/settings.dart';
 import 'package:rxpos/core/rules/day_close.dart';
 import 'package:rxpos/core/rules/stock.dart';
 import 'package:rxpos/core/sync/sync_engine.dart';
+import 'package:rxpos/features/sales_history/domain/sale_edit.dart';
 import 'package:rxpos/features/auth/data/auth_repository.dart';
 import 'package:rxpos/features/auth/domain/session.dart';
 import 'package:rxpos/features/sales_history/domain/refund.dart';
@@ -200,13 +202,56 @@ void main() {
       expect(sales[old['id']]!['total'], 500);
       expect(sales[other['id']]!['status'], 'refunded');
       expect(sales[late['id']], isNotNull);
-      // as in today's app the phone lists the refused change for review and shows it until then; the cloud and A never do
-      expect((await b.db.select(b.db.rejectedOps).get()).single.id, old['id']);
-      expect((await a.store.get('sales', '${old['id']}'))!['total'], 500);
+      // the phone goes back to the sale as it is in the cloud and everywhere else, and says why
+      final why = (await b.db.select(b.db.rejectedOps).get()).single;
+      expect(why.id, old['id']);
+      expect(why.reason, contains('is closed'));
+      for (final p in [a, b]) {
+        expect((await p.store.get('sales', '${old['id']}'))!['total'], 500, reason: p.name);
+      }
+      expect(await b.waiting(), 0);
       expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (7, 7, 7));
       expect((await cloud('anomalies')).map((x) => x['saleId']), containsAll([late['id'], other['id']]));
     }, skip: skip);
   }
+
+  Future<Map<String, Object?>> halve(Phone p, Map<String, Object?> sale) async {
+    final s = Sale.fromRecord((await p.store.get('sales', '${sale['id']}'))!), i = s.items.single;
+    return editSale(p.store, s, lines: [EditLine(id: i.id, name: i.name, price: i.price, qty: i.qty / 2, cost: i.cost, original: i)], customerId: '', customerName: '',
+        payment: 'Cash', methodType: 'cash', discount: 0, reason: 'Counted wrong', user: 'Hana Admin', stock: await p.view(), settings: settings);
+  }
+
+  Future<void> closeToday() => a.store.update((d) => d.put('dayCloses', {'id': closeId('main', d.now.substring(0, 10)), 'branchId': 'main', 'day': d.now.substring(0, 10), 'open': false, 'closedBy': 'Hana Admin', 'closedAt': d.now}));
+
+  test('the owner\'s case: a sale edited on an offline phone after the day was closed elsewhere: sale, history and stock go back', () async {
+    final sold = await b.sell(4);
+    await both();
+    await closeToday();
+    await a.sync();
+    await halve(b, sold);
+    expect(((await b.store.get('sales', '${sold['id']}'))!['total'], await b.stock()), (1000, 8), reason: 'offline, B shows its own edit');
+    expect(await b.sync(), 1);
+    await both();
+    for (final p in [a, b]) {
+      final s = (await p.store.get('sales', '${sold['id']}'))!;
+      expect((s['total'], (s['edits'] as List?)?.length ?? 0, await p.stock()), (2000, 0, 6), reason: p.name);
+      expect((await p.store.rows('audit')).where((x) => x['action'] == 'Sale edited'), isEmpty, reason: p.name);
+    }
+    expect(sum(await cloud('movements')), 6, reason: 'the stock of the refused edit never reached the cloud');
+    expect((await b.db.select(b.db.rejectedOps).get()).single.reason, allOf(contains('is closed'), contains('2,000'), contains('1,000')));
+  }, skip: skip);
+
+  test('a phone left with its own version by an older build takes the cloud\'s copy back, once', () async {
+    final sold = await b.sell(4);
+    await both();
+    await b.store.update((d) => d.put('sales', {...sold, 'total': 1, 'paid': 1}));
+    await b.db.delete(b.db.outbox).go();
+    await b.db.customStatement("DELETE FROM kv WHERE k LIKE 'before|%' OR k = 'refused-repaired'");
+    await b.db.into(b.db.rejectedOps).insert(RejectedOpsCompanion.insert(op: 'old-op', t: 'sales', id: '${sold['id']}', at: DateTime.now().toUtc().toIso8601String(),
+        reason: const Value('Refused by the cloud: no permission for this change, or it is too large.')));
+    await b.sync();
+    expect(((await b.store.get('sales', '${sold['id']}'))!['total'], await b.stock()), (2000, 6));
+  }, skip: skip);
 
   test('a cloud put back from last night\'s backup gets back what the phones made since, once', () async {
     await a.sell(1);

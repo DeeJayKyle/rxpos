@@ -1,5 +1,7 @@
 // Where a person lands after signing in and which pages sit in the phone's bottom bar (src/landing.ts): it follows what
 // their role may do. People who sell and don't approve or see reports land on the till; the others on the dashboard.
+import 'permissions.dart' show roleIds;
+
 typedef May = bool Function(String permission);
 typedef Has = bool Function(String path);
 
@@ -13,7 +15,7 @@ String homeFor(String role, May can) {
   if (!can('pos.sell')) return '/';
   if (!can('dashboard')) return '/pos';
   if (role == 'admin' || can('approve')) return '/';
-  if (_tillRoles.contains(role)) return '/pos';
+  if (roleIds(role).every(_tillRoles.contains)) return '/pos';
   return can('reports') ? '/' : '/pos';
 }
 

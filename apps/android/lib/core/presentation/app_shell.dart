@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/branches/presentation/working_branch.dart';
 import '../../features/auth/presentation/idle_sign_out_guard.dart';
 import '../../features/auth/application/session_controller.dart';
 import '../../features/auth/presentation/account_menu.dart';
@@ -152,10 +153,12 @@ class AppShell extends ConsumerWidget {
         if (tokensOf(context).hud) const HardwareHud(),
         const PlanNotice(),
         const OfflineBanner(),
+        const RefusedNotice(),
         HubTabs(location: location, screens: visible),
         // a finger from the screen's left edge pulls the page back (not on the dashboard, where it opens the menu)
         Expanded(child: EdgeSwipeBack(enabled: !wide && !home, onBack: (f) => history.back(GoRouter.of(context), from: f), child: CrashGuard(location: location, child: ShiftOnSignIn(child: NextShiftNotes(child: PageOptions(location: location, screens: visible, child: child)))))),
       ]),
+      const BranchQuestion(),
       const FirstDownload(),
       const HistoryLoading(),
       PopupHost(location: location),

@@ -103,6 +103,33 @@ void main() {
       await app.close();
     });
 
+    testWidgets('a batch number and an expiry changed on their own are saved ($name)', (tester) async {
+      final app = AppOnScreen(tester);
+      await app.open('/inventory', size: size, can: _all, change: quilo);
+      await tester.enterText(find.byType(TextField).first, 'quilo');
+      await app.settle();
+      await tap(app, find.text('Quilomol 500mg'));
+      await tap(app, find.text('Edit stock'));
+      await type(app, 'inv-expiry-qb', '30/09/2033');
+      await type(app, 'inv-batch-qb', 'NEW-7');
+      await tap(app, find.byKey(const Key('editor-save')));
+      final b = (await app.rows('batches')).singleWhere((b) => b['id'] == 'qb');
+      expect((b['expiry'], b['batch']), ('2033-09-30', 'NEW-7'));
+      // a date that can't be read is never dropped quietly: nothing is saved and it says so
+      if (find.text('Edit stock').evaluate().isEmpty) await tap(app, find.text('Quilomol 500mg'));
+      await tap(app, find.text('Edit stock'));
+      await type(app, 'inv-expiry-qb', '99/99');
+      await tap(app, find.byKey(const Key('editor-save')));
+      expect(find.byKey(const Key('editor-save')), findsOneWidget);
+      expect((await app.rows('batches')).singleWhere((b) => b['id'] == 'qb')['expiry'], '2033-09-30');
+      // an expiry outside the picker's usual years still opens the calendar
+      await type(app, 'inv-expiry-qb', '31/12/2060');
+      await tap(app, find.descendant(of: find.byKey(const Key('inv-expiry-qb')), matching: find.byTooltip('Pick a date')));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsOneWidget);
+      await app.close();
+    });
+
     testWidgets('selling units, another unit of issue and the stock card ($name)', (tester) async {
       final app = AppOnScreen(tester);
       await app.open('/medicines?q=quilo', size: size, can: _all, change: quilo);

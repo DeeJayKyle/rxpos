@@ -129,6 +129,7 @@ class _NameCheckState extends ConsumerState<_NameCheck> {
     final branches = [for (final b in await ref.read(recordStoreProvider).rows('branches')) '${b['id']}'];
     if (branches.isEmpty) branches.add(d.branch);
     await ref.read(recordStoreProvider).update((db) async {
+      db.everyBranch = true;
       for (final g in chosen) {
         final keep = g.items.firstWhere((p) => p.id == g.keep);
         final gone = g.items.where((p) => p.id != g.keep).toList();

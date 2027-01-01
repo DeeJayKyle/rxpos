@@ -67,7 +67,9 @@ void main() {
       final c = app(auto: false);
       await c.read(sessionControllerProvider.future);
       expect(await c.read(sessionControllerProvider.notifier).signIn(email: 'tia@test.rx', password: 'made-up-pass'), isA<SignedIn>());
+      await Future<void>.delayed(const Duration(milliseconds: 200)); // its lists have read what they were reading, in real time
       c.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 200)); // and closed them
     });
     final c = app(auto: true), said = <SyncState>{};
     await c.read(sessionControllerProvider.future);

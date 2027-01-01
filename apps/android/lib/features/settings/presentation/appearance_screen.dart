@@ -191,9 +191,7 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
       if (me != null)
         _card('You', Icons.person_outline, [
           _switch('keep-my-look', 'Keep my look', me['look'] != null, (on) {
-            final standard = look.theme.startsWith(standardTheme);
-            // today's app doesn't know this app's own look, so it gets its nearest: Light or Dark
-            _me(me, {'look': on ? {'theme': standard ? (shown.dark ? 'navy-teal' : 'mint-teal') : look.theme, if (standard) 'standard': true} : null},
+            _me(me, {'look': on ? keptLook(look.theme) : null},
                 on ? 'Your look now follows you to any till' : 'Each till keeps its own look again');
           }, note: 'It follows you to any till you sign in to'),
           Row(children: [

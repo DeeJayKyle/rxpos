@@ -34,7 +34,9 @@ class PageGate extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(off
+            Text(screen.path == '/cashier' && d?.features['cashierDesk'] != true
+                ? 'The cashier desk is not part of this pharmacy’s plan yet. The RxPOS owner ticks Cashier desk for it in the Owner Console; then an administrator switches it on here for each branch, in Settings under Quick switches.'
+                : off
                 ? 'This page is switched off. You can switch it on in Settings, under Quick switches.'
                 : 'Your role can’t open this page, or it is switched off for this pharmacy. If you need it, ask your administrator (Users & Roles).'),
             const SizedBox(height: 12),

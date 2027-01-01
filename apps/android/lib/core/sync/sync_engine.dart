@@ -19,6 +19,7 @@ import '../network/api_failure.dart';
 import '../rules/delivery_stock.dart';
 import '../rules/history_window.dart';
 import '../rules/ids.dart';
+import 'closed_days.dart';
 import 'merge.dart';
 import 'remote_change.dart';
 import 'sync_config.dart';
@@ -115,6 +116,12 @@ const chunksAtOnce = 6;
 /// A push bigger than this goes compressed, to a cloud that says it reads that (src/sync.ts GZIP_FROM).
 const gzipFrom = 16 * 1024;
 
+/// A good answer that isn't the cloud's: the sign-in page of a Wi-Fi network, or a proxy's. To the person that is no connection.
+const _notTheCloud = ApiFailure(ApiFailureKind.offline, 'This network answers instead of the RxPOS cloud (does the Wi-Fi ask you to sign in?).');
+
+/// Our own cloud answers JSON even when something is wrong there; anything else came from somewhere on the way.
+ApiFailure _odd(Object? answer) => answer is Map ? const ApiFailure(ApiFailureKind.server, 'The cloud sent an unexpected reply. Nothing was changed; it is tried again.') : _notTheCloud;
+
 class SyncEngine {
   SyncEngine({required this.dio, required this.db, required this.cloudUrl, this.maxRequests = 100000, this.client});
 
@@ -136,6 +143,10 @@ class SyncEngine {
     // Faster sync, stage 4: the history kept on this device (This device → history kept; 0: everything). A longer
     // window downloads the pharmacy again with it (the older records arrive and merge); a shorter one, or the window
     // moving on at a new month, removes the older records from this device only, never in the cloud (src/sync.js).
+    if (cfg.lastSync != null && await repairRefused(db)) {
+      cfg = cfg.copyWith(fullPull: 0, fullInProgress: false, clearPhase: true, clearBalances: true);
+      await cfg.save(db);
+    }
     final want = windowStart(cfg.monthsKept);
     if (cfg.window != want) {
       final longer = want.isEmpty || (cfg.window.isNotEmpty && want.compareTo(cfg.window) < 0);
@@ -157,8 +168,11 @@ class SyncEngine {
     // the first screen; asked for again at the end, for a change to an old record made meanwhile
     var early = full && cfg.window.isNotEmpty && cfg.windowBalances == null ? _balances(cfg.window, cfg.deviceId) : null, earlyUsed = false;
     var phase = full ? cfg.phase : null; // a download begun by an older version carries on without phases
-    final batches = groupOutbox(await (db.select(db.outbox)..orderBy([(o) => OrderingTerm(expression: o.seq)])).get());
-    final toSend = batches.fold(0, (a, b) => a + b.length);
+    Future<List<List<OutboxRow>>> waiting() async => groupOutbox(await (db.select(db.outbox)..orderBy([(o) => OrderingTerm(expression: o.seq)])).get());
+    // a change to an old record waits here: first see which days were closed meanwhile (closed_days.dart), then send
+    var look = await oldChangesWait(db);
+    var batches = look ? <List<OutboxRow>>[] : await waiting();
+    var toSend = batches.fold(0, (a, b) => a + b.length);
     var cursor = cfg.cursor;
     var epoch = cfg.epoch;
     var i = 0, sent = 0, refused = 0, received = 0, applied = 0, requests = 0;
@@ -233,11 +247,13 @@ class SyncEngine {
         var moved = false;
         await db.transaction(() async {
           await _still(tenant);
+          final back = <OutboxRow>{};
           if (batch.isNotEmpty) {
             for (final e in batch) {
               if (refusedKeys.contains('${e.t}|${e.id}')) {
                 await db.into(db.rejectedOps).insert(RejectedOpsCompanion.insert(op: e.op, t: e.t, id: e.id, at: e.at,
                     reason: const Value('Refused by the cloud: no permission for this change, or it is too large.')));
+                back.add(e);
                 refused++;
               } else if (staleKeys.contains('${e.t}|${e.id}')) {
                 // 2026-11 audit: the cloud had a newer copy (sent in this reply, so this device now matches); the change
@@ -267,6 +283,11 @@ class SyncEngine {
             received += reply.changes.length;
             cursor = reply.cursor;
           }
+          for (final e in back) {
+            final why = await putBackRefused(db, e);
+            if (why != null) await (db.update(db.rejectedOps)..where((x) => x.op.equals(e.op))).write(RejectedOpsCompanion(reason: Value(why)));
+          }
+          await forgetBefore(db, batch);
           // a restore also means: once the download is done, send everything this device holds again (see below)
           cfg = cfg.copyWith(cursor: cursor, epoch: epoch, resendAfterRestore: restored ? true : null,
               phase: phase, clearPhase: phase == null, coreCursor: restored ? 0 : null);
@@ -305,6 +326,17 @@ class SyncEngine {
         }
         if (i >= batches.length && !reply.more) {
           if (moved) continue; // on to the next phase
+          if (look) {
+            look = false;
+            refused += await db.transaction(() async {
+              await _still(tenant);
+              return setAsideClosed(db);
+            });
+            batches = await waiting();
+            toSend = batches.fold(0, (a, b) => a + b.length);
+            i = 0;
+            if (batches.isNotEmpty) continue;
+          }
           complete = true;
           break;
         }
@@ -514,7 +546,7 @@ class SyncEngine {
       throw f is ApiFailure ? f : const ApiFailure(ApiFailureKind.offline, 'No connection to the RxPOS cloud.');
     }
     final d = res.data;
-    if (d is! Map || d['changes'] is! List) throw const ApiFailure(ApiFailureKind.server, 'The cloud sent an unexpected reply; trying again shortly.');
+    if (d is! Map || d['changes'] is! List) throw _odd(d);
     return [for (final x in d['changes'] as List) ?RemoteChange.tryParse(x)];
   }
 
@@ -536,7 +568,7 @@ class SyncEngine {
       throw f is ApiFailure ? f : const ApiFailure(ApiFailureKind.offline, 'No connection to the RxPOS cloud.');
     }
     return SyncReply.parse(res.data) ??
-        (throw const ApiFailure(ApiFailureKind.server, 'The cloud sent an unexpected reply; trying again shortly.'));
+        (throw _odd(res.data));
   }
 }
 

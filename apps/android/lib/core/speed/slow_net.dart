@@ -35,6 +35,9 @@ final netFactsProvider = StreamProvider<NetFacts?>((ref) async* {
   } on MissingPluginException {/* not on a phone */}
 });
 
+/// Android says there is no network at all (flight mode, no signal). False while it doesn't say.
+final noNetProvider = Provider<bool>((ref) => ref.watch(netFactsProvider).value?.type == 'none');
+
 final slowNetProvider = Provider<bool>((ref) => switch (ref.watch(deviceValueProvider(slowNetKey)).value) {
       'on' => true,
       'off' => false,

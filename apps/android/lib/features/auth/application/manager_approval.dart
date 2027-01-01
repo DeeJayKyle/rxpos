@@ -26,7 +26,7 @@ Future<ManagerApproval?> managerApproval(WidgetRef ref, double limit) async {
     limit: limit,
     approvers: [
       for (final u in users)
-        if (canApprove(roles, '${u['role']}') && u['id'] != session?.userId && u['disabled'] != true && u['active'] != false) ('${u['id']}', '${u['name']}'),
+        if (canApprove(roles, roleKey(u)) && u['id'] != session?.userId && u['disabled'] != true && u['active'] != false) ('${u['id']}', '${u['name']}'),
     ],
     verify: (id, secret) => auth.approve(session?.tenant ?? '', id, secret),
   );

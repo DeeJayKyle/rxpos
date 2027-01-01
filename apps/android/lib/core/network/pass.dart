@@ -34,13 +34,17 @@ int passExpiry(String? key) {
 typedef Pass = ({String key, String refresh, String sid});
 
 class PassKeeper {
-  PassKeeper({required this.db, this.dio, required this.address, this.onRenewed, DateTime Function()? now}) : _now = now ?? clock.now;
+  PassKeeper({required this.db, this.dio, required this.address, this.onRenewed, this.offline, DateTime Function()? now}) : _now = now ?? clock.now;
   final AppDatabase db;
   Dio Function()? dio;
 
   /// The cloud's address (the server itself, never the website).
   final String address;
   final void Function(String key)? onRenewed;
+
+  /// The phone has no network at all: nothing is renewed then (src/session.ts). The renewal key works once, so a renewal is
+  /// only sent when its answer can arrive.
+  final bool Function()? offline;
   final DateTime Function() _now;
 
   Future<Pass?>? _inflight;
@@ -64,7 +68,7 @@ class PassKeeper {
   /// Never throws. An ended sign-in keeps its old pass, so the next call says "sign in again".
   Future<String?> fresh({String? refused}) async {
     final p = await held();
-    if (p == null || !renewable(p)) return p?.key;
+    if (p == null || !renewable(p) || (offline?.call() ?? false)) return p?.key;
     if (refused != null) {
       if (p.key != refused) return p.key; // renewed by another call a moment ago
     } else {
@@ -99,7 +103,7 @@ class PassKeeper {
   }
 
   Future<Response<Object?>> _post(Map<String, Object?> body) => dio!().post<Object?>('$address/api/token/refresh',
-      data: body, options: Options(validateStatus: (_) => true, receiveTimeout: const Duration(seconds: 15), extra: const {withoutPass: true}));
+      data: body, options: Options(validateStatus: (_) => true, receiveTimeout: const Duration(seconds: 45), extra: const {withoutPass: true}));
 
   /// Only where the phone still holds [was]: not signed out, or signed in as someone else, while the renewal was on its way.
   Future<void> _save(Pass was, Pass next) => db.transaction(() async {

@@ -1,5 +1,6 @@
 import 'dart:convert' show utf8;
 
+import '../../../core/rules/branch_rights.dart' show branchOf;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
@@ -126,7 +128,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     // without "See all sales" a person sees only their own receipts from today (to reprint one), with no day total
     final all = can.contains('sales.view'), me = session?.userName, day = today();
     bool mine(Sale s) => (s.cashier == me || s.raw['createdBy'] == me || (s.raw['desk'] as Map?)?['by'] == me) && dayOf(s.date) == day;
-    final branch = _branch ?? (all ? 'all' : deviceBranch);
+    final branch = all ? listBranch(ref, _branch) : deviceBranch;
     final names = {for (final b in branches) b['id']: '${b['name']}'};
     String branchName(String id) => names[id.isEmpty ? mainBranch : id] ?? '—';
     final sort = tableSort(ref, 'sales', by: 'date', down: true);
@@ -143,8 +145,9 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final titles = [for (final c in _saleCols) if (c.title != 'Branch' || branches.length > 1) c];
     final cols = ColumnsChoice.of(ref, 'sales', titles), shown = cols.shown;
     final shownN = _more.shown(sales.length, [_q, _from, _to, branch, _cashier, _payment, _customer, _status, sort].join('|'));
-    bool canEdit(Sale s) => can.contains('sales.edit') && s.status != 'refunded' && !_isReturn(s) && !isSplit(s.raw) && _returnsOf(s).isEmpty && !inClosedDay(s.raw, closed);
-    bool canRefund(Sale s) => can.contains('sales.refund') && s.status != 'refunded' && !_isReturn(s) && !truthy(s.raw['imported']) && !fullyReturned(s.raw, _returnsOf(s));
+    bool own(Sale s) => branchOf(s.raw) == deviceBranch; // another branch's sale is only read here
+    bool canEdit(Sale s) => own(s) && can.contains('sales.edit') && s.status != 'refunded' && !_isReturn(s) && !isSplit(s.raw) && _returnsOf(s).isEmpty && !inClosedDay(s.raw, closed);
+    bool canRefund(Sale s) => own(s) && can.contains('sales.refund') && s.status != 'refunded' && !_isReturn(s) && !truthy(s.raw['imported']) && !fullyReturned(s.raw, _returnsOf(s));
     void open(Sale s) => _open(s, st, canEdit: canEdit(s), canRefund: canRefund(s));
     List<RowAction> menu(Sale s) => [
           RowAction('View', Icons.visibility_outlined, () => open(s), keyId: 'list:open'),
@@ -204,11 +207,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       subtitle: [counted, all ? st.money(sum) : 'your receipts from today', if (note.isNotEmpty) note].join(' · '),
       actions: [
         if (branches.length > 1 && all)
-          DropdownButton<String>(
-            value: branch,
-            items: [const DropdownMenuItem(value: 'all', child: Text('All branches')), for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
-            onChanged: (v) => setState(() => _branch = v),
-          ),
+          BranchFilter(value: branch, onChanged: (v) => setState(() => _branch = v)),
         SearchField(key: ValueKey('q-${widget.q}'), onChanged: (v) => setState(() => _q = v), hint: 'Receipt, customer, medicine…', initial: widget.q),
         DateRangeBox(from: _from, to: _to, onChanged: (f, t) => setState(() {
           _from = f;
@@ -424,6 +423,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (branchOf(s.raw) != ref.read(deviceBranchProvider).value && ref.read(tableProvider('branches')).value?.where((b) => b['id'] == branchOf(s.raw)).firstOrNull != null)
+                OtherBranchNote('${ref.read(tableProvider('branches')).value!.firstWhere((b) => b['id'] == branchOf(s.raw))['name']}'),
               // F5: who last changed it
               if (truthy(s.raw['editedBy'] ?? s.raw['refundedBy']))
                 Padding(

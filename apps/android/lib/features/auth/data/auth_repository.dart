@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../../core/rules/permissions.dart' show roleKey;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -19,6 +20,7 @@ import '../../../core/sync/sync_engine.dart';
 import '../domain/device_unlock.dart';
 import '../domain/offline_secrets.dart';
 import '../domain/session.dart';
+import 'pharmacy_notes.dart';
 import '../../madeup/madeup.dart';
 
 const _sessionKey = 'session';
@@ -106,6 +108,32 @@ class AuthRepository {
     return s == null ? null : (jsonDecode(s) as Map).cast<String, Object?>();
   }
 
+  /// Whether the pharmacy picked on the sign-in page is the one on this phone. The same email or username may work at
+  /// several: a PIN, a fingerprint or a password checked here opens only the one this phone holds.
+  Future<bool> holds(String? pharmacy) async {
+    final p = (pharmacy ?? '').trim().toLowerCase(), held = await link();
+    return p.isEmpty || held == null || p == '${held['slug']}'.toLowerCase() || p == '${held['tenant']}'.toLowerCase();
+  }
+
+  static const _namesKey = 'device:pharmacy-names';
+
+  /// The names of the pharmacies signed in to on this phone, by web address.
+  Future<Map<String, String>> pharmacyNames() async {
+    try {
+      return (jsonDecode(await _kv(_namesKey) ?? '{}') as Map).map((k, v) => MapEntry('$k', '$v'));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// The kept sign-in takes the person's role and name as the pharmacy has them now (its pass may have been renewed since).
+  Future<void> keepPerson(Session s) async {
+    final v = await _kv(_sessionKey);
+    if (v == null) return;
+    final j = (jsonDecode(v) as Map).cast<String, Object?>();
+    if (j['userId'] == s.userId && j['tenant'] == s.tenant) await _put(_sessionKey, jsonEncode({...j, 'role': s.role, 'userName': s.userName}));
+  }
+
   /// This device's copy of someone's account (by email or username), if they are not disabled.
   Future<Map<String, Object?>?> localUser(String login) async {
     final e = login.trim().toLowerCase();
@@ -156,7 +184,7 @@ class AuthRepository {
           options: _signInCall);
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) return SignInFailed(e.message ?? 'This build does not connect to that cloud.');
-      return _offline(login, password, remember);
+      return _offline(login, password, remember, pharmacy);
     }
     final j = res.data is Map ? (res.data as Map).cast<String, Object?>() : const <String, Object?>{};
     if (j['twoFactor'] == true) return NeedsCode(code == null || code.isEmpty ? null : j['error'] as String?);
@@ -203,6 +231,7 @@ class AuthRepository {
         return SignInFailed(problem);
       }
       await list?.keep(address, session.tenant);
+      await _put(_namesKey, jsonEncode({...await pharmacyNames(), session.slug: session.pharmacy}));
       await _put(_sessionKey, jsonEncode(session.toJson()));
       // the sign-in this phone held before ends in the cloud (its renewal key would stay valid for 14 days)
       if (held != null && '${held['refresh'] ?? ''}'.isNotEmpty && held['sid'] != session.sid && (list == null || list.has('${held['slug']}'))) unawaited(_passes.end('${held['refresh']}'));
@@ -215,18 +244,25 @@ class AuthRepository {
     }
     final err = (j['error'] as String?) ?? 'Sign-in failed (${res.statusCode}).';
     if (RegExp('more than one pharmacy', caseSensitive: false).hasMatch(err)) return NeedsPharmacyCode(err);
+    // with several pharmacies to pick from, say which one refused: the same email may have another password there
+    if (list != null && list.addresses.length > 1 && RegExp('wrong', caseSensitive: false).hasMatch(err)) {
+      return SignInFailed('$err This was for ${(await pharmacyNames())[pharmacy] ?? pharmacy}.');
+    }
     return SignInFailed(err);
   }
 
   Session _sessionFor(Map<String, Object?> held, Map<String, Object?> u, bool remember) => Session(
         token: '${held['token'] ?? ''}', tenant: '${held['tenant'] ?? ''}', slug: '${held['slug'] ?? held['tenant'] ?? ''}', pharmacy: '${held['pharmacy'] ?? ''}',
-        userId: '${u['id']}', userName: '${u['name'] ?? ''}', email: '${u['email'] ?? ''}', role: '${u['role'] ?? 'cashier'}',
+        userId: '${u['id']}', userName: '${u['name'] ?? ''}', email: '${u['email'] ?? ''}', role: roleKey({...u, 'role': u['role'] ?? 'cashier'}),
         signedInAt: _now().toUtc().toIso8601String(), remember: remember, refresh: '${held['refresh'] ?? ''}', sid: '${held['sid'] ?? ''}',
       );
 
   /// No internet: this device's copy of the account and its own verifier (never the first sign-in on a device).
-  Future<SignInOutcome> _offline(String login, String password, bool remember) async {
+  Future<SignInOutcome> _offline(String login, String password, bool remember, String? pharmacy) async {
     final held = await link();
+    if (!await holds(pharmacy)) {
+      return SignInFailed('No internet connection. This phone holds ${held!['pharmacy'] ?? held['slug']}; signing in to ${(await pharmacyNames())[pharmacy] ?? pharmacy} needs the internet.');
+    }
     final u = held == null ? null : await localUser(login);
     if (held == null || u == null) return const SignInFailed('No internet connection. The first sign-in on a device needs the internet to download your pharmacy.');
     final tenant = '${held['tenant']}';
@@ -315,7 +351,8 @@ class AuthRepository {
   }
 
   /// The person whose device unlock this device holds for the typed email or username.
-  Future<Map<String, Object?>?> unlockUser(String login) async {
+  Future<Map<String, Object?>?> unlockUser(String login, {String? pharmacy}) async {
+    if (!await holds(pharmacy)) return null;
     final held = await link();
     final u = await localUser(login);
     if (held == null || u == null) return null;
@@ -324,9 +361,9 @@ class AuthRepository {
 
   /// Sign in with the phone's check (fingerprint / face) for the typed account. Same limits as the PIN:
   /// set up on this device after a password sign-in, 30 days offline, two-step sign-in must have trusted this device.
-  Future<SignInOutcome> signInWithUnlock(String login, {bool remember = true}) async {
+  Future<SignInOutcome> signInWithUnlock(String login, {bool remember = true, String? pharmacy}) async {
     final held = await link();
-    final u = await unlockUser(login);
+    final u = await unlockUser(login, pharmacy: pharmacy);
     if (held == null || u == null) return const SignInFailed('Device unlock is not set up on this device for that account. Use your PIN or password.');
     final tenant = '${held['tenant']}';
     if (u['twoFactor'] == true && !await trusted(tenant, '${u['id']}')) {
@@ -352,16 +389,17 @@ class AuthRepository {
   }
 
   /// The person whose quick PIN this device holds for the typed email or username.
-  Future<Map<String, Object?>?> pinUser(String login) async {
+  Future<Map<String, Object?>?> pinUser(String login, {String? pharmacy}) async {
+    if (!await holds(pharmacy)) return null;
     final held = await link();
     final u = await localUser(login);
     if (held == null || u == null) return null;
     return await secrets.hasPin('${held['tenant']}', '${u['id']}') ? u : null;
   }
 
-  Future<SignInOutcome> signInWithPin(String login, String pin, {bool remember = true}) async {
+  Future<SignInOutcome> signInWithPin(String login, String pin, {bool remember = true, String? pharmacy}) async {
     final held = await link();
-    final u = await pinUser(login);
+    final u = await pinUser(login, pharmacy: pharmacy);
     if (held == null || u == null) return const SignInFailed('No PIN is set on this device for that account.');
     final tenant = '${held['tenant']}';
     if (u['twoFactor'] == true && !await trusted(tenant, '${u['id']}')) {
@@ -431,6 +469,7 @@ class AuthRepository {
       webKeep(_sessionKey, null);
       webKeep(_linkKey, null);
       await SyncConfig(deviceId: cfg.deviceId).save(db);
+      await swapPharmacyNotes(db, from: current, to: s.tenant);
       await _put(_tenantKey, s.tenant);
     });
     return null;

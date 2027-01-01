@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:printing/printing.dart';
@@ -31,10 +32,11 @@ class ReturnsScreen extends ConsumerStatefulWidget {
 
 class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
   String _q = '';
+  String? _branch;
 
   @override
   Widget build(BuildContext context) {
-    final rows = ref.watch(tableProvider('supplierReturns')).value;
+    final branch = listBranch(ref, _branch), rows = ref.watch(tableProvider('supplierReturns')).value?.where((r) => inList(r, branch)).toList();
     final st = ref.watch(settingsProvider).value ?? const PharmacySettings();
     if (rows == null) return const PageSkeleton();
     final q = _q.trim().toLowerCase();
@@ -45,6 +47,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
       title: 'Returns to Supplier',
       subtitle: '${rows.length} return${rows.length == 1 ? '' : 's'} · ${st.money(rows.fold<double>(0, (a, r) => a + ((r['total'] as num?) ?? 0)))} credited or refunded',
       actions: [
+        BranchFilter(value: branch, onChanged: (v) => setState(() => _branch = v)),
         SearchField(onChanged: (v) => setState(() => _q = v)),
         ExportButtons(name: 'supplier-returns', settings: st, csv: () => [
           for (final r in list)

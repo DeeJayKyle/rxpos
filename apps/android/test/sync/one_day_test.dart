@@ -85,8 +85,10 @@ void main() {
       final c = app(auto: false);
       await c.read(sessionControllerProvider.future);
       expect(await c.read(sessionControllerProvider.notifier).signIn(email: 'tia@test.rx', password: 'made-up-pass'), isA<SignedIn>());
+      await Future<void>.delayed(const Duration(milliseconds: 200)); // its lists have read what they were reading, in real time
       await c.read(requestCounterProvider).flush();
       c.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 200)); // and closed them
     });
     // on to 08:00 the next morning, whatever the time this runs at: the counter starts again at midnight
     final t = clock.now();

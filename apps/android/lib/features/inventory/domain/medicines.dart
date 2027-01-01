@@ -149,6 +149,7 @@ Future<Rec> changeUnitOfIssue(RecordStore store, Product product, {required Stri
   final from = product.unit.isEmpty ? 'Unit' : product.unit, lots = unitLots(stock, branchIds, product.id);
   final held = lots.fold(0.0, (a, l) => a + l.qty);
   return store.update((d) async {
+    d.everyBranch = true;
     final cur = await store.get('products', product.id) ?? product.toRecord();
     final r = unitChange(cur, to: to.trim(), factor: factor, at: d.now, by: user, decimals: settings.decimalPlaces,
         lots: [for (final l in lots) {'branchId': l.branchId, 'batchId': l.batchId, 'qty': l.qty}], batches: await store.where('batches', 'productId', product.id));

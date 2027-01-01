@@ -21,6 +21,7 @@ import 'package:rxpos/features/madeup/madeup.dart';
 import 'package:rxpos/features/sales_pos/presentation/till_medicine.dart';
 import 'package:rxpos/features/storage/application/weather_controller.dart';
 
+import '../pretend_net.dart';
 import '../shots.dart';
 
 class _Silent extends Sounds {
@@ -61,6 +62,7 @@ void main() {
 
   testWidgets('a till row: a letter for a medicine without a photo where there is room; nothing overflows, narrow or with large text', (tester) async {
     for (final (width, scale, letter) in [(460.0, 1.0, true), (260.0, 1.0, false), (160.0, 1.0, false), (300.0, 1.6, false)]) {
+      pretendNet();
       await tester.pumpWidget(ProviderScope(child: MaterialApp(
         theme: buildTheme(lookShelf.light, look: lookShelf),
         home: MediaQuery(data: MediaQueryData(textScaler: TextScaler.linear(scale)), child: Center(child: SizedBox(width: width, height: 84 * scale, child: TillMedicine(
@@ -94,6 +96,7 @@ void main() {
           }
 
           debugDisableShadows = false; // real shadows in the pictures
+          pretendNet();
           await tester.pumpWidget(ProviderScope(overrides: [
             appLookProvider.overrideWithValue(look),
             appDatabaseProvider.overrideWithValue(db),

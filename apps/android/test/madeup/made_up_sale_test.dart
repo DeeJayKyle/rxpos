@@ -16,6 +16,7 @@ import 'package:rxpos/features/madeup/madeup.dart';
 import 'package:rxpos/features/shifts/presentation/shift_prompts.dart' show shiftQuestions;
 import 'package:rxpos/features/storage/application/weather_controller.dart';
 
+import '../pretend_net.dart';
 import '../shots.dart';
 import 'build_flow.dart';
 
@@ -38,6 +39,7 @@ void main() {
       final db = AppDatabase(NativeDatabase.memory()), asked = <Uri>[];
       final asset = File(madeUpAsset).readAsStringSync();
       await HttpOverrides.runZoned(() async {
+        pretendNet();
         await tester.pumpWidget(ProviderScope(overrides: [
           appDatabaseProvider.overrideWithValue(db),
           madeUpAssetProvider.overrideWithValue(() async => asset),

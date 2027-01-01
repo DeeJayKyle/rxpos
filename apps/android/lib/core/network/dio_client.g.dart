@@ -151,7 +151,7 @@ final class PassKeeperProvider
   }
 }
 
-String _$passKeeperHash() => r'2f86f27b25626aa16b4779212c14bfb1b44ff530';
+String _$passKeeperHash() => r'02288ae8cbcc0d2b1441d23089fb5d8fac17d6da';
 
 /// The one HTTP client for the RxPOS cloud.
 

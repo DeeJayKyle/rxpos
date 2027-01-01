@@ -1,5 +1,6 @@
 // Settings (src/pages/Settings.jsx): Pharmacy (this device's overrides of the Owner's details), Payment methods,
 // Receipts & stock, Messages & recovery, Alerts & storage, Online & Mobile Money, Data & backup.
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/rules/tax.dart';
 import '../../../core/rules/cashier_desk.dart' show deskOn, withDesk;
 import '../../../core/data/tables.dart';
@@ -339,9 +340,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               initialValue: branches.any((b) => b['id'] == d.branch) ? d.branch : null,
               isExpanded: true,
               decoration: const InputDecoration(labelText: 'This device works as branch', border: OutlineInputBorder(), isDense: true),
-              items: [for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
+              items: [for (final b in ref.watch(myBranchesProvider)) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
               onChanged: (v) async {
-                await ref.read(deviceBranchProvider.notifier).set(v!);
+                await workAt(ref, v!);
                 if (mounted) say(context, 'Branch changed for this device');
               },
             ),

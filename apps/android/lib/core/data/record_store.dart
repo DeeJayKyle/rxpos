@@ -9,12 +9,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../database/app_database.dart';
 import '../entities/settings.dart';
+import '../rules/branch_rights.dart';
 import '../rules/dates.dart';
 import '../rules/balances.dart';
 import '../rules/doc_numbers.dart';
 import '../rules/ids.dart';
 import '../rules/cust_merge.dart';
 import '../rules/price_log.dart';
+import '../sync/closed_days.dart' show keepBefore;
 import '../sync/field_merge.dart';
 import '../sync/sync_config.dart';
 import 'not_saved.dart';
@@ -46,6 +48,10 @@ class Edit {
   final _dels = <String, ({String t, String id})>{};
   Map<String, Object?>? _settings;
   final _device = <String, String?>{};
+
+  /// A change that is the pharmacy's, not one branch's (a medicine's unit, two medicines made one, old shifts rebuilt): it may
+  /// write at every branch.
+  bool everyBranch = false;
 
   /// A note for this device only (never sent), saved in the same step as the action it belongs to; null forgets it. The
   /// till's copy of the sale in progress goes this way: a power cut can't leave a sale both saved and still on the till.
@@ -418,12 +424,54 @@ FROM rec_changes c, w LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t
   /// Run [change] and save everything it did in ONE transaction: records, deletions (with tombstones), settings and
   /// the outbox entries (all sharing one txn id, so they reach the cloud together). If anything fails, nothing is
   /// saved and the error is passed on: the caller (e.g. the till) keeps the sale and says it was NOT recorded.
+  /// Nobody changes another branch's records (or records something there) while working at this one (rules/branch_rights.dart).
+  Future<void> _ownBranch(Edit d) async {
+    final here = who?.call().branch;
+    if (here == null || d.everyBranch) return;
+    Future<void> check(String t, String id, Map<String, Object?>? rec) async {
+      if (!branchTables.contains(t)) return;
+      final before = await get(t, id);
+      for (final r in [?before, ?rec]) {
+        final at = branchOf(r);
+        if (at == here) continue;
+        final there = (await get('branches', at))?['name'] ?? 'another branch';
+        throw StoreRefused('This belongs to $there. To change it, switch to $there first (the branch at the top of the screen).');
+      }
+    }
+
+    for (final p in d._puts.values) {
+      await check(p.t, '${p.rec['id']}', p.rec);
+    }
+    for (final x in d._dels.values) {
+      await check(x.t, x.id, null);
+    }
+  }
+
+  /// Changing the branch this device works at: the sale being made stays with the branch it was made for.
+  Future<void> keepForBranch({required String from, required String to}) => db.transaction(() async {
+        const keys = ['device:pos-sale-retail', 'device:pos-sale-wholesale'];
+        Future<void> rename(String a, String b) async {
+          final row = await (db.select(db.kv)..where((x) => x.k.equals(a))).getSingleOrNull();
+          await (db.delete(db.kv)..where((x) => x.k.equals(b))).go();
+          if (row == null) return;
+          await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: b, v: row.v));
+          await (db.delete(db.kv)..where((x) => x.k.equals(a))).go();
+        }
+
+        for (final k in keys) {
+          await rename(k, '$k@$from');
+          await rename('$k@$to', k);
+        }
+      });
+
   Future<T> update<T>(FutureOr<T> Function(Edit d) change) => db.transaction(() async {
         final d = Edit(this, _clock());
         final result = await change(d);
         if (d.isEmpty) return result;
         final txn = uid(), priced = <Map<String, Object?>>[];
         Map<String, String>? alias;
+        await _ownBranch(d);
+        await keepBefore(db, txn, [for (final p in d._puts.values) (p.t, p.rec['id'] as String), for (final x in d._dels.values) (x.t, x.id)]);
         Future<void> save(({String t, Map<String, Object?> rec}) p) async {
           final id = p.rec['id'] as String;
           // a merged client's record, shown as the kept client's, goes back with the client it was made with

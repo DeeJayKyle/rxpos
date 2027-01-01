@@ -14,7 +14,8 @@ import '../../../core/database/app_database.dart';
 import '../../../core/entities/people.dart';
 import '../../../core/network/cloud_api.dart';
 import '../../../core/network/dio_client.dart';
-import '../../../core/data/pharmacy_providers.dart' show costlessProvider;
+import '../../../core/data/pharmacy_providers.dart' show costlessProvider, lastSyncProvider, tableProvider;
+import '../../../core/layout/layouts.dart' show layoutsProvider;
 import '../../../core/rules/permissions.dart';
 import '../data/auth_repository.dart';
 import '../data/platform_unlock.dart';
@@ -22,6 +23,7 @@ import '../domain/device_unlock.dart';
 import '../domain/session.dart';
 import '../../calls/data/phone_calls.dart';
 import '../../madeup/madeup.dart';
+import '../../sales_pos/application/sale_controller.dart' show saleControllerProvider;
 
 part 'session_controller.g.dart';
 
@@ -42,6 +44,8 @@ class SessionController extends _$SessionController {
   Future<Session?> build() async {
     final s = await ref.read(authRepositoryProvider).restore(appStart: true);
     if (!ref.mounted) return s;
+    ref.listen(tableProvider('users'), (_, _) => _follow(), fireImmediately: true);
+    ref.listen(lastSyncProvider, (_, _) => _follow());
     ref.read(authTokenProvider.notifier).set(s?.token);
     // E9: this device's recent staff (the apps only): kept when a session is restored or ended, calm moments with no
     // other sign-in writes in flight
@@ -50,18 +54,56 @@ class SessionController extends _$SessionController {
   }
 
   Future<SignInOutcome> signIn({required String email, required String password, String? pharmacy, String? code, bool remember = true, bool allowSwitch = false}) async =>
-      _done(await ref.read(authRepositoryProvider).signIn(email: email, password: password, pharmacy: pharmacy, code: code, remember: remember, allowSwitch: allowSwitch));
+      _switching(() => ref.read(authRepositoryProvider).signIn(email: email, password: password, pharmacy: pharmacy, code: code, remember: remember, allowSwitch: allowSwitch));
 
-  Future<SignInOutcome> signInWithPin(String login, String pin, {bool remember = true}) async => _done(await ref.read(authRepositoryProvider).signInWithPin(login, pin, remember: remember));
+  Future<SignInOutcome> signInWithPin(String login, String pin, {bool remember = true, String? pharmacy}) async =>
+      _done(await ref.read(authRepositoryProvider).signInWithPin(login, pin, remember: remember, pharmacy: pharmacy));
 
-  Future<SignInOutcome> signInWithUnlock(String login, {bool remember = true}) async => _done(await ref.read(authRepositoryProvider).signInWithUnlock(login, remember: remember));
+  Future<SignInOutcome> signInWithUnlock(String login, {bool remember = true, String? pharmacy}) async =>
+      _done(await ref.read(authRepositoryProvider).signInWithUnlock(login, remember: remember, pharmacy: pharmacy));
+
+  /// A sign-in that may change the pharmacy on this phone: nothing of the one before stays in memory.
+  Future<SignInOutcome> _switching(Future<SignInOutcome> Function() signIn) async {
+    final held = (await ref.read(authRepositoryProvider).link())?['tenant'];
+    final out = await signIn();
+    if (out is SignedIn && held != null && held != out.session.tenant) {
+      ref
+        ..invalidate(deviceBranchProvider)
+        ..invalidate(deviceValueProvider)
+        ..invalidate(layoutsProvider)
+        ..invalidate(saleControllerProvider);
+    }
+    return _done(out);
+  }
+
+  /// Someone's role (or name) changed on another device, or their account was switched off: it counts here at once,
+  /// without signing in again. Just after a sign-in the cloud's answer is newer than this phone's copy, so that copy
+  /// is believed only once this phone has synced since.
+  Future<void> _follow() async {
+    final s = state.value, users = ref.read(tableProvider('users')).value;
+    final me = users?.where((u) => u['id'] == s?.userId).firstOrNull;
+    if (s == null || me == null) return;
+    if (!s.madeUp) {
+      final synced = DateTime.tryParse(ref.read(lastSyncProvider).value ?? ''), at = DateTime.tryParse(s.signedInAt);
+      if (synced == null || (at != null && !synced.isAfter(at))) return;
+    }
+    if (me['disabled'] == true) return signOut();
+    final role = roleKey(me), name = '${me['name'] ?? ''}';
+    if (role.isEmpty || (role == s.role && (name.isEmpty || name == s.userName))) return;
+    final now = s.copyWith(role: role, userName: name.isEmpty ? null : name);
+    state = AsyncData(now);
+    await ref.read(authRepositoryProvider).keepPerson(now);
+  }
 
   /// "Try with made-up data": the fictional pharmacy inside the app.
   Future<SignInOutcome> openMadeUpPharmacy() async => _done(SignedIn(await openMadeUp(ref.read(appDatabaseProvider), await ref.read(madeUpAssetProvider)())));
 
   Future<SignInOutcome> _done(SignInOutcome out) async {
     if (out is SignedIn) {
-      if (out.session.tenant != madeUpTenant) await _note(out.session).catchError((_) {});
+      if (out.session.tenant != madeUpTenant) {
+        await ref.read(deviceValueProvider('ask-branch').notifier).set('1'); // working_branch.dart
+        await _note(out.session).catchError((_) {});
+      }
       markTabSignedIn(); // a browser keeps this sign-in for the tab
       ref.read(authTokenProvider.notifier).set(out.session.token);
       state = AsyncData(out.session);

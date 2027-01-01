@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/data/device_settings.dart';
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/presentation/export.dart';
 import '../../../core/presentation/widgets.dart';
@@ -41,12 +41,10 @@ class _WeeklyScreenState extends ConsumerState<WeeklyScreen> {
     final sales = ref.watch(tableProvider('sales')).value, d = ref.watch(pharmacyProvider).value;
     final older = ref.watch(olderHistoryProvider((from: weekNeeds(start), tables: 'sales', has: '')));
     final branches = ref.watch(tableProvider('branches')).value ?? const [];
-    final session = ref.watch(sessionControllerProvider).value;
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
-    final device = ref.watch(deviceBranchProvider).value ?? mainBranch;
     if (sales == null || d == null) return const PageSkeleton();
     final st = d.settings, t = Theme.of(context);
-    final branch = _branch ?? (session?.role == 'cashier' ? device : 'all');
+    final branch = listBranch(ref, _branch);
     final w = weeklyStats([...sales, ...?older.records['sales']], start, branch: branch);
     final dates = '${showDate(w.start)} to ${showDate(w.end)}';
     String delta(double a, double b) {
@@ -74,11 +72,7 @@ class _WeeklyScreenState extends ConsumerState<WeeklyScreen> {
       subtitle: '$dates · compared with the week before',
       actions: [
         if (branches.length > 1)
-          DropdownButton<String>(
-            value: branch,
-            items: [const DropdownMenuItem(value: 'all', child: Text('All branches')), for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
-            onChanged: (v) => setState(() => _branch = v),
-          ),
+          BranchFilter(value: branch, onChanged: (v) => setState(() => _branch = v)),
         OutlinedButton.icon(key: const Key('week-earlier'), onPressed: () => setState(() => _offset--), icon: const Icon(Icons.chevron_left), label: const Text('Earlier')),
         OutlinedButton.icon(key: const Key('week-later'), onPressed: _offset >= 0 ? null : () => setState(() => _offset++), icon: const Icon(Icons.chevron_right), label: const Text('Later')),
         OutlinedButton.icon(

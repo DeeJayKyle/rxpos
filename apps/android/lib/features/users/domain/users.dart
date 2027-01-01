@@ -14,7 +14,7 @@ class UserProblem implements Exception {
 }
 
 /// What the staff form changes; everything else about a person stays as saved
-const _edited = {'name', 'email', 'username', 'phone', 'whatsapp', 'role', 'branchId'};
+const _edited = {'name', 'email', 'username', 'phone', 'whatsapp', 'role', 'roles', 'branchId', 'branchIds'};
 
 /// Save a user (new when [user] has no id). [password] is required for a new user (10+ characters).
 Future<Map<String, Object?>> saveUser(RecordStore store, Map<String, Object?> user, {String? password, required List<Map<String, Object?>> others,
@@ -37,7 +37,8 @@ Future<Map<String, Object?>> saveUser(RecordStore store, Map<String, Object?> us
     // the person as they are now: another device may have reset the password or switched them off meanwhile
     final now = isNew ? null : await store.get('users', '${user['id']}');
     final rec = d.put('users', {...user, if (now != null) for (final k in now.keys) if (!_edited.contains(k)) k: now[k], 'id': user['id'] ?? uid(), 'email': email, 'username': username,
-      'phone': '${user['phone'] ?? ''}'.trim(), 'whatsapp': '${user['whatsapp'] ?? ''}'.trim(), ...pw}..remove('active'));
+      'phone': '${user['phone'] ?? ''}'.trim(), 'whatsapp': '${user['whatsapp'] ?? ''}'.trim(), ...pw}..remove('active')
+      ..removeWhere((k, v) => (k == 'roles' || k == 'branchIds') && v is List && v.isEmpty && now?[k] == null));
     d.audit(by, isNew ? 'User added' : (pw.isEmpty ? 'User updated' : 'Password reset'), '${rec['name']} ($roleName)', branch);
     return rec;
   });
@@ -77,7 +78,7 @@ Future<void> deleteUser(RecordStore store, Map<String, Object?> user, {required 
 
 /// A custom role can be deleted only when nobody has it.
 Future<void> deleteRole(RecordStore store, String id, String name, {required List<Map<String, Object?>> users, required String by, String branch = ''}) {
-  if (users.any((u) => u['role'] == id)) throw UserProblem('Some users still have the $name role');
+  if (users.any((u) => u['role'] == id || (u['roles'] is List && (u['roles'] as List).contains(id)))) throw UserProblem('Some users still have the $name role');
   return store.update((d) {
     d.del('roles', id);
     d.audit(by, 'Role deleted', name, branch);

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/branches/presentation/working_branch.dart';
 import '../../features/sync_status/application/sync_controller.dart';
 import '../data/pharmacy_providers.dart';
 
@@ -57,7 +58,7 @@ class _ClockPillState extends ConsumerState<ClockPill> {
     final tip = s.state == SyncState.signInAgain
         ? 'Signed out of the cloud: sign in again'
         : s.rejected > 0
-            ? '${s.rejected} change(s) were refused by the cloud and kept on this device for review (Sync & storage)'
+            ? '${s.rejected} change${s.rejected == 1 ? ' was' : 's were'} not accepted. Tap to see which, and why'
             : s.state == SyncState.needsAttention
                 ? '${s.error ?? 'Sync needs attention'}${s.pending > 0 ? ' · ${s.pending} change(s) waiting, kept on this device' : ''}'
                 : s.state == SyncState.offline
@@ -177,7 +178,38 @@ class _OfflineBannerState extends ConsumerState<OfflineBanner> {
               style: TextStyle(color: context.tones.warn),
             ),
           ),
-          TextButton(onPressed: () => ref.read(syncControllerProvider.notifier).runNow(), child: const Text('Try again')),
+          TextButton(onPressed: s.trying ? null : () => ref.read(syncControllerProvider.notifier).runNow(), child: Text(s.trying ? 'Trying…' : 'Try again')),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A change made here was not accepted (a closed day, say): said on every page until it is looked at or put away.
+class RefusedNotice extends ConsumerStatefulWidget {
+  const RefusedNotice({super.key});
+  @override
+  ConsumerState<RefusedNotice> createState() => _RefusedNoticeState();
+}
+
+class _RefusedNoticeState extends ConsumerState<RefusedNotice> {
+  int _seen = 0;
+  @override
+  Widget build(BuildContext context) {
+    final n = ref.watch(syncControllerProvider.select((s) => s.rejected));
+    if (n < _seen) _seen = n;
+    if (n <= _seen || GoRouterState.of(context).uri.path == '/sync') return const SizedBox.shrink();
+    return Material(
+      key: const Key('refused-notice'),
+      color: context.tones.warnSoft,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 16),
+        child: Row(children: [
+          Icon(Icons.report_outlined, size: 18, color: context.tones.warn),
+          const SizedBox(width: 10),
+          Expanded(child: Text('$n change${n == 1 ? ' was' : 's were'} not accepted.', style: TextStyle(color: context.tones.warn, fontWeight: FontWeight.w700))),
+          TextButton(onPressed: () => context.go('/sync'), child: const Text('See why')),
+          IconButton(tooltip: 'Put away', onPressed: () => setState(() => _seen = n), icon: const Icon(Icons.close, size: 18)),
         ]),
       ),
     );
@@ -194,8 +226,8 @@ class BranchPill extends ConsumerWidget {
     if (d == null || branches.length < 2) return const SizedBox.shrink();
     final name = '${branches.where((b) => b['id'] == d.branch).firstOrNull?['name'] ?? (d.branch == 'main' ? 'Main' : d.branch)}';
     return Tooltip(
-      message: 'Branch this device works as',
-      child: ActionChip(key: const Key('branch-pill'), avatar: const Icon(Icons.store_mall_directory_outlined, size: 16), label: Text(name), onPressed: () => context.go('/branches')),
+      message: 'The branch you are working at: tap to change',
+      child: ActionChip(key: const Key('branch-pill'), avatar: const Icon(Icons.store_mall_directory_outlined, size: 16), label: Text(name), onPressed: () => chooseBranch(context)),
     );
   }
 }

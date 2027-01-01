@@ -44,6 +44,7 @@ class NetLink(context: Context, messenger: BinaryMessenger) : EventChannel.Strea
         }
         watching = callback
         runCatching { net.registerDefaultNetworkCallback(callback) }.onFailure { watching = null }
+        if (net.activeNetwork == null) tell(null) // started without a network: no callback comes until there is one
     }
 
     override fun onCancel(arguments: Any?) {

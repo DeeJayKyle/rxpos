@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../branches/presentation/working_branch.dart';
 import '../../../core/theme/line_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -43,6 +44,7 @@ class PurchasesScreen extends ConsumerStatefulWidget {
 
 class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
   String _q = '', _from = '', _to = '', _supplier = '';
+  String? _branch;
   late String _tab = widget.tab;
 
   @override
@@ -62,7 +64,8 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     }
 
     final q = _q.trim().toLowerCase();
-    final all = rows.map(Purchase.fromRecord).toList();
+    final branch = listBranch(ref, _branch), mine = [for (final r in rows) if (inList(r, branch)) r];
+    final all = mine.map(Purchase.fromRecord).toList();
     final suppliers = ({for (final p in all) p.supplierName}..remove('')).toList()..sort();
     final list = all.where((p) => (q.isEmpty || [p.supplierName, p.invoice, p.number, p.notes, p.receivedBy, ...p.items.map((i) => i.name)].join(' ').toLowerCase().contains(q)) &&
         (_from.isEmpty || p.date.compareTo(_from) >= 0) && (_to.isEmpty || p.date.compareTo(_to) <= 0) && (_supplier.isEmpty || p.supplierName == _supplier)).toList();
@@ -74,11 +77,12 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
     final order = stableSort(list.toList(), (a, b) => Comparable.compare(by(a), by(b)) * (sort.down ? -1 : 1));
     list.setAll(0, order);
     final total = list.fold(0.0, (a, p) => a + p.total), owed = list.fold(0.0, (a, p) => a + (p.total - p.paid > 0 ? p.total - p.paid : 0));
-    final drafts = d.drafts.where((x) => x.kind == 'delivery' && (session?.role != 'cashier' || x.userId == session?.userId)).toList();
+    final drafts = d.drafts.where((x) => x.kind == 'delivery' && (x.branchId.isEmpty ? 'main' : x.branchId) == d.branch && (session?.role != 'cashier' || x.userId == session?.userId)).toList();
     return PageFrame(
       title: 'Purchase History',
       subtitle: '${list.length} deliveries · ${st.money(total)}${owed > 0 ? ' · ${st.money(owed)} unpaid' : ''}',
       actions: [
+        BranchFilter(value: branch, onChanged: (v) => setState(() => _branch = v)),
         SearchField(onChanged: (v) => setState(() => _q = v), hint: 'Supplier, invoice, medicine…'),
         ExportButtons(
           name: 'purchases',

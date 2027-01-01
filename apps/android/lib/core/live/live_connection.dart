@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/auth/application/session_controller.dart';
 import '../../features/sync_status/application/sync_controller.dart';
 import '../network/dio_client.dart';
+import '../speed/slow_net.dart';
 import '../sync/sync_config.dart';
 import '../sync/sync_engine.dart';
 import 'live_up.dart';
@@ -72,6 +73,14 @@ class LiveConnection extends Notifier<LiveState> {
     // back to the app: look at the line at once
     final life = AppLifecycleListener(onResume: reconnectNow);
     ref.onDispose(life.dispose);
+    // flight mode or no signal: the line is gone now, not after 35 silent seconds; from Wi-Fi to mobile data it is a dead one
+    ref.listen(netFactsProvider, (was, now) {
+      final a = was?.value?.type ?? '', b = now.value?.type ?? '';
+      if (a == b || b.isEmpty || _key.isEmpty) return;
+      if (b == 'none') return _lost();
+      if (a == 'none') return reconnectNow();
+      if (a.isNotEmpty) renew();
+    });
     final session = ref.watch(sessionControllerProvider).value;
     if (!ref.watch(liveOnProvider) || session == null || !session.token.startsWith('u.')) {
       _close();
@@ -179,6 +188,14 @@ class LiveConnection extends Notifier<LiveState> {
         : Duration(milliseconds: (1000 * (1 << _attempt.clamp(0, 5))).clamp(1000, 30000));
     _attempt++;
     _retry = Timer(wait, _open);
+  }
+
+  void _lost() {
+    _attempt = 0;
+    _close();
+    state = LiveState(changes: state.changes);
+    _tell(false);
+    _retry = Timer(const Duration(seconds: 60), _open); // Android may be wrong
   }
 
   /// Something else noticed that the network went (a call lost its sound): this line may be dead and not know it yet, and

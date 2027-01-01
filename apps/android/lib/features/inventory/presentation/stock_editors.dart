@@ -318,10 +318,11 @@ class _InventoryEditorState extends ConsumerState<_InventoryEditor> with _StockC
     if (d == null) return const SizedBox.shrink();
     final now = {for (final b in d.stock.batchesOf(p.id)) b.id: b};
     // set to what was counted against the stock as it is when saved, not as it was when this was opened
-    final edits = [
+    List<BatchEdit> typed() => [
       for (final r in _rows)
         BatchEdit(now[r.b.id] ?? r.b, batch: r.batch.text, expiry: r.expiry.value, qty: _touched.contains(r.b.id) ? _typed(r.qty) ?? 0 : null),
     ];
+    final edits = typed();
     final changed = edits.where((e) => e.change != 0).toList(), money = d.settings.money;
     final loss = lossOf([for (final e in changed) (qty: e.change, cost: e.b.cost != 0 ? e.b.cost : p.cost)]);
     bool locked(String k) => (k == 'cost' && !can.contains('costs.edit')) || ((k == 'price' || k == 'wholesale') && !can.contains('prices.edit'));
@@ -329,7 +330,7 @@ class _InventoryEditorState extends ConsumerState<_InventoryEditor> with _StockC
     Future<void> save() => run(changed.isEmpty ? 0 : loss, (by) async {
           final name = _f['name']!.text.trim();
           if (name.isEmpty) throw MedicineProblem('Enter the medicine name');
-          await inventoryEdit(ref.read(recordStoreProvider), p, {for (final e in _f.entries) if (e.value.text != _first[e.key]) e.key: e.value.text.trim()}, edits,
+          await inventoryEdit(ref.read(recordStoreProvider), p, {for (final e in _f.entries) if (e.value.text != _first[e.key]) e.key: e.value.text.trim()}, typed(), // read now: a batch number or an expiry typed draws nothing again
               reason: reason, note: note.text, approvedBy: by, settings: d.settings, user: await whoIsHere(ref), branchId: d.branch);
           return '$name saved';
         });
@@ -359,7 +360,7 @@ class _InventoryEditorState extends ConsumerState<_InventoryEditor> with _StockC
               padding: const EdgeInsets.only(top: 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: TextField(controller: r.batch, enabled: !r.b.legacy, decoration: const InputDecoration(labelText: 'Batch no.'))),
+                  Expanded(child: TextField(key: Key('inv-batch-${r.b.id}'), controller: r.batch, enabled: !r.b.legacy, decoration: const InputDecoration(labelText: 'Batch no.'))),
                   const SizedBox(width: 8),
                   Expanded(child: DateCell(key: Key('inv-expiry-${r.b.id}'), label: 'Expiry', value: r.b.expiry, format: dateOrder, monthYear: true, enabled: !r.b.legacy, width: double.infinity, onChanged: (v) => r.expiry.value = v)),
                 ]),

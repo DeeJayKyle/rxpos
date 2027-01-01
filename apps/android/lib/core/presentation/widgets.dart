@@ -704,7 +704,7 @@ class FormFieldSpec {
 
 /// money (D5): the currency in front and commas while typing, kept as a number; phone (D6): formatted as typed
 /// password: hidden while typed, with an eye to show it; kept exactly as typed
-enum FieldKind { text, number, multiline, choice, flag, date, money, phone, photo, password }
+enum FieldKind { text, number, multiline, choice, many, flag, date, money, phone, photo, password }
 
 /// What [editRecord] returns when its Delete button is pressed (and the deletion confirmed).
 const deleteRecord = {'_delete': true};
@@ -718,7 +718,7 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
   final values = Map<String, Object?>.of(initial);
   final ctl = {
     for (final f in fields)
-      if (f.kind != FieldKind.choice && f.kind != FieldKind.flag && f.kind != FieldKind.photo)
+      if (f.kind != FieldKind.choice && f.kind != FieldKind.many && f.kind != FieldKind.flag && f.kind != FieldKind.photo)
         f.key: TextEditingController(text: f.kind == FieldKind.money ? groupDigits(_show(initial[f.key])) : f.kind == FieldKind.phone ? formatPhone(_show(initial[f.key])) : f.kind == FieldKind.date ? formatDate(_show(initial[f.key]), dateOrder) : _show(initial[f.key])),
   };
   final first = {for (final e in ctl.entries) e.key: e.value.text};
@@ -803,6 +803,20 @@ Future<Map<String, Object?>?> editRecord(BuildContext context, {required String 
                               LeaveGuard.touched(c);
                               set(() => values[f.key] = v);
                             }),
+                          FieldKind.many => () {
+                              final on = [for (final x in values[f.key] is List ? values[f.key] as List : const <Object?>[]) '$x'];
+                              return Column(key: ValueKey('field-${f.key}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Row(children: [Flexible(child: Text(f.label)), if (f.help != null) HelpTip(f.help!)]),
+                                const SizedBox(height: 4),
+                                Wrap(spacing: 8, children: [
+                                  for (final o in f.options)
+                                    FilterChip(key: ValueKey('${f.key}-${o.$1}'), label: Text(o.$2), selected: on.contains(o.$1), onSelected: (v) {
+                                      LeaveGuard.touched(c);
+                                      set(() => values[f.key] = [for (final x in f.options) if (x.$1 == o.$1 ? v : on.contains(x.$1)) x.$1]);
+                                    }),
+                                ]),
+                              ]);
+                            }(),
                           FieldKind.choice => DropdownButtonFormField<String>(
                               initialValue: f.options.any((o) => o.$1 == values[f.key]) ? values[f.key] as String : null,
                               decoration: InputDecoration(labelText: f.label, suffixIcon: f.help == null ? null : HelpTip(f.help!)),

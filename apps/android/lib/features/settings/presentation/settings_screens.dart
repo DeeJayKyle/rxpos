@@ -1,5 +1,6 @@
 
 import 'printer_card.dart';
+import '../../branches/presentation/working_branch.dart';
 import '../../calls/data/phone_calls.dart';
 import '../../calls/presentation/call_setup.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -23,6 +24,7 @@ import '../../../core/presentation/widgets.dart';
 import '../../../core/sound/sounds.dart';
 import '../../../core/sync/sync_config.dart';
 import '../../../core/theme/themes.dart' show TonesOfContext;
+import '../../sync_status/presentation/refused_list.dart';
 import '../../sync_status/application/sync_controller.dart';
 import '../../../core/update/app_updates.dart';
 import '../../auth/application/session_controller.dart' show authRepositoryProvider, sessionControllerProvider;
@@ -30,7 +32,7 @@ import '../../auth/presentation/account_menu.dart' show AccountCard;
 import '../../auth/domain/offline_secrets.dart' show offlineDays;
 import '../../../core/presentation/keymap.dart' show keymapKey;
 import '../../../core/presentation/side_menu.dart' show navAllKey, navCollapsedKey, navRailKey;
-import '../../../core/rules/show_date.dart' show showDate;
+import '../../../core/rules/show_date.dart' show showDate, showDateTime;
 import '../../../core/rules/history_window.dart' show defaultHistoryMonths;
 import '../../../core/speed/slow_net.dart';
 import '../../../core/speed/speed_log.dart';
@@ -52,7 +54,7 @@ class DeviceScreen extends ConsumerStatefulWidget {
 }
 
 class _DeviceScreenState extends ConsumerState<DeviceScreen> {
-  int _tick = 0;
+  final int _tick = 0;
   bool _busy = false;
   /// can this person sign in here without the internet?
   late final Future<bool> _offline = () async {
@@ -120,8 +122,8 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
           isExpanded: true,
           initialValue: branches.any((b) => b['id'] == branch) ? branch : null,
           decoration: const InputDecoration(labelText: 'Branch this device works as'),
-          items: [for (final b in branches) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
-          onChanged: (v) => ref.read(deviceBranchProvider.notifier).set(v!),
+          items: [for (final b in ref.watch(myBranchesProvider)) DropdownMenuItem(value: '${b['id']}', child: Text('${b['name']}'))],
+          onChanged: (v) => workAt(ref, v!),
         ),
         ListTile(
           key: const Key('appearance-open'),
@@ -160,7 +162,7 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
             final cfg = d[2] as SyncConfig;
             final data = cfg.lastSync != null && products > 0;
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$pending change${pending == 1 ? '' : 's'} waiting for the cloud${cfg.lastSync == null ? '' : ' · last synced ${cfg.lastSync!.replaceFirst('T', ' ').split('.').first}'}'),
+              Text('$pending change${pending == 1 ? '' : 's'} waiting for the cloud${cfg.lastSync == null ? '' : ' · last synced ${showDateTime(cfg.lastSync!)}'}'),
               Text('Device id: ${cfg.deviceId}', style: Theme.of(context).textTheme.bodySmall),
               if (rejected.isNotEmpty)
                 Card(
@@ -168,17 +170,9 @@ class _DeviceScreenState extends ConsumerState<DeviceScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('${rejected.length} change${rejected.length == 1 ? ' was' : 's were'} not applied by the cloud', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const Text("They are kept here so nothing disappears silently. Usually the person who made them didn't have permission (ask an administrator to make the change), the record was too large, or the cloud already had a newer copy (then the cloud's copy is now on this device, and the owner can see the version that was not applied under sale checks)."),
-                      for (final r in rejected.reversed.take(8)) Text('${r.t} · ${r.id} · ${r.at.replaceFirst('T', ' ').split('.').first} — ${r.reason ?? ''}', style: Theme.of(context).textTheme.bodySmall),
-                      TextButton(
-                        onPressed: () async {
-                          if (!await confirmAction(context, 'Clear the refused changes?', 'Only clear them once someone has made them again with the right permission. They are not sent anywhere.', 'Clear')) return;
-                          await db.delete(db.rejectedOps).go();
-                          setState(() => _tick++);
-                        },
-                        child: const Text('Reviewed: clear the list'),
-                      ),
+                      Text('${rejected.length} change${rejected.length == 1 ? ' was' : 's were'} not accepted', style: const TextStyle(fontWeight: FontWeight.w700)),
+                      const Text('Look at each one, and make it again where it is needed.'),
+                      const RefusedList(most: 8),
                     ]),
                   ),
                 ),

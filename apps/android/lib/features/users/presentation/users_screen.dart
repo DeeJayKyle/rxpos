@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/rules/branch_rights.dart';
+import '../../../core/rules/role_ideas.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:flutter/foundation.dart' show setEquals;
@@ -17,6 +19,13 @@ import '../../../core/rules/permissions.dart';
 import '../../auth/application/session_controller.dart';
 import '../../extras/domain/extras.dart' show normalizePhone;
 import '../domain/users.dart';
+
+/// Does this cloud judge a person by all their roles? One that doesn't would refuse what only the second allows, so the
+/// staff form asks for a second role only when it says so.
+final severalRolesProvider = FutureProvider.autoDispose<bool>((ref) async {
+  final r = await ref.watch(cloudApiProvider).get('/api/health');
+  return r['severalRoles'] == true;
+});
 
 /// Users & Roles (src/pages/Users.jsx): each person signs in with their own account; roles decide what they can see
 /// and do. Add / edit, password, disable, reset two-step sign-in, delete; roles with their permissions in groups,
@@ -44,13 +53,20 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     final me = ref.watch(sessionControllerProvider).value;
     if (users == null) return const PageSkeleton();
     final roles = rolesOf(roleRows.map(Role.fromRecord));
-    String roleName(Object? id) => roles.where((r) => r.id == id).firstOrNull?.name ?? '$id';
+    String roleName(Object? key) => [for (final id in roleIds('$key')) roles.where((r) => r.id == id).firstOrNull?.name ?? id].join(' + ');
+    final several = ref.watch(severalRolesProvider).value ?? false;
+    String worksAt(Map<String, Object?> u) {
+      final at = tickedBranches(u['role'] == 'admin' ? null : u, branches), names = [for (final b in branches) if (at.contains(b['id'])) '${b['name']}'];
+      final home = branches.where((b) => b['id'] == u['branchId']).firstOrNull?['name'];
+      return names.isNotEmpty ? names.join(', ') : home == null ? 'Any branch' : 'Any branch, home $home';
+    }
+
     bool adminRow(Map<String, Object?> u) => u['role'] == 'admin' && u['id'] != me?.userId;
     final th = Theme.of(context);
 
     Future<void> edit(Map<String, Object?>? u, [Map<String, Object?>? typed]) async {
       final mine = u != null && u['id'] == me?.userId;
-      final v = await editRecord(context, title: u == null ? 'Add user' : 'Edit ${u['name']}', save: u == null ? 'Add user' : 'Save', initial: {...?u, 'role': u?['role'] ?? 'cashier', 'branchId': u == null ? _branch : u['branchId'] ?? '', ...?typed}, fields: [
+      final v = await editRecord(context, title: u == null ? 'Add user' : 'Edit ${u['name']}', save: u == null ? 'Add user' : 'Save', initial: {...?u, 'role': u?['role'], 'branchId': u == null ? _branch : u['branchId'] ?? '', ...?typed}, fields: [
         const FormFieldSpec('name', 'Full name', required: true),
         const FormFieldSpec('email', 'Email – signs in and recovers the password', hint: 'name@example.com'),
         const FormFieldSpec('username', 'Username (optional) – sign in with this and the pharmacy name, no email needed', hint: 'e.g. mary'),
@@ -58,16 +74,24 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         const FormFieldSpec('whatsapp', 'WhatsApp number', hint: 'Same as phone if empty'),
         if (!mine)
           FormFieldSpec('role', 'Role', kind: FieldKind.choice, required: true, options: [for (final r in roles.where((r) => r.id != 'admin' || u?['role'] == 'admin')) (r.id, r.name)]),
+        if (!mine && several && u?['role'] != 'admin')
+          FormFieldSpec('roles', 'Also works as', kind: FieldKind.many, help: 'Someone who does two jobs may do everything either role allows.', options: [for (final r in roles) if (r.id != 'admin') (r.id, r.name)]),
+        if (branches.length > 1 && !mine && u?['role'] != 'admin')
+          FormFieldSpec('branchIds', 'Works at', kind: FieldKind.many, help: 'They choose one of these after signing in, and can change nothing at the others. None ticked: any branch.',
+              options: [for (final b in branches) ('${b['id']}', '${b['name']}')]),
         if (branches.length > 1) FormFieldSpec('branchId', 'Home branch', kind: FieldKind.choice, options: [('', 'Any branch'), for (final b in branches) ('${b['id']}', '${b['name']}')]),
         if (u == null) const FormFieldSpec('password', 'Password (10+ characters)', kind: FieldKind.password, required: true),
       ]);
       if (v == null) return;
+      // the first role is not listed twice, and the home branch is one they work at
+      if (v['roles'] case final List<Object?> more) v['roles'] = [for (final r in more) if (r != v['role']) r];
+      if (v['branchIds'] case final List<Object?> at when at.isNotEmpty && '${v['branchId'] ?? ''}'.isNotEmpty && !at.contains(v['branchId'])) v['branchId'] = at.first;
       final whole = {...v}, pw = '${v.remove('password') ?? ''}';
       if ('${v['phone'] ?? ''}'.trim().isNotEmpty && normalizePhone('${v['phone']}').length < 12 && context.mounted) {
         say(context, 'Check the phone number. It should look like 0772 123 456.', error: true);
       }
       try {
-        await saveUser(ref.read(recordStoreProvider), {...?u, ...v}, password: pw.isEmpty ? null : pw, others: users, by: await _by(), roleName: roleName(v['role'] ?? u?['role']), branch: _branch);
+        await saveUser(ref.read(recordStoreProvider), {...?u, ...v}, password: pw.isEmpty ? null : pw, others: users, by: await _by(), roleName: roleName(roleKey({...?u, ...v})), branch: _branch);
         if (context.mounted) say(context, u == null ? '${v['name']} can now sign in' : 'User saved');
       } on UserProblem catch (e) {
         if (!context.mounted) return;
@@ -239,8 +263,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                         RecordCol('phone', 'Phone / WhatsApp', (u) => [
                               '${u['phone'] ?? ''}'.isEmpty ? '—' : '${u['phone']}', if ('${u['whatsapp'] ?? ''}'.isNotEmpty && u['whatsapp'] != u['phone']) 'WA ${u['whatsapp']}',
                             ].join('\n')),
-                        RecordCol('role', 'Role', (u) => roleName(u['role'])),
-                        if (branches.length > 1) RecordCol('branch', 'Branch', (u) => '${branches.where((b) => b['id'] == u['branchId']).firstOrNull?['name'] ?? 'Any'}'),
+                        RecordCol('role', 'Role', (u) => roleName(roleKey(u))),
+                        if (branches.length > 1) RecordCol('branch', 'Branch', (u) => worksAt(u)),
                         RecordCol('status', 'Status', (u) => off(u) ? 'Disabled' : 'Active'),
                       ],
                     ),
@@ -255,12 +279,12 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                           Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                           if (u['id'] == me?.userId) const Chip(label: Text('you'), visualDensity: VisualDensity.compact),
                           if (u['twoFactor'] == true) const Chip(label: Text('2-step'), visualDensity: VisualDensity.compact),
-                          Chip(label: Text(roleName(u['role'])), visualDensity: VisualDensity.compact),
+                          Chip(label: Text(roleName(roleKey(u))), visualDensity: VisualDensity.compact),
                         ]),
                         subtitle: Text([
                           u['email'], if ('${u['username'] ?? ''}'.isNotEmpty) '@${u['username']}', u['phone'],
                           if ('${u['whatsapp'] ?? ''}'.isNotEmpty && u['whatsapp'] != u['phone']) 'WA ${u['whatsapp']}',
-                          if (branches.length > 1) '${branches.where((b) => b['id'] == u['branchId']).firstOrNull?['name'] ?? 'Any branch'}',
+                          if (branches.length > 1) worksAt(u),
                           u['disabled'] == true || u['active'] == false ? 'Disabled' : 'Active',
                         ].where((x) => x != null && '$x'.isNotEmpty).join(' · ')),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: acts(u)),
@@ -268,6 +292,30 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     ),
                 ]))
               : ListView(children: [
+                  if (rolesAdmin && roleIdeas.any((x) => !roles.any((r) => r.id == x.id)))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        const Text('Ready-made roles:'),
+                        for (final x in roleIdeas)
+                          if (!roles.any((r) => r.id == x.id))
+                            ActionChip(
+                              key: Key('role-idea-${x.id}'),
+                              avatar: const Icon(Icons.add, size: 16),
+                              label: Text(x.name),
+                              tooltip: roleWords[x.id],
+                              onPressed: () async {
+                                if (!await confirmAction(context, 'Add the ${x.name} role?', '${roleWords[x.id]}. You can change what it may do at any time.', 'Add role')) return;
+                                try {
+                                  await saveRole(ref.read(recordStoreProvider), name: x.name, permissions: x.permissions, by: await _by(), existingIds: {for (final r in roles) r.id}, branch: _branch);
+                                  if (context.mounted) say(context, '${x.name} added');
+                                } on UserProblem catch (e) {
+                                  if (context.mounted) say(context, e.message, error: true);
+                                }
+                              },
+                            ),
+                      ]),
+                    ),
                   Wrap(spacing: 12, runSpacing: 12, children: [
                     for (final r in roles)
                       () {
@@ -282,9 +330,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                                 Expanded(child: Text(r.name, style: th.textTheme.titleMedium)),
                                 if (r.builtIn) const Chip(label: Text('built-in'), visualDensity: VisualDensity.compact),
                               ]),
-                              Text('${r.id == 'admin' ? 'Everything, always.' : '${r.permissions.length} permissions${r.raw['maxDiscount'] == null ? '' : ' · discounts up to ${r.raw['maxDiscount']}%'}'} · ${users.where((u) => u['role'] == r.id).length} ${users.where((u) => u['role'] == r.id).length == 1 ? 'user' : 'users'}', style: th.textTheme.bodySmall),
+                              Text('${r.id == 'admin' ? 'Everything, always.' : '${r.permissions.length} permissions${r.raw['maxDiscount'] == null ? '' : ' · discounts up to ${r.raw['maxDiscount']}%'}'} · ${users.where((u) => roleIds(roleKey(u)).contains(r.id)).length} ${users.where((u) => roleIds(roleKey(u)).contains(r.id)).length == 1 ? 'user' : 'users'}', style: th.textTheme.bodySmall),
                               if (rolesAdmin && r.builtIn && r.id != 'admin' && num0(saved?['permsVersion']) < 2 && saved != null && !setEquals(r.permissions.toSet(), defaultRoles.firstWhere((x) => x.id == r.id).permissions.toSet()))
                                 Text('Saved before the roles review of 30 Nov 2026. The new default for ${r.name} is tighter; Reset to default applies it.', style: TextStyle(color: context.tones.warn)),
+                              if (roleWords[r.id] case final w?) Text(w, style: th.textTheme.bodySmall),
                               if (!rolesAdmin) Text('Only an administrator changes roles.', style: th.textTheme.bodySmall),
                               if (rolesAdmin) Wrap(spacing: 4, children: [
                                 if (r.id != 'admin') TextButton(onPressed: () => editRole(r), child: const Text('Edit permissions')),
