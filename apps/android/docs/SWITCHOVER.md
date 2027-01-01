@@ -2,7 +2,9 @@
 
 Nothing here has been done to a real phone. It starts only when you say so.
 
-## Which app ID? My recommendation: a new app
+## Which app ID? A new app
+The owner said "Do everything please" on 1 January 2027, and I took that as going with my recommendations: choice 1. It can be changed until the first release.
+
 | | **1. A new app beside today's (recommended)** | 2. An update of `io.github.rxpos`, signed with the same key |
 |---|---|---|
 | On the phone | Two icons for 14 days | The new app replaces today's at once |

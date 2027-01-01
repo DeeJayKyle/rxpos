@@ -1,6 +1,6 @@
 # The look: three directions
 
-Question to the owner, asked 30 Dec 2026: "Which direction should I use, 1, 2 or 3?" No answer yet; 1 is in use.
+Question to the owner, asked 30 Dec 2026: "Which direction should I use, 1, 2 or 3?" The owner said "Do everything please" on 1 January 2027, and I took that as going with my recommendations: **look 1, Shelf label**, on every screen. It can still be changed in one file.
 
 | | How a medicine is drawn | The day's figures | Good for | Less good for |
 |---|---|---|---|---|

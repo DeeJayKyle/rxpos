@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Build 26 is out (run 53021567715) and Stage 9 is finished. Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. Open: Stage 8's speed on a real phone, and the owner's own steps: the look (1, 2 or 3), the final app ID, OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, and putting the ringing change live. **Next:** the look on every screen once chosen; a build with the owner's test pharmacies once `android-test` exists; mend what the owner's tests find.
+**Now:** Build 27 is being made: a power cut right after a sale is charged, held, opened again, quoted or sent to the cashier can no longer leave it on the till twice or lose it. Look 1 and a new app beside today's are decided (1 January 2027). Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. Open: Stage 8's speed on a real phone, and the owner's own steps: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, and putting the ringing change live. **Next:** a build with the owner's test pharmacies once `android-test` exists; mend what the owner's tests find.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central

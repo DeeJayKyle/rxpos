@@ -82,7 +82,7 @@ class DeskActions {
   }
 
   /// A sale from the till becomes a token.
-  Future<Rec> send(Rec snap, {required String mode, required double total, String customerName = ''}) async {
+  Future<Rec> send(Rec snap, {required String mode, required double total, String customerName = '', void Function(Edit e)? also}) async {
     final me = await _me, branch = me.d.branch, last = deviceValueProvider('desk-token:$branch'), tillKey = deviceValueProvider('desk-till');
     var till = await _ref.read(tillKey.future);
     if (till == null) await _ref.read(tillKey.notifier).set(till = uid());
@@ -99,6 +99,7 @@ class DeskActions {
         e.del('drafts', '${x['id']}');
       }
       e.put('drafts', t);
+      also?.call(e);
       e.audit(me.name, 'Sent to cashier', 'Token ${t['token']}: ${t['count']} item${t['count'] == 1 ? '' : 's'}, ${me.d.settings.money(total)}', branch);
       return t;
     });
@@ -125,7 +126,7 @@ class DeskActions {
   }
 
   /// Taken off the desk: to change it at the till ([reopened]), or because the customer left.
-  Future<void> remove(Rec t, {required bool reopened}) async {
+  Future<void> remove(Rec t, {required bool reopened, void Function(Edit e)? also}) async {
     final me = await _me;
     await _store.update((e) async {
       final x = await _store.get('drafts', '${t['id']}');
@@ -133,6 +134,7 @@ class DeskActions {
       final who = takenBy(x, me.id);
       if (who.isNotEmpty) throw DeskProblem('Not saved: $who is taking the payment now');
       e.del('drafts', '${t['id']}');
+      also?.call(e);
       e.audit(me.name, reopened ? 'Token taken back' : 'Token cancelled', 'Token ${t['token']}: ${me.d.settings.money(num0(t['total']))}, sent by ${t['userName']}', me.d.branch);
     });
   }

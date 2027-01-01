@@ -2,6 +2,10 @@
 
 Nothing here blocks the work. Never send a password or key in chat.
 
+**When sections 1 to 3 are done, you can make the build yourself:** GitHub → Actions → *Android v2* → the run of the
+newest build → *Re-run all jobs* (not only one job: the first job looks whether `android-test` exists). It works for 30
+days after the run. Or tell me, and I make the next build.
+
 ## 1. One lasting test key (once, on your PC)
 Until this is done, remove the old "RxPOS Test" app before installing each new build.
 
@@ -44,7 +48,7 @@ Follow [LIVE_TEST.md](LIVE_TEST.md). Real phones and printers: [DEVICE_TESTS.md]
 ## 5. Before any release to pharmacies
 Checked on 31 December 2026; look at Google's own pages again when you start.
 
-1. **Choose the final app ID** (SWITCHOVER.md; I recommend a new app) and how updates arrive (UPDATES.md; I recommend Google Play).
+1. **The final app ID** is a new app (SWITCHOVER.md; tell me if you want it otherwise). Choose how updates arrive (UPDATES.md; I recommend Google Play).
 2. **Make the release key** the way section 1 makes the test key, with another file name, alias and password. Keep two offline copies. Never use the test key or today's live key.
 3. **Verify yourself as a developer**, also if you never use Google Play: in the Play Console if you have an account there, otherwise in the Android Developer Console. Register the final app ID with its key. [Google's page](https://support.google.com/android-developer-console/answer/16561738?hl=en)
 4. **Google Play account:** a personal account made after 13 November 2023 must first run a closed test with at least 12 people for 14 days without a break. [Google's page](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)

@@ -45,6 +45,11 @@ class Edit {
   final _puts = <String, ({String t, Map<String, Object?> rec})>{};
   final _dels = <String, ({String t, String id})>{};
   Map<String, Object?>? _settings;
+  final _device = <String, String?>{};
+
+  /// A note for this device only (never sent), saved in the same step as the action it belongs to; null forgets it. The
+  /// till's copy of the sale in progress goes this way: a power cut can't leave a sale both saved and still on the till.
+  void device(String key, String? v) => _device[key] = v;
 
   /// Add or replace a record. It gets an id if it has none and is stamped with [now].
   Map<String, Object?> put(String t, Map<String, Object?> rec) {
@@ -456,6 +461,13 @@ FROM rec_changes c, w LEFT JOIN records r ON r.t = c.t AND r.id = c.id WHERE c.t
         if (d._settings case final s?) {
           await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: settingsKey, v: jsonEncode(s)));
           await db.into(db.outbox).insert(OutboxCompanion.insert(op: uid(), txn: txn, t: 'settings', id: 'settings', at: d.now));
+        }
+        for (final MapEntry(:key, value: v) in d._device.entries) {
+          if (v == null) {
+            await (db.delete(db.kv)..where((x) => x.k.equals('device:$key'))).go();
+          } else {
+            await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'device:$key', v: v));
+          }
         }
         return result;
       }).then((r) {

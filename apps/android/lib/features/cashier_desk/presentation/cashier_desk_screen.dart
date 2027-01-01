@@ -60,9 +60,7 @@ class _CashierDeskScreenState extends ConsumerState<CashierDeskScreen> {
 
   Future<void> _reopen(Rec t) async {
     try {
-      // the token leaves the desk first, so it can't be paid while it is changed
-      ref.read(saleControllerProvider(_wholesale(t)).notifier).mustBeFree();
-      await _act.remove(t, reopened: true);
+      // the token leaves the desk in the same step, so it can't be paid while it is changed
       final held = await ref.read(saleControllerProvider(_wholesale(t)).notifier).takeBack(t);
       if (!mounted) return;
       if (held) say(context, '${t['token']} is on hold above the sale');

@@ -239,13 +239,12 @@ class SaleController extends _$SaleController {
   @override
   SaleState build(bool wholesale) {
     // the sale in progress is kept on the device, so a restart or a crash loses nothing (like the React till)
-    Timer? t;
     listenSelf((_, next) {
       if (!_restored) return;
-      t?.cancel();
-      t = Timer(const Duration(milliseconds: 250), () => _keep(next));
+      _later?.cancel();
+      _later = Timer(const Duration(milliseconds: 250), () => _keep(next));
     });
-    ref.onDispose(() => t?.cancel());
+    ref.onDispose(() => _later?.cancel());
     Future.microtask(_restore);
     return const SaleState();
   }
@@ -268,9 +267,24 @@ class SaleController extends _$SaleController {
   bool _restored = false;
   String get _key => 'pos-sale-${wholesale ? 'wholesale' : 'retail'}';
 
+  Timer? _later;
+  static String? _copyOf(SaleState s) => s.lines.isEmpty ? null : jsonEncode(s.toSnapshot());
+
+  /// Saves an action that leaves [next] on the till, and the till's own copy of it in the same step (Edit.device): when
+  /// the power goes, the sale is either still on the till or saved, never both and never neither.
+  Future<T> _leaving<T>(Future<T> Function(void Function(Edit d) keep) save, SaleState Function() next) async {
+    _later?.cancel(); // the copy from before must not be written after it
+    try {
+      return await save((d) => d.device(_key, _copyOf(next())));
+    } catch (_) {
+      unawaited(_keep(state)); // nothing was saved: what is on the till is kept as usual
+      rethrow;
+    }
+  }
+
   Future<void> _keep(SaleState s) async {
     try {
-      await ref.read(deviceValueProvider(_key).notifier).set(s.lines.isEmpty ? null : jsonEncode(s.toSnapshot()));
+      await ref.read(deviceValueProvider(_key).notifier).set(_copyOf(s));
     } catch (_) {
       /* the provider was disposed (tests) */
     }
@@ -329,11 +343,14 @@ class SaleController extends _$SaleController {
   ];
 
   /// The pharmacy as this till may sell from it: what waiting tokens have reserved is not offered to anyone else.
-  Future<PharmacyData> get _data async {
+  Future<PharmacyData> get _data => _dataFor('${super.state.desk?['id'] ?? ''}');
+
+  /// The pharmacy less the stock kept for tokens, except [token]'s own
+  Future<PharmacyData> _dataFor(String token) async {
     final d = await ref.read(pharmacyProvider.future);
     if (!deskOnAt(d)) return d;
     final paid = deskSales(await ref.read(recordStoreProvider).deskSaleRows());
-    return lessTokens(d, deskLists(await ref.read(tableProvider('drafts').future), d.branch, paid).waiting, '${super.state.desk?['id'] ?? ''}');
+    return lessTokens(d, deskLists(await ref.read(tableProvider('drafts').future), d.branch, paid).waiting, token);
   }
 
   // ---- cashier desk (src/cashierdesk.ts) ----
@@ -359,25 +376,22 @@ class SaleController extends _$SaleController {
   Future<bool> takeBack(Map<String, Object?> t) async {
     _unlocked();
     final data = {...rec(t['data'])}..removeWhere((k, _) => k == 'cd' || k == 'safety');
+    final back = await _loaded(data, token: '${t['id']}'), desk = ref.read(deskActionsProvider);
     if (state.lines.isEmpty) {
-      state = await _loaded(data);
+      await _leaving((keep) => desk.remove(t, reopened: true, also: keep), () => back);
+      state = back;
       return false;
     }
-    final busy = state;
-    state = await _loaded(data);
-    await hold();
-    state = busy;
+    final held = await _heldOf(back);
+    await desk.remove(t, reopened: true, also: (d) => d.put('drafts', held(d.now)));
     return true;
   }
-
-  /// Throws when a token is being paid here.
-  void mustBeFree() => _unlocked();
 
   /// The pharmacy as this till may sell from it.
   Future<PharmacyData> tillData() => _data;
 
-  Future<SaleState> _loaded(Map<String, Object?> data, {Map<String, Object?>? desk}) async {
-    final d = await _data, c = d.customers.where((x) => x.id == data['customerId']).firstOrNull;
+  Future<SaleState> _loaded(Map<String, Object?> data, {Map<String, Object?>? desk, String? token}) async {
+    final d = await (token == null ? _data : _dataFor(token)), c = d.customers.where((x) => x.id == data['customerId']).firstOrNull;
     return SaleState(lines: _linesOf(data, d), customerId: c?.id ?? walkIn, customerName: c?.name ?? 'Walk-in Customer', discount: num0(data['discount']), insured: await _insuredOf(data), desk: desk);
   }
 
@@ -388,7 +402,7 @@ class SaleController extends _$SaleController {
     final d = await _data, s = state;
     checkStock(s.lines, d.stock, branchId: d.branch);
     final snap = {...s.toSnapshot(), 'payment': '', 'methodId': '', 'tendered': '', 'cd': controlled?.toJson(), 'safety': safety == null ? null : {'findings': safety.findings, 'reason': safety.reason}, 'proformaId': ?s.proforma?['id']}..remove('parts');
-    final t = await ref.read(deskActionsProvider).send(snap, mode: wholesale ? 'wholesale' : 'retail', total: totalsOf(s.lines, discount: s.discount, settings: d.settings).total, customerName: s.customerId == walkIn ? '' : s.customerName);
+    final t = await _leaving((keep) => ref.read(deskActionsProvider).send(snap, also: keep, mode: wholesale ? 'wholesale' : 'retail', total: totalsOf(s.lines, discount: s.discount, settings: d.settings).total, customerName: s.customerId == walkIn ? '' : s.customerName), () => const SaleState());
     clear();
     return t;
   }
@@ -739,33 +753,41 @@ class SaleController extends _$SaleController {
   void memberNo(String v) => state.insured == null ? null : state = state.copyWith(insured: state.insured!.withMember(v));
 
   /// Put the sale on hold (a draft, on every device) and start a new one.
-  Future<Draft?> hold() async {
+  /// [next]: what the till shows after it (a held sale being opened)
+  Future<Draft?> hold({SaleState next = const SaleState()}) async {
     if (ref.read(tillTrainingProvider)) throw CartProblem('Training mode: sales are not held. Turn training off to hold a real sale.');
     if (state.lines.isEmpty) return null;
-    final session = await ref.read(sessionControllerProvider.future);
-    final data = await _data;
-    final t = totalsOf(state.lines, discount: state.discount, settings: data.settings); // points and vouchers are never held
-    final id = uid();
-    final rec = await ref.read(recordStoreProvider).update((d) {
+    final held = await _heldOf(state);
+    final rec = await _leaving((keep) => ref.read(recordStoreProvider).update((d) {
+      keep(d);
       final open = _resuming;
       if (open != null) d.del('drafts', open);
-      return d.put('drafts', {
-        'id': id,
-        'kind': 'sale',
-        'branchId': data.branch,
-        'mode': wholesale ? 'wholesale' : 'retail',
-        'userId': session?.userId ?? '',
-        'userName': session?.userName ?? '',
-        'order': _holdFirst ? heldOrderBefore(data, wholesale) : DateTime.now().millisecondsSinceEpoch,
-        'startedAt': d.now,
-        'title': state.customerId != walkIn ? state.customerName : state.lines.first.name,
-        'count': state.lines.length,
-        'total': t.total,
-        'data': {...state.toSnapshot(), 'id': id},
-      });
-    });
+      return d.put('drafts', held(d.now));
+    }), () => next);
     clear();
     return Draft.fromRecord(rec);
+  }
+
+  /// [s] as a held sale's record, ready to be saved
+  Future<Map<String, Object?> Function(String now)> _heldOf(SaleState s) async {
+    final session = await ref.read(sessionControllerProvider.future);
+    final data = await _data;
+    final t = totalsOf(s.lines, discount: s.discount, settings: data.settings); // points and vouchers are never held
+    final id = uid();
+    return (now) => {
+      'id': id,
+      'kind': 'sale',
+      'branchId': data.branch,
+      'mode': wholesale ? 'wholesale' : 'retail',
+      'userId': session?.userId ?? '',
+      'userName': session?.userName ?? '',
+      'order': _holdFirst ? heldOrderBefore(data, wholesale) : DateTime.now().millisecondsSinceEpoch,
+      'startedAt': now,
+      'title': s.customerId != walkIn ? s.customerName : s.lines.first.name,
+      'count': s.lines.length,
+      'total': t.total,
+      'data': {...s.toSnapshot(), 'id': id},
+    };
   }
 
   /// The held sale being opened leaves the list in the same step that holds the current one.
@@ -796,20 +818,8 @@ class SaleController extends _$SaleController {
     final data = h.data ?? const {};
     final d = await _data;
     final lines = _linesOf(data, d);
-    if (state.lines.isNotEmpty) {
-      _resuming = h.id;
-      _holdFirst = back;
-      try {
-        await hold();
-      } finally {
-        _resuming = null;
-        _holdFirst = false;
-      }
-    } else {
-      await ref.read(recordStoreProvider).update((x) => x.del('drafts', h.id));
-    }
     final c = d.customers.where((x) => x.id == data['customerId']).firstOrNull;
-    state = SaleState(
+    final next = SaleState(
       lines: lines,
       customerId: c?.id ?? walkIn,
       customerName: c?.name ?? 'Walk-in Customer',
@@ -820,6 +830,22 @@ class SaleController extends _$SaleController {
       insured: await _insuredOf(data),
       desk: data['desk'] is Map ? rec(data['desk']) : null,
     );
+    if (state.lines.isNotEmpty) {
+      _resuming = h.id;
+      _holdFirst = back;
+      try {
+        await hold(next: next);
+      } finally {
+        _resuming = null;
+        _holdFirst = false;
+      }
+    } else {
+      await _leaving((keep) => ref.read(recordStoreProvider).update((x) {
+        keep(x);
+        x.del('drafts', h.id);
+      }), () => next);
+    }
+    state = next;
   }
 
   /// step 22: the insurer and scheme a kept or held sale was billed to (insKey "insurer|scheme", as the React till keeps it)
@@ -879,7 +905,10 @@ class SaleController extends _$SaleController {
     final method = s.method ?? d.methods.first, store = ref.read(recordStoreProvider);
     final have = s.customerId == walkIn || !loyaltyOf(d.settings.raw).on ? 0.0 : await clientPoints(store, s.customerId);
     if (s.points > have) throw CartProblem('${s.customerName} has only ${money.formatQty(have)} points now. Remove the points and charge again.');
-    final sale = await completeSale(
+    // clear only what was sold (by line, so a sold medicine is never left on to be sold twice)
+    final sold = {for (final l in s.lines) l.id};
+    SaleState left() => SaleState(lines: [for (final l in state.lines) if (!sold.contains(l.id)) l]);
+    final sale = await _leaving((keep) => completeSale(
       store,
       cart: s.lines,
       c: Checkout(
@@ -909,12 +938,12 @@ class SaleController extends _$SaleController {
       desk: s.desk,
       payApproval: s.payOk,
       proformaId: s.desk != null ? rec(s.desk!['data'])['proformaId']?.toString() : s.proforma?['id']?.toString(),
-      also: s.proforma == null ? null : (x, sale) => x.put('proformas', {...s.proforma!, 'status': 'Converted', 'saleNumber': sale['number']}),
-    );
-    // clear only what was sold (by line, so a sold medicine is never left on to be sold twice)
-    final sold = {for (final l in s.lines) l.id};
-    final left = [for (final l in state.lines) if (!sold.contains(l.id)) l];
-    state = SaleState(lines: left);
+      also: (x, sale) {
+        keep(x);
+        if (s.proforma != null) x.put('proformas', {...s.proforma!, 'status': 'Converted', 'saleNumber': sale['number']});
+      },
+    ), left);
+    state = left();
     return sale;
   }
 
@@ -924,7 +953,8 @@ class SaleController extends _$SaleController {
     if (state.points > 0 || state.voucher != null) throw CartProblem('Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation');
     final d = await _data;
     final session = await ref.read(sessionControllerProvider.future);
-    final pf = await saveProforma(
+    final pf = await _leaving((keep) => saveProforma(
+      also: keep,
       ref.read(recordStoreProvider),
       cart: state.lines,
       discount: state.discount,
@@ -934,7 +964,7 @@ class SaleController extends _$SaleController {
       customerName: state.customerName,
       by: session?.userName ?? '',
       branchId: d.branch,
-    );
+    ), () => const SaleState());
     clear();
     return pf;
   }

@@ -172,9 +172,9 @@ void main() {
     expect((await app.rows('sales')).length, had);
     expect(now(tester).lines, isEmpty);
     final u = await sent(app, qty: 4);
-    await app.live(() => box(tester).read(deskActionsProvider).remove(u, reopened: true));
     expect(await app.live(() => sale(tester).takeBack(u)), isFalse);
     expect((now(tester).desk, now(tester).lines.single.qty), (null, 4));
+    expect(now(tester).lines.single.max, 20, reason: 'its own stock is free again, so more of it can be added');
     expect((await tokens(app)).where((x) => x['id'] == u['id']), isEmpty);
     await app.close();
   });
