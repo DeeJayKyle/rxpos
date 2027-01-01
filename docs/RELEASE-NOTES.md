@@ -11,8 +11,7 @@ For the Android app and the website on a phone. Nothing changes in how sales, st
 - **Lists are cards on a phone:** purchases, stock card, cash book, shifts, staff, reorder, transfers and more no longer slide
   sideways, and their labels and figures don't cover each other. Reports stay as tables.
 - **The till:** one medicine per row with its price beside it; on a small phone a line's total no longer covers its price box.
-- **Pop-ups** are as tall as what they hold and no longer see-through; *Selling units* fits the screen; the bell's list no
-  longer runs off the edge.
+- **Pop-ups** are no longer see-through; *Selling units* fits the screen; the bell's list no longer runs off the edge.
 - **On a tablet:** *Back* is not hidden by the search box, words in lists are not broken, *View* and *Edit* stay in view, and
   the handle that moves a dashboard card no longer covers the card's name.
 

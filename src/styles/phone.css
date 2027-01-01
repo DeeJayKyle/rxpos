@@ -111,8 +111,7 @@
   :root .shell .invoice-meta-row:has(.date-input) { flex-wrap: wrap; grid-template-columns: 1fr; }
   :root .shell .invoice-meta-row .date-input { flex: 1 1 100%; width: 100%; max-width: none; }
 
-  /* pop-ups: as tall as what is in them, never see-through, and a small table slides inside its own edges */
-  :root .modal:not(.dialog) { min-height: min(60dvh, 420px); }
+  /* pop-ups: never see-through, and a small table slides inside its own edges */
   :root:root:root .modal.modal { background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
   .modal table.lines:not(.units-table):not(.stock-lines) { display: block; overflow-x: auto; }
   .units-table thead { display: none; }
