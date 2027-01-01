@@ -1162,7 +1162,7 @@ export default function POS({ mode = 'retail' }) {
   const saveProforma = async () => {
     if (deskLocked()) return;
     if (training) return toast('Training mode: proformas are not saved. Turn training off to make a real one.', 'info');
-    if (!cart.length) return;
+    if (!cart.length) return toast('Add a medicine first: an empty sale has nothing to quote', 'info');
     if (rew.total > 0) return toast('Take the loyalty points or voucher off first: they are used when the sale is charged, not on a quotation', 'warn');
     if (!(await ask({ title: 'Save as a proforma?', message: 'The sale is saved as a quotation and the till is cleared.', confirmText: 'Save proforma' }))) return;
     const pf = {

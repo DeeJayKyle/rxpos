@@ -90,6 +90,20 @@ check('a refund of another branch\'s sale is refused, and says where to do it', 
 await wait(1500);
 check('…and no stock moved', (await stock()) === before);
 
+// a phone at a pharmacy with two branches: the top bar fits, and what opens stays on the screen
+await p.setViewport({ width: 360, height: 740, isMobile: true, hasTouch: true });
+const inside = (sel) => p.evaluate((sel) => { const e = document.querySelector(sel), r = e?.getBoundingClientRect(); return !!r?.width && r.left >= 0 && r.right <= document.documentElement.clientWidth; }, sel);
+for (const w of [360, 390]) {
+  await p.setViewport({ width: w, height: 740, isMobile: true, hasTouch: true }); await p.evaluate(() => { location.hash = '#/reports'; }); await wait(900);
+  check(`a phone ${w} wide: the page is no wider than the screen, with the account button on it`, (await p.evaluate(() => document.documentElement.scrollWidth <= screen.width && innerWidth === screen.width)) && await inside('.account-btn'), await p.evaluate(() => document.documentElement.scrollWidth + ' ' + innerWidth));
+  await p.evaluate(() => document.querySelector('.range-btn').click()); await wait(300);
+  check('…the date choices open on the screen', await inside('.range-pop'));
+  await p.keyboard.press('Escape'); await p.evaluate(() => document.querySelector('.help-q')?.click()); await wait(500);
+  check('…and so does the page\'s help', await inside('.page-tip'));
+  check('…without widening the page', (await p.evaluate(() => document.documentElement.scrollWidth)) === w);
+}
+await p.setViewport({ width: 1366, height: 900 }); await wait(300);
+
 // the staff form
 await p.evaluate(() => { location.hash = '#/users'; }); await wait(900);
 check('the staff list names both roles', /Dispenser and Pharmacist/.test(await text(p, '.content')), (await text(p, '.content')).slice(0, 300));

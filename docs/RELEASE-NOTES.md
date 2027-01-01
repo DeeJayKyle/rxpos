@@ -14,6 +14,13 @@
 - **A changed role, name or look counts at once** on a device where that person is signed in.
 - A stray quotation mark on each role's card is gone.
 
+**Walked through page by page, on a computer and a phone** (all 57 pages on a local cloud with a made-up pharmacy)
+
+- On phones at a pharmacy with two or more branches, the account button and the *Add* button ran off the right edge, because
+  the branch name pushed the page wider than the screen. The name now gives way.
+- The date choices and a page's "?" help stay on the screen; before, they could open partly outside it.
+- F10 (Proforma) on an empty sale says what to do instead of doing nothing.
+
 **The Owner Console** (walked through button by button on a local cloud)
 
 - **Reset data could erase more than meant:** pressing Cancel at "Keep the medicine list?" meant "erase the medicines too".

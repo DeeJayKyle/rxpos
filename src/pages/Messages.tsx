@@ -120,7 +120,7 @@ export default function Messages() {
                 <div className="row gap">
                   <button data-act="go" className="btn sm ghost" onClick={() => { setTab('send'); setTplId(t.id); setText(t.text); }}>Use</button>
                   {can('settings.manage') && <><button data-act="change" className="btn sm ghost" onClick={() => setEdit(t)}>Edit</button>
-                    <button data-act="stop" className="btn sm danger" onClick={async () => (await ask({ title: `Delete "${t.name}"?`, danger: true, confirmText: 'Delete' })) && saveTemplates(templates.filter((x: any) => x.id !== t.id))}><Trash2 size={14} /></button></>}
+                    <button data-act="stop" className="btn sm danger" title="Delete this message" aria-label={`Delete ${t.name}`} onClick={async () => (await ask({ title: `Delete "${t.name}"?`, danger: true, confirmText: 'Delete' })) && saveTemplates(templates.filter((x: any) => x.id !== t.id))}><Trash2 size={14} /></button></>}
                 </div>
               </div>
             ))}

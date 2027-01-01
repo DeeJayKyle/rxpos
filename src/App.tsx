@@ -906,7 +906,7 @@ function Shell() {
           })()}
           {navStyle === 'top' && <TopNav groups={menu} counts={counts} can={can} here={here} onAll={() => setMega(true)} />}
           <div className="spacer grow" />
-          {db.branches.length > 1 && <button type="button" data-act="change" className="pill branch-pill" title="The branch you are working at: press to change" onClick={() => setBranchOpen(true)}><Building2 size={14} />{branch?.name}</button>}
+          {db.branches.length > 1 && <button type="button" data-act="change" className="pill branch-pill" title="The branch you are working at: press to change" onClick={() => setBranchOpen(true)}><Building2 size={14} /><span>{branch?.name}</span></button>}
           <ClockPill />
           <NotificationBell />
           <ControlCentre dark={darkNow} onDark={setDark} rail={rail} onRail={toggleRail} onSync={() => syncNow()} onLibrary={() => setLibrary(true)} />

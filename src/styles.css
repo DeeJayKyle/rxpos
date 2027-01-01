@@ -465,6 +465,12 @@ table.lines input, table.lines select { width: 100%; min-width: 80px; padding: 7
 .notice { display: flex; align-items: center; gap: 8px; }
 .branch-pill { text-decoration: none; color: var(--text); }
 button.branch-pill { font: inherit; cursor: pointer; }
+/* a long branch name gives way on a phone; before, it pushed the account button off the screen */
+@media (max-width: 480px) {
+  .topbar > .branch-pill.pill { flex: 0 1 auto; min-width: 44px; overflow: hidden; }
+  .branch-pill > svg { flex: none; }
+  .branch-pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
 .branch-choice { display: grid; gap: 8px; margin: 12px 0; }
 .branch-choice .btn { justify-content: flex-start; min-height: 48px; }
 .tick-list { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; align-content: start; }
