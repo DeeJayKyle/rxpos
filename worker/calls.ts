@@ -11,6 +11,7 @@ async function cloudflareTurn(env: any) {
   if (turnCache && turnCache.until > Date.now()) return turnCache.servers;
   const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_KEY_API_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }),
+    signal: AbortSignal.timeout(4000), // a slow relay service must not hold up the call itself
   });
   if (!r.ok) throw new Error('TURN ' + r.status);
   const j = await r.json();
@@ -47,8 +48,15 @@ export async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx
     const type = String(body.type || '');
     if (!['ring', 'offer', 'answer', 'hangup', 'decline', 'busy', 'ice', 'reoffer', 'reanswer'].includes(type) || !body.to || !body.callId) return json({ error: 'Bad call message' }, 400);
     const data = body.data ? JSON.stringify(body.data).slice(0, 60000) : null;
+    const callId = String(body.callId).slice(0, 60), at = Date.now();
     await db.prepare('INSERT INTO rtc (tenant, to_uid, from_uid, from_name, type, call_id, data, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)')
-      .bind(who.tenant, String(body.to), who.uid, who.name || '', type, String(body.callId).slice(0, 60), data, Date.now()).run();
+      .bind(who.tenant, String(body.to), who.uid, who.name || '', type, callId, data, at).run();
+    // 2027-01-01: the other person may have an open line while this one's is down. They don't look in the cloud then, so
+    // a call between the two never connected. copy: the sender's own line has already carried it.
+    if (env.HUB && !body.copy) {
+      await env.HUB.get(env.HUB.idFromName(who.tenant)).fetch('https://hub/rtc', { method: 'POST', signal: AbortSignal.timeout(5000),
+        body: JSON.stringify({ to: String(body.to), from: who.uid, device: String(body.device || ''), msg: { kind: type, call_id: callId, from_uid: who.uid, from_name: who.name || '', data: body.data ?? null, at } }) }).catch(() => null);
+    }
     if (type === 'ring') { // wake the callee's phones too: an app that is closed or asleep has no live line
       const pushed = pushRing(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60), fromName: who.name, from: who.uid }).catch((e) => { console.log('call push failed', e.message); return 0; });
       if (ctx?.waitUntil) ctx.waitUntil(pushed);
@@ -61,9 +69,11 @@ export async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx
     }
     return json({ ok: true });
   }
-  // GET: messages for me since an id (kept 2 minutes)
+  // GET: messages for me since an id (kept 2 minutes); the ring of a call that is over never rings again
   const since = Number(url.searchParams.get('since')) || 0;
-  const { results } = await db.prepare('SELECT id, from_uid, from_name, type, call_id, data, at FROM rtc WHERE tenant = ?1 AND to_uid = ?2 AND id > ?3 AND at > ?4 ORDER BY id LIMIT 50')
+  const { results } = await db.prepare(`SELECT id, from_uid, from_name, type, call_id, data, at FROM rtc r WHERE tenant = ?1 AND to_uid = ?2 AND id > ?3 AND at > ?4
+    AND NOT (type IN ('ring', 'offer') AND EXISTS (SELECT 1 FROM rtc e WHERE e.tenant = ?1 AND e.to_uid IN (r.to_uid, r.from_uid) AND e.call_id = r.call_id AND e.type IN ('hangup', 'decline', 'busy')))
+    ORDER BY id LIMIT 50`)
     .bind(who.tenant, who.uid, since, Date.now() - 120000).all();
   if (Math.random() < 0.02) await db.prepare('DELETE FROM rtc WHERE at < ?1').bind(Date.now() - 600000).run();
   const last = since || (await db.prepare('SELECT MAX(id) m FROM rtc').first('m')) || 0;

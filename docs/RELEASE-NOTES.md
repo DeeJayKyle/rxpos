@@ -1,5 +1,18 @@
 # RxPOS release notes
 
+## RxPOS 1.57.2 · calls that connect
+
+- **Calls between colleagues** connect whenever both have internet. Each device keeps a live line to the cloud; when only one of
+  the two had it (a phone just woken, a weak network), their messages passed each other by and the call stayed on "Ringing…" or
+  "Connecting…". The cloud now hands a message to the other person's line, and both apps also look in the cloud until the call
+  has its sound.
+- **A call that fails to start tells the other side.** Before, the colleague could answer a call that was already over and wait
+  25 seconds. The call settings are asked for up to three times, and a call goes on without them on ordinary Wi-Fi.
+- **No ringing for a call that is over** when RxPOS is opened soon after, so the next call is not refused as "busy".
+- **Signed in on two devices:** both ring, and answering or declining on one stops the other.
+- **Chat** says "could not connect" for a call that was picked up and failed, not "no answer".
+- **Copy report**, on a call that failed: the steps and times of that call, without names, numbers or addresses.
+
 ## RxPOS 1.57.1 · a check of every page and button
 
 - **Cash in and out of a drawer:** the cloud refuses an amount of 0 or less. A negative "cash out" sent by a tampered device
