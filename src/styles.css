@@ -3198,8 +3198,18 @@ table.sell-first td:nth-child(3) { width: 22%; }
   /* the owner console's top bar wraps instead of pushing the page sideways */
   .owner { overflow-x: clip; }
   .owner .topbar { flex-wrap: wrap; height: auto; min-height: 56px; padding: 10px 12px; gap: 8px; }
-  .owner .topbar .btn.ghost { padding: 0 10px; min-height: 38px; font-size: 14px; }
+  .owner .topbar .btn.ghost { padding: 0 10px; min-height: 44px; font-size: 14px; }
+  /* its figures two beside each other, its buttons with their names, its search the whole width */
+  .owner .stats { grid-template-columns: 1fr 1fr; }
+  .owner-find > .search-box, .owner-find > select { flex: 1 1 100%; }
 }
+.owner-find { margin: 14px 0; align-items: center; }
+.owner-find .search-box { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; max-width: 420px; }
+.owner-find .search-box input { flex: 1; min-width: 0; }
+.owner-find .chips { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.owner-find > select { flex: 0 1 200px; }
+.tenant-card h3 { min-width: 0; overflow-wrap: anywhere; }
+.tenant-card h3 > svg { flex: none; }
 
 /* 1.46: the side menu's width, dragged at its right edge (src/App.tsx); only on a computer, never folded or beside the till */
 .side-resize { display: none; }

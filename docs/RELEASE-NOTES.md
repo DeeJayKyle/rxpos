@@ -14,6 +14,20 @@
 - **A changed role, name or look counts at once** on a device where that person is signed in.
 - A stray quotation mark on each role's card is gone.
 
+**The Owner Console** (walked through button by button on a local cloud)
+
+- **Reset data could erase more than meant:** pressing Cancel at "Keep the medicine list?" meant "erase the medicines too".
+  It is now one question: medicines stay unless ticked, Cancel stops everything, and the address must be typed.
+- **Find a pharmacy** by name, address, note or phone; show only those to renew, quiet for 7 days, with sales to check, or
+  suspended; sort by name, last activity, renewal or sales.
+- The browser's **Back** returns to the list instead of leaving the console, and a reload stays on the pharmacy and its tab.
+- Leaving a tab with unsaved features or details asks first. Before, they were lost without a word.
+- Disabling a person asks first; disabling or deleting the only administrator says so. Deleted people and branches are in the
+  pharmacy's audit log, and a deleted person's open screen is closed at once.
+- *Delete* is only under *Reset / delete*, no longer beside *Open*. A new sync key says what stops working.
+- Roles are shown by name, the pharmacy's own roles too. Every button has a name. On a phone nothing runs off the edge.
+- The check of a new pharmacy's web address works again (its rule was written in a way newer browsers ignore).
+
 ## RxPOS 1.57.2 · calls that connect
 
 - **Calls between colleagues** connect whenever both have internet. Each device keeps a live line to the cloud; when only one of

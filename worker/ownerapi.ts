@@ -158,7 +158,8 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     const { results: tables } = await db.prepare('SELECT t, COUNT(*) n FROM records WHERE tenant = ?1 AND deleted = 0 GROUP BY t ORDER BY t').bind(t.id).all();
     const settings = await existingRec(db, t.id, 'settings', 'settings');
     const { results: bankRows } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'banks' AND deleted = 0").bind(t.id).all();
-    return json({ tenant: await view(t), users, branches: br.map((r: any) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r: any) => JSON.parse(r.rec)) });
+    const { results: roleRows } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND deleted = 0").bind(t.id).all();
+    return json({ tenant: await view(t), users, branches: br.map((r: any) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r: any) => JSON.parse(r.rec)), roles: roleRows.map((r: any) => JSON.parse(r.rec)) });
   }
   if (!sub && req.method === 'POST') {
     let pharmacySettings;
@@ -284,7 +285,9 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     return json({ ok: true });
   }
   if (sub === 'users' && parts[4] === 'delete' && req.method === 'POST') {
-    await serverWriteMany(env, t.id, [{ t: 'users', id: parts[3], deleted: true }]);
+    const gone = (await tenantUsers(env, t.id)).find((x: any) => x.id === parts[3]);
+    await serverWriteMany(env, t.id, [{ t: 'users', id: parts[3], deleted: true }, { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: 'RxPOS owner', action: 'User deleted by owner', details: gone?.name || parts[3], branchId: 'main' } }]);
+    await closeLive(env, t.id, [parts[3]]);
     return json({ ok: true });
   }
 
@@ -302,7 +305,8 @@ export async function owner(env: any, req: any, url: URL, body: any) {
   }
   if (sub === 'branches' && parts[4] === 'delete' && req.method === 'POST') {
     if (parts[3] === 'main') return json({ error: 'The main branch cannot be deleted.' }, 400);
-    await serverWriteMany(env, t.id, [{ t: 'branches', id: parts[3], deleted: true }]);
+    const gone = await existingRec(db, t.id, 'branches', parts[3]);
+    await serverWriteMany(env, t.id, [{ t: 'branches', id: parts[3], deleted: true }, { t: 'audit', id: crypto.randomUUID(), rec: { date: new Date().toISOString(), user: 'RxPOS owner', action: 'Branch deleted by owner', details: gone?.name || parts[3], branchId: 'main' } }]);
     return json({ ok: true });
   }
 

@@ -237,6 +237,7 @@ const SUITES = [
   ['1.57 in the app: price history, mini count, safe, shift notes, month lock, new reports, move before expiry', 'v113-checks-and-locks.mjs', [BASE, OWNER]],
   ['calls: every state of the live line, bad settings, two devices, a call that is over', 'v114-calls.mjs', []],
   ['more than one role for a person; each branch\'s work kept to the people working there', 'v115-roles-branches.mjs', []],
+  ['the Owner Console: finding, Back, unsaved changes, erasing, a phone', 'v116-owner-console.mjs', []],
   ['1.56 in the app: clients merged and separated, branch requests, all branches, desk report, home deliveries', 'v110-clients-branches.mjs', [BASE, OWNER]],
   ['2026-12 audit in the app: older records on recall, stock card, totals and cash book; quantity box; overpayment; no-access page', 'v108-audit-fixes.mjs', ['.output/v108']],
   ['pages (UI batch 3, F)', 'v85-pages.mjs', ['.output/v85']],
