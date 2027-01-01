@@ -1,6 +1,6 @@
 # Progress
 
-**Now:** Build 27 is being made: a power cut right after a sale is charged, held, opened again, quoted or sent to the cashier can no longer leave it on the till twice or lose it. Look 1 and a new app beside today's are decided (1 January 2027). Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. Open: Stage 8's speed on a real phone, and the owner's own steps: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, and putting the ringing change live. **Next:** a build with the owner's test pharmacies once `android-test` exists; mend what the owner's tests find.
+**Now:** Build 27 is out (run 53091649366, all six jobs passed): a power cut right after a sale is charged, held, opened again, quoted or sent to the cashier can no longer leave it on the till twice or lose it. Look 1 and a new app beside today's are decided (1 January 2027). Every item of FEATURES.md is PROVED, NEEDS DEVICE or CLOUD CHANGE. Open: Stage 8's speed on a real phone, and the owner's own steps: OWNER_STEPS.md, LIVE_TEST.md, DEVICE_TESTS.md, and putting the ringing change live. **Next:** a build with the owner's test pharmacies once `android-test` exists; mend what the owner's tests find.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -146,3 +146,5 @@ Build 26 (run 53021567715): on the emulator, a warning for speed only. GitHub's 
 - End of Stage 6, 31 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 7, 31 Dec 2026: main is unchanged since, nothing to merge
 - End of Stage 9, 31 Dec 2026: only this app's own ringing change to the cloud (`de25098`); nothing for the feature list
+
+Build 27 (run 53091649366): all six jobs passed; speed is a warning only, on the emulator, not a phone (ms): 2027-01-01T05:01:13.9855233Z yes: standard output: Broken pipe; till after opening: 7213 (at most 3000); search: 453 (at most 100); sale: 385 (at most 300); scroll medicines work p90: 3.807 (at most 16); scroll sales work p90: 14.961 (at most 16); scroll a delivery of 120 lines work p90: 36.544 (at most 16); 2027-01-01T05:15:57.9154816Z ##[endgroup]; without painting a search took 62 and a sale 109. `RxPOS-Test-27.apk` SHA-256 `69221c0f0d53fdbfd4e081a5ae35f7b207d7add5eff0f97c0b811cc4fa0a89ad`, `RxPOS-Test-27.aab` `ff4a71a658e4fcd4c6dc6242895b7ddf8fde91f025b68bb1255c0ecfbf2eb4f5`. No test pharmacies and no test key in it yet.
