@@ -156,8 +156,16 @@ check('…and another device makes it two', two?.count === 3 && two?.devices ===
 
 // ----- deleting a pharmacy removes its R2 copies -----
 bucket.set('windows/audit-17/0/2026-06-01.v2.json', '{}'); bucket.set('snapshots/audit-17/0/all-x.json.gz', 'x'); bucket.set('windows/other/0/x.json', '{}');
-await call('/api/owner/tenants/audit-17/delete', { token: OWN, body: { confirm: 'audit-17' } });
-check('deleting a pharmacy removes its windows/ and snapshots/ copies (and nobody else\'s)', ![...bucket.keys()].some((x) => x.includes('/audit-17/')) && bucket.has('windows/other/0/x.json'), [...bucket.keys()].join(','));
+const refused = await call('/api/owner/tenants/audit-17/delete', { token: OWN, body: { confirm: 'audit-17' } });
+check('a pharmacy is not deleted before a copy of it is made (1.59)', refused.status === 428 && bucket.has('windows/audit-17/0/2026-06-01.v2.json'), JSON.stringify(refused));
+let copy; do { const r = await call('/api/owner/tenants/audit-17/backup', { token: OWN, body: copy ? { id: copy.id } : { reason: 'delete' } }); copy = r.json ?? r.j ?? r.body ?? r; } while (copy.id && !copy.done);
+await call('/api/owner/tenants/audit-17/delete', { token: OWN, body: { confirm: 'audit-17', backup: copy.id } });
+check('deleting a pharmacy removes its windows/ and snapshots/ copies (and nobody else\'s)', ![...bucket.keys()].some((x) => /^(windows|snapshots)\/audit-17\//.test(x)) && bucket.has('windows/other/0/x.json'), [...bucket.keys()].join(','));
+const { pruneBackups } = await import('../worker/ownerbackup.ts');
+await pruneBackups(env, Date.now() + 29 * 864e5);
+check('…its copy is kept 30 days', [...bucket.keys()].some((x) => x.startsWith('owner-backups/audit-17/')));
+await pruneBackups(env, Date.now() + 31 * 864e5);
+check('…then gone for good', ![...bucket.keys()].some((x) => x.includes('/audit-17/')), [...bucket.keys()].join(','));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 fs.rmSync(dir, { recursive: true, force: true });

@@ -1,5 +1,39 @@
 # RxPOS release notes
 
+## RxPOS 1.60.0 · the cloud keeps branches apart too
+
+Released together with 1.58.0 and 1.59.0 below, which were not released on their own.
+
+- **Every change says who made it.** A till sends what was done offline under whoever is signed in when the internet returns;
+  the cloud now judges each change by the person who made it, not by who sent it.
+- **A new sale is always kept.** If the person doesn't work at that branch it is marked *Another branch* among the sales to
+  check, for a manager to look at.
+- **A refund, edit, count, delivery or stock change** of a branch the person doesn't work at is refused by the cloud, all of
+  it, and the device shows the record as it was and says why. People with no branches ticked under *Works at* work anywhere,
+  and an administrator always does. Work done before a person's branches were changed is kept.
+- **A closed day:** an edit made offline and refused by the cloud is now taken back on that device as well, with its stock
+  lines. It used to stay on the device's screen and in its totals.
+- **Devices not yet updated** are never refused for the branch; what they change elsewhere is marked instead.
+- The Owner Console no longer has the link to the retired app.
+
+## RxPOS 1.59.0 · the Owner Console keeps its own records
+
+Nothing changes for pharmacies' staff. In the Owner Console:
+
+- **Two-step sign-in** (Owner account): after the password, Google or GitHub, a 6-digit code from an app on your phone. Ten
+  recovery codes each work once. The master key never asks for a code, so a lost phone can't lock you out.
+- **Activity:** everything done in the console, with the time, the pharmacy and how you were signed in. A record changed by
+  hand keeps how it was. Passwords and keys are never in it.
+- **A copy before every erase, import or delete**, made by itself; the cloud refuses to erase or delete without one. *Copies*
+  lists them and can put one back: what was added since stays. Kept 90 days, a deleted pharmacy's 30 days. Chat attachments
+  are not in them.
+- **Payments for RxPOS:** record what a pharmacy paid, move its plan on, and save or send the receipt. Sent twice, it counts
+  once. A mistake is cancelled with a reason and stays in the list. The pharmacy sees its payments too, and the nightly
+  backup now has them.
+- **Cloud use:** about how many requests each pharmacy makes in a day, out of the 100,000 all share. One request in ten is
+  counted, so the counting itself costs little.
+- **The front page** keeps its counts for 12 hours and does not count every record on each visit. *Refresh* counts again.
+
 ## RxPOS 1.58.0 · each branch its own work, and more than one role
 
 - **Which branch are you working at?** Someone who works at more than one branch is asked after signing in, before the shift;

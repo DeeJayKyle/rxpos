@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Crown, Plus, RefreshCw, KeyRound, Copy, Search, LogOut, Building2, ArrowLeft, Users, Globe, MessageCircle, ExternalLink, UserCog, CalendarClock, LifeBuoy } from 'lucide-react';
+import { Crown, Plus, RefreshCw, KeyRound, Copy, Search, LogOut, Building2, ArrowLeft, Users, Globe, MessageCircle, UserCog, CalendarClock, LifeBuoy } from 'lucide-react';
 import { planState } from '../plan.ts';
 import { DEFAULT_FEATURES } from '../access.ts';
 import { ownerApi, cleanUrl, cloudUrl, whatsappLink } from '../cloud.ts';
-import { Modal, Empty, Stat } from '../ui.tsx';
+import { Modal, Empty, Stat, Tabs } from '../ui.tsx';
 import { toast } from '../feedback.tsx';
 import { Logo } from '../logo.tsx';
 import { today } from '../store.tsx';
@@ -16,7 +16,8 @@ import { isWeb } from '../platform.ts';
 
 import { showDate, showDateTime } from '../showdate.ts';
 import { TenantAdmin, FeatureGrid } from '../components/OwnerTenant.tsx';
-import { OwnerSignIn, OwnerAccount, SupportDetails } from '../components/OwnerAccount.tsx';
+import { OwnerLog, OwnerUsage, OwnerCopies } from '../components/OwnerRecords.tsx';
+import { OwnerSignIn, OwnerCodeStep, OwnerAccount, SupportDetails } from '../components/OwnerAccount.tsx';
 import { TillsBehind } from '../components/OwnerDevices.tsx';
 export { DeviceVersions, DeviceErrors } from '../components/OwnerDevices.tsx';
 
@@ -57,10 +58,10 @@ export default function OwnerConsole() {
 
   const api = (path: any, body: any) => ownerApi(url, ownerKey, path, body);
   const signOut = () => { try { sessionStorage.removeItem(KEY); } catch {} setOwnerKey(''); setTenants(null); setOpen(null); };
-  const load = async (key = ownerKey) => {
-    if (!key) return;
+  const load = async (key = ownerKey, fresh = false) => {
+    if (!key || key.startsWith('h.')) return; // a half pass opens nothing until its code is typed
     setBusy(true);
-    try { const j = await ownerApi(url, key, '/tenants'); setTenants(j.tenants); }
+    try { const j = await ownerApi(url, key, fresh ? '/tenants?fresh=1' : '/tenants'); setTenants(j.tenants); }
     catch (e: any) { toast(e.message, 'error'); if (/sign in again|owner key|expired/i.test(e.message)) signOut(); }
     finally { setBusy(false); }
   };
@@ -86,6 +87,7 @@ export default function OwnerConsole() {
     </div></div></div>
   );
   if (!ownerKey) return <OwnerSignIn url={url} onSignedIn={signedIn} />;
+  if (ownerKey.startsWith('h.')) return <OwnerCodeStep url={url} half={ownerKey} onSignedIn={signedIn} onCancel={signOut} />;
 
   const create = async (e: any) => {
     e.preventDefault();
@@ -108,14 +110,20 @@ export default function OwnerConsole() {
 
   if (open) return <TenantAdmin key={open} id={open} api={api} url={url} tab={params.get('tab') || 'overview'} setTab={(tab: string) => setParams({ p: open, ...(tab === 'overview' ? {} : { tab }) }, { replace: true })} onBack={() => { setOpen(null); load(); }} />;
 
+  const view = params.get('view') || '';
+  const counted = (tenants || []).map((t: any) => t.stats.countedAt).filter(Boolean).sort()[0];
   const active = tenants?.filter((t: any) => t.status === 'active').length || 0;
   return (
     <div className="owner">
-      <OwnerBar busy={busy} onRefresh={() => load()} onLock={signOut}><button data-act="plain" className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button data-act="view" className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button><a data-act="go" className="btn ghost" href="/sign-in" title="The new RxPOS app (rxposug.com)"><ExternalLink size={16} />New RxPOS app</a></OwnerBar>
+      <OwnerBar busy={busy} onRefresh={() => load(ownerKey, true)} onLock={signOut}><button data-act="plain" className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button data-act="view" className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button></OwnerBar>
       {account && <OwnerAccount api={api} onClose={() => setAccount(false)} />}
       {supportOpen && <SupportDetails api={api} onClose={() => setSupportOpen(false)} />}
       <div className="page">
-        <div className="page-head">
+        <Tabs id="owner" value={view} onChange={(v: string) => setParams(v ? { view: v } : {})} tabs={[['', 'Pharmacies'], ['log', 'Activity'], ['usage', 'Cloud use'], ['copies', 'Copies']]} />
+        {view === 'log' && <OwnerLog api={api} />}
+        {view === 'usage' && <OwnerUsage api={api} tenants={tenants} />}
+        {view === 'copies' && <OwnerCopies api={api} onChanged={() => load()} />}
+        {!view && <><div className="page-head">
           <div><h1>Client pharmacies</h1><div className="sub">Each has its own address, data and staff</div></div>
           <button data-act="go" className="btn primary" onClick={() => setCreating({ name: '', slug: '', slugEdited: false, address: '', phone: '', notes: '', branches: '', adminName: '', adminEmail: '', adminPhone: '', adminPassword: genPassword(), mustChange: true, features: { ...DEFAULT_FEATURES } })}><Plus size={16} />New pharmacy</button>
         </div>
@@ -152,6 +160,7 @@ export default function OwnerConsole() {
           {tenants && !listed.length && <Empty>{tenants.length ? 'No pharmacy matches. Change the search or press All.' : 'No pharmacies yet'}</Empty>}
           {!tenants && <div className="skeleton" />}
         </div>
+        {counted && <p className="muted small">Medicines, staff and sales were counted {showDateTime(counted)}. Refresh counts them again.</p>}</>}
       </div>
 
       {creating && (

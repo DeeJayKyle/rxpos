@@ -203,14 +203,15 @@ export function toChanges(entries: any, db: any) {
   const index: Record<string, any> = {};
   const out = [];
   for (const e of latest.values()) {
-    if (e.deleted) { out.push({ t: e.t, id: e.id, deleted: true, at: e.at, op: e.op }); continue; }
+    const made = { ...(typeof e.by === 'string' ? { by: e.by } : {}), g: e.txn }; // who made it, in which action (1.60)
+    if (e.deleted) { out.push({ t: e.t, id: e.id, deleted: true, at: e.at, op: e.op, ...made }); continue; }
     if (e.t === 'settings') { out.push({ t: 'settings', id: 'settings', rec: db.settings, at: db.settings.updatedAt || e.at, op: e.op }); continue; }
     if (!db[e.t]) continue;
     index[e.t] ??= new Map(db[e.t].map((r: any) => [String(r.id), r]));
     const r = index[e.t].get(String(e.id));
     if (!r) continue; // removed since: its delete is a later entry
     const { _base, ...rec } = r;
-    out.push({ t: e.t, id: String(e.id), rec, at: r.updatedAt || e.at, op: e.op });
+    out.push({ t: e.t, id: String(e.id), rec, at: r.updatedAt || e.at, op: e.op, ...made });
   }
   return out;
 }
@@ -231,7 +232,7 @@ export function missingEntries(entries: any[], db: any, laterKeys: Set<any> = ne
   return entries.filter((e) => gone.has(e.t + '|' + e.id));
 }
 
-export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, store, pruneWindow = async () => {} }: any) {
+export function createSync({ getDb, getCfg, saveCfg, applyRemote, putBack = async () => {}, onStatus, store, pruneWindow = async () => {} }: any) {
   let busy = false, again = false, timer: any = null, stopped = false;
   let lastRun = 0, failures = 0, retryAt = 0;
   let missed = 0; // 1.34: runs in a row that could not reach the cloud (one miss alone is not "offline")
@@ -253,7 +254,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
     if (!moves.length) return;
     const lots = new Set(moves.map((m: any) => m.batchId).filter(Boolean));
     const txn = crypto.randomUUID(), recs = [...(db.batches || []).filter((b: any) => lots.has(b.id)).map((r: any) => ['batches', r]), ...moves.map((r: any) => ['movements', r])];
-    await store.commit({ puts: [], dels: [], ops: recs.map(([t, r]: any) => ({ op: crypto.randomUUID(), txn, t, id: String(r.id), deleted: false, at: r.updatedAt })) });
+    await store.commit({ puts: [], dels: [], ops: recs.map(([t, r]: any) => ({ op: crypto.randomUUID(), txn, t, id: String(r.id), deleted: false, at: r.updatedAt, by: '' })) });
     again = true;
   };
   let renewedAfter401 = false;
@@ -276,7 +277,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
       // linked to a pharmacy, go into the outbox with the rule 1.5 used
       if (!getCfg().outboxV2) {
         const old = collectChanges(getDb(), getCfg().pushedAt);
-        await store.commit({ puts: [], dels: [], ops: resendOrder(old).map(({ ch, txn }) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at })) });
+        await store.commit({ puts: [], dels: [], ops: resendOrder(old).map(({ ch, txn }) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at, by: '' })) });
         await saveCfg({ ...getCfg(), outboxV2: true });
       }
       // stage 4: the history kept on this device (This device → "History kept on this device"; off: everything).
@@ -376,7 +377,15 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
             const late = new Set((r.staleKeys || []).filter((k: any) => !no.has(k)));
             const bad = batch.filter((e: any) => no.has(e.t + '|' + e.id));
             const older = batch.filter((e: any) => late.has(e.t + '|' + e.id));
-            if (bad.length) await store.reject(bad, 'Refused by the cloud: no permission for this change, or it is too large.');
+            const why = r.refusedWhy || {}, undone = bad.filter((e: any) => why[e.t + '|' + e.id]), other = bad.filter((e: any) => !why[e.t + '|' + e.id]);
+            if (other.length) await store.reject(other, 'Refused by the cloud: no permission for this change, or it is too large.');
+            // 1.60: an action refused whole (another branch's record, a closed day) is taken back on this device as well
+            if (undone.length) {
+              const w = String(why[undone[0].t + '|' + undone[0].id]);
+              const text = w === 'closed' ? 'Not saved: that day is closed. This device shows it as it was.' : `Not saved: it belongs to ${w.replace(/^branch:/, '')}, where the person who did it doesn't work. This device shows it as it was.`;
+              await store.reject(undone, text);
+              await putBack(undone.map((e: any) => e.t + '|' + e.id), r.putBack || [], text);
+            }
             if (older.length) await store.reject(older, "Not applied: the cloud has a newer copy of this record (is this device's clock behind?). The cloud's copy is now on this device.");
             // not sent at all (the record is gone from this device): kept for review, not acknowledged as sent
             const gone = new Set(missing.filter((e) => !no.has(e.t + '|' + e.id) && !late.has(e.t + '|' + e.id)).map((e) => e.t + '|' + e.id));
@@ -447,7 +456,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, onStatus, stor
         const db = getDb();
         const live = new Set(TABLES.flatMap((t) => (db[t] || []).map((x: any) => t + '|' + x.id)));
         const all = collectChanges(db, null).filter((ch) => !(ch.deleted && live.has(ch.t + '|' + ch.id)));
-        await store.commit({ puts: [], dels: [], ops: resendOrder(all).map(({ ch, txn }) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at })) });
+        await store.commit({ puts: [], dels: [], ops: resendOrder(all).map(({ ch, txn }) => ({ op: crypto.randomUUID(), txn, t: ch.t, id: String(ch.id), deleted: !!ch.deleted, at: ch.at, by: '' })) });
         await saveCfg({ ...getCfg(), resendAfterRestore: false }); // after the commit: a crash in between only queues it twice
         if (all.length) again = true; // send them straight away
       }

@@ -322,6 +322,14 @@ const costed = (r: any) => (r?.items || []).some((i: any) => Number(i?.cost) > 0
 const fuller = (t: string, mine: any, theirs: any) => (t === 'users' ? !!theirs?.email && !mine.email : t === 'sales' ? costed(theirs) && !costed(mine) : false);
 
 /** Merge records pulled from the hub: last writer (by updatedAt) wins per record. */
+/** The pharmacy with the cloud's copies of `keys` in place of this device's, even where this device's is newer: an
+ *  action the cloud refused whole (1.60). One the cloud never had goes; one still waiting to be sent is left alone. */
+export function takeBack(db: any, keys: string[], rows: any[], waiting: Set<string> = new Set()) {
+  const back = new Set(keys.filter((k) => !waiting.has(k) && !k.startsWith('settings|')));
+  const next = { ...db, _tomb: (db._tomb || []).filter((x: any) => !back.has(x.t + '|' + x.id)) };
+  for (const t of new Set([...back].map((k) => k.slice(0, k.indexOf('|'))))) if (Array.isArray(db[t])) next[t] = db[t].filter((r: any) => !back.has(t + '|' + r.id));
+  return mergeRemote(next, rows.filter((r: any) => back.has(r.t + '|' + r.id) && !r.deleted));
+}
 export function mergeRemote(db: any, changes: any) {
   const d = draft(db);
   const index: Record<string, any> = {};
@@ -621,6 +629,7 @@ export function StoreProvider({ children }: any) {
       toast(message, 'error');
       throw Object.assign(new Error(message), { otherBranch: true });
     }
+    for (const o of c.ops) o.by = everyBranch ? '' : String(userRef.current?.id || ''); // whose work it is, whoever is signed in when it is sent
     setState(d);
     changedAt.current = Date.now();
     const p = persist(c).then(() => { setPending((n) => n + c.ops.length); queuePush(); }, (e) => {
@@ -707,6 +716,14 @@ export function StoreProvider({ children }: any) {
         const c = diff(prev, next, { tables: TABLES, local: false, skip: skipRecord });
         setStateInBackground(next);
         // not saved: the screen goes back to what the device holds (the sync position does not move, so they come again)
+        return persist(c).catch((e) => { setStateInBackground(dbRef.current === next ? prev : undoChange(dbRef.current, prev, next, c)); throw e; });
+      },
+      putBack: async (keys: string[], rows: any[], text: string) => {
+        const waiting = new Set<string>((await storage().outbox().catch(() => [])).map((e: any) => e.t + '|' + e.id));
+        const prev = dbRef.current, next = withCatalog(takeBack(prev, keys, rows, waiting));
+        const c = diff(prev, next, { tables: TABLES, local: false, skip: skipRecord });
+        setStateInBackground(next);
+        toast(text, 'error');
         return persist(c).catch((e) => { setStateInBackground(dbRef.current === next ? prev : undoChange(dbRef.current, prev, next, c)); throw e; });
       },
       // stage 4: a shorter window (or the window moving on at a new month) drops the older records from THIS device

@@ -1,8 +1,9 @@
 // Owner console: signing in and the owner's account (split out, 2026-12; code unchanged)
 import { useState, useRef, useEffect } from 'react';
-import { ownerAuthConfig, ownerGoogleLogin, ownerLogin } from '../cloud.ts';
+import { ownerAuthConfig, ownerCode, ownerGoogleLogin, ownerLogin } from '../cloud.ts';
+import { Qr } from '../qr.tsx';
 import { Logo } from '../logo.tsx';
-import { Crown, LockKeyhole, Mail } from 'lucide-react';
+import { Crown, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { Github } from '../pages/OwnerConsole.tsx';
 import { PasswordInput } from '../password.tsx';
 import { toast } from '../feedback.tsx';
@@ -72,6 +73,69 @@ export function OwnerSignIn({ url, onSignedIn }: any) {
 }
 
 
+/** The second step: the 6-digit code from the owner's phone, or one of the recovery codes */
+export function OwnerCodeStep({ url, half, onSignedIn, onCancel }: any) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (e: any) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try { const j = await ownerCode(url, half, code); onSignedIn(j.token); }
+    catch (err: any) { if (/took too long/.test(err.message)) { toast(err.message, 'error'); onCancel(); return; } setError(err.message); setCode(''); } finally { setBusy(false); }
+  };
+  return (
+    <div className="auth-bg owner-login"><div className="auth-side span-all">
+      <form className="auth-card" onSubmit={submit}>
+        <div className="brand big"><Logo size={40} /> RxPOS</div>
+        <p className="muted center"><ShieldCheck size={14} /> Type the code from the authenticator app on your phone</p>
+        <label className="field"><span>6-digit code, or a recovery code</span><input className="otp-input" autoFocus required autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 12))} /></label>
+        {error && <div className="error">{error}</div>}
+        <button data-act="go" className="btn primary block" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length < 6}><LockKeyhole size={16} />{busy ? 'Checking…' : 'Continue'}</button>
+        <details className="muted small"><summary>Lost the phone?</summary><p>Use one of the ten recovery codes, or go back and sign in with the master key. Then switch two-step sign-in off in Owner account.</p></details>
+        <button data-act="plain" type="button" className="btn ghost block" onClick={onCancel}>Back</button>
+      </form>
+    </div></div>
+  );
+}
+
+/** Switching two-step sign-in on and off, in Owner account */
+function OwnerTwoStep({ api, a, onChanged }: any) {
+  const [setup, setSetup] = useState<any>(null);
+  const [codes, setCodes] = useState<any>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const master = a.via === 'master key';
+  const go = async (body: any, then: (j: any) => void) => { setBusy(true); try { then(await api('/account/two-step', body)); setCode(''); } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } };
+  const box = <label className="field"><span>Code from the app</span><input className="otp-input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().slice(0, 12))} /></label>;
+  const need = code.length < 6;
+  return (
+    <section className="stack">
+      <h3><ShieldCheck size={17} />Two-step sign-in {a.twoStep ? <span className="badge ok">on</span> : <span className="badge">off</span>}</h3>
+      {codes ? <>
+        <p className="notice">It is on. Write these recovery codes down or print them: each signs you in once if you lose your phone. They are not shown again.</p>
+        <pre className="keybox lead-center" aria-label="Recovery codes">{codes.join('\n')}</pre>
+        <div className="form-actions"><button data-act="page" type="button" className="btn primary" onClick={() => { setCodes(null); onChanged(); }}>I have kept them</button></div>
+      </> : !a.twoStep && !setup ? <>
+        <p className="muted small">After your password (or Google or GitHub), the console also asks for a 6-digit code from an app on your phone, such as Google Authenticator. Someone who learns your password still can&apos;t get in. The master key never asks for a code.</p>
+        <div className="form-actions"><button data-act="change" type="button" className="btn primary" disabled={busy} onClick={() => go({ start: true }, setSetup)}>Set it up</button></div>
+      </> : !a.twoStep ? <form className="stack" onSubmit={(e) => { e.preventDefault(); go({ enable: code }, (j) => { setSetup(null); setCodes(j.recovery); }); }}>
+        <p className="small">1. In the authenticator app, add an account and scan this:</p>
+        <div className="qr-wrap"><Qr text={setup.uri} label="QR code to scan with the authenticator app" /></div>
+        <p className="small muted center">Or type this key: <code className="key">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code></p>
+        <p className="small">2. Type the 6-digit code it shows:</p>
+        {box}
+        <div className="form-actions"><button data-act="plain" type="button" className="btn ghost" onClick={() => setSetup(null)}>Cancel</button><button data-act="change" className="btn primary" disabled={busy || need}>Switch on</button></div>
+      </form> : <>
+        <p className="muted small">{a.codesLeft} recovery {a.codesLeft === 1 ? 'code' : 'codes'} left. {master ? 'You signed in with the master key, so no code is asked here.' : 'To change it, type a code from the app first.'}</p>
+        {!master && box}
+        <div className="form-actions"><button data-act="change" type="button" className="btn ghost" disabled={busy || (!master && need)} onClick={() => go({ recovery: code || 'new' }, (j) => setCodes(j.recovery))}>New recovery codes</button>
+          <button data-act="stop" type="button" className="btn danger" disabled={busy || (!master && need)} onClick={() => go({ disable: code || 'off' }, () => { toast('Two-step sign-in is off', 'info'); onChanged(); })}>Switch off</button></div>
+      </>}
+    </section>
+  );
+}
+
+
 /** The support phone, email and hours every pharmacy sees in Get help and in renewal reminders (worker/plans.ts) */
 export function SupportDetails({ api, onClose }: any) {
   const [s, setS] = useState<any>(null);
@@ -111,7 +175,7 @@ export function OwnerAccount({ api, onClose }: any) {
   if (!a) return <Modal title="Owner account" onClose={onClose}><div className="skeleton" /></Modal>;
   const f = (k: any, lbl: any, extra: Record<string, any> = {}) => <label className="field"><span>{lbl}</span><input value={links[k] ?? ''} onChange={(e) => setLinks({ ...links, [k]: e.target.value })} autoComplete="off" {...extra} /></label>;
   return (
-    <Modal title="Owner account" onClose={onClose} wide>
+    <Modal title="Owner account" onClose={onClose} wide><div className="owner-account">
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save({ email: links.email || '' }, links.email ? 'Owner email saved: sign in on the main page with it and your owner password' : 'Owner email removed'); }}>
         <h3><Mail size={17} />Owner email {a.email ? <span className="badge ok">on</span> : <span className="badge">off</span>}</h3>
         <p className="muted small">With this email and your owner password you can sign in on the main page ({location.host}) and go straight to managing your pharmacies. If you also work at a pharmacy with the same email, your password decides where you go (or you choose when they are the same).</p>
@@ -132,6 +196,8 @@ export function OwnerAccount({ api, onClose }: any) {
         </div>
         <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save password</button></div>
       </form>
+
+      <OwnerTwoStep api={api} a={a} onChanged={() => api('/account').then(setA).catch(() => {})} />
 
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save({ googleEmail: links.googleEmail, googleClientId: links.googleClientId }, 'Google sign-in saved'); }}>
         <h3><Mail size={17} />Sign in with Google (Gmail) {a.googleEmail && a.googleClientId ? <span className="badge ok">on</span> : <span className="badge">off</span>}</h3>
@@ -166,6 +232,6 @@ export function OwnerAccount({ api, onClose }: any) {
         <div className="form-actions"><button data-act="go" className="btn primary" disabled={busy}>Save GitHub sign-in</button></div>
       </form>
       <p className="muted small">The master key in <b>RxPOS-OWNER-KEY.txt</b> always works as an emergency key. Keep that file somewhere safe.</p>
-    </Modal>
+    </div></Modal>
   );
 }

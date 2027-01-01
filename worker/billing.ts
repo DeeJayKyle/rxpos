@@ -15,7 +15,7 @@ import { cleanPlan, nextPaidUntil } from '../src/plan.ts';
 export const BILLING_DDL = [
   `CREATE TABLE subscription_invoices (id TEXT PRIMARY KEY, tenant TEXT NOT NULL, provider TEXT NOT NULL, ref TEXT NOT NULL, phone TEXT, amount INTEGER NOT NULL, currency TEXT, plan_name TEXT, period TEXT,
     status TEXT NOT NULL, reason TEXT, txid TEXT, by_name TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, checked_at INTEGER NOT NULL DEFAULT 0,
-    paid_from TEXT, paid_until TEXT, paid_at INTEGER, applied_at INTEGER)`,
+    paid_from TEXT, paid_until TEXT, paid_at INTEGER, applied_at INTEGER, method TEXT, note TEXT)`, // method, note: recorded by the owner (worker/ownerpayments.ts)
   'CREATE INDEX subscription_invoices_tenant ON subscription_invoices(tenant, created_at)',
   'CREATE UNIQUE INDEX subscription_invoices_ref ON subscription_invoices(provider, ref)',
 ];
@@ -27,7 +27,7 @@ export function billingEnv(env: any) {
   for (const [k, v] of Object.entries(env)) if (/^BILLING_(MTN|AIRTEL)_/.test(k)) out[k.slice(8)] = v;
   return out;
 }
-const view = (r: any) => r && ({ id: r.id, provider: r.provider, phone: r.phone, amount: r.amount, currency: r.currency, plan: r.plan_name || '', period: r.period, status: r.status, reason: r.reason || '', txid: r.txid || '',
+const view = (r: any) => r && ({ id: r.id, provider: r.provider, ...(r.provider === 'owner' ? { method: r.method || '', receipt: r.ref } : {}), phone: r.phone, amount: r.amount, currency: r.currency, plan: r.plan_name || '', period: r.period, status: r.status, reason: r.reason || '', txid: r.txid || '',
   by: r.by_name || '', createdAt: new Date(r.created_at).toISOString(), paidAt: r.paid_at ? new Date(r.paid_at).toISOString() : null, paidUntil: r.paid_until || null });
 const get = (db: any, id: string) => db.prepare('SELECT * FROM subscription_invoices WHERE id = ?1').bind(id).first();
 const eatToday = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);

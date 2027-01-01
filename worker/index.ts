@@ -60,6 +60,8 @@ import { readJsonBody } from './body.ts';
 import { GEMINI_DDL, geminiOn, pruneAi } from './gemini.ts';
 import { CASHUP_DDL } from './cashups.ts';
 import { TRIAL_DDL, trialRoutes } from './trial.ts';
+import { OWNER_DDL, countUse, pruneUsage } from './ownerlog.ts';
+import { BACKUP_DDL, pruneBackups } from './ownerbackup.ts';
 import { BILLING_DDL, billingRoutes, billingCallback, reconcileInvoices } from './billing.ts';
 import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments, verifyNow, pendingPayments } from './payments.ts';
 import { sendSms, providerEnv, PROVIDERS, mtn, airtel } from './momo.ts';
@@ -242,6 +244,10 @@ export function ensureSchema(db: any) {
     for (const [t, sql] of Object.entries(GEMINI_DDL)) if (!have.has(t)) ddl.push(sql);
     if (!have.has('shift_cashups')) ddl.push(...CASHUP_DDL);
     if (!have.has('subscription_invoices')) ddl.push(...BILLING_DDL);
+    else if (!/\bmethod\b/.test(have.get('subscription_invoices'))) ddl.push('ALTER TABLE subscription_invoices ADD COLUMN method TEXT', 'ALTER TABLE subscription_invoices ADD COLUMN note TEXT');
+    // 1.59: the owner console's log, usage per pharmacy, kept counts and copies made before an erase
+    for (const [t, sql] of Object.entries(OWNER_DDL)) if (!have.has(t)) ddl.push(...sql);
+    if (!have.has('owner_backups')) ddl.push(...BACKUP_DDL);
     if (!have.has('trials')) ddl.push(TRIAL_DDL);
     // dropping an old index is optional: never let it block the API (e.g. when the daily write limit is reached)
     for (const sql of ddl) await db.prepare(sql).run().catch((e: any) => { if (!sql.startsWith('DROP')) throw e; });
@@ -903,6 +909,7 @@ export default {
       ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); await pruneAi(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
       ctx.waitUntil(pruneSnapshots(withDatabase(env), epochOf).then((n) => console.log('ready-made downloads pruned', n)).catch((e) => console.log('snapshot prune failed', e.message)));
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
+      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneUsage(e.DB); return pruneBackups(e); })().then((n) => console.log('old copies pruned', n)).catch((e) => console.log('copy prune failed', e.message)));
       ctx.waitUntil(eveningEmails(env, event));
       // renewal reminders for pharmacies whose plan is due or overdue, by email and SMS, and the owner's list (worker/plans.ts)
       ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x: any) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
@@ -947,11 +954,14 @@ export default {
       return json(text);
     }
     // Public: the Windows installer and the Android app of the newest release (worker/appfiles.ts)
+    // whose request this is, for each pharmacy's share of the daily allowance (worker/ownerlog.ts); '' = nobody signed in
+    let counting: any = null, usedBy = '';
     if (path.startsWith('/api/app/') && (req.method === 'GET' || req.method === 'HEAD')) return await appFile(rawEnv, path.slice(9), req, cors);
     try {
       env = withDatabase(rawEnv);
       await ensureSchema(env.DB);
       await ensureMainTenant(env);
+      counting = env;
       if (path === '/api/health') {
         // signing: whether sign-in passes can be issued (TOKEN_SECRET / SYNC_KEY long enough); the deploy check needs it
         let signing = true;
@@ -978,7 +988,7 @@ export default {
         return json({ id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, logo, app: webAppOf(t) });
       }
       const fm = path.match(/^\/api\/files\/([a-z0-9-]{1,40})\/([A-Za-z0-9_-]{8,40})\/([A-Za-z0-9_-]{24})$/);
-      if (fm && req.method === 'GET') return await downloadFile(env, fm[1], fm[2], fm[3]);
+      if (fm && req.method === 'GET') { usedBy = fm[1]; return await downloadFile(env, fm[1], fm[2], fm[3]); }
       // Daily stock sheet for a Google Sheet (=IMPORTDATA): the link carries the pharmacy's own key (Settings → Data &
       // backup → Daily stock sheet), which an administrator can replace at any time; daily totals only (worker/dailystock.ts)
       const dm = path.match(/^\/api\/daily-stock\/([a-z0-9-]{1,40})\/([A-Za-z0-9_-]{24,64})\.csv$/);
@@ -1012,6 +1022,7 @@ export default {
         }
         else { const fake = new Request(req.url, { headers: { Authorization: 'Bearer ' + (url.searchParams.get('token') || '') } }); who = await authenticate(fake, env); }
         if (!who?.uid) return json({ error: 'Not signed in' }, 401);
+        usedBy = who.tenant;
         const u = new URL('https://hub/live');
         u.search = new URLSearchParams({ uid: who.uid, name: who.name || '', device: url.searchParams.get('device') || '' }).toString();
         return env.HUB.get(env.HUB.idFromName(who.tenant)).fetch(new Request(u, req));
@@ -1043,6 +1054,7 @@ export default {
 
       const who: any = await authenticate(req, env);
       if (!who) return json({ error: 'Not signed in (wrong sync key or expired sign-in)' }, 401);
+      usedBy = who.tenant;
       const penv = providerEnv(env, who.tenantRow);
 
       if (path === '/api/sync' && req.method === 'POST') return await sync(env, body, who, ctx);
@@ -1264,6 +1276,8 @@ export default {
       const ref = crypto.randomUUID().slice(0, 8);
       console.error('server error', ref, path, e?.stack || e?.message || e);
       return json({ error: `Something went wrong on the cloud (reference ${ref}). Try again; if it keeps happening, tell your RxPOS provider the reference.` }, 500);
+    } finally {
+      if (counting) { const used = countUse(counting, usedBy, path); if (ctx?.waitUntil) ctx.waitUntil(used); }
     }
   },
 };

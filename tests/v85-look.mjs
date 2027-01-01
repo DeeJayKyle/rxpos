@@ -86,7 +86,8 @@ await p.screenshot({ path: path.join(out, 'settings-logo.png') });
 // E4: touch screens: 44 px
 const t = await (await b.createBrowserContext()).newPage();
 await t.setViewport({ width: 820, height: 1180, isMobile: true, hasTouch: true });
-await t.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(800);
+await t.goto(base + '/' + slug, { waitUntil: 'networkidle2' });
+await until(t, () => /Look Sample Pharmacy/.test(document.body.innerText) && /\/api\/files\//.test(document.querySelector('.auth-card .brand img')?.src || ''), 10000); await wait(800); // the cloud's answer, on a busy machine
 check('E7 the sign-in page names the pharmacy, shows its logo and a welcome', await t.evaluate(() => /Look Sample Pharmacy/.test(document.body.innerText) && /welcome back/i.test(document.body.innerText) && /\/api\/files\//.test(document.querySelector('.auth-card .brand img')?.src || '')), await t.evaluate(() => document.querySelector('.auth-card')?.innerHTML.slice(0, 300)));
 const small = await t.evaluate(() => matchMedia('(pointer: coarse)').matches && [...document.querySelectorAll('.auth-card .btn')].filter((x) => x.offsetParent && x.getBoundingClientRect().height < 43.5).map((x) => x.textContent.trim()));
 check('E4 touch: every button at least 44 px', Array.isArray(small) && small.length === 0, JSON.stringify(small));

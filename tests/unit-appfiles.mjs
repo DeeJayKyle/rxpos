@@ -22,3 +22,4 @@ assert.equal((await appFile({}, 'RxPOS-Setup.exe', new Request('https://x/'), {}
 swap = true; assert.equal((await ask('RxPOS-Setup.exe')).status, 503, 'replaced in between: never two files mixed');
 assert.deepEqual(Object.values(downloadLinks()).map((l) => l.url), ['https://api.rxposug.com/api/app/RxPOS-Setup.exe', 'https://api.rxposug.com/api/app/RxPOS-Android.apk']);
 console.log('PASS  app downloads: whole, resumed, only plain names');
+console.log('1 passed, 0 failed'); // tests/run-all.mjs counts this line

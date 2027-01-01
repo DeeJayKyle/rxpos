@@ -19,6 +19,8 @@ import { localDay, catalogCost } from './dailystock.ts';
 import { missingStock, missingValue } from '../src/deliverystock.ts';
 import { deliveryMoves as storedDeliveryMoves } from './summary.ts';
 import { dmHidden, prefsRefused } from './policy.ts';
+import { BRANCH_TABLES } from '../src/branchrights.ts';
+import { branchVerdicts, groupOf, saleGroups, type Person } from './branchcheck.ts';
 import { costKeys, fillCosts, keepBasket } from './costs.ts';
 import { PAGE, json, deviceView, GUARDED, HISTORY_SQL, INSERT_ONLY, MAX_PAGE, MAX_PUSH, MAX_REC_BYTES, MAX_TENANT_RECORDS, SERVER_ONLY, USER_SECRETS, adminChangeRefused, catalogProduct, closeLive, endSessions, existingRec, itemJson, keepOf, keepsRow, ownProfileEdit, permsOf, recordCount, windowOf } from './index.ts';
 
@@ -93,14 +95,18 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const storedKeys = keysOf((c) => FIELD_TABLES.has(c.t) && !c.deleted);
   const needClosed = !who.viaKey && changes.some((c) => c && LOCKED_TABLES.has(c.t));
   const lockedKeys = needClosed ? keysOf((c) => LOCKED_TABLES.has(c.t) && c.t !== 'movements') : new Set<string>();
-  const allKeys = [...new Set<string>([...currentKeys, ...storedKeys, ...lockedKeys])];
+  const branchKeys = who.viaKey ? new Set<string>() : keysOf((c) => BRANCH_TABLES.has(c.t)); // 1.60: whose branch is it?
+  const allKeys = [...new Set<string>([...currentKeys, ...storedKeys, ...lockedKeys, ...branchKeys])];
   const forCosts = who.viaKey ? [] : costKeys(changes); // 2026-12 audit: a till that isn't told costs (worker/costs.ts)
-  const [opRows, recRows, closeRows, costRows] = await Promise.all([
+  const makers = [...new Set<string>(branchKeys.size ? [String(who.uid || ''), ...changes.map((c) => (typeof c?.by === 'string' ? c.by.slice(0, 80) : ''))] : [])].filter(Boolean);
+  const [opRows, recRows, closeRows, costRows, peopleRows] = await Promise.all([
     ops.length ? db.prepare('SELECT op FROM sync_ops WHERE tenant = ?1 AND op IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(ops)).all() : null,
     allKeys.length ? db.prepare('SELECT k, rec, at FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(allKeys)).all() : null,
     needClosed ? db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'dayCloses' AND deleted = 0").bind(tenant).all() : null,
     forCosts.length ? db.prepare('SELECT k, rec FROM records WHERE tenant = ?1 AND deleted = 0 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(forCosts)).all() : null,
+    makers.length ? db.prepare("SELECT t, id, rec, at FROM records WHERE tenant = ?1 AND deleted = 0 AND ((t = 'branches') OR (t = 'users' AND id IN (SELECT value FROM json_each(?2))))").bind(tenant, JSON.stringify(makers)).all() : null,
   ]);
+  const branchOld = new Map<string, any>();
   const costRecs = new Map<string, any>();
   for (const r of costRows?.results || []) { try { costRecs.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: no cost known */ } }
   const costless = forCosts.length > 0 && readView((permSet ??= await permsOf(env, tenant, who.role))).key.includes('k');
@@ -113,8 +119,22 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     // each map gets its own copy: `current` follows this push's accepted changes, the others stay as stored
     if (currentKeys.has(r.k)) { try { current.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: treated as new */ } }
     if (storedKeys.has(r.k)) { try { stored.set(r.k, { rec: JSON.parse(r.rec), at: r.at }); } catch { /* unreadable: replaced */ } }
+    if (branchKeys.has(r.k)) { try { branchOld.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable: treated as new */ } }
     if (closed && lockedKeys.has(r.k)) { try { lockedOld.set(r.k, JSON.parse(r.rec)); } catch { /* unreadable */ } }
   }
+  // 1.60 (worker/branchcheck.ts): a change belongs to the person who made it, and an action is taken or refused whole. An
+  // edit of a closed day's record takes the rest of its action with it too (its stock lines, its audit line)
+  const todo = changes.filter((c) => c && typeof c.t === 'string' && c.id != null && typeof c.at === 'string' && !(typeof c.op === 'string' && seen.has(c.op)));
+  const oldOf = (c: any) => branchOld.get(c.t + '|' + c.id) || null;
+  const people = new Map<string, Person>(), shops = new Map<string, string>();
+  for (const r of peopleRows?.results || []) { try { const x = JSON.parse(r.rec); if (r.t === 'branches') shops.set(String(r.id), x?.name || String(r.id)); else people.set(String(r.id), { id: String(r.id), name: x?.name || '', role: x?.role || '', branchIds: x?.branchIds, updatedAt: r.at }); } catch { /* unreadable */ } }
+  const { refuse: wrongBranch, marks: branchMarks } = who.viaKey ? { refuse: new Map<string, string>(), marks: [] } : branchVerdicts(todo, { old: oldOf, people, sender: String(who.uid || ''), branches: new Set(shops.keys()) });
+  const closedGroups = new Set<string>();
+  if (closed) {
+    const keep = saleGroups(todo, oldOf);
+    for (const c of todo) if (typeof c.g === 'string' && c.g && !keep.has(groupOf(c)) && closedDayVerdict(c, lockedOld.get(c.t + '|' + c.id), closed, localDay) === 'refuse') closedGroups.add(groupOf(c));
+  }
+  const refusedWhy: Record<string, string> = {}; // why, for the changes the device takes back (the cloud's copy comes with the reply)
   // 2026-11 audit: visible conflicts. An edit older than the cloud's copy (a device whose clock is behind) used to be
   // dropped without a word and the device kept showing its own version for good. Each plain write is remembered here
   // so that, after the batch, the ones the cloud did not take are answered with the cloud's copy (the device then
@@ -138,6 +158,8 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     if (!ch || typeof ch.t !== 'string' || ch.id == null || typeof ch.at !== 'string') continue;
     if (typeof ch.op === 'string' && seen.has(ch.op)) { dupes++; continue; } // already applied: a repeat
     if (SERVER_ONLY.has(ch.t) && !who.viaKey) { refuse(ch); continue; }
+    if (wrongBranch.has(groupOf(ch))) { refusedWhy[ch.t + '|' + ch.id] = `branch:${shops.get(wrongBranch.get(groupOf(ch))!) || 'another branch'}`; refuse(ch); continue; }
+    if (closedGroups.has(groupOf(ch))) { refusedWhy[ch.t + '|' + ch.id] = 'closed'; refuse(ch); continue; }
     if (!ch.deleted && ch.t !== 'settings') { const rec = shaped(ch.t, ch.rec); if (!rec) { refuse(ch); continue; } ch.rec = rec; }
     // 2026-12 audit: a record sent without its id (or with another) gets the one it is stored under, so what the cloud
     // finds about it is kept per record: two below-price sales without ids used to leave one flag
@@ -464,6 +486,14 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     stmts.push(insertOnly.bind(tenant, 'anomalies|' + aid, 'anomalies', aid, JSON.stringify(rec), nowIso, 'server'));
     ledger.add(stmts.length - 1);
   }
+  // 1.60: kept, but for a branch the person doesn't work at (a new sale, or a change by an app that doesn't say who made it)
+  for (const { ch, branch, person, newSale } of branchMarks) {
+    if (refusedKeys.includes(ch.t + '|' + ch.id) || (ch.t === 'movements' && ['Sale', 'Refund'].includes(ch.rec?.type))) continue;
+    const r = ch.rec || oldOf(ch) || {}, what = `${LABEL[ch.t] || { shifts: 'Shift', stockCounts: 'Stock count', countItems: 'Counted medicine', cashMoves: 'Cash in or out', purchaseOrders: 'Purchase order', dayCloses: 'Day close' }[ch.t as 'shifts'] || ch.t}${r.number ? ' ' + r.number : ''}`;
+    finding({ id: `${ch.t}:${ch.id}~branch~${person.id}`, saleId: String(ch.id), saleNumber: r.number || what, saleDate: r.date || ch.at, branchId: branch, table: ch.t, cashier: r.cashier || person.name, pushedBy: who.name || '', kind: 'branch',
+      detail: newSale ? `${what} was made at ${shops.get(branch) || branch} by ${person.name}, who doesn't work there. It was kept.` : `${what} of ${shops.get(branch) || branch} was changed while ${person.name}, who doesn't work there, was signed in. It was kept.`,
+      amount: Math.abs(Number(r.total ?? r.amount ?? 0)) || 0, reviewed: false, createdAt: nowIso, updatedAt: nowIso });
+  }
   // step 15: this push's new rows go into the cached count with the records (an update counted as new is corrected at
   // the next hourly count; it can only make the count high, and a high count is re-counted before refusing)
   if (tenantAdded) { stmts.push(db.prepare('UPDATE tenant_counts SET n = n + ?2 WHERE tenant = ?1').bind(tenant, tenantAdded)); ledger.add(stmts.length - 1); }
@@ -509,6 +539,9 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
     }
     if (lost.length) await db.batch(lost).catch((e: any) => console.warn('stale findings not saved', e.message));
   }
+  // 1.60: the cloud's copy of everything refused whole, for the device to go back to; a key without one was never here
+  const backKeys = Object.keys(refusedWhy);
+  const backRows = backKeys.length ? (await db.prepare('SELECT t, id, rec, deleted, at, seq FROM records WHERE tenant = ?1 AND k IN (SELECT value FROM json_each(?2))').bind(tenant, JSON.stringify(backKeys)).all()).results || [] : [];
   // keep the op ledger small: ops older than 60 days can't be repeats any more (devices retry within minutes or days)
   if (ops.length && Math.random() < 0.01) await db.prepare('DELETE FROM sync_ops WHERE tenant = ?1 AND at < ?2').bind(tenant, new Date(Date.now() - 60 * 864e5).toISOString()).run().catch(() => {});
   // Tell the pharmacy's other devices to pull, while this reply is being prepared (not one after the other)
@@ -548,6 +581,6 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const back = staleRows.filter((r: any) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid));
   // Build the response by hand so records stored as JSON text are not parsed and re-serialised (keeps CPU low)
   const items = [...shown, ...back].map((r: any) => itemJson(r, view.key, String(uid || '')));
-  return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},${wanted.length ? `"wanted":${JSON.stringify(wanted)},` : ''}"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()},"gzipUploads":true}`); // 1.47: this cloud (and Hub) reads compressed uploads (worker/body.ts)
+  return json(`{"changes":[${items.join(',')}],"cursor":${cursor},"more":${more},"applied":${applied},"refused":${refused},"refusedKeys":${JSON.stringify(refusedKeys)},"staleKeys":${JSON.stringify(staleKeys)},${wanted.length ? `"wanted":${JSON.stringify(wanted)},` : ''}${backKeys.length ? `"refusedWhy":${JSON.stringify(refusedWhy)},"putBack":[${backRows.filter((r: any) => !view.hidden.has(r.t) && !dmHidden(r.t, r.rec, uid)).map((r: any) => itemJson(r, view.key, String(uid || ''))).join(',')}],` : ''}"dupes":${dupes},"protocol":2,"limit":${limit},"phase":${JSON.stringify(phase)},"window":${JSON.stringify(W)},"epoch":${JSON.stringify(epoch)},"tenant":${JSON.stringify(tenant)},"view":${JSON.stringify(view.key)},"serverTime":${Date.now()},"gzipUploads":true}`); // 1.47: this cloud (and Hub) reads compressed uploads (worker/body.ts)
 }
 

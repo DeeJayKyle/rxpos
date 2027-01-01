@@ -2,7 +2,7 @@
 import { EFRIS_FIELDS, efrisReady } from './efris.ts';
 import { httpError, passwordFields, randomKey, DEFAULT_FEATURES, sha256, tenantById, writeLicense, slugify, serverWriteMany, checkSlug, safeEqual, json, brandingOf, MAIN, tenantUsers, publicUser, existingRec, endSessions, closeLive, ensureSchema } from './index.ts';
 import { cleanPlan } from '../src/plan.ts';
-import { isOwner, ownerAccount } from './owner-auth.ts';
+import { ownerVia, ownerAccount } from './owner-auth.ts';
 import { writesData, ownerApproved, OWNER_LAW } from './ownerlaw.ts';
 import { backup, restore } from './backup.ts';
 import { readSupport, saveSupport, planReminders, planOf } from './plans.ts';
@@ -21,6 +21,10 @@ import { withDatabase } from './database.ts';
 const SECRET_FIELDS = ['MTN_SUBSCRIPTION_KEY', 'MTN_API_USER', 'MTN_API_KEY', 'MTN_ENV', 'MTN_TARGET', 'AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_ENV', 'AT_USERNAME', 'AT_API_KEY', 'AT_SENDER_ID', ...EFRIS_FIELDS];
 
 const KEEP_ON_RESET = "('products','formulations','expenseCategories','license','roles','branches','users','settings')";
+
+import { ownerLog, describe, readOwnerLog, readUsage, statsOf } from './ownerlog.ts';
+import { backupStep, needCopy, listBackups, restoreStep } from './ownerbackup.ts';
+import { listPayments, recordPayment, voidPayment } from './ownerpayments.ts';
 
 const TABLE_RE = /^[A-Za-z]{2,30}$/;
 
@@ -59,7 +63,19 @@ export async function freeSlug(env: any, name: string) {
 }
 
 
+/** /api/owner/…: does it, then notes what was done in the owner's log (worker/ownerlog.ts) */
 export async function owner(env: any, req: any, url: URL, body: any) {
+  const was: any = {}; // who asked, and how things were before: filled in on the way
+  const res = await ownerRoutes(env, req, url, body, was);
+  if (res.ok && was.via) {
+    const parts = url.pathname.split('/').slice(3).map(decodeURIComponent);
+    const did = parts[0] === 'account' && parts[1] === 'two-step' ? null : describe(parts, req.method, body || {}, was);
+    if (did) await ownerLog(env, { tenant: was.tenant, name: was.name, via: was.via, ip: was.ip, ...did });
+  }
+  return res;
+}
+
+async function ownerRoutes(env: any, req: any, url: URL, body: any, was: any) {
   if (!env.OWNER_KEY || env.OWNER_KEY.length < 20) throw httpError(503, 'The owner console is not enabled (OWNER_KEY secret missing).');
   const bearer = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
   const parts = url.pathname.split('/').slice(3).map(decodeURIComponent); // /api/owner/<...>
@@ -67,7 +83,9 @@ export async function owner(env: any, req: any, url: URL, body: any) {
   // record its heartbeat, nothing else, so the CI secret no longer opens the whole owner console
   const backupOnly = (env.BACKUP_KEY || '').length >= 32 && safeEqual(bearer, env.BACKUP_KEY);
   if (backupOnly && !((parts[0] === 'backup' && req.method === 'GET') || (parts[0] === 'heartbeat' && req.method === 'POST'))) throw httpError(403, 'The backup key can only download backups.');
-  if (!backupOnly && !(await isOwner(env, bearer, safeEqual))) throw httpError(401, 'Owner sign-in expired or wrong. Sign in again.');
+  const via = backupOnly ? '' : await ownerVia(env, bearer, safeEqual);
+  Object.assign(was, { via, ip: req.headers.get('CF-Connecting-IP') || '' });
+  if (!backupOnly && !via) throw httpError(401, 'Owner sign-in expired or wrong. Sign in again.');
   const db = env.DB;
   // the owner's law (worker/ownerlaw.ts): no data written around the apps without the owner's approval
   if (writesData(parts, req.method) && !ownerApproved(req, env)) return json({ error: 'Not done: the owner has not approved this change. ' + OWNER_LAW, law: true }, 428);
@@ -80,7 +98,13 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     await db.prepare("INSERT INTO owner_config (k, v) VALUES ('backup', ?1) ON CONFLICT(k) DO UPDATE SET v = ?1").bind(beat).run();
     return json({ ok: true });
   }
-  if (parts[0] === 'account') return ownerAccount(env, req, url, body || {}, { json });
+  if (parts[0] === 'account') return ownerAccount(env, req, url, body || {}, { json, via });
+  const by = { via, ip: was.ip };
+  // 1.59: everything done in the console, each pharmacy's share of the daily requests, and the copies kept
+  if (parts[0] === 'log' && req.method === 'GET') return json(await readOwnerLog(db, url.searchParams.get('tenant') || '', url.searchParams.get('before') || ''));
+  if (parts[0] === 'usage' && req.method === 'GET') return json(await readUsage(db));
+  if (parts[0] === 'backups' && !parts[1] && req.method === 'GET') return json(await listBackups(db, url.searchParams.get('tenant') || ''));
+  if (parts[0] === 'backups' && parts[2] === 'restore' && req.method === 'POST') return json(await restoreStep(env, parts[1], body || {}, by, { writeLicense, tenantById }));
   // the support details shown in every pharmacy's Get help sheet and in renewal reminders (worker/plans.ts)
   if (parts[0] === 'support' && req.method === 'GET') return json({ support: await readSupport(db) });
   if (parts[0] === 'support' && req.method === 'POST') return json({ support: await saveSupport(db, body || {}) });
@@ -102,18 +126,20 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     const { results } = await db.prepare('SELECT d.tenant, t.name, d.device, d.build, d.version, d.platform, d.who, d.last_at FROM device_builds d LEFT JOIN tenants t ON t.id = d.tenant WHERE d.last_at >= ?1 ORDER BY d.last_at DESC LIMIT 1000').bind(since).all();
     return json({ devices: results || [] });
   }
-  const view = async (t: any) => {
-    const s = await db.prepare("SELECT COUNT(*) n, MAX(at) last, SUM(t = 'products' AND deleted = 0) products, SUM(t = 'users' AND deleted = 0) users, SUM(t = 'sales' AND deleted = 0) sales, SUM(t = 'branches' AND deleted = 0) branches, SUM(t = 'anomalies' AND deleted = 0 AND COALESCE(json_extract(rec, '$.reviewed'), 0) = 0) anomalies FROM records WHERE tenant = ?1").bind(t.id).first();
+  // the counts are kept for 12 hours (worker/ownerlog.ts); ?fresh=1 and a pharmacy's own page count again
+  const view = async (t: any, fresh = false) => {
+    const stats = await statsOf(db, t.id, { fresh });
     const secrets = JSON.parse(t.secrets || '{}');
     return { id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, notes: t.notes || '', plan: planOf(t), created: t.created_at, features: { ...DEFAULT_FEATURES, ...JSON.parse(t.features || '{}') }, branding: brandingOf(t),
-      stats: { records: s.n || 0, products: s.products || 0, users: s.users || 0, sales: s.sales || 0, branches: s.branches || 0, anomalies: s.anomalies || 0, lastActivity: s.last || null },
+      stats,
       payments: { mtn: t.id === MAIN ? mtn.enabled(env) : mtn.enabled(secrets), airtel: t.id === MAIN ? airtel.enabled(env) : airtel.enabled(secrets), sms: t.id === MAIN ? !!env.AT_API_KEY : !!secrets.AT_API_KEY, efris: efrisReady(t.id === MAIN ? env : secrets), efrisEnv: (t.id === MAIN ? env : secrets).EFRIS_ENV || 'test' } };
   };
 
   // ----- list & create -----
   if (parts[0] === 'tenants' && !parts[1] && req.method === 'GET') {
     const { results } = await db.prepare('SELECT * FROM tenants ORDER BY created_at').all();
-    return json({ tenants: await Promise.all(results.map(view)) });
+    const fresh = url.searchParams.get('fresh') === '1';
+    return json({ tenants: await Promise.all(results.map((t: any) => view(t, fresh))) });
   }
   if (parts[0] === 'tenants' && !parts[1] && req.method === 'POST') {
     const name = String(body.name || '').trim().slice(0, 80);
@@ -121,12 +147,29 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     const slug = await checkSlug(env, String(body.slug || slugify(name)).trim().toLowerCase());
     if (await tenantById(env, slug)) return json({ error: 'That web address is already used.' }, 409);
     const { t, key } = await createPharmacy(env, { ...body, name, slug });
+    Object.assign(was, { tenant: t.id, name: t.name });
     return json({ tenant: await view(t), syncKey: key });
   }
 
   const t = parts[1] && (await tenantById(env, parts[1]));
   if (parts[0] !== 'tenants' || !t) return json({ error: 'No such pharmacy.' }, 404);
   const sub = parts[2];
+  Object.assign(was, { tenant: t.id, name: t.name, status: t.status, features: JSON.parse(t.features || '{}') });
+  if (req.method === 'POST' && parts[4] === 'delete' && sub === 'users') was.person = (await existingRec(db, t.id, 'users', parts[3]))?.name;
+  if (req.method === 'POST' && parts[4] === 'reset-2fa') was.person = (await existingRec(db, t.id, 'users', parts[3]))?.name;
+  if (req.method === 'POST' && parts[4] === 'delete' && sub === 'branches') was.branch = (await existingRec(db, t.id, 'branches', parts[3]))?.name;
+  // ----- a copy of this pharmacy, made before anything is erased, imported or deleted (worker/ownerbackup.ts) -----
+  if (sub === 'backup' && req.method === 'POST') return json(await backupStep(env, t, body || {}, by));
+  if (['reset', 'delete'].includes(sub) && req.method === 'POST' && body.confirm === (t.slug || t.id)) await needCopy(env, t, sub, body.backup);
+  // ----- what this pharmacy paid (worker/ownerpayments.ts) -----
+  if (sub === 'payments' && req.method === 'GET') return json(await listPayments(db, t.id));
+  if (sub === 'payments' && req.method === 'POST') {
+    const payment = parts[4] === 'void' ? await voidPayment(db, t, parts[3], body || {}) : await recordPayment(db, t, body || {});
+    was.payment = `${payment.receipt}, ${payment.currency} ${payment.amount}`;
+    const u = await tenantById(env, t.id);
+    await writeLicense(env, u); // the pharmacy sees its new date at the next sync
+    return json({ payment, plan: planOf(u) });
+  }
 
   // ----- stock review (27 Nov 2026): the app version each device last synced with -----
   if (sub === 'devices' && req.method === 'GET') {
@@ -159,7 +202,7 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     const settings = await existingRec(db, t.id, 'settings', 'settings');
     const { results: bankRows } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'banks' AND deleted = 0").bind(t.id).all();
     const { results: roleRows } = await db.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND deleted = 0").bind(t.id).all();
-    return json({ tenant: await view(t), users, branches: br.map((r: any) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r: any) => JSON.parse(r.rec)), roles: roleRows.map((r: any) => JSON.parse(r.rec)) });
+    return json({ tenant: await view(t, true), users, branches: br.map((r: any) => JSON.parse(r.rec)), tables, settings, banks: bankRows.map((r: any) => JSON.parse(r.rec)), roles: roleRows.map((r: any) => JSON.parse(r.rec)) });
   }
   if (!sub && req.method === 'POST') {
     let pharmacySettings;
@@ -210,10 +253,11 @@ export async function owner(env: any, req: any, url: URL, body: any) {
       db.prepare('DELETE FROM tenant_counts WHERE tenant = ?1').bind(t.id),
       db.prepare('DELETE FROM tills WHERE tenant = ?1').bind(t.id),
     ]);
+    await db.prepare('UPDATE owner_log SET before = NULL WHERE tenant = ?1').bind(t.id).run();
     // its chat attachments go too (personal data must not outlive the pharmacy)
     await db.batch([db.prepare('DELETE FROM file_chunks WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM files WHERE tenant = ?1').bind(t.id), db.prepare('DELETE FROM file_uploads WHERE tenant = ?1').bind(t.id)]).catch(() => {});
     // 2026-11 audit: everything else kept per pharmacy goes too (two-step secrets, devices, crash reports, calls…)
-    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds', 'ai_usage_daily', 'shift_cashups'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e: any) => console.warn('pharmacy clean-up incomplete', e.message));
+    await db.batch(['twofa', 'sync_ops', 'client_errors', 'client_error_devices', 'snapshot_bounds', 'rtc', 'push_tokens', 'device_views', 'sign_ins', 'device_builds', 'ai_usage_daily', 'shift_cashups', 'tenant_stats'].map((x) => db.prepare(`DELETE FROM ${x} WHERE tenant = ?1`).bind(t.id))).catch((e: any) => console.warn('pharmacy clean-up incomplete', e.message));
     // 2026-11-17 audit: its ready-made downloads and brought-forward figures in R2 too. They were keyed by the pharmacy's
     // address, so a new pharmacy given the same address was served the deleted one's balances.
     if (env.APPS) {
@@ -256,6 +300,7 @@ export async function owner(env: any, req: any, url: URL, body: any) {
     const m = (await db.prepare('SELECT COALESCE(MAX(seq), 0) m FROM records').first('m')) || 0;
     const r = await db.prepare(`UPDATE records SET deleted = 1, rec = NULL, at = ?2, origin = 'reset', seq = seq + ?3 WHERE tenant = ?1 AND deleted = 0 AND t NOT IN ${keep}
       AND NOT (t = 'customers' AND id = 'walk-in') AND NOT (t = 'banks' AND id = 'cash-drawer')`).bind(t.id, now, m).run();
+    await db.prepare('DELETE FROM tenant_stats WHERE tenant = ?1').bind(t.id).run();
     return json({ ok: true, cleared: r.meta.changes || 0 });
   }
 
@@ -326,6 +371,9 @@ export async function owner(env: any, req: any, url: URL, body: any) {
   if (sub === 'records' && req.method === 'POST') {
     const items = (Array.isArray(body.records) ? body.records : [body]).filter((x: any) => x && TABLE_RE.test(x.t || '') && x.id != null && x.t !== 'license');
     if (!items.length) return json({ error: 'Nothing to save.' }, 400);
+    if (Array.isArray(body.records) && items.length > 1) await needCopy(env, t, 'records', body.backup);
+    // one record changed by hand: how it was is kept in the owner's log (never a person's account: it holds their password's hash)
+    if (!Array.isArray(body.records) && items[0].t !== 'users') was.record = await existingRec(db, t.id, items[0].t, String(items[0].id));
     if (items.length > 500) return json({ error: 'Send at most 500 records at a time.' }, 413);
     for (const x of items) if (x.t === 'users' && x.rec?.password) { Object.assign(x.rec, await passwordFields(env, x.rec.password), endSessions()); delete x.rec.password; }
     const n = await serverWriteMany(env, t.id, items.map((x: any) => ({ t: x.t, id: x.id, rec: x.rec || {}, deleted: !!x.deleted })));
