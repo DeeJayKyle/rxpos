@@ -65,7 +65,7 @@ const overflow = () => P.evaluate(() => {
   for (const el of document.querySelectorAll('.topbar *, .page *, .pos *, .bottom-nav *')) {
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height || getComputedStyle(el).position === 'fixed' && el.closest('.popups')) continue;
-    if (r.right > W + 1 && !scrolls(el)) out.push((el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : el.tagName.toLowerCase()) + ` (${Math.round(r.right - W)}px)`);
+    if (r.right > W + 1 && !scrolls(el)) out.push((el.getAttribute('class') ? '.' + el.getAttribute('class').split(' ')[0] : el.tagName.toLowerCase() + ' in ' + (el.parentElement.getAttribute('class') || el.closest('[class]')?.getAttribute('class') || '?')) + ` (${Math.round(r.right - W)}px)`);
   }
   return { page, out: [...new Set(out)].slice(0, 6) };
 });

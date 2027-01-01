@@ -117,6 +117,9 @@ check('a switch that is on is not the near-black navy', sw.bg && !sw.navy, JSON.
 
 // Reports: the chart's dates as the dashboard writes them
 await go('#/reports');
+// all dates: "This month" has a single bar on the 1st, and nothing to stand out from
+await p.evaluate(() => document.querySelector('.range-btn').click()); await wait(200);
+await p.evaluate(() => (document.querySelector('[data-range="all"]') || document.querySelector('[data-range="last"]')).click()); await wait(500);
 const axis = await p.evaluate(() => [...document.querySelectorAll('.chart-x span')].map((x) => x.innerText));
 check('Reports\' chart: days written as "Tue 1 Dec", not 2026-12-01', axis.length >= 2 && axis.every((x) => !/^\d{4}-\d{2}-\d{2}$/.test(x)) && axis.some((x) => /[A-Za-z]{3}/.test(x)), JSON.stringify(axis));
 check('the best day stands out', await p.evaluate(() => document.querySelectorAll('.chart .bar-group.best').length >= 1));

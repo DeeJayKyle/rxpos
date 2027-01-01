@@ -12,6 +12,7 @@
 - **Signed in on two devices:** both ring, and answering or declining on one stops the other.
 - **Chat** says "could not connect" for a call that was picked up and failed, not "no answer".
 - **Copy report**, on a call that failed: the steps and times of that call, without names, numbers or addresses.
+- **Charts:** the month chart's last tap area no longer runs past the edge of the dashboard when it shows six months.
 
 ## RxPOS 1.57.1 · a check of every page and button
 
