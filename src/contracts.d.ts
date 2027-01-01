@@ -14,6 +14,8 @@ export interface OutboxOp {
   id: string;
   deleted?: boolean;
   at: string;
+  /** who made it (1.60, worker/branchcheck.ts); '' for work of the whole pharmacy or records sent again */
+  by?: string;
 }
 export interface OutboxEntry extends OutboxOp { key?: number }
 
@@ -34,7 +36,7 @@ export interface Commit {
 export interface Loaded { tables: Record<string, Rec[]>; settings?: Record<string, unknown>; tomb: { t: string; id: string; at: string }[] }
 
 // ---- /api/sync (protocol 2; protocol 1 clients send no `op` / `v` and are still accepted) ----
-export interface Change { t: string; id: string; rec?: Rec | Record<string, unknown> | null; deleted?: boolean; at: string; op?: string }
+export interface Change { t: string; id: string; rec?: Rec | Record<string, unknown> | null; deleted?: boolean; at: string; op?: string; by?: string; g?: string }
 export interface SyncRequest { deviceId: string; since: number; changes: Change[]; v?: 2 }
 export interface SyncResponse {
   changes: Change[];

@@ -1,5 +1,21 @@
 # RxPOS release notes
 
+## RxPOS 1.60.0 · the cloud keeps branches apart too
+
+Released together with 1.58.0 and 1.59.0 below, which were not released on their own.
+
+- **Every change says who made it.** A till sends what was done offline under whoever is signed in when the internet returns;
+  the cloud now judges each change by the person who made it, not by who sent it.
+- **A new sale is always kept.** If the person doesn't work at that branch it is marked *Another branch* among the sales to
+  check, for a manager to look at.
+- **A refund, edit, count, delivery or stock change** of a branch the person doesn't work at is refused by the cloud, all of
+  it, and the device shows the record as it was and says why. People with no branches ticked under *Works at* work anywhere,
+  and an administrator always does. Work done before a person's branches were changed is kept.
+- **A closed day:** an edit made offline and refused by the cloud is now taken back on that device as well, with its stock
+  lines. It used to stay on the device's screen and in its totals.
+- **Devices not yet updated** are never refused for the branch; what they change elsewhere is marked instead.
+- The Owner Console no longer has the link to the retired app.
+
 ## RxPOS 1.59.0 · the Owner Console keeps its own records
 
 Nothing changes for pharmacies' staff. In the Owner Console:

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Crown, Plus, RefreshCw, KeyRound, Copy, Search, LogOut, Building2, ArrowLeft, Users, Globe, MessageCircle, ExternalLink, UserCog, CalendarClock, LifeBuoy } from 'lucide-react';
+import { Crown, Plus, RefreshCw, KeyRound, Copy, Search, LogOut, Building2, ArrowLeft, Users, Globe, MessageCircle, UserCog, CalendarClock, LifeBuoy } from 'lucide-react';
 import { planState } from '../plan.ts';
 import { DEFAULT_FEATURES } from '../access.ts';
 import { ownerApi, cleanUrl, cloudUrl, whatsappLink } from '../cloud.ts';
@@ -115,7 +115,7 @@ export default function OwnerConsole() {
   const active = tenants?.filter((t: any) => t.status === 'active').length || 0;
   return (
     <div className="owner">
-      <OwnerBar busy={busy} onRefresh={() => load(ownerKey, true)} onLock={signOut}><button data-act="plain" className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button data-act="view" className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button><a data-act="go" className="btn ghost" href="/sign-in" title="The new RxPOS app (rxposug.com)"><ExternalLink size={16} />New RxPOS app</a></OwnerBar>
+      <OwnerBar busy={busy} onRefresh={() => load(ownerKey, true)} onLock={signOut}><button data-act="plain" className="btn ghost" onClick={() => setAccount(true)}><UserCog size={16} />Owner account</button><button data-act="view" className="btn ghost" onClick={() => setSupportOpen(true)}><LifeBuoy size={16} />Support details</button></OwnerBar>
       {account && <OwnerAccount api={api} onClose={() => setAccount(false)} />}
       {supportOpen && <SupportDetails api={api} onClose={() => setSupportOpen(false)} />}
       <div className="page">

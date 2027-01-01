@@ -2,7 +2,7 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.59.0',
+  version: '1.60.0',
   items: [
     { text: 'Choose the branch you are working at when you sign in; each branch keeps its own records', to: '/' },
     { text: 'A person can have more than one role, and ready-made roles are there to add', to: '/users' },
