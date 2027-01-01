@@ -152,6 +152,7 @@ export default function Shifts() {
     if (!(await ask({ title: `Create ${plan.length} shift${plan.length === 1 ? '' : 's'} from past sales?`, message: 'Each person\'s sales on each day become one shift (no float, no cash count: shown as "rebuilt"). No sale changes. You can see each one under All staff.', confirmText: 'Approve and create' }))) return;
     try {
       await update((d: any) => {
+        d._everyBranch = true;
         for (const g of plan) { const rec = rebuiltShift(g, uid()); const summary = shiftSummary(d, rec); put(d, 'shifts', { ...rec, summary, expected: summary.expectedCash }); }
         audit(d, user, 'Shifts rebuilt from past sales (approved by the owner)', `${plan.length} shift(s): ${plan.slice(0, 20).map((g: any) => `${g.user} ${g.day}`).join('; ')}${plan.length > 20 ? '…' : ''}`, branchId);
       });

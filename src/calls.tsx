@@ -10,6 +10,7 @@ import { notifyOS } from './badges.ts';
 import { toast } from './feedback.tsx';
 import { setupCallPush } from './callpush.ts';
 import { freshCfg } from './session.ts';
+import { callNote, callReport, newCallReport } from './callreport.ts';
 
 /** Start a call to a colleague from anywhere: startCall({ id, name }) */
 export const startCall = (peer: any) => window.dispatchEvent(new CustomEvent('rxpos-call', { detail: peer }));
@@ -46,12 +47,17 @@ export function CallMenu({ person, label = 'Call', compact }: any) {
   );
 }
 
+/** What a call can't do without: also kept in the cloud, for a line that looks open but is dead, and for a phone just waking */
+const KEPT = new Set(['offer', 'answer', 'hangup', 'decline', 'busy']);
 async function signal(cfg: any, body: any) {
   if (body && liveSend({ type: 'rtc', kind: body.type, to: body.to, callId: body.callId, data: body.data })) {
     lastSent.set(body.callId + ':' + body.type, body);
+    callNote('sent ' + body.type + ' (live)');
+    if (KEPT.has(body.type)) httpSignal(cfg, { ...body, copy: true }).catch(() => {});
     return { ok: true, live: true };
   }
-  return httpSignal(cfg, body);
+  callNote('sent ' + body.type + ' (cloud)');
+  return httpSignal(cfg, { ...body, device: cfg.deviceId });
 }
 const lastSent = new Map<any, any>(); // in case the other device isn't on the live line: resend over HTTP
 async function httpSignal(cfg: any, body: any) {
@@ -72,9 +78,20 @@ export function failReason({ relay, started }: any) {
   if (relay === false) return 'The call could not connect. Phones on mobile data (MTN, Airtel) need the call relay, which is not set up on this RxPOS cloud yet. Use WhatsApp or a normal phone call for now.';
   return 'The call could not connect on this network. Try again on Wi-Fi, or use WhatsApp or a normal phone call.';
 }
+/** The microphone's own errors, in words staff can act on */
+export const micReason = (err: any, doing: 'make' | 'answer') => (err?.name === 'NotAllowedError' ? `Allow the microphone to ${doing} calls (phone Settings → Apps → RxPOS → Permissions).`
+  : err?.name === 'NotFoundError' ? 'This device has no microphone. Plug in a headset or use a phone.'
+  : err?.name === 'NotReadableError' ? 'Another app is using the microphone. Close it and try again.'
+  : err?.message || (doing === 'make' ? 'The call could not start.' : 'The call could not connect.'));
+/** Call settings when the cloud gives none: enough for two devices on ordinary Wi-Fi */
+const BASIC_ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+const ICE_KEY = 'rxpos-call-servers';
 /** Still ringing or talking (a finished call may stay on screen with its reason; that is not "busy") */
 const active = (c: any) => !!c && ['calling', 'ringing', 'connecting', 'live'].includes(c.status);
 const fmtSecs = (secs: any) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
+/** The call ended while it was being set up: nothing more to say */
+class CallOver extends Error {}
 
 export function CallManager() {
   const { syncCfg, user, db, update, branchId } = useStore();
@@ -82,6 +99,7 @@ export function CallManager() {
   const [, tick] = useState(0);
   const pcRef = useRef<any>(null), streamRef = useRef<any>(null), audioRef = useRef<any>(null), sinceRef = useRef(0), callRef = useRef<any>(null), ringRef = useRef<any>(null), iceRef = useRef<any>(null), acceptRef = useRef(false);
   const pendingIce = useRef<any>([]), dropRef = useRef<any>(null), wakeRef = useRef<any>(null), noAnswerRef = useRef<any>(null), connectRef = useRef<any>(null);
+  const lookRef = useRef<() => void>(() => {});
   const doneIds = useRef(new Set<any>()); // calls already over: a late copy of their ring (live line and HTTP both carry it) never rings again
   callRef.current = call;
   const can = !!(syncCfg?.url && syncCfg?.key?.startsWith('u.'));
@@ -91,7 +109,7 @@ export function CallManager() {
     if (c.dir !== 'out' || !c.peer?.id || !['calling', 'connecting', 'live'].includes(c.status)) return;
     const secs = c.startedAt ? Math.round((Date.now() - c.startedAt) / 1000) : 0;
     const conv = 'dm:' + [user.id, c.peer.id].sort().join(':');
-    update((d: any) => { put(d, 'messages', { id: 'call-' + c.id, date: new Date().toISOString(), fromId: user.id, fromName: user.name, conv, branchId, channel: 'team', call: { status: secs ? 'done' : status, secs } }); });
+    update((d: any) => { put(d, 'messages', { id: 'call-' + c.id, date: new Date().toISOString(), fromId: user.id, fromName: user.name, conv, branchId, channel: 'team', call: { status: secs ? 'done' : status === 'ended' && c.status === 'connecting' ? 'failed' : status, secs } }); });
   };
   const cleanup = (status = 'ended', reason = '') => {
     clearInterval(ringRef.current); ringRef.current = null;
@@ -101,7 +119,11 @@ export function CallManager() {
     streamRef.current?.getTracks().forEach((t: any) => t.stop()); streamRef.current = null;
     pendingIce.current = []; acceptRef.current = false;
     wakeRef.current?.release().catch(() => {}); wakeRef.current = null;
-    if (callRef.current) logCall(callRef.current, status);
+    if (callRef.current) {
+      callNote('ended: ' + status + (reason ? ' · ' + reason : ''));
+      logCall(callRef.current, status);
+      callRef.current = { ...callRef.current, status, reason };
+    }
     setCall((c: any) => (c ? { ...c, status, reason } : c));
     // a failed call stays on screen with the reason and the other ways to reach the person, until closed
     if (!reason) setTimeout(() => setCall((c: any) => (c && c.status === status ? null : c)), 1800);
@@ -113,11 +135,24 @@ export function CallManager() {
   };
   const ice = async () => {
     if (iceRef.current && iceRef.current.at > Date.now() - 6 * 3600e3) return iceRef.current.servers;
-    const r = await fetch(syncCfg.url + '/api/rtc/config', { headers: { Authorization: 'Bearer ' + (await freshCfg(syncCfg)).key } });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !Array.isArray(j.iceServers)) throw new Error(j.error || 'The call service did not answer. Check the internet and try again.');
-    iceRef.current = { servers: j.iceServers, relay: j.relay, push: j.push, at: Date.now() };
-    return j.iceServers;
+    for (let n = 0; n < 3; n++) { // one bad answer from the network must not end the call
+      try {
+        const r = await fetch(syncCfg.url + '/api/rtc/config', { headers: { Authorization: 'Bearer ' + (await freshCfg(syncCfg)).key }, signal: AbortSignal.timeout(5000) });
+        const j = await r.json().catch(() => ({}));
+        callNote(`settings: ${r.status}${Array.isArray(j.iceServers) ? ', relay ' + (j.relay ? 'yes' : 'no') : ', not usable: ' + (j.error || r.headers.get('content-type') || 'empty')}`);
+        if (r.ok && Array.isArray(j.iceServers)) {
+          iceRef.current = { servers: j.iceServers, relay: j.relay, push: j.push, at: Date.now() };
+          try { sessionStorage.setItem(ICE_KEY, JSON.stringify(iceRef.current)); } catch { /* full */ }
+          return j.iceServers;
+        }
+      } catch (e: any) { callNote('settings: ' + (e.name || 'error')); }
+      await new Promise((r) => setTimeout(r, 400 * (n + 1)));
+    }
+    // still none: the last good ones (a relay pass lasts a day), else enough for ordinary Wi-Fi; tried again next call
+    let kept: any = null;
+    try { kept = JSON.parse(sessionStorage.getItem(ICE_KEY) || 'null'); } catch { /* unreadable */ }
+    callNote(kept ? 'settings: the last good ones' : 'settings: basic ones');
+    return kept?.at > Date.now() - 20 * 3600e3 ? kept.servers : BASIC_ICE;
   };
   useEffect(() => { if (can) ice().catch(() => { iceRef.current = null; }); }, [can]); // eslint-disable-line react-hooks/exhaustive-deps
   const addIce = async (cand: any) => {
@@ -127,14 +162,19 @@ export function CallManager() {
   };
   const drainIce = async () => { const list = pendingIce.current; pendingIce.current = []; for (const c of list) await addIce(c); };
   const newPc = async (c: any) => {
-    const pc = new RTCPeerConnection({ iceServers: await ice(), bundlePolicy: 'max-bundle' });
-    streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    const servers = await ice();
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    if (callRef.current?.id !== c.id || !active(callRef.current)) { mic.getTracks().forEach((t: any) => t.stop()); throw new CallOver(); } // hung up meanwhile
+    callNote('microphone on');
+    const pc = new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle' });
+    streamRef.current = mic;
     streamRef.current.getTracks().forEach((t: any) => pc.addTrack(t, streamRef.current));
     pc.ontrack = (e) => { if (audioRef.current) { audioRef.current.srcObject = e.streams[0]; audioRef.current.play().catch(() => {}); } };
-    pc.onicecandidate = (e) => { if (e.candidate && callRef.current?.id === c.id) signal(syncCfg, { type: 'ice', to: c.peer.id, callId: c.id, data: e.candidate.toJSON() }).catch(() => {}); };
+    pc.onicecandidate = (e) => { if (e.candidate) callNote('route: ' + (e.candidate.type || '?') + ' ' + (e.candidate.protocol || '')); if (e.candidate && callRef.current?.id === c.id) signal(syncCfg, { type: 'ice', to: c.peer.id, callId: c.id, data: e.candidate.toJSON() }).catch(() => {}); };
     pc.onconnectionstatechange = () => {
       const st = pc.connectionState;
       if (pcRef.current !== pc) return;
+      callNote('sound path: ' + st);
       if (st === 'connected') {
         clearTimeout(dropRef.current); clearTimeout(connectRef.current);
         setCall((x: any) => (x ? { ...x, status: 'live', startedAt: x.startedAt || Date.now(), weak: false } : x));
@@ -176,18 +216,20 @@ export function CallManager() {
       if (!navigator.mediaDevices?.getUserMedia) return toast('This device cannot make in-app calls', 'error');
       const c = { id: uid(), peer, dir: 'out', status: 'calling', muted: false };
       callRef.current = c; setCall(c);
+      newCallReport(c.id, 'out', liveUp());
       // rings straight away: over the live line, and through the cloud, which also wakes the callee's phone by push
       // when their app is closed (the callee ignores the second copy)
-      liveSend({ type: 'rtc', kind: 'ring', to: peer.id, callId: c.id });
-      httpSignal(syncCfg, { type: 'ring', to: peer.id, callId: c.id }).then((j) => {
+      const rang = liveSend({ type: 'rtc', kind: 'ring', to: peer.id, callId: c.id });
+      httpSignal(syncCfg, { copy: rang, type: 'ring', to: peer.id, callId: c.id }).then((j) => {
         if (callRef.current?.id === c.id) setCall((x: any) => (x?.id === c.id ? { ...x, pushed: !!j.push } : x));
       }).catch(() => {});
       try {
         const pc = await newPc(c);
         await pc.setLocalDescription(await pc.createOffer());
         await gathered(pc);
-        if (callRef.current?.id !== c.id) return;
+        if (callRef.current?.id !== c.id || !active(callRef.current)) return;
         await signal(syncCfg, { type: 'offer', to: peer.id, callId: c.id, data: pc.localDescription });
+        if (callRef.current?.id !== c.id || callRef.current.status !== 'calling') return; // answered or over already
         playSound('ringback');
         ringRef.current = setInterval(() => playSound('ringback'), 3000);
         noAnswerRef.current = setTimeout(() => {
@@ -197,7 +239,12 @@ export function CallManager() {
           if (x.offline && !x.pushed) cleanup('no answer', `${peer.name} is not online in RxPOS (the app is closed or the phone has no internet), so the call did not reach them. Try WhatsApp or a normal phone call.`);
           else { toast(`${peer.name} didn't pick up`, 'info'); cleanup('no answer'); }
         }, 45000);
-      } catch (err: any) { cleanup('failed', err.name === 'NotAllowedError' ? 'Allow the microphone to make calls (phone Settings → Apps → RxPOS → Permissions).' : err.message || 'The call could not start.'); }
+      } catch (err: any) {
+        if (err instanceof CallOver || callRef.current?.id !== c.id) return;
+        // the ring has gone out: without this the colleague answered a call that was already over and saw "Connecting…"
+        signal(syncCfg, { type: 'hangup', to: peer.id, callId: c.id }).catch(() => {});
+        cleanup('failed', micReason(err, 'make'));
+      }
     };
     window.addEventListener('rxpos-call', onStart);
     return () => window.removeEventListener('rxpos-call', onStart);
@@ -209,7 +256,7 @@ export function CallManager() {
     return onLive((m: any) => {
       if (m.type === 'rtc') onMessage({ type: m.kind, call_id: m.call_id, from_uid: m.from_uid, from_name: m.from_name, data: m.data, at: m.at });
       if (m.type === 'rtc-offline') { // that colleague isn't on the live line (app closed, older app or poor network): send by HTTP instead
-        for (const [k, body] of lastSent) if (k.startsWith(m.call_id + ':')) { httpSignal(syncCfg, body).catch(() => {}); lastSent.delete(k); }
+        for (const [k, body] of lastSent) if (k.startsWith(m.call_id + ':')) { if (!KEPT.has(body.type)) httpSignal(syncCfg, body).catch(() => {}); lastSent.delete(k); } // the kept ones are there already
         setCall((x: any) => (x?.id === m.call_id && x.dir === 'out' && !x.offline ? { ...x, offline: true } : x));
       }
     });
@@ -225,17 +272,20 @@ export function CallManager() {
       try {
         const r = await fetch(`${syncCfg.url}/api/rtc?since=${sinceRef.current}`, { headers: { Authorization: 'Bearer ' + (await freshCfg(syncCfg)).key } });
         const j = await r.json();
-        if (r.ok) { for (const m of j.messages) await onMessage(m); sinceRef.current = j.last || sinceRef.current; }
+        if (r.ok) { for (const m of j.messages) await onMessage(m); if (sinceRef.current || j.messages.length) sinceRef.current = j.last || sinceRef.current; } // an empty first look is asked again from the start: a ring may be stored a moment after it
       } catch {} finally { busy = false; }
     };
     const poll = async () => {
-      if (!liveUp()) await fetchWaiting();
+      // until a call has its sound path, the cloud is asked too: this line, or the other person's, may only look open
+      const c = callRef.current, setting = active(c) && c.status !== 'live';
+      if (!liveUp() || setting) await fetchWaiting();
       if (stop) return;
-      t = setTimeout(poll, liveUp() ? 4000 : document.visibilityState !== 'hidden' ? (callRef.current ? 600 : 1500) : 8000);
+      t = setTimeout(poll, liveUp() ? (setting ? 1500 : 4000) : document.visibilityState !== 'hidden' ? (callRef.current ? 600 : 1500) : 8000);
     };
     const onShow = () => { if (document.visibilityState === 'visible') fetchWaiting(); };
     fetchWaiting().then(() => { if (!stop) t = setTimeout(poll, 1500); });
     document.addEventListener('visibilitychange', onShow);
+    lookRef.current = fetchWaiting;
     setupCallPush(syncCfg, fetchWaiting).catch(() => {});
     return () => { stop = true; clearTimeout(t); document.removeEventListener('visibilitychange', onShow); };
   }, [can, syncCfg?.url, syncCfg?.key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -252,11 +302,13 @@ export function CallManager() {
     }
     if (m.type === 'ring' || m.type === 'offer') {
       if (doneIds.current.has(m.call_id)) return;
-      if (active(c)) return c.id === m.call_id ? undefined : signal(syncCfg, { type: 'busy', to: m.from_uid, callId: m.call_id }).catch(() => {});
+      if (active(c) && c.id !== m.call_id && c.status === 'ringing' && c.peer.id === m.from_uid) { doneIds.current.add(c.id); clearTimeout(noAnswerRef.current); } // they hung up and call again: the new call takes its place
+      else if (active(c)) return c.id === m.call_id ? undefined : signal(syncCfg, { type: 'busy', to: m.from_uid, callId: m.call_id }).catch(() => {});
       if (Date.now() - m.at > 40000) return;
       const name = m.from_name || db.users.find((u: any) => u.id === m.from_uid)?.name || 'Colleague';
       const next = { id: m.call_id, peer: { id: m.from_uid, name }, dir: 'in', status: 'ringing', offer: m.type === 'offer' ? m.data : null, muted: false };
       callRef.current = next; setCall(next);
+      newCallReport(m.call_id, 'in', liveUp());
       playSound('ring');
       clearInterval(ringRef.current);
       ringRef.current = setInterval(() => playSound('ring'), 3000);
@@ -264,8 +316,9 @@ export function CallManager() {
       noAnswerRef.current = setTimeout(() => { if (callRef.current?.id === m.call_id && callRef.current.status === 'ringing') cleanup('missed'); }, 46000);
       return;
     }
-    if (!c || c.id !== m.call_id) return;
-    if (m.type === 'answer') { clearInterval(ringRef.current); clearTimeout(noAnswerRef.current); setCall((x: any) => ({ ...x, status: 'connecting' })); watchConnect(c); await pcRef.current?.setRemoteDescription(m.data).catch(() => {}); await drainIce(); }
+    if (!c || c.id !== m.call_id || !active(c)) return;
+    callNote('got ' + m.type);
+    if (m.type === 'answer' && c.status === 'calling') { callRef.current = { ...c, status: 'connecting' }; clearInterval(ringRef.current); clearTimeout(noAnswerRef.current); setCall((x: any) => ({ ...x, status: 'connecting' })); watchConnect(c); await pcRef.current?.setRemoteDescription(m.data).catch(() => {}); await drainIce(); }
     if (m.type === 'reoffer' && pcRef.current) { // the caller found a new route after a network change
       const pc = pcRef.current;
       await pc.setRemoteDescription(m.data).catch(() => {});
@@ -291,7 +344,8 @@ export function CallManager() {
     const next = { ...c, status: 'connecting' };
     callRef.current = next; setCall(next);
     watchConnect(next);
-    if (!c.offer) { acceptRef.current = true; return; } // answered before the details arrived: connect as soon as they do
+    callNote('answered');
+    if (!c.offer) { acceptRef.current = true; lookRef.current(); return; } // answered before the details arrived: connect as soon as they do
     answer(next);
   };
   const answer = async (c: any) => {
@@ -303,8 +357,9 @@ export function CallManager() {
       await gathered(pc);
       await signal(syncCfg, { type: 'answer', to: c.peer.id, callId: c.id, data: pc.localDescription });
     } catch (err: any) {
+      if (err instanceof CallOver || callRef.current?.id !== c.id) return;
       signal(syncCfg, { type: 'hangup', to: c.peer.id, callId: c.id }).catch(() => {});
-      cleanup('failed', err.name === 'NotAllowedError' ? 'Allow the microphone to answer calls (phone Settings → Apps → RxPOS → Permissions).' : err.message || 'The call could not connect.');
+      cleanup('failed', micReason(err, 'answer'));
     }
   };
   const decline = () => { const c = callRef.current; signal(syncCfg, { type: 'decline', to: c.peer.id, callId: c.id }).catch(() => {}); cleanup('declined'); };
@@ -337,6 +392,7 @@ export function CallManager() {
                 <div className="row gap call-fallback">
                   {peerWa.length >= 12 && <a data-act="send" className="btn sm" href={whatsappLink(peerWa, '')} target="_blank" rel="noreferrer" onClick={close}><MessageCircle size={15} /> WhatsApp</a>}
                   {peerPhone && <a data-act="send" className="btn sm" href={telLink(peerPhone)} onClick={close}><Phone size={15} /> Phone call</a>}
+                  <button data-act="plain" type="button" className="btn sm ghost" onClick={() => navigator.clipboard?.writeText(callReport()).then(() => toast('Call report copied. Paste it in a message to your RxPOS provider.'), () => toast('The report could not be copied here', 'warn'))}>Copy report</button>
                   <button data-act="plain" type="button" className="btn sm ghost" onClick={close}>Close</button>
                 </div>
               </div>

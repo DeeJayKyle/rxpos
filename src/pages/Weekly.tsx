@@ -104,9 +104,10 @@ export function WeeklyPopup() {
 }
 
 export default function WeeklyReport() {
-  const { db: localDb, fmt, user, branchId, products, batchesOf, can, syncCfg } = useStore();
+  const { db: localDb, fmt, branchId, products, batchesOf, can, syncCfg } = useStore();
   const [offset, setOffset] = useState(-1);
-  const [branch, setBranch] = useState(user.role === 'cashier' ? branchId : 'all');
+  const [branch, setBranch] = useState(branchId);
+  useEffect(() => { setBranch(branchId); }, [branchId]); // another branch chosen at the top of the screen
   const start = weekStart(new Date(), offset);
   // 2026-12 audit: a week before this device's history (or the one it is compared with) comes from the cloud. Fetched from
   // the start of that month, so going a week further back doesn't fetch again each time
@@ -119,7 +120,7 @@ export default function WeeklyReport() {
       <div className="page-head">
         <div><h1>Weekly summary</h1><div className="sub">{showDate(w.start)} → {showDate(w.end)} · compared with the week before</div></div>
         <div className="row gap">
-          {db.branches.length > 1 && <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
+          {db.branches.length > 1 && can('branches.view') && <select aria-label="Branch" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
           <button data-act="plain" className="btn ghost" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} />Earlier</button>
           <button data-act="plain" className="btn ghost" disabled={offset >= 0} onClick={() => setOffset(offset + 1)}>Later<ChevronRight size={16} /></button>
           <ExportMenu><PdfButton target={weekRef} title="Weekly summary" subtitle={`${showDate(w.start)} → ${showDate(w.end)}`} /></ExportMenu>

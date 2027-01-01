@@ -66,4 +66,4 @@ ok('the cloud: what the owner is told', () => {
   assert.equal(deskFindings(sale(), { since, mayPay: true, token: { ...token, status: 'paid', saleId: 'other' } }).length, 1, 'paid twice');
 });
 ok('the dispenser is credited with the sale', () => { assert.equal(soldBy(sale()), 'Dan'); assert.equal(soldBy({ cashier: 'Cate' }), 'Cate'); });
-console.log(`${passed} passed`);
+console.log(`${passed} passed, 0 failed`); // a failed check stops the file before this line

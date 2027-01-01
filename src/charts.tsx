@@ -107,6 +107,8 @@ export function MonthLines({ series, fmt, extra, months: fixed, title = 'Money i
   const lo = Math.min(0, ...all), max = niceMax(Math.max(...all));
   const x = (i: any) => L + (i * (W - L - R)) / Math.max(1, months - 1);
   const y = (v: any) => H - B - ((v - lo) / (max - lo)) * (H - T - B);
+  // a month's tap area: half way to its neighbours, and never past the chart's edges
+  const half = (W - L - R) / Math.max(1, months - 1) / 2, from = (i: any) => Math.max(0, x(i) - half), to = (i: any) => Math.min(W, x(i) + half);
   return (
     <div className="trend">
       <div className="card-head">
@@ -131,7 +133,7 @@ export function MonthLines({ series, fmt, extra, months: fixed, title = 'Money i
           </g>
         ))}
         {hover != null && <line className="trend-cross" x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} />}
-        {keys.map((k, i) => <rect key={k} className="trend-hit" x={x(i) - (W - L - R) / Math.max(1, months - 1) / 2} y={T} width={(W - L - R) / Math.max(1, months - 1)} height={H - T - B} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />)}
+        {keys.map((k, i) => <rect key={k} className="trend-hit" x={from(i)} y={T} width={to(i) - from(i)} height={H - T - B} onMouseEnter={() => setHover(i)} onClick={() => setHover(i)} />)}
       </svg>
       {hover != null && <ChartTip x={x(hover) / W} y={Math.min(...series.map((s: any) => y(s.values[keys[hover]] || 0))) / H} title={dateLabel(keys[hover] + '-01', { month: 'long', year: 'numeric' })}
         rows={series.map((s: any) => [s.name, fmt(s.values[keys[hover]] || 0), s.cls])} />}

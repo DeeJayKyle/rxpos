@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { UserPlus, ShieldCheck, KeyRound, Trash2, Plus, Copy, LogOut, Pencil, Ellipsis, Ban, CheckCircle2 } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, makePassword, uid, put, del, audit, normalizePhone } from '../store.tsx';
-import { PERMISSIONS, rolesOf, DEFAULT_ROLES, PERMS_VERSION } from '../access.ts';
+import { ROLE_IDEAS, ROLE_WORDS } from '../roleideas.ts';
+import { PERMISSIONS, rolesOf, roleKey, roleNames, DEFAULT_ROLES, PERMS_VERSION } from '../access.ts';
 import { Modal, Tabs } from '../ui.tsx';
 import { ask, askText, toast } from '../feedback.tsx';
 import { twoStep, endSessionsOf } from '../cloud.ts';
@@ -19,7 +20,8 @@ export default function Users() {
   // Administrator accounts are created by the RxPOS owner; here admins manage everyone else
   const roles = (u: any) => allRoles.filter((r) => r.id !== 'admin' || u?.role === 'admin');
   const isAdminRow = (u: any) => u.role === 'admin' && u.id !== user.id;
-  const roleName = (id: any) => allRoles.find((r) => r.id === id)?.name || id;
+  const hasRole = (u: any, id: string) => u.role === id || (u.roles || []).includes(id);
+  const tick = (key: 'roles' | 'branchIds', id: string, on: boolean) => setEdit({ ...edit, [key]: on ? [...(edit[key] || []), id] : (edit[key] || []).filter((x: any) => x !== id) });
 
   const saveUser = async (e: any) => {
     e.preventDefault();
@@ -33,8 +35,11 @@ export default function Users() {
     const { _new, password, ...rec } = edit;
     const pw = _new ? await makePassword(password) : {};
     update((d: any) => {
+      // the first role is not listed twice, and the home branch is one they work at
+      if (rec.roles) rec.roles = rec.roles.filter((r: any) => r !== rec.role);
+      if (rec.branchIds?.length && rec.branchId && !rec.branchIds.includes(rec.branchId)) rec.branchId = rec.branchIds[0];
       put(d, 'users', { ...(d.users.find((u: any) => u.id === rec.id) || {}), ...rec, email, username, phone: rec.phone?.trim(), whatsapp: rec.whatsapp?.trim(), ...pw });
-      audit(d, user, _new ? 'User added' : 'User updated', `${rec.name} (${roleName(rec.role)})`, branchId);
+      audit(d, user, _new ? 'User added' : 'User updated', `${rec.name} (${roleNames(d, roleKey(rec))})`, branchId);
     });
     toast(_new ? `${rec.name} can now sign in` : 'User saved');
     setEdit(null);
@@ -82,9 +87,14 @@ export default function Users() {
     toast('Role saved. It applies on every device after the next sync.');
     setRoleEdit(null);
   };
+  const addIdea = async (x: (typeof ROLE_IDEAS)[number]) => {
+    if (!(await ask({ title: `Add the ${x.name} role?`, message: `${ROLE_WORDS[x.id]}. You can change what it may do at any time.`, confirmText: 'Add role' }))) return;
+    update((d: any) => { put(d, 'roles', { id: x.id, name: x.name, permissions: [...x.permissions], maxDiscount: null, permsVersion: PERMS_VERSION }); audit(d, user, 'Role created', `${x.name}: ${x.permissions.length} permissions`, branchId); });
+    toast(`${x.name} added`);
+  };
   const deleteRole = async (r: any) => {
-    if (db.users.some((u: any) => u.role === r.id)) return toast(`Some users still have the ${r.name} role`, 'warn');
-    if (!(await ask({ title: `Delete the ${r.name} role?`, effects: [`${db.users.filter((u: any) => u.role === r.id).length} staff have this role`, 'their permissions go with it'], danger: true, confirmText: 'Delete' }))) return;
+    if (db.users.some((u: any) => hasRole(u, r.id))) return toast(`Some users still have the ${r.name} role`, 'warn');
+    if (!(await ask({ title: `Delete the ${r.name} role?`, effects: [`${db.users.filter((u: any) => hasRole(u, r.id)).length} staff have this role`, 'their permissions go with it'], danger: true, confirmText: 'Delete' }))) return;
     update((d: any) => { del(d, 'roles', r.id); audit(d, user, 'Role deleted', r.name, branchId); });
   };
 
@@ -117,7 +127,7 @@ export default function Users() {
             { id: 'name', label: 'Name', key: 'name', render: (u: any) => <><strong>{u.name}</strong>{u.id === user.id && <span className="badge">you</span>}{u.twoFactor && <span className="badge ok" title="Two-step sign-in is on"><ShieldCheck size={11} />2-step</span>}</> },
             { id: 'email', label: 'Email (sign-in & recovery)', key: 'email' },
             { id: 'phone', label: 'Phone / WhatsApp', key: 'phone', render: (u: any) => <>{u.phone || '—'}{u.whatsapp && u.whatsapp !== u.phone ? <><br /><small className="muted">WA {u.whatsapp}</small></> : null}</> },
-            { id: 'role', label: 'Role', sortBy: (u: any) => roleName(u.role), render: (u: any) => <span className="badge">{roleName(u.role)}</span> },
+            { id: 'role', label: 'Role', sortBy: (u: any) => roleNames(db, roleKey(u)), render: (u: any) => <span className="badge">{roleNames(db, roleKey(u))}</span> },
             ...(db.branches.length > 1 ? [{ id: 'branch', label: 'Branch', sortBy: (u: any) => db.branches.find((b: any) => b.id === u.branchId)?.name || 'Any', render: (u: any) => db.branches.find((b: any) => b.id === u.branchId)?.name || 'Any' }] : []),
             { id: 'status', label: 'Status', sortBy: (u: any) => (u.disabled ? 'Disabled' : 'Active'), render: (u: any) => (u.disabled ? 'Disabled' : 'Active') },
             { id: 'actions', label: 'Actions', noExport: true, className: 'actions', render: (u: any) => <>
@@ -129,13 +139,19 @@ export default function Users() {
       )}
       {menu.node}
 
+      {tab === 'roles' && rolesAdmin && ROLE_IDEAS.some((x) => !allRoles.some((r) => r.id === x.id)) && (
+        <div className="row gap wrap role-ideas"><span className="muted small">Ready-made roles:</span>
+          {ROLE_IDEAS.filter((x) => !allRoles.some((r) => r.id === x.id)).map((x) => <button key={x.id} data-act="go" data-idea={x.id} type="button" className="btn sm ghost" title={ROLE_WORDS[x.id]} onClick={() => addIdea(x)}><Plus size={14} />{x.name}</button>)}
+        </div>
+      )}
       {tab === 'roles' && (
         <div className="branch-grid">
           {allRoles.map((r: any) => (
             <div key={r.id} className="card branch-card">
               <div className="row between"><h3><ShieldCheck size={18} />{r.name}</h3>{r.builtIn && <span className="badge">built-in</span>}</div>
-              <p className="muted small">{r.id === 'admin' ? 'Everything, always.' : `${r.permissions.length} permissions${r.maxDiscount != null && r.maxDiscount !== '' ? ` · discounts up to ${r.maxDiscount}%` : ''}`} · {db.users.filter((u: any) => u.role === r.id).length} user(s)</p>
-"              {rolesAdmin && r.builtIn && r.legacyPerms && !sameList(r.permissions, defaultsFor(r).permissions) && (
+              <p className="muted small">{r.id === 'admin' ? 'Everything, always.' : `${r.permissions.length} permissions${r.maxDiscount != null && r.maxDiscount !== '' ? ` · discounts up to ${r.maxDiscount}%` : ''}`} · {db.users.filter((u: any) => hasRole(u, r.id)).length} user(s)</p>
+              {ROLE_WORDS[r.id] && <p className="small">{ROLE_WORDS[r.id]}</p>}
+              {rolesAdmin && r.builtIn && r.legacyPerms && !sameList(r.permissions, defaultsFor(r).permissions) && (
                 <p className="small notice">Saved before the roles review of 30 Nov 2026. The new default for {r.name} is tighter; Reset to default applies it.</p>
               )}
               {!rolesAdmin && <p className="muted small">Only an administrator changes roles.</p>}
@@ -163,6 +179,18 @@ export default function Users() {
               <label className="field"><span>WhatsApp number</span><input inputMode="tel" value={edit.whatsapp || ''} onChange={(e) => setEdit({ ...edit, whatsapp: e.target.value })} placeholder="Same as phone if empty" /></label>
               <label className="field"><span>Role</span>
                 <select value={edit.role} disabled={edit.id === user.id} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>{roles(db.users.find((u: any) => u.id === edit.id)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+              {edit.id !== user.id && edit.role !== 'admin' && (
+                <fieldset className="field tick-list"><legend>Also works as</legend>
+                  <small className="muted">Someone who does two jobs may do everything either role allows.</small>
+                  {allRoles.filter((r) => r.id !== 'admin' && r.id !== edit.role).map((r) => <label key={r.id} className="check"><input type="checkbox" checked={(edit.roles || []).includes(r.id)} onChange={(e) => tick('roles', r.id, e.target.checked)} />{r.name}</label>)}
+                </fieldset>
+              )}
+              {db.branches.length > 1 && edit.id !== user.id && edit.role !== 'admin' && (
+                <fieldset className="field tick-list"><legend>Works at</legend>
+                  <small className="muted">They choose one of these after signing in, and can change nothing at the others. None ticked: any branch.</small>
+                  {db.branches.map((b: any) => <label key={b.id} className="check"><input type="checkbox" checked={(edit.branchIds || []).includes(b.id)} onChange={(e) => tick('branchIds', b.id, e.target.checked)} />{b.name}</label>)}
+                </fieldset>
+              )}
               {db.branches.length > 1 && (
                 <label className="field"><span>Home branch</span>
                   <select value={edit.branchId || ''} onChange={(e) => setEdit({ ...edit, branchId: e.target.value })}><option value="">Any branch</option>{db.branches.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>

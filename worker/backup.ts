@@ -34,10 +34,11 @@ export async function backup(env: any, url: any, json: any) {
     const tenants = (await db.prepare('SELECT * FROM tenants').all()).results;
     const ownerConfig = (await db.prepare('SELECT k, v FROM owner_config').all()).results;
     const files = (await db.prepare('SELECT * FROM files').all().catch(() => ({ results: [] }))).results;
+    const invoices = (await db.prepare('SELECT * FROM subscription_invoices').all().catch(() => ({ results: [] }))).results; // what each pharmacy paid (1.59)
     const records = await db.prepare('SELECT COUNT(*) n FROM records').first('n');
     const chunks = await db.prepare('SELECT COUNT(*) n FROM file_chunks').first('n').catch(() => 0);
     const maxSeq = (await db.prepare('SELECT MAX(seq) m FROM records').first('m')) || 0;
-    return json({ version: 1, at: new Date().toISOString(), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1', counts: { tenants: tenants.length, records, files: files.length, chunks }, maxSeq, tenants, ownerConfig, files });
+    return json({ version: 1, at: new Date().toISOString(), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1', counts: { tenants: tenants.length, records, files: files.length, chunks }, maxSeq, tenants, ownerConfig, files, invoices });
   }
   if (part === 'records') {
     const after = Number(url.searchParams.get('after')) || 0;
@@ -73,12 +74,15 @@ export async function restore(env: any, body: any, json: any) {
       .bind(f.tenant, f.id, f.name ?? null, f.type ?? null, f.size ?? 0, f.chunks ?? 1, f.by_uid ?? null, f.at ?? Date.now()));
   } else if (body.part === 'chunks') {
     stmts = rows.map((c: any) => db.prepare('INSERT OR REPLACE INTO file_chunks (tenant, id, n, data) VALUES (?1, ?2, ?3, ?4)').bind(c.tenant, c.id, c.n, unb64(c.data)));
+  } else if (body.part === 'invoices') {
+    const cols = ['id', 'tenant', 'provider', 'ref', 'phone', 'amount', 'currency', 'plan_name', 'period', 'status', 'reason', 'txid', 'by_name', 'created_at', 'updated_at', 'checked_at', 'paid_from', 'paid_until', 'paid_at', 'applied_at', 'method', 'note'];
+    stmts = rows.map((r: any) => db.prepare(`INSERT OR REPLACE INTO subscription_invoices (${cols.join(', ')}) VALUES (${cols.map((_, i) => '?' + (i + 1)).join(', ')})`).bind(...cols.map((c) => r[c] ?? (c === 'checked_at' ? 0 : null))));
   } else return json({ error: 'Unknown part' }, 400);
   for (let i = 0; i < stmts.length; i += 100) await db.batch(stmts.slice(i, i + 100));
   // 1.4 restored rows carry their old seq, below device cursors, so devices would never pull them. Bump the epoch of
   // each pharmacy these rows belong to (1.42: only those): its devices see it change on their next sync and re-pull
   // from the start, then merge (last-writer-wins). Other pharmacies' devices carry on as they were.
-  const touched = [...new Set(rows.map((r: any) => (body.part === 'tenants' ? r.id : r.tenant)).filter((x: any) => x != null && x !== '').map(String))];
+  const touched = body.part === 'invoices' ? [] : [...new Set(rows.map((r: any) => (body.part === 'tenants' ? r.id : r.tenant)).filter((x: any) => x != null && x !== '').map(String))];
   const at = String(Date.now());
   const bumps = touched.map((t) => db.prepare('INSERT INTO owner_config (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(epochKey(t), at));
   for (let i = 0; i < bumps.length; i += 100) await db.batch(bumps.slice(i, i + 100));

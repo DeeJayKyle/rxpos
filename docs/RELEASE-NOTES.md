@@ -1,5 +1,88 @@
 # RxPOS release notes
 
+## RxPOS 1.60.0 · the cloud keeps branches apart too
+
+Released together with 1.58.0 and 1.59.0 below, which were not released on their own.
+
+- **Every change says who made it.** A till sends what was done offline under whoever is signed in when the internet returns;
+  the cloud now judges each change by the person who made it, not by who sent it.
+- **A new sale is always kept.** If the person doesn't work at that branch it is marked *Another branch* among the sales to
+  check, for a manager to look at.
+- **A refund, edit, count, delivery or stock change** of a branch the person doesn't work at is refused by the cloud, all of
+  it, and the device shows the record as it was and says why. People with no branches ticked under *Works at* work anywhere,
+  and an administrator always does. Work done before a person's branches were changed is kept.
+- **A closed day:** an edit made offline and refused by the cloud is now taken back on that device as well, with its stock
+  lines. It used to stay on the device's screen and in its totals.
+- **Devices not yet updated** are never refused for the branch; what they change elsewhere is marked instead.
+- The Owner Console no longer has the link to the retired app.
+
+## RxPOS 1.59.0 · the Owner Console keeps its own records
+
+Nothing changes for pharmacies' staff. In the Owner Console:
+
+- **Two-step sign-in** (Owner account): after the password, Google or GitHub, a 6-digit code from an app on your phone. Ten
+  recovery codes each work once. The master key never asks for a code, so a lost phone can't lock you out.
+- **Activity:** everything done in the console, with the time, the pharmacy and how you were signed in. A record changed by
+  hand keeps how it was. Passwords and keys are never in it.
+- **A copy before every erase, import or delete**, made by itself; the cloud refuses to erase or delete without one. *Copies*
+  lists them and can put one back: what was added since stays. Kept 90 days, a deleted pharmacy's 30 days. Chat attachments
+  are not in them.
+- **Payments for RxPOS:** record what a pharmacy paid, move its plan on, and save or send the receipt. Sent twice, it counts
+  once. A mistake is cancelled with a reason and stays in the list. The pharmacy sees its payments too, and the nightly
+  backup now has them.
+- **Cloud use:** about how many requests each pharmacy makes in a day, out of the 100,000 all share. One request in ten is
+  counted, so the counting itself costs little.
+- **The front page** keeps its counts for 12 hours and does not count every record on each visit. *Refresh* counts again.
+
+## RxPOS 1.58.0 · each branch its own work, and more than one role
+
+- **Which branch are you working at?** Someone who works at more than one branch is asked after signing in, before the shift;
+  a device set to a branch that isn't theirs asks too. The branch at the top of the screen changes it later.
+- **Each branch's records are changed only from that branch.** A sale, refund, count, delivery, shift or day of another branch
+  can be looked at by those who may see all branches, and is refused with the way to change it. Merging medicines, a new unit
+  of issue and shifts rebuilt from sales still cover the whole pharmacy.
+- **Sales History, Reports and the weekly summary** open on the branch you work at. *All branches* needs "See all branches".
+- **More than one role for a person** (Users & Roles → *Also works as*): they may do what either role allows. Administrator is
+  never an extra role. **Works at** says which branches a person works at; none ticked means any.
+- **Ready-made roles:** storekeeper, accountant, supervisor and wholesale seller, added by an administrator when wanted.
+- **A changed role, name or look counts at once** on a device where that person is signed in.
+- A stray quotation mark on each role's card is gone.
+
+**Walked through page by page, on a computer and a phone** (all 57 pages on a local cloud with a made-up pharmacy)
+
+- On phones at a pharmacy with two or more branches, the account button and the *Add* button ran off the right edge, because
+  the branch name pushed the page wider than the screen. The name now gives way.
+- The date choices and a page's "?" help stay on the screen; before, they could open partly outside it.
+- F10 (Proforma) on an empty sale says what to do instead of doing nothing.
+
+**The Owner Console** (walked through button by button on a local cloud)
+
+- **Reset data could erase more than meant:** pressing Cancel at "Keep the medicine list?" meant "erase the medicines too".
+  It is now one question: medicines stay unless ticked, Cancel stops everything, and the address must be typed.
+- **Find a pharmacy** by name, address, note or phone; show only those to renew, quiet for 7 days, with sales to check, or
+  suspended; sort by name, last activity, renewal or sales.
+- The browser's **Back** returns to the list instead of leaving the console, and a reload stays on the pharmacy and its tab.
+- Leaving a tab with unsaved features or details asks first. Before, they were lost without a word.
+- Disabling a person asks first; disabling or deleting the only administrator says so. Deleted people and branches are in the
+  pharmacy's audit log, and a deleted person's open screen is closed at once.
+- *Delete* is only under *Reset / delete*, no longer beside *Open*. A new sync key says what stops working.
+- Roles are shown by name, the pharmacy's own roles too. Every button has a name. On a phone nothing runs off the edge.
+- The check of a new pharmacy's web address works again (its rule was written in a way newer browsers ignore).
+
+## RxPOS 1.57.2 · calls that connect
+
+- **Calls between colleagues** connect whenever both have internet. Each device keeps a live line to the cloud; when only one of
+  the two had it (a phone just woken, a weak network), their messages passed each other by and the call stayed on "Ringing…" or
+  "Connecting…". The cloud now hands a message to the other person's line, and both apps also look in the cloud until the call
+  has its sound.
+- **A call that fails to start tells the other side.** Before, the colleague could answer a call that was already over and wait
+  25 seconds. The call settings are asked for up to three times, and a call goes on without them on ordinary Wi-Fi.
+- **No ringing for a call that is over** when RxPOS is opened soon after, so the next call is not refused as "busy".
+- **Signed in on two devices:** both ring, and answering or declining on one stops the other.
+- **Chat** says "could not connect" for a call that was picked up and failed, not "no answer".
+- **Copy report**, on a call that failed: the steps and times of that call, without names, numbers or addresses.
+- **Charts:** the month chart's last tap area no longer runs past the edge of the dashboard when it shows six months.
+
 ## RxPOS 1.57.1 · a check of every page and button
 
 - **Cash in and out of a drawer:** the cloud refuses an amount of 0 or less. A negative "cash out" sent by a tampered device

@@ -1,3 +1,5 @@
+import { roleNames } from './access.ts';
+import { BranchChoice, branchToAsk } from './components/BranchChoice.tsx';
 import { slowNet } from './slownet.ts';
 import { ErrorBoundary, QuietParts } from './components/ErrorBoundary.tsx';
 import { markStart, pageOpening, pageShown } from './speedlog.ts';
@@ -779,7 +781,7 @@ function Shell() {
     }
     const mine = (dbNow.drafts || []).filter((d: any) => d.userId === user.id && d.kind !== 'desk').length;
     const out = await setUser(null, { confirmLoss: (n: any) => ask({ title: `${n} change(s) haven't reached the cloud`, message: 'This browser keeps nothing on the computer, so signing out now loses them. Stay signed in until the internet is back, or sign out anyway.', confirmText: 'Sign out anyway', cancelText: 'Stay signed in', danger: true }) });
-    if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); } catch { /* blocked */ } }
+    if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); sessionStorage.removeItem('rxpos-branch-asked:' + user.id); } catch { /* blocked */ } }
     if (out && keepsData() && unsent) toast(`${unsent} change(s) are kept on this device and will be sent when someone signs in again.`, 'info');
     else if (out && mine) toast(`Your ${mine} held sale${mine === 1 ? '' : 's'}/draft${mine === 1 ? '' : 's'} stay saved: continue ${mine === 1 ? 'it' : 'them'} after signing in, on any device.`, 'info');
   };
@@ -801,12 +803,16 @@ function Shell() {
   // saved, and the web version stays signed in rather than lose changes the cloud has not got yet
   useIdleSignOut(idleSignOutMinutes(dbNow.settings), async () => {
     const out = await setUser(null, { confirmLoss: () => Promise.resolve(false) });
-    if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); } catch { /* blocked */ } toast(`${user.name} was signed out: nobody used the till for a while.`, 'info'); }
+    if (out) { try { sessionStorage.removeItem('rxpos-shift-asked:' + user.id); sessionStorage.removeItem('rxpos-branch-asked:' + user.id); } catch { /* blocked */ } toast(`${user.name} was signed out: nobody used the till for a while.`, 'info'); }
   });
+  // which branch they work at comes first (src/components/BranchChoice.tsx), then the shift
+  const [branchOpen, setBranchOpen] = useState(false);
+  const [, branchChosen] = useState(0);
+  const askBranch = !!user && branchToAsk(dbNow.users.find((u: any) => u.id === user.id), dbNow.branches, branchId);
   // the owner's rule (2026-11-20): on signing in, someone who works shifts and has none open here is asked whether to
   // start one (with the cash already in the drawer); asked once per sign-in
   useEffect(() => {
-    if (!user?.id || !(deskHere ? can('pos.pay') : can('shifts') || can('pos.sell')) || features.shifts === false || openShiftOf(dbNow, user, branchId) || !shiftQuestions()) return;
+    if (askBranch || !user?.id || !(deskHere ? can('pos.pay') : can('shifts') || can('pos.sell')) || features.shifts === false || openShiftOf(dbNow, user, branchId) || !shiftQuestions()) return;
     const key = 'rxpos-shift-asked:' + user.id;
     try { if (sessionStorage.getItem(key)) return; } catch { /* blocked: ask anyway */ }
     const t = setTimeout(async () => {
@@ -818,7 +824,7 @@ function Shell() {
       toast('Shift started');
     }, 1200);
     return () => clearTimeout(t);
-  }, [user?.id, branchId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, branchId, askBranch]); // eslint-disable-line react-hooks/exhaustive-deps
   const [accountOpen, setAccountOpen] = useState(false);
   const accountMenuRef = useRef<any>(null);
   useEffect(() => {
@@ -900,7 +906,7 @@ function Shell() {
           })()}
           {navStyle === 'top' && <TopNav groups={menu} counts={counts} can={can} here={here} onAll={() => setMega(true)} />}
           <div className="spacer grow" />
-          {db.branches.length > 1 && <NavLink to="/branches" className="pill branch-pill" title="Branch this device works as"><Building2 size={14} />{branch?.name}</NavLink>}
+          {db.branches.length > 1 && <button type="button" data-act="change" className="pill branch-pill" title="The branch you are working at: press to change" onClick={() => setBranchOpen(true)}><Building2 size={14} /><span>{branch?.name}</span></button>}
           <ClockPill />
           <NotificationBell />
           <ControlCentre dark={darkNow} onDark={setDark} rail={rail} onRail={toggleRail} onSync={() => syncNow()} onLibrary={() => setLibrary(true)} />
@@ -908,10 +914,10 @@ function Shell() {
           {/* the signed-in person: top right beside the theme, a drop-down (the owner's request, 17 Nov 2026) */}
           <div className="account-menu" ref={accountMenuRef}>
             <button className="account-btn" aria-haspopup="menu" aria-expanded={accountOpen} title="My account" onClick={() => setAccountOpen((o) => !o)}>
-              <span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><span className="account-who"><strong>{user.name}</strong><small>{user.role}</small></span><ChevronDown size={15} />
+              <span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><span className="account-who"><strong>{user.name}</strong><small>{roleNames(db, user.role)}</small></span><ChevronDown size={15} />
             </button>
             <div className="account-drop" role="menu" hidden={!accountOpen} onClick={() => setAccountOpen(false)}>
-              <div className="account-drop-head"><span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><div><strong>{user.name}</strong><small>{user.role}</small></div></div>
+              <div className="account-drop-head"><span className="avatar">{user.photo ? <img src={user.photo} alt="" /> : initials}</span><div><strong>{user.name}</strong><small>{roleNames(db, user.role)}</small></div></div>
               <button className="menu-item" role="menuitem" title="Change my password" onClick={() => changePassword(false)}><KeyRound size={16} />Change my password</button>
               {isNative && <button className={'menu-item' + (pinSet ? ' text-ok' : '')} role="menuitem" title={pinSet ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'} onClick={manageDevicePin}><LockKeyhole size={16} />{pinSet ? 'Quick PIN is set for this device' : 'Set a quick PIN for this device'}</button>}{/* web: nothing is kept on the computer, so no device PIN */}
               {syncCfg?.key?.startsWith('u.') && <button className={'menu-item' + (me?.twoFactor ? ' text-ok' : '')} role="menuitem" title={me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'} onClick={() => setTwoStepOpen(true)}><ShieldCheck size={16} />{me?.twoFactor ? 'Two-step sign-in is on' : 'Two-step sign-in'}</button>}
@@ -973,6 +979,7 @@ function Shell() {
         { label: 'Change keyboard shortcuts', words: 'keys remap keyboard settings', Icon: Keyboard, go: () => navigate('/device', { state: { tab: 'keyboard' } }) },
       ]} />
       {help && <KeysHelp onClose={() => setHelp(false)} pages={pages} />}
+      <BranchChoice open={branchOpen} onClose={() => setBranchOpen(false)} onChosen={() => branchChosen((n) => n + 1)} />
       <QuietParts>
         <Spotlight />
         <RefreshHost refresh={syncNow} />
@@ -992,7 +999,7 @@ function Shell() {
         <WebOffline />
         <IdleCountdown />
         <DayNotes />
-        <ProLookHost theme={theme} setTheme={setTheme} user={user} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
+        <ProLookHost theme={theme} setTheme={setTheme} user={user} users={db.users} settings={db.settings} allowed={allowedThemes(db.license?.[0]?.branding)} />
       </QuietParts>
       {twoStepOpen && <Suspense fallback={null}><TwoStepModal onClose={() => setTwoStepOpen(false)} /></Suspense>}
       {library && <Suspense fallback={null}><AppLibrary groups={groups} counts={counts} pins={nav.pins} recent={nav.recent} onClose={() => setLibrary(false)} /></Suspense>}

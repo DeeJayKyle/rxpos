@@ -11,6 +11,7 @@ import { safeFileUrl } from './safeurl.ts';
 import { uploadAttachment } from './attach.tsx';
 import { DateInput, useDateFormat } from './fields.tsx';
 import { formatDate } from './dateformat.ts';
+import { useKeepOnScreen } from './keeponscreen.ts';
 
 /** 1234567.5 → "1,234,567.5" while typing (the decimals typed are kept as typed) */
 export function groupDigits(text: any) {
@@ -162,7 +163,8 @@ export function DateRange({ from = '', to = '', onChange, allowAll = true, label
   const cur = hit ? hit[0] : !from && !to && allowAll ? 'all' : 'custom';
   const fmt = useDateFormat();
   const [open, setOpen] = useState(false);
-  const box = useRef<any>(null);
+  const box = useRef<any>(null), pop = useRef<any>(null);
+  useKeepOnScreen(pop, open);
   useEffect(() => {
     if (!open) return undefined;
     const off = (e: any) => { if (!box.current?.contains(e.target)) setOpen(false); };
@@ -181,7 +183,7 @@ export function DateRange({ from = '', to = '', onChange, allowAll = true, label
       <button data-act="view" type="button" className="btn range-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={label}>
         <CalendarDays size={16} aria-hidden="true" /><span>{shown}</span><ChevronDown size={15} aria-hidden="true" />
       </button>
-      <div className="range-pop" hidden={!open} role="dialog" aria-label={label}>
+      <div className="range-pop" ref={pop} hidden={!open} role="dialog" aria-label={label}>
         <div className="range-presets" role="listbox" aria-label={label + ': quick choice'}>
           {allowAll && <button type="button" role="option" aria-selected={cur === 'all'} className={cur === 'all' ? 'on' : ''} data-range="all" onClick={() => pick('all')}>All dates</button>}
           {presets.map(([k, l]) => <button key={k} type="button" role="option" aria-selected={cur === k} className={cur === k ? 'on' : ''} data-range={k} onClick={() => pick(k)}>{l}</button>)}

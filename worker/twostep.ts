@@ -45,6 +45,7 @@ export const twoStepDdl = 'CREATE TABLE twofa (tenant TEXT NOT NULL, uid TEXT NO
 const RC_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const normRc = (c: any) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const rcHash = async (tenant: any, uid: any, code: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`rc:${tenant}:${uid}:${normRc(code)}`)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const recoveryHash = rcHash; // the owner's own codes are kept the same way (worker/owner-auth.ts)
 /** → { codes (to show once), hashes (to keep) } */
 export async function newRecoveryCodes(tenant: any, uid: any, n = 10) {
   const codes = [];

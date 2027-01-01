@@ -60,7 +60,7 @@ export const darkNow = (p: LookPrefs, now: Date) => !!p.darkHours.on && inHours(
 
 /** The look a person starts on when they sign in: their own saved look, else their role's look, else '' (the device's) */
 export function lookForUser(user: any, settings: any): string {
-  return user?.look?.theme || settings?.lookByRole?.[String(user?.role || '').toLowerCase()] || '';
+  return user?.look?.theme || settings?.lookByRole?.[String(user?.role || '').split('+')[0].toLowerCase()] || '';
 }
 
 /** A person's own soft colour, the same everywhere (sales, chat, shifts, sign-in): a hue from their name */

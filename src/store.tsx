@@ -6,7 +6,9 @@ import { idbGet, idbSet, idbDel, idbKeys, sealKvAtRest } from './idb.ts';
 import { notePrices, takePrices, howOf } from './pricelog.ts';
 import { createSync, collectChanges, startCoreEarly } from './sync.ts';
 import { storage, diff, storageError, STORAGE_VERSION, openBuckets } from './storage.ts';
-import { featureSet, permissionsOf, seesCosts } from './access.ts';
+import { otherBranchOf } from './branchrights.ts';
+import { toast } from './feedback.tsx';
+import { featureSet, permissionsOf, roleKey, seesCosts } from './access.ts';
 import { platformName } from './platform.ts';
 import { endWebSession, isLeaving, keepsData } from './webpolicy.ts';
 import { connectLive, disconnectLive, onLive } from './live.ts';
@@ -320,6 +322,14 @@ const costed = (r: any) => (r?.items || []).some((i: any) => Number(i?.cost) > 0
 const fuller = (t: string, mine: any, theirs: any) => (t === 'users' ? !!theirs?.email && !mine.email : t === 'sales' ? costed(theirs) && !costed(mine) : false);
 
 /** Merge records pulled from the hub: last writer (by updatedAt) wins per record. */
+/** The pharmacy with the cloud's copies of `keys` in place of this device's, even where this device's is newer: an
+ *  action the cloud refused whole (1.60). One the cloud never had goes; one still waiting to be sent is left alone. */
+export function takeBack(db: any, keys: string[], rows: any[], waiting: Set<string> = new Set()) {
+  const back = new Set(keys.filter((k) => !waiting.has(k) && !k.startsWith('settings|')));
+  const next = { ...db, _tomb: (db._tomb || []).filter((x: any) => !back.has(x.t + '|' + x.id)) };
+  for (const t of new Set([...back].map((k) => k.slice(0, k.indexOf('|'))))) if (Array.isArray(db[t])) next[t] = db[t].filter((r: any) => !back.has(t + '|' + r.id));
+  return mergeRemote(next, rows.filter((r: any) => back.has(r.t + '|' + r.id) && !r.deleted));
+}
 export function mergeRemote(db: any, changes: any) {
   const d = draft(db);
   const index: Record<string, any> = {};
@@ -607,10 +617,21 @@ export function StoreProvider({ children }: any) {
       const at = now(), how = howOf(window.location.hash), by = userRef.current.name || '';
       putMany(d, 'priceChanges', priced.map((c) => ({ id: uid(), date: at, ...c, by, how, branchId: cfgRef.current?.branchId || MAIN_BRANCH })));
     }
+    const everyBranch = d._everyBranch === true; // pharmacy-wide work: merging medicines, a new unit of issue, rebuilt shifts
+    delete d._everyBranch;
     seal(d, prev);
+    const c = diff(prev, d, { tables: TABLES, local: true, txn: uid(), skip: skipRecord, noOp: noSync });
+    // each branch's records are changed only by someone working there: nothing is saved otherwise, and it says what to do
+    const there = userRef.current && !everyBranch && (d.branches || []).length > 1 ? otherBranchOf(c, prev, cfgRef.current?.branchId || MAIN_BRANCH) : '';
+    if (there) {
+      const name = d.branches.find((b: any) => b.id === there)?.name || 'another branch';
+      const message = `This belongs to ${name}. To change it, switch to ${name} first (the branch at the top of the screen).`;
+      toast(message, 'error');
+      throw Object.assign(new Error(message), { otherBranch: true });
+    }
+    for (const o of c.ops) o.by = everyBranch ? '' : String(userRef.current?.id || ''); // whose work it is, whoever is signed in when it is sent
     setState(d);
     changedAt.current = Date.now();
-    const c = diff(prev, d, { tables: TABLES, local: true, txn: uid(), skip: skipRecord, noOp: noSync });
     const p = persist(c).then(() => { setPending((n) => n + c.ops.length); queuePush(); }, (e) => {
       // nothing changed since: back to before; another change came after it: only this one is taken back
       if (dbRef.current === d) setState(prev);
@@ -695,6 +716,14 @@ export function StoreProvider({ children }: any) {
         const c = diff(prev, next, { tables: TABLES, local: false, skip: skipRecord });
         setStateInBackground(next);
         // not saved: the screen goes back to what the device holds (the sync position does not move, so they come again)
+        return persist(c).catch((e) => { setStateInBackground(dbRef.current === next ? prev : undoChange(dbRef.current, prev, next, c)); throw e; });
+      },
+      putBack: async (keys: string[], rows: any[], text: string) => {
+        const waiting = new Set<string>((await storage().outbox().catch(() => [])).map((e: any) => e.t + '|' + e.id));
+        const prev = dbRef.current, next = withCatalog(takeBack(prev, keys, rows, waiting));
+        const c = diff(prev, next, { tables: TABLES, local: false, skip: skipRecord });
+        setStateInBackground(next);
+        toast(text, 'error');
         return persist(c).catch((e) => { setStateInBackground(dbRef.current === next ? prev : undoChange(dbRef.current, prev, next, c)); throw e; });
       },
       // stage 4: a shorter window (or the window moving on at a new month) drops the older records from THIS device
@@ -850,6 +879,25 @@ export function StoreProvider({ children }: any) {
     const again = setInterval(ask, 60000); // offline or an older cloud: keep the old-style numbers and ask again later
     return () => { gone = true; clearInterval(again); };
   }, [user, syncCfg?.url, syncCfg?.key, syncCfg?.till, syncCfg?.deviceId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a role or name changed on another device counts here at once, without signing in again. Right after a sign-in the
+  // cloud's answer is newer than the staff list still on this device, so a change seen in the list is what counts.
+  const meWas = useRef<any>(null);
+  useEffect(() => {
+    const me = user && (db?.users || []).find((u: any) => u.id === user.id);
+    if (!me) { meWas.current = null; return; }
+    const was = meWas.current;
+    meWas.current = me;
+    // (the web keeps nothing here, so its list always comes from the cloud after the sign-in)
+    const news = was && was.id === me.id ? roleKey(was) !== roleKey(me) || was.name !== me.name : !keepsData();
+    if (!news || !me.role || (roleKey(me) === user.role && me.name === user.name)) return;
+    const next = { ...user, role: roleKey(me), name: me.name || user.name };
+    try {
+      if (sessionStorage.getItem(SESSION_KEY)) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+      const r = JSON.parse(localStorage.getItem(REMEMBER_KEY) || 'null');
+      if (r?.user?.id === next.id) localStorage.setItem(REMEMBER_KEY, JSON.stringify({ ...r, user: next }));
+    } catch { /* storage blocked */ }
+    setUserState(next);
+  }, [db?.users, user]);
   const features = useMemo(() => (db ? featureSet(db) : {}), [db?.license, db?.settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const perms = useMemo(() => (db && user ? permissionsOf(db, user.role) : new Set<any>()), [db?.roles, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const can = useCallback((p: any) => perms.has(p), [perms]);

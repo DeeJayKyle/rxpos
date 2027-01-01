@@ -42,7 +42,7 @@ import { twoStepDdl, twoStepOf, totpCheck, markUsed, twoStepRoutes, looksLikeRec
 import { tokenSecret, purposeLabel } from './secret.ts';
 
 
-import { DEFAULT_ROLES, upgradeRole } from '../src/access.ts';
+import { DEFAULT_ROLES, roleIds, roleKey, upgradeRole } from '../src/access.ts';
 import { readView, widestView, legacyView } from './policy.ts';
 import { verify as verifyPassword, hashNew, upgrade as upgradeHash } from './passwords.ts';
 import { waitFor, waitText, WINDOW_MS, STEPS } from './throttle.ts';
@@ -60,6 +60,8 @@ import { readJsonBody } from './body.ts';
 import { GEMINI_DDL, geminiOn, pruneAi } from './gemini.ts';
 import { CASHUP_DDL } from './cashups.ts';
 import { TRIAL_DDL, trialRoutes } from './trial.ts';
+import { OWNER_DDL, countUse, pruneUsage } from './ownerlog.ts';
+import { BACKUP_DDL, pruneBackups } from './ownerbackup.ts';
 import { BILLING_DDL, billingRoutes, billingCallback, reconcileInvoices } from './billing.ts';
 import { PAY_DDL, recordRequest, getRow, applyStatus, openPayments, settle as settlePayment, callbackUrl, handleCallback, reconcile as reconcilePayments, verifyNow, pendingPayments } from './payments.ts';
 import { sendSms, providerEnv, PROVIDERS, mtn, airtel } from './momo.ts';
@@ -146,7 +148,8 @@ export async function ownProfileEdit(db: any, tenant: any, who: any, ch: any) {
   if (!who.uid || String(ch.id) !== String(who.uid) || ch.deleted || !ch.rec) return false;
   const old = await existingRec(db, tenant, 'users', ch.id);
   if (!old) return false;
-  return ['role', 'disabled', 'branchId', 'email'].every((f) => (old[f] ?? null) === (ch.rec[f] ?? null));
+  const same = (f: string) => JSON.stringify(old[f] ?? null) === JSON.stringify(ch.rec[f] ?? null);
+  return ['role', 'roles', 'disabled', 'branchId', 'branchIds', 'email'].every(same);
 }
 
 /**
@@ -241,6 +244,10 @@ export function ensureSchema(db: any) {
     for (const [t, sql] of Object.entries(GEMINI_DDL)) if (!have.has(t)) ddl.push(sql);
     if (!have.has('shift_cashups')) ddl.push(...CASHUP_DDL);
     if (!have.has('subscription_invoices')) ddl.push(...BILLING_DDL);
+    else if (!/\bmethod\b/.test(have.get('subscription_invoices'))) ddl.push('ALTER TABLE subscription_invoices ADD COLUMN method TEXT', 'ALTER TABLE subscription_invoices ADD COLUMN note TEXT');
+    // 1.59: the owner console's log, usage per pharmacy, kept counts and copies made before an erase
+    for (const [t, sql] of Object.entries(OWNER_DDL)) if (!have.has(t)) ddl.push(...sql);
+    if (!have.has('owner_backups')) ddl.push(...BACKUP_DDL);
     if (!have.has('trials')) ddl.push(TRIAL_DDL);
     // dropping an old index is optional: never let it block the API (e.g. when the daily write limit is reached)
     for (const sql of ddl) await db.prepare(sql).run().catch((e: any) => { if (!sql.startsWith('DROP')) throw e; });
@@ -355,7 +362,7 @@ async function authenticate(req: Request, env: any) {
     if (!sessionOk(rec, pass, who.sig)) return null;
     // 1.2 trust the role on the user record, not the one baked into the token: a demotion takes effect on the next
     // request instead of lingering until the token expires. (This record is already read for the disabled check.)
-    if (rec.role) who.role = rec.role;
+    if (rec.role) who.role = roleKey(rec); // all of the person's roles
   }
   return { ...who, tenantRow: t };
 }
@@ -373,6 +380,11 @@ export function catalogProduct(id: string) {
 /** Every permission of this role in this pharmacy, read once: a Set, or 'all' for an administrator */
 export async function permsOf(env: any, tenant: any, role: string) {
   if (role === 'admin') return 'all';
+  const ids = roleIds(role);
+  if (ids.length > 1) { // a person with several roles may do what any of them allows
+    const each: any[] = await Promise.all(ids.map((id) => permsOf(env, tenant, id)));
+    return new Set<any>(each.flatMap((s) => (s === 'all' ? [] : [...s])));
+  }
   const r = await env.DB.prepare('SELECT rec FROM records WHERE tenant = ?1 AND k = ?2 AND deleted = 0').bind(tenant, 'roles|' + role).first();
   let rec;
   try { rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); } catch { rec = null; }
@@ -508,8 +520,10 @@ export const closeLive = (env: any, tenant: any, uids: any) => (env.HUB && uids.
 export const anyPerm = async (env: any, who: any, list: any[]) => { if (who.viaKey) return true; const p = await permsOf(env, who.tenant, who.role); return p === 'all' || list.some((x: any) => p.has(x)); };
 
 /** Does this role (in this pharmacy) have the permission? Admin always does. */
-export async function roleCan(env: any, tenant: any, role: string, perm: string) {
+export async function roleCan(env: any, tenant: any, role: string, perm: string): Promise<boolean> {
   if (role === 'admin') return true;
+  const ids = roleIds(role);
+  if (ids.length > 1) return (await Promise.all(ids.map((id) => roleCan(env, tenant, id, perm)))).some(Boolean);
   const r = await env.DB.prepare("SELECT rec FROM records WHERE tenant = ?1 AND t = 'roles' AND id = ?2 AND deleted = 0").bind(tenant, role).first();
   const rec = upgradeRole(r?.rec ? JSON.parse(r.rec) : null); // a role saved before 30 Nov 2026 reads its new switches (src/access.ts)
   // A stored (customised) role wins; otherwise fall back to the built-in role's permissions.
@@ -692,7 +706,7 @@ async function pharmacyLogin(env: any, body: any, ownerToken: string | null, ip 
   // an app that renews its sign-in (session: 2) gets a short pass and a renewal key; an older app the long pass
   const pass = Number(body.session) >= 2 ? await startSignIn(env, u, match.tenant)
     : { token: await signToken(env, { sub: u.id, tn: match.tenant, name: u.name, role: u.role, iat: Date.now(), exp: Date.now() + TOKEN_DAYS * 864e5 }) };
-  return json({ ...pass, tenant: match.tenant, slug: t.slug || match.tenant, pharmacy: t.name, app: webAppOf(t), user: { id: u.id, name: u.name, email: u.email, role: u.role } });
+  return json({ ...pass, tenant: match.tenant, slug: t.slug || match.tenant, pharmacy: t.name, app: webAppOf(t), user: { id: u.id, name: u.name, email: u.email, role: u.role, ...(Array.isArray(u.roles) && u.roles.length ? { roles: u.roles } : {}) } }); // role: the first, as older apps read it
 }
 
 /** The caller's IP (Cloudflare sets CF-Connecting-IP); a fixed fallback keeps local/dev working. */
@@ -895,6 +909,7 @@ export default {
       ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneSignInTables(e.DB); await pruneUploads(e.DB); await pruneAi(e.DB); })().then(() => console.log('sign-in tables and unfinished uploads pruned')).catch((e) => console.log('prune failed', e.message)));
       ctx.waitUntil(pruneSnapshots(withDatabase(env), epochOf).then((n) => console.log('ready-made downloads pruned', n)).catch((e) => console.log('snapshot prune failed', e.message)));
       ctx.waitUntil(pruneWindows(withDatabase(env), epochOf).then((n) => console.log('kept brought-forward figures pruned', n)).catch((e) => console.log('window prune failed', e.message)));
+      ctx.waitUntil((async () => { const e = withDatabase(env); await ensureSchema(e.DB); await pruneUsage(e.DB); return pruneBackups(e); })().then((n) => console.log('old copies pruned', n)).catch((e) => console.log('copy prune failed', e.message)));
       ctx.waitUntil(eveningEmails(env, event));
       // renewal reminders for pharmacies whose plan is due or overdue, by email and SMS, and the owner's list (worker/plans.ts)
       ctx.waitUntil(planReminders(withDatabase(env), { sms: ownerSmsSender(env) }).then((r) => console.log('renewal reminders', r.map((x: any) => `${x.tenant}:${x.emailed ? 'e' : ''}${x.texted ? 's' : ''}${x.error ? ' ' + x.error : ''}`).join(', '))).catch((e) => console.log('renewal reminders failed', e.message)));
@@ -939,11 +954,14 @@ export default {
       return json(text);
     }
     // Public: the Windows installer and the Android app of the newest release (worker/appfiles.ts)
+    // whose request this is, for each pharmacy's share of the daily allowance (worker/ownerlog.ts); '' = nobody signed in
+    let counting: any = null, usedBy = '';
     if (path.startsWith('/api/app/') && (req.method === 'GET' || req.method === 'HEAD')) return await appFile(rawEnv, path.slice(9), req, cors);
     try {
       env = withDatabase(rawEnv);
       await ensureSchema(env.DB);
       await ensureMainTenant(env);
+      counting = env;
       if (path === '/api/health') {
         // signing: whether sign-in passes can be issued (TOKEN_SECRET / SYNC_KEY long enough); the deploy check needs it
         let signing = true;
@@ -951,7 +969,7 @@ export default {
         // 2026-11 audit: which secret signs the passes. "sync-key" means TOKEN_SECRET is not set and the main pharmacy's
         // sync key signs them: whoever holds that key could make a pass for anyone. It tells only which, never the value.
         const tokenSecretSource = !signing ? 'none' : (env.TOKEN_SECRET || '').length >= 32 ? 'dedicated' : 'sync-key';
-        return json({ ok: signing, app: 'rxpos-cloud', configured: (env.SYNC_KEY || '').length >= 12, signing, tokenSecret: tokenSecretSource, multiPharmacy: true, version: 5, calls: callSetup(env), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
+        return json({ ok: signing, app: 'rxpos-cloud', configured: (env.SYNC_KEY || '').length >= 12, signing, tokenSecret: tokenSecretSource, multiPharmacy: true, severalRoles: true, version: 5, calls: callSetup(env), database: env.DB_BACKEND === 'turso' ? 'turso' : 'd1' });
       }
       // Public: latest WHO Disease Outbreak News (cached 3 h); outbreaks in or near Uganda are flagged
       if (path === '/api/health-alerts') return await healthAlerts();
@@ -970,7 +988,7 @@ export default {
         return json({ id: t.id, slug: t.slug || t.id, name: t.name, status: t.status, logo, app: webAppOf(t) });
       }
       const fm = path.match(/^\/api\/files\/([a-z0-9-]{1,40})\/([A-Za-z0-9_-]{8,40})\/([A-Za-z0-9_-]{24})$/);
-      if (fm && req.method === 'GET') return await downloadFile(env, fm[1], fm[2], fm[3]);
+      if (fm && req.method === 'GET') { usedBy = fm[1]; return await downloadFile(env, fm[1], fm[2], fm[3]); }
       // Daily stock sheet for a Google Sheet (=IMPORTDATA): the link carries the pharmacy's own key (Settings → Data &
       // backup → Daily stock sheet), which an administrator can replace at any time; daily totals only (worker/dailystock.ts)
       const dm = path.match(/^\/api\/daily-stock\/([a-z0-9-]{1,40})\/([A-Za-z0-9_-]{24,64})\.csv$/);
@@ -1004,6 +1022,7 @@ export default {
         }
         else { const fake = new Request(req.url, { headers: { Authorization: 'Bearer ' + (url.searchParams.get('token') || '') } }); who = await authenticate(fake, env); }
         if (!who?.uid) return json({ error: 'Not signed in' }, 401);
+        usedBy = who.tenant;
         const u = new URL('https://hub/live');
         u.search = new URLSearchParams({ uid: who.uid, name: who.name || '', device: url.searchParams.get('device') || '' }).toString();
         return env.HUB.get(env.HUB.idFromName(who.tenant)).fetch(new Request(u, req));
@@ -1035,6 +1054,7 @@ export default {
 
       const who: any = await authenticate(req, env);
       if (!who) return json({ error: 'Not signed in (wrong sync key or expired sign-in)' }, 401);
+      usedBy = who.tenant;
       const penv = providerEnv(env, who.tenantRow);
 
       if (path === '/api/sync' && req.method === 'POST') return await sync(env, body, who, ctx);
@@ -1256,6 +1276,8 @@ export default {
       const ref = crypto.randomUUID().slice(0, 8);
       console.error('server error', ref, path, e?.stack || e?.message || e);
       return json({ error: `Something went wrong on the cloud (reference ${ref}). Try again; if it keeps happening, tell your RxPOS provider the reference.` }, 500);
+    } finally {
+      if (counting) { const used = countUse(counting, usedBy, path); if (ctx?.waitUntil) ctx.waitUntil(used); }
     }
   },
 };

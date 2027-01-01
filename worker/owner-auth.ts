@@ -7,6 +7,8 @@
 // "email" lets the owner sign in on the main page (rxposug.com) with that email + the owner password.
 
 import { verify, hashNew, upgrade, FLOOR } from './passwords.ts';
+import { b32encode, totpCheck, newRecoveryCodes, recoveryHash, looksLikeRecovery } from './twostep.ts';
+import { ownerLog } from './ownerlog.ts';
 
 const te = new TextEncoder();
 const b64url = (buf: any) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -28,14 +30,27 @@ async function unsign(env: any, token: any) {
 }
 export const ownerSession = async (env: any, via: string) => 'o.' + (await sign(env, { kind: 'owner', via, exp: Date.now() + SESSION_HOURS * 3600e3 }));
 
-/** Is this bearer token the master key or a valid owner session? */
-export async function isOwner(env: any, bearer: string, safeEqual: any) {
-  if (!env.OWNER_KEY || env.OWNER_KEY.length < 20) return false;
-  if (safeEqual(bearer, env.OWNER_KEY)) return true;
-  if (!bearer.startsWith('o.')) return false;
-  const p = await unsign(env, bearer.slice(2)).catch(() => null);
-  return p?.kind === 'owner';
+// Two-step sign-in for the owner (1.59). When it is on, the password, Google and GitHub give only a half pass ("h.…",
+// 10 minutes) that opens nothing: POST /api/owner-auth/code swaps it and the 6-digit code (or a recovery code, once)
+// for the 12-hour session. The master key never asks for a code: it is the way back in when the phone is lost.
+const HALF_MINUTES = 10;
+/** What a right password (or Google / GitHub) gives: the session, or with two-step sign-in on, the half pass */
+async function signedIn(env: any, cfg: any, via: string, ip: any) {
+  if (cfg.totp) return 'h.' + (await sign(env, { kind: 'owner-half', via, exp: Date.now() + HALF_MINUTES * 60000 }));
+  await ownerLog(env, { action: 'Signed in', via, ip });
+  return ownerSession(env, via);
 }
+
+/** How this bearer token signed in ('master key', 'password', 'google', 'github'), or '' when it is not the owner's */
+export async function ownerVia(env: any, bearer: string, safeEqual: any): Promise<string> {
+  if (!env.OWNER_KEY || env.OWNER_KEY.length < 20) return '';
+  if (safeEqual(bearer, env.OWNER_KEY)) return 'master key';
+  if (!bearer.startsWith('o.')) return '';
+  const p = await unsign(env, bearer.slice(2)).catch(() => null);
+  return p?.kind === 'owner' ? p.via || 'password' : '';
+}
+/** Is this bearer token the master key or a valid owner session? */
+export const isOwner = async (env: any, bearer: string, safeEqual: any) => !!(await ownerVia(env, bearer, safeEqual));
 
 // ---------- settings ----------
 export async function getConfig(db: any) {
@@ -106,7 +121,7 @@ export async function ownerMainLogin(env: any, email: any, password: any, ip: st
   await ownerRelease(env.DB, ip); // a wrong one is counted by the caller only when no staff account opened either
   if (!right) return { owner: true };
   await env.DB.prepare('DELETE FROM login_fail WHERE email = ?1').bind(lockKey(ip)).run();
-  return { match: true, token: await ownerSession(env, 'password') };
+  return { match: true, token: await signedIn(env, cfg, 'password', ip) };
 }
 /** Count a wrong owner password tried on the main page */
 export async function ownerMainFail(env: any, ip: string | undefined) { await ownerFail(env.DB, ip); }
@@ -129,6 +144,53 @@ export async function verifyGoogle(credential: any, clientId: any) {
   if (!['accounts.google.com', 'https://accounts.google.com'].includes(c.iss) || c.aud !== clientId || c.exp * 1000 < Date.now()) throw new Error('Google sign-in expired. Try again.');
   if (!c.email_verified) throw new Error('That Google account email is not verified.');
   return String(c.email).toLowerCase();
+}
+
+// ---------- two-step sign-in ----------
+const codesLeft = (c: any): string[] => { try { return JSON.parse(c.totp_recovery || '[]'); } catch { return []; } };
+/** Uses up a code: 'code' (each only once), 'recovery' (one of the ten, then it is gone) or '' when it is wrong */
+async function useOwnerCode(db: any, cfg: any, code: any) {
+  // each change names the value it replaces, so the same code can't be used twice by two requests at once
+  const swap = async (k: string, from: string, to: string) => ((await db.prepare('UPDATE owner_config SET v = ?2 WHERE k = ?1 AND v = ?3').bind(k, to, from).run()).meta?.changes || 0) > 0;
+  if (looksLikeRecovery(code)) {
+    const left = codesLeft(cfg), h = await recoveryHash('owner', 'owner', code);
+    return left.includes(h) && (await swap('totp_recovery', cfg.totp_recovery, JSON.stringify(left.filter((x) => x !== h)))) ? 'recovery' : '';
+  }
+  const step = await totpCheck(cfg.totp, code, Number(cfg.totp_step) || 0);
+  return step > 0 && (await swap('totp_step', String(cfg.totp_step || '0'), String(step))) ? 'code' : '';
+}
+/** /api/owner/account/two-step { start } | { enable: code } | { disable: code } | { recovery: code } */
+async function ownerTwoStep(env: any, cfg: any, body: any, via: string, json: any) {
+  const db = env.DB;
+  const note = (action: string) => ownerLog(env, { action, via });
+  if (body.start) {
+    if (cfg.totp) return json({ error: 'Two-step sign-in is already on.' }, 409);
+    const secret = b32encode(crypto.getRandomValues(new Uint8Array(20)));
+    await setConfig(db, { totp_pending: secret });
+    return json({ secret, uri: `otpauth://totp/RxPOS:${encodeURIComponent(cfg.email || 'owner console')}?secret=${secret}&issuer=RxPOS&digits=6&period=30` });
+  }
+  if (body.enable) {
+    const step = await totpCheck(cfg.totp_pending, body.enable);
+    if (step < 0) return json({ error: 'That code is not right. Check that the phone\'s time is correct and type the newest code.' }, 400);
+    const rc = await newRecoveryCodes('owner', 'owner');
+    await setConfig(db, { totp: cfg.totp_pending, totp_pending: null, totp_step: step, totp_recovery: JSON.stringify(rc.hashes) });
+    await note('Two-step sign-in switched on');
+    return json({ enabled: true, recovery: rc.codes });
+  }
+  if (!cfg.totp) return json({ error: 'Two-step sign-in is off.' }, 400);
+  // signed in with the master key: the phone may be lost, so no code is asked
+  const right = via === 'master key' || (await useOwnerCode(db, cfg, body.disable || body.recovery));
+  if (!right) return json({ error: 'That code is not right. Type the newest one from the app.' }, 400);
+  if (body.recovery) {
+    const rc = await newRecoveryCodes('owner', 'owner');
+    await setConfig(db, { totp_recovery: JSON.stringify(rc.hashes) });
+    await note('New two-step recovery codes made');
+    return json({ enabled: true, recovery: rc.codes });
+  }
+  if (!body.disable) return json({ error: 'Bad request' }, 400);
+  await setConfig(db, { totp: null, totp_pending: null, totp_step: null, totp_recovery: null });
+  await note('Two-step sign-in switched off');
+  return json({ enabled: false });
 }
 
 // ---------- routes ----------
@@ -157,10 +219,31 @@ export async function ownerAuthRoutes(env: any, req: any, url: URL, body: any, {
     if (!master) await ownerRelease(db, ip);
     if (!via) {
       const until = await ownerFail(db, ip);
+      if (until) await ownerLog(env, { action: 'Sign-in locked for 15 minutes', details: 'wrong passwords', ip });
       return json({ error: until ? `Too many wrong tries. Locked for ${LOCK_MINUTES} minutes; use Google / GitHub to sign in.` : cfg.pw ? 'Wrong password.' : 'Wrong owner key.' }, until ? 429 : 401);
     }
     await db.prepare('DELETE FROM login_fail WHERE email = ?1').bind(lockKey(ip)).run();
-    return json({ token: await ownerSession(env, via), via, mustSetPassword: !cfg.pw });
+    if (master) { await ownerLog(env, { action: 'Signed in', via, ip }); return json({ token: await ownerSession(env, via), via, mustSetPassword: !cfg.pw }); }
+    return json({ token: await signedIn(env, cfg, via, ip), via, mustSetPassword: false });
+  }
+
+  // the second step: the half pass and a code. Wrong codes count as wrong passwords do (5, then 15 minutes)
+  if (path === '/code' && req.method === 'POST') {
+    const ip = req.headers.get('CF-Connecting-IP') || 'noip';
+    const half = String(body.token || '').startsWith('h.') ? await unsign(env, String(body.token).slice(2)).catch(() => null) : null;
+    if (half?.kind !== 'owner-half') return json({ error: 'That took too long. Sign in again.', again: true }, 401);
+    const locked = await ownerReserve(db, ip);
+    if (locked) return json({ error: `Too many wrong tries. Try again in ${Math.max(1, Math.ceil((locked.until - Date.now()) / 60000))} minutes, or use the master key.` }, 429);
+    const ok = !cfg.totp || (await useOwnerCode(db, cfg, body.code));
+    await ownerRelease(db, ip);
+    if (!ok) {
+      const until = await ownerFail(db, ip);
+      if (until) await ownerLog(env, { action: 'Sign-in locked for 15 minutes', details: 'wrong two-step codes', ip });
+      return json({ error: until ? `Too many wrong tries. Locked for ${LOCK_MINUTES} minutes.` : 'That code is not right. Type the newest one from the app.' }, until ? 429 : 400);
+    }
+    await db.prepare('DELETE FROM login_fail WHERE email = ?1').bind(lockKey(ip)).run();
+    await ownerLog(env, { action: 'Signed in', details: ok === 'recovery' ? 'with a recovery code' : '', via: half.via, ip });
+    return json({ token: await ownerSession(env, half.via), via: half.via });
   }
 
   if (path === '/google' && req.method === 'POST') {
@@ -168,7 +251,7 @@ export async function ownerAuthRoutes(env: any, req: any, url: URL, body: any, {
     try {
       const email = await verifyGoogle(body.credential, cfg.google_client_id);
       if (email !== cfg.google_email.toLowerCase()) return json({ error: `${email} is not the owner's Google account.` }, 403);
-      return json({ token: await ownerSession(env, 'google'), via: 'google' });
+      return json({ token: await signedIn(env, cfg, 'google', req.headers.get('CF-Connecting-IP')), via: 'google' });
     } catch (e: any) { return json({ error: e.message }, 401); }
   }
 
@@ -191,19 +274,20 @@ export async function ownerAuthRoutes(env: any, req: any, url: URL, body: any, {
       if (!t.access_token) return back('oerr=' + encodeURIComponent('GitHub did not confirm the sign-in.'));
       const u = await fetch('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + t.access_token, 'User-Agent': 'RxPOS', Accept: 'application/vnd.github+json' } }).then((r) => r.json());
       if (String(u.login || '').toLowerCase() !== String(cfg.github_login).toLowerCase()) return back('oerr=' + encodeURIComponent(`GitHub user ${u.login} is not the owner's account.`));
-      return back('ot=' + encodeURIComponent(await ownerSession(env, 'github')));
+      return back('ot=' + encodeURIComponent(await signedIn(env, cfg, 'github', req.headers.get('CF-Connecting-IP'))));
     } catch (e: any) { return back('oerr=' + encodeURIComponent('GitHub sign-in failed: ' + e.message)); }
   }
   return json({ error: 'Not found' }, 404);
 }
 
 /** Owner-only: /api/owner/account (already authenticated by the caller). */
-export async function ownerAccount(env: any, req: any, url: URL, body: any, { json }: any) {
+export async function ownerAccount(env: any, req: any, url: URL, body: any, { json, via = '' }: any) {
   const db = env.DB;
   const cfg = await getConfig(db);
+  if (url.pathname.endsWith('/two-step') && req.method === 'POST') return ownerTwoStep(env, cfg, body, via, json);
   const publicUrl = (env.PUBLIC_URL || url.origin).replace(/\/+$/, '');
   const view = (c: any) => ({
-    hasPassword: !!c.pw, email: c.email || '', googleEmail: c.google_email || '', googleClientId: c.google_client_id || '',
+    hasPassword: !!c.pw, twoStep: !!c.totp, codesLeft: c.totp ? codesLeft(c).length : 0, via, email: c.email || '', googleEmail: c.google_email || '', googleClientId: c.google_client_id || '',
     githubLogin: c.github_login || '', githubClientId: c.github_client_id || '', githubSecretSet: !!c.github_client_secret,
     githubCallback: publicUrl + '/api/owner-auth/github/callback', origin: publicUrl,
   });
