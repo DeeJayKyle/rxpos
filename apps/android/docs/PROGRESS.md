@@ -2,6 +2,10 @@
 
 **Now:** Build 28 is out (run 53122166248, all six jobs passed), the first with the owner's test key, test pharmacies and Firebase file. The owner approved putting the ringing change live on 1 January 2027; it is live since 10:37 UTC that day (`main` `de25098`, run 53125825785, its health checks passed); ringing on a real closed phone is still to be tried. **First sync with the live cloud: the owner reports steps 1, 2, 3, 6 and 9 of LIVE_TEST.md all match** between today's app and Build 28. Open: the rest of LIVE_TEST.md, and DEVICE_TESTS.md, by the owner, speed on a real phone included. **Next:** mend what those tests find.
 
+**2 January 2027, the owner on Build 33:** "Everything on the new android app is working perfect". Steps not named one by one
+stay unticked in LIVE_TEST.md. Build 34, open: the dashboard's figure cards on a phone have unequal heights when one name
+takes two lines (`StatGrid`, `lib/core/presentation/widgets.dart`).
+
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
 answers 429 through this session's proxy when Gradle asks for many files at once: run the build again, it keeps what it has.
