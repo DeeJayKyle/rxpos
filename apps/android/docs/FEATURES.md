@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**919 items:** TODO 0 · BUILT 0 · PROVED 906 · NEEDS DEVICE 13 · OWNER STEP 0 · CLOUD CHANGE 0
+**926 items:** TODO 7 · BUILT 0 · PROVED 906 · NEEDS DEVICE 13 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -553,6 +553,13 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 
 | Id | Version | What changed | State |
 |---|---|---|---|
+| `note:1.63.1-1` | 1.63.1 | A Windows or Android device that had changed to another pharmacy and back showed too few sales and staff. It was sent everything except what it had recorded itself before the change, so its dashboard and reports were short; the cloud, the website and other… | TODO |
+| `note:1.63.1-2` | 1.63.1 | Devices already short repair themselves: after the update each device downloads the pharmacy once more and merges it. Nothing is deleted, unsent changes go up first, and RxPOS can be used meanwhile. | TODO |
+| `note:1.63.1-3` | 1.63.1 | Changing pharmacy while a sync is running stops that sync, so nothing of one pharmacy is written into the other. | TODO |
+| `note:1.63.1-4` | 1.63.1 | The menu no longer lists the dashboard twice when it is pinned. | TODO |
+| `note:1.63.1-5` | 1.63.1 | With a larger text size (Ctrl +, or *This device → Text size*) the bottom of the menu, pages and pop-ups was pushed off the screen, and with a smaller one the menu stopped short. Every height now allows for the text size. | TODO |
+| `note:1.63.1-6` | 1.63.1 | A role's permissions use the width of the screen, and every tick box is the same size (some had shrunk to a dot). | TODO |
+| `note:1.63.1-7` | 1.63.1 | Windows, with an installer from before 1.49.1: *This device* says that the Windows title bar stays until the new installer is put over it. | TODO |
 | `note:1.63.0-1` | 1.63.0 | Calls to someone who had once signed in on the caller's phone ended as soon as they were answered: the phone said *Call ended* and the other device stayed on *Connecting…*. The cloud tells a person's *other* devices to stop ringing, and counted that phone… | PROVED: calls_gate_test, a phone the administrator used before · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027) |
 | `note:1.63.0-2` | 1.63.0 | A sale from a closed day or a locked month can't be refunded, or returned in part. Before, the refund was kept and marked in *Sales to check*, and the closed day's sales went down. Now an administrator reopens the day (or unlocks the month) first, on the… | PROVED: returns_flow_test and hard_cases_test, a closed day and a locked month · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027) |
 | `note:1.63.0-3` | 1.63.0 | Made offline, before the device knew the day was closed: the cloud refuses it, and the device goes back to the sale as it was, with its stock and its audit line, and says why. New sales that arrive late are still always kept. | PROVED: hard_cases_test, made offline of a day closed elsewhere · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027) |
