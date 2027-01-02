@@ -1,6 +1,6 @@
 // Calls between two colleagues, on the local cloud, in every state of the live line (1 Jan 2027: a call never connected
 // when only one of the two had an open line): up, down, or dead (looks open, nothing passes). Also: the call settings
-// come back unreadable; the microphone is refused; a call that is over never rings a phone that opens later; a person on
+// come back unreadable; a phone the other person had signed in on before (the owner's recordings of 2 Jan 2027); the microphone is refused; a call that is over never rings a phone that opens later; a person on
 // two devices; what the chat says afterwards. Fictional people, a pretend microphone.
 //   node v114-calls.mjs <base> <ownerKey>
 import puppeteer from 'puppeteer-core';
@@ -24,12 +24,12 @@ const device = async (email, pw) => {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.evaluateOnNewDocument(() => {
     if (!location.protocol.startsWith('http')) return; // a blank page has no storage
-    const O = window.WebSocket, f = window.fetch; window.__line = sessionStorage.line || 'up'; window.__socks = [];
+    const O = window.WebSocket, f = window.fetch; window.__line = sessionStorage.line || 'up'; window.__socks = []; window.__sent = [];
     window.WebSocket = class extends O {
-      constructor(u) { if (window.__line === 'down') throw new Error('no line'); super(u); window.__socks.push(this); }
+      constructor(u) { window.__device = /device=([^&]*)/.exec(u)?.[1] || window.__device; if (window.__line === 'down') throw new Error('no line'); super(u); window.__socks.push(this); }
       set onmessage(h) { super.onmessage = (e) => { if (window.__line !== 'dead') h(e); }; }
       get onmessage() { return super.onmessage; }
-      send(d) { if (window.__line !== 'dead') super.send(d); }
+      send(d) { if (/"rtc"/.test(d)) window.__sent.push(d); if (window.__line !== 'dead') super.send(d); }
     };
     window.__setLine = (v) => { window.__line = v; if (v === 'down') for (const w of window.__socks.splice(0)) w.close(); };
     window.fetch = (u, o) => (sessionStorage.badSettings && String(u.url || u).includes('/api/rtc/config') ? Promise.resolve(new Response('<html>busy</html>')) : f(u, o));
@@ -75,6 +75,25 @@ await ring(A, uidOf(dan), 'Dan');
 const two = (await until(B, /ringing/, 6000)) && (await until(B2, /ringing/, 6000)); await accept(B);
 check('a person on two devices: both ring, the answered one connects, the other stops', two && (await until(A, / live/, 9000)) && (await until(B2, /^none|missed/, 4000)) && / live/.test(await screen(B)), `${await screen(A)} | ${await screen(B)} | ${await screen(B2)}`);
 await over(A, B); await B2.close();
+
+// Dan's phone, where Bea had signed in before, still has a line of hers: Dan calls Bea, she answers on her PC, and the
+// "stop ringing" for her other devices must not end Dan's call
+const device2 = await B.evaluate(() => window.__device), heard = [];
+const lines = () => B.evaluate(() => window.__socks.map((w) => w.readyState).join());
+for (let i = 0; i < 40 && !/1/.test(await lines()); i++) await wait(500); // Dan's own line is back after the checks above
+const { ticket } = await post('/api/live-ticket', {}, bea.token);
+const old = new WebSocket(`${base.replace('http', 'ws')}/api/live?ticket=${encodeURIComponent(ticket)}&device=${device2}`);
+old.onmessage = (e) => heard.push(JSON.parse(e.data).kind);
+await new Promise((r, no) => { old.onopen = r; old.onerror = no; });
+await ring(B, uidOf(bea), 'Bea'); const rangPc = await until(A, /ringing/, 9000); await accept(A);
+const talk = rangPc && (await until(B, / live/, 9000)) && (await until(A, / live/, 4000));
+check('a phone the other person used before: she answers, and the call connects', talk && !!device2, `${rangPc} ${device2} | ${await screen(A)} | ${await screen(B)}`);
+check('…the cloud does not tell that phone to stop', heard.includes('ring') && !heard.includes('hangup'), `${heard.join()} | Dan's lines ${await lines()}`);
+// and a phone that is told so by an older cloud takes no notice
+await B.evaluate((from) => { const id = JSON.parse(window.__sent.at(-1)).callId; window.__socks.at(-1).onmessage({ data: JSON.stringify({ type: 'rtc', kind: 'hangup', call_id: id, from_uid: from, from_name: '', data: null, at: Date.now() }) }); }, uidOf(dan));
+await wait(1000);
+check('…nor does the phone end its call when told', / live/.test(await screen(B)) && / live/.test(await screen(A)), `${await screen(A)} | ${await screen(B)}`);
+old.close(); await over(A, B);
 
 // a call that is over: the phone opens afterwards and stays quiet, and the next call rings
 const away = 'about:blank', home = B.url();

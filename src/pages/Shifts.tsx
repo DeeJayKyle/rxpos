@@ -9,6 +9,7 @@ import { clientOwes, insurerShare } from '../insurance.ts';
 import { Clock, PlayCircle, StopCircle, Printer, Coins, Lock, LockOpen, Download, Pencil, Vault, StickyNote } from 'lucide-react';
 import { DataTable } from '../datatable.tsx';
 import { useStore, uid, now, put, audit, MAIN_BRANCH, today, dayOf } from '../store.tsx';
+import { DateInput } from '../fields.tsx';
 import { closeId, daySnapshot } from '../dayclose.ts';
 import { byMethod } from '../tenders.ts';
 import { shiftCash, PAY_IN_REASONS, PAY_OUT_REASONS, SAFE, drawerLimit } from '../cashmoves.ts';
@@ -352,7 +353,7 @@ export default function Shifts() {
 }
 
 // Step 18 (src/dayclose.ts): close a day for this branch. After that its sales, expenses, payments and stock can't be
-// changed or deleted from any device (the cloud refuses it); a refund, or something recorded late, is flagged in
+// changed, refunded or deleted from any device (the cloud refuses it); something recorded late is flagged in
 // "Sales to check". The close keeps the day's totals as they were. Reopening needs an administrator and a reason.
 function DayClose() {
   const { db, update, user, fmt, branchId } = useStore();
@@ -384,11 +385,14 @@ function DayClose() {
   // fold into one line until asked for (each is still closed on its own, after its own check)
   const [allDays, setAllDays] = useState(false);
   const older = days.slice(2).filter((day) => !closes.get(day));
-  const shown = allDays ? days : days.filter((day) => !older.includes(day));
+  const recent = allDays ? days : days.filter((day) => !older.includes(day));
+  // 1.63: a sale of a closed day is refunded only once the day is open again, so an administrator can find any closed day
+  const [find, setFind] = useState(''), found = find && !recent.includes(find) ? closes.get(find) : null;
+  const shown = found ? [...recent, find] : recent;
   return (
     <div className="card day-close" aria-label="Close the day">
       <h3><Lock size={17} />Close the day</h3>
-      <small className="muted">A closed day's sales, expenses, payments and stock can't be changed any more. Refunds and anything recorded late are shown in "Sales to check".</small>
+      <small className="muted">A closed day's sales, expenses, payments and stock can't be changed or refunded any more until an administrator reopens it. Anything recorded late is shown in "Sales to check".</small>
       <table className="compact"><tbody>
         {shown.map((day) => {
           const c = closes.get(day), shut = c && !c.open;
@@ -406,6 +410,10 @@ function DayClose() {
         })}
         {older.length > 0 && <tr className="older-days"><td colSpan={4}><button data-act="view" type="button" className="btn sm ghost" aria-expanded={allDays} onClick={() => setAllDays((x) => !x)}>{allDays ? 'Show fewer days' : `${older.length} earlier day${older.length === 1 ? '' : 's'} not closed: show`}</button></td></tr>}
       </tbody></table>
+      {user.role === 'admin' && [...closes.values()].some((c: any) => !c.open && /^\d{4}-\d\d-\d\d$/.test(c.day) && !days.includes(c.day)) && (
+        <label className="field inline find-day"><span>Find an earlier closed day</span><DateInput max={days[6]} value={find} onChange={(v: any) => setFind(v)} />
+          {find && !recent.includes(find) && !found && <small className="muted">{showDate(find)} was not closed</small>}</label>
+      )}
       <MonthLock />
     </div>
   );

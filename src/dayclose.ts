@@ -2,7 +2,8 @@
 // records can't be changed or deleted from any device (the cloud refuses it). Owner's choices:
 //   - something NEW dated in a closed day (a till that sold offline and reconnects later) is kept and flagged in
 //     "Sales to check" as recorded after the day was closed, so no real sale is lost;
-//   - refunding a sale from a closed day is allowed (customers bring things back) and flagged;
+//   - a sale from a closed day can't be refunded or returned in part either (the owner, 2 Jan 2027; before that it was
+//     allowed and flagged): an administrator reopens the day first;
 //   - reopening a day needs an administrator and a reason, and is audited.
 // A close also keeps a frozen copy of the day's totals, so the closed figures stay on record whatever happens later.
 // Used by the React app, the cloud (worker/index.ts) and, in Dart, rxpos_flutter/lib/core/rules/day_close.dart.

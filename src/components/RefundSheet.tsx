@@ -1,10 +1,10 @@
 // The refund sheet (UX review, Nov 2026): before a refund, one sheet shows exactly what happens. It lists each line
 // and the batch its stock goes back to (a kit: each of its medicines), how much money goes back and how (cash from the
-// drawer, Mobile Money sent by hand, a debt cancelled, the insurer's share), whether the sale is in a closed day, and
+// drawer, Mobile Money sent by hand, a debt cancelled, the insurer's share), and
 // it asks why (kept on the sale and in the audit log). It replaced a one-line "Refund R123?" question.
 // Nov 2026: it also returns PART of a sale: a quantity per line (whole packs and kits), money worked out by src/returns.ts.
 import { useState } from 'react';
-import { Undo2, AlertTriangle, PackageCheck } from 'lucide-react';
+import { Undo2, PackageCheck } from 'lucide-react';
 import { Modal } from '../ui.tsx';
 import { stockParts } from '../kits.ts';
 import { returnable, planReturn } from '../returns.ts';
@@ -39,7 +39,7 @@ export function howBack(tenders: any, fmt: any) {
 export const REFUND_APPROVE_ABOVE = 100000;
 export { isApprover } from '../stockcontrol.ts';
 
-export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, batches = [], closedDay = false, onCancel, onConfirm, approval = null }: any) {
+export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, batches = [], onCancel, onConfirm, approval = null }: any) {
   // approval: { limit, approvers: [{ id, name }], verify(userId, secret) → Promise<boolean> } when a manager must approve
   // a refund over the limit (asked only when this refund's money back is over it)
   const [approver, setApprover] = useState('');
@@ -80,7 +80,6 @@ export default function RefundSheet({ sale, returns = [], decimals = 0, fmt, bat
     <Modal title={`Refund ${sale.number}`} onClose={onCancel} wide>
       <form className="stack refund-sheet" onSubmit={go}>
         <div className="muted small">{showDateTime(sale.date)} · {sale.customerName || 'Walk-in'} · sold by {sale.cashier || '—'}</div>
-        {closedDay && <div className="notice warn" role="alert"><AlertTriangle size={16} /> This sale is in a closed day. The refund counts today, and the owner sees it among the sales to check.</div>}
         {returns.length > 0 && <div className="notice info-notice small">Returned before: {returns.map((r: any) => `${r.number} (${fmt(-r.total)})`).join(', ')}. What is left can be returned now.</div>}
         <div className="table-wrap">
           <table className="table">

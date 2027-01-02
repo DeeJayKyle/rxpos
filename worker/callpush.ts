@@ -76,6 +76,21 @@ export const callData = (token: any, { callId, fromName, from }: any) => dataMes
 /** Says only that there is a message and from which colleague: never its text, a client or a medicine */
 export const chatData = (token: any, { conv, fromName }: any) => dataMessage(token, { kind: 'chat', conv: String(conv), fromName: String(fromName || 'A colleague').slice(0, 60) }, '86400s', 'chat');
 
+/** The same for today's app, whose closed app can't make a notification itself: Android shows this one. Never the text. */
+export const chatMessage = (token: any, { conv, fromName }: any) => ({
+  message: {
+    token, data: { kind: 'chat', conv: String(conv) },
+    android: { priority: 'HIGH', ttl: '86400s', collapse_key: 'chat', notification: { channel_id: 'messages', title: String(fromName || 'A colleague').slice(0, 60) + (conv === 'team' ? ' · General' : ''), body: 'New message', tag: 'chat-' + String(conv).slice(0, 100), visibility: 'PRIVATE', default_sound: true } },
+  },
+});
+/** Nobody answered: takes the place of "Incoming call" on today's app, and its ringing stops */
+export const missedMessage = (token: any, { callId, fromName }: any) => ({
+  message: {
+    token, data: { kind: 'missed', callId: String(callId) },
+    android: { priority: 'HIGH', ttl: '86400s', collapse_key: 'call', notification: { channel_id: 'messages', title: 'Missed call', body: `${String(fromName || 'A colleague').slice(0, 60)} called you on RxPOS`, tag: 'call', visibility: 'PUBLIC' } },
+  },
+});
+
 /** Save the phone's push token for this person (one row per token: a phone used by someone else moves to them) */
 export async function saveToken(db: any, who: any, token: any, platform = 'android') {
   const t = String(token || '');
@@ -100,16 +115,20 @@ export async function pushRing(env: any, db: any, { tenant, to, callId, fromName
   return send(sa, db, results.map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? callData(token, { callId, fromName, from }) : callMessage(token, { callId, fromName }) })), fetchFn);
 }
 
-/** The caller hung up: the new app's phones stop ringing (today's app is left as it is) */
-export async function pushHangup(env: any, db: any, { tenant, to, callId }: any, fetchFn = fetch) {
+/** The caller hung up: the new app's phones stop ringing; on today's app a call nobody took becomes "Missed call" */
+export async function pushHangup(env: any, db: any, { tenant, to, callId, from, fromName }: any, fetchFn = fetch) {
   const sa = serviceAccount(env);
   if (!sa) return 0;
-  const { results } = await db.prepare('SELECT token FROM push_tokens WHERE tenant = ?1 AND uid = ?2 AND platform = ?3 ORDER BY at DESC LIMIT 5').bind(tenant, String(to), DATA_ONLY).all();
-  return send(sa, db, (results || []).map(({ token }: any) => ({ token, body: dataMessage(token, { kind: 'call-end', callId: String(callId) }, '45s', 'call') })), fetchFn);
+  const { results } = await db.prepare('SELECT token, platform FROM push_tokens WHERE tenant = ?1 AND uid = ?2 ORDER BY at DESC LIMIT 5').bind(tenant, String(to)).all();
+  if (!results?.length) return 0;
+  // missed: this person rang, and the call was neither taken nor declined
+  const said = await db.prepare("SELECT SUM(type = 'ring' AND from_uid = ?3) rang, SUM(type IN ('answer', 'decline', 'busy')) took FROM rtc WHERE tenant = ?1 AND call_id = ?2").bind(tenant, String(callId), String(from)).first();
+  const missed = said?.rang > 0 && !said.took;
+  return send(sa, db, results.filter((r: any) => r.platform === DATA_ONLY || missed).map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? dataMessage(token, { kind: 'call-end', callId: String(callId) }, '45s', 'call') : missedMessage(token, { callId, fromName }) })), fetchFn);
 }
 
 /**
- * New staff messages: one push for each conversation, to the new app's phones of the people in it, never the sender's.
+ * New staff messages: one push for each conversation, to the phones of the people in it, never the sender's.
  * messages: the records just saved, already checked to be the sender's own.
  */
 export async function pushChat(env: any, db: any, { tenant, uid, messages }: any, fetchFn = fetch) {
@@ -117,11 +136,12 @@ export async function pushChat(env: any, db: any, { tenant, uid, messages }: any
   const byConv = new Map<string, any>();
   for (const m of messages || []) if (m?.conv === 'team' || String(m?.conv || '').startsWith('dm:')) byConv.set(m.conv, m); // a client's log is not a message to staff
   if (!sa || !byConv.size) return 0;
-  const { results } = await db.prepare('SELECT token, uid FROM push_tokens WHERE tenant = ?1 AND platform = ?2 AND uid != ?3 ORDER BY at DESC LIMIT 20').bind(tenant, DATA_ONLY, String(uid)).all();
+  const { results } = await db.prepare('SELECT token, uid, platform FROM push_tokens WHERE tenant = ?1 AND uid != ?2 ORDER BY at DESC LIMIT 20').bind(tenant, String(uid)).all();
   const out = [];
   for (const [conv, m] of byConv) for (const r of results || []) {
     if (conv.startsWith('dm:') && !conv.slice(3).split(':').includes(String(r.uid))) continue;
-    out.push({ token: r.token, body: chatData(r.token, { conv, fromName: m.fromName }) });
+    if (m.call && r.platform !== DATA_ONLY) continue; // the line about a call: "Missed call" has said it (pushHangup)
+    out.push({ token: r.token, body: (r.platform === DATA_ONLY ? chatData : chatMessage)(r.token, { conv, fromName: m.fromName }) });
   }
   return send(sa, db, out.slice(0, 20), fetchFn);
 }

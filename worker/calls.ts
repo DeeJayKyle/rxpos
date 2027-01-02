@@ -32,7 +32,7 @@ export async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx
     if (!who.uid) return json({ error: 'Sign in with your own account to receive calls.' }, 403);
     if (req.method !== 'POST') return json({ error: 'Not found' }, 404);
     if (body?.off) { await dropToken(db, who, body?.token); return json({ ok: true }); } // signing out of this phone
-    return (await saveToken(db, who, body?.token, body?.platform)) ? json({ ok: true }) : json({ error: 'Bad push token' }, 400);
+    return (await saveToken(db, who, body?.token, body?.platform)) ? json({ ok: true, push: callSetup(env).push }) : json({ error: 'Bad push token' }, 400);
   }
   if (url.pathname.endsWith('/config')) {
     const ice: any[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
@@ -63,8 +63,8 @@ export async function rtc(env: any, req: any, url: URL, body: any, who: any, ctx
       const phones = await db.prepare('SELECT COUNT(*) n FROM push_tokens WHERE tenant = ?1 AND uid = ?2').bind(who.tenant, String(body.to)).first('n').catch(() => 0);
       return json({ ok: true, push: callSetup(env).push && phones > 0 });
     }
-    if (type === 'hangup') { // a phone of the new app that a push woke stops ringing
-      const told = pushHangup(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60) }).catch((e) => { console.log('call-end push failed', e.message); return 0; });
+    if (type === 'hangup') { // a closed phone that a push rang stops ringing
+      const told = pushHangup(env, db, { tenant: who.tenant, to: body.to, callId: String(body.callId).slice(0, 60), from: who.uid, fromName: who.name }).catch((e) => { console.log('call-end push failed', e.message); return 0; });
       if (ctx?.waitUntil) ctx.waitUntil(told);
     }
     return json({ ok: true });
