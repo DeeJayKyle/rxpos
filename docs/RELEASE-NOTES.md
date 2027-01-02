@@ -1,5 +1,15 @@
 # RxPOS release notes
 
+## RxPOS 1.63.1 · a device that changed pharmacy has every record again
+
+- **A Windows or Android device that had changed to another pharmacy and back showed too few sales and staff.** It was sent
+  everything except what it had recorded itself before the change, so its dashboard and reports were short; the cloud, the
+  website and other devices had it all. Changing pharmacy now downloads everything.
+- **Devices already short repair themselves:** after the update each device downloads the pharmacy once more and merges it.
+  Nothing is deleted, unsent changes go up first, and RxPOS can be used meanwhile.
+- **Changing pharmacy while a sync is running** stops that sync, so nothing of one pharmacy is written into the other.
+- **The menu** no longer lists the dashboard twice when it is pinned.
+
 ## RxPOS 1.63.0 · a closed day stays closed, and answering a call keeps it
 
 - **Calls to someone who had once signed in on the caller's phone** ended as soon as they were answered: the phone said
