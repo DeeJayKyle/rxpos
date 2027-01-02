@@ -1,5 +1,23 @@
 # RxPOS release notes
 
+## RxPOS 1.63.0 · a closed day stays closed, and answering a call keeps it
+
+- **Calls to someone who had once signed in on the caller's phone** ended as soon as they were answered: the phone said
+  *Call ended* and the other device stayed on *Connecting…*. The cloud tells a person's *other* devices to stop ringing, and
+  counted that phone among them. It no longer does, and the apps take no notice of such a message about a call they are in.
+- **A sale from a closed day or a locked month can't be refunded, or returned in part.** Before, the refund was kept and
+  marked in *Sales to check*, and the closed day's sales went down. Now an administrator reopens the day (or unlocks the
+  month) first, on the Shifts page, with a reason; the refund is made; the day is closed again.
+- **Made offline, before the device knew the day was closed:** the cloud refuses it, and the device goes back to the sale as
+  it was, with its stock and its audit line, and says why. New sales that arrive late are still always kept.
+- **Apps older than 1.60** can't take a refused refund back, so what they send is still kept and marked until they update.
+- **An administrator can find any earlier closed day** (*Find an earlier closed day*) and sees every month still locked.
+
+- **Android, with RxPOS swiped away:** a call rings with the phone's own ringtone, a call nobody took leaves *Missed call*,
+  and a staff message shows who wrote, never its text. Before, messages were never sent to a closed phone, and the releases
+  could not ring one at all (they were built without the Firebase file, MAINTENANCE.md §1 `GOOGLE_SERVICES_JSON`). Phones
+  need the new APK installed once.
+
 ## RxPOS 1.62.0 · quicker on a phone
 
 For phones, in the Android app and on the website. Nothing changes in how sales, stock or money are recorded.

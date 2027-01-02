@@ -6,6 +6,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { isAndroid } from './platform.ts';
 import { freshCfg } from './session.ts';
+import { cloudShows } from './badges.ts';
 
 const Native: any = isAndroid ? registerPlugin('RxPOSNative') : null;
 let listening = false, lastToken = '', wakeFn = () => {}, curCfg: { key: any; } | null = null;
@@ -27,7 +28,8 @@ export async function setupCallPush(cfg: any, onWake: () => void) {
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     // a loud channel of its own, so a call rings like a call and not like a stock notice
-    await PushNotifications.createChannel({ id: 'calls', name: 'Incoming calls', description: 'Colleagues calling you on RxPOS', importance: 5, visibility: 1, vibration: true, lights: true }).catch(() => {});
+    await PushNotifications.createChannel({ id: 'calls', name: 'Incoming calls', description: 'Colleagues calling you on RxPOS', importance: 5, visibility: 1, vibration: true, lights: true }).catch(() => {}); // the app's plugin made it with the phone's ringtone
+    await PushNotifications.createChannel({ id: 'messages', name: 'Messages', description: 'New messages and missed calls', importance: 4, visibility: 0, vibration: true }).catch(() => {});
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive === 'prompt' || perm.receive === 'prompt-with-rationale') perm = await PushNotifications.requestPermissions();
     if (perm.receive !== 'granted') return 'denied';
@@ -37,11 +39,11 @@ export async function setupCallPush(cfg: any, onWake: () => void) {
         if (!value || value === lastToken || !curCfg?.key) return;
         lastToken = value;
         freshCfg(curCfg).then((cfg) => fetch(cfg.url + '/api/rtc/push', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + cfg.key }, body: JSON.stringify({ token: value, platform: 'android' }) }))
-          .then((r) => { if (!r.ok) lastToken = ''; }).catch(() => { lastToken = ''; });
+          .then(async (r) => { if (!r.ok) lastToken = ''; else cloudShows((await r.json()).push === true); }).catch(() => { lastToken = ''; });
       });
       // a push while the app is open, or the person tapped the notification: look for the call straight away
       await PushNotifications.addListener('pushNotificationReceived', () => wakeFn());
-      await PushNotifications.addListener('pushNotificationActionPerformed', () => wakeFn());
+      await PushNotifications.addListener('pushNotificationActionPerformed', ({ notification }) => { if (notification?.data?.kind === 'chat') location.hash = '#/chat'; wakeFn(); });
     }
     lastToken = ''; // a new sign-in (maybe another person) sends the token again
     await PushNotifications.register();

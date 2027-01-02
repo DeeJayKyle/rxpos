@@ -23,7 +23,14 @@ check('a table that is not locked: no verdict', V({ t: 'customers', rec: { date:
 check('a closed day\'s sale changed: refused', V({ t: 'sales', rec: { ...sale, total: 1 } }, sale) === 'refuse');
 check('a closed day\'s sale deleted: refused', V({ t: 'sales', deleted: true }, sale) === 'refuse');
 check('a closed day\'s sale sent again unchanged (only updatedAt differs): accepted', V({ t: 'sales', rec: { ...sale, updatedAt: 'later' } }, sale) === null);
-check('a closed day\'s sale refunded: accepted and flagged', V({ t: 'sales', rec: { ...sale, status: 'refunded', refundedAt: '2026-12-01T08:00:00Z' } }, sale) === 'closed-refund');
+const refunded = { ...sale, status: 'refunded', refundedAt: '2026-12-01T08:00:00Z' }, note = { ...sale, id: 's9', number: 'CN-1', returnOf: 's1', total: -500, date: '2026-12-01T08:00:00Z' };
+const R = (ch, old, of) => closedDayVerdict(ch, old, closed, dayOf, of);
+check('a closed day\'s sale refunded: refused (1.63)', R({ t: 'sales', g: 'g1', rec: refunded }, sale) === 'refuse');
+check('part of a closed day\'s sale returned today: refused', R({ t: 'sales', g: 'g1', rec: note }, null, sale) === 'refuse');
+check('part of an open day\'s sale returned: nothing to do', R({ t: 'sales', g: 'g1', rec: note }, null, { ...sale, date: '2026-12-01T07:00:00Z' }) === null);
+check('a return sent again, already kept: nothing to do', R({ t: 'sales', g: 'g1', rec: note }, note, sale) === null);
+check('a return from an app before 1.60: kept and flagged', R({ t: 'sales', rec: note }, null, sale) === 'closed-refund');
+check('a closed day\'s sale refunded by an app before 1.60: accepted and flagged', V({ t: 'sales', rec: { ...sale, status: 'refunded', refundedAt: '2026-12-01T08:00:00Z' } }, sale) === 'closed-refund');
 check('a new sale dated in a closed day (offline till): accepted and flagged late', V({ t: 'sales', rec: sale }, null) === 'late');
 check('an open day\'s record moved into a closed day: refused', V({ t: 'sales', rec: sale }, { ...sale, date: '2026-12-01T09:00:00Z' }) === 'refuse');
 check('a sale\'s own stock movement in a closed day: accepted, not flagged twice', V({ t: 'movements', rec: { type: 'Sale', date: '2026-11-30T09:00:00Z', branchId: 'main', qty: -1 } }, null) === null);

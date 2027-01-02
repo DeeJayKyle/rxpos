@@ -270,7 +270,7 @@ export function CallManager() {
     const fetchWaiting = async () => {
       if (busy) return; busy = true;
       try {
-        const r = await fetch(`${syncCfg.url}/api/rtc?since=${sinceRef.current}`, { headers: { Authorization: 'Bearer ' + (await freshCfg(syncCfg)).key } });
+        const r = await fetch(`${syncCfg.url}/api/rtc?since=${sinceRef.current}`, { headers: { Authorization: 'Bearer ' + (await freshCfg(syncCfg)).key }, signal: AbortSignal.timeout?.(10000) }); // one that hangs must not stop the next look
         const j = await r.json();
         if (r.ok) { for (const m of j.messages) await onMessage(m); if (sinceRef.current || j.messages.length) sinceRef.current = j.last || sinceRef.current; } // an empty first look is asked again from the start: a ring may be stored a moment after it
       } catch {} finally { busy = false; }
@@ -292,6 +292,9 @@ export function CallManager() {
 
   const onMessage = async (m: any) => {
     const c = callRef.current;
+    // 2027-01-02: about this call, but not from the person on it: meant for another of their devices (answering on one tells
+    // the others to stop ringing). A phone that still had a line from an earlier sign-in ended its own call this way.
+    if (c && c.id === m.call_id && m.from_uid && m.from_uid !== c.peer.id) return;
     if (m.type === 'ice') { if (c && c.id === m.call_id) await addIce(m.data); return; }
     if (m.type === 'offer' && c && c.id === m.call_id && c.dir === 'in') {
       // the connection details follow the ring a moment later

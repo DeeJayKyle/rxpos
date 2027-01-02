@@ -51,8 +51,15 @@ r = await push(max, [ch('expenses', 'e2', { date: TODAY, amount: 1000, category:
 r = await push(max, [ch('expenses', 'e2', { date: YDAY, amount: 1000, category: 'Water', branchId: 'main' })]);
 check('today\'s expense cannot be moved back into the closed day', r.refused === 1);
 
+// 1.63 (the owner, 2 Jan 2027): no refund or part return either; refused whole, and the device gets the sale back
+const back = (g, by) => [ch('sales', 's1', { ...sale('s1', 'R-Y1', YDAY), status: 'refunded', refundedBy: 'Pia', refundedAt: new Date().toISOString() }, { g, by }), ch('movements', 'mv-' + g, { productId: 'p1', qty: 1, type: 'Refund', ref: 'R-Y1', branchId: 'main', date: new Date().toISOString() }, { g, by }), ch('audit', 'au-' + g, { action: 'Refund', detail: 'R-Y1' }, { g, by })];
+r = await push(pia, back('g-ref'));
+check('a refund of a closed day\'s sale is refused with its stock and audit line, and the sale comes back', r.applied === 0 && r.refused === 3 && r.refusedWhy?.['sales|s1'] === 'closed' && r.putBack?.find((x) => x.id === 's1')?.rec.status !== 'refunded', JSON.stringify(r).slice(0, 300));
+r = await push(pia, [ch('sales', 'cn1', { ...sale('cn1', 'CN-1', TODAY), returnOf: 's1', returnOfNumber: 'R-Y1', items: [{ id: 'p1', name: 'Close Tabs', qty: -1, price: 500 }], subtotal: -500, total: -500, paid: -500 }, { g: 'g-cn' }), ch('movements', 'mv-cn', { productId: 'p1', qty: 1, type: 'Refund', ref: 'CN-1', branchId: 'main', date: new Date().toISOString() }, { g: 'g-cn' })]);
+check('…and so is a part return made today', r.applied === 0 && r.refused === 2 && r.refusedWhy?.['sales|cn1'] === 'closed', JSON.stringify(r).slice(0, 300));
+// an app from before 1.60 can't take a refused refund back, so what it sends is kept whole and the owner is told
 r = await push(pia, [ch('sales', 's1', { ...sale('s1', 'R-Y1', YDAY), status: 'refunded', refundedBy: 'Pia', refundedAt: new Date().toISOString() }), ch('movements', 'mv-ref', { productId: 'p1', qty: 1, type: 'Refund', ref: 'R-Y1', branchId: 'main', date: new Date().toISOString() })]);
-check('a refund of a closed day\'s sale goes through', r.applied === 2 && r.refused === 0, JSON.stringify(r).slice(0, 120));
+check('a refund of a closed day\'s sale from an app before 1.60 goes through', r.applied === 2 && r.refused === 0, JSON.stringify(r).slice(0, 120));
 r = await push(cal, [ch('sales', 's2', sale('s2', 'R-LATE', YDAY)), ch('movements', 'mv-late', { productId: 'p1', qty: -1, type: 'Sale', ref: 'R-LATE', branchId: 'main', date: at(YDAY) })]);
 check('a sale made offline yesterday and sent today is kept', r.applied === 2 && r.refused === 0);
 r = await push(max, [ch('movements', 'mv-adj', { productId: 'p1', qty: -5, type: 'Adjustment', branchId: 'main', date: at(YDAY), note: 'shelf count' })]);
@@ -96,10 +103,25 @@ check('…and the close reaches the cloud with the frozen totals', closeRec?.sna
 await go('#/sales');
 const editsAfter = await p.evaluate(() => document.querySelectorAll('.act-edit').length);
 check('today\'s sale has no Edit once the day is closed', editsBefore >= 1 && editsAfter === editsBefore - 1, `${editsBefore} → ${editsAfter}`);
+await p.evaluate(() => [...document.querySelectorAll('tbody tr')].find((tr) => /R-T1/.test(tr.innerText))?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 300, clientY: 300 }))); await wait(300);
+await p.evaluate(() => [...document.querySelectorAll('.ctx-menu button, [role=menuitem]')].find((x) => /^Refund/.test(x.textContent.trim()))?.click()); await wait(400);
+check('Refund on a closed day\'s sale says why not, and opens nothing', await p.evaluate(() => /closed day or month/.test(document.body.innerText) && ![...document.querySelectorAll('.modal')].some((m) => m.offsetWidth)));
 await go('#/expenses');
 // the list opens on this month: on the 1st, yesterday is last month, so show all dates
 await p.evaluate(() => document.querySelector('.page [data-range="all"]')?.click()); await wait(300);
 check('…nor today\'s expense (shown as "Day closed"; yesterday\'s, reopened, keeps Edit)', await p.evaluate(() => [...document.querySelectorAll('.page tbody tr')].some((tr) => /UGX 1,000/.test(tr.innerText) && /Day closed/.test(tr.innerText) && !/Edit/.test(tr.innerText)) && [...document.querySelectorAll('.page tbody tr')].some((tr) => /UGX 7,500/.test(tr.innerText) && /Edit/.test(tr.innerText))));
+// an administrator finds a day closed weeks ago, and reopens it
+const OLD = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), seen = OLD.split('-').reverse().join('/');
+await push(ada, [ch('dayCloses', 'main:' + OLD, { branchId: 'main', day: OLD, open: false, closedBy: 'Max Manager', closedAt: new Date().toISOString(), snapshot: { sales: 0, total: 0 } })]);
+const q = await (await b.createBrowserContext()).newPage(); await q.emulateTimezone('Africa/Kampala'); await q.setViewport({ width: 1366, height: 900 });
+await q.goto(base + '/' + slug, { waitUntil: 'networkidle2' }); await wait(600);
+await q.evaluate(() => { for (const id of ['pos', 'dashboard', 'shifts']) localStorage.setItem('rxpos-tip:' + id, '1'); });
+await q.type('input[autocomplete=username]', 'ada@close.rx'); await q.type('input[type=password]', 'ada-pass-1234');
+await q.evaluate(() => [...document.querySelectorAll('form button')].find((x) => /^Sign in/.test(x.textContent.trim()))?.click());
+await q.waitForSelector('.sidebar', { timeout: 20000 }); await until(q, () => /Synced/.test(document.querySelector('.pill.clock .clock-state')?.innerText || ''), 30000);
+await q.evaluate(() => { location.hash = '#/shifts'; }); await until(q, () => !!document.querySelector('.find-day input'), 8000);
+await q.type('.find-day input', seen); await q.keyboard.press('Tab');
+check('an administrator finds a day closed 30 days ago, with Reopen', await until(q, (d) => [...document.querySelectorAll('.day-close tr')].some((tr) => tr.innerText.includes(d) && /Reopen/.test(tr.innerText)), 5000, seen));
 await b.close();
 
 await owner('/tenants/' + tid + '/delete', { confirm: slug });

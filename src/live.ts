@@ -9,7 +9,7 @@ import { freshCfg } from './session.ts';
 const PING_EVERY = 20000;
 const DEAD_AFTER = 15000;
 const listeners = new Set<any>();
-let ws: any = null, cfgKey = '', retry = 0, timer: any = null, pinger: any = null, wanted = false, lastHeard = 0, openFn: (() => void) | null = null;
+let ws: any = null, cfgKey = '', retry = 0, timer: any = null, pinger: any = null, wanted = false, lastHeard = 0, openFn: (() => void) | null = null, opening = 0;
 
 /** WebSockets go straight to the Worker (the Pages site only forwards normal requests) */
 const liveBase = (url: any) => (OWN_SITES.includes(String(url).replace(/\/+$/, '')) ? LIVE_CLOUD : url).replace(/^http/, 'ws');
@@ -32,17 +32,18 @@ export function connectLive(cfg: any) {
   const open = async () => {
     clearTimeout(timer); timer = null;
     if (!wanted) return;
+    const mine = ++opening, old = () => !wanted || mine !== opening; // overtaken while it waited (another sign-in, or back on screen twice): no second line
     if (!navigator.onLine) { timer = setTimeout(open, 5000); return; }
     // Open with a short-lived ticket so the long-lived sign-in token never appears in the ws:// URL (1.2).
     // An older cloud without the ticket endpoint still works: fall back to the token.
     const c = await freshCfg(cfg); // the short pass, renewed if it is about to run out (src/session.ts)
-    if (!wanted) return;
+    if (old()) return;
     let auth = `token=${encodeURIComponent(c.key)}`;
     try {
       const r = await fetch(`${c.url}/api/live-ticket`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.key }, body: '{}' });
       if (r.ok) { const j = await r.json().catch(() => ({})); if (j.ticket) auth = `ticket=${encodeURIComponent(j.ticket)}`; }
     } catch { /* offline or old cloud: use the token below */ }
-    if (!wanted) return;
+    if (old()) return;
     const u = `${liveBase(cfg.url)}/api/live?${auth}&device=${encodeURIComponent(cfg.deviceId || '')}`;
     let s;
     try { s = new WebSocket(u); } catch { timer = setTimeout(open, 10000); return; }
@@ -88,7 +89,7 @@ function onVisible() {
 }
 
 export function disconnectLive() {
-  wanted = false;
+  wanted = false; opening++;
   clearTimeout(timer); timer = null; clearInterval(pinger);
   if (ws) { const s = ws; ws = null; try { s.close(); } catch {} }
   cfgKey = ''; openFn = null;
