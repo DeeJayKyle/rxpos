@@ -53,10 +53,10 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8y.** On B, mark attendance, give an advance and prepare the payroll (Build 16 on) | The same pay for each person on both |
 | ☐ | **8z.** On A, make a role without *See costs* and give it to the test cashier; sign in as them on B (Build 16 on) | No cost or profit anywhere on B |
 | ☐ | **8za.** On A, add a report schedule with your own email (don't send); on B, finish a drug quiz (Build 16 on) | The schedule shows on B, the score on A |
-| ✗ | **8zb.** Close the day on A; then on B, in flight mode, edit a sale of that day and go online (Build 16 on) | B says the day is closed and keeps the refused change for review; the day's totals stay the same. B's totals, stock and edit history go back to what the cloud has |
+| ✗ | **8zb.** Close the day on A; then on B, in flight mode, *edit* a sale of that day (change a quantity; not a refund) that A already had, and go online (Build 29 on) | B says the day is closed and keeps the refused change for review; B's totals, stock and edit history go back to what A has. A *refund* or *part return* is a different rule today: it is kept on both and marked in Sales to check, and it lowers that day's sales (2 Jan 2027: the owner is asked whether this should change) |
 | ✗ | **8zc.** On B, correct the expiry date of a batch (Medicines, the medicine, its batch) | The new date on both |
 | ✗ | **8zd.** On A, give the person signed in on B another role | B's menu follows within seconds, without signing out |
-| ✗ | **8ze.** Use one email and password at both test pharmacies. Sign in with it on B | B asks which pharmacy, and shows only that one's records |
+| ☐ | **8ze.** Use one email and password at both test pharmacies. On B choose the first one and sign in; sign out, choose the other and sign in | Each time only that pharmacy's records. A test build asks which pharmacy *before* the password (its list of test pharmacies); the final app, which has no list, asks after it |
 | ✗ | **8zf.** With two branches: sign in on B as someone who works at both | B asks which branch, then about the shift. Sales History and Reports open on that branch |
 | ✗ | **8zg.** On B, working at one branch, open a sale of the other (*See all branches* is needed) | It can be read, not changed; B says to switch branch first |
 | ☐ | **8zh.** On B, Users & Roles: add the ready-made *Storekeeper* role, then give a cashier *Also works as* Storekeeper (Build 29 on, and RxPOS 1.60.0 in the cloud) | They see the pages of both roles |
