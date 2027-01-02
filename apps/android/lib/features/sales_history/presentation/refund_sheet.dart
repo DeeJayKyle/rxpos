@@ -1,6 +1,6 @@
 // The refund sheet (src/components/RefundSheet.tsx): before a refund, one sheet shows each line, how much of it comes
 // back (whole packs and kits; all of it at first) and the batch its stock goes back to, the money going back and how,
-// whether the sale is in a closed day, and asks why. Null when the sale is kept.
+// and asks why. Null when the sale is kept.
 import '../../auth/presentation/approval_fields.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,17 +22,16 @@ typedef Picks = List<({int line, num qty})>;
 typedef RefundChoice = ({String why, String approvedBy, Picks? picks});
 
 Future<RefundChoice?> showRefundSheet(BuildContext context, Sale sale, PharmacySettings st,
-        {List<Rec> returns = const [], List<Rec> batches = const [], bool closedDay = false, ManagerApproval? approval}) =>
-    showAppDialog<RefundChoice>(context: context, builder: (_) => RefundSheet(sale: sale, settings: st, returns: returns, batches: batches, closedDay: closedDay, approval: approval));
+        {List<Rec> returns = const [], List<Rec> batches = const [], ManagerApproval? approval}) =>
+    showAppDialog<RefundChoice>(context: context, builder: (_) => RefundSheet(sale: sale, settings: st, returns: returns, batches: batches, approval: approval));
 
 class RefundSheet extends StatefulWidget {
-  const RefundSheet({super.key, required this.sale, required this.settings, this.returns = const [], this.batches = const [], this.closedDay = false, this.approval});
+  const RefundSheet({super.key, required this.sale, required this.settings, this.returns = const [], this.batches = const [], this.approval});
   final Sale sale;
   final PharmacySettings settings;
   /// what was returned of the sale before
   final List<Rec> returns;
   final List<Rec> batches;
-  final bool closedDay;
   /// who can approve a refund over the limit, when the person refunding can't (asked only when this one is over it)
   final ManagerApproval? approval;
   @override
@@ -99,15 +98,6 @@ class _RefundSheetState extends State<RefundSheet> {
         width: 560,
         child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text('${showDateTime(s.date)} · ${s.customerName.isEmpty ? 'Walk-in' : s.customerName} · sold by ${s.cashier.isEmpty ? '—' : s.cashier}', style: quiet),
-          if (widget.closedDay)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(children: [
-                Icon(Icons.warning_amber_rounded, color: t.colorScheme.error, size: 18),
-                const SizedBox(width: 6),
-                Expanded(child: Text('This sale is in a closed day. The refund counts today, and the owner sees it among the sales to check.', style: TextStyle(color: t.colorScheme.error))),
-              ]),
-            ),
           if (widget.returns.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),

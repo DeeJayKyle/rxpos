@@ -100,8 +100,10 @@ class Device {
         if (away) throw const SocketException('no network');
         final ws = await WebSocket.connect('$url');
         _ws = ws;
+        open++;
+        unawaited(ws.done.whenComplete(() => open--));
         onSend(ws.add);
-        return ws.map<Object?>((x) => x);
+        return lineOf(ws);
       }),
       rtcPeerFactoryProvider.overrideWithValue((_) async {
         return _peer = _Peer();
@@ -116,6 +118,8 @@ class Device {
   // ignore: library_private_types_in_public_api
   _Peer get peer => _peer as _Peer;
   WebSocket? _ws;
+  /// lines open to the cloud
+  int open = 0;
   bool onScreen = true, away = false;
 
   Future<void> signIn(String email, String password) async {
@@ -284,6 +288,45 @@ void main() {
     await until(() => ann.status == 'declined', 'Ann sees it');
     await until(() => phone.call == null, 'the phone stops ringing');
     await until(() => ann.call == null, 'it ends');
+    expect((await owner.post<Object?>('/tenants/${t['id']}/delete', data: {'confirm': t['slug']})).statusCode, 200);
+  }, skip: base == null || ownerKey == null ? 'run by tool/cloud-tests.mjs' : null, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a phone the administrator used before: signed in as someone else it calls the administrator, who answers, and the call goes on', () async {
+    final owner = Dio(BaseOptions(baseUrl: '$base/api/owner', headers: {'Authorization': 'Bearer $ownerKey'}));
+    Future<Map<String, Object?>> own(String path, Map<String, Object?> body) async => ((await owner.post<Object?>(path, data: body)).data as Map).cast();
+    const password = 'calls-pass-1234';
+    final t = (await own('/tenants', {'name': 'Shared Phone Pharmacy', 'admin': {'name': 'Ann Sample', 'email': 'ann@shared.test', 'password': password}}))['tenant']! as Map<String, Object?>;
+    await own('/tenants/${t['id']}', {'features': {'catalog': false, 'weather': false, 'promos': false}});
+    await own('/tenants/${t['id']}/records', {'records': [
+      {'t': 'users', 'id': 'ben', 'rec': {'name': 'Ben Sample', 'email': 'ben@shared.test', 'role': 'pharmacist', 'hash': '${sha256.convert(utf8.encode('pharmapos:$password'))}'}},
+    ]});
+    final pc = Device(base!), phone = Device(base);
+    addTearDown(() async {
+      for (final d in [pc, phone]) {
+        d.box.dispose();
+        await d.db.close();
+      }
+    });
+    await Future.wait([pc.signIn('ann@shared.test', password), phone.signIn('ann@shared.test', password)]);
+    // the phone comes back on screen twice while its line is being opened
+    phone.box.read(liveProvider.notifier)
+      ..renew()
+      ..renew();
+    await until(() => phone.box.read(liveProvider).up, 'the line is back');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(phone.open, 1, reason: 'one line, not two');
+    await phone.box.read(sessionControllerProvider.notifier).signOut();
+    await phone.signIn('ben@shared.test', password);
+    await Future<void>.delayed(const Duration(seconds: 1));
+    expect(phone.open, 1, reason: 'the administrator\'s line was closed');
+
+    final ann = pc.box.read(sessionControllerProvider).value!.userId;
+    await phone.calls.start(ann, 'Ann Sample');
+    await until(() => pc.status == 'ringing', 'the PC rings');
+    pc.calls.accept();
+    await until(() => phone.peer.got.contains('answer'), 'the phone hears the answer');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    expect((phone.status, pc.status), ('connecting', 'connecting'), reason: 'nothing ended it');
     expect((await owner.post<Object?>('/tenants/${t['id']}/delete', data: {'confirm': t['slug']})).statusCode, 200);
   }, skip: base == null || ownerKey == null ? 'run by tool/cloud-tests.mjs' : null, timeout: const Timeout(Duration(minutes: 2)));
 }

@@ -154,4 +154,19 @@ void main() {
     expect([showDate('2026-11-05'), showDate('2026-11-05', order: 'mdy'), showDate('2026-11-05', order: 'ymd'), showDate(null), showDate('soon')], ['05/11/2026', '11/05/2026', '2026-11-05', '', '']);
     expect([for (final d in ['2026-11-05', '2026-11-04', '2026-11-06', '2026-11-01']) friendlyWord(d, now: DateTime(2026, 11, 5, 9))], ['Today', 'Yesterday', 'Tomorrow', '']);
   });
+
+  test('a sale from a closed day or a locked month is not refunded or returned in part, until it is reopened', () async {
+    for (final day in ['2026-11-01', '2026-11']) {
+      final s = await put();
+      final close = {'id': 'main:$day', 'branchId': 'main', 'day': day, 'open': false};
+      await store.update((d) => d.put('dayCloses', close));
+      final no = throwsA(predicate((e) => '$e'.contains('closed day or month')));
+      await expectLater(refundSale(store, s, user: 'Tia', settings: st), no);
+      await expectLater(returnPart(store, s, const [(line: 0, qty: 20)], user: 'Tia', settings: st), no);
+      expect(((await store.get('sales', 's1'))!['status'], (await moves()).length), ('completed', 0));
+      await store.update((d) => d.put('dayCloses', {...close, 'open': true}));
+    }
+    await refundSale(store, await put(), user: 'Tia', settings: st);
+    expect((await store.get('sales', 's1'))!['status'], 'refunded');
+  });
 }

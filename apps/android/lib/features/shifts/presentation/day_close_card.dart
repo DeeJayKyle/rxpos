@@ -24,6 +24,7 @@ class DayCloseCard extends ConsumerStatefulWidget {
 
 class _DayCloseCardState extends ConsumerState<DayCloseCard> {
   bool _allDays = false;
+  String? _found;
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +38,10 @@ class _DayCloseCardState extends ConsumerState<DayCloseCard> {
     final now = DateTime.now();
     final days = [for (var i = 0; i < 7; i++) localDate(DateTime(now.year, now.month, now.day - i, 12))];
     // today, yesterday and any closed or reopened day show; older days still open fold into one line
-    final older = [for (final d in days.skip(2)) if (byDay[d] == null) d], shown = _allDays ? days : [for (final d in days) if (!older.contains(d)) d];
+    final older = [for (final d in days.skip(2)) if (byDay[d] == null) d], recent = _allDays ? days : [for (final d in days) if (!older.contains(d)) d];
+    // a closed day's sale is refunded only once the day is open again: an administrator can find any closed day
+    final shown = [...recent, if (_found != null && byDay[_found] != null && !recent.contains(_found)) _found!];
+    final earlier = [for (final d in byDay.keys) if (d.length == 10 && byDay[d]!['open'] != true && d.compareTo(days.last) < 0) d]..sort();
     final open = [for (final s in ref.watch(tableProvider('shifts')).value ?? const <Rec>[]) if (!truthy(s['closedAt']) && (truthy(s['branchId']) ? s['branchId'] : 'main') == branch) s];
     final places = ref.watch(tableProvider('branches')).value ?? const [];
     final admin = session.role == 'admin';
@@ -91,7 +95,7 @@ class _DayCloseCardState extends ConsumerState<DayCloseCard> {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Close the day', style: theme.textTheme.titleMedium),
-          Text('A closed day\'s sales, expenses, payments and stock can\'t be changed any more. Refunds and anything recorded late are shown in "Sales to check".',
+          Text('A closed day\'s sales, expenses, payments and stock can\'t be changed or refunded any more until an administrator reopens it. Anything recorded late is shown in "Sales to check".',
               style: theme.textTheme.bodySmall),
           for (final day in shown)
             Builder(builder: (_) {
@@ -114,6 +118,16 @@ class _DayCloseCardState extends ConsumerState<DayCloseCard> {
             TextButton(
                 onPressed: () => setState(() => _allDays = !_allDays),
                 child: Text(_allDays ? 'Show fewer days' : '${older.length} earlier day${older.length == 1 ? '' : 's'} not closed: show')),
+          if (admin && earlier.isNotEmpty)
+            TextButton.icon(
+                key: const Key('find-closed-day'),
+                onPressed: () async {
+                  final d = await showDatePicker(context: context, firstDate: DateTime.parse(earlier.first), lastDate: DateTime.parse(earlier.last), initialDate: DateTime.parse(earlier.last),
+                      helpText: 'An earlier closed day', selectableDayPredicate: (d) => earlier.contains(localDate(d)));
+                  if (d != null && mounted) setState(() => _found = localDate(d));
+                },
+                icon: const Icon(Icons.event_outlined, size: 18),
+                label: const Text('Find an earlier closed day')),
           const Divider(),
           MonthLock(closes: closes, branch: branch, branchName: places.length > 1 ? '${places.where((b) => b['id'] == branch).firstOrNull?['name'] ?? ''}' : '', open: open),
         ]),
@@ -150,7 +164,7 @@ class MonthLock extends ConsumerWidget {
       final n = open.where((s) => '${s['openedAt']}'.substring(0, 7).compareTo(ym) <= 0).length;
       final ok = await confirmAction(context, 'Lock ${label(ym)}?',
           '${n == 0 ? '' : '$n shift${n == 1 ? ' is' : 's are'} still open from then: count ${n == 1 ? 'it' : 'them'} first. '}Nobody will be able to change or delete ${label(ym)}\'s sales, expenses, payments or deliveries'
-              '${branchName.isEmpty ? '' : ' at $branchName'}. A customer can still return something, and it is noted. Only an administrator can unlock the month.',
+              '${branchName.isEmpty ? '' : ' at $branchName'}. Nothing sold then can be refunded either. Only an administrator can unlock the month.',
           'Lock the month');
       if (!ok) return;
       await save('${label(ym)} is locked', (d) {
@@ -170,10 +184,18 @@ class MonthLock extends ConsumerWidget {
       });
     }
 
+    final last = [for (var n = 1; n <= 3; n++) localDate(DateTime(now.year, now.month - n, 1, 12)).substring(0, 7)];
+    // an administrator also sees every earlier month still locked, to unlock it for a refund
+    final months = [
+      ...last,
+      if (session.role == 'admin')
+        ...([for (final c in closes) if ('${c['day']}'.length == 7 && c['open'] != true && '${c['day']}'.compareTo(last.last) < 0 && (truthy(c['branchId']) ? c['branchId'] : 'main') == branch) '${c['day']}']..sort((a, b) => b.compareTo(a))),
+    ];
+
     return Column(key: const Key('month-lock'), crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Lock a finished month', style: theme.textTheme.titleSmall),
       Text('Once you have checked a month, lock it so its records stay as they are.', style: theme.textTheme.bodySmall),
-      for (final ym in [for (var n = 1; n <= 3; n++) localDate(DateTime(now.year, now.month - n, 1, 12)).substring(0, 7)])
+      for (final ym in months)
         Builder(builder: (_) {
           final c = lockOf(ym), shut = c != null && c['open'] != true;
           return ListTile(

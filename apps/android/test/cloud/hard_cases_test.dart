@@ -184,7 +184,7 @@ void main() {
   }, skip: skip);
 
   for (final (what, key) in [('closed day', (String day) => day), ('locked month', (String day) => day.substring(0, 7))]) {
-    test('a $what: a sale from an offline phone is kept and flagged, a refund too, a changed old sale is refused', () async {
+    test('a $what: a sale from an offline phone is kept and flagged; a changed or refunded old sale is refused', () async {
       const back = Duration(days: -40);
       b.off = back;
       final old = await b.sell(1);
@@ -199,22 +199,22 @@ void main() {
       await b.store.update((d) => d.put('sales', {...old, 'total': 1, 'paid': 1}));
       await refundSale(b.store, Sale.fromRecord(other), user: 'Hana Admin', settings: settings, reason: 'Wrong medicine');
       final r = await b.sync();
-      expect(r, 1, reason: 'only the changed sale');
+      expect(r, 2, reason: 'the changed sale and the refund');
       await both();
       final sales = {for (final s in await cloud('sales')) s['id']: s};
       expect(sales[old['id']]!['total'], 500);
-      expect(sales[other['id']]!['status'], 'refunded');
+      expect(sales[other['id']]!['status'], isNot('refunded'));
       expect(sales[late['id']], isNotNull);
       // the phone goes back to the sale as it is in the cloud and everywhere else, and says why
-      final why = (await b.db.select(b.db.rejectedOps).get()).single;
-      expect(why.id, old['id']);
-      expect(why.reason, contains('is closed'));
+      final why = await b.db.select(b.db.rejectedOps).get();
+      expect(why.map((x) => x.id).toSet(), {old['id'], other['id']});
+      expect(why.map((x) => x.reason), everyElement(contains('is closed')));
       for (final p in [a, b]) {
         expect((await p.store.get('sales', '${old['id']}'))!['total'], 500, reason: p.name);
       }
       expect(await b.waiting(), 0);
-      expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (7, 7, 7));
-      expect((await cloud('anomalies')).map((x) => x['saleId']), containsAll([late['id'], other['id']]));
+      expect((await a.stock(), await b.stock(), sum(await cloud('movements'))), (6, 6, 6));
+      expect((await cloud('anomalies')).map((x) => x['saleId']), contains(late['id']));
     }, skip: skip);
   }
 
@@ -243,6 +243,35 @@ void main() {
     expect(sum(await cloud('movements')), 6, reason: 'the stock of the refused edit never reached the cloud');
     expect((await b.db.select(b.db.rejectedOps).get()).single.reason, allOf(contains('is closed'), contains('2,000'), contains('1,000')));
   }, skip: skip);
+
+  for (final what in ['refund', 'part return']) {
+    test('a $what made offline of a day closed elsewhere is undone: both phones, the stock and the closed day stay as they were', () async {
+      final sold = await b.sell(4);
+      await both();
+      await closeToday();
+      await a.sync();
+      final s = Sale.fromRecord((await b.store.get('sales', '${sold['id']}'))!);
+      what == 'refund' ? await refundSale(b.store, s, user: 'Hana Admin', settings: settings) : await returnPart(b.store, s, [(line: 0, qty: 2)], user: 'Hana Admin', settings: settings);
+      expect(await b.stock(), what == 'refund' ? 10 : 8, reason: 'offline, B shows its own');
+      expect(await b.sync(), 1);
+      await both();
+      for (final p in [a, b]) {
+        final sales = await p.store.rows('sales');
+        expect((sales.single['total'], sales.single['status'] == 'refunded', await p.stock()), (2000, false, 6), reason: p.name);
+        expect((await p.store.rows('audit')).where((x) => x['action'] == 'Refund' || x['action'] == 'Return'), isEmpty, reason: p.name);
+      }
+      expect(sum(await cloud('movements')), 6);
+      expect((await b.db.select(b.db.rejectedOps).get()).single.reason, allOf(contains('is closed'), contains('reopens the day')));
+      // tried again with the closed day known: said at once, nothing saved
+      await expectLater(refundSale(b.store, s, user: 'Hana Admin', settings: settings), throwsA(isA<RefundProblem>().having((e) => e.message, 'message', contains('closed day'))));
+      // reopened by an administrator: it goes through
+      await a.store.update((d) async => d.put('dayCloses', {...(await a.store.rows('dayCloses')).single, 'open': true, 'reopenedBy': 'Hana Admin', 'reason': 'customer brought it back'}));
+      await both();
+      await refundSale(b.store, s, user: 'Hana Admin', settings: settings);
+      await both();
+      expect((await a.stock(), await b.stock(), (await a.store.rows('sales')).single['status']), (10, 10, 'refunded'));
+    }, skip: skip);
+  }
 
   test('each change is judged by who made it: another person sends a sale made offline; a refund of another branch goes back whole', () async {
     await own('/tenants/$tenantId/records', {'records': [

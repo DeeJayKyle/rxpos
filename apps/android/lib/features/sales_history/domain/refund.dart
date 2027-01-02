@@ -6,6 +6,7 @@ import '../../../core/data/record_store.dart';
 import '../../../core/entities/sale.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/presentation/widgets.dart' show Money;
+import '../../../core/rules/day_close.dart';
 import '../../../core/rules/insurance.dart';
 import '../../../core/rules/js.dart';
 import '../../../core/rules/kits.dart';
@@ -62,10 +63,17 @@ List<(String productId, String? batchId, double qty)> stockParts(Rec item) {
 String _branchOf(Rec sale) => truthy(sale['branchId']) ? '${sale['branchId']}' : mainBranch;
 String _by(String by) => by.isEmpty ? '' : ' · approved by $by';
 
+/// A closed day's sale is not refunded or returned in part until an administrator reopens the day (the owner, 2 Jan 2027).
+String closedRefundWords(Object? number) => '$number is from a closed day or month, so it can\'t be refunded. An administrator can reopen it on the Shifts page.';
+Future<void> _notClosed(RecordStore store, Rec sale) async {
+  if (inClosedDay(sale, closedSet(await store.rows('dayCloses')))) throw RefundProblem(closedRefundWords(sale['number']));
+}
+
 /// Refund the whole sale. [reason] and who approved it are kept on the sale and in the audit log.
 Future<void> refundSale(RecordStore store, Sale sale, {required String user, required PharmacySettings settings, String reason = '', String approvedBy = ''}) => store.update((d) async {
       final cur = await store.get('sales', sale.id);
       if (cur == null || cur['status'] == 'refunded') throw RefundProblem('${sale.number} was already refunded; nothing was changed');
+      await _notClosed(store, cur);
       if ((await store.where('sales', 'returnOf', sale.id)).isNotEmpty) {
         throw RefundProblem('Part of ${sale.number} was returned in the meantime; nothing was changed. Open it again to return what is left.');
       }
@@ -85,6 +93,7 @@ Future<Rec> returnPart(RecordStore store, Sale sale, List<({int line, num qty})>
     store.update((d) async {
       final cur = await store.get('sales', sale.id);
       if (cur == null || cur['status'] == 'refunded') throw RefundProblem('${sale.number} was already refunded; nothing was changed');
+      await _notClosed(store, cur);
       final got = planReturn(cur, await store.where('sales', 'returnOf', sale.id), picks, settings.decimalPlaces), plan = got.plan;
       if (plan == null) throw RefundProblem(got.error ?? 'Choose what is returned');
       final branch = _branchOf(cur), why = reason.trim();

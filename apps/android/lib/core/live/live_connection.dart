@@ -26,8 +26,23 @@ typedef LiveConnect = Future<Stream<Object?>> Function(Uri url, void Function(vo
 final liveConnectProvider = Provider<LiveConnect>((ref) => (url, onSend) async {
       final ws = await WebSocket.connect(url.toString()).timeout(const Duration(seconds: 15));
       onSend(ws.add);
-      return ws.map<Object?>((x) => x);
+      return lineOf(ws);
     });
+
+/// What a line brings; letting go of it closes it. (Until Build 31 it was only no longer listened to, and the cloud went on
+/// taking this phone for the person who had signed in before.)
+Stream<Object?> lineOf(WebSocket ws) {
+  late final StreamController<Object?> out;
+  StreamSubscription<Object?>? from;
+  out = StreamController<Object?>(
+    onListen: () => from = ws.listen(out.add, onError: out.addError, onDone: out.close),
+    onCancel: () {
+      unawaited(from?.cancel());
+      unawaited(ws.close().then((_) {}, onError: (Object _) {}));
+    },
+  );
+  return out.stream;
+}
 
 /// Whether the live line runs (tests switch it off unless they look at it).
 final liveOnProvider = Provider<bool>((_) => true);
@@ -96,7 +111,11 @@ class LiveConnection extends Notifier<LiveState> {
     return const LiveState();
   }
 
+  /// which opening of the line is the newest: one that is overtaken while it waits for its ticket or the cloud lets go
+  int _opening = 0;
+
   void _close() {
+    _opening++;
     _sub?.cancel();
     _sub = null;
     _retry?.cancel();
@@ -105,6 +124,8 @@ class LiveConnection extends Notifier<LiveState> {
   }
 
   Future<void> _open() async {
+    final mine = ++_opening;
+    bool old() => !ref.mounted || mine != _opening;
     _retry?.cancel();
     final session = ref.read(sessionControllerProvider).value;
     if (session == null) return;
@@ -122,14 +143,17 @@ class LiveConnection extends Notifier<LiveState> {
     } catch (_) {
       // offline or an older cloud: the token below
     }
-    if (!ref.mounted) return;
+    if (old()) return;
     if (status == 401 || status == 403) return; // the sign-in ended: the person signs in again; never tried over and over
     final auth = ticket != null ? 'ticket=${Uri.encodeComponent(ticket)}' : 'token=${Uri.encodeComponent(await ref.read(passKeeperProvider).fresh() ?? session.token)}';
     final device = (await SyncConfig.load(ref.read(appDatabaseProvider))).deviceId;
-    if (await guard.refusal(line) != null || !ref.mounted) return; // looked at again: signing in may have changed while the ticket was on its way
+    if (await guard.refusal(line) != null || old()) return; // looked at again: signing in may have changed while the ticket was on its way
     ref.read(requestCounterProvider).count('/api/live');
+    void Function(String)? send;
     try {
-      final stream = await ref.read(liveConnectProvider)(Uri.parse('${liveAddress(cloud)}/api/live?$auth&device=${Uri.encodeComponent(device)}'), (s) => _send = s);
+      final stream = await ref.read(liveConnectProvider)(Uri.parse('${liveAddress(cloud)}/api/live?$auth&device=${Uri.encodeComponent(device)}'), (s) => send = s);
+      if (old()) return unawaited(stream.listen((_) {}).cancel());
+      _send = send;
       _attempt = 0;
       _heard = clock.now();
       state = LiveState(up: true, changes: state.changes);
@@ -142,7 +166,7 @@ class LiveConnection extends Notifier<LiveState> {
       });
       _sub = stream.listen(_message, onDone: _drop, onError: (_) => _drop(), cancelOnError: true);
     } catch (_) {
-      _drop();
+      if (!old()) _drop();
     }
   }
 

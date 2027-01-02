@@ -540,6 +540,9 @@ class CallController extends Notifier<CallState?> {
     final c = state;
     final type = '${m['type']}', callId = '${m['call_id']}', from = '${m['from_uid']}';
     final data = (m['data'] as Map?)?.cast<String, Object?>();
+    // about this call, but not from the person on it: meant for another of their devices (answering on one tells the others
+    // to stop ringing), and never to end or change this one
+    if (c != null && c.id == callId && from != c.peerId) return;
     if (type == 'ice') {
       if (c != null && c.id == callId && data != null) await _addIce(data);
       return;

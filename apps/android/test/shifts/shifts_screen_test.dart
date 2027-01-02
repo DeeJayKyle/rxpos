@@ -175,4 +175,25 @@ void main() {
     expect(await audits(app), containsAll(['Month locked', 'Month unlocked']));
     await app.close();
   });
+
+  testWidgets('a day closed weeks ago and a month locked long ago: an administrator finds both and can open them again', (tester) async {
+    String two(int n) => '$n'.padLeft(2, '0');
+    final d30 = DateTime.now().subtract(const Duration(days: 30)), old = '${d30.year}-${two(d30.month)}-${two(d30.day)}', ym = '${d30.year - 1}-${two(d30.month)}';
+    final app = AppOnScreen(tester);
+    await app.open('/shifts', change: (d) async {
+      for (final day in [old, ym]) {
+        d.put('dayCloses', {'id': 'main:$day', 'branchId': 'main', 'day': day, 'open': false, 'closedBy': name, 'closedAt': d.now});
+      }
+    });
+    expect(find.text('Unlock'), findsOneWidget);
+    expect(find.text('Reopen'), findsNothing);
+    await tap(app, find.byKey(const Key('find-closed-day')));
+    await tap(app, find.text('OK'));
+    expect(find.text('Reopen'), findsOneWidget);
+    await tap(app, find.text('Reopen'));
+    await tester.enterText(find.byType(TextFormField).last, 'a customer brought it back');
+    await tap(app, find.widgetWithText(FilledButton, 'Reopen'));
+    expect((await app.rows('dayCloses')).firstWhere((c) => c['day'] == old)['open'], true);
+    await app.close();
+  });
 }

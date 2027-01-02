@@ -482,12 +482,12 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   /// The refund sheet: what goes back to stock and to the customer, and why (refund_sheet.dart). From the receipt, a
   /// row's menu, or a sale swiped on a phone (UI batch 3, C10): the same checks each way.
   Future<void> _refund(Sale s, PharmacySettings st, [BuildContext? dialog]) async {
-    final closed = inClosedDay(s.raw, closedSet(ref.read(tableProvider('dayCloses')).value ?? const []));
+    if (inClosedDay(s.raw, closedSet(ref.read(tableProvider('dayCloses')).value ?? const []))) return say(context, closedRefundWords(s.number), error: true);
     final approval = await managerApproval(ref, (st.raw['refundApproveAbove'] as num?)?.toDouble() ?? refundApproveAbove);
     final at = dialog ?? context;
     if (!mounted || !at.mounted) return;
     final choice = await showRefundSheet(at, s, st,
-        returns: _returnsOf(s), batches: ref.read(tableProvider('batches')).value ?? const [], closedDay: closed, approval: approval);
+        returns: _returnsOf(s), batches: ref.read(tableProvider('batches')).value ?? const [], approval: approval);
     if (choice == null) return;
     final store = ref.read(recordStoreProvider), user = ref.read(sessionControllerProvider).value?.userName ?? '';
     try {
