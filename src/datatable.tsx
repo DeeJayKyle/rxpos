@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { Download } from 'lucide-react';
 import { useColumns, ColTh, useLoadMore } from './tablekit.tsx';
 import { VirtualRows } from './virtualrows.tsx';
+import { useBrief } from './brieflist.tsx';
 import { useSort, Empty, moneyCell, PdfButton, ExportMenu, useTitleRow } from './ui.tsx';
 import { useStore, downloadFile, toCSV } from './store.tsx';
 
@@ -50,6 +51,10 @@ export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, s
     const v = c.render ? c.render(r, i) : asShown(r[c.key]);
     return <td key={c.id} data-label={c.label} className={[c.num ? 'num' : '', c.className || '', c.tdClass?.(r) || ''].filter(Boolean).join(' ') || undefined}>{c.num ? moneyCell(v, cur) : v}</td>;
   };
+  // 1.62: reports on a phone: the name, and the figure the table is sorted by (else its first amount of money)
+  const nums = shown.filter((c) => c.num), nameCol = shown.find((c) => ['name', 'medicine', 'product'].includes(c.id)) || shown.find((c) => !c.num) || shown[0];
+  const valueCol = nums.find((c) => c.id === sorted.by) || nums.find((c) => ['amount', 'total', 'value'].includes(c.id)) || nums[nums.length - 1];
+  const brief = useBrief(/^(report-|sales-lines)/.test(id) && !!valueCol, sorted.rows, nameCol?.label, valueCol?.label, (r) => (nameCol.render ? nameCol.render(r) : asShown(r[nameCol.key])), (r) => (valueCol.render ? valueCol.render(r) : asShown(r[valueCol.key])));
   // one row of tools beside the title, one Download menu; an empty list shows neither (29 Dec 2026, approved)
   const { spot, head, drop } = useTitleRow(inHead && tools !== false, id);
   const some = rows.length > 0;
@@ -73,7 +78,8 @@ export function DataTable({ pdf, id, columns, rows, rowKey = (r: any) => r.id, s
           {head === false && own}
         </div>
       )}
-      <div className={wrapClass || undefined} data-table={id}>
+      {brief.bar}
+      <div className={[wrapClass, brief.full ? '' : 'brief-off'].filter(Boolean).join(' ') || undefined} data-table={id}>
         <table className={className}>
           <thead hidden={!some}><tr>{shown.map((c) => <ColTh key={c.id} cols={colsK} id={c.id} sort={sorted} k={keys[c.id] ? c.id : undefined} className={[c.num ? 'num' : '', c.className || '', c.id === 'actions' ? 'th-acts' : ''].filter(Boolean).join(' ')}>{c.label}</ColTh>)}</tr></thead>
           <tbody>

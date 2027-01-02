@@ -210,7 +210,7 @@ export function useSwipe() {
       if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx) * 0.7) return; // a scroll, not a swipe
       setOpenId(dx < 0 ? id : null);
     },
-    'data-swiped': openId === id ? '' : undefined,
+    'data-swiped': openId === id ? '' : undefined, 'data-swipes': '',
   });
   return { props, openId, close: () => setOpenId(null) };
 }
