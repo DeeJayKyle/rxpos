@@ -22,3 +22,14 @@ types clean. The full suite passed too
 
 **Where it is.** The owner approved adding it to the cloud's code on 31 Dec 2026: branch `claude/determined-ptolemy-hadb5u`,
 `3714595`. Merged into `main` with the owner's yes the same day (`de25098`; the tests on `main` passed, run 53024123766). **Live since 1 January 2027**, with the owner's yes (run 53125825785). To take it out: `git apply -R` with the same file.
+
+## `missed-call-closed-phone.patch`: "Missed call" on a closed phone with the new app
+
+**Why.** When nobody takes a call, a closed phone with the new app shows *New message* from the caller. Today's app shows *Missed call*.
+
+**What changes**, only for phones that register as `android-v2`: "the call ended" also says that nobody took it and who rang, and waits up to a
+day for a phone that is off; the chat's line about a call no longer sends a message of its own. Today's app gets exactly what it gets now.
+No table, stored record or key changes. The new app understands it from Build 33 on; older builds ignore it and show nothing for a missed call.
+
+**Checked** in a separate copy of `main` at `ab963c4`: `node tests/unit-callpush.mjs`, 13 passed, lint and types clean. Not in `main`: it waits for
+the owner's yes, and needs the full suite first.

@@ -218,6 +218,7 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
         private const val RINGS = "rxpos.rings"
         const val PUSH = "push"
         const val MESSAGE = 71003
+        const val MISSED = 71004
 
         fun prefs(context: Context): android.content.SharedPreferences = context.getSharedPreferences("rxpos-calls", Context.MODE_PRIVATE)
 
@@ -306,7 +307,12 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
         }
 
         /** Who wrote; never what, a client or a medicine. A tap opens Chat, as the app's own notices do */
-        fun message(context: Context, name: String, conv: String): Notification {
+        fun message(context: Context, name: String, conv: String) = notice(context, "$name · " + if (conv == "team") "General" else "Private", "New message")
+
+        /** The cloud says nobody took the call (only then: a call answered on another device ends the same way) */
+        fun missed(context: Context, name: String) = notice(context, "Missed call", "$name called you on RxPOS")
+
+        private fun notice(context: Context, title: String, text: String): Notification {
             if (Build.VERSION.SDK_INT >= 26) {
                 context.getSystemService(NotificationManager::class.java).createNotificationChannel(
                     NotificationChannel("rxpos", "RxPOS", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "New messages, calls and stock alerts" })
@@ -316,8 +322,8 @@ class CallLink(private val activity: Activity, messenger: BinaryMessenger) : Met
             @Suppress("DEPRECATION")
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, "rxpos") else Notification.Builder(context)
             return b.setSmallIcon(R.drawable.ic_call)
-                .setContentTitle("$name · " + if (conv == "team") "General" else "Private")
-                .setContentText("New message")
+                .setContentTitle(title)
+                .setContentText(text)
                 .setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(context, 6, open, FLAGS))
                 .build()
@@ -351,7 +357,10 @@ class PushReceiver : BroadcastReceiver() {
         val name = intent.getStringExtra("fromName").orEmpty().ifEmpty { "A colleague" }
         when (kind) {
             "call" -> notices.notify(CallLink.RINGING, CallLink.ringing(context, intent.getStringExtra("callId").orEmpty(), name))
-            "call-end" -> notices.cancel(CallLink.RINGING)
+            "call-end" -> {
+                notices.cancel(CallLink.RINGING)
+                if (intent.getStringExtra("missed") == "1") notices.notify(CallLink.MISSED, CallLink.missed(context, name))
+            }
             "chat" -> notices.notify(CallLink.MESSAGE, CallLink.message(context, name, intent.getStringExtra("conv").orEmpty()))
         }
     }

@@ -237,6 +237,7 @@ class _StorageScreenState extends ConsumerState<StorageScreen> {
 
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
     final list = ReportTable<Map<String, Object?>>(
+      brief: false,
       key: const Key('readings'),
       ReportData(
         name: 'temperature-log',

@@ -18,7 +18,7 @@ object PushToken {
 class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val intent = Intent("com.rxpos.v2test.PUSH").setClassName(packageName, "com.rxpos.v2test.PushReceiver").addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-        for (k in listOf("kind", "callId", "fromName", "conv")) message.data[k]?.let { intent.putExtra(k, it.take(120)) }
+        for (k in listOf("kind", "callId", "fromName", "conv", "missed")) message.data[k]?.let { intent.putExtra(k, it.take(120)) }
         sendBroadcast(intent)
     }
 }

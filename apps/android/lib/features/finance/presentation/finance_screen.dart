@@ -343,6 +343,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
       footer: Padding(
         padding: const EdgeInsets.only(top: 12),
         child: ReportTable<_Rec>(
+          brief: false,
           ReportData(name: 'payments-$kind', heading: 'Payment history', rows: history, empty: 'No payments yet. Payments you receive or make on a balance are listed here.', cols: [
             ReportCol('name', 'Name', (p) => names['${p['partyId']}'] ?? '', sort: (p) => names['${p['partyId']}'] ?? ''),
             ReportCol('date', 'Date', (p) => _day(p['date']), sort: (p) => '${p['date']}', csv: (p) => p['date']),

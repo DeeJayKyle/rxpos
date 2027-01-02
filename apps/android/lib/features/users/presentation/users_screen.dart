@@ -19,6 +19,7 @@ import '../../../core/rules/permissions.dart';
 import '../../auth/application/session_controller.dart';
 import '../../extras/domain/extras.dart' show normalizePhone;
 import '../domain/users.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 /// Does this cloud judge a person by all their roles? One that doesn't would refuse what only the second allows, so the
 /// staff form asks for a second role only when it says so.
@@ -274,7 +275,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                   for (final u in users)
                     Opacity(
                       opacity: u['disabled'] == true || u['active'] == false ? .55 : 1,
-                      child: ListTile(
+                      child: SwipeOpen(left: adminRow(u) ? null : ('Edit', () => edit(u)), child: ListTile(
                         title: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                           Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                           if (u['id'] == me?.userId) const Chip(label: Text('you'), visualDensity: VisualDensity.compact),
@@ -288,7 +289,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                           u['disabled'] == true || u['active'] == false ? 'Disabled' : 'Active',
                         ].where((x) => x != null && '$x'.isNotEmpty).join(' · ')),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: acts(u)),
-                      ),
+                      )),
                     ),
                 ]))
               : ListView(children: [

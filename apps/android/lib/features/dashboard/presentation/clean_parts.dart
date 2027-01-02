@@ -419,9 +419,12 @@ class _DashCardState extends State<DashCard> {
                   message: 'Drag to move ${widget.name}',
                   child: Container(
                     key: ValueKey('grip-${widget.id}'),
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(color: t.colorScheme.surface.withValues(alpha: .8), borderRadius: BorderRadius.circular(7)),
-                    child: Icon(Icons.drag_handle, size: 16, color: t.colorScheme.onSurfaceVariant),
+                    // a thin bar on the card's edge, above its name (1.61); the finger has more room than is drawn
+                    width: 56,
+                    height: 24,
+                    alignment: Alignment.topCenter,
+                    color: Colors.transparent,
+                    child: Container(key: const Key('grip-bar'), width: 32, height: 8, decoration: BoxDecoration(color: t.colorScheme.onSurfaceVariant, borderRadius: BorderRadius.circular(4), border: Border.all(color: t.colorScheme.surface, width: 2))),
                   ),
                 ),
               )),

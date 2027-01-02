@@ -53,7 +53,10 @@ class ReportData<T> {
 
 /// A report as a table with headings to sort by, or on a phone as one block per row. A hundred rows at a time.
 class ReportTable<T> extends ConsumerStatefulWidget {
-  const ReportTable(this.data, {super.key, required this.settings, this.title, this.above, this.note, this.action});
+  const ReportTable(this.data, {super.key, required this.settings, this.title, this.above, this.note, this.action, this.brief = true});
+
+  /// On a phone a long report starts as its first five rows, name and main figure (1.62). PDFs and spreadsheets have every row.
+  final bool brief;
 
   /// What can be done with a row, at its end
   final Widget Function(T r)? action;
@@ -69,9 +72,10 @@ class ReportTable<T> extends ConsumerStatefulWidget {
 }
 
 class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
-  static const _page = 100;
+  static const _page = 100, _few = 5;
   TableSort _own = (by: '', down: true);
   int _most = _page;
+  bool _all = false;
 
   Color? _colour(BuildContext context, ReportTone? t) => switch (t) {
         ReportTone.good => context.tones.ok,
@@ -99,6 +103,7 @@ class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
       ]);
     }
 
+    final longOnPhone = widget.brief && widget.action == null && rows.length > _few && MediaQuery.sizeOf(context).width <= 760 && cols.any((c) => c.numeric), few = longOnPhone && !_all;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -114,8 +119,24 @@ class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
             Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(d.empty))
           else
             LayoutBuilder(builder: (context, box) {
+              if (few) {
+                final figures = [for (final c in cols) if (c.numeric) c], main = figures.where((c) => c.column == now.by).firstOrNull ?? figures.where((c) => const ['amount', 'total', 'value', 'revenue'].contains(c.column)).firstOrNull ?? figures.last;
+                final name = cols.firstWhere((c) => !c.numeric, orElse: () => cols.first);
+                return Column(key: const Key('report-short'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [Expanded(child: Text(name.label, style: small)), Text(main.label, style: small)]),
+                  for (final r in rows.take(_few)) ...[
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(name.text(r))), const SizedBox(width: 12), value(main, r, right: true, strong: true)]),
+                    ),
+                  ],
+                  OutlinedButton.icon(key: const Key('report-full'), onPressed: () => setState(() => _all = true), icon: const Icon(Icons.table_rows_outlined, size: 18), label: Text('Show the full table (${rows.length})')),
+                ]);
+              }
               if (box.maxWidth < 640) {
                 return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (longOnPhone) Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('report-less'), onPressed: () => setState(() => _all = false), icon: const Icon(Icons.unfold_less, size: 18), label: const Text('Show the short list'))),
                   for (final (i, r) in shown.indexed) ...[
                     if (i > 0) const Divider(height: 1),
                     Padding(
@@ -172,7 +193,7 @@ class _ReportTableState<T> extends ConsumerState<ReportTable<T>> {
                 ),
               );
             }),
-          if (rows.length > _most)
+          if (!few && rows.length > _most)
             Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => setState(() => _most += _page), child: Text('Show more (${rows.length - _most} left)'))),
           if (widget.note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(widget.note!, style: small)),
         ]),

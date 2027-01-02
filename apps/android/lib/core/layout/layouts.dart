@@ -15,6 +15,8 @@ import '../data/record_store.dart';
 import '../rules/js.dart';
 
 const layoutParts = ['columns', 'sorts', 'tabs'];
+/// 1.62: the pages on the phone's bottom bar (core/rules/landing.dart chosenTabs), beside them in the same record
+const barPart = 'bottomBar';
 
 @immutable
 class Layouts {
@@ -24,8 +26,13 @@ class Layouts {
 
   Rec of(String part, String key) => rec(rec(all[part])[key]);
   num get at => num0(all['layoutAt']);
-  bool get empty => layoutParts.every((p) => rec(all[p]).isEmpty);
-  Rec get parts => {for (final p in layoutParts) p: rec(all[p])};
+  /// the chosen pages of the bottom bar; empty: the standard one
+  List<String> get bar => [for (final p in all[barPart] is List ? all[barPart] as List : const []) if (p is String && p.isNotEmpty) p];
+  bool get empty => bar.isEmpty && layoutParts.every((p) => rec(all[p]).isEmpty);
+  Rec get parts => {for (final p in layoutParts) p: rec(all[p]), barPart: bar.isEmpty ? null : bar};
+  /// a record kept by an older version has no word of the bottom bar: this phone's stays
+  Layouts knowing(Layouts here) => all.containsKey(barPart) ? this : Layouts({...all, barPart: here.all[barPart]});
+  Layouts withBar(List<String> v, {required int now}) => Layouts({...all, barPart: v.isEmpty ? null : v, 'layoutAt': now > at ? now : at + 1});
   bool same(Layouts o) => _same(parts, o.parts);
 
   /// a change is always newer than what it changes, even when this phone's clock is behind
@@ -47,7 +54,7 @@ enum LayoutStep { nothing, take, send }
 /// This phone's layout beside the one kept with the person: take theirs, send this one, or leave both
 LayoutStep layoutStep(Layouts here, Layouts? kept) {
   if (kept == null) return here.empty ? LayoutStep.nothing : LayoutStep.send;
-  if (here.same(kept)) return LayoutStep.nothing;
+  if (here.same(kept.knowing(here))) return LayoutStep.nothing;
   return here.at > kept.at ? LayoutStep.send : LayoutStep.take;
 }
 
@@ -58,10 +65,17 @@ class LayoutsNotifier extends AsyncNotifier<Layouts> {
     if (!ref.mounted) return const Layouts();
     _key = 'layouts:$who';
     try {
-      return Layouts(rec(jsonDecode(await ref.read(deviceValueProvider(_key).future) ?? '{}')));
+      return await _withOldBar(Layouts(rec(jsonDecode(await ref.read(deviceValueProvider(_key).future) ?? '{}'))));
     } on FormatException {
       return const Layouts();
     }
+  }
+
+  /// until Build 33 the bottom bar was kept with the phone: what was chosen there stays
+  Future<Layouts> _withOldBar(Layouts l) async {
+    if (l.all.containsKey(barPart)) return l;
+    final old = (await ref.read(deviceValueProvider(barPart).future) ?? '').split(',').where((p) => p.trim().isNotEmpty).toList();
+    return old.isEmpty ? l : Layouts({...l.all, barPart: old});
   }
 
   String _key = '';
@@ -73,8 +87,10 @@ class LayoutsNotifier extends AsyncNotifier<Layouts> {
 
   Future<void> change(String part, String key, Rec value) async => _keep((await future).put(part, key, value, now: DateTime.now().millisecondsSinceEpoch));
 
+  Future<void> setBar(List<String> v) async => _keep((await future).withBar(v, now: DateTime.now().millisecondsSinceEpoch));
+
   /// the person's layout from another device
-  Future<void> take(Layouts l) => _keep(Layouts({...l.parts, 'layoutAt': l.at}));
+  Future<void> take(Layouts l) async => _keep(Layouts({...l.knowing(await future).parts, 'layoutAt': l.at}));
 }
 
 final layoutsProvider = AsyncNotifierProvider<LayoutsNotifier, Layouts>(LayoutsNotifier.new);

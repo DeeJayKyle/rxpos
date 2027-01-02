@@ -224,7 +224,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
             if (r is GroupHeading) return GroupHeadingTile(heading: r, onToggle: () => setState(() => _folded.contains(r.name) ? _folded.remove(r.name) : _folded.add(r.name)));
             final p = (r as GroupedMedicine).p, rs = row?.call(at[p.id]!);
             if (table) return rs == null ? tableRow(p) : rs.wrap(Row(children: [rs.tickBox, Expanded(child: tableRow(p))]));
-            return rs == null ? cardRow(p, null) : rs.wrap(cardRow(p, rs.tickBox));
+            return SwipeOpen(
+              left: ('View', () => _open(p)), right: edits ? ('Edit', () => inventoryEditor(context, ref, p)) : null,
+              child: rs == null ? cardRow(p, null) : rs.wrap(cardRow(p, rs.tickBox)),
+            );
           }),
         );
     final Widget body;
@@ -282,6 +285,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     }
     final frame = PageFrame(
       scroll: phone,
+      keepHead: true,
       title: 'Medicines',
       subtitle: '${branch.isEmpty ? '' : '$branch · '}$items$sums',
       actions: [

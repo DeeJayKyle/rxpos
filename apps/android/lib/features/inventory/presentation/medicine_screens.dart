@@ -245,7 +245,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                             if (i == shown.length) return _more.footer(context, list.length);
                             final p = shown[i], st = d.stockOf(p.id), rs = row(i);
                             if (!table) {
-                              return rs.wrap(MedicineRow(
+                              return SwipeOpen(left: manage ? ('Edit', () => edit(p)) : null, child: rs.wrap(MedicineRow(
                                 key: ValueKey('medicine-${p.id}'),
                                 product: p, stock: st, low: isLowStock(p, st), tick: manage ? rs.tickBox : null,
                                 price: s.money(p.price), costs: '${costs ? 'Cost ${s.money(p.cost)} · wholesale' : 'Wholesale'} ${s.money(p.wholesale)} · VAT ${vat(p).toLowerCase()}',
@@ -257,7 +257,7 @@ class _MedicineListScreenState extends ConsumerState<MedicineListScreen> {
                                 ],
                                 actions: [BranchStockButton(product: p, label: false), if (manage) units(p)],
                                 onTap: manage ? () => edit(p) : null,
-                              ));
+                              )));
                             }
                             final stockC = st <= 0 ? Theme.of(context).colorScheme.error : isLowStock(p, st) ? context.tones.warn : context.tones.ok;
                             return rs.wrap(ColourTableRow(

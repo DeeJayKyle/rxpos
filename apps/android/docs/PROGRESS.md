@@ -185,3 +185,12 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - Twelve notes of RxPOS 1.61.0 and 1.62.0 (phone layout, swipes, short reports, own bottom buttons) are TODO in FEATURES.md.
 - Next: this build's run, the owner's retest of 8h and 8zb, then the twelve notes.
 - Run 53258434551 passed, all six jobs. `RxPOS-Test-32.apk` SHA-256 `b3e5003f84428d85e831bc0ce0fdc650abdce7f8f28bb10b578c677fa4973712`, kept until 9 January 2027. A copied database can't be read. Four speed limits are still missed on the emulator.
+
+## Build 33, 2 January 2027: the phone layout of RxPOS 1.61 and 1.62
+- The owner tested Build 32 and RxPOS 1.63.0: "Everything works well" (8h and 8zb ticked in LIVE_TEST.md).
+- The twelve open notes, each with its own check in `test/features/phone_touch_test.dart`. New: swiped rows open (`SwipeOpen`, and the right swipe of `SwipeRow`), short reports, the search line that stays on the money lists and on Medicines' stock list, the whole page name with the branch to press, the solid bottom menu, own bottom buttons kept with the person (`bottomBar` in their `prefs` record, as today's app keeps it), a chosen till filter pressed again shows all.
+- Found by those checks and put right: a dashboard card's handle covered its name on an upright tablet; the weekly summary ran 10 px over its edge with text at 200%.
+- Already so, now checked: cards in place of tables, one medicine per row, solid pop-ups with a readable yes button in every look.
+- Checks, 2 January 2027: `bash tool/test.sh 2` 1,483 passed, 9 skipped by the archived app itself; `node tool/cloud-tests.mjs` 40 passed against RxPOS 1.63.0's cloud; `node tool/gate-stage2.mjs` the two apps agree to the shilling.
+- "Missed call" on a closed phone is built in the app and waits for a small cloud change (docs/cloud/README.md).
+- Next: this build's run, the owner's answer on that change, then the owner's tests that are left (LIVE_TEST.md, DEVICE_TESTS.md).

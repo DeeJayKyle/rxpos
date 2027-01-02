@@ -32,6 +32,7 @@ import '../../../core/rules/gs1.dart';
 import '../../../core/scan/camera_scan.dart';
 import '../../../core/scan/scan_catcher.dart';
 import '../domain/stock_count.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 /// The live figures of an open count: worked out again when stock moves or another medicine is counted
 final countLiveProvider = FutureProvider.autoDispose.family<CountLive, String>((ref, id) async {
@@ -123,7 +124,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
         for (final c in done)
           () {
             final s = _summaryOf(c);
-            return ListTile(
+            return SwipeOpen(left: ('View', () => setState(() => _open = c['id'] as String)), child: ListTile(
               title: Text('${c['name']} · ${c['status'] == 'posted' ? 'Posted' : 'Cancelled'}'),
               subtitle: Text([
                 '${c['scopeLabel'] ?? ''}',
@@ -134,7 +135,7 @@ class _StockCountScreenState extends ConsumerState<StockCountScreen> {
                 if (s != null && costs) Text(st.money(s.net), style: TextStyle(fontWeight: FontWeight.w700, color: s.net < 0 ? Theme.of(context).colorScheme.error : s.net > 0 ? context.tones.ok : null)),
                 TextButton(onPressed: () => setState(() => _open = c['id'] as String), child: const Text('View')),
               ]),
-            );
+            ));
           }(),
       ]),
     );

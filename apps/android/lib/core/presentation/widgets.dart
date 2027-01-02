@@ -97,7 +97,7 @@ class PageHead extends StatelessWidget {
 }
 
 class PageFrame extends StatelessWidget {
-  const PageFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child, this.scroll = false, this.add, this.addKey = const Key('page-add')});
+  const PageFrame({super.key, required this.title, this.subtitle, this.actions = const [], required this.child, this.scroll = false, this.keepHead = false, this.add, this.addKey = const Key('page-add')});
   final Key addKey;
   /// The page's "Add …": on a phone a round button in the thumb's reach over the list (1.45), elsewhere the last button at the top
   final ({String label, VoidCallback onTap})? add;
@@ -106,6 +106,8 @@ class PageFrame extends StatelessWidget {
   final List<Widget> actions;
   final Widget child;
   final bool scroll;
+  /// with [scroll]: the heading, where the search is, stays while the rest scrolls (1.62)
+  final bool keepHead;
 
   @override
   Widget build(BuildContext context) {
@@ -127,12 +129,12 @@ class PageFrame extends StatelessWidget {
     final head = PageHead(title: title, subtitle: subtitle, actions: actions);
     // phones: pull a list down to sync now (UI batch 3, C11)
     Widget body(Widget c) => PullToSync(child: tk.rails ? _Rails(child: c) : c);
-    if (scroll) {
+    if (scroll && !keepHead) {
       return body(ListView(padding: const EdgeInsets.only(bottom: 24), children: [head, Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child)]));
     }
     // phones: the heading (title, search, filters, buttons) keeps at most 45 % of the height and scrolls by itself
     // when taller (large text), so the page's list always has room; both stay reachable
-    final pad = Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+    final pad = scroll ? ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [child]) : Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
     return body(LayoutBuilder(builder: (context, c) {
       final phone = MediaQuery.sizeOf(context).width < 600 && c.maxHeight.isFinite;
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

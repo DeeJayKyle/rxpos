@@ -250,7 +250,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                   if (bal.abs() > 0.5) Text(settings.money(bal), style: TextStyle(fontWeight: FontWeight.w700, color: context.tones.warn)),
                   if (payable) IconButton(tooltip: widget.suppliers ? 'Pay supplier' : 'Record payment', icon: const Icon(Icons.payments_outlined), onPressed: () => _pay(r, bal, settings)),
                 ];
-                return SwipeRow(key: ValueKey('swipe-${r['id']}'), actions: [
+                return SwipeRow(key: ValueKey('swipe-${r['id']}'), open: () => _edit(r), actions: [
                   if (phone.isNotEmpty) ('Call', Icons.call_outlined, () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}'))),
                   if (phone.isNotEmpty) ('WhatsApp', Icons.chat_outlined, () => launchUrl(Uri.parse('https://wa.me/${normalizePhone(phone)}'), mode: LaunchMode.externalApplication)),
                 ], child: st.wrap(ListTile(

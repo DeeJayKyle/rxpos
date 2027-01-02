@@ -16,7 +16,9 @@ List<Screen> findPages(List<Screen> pages, String words) {
 }
 
 class MenuFinder extends StatefulWidget {
-  const MenuFinder({super.key, required this.screens, required this.onGo, required this.child});
+  const MenuFinder({super.key, required this.screens, required this.onGo, required this.child, this.onBar});
+  /// "Choose the buttons at the bottom" (1.62), on a phone
+  final VoidCallback? onBar;
   final List<Screen> screens;
   final ValueChanged<String> onGo;
   /// the whole menu, shown while nothing is typed
@@ -72,6 +74,17 @@ class _MenuFinderState extends State<MenuFinder> {
                   Padding(padding: const EdgeInsets.all(16), child: Text('No page is called that. To find a medicine or a client, use the search in the top bar.', style: TextStyle(color: sc.text))),
               ]),
       ),
+      if (widget.onBar != null)
+        Material(
+          color: Colors.transparent,
+          child: ListTile(
+            key: const Key('choose-bar'),
+            dense: true,
+            leading: Icon(Icons.dock_outlined, color: sc.text, size: 20),
+            title: Text('Choose the buttons at the bottom', style: TextStyle(color: sc.text, fontWeight: FontWeight.w600)),
+            onTap: widget.onBar,
+          ),
+        ),
     ]);
   }
 }

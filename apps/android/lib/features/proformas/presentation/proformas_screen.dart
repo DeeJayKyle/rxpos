@@ -13,6 +13,7 @@ import '../../../core/rules/show_date.dart';
 import '../../sales_pos/application/sale_controller.dart';
 import '../../sales_pos/domain/receipt_lines.dart';
 import '../../sales_pos/presentation/receipt.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 /// Proformas (src/pages/Proformas.jsx): quotations saved at the till; search, view, print / PDF as a proforma
 /// invoice, sell (opens the till with it), delete.
@@ -77,7 +78,7 @@ class _ProformasScreenState extends ConsumerState<ProformasScreen> {
                 final pf = list[i];
                 final converted = pf['status'] == 'Converted';
                 final n = ((pf['items'] as List?) ?? const []).length;
-                return ListTile(
+                return SwipeOpen(left: ('View', () => _view(pf, st)), child: ListTile(
                   key: Key('proforma-${pf['number']}'),
                   title: Text('${pf['number']}  ${pf['customerName'] ?? ''}'),
                   subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -87,7 +88,7 @@ class _ProformasScreenState extends ConsumerState<ProformasScreen> {
                   ]),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: acts(pf)),
                   onTap: () => _view(pf, st),
-                );
+                ));
               }),
             )),
     );

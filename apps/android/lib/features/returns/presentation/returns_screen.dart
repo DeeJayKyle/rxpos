@@ -18,6 +18,7 @@ import '../../../core/rules/money.dart';
 import '../../../core/rules/search.dart';
 import '../../auth/application/session_controller.dart';
 import '../domain/supplier_return.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 const returnReasons = ['Expired', 'Short expiry', 'Damaged', 'Wrong item delivered', 'Recall', 'Other'];
 
@@ -65,7 +66,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
               itemBuilder: hued((_, i) {
                 final r = list[i];
                 final names = items(r).map((x) => '${x['name']}').toList();
-                return ListTile(
+                return SwipeOpen(left: ('View', () => _view(r, st)), child: ListTile(
                   title: Text('${r['number']} · ${r['supplierName']}'),
                   subtitle: Text('${showDate('${r['date']}')} · ${names.take(2).join(', ')}${names.length > 2 ? ' +${names.length - 2}' : ''} · '
                       '${r['settle'] == 'cash' ? 'Refund' : 'Credit note${'${r['creditNote'] ?? ''}'.isEmpty ? '' : ' ${r['creditNote']}'}'}'),
@@ -74,7 +75,7 @@ class _ReturnsScreenState extends ConsumerState<ReturnsScreen> {
                     TextButton(onPressed: () => _view(r, st), child: const Text('View')),
                   ]),
                   onTap: () => _view(r, st),
-                );
+                ));
               }),
             ),
     );

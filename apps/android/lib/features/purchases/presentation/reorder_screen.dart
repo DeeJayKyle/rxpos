@@ -25,6 +25,7 @@ import '../../extras/domain/extras.dart' show normalizePhone, whatsappLink;
 import '../application/levels_due.dart';
 import '../domain/reorder.dart';
 import 'purchases_screens.dart' show StatusPill;
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 /// When each medicine last came in at this branch, from its stock lines; again when stock moves
 final _arrivalsProvider = FutureProvider.autoDispose.family<List<Rec>, String>((ref, branch) async {
@@ -318,7 +319,7 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
           for (final po in orders.take(_most))
             Card(
               margin: const EdgeInsets.only(bottom: 8),
-              child: InkWell(
+              child: SwipeOpen(left: ('Open', () => _openPo(po, d, approver: approver, branchName: branches.length > 1 ? branchName : '')), child: InkWell(
                 onTap: () => _openPo(po, d, approver: approver, branchName: branches.length > 1 ? branchName : ''),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 10, 10, 6),
@@ -336,7 +337,7 @@ class _ReorderScreenState extends ConsumerState<ReorderScreen> {
                     ]),
                   ]),
                 ),
-              ),
+              )),
             ),
           _more(orders.length),
               ]),

@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/entities/settings.dart';
 import '../../../core/layout/layouts.dart';
 import '../../../core/presentation/export.dart';
+import '../../../core/presentation/backdrop.dart' show auroraOn;
 import '../../../core/presentation/list_controls.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 import '../../../core/presentation/widgets.dart';
 import '../../../core/theme/line_colors.dart';
 
@@ -97,7 +99,7 @@ class _RecordsListState extends ConsumerState<RecordsList> {
       final r = rows[i], locked = w.locked?.call(r) ?? false, act = w.action?.call(r), figure = w.cols.where((c) => c.figure).firstOrNull;
       final rest = [for (final c in w.cols.skip(1)) if (!c.figure && c.text(r).isNotEmpty) c.by != null && c.label != 'Date' ? '${c.label} ${c.text(r)}' : c.text(r)];
       final on = _ticked.contains(_id(r));
-      return Material(
+      return SwipeOpen(left: locked || w.onOpen == null || _ticked.isNotEmpty ? null : ('Edit', () => w.onOpen!(r)), child: Material(
         color: on ? theme.colorScheme.secondaryContainer : Colors.transparent,
         child: InkWell(
           key: ValueKey('row-${_id(r)}'),
@@ -122,10 +124,12 @@ class _RecordsListState extends ConsumerState<RecordsList> {
             ),
           ),
         ),
-      );
+      ));
     }
 
     final phone = MediaQuery.sizeOf(context).width < 600;
+    Widget find(Widget f) => phone ? Expanded(child: f) : SizedBox(width: 220, child: f);
+    Widget line(List<Widget> all) => phone ? Row(spacing: 4, children: all) : Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: all);
     return PageFrame(
       title: w.title,
       subtitle: w.subtitle,
@@ -145,9 +149,14 @@ class _RecordsListState extends ConsumerState<RecordsList> {
         builder: (context, state) => CustomScrollView(slivers: [
         SliverList.list(children: [
           if (w.header != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: w.header),
-          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ]),
+        // the search stays in view while the list scrolls (1.62)
+        PinnedHeaderSliver(child: ColoredBox(
+          key: const Key('list-tools'),
+          color: auroraOn(context) ? theme.colorScheme.surface : theme.scaffoldBackgroundColor,
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: line([
             if (w.onAdd != null && !phone) FilledButton.icon(key: const Key('add-record'), onPressed: w.onAdd, icon: const Icon(Icons.add), label: Text(w.addLabel ?? 'Add')),
-            if (w.rows.isNotEmpty) SizedBox(width: 220, child: TextField(key: const Key('list-search'), controller: _search, focusNode: _searchFocus, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true), onChanged: (_) => setState(() {}))),
+            if (w.rows.isNotEmpty) find(TextField(key: const Key('list-search'), controller: _search, focusNode: _searchFocus, decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search', isDense: true), onChanged: (_) => setState(() {}))),
             if (w.rows.length > 1)
               PopupMenuButton<int>(
                 key: const Key('list-sort'),
@@ -160,7 +169,9 @@ class _RecordsListState extends ConsumerState<RecordsList> {
                 ],
               ),
             if (rows.isNotEmpty) ExportButtons(name: w.table, settings: w.settings, title: w.title, csv: sheet),
-          ]),
+          ])),
+        )),
+        SliverList.list(children: [
           if (_ticked.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),

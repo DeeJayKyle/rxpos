@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rxpos/core/platform.dart';
 
 import '../../../core/data/device_settings.dart';
 import '../../../core/data/pharmacy_providers.dart';
 import '../../../core/data/record_store.dart';
+import '../../../core/layout/layouts.dart';
 import '../../../core/network/files.dart';
-import '../../../core/presentation/app_shell.dart' show barChoice, barIcons;
+import '../../../core/presentation/app_shell.dart' show barIcons;
 import '../../../core/presentation/screens.dart' show screens;
 import '../../../core/presentation/widgets.dart';
 import '../../../core/rules/js.dart';
@@ -34,6 +37,20 @@ class AppearanceScreen extends ConsumerStatefulWidget {
 }
 
 class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
+  // from "Choose the buttons at the bottom" in the menu: straight to them
+  final _barPick = GlobalKey(debugLabel: 'bar-pick');
+  bool _askBar = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_askBar || GoRouter.maybeOf(context)?.state.uri.queryParameters['bar'] == null) return;
+    _askBar = true;
+    unawaited(Future<void>.delayed(const Duration(milliseconds: 600), () {
+      final at = _barPick.currentContext;
+      if (at != null && at.mounted) Scrollable.ensureVisible(at, alignment: .4, duration: const Duration(milliseconds: 250));
+    }));
+  }
+
   String? _value(String key) => ref.watch(deviceValueProvider(key)).value;
   Future<void> _set(String key, String? v) => ref.read(deviceValueProvider(key).notifier).set(v);
 
@@ -158,8 +175,8 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
       ]),
     ];
 
-    final bar = barChoice(_value('bottomBar'));
-    void saveBar(List<String> v) => _set('bottomBar', v.isEmpty ? null : v.join(','));
+    final bar = ref.watch(layoutsProvider).value?.bar ?? const <String>[];
+    void saveBar(List<String> v) => ref.read(layoutsProvider.notifier).setBar(v);
     final rolesLook = rec(raw['lookByRole']), more = <Widget>[
       _card('More looks', Icons.palette_outlined, [
         _switch('compact-tables', 'Compact', _value(compactTablesKey) == '1', (v) => _set(compactTablesKey, v ? '1' : null), note: 'Shorter rows in lists and tables: more on the screen', icon: Icons.table_rows_outlined),
@@ -243,9 +260,9 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
       _card('Screen', Icons.screenshot_monitor, [
         // the four pages of the phone's bottom bar, in the order they are picked (More is always last)
         Text('Phone bottom bar', style: Theme.of(context).textTheme.labelLarge),
-        _note('Pick four pages, two on each side of Sell. More is always last.'),
+        _note('Pick four pages, two on each side of Sell. More is always last. They follow you to every phone you sign in on.'),
         const SizedBox(height: 6),
-        Wrap(key: const Key('bar-pick'), spacing: 6, runSpacing: 6, children: [
+        Wrap(key: _barPick, spacing: 6, runSpacing: 6, children: [
           for (final c in barPages)
             // only pages this person may open, and that the app has
             if (mayAny(c.$3, can.contains) && screens.any((s) => s.path == c.$1))
@@ -303,6 +320,7 @@ class _AppearanceScreenState extends ConsumerState<AppearanceScreen> {
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
             child: ExpansionTile(
               key: const Key('more-choices'),
+              initiallyExpanded: _askBar,
               leading: const Icon(Icons.tune),
               title: const Text('More choices'),
               subtitle: const Text('Corners, accents, looks by the clock, the bottom bar, amounts'),

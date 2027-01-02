@@ -2,11 +2,13 @@
 //   LoadMore       C7: 100 rows, then more as the list is scrolled ("Showing 100 of 2,340"), no page buttons
 //   ColumnsChoice  C2: a "Columns" button and headings that move and resize; the person's layout follows them
 //   SwipeRow       C10: on a phone, a row swiped to the left shows its actions (Call, WhatsApp, Print, Refund…)
+//   SwipeOpen      1.62: on a phone, a swiped row opens (View or Edit); never saves, sells, sends or deletes
 //   sideDialogs    C8: on screens 1280 px and wider a row's details open as a panel on the right, the list stays
 //   HealthBar      C9: a thin bar of stock against the reorder level (2 × reorder = full)
 //   CellEdit       C5: a figure edited in the table: Enter saves, Esc cancels
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -264,9 +266,79 @@ class HealthBar extends StatelessWidget {
   }
 }
 
-/// C10: on a phone, swipe the row to the left to show its actions; swipe back (or use one) to hide them
+/// What a swipe does to a row: its button's word, and the same thing that button does
+typedef SwipeTo = (String label, VoidCallback run);
+
+/// 1.62, phones only: a row swiped left opens it ([left]: its View or Edit), swiped right its second choice ([right]).
+/// Give it only what opens something, never what saves, sells, sends or removes. A swipe that starts at the screen's
+/// edge is Android's own Back (src/phonetouch.ts: 72 to go, 28 from the edge, 110 at most).
+class SwipeOpen extends StatefulWidget {
+  const SwipeOpen({super.key, required this.child, this.left, this.right});
+  final Widget child;
+  final SwipeTo? left, right;
+  @override
+  State<SwipeOpen> createState() => _SwipeOpenState();
+}
+
+class _SwipeOpenState extends State<SwipeOpen> {
+  static const _go = 72.0, _edge = 28.0, _most = 110.0;
+  double _dx = 0;
+  bool _on = false;
+
+  void _end({bool run = false}) {
+    final to = !run || _dx.abs() < _go ? null : _dx < 0 ? widget.left : widget.right;
+    setState(() {
+      _dx = 0;
+      _on = false;
+    });
+    to?.$2();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width, t = Theme.of(context);
+    if (wide > 760 || (widget.left == null && widget.right == null)) return widget.child;
+    final to = _dx < 0 ? widget.left : _dx > 0 ? widget.right : null;
+    return GestureDetector(
+      excludeFromSemantics: true, // the row's own buttons say the same to a screen reader
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: (d) => _on = d.globalPosition.dx >= _edge && d.globalPosition.dx <= wide - _edge,
+      onHorizontalDragUpdate: (d) {
+        if (!_on) return;
+        setState(() => _dx += d.delta.dx);
+      },
+      onHorizontalDragEnd: (_) => _end(run: _on),
+      onHorizontalDragCancel: _end,
+      child: Stack(fit: StackFit.passthrough, children: [
+        if (to != null)
+          Positioned.fill(
+            child: ColoredBox(
+              color: _dx.abs() >= _go ? t.colorScheme.primary : t.colorScheme.surfaceContainerHighest,
+              child: Align(
+                alignment: _dx < 0 ? Alignment.centerRight : Alignment.centerLeft,
+                child: SizedBox(
+                  width: _most,
+                  child: Text(to.$1, key: const Key('swipe-to'), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.w700, color: _dx.abs() >= _go ? t.colorScheme.onPrimary : t.colorScheme.onSurface)),
+                ),
+              ),
+            ),
+          ),
+        Transform.translate(
+          key: const ValueKey('row'),
+          offset: Offset(to == null ? 0 : _dx.clamp(-_most, _most), 0),
+          child: ColoredBox(color: to == null ? Colors.transparent : t.colorScheme.surface, child: widget.child),
+        ),
+      ]),
+    );
+  }
+}
+
+/// C10: on a phone, swipe the row to the left to show its actions; swipe back (or use one) to hide them. Swiped right
+/// while they are hidden, the row opens ([open], 1.62).
 class SwipeRow extends StatefulWidget {
-  const SwipeRow({super.key, required this.child, required this.actions});
+  const SwipeRow({super.key, required this.child, required this.actions, this.open});
+  final VoidCallback? open;
   final Widget child;
   /// (label, icon, run)
   final List<(String, IconData, VoidCallback)> actions;
@@ -275,17 +347,27 @@ class SwipeRow extends StatefulWidget {
 }
 
 class _SwipeRowState extends State<SwipeRow> {
-  bool _open = false;
+  bool _open = false, _edge = false;
   double _dx = 0;
   @override
   Widget build(BuildContext context) {
-    if (widget.actions.isEmpty || MediaQuery.sizeOf(context).width >= 600) return widget.child;
+    final wide = MediaQuery.sizeOf(context).width;
+    if ((widget.actions.isEmpty && widget.open == null) || wide >= 600) return widget.child;
     return GestureDetector(
-      onHorizontalDragStart: (_) => _dx = 0,
+      dragStartBehavior: DragStartBehavior.down,
+      onHorizontalDragStart: (d) {
+        _dx = 0;
+        _edge = d.globalPosition.dx < 28 || d.globalPosition.dx > wide - 28;
+      },
       onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
       onHorizontalDragEnd: (_) {
-        if (_dx < -40) setState(() => _open = true);
-        if (_dx > 40) setState(() => _open = false);
+        if (_edge) return; // Android's own Back
+        if (_dx < -40 && widget.actions.isNotEmpty) setState(() => _open = true);
+        if (_dx > 40 && _open) {
+          setState(() => _open = false);
+        } else if (_dx >= 72) {
+          widget.open?.call();
+        }
       },
       child: Stack(children: [
         widget.child,

@@ -183,3 +183,5 @@ Ordinary choices made without asking, newest first.
 - **A sale of a closed day can't be refunded or returned in part** (the owner, 2 January 2027) until an administrator reopens the day. What was made offline before the phone knew is taken back whole. Until RxPOS 1.63.0 is live the cloud itself still keeps such a refund from today's app; this app already refuses its own.
 - **A live line is closed when it is let go of, and only one is opened at a time.** Before, signing out left the old line open, and the cloud took the phone for the person who had signed in before.
 - **A call message about the current call counts only from the person on it.**
+- **Swipes only open.** Left is View or Edit, right the second choice; never anything that saves, sells, sends or removes. Customers, suppliers and sales keep their own left swipe, so there the right one opens. Kits and expiring batches have no View or Edit of a row, so no swipe.
+- **The bottom buttons belong to the person, not the phone** (from Build 33). What was chosen on a phone before stays until the person chooses again or their record says otherwise.

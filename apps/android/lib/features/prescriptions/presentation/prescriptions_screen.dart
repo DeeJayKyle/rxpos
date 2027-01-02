@@ -13,6 +13,7 @@ import '../../../core/rules/stock.dart' show mainBranch;
 import '../../../core/data/device_settings.dart' show deviceBranchProvider;
 import '../../auth/application/session_controller.dart';
 import '../domain/prescriptions.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 /// Prescriptions & refills: record a prescription for a client, record refills, see when the next one is due.
 class PrescriptionsScreen extends ConsumerWidget {
@@ -96,7 +97,7 @@ class PrescriptionsScreen extends ConsumerWidget {
                         : (due == now ? ' · today' : '', daysUntil(due) <= 7 ? context.tones.warn : null);
                 final day = friendlyWord(r['date']), small = Theme.of(context).textTheme.bodySmall;
                 final status = switch (r['status']) { 'Pending' => context.tones.warn, 'Dispensed' => context.tones.ok, 'Cancelled' => Theme.of(context).colorScheme.error, _ => null };
-                return InkWell(
+                return SwipeOpen(left: ('Edit', () => edit(r)), child: InkWell(
                   key: Key('rx-${r['id']}'),
                   onTap: () => edit(r),
                   child: Padding(
@@ -124,7 +125,7 @@ class PrescriptionsScreen extends ConsumerWidget {
                       if (r['status'] == 'Dispensed') OutlinedButton.icon(onPressed: () => refill(r), icon: const Icon(Icons.repeat, size: 18), label: const Text('Refill')),
                     ]),
                   ),
-                );
+                ));
               }),
             ),
     );

@@ -177,7 +177,7 @@ class _InsurersScreenState extends ConsumerState<InsurersScreen> {
             ),
           ),
         const SizedBox(height: 12),
-        ReportTable(table, key: ValueKey(_show), settings: st, title: table.heading),
+        ReportTable(table, brief: false, key: ValueKey(_show), settings: st, title: table.heading),
       ]),
     );
   }

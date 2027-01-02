@@ -93,6 +93,7 @@ class _KitsScreenState extends ConsumerState<KitsScreen> {
                 ]),
                 if (olderNote(older.state, showDate(older.window)) case final note when note.isNotEmpty) Text(note, style: t.textTheme.bodySmall),
                 ReportTable(
+                  brief: false,
                   () {
                     final rows = <Map<String, Object?>>[for (final v in views) if (sold[v.id] != null) {'name': v.name, 'n': sold[v.id]!.n, 'takings': sold[v.id]!.takings, 'profit': sold[v.id]!.profit}]..sort((a, b) => (b['takings']! as double).compareTo(a['takings']! as double));
                     return ReportData<Map<String, Object?>>(name: 'kit-sales', table: 'kit-sales', heading: 'Kit sales', cols: [

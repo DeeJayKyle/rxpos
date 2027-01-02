@@ -23,6 +23,7 @@ import '../../auth/application/session_controller.dart';
 import '../../finance/domain/ledger.dart' show cashDrawer;
 import '../../finance/presentation/finance_screen.dart' show payMethods;
 import '../domain/payroll.dart';
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 const payrollTabs = [('staff', 'Staff'), ('attendance', 'Attendance & leave'), ('advances', 'Salary advances'), ('runs', 'Payroll')];
 
@@ -130,13 +131,13 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
       ]),
       Expanded(child: _list([
         for (final e in staff)
-          ListTile(
+          SwipeOpen(left: ('Edit', () => edit(e)), child: ListTile(
             leading: CircleAvatar(child: Text(e.name.isEmpty ? '?' : e.name[0].toUpperCase())),
             title: Text(e.name + (e.active ? '' : ' · left')),
             subtitle: Text([if (e.jobTitle.isNotEmpty) e.jobTitle, if ('${e.raw['phone'] ?? ''}'.isNotEmpty) '${e.raw['phone']}', if (e.allowances > 0) 'allowances ${st.money(e.allowances)}', e.paye && e.nssf ? 'PAYE, NSSF' : e.paye ? 'PAYE' : e.nssf ? 'NSSF' : 'nothing deducted'].join(' · ')),
             trailing: e.basic > 0 || !e.active ? Text(st.money(e.basic)) : Tooltip(message: 'The payroll pays this person nothing until a basic salary is set', child: TonePill('Not set', color: context.tones.warn)),
             onTap: () => edit(e),
-          ),
+          )),
       ], 'No staff yet. Add the people the pharmacy pays.')),
     ]);
   }

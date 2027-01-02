@@ -1,0 +1,41 @@
+diff --git a/tests/unit-callpush.mjs b/tests/unit-callpush.mjs
+index 35b2887..b199339 100644
+--- a/tests/unit-callpush.mjs
++++ b/tests/unit-callpush.mjs
+@@ -151,12 +151,14 @@ await ok('new app: data only, so Android wakes it; today\'s app still gets its r
+     g.sent.length = 0;
+     await req(pushEnv, '/api/rtc', { type: 'hangup', to: uid, callId: 'call-9' }, token); await Promise.all(waits.splice(0));
+     assert.deepEqual(g.sent.map((s) => [s.body.message.token, s.body.message.data.kind]).sort(), [[NEW, 'call-end'], [TOKEN_A, 'missed']].sort());
++    assert.deepEqual([to(NEW)[0].data.missed, to(NEW)[0].android.notification], ['1', undefined]); // the app itself writes "Missed call"
+     const missed = to(TOKEN_A)[0].android.notification;
+     assert.deepEqual([missed.title, missed.tag, missed.channel_id], ['Missed call', 'call', 'messages']); // takes the place of the ringing one
+     await req(pushEnv, '/api/rtc', { type: 'ring', to: uid, callId: 'call-10' }, token); await req(pushEnv, '/api/rtc', { type: 'answer', to: uid, callId: 'call-10' }, token); await Promise.all(waits.splice(0));
+     g.sent.length = 0;
+     await req(pushEnv, '/api/rtc', { type: 'hangup', to: uid, callId: 'call-10' }, token); await Promise.all(waits.splice(0));
+     assert.deepEqual(g.sent.map((s) => s.body.message.token), [NEW]);
++    assert.equal(to(NEW)[0].data.missed, undefined);
+   } finally { globalThis.fetch = real; }
+ });
+ await ok('new app: a staff message wakes the other person\'s phone, never with its text, and never the sender\'s', async () => {
+diff --git a/worker/callpush.ts b/worker/callpush.ts
+index 683bd38..16e7210 100644
+--- a/worker/callpush.ts
++++ b/worker/callpush.ts
+@@ -124,7 +124,7 @@ export async function pushHangup(env: any, db: any, { tenant, to, callId, from,
+   // missed: this person rang, and the call was neither taken nor declined
+   const said = await db.prepare("SELECT SUM(type = 'ring' AND from_uid = ?3) rang, SUM(type IN ('answer', 'decline', 'busy')) took FROM rtc WHERE tenant = ?1 AND call_id = ?2").bind(tenant, String(callId), String(from)).first();
+   const missed = said?.rang > 0 && !said.took;
+-  return send(sa, db, results.filter((r: any) => r.platform === DATA_ONLY || missed).map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? dataMessage(token, { kind: 'call-end', callId: String(callId) }, '45s', 'call') : missedMessage(token, { callId, fromName }) })), fetchFn);
++  return send(sa, db, results.filter((r: any) => r.platform === DATA_ONLY || missed).map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? dataMessage(token, { kind: 'call-end', callId: String(callId), ...(missed ? { missed: '1', fromName: String(fromName || 'A colleague').slice(0, 60) } : {}) }, missed ? '86400s' : '45s', 'call') : missedMessage(token, { callId, fromName }) })), fetchFn);
+ }
+ 
+ /**
+@@ -140,7 +140,7 @@ export async function pushChat(env: any, db: any, { tenant, uid, messages }: any
+   const out = [];
+   for (const [conv, m] of byConv) for (const r of results || []) {
+     if (conv.startsWith('dm:') && !conv.slice(3).split(':').includes(String(r.uid))) continue;
+-    if (m.call && r.platform !== DATA_ONLY) continue; // the line about a call: "Missed call" has said it (pushHangup)
++    if (m.call) continue; // the line about a call: "Missed call" has said it (pushHangup)
+     out.push({ token: r.token, body: (r.platform === DATA_ONLY ? chatData : chatMessage)(r.token, { conv, fromName: m.fromName }) });
+   }
+   return send(sa, db, out.slice(0, 20), fetchFn);

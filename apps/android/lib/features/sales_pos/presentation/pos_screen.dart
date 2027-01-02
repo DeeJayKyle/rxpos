@@ -1503,7 +1503,7 @@ class _ProductPanel extends StatelessWidget {
                       avatar: v == 'fav' && view != v ? Icon(Icons.star_rounded, size: 18, color: context.tones.warn) : null,
                       label: Text(label),
                       selected: view == v,
-                      onSelected: (_) => onView?.call(v),
+                      onSelected: (on) => onView?.call(on ? v : ''), // a chosen one pressed again shows all (1.62)
                     ),
                   ),
               ],

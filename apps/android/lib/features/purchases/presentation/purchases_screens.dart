@@ -172,7 +172,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                         );
                       }
                       if (MediaQuery.sizeOf(context).width < 600) {
-                        return InkWell(
+                        return SwipeOpen(left: ('View', () => _view(p, st, payType(p))), right: editable ? ('Edit', () => showAppDialog<void>(context: context, builder: (_) => PurchaseEditor(purchase: p.toRecord()))) : null, child: InkWell(
                           onTap: () => _view(p, st, payType(p)),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
@@ -194,7 +194,7 @@ class _PurchasesScreenState extends ConsumerState<PurchasesScreen> {
                               ]),
                             ]),
                           ),
-                        );
+                        ));
                       }
                       return ListTile(
                         title: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [

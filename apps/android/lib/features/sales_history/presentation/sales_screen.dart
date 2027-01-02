@@ -333,7 +333,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                               );
                               if (wide) return _tableRow(s, st, row(i), shown, branchName(s.branchId), phoneOf[s.customerId] ?? '', more, () => open(s));
                               // C10: a phone: swipe a sale for Print or Refund (the refund still asks why and, over the limit, a manager)
-                              return SwipeRow(key: ValueKey('swipe-${s.id}'), actions: [
+                              return SwipeRow(key: ValueKey('swipe-${s.id}'), open: () => open(s), actions: [
                                 ('Print', Icons.print_outlined, () => printReceipt(ref, s, st)),
                                 if (canRefund(s)) ('Refund', Icons.undo, () => _refund(s, st)),
                               ], child: row(i).wrap(_SaleRow(

@@ -21,6 +21,7 @@ import '../domain/shifts.dart';
 import 'day_close_card.dart';
 import 'shift_dialogs.dart';
 import 'shift_prompts.dart' show PastSalesShifts, openShiftOf, startShiftHere;
+import '../../../core/presentation/table_kit.dart' show SwipeOpen;
 
 /// Shifts & Cash-up (src/pages/Shifts.tsx): start with a float, pay cash in and out, count and close; each closed shift
 /// keeps its report. What the drawer should hold shows only to whoever may see it.
@@ -212,7 +213,7 @@ class _ShiftCard extends ConsumerWidget {
     Color tone(double v) => v < 0 ? t.colorScheme.error : v > 0 ? tones.warn : tones.ok;
     String off(double v) => v == 0 ? 'Balanced' : '${v > 0 ? '+' : ''}${st.money(v)}';
     final diff = num0(x['variance']);
-    return Card(
+    return SwipeOpen(left: closed ? ('Report', () => showShiftReport(context, ref, '${x['id']}')) : null, right: closed && canEditShift(can, x) ? ('Edit', () => editShiftFlow(context, ref, x)) : null, child: Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -243,6 +244,6 @@ class _ShiftCard extends ConsumerWidget {
             ]),
         ]),
       ),
-    );
+    ));
   }
 }

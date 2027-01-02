@@ -150,7 +150,7 @@ class NamedBars extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis)),
               const SizedBox(width: 8),
-              Text('${money(v)}${note.isEmpty ? '' : ' $note'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+              Flexible(child: Text('${money(v)}${note.isEmpty ? '' : ' $note'}', textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
             ]),
             const SizedBox(height: 3),
             ExcludeSemantics(child: LinearProgressIndicator(value: (v / most).clamp(0, 1).toDouble(), minHeight: 6)),

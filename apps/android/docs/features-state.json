@@ -4003,41 +4003,224 @@
   "PROVED",
   "test/accessibility: every page on a phone, in the dark, at 200% text and on a tablet: sizes of 48, names, contrast, nothing runs over · flutter test test/accessibility/sale_sheet_test.dart test/accessibility/pages_2_test.dart test/accessibility/pages_1_test.dart test/accessibility/pages_0_test.dart and 1 more: 19 passed (31 Dec 2026)"
  ],
- "note:1.60.0-1": ["PROVED", "outbox.by and toChanges; hard_cases_test \"each change is judged by who made it\" · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"],
- "note:1.60.0-2": ["PROVED", "hard_cases_test: the sale another person sends is kept, unmarked; a marked one shows with the sales to check · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"],
- "note:1.60.0-3": ["PROVED", "takeBack in closed_days.dart; hard_cases_test: sale, stock and audit line go back, and why · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"],
- "note:1.60.0-4": ["PROVED", "hard_cases_test, the owner's case of a closed day · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"],
- "note:1.60.0-5": ["OUT", "the cloud alone; nothing to show here"],
- "note:1.58.0-1": ["PROVED", "test/branches/branch_screens_test.dart, branch_rights_test.dart · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"],
- "note:1.58.0-2": ["PROVED", "_ownBranch in record_store.dart; test/branches/branch_rights_test.dart · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"],
- "note:1.58.0-3": ["PROVED", "test/branches/branch_screens_test.dart: /sales, /reports and /weekly open on the branch one works at · flutter test test/branches/branch_screens_test.dart: 7 passed (1 Jan 2027)"],
- "note:1.58.0-4": ["PROVED", "test/features/roles_branches_pages_test.dart, test/branches/branch_rights_test.dart · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"],
- "note:1.58.0-5": ["PROVED", "test/features/roles_branches_pages_test.dart \"ready-made roles\" · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"],
- "note:1.58.0-6": ["PROVED", "test/cloud/people_test.dart · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"],
- "note:1.58.0-7": ["OUT", "how today’s app is written"],
- "note:1.58.0-8": ["PROVED", "the same pages with two branches at 360 wide: test/branches/branch_screens_test.dart; every page at 360: test/walk · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"],
- "note:1.58.0-9": ["PROVED", "test/walk/every_button_test.dart opens every menu at 360 and 1280 wide; nothing runs over · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"],
- "note:1.58.0-10": ["PROVED", "app_flow_test.dart, the till keyboard · flutter test test/widgets/app_flow_test.dart --plain-name \"the till keyboard\": 1 passed (1 Jan 2027)"],
- "note:1.57.2-1": ["PROVED", "\"the call still rings and connects\" with either line dead · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"],
- "note:1.57.2-2": ["PROVED", "\"no microphone\", \"no usable call settings: asked three times\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"],
- "note:1.57.2-3": ["PROVED", "\"they hang up and call again: the new call rings, never busy\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"],
- "note:1.57.2-4": ["PROVED", "\"one person on two devices\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"],
- "note:1.57.2-5": ["PROVED", "the two-device gate: failed, not \"no answer\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"],
- "note:1.57.2-6": ["PROVED", "call_screen_test and calls_test · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"],
- "note:1.57.2-7": ["OUT", "how today’s app is written"],
- "note:1.60.0-6": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.59.0-1": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.59.0-2": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.59.0-3": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.59.0-4": ["PROVED", "This Device/Settings → plan: a payment the provider wrote down shows its method and receipt (the recording itself is in the Owner Console); ai_reading_test.dart · flutter test test/features/ai_reading_test.dart: 9 passed (1 Jan 2027)"],
- "note:1.59.0-5": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.59.0-6": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-11": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-12": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-13": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-14": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-15": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-16": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-17": ["OUT", "the Owner Console and the public pages stay on the web"],
- "note:1.58.0-18": ["OUT", "the Owner Console and the public pages stay on the web"]
+ "note:1.60.0-1": [
+  "PROVED",
+  "outbox.by and toChanges; hard_cases_test \"each change is judged by who made it\" · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"
+ ],
+ "note:1.60.0-2": [
+  "PROVED",
+  "hard_cases_test: the sale another person sends is kept, unmarked; a marked one shows with the sales to check · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"
+ ],
+ "note:1.60.0-3": [
+  "PROVED",
+  "takeBack in closed_days.dart; hard_cases_test: sale, stock and audit line go back, and why · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"
+ ],
+ "note:1.60.0-4": [
+  "PROVED",
+  "hard_cases_test, the owner's case of a closed day · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"
+ ],
+ "note:1.60.0-5": [
+  "OUT",
+  "the cloud alone; nothing to show here"
+ ],
+ "note:1.58.0-1": [
+  "PROVED",
+  "test/branches/branch_screens_test.dart, branch_rights_test.dart · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-2": [
+  "PROVED",
+  "_ownBranch in record_store.dart; test/branches/branch_rights_test.dart · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-3": [
+  "PROVED",
+  "test/branches/branch_screens_test.dart: /sales, /reports and /weekly open on the branch one works at · flutter test test/branches/branch_screens_test.dart: 7 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-4": [
+  "PROVED",
+  "test/features/roles_branches_pages_test.dart, test/branches/branch_rights_test.dart · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-5": [
+  "PROVED",
+  "test/features/roles_branches_pages_test.dart \"ready-made roles\" · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-6": [
+  "PROVED",
+  "test/cloud/people_test.dart · node tool/cloud-tests.mjs: 38 passed against the 1.60.0 cloud code (1 Jan 2027)"
+ ],
+ "note:1.58.0-7": [
+  "OUT",
+  "how today’s app is written"
+ ],
+ "note:1.58.0-8": [
+  "PROVED",
+  "the same pages with two branches at 360 wide: test/branches/branch_screens_test.dart; every page at 360: test/walk · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-9": [
+  "PROVED",
+  "test/walk/every_button_test.dart opens every menu at 360 and 1280 wide; nothing runs over · all app tests passed, tool/test.sh 1,465 passed (1 Jan 2027)"
+ ],
+ "note:1.58.0-10": [
+  "PROVED",
+  "app_flow_test.dart, the till keyboard · flutter test test/widgets/app_flow_test.dart --plain-name \"the till keyboard\": 1 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-1": [
+  "PROVED",
+  "\"the call still rings and connects\" with either line dead · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-2": [
+  "PROVED",
+  "\"no microphone\", \"no usable call settings: asked three times\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-3": [
+  "PROVED",
+  "\"they hang up and call again: the new call rings, never busy\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-4": [
+  "PROVED",
+  "\"one person on two devices\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-5": [
+  "PROVED",
+  "the two-device gate: failed, not \"no answer\" · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-6": [
+  "PROVED",
+  "call_screen_test and calls_test · flutter test test/calls, and node tool/cloud-tests.mjs test/cloud/calls_gate_test.dart: 2 passed (1 Jan 2027)"
+ ],
+ "note:1.57.2-7": [
+  "OUT",
+  "how today’s app is written"
+ ],
+ "note:1.60.0-6": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.59.0-1": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.59.0-2": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.59.0-3": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.59.0-4": [
+  "PROVED",
+  "This Device/Settings → plan: a payment the provider wrote down shows its method and receipt (the recording itself is in the Owner Console); ai_reading_test.dart · flutter test test/features/ai_reading_test.dart: 9 passed (1 Jan 2027)"
+ ],
+ "note:1.59.0-5": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.59.0-6": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-11": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-12": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-13": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-14": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-15": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-16": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-17": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.58.0-18": [
+  "OUT",
+  "the Owner Console and the public pages stay on the web"
+ ],
+ "note:1.62.0-1": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: five rows, Show the full table, the PDF with every row · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.62.0-2": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: one sliding line; a chosen one pressed again shows all · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.62.0-3": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: the search box stays while eight lists and the till scroll · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.62.0-4": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: left View or Edit, right the second choice; sales and clients keep their own left swipe · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.62.0-5": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: More, Choose the buttons at the bottom; kept in the person’s record · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-1": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: the yes button measured in every look · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-2": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: every page’s whole name, also at 200% text; press for another branch · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-3": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: solid and at the bottom on every page, also at 200% text · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-4": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: no page but the reports is a table on a phone · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-5": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: one medicine per row; nothing covers a line’s price · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-6": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: solid in every look; Selling units and the bell’s list fit · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.61.0-7": [
+  "PROVED",
+  "test/features/phone_touch_test.dart: Back, whole words, Edit in view, the handle clear of every name · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027)"
+ ],
+ "note:1.63.0-1": [
+  "PROVED",
+  "calls_gate_test, a phone the administrator used before · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027)"
+ ],
+ "note:1.63.0-2": [
+  "PROVED",
+  "returns_flow_test and hard_cases_test, a closed day and a locked month · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027)"
+ ],
+ "note:1.63.0-3": [
+  "PROVED",
+  "hard_cases_test, made offline of a day closed elsewhere · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027)"
+ ],
+ "note:1.63.0-4": [
+  "OUT",
+  "about today's apps older than 1.60; the cloud does it"
+ ],
+ "note:1.63.0-5": [
+  "PROVED",
+  "test/shifts/shifts_screen_test.dart: a day closed weeks ago and a month locked long ago · flutter test test/shifts/shifts_screen_test.dart: 6 passed (2 Jan 2027)"
+ ],
+ "note:1.63.0-6": [
+  "CLOUD CHANGE",
+  "rings and shows who wrote already; \"Missed call\" waits for docs/cloud/missed-call-closed-phone.patch (until then a missed call shows as New message); then a real phone, DEVICE_TESTS.md"
+ ]
 }

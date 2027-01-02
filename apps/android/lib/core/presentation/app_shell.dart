@@ -16,6 +16,7 @@ import '../network/cloud_api.dart' show personGuard;
 import '../../features/alerts/application/alerts_provider.dart';
 import '../../features/alerts/presentation/notification_bell.dart';
 import '../data/device_settings.dart';
+import '../layout/layouts.dart';
 import '../data/pharmacy_providers.dart';
 import '../crash/crash_reports.dart';
 import '../crash/crash_screen.dart';
@@ -53,7 +54,6 @@ import '../../theme/rxpos_theme.dart' show WindowClass, windowClass;
 import 'widgets.dart' show badgeCount;
 import 'widgets.dart' show pageSearches;
 import '../../features/search/presentation/search_window.dart' show openSearch;
-import '../layout/layouts.dart' show layoutSyncProvider;
 
 /// The frame around every screen: the side menu on tablets, a drawer on phones; the pharmacy, who is signed in, the sync status, the Premium UI
 /// switch; the shortcut keys (F2 retail, F3 wholesale, F4 Add Stock, F6 Sales History, F7 Inventory).
@@ -100,7 +100,6 @@ class AppShell extends ConsumerWidget {
       onPressed: back,
       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
     );
-    final branches = ref.watch(tableProvider('branches')).value ?? const [];
     final glassBar = Theme.of(context).appBarTheme.backgroundColor ?? Theme.of(context).colorScheme.surface;
     final bar = AppBar(
       // the pharmacy, then where you are (group › page) with the page's pin and the ? sheet; the title area shrinks first
@@ -112,16 +111,7 @@ class AppShell extends ConsumerWidget {
               Flexible(flex: 3, child: _Crumbs(screens: visible, location: location)),
             ])
           : Row(children: [
-        // phones: the page's name with the pharmacy (and the branch) under it, as today's app
-        Flexible(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(screens.where((x) => x.path == location).firstOrNull?.label ?? 'RxPOS', key: const Key('appbar-page'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.15)),
-            Text([session?.pharmacy.isNotEmpty == true ? session!.pharmacy : 'RxPOS', if (branches.length > 1) ?branches.where((b) => b['id'] == ref.watch(deviceBranchProvider).value).firstOrNull?['name']].join(' · '),
-                key: const Key('appbar-pharmacy'), maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.15)),
-          ]),
-        ),
+        Expanded(child: _PageName(name: screens.where((x) => x.path == location).firstOrNull?.label ?? 'RxPOS', pharmacy: session?.pharmacy ?? '')),
       ]),
       // phones: Back on the left (the menu is the More tab at the bottom); the sidebar's own button on wide screens
       automaticallyImplyLeading: false,
@@ -190,7 +180,10 @@ class AppShell extends ConsumerWidget {
           backgroundColor: aurora ? Colors.transparent : null,
           appBar: wide ? null : bar,
           drawer: wide ? null : Drawer(child: _SidebarSurface(aurora: aurora, header: SafeArea(bottom: false, child: _SideHeader(pharmacy: session?.pharmacy ?? '', rail: false)),
-              child: MenuFinder(screens: visible, child: nav, onGo: (p) {
+              child: MenuFinder(screens: visible, onBar: medium || !visible.any((s) => s.path == '/appearance') ? null : () {
+                Navigator.of(context).maybePop();
+                context.go('/appearance?bar=1');
+              }, child: nav, onGo: (p) {
                 Navigator.of(context).maybePop();
                 context.go(p);
               }))),
@@ -237,6 +230,48 @@ class AppShell extends ConsumerWidget {
       ),
       ),
     ));
+  }
+}
+
+/// A phone's top bar: the page's whole name, on two lines when it is long, and under it the branch (press it to work at
+/// another one) or, with one branch, the pharmacy (1.61).
+class _PageName extends ConsumerWidget {
+  const _PageName({required this.name, required this.pharmacy});
+  final String name, pharmacy;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = Theme.of(context), branches = ref.watch(tableProvider('branches')).value ?? const [];
+    final branch = branches.length < 2 ? null : branches.where((b) => b['id'] == ref.watch(deviceBranchProvider).value).firstOrNull?['name'];
+    final change = branch != null && ref.watch(myBranchesProvider).length > 1;
+    final quiet = t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant, height: 1.15);
+    final under = Row(mainAxisSize: MainAxisSize.min, children: [
+      Flexible(child: Text('${branch ?? (pharmacy.isEmpty ? 'RxPOS' : pharmacy)}', key: const Key('appbar-pharmacy'), maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
+      if (change) Icon(Icons.arrow_drop_down, size: 16, color: t.colorScheme.onSurfaceVariant),
+    ]);
+    final title = t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, height: 1.1);
+    final all = ConstrainedBox(constraints: const BoxConstraints(maxHeight: kToolbarHeight - 4), child: LayoutBuilder(builder: (context, box) {
+      final one = TextPainter(text: TextSpan(text: name, style: title), textDirection: TextDirection.ltr, textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+      final long = one.width > box.maxWidth;
+      one.dispose();
+      // never cut: a long name takes two smaller lines, and with very large text the whole is drawn to fit
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: SizedBox(
+          width: box.maxWidth,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, key: const Key('appbar-page'), softWrap: true, overflow: TextOverflow.visible, style: long ? title?.copyWith(fontSize: (title.fontSize ?? 16) * .86, height: 1) : title),
+            under,
+          ]),
+        ),
+      );
+    }));
+    return !change
+        ? all
+        : Tooltip(
+            message: 'The branch you are working at: tap to change',
+            child: InkWell(key: const Key('appbar-branch'), borderRadius: BorderRadius.circular(8), onTap: () => chooseBranch(context), child: SizedBox(height: kToolbarHeight, child: Align(alignment: Alignment.centerLeft, child: all))),
+          );
   }
 }
 
@@ -303,7 +338,7 @@ class TabBarBottom extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context);
     final can = ref.watch(permissionsProvider).value ?? const <String>{};
-    final bar = chosenTabs(barChoice(ref.watch(deviceValueProvider('bottomBar')).value), can.contains, (p) => screens.any((s) => s.path == p));
+    final bar = chosenTabs(ref.watch(layoutsProvider).value?.bar ?? const [], can.contains, (p) => screens.any((s) => s.path == p));
     (String, String, IconData, IconData) tab(String p) => (p, p == '/pos' ? 'Sell' : barPages.firstWhere((b) => b.$1 == p).$2, barIcons[p]!.$1, barIcons[p]!.$2);
     final tabs = [for (final p in [...bar.left, if (bar.sell) '/pos', ...bar.right]) tab(p)];
     // the buttons say how many things need attention; More has whatever has no button of its own
@@ -366,12 +401,10 @@ class TabBarBottom extends ConsumerWidget {
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(32), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 24, offset: const Offset(0, 10))]),
             child: ClipRRect(
             borderRadius: BorderRadius.circular(32),
-            child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: DecoratedBox(
             key: const Key('bottom-nav'),
             decoration: BoxDecoration(
-              color: glass.withValues(alpha: glass.a * .9),
+              color: Color.alphaBlend(glass, t.colorScheme.surface), // solid (1.61): the page doesn't show through
               borderRadius: BorderRadius.circular(32),
               border: Border.all(color: t.dividerColor.withValues(alpha: .7), width: .5),
             ),
@@ -408,7 +441,6 @@ class TabBarBottom extends ConsumerWidget {
         ),
       ),
         ),
-      ),
     );
   }
 }
@@ -602,9 +634,6 @@ const barIcons = {
   '/expenses': (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet), '/branches': (Icons.store_mall_directory_outlined, Icons.store_mall_directory),
   '/deliveries': (Icons.pedal_bike_outlined, Icons.pedal_bike), '/pos': (Icons.point_of_sale_outlined, Icons.point_of_sale),
 };
-
-/// This device's chosen bottom-bar pages (deviceValueProvider 'bottomBar', a comma list); empty: the standard bar
-List<String> barChoice(String? raw) => [for (final p in (raw ?? '').split(',')) if (p.trim().isNotEmpty) p.trim()];
 
 /// A wide screen: messages in the middle, never over a page's main button at the lower right (Charge, Receive stock)
 ThemeData _inTheMiddle(BuildContext context) {
