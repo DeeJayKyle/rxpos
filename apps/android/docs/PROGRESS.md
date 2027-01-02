@@ -176,7 +176,11 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - Run 53209383579 passed, all six jobs. `RxPOS-Test-30.apk` SHA-256 `9551b788da0521bc72b0dca9229431d06c14fdcb56b91eae50a4287ffce1f46e`, kept until 8 January 2027. Four of the speed limits are still missed on the emulator.
 - Next: what the owner's retest with Build 30 finds.
 
-## Build 31, 2 January 2027: answered calls no longer end, closed days stay closed
+## Build 32, 2 January 2027: answered calls no longer end, closed days stay closed
 - The owner's recordings: the PC answers, the phone says *Call ended*, the PC stays on *Connecting…*. Cause, reproduced with two devices on a local cloud: the phone had been signed in as the person it called, and its line from then was never closed. The cloud's "stop ringing" for that person's other devices reached the phone, which ended its own call. Opening the app twice quickly also left extra lines.
 - Put right in the app (`live_connection.dart`, `call_controller.dart`) and, for today's apps and the cloud, in RxPOS 1.63.0 on `claude/determined-ptolemy-hadb5u` (not merged, not live). Proved by the third test in `test/cloud/calls_gate_test.dart`.
 - Refunds and part returns of a closed day's sale are refused (the owner's choice); an administrator finds and reopens any earlier closed day on the Shifts page.
+- Build 31 (run 53254564961) gave no app: one test failed because its made-up batch expired on 1 January 2027, so the app rightly refused to send it. The batches now expire in 2097; the check is unchanged. Its sync and both emulator jobs passed.
+- Today's Android app on a closed phone (calls, missed calls, messages) is in RxPOS 1.63.0 too; the new app already had it.
+- Twelve notes of RxPOS 1.61.0 and 1.62.0 (phone layout, swipes, short reports, own bottom buttons) are TODO in FEATURES.md.
+- Next: this build's run, the owner's retest of 8h and 8zb, then the twelve notes.

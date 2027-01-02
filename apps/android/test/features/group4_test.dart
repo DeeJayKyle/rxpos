@@ -37,7 +37,7 @@ void main() {
   });
 
   test('a transfer leaves the sending branch first-expiry-first-out and arrives in the same batches, short noted', () async {
-    const batches = [BatchStock(id: 'b-early', batch: 'E', qty: 3, expiry: '2027-01-01'), BatchStock(id: 'b-late', batch: 'L', qty: 10, expiry: '2028-01-01')];
+    const batches = [BatchStock(id: 'b-early', batch: 'E', qty: 3, expiry: '2097-01-01'), BatchStock(id: 'b-late', batch: 'L', qty: 10, expiry: '2098-01-01')];
     final t = await sendTransfer(store, fromId: 'main', toId: 'kla', toName: 'Kampala', by: 'Tia',
         lines: [(productId: 'p1', name: 'Amoxa', qty: 5, stock: 13, batches: batches)]);
     Future<StockIndex> idx() async => StockIndex.of((await store.rows('movements')).map(Movement.fromRecord));

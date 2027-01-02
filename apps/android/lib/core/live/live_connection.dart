@@ -29,7 +29,7 @@ final liveConnectProvider = Provider<LiveConnect>((ref) => (url, onSend) async {
       return lineOf(ws);
     });
 
-/// What a line brings; letting go of it closes it. (Until Build 31 it was only no longer listened to, and the cloud went on
+/// What a line brings; letting go of it closes it. (Until Build 32 it was only no longer listened to, and the cloud went on
 /// taking this phone for the person who had signed in before.)
 Stream<Object?> lineOf(WebSocket ws) {
   late final StreamController<Object?> out;
