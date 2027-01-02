@@ -38,8 +38,9 @@ export const CORE_DAYS = 3; // stage 2: a full download's core has every sale fr
 export const PROTOCOL = 2;
 // Bumped when every installed app must download the whole pharmacy again once and merge it (nothing is deleted, the
 // newer copy of each record wins, unsent changes are sent first). 1: Windows apps found missing deliveries, batches and
-// medicine updates made on other devices since 19 Oct 2026, while the cloud had them all.
-export const FULL_PULL = 1;
+// medicine updates made on other devices since 19 Oct 2026, while the cloud had them all. 2 (1.63.1): a device that had
+// changed to another pharmacy and back was never sent the records it had made itself.
+export const FULL_PULL = 2;
 const MAX_BACKOFF = 60000;
 /** Wait before retry n (1, 2, …): 2 s, 4 s, 8 s … up to a minute, ±50 % so many devices don't retry in step */
 export const backoff = (n: number, rand = Math.random) => Math.round(Math.min(MAX_BACKOFF, 1000 * 2 ** n) * (0.5 + rand()));
@@ -232,11 +233,17 @@ export function missingEntries(entries: any[], db: any, laterKeys: Set<any> = ne
   return entries.filter((e) => gone.has(e.t + '|' + e.id));
 }
 
-export function createSync({ getDb, getCfg, saveCfg, applyRemote, putBack = async () => {}, onStatus, store, pruneWindow = async () => {} }: any) {
+export function createSync({ getDb, getCfg, saveCfg: save, applyRemote: apply, putBack = async () => {}, onStatus, store, pruneWindow = async () => {} }: any) {
   let busy = false, again = false, timer: any = null, stopped = false;
   let lastRun = 0, failures = 0, retryAt = 0;
   let missed = 0; // 1.34: runs in a row that could not reach the cloud (one miss alone is not "offline")
   let waiters: ((value: any) => void)[] = []; // callers waiting for the sync running now (and the extra round it may need)
+  // 1.63.1: the device may change to another pharmacy while a run is waiting for the cloud: that run then stops, so
+  // neither its records, its place in the download nor its pass is ever written into the other pharmacy
+  let mine: any = null;
+  const still = () => { if (mine !== null && (getCfg()?.tenant || '') !== mine) throw new Error('switched'); };
+  const saveCfg = async (n: any) => { still(); return save(n); };
+  const applyRemote = async (ch: any) => { still(); return apply(ch); };
   const counts = async () => ({ pending: await store.count().catch(() => 0), rejected: (await store.rejected().catch(() => [])).length });
 
   /** A short pass about to run out (or refused: force) is renewed and saved first (src/session.ts) */
@@ -267,8 +274,9 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, putBack = asyn
     if (busy) { again = true; return new Promise((res) => waiters.push(res)); } // a change came in while syncing: go round once more afterwards
     if (!navigator.onLine) { const r = { state: 'offline', lastSync: cfg.lastSync, ...(await counts()) }; onStatus(r); return r; }
     busy = true;
+    mine = cfg.tenant || '';
     lastRun = Date.now();
-    let result;
+    let result: any;
     onStatus({ state: 'syncing', lastSync: cfg.lastSync, first: !cfg.lastSync, ...(await counts()) });
     let retryNow = false;
     try {
@@ -466,6 +474,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, putBack = asyn
       const pendingBf = !!next.window && next.balances?.W !== next.window; // stage 4: balances not complete yet
       result = { state: 'ok', lastSync: next.lastSync, pushed: sent, pulled, refused, stale, clockSkew, ...(pendingBf ? { balancesPending: true } : {}), ...(await counts()) };
     } catch (e: any) {
+      if (e.message === 'switched') { busy = again = false; mine = null; const w = waiters; waiters = []; result = { state: 'off' }; w.forEach((res) => res(result)); return result; }
       failures++;
       let expired = e.status === 401;
       // the pass was refused (it ran out while the device slept, or the clock is off): renew it once and go again
@@ -484,6 +493,7 @@ export function createSync({ getDb, getCfg, saveCfg, applyRemote, putBack = asyn
         : { state: 'error', error: expired ? 'Sign-in expired. Sign out and sign in again to keep syncing.' : e.message, lastSync: cfg.lastSync, expired, retryAt, ...(await counts()) };
     } finally {
       busy = false;
+      mine = null;
     }
     if (retryNow && !stopped) return run();
     onStatus(result);

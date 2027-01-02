@@ -68,7 +68,7 @@ function device(cl) {
     async rejected() { return []; },
   };
   const d = {
-    get db() { return db; }, get cfg() { return cfg; }, outbox: ob,
+    get db() { return db; }, get cfg() { return cfg; }, set cfg(x) { cfg = x; }, set db(x) { db = x; }, outbox: ob,
     /** a local change, queued like store.update does */
     async save(t, rec, at) { db = { ...db, [t]: [...db[t].filter((r) => r.id !== rec.id), { ...rec, updatedAt: at }] }; await store.commit({ ops: [{ op: crypto.randomUUID(), txn: crypto.randomUUID(), t, id: rec.id, at }] }); },
     async remove(t, id, at) { db = { ...db, [t]: db[t].filter((r) => r.id !== id), _tomb: [...db._tomb, { t, id, at }] }; await store.commit({ ops: [{ op: crypto.randomUUID(), txn: crypto.randomUUID(), t, id, deleted: true, at }] }); },
@@ -144,6 +144,28 @@ try {
     await a.sync.run();
     check('the next run still sends everything', cl.rows.get('sales|s1')?.rec?.total === 500 && a.cfg.resendAfterRestore === false);
     a.sync.stop();
+  }
+  { // 1.63.1: a device that changed pharmacy and back is short of what it had sent itself; the update repairs it once
+    const { a } = await scenario();
+    a.db = { ...a.db, sales: [] };
+    a.cfg = { ...a.cfg, fullPull: 1 };
+    await a.sync.run();
+    check('a device short of its own sale gets it back after the update, once', a.db.sales.some((s) => s.id === 's1') && a.cfg.fullPull === FULL_PULL, JSON.stringify(a.db.sales));
+  }
+  { // the device changes to another pharmacy while a sync waits for the cloud: nothing of the old one is written
+    const { cl, a } = await scenario();
+    a.cfg = { ...a.cfg, tenant: 'east' };
+    cl.rows.set('sales|late', { t: 'sales', id: 'late', rec: { total: 9 }, deleted: false, at: '2026-11-06T08:00:00.000Z', seq: ++cl.seq, origin: 'dev-b' });
+    const real = globalThis.fetch; let go; const gate = new Promise((r) => { go = r; });
+    globalThis.fetch = async (...x) => { await gate; return real(...x); };
+    const running = a.sync.run(); await new Promise((r) => setTimeout(r, 30));
+    const west = { ...a.cfg, tenant: 'west', key: 'u.west', cursor: 0, lastSync: '', epoch: undefined };
+    a.db = { ...a.db, sales: [], products: [], customers: [] }; a.cfg = west; go();
+    const r = await running;
+    check('a sync still running when the pharmacy changes stops and writes nothing', r.state === 'off' && a.cfg === west && !a.db.sales.length, JSON.stringify([r, a.cfg, a.db.sales]));
+    globalThis.fetch = real;
+    a.cfg = { ...west, tenant: 'east' };
+    check('…and the next sync works as usual', (await a.sync.run()).state === 'ok' && a.db.sales.some((s) => s.id === 'late'));
   }
 } catch (e) { fail++; console.log('FAIL  threw', e.stack); }
 

@@ -786,9 +786,10 @@ export function StoreProvider({ children }: any) {
       if (left) throw new Error(`This device still has ${left} change(s) for ${cur.pharmacy || 'another pharmacy'} that haven't reached the cloud. Connect to the internet and let them send (or sign in to that pharmacy again) before signing in to a different pharmacy.`);
     }
     if (other) {
+      cfgRef.current = { ...cur, tenant: '', key: '' }; // a sync still running lets go of this pharmacy (src/sync.ts still)
       // the safety copy must exist before anything is cleared: if it cannot be written, nothing is switched
       try { await idbSet('backup:' + (cur.tenant || 'device') + ':' + now().slice(0, 19), dbRef.current); }
-      catch (e: any) { console.error(e); throw new Error(`This device's data could not be kept aside as a backup (${storageError(e).message}), so it was not cleared. Free some space or close other RxPOS windows, then sign in again.`, { cause: e }); }
+      catch (e: any) { cfgRef.current = cur; console.error(e); throw new Error(`This device's data could not be kept aside as a backup (${storageError(e).message}), so it was not cleared. Free some space or close other RxPOS windows, then sign in again.`, { cause: e }); }
       for (const k of await idbKeys().catch(() => [])) if (String(k).startsWith('snap:')) await idbDel(k).catch(() => {});
       const blank = withCatalog(blankDb());
       await persist({ ...diff(null, blank, { tables: TABLES, local: false, skip: skipRecord }), reset: true, clearOutbox: true, version: STORAGE_VERSION });
@@ -799,7 +800,10 @@ export function StoreProvider({ children }: any) {
     // keyUser: whose sign-in token this is (audit P2-7: someone else unlocking with a PIN confirms before a personal call)
     // the sign-in this device held before ends in the cloud (its renewal key would otherwise stay valid for 14 days)
     if (cur.refresh && cur.sid !== sid) endRenewal(cur);
-    const next = { ...cur, url, key: token, refresh: refresh || '', sid: sid || '', swapTried: false, keyUser: keyUser || '', account, tenant, slug, pharmacy, ...(other || cur.url !== url ? { cursor: 0, pushedAt: '', lastSync: '', outboxV2: false, till: undefined } : {}) };
+    const next = { ...cur, url, key: token, refresh: refresh || '', sid: sid || '', swapTried: false, keyUser: keyUser || '', account, tenant, slug, pharmacy, ...(other || cur.url !== url ? { cursor: 0, pushedAt: '', lastSync: '', outboxV2: false, till: undefined,
+      // 1.63.1: everything is downloaded, also what this device sent before (the cloud leaves that out of an ordinary sync:
+      // a PC that had changed pharmacy and back missed its own sales and staff), and no figure of the other pharmacy stays
+      fullPull: 0, fullInProgress: false, phase: null, epoch: undefined, balances: null, view: undefined, resendAfterRestore: false } : {}) };
     await saveSyncCfg(next);
     return other || !cur.lastSync;
   }, [saveSyncCfg, persist, setState]);

@@ -49,6 +49,7 @@ let tapZoom = 1;
 function setZoom(z: any) {
   const v = Math.round(Math.min(1.6, Math.max(0.8, Number(z) || 1)) * tapZoom * 100) / 100;
   document.documentElement.style.zoom = v === 1 ? '' : String(v);
+  document.documentElement.style.setProperty('--z', v === 1 ? '' : String(v)); // what the screen's own height is divided by (scripts/zoom-units.mjs)
 }
 
 async function lockRotation(mode: string) {

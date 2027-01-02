@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildInfo, writeReleaseFiles } from './scripts/release-files.mjs';
 import { buildHub } from './scripts/build-hub.mjs';
+import { zoomUnitsPlugin } from './scripts/zoom-units.mjs';
 import { buildElectron } from './scripts/build-electron.mjs';
 
 const info = buildInfo();
@@ -23,7 +24,7 @@ const releaseFiles = () => ({
 // Relative base so the same build works on the web (rxposug.com/<pharmacy>) and inside Electron (file://)
 export default defineConfig({
   base: './',
-  plugins: [react(), releaseFiles()],
+  plugins: [zoomUnitsPlugin(), react(), releaseFiles()],
   define: { __RXPOS_BUILD__: JSON.stringify(info.build), __RXPOS_LABEL__: JSON.stringify(info.label), __RXPOS_VERSION__: JSON.stringify(version) },
   // pdf.js ships its worker as .mjs; some app servers (Android WebView) don't serve .mjs as JavaScript, so emit it as .js
   build: { chunkSizeWarningLimit: 900, rollupOptions: { output: {
