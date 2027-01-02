@@ -2,8 +2,10 @@
 // small card on the dashboard. Kept next to the release notes (docs/RELEASE-NOTES.md): when a release is written up,
 // its highlights go here too.
 export const WHATS_NEW = {
-  version: '1.62.0',
+  version: '1.63.0',
   items: [
+    { text: 'A closed day stays as it was: its sales can\'t be refunded until an administrator reopens the day', to: '/shifts' },
+    { text: 'Answering a call no longer ends it when you had once signed in on the caller\'s phone', to: '/chat' },
     { text: 'On a phone: swipe a row to open it, short reports first, and your own buttons at the bottom', to: '/appearance' },
     { text: 'On a phone: clearer lists, a menu that stays put, and more room for your medicines', to: '/pos' },
     { text: 'Choose the branch you are working at when you sign in; each branch keeps its own records', to: '/' },

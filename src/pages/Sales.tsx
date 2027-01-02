@@ -207,7 +207,7 @@ const STATUSES = [['', 'All statuses'], ['completed', 'Completed'], ['refunded',
 
 export default function Sales() {
   const { db: localDb, syncCfg, update, fmt, user, branchId, can, numberFor } = useStore();
-  // step 18: a closed day's sales can't be edited (a refund still can, and the owner is told)
+  // step 18: a closed day's sales can't be edited or refunded (the owner, 2 Jan 2027): an administrator reopens the day first
   const location = useLocation();
   const [q, setQ] = useState(location.state?.q || '');
   const [from, setFrom] = useState(location.state?.from || '');
@@ -279,7 +279,8 @@ export default function Sales() {
 
   // the refund sheet (src/components/RefundSheet.tsx) shows what goes back and asks why; doRefund does it
   const [refunding, setRefunding] = useState<any>(null);
-  const refund = (sale: any) => setRefunding(sale);
+  const closedWords = (n: any) => `${n} is from a closed day or month, so it can't be refunded. An administrator can reopen it on the Shifts page.`;
+  const refund = (sale: any) => (locked(sale) ? toast(closedWords(sale.number), 'warn') : setRefunding(sale));
   // safer refunds (2026-11-18): over the limit, someone who isn't a manager needs a manager's PIN or password (checked on
   // this device, as at sign-in); the approver is kept on the sale and in the audit log
   const approvalWith = useManagerApproval();
@@ -292,6 +293,7 @@ export default function Sales() {
       await update((d: any) => {
         const cur = d.sales.find((x: any) => x.id === sale.id);
         if (!cur || cur.status === 'refunded') { err = `${sale.number} was already refunded; nothing was changed`; return; }
+        if (inClosedDay(cur, closedSet(d.dayCloses), dayOf)) { err = closedWords(cur.number); return; }
         const plan: any = planReturn(cur, returnsOf(cur, d.sales), picks, Number(d.settings.decimals ?? 0));
         if (!plan.ok) { err = plan.error; return; }
         const branch = cur.branchId || MAIN_BRANCH;
@@ -310,11 +312,12 @@ export default function Sales() {
     if (picks) return doReturn(sale, why, approvedBy, picks);
     // the sale as it is now (another device, or a second click, may have refunded or edited it since this list was
     // drawn): refunded once only, and what goes back to stock is what the sale holds now
-    let already = false, partly = false;
+    let already = false, partly = false, shut = false;
     try {
       await update((d: any) => {
         const cur = d.sales.find((x: any) => x.id === sale.id);
         if (!cur || cur.status === 'refunded') { already = true; return; }
+        if (inClosedDay(cur, closedSet(d.dayCloses), dayOf)) { shut = true; return; }
         // stock audit (26 Nov 2026): part of it was returned since this was opened (on another device, say). Refunding the
         // whole sale now would put the returned stock back a second time: return what is left instead.
         if (returnsOf(cur, d.sales).length) { partly = true; return; }
@@ -328,6 +331,7 @@ export default function Sales() {
       });
     } catch (e: any) { return toast(`${sale.number} was NOT refunded: ${e.message}`, 'error'); }
     setView(null); setRefunding(null);
+    if (shut) return toast(closedWords(sale.number), 'warn');
     if (already) return toast(`${sale.number} was already refunded; nothing was changed`, 'warn');
     if (partly) return toast(`Part of ${sale.number} was returned in the meantime; nothing was changed. Open it again to return what is left.`, 'warn');
     toast(`${sale.number} refunded and items returned to stock`);
@@ -441,7 +445,7 @@ export default function Sales() {
       </>}
       {printNode}
       {editing && <SaleEditor sale={editing} onClose={() => setEditing(null)} />}
-      {refunding && <RefundSheet sale={refunding} returns={returnsOf(refunding, db.sales)} decimals={Number(db.settings.decimals ?? 0)} fmt={fmt} batches={db.batches} closedDay={locked(refunding)} onCancel={() => setRefunding(null)} approval={approvalFor()} onConfirm={(why: any, by: any, picks: any) => doRefund(refunding, why, by, picks)} />}
+      {refunding && <RefundSheet sale={refunding} returns={returnsOf(refunding, db.sales)} decimals={Number(db.settings.decimals ?? 0)} fmt={fmt} batches={db.batches} onCancel={() => setRefunding(null)} approval={approvalFor()} onConfirm={(why: any, by: any, picks: any) => doRefund(refunding, why, by, picks)} />}
       {view && !(wide && dv === 'table' && tab === 'sales') && saleDetails()}
     </div>
   );

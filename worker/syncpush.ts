@@ -95,6 +95,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const storedKeys = keysOf((c) => FIELD_TABLES.has(c.t) && !c.deleted);
   const needClosed = !who.viaKey && changes.some((c) => c && LOCKED_TABLES.has(c.t));
   const lockedKeys = needClosed ? keysOf((c) => LOCKED_TABLES.has(c.t) && c.t !== 'movements') : new Set<string>();
+  if (needClosed) for (const c of changes) if (c?.t === 'sales' && c.rec?.returnOf) lockedKeys.add('sales|' + c.rec.returnOf); // a credit note: the day of the sale it returns
   const branchKeys = who.viaKey ? new Set<string>() : keysOf((c) => BRANCH_TABLES.has(c.t)); // 1.60: whose branch is it?
   const allKeys = [...new Set<string>([...currentKeys, ...storedKeys, ...lockedKeys, ...branchKeys])];
   const forCosts = who.viaKey ? [] : costKeys(changes); // 2026-12 audit: a till that isn't told costs (worker/costs.ts)
@@ -132,7 +133,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
   const closedGroups = new Set<string>();
   if (closed) {
     const keep = saleGroups(todo, oldOf);
-    for (const c of todo) if (typeof c.g === 'string' && c.g && !keep.has(groupOf(c)) && closedDayVerdict(c, lockedOld.get(c.t + '|' + c.id), closed, localDay) === 'refuse') closedGroups.add(groupOf(c));
+    for (const c of todo) if (typeof c.g === 'string' && c.g && !keep.has(groupOf(c)) && closedDayVerdict(c, lockedOld.get(c.t + '|' + c.id), closed, localDay, lockedOld.get('sales|' + c.rec?.returnOf)) === 'refuse') closedGroups.add(groupOf(c));
   }
   const refusedWhy: Record<string, string> = {}; // why, for the changes the device takes back (the cloud's copy comes with the reply)
   // 2026-11 audit: visible conflicts. An edit older than the cloud's copy (a device whose clock is behind) used to be
@@ -222,7 +223,7 @@ export async function sync(env: any, body: any, who: any, ctx: any) {
       tenantCount++; tenantAdded++;
     }
     // step 18: closed days (worker/syncrules.ts closedDayVerdict)
-    const dayVerdict = closedDayVerdict(ch, closed ? lockedOld.get(ch.t + '|' + id) : null, closed, localDay);
+    const dayVerdict = closedDayVerdict(ch, closed ? lockedOld.get(ch.t + '|' + id) : null, closed, localDay, closed ? lockedOld.get('sales|' + ch.rec?.returnOf) : null);
     if (dayVerdict === 'refuse') { refuse(ch); continue; }
     if (dayVerdict) dayFlags.push({ t: ch.t, id, rec, kind: dayVerdict });
     const k = ch.t + '|' + id;
