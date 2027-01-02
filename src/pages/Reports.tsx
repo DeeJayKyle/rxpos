@@ -10,6 +10,7 @@ import { AlertTriangle, Boxes, Crown, TrendingDown, PackageX, Banknote, Receipt,
 import { PageTip, ExportMenu, HeadDownload } from '../ui.tsx';
 import { formatQty } from '../money.ts';
 import { DataTable } from '../datatable.tsx';
+import { useBrief } from '../brieflist.tsx';
 import { staffPerformance } from '../staffperf.ts';
 import { useStore, today, dayOf, localDate, downloadFile, toCSV, daysUntil, stockValue, batchValue, MAIN_BRANCH, customerBalance, supplierBalance } from '../store.tsx';
 import { ledger, accountBalances, loanBalance } from '../finance.ts';
@@ -136,6 +137,8 @@ export default function Reports() {
   const DEFS: Record<string, any> = { checks: 'Refunds and returns, discounts and items taken off a saved sale, under the person who did it.', compare: 'Sales less tax; expenses with no branch count under the main branch; losses are counts, adjustments and write-offs at cost.', suppliers: 'Days run from marking an order as sent to receiving it; short is what was ordered and did not come; prices compare the first and last delivery of each medicine in these dates.', prices: 'Every selling price and cost changed since version 1.57; earlier changes are in the Audit Log.', sales: 'Sales include tax and exclude refunded receipts.', lines: 'Every medicine sold; refunded receipts left out.', products: 'Revenue is quantity × price per line, before receipt discounts.', profit: 'Gross profit = sales less tax, less the cost recorded on each line.', purchases: 'Deliveries received in the period, at invoice cost.', expenses: 'Expenses recorded in Finance in the period.', income: 'Sales less tax, cost of goods, expenses and expired write-offs.', balance: 'What the pharmacy owns and owes today, for the whole pharmacy; stock is this device\'s branch, at cost.', cashflow: 'Money that came in and went out of the cash drawer and banks, for the whole pharmacy; moves between your own accounts are left out.', consumption: 'Medicines ranked by sales value (A = top 80%).', stock: 'Each batch at its cost; expired batches shown apart.', losses: 'Counts, adjustments, inventory edits and expired write-offs, at cost; shrinkage is the net loss as a share of the cost of sales.' };
 
 
+  const brief = useBrief(tab === 'products', productRows, 'Product', 'Revenue', (r) => r.product, (r) => fmt(r.revenue));
+
   return (
     <div className="page" ref={pageRef}>
       {olderNote(older) && <p className="muted small" role="status">{olderNote(older)}</p>}
@@ -222,7 +225,8 @@ export default function Reports() {
       {tab === 'products' && (
         <div className="card table-wrap">
           <div className="row between pad"><h3>Sales by product</h3><HeadDownload><button data-act="file" className="btn sm ghost" onClick={() => downloadFile('sales-by-product.csv', toCSV(productRows), 'text/csv')}>Export CSV</button></HeadDownload></div>
-          <table>
+          {brief.bar}
+          <table className={brief.full ? undefined : 'brief-off'}>
             <thead><tr><th>Product</th><th className="num">Qty</th><th className="num">Revenue</th><th className="num">Cost</th><th className="num">Profit</th></tr></thead>
             <tbody>
               {productRows.map((r) => <tr key={r.product}><td>{r.product}</td><td className="num">{formatQty(r.qty)}</td><td className="num">{fmt(r.revenue)}</td><td className="num">{fmt(r.cost)}</td><td className="num">{fmt(r.profit)}</td></tr>)}

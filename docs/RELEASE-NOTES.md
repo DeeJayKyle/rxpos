@@ -1,5 +1,19 @@
 # RxPOS release notes
 
+## RxPOS 1.62.0 · quicker on a phone
+
+For phones, in the Android app and on the website. Nothing changes in how sales, stock or money are recorded.
+
+- **Reports start short.** A long report shows its first five rows with the main figure; *Show the full table* opens the rest.
+  The PDF and the spreadsheet always have every row.
+- **The till's filters are one line** that slides: what to show, then the categories. Press a chosen category again to see all.
+- **The search box stays in view** while a list scrolls, on the pages that have one and at the till.
+- **Swipe a row to open it.** Left opens it (View or Edit), right is its second choice where it has one. Customers and sales
+  keep their own left swipe (Call and WhatsApp; Print and Refund), so there a right swipe opens the row. A swipe never
+  saves, sells, refunds or deletes anything by itself.
+- **Choose your own buttons at the bottom:** *More → Choose the buttons at the bottom*. The choice now follows the person to
+  every phone they sign in on.
+
 ## RxPOS 1.61.0 · the phone screens
 
 For the Android app and the website on a phone. Nothing changes in how sales, stock or money are recorded.

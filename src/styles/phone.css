@@ -1,6 +1,7 @@
 /* ==========================================================================================================
    Phones (1.61): more of each page on the screen. Loaded last; every look. Checked by tests/v119-phone-ui.mjs.
    ========================================================================================================== */
+.till-filters { display: contents; } /* wider screens: two lines, as they were */
 @media (max-width: 900px) {
   /* the bottom menu: a solid bar on the edge of the screen, so nothing shows through or under it */
   :root[data-ui] .bottom-nav, :root .shell .bottom-nav, :root .bottom-nav { left: 0; right: 0; bottom: 0; border-radius: 0; border-width: 1px 0 0 !important; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)) !important; background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 -4px 16px -10px rgba(0, 0, 0, .35); }
@@ -126,6 +127,35 @@
 
   /* the bell's list keeps inside the screen */
   .bell-menu { position: fixed; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); width: auto; max-height: calc(100dvh - 160px); overflow-y: auto; }
+
+  /* a long amount or way to pay goes to a second line instead of over the next one */
+  :root .shell table.phone-rows:not(.x) td:is(.num, [data-label=Payment]), :root .shell table.phone-rows:not(.x) td :is(.num, .pay-chip) { white-space: normal; }
+  /* 1.62: the search line is the last of a page's head, and stays under the top bar while the list scrolls (src/phonetouch.ts) */
+  :root .shell .page-head > .row:has(> .search-wrap, > input.search, > .card-find) { flex-wrap: wrap-reverse; }
+  :root .shell .stick { position: sticky; z-index: 6; }
+  :root .shell.scrolled .stick { background: var(--surface) !important; box-shadow: 0 6px 12px -10px rgba(0, 0, 0, .5); }
+  /* the till: what to show and the categories on one line that slides */
+  .till-filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-block: 2px; }
+  .till-filters > .chips-row { overflow: visible; flex: none; padding: 0; gap: 8px; }
+  .till-filters > .chips-row + .chips-row { border-left: 1px solid var(--border-strong); padding-left: 8px; }
+  .till-filters .cat-all { display: none; }
+  .till-filters .chip[aria-pressed=true]:not(.view-chip)::after { content: '\00d7'; margin-left: 6px; }
+  /* a row being swiped, and what letting go will open */
+  .table-wrap:has(> table.phone-rows) { overflow-x: clip; }
+  table.phone-rows tbody tr { touch-action: pan-y; }
+  table.phone-rows tr.swiping { position: relative; }
+  table.phone-rows tr.swiping::after { content: attr(data-swipe-to); position: absolute; top: 0; bottom: 0; left: 100%; width: 110px; display: grid; place-items: center; background: var(--primary-solid, var(--primary)); color: #fff; font-weight: 650; }
+  table.phone-rows tr.swiping[data-swipe-side=right]::after { left: auto; right: 100%; }
+  .bar-pick { border: 0; padding: 0; }
+  /* a report's first five rows */
+  .brief-off { display: none !important; }
+  .brief { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px 12px; margin: 8px 0; }
+  .brief-head, .brief li { display: flex; justify-content: space-between; gap: 12px; }
+  .brief-head { color: var(--muted); font-size: 13px; }
+  .brief ol { list-style: none; margin: 0 0 10px; padding: 0; }
+  .brief li { padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .brief li > span { min-width: 0; overflow-wrap: anywhere; } .brief li > strong { flex: none; }
+  .brief-btn { width: 100%; justify-content: center; }
 
   /* questions in Get help, and a link that stands on its own: finger-sized */
   :root .shell .page summary { display: list-item; min-height: 44px; padding: 10px 0; }

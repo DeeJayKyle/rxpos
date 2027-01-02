@@ -44,6 +44,14 @@ export function ProLookHost({ theme, setTheme, user, users, settings, allowed }:
     return () => document.removeEventListener('scroll', on, { capture: true } as any);
   }, []);
 
+  // phones: a row swiped opens it, and the search box stays in view (1.62); not in the first download
+  useEffect(() => {
+    if (!matchMedia('(pointer: coarse)').matches) return undefined;
+    let off: any, gone = false;
+    import('./phonetouch.ts').then((m) => { if (!gone) off = m.startPhoneTouch(); }).catch(() => {});
+    return () => { gone = true; off?.(); };
+  }, []);
+
   // the tab underline
   useEffect(() => {
     const place = () => {

@@ -1,6 +1,7 @@
 // Appearance (2026-12 audit: how RxPOS looks was spread over This device, the theme menu and the till options): colours,
 // style, text size, menus, dates and amounts for the phone, tablet or PC in front of you, on one page. Nothing here is shared.
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Banknote, CalendarDays, Contrast, Monitor, MonitorSmartphone, MousePointerClick, Palette, PanelLeft, PanelTop, RotateCw, Rows3, Smartphone, ZoomIn, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { useStore } from '../store.tsx';
 import { DATE_FORMATS } from '../dateformat.ts';
@@ -16,6 +17,14 @@ const setTheme = (id: string) => dispatchEvent(new CustomEvent('rxpos-set-theme'
 export default function Appearance() {
   const [d, setD] = useState(deviceSettings);
   useEffect(() => onDevice(setD), []);
+  const askBar = useLocation().state?.bar; // from "Choose the buttons at the bottom" in More
+  useEffect(() => {
+    if (!askBar) return undefined;
+    // the folded part opens with a short animation, so it is scrolled to after that
+    document.querySelector('.bar-pick')?.closest('details')?.setAttribute('open', '');
+    const t = setTimeout(() => document.querySelector('.bar-pick')?.scrollIntoView({ block: 'center' }), 600);
+    return () => clearTimeout(t);
+  }, [askBar]);
   const { db, can } = useStore();
   // the colours in use, whoever changed them (this page, the palette button, a look for the time of day)
   const [theme, setNow] = useState(savedTheme);
@@ -85,7 +94,7 @@ export default function Appearance() {
           </>}
           {/* F8: the four pages of the phone's bottom bar (Sell in the middle, More always last) */}
           <fieldset className="bar-pick mt-3">
-            <legend className="small"><strong>Phone bottom bar</strong> <span className="muted">· four pages, two either side of Sell; More is always last</span></legend>
+            <legend className="small"><strong>Phone bottom bar</strong> <span className="muted">· four pages, two either side of Sell; More is always last. They follow you to every phone you sign in on</span></legend>
             <div className="row gap wrap">
               {[0, 1, 2, 3].map((i) => {
                 const cur = d.bottomBar || [];
