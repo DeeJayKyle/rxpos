@@ -178,9 +178,10 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 
 ## Build 32, 2 January 2027: answered calls no longer end, closed days stay closed
 - The owner's recordings: the PC answers, the phone says *Call ended*, the PC stays on *Connecting…*. Cause, reproduced with two devices on a local cloud: the phone had been signed in as the person it called, and its line from then was never closed. The cloud's "stop ringing" for that person's other devices reached the phone, which ended its own call. Opening the app twice quickly also left extra lines.
-- Put right in the app (`live_connection.dart`, `call_controller.dart`) and, for today's apps and the cloud, in RxPOS 1.63.0 on `claude/determined-ptolemy-hadb5u` (not merged, not live). Proved by the third test in `test/cloud/calls_gate_test.dart`.
+- Put right in the app (`live_connection.dart`, `call_controller.dart`) and, for today's apps and the cloud, in RxPOS 1.63.0 (live since 2 January 2027, run 53258756775). Proved by the third test in `test/cloud/calls_gate_test.dart`.
 - Refunds and part returns of a closed day's sale are refused (the owner's choice); an administrator finds and reopens any earlier closed day on the Shifts page.
 - Build 31 (run 53254564961) gave no app: one test failed because its made-up batch expired on 1 January 2027, so the app rightly refused to send it. The batches now expire in 2097; the check is unchanged. Its sync and both emulator jobs passed.
 - Today's Android app on a closed phone (calls, missed calls, messages) is in RxPOS 1.63.0 too; the new app already had it.
 - Twelve notes of RxPOS 1.61.0 and 1.62.0 (phone layout, swipes, short reports, own bottom buttons) are TODO in FEATURES.md.
 - Next: this build's run, the owner's retest of 8h and 8zb, then the twelve notes.
+- Run 53258434551 passed, all six jobs. `RxPOS-Test-32.apk` SHA-256 `b3e5003f84428d85e831bc0ce0fdc650abdce7f8f28bb10b578c677fa4973712`, kept until 9 January 2027. A copied database can't be read. Four speed limits are still missed on the emulator.
