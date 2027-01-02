@@ -9,6 +9,11 @@
   Nothing is deleted, unsent changes go up first, and RxPOS can be used meanwhile.
 - **Changing pharmacy while a sync is running** stops that sync, so nothing of one pharmacy is written into the other.
 - **The menu** no longer lists the dashboard twice when it is pinned.
+- **With a larger text size** (Ctrl +, or *This device → Text size*) the bottom of the menu, pages and pop-ups was pushed
+  off the screen, and with a smaller one the menu stopped short. Every height now allows for the text size.
+- **A role's permissions** use the width of the screen, and every tick box is the same size (some had shrunk to a dot).
+- **Windows, with an installer from before 1.49.1:** *This device* says that the Windows title bar stays until the new
+  installer is put over it.
 
 ## RxPOS 1.63.0 · a closed day stays closed, and answering a call keeps it
 

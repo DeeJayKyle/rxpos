@@ -249,6 +249,7 @@ const SUITES = [
   ['the Owner Console: two-step sign-in, its log, copies before an erase, payments, cloud use', 'v117-owner-records.mjs', []],
   ['the phone by touch: swipes, search that stays, one filter line, short reports, chosen buttons', 'v120-phone-touch.mjs', []],
   ['a device that changes pharmacy and back has every record again', 'v121-pharmacy-switch.mjs', []],
+  ['a larger or smaller text size keeps the whole page on the screen', 'v122-text-size.mjs', []],
   ['the phone screens: top bar, menu, cards, a sale, pop-ups, large text, a tablet', 'v119-phone-ui.mjs', []],
   ['an offline edit the cloud refuses is taken back on the device', 'v118-refused-offline.mjs', []],
   ['1.56 in the app: clients merged and separated, branch requests, all branches, desk report, home deliveries', 'v110-clients-branches.mjs', [BASE, OWNER]],

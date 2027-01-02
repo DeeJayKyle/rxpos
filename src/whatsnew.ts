@@ -5,6 +5,7 @@ export const WHATS_NEW = {
   version: '1.63.1',
   items: [
     { text: 'A device that changed to another pharmacy and back has all its own sales and staff again', to: '/sales' },
+    { text: 'With larger text, every page and pop-up now scrolls to its last line', to: '/device' },
     { text: 'A closed day stays as it was: its sales can\'t be refunded until an administrator reopens the day', to: '/shifts' },
     { text: 'Answering a call no longer ends it when you had once signed in on the caller\'s phone', to: '/chat' },
     { text: 'On a phone: swipe a row to open it, short reports first, and your own buttons at the bottom', to: '/appearance' },

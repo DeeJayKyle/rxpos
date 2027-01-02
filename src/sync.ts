@@ -276,7 +276,7 @@ export function createSync({ getDb, getCfg, saveCfg: save, applyRemote: apply, p
     busy = true;
     mine = cfg.tenant || '';
     lastRun = Date.now();
-    let result;
+    let result: any;
     onStatus({ state: 'syncing', lastSync: cfg.lastSync, first: !cfg.lastSync, ...(await counts()) });
     let retryNow = false;
     try {
