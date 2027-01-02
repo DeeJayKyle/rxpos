@@ -26,7 +26,7 @@ import { EXTRAS, saveBehaviour } from '../behaviour.ts';
 import { useBehaviour } from '../components/ControlCentre.tsx';
 import { SettingsSearch, SettingsGroup, ToggleRow, DangerZone, useFindSetting, Choice } from '../components/SettingsKit.tsx';
 import { BadgeCheck, RotateCcw, Eraser, KeyRound, LockKeyhole, ShieldCheck, LogOut } from 'lucide-react';
-import { canFullScreen, isFullScreen, setFullScreen, onFullScreen } from '../screenfit.ts';
+import { canFullScreen, isFullScreen, setFullScreen, onFullScreen, ownFrame } from '../screenfit.ts';
 import { Maximize, Gauge } from 'lucide-react';
 import { speedReport } from '../speedlog.ts';
 import { slowNet } from '../slownet.ts';
@@ -82,6 +82,7 @@ export default function Device() {
         <SettingsGroup label="Quick switches">
           <ToggleRow icon={Volume2} label="Sounds" desc="Alert and message sounds on this device" checked={sound} onChange={(v: any) => { setSounds(v); setSound(v); }} />
           <ToggleRow icon={BadgeCheck} label="Counts on the app icon" desc="Alerts and messages waiting" checked={d.badges !== false} onChange={(v: any) => setDevice({ badges: v })} />
+          {isElectron && !ownFrame && <p className="text-warn small">This computer has an older RxPOS installer, so the Windows title bar stays on screen. Get the new one at rxposug.com, under Devices and downloads, and install it over this one: nothing is lost.</p>}
           {canFullScreen && <ToggleRow icon={Maximize} label="Full screen" desc="RxPOS always opens in full screen, over the taskbar. Minimise it (top right) to see the taskbar. F11 switches for now" checked={full} onChange={async (v: boolean) => { setDevice({ fullScreen: v }); await setFullScreen(v); setFull(v); }} />}
         </SettingsGroup>
         {/* 1.22.0 (the owner's clean-up): the extras are off on a new device */}

@@ -853,7 +853,7 @@ function Shell() {
           {/* pinned pages (G G, or the pin in the top bar) and the last pages used, on this device */}
           {(() => {
             const byTo = Object.fromEntries(pages.map((pg) => [pg.to, pg]));
-            const pinned = nav.pins.map((t: any) => byTo[t]).filter(Boolean);
+            const pinned = nav.pins.map((t: any) => t !== '/' && byTo[t]).filter(Boolean); // the dashboard is always the first line
             // the owner's choice (2026-11-15): no Recent list; Pinned folds like every other group
             const shut = !rail && collapsed.Pinned;
             return pinned.length > 0 && (
