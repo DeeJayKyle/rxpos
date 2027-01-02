@@ -52,7 +52,7 @@ export class TenantHub extends DurableObject {
     if (kind !== 'answer' && kind !== 'decline') return;
     const msg = JSON.stringify({ type: 'rtc', kind: 'hangup', call_id: callId, from_uid: peer, from_name: '', data: null, at: Date.now() });
     // a phone both people have signed in on may still have a line of each: the one they are talking to keeps the call
-    const theirs = new Set(this.ctx.getWebSockets('u:' + peer).map((t) => (t.deserializeAttachment() || {}).device).filter(Boolean));
+    const theirs = new Set(this.ctx.getWebSockets('u:' + peer).map((t: any) => (t.deserializeAttachment() || {}).device).filter(Boolean));
     for (const t of this.ctx.getWebSockets('u:' + uid)) { const d = (t.deserializeAttachment() || {}).device; if (d !== device && !theirs.has(d)) try { t.send(msg); } catch { /* closing */ } }
   }
 
