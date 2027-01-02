@@ -336,7 +336,8 @@ class _SolidStat extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: s.onTap,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          // spaceBetween: in a taller row "More info" stays at the foot of the card
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.spaceBetween, mainAxisSize: MainAxisSize.min, children: [
             Padding(
               padding: EdgeInsets.all(small ? 12 : 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -497,8 +498,16 @@ class StatGrid extends StatelessWidget {
         // four figures: 4 or 2 + 2, never 3 + 1
         final cols = cards == 4 && fit == 3 ? (w >= 760 ? 4 : 2) : fit;
         final cw = ((w - spacing * (cols - 1)) / cols).floorToDouble();
-        return Wrap(spacing: spacing, runSpacing: spacing, children: [
-          for (final x in children) x is StatCard ? SizedBox(width: cw, child: x) : x,
+        Widget wrap(List<Widget> part) => Wrap(spacing: spacing, runSpacing: spacing, children: [for (final x in part) x is StatCard ? SizedBox(width: cw, child: x) : x]);
+        if (cols < 2 || cards != children.length) return wrap(children);
+        // the cards of one row are as tall as its tallest (a name on two lines made its neighbour look short)
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < cards; i += cols) ...[
+            if (i > 0) SizedBox(height: spacing),
+            IntrinsicHeight(child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var k = i; k < i + cols && k < cards; k++) ...[if (k > i) SizedBox(width: spacing), SizedBox(width: cw, child: children[k])],
+            ])),
+          ],
         ]);
       });
 }

@@ -185,3 +185,5 @@ Ordinary choices made without asking, newest first.
 - **A call message about the current call counts only from the person on it.**
 - **Swipes only open.** Left is View or Edit, right the second choice; never anything that saves, sells, sends or removes. Customers, suppliers and sales keep their own left swipe, so there the right one opens. Kits and expiring batches have no View or Edit of a row, so no swipe.
 - **The bottom buttons belong to the person, not the phone** (from Build 33). What was chosen on a phone before stays until the person chooses again or their record says otherwise.
+- **A sync saves its place only while the phone still holds the pharmacy it began with**, at its last step too (`_keep` in `sync_engine.dart`, Build 34). Before, changing pharmacy in the second between the download and the till number could mark the next pharmacy as fully downloaded.
+- **The cards of one row are as tall as the tallest**, and *More info* stays at their foot.

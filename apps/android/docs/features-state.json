@@ -4222,5 +4222,33 @@
  "note:1.63.0-6": [
   "NEEDS DEVICE",
   "the cloud says \"Missed call\" since 2 January 2027 (unit-callpush: 13 passed); a real closed phone: LIVE_TEST.md 8zn"
+ ],
+ "note:1.63.1-1": [
+  "PROVED",
+  "`node apps/android/tool/cloud-tests.mjs`: 41 passed, with `a phone that changes pharmacy and back has its own earlier sales and staff again` (2 Jan 2027)"
+ ],
+ "note:1.63.1-2": [
+  "OUT",
+  "the repair of today's apps; the new app always downloaded everything after a change of pharmacy"
+ ],
+ "note:1.63.1-3": [
+  "PROVED",
+  "test/sync/session_and_upload_test.dart: the phone changes pharmacy while the cloud answers · flutter test test/sync/session_and_upload_test.dart: 16 passed (2 Jan 2027)"
+ ],
+ "note:1.63.1-4": [
+  "PROVED",
+  "test/features/large_text_test.dart: a pinned dashboard is not in the menu twice · flutter test test/features/large_text_test.dart: 8 passed (2 Jan 2027)"
+ ],
+ "note:1.63.1-5": [
+  "PROVED",
+  "test/features/large_text_test.dart: permissions to the last line at 200 %; test/accessibility: every page at large text · flutter test test/features/large_text_test.dart test/accessibility/sale_sheet_test.dart test/accessibility/pages_2_test.dart test/accessibility/pages_1_test.dart and 2 more: 27 passed (2 Jan 2027)"
+ ],
+ "note:1.63.1-6": [
+  "PROVED",
+  "test/features/large_text_test.dart: the groups side by side on a tablet, every tick box the same size · flutter test test/features/large_text_test.dart: 8 passed (2 Jan 2027)"
+ ],
+ "note:1.63.1-7": [
+  "OUT",
+  "about the Windows installer"
  ]
 }

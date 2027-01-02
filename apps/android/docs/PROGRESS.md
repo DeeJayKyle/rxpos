@@ -1,10 +1,9 @@
 # Progress
 
-**Now:** Build 28 is out (run 53122166248, all six jobs passed), the first with the owner's test key, test pharmacies and Firebase file. The owner approved putting the ringing change live on 1 January 2027; it is live since 10:37 UTC that day (`main` `de25098`, run 53125825785, its health checks passed); ringing on a real closed phone is still to be tried. **First sync with the live cloud: the owner reports steps 1, 2, 3, 6 and 9 of LIVE_TEST.md all match** between today's app and Build 28. Open: the rest of LIVE_TEST.md, and DEVICE_TESTS.md, by the owner, speed on a real phone included. **Next:** mend what those tests find.
+**Now:** Build 33 is the newest build the owner has (run 53272702602). Build 34 is being tested and built; see the last section. Today's RxPOS 1.63.1 is live since 2 January 2027, 13:04 UTC.
 
 **2 January 2027, the owner on Build 33:** "Everything on the new android app is working perfect". Steps not named one by one
-stay unticked in LIVE_TEST.md. Build 34, open: the dashboard's figure cards on a phone have unequal heights when one name
-takes two lines (`StatGrid`, `lib/core/presentation/widgets.dart`).
+stay unticked in LIVE_TEST.md.
 
 ## Tools in a cloud session (30 Dec 2026)
 Node 22.24.0, Java 21, Flutter 3.50.4 and the Android SDK (`tool/setup.sh`) work. No emulator or phone here. Maven Central
@@ -201,3 +200,14 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - Run 53272702602 passed, all six jobs. `RxPOS-Test-33.apk` SHA-256 `e97c97d5b72136437b8bc5f0dfc0f05a08515eb7354f3182710cc96f7c356cff`, kept until 9 January 2027. A copied database can't be read. Four speed limits are still missed on the emulator.
 - The "Missed call" change is on `claude/determined-ptolemy-hadb5u` (`6180155`, the owner's yes of 2 January 2027); its full tests passed (run 53275169732). Merged (`816affa`) and live the same day with the owner's yes, run 53278851031, health checks passed.
 - Next: the owner's tests 8zl, 8zm, 8zn, the speed on a cheap phone, DEVICE_TESTS.md.
+
+## Build 34, 2 January 2027: RxPOS 1.63.1, and even cards
+- [x] The figure cards of a row are equally tall; the dashboard is not in the menu twice; a role's permissions use the width
+  of a tablet, reach their last line at 200 % and no longer cut off the first label (`test/features/large_text_test.dart`).
+- [x] Changing pharmacy and back brings everything again, what this phone sent itself too (`test/cloud/hard_cases_test.dart`).
+  This app always did; today's app did not before 1.63.1.
+- [x] Found while checking: the last save of a sync did not look whether the phone had changed pharmacy meanwhile. Fixed and
+  tested at both moments (`test/sync/session_and_upload_test.dart`; the test failed before the fix).
+- Checks: 1,493 app tests passed (9 always skipped), 41 cloud tests passed. `test/walk` now has its own time limit in
+  `tool/test.sh`: with three widget groups beside it, the group it was in ran out of its 20 minutes.
+- [ ] GitHub's run of Build 34, then the owner's steps 8zl to 8zo and the speed on a cheap phone.

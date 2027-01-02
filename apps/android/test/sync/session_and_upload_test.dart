@@ -145,8 +145,9 @@ void main() {
   group('sync', () {
     late SyncEngine engine;
     late RecordStore store;
+    late Dio line;
     setUp(() async {
-      engine = SyncEngine(dio: cloud.dio(), db: db, cloudUrl: url, client: () async => {'build': 5, 'version': '0.1', 'platform': 'test'});
+      engine = SyncEngine(dio: line = cloud.dio(), db: db, cloudUrl: url, client: () async => {'build': 5, 'version': '0.1', 'platform': 'test'});
       store = RecordStore(db);
       await (await SyncConfig.load(db)).copyWith(historyMonths: 0).save(db);
       await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'tenant', v: 't-sample'));
@@ -218,6 +219,27 @@ void main() {
       await expectLater(engine.run(), throwsA(isA<ApiFailure>().having((e) => e.message, 'message', contains('another pharmacy'))));
       expect(await store.get('customers', 'x'), isNull);
     });
+
+    // at the sync itself, and at the last question of a run (the till number), when only its place is still to be kept
+    for (final at in ['/api/sync', '/api/till']) {
+    test('the phone changes pharmacy while the cloud answers $at: nothing of the old one is written', () async {
+      cloud.api['till'] = (_) => (200, {'till': 4});
+      await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'tenant', v: 't-sample'));
+      cloud.add('customers', 'late', {'name': 'Of the first'}, '2026-12-01T00:00:00.000Z');
+      line.interceptors.add(InterceptorsWrapper(onResponse: (r, h) async {
+        if (!r.requestOptions.path.endsWith(at)) return h.next(r);
+        await db.delete(db.records).go();
+        await db.into(db.kv).insertOnConflictUpdate(KvCompanion.insert(k: 'tenant', v: 't-next'));
+        await const SyncConfig(deviceId: 'same-phone').save(db);
+        h.next(r);
+      }));
+      await expectLater(engine.run(), throwsA(isA<ApiFailure>().having((e) => e.message, 'message', contains('changed pharmacy'))));
+      expect(await store.get('customers', 'late'), isNull);
+      final cfg = await SyncConfig.load(db);
+      expect((cfg.cursor, cfg.lastSync, cfg.needsFullPull), (0, null, true), reason: 'the next pharmacy starts from the beginning');
+      expect(cfg.till, isNull);
+    });
+    }
 
     test('the clock difference is told', () async {
       cloud.serverTime = DateTime.now().subtract(const Duration(hours: 3)).millisecondsSinceEpoch;

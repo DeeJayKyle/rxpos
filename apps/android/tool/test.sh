@@ -12,9 +12,10 @@ flutter pub get >/dev/null || exit 1
 flutter test --no-pub test/rules/money_test.dart >/dev/null 2>&1 || { flutter test --no-pub test/rules/money_test.dart; exit 1; }
 NAMES=()
 run() { local n="build/test-logs/$1" log="build/test-logs/$1.log"; shift; timeout -k 10 1200 flutter test --no-pub --reporter expanded --file-reporter "json:$n.json" "$@" >"$log" 2>&1; echo "exit $?" >>"$log"; }
-mapfile -t OTHERS < <(find test -mindepth 1 -maxdepth 1 -type d ! -name widgets ! -name cloud ! -name features | sort; find test -maxdepth 1 -name '*_test.dart')
+mapfile -t OTHERS < <(find test -mindepth 1 -maxdepth 1 -type d ! -name widgets ! -name cloud ! -name features ! -name walk | sort; find test -maxdepth 1 -name '*_test.dart')
 run others "${OTHERS[@]}" & NAMES+=(others)
 run features test/features & NAMES+=(features) # the largest folder, beside the rest
+run walk test/walk & NAMES+=(walk) # every button of every page: long, so it has its own time limit
 for ((i = 0; i < PARTS; i++)); do run "widgets-$i" test/widgets --total-shards "$PARTS" --shard-index "$i" & NAMES+=("widgets-$i"); done
 wait
 bad=0

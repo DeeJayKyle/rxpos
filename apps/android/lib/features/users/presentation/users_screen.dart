@@ -148,16 +148,21 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           builder: (c, set) => AlertDialog(
             title: Text(isNew ? 'New role' : 'Permissions – ${r.name}'),
             content: SizedBox(
-              width: 720,
-              child: ListView(shrinkWrap: true, children: [
+              // as wide as the screen allows, with the groups side by side (1.63.1)
+              width: 1440,
+              // room for the first field's raised label
+              child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(top: 8), children: [
                 TextField(key: const Key('role-name'), controller: name, enabled: isNew || !r.builtIn, decoration: const InputDecoration(labelText: 'Role name', hintText: 'e.g. Store keeper')),
+                const SizedBox(height: 12),
                 TextField(key: const Key('role-max-discount'), controller: maxDisc, keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     decoration: const InputDecoration(labelText: 'Largest discount this role may give (% of the sale)', hintText: 'empty = no limit')),
                 const SizedBox(height: 8),
-                Wrap(spacing: 16, runSpacing: 8, children: [
+                LayoutBuilder(builder: (c, box) {
+                  final n = ((box.maxWidth + 16) / (280 + 16)).floor().clamp(1, permissionGroups.length);
+                  return Wrap(spacing: 16, runSpacing: 8, children: [
                   for (final (group, list) in permissionGroups)
                     SizedBox(
-                      width: 330,
+                      width: ((box.maxWidth - 16 * (n - 1)) / n).floorToDouble(),
                       child: Card(
                         child: Padding(
                           padding: const EdgeInsets.all(8),
@@ -178,7 +183,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                         ),
                       ),
                     ),
-                ]),
+                  ]);
+                }),
               ]),
             ),
             actions: [

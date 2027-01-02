@@ -41,8 +41,8 @@ class Phone {
   Duration off = Duration.zero;
   late Dio dio;
 
-  Future<void> signIn([String email = email]) async {
-    final out = await AuthRepository(dio: Dio(BaseOptions(baseUrl: base!)), db: db, cloudUrl: base!).signIn(email: email, password: password);
+  Future<void> signIn([String email = email, String? at]) async {
+    final out = await AuthRepository(dio: Dio(BaseOptions(baseUrl: base!)), db: db, cloudUrl: base!).signIn(email: email, password: password, pharmacy: at, allowSwitch: at != null);
     dio = Dio(BaseOptions(baseUrl: base!, headers: {'Authorization': 'Bearer ${(out as SignedIn).session.token}'}));
   }
 
@@ -108,6 +108,26 @@ void main() {
     await a.db.close();
     await b.db.close();
   });
+
+  // 1.63.1: today's Windows app, changed to another pharmacy and back, missed the sales and staff it had sent itself
+  test('a phone that changes pharmacy and back has its own earlier sales and staff again', () async {
+    await a.sell(2);
+    await a.store.update((d) => d.put('users', {'id': 'own-user', 'name': 'Ben Added Here', 'email': 'ben@hard.rx', 'role': 'cashier', 'active': true}));
+    await a.sync();
+    await b.sell(1);
+    await b.sync();
+    final other = (await own('/tenants', {'name': 'Second Hard Pharmacy', 'admin': {'name': 'Hana Admin', 'email': email, 'password': password}}))['tenant']! as Map;
+    addTearDown(() => own('/tenants/${other['id']}/delete', {'confirm': '${other['slug']}'}));
+    await a.signIn(email, '${other['slug']}');
+    await a.sync();
+    expect(await a.store.rows('sales'), isEmpty, reason: 'nothing of the first pharmacy in the second');
+    expect(await a.store.get('users', 'own-user'), isNull);
+    await a.signIn(email, slug);
+    await a.sync();
+    expect((await a.store.rows('sales')).length, 2, reason: 'its own sale and the other phone\'s');
+    expect(await a.store.get('users', 'own-user'), isNotNull);
+    expect(await a.stock(), 7);
+  }, skip: skip);
 
   Future<void> both() async {
     for (final p in [a, b, a, b]) {

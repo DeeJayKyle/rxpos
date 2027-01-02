@@ -325,7 +325,7 @@ class SyncEngine {
           early = null;
           if (bf != null && bf.isNotEmpty && bf['W'] == cfg.window) {
             cfg = cfg.copyWith(balances: bf);
-            await cfg.save(db);
+            await _keep(cfg, tenant);
             earlyUsed = true;
           }
         }
@@ -375,6 +375,7 @@ class SyncEngine {
       } catch (_) {/* not this time */}
     }
     if (cfg.resendAfterRestore) {
+      await _still(tenant);
       // The cloud was restored from an older backup. Changes saved after that backup were acknowledged and left the
       // outbox, so the restored cloud lost them and nothing would send them again. Now that this device has merged
       // everything the cloud still has, queue every record, deletion and the settings once more, in one transaction
@@ -383,9 +384,16 @@ class SyncEngine {
       final queued = await _resendEverything(cfg);
       return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, complete: queued == 0, requeued: queued + asked, clockSkew: clockSkew);
     }
-    await cfg.save(db);
+    await _keep(cfg, tenant);
     return SyncResult(sent: sent, refused: refused, received: received, applied: applied, full: full, requeued: asked, clockSkew: clockSkew);
   }
+
+  /// This run's place in the download is saved only while the phone still holds the pharmacy it belongs to: in another
+  /// one it would say "everything is here" before anything was.
+  Future<void> _keep(SyncConfig cfg, String? tenant) => db.transaction(() async {
+        await _still(tenant);
+        await cfg.save(db);
+      });
 
   Future<String?> _tenant() async => (await (db.select(db.kv)..where((x) => x.k.equals('tenant'))).getSingleOrNull())?.v;
 

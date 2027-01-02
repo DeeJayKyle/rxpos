@@ -177,7 +177,8 @@ class SideMenu extends ConsumerWidget {
           onTap: () => onGo(it.path),
         );
 
-    final pinned = [for (final p in ref.watch(navPinsProvider)) ?byPath[p]];
+    // (the dashboard is always the first line: pinned, it would be there twice)
+    final pinned = [for (final p in ref.watch(navPinsProvider)) if (p != '/') ?byPath[p]];
     final list = [
       if (pinned.isNotEmpty) ...[
         heading('Pinned', folds: true),
