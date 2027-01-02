@@ -23,7 +23,7 @@
 
   /* solid: the main button of a page or form; tinted: the others */
   :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:is(.primary, .danger-solid)[data-act]:not([data-act=plain], :disabled) {
-    background: var(--act) !important; color: var(--act-on, #fff) !important; border-color: transparent !important;
+    background: var(--act, var(--primary-solid, var(--primary))) !important; color: var(--act-on, #fff) !important; border-color: transparent !important;
   }
   :root[data-coded=meaning][data-surface]:not([data-palette=high-contrast]) :is(.shell, .modal) .btn.btn.btn:not(.primary, .danger-solid, .link, .export-drop *)[data-act]:not([data-act=plain], [data-act=page]) {
     background: color-mix(in srgb, var(--act) 10%, var(--surface)) !important;
@@ -54,7 +54,7 @@
   :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat {
     --fig: var(--sec); --fig-on: #fff; background: var(--fig) !important; color: var(--fig-on) !important; border: 0 !important; border-radius: 8px !important;
   }
-  :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat :is(small, strong, b, .money-cur, .stat-icon, .stat-sub, .stat-sub.muted, .muted, .delta, .delta.up, .delta.down, .x-match.x-match) { background-color: transparent; color: var(--fig-on) !important; opacity: 1; }
+  :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat :is(small, strong, b, span.small, .money-cur, .stat-icon, .stat-sub, .stat-sub.muted, .muted, .delta, .delta.up, .delta.down, .x-match.x-match) { background-color: transparent; color: var(--fig-on) !important; opacity: 1; }
   :root[data-coded=meaning][data-surface][data-tiles=bold]:not([data-palette=high-contrast]) .shell .content:not([data-page='/']) .stats .stat.stat.stat .stat-icon { background: color-mix(in srgb, var(--fig-on) 16%, transparent) !important; }
   :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat.blue { --fig: #0069d9; }
   :root[data-coded=meaning][data-surface][data-tiles=bold] .shell .content:not([data-page='/']) .stats .stat.stat.stat:is(.teal, .green) { --fig: #1e7e34; }

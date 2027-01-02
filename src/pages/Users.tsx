@@ -122,7 +122,7 @@ export default function Users() {
       <Tabs tabs={[['users', `Users (${db.users.length})`], ['roles', `Roles & permissions (${allRoles.length})`]]} value={tab} onChange={setTab} />
 
       {tab === 'users' && (
-        <DataTable id="users" rows={db.users} csv="users" empty="No staff accounts yet. Add each person who uses RxPOS, so their sales and changes carry their name."
+        <DataTable id="users" className="phone-rows" rows={db.users} csv="users" empty="No staff accounts yet. Add each person who uses RxPOS, so their sales and changes carry their name."
           rowProps={(u: any) => ({ className: u.disabled ? 'dim' : undefined })} columns={[
             { id: 'name', label: 'Name', key: 'name', render: (u: any) => <><strong>{u.name}</strong>{u.id === user.id && <span className="badge">you</span>}{u.twoFactor && <span className="badge ok" title="Two-step sign-in is on"><ShieldCheck size={11} />2-step</span>}</> },
             { id: 'email', label: 'Email (sign-in & recovery)', key: 'email' },

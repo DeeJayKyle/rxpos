@@ -140,7 +140,7 @@ export async function pagePdf(root: any, { title, subtitle = '', db, file, lands
     try { return await pagePdf(root, { title, subtitle, db, file, landscape, branchName }); } finally { every(false); }
   }
   const { jsPDF, autoTable } = await load();
-  const tables = data || !root ? [] : [...root.querySelectorAll('table')].filter((t) => !t.closest('.no-pdf') && t.offsetParent !== null);
+  const tables = data || !root ? [] : [...root.querySelectorAll('table')].filter((t) => !t.closest('.no-pdf') && (t.offsetParent !== null || t.closest('.brief-off')));
   const wide = landscape ?? (data ? data.some((d: any) => d.head.length > 7) : tables.some((t) => (t.rows[0]?.cells.length || 0) > 7));
   const doc: any = new jsPDF({ unit: 'mm', format: 'a4', orientation: wide ? 'landscape' : 'portrait' });
   const W = doc.internal.pageSize.getWidth(), M = 12;

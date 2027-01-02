@@ -97,6 +97,7 @@ export function MegaMenu({ open, onClose, groups, pages = [], counts, can, onFul
               <GroupTiles g={g} counts={counts} onPick={pick} />
             </section>
           ))}
+          <button data-act="change" type="button" className="btn ghost bar-choose" onClick={() => { pick(); navigate('/appearance', { state: { bar: true } }); }}>Choose the buttons at the bottom</button>
         </div>}
       </div>
     </div>

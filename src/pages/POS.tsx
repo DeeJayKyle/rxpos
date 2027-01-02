@@ -1301,6 +1301,7 @@ export default function POS({ mode = 'retail' }) {
           <CameraButton data-act="plain" className="btn ghost big cam-btn" onClick={() => setCam(true)} />
           {aiHere && <button data-act="file" type="button" className="btn ghost big cam-btn rx-scan-btn" title="Scan a prescription: its medicines go on the sale for you to check" aria-label="Scan Rx" onClick={() => setRxScan(true)}><ScanText size={18} /></button>}
         </div>
+        <div className="till-filters">
         <div className="chips-row" role="toolbar" aria-label="Filter medicines">
           {[['instock', 'In stock'], ['', 'All'], ['fav', `Favourites${favs.size ? ` · ${favs.size}` : ''}`]].map(([k, label]) => (
             <button key={k || 'all'} className={'chip view-chip' + (view === k ? ' active' : '')} aria-pressed={view === k} onClick={() => setView(k)}>{k === 'fav' && <Star size={12} />}{label}</button>
@@ -1308,10 +1309,11 @@ export default function POS({ mode = 'retail' }) {
         </div>
         {categories.length > 1 && (
           <div className="chips-row">
-            <button className={'chip' + (!category ? ' active' : '')} onClick={() => setCategory('')}>All categories</button>
-            {categories.map((c) => <button key={c} className={'chip' + (category === c ? ' active' : '')} onClick={() => setCategory(category === c ? '' : c)}>{c}</button>)}
+            <button className={'chip cat-all' + (!category ? ' active' : '')} onClick={() => setCategory('')}>All categories</button>
+            {categories.map((c) => <button key={c} className={'chip' + (category === c ? ' active' : '')} aria-pressed={category === c} onClick={() => setCategory(category === c ? '' : c)}>{c}</button>)}
           </div>
         )}
+        </div>
         <div className="product-grid" ref={gridRef}>
           {results.map((p: any, i: any) => {
             const d = p.expiry ? daysUntil(p.expiry) : 999;

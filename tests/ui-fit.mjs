@@ -198,6 +198,10 @@ await swipe(180, 380);
 check('phone: a swipe that starts mid-screen does not go back', (await hash()) === '#/sales', await hash());
 const moved = await P.evaluate(async () => { const m = document.querySelector('main.content'); return m ? getComputedStyle(m).left : 'no page'; });
 check('phone: the page is back in place after a short swipe', moved === 'auto' || moved === '0px', moved);
+// 1.62: that swipe was across a sale, which opens it (v120-phone-touch); an open sale is closed before going back
+check('phone: a swipe to the right across a sale opens that sale', await P.evaluate(() => [...document.querySelectorAll('.modal')].some((m) => m.offsetWidth)));
+await P.keyboard.press('Escape'); await wait(500);
+check('phone: and it closes again, still on Sales', (await hash()) === '#/sales' && await P.evaluate(() => !document.querySelector('.modal-bg')), await hash());
 await swipe(6, 330);
 check('phone: swiping from the left edge goes back', (await hash()) === '#/', await hash());
 check('phone: the page is in place after swiping back', await P.evaluate(() => { const m = document.querySelector('main.content'); return !!m && m.getBoundingClientRect().left <= 1 && !m.style.left && !document.documentElement.classList.contains('page-swiping'); }));

@@ -47,7 +47,7 @@ export default function Insurers() {
         {editable && <button data-act="go" className="btn primary" onClick={() => setEdit({ _new: true, id: uid(), name: '', phone: '', email: '', schemes: [blankScheme()] })}><Plus size={16} />Add insurer</button>}
       </div>
       <div className="card table-wrap">
-        <DataTable id="insurers" wrapClass="dt-inner" inHead rows={rows} csv="insurers" empty="No insurers yet. Add one to bill insured clients at the till." rowProps={(r: any) => ({ className: r.archived ? 'muted' : undefined })} columns={[
+        <DataTable id="insurers" className="phone-rows" wrapClass="dt-inner" inHead rows={rows} csv="insurers" empty="No insurers yet. Add one to bill insured clients at the till." rowProps={(r: any) => ({ className: r.archived ? 'muted' : undefined })} columns={[
           { id: 'name', label: 'Insurer', key: 'name', render: (r: any) => <><strong>{r.name}</strong>{r.archived && <small> · archived</small>}<br /><small className="muted">{[r.phone, r.email].filter(Boolean).join(' · ')}</small></> },
           { id: 'schemes', label: 'Schemes', sortBy: (r: any) => (r.schemes || []).length, csv: (r: any) => (r.schemes || []).map((x: any) => x.name).join(', '), render: (r: any) => (r.schemes || []).map((x: any) => <div key={x.id}>{x.name}: <span className="muted">{describe(x, fmt)}{x.limit > 0 ? ` · cover up to ${fmt(x.limit)}` : ''}</span></div>) },
           { id: 'owed', label: 'Owes', num: true, sortBy: (r: any) => r.owed, render: (r: any) => <strong className={r.owed > 0.5 ? 'text-warn' : ''}>{fmt(r.owed)}</strong> },
@@ -60,7 +60,7 @@ export default function Insurers() {
       </div>
       <div className="card table-wrap">
         <h3 className="pad">Sales billed to {show ? insurers.find((i: any) => i.id === show)?.name : 'insurers'}</h3>
-        <DataTable id="insured-sales" wrapClass="dt-inner" rows={billed} sort={['date', -1]} resetKey={show} csv="insured-sales" empty="No insured sales yet. Choose the insurer at the till for an insured client and the sale shows here to bill."
+        <DataTable id="insured-sales" className="phone-rows" wrapClass="dt-inner" rows={billed} sort={['date', -1]} resetKey={show} csv="insured-sales" empty="No insured sales yet. Choose the insurer at the till for an insured client and the sale shows here to bill."
           rowProps={(x: any) => ({ className: x.status === 'refunded' ? 'muted' : undefined })} columns={[
             { id: 'date', label: 'Date', key: 'date', csv: (x: any) => String(x.date).slice(0, 10), render: (x: any) => showDate(x.date) },
             { id: 'number', label: 'Receipt', key: 'number', render: (x: any) => <>{x.number}{x.status === 'refunded' && <small> · refunded</small>}</> },

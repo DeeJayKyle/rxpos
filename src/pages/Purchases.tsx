@@ -843,6 +843,10 @@ export function AddStock() {
   );
 }
 
+/** Purchase History's columns; on a phone each figure carries its name */
+const HIST_COLS = [{ id: 'date', label: 'Date', fixed: true }, { id: 'number', label: 'GRN' }, { id: 'supplier', label: 'Supplier' }, { id: 'pay', label: 'Payment type' }, { id: 'invoice', label: 'Invoice' }, { id: 'items', label: 'Items' }, { id: 'by', label: 'Received by' }, { id: 'notes', label: 'Notes' }, { id: 'total', label: 'Total' }, { id: 'unpaid', label: 'Unpaid' }];
+const HIST_LABEL: Record<string, string> = Object.fromEntries(HIST_COLS.map((c) => [c.id, c.label]));
+
 export default function Purchases() {
   const { db, fmt, can } = useStore();
   const location = useLocation();
@@ -864,7 +868,7 @@ export default function Purchases() {
   const histRef = useRef<any>(null);
   const searchRef = useRef<any>(null);
   const lc = useListControls({ rows: page.rows, onOpen: (p: any) => setView(p), onEdit: can('purchases.edit') ? (p: any) => !p.imported && setEditing(p) : null, searchRef, onClearSearch: () => setQ(''), enabled: tab === 'history' });
-  const colsK = useColumns('purchases', [{ id: 'date', label: 'Date', fixed: true }, { id: 'number', label: 'GRN' }, { id: 'supplier', label: 'Supplier' }, { id: 'pay', label: 'Payment type' }, { id: 'invoice', label: 'Invoice' }, { id: 'items', label: 'Items' }, { id: 'by', label: 'Received by' }, { id: 'notes', label: 'Notes' }, { id: 'total', label: 'Total' }, { id: 'unpaid', label: 'Unpaid' }]);
+  const colsK = useColumns('purchases', HIST_COLS);
   return (
     <div className="page">
       <div className="page-head">
@@ -884,7 +888,7 @@ export default function Purchases() {
       {tab === 'drafts' && <DraftsList kind="delivery" />}
       {tab === 'prices' && <SupplierPrices q={q} />}
       {tab === 'history' && <div className="card table-wrap" ref={histRef}>
-        <table>
+        <table className="phone-rows">
           <thead hidden={!rows.length}><tr>{colsK.shown.map((id) => ({ date: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="date">Date</ColTh>, number: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="number">GRN</ColTh>, supplier: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="supplier">Supplier</ColTh>, pay: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="pay">Payment type</ColTh>,
             invoice: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="invoice">Invoice</ColTh>, items: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="items">Items</ColTh>, by: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="by">Received by</ColTh>, notes: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="notes">Notes</ColTh>, total: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="total" className="num">Total</ColTh>, unpaid: <ColTh key={id} cols={colsK} id={id} sort={sorted} k="unpaid" className="num">Unpaid</ColTh> }[id as 'date']))}<th aria-label="Actions" /></tr></thead>
           <tbody>
@@ -894,7 +898,7 @@ export default function Purchases() {
               total: <td key="total" className="num"><strong>{fmt(p.total)}</strong></td>, unpaid: <td key="unpaid" className="num">{p.total - (p.paid ?? p.total) > 0 ? <span className="text-warn">{fmt(p.total - p.paid)}</span> : '—'}</td>,
             }; return (
               <tr key={p.id} {...lc.rowProps(p, i)}>
-                {colsK.shown.map((id) => c[id])}
+                {colsK.shown.map((id) => c[id] && cloneElement(c[id], { 'data-label': HIST_LABEL[id] }))}
                 <td className="actions"><div className="row-acts"><button data-act="view" className="btn sm ghost" onClick={() => setView(p)}>View</button>{can('purchases.edit') && !p.imported && <button data-act="change" className="btn sm ghost act-edit" onClick={() => setEditing(p)}><Pencil size={14} />Edit</button>}</div></td>
               </tr>
             ); }} />

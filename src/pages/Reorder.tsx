@@ -223,7 +223,7 @@ export default function Reorder() {
           </details>
           </div>
           <div className="card table-wrap">
-            <DataTable id="reorder" wrapClass="dt-inner" inHead rows={suggestions} rowKey={(r: any) => r.p.id} csv={false} downloads={<button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>} empty="Stock levels look healthy. Nothing needs ordering." columns={[
+            <DataTable id="reorder" className="phone-rows" wrapClass="dt-inner" inHead rows={suggestions} rowKey={(r: any) => r.p.id} csv={false} downloads={<button data-act="file" className="btn ghost tool-btn" title="Download as a spreadsheet (CSV)" onClick={() => downloadFile('reorder.csv', toCSV(chosen.map((r: any) => ({ medicine: r.p.name, inStock: r.p.stock, soldPerDay: r.perDay.toFixed(2), daysLeft: isFinite(r.daysLeft) ? Math.floor(r.daysLeft) : '', orderQty: qtyOf(r) ?? '', supplier: r.buy?.supplierName || '', lastCost: r.buy?.cost || r.p.cost }))), 'text/csv')}><Download size={16} /><span className="tool-label">CSV</span></button>} empty="Stock levels look healthy. Nothing needs ordering." columns={[
               { id: 'pick', label: 'Order', fixed: true, noExport: true, render: (r: any) => <input type="checkbox" aria-label={`Order ${r.p.name}`} checked={picked[r.p.id] ?? true} onChange={(e) => setPicked({ ...picked, [r.p.id]: e.target.checked })} /> },
               { id: 'name', label: 'Medicine', sortBy: (r: any) => r.p.name, render: (r: any) => <strong>{r.p.name}</strong> },
               { id: 'stock', label: 'In stock', num: true, sortBy: (r: any) => r.p.stock, render: (r: any) => r.p.stock },
@@ -270,7 +270,7 @@ export default function Reorder() {
             <p className="muted grow">Consider returning these to the supplier, discounting them, or moving them to a branch where they sell.</p>
           </div>
           <div className="card table-wrap">
-            <DataTable id="dead-stock" wrapClass="dt-inner" rows={dead} rowKey={(r: any) => r.p.id} csv="dead-stock" empty="No dead stock. Everything is moving." columns={[
+            <DataTable id="dead-stock" className="phone-rows" wrapClass="dt-inner" rows={dead} rowKey={(r: any) => r.p.id} csv="dead-stock" empty="No dead stock. Everything is moving." columns={[
               { id: 'name', label: 'Medicine', sortBy: (r: any) => r.p.name, render: (r: any) => <strong>{r.p.name}</strong> },
               { id: 'last', label: 'Last sold', sortBy: (r: any) => r.last || '', csv: (r: any) => r.last || noSale, render: (r: any) => (r.last ? showDate(r.last) : noSale) },
               { id: 'arrived', label: 'Last delivery', sortBy: (r: any) => r.arrived || '', render: (r: any) => (r.arrived ? showDate(r.arrived) : '—') },
@@ -285,7 +285,7 @@ export default function Reorder() {
 
       {tab === 'orders' && (
         <div className="card table-wrap">
-          <DataTable id="purchase-orders" wrapClass="dt-inner" rows={orders} csv="purchase-orders"
+          <DataTable id="purchase-orders" className="phone-rows" wrapClass="dt-inner" rows={orders} csv="purchase-orders"
             empty={<>No purchase orders yet. Create them from the reorder suggestions and send them to your suppliers. <button type="button" className="link-btn" onClick={() => setTab('reorder')}>See what to reorder</button></>} columns={[
               { id: 'number', label: 'Order', key: 'number', render: (po: any) => <strong>{po.number}</strong> },
               { id: 'date', label: 'Date', key: 'date', render: (po: any) => friendlyWord(po.date) || showDate(po.date) },

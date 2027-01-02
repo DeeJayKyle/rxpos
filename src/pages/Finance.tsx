@@ -165,7 +165,7 @@ function BalancesPage({ title, kind, parties, balanceOf, note }: any) {
       <div className="card table-wrap">
         <h3 className="pad">Payment history</h3>
         {/* every payment (no longer the first 200: the shared table, 2026-11-26) */}
-        <DataTable id={'payments-' + kind} wrapClass="dt-inner" rows={history} sort={['date', -1]} csv={'payments-' + kind} empty="No payments yet. Payments you receive or make on a balance are listed here." columns={[
+        <DataTable id={'payments-' + kind} className="phone-rows" wrapClass="dt-inner" rows={history} sort={['date', -1]} csv={'payments-' + kind} empty="No payments yet. Payments you receive or make on a balance are listed here." columns={[
           { id: 'date', label: 'Date', key: 'date' },
           { id: 'name', label: 'Name', sortBy: (p: any) => parties.find((x: any) => x.id === p.partyId)?.name || '', render: (p: any) => parties.find((x: any) => x.id === p.partyId)?.name },
           { id: 'method', label: 'Method', key: 'method' },
@@ -258,7 +258,7 @@ export function CashBook() {
         </div>
       )}
       <div className="card table-wrap">
-        <DataTable id="cash-book" wrapClass="dt-inner" inHead rows={rows} rowKey={(e: any, i: any) => (e.ref && `${e.ref}|${e.in > 0 ? 'in' : 'out'}`) || `${e.date}|${e.desc}|${e.bal}|${i}`} csv={false} resetKey={[account, from, to].join('|')}
+        <DataTable id="cash-book" className="phone-rows" wrapClass="dt-inner" inHead rows={rows} rowKey={(e: any, i: any) => (e.ref && `${e.ref}|${e.in > 0 ? 'in' : 'out'}`) || `${e.date}|${e.desc}|${e.bal}|${i}`} csv={false} resetKey={[account, from, to].join('|')}
           caption={<>Opening balance <strong>{fmt(opening)}</strong></>} empty="No money in or out in this period"
           foot={(id: any, all: any, i: any) => (i === 0 ? <strong>Totals</strong> : id === 'in' ? <strong>{fmt(rows.reduce((a, e) => a + e.in, 0))}</strong> : id === 'out' ? <strong>{fmt(rows.reduce((a, e) => a + e.out, 0))}</strong> : id === 'bal' ? <strong>{fmt(rows.length ? rows[rows.length - 1].bal : opening)}</strong> : '')}
           columns={[
