@@ -32,5 +32,5 @@ day for a phone that is off; the chat's line about a call no longer sends a mess
 No table, stored record or key changes. The new app understands it from Build 33 on; older builds ignore it and show nothing for a missed call.
 
 **Checked** in a separate copy of `main` at `ab963c4`: `node tests/unit-callpush.mjs`, 13 passed, lint and types clean. On branch
-`claude/determined-ptolemy-hadb5u` as `6180155` with the owner's yes (2 January 2027); the full suite passed (run 53275169732). Not in `main` and
-not live: each waits for the owner's yes.
+`claude/determined-ptolemy-hadb5u` as `6180155` with the owner's yes (2 January 2027); the full suite passed (run 53275169732). In `main` as
+`816affa` and **live since 2 January 2027**, with the owner's yes (run 53278851031).

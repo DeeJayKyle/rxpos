@@ -65,6 +65,7 @@ Only the test pharmacies in `TEST_PHARMACIES` can be opened; without that list, 
 | ☐ | **8zk.** On A, take a branch away from a person under *Works at*; then, on a device where they were offline since before that, go online (RxPOS 1.60.0 in the cloud) | What they did before the change is kept |
 | ☐ | **8zl.** On B, *More → Choose the buttons at the bottom*: pick Expiry and Sales. Then sign in as the same person on A, on a phone (Build 33 on) | The same buttons at the bottom of A |
 | ☐ | **8zm.** On B, swipe a purchase left, then right; swipe a sale right (Build 33 on) | It opens; then its *Edit*; the sale opens. Nothing is saved or refunded by a swipe |
+| ☐ | **8zn.** Swipe RxPOS away on B, lock the phone, call it from A and let it ring until A stops (Build 33 on) | B rings, then shows *Missed call* with the caller's name |
 | ☑ | **9.** At the end of the day compare sales, cash, stock value and debts | The same, to the shilling |
 | ☐ | Note *Requests to the cloud today* on B (This device) | About 2,000 to 3,000 for a full day |
 

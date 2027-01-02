@@ -2,7 +2,7 @@
 
 Made by `node apps/android/tool/make-features.mjs` from today's code; don't edit it. States are in `features-state.json`.
 
-**919 items:** TODO 0 · BUILT 0 · PROVED 906 · NEEDS DEVICE 12 · OWNER STEP 0 · CLOUD CHANGE 1
+**919 items:** TODO 0 · BUILT 0 · PROVED 906 · NEEDS DEVICE 13 · OWNER STEP 0 · CLOUD CHANGE 0
 
 ## The owner's areas (section 8)
 
@@ -557,7 +557,7 @@ Every entry of root docs/RELEASE-NOTES.md, newest first. An entry about Windows,
 | `note:1.63.0-2` | 1.63.0 | A sale from a closed day or a locked month can't be refunded, or returned in part. Before, the refund was kept and marked in *Sales to check*, and the closed day's sales went down. Now an administrator reopens the day (or unlocks the month) first, on the… | PROVED: returns_flow_test and hard_cases_test, a closed day and a locked month · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027) |
 | `note:1.63.0-3` | 1.63.0 | Made offline, before the device knew the day was closed: the cloud refuses it, and the device goes back to the sale as it was, with its stock and its audit line, and says why. New sales that arrive late are still always kept. | PROVED: hard_cases_test, made offline of a day closed elsewhere · node tool/cloud-tests.mjs: 40 passed against the 1.63.0 cloud code (2 Jan 2027) |
 | `note:1.63.0-5` | 1.63.0 | An administrator can find any earlier closed day (*Find an earlier closed day*) and sees every month still locked. | PROVED: test/shifts/shifts_screen_test.dart: a day closed weeks ago and a month locked long ago · flutter test test/shifts/shifts_screen_test.dart: 6 passed (2 Jan 2027) |
-| `note:1.63.0-6` | 1.63.0 | Android, with RxPOS swiped away: a call rings with the phone's own ringtone, a call nobody took leaves *Missed call*, and a staff message shows who wrote, never its text. Before, messages were never sent to a closed phone, and the releases could not ring… | CLOUD CHANGE: rings and shows who wrote already; "Missed call" waits for docs/cloud/missed-call-closed-phone.patch (until then a missed call shows as New message); then a real phone, DEVICE_TESTS.md |
+| `note:1.63.0-6` | 1.63.0 | Android, with RxPOS swiped away: a call rings with the phone's own ringtone, a call nobody took leaves *Missed call*, and a staff message shows who wrote, never its text. Before, messages were never sent to a closed phone, and the releases could not ring… | NEEDS DEVICE: the cloud says "Missed call" since 2 January 2027 (unit-callpush: 13 passed); a real closed phone: LIVE_TEST.md 8zn |
 | `note:1.62.0-1` | 1.62.0 | Reports start short. A long report shows its first five rows with the main figure; *Show the full table* opens the rest. The PDF and the spreadsheet always have every row. | PROVED: test/features/phone_touch_test.dart: five rows, Show the full table, the PDF with every row · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027) |
 | `note:1.62.0-2` | 1.62.0 | The till's filters are one line that slides: what to show, then the categories. Press a chosen category again to see all. | PROVED: test/features/phone_touch_test.dart: one sliding line; a chosen one pressed again shows all · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027) |
 | `note:1.62.0-3` | 1.62.0 | The search box stays in view while a list scrolls, on the pages that have one and at the till. | PROVED: test/features/phone_touch_test.dart: the search box stays while eight lists and the till scroll · flutter test test/features/phone_touch_test.dart: 13 passed (2 Jan 2027) |

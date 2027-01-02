@@ -195,4 +195,5 @@ Build 28 (run 53122166248): all six jobs passed; speed is a warning only, on the
 - "Missed call" on a closed phone is built in the app and waits for a small cloud change (docs/cloud/README.md).
 - Next: this build's run, the owner's answer on that change, then the owner's tests that are left (LIVE_TEST.md, DEVICE_TESTS.md).
 - Run 53272702602 passed, all six jobs. `RxPOS-Test-33.apk` SHA-256 `e97c97d5b72136437b8bc5f0dfc0f05a08515eb7354f3182710cc96f7c356cff`, kept until 9 January 2027. A copied database can't be read. Four speed limits are still missed on the emulator.
-- The "Missed call" change is on `claude/determined-ptolemy-hadb5u` (`6180155`, the owner's yes of 2 January 2027); its full tests passed (run 53275169732). Merging and putting it live wait for the owner.
+- The "Missed call" change is on `claude/determined-ptolemy-hadb5u` (`6180155`, the owner's yes of 2 January 2027); its full tests passed (run 53275169732). Merged (`816affa`) and live the same day with the owner's yes, run 53278851031, health checks passed.
+- Next: the owner's tests 8zl, 8zm, 8zn, the speed on a cheap phone, DEVICE_TESTS.md.

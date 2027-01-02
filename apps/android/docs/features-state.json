@@ -4220,7 +4220,7 @@
   "test/shifts/shifts_screen_test.dart: a day closed weeks ago and a month locked long ago · flutter test test/shifts/shifts_screen_test.dart: 6 passed (2 Jan 2027)"
  ],
  "note:1.63.0-6": [
-  "CLOUD CHANGE",
-  "rings and shows who wrote already; \"Missed call\" waits for docs/cloud/missed-call-closed-phone.patch (until then a missed call shows as New message); then a real phone, DEVICE_TESTS.md"
+  "NEEDS DEVICE",
+  "the cloud says \"Missed call\" since 2 January 2027 (unit-callpush: 13 passed); a real closed phone: LIVE_TEST.md 8zn"
  ]
 }
