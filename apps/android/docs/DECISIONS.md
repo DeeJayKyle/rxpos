@@ -180,3 +180,6 @@ Ordinary choices made without asking, newest first.
 - **Each waiting change keeps who made it** (`outbox.by`, database version 4; '' for work of the whole pharmacy) and goes with its action's id, so the cloud judges it by that person's branches, not by whoever is signed in when the internet returns. A new sale is never refused for its branch.
 - **What the cloud refuses, it refuses as a whole action,** and the phone takes the cloud's copies back (`takeBack` in `closed_days.dart`), stock lines and audit line too.
 - **The local cloud gates run in Uganda's time** (`TZ` in `tool/cloud-tests.mjs`): between 21:00 and 24:00 UTC a test closed yesterday in Uganda instead of today.
+- **A sale of a closed day can't be refunded or returned in part** (the owner, 2 January 2027) until an administrator reopens the day. What was made offline before the phone knew is taken back whole. Until RxPOS 1.63.0 is live the cloud itself still keeps such a refund from today's app; this app already refuses its own.
+- **A live line is closed when it is let go of, and only one is opened at a time.** Before, signing out left the old line open, and the cloud took the phone for the person who had signed in before.
+- **A call message about the current call counts only from the person on it.**
