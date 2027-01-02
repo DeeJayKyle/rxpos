@@ -21,12 +21,16 @@ export async function askNotifyPermission() {
   return 'denied';
 }
 
+/** This phone is registered for pushes (src/callpush.ts): Android shows calls and messages itself, so not a second time here */
+let byCloud = false;
+export const cloudShows = (on: boolean) => { byCloud = on; };
+
 /** Show a notification from the system (only when RxPOS isn't on screen, unless `always`) */
 export async function notifyOS(title: string, body = '', { tag = title, always = false }: Record<string, any> = {}) {
   if (!always && document.visibilityState !== 'hidden' && document.hasFocus()) return;
   try {
     if (isAndroid) {
-      if (androidPerm !== 'granted') return;
+      if (androidPerm !== 'granted' || (byCloud && /^(call|chat|msg)/.test(tag))) return;
       await withPlugin((p: any) => p.schedule({ notifications: [{ id: nextId++ % 100000, title, body: String(body).slice(0, 240), group: 'rxpos', autoCancel: true }] }));
       return;
     }

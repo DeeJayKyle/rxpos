@@ -13,6 +13,11 @@
 - **Apps older than 1.60** can't take a refused refund back, so what they send is still kept and marked until they update.
 - **An administrator can find any earlier closed day** (*Find an earlier closed day*) and sees every month still locked.
 
+- **Android, with RxPOS swiped away:** a call rings with the phone's own ringtone, a call nobody took leaves *Missed call*,
+  and a staff message shows who wrote, never its text. Before, messages were never sent to a closed phone, and the releases
+  could not ring one at all (they were built without the Firebase file, MAINTENANCE.md §1 `GOOGLE_SERVICES_JSON`). Phones
+  need the new APK installed once.
+
 ## RxPOS 1.62.0 · quicker on a phone
 
 For phones, in the Android app and on the website. Nothing changes in how sales, stock or money are recorded.
