@@ -124,7 +124,7 @@ export async function pushHangup(env: any, db: any, { tenant, to, callId, from, 
   // missed: this person rang, and the call was neither taken nor declined
   const said = await db.prepare("SELECT SUM(type = 'ring' AND from_uid = ?3) rang, SUM(type IN ('answer', 'decline', 'busy')) took FROM rtc WHERE tenant = ?1 AND call_id = ?2").bind(tenant, String(callId), String(from)).first();
   const missed = said?.rang > 0 && !said.took;
-  return send(sa, db, results.filter((r: any) => r.platform === DATA_ONLY || missed).map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? dataMessage(token, { kind: 'call-end', callId: String(callId) }, '45s', 'call') : missedMessage(token, { callId, fromName }) })), fetchFn);
+  return send(sa, db, results.filter((r: any) => r.platform === DATA_ONLY || missed).map(({ token, platform }: any) => ({ token, body: platform === DATA_ONLY ? dataMessage(token, { kind: 'call-end', callId: String(callId), ...(missed ? { missed: '1', fromName: String(fromName || 'A colleague').slice(0, 60) } : {}) }, missed ? '86400s' : '45s', 'call') : missedMessage(token, { callId, fromName }) })), fetchFn);
 }
 
 /**
@@ -140,7 +140,7 @@ export async function pushChat(env: any, db: any, { tenant, uid, messages }: any
   const out = [];
   for (const [conv, m] of byConv) for (const r of results || []) {
     if (conv.startsWith('dm:') && !conv.slice(3).split(':').includes(String(r.uid))) continue;
-    if (m.call && r.platform !== DATA_ONLY) continue; // the line about a call: "Missed call" has said it (pushHangup)
+    if (m.call) continue; // the line about a call: "Missed call" has said it (pushHangup)
     out.push({ token: r.token, body: (r.platform === DATA_ONLY ? chatData : chatMessage)(r.token, { conv, fromName: m.fromName }) });
   }
   return send(sa, db, out.slice(0, 20), fetchFn);

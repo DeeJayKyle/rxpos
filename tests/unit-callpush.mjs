@@ -151,12 +151,14 @@ await ok('new app: data only, so Android wakes it; today\'s app still gets its r
     g.sent.length = 0;
     await req(pushEnv, '/api/rtc', { type: 'hangup', to: uid, callId: 'call-9' }, token); await Promise.all(waits.splice(0));
     assert.deepEqual(g.sent.map((s) => [s.body.message.token, s.body.message.data.kind]).sort(), [[NEW, 'call-end'], [TOKEN_A, 'missed']].sort());
+    assert.deepEqual([to(NEW)[0].data.missed, to(NEW)[0].android.notification], ['1', undefined]); // the app itself writes "Missed call"
     const missed = to(TOKEN_A)[0].android.notification;
     assert.deepEqual([missed.title, missed.tag, missed.channel_id], ['Missed call', 'call', 'messages']); // takes the place of the ringing one
     await req(pushEnv, '/api/rtc', { type: 'ring', to: uid, callId: 'call-10' }, token); await req(pushEnv, '/api/rtc', { type: 'answer', to: uid, callId: 'call-10' }, token); await Promise.all(waits.splice(0));
     g.sent.length = 0;
     await req(pushEnv, '/api/rtc', { type: 'hangup', to: uid, callId: 'call-10' }, token); await Promise.all(waits.splice(0));
     assert.deepEqual(g.sent.map((s) => s.body.message.token), [NEW]);
+    assert.equal(to(NEW)[0].data.missed, undefined);
   } finally { globalThis.fetch = real; }
 });
 await ok('new app: a staff message wakes the other person\'s phone, never with its text, and never the sender\'s', async () => {
